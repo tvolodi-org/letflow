@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `procurement` has 12 process(es): 12 implemented. Executed by: 12 direct, 0 definition.
+The area `procurement` has 13 process(es): 12 implemented, 1 partial. Executed by: 13 direct, 0 definition.
 
 ## The processes of the area
 
@@ -16,13 +16,14 @@ The area `procurement` has 12 process(es): 12 implemented. Executed by: 12 direc
 | BP-PROCUREMENT-03 | Record who handles an approved line, the supplier and the order | After approval the procurement officer role (today a tenant administrator) records for one line: the officer (an existing tenant user), t... | TENANT_ADMIN | implemented | direct | no | no | see report |
 | BP-PROCUREMENT-04 | Cancel a line and close a request | A line of an approved request is cancelled with a reason (at most 500 characters). | TENANT_ADMIN | implemented | direct | no | no | see report |
 | BP-PROCUREMENT-05 | Attach, replace and download files of a purchase request | The requester adds a file to the request (JSON body: file_name, content_type, content_base64), replaces a file in its slot, and the reque... | TENANT_ADMIN | implemented | direct | no | no | see report |
-| BP-PROCUREMENT-06 | SECURITY: permission matrix of the procurement routes | Each of the 14 routes is guarded by one permission (Write: create, submit, revise, attach, replace; Read: get, line get, attachment list... | TENANT_ADMIN, TASK_WORKER | implemented | direct | no | yes | see report |
-| BP-PROCUREMENT-07 | SECURITY: another tenant's token and ids are refused (uniform 404) | A token of tenant A used against tenant B's document ids, for every read and write route, gets the same 404 as an absent or malformed id:... | TENANT_ADMIN | implemented | direct | no | yes | see report |
+| BP-PROCUREMENT-06 | SECURITY: permission matrix of the procurement routes | Each of the 14 routes is guarded by one permission (Write: create, submit, revise, attach, replace; Read: get, line get, attachment list... | TENANT_ADMIN, TASK_WORKER | implemented | direct | yes | yes | see report |
+| BP-PROCUREMENT-07 | SECURITY: another tenant's token and ids are refused (uniform 404) | A token of tenant A used against tenant B's document ids, for every read and write route, gets the same 404 as an absent or malformed id:... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-PROCUREMENT-08 | SECURITY: separation of duties (requester cannot decide, only the requester changes) | The requester of a request cannot approve, reject or return it (403 self_decision, checked before the version binding). | TENANT_ADMIN | implemented | direct | no | yes | see report |
-| BP-PROCUREMENT-09 | SECURITY: crafted request bodies are ignored or refused | The caller, tenant, requester and document id never come from the body: create and revise silently ignore a client 'id' or 'requester' in... | TENANT_ADMIN | implemented | direct | no | yes | see report |
+| BP-PROCUREMENT-09 | SECURITY: crafted request bodies are ignored or refused | The caller, tenant, requester and document id never come from the body: create and revise silently ignore a client 'id' or 'requester' in... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-PROCUREMENT-10 | SECURITY: upload types, size and scan of request files | Request files are checked in a fixed order: requester, state, shape, content type against the allow-list (never text/html), size (25 MiB;... | TENANT_ADMIN | implemented | direct | no | yes | see report |
 | BP-PROCUREMENT-11 | SECURITY: token and tenant lookup (no token, wrong, expired, other realm) | Every procurement route sits behind the authentication pipeline (Letflow.Plugs.AuthPipeline). | anonymous | implemented | direct | no | yes | see report |
 | BP-PROCUREMENT-12 | SECURITY: idempotent retry and concurrent decisions | A decision or a line event with the same idempotency key and the same body is returned again (replayed true) and writes nothing; the same... | TENANT_ADMIN | implemented | direct | no | yes | see report |
+| BP-PROCUREMENT-13 | SECURITY: the module has no process to start from outside (start by name refused) | Procurement declares no pack and no process definition (procurement.ex pack: nil); its operations run only through its 14 module routes. | TENANT_ADMIN, STOREKEEPER | partial | direct | yes | yes | see report |
 
 ## BP-PROCUREMENT-01 -- Raise and submit a purchase request
 
@@ -253,14 +254,14 @@ Each of the 14 routes is guarded by one permission (Write: create, submit, revis
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/SEC-PROCUREMENT-02-permission-matrix.json` (runner id `SEC-PROCUREMENT-02`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: yes
-- automation: planned: the existing ExUnit tests cover it (router_test.exs A1/C2/P2, line_routes_test.exs); a runner scenario needs a QA tenant with procurement installed and a TASK_WORKER actor with a login, which the roster does not have for any tenant that installs the module (actors.yaml)
+- automation: scripted (refusal-only API walk, creates nothing); the ExUnit tests stay the proof for the cases that need a real request. Blocked on the dry run: dry_run.blocked_by module-not-installed-on-active-tenant (no active QA tenant of the roster has procurement installed; infra decides where to install it).
 
 ## BP-PROCUREMENT-07 -- SECURITY: another tenant's token and ids are refused (uniform 404)
 
@@ -289,14 +290,14 @@ A token of tenant A used against tenant B's document ids, for every read and wri
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/SEC-PROCUREMENT-03-cross-tenant-uniform-404.json` (runner id `SEC-PROCUREMENT-03`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: yes
-- automation: planned: covered by router_test.exs A4/A5 and the line/attachment route tests; a runner scenario needs two QA tenants with procurement installed and one administrator in each (roster: swiftroute and bilimbaga logins exist in actors.yaml but their provisioning for the runner is not confirmed)
+- automation: scripted (refusal-only API walk, creates nothing); the ExUnit tests stay the proof for the cases that need a real request. Blocked on the dry run: dry_run.blocked_by module-not-installed-on-active-tenant (no active QA tenant of the roster has procurement installed; infra decides where to install it).
 
 ## BP-PROCUREMENT-08 -- SECURITY: separation of duties (requester cannot decide, only the requester changes)
 
@@ -364,14 +365,14 @@ The caller, tenant, requester and document id never come from the body: create a
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/SEC-PROCUREMENT-04-crafted-bodies-and-no-token.json` (runner id `SEC-PROCUREMENT-04`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: yes
-- automation: planned: covered by purchase_request_test.exs, decisions_test.exs and router_test.exs; a runner scenario waits for the QA tenant with the module and two administrators
+- automation: scripted (refusal-only API walk, creates nothing); the ExUnit tests stay the proof for the cases that need a real request. Blocked on the dry run: dry_run.blocked_by module-not-installed-on-active-tenant (no active QA tenant of the roster has procurement installed; infra decides where to install it).
 
 ## BP-PROCUREMENT-10 -- SECURITY: upload types, size and scan of request files
 
@@ -480,10 +481,44 @@ A decision or a line event with the same idempotency key and the same body is re
 - security: yes
 - automation: planned: covered by decisions_test.exs and line_events_test.exs (concurrency at context level); a runner scenario waits for the QA tenant with two administrators
 
+## BP-PROCUREMENT-13 -- SECURITY: the module has no process to start from outside (start by name refused)
+
+Procurement declares no pack and no process definition (procurement.ex pack: nil); its operations run only through its 14 module routes. A tenant administrator who starts a process with a procurement-like name through the public start route gets the answer of an unknown process (404, same title and detail); the storekeeper, who does not hold the start permission, gets 403. Nothing is started. Sensitive-list files touched by the area the scenario probes: lib/letflow/engine (start route resolution, engine.ex resolve_definition), lib/letflow/routers/tasks.ex is not touched.
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- InstancesStart (answer 404, unknown process)
+- `STOREKEEPER` -- none (refused 403)
+
+**Steps.**
+
+1. **TENANT_ADMIN, STOREKEEPER**: call `POST /api/v1/instances`, function `Letflow.Engine.create`, `Letflow.Engine.resolve_definition`
+   Result: 404 unknown process for the administrator (same detail as a name nobody has), 403 for the storekeeper; nothing started
+
+**Refusals.**
+
+- a start by a procurement-like name is refused as an unknown process; a role without InstancesStart is 403
+
+**Tests.**
+
+- `test/letflow/modules/procurement/registration_test.exs`
+
+**Runner scenario.**
+
+- `test/uat/processes/SEC-PROCUREMENT-01-start-route-refused.json` (runner id `SEC-PROCUREMENT-01`)
+
+**Status.**
+
+- implementation: `partial`
+- UAT: scripted -- the runner scenario above runs this process.
+- security: yes
+- automation: scripted (creates nothing). Blocked on the dry run: dry_run.blocked_by module-not-installed-on-active-tenant (no active QA tenant of the roster has procurement installed; infra decides where to install it). Status partial: there is no ExUnit test of this exact refusal for procurement; the generic start refusal is tested for the other modules.
+
 ## Orphans (docs/bp/orphans-procurement.md)
 
 The orphan file of the area lists no orphan row (the file itself explains why: `docs/bp/orphans-procurement.md`).
 
 ## Gaps of the area
 
-- 12 process(es) have no runner scenario: BP-PROCUREMENT-01, BP-PROCUREMENT-02, BP-PROCUREMENT-03, BP-PROCUREMENT-04, BP-PROCUREMENT-05, BP-PROCUREMENT-06, BP-PROCUREMENT-07, BP-PROCUREMENT-08, BP-PROCUREMENT-09, BP-PROCUREMENT-10, BP-PROCUREMENT-11, BP-PROCUREMENT-12
+- 9 process(es) have no runner scenario: BP-PROCUREMENT-01, BP-PROCUREMENT-02, BP-PROCUREMENT-03, BP-PROCUREMENT-04, BP-PROCUREMENT-05, BP-PROCUREMENT-08, BP-PROCUREMENT-10, BP-PROCUREMENT-11, BP-PROCUREMENT-12
+- 1 process(es) are not implemented: BP-PROCUREMENT-13
