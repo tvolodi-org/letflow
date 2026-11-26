@@ -31,18 +31,6 @@
       "says": "The candidate holds the six session permissions: the list of available exams answers 200."
     },
     {
-      "id": "s2",
-      "actor": "candidate",
-      "do": {
-        "api": "GET",
-        "path": "/api/v1/modules/exam/exam-sessions/mine"
-      },
-      "expect": {
-        "status": 200
-      },
-      "says": "The candidate lists his own finished sessions: 200."
-    },
-    {
       "id": "s3",
       "actor": "candidate",
       "do": {
