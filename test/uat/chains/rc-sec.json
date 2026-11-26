@@ -147,6 +147,26 @@
     {
       "process": "SEC-STOCK-08",
       "dry_run": true
+    },
+    {
+      "process": "SEC-EXAM-01",
+      "dry_run": true
+    },
+    {
+      "process": "SEC-EXAM-02",
+      "dry_run": true
+    },
+    {
+      "process": "SEC-EXAM-03",
+      "dry_run": true
+    },
+    {
+      "process": "SEC-EXAM-04",
+      "dry_run": true
+    },
+    {
+      "process": "SEC-EXAM-05",
+      "dry_run": true
     }
   ],
   "pass": {}
