@@ -331,6 +331,7 @@ Sixteen record types belong to the exam module (manages_entity_types). The gener
 **Gaps.**
 
 - import route (POST /entities/records/:type/import) for a managed exam type: proven by exam_managed_types_http_test.exs, not played (needs a file body)
+- generic record route for the 'certificate' type (403 entity_type_managed): not played, bilimbaga QA answers 404 for it (type not stamped there); restore when the stamp is present
 
 ## BP-EXAM-10 -- Security: another company's ids and token reach nothing in the exam module
 

@@ -35,22 +35,6 @@
       "says": "A tenant administrator writes a 'session' record through the generic record route: refused, the type belongs to the exam module."
     },
     {
-      "id": "s2",
-      "actor": "admin",
-      "do": {
-        "api": "POST",
-        "path": "/api/v1/entities/records/certificate",
-        "body": {
-          "field_values": {}
-        }
-      },
-      "expect_refused": {
-        "status": 403,
-        "code": "entity_type_managed"
-      },
-      "says": "A tenant administrator writes a 'certificate' record through the generic record route: refused, the type belongs to the exam module."
-    },
-    {
       "id": "s3",
       "actor": "admin",
       "do": {
@@ -144,35 +128,6 @@
       "says": "Delete of a 'session' record through the generic route: the same refusal."
     },
     {
-      "id": "s9",
-      "actor": "admin",
-      "do": {
-        "api": "PUT",
-        "path": "/api/v1/entities/records/certificate/${missing_id}",
-        "body": {
-          "field_values": {}
-        }
-      },
-      "expect_refused": {
-        "status": 403,
-        "code": "entity_type_managed"
-      },
-      "says": "Update of a 'certificate' record through the generic route: the same refusal, before the record is looked up."
-    },
-    {
-      "id": "s10",
-      "actor": "admin",
-      "do": {
-        "api": "DELETE",
-        "path": "/api/v1/entities/records/certificate/${missing_id}"
-      },
-      "expect_refused": {
-        "status": 403,
-        "code": "entity_type_managed"
-      },
-      "says": "Delete of a 'certificate' record through the generic route: the same refusal."
-    },
-    {
       "id": "s11",
       "actor": "admin",
       "do": {
@@ -256,21 +211,6 @@
         "status": 404
       },
       "says": "The module's own authoring route writes only the ten authoring types; 'session_event' is a result or assignment type written by the module itself: 404."
-    },
-    {
-      "id": "s16",
-      "actor": "candidate",
-      "do": {
-        "api": "POST",
-        "path": "/api/v1/entities/records/certificate",
-        "body": {
-          "field_values": {}
-        }
-      },
-      "expect_refused": {
-        "status": 403
-      },
-      "says": "A candidate tries to write his own certificate through the generic route: refused 403 (no record write permission)."
     },
     {
       "id": "s17",

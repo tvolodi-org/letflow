@@ -733,7 +733,8 @@
     "automation": "scripted",
     "security": true,
     "planned_cases": [
-      "import route (POST /entities/records/:type/import) for a managed exam type: proven by exam_managed_types_http_test.exs, not played (needs a file body)"
+      "import route (POST /entities/records/:type/import) for a managed exam type: proven by exam_managed_types_http_test.exs, not played (needs a file body)",
+      "generic record route for the 'certificate' type (403 entity_type_managed): not played, bilimbaga QA answers 404 for it (type not stamped there); restore when the stamp is present"
     ]
   },
   {
