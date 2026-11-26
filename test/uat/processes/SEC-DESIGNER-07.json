@@ -1,8 +1,8 @@
 {
   "id": "SEC-DESIGNER-07",
   "bp_entry": "BP-DESIGNER-31",
-  "title": "The tenant cannot replace a definition owned by an installed module",
-  "description": "SECURITY, on qoimeks-qa2 (stock installed). The administrator reads the active stock_issue definition (owner module stock), saves its id and version, then tries to replace it: it is refused (409) and the same definition is read back active with the same id and version. NOT walked (a DEFECT, see the BA findings of T-2568): the delete route and the archive route of an active module-owned definition are NOT refused today (DELETE answered 200 and archived stock_issue on the QA tenant), so a step for them would destroy the shipped definition on every run; the expected answer (refusal, nothing changed) waits for the product fix. Nothing is created, so there is nothing to clean up.",
+  "title": "The tenant cannot replace an active definition that an installed module ships",
+  "description": "SECURITY, on qoimeks-qa2 (stock installed). The administrator reads the active stock_issue definition (owner module stock), saves its id and version, then tries to replace it (PUT): it is refused (409) because only a DRAFT definition can be modified (routers/definitions.ex:937; the module-owned rule at :941 applies to drafts only) and the same definition is read back active with the same id and version. NOT walked (a DEFECT, see the BA findings of T-2568): the delete route and the archive route of an active module-owned definition are NOT refused today (an earlier draft's DELETE answered 200 and archived the shipped stock_receipt definition on the QA tenant; stock_issue was not touched, and this process reads it back active at its last step), so a step for them would destroy the shipped definition on every run; the expected answer (refusal, nothing changed) waits for the product fix. Nothing is created, so there is nothing to clean up.",
   "tenant": "${tenant}",
   "inputs": [],
   "dry_run": {
