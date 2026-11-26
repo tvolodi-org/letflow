@@ -1,0 +1,1362 @@
+{
+  "id": "SEC-PLATFORM-01-permission-matrix-per-role",
+  "bp_entry": "BP-PLATFORM-16",
+  "title": "The permission matrix of the platform routes: a tenant administrator and a storekeeper are refused on every platform route (reads and write probes), the platform administrator is let in",
+  "description": "SECURITY (D-170 item 4), read and refuse only. For each of the 37 platform routes (tenant registry and its lifecycle and script-policy routes, onboarding and pending administrators, backup status, platform function catalogue, platform migrations, event retention, module rollouts, service catalogue, problem reports) the tenant administrator and the storekeeper of qoimeks-qa2 send the request and are refused with the same fixed 403 (title Forbidden, detail insufficient permissions). Write probes use empty bodies and unknown ids or slugs on purpose: the permission is decided before the body and before any lookup, so nothing can be created, changed or retired even if a refusal failed on a harmless id. The platform administrator reads the list routes (200) as the positive control. The platform permissions TenantsManage, PlatformServicesManage, ModuleRolloutsManage and ProblemReportsManage are held by PLATFORM_ADMIN only (lib/letflow/api/authorization.ex:663 @platform_permissions, :1857 required_permission); no role grant gives a tenant role any of them. NOT covered here (runner limit): POST /api/v1/admin/services, PATCH and DELETE /api/v1/admin/services/:service_id (the static check of the runner derives the mount admin-services from the file name and cannot match the two-segment mount admin/services for a route of '/' or '/:service_id'; their permission is the same AdminServicesManage as the probed versions and retire routes; runner task: teach check_processes.py the mount), an unmatched sub-path (the runner's static check needs a real route; covered by test/letflow/routers/platform_scope_routes_test.exs) and a PLATFORM_ADMIN token of another tenant (no such actor in the roster). The no-token 401 is SEC-PLATFORM-05. SENSITIVE PATHS touched (team.toml [sensitive]): lib/letflow/routers/tenants.ex, lib/letflow/routers/onboarding.ex, lib/letflow/routers/platform_*, lib/letflow/routers/admin_services.ex, lib/letflow/routers/event_retention.ex (prefix lib/letflow/routers/admin_ matches admin_services), lib/letflow/plugs/. Nothing is created: no cleanup, no residue.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper",
+      "platform-admin": {
+        "user": "admin-user",
+        "tenant": "bpm-default",
+        "base_url": "https://qa.bizdala.com"
+      }
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "says": "admin (TENANT_ADMIN) on GET /tenants: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); TENANT_ADMIN holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "says": "admin (TENANT_ADMIN) on GET /tenants/uat-tmp-fixture: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); TENANT_ADMIN holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants/uat-tmp-fixture"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "says": "admin (TENANT_ADMIN) on POST /tenants: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); TENANT_ADMIN holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants",
+        "body": {}
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "says": "admin (TENANT_ADMIN) on PATCH /tenants/uat-no-such-tenant: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); TENANT_ADMIN holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "PATCH",
+        "path": "/api/v1/tenants/uat-no-such-tenant",
+        "body": {}
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "admin",
+      "says": "admin (TENANT_ADMIN) on POST /tenants/uat-no-such-tenant/deactivate: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); TENANT_ADMIN holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants/uat-no-such-tenant/deactivate"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s6",
+      "actor": "admin",
+      "says": "admin (TENANT_ADMIN) on POST /tenants/uat-no-such-tenant/reactivate: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); TENANT_ADMIN holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants/uat-no-such-tenant/reactivate"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s7",
+      "actor": "admin",
+      "says": "admin (TENANT_ADMIN) on POST /tenants/uat-no-such-tenant/purge: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); TENANT_ADMIN holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants/uat-no-such-tenant/purge"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s8",
+      "actor": "admin",
+      "says": "admin (TENANT_ADMIN) on GET /tenants/uat-no-such-tenant/script-policy: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); TENANT_ADMIN holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants/uat-no-such-tenant/script-policy"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s9",
+      "actor": "admin",
+      "says": "admin (TENANT_ADMIN) on PUT /tenants/uat-no-such-tenant/script-policy/kill-switch: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); TENANT_ADMIN holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/tenants/uat-no-such-tenant/script-policy/kill-switch",
+        "body": {}
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s10",
+      "actor": "admin",
+      "says": "admin (TENANT_ADMIN) on PUT /tenants/uat-no-such-tenant/script-policy/solo-audited: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); TENANT_ADMIN holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/tenants/uat-no-such-tenant/script-policy/solo-audited",
+        "body": {}
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s11",
+      "actor": "admin",
+      "says": "admin (TENANT_ADMIN) on GET /onboarding: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); TENANT_ADMIN holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/onboarding"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s12",
+      "actor": "admin",
+      "says": "admin (TENANT_ADMIN) on POST /onboarding: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); TENANT_ADMIN holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/onboarding",
+        "body": {}
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s13",
+      "actor": "admin",
+      "says": "admin (TENANT_ADMIN) on GET /onboarding/00000000-0000-4000-8000-0000000000a1: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); TENANT_ADMIN holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/onboarding/00000000-0000-4000-8000-0000000000a1"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s14",
+      "actor": "admin",
+      "says": "admin (TENANT_ADMIN) on POST /onboarding/00000000-0000-4000-8000-0000000000a1/bind-realm: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); TENANT_ADMIN holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/onboarding/00000000-0000-4000-8000-0000000000a1/bind-realm",
+        "body": {}
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s15",
+      "actor": "admin",
+      "says": "admin (TENANT_ADMIN) on GET /onboarding/00000000-0000-4000-8000-0000000000a1/pending-admins: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); TENANT_ADMIN holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/onboarding/00000000-0000-4000-8000-0000000000a1/pending-admins"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s16",
+      "actor": "admin",
+      "says": "admin (TENANT_ADMIN) on DELETE /onboarding/00000000-0000-4000-8000-0000000000a1/pending-admins/00000000-0000-4000-8000-0000000000a1: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); TENANT_ADMIN holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/onboarding/00000000-0000-4000-8000-0000000000a1/pending-admins/00000000-0000-4000-8000-0000000000a1"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s17",
+      "actor": "admin",
+      "says": "admin (TENANT_ADMIN) on GET /platform-status/backup: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); TENANT_ADMIN holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/platform-status/backup"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s18",
+      "actor": "admin",
+      "says": "admin (TENANT_ADMIN) on GET /platform-functions: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); TENANT_ADMIN holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/platform-functions"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s19",
+      "actor": "admin",
+      "says": "admin (TENANT_ADMIN) on POST /platform-migrations/rollouts: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); TENANT_ADMIN holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/platform-migrations/rollouts",
+        "body": {}
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s20",
+      "actor": "admin",
+      "says": "admin (TENANT_ADMIN) on GET /platform-migrations/rollouts/00000000-0000-4000-8000-0000000000a1: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); TENANT_ADMIN holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/platform-migrations/rollouts/00000000-0000-4000-8000-0000000000a1"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s21",
+      "actor": "admin",
+      "says": "admin (TENANT_ADMIN) on POST /platform-migrations/rollouts/00000000-0000-4000-8000-0000000000a1/resume: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); TENANT_ADMIN holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/platform-migrations/rollouts/00000000-0000-4000-8000-0000000000a1/resume"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s22",
+      "actor": "admin",
+      "says": "admin (TENANT_ADMIN) on GET /event-retention/summary: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); TENANT_ADMIN holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/event-retention/summary"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s23",
+      "actor": "admin",
+      "says": "admin (TENANT_ADMIN) on POST /event-retention/retirements: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); TENANT_ADMIN holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/event-retention/retirements"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s24",
+      "actor": "admin",
+      "says": "admin (TENANT_ADMIN) on GET /event-retention/retirements/00000000-0000-4000-8000-0000000000a1: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); TENANT_ADMIN holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/event-retention/retirements/00000000-0000-4000-8000-0000000000a1"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s25",
+      "actor": "admin",
+      "says": "admin (TENANT_ADMIN) on POST /platform-module-rollouts: the route needs ModuleRolloutsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); TENANT_ADMIN holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/platform-module-rollouts",
+        "body": {}
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s26",
+      "actor": "admin",
+      "says": "admin (TENANT_ADMIN) on GET /platform-module-rollouts: the route needs ModuleRolloutsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); TENANT_ADMIN holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/platform-module-rollouts"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s27",
+      "actor": "admin",
+      "says": "admin (TENANT_ADMIN) on GET /platform-module-rollouts/00000000-0000-4000-8000-0000000000a1: the route needs ModuleRolloutsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); TENANT_ADMIN holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/platform-module-rollouts/00000000-0000-4000-8000-0000000000a1"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s28",
+      "actor": "admin",
+      "says": "admin (TENANT_ADMIN) on POST /platform-module-rollouts/00000000-0000-4000-8000-0000000000a1/resume: the route needs ModuleRolloutsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); TENANT_ADMIN holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/platform-module-rollouts/00000000-0000-4000-8000-0000000000a1/resume"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s29",
+      "actor": "admin",
+      "says": "admin (TENANT_ADMIN) on GET /admin/services: the route needs AdminServicesRead -> PlatformServicesManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); TENANT_ADMIN holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/admin/services"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s30",
+      "actor": "admin",
+      "says": "admin (TENANT_ADMIN) on POST /admin/services/uat-no-such-service/versions: the route needs AdminServicesManage -> PlatformServicesManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); TENANT_ADMIN holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/admin/services/uat-no-such-service/versions",
+        "body": {}
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s31",
+      "actor": "admin",
+      "says": "admin (TENANT_ADMIN) on POST /admin/services/uat-no-such-service/retire: the route needs AdminServicesManage -> PlatformServicesManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); TENANT_ADMIN holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/admin/services/uat-no-such-service/retire"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s32",
+      "actor": "admin",
+      "says": "admin (TENANT_ADMIN) on GET /platform-problem-reports: the route needs ProblemReportsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); TENANT_ADMIN holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/platform-problem-reports"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s33",
+      "actor": "admin",
+      "says": "admin (TENANT_ADMIN) on GET /platform-problem-reports/00000000-0000-4000-8000-0000000000a1: the route needs ProblemReportsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); TENANT_ADMIN holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/platform-problem-reports/00000000-0000-4000-8000-0000000000a1"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s34",
+      "actor": "admin",
+      "says": "admin (TENANT_ADMIN) on POST /platform-problem-reports/00000000-0000-4000-8000-0000000000a1/decision: the route needs ProblemReportsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); TENANT_ADMIN holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/platform-problem-reports/00000000-0000-4000-8000-0000000000a1/decision",
+        "body": {}
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s35",
+      "actor": "admin",
+      "says": "admin (TENANT_ADMIN) on POST /platform-problem-reports/00000000-0000-4000-8000-0000000000a1/comments: the route needs ProblemReportsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); TENANT_ADMIN holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/platform-problem-reports/00000000-0000-4000-8000-0000000000a1/comments",
+        "body": {}
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s36",
+      "actor": "admin",
+      "says": "admin (TENANT_ADMIN) on POST /platform-problem-reports/00000000-0000-4000-8000-0000000000a1/state: the route needs ProblemReportsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); TENANT_ADMIN holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/platform-problem-reports/00000000-0000-4000-8000-0000000000a1/state",
+        "body": {}
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s37",
+      "actor": "admin",
+      "says": "admin (TENANT_ADMIN) on GET /platform-problem-reports/00000000-0000-4000-8000-0000000000a1/images/00000000-0000-4000-8000-0000000000a1: the route needs ProblemReportsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); TENANT_ADMIN holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/platform-problem-reports/00000000-0000-4000-8000-0000000000a1/images/00000000-0000-4000-8000-0000000000a1"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s38",
+      "actor": "storekeeper",
+      "says": "storekeeper (STOREKEEPER) on GET /tenants: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); STOREKEEPER holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s39",
+      "actor": "storekeeper",
+      "says": "storekeeper (STOREKEEPER) on GET /tenants/uat-tmp-fixture: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); STOREKEEPER holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants/uat-tmp-fixture"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s40",
+      "actor": "storekeeper",
+      "says": "storekeeper (STOREKEEPER) on POST /tenants: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); STOREKEEPER holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants",
+        "body": {}
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s41",
+      "actor": "storekeeper",
+      "says": "storekeeper (STOREKEEPER) on PATCH /tenants/uat-no-such-tenant: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); STOREKEEPER holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "PATCH",
+        "path": "/api/v1/tenants/uat-no-such-tenant",
+        "body": {}
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s42",
+      "actor": "storekeeper",
+      "says": "storekeeper (STOREKEEPER) on POST /tenants/uat-no-such-tenant/deactivate: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); STOREKEEPER holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants/uat-no-such-tenant/deactivate"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s43",
+      "actor": "storekeeper",
+      "says": "storekeeper (STOREKEEPER) on POST /tenants/uat-no-such-tenant/reactivate: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); STOREKEEPER holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants/uat-no-such-tenant/reactivate"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s44",
+      "actor": "storekeeper",
+      "says": "storekeeper (STOREKEEPER) on POST /tenants/uat-no-such-tenant/purge: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); STOREKEEPER holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants/uat-no-such-tenant/purge"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s45",
+      "actor": "storekeeper",
+      "says": "storekeeper (STOREKEEPER) on GET /tenants/uat-no-such-tenant/script-policy: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); STOREKEEPER holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants/uat-no-such-tenant/script-policy"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s46",
+      "actor": "storekeeper",
+      "says": "storekeeper (STOREKEEPER) on PUT /tenants/uat-no-such-tenant/script-policy/kill-switch: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); STOREKEEPER holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/tenants/uat-no-such-tenant/script-policy/kill-switch",
+        "body": {}
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s47",
+      "actor": "storekeeper",
+      "says": "storekeeper (STOREKEEPER) on PUT /tenants/uat-no-such-tenant/script-policy/solo-audited: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); STOREKEEPER holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/tenants/uat-no-such-tenant/script-policy/solo-audited",
+        "body": {}
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s48",
+      "actor": "storekeeper",
+      "says": "storekeeper (STOREKEEPER) on GET /onboarding: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); STOREKEEPER holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/onboarding"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s49",
+      "actor": "storekeeper",
+      "says": "storekeeper (STOREKEEPER) on POST /onboarding: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); STOREKEEPER holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/onboarding",
+        "body": {}
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s50",
+      "actor": "storekeeper",
+      "says": "storekeeper (STOREKEEPER) on GET /onboarding/00000000-0000-4000-8000-0000000000a1: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); STOREKEEPER holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/onboarding/00000000-0000-4000-8000-0000000000a1"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s51",
+      "actor": "storekeeper",
+      "says": "storekeeper (STOREKEEPER) on POST /onboarding/00000000-0000-4000-8000-0000000000a1/bind-realm: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); STOREKEEPER holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/onboarding/00000000-0000-4000-8000-0000000000a1/bind-realm",
+        "body": {}
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s52",
+      "actor": "storekeeper",
+      "says": "storekeeper (STOREKEEPER) on GET /onboarding/00000000-0000-4000-8000-0000000000a1/pending-admins: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); STOREKEEPER holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/onboarding/00000000-0000-4000-8000-0000000000a1/pending-admins"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s53",
+      "actor": "storekeeper",
+      "says": "storekeeper (STOREKEEPER) on DELETE /onboarding/00000000-0000-4000-8000-0000000000a1/pending-admins/00000000-0000-4000-8000-0000000000a1: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); STOREKEEPER holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/onboarding/00000000-0000-4000-8000-0000000000a1/pending-admins/00000000-0000-4000-8000-0000000000a1"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s54",
+      "actor": "storekeeper",
+      "says": "storekeeper (STOREKEEPER) on GET /platform-status/backup: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); STOREKEEPER holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/platform-status/backup"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s55",
+      "actor": "storekeeper",
+      "says": "storekeeper (STOREKEEPER) on GET /platform-functions: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); STOREKEEPER holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/platform-functions"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s56",
+      "actor": "storekeeper",
+      "says": "storekeeper (STOREKEEPER) on POST /platform-migrations/rollouts: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); STOREKEEPER holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/platform-migrations/rollouts",
+        "body": {}
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s57",
+      "actor": "storekeeper",
+      "says": "storekeeper (STOREKEEPER) on GET /platform-migrations/rollouts/00000000-0000-4000-8000-0000000000a1: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); STOREKEEPER holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/platform-migrations/rollouts/00000000-0000-4000-8000-0000000000a1"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s58",
+      "actor": "storekeeper",
+      "says": "storekeeper (STOREKEEPER) on POST /platform-migrations/rollouts/00000000-0000-4000-8000-0000000000a1/resume: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); STOREKEEPER holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/platform-migrations/rollouts/00000000-0000-4000-8000-0000000000a1/resume"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s59",
+      "actor": "storekeeper",
+      "says": "storekeeper (STOREKEEPER) on GET /event-retention/summary: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); STOREKEEPER holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/event-retention/summary"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s60",
+      "actor": "storekeeper",
+      "says": "storekeeper (STOREKEEPER) on POST /event-retention/retirements: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); STOREKEEPER holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/event-retention/retirements"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s61",
+      "actor": "storekeeper",
+      "says": "storekeeper (STOREKEEPER) on GET /event-retention/retirements/00000000-0000-4000-8000-0000000000a1: the route needs TenantsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); STOREKEEPER holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/event-retention/retirements/00000000-0000-4000-8000-0000000000a1"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s62",
+      "actor": "storekeeper",
+      "says": "storekeeper (STOREKEEPER) on POST /platform-module-rollouts: the route needs ModuleRolloutsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); STOREKEEPER holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/platform-module-rollouts",
+        "body": {}
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s63",
+      "actor": "storekeeper",
+      "says": "storekeeper (STOREKEEPER) on GET /platform-module-rollouts: the route needs ModuleRolloutsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); STOREKEEPER holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/platform-module-rollouts"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s64",
+      "actor": "storekeeper",
+      "says": "storekeeper (STOREKEEPER) on GET /platform-module-rollouts/00000000-0000-4000-8000-0000000000a1: the route needs ModuleRolloutsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); STOREKEEPER holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/platform-module-rollouts/00000000-0000-4000-8000-0000000000a1"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s65",
+      "actor": "storekeeper",
+      "says": "storekeeper (STOREKEEPER) on POST /platform-module-rollouts/00000000-0000-4000-8000-0000000000a1/resume: the route needs ModuleRolloutsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); STOREKEEPER holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/platform-module-rollouts/00000000-0000-4000-8000-0000000000a1/resume"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s66",
+      "actor": "storekeeper",
+      "says": "storekeeper (STOREKEEPER) on GET /admin/services: the route needs AdminServicesRead -> PlatformServicesManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); STOREKEEPER holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/admin/services"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s67",
+      "actor": "storekeeper",
+      "says": "storekeeper (STOREKEEPER) on POST /admin/services/uat-no-such-service/versions: the route needs AdminServicesManage -> PlatformServicesManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); STOREKEEPER holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/admin/services/uat-no-such-service/versions",
+        "body": {}
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s68",
+      "actor": "storekeeper",
+      "says": "storekeeper (STOREKEEPER) on POST /admin/services/uat-no-such-service/retire: the route needs AdminServicesManage -> PlatformServicesManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); STOREKEEPER holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/admin/services/uat-no-such-service/retire"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s69",
+      "actor": "storekeeper",
+      "says": "storekeeper (STOREKEEPER) on GET /platform-problem-reports: the route needs ProblemReportsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); STOREKEEPER holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/platform-problem-reports"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s70",
+      "actor": "storekeeper",
+      "says": "storekeeper (STOREKEEPER) on GET /platform-problem-reports/00000000-0000-4000-8000-0000000000a1: the route needs ProblemReportsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); STOREKEEPER holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/platform-problem-reports/00000000-0000-4000-8000-0000000000a1"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s71",
+      "actor": "storekeeper",
+      "says": "storekeeper (STOREKEEPER) on POST /platform-problem-reports/00000000-0000-4000-8000-0000000000a1/decision: the route needs ProblemReportsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); STOREKEEPER holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/platform-problem-reports/00000000-0000-4000-8000-0000000000a1/decision",
+        "body": {}
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s72",
+      "actor": "storekeeper",
+      "says": "storekeeper (STOREKEEPER) on POST /platform-problem-reports/00000000-0000-4000-8000-0000000000a1/comments: the route needs ProblemReportsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); STOREKEEPER holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/platform-problem-reports/00000000-0000-4000-8000-0000000000a1/comments",
+        "body": {}
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s73",
+      "actor": "storekeeper",
+      "says": "storekeeper (STOREKEEPER) on POST /platform-problem-reports/00000000-0000-4000-8000-0000000000a1/state: the route needs ProblemReportsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); STOREKEEPER holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/platform-problem-reports/00000000-0000-4000-8000-0000000000a1/state",
+        "body": {}
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s74",
+      "actor": "storekeeper",
+      "says": "storekeeper (STOREKEEPER) on GET /platform-problem-reports/00000000-0000-4000-8000-0000000000a1/images/00000000-0000-4000-8000-0000000000a1: the route needs ProblemReportsManage, a platform permission held by PLATFORM_ADMIN only (authorization.ex @platform_permissions, required_permission); STOREKEEPER holds none: fixed 403, nothing is read or written.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/platform-problem-reports/00000000-0000-4000-8000-0000000000a1/images/00000000-0000-4000-8000-0000000000a1"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s75",
+      "actor": "platform-admin",
+      "says": "Positive control: the platform administrator of the platform tenant is let in (200), so the 403s above are the permission and not a broken route.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items": {
+            "exists": true
+          }
+        }
+      }
+    },
+    {
+      "id": "s76",
+      "actor": "platform-admin",
+      "says": "Positive control: the platform administrator of the platform tenant is let in (200), so the 403s above are the permission and not a broken route.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/onboarding?hostname=uat-no-such-host.invalid"
+      },
+      "expect": {
+        "status": [
+          200,
+          404
+        ]
+      }
+    },
+    {
+      "id": "s77",
+      "actor": "platform-admin",
+      "says": "Positive control: the platform administrator of the platform tenant is let in (200), so the 403s above are the permission and not a broken route.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/platform-functions"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items": {
+            "exists": true
+          }
+        }
+      }
+    },
+    {
+      "id": "s78",
+      "actor": "platform-admin",
+      "says": "Positive control: the platform administrator of the platform tenant is let in (200), so the 403s above are the permission and not a broken route.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/platform-status/backup"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s79",
+      "actor": "platform-admin",
+      "says": "Positive control: the platform administrator of the platform tenant is let in (200), so the 403s above are the permission and not a broken route.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/platform-module-rollouts?page_size=5"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.rollouts": {
+            "exists": true
+          }
+        }
+      }
+    },
+    {
+      "id": "s80",
+      "actor": "platform-admin",
+      "says": "Positive control: the platform administrator of the platform tenant is let in (200), so the 403s above are the permission and not a broken route.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/event-retention/summary"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.computed_at": {
+            "exists": true
+          }
+        }
+      }
+    },
+    {
+      "id": "s81",
+      "actor": "platform-admin",
+      "says": "Positive control: the platform administrator of the platform tenant is let in (200), so the 403s above are the permission and not a broken route.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/admin/services?page_size=5"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items": {
+            "exists": true
+          }
+        }
+      }
+    },
+    {
+      "id": "s82",
+      "actor": "platform-admin",
+      "says": "Positive control: the platform administrator of the platform tenant is let in (200), so the 403s above are the permission and not a broken route.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/platform-problem-reports"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.reports": {
+            "exists": true
+          }
+        }
+      }
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}

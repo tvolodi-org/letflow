@@ -1,0 +1,328 @@
+{
+  "id": "SEC-PLATFORM-05-no-token-and-bad-token",
+  "bp_entry": "BP-PLATFORM-22",
+  "title": "No token and a bad token on the platform routes: 401 with fixed texts, nothing read or changed",
+  "description": "SECURITY (D-170 kind: token), refuse only. Without a sign-in (no Authorization header, or a Basic header) every platform route answers 401 'missing or malformed Authorization header'; with a made-up bearer value the answer is 401 'invalid or expired bearer token', the one text the pipeline gives for an unknown, expired, wrong-realm or inactive-owner token (lib/letflow/plugs/auth_pipeline.ex respond_auth_error). The probes use harmless requests (reads, an empty body, an unknown slug). A valid token is let through on the control step. NOT driven: an expired or revoked real token (the runner cannot make one; covered by test/letflow/plugs/auth_pipeline_test.exs). SENSITIVE PATHS touched: lib/letflow/plugs/auth_pipeline.ex (prefix lib/letflow/plugs/). Nothing is created: no cleanup, no residue.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "platform-admin": {
+        "user": "admin-user",
+        "tenant": "bpm-default",
+        "base_url": "https://qa.bizdala.com"
+      }
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "anonymous",
+      "says": "No Authorization header at all: 401, the fixed text.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants"
+      },
+      "expect": {
+        "status": 401,
+        "json": {
+          "$.detail": "missing or malformed Authorization header"
+        }
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "anonymous",
+      "says": "No Authorization header at all: 401, the fixed text.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants/uat-tmp-fixture"
+      },
+      "expect": {
+        "status": 401,
+        "json": {
+          "$.detail": "missing or malformed Authorization header"
+        }
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "anonymous",
+      "says": "No Authorization header at all: 401, the fixed text.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants",
+        "body": {}
+      },
+      "expect": {
+        "status": 401,
+        "json": {
+          "$.detail": "missing or malformed Authorization header"
+        }
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "anonymous",
+      "says": "No Authorization header at all: 401, the fixed text.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/onboarding"
+      },
+      "expect": {
+        "status": 401,
+        "json": {
+          "$.detail": "missing or malformed Authorization header"
+        }
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "anonymous",
+      "says": "No Authorization header at all: 401, the fixed text.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/platform-status/backup"
+      },
+      "expect": {
+        "status": 401,
+        "json": {
+          "$.detail": "missing or malformed Authorization header"
+        }
+      }
+    },
+    {
+      "id": "s6",
+      "actor": "anonymous",
+      "says": "No Authorization header at all: 401, the fixed text.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/platform-module-rollouts"
+      },
+      "expect": {
+        "status": 401,
+        "json": {
+          "$.detail": "missing or malformed Authorization header"
+        }
+      }
+    },
+    {
+      "id": "s7",
+      "actor": "anonymous",
+      "says": "No Authorization header at all: 401, the fixed text.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/event-retention/summary"
+      },
+      "expect": {
+        "status": 401,
+        "json": {
+          "$.detail": "missing or malformed Authorization header"
+        }
+      }
+    },
+    {
+      "id": "s8",
+      "actor": "anonymous",
+      "says": "No Authorization header at all: 401, the fixed text.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/admin/services"
+      },
+      "expect": {
+        "status": 401,
+        "json": {
+          "$.detail": "missing or malformed Authorization header"
+        }
+      }
+    },
+    {
+      "id": "s9",
+      "actor": "anonymous",
+      "says": "No Authorization header at all: 401, the fixed text.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/platform-problem-reports"
+      },
+      "expect": {
+        "status": 401,
+        "json": {
+          "$.detail": "missing or malformed Authorization header"
+        }
+      }
+    },
+    {
+      "id": "s10",
+      "actor": "anonymous",
+      "says": "No Authorization header at all: 401, the fixed text.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/platform-functions"
+      },
+      "expect": {
+        "status": 401,
+        "json": {
+          "$.detail": "missing or malformed Authorization header"
+        }
+      }
+    },
+    {
+      "id": "s11",
+      "actor": "anonymous",
+      "says": "No Authorization header at all: 401, the fixed text.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants/uat-no-such-tenant/deactivate"
+      },
+      "expect": {
+        "status": 401,
+        "json": {
+          "$.detail": "missing or malformed Authorization header"
+        }
+      }
+    },
+    {
+      "id": "s12",
+      "actor": "anonymous",
+      "says": "A made-up bearer value: 401 with the one fixed text of every bad token (unknown, expired, wrong realm, inactive owner give the same text).",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants",
+        "headers": {
+          "Authorization": "Bearer uat-not-a-token-${run_id}"
+        }
+      },
+      "expect": {
+        "status": 401,
+        "json": {
+          "$.detail": "invalid or expired bearer token"
+        }
+      }
+    },
+    {
+      "id": "s13",
+      "actor": "anonymous",
+      "says": "A made-up bearer value: 401 with the one fixed text of every bad token (unknown, expired, wrong realm, inactive owner give the same text).",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants/uat-tmp-fixture",
+        "headers": {
+          "Authorization": "Bearer uat-not-a-token-${run_id}"
+        }
+      },
+      "expect": {
+        "status": 401,
+        "json": {
+          "$.detail": "invalid or expired bearer token"
+        }
+      }
+    },
+    {
+      "id": "s14",
+      "actor": "anonymous",
+      "says": "A made-up bearer value: 401 with the one fixed text of every bad token (unknown, expired, wrong realm, inactive owner give the same text).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants",
+        "headers": {
+          "Authorization": "Bearer uat-not-a-token-${run_id}"
+        },
+        "body": {}
+      },
+      "expect": {
+        "status": 401,
+        "json": {
+          "$.detail": "invalid or expired bearer token"
+        }
+      }
+    },
+    {
+      "id": "s15",
+      "actor": "anonymous",
+      "says": "A made-up bearer value: 401 with the one fixed text of every bad token (unknown, expired, wrong realm, inactive owner give the same text).",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/onboarding",
+        "headers": {
+          "Authorization": "Bearer uat-not-a-token-${run_id}"
+        }
+      },
+      "expect": {
+        "status": 401,
+        "json": {
+          "$.detail": "invalid or expired bearer token"
+        }
+      }
+    },
+    {
+      "id": "s16",
+      "actor": "anonymous",
+      "says": "A made-up bearer value: 401 with the one fixed text of every bad token (unknown, expired, wrong realm, inactive owner give the same text).",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/platform-status/backup",
+        "headers": {
+          "Authorization": "Bearer uat-not-a-token-${run_id}"
+        }
+      },
+      "expect": {
+        "status": 401,
+        "json": {
+          "$.detail": "invalid or expired bearer token"
+        }
+      }
+    },
+    {
+      "id": "s17",
+      "actor": "anonymous",
+      "says": "A made-up bearer value: 401 with the one fixed text of every bad token (unknown, expired, wrong realm, inactive owner give the same text).",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/platform-module-rollouts",
+        "headers": {
+          "Authorization": "Bearer uat-not-a-token-${run_id}"
+        }
+      },
+      "expect": {
+        "status": 401,
+        "json": {
+          "$.detail": "invalid or expired bearer token"
+        }
+      }
+    },
+    {
+      "id": "s18",
+      "actor": "anonymous",
+      "says": "A malformed header (Basic scheme): the same 401 text as a missing header.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants",
+        "headers": {
+          "Authorization": "Basic dWF0Om5vdA=="
+        }
+      },
+      "expect": {
+        "status": 401,
+        "json": {
+          "$.detail": "missing or malformed Authorization header"
+        }
+      }
+    },
+    {
+      "id": "s19",
+      "actor": "platform-admin",
+      "says": "Control: a valid token is not refused on the same route (200).",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants"
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}
