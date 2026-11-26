@@ -1,0 +1,298 @@
+{
+  "id": "SEC-MAINTENANCE-03",
+  "bp_entry": "BP-MAINTENANCE-15",
+  "title": "Another company's token cannot read or change this company's requests, orders and photos (one uniform 404)",
+  "description": "SECURITY, tenant isolation. Home tenant qoimeks-qa2 and the FOREIGN tenant sss-rehearsal2, both with module maintenance installed (precondition; the foreign tenant also needs the module, otherwise the 404 would only mean 'module absent'). The home administrator makes a request and a direct order; the foreign administrator, with its own valid token, asks the home tenant's real request id and order id: read, reject, assign, photo list: each answer is the 404 of an id that does not exist, the same title and detail as for a made-up id (INV-5, INV-10: no route takes the tenant from the path or the body). The home administrator creates a request for an asset card that does not exist: refused 422 asset_card_not_found (the foreign tenant's cards are unreachable the same way). The home request and order read unchanged at the end. Cleanup rejects the request and cancels the order. Rules: router.ex:84, :90, :152, :158 and access.ex:25; tests R-04, P-04, O-08. SENSITIVE path touched: lib/letflow/plugs/ (tenant resolution from the token's realm).",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper",
+      "sss-rehearsal2-admin": "sss-rehearsal2-admin"
+    },
+    "inputs": {},
+    "blocked_by": "module-not-installed-on-active-tenant: module maintenance is installed on no active roster tenant and the release flag :maintenance_enabled is off on QA, so every route answers 404; infra decides where to install it and switch the flag on (BP-MAINTENANCE-14 precondition)"
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/query",
+        "body": {
+          "entity_type": "assets_card",
+          "limit": 1
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items[0].record_id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "card": "$.items[0].record_id"
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/modules/maintenance/requests/00000000-0000-4000-8000-0000000000d1"
+        }
+      },
+      "expect": {
+        "status": 404
+      },
+      "save": {
+        "nf_detail": "$.detail",
+        "nf_title": "$.title"
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/requests",
+        "body": {
+          "asset_card_id": "${card}",
+          "description": "UAT ${run_id} SEC-03 request",
+          "urgency": "low",
+          "idempotency_key": "uat-${run_id}-r3"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "status": "new"
+        }
+      },
+      "save": {
+        "req_id": "$.id"
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/orders",
+        "body": {
+          "asset_card_id": "${card}",
+          "description": "UAT ${run_id} SEC-03 order",
+          "urgency": "low",
+          "idempotency_key": "uat-${run_id}-o3"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "status": "open"
+        }
+      },
+      "save": {
+        "order_id": "$.id"
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "sss-rehearsal2-admin",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/modules/maintenance/requests/${req_id}"
+        }
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "detail": "${nf_detail}",
+          "title": "${nf_title}"
+        }
+      }
+    },
+    {
+      "id": "s6",
+      "actor": "sss-rehearsal2-admin",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/modules/maintenance/orders/${order_id}"
+        }
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "detail": "${nf_detail}",
+          "title": "${nf_title}"
+        }
+      }
+    },
+    {
+      "id": "s7",
+      "actor": "sss-rehearsal2-admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/requests/${req_id}/reject",
+        "body": {
+          "reason": "UAT ${run_id} foreign"
+        }
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "detail": "${nf_detail}",
+          "title": "${nf_title}"
+        }
+      }
+    },
+    {
+      "id": "s8",
+      "actor": "sss-rehearsal2-admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/orders/${order_id}/assign",
+        "body": {
+          "user_id": "00000000-0000-4000-8000-0000000000d1"
+        }
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "detail": "${nf_detail}",
+          "title": "${nf_title}"
+        }
+      }
+    },
+    {
+      "id": "s9",
+      "actor": "sss-rehearsal2-admin",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/modules/maintenance/requests/${req_id}/photos"
+        }
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "detail": "${nf_detail}",
+          "title": "${nf_title}"
+        }
+      }
+    },
+    {
+      "id": "s10",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/requests",
+        "body": {
+          "asset_card_id": "00000000-0000-4000-8000-0000000000d1",
+          "description": "UAT ${run_id} no card",
+          "urgency": "low",
+          "idempotency_key": "uat-${run_id}-r3x"
+        }
+      },
+      "expect_refused": {
+        "status": 422,
+        "code": "asset_card_not_found"
+      }
+    },
+    {
+      "id": "s11",
+      "actor": "admin",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/modules/maintenance/requests/${req_id}"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "status": "new"
+        }
+      }
+    },
+    {
+      "id": "s12",
+      "actor": "admin",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/modules/maintenance/orders/${order_id}"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "status": "open"
+        }
+      }
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/requests/${req_id}/reject",
+        "body": {
+          "reason": "UAT ${run_id} cleanup SEC-03"
+        }
+      },
+      "requires": [
+        "req_id"
+      ],
+      "expect": {
+        "status": [
+          200,
+          409
+        ]
+      }
+    },
+    {
+      "id": "c2",
+      "actor": "admin",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/tasks?status=PENDING&page_size=1"
+        }
+      },
+      "requires": [
+        "order_id"
+      ],
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "inst_o": {
+          "pick": "$.items[0].instance_id",
+          "optional": true
+        }
+      }
+    },
+    {
+      "id": "c3",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances/${inst_o}/cancel",
+        "body": {}
+      },
+      "requires": [
+        "inst_o"
+      ],
+      "expect": {
+        "status": [
+          200,
+          409
+        ]
+      }
+    }
+  ]
+}

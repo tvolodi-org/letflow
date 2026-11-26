@@ -1,0 +1,271 @@
+{
+  "id": "SEC-MAINTENANCE-07",
+  "bp_entry": "BP-MAINTENANCE-19",
+  "title": "Who may do what is fixed by the process: a colleague cannot complete another person's work task; reassignment and refusals",
+  "description": "SECURITY. The administrator makes a direct order and assigns it to themselves (the active user read from the session): the order is in work, addressed to that user. The storekeeper, a colleague who is not the addressee and holds no task permission, cannot claim or complete the work task: refused (the answer of a task that is not theirs), the order stays in work with no work text. An assign to a user that does not exist is refused 422 assignee_not_found and the order keeps its assignee; an assign with an unknown extra key is refused 422 field_not_allowed. The storekeeper may not assign (403). Cleanup cancels the process (the order becomes cancelled). UAT assumption, to be confirmed by the process owner: no four-eyes rule exists in this module, so the creator may also complete and close their own order (BP-MAINTENANCE-19); this walk therefore does NOT assert a refusal of self-completion. NOT walked: an assign on a closed order (409 order_not_assignable) needs the whole life of an order with a second login for the technician; ExUnit O-06 and D-04 cover it, and the router has no update or delete route for an order (D-04). SENSITIVE paths touched: lib/letflow/routers/tasks.ex (claim and complete), lib/letflow/tasks (reassign).",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {},
+    "blocked_by": "module-not-installed-on-active-tenant: module maintenance is installed on no active roster tenant and the release flag :maintenance_enabled is off on QA, so every route answers 404; infra decides where to install it and switch the flag on (BP-MAINTENANCE-14 precondition)"
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/query",
+        "body": {
+          "entity_type": "assets_card",
+          "limit": 1
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items[0].record_id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "card": "$.items[0].record_id"
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/me"
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "admin_user": "$.user_id"
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/orders",
+        "body": {
+          "asset_card_id": "${card}",
+          "description": "UAT ${run_id} SEC-07 order",
+          "urgency": "low",
+          "idempotency_key": "uat-${run_id}-o7"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "status": "open"
+        }
+      },
+      "save": {
+        "order_id": "$.id"
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/orders/${order_id}/assign",
+        "body": {
+          "user_id": "${admin_user}"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "status": "in_work",
+          "assignee_user_id": "${admin_user}"
+        }
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "admin",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/tasks?status=PENDING&page_size=1"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items[0].node_id": "maintenance_work"
+        }
+      },
+      "save": {
+        "task_o": "$.items[0].id",
+        "inst_o": "$.items[0].instance_id"
+      }
+    },
+    {
+      "id": "s6",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tasks/${task_o}/claim",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": [
+          403,
+          404,
+          409
+        ]
+      }
+    },
+    {
+      "id": "s7",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tasks/${task_o}/complete",
+        "body": {
+          "work_done": "HACK ${run_id}"
+        }
+      },
+      "expect_refused": {
+        "status": [
+          403,
+          404,
+          409
+        ]
+      }
+    },
+    {
+      "id": "s8",
+      "actor": "admin",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/modules/maintenance/orders/${order_id}"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "status": "in_work",
+          "work_done": {
+            "absent": true
+          },
+          "done_by": {
+            "absent": true
+          }
+        }
+      }
+    },
+    {
+      "id": "s9",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/orders/${order_id}/assign",
+        "body": {
+          "user_id": "00000000-0000-4000-8000-0000000000d2"
+        }
+      },
+      "expect_refused": {
+        "status": 422,
+        "code": "assignee_not_found"
+      }
+    },
+    {
+      "id": "s10",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/orders/${order_id}/assign",
+        "body": {
+          "user_id": "${admin_user}",
+          "role": "TENANT_ADMIN"
+        }
+      },
+      "expect_refused": {
+        "status": 422,
+        "code": "field_not_allowed"
+      }
+    },
+    {
+      "id": "s11",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/orders/${order_id}/assign",
+        "body": {
+          "user_id": "${admin_user}"
+        }
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s12",
+      "actor": "admin",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/modules/maintenance/orders/${order_id}"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "status": "in_work",
+          "assignee_user_id": "${admin_user}"
+        }
+      }
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances/${inst_o}/cancel",
+        "body": {}
+      },
+      "requires": [
+        "inst_o"
+      ],
+      "expect": {
+        "status": [
+          200,
+          409
+        ]
+      }
+    },
+    {
+      "id": "c2",
+      "actor": "admin",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/modules/maintenance/orders/${order_id}"
+        }
+      },
+      "requires": [
+        "order_id"
+      ],
+      "expect": {
+        "status": 200,
+        "json": {
+          "status": "cancelled"
+        }
+      }
+    }
+  ]
+}
