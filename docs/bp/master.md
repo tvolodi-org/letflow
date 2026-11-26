@@ -25,8 +25,8 @@ The area `master` has 19 process(es): 16 implemented, 3 partial. Executed by: 19
 | BP-MASTER-12 | Security: another tenant's data is never reachable (uniform 404) | A token of tenant A used on an id that belongs to tenant B, on every master route that takes an id, answers the same 404 as an id that do... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-MASTER-13 | Security: crafted write requests are refused and change nothing | Bodies that no screen sends: an unknown key or a tenant id, no idempotency key, a bad option, an unknown id, the same idempotency key wit... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-MASTER-14 | Security: token, host and old-address lookups | A call with no credential, a wrong or expired token, a token of another tenant never reaches a master route's handler. | TENANT_ADMIN | partial | direct | yes | yes | see report |
-| BP-MASTER-15 | Security: import types, size and format limits | The generic import loads master data from files. | STOREKEEPER, TENANT_ADMIN | partial | direct | no | yes | see report |
-| BP-MASTER-16 | Security: the scan lookup fails closed | A scan of an unknown code, or of a code assigned to a record type whose scope is not tenant-wide or not declared, is the same 404 for the... | STOREKEEPER | partial | direct | no | yes | see report |
+| BP-MASTER-15 | Security: import types, size and format limits | The generic import loads master data from files. | STOREKEEPER, TENANT_ADMIN | partial | direct | yes | yes | see report |
+| BP-MASTER-16 | Security: the scan lookup fails closed | A scan of an unknown code, or of a code assigned to a record type whose scope is not tenant-wide or not declared, is the same 404 for the... | STOREKEEPER | partial | direct | yes | yes | see report |
 | BP-MASTER-17 | Security: the master data modules have no process to start or complete | The four master data modules own no process definition, no task node and no write handler (inventory of the area: no pack node, no handler). | TENANT_ADMIN, STOREKEEPER | implemented | direct | yes | yes | see report |
 | BP-MASTER-18 | Security: a repeated write with the same key gives the same record | Every master data write carries an idempotency key. | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-MASTER-19 | Security: master data business rules hold (tree, codes) | Rules of the area, each refused with a fixed reason and nothing written: a location cannot be moved under its own descendant (cycle); a l... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
@@ -418,7 +418,7 @@ A token of tenant A used on an id that belongs to tenant B, on every master rout
 **Steps.**
 
 1. **TENANT_ADMIN**: screen `admin/org`, `admin/locations`, `admin/codes`, call `PATCH /api/v1/modules/locations/nodes/:id`, `POST /api/v1/modules/codes/:id/assign`, `POST /api/v1/modules/org/units/:id/retire`, function `Letflow.Modules.RouterKit.render`
-   Result: 404 with the body of an unknown path, the record of tenant B unchanged
+   Result: 404 with the plain not-found body (the same as an unknown id) on change, move and retire of a place and on release, value change, retire and assign of a code; the records still work for this tenant's administrator
 
 **Refusals.**
 
@@ -427,6 +427,7 @@ A token of tenant A used on an id that belongs to tenant B, on every master rout
 
 **Runner scenario.**
 
+- `test/uat/processes/BP-MASTER-12-other-tenant-uniform-404.json` (runner id `BP-MASTER-12`)
 - `test/uat/processes/SEC-MASTER-02-cross-tenant-refused.json` (runner id `SEC-MASTER-02`)
 
 **Status.**
@@ -493,6 +494,10 @@ A call with no credential, a wrong or expired token, a token of another tenant n
 - UAT: scripted -- the runner scenario above runs this process.
 - security: yes
 
+**Gaps.**
+
+- WHY PARTIAL: the runner always sends the actor's own valid token; it has no step kind for a call with no credential, a malformed header or an expired token (only http_as: shared_access and per-actor tokens exist). Needs a runner task: a step with `auth: none | bad`. The other-company token is walked in BP-MASTER-12 and SEC-ID-02. Covered meanwhile by the Elixir tests of the auth pipeline.
+
 ## BP-MASTER-15 -- Security: import types, size and format limits
 
 The generic import loads master data from files. Only a holder of EntitiesRecordsImportAnyType loads module-managed types; the STOREKEEPER only opening lines. A request over 200 records, with a wrong schema version, an unreadable or oversized xlsx, a header that is not a field, or a malformed CSV is refused before any row is written.
@@ -515,13 +520,17 @@ The generic import loads master data from files. Only a holder of EntitiesRecord
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-MASTER-15-import-limits.json` (runner id `BP-MASTER-15`)
 
 **Status.**
 
 - implementation: `partial`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: yes
+
+**Gaps.**
+
+- WHY PARTIAL: the JSON part is walked (storekeeper 403 on catalog_item, location_node, org_unit and code_tag; admin 413 over 200 records; 422 unknown schema version; 422 records not a list). The xlsx and CSV limits (xlsx_unreadable, xlsx_too_large, csv_malformed, csv_unknown_header) need a request body that is a file; the runner has no file-upload step kind. Needs a runner task. Elixir tests: import_test.exs of each module.
 
 ## BP-MASTER-16 -- Security: the scan lookup fails closed
 
@@ -543,13 +552,17 @@ A scan of an unknown code, or of a code assigned to a record type whose scope is
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-MASTER-16-scan-lookup-fails-closed.json` (runner id `BP-MASTER-16`)
 
 **Status.**
 
 - implementation: `partial`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: yes
+
+**Gaps.**
+
+- WHY PARTIAL: unknown code (404) and a retired code (200, value only) are walked. The 404 for a code assigned to a scoped or undeclared target type needs a tenant with a record type whose scope is not tenant-wide; the QA tenants have none and a walkthrough must not declare one. Covered by the Elixir resolve_router_test.
 
 ## BP-MASTER-17 -- Security: the master data modules have no process to start or complete
 
@@ -648,5 +661,5 @@ The orphan file of the area lists no orphan row (the file itself explains why: `
 
 ## Gaps of the area
 
-- 10 process(es) have no runner scenario: BP-MASTER-01, BP-MASTER-02, BP-MASTER-03, BP-MASTER-05, BP-MASTER-06, BP-MASTER-07, BP-MASTER-08, BP-MASTER-10, BP-MASTER-15, BP-MASTER-16
+- 8 process(es) have no runner scenario: BP-MASTER-01, BP-MASTER-02, BP-MASTER-03, BP-MASTER-05, BP-MASTER-06, BP-MASTER-07, BP-MASTER-08, BP-MASTER-10
 - 3 process(es) are not implemented: BP-MASTER-14, BP-MASTER-15, BP-MASTER-16
