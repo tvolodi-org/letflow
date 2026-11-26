@@ -1,0 +1,207 @@
+{
+  "id": "SEC-DESIGNER-02",
+  "bp_entry": "BP-DESIGNER-27",
+  "title": "A crafted task completion that names an engine-owned variable is refused and the task stays open",
+  "description": "SECURITY. The administrator drafts, activates and starts a one-task process of the tenant (named from the run id), finds its open task by instance, and completes it with a body that carries the engine-owned variable _sys: the completion is refused and the task is still readable afterwards. A storekeeper, who is not the task's role, is refused when completing it. The module write targets of the shipped posting processes are walked by BP-09-crafted-completion-start-refused. Cleanup: the instance is cancelled and the definition removed (an active definition is deprecated and archived by the delete route, as BP-DESIGNER-01 does). Residue: one archived definition named uat-sec-designer-<run id>. Sensitive-list files: lib/letflow/engine (variable merge, reserved keys), lib/letflow/routers/tasks.ex (complete route), lib/letflow/tasks.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/definitions",
+        "body": {
+          "name": "uat-sec-designer-${run_id}",
+          "version": "1.0.0",
+          "description": "UAT ${run_id} SEC-DESIGNER-02",
+          "graph": {
+            "nodes": [
+              {
+                "id": "start",
+                "node_type": "START"
+              },
+              {
+                "id": "task",
+                "node_type": "HUMAN_TASK",
+                "attributes": {
+                  "role": "TENANT_ADMIN"
+                }
+              },
+              {
+                "id": "end",
+                "node_type": "END"
+              }
+            ],
+            "edges": [
+              {
+                "id": "e1",
+                "source": "start",
+                "target": "task"
+              },
+              {
+                "id": "e2",
+                "source": "task",
+                "target": "end"
+              }
+            ]
+          }
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "status": "DRAFT"
+        }
+      },
+      "save": {
+        "def_id": "$.id"
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/definitions/${def_id}/activate"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "status": "ACTIVE"
+        }
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances",
+        "body": {
+          "definition_id": "${def_id}",
+          "initial_variables": {
+            "note": "UAT ${run_id}"
+          }
+        }
+      },
+      "expect": {
+        "status": [
+          200,
+          201
+        ]
+      },
+      "save": {
+        "inst_id": "$.instance_id"
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tasks?instance_id=${inst_id}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items[0].id": {
+            "exists": true
+          }
+        }
+      },
+      "poll": {
+        "within_s": 30,
+        "interval_s": 2
+      },
+      "save": {
+        "task_id": "$.items[0].id"
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tasks/${task_id}/complete",
+        "body": {
+          "_sys": {
+            "forged": true
+          }
+        }
+      },
+      "expect_refused": {}
+    },
+    {
+      "id": "s6",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tasks/${task_id}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "id": "${task_id}"
+        }
+      }
+    },
+    {
+      "id": "s7",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tasks/${task_id}/complete",
+        "body": {}
+      },
+      "expect_refused": {}
+    }
+  ],
+  "outputs": {},
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "requires": [
+        "inst_id"
+      ],
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances/${inst_id}/cancel",
+        "body": {}
+      },
+      "expect": {
+        "status": [
+          200,
+          204
+        ]
+      }
+    },
+    {
+      "id": "c2",
+      "actor": "admin",
+      "requires": [
+        "def_id"
+      ],
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/definitions/${def_id}"
+      },
+      "expect": {
+        "status": [
+          200,
+          204
+        ]
+      }
+    }
+  ]
+}
