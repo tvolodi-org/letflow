@@ -33,6 +33,8 @@ CALLS = [
     ("install_default_modules", "tenant.install_default_modules"),
 ]
 FUNCTIONS = [
+    "definition.promote",
+    "definition.promote_check",
     "platform.validate_registration",
     "tenant.bind_realm",
     "tenant.create",
@@ -44,6 +46,7 @@ FUNCTIONS = [
     "tenant.reactivate",
     "tenant.record_lifecycle",
     "tenant.record_onboarding",
+    "tenant.set_script_policy",
     "tenant.suspend",
     "tenant.validate",
 ]
