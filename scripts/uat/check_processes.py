@@ -48,10 +48,26 @@ ACTOR_RE = re.compile(r"^\s*(actor-[A-Za-z0-9_.-]+):", re.M)
 SHARED_ROUTER = "lib/letflow/routers/shared_stock_access.ex"
 STOCK_ROUTER = "lib/letflow/modules/stock/router.ex"
 STOCK_MOUNT = ["modules", "stock"]
+API_PIPELINE = "lib/letflow/plugs/api_pipeline.ex"
+FORWARD_RE = re.compile(r"^\s*forward\(\s*\"([^\"]*)\"\s*,\s*to:\s*Letflow\.Routers\.([A-Za-z0-9_.]+)", re.M)
 
 
 UNDO_TAILS = ("reverse", "cancel")
 COLLECTION_ALIASES = {"quick-counts": "documents"}  # creates a stock document, undone through /documents/:id/...
+
+
+def snake(name: str) -> str:
+    return re.sub(r"(?<!^)(?=[A-Z])", "_", name.rsplit(".", 1)[-1]).lower()
+
+
+def forwarded_mounts(root: Path) -> dict:
+    """router file stem -> mounts (segment lists) that api_pipeline.ex forwards to it, e.g. tenant_modules -> [[tenant, modules]]."""
+    f = root / API_PIPELINE
+    found = {}
+    if f.is_file():
+        for mount, module in FORWARD_RE.findall(f.read_text(encoding="utf-8", errors="replace")):
+            found.setdefault(snake(module), []).append(segments(mount))
+    return found
 
 
 def default_root() -> Path:
@@ -77,6 +93,7 @@ class Routes:
         # the other modules' routers (exam, assets, ...) are mounted at /api/v1/modules/<module>
         other = [f for f in sorted((root / "lib/letflow/modules").glob("*/router.ex")) if f != root / STOCK_ROUTER]
         files += other
+        forwarded = forwarded_mounts(root)
         for f in files:
             if not f.is_file():
                 continue
@@ -86,6 +103,8 @@ class Routes:
                 mounts = [["modules", f.parent.name]]
             else:
                 mounts = [[stem], STOCK_MOUNT + [stem]] if rel != STOCK_ROUTER else [STOCK_MOUNT]
+            if f.parent.name == "routers":  # a router forwarded at another mount, e.g. /tenant/modules
+                mounts = [m for m in forwarded.get(f.stem, []) if m not in mounts] + mounts
             for method, route in ROUTE_RE.findall(f.read_text(encoding="utf-8", errors="replace")):
                 target = self.shared if rel == SHARED_ROUTER else self.api
                 target.append((method.upper(), segments(route), mounts))
@@ -294,6 +313,40 @@ def check_platform_residue(doc, name, problems, defined):
                 problems.append(f"{name}: platform_residue.{key}: ${{{ref}}} is not an input and no step saves it")
 
 
+POSITIONAL = re.compile(r"\$\.items\[\d+\]")
+
+
+def positional_reads(value) -> list:
+    """Every JSON path in a step that indexes an API list answer by position (`$.items[3].name`).
+    `$[0]` and `$.rows[0]` read a database answer, not an API list, and are not this rule."""
+    found = []
+    if isinstance(value, str):
+        found.extend(POSITIONAL.findall(value))
+    elif isinstance(value, dict):
+        for key, sub in value.items():
+            found.extend(positional_reads(key))
+            found.extend(positional_reads(sub))
+    elif isinstance(value, list):
+        for sub in value:
+            found.extend(positional_reads(sub))
+    return found
+
+
+def check_positional(step, where, problems):
+    """No positional index into a list that can grow: assert by name/key (`$.items[?name=x].field`).
+
+    A list that is sorted by contract, or holds exactly one row by its own filter, is exempted by the step key
+    `positional_ok` with the reason as text (T-3105: a catalogue grew and moved `$.items[12]`)."""
+    reads = positional_reads({k: v for k, v in step.items() if k != "positional_ok"})
+    if not reads:
+        return
+    reason = step.get("positional_ok")
+    if isinstance(reason, str) and reason.strip():
+        return
+    problems.append(f"{where}positional index {reads[0]!r}: assert by name/key ($.items[?name=x].field), "
+                    "or give the step a positional_ok reason (a list sorted by contract or filtered to one row)")
+
+
 def check_wait_mail(step, where, problems):
     """The wait_mail step (G18): a recipient, a subject and a time the runner can read.
 
@@ -353,9 +406,11 @@ def check_process(doc, name, roles, routes, available, strict, problems, in_chai
             for name_ in sorted(step_refs(step) - defined):
                 problems.append(f"{where(sid)}${{{name_}}} is not an input and no earlier step or process saves it")
             for method, path in calls_of(step):
-                check_path(problems, where(sid), routes, method, path, shared=step.get("http_as") == "shared_access")
+                check_path(problems, where(sid), routes, method, path, shared=step.get("http_as") == "shared_access",
+                           platform_route=step.get("platform_route") is True)
             if "wait_mail" in (step.get("do") or {}):
                 check_wait_mail(step, where(sid), problems)
+            check_positional(step, where(sid), problems)
             defined |= saves(step)
     outputs = doc.get("outputs") or {}
     for out_name, expr in outputs.items():
@@ -367,10 +422,14 @@ def check_process(doc, name, roles, routes, available, strict, problems, in_chai
     return set(outputs)
 
 
-def check_path(problems, where, routes, method, path, shared=False):
+def check_path(problems, where, routes, method, path, shared=False, platform_route=False):
     if not method or not path:
         problems.append(f"{where}a call needs a method and a path")
         return
+    if platform_route:  # T-3108: only a step flagged `platform_route: true`, only the provisioner mount
+        if not path.startswith("/admin/v1/") or ".." in path:
+            problems.append(f"{where}path {path!r} of a platform_route step must start with /admin/v1/")
+        return  # the provisioner router is not in the router files compared below
     if not shared and not path.startswith("/api/"):
         problems.append(f"{where}path {path!r} must start with /api/")
         return
