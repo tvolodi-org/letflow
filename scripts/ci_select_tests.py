@@ -149,6 +149,7 @@ STANDARD_SECURITY_PROBE_TESTS = [
     "test/letflow/security_probe/g07_cursor_traversal_probe_test.exs",
     "test/letflow/security_probe/g08_uat_safety_equivalence_test.exs",
     "test/letflow/security_probe/g09_migration_impact_test.exs",
+    "test/letflow/security_probe/g12_advisory_gate_test.exs",
     "test/letflow/security_probe/g10_config_registry_test.exs",
     "test/letflow/security_probe/g13_malformed_input_matrix_test.exs",
     "test/letflow/security_probe/g13_route_no_5xx_test.exs",
@@ -258,6 +259,13 @@ ROUTE_INVENTORY_TESTS = [
     "test/letflow/api/route_scope_resolver_test.exs",
     "test/letflow/api/route_scope_on_flip_blocker_test.exs",
     "test/letflow/api/route_scope_exam_guard_test.exs",
+    # T-3034: the admission counters of the node. One file reads the public
+    # liveness route (the aggregate figures), the other the platform-scope
+    # route (the per-tenant rows): a route change can break either, and the
+    # I4 sibling rule of ci_select_tests_test.exs reads the health one as a
+    # platform-scope sibling by its own text.
+    "test/letflow/admission_health_route_test.exs",
+    "test/letflow/routers/platform_status_admission_test.exs",
 ] + ["test/letflow/api/%s_route_classes_test.exs" % name for name in (
     "tasks", "number_sequences", "notification_templates", "notification_deliveries",
     "labels", "entity_views", "entity_type_extensions", "documents", "currencies",

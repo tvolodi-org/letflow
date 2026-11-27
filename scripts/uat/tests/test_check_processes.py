@@ -122,6 +122,42 @@ class Process(CheckCase):
             problems = self.check(self.mutated(change))
             self.assertTrue(any("${nope}" in p and "step s3" in p for p in problems), (where, problems))
 
+    def test_a_positional_index_into_an_api_list_is_caught_in_expect_and_save(self):
+        for where in ("expect", "save"):
+            def change(doc):
+                if where == "expect":
+                    doc["steps"][2]["expect"] = {"status": 200, "json": {"$.items[12].name": "tenant.validate"}}
+                else:
+                    doc["steps"][2]["save"] = {"first": "$.items[0].id"}
+
+            problems = self.check(self.mutated(change))
+            self.assertTrue(any("positional index" in p and "step s3" in p for p in problems), (where, problems))
+
+    def test_a_name_selector_passes_the_positional_rule(self):
+        def change(doc):
+            doc["steps"][2]["expect"] = {"status": 200, "json": {"$.items[?name=tenant.validate].name": "tenant.validate"}}
+
+        self.assertEqual(self.check(self.mutated(change)), [])
+
+    def test_a_positional_index_with_a_reason_is_exempt_and_an_empty_reason_is_not(self):
+        def exempt(doc):
+            doc["steps"][2]["expect"] = {"status": 200, "json": {"$.items[0].id": {"exists": True}}}
+            doc["steps"][2]["positional_ok"] = "sorted by contract: newest first"
+
+        self.assertEqual(self.check(self.mutated(exempt)), [])
+
+        def empty(doc):
+            exempt(doc)
+            doc["steps"][2]["positional_ok"] = " "
+
+        self.assertTrue(any("positional index" in p for p in self.check(self.mutated(empty))))
+
+    def test_a_database_row_path_is_not_an_api_list(self):
+        def change(doc):
+            doc["steps"][2]["expect"] = {"status": 200, "json": {"$.rows[0].n": 1, "$[0]": 1}}
+
+        self.assertEqual(self.check(self.mutated(change)), [])
+
     def test_a_variable_saved_by_a_later_step_is_undefined_in_an_earlier_one(self):
         doc = self.mutated(lambda d: d["steps"].insert(0, step("s0", "GET", "/api/v1/modules/stock/documents/${doc_id}")))
         problems = self.check(doc)
@@ -217,6 +253,40 @@ class Process(CheckCase):
         self.assertEqual(self.check(doc), [])
         doc = self.mutated(lambda d: d["steps"].append(step("s6", "GET", "/api/v1/modules/exam/nothing/${doc_id}")))
         self.assertTrue(any("matches no route" in p for p in self.check(doc)))
+
+    def _forwarded(self):
+        pipeline = self.root / "lib/letflow/plugs/api_pipeline.ex"
+        pipeline.parent.mkdir(parents=True, exist_ok=True)
+        pipeline.write_text(
+            '  forward("/tenant/settings", to: Letflow.Routers.TenantSettings)\n'
+            '  forward("/tenant/modules", to: Letflow.Routers.TenantModules)\n'
+            '  forward("/tenant/solutions", to: Letflow.Routers.TenantSolutions)\n')
+        for name, text in (("tenant_settings", 'authz_get "/", :SettingsRead do\n'),
+                           ("tenant_modules", 'authz_post "/", :ModulesManage do\n authz_post "/:module_id/upgrade", :ModulesManage do\n'),
+                           ("tenant_solutions", 'authz_post "/", :SolutionsManage do\n')):
+            (self.root / f"lib/letflow/routers/{name}.ex").write_text(text)
+
+    def test_routers_forwarded_at_tenant_name_match_their_mount(self):
+        self._forwarded()
+        for method, path in (("GET", "/api/v1/tenant/settings"), ("POST", "/api/v1/tenant/modules"),
+                             ("POST", "/api/v1/tenant/modules/${doc_id}/upgrade"), ("POST", "/api/v1/tenant/solutions")):
+            problems = self.check(self.mutated(lambda d, m=method, p=path: d["steps"].append(step("s6", m, p))))
+            self.assertEqual(problems, [], (path, problems))
+
+    def test_a_tenant_route_that_does_not_exist_still_fails(self):
+        self._forwarded()
+        for method, path in (("POST", "/api/v1/tenant/modules/${doc_id}/explode"), ("DELETE", "/api/v1/tenant/modules"),
+                             ("POST", "/api/v1/tenant/nothing")):
+            problems = self.check(self.mutated(lambda d, m=method, p=path: d["steps"].append(step("s6", m, p))))
+            self.assertTrue(any("matches no route" in p for p in problems), (path, problems))
+
+    def test_the_real_forwards_of_api_pipeline_are_all_read(self):
+        text = (REPO / "lib/letflow/plugs/api_pipeline.ex").read_text()
+        mounts = check_processes.forwarded_mounts(REPO)
+        self.assertEqual(sum(len(v) for v in mounts.values()), text.count("\n  forward(\""))
+        self.assertIn(["tenant", "modules"], mounts["tenant_modules"])
+        self.assertIn(["tenant", "solutions"], mounts["tenant_solutions"])
+        self.assertIn(["tenant", "settings"], mounts["tenant_settings"])
 
     def test_a_read_in_save_is_checked_like_a_step(self):
         doc = self.mutated(lambda d: d["steps"][0]["save"].update(extra={"api": "GET", "path": "/api/v1/modules/stock/nope"}))

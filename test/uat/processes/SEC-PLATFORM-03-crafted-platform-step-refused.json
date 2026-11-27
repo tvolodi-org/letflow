@@ -1,6 +1,6 @@
 {
   "id": "SEC-PLATFORM-03-crafted-platform-step-refused",
-  "bp_entry": "BP-PLATFORM-27",
+  "bp_entry": "BP-PLATFORM-28",
   "title": "Crafted write refused: a company cannot save a process with a platform step (tenant create, validate, an unknown function): 422 platform_calls_invalid, nothing stored",
   "description": "SECURITY (D-170 item 2), refuse only. The platform processes write engine-owned data through platform steps (a SERVICE_TASK with a platform_call, run by the engine's dispatcher), and they have no human completion to craft: the nearest crafted write is a company designer putting such a step into a process of their own. The tenant administrator of qoimeks-qa2 saves a draft with a platform_call of tenant.create (a write), of tenant.validate (a read) and of an unknown function: each is refused with 422 and the one fixed code platform_calls_invalid, violation platform_call_not_allowed (lib/letflow/definitions/platform_calls.ex tenant_violations: only the platform tenant's definitions may carry a platform step; lib/letflow/routers/definitions.ex render_write; lib/letflow/api/response.ex platform_calls_invalid). The function catalogue is a platform read route (403 for the company), the storekeeper cannot save definitions, and the list of definitions shows nothing stored. SENSITIVE PATHS touched: lib/letflow/definitions/platform_calls.ex, lib/letflow/platform_functions (catalogue), lib/letflow/routers/platform_functions.ex. Nothing is stored, so there is no cleanup and no residue.",
   "tenant": "${tenant}",

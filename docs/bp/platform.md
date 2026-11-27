@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `platform` has 28 process(es): 21 implemented, 7 partial. Executed by: 26 direct, 0 definition, 2 n/a.
+The area `platform` has 29 process(es): 21 implemented, 8 partial. Executed by: 26 direct, 0 definition, 3 n/a.
 
 ## The processes of the area
 
@@ -36,9 +36,10 @@ The area `platform` has 28 process(es): 21 implemented, 7 partial. Executed by: 
 | BP-PLATFORM-23 | Check a certificate by its public handle (no login) | Anyone holding the one-time public handle of an issued certificate (printed or sent by the exam application, BP-EXAM) opens the public pa... | anyone (no login) | partial | direct | no | no | see report |
 | BP-PLATFORM-24 | Prove that the process definition drives execution (reordered, removed, added and re-addressed steps) | A platform administrator can trust that a platform process is executed by its stored definition and not by a fixed chain of functions in... | platform administrator | partial | n/a | yes | no | see report |
 | BP-PLATFORM-25 | The process designer without a browser: export/import round trip, instances, step log and dead-letter retry | The platform administrator's designer work that the runner can do through the API: export a definition, import the document and compare t... | platform administrator | partial | n/a | yes | no | see report |
-| BP-PLATFORM-26 | SECURITY: the platform registration process cannot be started from a company (start routes refused) | The tenant registration (platform.register_tenant, platform.validate_registration) is started by the platform route POST /api/v1/tenants... | TENANT_ADMIN, STOREKEEPER | implemented | direct | yes | yes | see report |
-| BP-PLATFORM-27 | SECURITY: a company cannot save a process with a platform step (crafted write refused) | The platform processes write engine-owned data through platform steps (a SERVICE_TASK with a platform_call, run by the engine's dispatche... | TENANT_ADMIN, STOREKEEPER | implemented | direct | yes | yes | see report |
-| BP-PLATFORM-28 | SECURITY: idempotency and replay of the tenant registration (the same slug never creates a second tenant) | POST /api/v1/tenants starts the registration process with the slug as the start key: the same registration twice is a replay of the first... | PLATFORM_ADMIN (platform tenant only) | implemented | direct | yes | yes | see report |
+| BP-PLATFORM-26 | No bypass: every tenant-creating route starts an instance of platform.register_tenant | The platform administrator (and the provisioner and a sign-up visitor) can ask for a tenant through four routes. | platform administrator | partial | n/a | yes | no | see report |
+| BP-PLATFORM-27 | SECURITY: the platform registration process cannot be started from a company (start routes refused) | The tenant registration (platform.register_tenant, platform.validate_registration) is started by the platform route POST /api/v1/tenants... | TENANT_ADMIN, STOREKEEPER | implemented | direct | yes | yes | see report |
+| BP-PLATFORM-28 | SECURITY: a company cannot save a process with a platform step (crafted write refused) | The platform processes write engine-owned data through platform steps (a SERVICE_TASK with a platform_call, run by the engine's dispatche... | TENANT_ADMIN, STOREKEEPER | implemented | direct | yes | yes | see report |
+| BP-PLATFORM-29 | SECURITY: idempotency and replay of the tenant registration (the same slug never creates a second tenant) | POST /api/v1/tenants starts the registration process with the slug as the start key: the same registration twice is a replay of the first... | PLATFORM_ADMIN (platform tenant only) | implemented | direct | yes | yes | see report |
 
 ## BP-PLATFORM-01 -- Register a tenant (company) directly and look it up
 
@@ -112,12 +113,13 @@ The operator deactivates a tenant (its users get 403 tenant_inactive, its runtim
 **Runner scenario.**
 
 - `test/uat/processes/BP-PLATFORM-02-self-service-signup.json` (runner id `BP-PLATFORM-02-self-service-signup`)
+- `test/uat/processes/BP-PLATFORM-02-tenant-lifecycle-process.json` (runner id `BP-PLATFORM-02-tenant-lifecycle-process`)
 - `test/uat/processes/BP-PLATFORM-02-tenant-lifecycle.json` (runner id `BP-PLATFORM-02-tenant-lifecycle`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: automated by the runner on the fixed throwaway tenant uat-tmp-fixture (create-or-reuse, never purged, never residue, left active): deactivate, no-op repeat, reactivate, unknown slug 404, company-administrator refusals; the cleanup reactivates it. The fixture does not exist on QA yet (404 on 2026-11-25): until a run with --allow-create creates it the fixture steps are skipped with 'requires fixture_id' and say nothing. NOT automated, with reasons: the deactivate of the platform tenant (a failing guard would take the platform down; covered by test/letflow/routers/tenants_test.exs), the tenant_inactive refusal of the deactivated tenant's users (the fixture has no user), and the purge steps (not runnable on QA: no lifecycle row for uat-tmp tenants, infra 2026-11-21; the step is written blocked_by qa-provisioner-config until the provisioner window)
+- UAT: ALSO as a definition-driven process (T-2972): the seeded definition platform.tenant_lifecycle (action suspend, reactivate, purge; catalogue entries tenant.suspend, tenant.reactivate, tenant.purge; the purge is guarded: a confirmation equal to the slug, a suspended tenant, never a production tenant, then the retention rule of TenantPurge) is run by test/uat/processes/BP-PLATFORM-02-tenant-lifecycle-process.json on a throwaway tenant the registration process creates; its G5 step (409 after a real purge) is blocked_by qa-retention-days-zero. Route-level, automated by the runner on the fixed throwaway tenant uat-tmp-fixture (create-or-reuse, never purged, never residue, left active): deactivate, no-op repeat, reactivate, unknown slug 404, company-administrator refusals; the cleanup reactivates it. The fixture does not exist on QA yet (404 on 2026-11-25): until a run with --allow-create creates it the fixture steps are skipped with 'requires fixture_id' and say nothing. NOT automated, with reasons: the deactivate of the platform tenant (a failing guard would take the platform down; covered by test/letflow/routers/tenants_test.exs), the tenant_inactive refusal of the deactivated tenant's users (the fixture has no user), and the purge steps (not runnable on QA: no lifecycle row for uat-tmp tenants, infra 2026-11-21; the step is written blocked_by qa-provisioner-config until the provisioner window)
 - security: no
 
 ## BP-PLATFORM-03 -- Give a company its own host name (set and remove)
@@ -406,13 +408,13 @@ Anyone (no login) can ask whether the build is up and which commit runs, and whe
 **Steps.**
 
 1. **anyone**: call `GET /health`, function `Letflow.BuildInfo.sha`
-   Result: 200 {status: ok, sha}
+   Result: 200 {status: ok, sha, admission: the global admission counters of the node -- the budget that is applied, the units in use, the fair-share divisor and the refusals since the node started; an aggregate figure, no tenant identifier}
 2. **anyone**: call `GET /ready`, function `Letflow.Readiness.run`
    Result: 200 {status: ready, checks} when every part is ok, 503 with the failing part names otherwise
 3. **scraper**: screen `admin/metrics`, call `GET /metrics`, function `Letflow.Metrics.Registry`
    Result: 200 Prometheus text; no tenant_id or other per-tenant label
-4. **PLATFORM_ADMIN**: screen `admin/health`, call `GET /api/v1/platform-status/backup`, function `Letflow.BackupStatus.read`
-   Result: 200 {configured, jobs:[{job,state,ts,age_seconds}]}
+4. **PLATFORM_ADMIN**: screen `admin/health`, call `GET /api/v1/platform-status/backup`, `GET /api/v1/platform-status/admission`, function `Letflow.BackupStatus.read`, `Letflow.Admission.Observability.counters_with_tenants`
+   Result: 200 {configured, jobs:[{job,state,ts,age_seconds}]}; the admission counters answer the budget, the refusals and the per-tenant in-flight rows with hashed tenant names
 5. **PLATFORM_ADMIN**: screen `platform-dashboard`
    Result: the tenants overview (reads GET /api/v1/tenants)
 
@@ -1014,7 +1016,42 @@ The platform administrator's designer work that the runner can do through the AP
 
 - D1..D4 are not run by the runner (owners: infra, the Playwright designer specs, the editor guide vitest); the failing run uses an invalid start slug, not a provisioner failure
 
-## BP-PLATFORM-26 -- SECURITY: the platform registration process cannot be started from a company (start routes refused)
+## BP-PLATFORM-26 -- No bypass: every tenant-creating route starts an instance of platform.register_tenant
+
+The platform administrator (and the provisioner and a sign-up visitor) can ask for a tenant through four routes. None of them creates the tenant itself: each starts an instance of the platform.register_tenant process and answers 202 with the instance id. The runner scenario plays routes 1 and 2 on throwaway tenants (uat-tmp-*) and marks routes 3 and 4 as blocked with an owner.
+
+**Actors and their permissions.**
+
+- `platform administrator` -- TenantsManage, InstancesStart, InstancesRead (platform tenant)
+
+**Steps.**
+
+1. **platform administrator**: call `POST /api/v1/onboarding`, `POST /api/v1/tenants`, `POST /admin/v1/tenants`, `POST /api/signup`, `GET /api/v1/instances/:id`, `GET /api/v1/instances/:id/history`, `GET /api/v1/instances/:id/timeline`, function `Letflow.PlatformProcesses.start_register_tenant`
+   Result: 202 with an instance id; the instance is of platform.register_tenant; its history opens with INSTANCE_STARTED
+
+**Refusals.**
+
+- a 201 or a tenant answered at once from any of the four routes is the direct path: a defect
+
+**Tests.**
+
+- `scripts/uat/tests/test_bp_platform_26.py`
+
+**Runner scenario.**
+
+- `test/uat/processes/BP-PLATFORM-26-no-bypass.json` (runner id `BP-PLATFORM-26-no-bypass`)
+
+**Status.**
+
+- implementation: `partial`
+- UAT: runner scenario BP-PLATFORM-26 (routes 1 and 2 run; 3 and 4 blocked_by with an owner); a proof experiment, not a business process of a tenant
+- security: no
+
+**Gaps.**
+
+- route 3 needs a provisioner credential the runner does not hold; route 4 needs the mailed verify link; 'no tenant row before the first step is armed' is proved in code only
+
+## BP-PLATFORM-27 -- SECURITY: the platform registration process cannot be started from a company (start routes refused)
 
 The tenant registration (platform.register_tenant, platform.validate_registration) is started by the platform route POST /api/v1/tenants of the platform administrator. A company administrator who starts it through the generic start route, by name or by definition id, with crafted start values, gets the 404 of an unknown process (same title and detail), the storekeeper is refused too, and nothing is created. The system start is allowed only for the platform tenant's own definition with the closed contract.
 
@@ -1050,7 +1087,7 @@ The tenant registration (platform.register_tenant, platform.validate_registratio
 - UAT: automated (SEC-PLATFORM-02); NOT automated: the sub-process start of a platform process from a company process (a company has no such definition to name as a child; the guard is sub_process_node? in start_permission.ex, covered by the definitions tests)
 - security: yes
 
-## BP-PLATFORM-27 -- SECURITY: a company cannot save a process with a platform step (crafted write refused)
+## BP-PLATFORM-28 -- SECURITY: a company cannot save a process with a platform step (crafted write refused)
 
 The platform processes write engine-owned data through platform steps (a SERVICE_TASK with a platform_call, run by the engine's dispatcher) and have no human completion to craft. A company designer who puts such a step into a process of their own (a write such as tenant.create, a read such as tenant.validate, or an unknown function) is refused at save with 422 platform_calls_invalid, violation platform_call_not_allowed; nothing is stored; the function catalogue is a platform read (403 for a company).
 
@@ -1082,7 +1119,7 @@ The platform processes write engine-owned data through platform steps (a SERVICE
 - UAT: automated (SEC-PLATFORM-03) on create; PUT, PATCH, import, activation and promotion are covered by the Elixir test
 - security: yes
 
-## BP-PLATFORM-28 -- SECURITY: idempotency and replay of the tenant registration (the same slug never creates a second tenant)
+## BP-PLATFORM-29 -- SECURITY: idempotency and replay of the tenant registration (the same slug never creates a second tenant)
 
 POST /api/v1/tenants starts the registration process with the slug as the start key: the same registration twice is a replay of the first start (202 replayed true) or, when the slug exists without a start of that form, 409 slug already exists; the same slug with other values is 409; no second tenant or instance appears. Fixture: the fixed throwaway tenant uat-tmp-fixture, never purged.
 
@@ -1124,4 +1161,4 @@ POST /api/v1/tenants starts the registration process with the slug as the start 
 ## Gaps of the area
 
 - 1 process(es) have no runner scenario: BP-PLATFORM-23
-- 7 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25
+- 8 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26

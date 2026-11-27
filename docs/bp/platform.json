@@ -320,7 +320,7 @@
       "test/letflow/tenant_purge_test.exs"
     ],
     "scenario": "test/uat/processes/BP-PLATFORM-02-tenant-lifecycle.json",
-    "uat": "automated by the runner on the fixed throwaway tenant uat-tmp-fixture (create-or-reuse, never purged, never residue, left active): deactivate, no-op repeat, reactivate, unknown slug 404, company-administrator refusals; the cleanup reactivates it. The fixture does not exist on QA yet (404 on 2026-11-25): until a run with --allow-create creates it the fixture steps are skipped with 'requires fixture_id' and say nothing. NOT automated, with reasons: the deactivate of the platform tenant (a failing guard would take the platform down; covered by test/letflow/routers/tenants_test.exs), the tenant_inactive refusal of the deactivated tenant's users (the fixture has no user), and the purge steps (not runnable on QA: no lifecycle row for uat-tmp tenants, infra 2026-11-21; the step is written blocked_by qa-provisioner-config until the provisioner window)",
+    "uat": "ALSO as a definition-driven process (T-2972): the seeded definition platform.tenant_lifecycle (action suspend, reactivate, purge; catalogue entries tenant.suspend, tenant.reactivate, tenant.purge; the purge is guarded: a confirmation equal to the slug, a suspended tenant, never a production tenant, then the retention rule of TenantPurge) is run by test/uat/processes/BP-PLATFORM-02-tenant-lifecycle-process.json on a throwaway tenant the registration process creates; its G5 step (409 after a real purge) is blocked_by qa-retention-days-zero. Route-level, automated by the runner on the fixed throwaway tenant uat-tmp-fixture (create-or-reuse, never purged, never residue, left active): deactivate, no-op repeat, reactivate, unknown slug 404, company-administrator refusals; the cleanup reactivates it. The fixture does not exist on QA yet (404 on 2026-11-25): until a run with --allow-create creates it the fixture steps are skipped with 'requires fixture_id' and say nothing. NOT automated, with reasons: the deactivate of the platform tenant (a failing guard would take the platform down; covered by test/letflow/routers/tenants_test.exs), the tenant_inactive refusal of the deactivated tenant's users (the fixture has no user), and the purge steps (not runnable on QA: no lifecycle row for uat-tmp tenants, infra 2026-11-21; the step is written blocked_by qa-provisioner-config until the provisioner window)",
     "status": "implemented"
   },
   {
@@ -1013,9 +1013,10 @@
           "GET /health"
         ],
         "code_refs": [
-          "lib/letflow/router.ex:123"
+          "lib/letflow/router.ex:134",
+          "lib/letflow/router.ex:138"
         ],
-        "result": "200 {status: ok, sha}"
+        "result": "200 {status: ok, sha, admission: the global admission counters of the node -- the budget that is applied, the units in use, the fair-share divisor and the refusals since the node started; an aggregate figure, no tenant identifier}"
       },
       {
         "actor": "anyone",
@@ -1054,16 +1055,19 @@
           "admin/health"
         ],
         "functions": [
-          "Letflow.BackupStatus.read"
+          "Letflow.BackupStatus.read",
+          "Letflow.Admission.Observability.counters_with_tenants"
         ],
         "route": [
-          "GET /api/v1/platform-status/backup"
+          "GET /api/v1/platform-status/backup",
+          "GET /api/v1/platform-status/admission"
         ],
         "code_refs": [
-          "lib/letflow/routers/platform_status.ex:25",
+          "lib/letflow/routers/platform_status.ex:45",
+          "lib/letflow/routers/platform_status.ex:49",
           "web/src/router.tsx:159"
         ],
-        "result": "200 {configured, jobs:[{job,state,ts,age_seconds}]}"
+        "result": "200 {configured, jobs:[{job,state,ts,age_seconds}]}; the admission counters answer the budget, the refusals and the per-tenant in-flight rows with hashed tenant names"
       },
       {
         "actor": "PLATFORM_ADMIN",
@@ -1616,7 +1620,7 @@
           "lib/letflow/routers/tenants.ex:211",
           "lib/letflow/routers/tenants.ex:215",
           "lib/letflow/routers/onboarding.ex:207",
-          "lib/letflow/routers/platform_status.ex:25",
+          "lib/letflow/routers/platform_status.ex:45",
           "lib/letflow/routers/platform_module_rollouts.ex:44",
           "lib/letflow/routers/platform_migrations.ex:88",
           "lib/letflow/routers/event_retention.ex:67",
@@ -1672,7 +1676,7 @@
           "GET /api/v1/platform-status/backup"
         ],
         "code_refs": [
-          "lib/letflow/routers/platform_status.ex:25"
+          "lib/letflow/routers/platform_status.ex:45"
         ],
         "result": "the operator of the platform tenant gets 200 (positive control)"
       }
@@ -2208,6 +2212,62 @@
   {
     "id": "BP-PLATFORM-26",
     "area": "platform",
+    "title": "No bypass: every tenant-creating route starts an instance of platform.register_tenant",
+    "description": "The platform administrator (and the provisioner and a sign-up visitor) can ask for a tenant through four routes. None of them creates the tenant itself: each starts an instance of the platform.register_tenant process and answers 202 with the instance id. The runner scenario plays routes 1 and 2 on throwaway tenants (uat-tmp-*) and marks routes 3 and 4 as blocked with an owner.",
+    "actors": [
+      {
+        "role": "platform administrator",
+        "permission": "TenantsManage, InstancesStart, InstancesRead (platform tenant)"
+      }
+    ],
+    "preconditions": [
+      "the platform.register_tenant definition is active on the platform tenant"
+    ],
+    "tasks": [
+      {
+        "actor": "platform administrator",
+        "forms": [],
+        "functions": [
+          "Letflow.PlatformProcesses.start_register_tenant"
+        ],
+        "route": [
+          "POST /api/v1/onboarding",
+          "POST /api/v1/tenants",
+          "POST /admin/v1/tenants",
+          "POST /api/signup",
+          "GET /api/v1/instances/:id",
+          "GET /api/v1/instances/:id/history",
+          "GET /api/v1/instances/:id/timeline"
+        ],
+        "code_refs": [
+          "lib/letflow/routers/onboarding.ex:511",
+          "lib/letflow/routers/tenants.ex:21",
+          "lib/letflow/routers/tenants.ex:119"
+        ],
+        "result": "202 with an instance id; the instance is of platform.register_tenant; its history opens with INSTANCE_STARTED"
+      }
+    ],
+    "inputs": [
+      "slug, display_name (and admin_email, hostname for onboarding)"
+    ],
+    "outputs": [
+      "an instance id per route"
+    ],
+    "refusals": [
+      "a 201 or a tenant answered at once from any of the four routes is the direct path: a defect"
+    ],
+    "tests": [
+      "scripts/uat/tests/test_bp_platform_26.py"
+    ],
+    "scenario": "test/uat/processes/BP-PLATFORM-26-no-bypass.json",
+    "uat": "runner scenario BP-PLATFORM-26 (routes 1 and 2 run; 3 and 4 blocked_by with an owner); a proof experiment, not a business process of a tenant",
+    "status": "partial",
+    "gap": "route 3 needs a provisioner credential the runner does not hold; route 4 needs the mailed verify link; 'no tenant row before the first step is armed' is proved in code only",
+    "executed_by": "n/a"
+  },
+  {
+    "id": "BP-PLATFORM-27",
+    "area": "platform",
     "security": true,
     "title": "SECURITY: the platform registration process cannot be started from a company (start routes refused)",
     "description": "The tenant registration (platform.register_tenant, platform.validate_registration) is started by the platform route POST /api/v1/tenants of the platform administrator. A company administrator who starts it through the generic start route, by name or by definition id, with crafted start values, gets the 404 of an unknown process (same title and detail), the storekeeper is refused too, and nothing is created. The system start is allowed only for the platform tenant's own definition with the closed contract.",
@@ -2268,7 +2328,7 @@
     "status": "implemented"
   },
   {
-    "id": "BP-PLATFORM-27",
+    "id": "BP-PLATFORM-28",
     "area": "platform",
     "security": true,
     "title": "SECURITY: a company cannot save a process with a platform step (crafted write refused)",
@@ -2321,7 +2381,7 @@
     "status": "implemented"
   },
   {
-    "id": "BP-PLATFORM-28",
+    "id": "BP-PLATFORM-29",
     "area": "platform",
     "security": true,
     "title": "SECURITY: idempotency and replay of the tenant registration (the same slug never creates a second tenant)",
