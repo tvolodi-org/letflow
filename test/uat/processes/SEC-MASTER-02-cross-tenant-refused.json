@@ -53,7 +53,8 @@
       "save": {
         "home_node": "$.items[0].record_id",
         "home_node_name": "$.items[0].field_values.name"
-      }
+      },
+      "positional_ok": "any one row of the tenant will do: the step only saves one existing record id, no row is asserted by position"
     },
     {
       "id": "s3",
@@ -77,7 +78,8 @@
       "save": {
         "home_unit": "$.items[0].record_id",
         "home_unit_name": "$.items[0].field_values.name"
-      }
+      },
+      "positional_ok": "any one row of the tenant will do: the step only saves one existing record id, no row is asserted by position"
     },
     {
       "id": "s4",
@@ -101,7 +103,8 @@
       "save": {
         "foreign_node": "$.items[0].record_id",
         "foreign_node_name": "$.items[0].field_values.name"
-      }
+      },
+      "positional_ok": "any one row of the foreign tenant will do: the step only saves one existing record id"
     },
     {
       "id": "s5",
@@ -125,7 +128,8 @@
       "save": {
         "foreign_unit": "$.items[0].record_id",
         "foreign_unit_name": "$.items[0].field_values.name"
-      }
+      },
+      "positional_ok": "any one row of the foreign tenant will do: the step only saves one existing record id"
     },
     {
       "id": "s6",
@@ -227,7 +231,8 @@
             "absent": true
           }
         }
-      }
+      },
+      "positional_ok": "filtered to one record by its own id: the list is empty or has that single row"
     },
     {
       "id": "s11",
@@ -253,7 +258,8 @@
             "absent": true
           }
         }
-      }
+      },
+      "positional_ok": "filtered to one record by its own id: the list is the same single row or empty"
     },
     {
       "id": "s12",
@@ -278,7 +284,8 @@
           "$.items[0].record_id": "${home_node}",
           "$.items[0].field_values.name": "${home_node_name}"
         }
-      }
+      },
+      "positional_ok": "filtered to one record by its own id: the list is the same single row or empty"
     }
   ],
   "cleanup": [],
