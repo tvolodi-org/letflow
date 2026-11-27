@@ -304,6 +304,7 @@
     },
     {
       "id": "s6",
+      "positional_ok": "the list is filtered by this step's own name query to the definition of this run; the first row is the one asked for, and the expectation is that there is none",
       "actor": "admin",
       "says": "Nothing was stored: no definition of that name exists in the company.",
       "do": {
