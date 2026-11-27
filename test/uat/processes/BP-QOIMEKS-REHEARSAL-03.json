@@ -2,7 +2,7 @@
   "id": "BP-QOIMEKS-REHEARSAL-03",
   "bp_entry": "BP-STOCK-13",
   "title": "Client 1 rehearsal 3: the synthetic same-shape set (134 places, 666 items, 600 balances) on a tenant created by the registration process (route 3)",
-  "description": "Walks docs/runbooks/qoimeks-rehearsal.md in its order on a throwaway tenant made by POST /api/v1/onboarding as the platform administrator (the same platform.register_tenant process as POST /admin/v1/tenants; the runner holds no provisioner credential). No idp_realm_id is sent (decision 0072), so the tenant is not loginable and every step that needs the tenant's own administrator is marked blocked_by (counted BLOCKED, not failed) until onboarding-created tenants get a realm (T-2727 provisioner wiring; PM decision). PLAYED: the registration, its completion and the tenant read, and the cleanup (deactivate). BLOCKED, in the runbook order: org master data, allow_negative, check-only runs, load, headers, issue and approve, balances read-back, the quantity compare and the masters compare. The counts compare (qoimeks_compare.sh) needs a database snapshot and stays an operator check; counts are compared only through the API (page_through totals). Synthetic data only (D-050), QA only, nothing on production. Expected values of the played steps follow BP-PLATFORM-01; no record entry exists until a real QA run does. The blocked steps name the actor 'storekeeper' only because the actor roster has no entry for a tenant admin that cannot sign in; they are never sent.",
+  "description": "Walks docs/runbooks/qoimeks-rehearsal.md in its order on a throwaway tenant created by route 3 WITH its realm and first administrator (T-2979): the platform administrator starts the registration through POST /api/v1/onboarding without idp_realm_id, exactly as BP-PLATFORM-01 B1 does (the runner holds no provisioner credential for POST /admin/v1/tenants; both start the platform.register_tenant process and, with the create-via-process setting ON on QA since 25 Nov, the process creates the realm and first administrator). r2 polls the instance to COMPLETED, r3 polls the tenant to active and keeps its realm, r4 signs in as the first administrator (temporary password from the mail trap, forced password change, token of the new realm: the actor new_admin; every later step is sent with that bearer). PLAYED: org master data (legal entity, site, org unit, employee), allow_negative, the check-only and atomic loads of locations, units and items (generated same-shape set: 134 places, 666 items, 600 balances, synthetic, D-050), the converter's headers, and the cleanup (deactivate: the product API retires the throwaway tenant). BLOCKED with the owner (counted BLOCKED, not failed): i1, b1, b2, b3, because the runner cannot post the converter's header bodies or complete the approve task over them, so no balance exists to read back or compare. The counts compare (qoimeks_compare.sh) needs a database snapshot and stays an operator check. QA only, nothing on production. No record entry exists until the engine's smoke has run this file.",
   "tenant": "${tenant}",
   "inputs": [],
   "dry_run": {
@@ -27,7 +27,7 @@
     {
       "id": "r1",
       "actor": "admin",
-      "says": "Route 3: the platform administrator registers the throwaway Client 1 rehearsal tenant through the registration process (POST /api/v1/onboarding starts platform.register_tenant, the same process as POST /admin/v1/tenants): 202 with an instance id. No idp_realm_id is sent (decision 0072).",
+      "says": "Route 3, as BP-PLATFORM-01 B1 calls it (POST /api/v1/onboarding, the platform administrator, no idp_realm_id): with the create-via-process setting ON the registration process creates the tenant WITH its realm and first administrator (the bind_realm and grant_first_admins steps). 202 with an instance id; the tenant is read back and polled until ACTIVE (r2, r3).",
       "do": {
         "api": "POST",
         "path": "/api/v1/onboarding",
@@ -74,7 +74,7 @@
     {
       "id": "r3",
       "actor": "admin",
-      "says": "The tenant exists and is active (tenant reads are lowercase).",
+      "says": "The tenant is ACTIVE (tenant reads are lowercase) and has the realm the process created bound (saved as realm1); polled, bounded.",
       "do": {
         "api": "GET",
         "path": "/api/v1/tenants/${slug1}"
@@ -82,17 +82,53 @@
       "expect": {
         "status": 200,
         "json": {
-          "$.status": "active"
+          "$.status": "active",
+          "$.idp_realm_id": {
+            "exists": true
+          }
         }
+      },
+      "poll": {
+        "within_s": "${run_within_s}",
+        "interval_s": 2
+      },
+      "save": {
+        "realm1": "$.idp_realm_id"
       }
     },
     {
+      "id": "r4",
+      "actor": "anonymous",
+      "says": "The first administrator signs in to the NEW realm: the temporary password comes from the credential mail in the trap (T-2606), the forced password change is done at the identity provider with a password made in memory (T-2822), the token is kept as the secret new_admin. The mail subject is the one of the first-credential mail (lib/letflow/signup/messages.ex 'Your workspace account'); unverified on QA until the first smoke.",
+      "do": {
+        "first_signin": {
+          "realm": "${realm1}",
+          "recipient": "reh3-${uuid1}@uat.letflow.internal",
+          "subject": "workspace account",
+          "subject_contains": true,
+          "within_s": 90,
+          "interval_s": 2
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "realm1"
+      ]
+    },
+    {
       "id": "m1",
-      "says": "Org master data of the new tenant: legal entity, site, org unit, employee (docs/runbooks/qoimeks-rehearsal.md, 'Minimum master data by API'). NOT PLAYED until the tenant is loginable.",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Org master data (runbook 'Minimum master data by API' 1): the legal entity.",
       "do": {
         "api": "POST",
-        "path": "/api/v1/modules/org/units",
+        "path": "/api/v1/modules/org/legal-entities",
         "body": {
+          "code": "REH3-LE",
+          "name": "Rehearsal 3 legal entity",
+          "bin": "123456789012",
           "idempotency_key": "${uuid2}"
         }
       },
@@ -100,15 +136,78 @@
         "status": 201
       },
       "save": {
-        "org_unit": "$.id",
-        "responsible": "$.id"
-      },
-      "actor": "storekeeper",
-      "blocked_by": "the new tenant has no realm (POST /api/v1/onboarding without idp_realm_id is 'not yet loginable', decision 0072: Letflow never creates realms), so no tenant admin can sign in; lifted by the task that gives onboarding-created tenants a realm (T-2727 provisioner wiring), PM decision"
+        "legal_entity": "$.id"
+      }
     },
     {
       "id": "m2",
-      "says": "Rehearsal step 5: ledger-settings allow_negative on, with its reason.",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Org master data 2: the site.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/sites",
+        "body": {
+          "code": "REH3-SITE",
+          "name": "Rehearsal 3 site",
+          "legal_entity_id": "${legal_entity}",
+          "idempotency_key": "${uuid3}"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "site": "$.id"
+      }
+    },
+    {
+      "id": "m3",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Org master data 3: the org unit.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/units",
+        "body": {
+          "code": "REH3-OU",
+          "name": "Rehearsal 3 unit",
+          "idempotency_key": "${uuid4}"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "org_unit": "$.id"
+      }
+    },
+    {
+      "id": "m4",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Org master data 4: the employee (the responsible; the name field is full_name).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/employees",
+        "body": {
+          "code": "REH3-EMP",
+          "full_name": "Rehearsal 3 employee",
+          "idempotency_key": "${uuid5}"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "responsible": "$.id"
+      }
+    },
+    {
+      "id": "m5",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Rehearsal step 5: ledger-settings allow_negative on, with its reason (before any lines are loaded).",
       "do": {
         "api": "PUT",
         "path": "/api/v1/ledger-settings/stock",
@@ -119,12 +218,12 @@
       },
       "expect": {
         "status": 200
-      },
-      "actor": "storekeeper",
-      "blocked_by": "the new tenant has no realm (POST /api/v1/onboarding without idp_realm_id is 'not yet loginable', decision 0072: Letflow never creates realms), so no tenant admin can sign in; lifted by the task that gives onboarding-created tenants a realm (T-2727 provisioner wiring), PM decision"
+      }
     },
     {
       "id": "k1",
+      "actor": "anonymous",
+      "bearer": "new_admin",
       "says": "Rehearsal step 3, check-only run first: the locations file with dry_run=true (raw xlsx body); nothing is written.",
       "do": {
         "upload": {
@@ -137,30 +236,12 @@
       },
       "expect": {
         "status": 200
-      },
-      "actor": "storekeeper",
-      "blocked_by": "the new tenant has no realm (POST /api/v1/onboarding without idp_realm_id is 'not yet loginable', decision 0072: Letflow never creates realms), so no tenant admin can sign in; lifted by the task that gives onboarding-created tenants a realm (T-2727 provisioner wiring), PM decision"
-    },
-    {
-      "id": "k2",
-      "says": "Rehearsal step 3: the items file, check-only (dry_run=true).",
-      "do": {
-        "upload": {
-          "api": "POST",
-          "path": "/api/v1/entities/records/catalog_item/import?upsert_by=external_ref&dry_run=true",
-          "file": "generated/client1/03-items-01.xlsx",
-          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-          "raw": true
-        }
-      },
-      "expect": {
-        "status": 200
-      },
-      "actor": "storekeeper",
-      "blocked_by": "the new tenant has no realm (POST /api/v1/onboarding without idp_realm_id is 'not yet loginable', decision 0072: Letflow never creates realms), so no tenant admin can sign in; lifted by the task that gives onboarding-created tenants a realm (T-2727 provisioner wiring), PM decision"
+      }
     },
     {
       "id": "l1",
+      "actor": "anonymous",
+      "bearer": "new_admin",
       "says": "Rehearsal step 3, the load: locations with atomic=true; the response is kept for the header tool.",
       "do": {
         "upload": {
@@ -174,13 +255,86 @@
       },
       "expect": {
         "status": 200
+      }
+    },
+    {
+      "id": "k2",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Rehearsal step 3: the units file, check-only (items need their units first).",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/catalog_uom/import?upsert_by=external_ref&dry_run=true",
+          "file": "generated/client1/02-uoms.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true
+        }
       },
-      "actor": "storekeeper",
-      "blocked_by": "the new tenant has no realm (POST /api/v1/onboarding without idp_realm_id is 'not yet loginable', decision 0072: Letflow never creates realms), so no tenant admin can sign in; lifted by the task that gives onboarding-created tenants a realm (T-2727 provisioner wiring), PM decision"
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "l2",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Rehearsal step 3: the units, atomic.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/catalog_uom/import?upsert_by=external_ref&atomic=true",
+          "file": "generated/client1/02-uoms.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true,
+          "save_response": true
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "k3",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Rehearsal step 3: the items file, check-only (dry_run=true).",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/catalog_item/import?upsert_by=external_ref&dry_run=true",
+          "file": "generated/client1/03-items-01.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "l3",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Rehearsal step 3: the items, atomic; the response is kept for the header tool.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/catalog_item/import?upsert_by=external_ref&atomic=true",
+          "file": "generated/client1/03-items-01.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true,
+          "save_response": true
+        }
+      },
+      "expect": {
+        "status": 200
+      }
     },
     {
       "id": "h1",
-      "says": "Rehearsal step 4: the converter builds the opening-header bodies from the saved responses.",
+      "actor": "anonymous",
+      "says": "Rehearsal step 4: the converter builds the opening-header bodies from the saved responses (files only; sending them is i1's blocker).",
       "do": {
         "client1_tool": {
           "tool": "headers",
@@ -191,32 +345,30 @@
       "expect": {
         "status": 200
       },
-      "actor": "storekeeper",
-      "blocked_by": "the new tenant has no realm (POST /api/v1/onboarding without idp_realm_id is 'not yet loginable', decision 0072: Letflow never creates realms), so no tenant admin can sign in; lifted by the task that gives onboarding-created tenants a realm (T-2727 provisioner wiring), PM decision",
-      "save": {
-        "doc_id": "$.id"
-      }
+      "requires": [
+        "org_unit",
+        "responsible"
+      ]
     },
     {
       "id": "i1",
-      "says": "Rehearsal step 6: each opening document is issued and its approve task completed (7 documents, positive first, negative last).",
+      "actor": "anonymous",
+      "says": "Rehearsal step 6: each opening document is created from its header body, issued and its approve task completed. NOT PLAYED.",
       "do": {
         "api": "POST",
-        "path": "/api/v1/modules/stock/documents/${doc_id}/issue",
+        "path": "/api/v1/modules/stock/documents",
         "body": {}
       },
       "expect": {
-        "status": 200
+        "status": 201
       },
-      "actor": "storekeeper",
-      "blocked_by": "the new tenant has no realm (POST /api/v1/onboarding without idp_realm_id is 'not yet loginable', decision 0072: Letflow never creates realms), so no tenant admin can sign in; lifted by the task that gives onboarding-created tenants a realm (T-2727 provisioner wiring), PM decision",
-      "save": {
-        "doc_id": "$.id"
-      }
+      "blocked_by": "the runner has no step that posts the opening-header bodies the converter writes (POST /api/v1/modules/stock/documents with an Idempotency-Key) nor one that claims and completes the approve task over them, so no opening document exists in this run; needs a runner step, owner decision (a separate task); the header bodies themselves are built live in h1",
+      "bearer": "new_admin"
     },
     {
       "id": "b1",
-      "says": "Rehearsal step 8: every page of GET /balances is kept for the quantity compare.",
+      "actor": "anonymous",
+      "says": "Rehearsal step 8: every page of GET /balances is kept for the quantity compare (page_through save_as, T-2941, merged). NOT PLAYED: with no opening document there is no balance to keep.",
       "do": {
         "page_through": {
           "path": "/api/v1/modules/stock/balances",
@@ -227,12 +379,13 @@
       "expect": {
         "status": 200
       },
-      "actor": "storekeeper",
-      "blocked_by": "the new tenant has no realm (POST /api/v1/onboarding without idp_realm_id is 'not yet loginable', decision 0072: Letflow never creates realms), so no tenant admin can sign in; lifted by the task that gives onboarding-created tenants a realm (T-2727 provisioner wiring), PM decision"
+      "blocked_by": "the runner has no step that posts the opening-header bodies the converter writes (POST /api/v1/modules/stock/documents with an Idempotency-Key) nor one that claims and completes the approve task over them, so no opening document exists in this run; needs a runner step, owner decision (a separate task); the header bodies themselves are built live in h1",
+      "bearer": "new_admin"
     },
     {
       "id": "b2",
-      "says": "Rehearsal step 8: the quantity compare (T-2024): no DIFF, equal hashes.",
+      "actor": "anonymous",
+      "says": "Rehearsal step 8: the quantity compare (T-2024): no DIFF, equal hashes. NOT PLAYED, same blocker as b1.",
       "do": {
         "client1_tool": {
           "tool": "balances_compare"
@@ -241,12 +394,12 @@
       "expect": {
         "status": 200
       },
-      "actor": "storekeeper",
-      "blocked_by": "the new tenant has no realm (POST /api/v1/onboarding without idp_realm_id is 'not yet loginable', decision 0072: Letflow never creates realms), so no tenant admin can sign in; lifted by the task that gives onboarding-created tenants a realm (T-2727 provisioner wiring), PM decision"
+      "blocked_by": "the runner has no step that posts the opening-header bodies the converter writes (POST /api/v1/modules/stock/documents with an Idempotency-Key) nor one that claims and completes the approve task over them, so no opening document exists in this run; needs a runner step, owner decision (a separate task); the header bodies themselves are built live in h1"
     },
     {
       "id": "b3",
-      "says": "Rehearsal step 9: the masters compare against the records export of the three tables.",
+      "actor": "anonymous",
+      "says": "Rehearsal step 9: the masters compare against the records export of the three tables. NOT PLAYED: no step saves the export pages the tool reads (pages/export) and the items compare needs the loaded balances' order; same owner decision as b1.",
       "do": {
         "client1_tool": {
           "tool": "masters_compare"
@@ -255,8 +408,7 @@
       "expect": {
         "status": 200
       },
-      "actor": "storekeeper",
-      "blocked_by": "the new tenant has no realm (POST /api/v1/onboarding without idp_realm_id is 'not yet loginable', decision 0072: Letflow never creates realms), so no tenant admin can sign in; lifted by the task that gives onboarding-created tenants a realm (T-2727 provisioner wiring), PM decision"
+      "blocked_by": "the runner has no step that posts the opening-header bodies the converter writes (POST /api/v1/modules/stock/documents with an Idempotency-Key) nor one that claims and completes the approve task over them, so no opening document exists in this run; needs a runner step, owner decision (a separate task); the header bodies themselves are built live in h1"
     }
   ],
   "cleanup": [
