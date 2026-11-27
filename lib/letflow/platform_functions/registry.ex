@@ -62,7 +62,12 @@ defmodule Letflow.PlatformFunctions.Registry do
     {"tenant.suspend", {Letflow.PlatformFunctions.Impl.TenantSuspend, :run, 1}},
     {"tenant.reactivate", {Letflow.PlatformFunctions.Impl.TenantReactivate, :run, 1}},
     {"tenant.purge", {Letflow.PlatformFunctions.Impl.TenantPurge, :run, 1}},
-    {"tenant.set_script_policy", {Letflow.PlatformFunctions.Impl.TenantSetScriptPolicy, :run, 1}}
+    {"tenant.set_script_policy", {Letflow.PlatformFunctions.Impl.TenantSetScriptPolicy, :run, 1}},
+    # T-3021 (BP-PLATFORM-14 PROMOTE-1): the promotion of a tested process definition into
+    # another tenant. The read half answers the plan, the write half copies the definition.
+    {"definition.promote_check",
+     {Letflow.PlatformFunctions.Impl.DefinitionPromoteCheck, :run, 1}},
+    {"definition.promote", {Letflow.PlatformFunctions.Impl.DefinitionPromote, :run, 1}}
   ]
 
   # The compile-time check: every body is declared in the compiled catalogue.

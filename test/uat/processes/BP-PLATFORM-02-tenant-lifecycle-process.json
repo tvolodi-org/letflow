@@ -46,9 +46,9 @@
       "expect": {
         "status": 200,
         "json": {
-          "$.items[7].name": "tenant.purge",
-          "$.items[8].name": "tenant.reactivate",
-          "$.items[11].name": "tenant.suspend"
+          "$.items[9].name": "tenant.purge",
+          "$.items[10].name": "tenant.reactivate",
+          "$.items[14].name": "tenant.suspend"
         }
       }
     },

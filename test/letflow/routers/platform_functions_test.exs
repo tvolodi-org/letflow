@@ -48,19 +48,25 @@ defmodule Letflow.Routers.PlatformFunctionsTest do
       assert conn.status == 200, conn.resp_body
       items = Jason.decode!(conn.resp_body)["items"]
 
-      # The count is DERIVED from the compiled catalogue (seven entries today:
-      # the pilot's tenant family of six plus the registration family's
-      # `platform.validate_registration`), not pinned as a literal: the
-      # catalogue grows with every family, and the invariant this route
-      # carries is "the platform administrator reads EXACTLY the compiled
-      # catalogue -- nothing more, nothing less". The catalogue's own set is
-      # pinned in `test/letflow/platform_functions/catalog_test.exs`.
+      # The count is DERIVED from the compiled catalogue (the pilot's tenant
+      # family, the registration family and the definition family), not pinned
+      # as a literal: the catalogue grows with every family, and the invariant
+      # this route carries is "the platform administrator reads EXACTLY the
+      # compiled catalogue -- nothing more, nothing less". The catalogue's own
+      # set is pinned in `test/letflow/platform_functions/catalog_test.exs`.
       assert length(items) == length(Catalog.names())
       assert Enum.map(items, & &1["name"]) == Catalog.names()
       assert Enum.map(items, & &1["name"]) == Enum.sort(Enum.map(items, & &1["name"]))
 
+      # The permission of an entry is the atom of ITS family (`:TenantsManage`
+      # for the tenant family, `:PromotionsManage` for the definition family),
+      # so the set of atoms is derived from the compiled catalogue too: a new
+      # family brings its own atom and must not be refused by a pin that names
+      # one literal.
+      atoms = Enum.map(Catalog.permission_atoms(), &Atom.to_string/1)
+
       for item <- items do
-        assert item["permission"] == "TenantsManage"
+        assert item["permission"] in atoms
         assert item["platform_tenant_only"] == true
       end
     end

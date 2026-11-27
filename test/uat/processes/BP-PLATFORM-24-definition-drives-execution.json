@@ -29,7 +29,7 @@
       "expect": {
         "status": 200,
         "json": {
-          "$.items[0].name": "platform.validate_registration"
+          "$.items[2].name": "platform.validate_registration"
         }
       }
     },
