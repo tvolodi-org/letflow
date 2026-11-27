@@ -58,16 +58,20 @@ defmodule Letflow.Routers.PlatformFunctionsTest do
       assert Enum.map(items, & &1["name"]) == Catalog.names()
       assert Enum.map(items, & &1["name"]) == Enum.sort(Enum.map(items, & &1["name"]))
 
-      # The permission of an entry is the atom of ITS family (`:TenantsManage`
-      # for the tenant family, `:PromotionsManage` for the definition family),
-      # so the set of atoms is derived from the compiled catalogue too: a new
-      # family brings its own atom and must not be refused by a pin that names
-      # one literal.
+      # D-204: two families. A PLATFORM entry carries the atom of ITS family
+      # (`:TenantsManage` for the tenant family, `:PromotionsManage` for the
+      # definition family) and runs in the platform tenant only; a MODULE entry
+      # carries the module's own permission and runs where the module is installed.
       atoms = Enum.map(Catalog.permission_atoms(), &Atom.to_string/1)
 
       for item <- items do
-        assert item["permission"] in atoms
-        assert item["platform_tenant_only"] == true
+        if item["family"] == "platform" do
+          assert item["permission"] in atoms
+          assert item["platform_tenant_only"] == true
+        else
+          assert item["platform_tenant_only"] == false
+          assert is_binary(item["permission"])
+        end
       end
     end
 
