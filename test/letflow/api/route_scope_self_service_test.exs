@@ -34,7 +34,9 @@ defmodule Letflow.Api.RouteScopeSelfServiceTest do
     "POST /entities/records/:entity_type/export EntitiesRecordsExport",
     # REQ-518 PR 2d (AC 20): the two task list routes
     "GET /tasks TasksList",
-    "GET /tasks/inbox TasksList"
+    "GET /tasks/inbox TasksList",
+    # T-3297: the startable menu entries.
+    "GET /definitions/startable MyAccessRead"
   ]
   @removed_lines [
     "GET /help/resolved HelpRead",
