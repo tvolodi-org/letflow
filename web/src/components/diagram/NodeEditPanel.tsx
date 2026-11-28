@@ -15,6 +15,7 @@ import {
   deleteEdges,
   deleteNodes,
   hasServiceBinding,
+  isRightAfterStart,
   readAttrs,
   removeNotifyStep,
   removePlatformCall,
@@ -120,6 +121,9 @@ export function NodeEditPanel({ graph, nodeId, onApply, onClose, onSelectEdge, p
   const scriptVersion = attrs.script_version
   const hint = scriptBindingHint(scriptKey, scriptVersion)
   const bound = node.node_type === 'SERVICE_TASK' && hasServiceBinding(node)
+  // T-3299: the start form mark. A mark on a wrong step stays removable; a new one is offered only after Start.
+  const startForm = attrs.start_form === true
+  const afterStart = isRightAfterStart(graph, node.id)
   // T-2599: the step's platform call, with its mapping sides derived against the catalogue entry.
   const rawCall = parsePlatformCall(attrs.platform_call)
   const platformEntry = rawCall ? catalogue.entries.find((x) => x.name === rawCall.function) ?? null : null
@@ -183,6 +187,14 @@ export function NodeEditPanel({ graph, nodeId, onApply, onClose, onSelectEdge, p
             onChange={(v) => setAttr('assignee_type', v)}
           />
           {text('assignee_type') === 'STARTER' && <p className="lf-hint" data-testid="edit-starter-hint">{e('starterHint')}</p>}
+          <Checkbox
+            label={e('startForm.label')}
+            checked={startForm}
+            disabled={!startForm && !afterStart}
+            onChange={(on) => onApply(setNodeAttr(graph, node.id, 'start_form', on || undefined))}
+            data-testid="edit-field-start-form"
+          />
+          <p className="lf-hint" data-testid="edit-start-form-hint">{e(afterStart ? 'startForm.hint' : 'startForm.notAfterStart')}</p>
         </>
       )}
       {editable && node.node_type === 'SERVICE_TASK' && (

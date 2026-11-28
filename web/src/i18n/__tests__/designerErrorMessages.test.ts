@@ -26,6 +26,23 @@ describe('designer error messages', () => {
     expect(missing).toEqual([])
   })
 
+  it('T-3299: each start_form refusal of the server has a sentence in en, ru and kk', () => {
+    const text = readFileSync(join(DIR, 'graph.ex'), 'utf8')
+    const codes = [...new Set([...text.matchAll(/code: :((?:[a-z_]+_)?start_form[a-z_]*)\b/g)].map((m) => m[1]!))]
+    expect(codes.sort()).toEqual([
+      'invalid_start_form',
+      'multiple_start_form_nodes',
+      'start_form_not_after_start',
+      'start_form_on_non_human_task',
+    ])
+    for (const code of codes) {
+      expect(designerErrorKey(code, 422)).toBe(code)
+      for (const loc of ['en', 'ru', 'kk'] as const) {
+        expect(processDiagramMessages[loc][`processDiagram.edit.err.${code}`], `${loc} ${code}`).toBeTruthy()
+      }
+    }
+  })
+
   it('no message is empty, shows a raw code or an HTTP status name, in any language', () => {
     for (const [key, triple] of Object.entries(DESIGNER_ERROR_MESSAGES)) {
       expect(triple).toHaveLength(3)

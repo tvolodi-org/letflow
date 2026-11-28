@@ -347,6 +347,66 @@ describe('T-1563 diagram editor', () => {
     expect(screen.getByTestId('edit-starter-hint')).toBeInTheDocument()
   })
 
+  it('T-3299 the step right after Start can be marked as the start form, and unmarked', () => {
+    renderEditor()
+    openNode('review')
+    const box = () => screen.getByTestId('edit-field-start-form') as HTMLInputElement
+    expect(box()).toBeEnabled()
+    expect(box()).not.toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Start form' })).toBe(box())
+    expect(screen.getByTestId('edit-start-form-hint')).toHaveTextContent('first screen')
+    fireEvent.click(box())
+    const review = () => readAttrs(latest.graph.nodes.find((x) => x.id === 'review')!)
+    expect(review().start_form).toBe(true)
+    // the form itself and every other attribute are untouched
+    expect(review().form_schema).toEqual({ properties: { a: {} } })
+    expect(review().mystery).toBe(1)
+    fireEvent.click(box())
+    expect('start_form' in review()).toBe(false)
+  })
+
+  it('T-3299 a later step cannot be marked and says why; a wrong mark can be removed', () => {
+    const steps = (attributes: Record<string, unknown>) => ({
+      nodes: [
+        node('start', 'START', null, null, 0, 0),
+        node('first', 'HUMAN_TASK', 'First', { role: 'CLERK' }, 0, 100),
+        node('later', 'HUMAN_TASK', 'Later', attributes, 0, 200),
+        node('end', 'END', null, null, 0, 300),
+      ],
+      edges: [
+        { id: 'e1', source: 'start', target: 'first' },
+        { id: 'e2', source: 'first', target: 'later' },
+        { id: 'e3', source: 'later', target: 'end' },
+      ],
+    })
+    const first = renderEditor({ seed: steps({ role: 'CLERK' }) })
+    openNode('later')
+    expect(screen.getByTestId('edit-field-start-form')).toBeDisabled()
+    expect(screen.getByTestId('edit-start-form-hint')).toHaveTextContent('Only the step right after Start')
+    first.unmount()
+
+    renderEditor({ seed: steps({ role: 'CLERK', start_form: true }) })
+    openNode('later')
+    const box = screen.getByTestId('edit-field-start-form')
+    expect(box).toBeChecked()
+    expect(box).toBeEnabled()
+    expect(screen.getByTestId('edit-start-form-hint')).toHaveTextContent('Only the step right after Start')
+    fireEvent.click(box)
+    expect('start_form' in readAttrs(latest.graph.nodes.find((x) => x.id === 'later')!)).toBe(false)
+  })
+
+  it.each([
+    ['ru', 'Форма запуска'],
+    ['kk', 'Бастау формасы'],
+  ] as const)('T-3299 the start form mark is labelled in %s; only a user task has it', (locale, label) => {
+    act(() => useUiLocaleStore.getState().setLocale(locale))
+    renderEditor()
+    openNode('review')
+    expect(screen.getByRole('checkbox', { name: label })).toBeInTheDocument()
+    openNode('call')
+    expect(screen.queryByTestId('edit-field-start-form')).toBeNull()
+  })
+
   it('P4 timer duration, assignee and sub-process name are edited per type', async () => {
     renderEditor({
       seed: {
