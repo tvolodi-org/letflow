@@ -29,6 +29,7 @@ defmodule Letflow.Routers.Definitions do
   | get_active_by_name     | `GET /definitions/active/:name`   | `Letflow.Definitions.get_active_by_name/2`              | `DefinitionsRead` | 200 / 404 |
   | search                 | `GET /definitions/search`         | `Letflow.Definitions.search_paginated/3`                | `DefinitionsRead` | 200 / 400 |
   | export                 | `GET /definitions/:id/export`     | `Letflow.Definitions.ExportImport.export/2`             | `DefinitionsRead` | 200 / 404 |
+  | startable (T-3297)     | `GET /definitions/startable`          | `Letflow.Definitions.Startable.list/1`                  | `MyAccessRead` + the checks of `POST /instances` | 200 (hides what the caller may not start) |
   | get_by_id              | `GET /definitions/:id`            | `Letflow.Definitions.get_by_id/2`                       | `DefinitionsRead` | 200 / 404 |
   | list                   | `GET /definitions`                | `Letflow.Definitions.list_paginated/2`                  | `DefinitionsRead` | 200 |
   | delta                  | `GET /definitions/delta`          | `Letflow.Definitions.delta/2`                           | `DefinitionsRead` | 200 / 400 |
@@ -68,8 +69,9 @@ defmodule Letflow.Routers.Definitions do
   `GET /` and `GET /search` are `:self_service` under the scope-enforcement
   `on` mode (REQ-545, rulings SEC-525-R01 and SEC-525-R04), and so are
   `GET /:id` and `GET /active/:name` (REQ-546, rulings SEC-525-R02 and
-  SEC-525-R03): a scoped `DefinitionsRead` holder keeps all four reads. The other routes here
-  stay `:tenant_wide`.
+  SEC-525-R03): a scoped `DefinitionsRead` holder keeps all four reads. `GET /startable`
+  (T-3297) is `:filter`: the handler lists nothing to a caller who does not hold
+  `InstancesStart` tenant-wide. The other routes here stay `:tenant_wide`.
 
   ### Route ordering
 
@@ -233,6 +235,7 @@ defmodule Letflow.Routers.Definitions do
   alias Letflow.Api.Error
   alias Letflow.Api.Pagination
   alias Letflow.Api.Response
+  alias Letflow.Api.ScopeGate
   alias Letflow.Api.Validation
   alias Letflow.Api.Validation.FieldConstraint
   alias Letflow.Definitions
@@ -241,6 +244,8 @@ defmodule Letflow.Routers.Definitions do
   alias Letflow.Definitions.Graph
   alias Letflow.Definitions.ProcessDefinition
   alias Letflow.Definitions.ServiceScopeValidator
+  alias Letflow.Definitions.Startable
+  alias Letflow.Plugs.Authorize
 
   # REQ-082 -- must precede `post "/:id/activate"` etc below: "/import" is a
   # literal one-segment suffix distinct from any `/:id/...` two-segment
@@ -309,6 +314,14 @@ defmodule Letflow.Routers.Definitions do
   # swallowed with `id => "delta"`.
   authz_get "/delta", :DefinitionsRead do
     handle_delta(conn)
+  end
+
+  # T-3297 (START-2a): the menu entries the caller may start. Role-agnostic route key, so a
+  # caller who may start nothing gets an empty list, never a 403 (hide, not forbid); the
+  # handler applies the checks of `POST /instances`. `:filter`: the handler applies the scope.
+  # MUST precede `get "/:id"` below.
+  authz_get "/startable", :MyAccessRead, scope: :filter do
+    handle_startable(conn)
   end
 
   authz_get "/:id/export", :DefinitionsRead do
@@ -593,6 +606,51 @@ defmodule Letflow.Routers.Definitions do
 
   defp handle_get_active_by_name(conn, name) do
     render_get_by_id(conn, Definitions.get_active_by_name(name, conn.assigns.scoped_opts))
+  end
+
+  # ── GET /definitions/startable (T-3297) ────────────────────────────────
+  #
+  # The two checks of `POST /instances`, in its order: the ROUTE check (the permission
+  # `:InstancesStart`; under scope enforcement it must be held tenant-wide, the class of
+  # that route) and the DEFINITION checks of `Letflow.Engine.create/2`. The start
+  # authority is the server-side context with the tenant's grant overlay, as in
+  # `Letflow.Routers.Instances`.
+
+  defp handle_startable(conn) do
+    {conn, in_scope?} = ScopeGate.resource_allowed?(conn, :InstancesStart, :tenant_wide)
+
+    if in_scope? and Authorize.permits?(conn, :InstancesStart) do
+      auth_context =
+        Map.put(
+          conn.assigns.auth_context,
+          :role_overlay,
+          Map.get(conn.assigns, :role_overlay, %{})
+        )
+
+      opts = Keyword.put(conn.assigns.scoped_opts, :auth_context, auth_context)
+      render_startable(conn, Startable.list(opts))
+    else
+      render_startable(conn, {:ok, %{items: [], truncated: false}})
+    end
+  end
+
+  defp render_startable(conn, {:ok, %{items: items, truncated: truncated}}) do
+    Response.ok(conn, %{
+      "items" => Enum.map(items, &startable_map/1),
+      "truncated" => truncated
+    })
+  end
+
+  defp render_startable(conn, {:error, _common_error}), do: Response.internal_error(conn)
+
+  # INV-2 allowlist: no id, version, graph or permission name.
+  defp startable_map(item) do
+    %{
+      "name" => item.name,
+      "label" => item.label,
+      "group" => item.group,
+      "may_start" => item.may_start
+    }
   end
 
   # ── GET /definitions/search (design §4.4 -- the requirement's stated trap) ──
@@ -1215,6 +1273,9 @@ defmodule Letflow.Routers.Definitions do
   defp render_reactivate(conn, {:error, {:start_permission_invalid, violation}}),
     do: Response.start_permission_invalid(conn, violation)
 
+  defp render_reactivate(conn, {:error, {:definition_entry_invalid, violations}}),
+    do: Response.definition_entry_invalid(conn, violations)
+
   defp render_reactivate(conn, {:error, _common_error}), do: Response.internal_error(conn)
 
   defp render_activate(conn, {:ok, %{definition: definition}}),
@@ -1320,6 +1381,9 @@ defmodule Letflow.Routers.Definitions do
 
   defp render_activate(conn, {:error, {:start_permission_invalid, violation}}),
     do: Response.start_permission_invalid(conn, violation)
+
+  defp render_activate(conn, {:error, {:definition_entry_invalid, violations}}),
+    do: Response.definition_entry_invalid(conn, violations)
 
   defp render_activate(conn, {:error, _common_error}), do: Response.internal_error(conn)
 
@@ -1643,6 +1707,9 @@ defmodule Letflow.Routers.Definitions do
 
   defp render_rollback(conn, {:error, {:start_permission_invalid, violation}}),
     do: Response.start_permission_invalid(conn, violation)
+
+  defp render_rollback(conn, {:error, {:definition_entry_invalid, violations}}),
+    do: Response.definition_entry_invalid(conn, violations)
 
   # G-14 (the refusal-mapping matrix): the rollback path runs the same fences
   # as the activation path, and every one of them may refuse with a graph that

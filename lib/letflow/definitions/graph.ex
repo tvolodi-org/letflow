@@ -272,6 +272,7 @@ defmodule Letflow.Definitions.Graph do
             | :missing_escalation_timer_duration
             | :unreachable_node
             | :no_path_to_end
+            | :definition_entry_invalid
             | :no_default_route
             | :variable_never_collected
             | :invalid_required_outputs

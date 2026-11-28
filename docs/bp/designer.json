@@ -1137,6 +1137,16 @@
         "actor": "PROCESS_OPERATOR",
         "forms": [],
         "functions": [],
+        "route": "GET /api/v1/definitions/startable",
+        "code_refs": [
+          "lib/letflow/routers/definitions.ex:323"
+        ],
+        "result": "the menu entries the caller may start (name, label, group); a definition the caller may not start is absent, and a caller who may start nothing gets an empty list"
+      },
+      {
+        "actor": "PROCESS_OPERATOR",
+        "forms": [],
+        "functions": [],
         "route": "POST /api/v1/instances",
         "code_refs": [
           "lib/letflow/routers/instances.ex:416"

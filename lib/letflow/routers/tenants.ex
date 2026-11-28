@@ -890,6 +890,9 @@ defmodule Letflow.Routers.Tenants do
   defp render_promote(conn, {:error, {:start_permission_invalid, violation}}),
     do: Response.start_permission_invalid(conn, violation)
 
+  defp render_promote(conn, {:error, {:definition_entry_invalid, violations}}),
+    do: Response.definition_entry_invalid(conn, violations)
+
   defp render_promote(conn, {:error, {:definition_test_cases_failed, failures}}),
     do: Response.test_cases_failed(conn, failures)
 

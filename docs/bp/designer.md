@@ -499,11 +499,13 @@ A user who may start processes starts an instance of an active definition; the b
 
 **Steps.**
 
-1. **PROCESS_OPERATOR**: call `POST /api/v1/instances`
+1. **PROCESS_OPERATOR**: call `GET /api/v1/definitions/startable`
+   Result: the menu entries the caller may start (name, label, group); a definition the caller may not start is absent, and a caller who may start nothing gets an empty list
+2. **PROCESS_OPERATOR**: call `POST /api/v1/instances`
    Result: an instance starts (201); initial variables cannot overwrite engine-owned targets
-2. **PROCESS_OPERATOR**: screen `instances`, `instances/:id`, call `GET /api/v1/instances`, `GET /api/v1/instances/:id`, `GET /api/v1/instances/:id/history`, `GET /api/v1/instances/:id/timeline`, `GET /api/v1/instances/:id/pins`
+3. **PROCESS_OPERATOR**: screen `instances`, `instances/:id`, call `GET /api/v1/instances`, `GET /api/v1/instances/:id`, `GET /api/v1/instances/:id/history`, `GET /api/v1/instances/:id/timeline`, `GET /api/v1/instances/:id/pins`
    Result: the board, detail, history, timeline and pins
-3. **PROCESS_OPERATOR**: call `POST /api/v1/instances/:id/cancel`, `POST /api/v1/instances/:id/reconstruct`, `POST /api/v1/instances/:id/rebind-pins`, `POST /api/v1/instances/:id/advance-timer`
+4. **PROCESS_OPERATOR**: call `POST /api/v1/instances/:id/cancel`, `POST /api/v1/instances/:id/reconstruct`, `POST /api/v1/instances/:id/rebind-pins`, `POST /api/v1/instances/:id/advance-timer`
    Result: cancel, rebuild, re-pin, advance a timer
 
 **Refusals.**
