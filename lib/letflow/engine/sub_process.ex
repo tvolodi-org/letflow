@@ -611,11 +611,16 @@ defmodule Letflow.Engine.SubProcess do
     event_key = {:sub_process_child_event, child_instance_id}
     parent_token_key = {:sub_process_parent_token, child_instance_id}
     parent_scope_key = {:sub_process_parent_scope, child_instance_id}
+    parent_starter_key = {:sub_process_parent_starter, child_instance_id}
 
     multi
     # REQ-531: a child inherits the parent's stored scope node, never a caller value.
     |> Multi.run(parent_scope_key, fn repo, _changes ->
       read_parent_scope_node(repo, parent_instance_id, prefix)
+    end)
+    # T-3296: and the parent's starter, so a STARTER task of the child goes to the same person.
+    |> Multi.run(parent_starter_key, fn repo, _changes ->
+      read_parent_starter(repo, parent_instance_id, prefix)
     end)
     |> Multi.run(projection_key, fn repo, changes ->
       insert_child_instance_projection(
@@ -628,6 +633,7 @@ defmodule Letflow.Engine.SubProcess do
         parent_instance_id,
         parent_token_record_id,
         Map.fetch!(changes, parent_scope_key),
+        Map.fetch!(changes, parent_starter_key),
         prefix
       )
     end)
@@ -746,6 +752,21 @@ defmodule Letflow.Engine.SubProcess do
     end
   end
 
+  # T-3296 -- the parent's stored starter (nil for a system start). Read from the parent row, never
+  # from `attrs.actor_id`: that is whoever ran the command that spawned the child.
+  defp read_parent_starter(repo, parent_instance_id, prefix) do
+    query =
+      from(p in InstanceProjection,
+        where: p.instance_id == ^parent_instance_id,
+        select: %{started_by: p.started_by}
+      )
+
+    case repo.one(query, prefix: prefix) do
+      %{started_by: started_by} -> {:ok, started_by}
+      nil -> {:error, :parent_projection_missing}
+    end
+  end
+
   # Kept out of `load_parent_context/2`, which reads tasks: the scope ledger test forbids a function
   # that names the column from also naming the Task schema.
   defp with_scope_node(%InstanceState{} = state, %InstanceProjection{} = projection),
@@ -764,6 +785,7 @@ defmodule Letflow.Engine.SubProcess do
          parent_instance_id,
          parent_token_record_id,
          scope_node_id,
+         started_by,
          prefix
        ) do
     attrs = %{
@@ -776,7 +798,8 @@ defmodule Letflow.Engine.SubProcess do
       variable_labels: variable_labels,
       parent_instance_id: parent_instance_id,
       parent_token_id: parent_token_record_id,
-      scope_node_id: scope_node_id
+      scope_node_id: scope_node_id,
+      started_by: started_by
     }
 
     %InstanceProjection{}
