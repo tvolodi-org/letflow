@@ -1,6 +1,8 @@
 import { useState, useCallback, useEffect, useMemo } from 'react'
 import type { CanvasNodeData } from '@/utils/canvas/graphToFlow'
 import { validateSubProcessInterface } from '@/utils/canvas/interfaceValidation'
+import { useUiLocale } from '@/i18n/uiLocaleStore'
+import { processDiagramMessages } from '@/i18n/processDiagramMessages'
 
 interface PropertyPanelProps {
   selectedNodeId: string | null
@@ -133,6 +135,7 @@ function NodePropertyContent({
   isReadOnly,
 }: NodePropertyContentProps) {
   const nodeType = nodeData?.nodeType
+  const locale = useUiLocale()
 
   // ── The node's own attributes ─────────────────────────────────────────────
   // Every field of this panel writes ONE key of the node's attribute map — the
@@ -300,7 +303,7 @@ function NodePropertyContent({
   )
 
   // ── The values the type-specific fields are bound to ──────────────────────
-  // `assignee_type` is the engine's own vocabulary (`ROLE`, `USER`, `GROUP` —
+  // `assignee_type` is the engine's own vocabulary (`ROLE`, `USER`, `GROUP`, `STARTER` —
   // `Letflow.Engine.TaskActivation.resolve_assignee/1`); an absent value reads
   // as empty, which is the engine's "derived from the role" case.
   const assigneeType = typeof attrs['assignee_type'] === 'string' ? (attrs['assignee_type'] as string) : ''
@@ -353,6 +356,7 @@ function NodePropertyContent({
                 <option value="ROLE">Role</option>
                 <option value="USER">User</option>
                 <option value="GROUP">Group</option>
+                <option value="STARTER">{processDiagramMessages[locale]['processDiagram.edit.assigneeType.starter']}</option>
               </select>
             </Field>
             <Field label="Assignee Ref">
