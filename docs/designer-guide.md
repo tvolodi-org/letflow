@@ -114,7 +114,7 @@ domain before you activate the process.
 
 <a id="sec-start-and-end"></a>
 ## 6. Start and end of a process
-<!-- labels: pd.type.START, pd.type.END, pd.edit.refusal.second_start, pd.edit.refusal.delete_start -->
+<!-- labels: pd.type.START, pd.type.END, pd.edit.refusal.second_start, pd.edit.refusal.delete_start, pd.edit.startForm.label -->
 
 Every process has exactly one **Start** and at least one **End**.
 
@@ -123,6 +123,9 @@ Every process has exactly one **Start** and at least one **End**.
   ("There is only one start.").
 * Every step must be reachable from the start, and from every step there must be a way to an end.
 * Who may start a run is decided by the start permission of the definition, not by the drawing.
+* A **User task** right after the start may be ticked **Start form**: its form is the first screen of a started
+  process. At most one step can be ticked, and every arrow from the start must lead to it. The tick is in the
+  step's panel (both editors); the form itself is edited in the Editor.
 
 <a id="sec-validation-messages"></a>
 ## 7. The validation messages
@@ -161,6 +164,10 @@ every language. `<step>`, `<arrow>` and `<other>` below stand for the id of the 
 | Node '`<step>`' (TIMER) has an invalid 'duration_iso8601' attribute | Write the duration as ISO 8601, for example `PT30M`. |
 | ... 'escalation_timer_duration' / 'reminder_timer_duration' invalid, or its role missing, or a role without a duration | Escalation and reminder need both a valid duration and a role. |
 | ... 'required_outputs' / 'required_permission' / 'distinct_from' invalid, or used on a step that is not a HUMAN_TASK | These settings exist only on user tasks, with valid entries. |
+| Node '`<step>`' (TYPE) has a 'start_form' attribute; it is only allowed on a HUMAN_TASK | Remove the tick from the other step. |
+| Node '`<step>`' (HUMAN_TASK) has an invalid 'start_form' attribute; it must be true or false | Untick **Start form** and tick it again. |
+| Node '`<step>`' (HUMAN_TASK) has 'start_form', but node '`<other>`' already does; a process has one start form | Keep **Start form** on one step only. |
+| Node '`<step>`' (HUMAN_TASK) has 'start_form', but it is not the step right after START (the only step START leads to) | Tick **Start form** on the user task that the start leads to, or change the arrows. |
 | Node '`<step>`' (HUMAN_TASK) lists '`<other>`' in distinct_from, but no node '`<other>`' exists in this definition / is not a HUMAN_TASK / is reachable only after '`<step>`' | The "must be done by a different person" rule must name an existing user task that comes earlier. |
 | Node '`<step>`' (HUMAN_TASK) lists itself in distinct_from | Remove the step from its own list. |
 | Edge '`<arrow>`' (condition text error) | The condition has a syntax error; the message says where. |
