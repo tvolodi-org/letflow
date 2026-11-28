@@ -125,9 +125,9 @@
         "json": {
           "$.bpm_export_schema_version": "bpm/definition/v1",
           "$.name": "uat-tmp-designer-${run_id}-1",
-          "$.graph.nodes[1].id": "validate",
-          "$.graph.nodes[1].attributes.platform_call.function": "platform.validate_registration",
-          "$.graph.edges[1].target": "end"
+          "$.graph.nodes[?id=validate].id": "validate",
+          "$.graph.nodes[?id=validate].attributes.platform_call.function": "platform.validate_registration",
+          "$.graph.edges[?source=validate&target=end].target": "end"
         }
       },
       "requires": [
@@ -243,11 +243,11 @@
       "expect": {
         "status": 200,
         "json": {
-          "$.graph.nodes[1].id": "validate",
-          "$.graph.nodes[1].attributes.platform_call.function": "platform.validate_registration",
-          "$.graph.nodes[1].attributes.platform_call.reads.slug": "string",
-          "$.graph.edges[1].target": "end",
-          "$.graph.nodes[2].node_type": "END"
+          "$.graph.nodes[?id=validate].id": "validate",
+          "$.graph.nodes[?id=validate].attributes.platform_call.function": "platform.validate_registration",
+          "$.graph.nodes[?id=validate].attributes.platform_call.reads.slug": "string",
+          "$.graph.edges[?source=validate&target=end].target": "end",
+          "$.graph.nodes[?id=end].node_type": "END"
         }
       },
       "requires": [
@@ -266,8 +266,8 @@
         "status": 200,
         "json": {
           "$.name": "uat-tmp-designer-${run_id}-2",
-          "$.graph.nodes[1].id": "validate",
-          "$.graph.edges[1].target": "end"
+          "$.graph.nodes[?id=validate].id": "validate",
+          "$.graph.edges[?source=validate&target=end].target": "end"
         }
       },
       "requires": [

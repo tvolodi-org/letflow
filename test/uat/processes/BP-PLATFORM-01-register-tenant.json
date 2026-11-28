@@ -2,7 +2,7 @@
   "id": "BP-PLATFORM-01-register-tenant",
   "bp_entry": "BP-PLATFORM-01",
   "title": "Register a tenant as a configurable process: start, run, step log, mail, retry, designer edit, rollback, refusals",
-  "description": "The pilot scenario of the tenant registration (T-2744 step A, T-2608 steps B..H). Step A reads the shipped definition (read-only). B..G run in the platform tenant as the platform administrator and create throwaway tenants uat-tmp-<uuid> only: B starts a registration from the route (202) and checks that the engine ARMED the first step (B2) and that the platform step RAN (B3; the two steps name the two causes of an instance that sits in started: nothing armed, or the step runner off on the host); C the instance COMPLETES, the step log lists the steps in order (the v3 definition: a realm gateway and the provision_realm step before bind_realm), the tenant is active and its realm, made by the process, is bound (C3r: t- plus the first 20 hex digits of the tenant id); D the registration mail and the first-credential mail are in Mailpit, the new administrator signs in for the first time (forced password change), holds TENANT_ADMIN, installs the stock module with its dependencies (an operator registration installs none) and makes ONE stock call: the tenant is runnable (T-3155, D-195); E a forced failure (a direct start of the definition with provision_realm false, so it makes no realm: an administrator address whose domain is not on the email allow-list: the notify step is refused, platform_call_notify_refused) ends in ERROR, the timeline names the step, the DLQ entry is retried (second attempt shown); F a new draft through the designer API adds the file step, a path-like file name is refused at activation, the draft is activated, a start runs the file step, the first instance stays on version 1; G one call rolls back, a start has no file step; H a company user is refused on the start, the activation and the reads. The scenario adds the catcher domain to the platform tenant's outbound allow-list as the explicit step B0 (the notify step is refused at dispatch without it) and the cleanup removes it, deactivates and then purges (T-3210, POST /api/v1/tenants/<slug>/purge) every throwaway tenant and rolls the definition back if a step failed before G1; the platform residue block watches the definition and the instances. A4 is the one browser check: the Playwright spec web/tests/e2e/pilot-register-tenant-qa.e2e.spec.ts against the real designer page https://qa.bizdala.com/definitions/<id>, with the id of A1 supplied as QA_DESIGNER_URL and a signed-in platform administrator's saved browser state as QA_STORAGE_STATE. T-2827: the steps that need a registration to reach the engine on QA (B1 C1-C3 D1 E F6-F10 G3-G6 H4 H5) run with LETFLOW_PROVISIONER_CREATE_VIA_PROCESS=true set on QA by infra (2026-11-25 18:39Z); the new tenant's administrator is the runner actor new_admin. T-3155: no step is blocked. REALMS: exactly ONE realm per run of this file (B1, the proof registration); E1 and G3 start the definition directly with provision_realm false and F6 runs the F draft, which has no provision step. The engine's smoke plays the file once per QA build, plus one rerun, until infra's reaper removes the realms; the cleanup writes the realm name of the proof tenant to realms.txt of the run directory (never a secret). The temporary and the new password are never stored. The QA build id, verdict line and residue result come from the engine's post-deploy run of this file, not from a step. Inputs: none. Defaults: hostname_suffix, stuck_after_s (default 60), run_within_s (default 120). Actors: admin = the platform administrator (an actor object of the platform tenant), storekeeper = a user of a company tenant. A3 reads the sorted catalogues by position (platform functions sorted by name; notification templates sorted by key, tenant_registered last): a new entry that sorts earlier moves a position and the step must be updated with it.",
+  "description": "The pilot scenario of the tenant registration (T-2744 step A, T-2608 steps B..H). Step A reads the shipped definition (read-only). B..G run in the platform tenant as the platform administrator and create throwaway tenants uat-tmp-<uuid> only: B starts a registration from the route (202) and checks that the engine ARMED the first step (B2) and that the platform step RAN (B3; the two steps name the two causes of an instance that sits in started: nothing armed, or the step runner off on the host); C the instance COMPLETES, the step log lists every node of the walk by its node id (the v3 definition: a realm gateway and the provision_realm step before bind_realm), the tenant is active and its realm, made by the process, is bound (C3r: t- plus the first 20 hex digits of the tenant id); D the registration mail and the first-credential mail are in Mailpit, the new administrator signs in for the first time (forced password change), holds TENANT_ADMIN, installs the stock module with its dependencies (an operator registration installs none) and makes ONE stock call: the tenant is runnable (T-3155, D-195); E a forced failure (a direct start of the definition with provision_realm false, so it makes no realm: an administrator address whose domain is not on the email allow-list: the notify step is refused, platform_call_notify_refused) ends in ERROR, the timeline names the step, the DLQ entry is retried (second attempt shown); F a new draft through the designer API adds the file step, a path-like file name is refused at activation, the draft is activated, a start runs the file step, the first instance stays on version 1; G one call rolls back, a start has no file step; H a company user is refused on the start, the activation and the reads. The scenario adds the catcher domain to the platform tenant's outbound allow-list as the explicit step B0 (the notify step is refused at dispatch without it) and the cleanup removes it, deactivates and then purges (T-3210, POST /api/v1/tenants/<slug>/purge) every throwaway tenant and rolls the definition back if a step failed before G1; the platform residue block watches the definition and the instances. A4 is the one browser check: the Playwright spec web/tests/e2e/pilot-register-tenant-qa.e2e.spec.ts against the real designer page https://qa.bizdala.com/definitions/<id>, with the id of A1 supplied as QA_DESIGNER_URL and a signed-in platform administrator's saved browser state as QA_STORAGE_STATE. T-2827: the steps that need a registration to reach the engine on QA (B1 C1-C3 D1 E F6-F10 G3-G6 H4 H5) run with LETFLOW_PROVISIONER_CREATE_VIA_PROCESS=true set on QA by infra (2026-11-25 18:39Z); the new tenant's administrator is the runner actor new_admin. T-3155: no step is blocked. REALMS: exactly ONE realm per run of this file (B1, the proof registration); E1 and G3 start the definition directly with provision_realm false and F6 runs the F draft, which has no provision step. The engine's smoke plays the file once per QA build, plus one rerun, until infra's reaper removes the realms; the cleanup writes the realm name of the proof tenant to realms.txt of the run directory (never a secret). The temporary and the new password are never stored. The QA build id, verdict line and residue result come from the engine's post-deploy run of this file, not from a step. Inputs: none. Defaults: hostname_suffix, stuck_after_s (default 60), run_within_s (default 120). Actors: admin = the platform administrator (an actor object of the platform tenant), storekeeper = a user of a company tenant. Graph nodes, graph edges, step-log rows and catalogue entries are read by name, never by position (T-3105, T-3294).",
   "tenant": "${tenant}",
   "inputs": [],
   "dry_run": {
@@ -45,7 +45,7 @@
     {
       "id": "A2",
       "actor": "admin",
-      "says": "The graph the designer page loads: the v3 definition, fourteen nodes, every service step carries its function name, the realm gateway and the provision_realm step stand before bind_realm (T-3154), the notify node sends the tenant_registered template through tenant.notify_admin (T-2727 V8).",
+      "says": "The graph the designer page loads, the seeded definition v3 (definition_v3.ex): every node read by its id (every service step carries its function name, the notify node included: tenant.notify_admin sends the tenant_registered template; T-2727 V8) and every edge by its two ends, with the two gateways (realm_gate: provision_realm makes a realm when variables.provision_realm is true, T-3154; notify_gate). No node or edge is read by position (T-3294).",
       "do": {
         "api": "GET",
         "path": "/api/v1/definitions/${definition_id}"
@@ -53,33 +53,57 @@
       "expect": {
         "status": 200,
         "json": {
-          "$.graph.nodes[13].node_type": "END",
-          "$.graph.nodes[14]": {
-            "absent": true
+          "$.graph.nodes[?id=start].node_type": "START",
+          "$.graph.nodes[?id=realm_gate].node_type": "EXCLUSIVE_GATEWAY",
+          "$.graph.nodes[?id=notify_gate].node_type": "EXCLUSIVE_GATEWAY",
+          "$.graph.nodes[?id=end].node_type": "END",
+          "$.graph.nodes[?id=validate].attributes.platform_call.function": "tenant.validate",
+          "$.graph.nodes[?id=create].attributes.platform_call.function": "tenant.create",
+          "$.graph.nodes[?id=provision].attributes.platform_call.function": "tenant.provision",
+          "$.graph.nodes[?id=record_lifecycle].attributes.platform_call.function": "tenant.record_lifecycle",
+          "$.graph.nodes[?id=record_onboarding].attributes.platform_call.function": "tenant.record_onboarding",
+          "$.graph.nodes[?id=provision_realm].attributes.platform_call.function": "tenant.provision_realm_and_invite",
+          "$.graph.nodes[?id=bind_realm].attributes.platform_call.function": "tenant.bind_realm",
+          "$.graph.nodes[?id=grant_first_admins].attributes.platform_call.function": "tenant.grant_first_admins",
+          "$.graph.nodes[?id=install_default_modules].attributes.platform_call.function": "tenant.install_default_modules",
+          "$.graph.nodes[?id=notify].attributes.platform_call.function": "tenant.notify_admin",
+          "$.graph.edges[?source=start&target=validate]": {
+            "exists": true
           },
-          "$.graph.nodes[0].node_type": "START",
-          "$.graph.nodes[6].id": "realm_gate",
-          "$.graph.nodes[6].node_type": "EXCLUSIVE_GATEWAY",
-          "$.graph.nodes[1].id": "validate",
-          "$.graph.nodes[1].attributes.platform_call.function": "tenant.validate",
-          "$.graph.nodes[2].id": "create",
-          "$.graph.nodes[2].attributes.platform_call.function": "tenant.create",
-          "$.graph.nodes[3].id": "provision",
-          "$.graph.nodes[3].attributes.platform_call.function": "tenant.provision",
-          "$.graph.nodes[4].id": "record_lifecycle",
-          "$.graph.nodes[4].attributes.platform_call.function": "tenant.record_lifecycle",
-          "$.graph.nodes[5].id": "record_onboarding",
-          "$.graph.nodes[5].attributes.platform_call.function": "tenant.record_onboarding",
-          "$.graph.nodes[7].id": "provision_realm",
-          "$.graph.nodes[7].attributes.platform_call.function": "tenant.provision_realm_and_invite",
-          "$.graph.nodes[8].id": "bind_realm",
-          "$.graph.nodes[8].attributes.platform_call.function": "tenant.bind_realm",
-          "$.graph.nodes[9].id": "grant_first_admins",
-          "$.graph.nodes[9].attributes.platform_call.function": "tenant.grant_first_admins",
-          "$.graph.nodes[10].id": "install_default_modules",
-          "$.graph.nodes[10].attributes.platform_call.function": "tenant.install_default_modules",
-          "$.graph.nodes[12].id": "notify",
-          "$.graph.nodes[12].attributes.platform_call.function": "tenant.notify_admin"
+          "$.graph.edges[?source=validate&target=create]": {
+            "exists": true
+          },
+          "$.graph.edges[?source=create&target=provision]": {
+            "exists": true
+          },
+          "$.graph.edges[?source=provision&target=record_lifecycle]": {
+            "exists": true
+          },
+          "$.graph.edges[?source=record_lifecycle&target=record_onboarding]": {
+            "exists": true
+          },
+          "$.graph.edges[?source=record_onboarding&target=realm_gate]": {
+            "exists": true
+          },
+          "$.graph.edges[?source=realm_gate&target=provision_realm].condition": "variables.provision_realm == true",
+          "$.graph.edges[?source=realm_gate&target=bind_realm].is_default": true,
+          "$.graph.edges[?source=provision_realm&target=bind_realm]": {
+            "exists": true
+          },
+          "$.graph.edges[?source=bind_realm&target=grant_first_admins]": {
+            "exists": true
+          },
+          "$.graph.edges[?source=grant_first_admins&target=install_default_modules]": {
+            "exists": true
+          },
+          "$.graph.edges[?source=install_default_modules&target=notify_gate]": {
+            "exists": true
+          },
+          "$.graph.edges[?source=notify_gate&target=notify].condition": "variables.notify_admin == true",
+          "$.graph.edges[?source=notify_gate&target=end].is_default": true,
+          "$.graph.edges[?source=notify&target=end]": {
+            "exists": true
+          }
         }
       },
       "requires": [
@@ -267,8 +291,8 @@
       "expect": {
         "status": 200,
         "json": {
-          "$.steps[1].node_id": "validate",
-          "$.steps[1].step": {
+          "$.steps[?node_id=validate].node_id": "validate",
+          "$.steps[?node_id=validate].step": {
             "absent": false
           }
         }
@@ -289,7 +313,7 @@
       "expect": {
         "status": 200,
         "json": {
-          "$.steps[1].result": "completed"
+          "$.steps[?node_id=validate].result": "completed"
         }
       }
     },
@@ -315,7 +339,7 @@
     {
       "id": "C2",
       "actor": "admin",
-      "says": "C. The step log of the seeded v3 definition (definition_v3.ex): the start row [0], the five platform steps [1]..[5], the realm_gate gateway [6], provision_realm [7] (taken: no realm sent), bind_realm, grant_first_admins and install_default_modules [8]..[10], the notify_gate [11], notify [12] and the end [13]. Who/when/duration are on the row; no value is on it.",
+      "says": "C. The step log of the seeded v3 definition (definition_v3.ex), each row read by its node id: the platform steps, the realm_gate gateway, the provision_realm step (taken because B1 sends admin_email and no idp_realm_id, so provision_realm is true; T-3154), the notify_gate gateway, the notify step (notify_admin is true) and the end, all completed. Who/when/duration are on the row; no value is on it. The order of the nodes is the edges A2 reads.",
       "do": {
         "api": "GET",
         "path": "/api/v1/instances/${instance_id1}/timeline"
@@ -327,37 +351,37 @@
       "expect": {
         "status": 200,
         "json": {
-          "$.steps[1].node_id": "validate",
-          "$.steps[1].result": "completed",
-          "$.steps[2].node_id": "create",
-          "$.steps[2].result": "completed",
-          "$.steps[3].node_id": "provision",
-          "$.steps[3].result": "completed",
-          "$.steps[4].node_id": "record_lifecycle",
-          "$.steps[4].result": "completed",
-          "$.steps[5].node_id": "record_onboarding",
-          "$.steps[5].result": "completed",
-          "$.steps[6].node_id": "realm_gate",
-          "$.steps[6].result": "completed",
-          "$.steps[7].node_id": "provision_realm",
-          "$.steps[7].result": "completed",
-          "$.steps[8].node_id": "bind_realm",
-          "$.steps[8].result": "completed",
-          "$.steps[9].node_id": "grant_first_admins",
-          "$.steps[9].result": "completed",
-          "$.steps[10].node_id": "install_default_modules",
-          "$.steps[10].result": "completed",
-          "$.steps[11].node_id": "notify_gate",
-          "$.steps[11].result": "completed",
-          "$.steps[12].node_id": "notify",
-          "$.steps[12].result": "completed",
-          "$.steps[1].started_at": {
+          "$.steps[?node_id=validate].node_id": "validate",
+          "$.steps[?node_id=validate].result": "completed",
+          "$.steps[?node_id=create].node_id": "create",
+          "$.steps[?node_id=create].result": "completed",
+          "$.steps[?node_id=provision].node_id": "provision",
+          "$.steps[?node_id=provision].result": "completed",
+          "$.steps[?node_id=record_lifecycle].node_id": "record_lifecycle",
+          "$.steps[?node_id=record_lifecycle].result": "completed",
+          "$.steps[?node_id=record_onboarding].node_id": "record_onboarding",
+          "$.steps[?node_id=record_onboarding].result": "completed",
+          "$.steps[?node_id=realm_gate].node_id": "realm_gate",
+          "$.steps[?node_id=realm_gate].result": "completed",
+          "$.steps[?node_id=provision_realm].node_id": "provision_realm",
+          "$.steps[?node_id=provision_realm].result": "completed",
+          "$.steps[?node_id=bind_realm].node_id": "bind_realm",
+          "$.steps[?node_id=bind_realm].result": "completed",
+          "$.steps[?node_id=grant_first_admins].node_id": "grant_first_admins",
+          "$.steps[?node_id=grant_first_admins].result": "completed",
+          "$.steps[?node_id=install_default_modules].node_id": "install_default_modules",
+          "$.steps[?node_id=install_default_modules].result": "completed",
+          "$.steps[?node_id=notify_gate].node_id": "notify_gate",
+          "$.steps[?node_id=notify_gate].result": "completed",
+          "$.steps[?node_id=notify].node_id": "notify",
+          "$.steps[?node_id=notify].result": "completed",
+          "$.steps[?node_id=validate].started_at": {
             "exists": true
           },
-          "$.steps[1].duration_ms": {
+          "$.steps[?node_id=validate].duration_ms": {
             "exists": true
           },
-          "$.steps[13].node_id": "end"
+          "$.steps[?node_id=end].node_id": "end"
         }
       }
     },
@@ -709,7 +733,7 @@
     {
       "id": "E3",
       "actor": "admin",
-      "says": "E. The timeline names the failed step (notify, the eleventh step of this log: no provision_realm row) and the steps before it as completed.",
+      "says": "E. The timeline names the failed step (notify) and the steps before it as completed, each by its node id; there is no provision_realm row (E1 says provision_realm false).",
       "do": {
         "api": "GET",
         "path": "/api/v1/instances/${instance_id2}/timeline"
@@ -721,13 +745,16 @@
       "expect": {
         "status": 200,
         "json": {
-          "$.steps[3].node_id": "provision",
-          "$.steps[3].result": "completed",
-          "$.steps[10].node_id": "notify_gate",
-          "$.steps[10].result": "completed",
-          "$.steps[11].node_id": "notify",
-          "$.steps[11].result": "failed",
-          "$.steps[11].last_failure_kind": {
+          "$.steps[?node_id=provision].node_id": "provision",
+          "$.steps[?node_id=provision].result": "completed",
+          "$.steps[?node_id=notify_gate].node_id": "notify_gate",
+          "$.steps[?node_id=notify_gate].result": "completed",
+          "$.steps[?node_id=provision_realm]": {
+            "absent": true
+          },
+          "$.steps[?node_id=notify].node_id": "notify",
+          "$.steps[?node_id=notify].result": "failed",
+          "$.steps[?node_id=notify].last_failure_kind": {
             "exists": true
           }
         }
@@ -792,8 +819,8 @@
       "expect": {
         "status": 200,
         "json": {
-          "$.steps[11].node_id": "notify",
-          "$.steps[11].attempts": {
+          "$.steps[?node_id=notify].node_id": "notify",
+          "$.steps[?node_id=notify].attempts": {
             "regex": "^[2-9]$"
           }
         }
@@ -1350,7 +1377,7 @@
     {
       "id": "F8",
       "actor": "admin",
-      "says": "F. The step log of the edited draft (its own graph, no gateway): five platform steps, then the mail step and the file step, completed. This proves the step ran and recorded its result; it does NOT observe the file itself (it sits in the new tenant's own file area and no route of the platform tenant lists it): named in the findings of T-2608.",
+      "says": "F. The step log of the edited draft (its own graph, no gateway): five platform steps, then the mail step and the file step, completed, each read by its node id. This proves the step ran and recorded its result; it does NOT observe the file itself (it sits in the new tenant's own file area and no route of the platform tenant lists it): named in the findings of T-2608.",
       "do": {
         "api": "GET",
         "path": "/api/v1/instances/${instance_id3}/timeline"
@@ -1362,20 +1389,23 @@
       "expect": {
         "status": 200,
         "json": {
-          "$.steps[1].node_id": "validate",
-          "$.steps[1].result": "completed",
-          "$.steps[2].node_id": "create",
-          "$.steps[2].result": "completed",
-          "$.steps[3].node_id": "provision",
-          "$.steps[3].result": "completed",
-          "$.steps[4].node_id": "bind_realm",
-          "$.steps[4].result": "completed",
-          "$.steps[5].node_id": "grant_first_admins",
-          "$.steps[5].result": "completed",
-          "$.steps[6].node_id": "notify",
-          "$.steps[6].result": "completed",
-          "$.steps[7].node_id": "notify_file",
-          "$.steps[7].result": "completed"
+          "$.steps[?node_id=validate].node_id": "validate",
+          "$.steps[?node_id=validate].result": "completed",
+          "$.steps[?node_id=create].node_id": "create",
+          "$.steps[?node_id=create].result": "completed",
+          "$.steps[?node_id=provision].node_id": "provision",
+          "$.steps[?node_id=provision].result": "completed",
+          "$.steps[?node_id=bind_realm].node_id": "bind_realm",
+          "$.steps[?node_id=bind_realm].result": "completed",
+          "$.steps[?node_id=grant_first_admins].node_id": "grant_first_admins",
+          "$.steps[?node_id=grant_first_admins].result": "completed",
+          "$.steps[?node_id=notify].node_id": "notify",
+          "$.steps[?node_id=notify].result": "completed",
+          "$.steps[?node_id=notify_file].node_id": "notify_file",
+          "$.steps[?node_id=notify_file].result": "completed",
+          "$.steps[?node_id=realm_gate]": {
+            "absent": true
+          }
         }
       }
     },
@@ -1503,7 +1533,7 @@
     {
       "id": "G5",
       "actor": "admin",
-      "says": "G. The step log has no file step any more: it is the seeded v3 log again, without a provision_realm row (the gateway took the default edge): the five platform steps, realm_gate [6], bind_realm, grant_first_admins, install_default_modules [7]..[9], notify_gate [10], notify [11] (admin_email is sent, so notify_admin is true) and the end [12].",
+      "says": "G. The step log has no file step any more: it is the seeded v3 log again (definition_v3.ex, the version A1 read), each row by its node id, without a provision_realm row (the gateway took the default edge): the platform steps, both gateways, notify (admin_email is sent, so notify_admin is true) and the end.",
       "do": {
         "api": "GET",
         "path": "/api/v1/instances/${instance_id4}/timeline"
@@ -1515,29 +1545,35 @@
       "expect": {
         "status": 200,
         "json": {
-          "$.steps[1].node_id": "validate",
-          "$.steps[1].result": "completed",
-          "$.steps[2].node_id": "create",
-          "$.steps[2].result": "completed",
-          "$.steps[3].node_id": "provision",
-          "$.steps[3].result": "completed",
-          "$.steps[4].node_id": "record_lifecycle",
-          "$.steps[4].result": "completed",
-          "$.steps[5].node_id": "record_onboarding",
-          "$.steps[5].result": "completed",
-          "$.steps[6].node_id": "realm_gate",
-          "$.steps[6].result": "completed",
-          "$.steps[7].node_id": "bind_realm",
-          "$.steps[7].result": "completed",
-          "$.steps[8].node_id": "grant_first_admins",
-          "$.steps[8].result": "completed",
-          "$.steps[9].node_id": "install_default_modules",
-          "$.steps[9].result": "completed",
-          "$.steps[10].node_id": "notify_gate",
-          "$.steps[10].result": "completed",
-          "$.steps[11].node_id": "notify",
-          "$.steps[11].result": "completed",
-          "$.steps[12].node_id": "end"
+          "$.steps[?node_id=validate].node_id": "validate",
+          "$.steps[?node_id=validate].result": "completed",
+          "$.steps[?node_id=create].node_id": "create",
+          "$.steps[?node_id=create].result": "completed",
+          "$.steps[?node_id=provision].node_id": "provision",
+          "$.steps[?node_id=provision].result": "completed",
+          "$.steps[?node_id=record_lifecycle].node_id": "record_lifecycle",
+          "$.steps[?node_id=record_lifecycle].result": "completed",
+          "$.steps[?node_id=record_onboarding].node_id": "record_onboarding",
+          "$.steps[?node_id=record_onboarding].result": "completed",
+          "$.steps[?node_id=realm_gate].node_id": "realm_gate",
+          "$.steps[?node_id=realm_gate].result": "completed",
+          "$.steps[?node_id=bind_realm].node_id": "bind_realm",
+          "$.steps[?node_id=bind_realm].result": "completed",
+          "$.steps[?node_id=grant_first_admins].node_id": "grant_first_admins",
+          "$.steps[?node_id=grant_first_admins].result": "completed",
+          "$.steps[?node_id=install_default_modules].node_id": "install_default_modules",
+          "$.steps[?node_id=install_default_modules].result": "completed",
+          "$.steps[?node_id=notify_gate].node_id": "notify_gate",
+          "$.steps[?node_id=notify_gate].result": "completed",
+          "$.steps[?node_id=notify].node_id": "notify",
+          "$.steps[?node_id=notify].result": "completed",
+          "$.steps[?node_id=provision_realm]": {
+            "absent": true
+          },
+          "$.steps[?node_id=notify_file]": {
+            "absent": true
+          },
+          "$.steps[?node_id=end].node_id": "end"
         }
       }
     },
