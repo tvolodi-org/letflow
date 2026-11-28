@@ -634,6 +634,23 @@ defmodule Letflow.Api.Response do
       })
 
   @doc """
+  HTTP 422 -- the declared menu entry of a definition was refused at activation (T-3297,
+  `Letflow.Definitions.Entry`). The violations carry a fixed code and a fixed message; no
+  value of the definition is echoed.
+  """
+  @spec definition_entry_invalid(Plug.Conn.t(), [Letflow.Definitions.Graph.Violation.t()]) ::
+          Plug.Conn.t()
+  def definition_entry_invalid(conn, violations) when is_list(violations),
+    do:
+      send_json(conn, 422, %{
+        "error" => "definition_entry_invalid",
+        "violations" =>
+          Enum.map(violations, fn %{code: code, message: message} ->
+            %{"code" => Atom.to_string(code), "message" => message}
+          end)
+      })
+
+  @doc """
   HTTP 422 — a service-catalog `endpoint_url` references the reserved engine variable
   namespace (GH #2623). The body echoes neither the URL nor the matched name.
   """
