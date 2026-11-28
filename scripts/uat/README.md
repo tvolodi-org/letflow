@@ -101,7 +101,24 @@ Remember the id of the document as `doc_id`."*
   `2xx` is good). `json` lists values that must be in the answer: the key is a path (`$.state`,
   `$.rows[0].quantity`), the value is what it must be. Numbers compare as numbers (`"10.000000000"` equals `"10"`).
   Besides "equals" you may write `{"contains": "text"}`, `{"regex": "..."}`, `{"exists": true}`, `{"absent": true}`,
-  and `{"equals": "0", "default": "0"}` ("an empty list counts as 0").
+  `{"present": true}`, and `{"equals": "0", "default": "0"}` ("an empty list counts as 0").
+  * `{"exists": true}` means **a value is really there**: the path was found and the value is neither null nor
+    empty (`''`, `[]`, `{}`). A false, a zero and a number are values; a null and an empty string, list or map
+    are not. On a list, `exists` therefore means "the list holds at least one item".
+  * `{"present": true}` means **the key is there**: the value may be null or empty. Use it when the step wants the
+    key and not a value -- a list that may be empty on this environment ("the list may be empty when no backup is
+    configured"), or a field that may be null. A step that uses `present` says so in its own words, so a reader
+    knows the null or the empty list is intended and not an accident.
+  * `{"absent": true}` means the path is missing or the value is null; `{"absent": false}` means the path is there
+    with a value that is not null.
+  * T-3107: `exists` used to mean only "the path was found", so a null passed. The audit of every `exists` in
+    `test/uat/processes` and the fix are in `docs/uat/exists-matcher-audit.md`.
+  A list item may be NAMED instead of counted: `$.items[?name=tenant.validate]` is the first item whose
+  `name` is `tenant.validate` (several fields at once: `$.items[?definition_name=x&node_id=y]`). Name the item
+  of a list the server owns (a compiled catalogue): an assertion by position goes red when the server adds
+  an entry, for a reason that has nothing to do with the scenario (T-3105).
+  `check_processes.py` refuses `$.items[<number>]` in a step (T-3105). A list sorted by contract, or filtered to the
+  rows of this run, is exempted by the step key `"positional_ok": "<reason>"`; the reason is required.
 * `save`: remember something from the answer: `"doc_id": "$.id"`. `{"pick": "$.rows[0].quantity", "default": "0"}`
   remembers the first balance row or `0` when there is none. `{"api": "GET", "path": "...", "pick": "$.x"}` reads
   something else as the same actor and remembers it.
@@ -692,6 +709,26 @@ never reported, a **deactivated** one is final (QA cannot purge a tenant without
 fixture tenant `uat-tmp-fixture` is never residue. The baseline of the platform tenants is in `platform_before.json`
 of the run directory.
 
+### Retention of the throwaway tenants (T-3203)
+
+A scenario's cleanup only retires its own tenant, so older `uat-tmp-*` tenants pile up on QA and every one costs
+tables and catalog memory. The step kind `tenant_retention` (`tenant_retention.py`; BP-PLATFORM-25 cleanup `c11`) lists
+the registry and retires the candidates through the product's own `platform.tenant_lifecycle` process (suspend when
+active, then purge with the slug as confirmation, T-2972); never SQL.
+
+```json
+"do": {"tenant_retention": {"days": 1, "max_per_run": 20, "dry_run": false}}
+```
+
+- Candidates: a slug of `uat-tmp-*` or `uat-<yyyymmdd>-<id>` (or one listed in `test/uat/sweeps/tenant-retention-extra.json`,
+  `extra_allow`, empty: an entry is added per tenant only after the PM's word), older than `days` (default 1) by `inserted_at`.
+- Never touched: `uat-tmp-fixture`, `uat-tmp-admin`, `qoimeks-qa2`, `sss-rehearsal2`, `bpm-default`, `owner-*`, the retired
+  tenants, a `tenant_type` other than `test`, the tenant of the acting administrator, any slug off the allow-list.
+- At most `max_per_run` tenants per run (default 20, hard cap 25), oldest first, a lock file per tenant so two runs do not
+  take the same one. `dry_run: true` only lists. A host that is not a QA host (or loopback) is refused before any request.
+- The product's retention rule decides: a purge that ends in ERROR (not eligible yet) is reported as `LEFT`, not as a
+  failure; the next run tries again. Last line: `tenant retention: N purged, M left, K candidate(s)`.
+
 ### The platform residue check of a platform run (G18)
 
 A platform run (the pilot of the tenant registration: the process runs in the platform tenant as the platform
@@ -772,3 +809,5 @@ activation state, creator and times, and one verdict per name: ok / foreign / no
     python3 -B scripts/uat/runner.py definition-report --tenant qoimeks-qa2 --admin qoimeks-qa2-admin
 
 Output also goes to `<run-dir>/definition_report.json`. The definitions API has no status-change history.
+
+**Dead-newest repair (T-3125).** On the QA tenants of `REPAIR_TENANTS` (runner.py: qoimeks-qa2; never qoimeks-qa, qoimeks-qa1, qoimeks-client1-qa; QA host or loopback only) a run whose "before" definition report shows a dead-newest stock definition (T-3014) calls `POST /api/v1/tenant/modules/stock/ensure-seeds` once as the admin of that tenant, requires the answer to list the process in `process_drafts`/`process_activated`, reads the report again (`definition_report_repaired.json`) and fails if it is still dead. The verdict line prints `fixture repair: ensure-seeds applied: <names> re-activated`. The repair is recorded in `<run-dir root>/fixture-state/definition-repairs-<tenant>.json`; dead-newest AGAIN with that record present fails as a PRODUCT DEFECT (no second repair). A healthy tenant makes no call. The report also says that the module upgrade journal (`left_for_admin` / `failed`) has no read route in the product.
