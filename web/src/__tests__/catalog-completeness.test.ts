@@ -112,6 +112,7 @@ import { uiMessages } from '@/components/ui/uiMessages'
 import { mySettingsMessages } from '@/pages/me/mySettingsMessages'
 import { myProblemReportsMessages } from '@/pages/me/myProblemReportsMessages'
 import { TASK_MESSAGES } from '@/pages/tasks/taskMessages'
+import { startEntryMessages } from '@/pages/start/startEntryMessages'
 import { dashboardMessages } from '@/pages/dashboard/dashboardMessages'
 import { feedbackMessages } from '@/components/ui/feedbackMessages'
 import { usersMessages } from '@/pages/admin/usersMessages'
@@ -548,6 +549,10 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
     checkStructuredCatalog('myProblemReports', myProblemReportsMessages)
   })
 
+  it('startEntryMessages (structured, T-3298): no empty values in any locale', () => {
+    checkStructuredCatalog('startEntry', startEntryMessages)
+  })
+
   it('dashboardMessages (structured): no empty values in any locale', () => {
     checkStructuredCatalog('dashboard', dashboardMessages)
   })
@@ -642,6 +647,7 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
       ['instances', instancesMessages],
       ['instanceDetail', instanceDetailMessages],
       ['definitions', definitionsMessages],
+      ['startEntry', startEntryMessages],
     ]
     const copies = flat.flatMap(([name, cat]) => kkRussianCopies(name, cat))
     expect(

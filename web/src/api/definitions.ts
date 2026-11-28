@@ -41,6 +41,22 @@ export interface GraphValidationResponse {
   validated_at?: string
 }
 
+/** T-3298: one menu entry of `GET /api/v1/definitions/startable`: a process that declares an `entry` and that the
+ *  caller may start. A process the caller may not start is absent. `may_start` is false only for a listed process that
+ *  nobody can start now (it waits for re-activation). */
+export interface StartableEntry {
+  name: string
+  label: { en: string; ru: string; kk: string }
+  group: string
+  may_start: boolean
+}
+
+export interface StartableAnswer {
+  items: StartableEntry[]
+  /** The server examines a bounded number of processes; true when there were more. */
+  truncated: boolean
+}
+
 /** getVersions reads at most this many pages of VERSION_PAGE_SIZE rows. */
 export const MAX_VERSION_PAGES = 5
 export const VERSION_PAGE_SIZE = 200
@@ -54,6 +70,8 @@ export const definitionsApi = {
 
   getActive: (name: string) =>
     client.get<ProcessDefinition>(`/api/v1/definitions/active/${encodeURIComponent(name)}`),
+
+  startable: () => client.get<StartableAnswer>('/api/v1/definitions/startable'),
 
   create: (body: CreateDefinitionRequest) =>
     client.post<ProcessDefinition>('/api/v1/definitions', body),
