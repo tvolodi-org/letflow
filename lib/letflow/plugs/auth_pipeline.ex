@@ -26,6 +26,16 @@ defmodule Letflow.Plugs.AuthPipeline do
   A request with a missing/malformed bearer token is rejected with 401
   before any DB or claim-mapping work runs (step 1's short-circuit).
 
+  ## Infrastructure failures are 503, never 401 (T-3204)
+
+  A 401 means "this credential is invalid" and makes the web app sign the user out. When the
+  credential cannot be judged at all -- the verifier answers `{:unavailable, _}`, or a
+  database read or write of any step raises (or exits with) an infrastructure failure as
+  `Letflow.Oidc.InfrastructureFailure` names it -- the answer is
+  `Letflow.Api.Response.dependency_unavailable/1`: 503 with `retry-after`, on both branches.
+  The request is still refused and halted (fail closed), and it spends nothing from the
+  failed-credential limit. Every other exception propagates as before.
+
   ## API-token branch (REQ-076, 1b/2b alongside the 5-step OIDC list above)
 
   Immediately after `extract_bearer_token/1` succeeds, `raw_token` is
@@ -92,12 +102,14 @@ defmodule Letflow.Plugs.AuthPipeline do
 
   import Plug.Conn
 
+  alias Letflow.Api.Response
   alias Letflow.Api.Scope
   alias Letflow.Identity
   alias Letflow.Identity.PendingAdminGrants
   alias Letflow.Identity.Tenant
   alias Letflow.Oidc.ClaimMapping
   alias Letflow.Oidc.ClaimMappingConfig
+  alias Letflow.Oidc.InfrastructureFailure
   alias Letflow.Oidc.JitProvisioningConfig
   alias Letflow.TenantProvisioning
 
@@ -115,15 +127,44 @@ defmodule Letflow.Plugs.AuthPipeline do
   def call(conn, _opts) do
     case extract_bearer_token(conn) do
       {:ok, raw_token} ->
-        if api_token?(raw_token) do
-          authenticate_api_token(conn, raw_token)
-        else
-          authenticate_oidc(conn, raw_token)
-        end
+        authenticate(conn, raw_token)
 
       {:error, reason} ->
         handle_auth_error(conn, {:error, reason})
     end
+  end
+
+  # T-3204: no authentication step has sent a response when one of its database calls fails,
+  # so the original conn is answered with the retryable 503. Only the failure class is logged
+  # (INV-4: never the token, never the exception message).
+  defp authenticate(conn, raw_token) do
+    if api_token?(raw_token) do
+      authenticate_api_token(conn, raw_token)
+    else
+      authenticate_oidc(conn, raw_token)
+    end
+  rescue
+    exception ->
+      if InfrastructureFailure.exception?(exception) do
+        unavailable(conn, exception.__struct__)
+      else
+        reraise exception, __STACKTRACE__
+      end
+  catch
+    :exit, reason ->
+      if InfrastructureFailure.exit?(reason) do
+        unavailable(conn, :exit)
+      else
+        :erlang.raise(:exit, reason, __STACKTRACE__)
+      end
+  end
+
+  defp unavailable(conn, cause) do
+    Logger.warning("auth_dependency_unavailable step=authenticate cause=#{inspect(cause)}")
+
+    conn
+    |> Response.dependency_unavailable()
+    |> halt()
   end
 
   # Unchanged five-step OIDC chain (steps 1b-5), extracted from the former
@@ -209,6 +250,9 @@ defmodule Letflow.Plugs.AuthPipeline do
 
   defp respond_auth_error(conn, error) do
     case error do
+      {:error, {:unavailable, cause}} ->
+        unavailable(conn, cause)
+
       {:error, {:tenant_purged, _id}} ->
         reject(conn, 403, "tenant_inactive", "tenant is deactivated")
 
@@ -320,7 +364,8 @@ defmodule Letflow.Plugs.AuthPipeline do
   # implementation (real oidcc adapter or the test double, per config).
   # Every {:error, _reason} the verifier returns collapses to a single 401 —
   # this design does not distinguish malformed/expired/bad-signature at the
-  # HTTP-response level (§3.1's OQ-4).
+  # HTTP-response level (§3.1's OQ-4). The one exception (T-3204) is
+  # {:unavailable, _}: the token was not judged, so it is a retryable 503.
   #
   # REQ-370: verify_bearer_token/1 (arity 1, no provider_name) — the verifier
   # itself resolves which provider to trust from the token's own claimed
@@ -332,6 +377,7 @@ defmodule Letflow.Plugs.AuthPipeline do
 
     case verifier.verify_bearer_token(raw_token) do
       {:ok, claims} -> {:ok, claims}
+      {:error, {:unavailable, cause}} -> {:error, {:unavailable, cause}}
       {:error, reason} -> {:error, {:verify, reason}}
     end
   end
