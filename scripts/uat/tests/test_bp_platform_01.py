@@ -5,7 +5,6 @@ without its function, a registry without the entry) as failed. No network, no mo
 Run: python3 -B -m unittest -v scripts/uat/tests/test_bp_platform_01.py   (from the repository root)
 """
 
-import copy
 import io
 import json
 import re
@@ -233,21 +232,26 @@ class StepsBToH(unittest.TestCase):
                 for n in nodes]
         return {"items": [], "steps": rows}
 
+    DIRECT = [n for n in V3 if n != "provision_realm"]  # E1, G3: provision_realm false, the default edge
     DRAFT = ["start", "validate", "create", "provision", "bind_realm", "grant_first_admins", "notify"]
     FILED = DRAFT + ["notify_file", "end"]
 
     def test_the_steps_run_in_the_order_of_the_scenario(self):
         ids = list(self.steps)
         order = ["A1", "A2", "A3a", "A3b", "B0a", "B0b", "B0c", "B1n", "B1", "B2", "B3", "C1", "C2", "C3", "C3r", "C4", "C5", "D1",
-                 "E1", "E2", "E3", "E4", "E5", "E6", "F1", "F2", "F3", "F5", "F6", "F7", "F8", "F9", "F10", "G1", "G2",
+                 "D2", "D3", "D4", "M1", "M2", "M3", "M4", "M5", "D5", "E1", "E2", "E3", "E4", "E5", "E6", "F1", "F2", "F3", "F5", "F6", "F7", "F8", "F9", "F10", "G1", "G2",
                  "G3", "G4", "G5", "G6", "H1", "H2", "H3", "H4", "H5", "H6"]
         self.assertEqual(order, ids)
         self.assertLess(ids.index("B0b"), ids.index("B1"))  # the allowed destination comes before the mail step
 
+    def tenant_values(self, sid):
+        do = self.steps[sid]["do"]
+        return do["body"].get("initial_variables", do["body"])
+
     def test_only_throwaway_tenants_are_created_and_each_is_deactivated(self):
         slugs = set()
         for sid in ("B1", "E1", "F6", "G3"):
-            body = self.steps[sid]["do"]["body"]
+            body = self.tenant_values(sid)
             self.assertTrue(body["slug"].startswith("uat-tmp-"), sid)
             self.assertTrue(body["hostname"].startswith(body["slug"]), sid)
             self.assertTrue(body["admin_email"].endswith("uat.letflow.internal"), sid)
@@ -256,6 +260,8 @@ class StepsBToH(unittest.TestCase):
         for i in (1, 2, 3, 4):
             c = next(c for c in self.process["cleanup"] if c["do"]["path"] == f"/api/v1/tenants/${{slug{i}}}/deactivate")
             self.assertEqual([f"slug{i}"], c["requires"])
+        self.assertEqual("uat-tmp-${uuid2}", self.steps["E1"]["save"]["slug2"])
+        self.assertEqual("uat-tmp-${uuid4}", self.steps["G3"]["save"]["slug4"])
         self.assertNotIn("qoimeks-client1", FILE.read_text())
 
     def test_t3210_each_deactivated_tenant_is_purged_right_after_and_only_that_one(self):
@@ -289,6 +295,7 @@ class StepsBToH(unittest.TestCase):
     def test_c2_every_node_of_the_walk_completed(self):
         self.assertTrue(self.verdict("C2", self.log(V3)))
         self.assertTrue(self.verdict("C2", self.log(list(reversed(V3)))))  # a row is read by its node id
+        self.assertFalse(self.verdict("C2", self.log(self.DIRECT)))  # no provision_realm row: the proof is not made
 
     def test_c2_a_missing_or_failed_step_fails(self):
         for node_id in V3[1:]:
@@ -305,25 +312,25 @@ class StepsBToH(unittest.TestCase):
         self.assertFalse(self.verdict("B2", {"steps": []}))
 
     def test_e3_the_failed_step_is_named(self):
-        rows = self.log(V3, {"notify": "failed"})
+        rows = self.log(self.DIRECT, {"notify": "failed"})
         next(r for r in rows["steps"] if r["node_id"] == "notify")["last_failure_kind"] = "refused"
         self.assertTrue(self.verdict("E3", rows))
-        self.assertFalse(self.verdict("E3", self.log(V3)))
+        self.assertFalse(self.verdict("E3", self.log(self.DIRECT)))
         self.assertTrue(self.verdict("E2", {"status": "ERROR"}))
         self.assertFalse(self.verdict("E2", {"status": "COMPLETED"}))
 
     def test_e6_a_second_attempt_is_shown(self):
-        rows = self.log(V3, {"notify": "failed"})
+        rows = self.log(self.DIRECT, {"notify": "failed"})
         next(r for r in rows["steps"] if r["node_id"] == "notify")["attempts"] = 2
         self.assertTrue(self.verdict("E6", rows))
-        self.assertFalse(self.verdict("E6", self.log(V3, {"notify": "failed"})))
+        self.assertFalse(self.verdict("E6", self.log(self.DIRECT, {"notify": "failed"})))
 
     def test_f_the_edited_version_has_the_file_step_and_g_the_rollback_does_not(self):
         self.assertTrue(self.verdict("F8", self.log(self.FILED)))
         self.assertFalse(self.verdict("F8", self.log(V3)))
-        self.assertTrue(self.verdict("G5", self.log(V3)))
+        self.assertTrue(self.verdict("G5", self.log(self.DIRECT)))
+        self.assertFalse(self.verdict("G5", self.log(V3)))  # a second realm would be a defect of the file
         self.assertFalse(self.verdict("G5", self.log(self.FILED)))
-        self.assertFalse(self.verdict("G5", self.log(V3 + ["notify_file"])))
         self.assertFalse(self.verdict("G5", self.log(self.DRAFT + ["end"])))
 
     def test_f1_the_draft_graph_is_the_shipped_one_plus_a_file_step_without_a_path(self):
@@ -383,41 +390,78 @@ class StepsBToH(unittest.TestCase):
         self.assertFalse(self.verdict("B3", pending))  # armed but never run: the runner is off
 
     def test_the_registrations_send_no_realm_and_the_unknown_realm_is_a_negative(self):
-        # /onboarding probes a realm that is SENT; the registrations send none. Under definition v3 (T-3154) the
-        # process asks the provisioner for one where it is configured (QA)
-        for sid in ("B1", "F6", "G3"):
-            self.assertNotIn("idp_realm_id", self.steps[sid]["do"]["body"], sid)
+        # /onboarding probes a realm that is SENT; B1 sends none, so the process makes it (T-3154)
+        for sid in ("B1", "F6", "E1", "G3"):
+            self.assertNotIn("idp_realm_id", self.tenant_values(sid), sid)
+            self.assertNotIn("realm_id", self.tenant_values(sid), sid)
         neg = self.steps["B1n"]
         self.assertEqual("/api/v1/onboarding", neg["do"]["path"])
         self.assertIn("idp_realm_id", neg["do"]["body"])
         self.assertEqual(422, neg["expect"]["status"])
         self.assertEqual("idp_realm_id", neg["expect"]["json"]["$.errors[0].field"])
         self.assertNotIn("save", neg)
-        # E1 sends no realm and forces the failure with an
-        # administrator address off the email allow-list: the notify step is refused (ERROR + DLQ)
         self.assertEqual("$.idp_realm_id", self.steps["C3r"]["save"]["realm1"])
-        self.assertNotIn("idp_realm_id", self.steps["E1"]["do"]["body"])
-        email = self.steps["E1"]["do"]["body"]["admin_email"]
+        email = self.tenant_values("E1")["admin_email"]
         self.assertTrue(email.endswith("@refused.uat.letflow.internal"))
-        self.assertNotEqual("uat.letflow.internal", email.split("@")[1])
         self.assertNotIn("realm", self.process["inputs"])
 
-    def test_the_realm_step_does_not_pass_on_a_null(self):
-        """T-3107: the realm of a tenant made by the process is null on QA. The step that claims the
-        realm must fail on a null (and is blocked anyway), so the run never says a realm is bound when
-        there is none. C3 no longer claims the realm at all."""
-        null_realm = {"slug": "${slug1}", "status": "active", "idp_realm_id": None}
-        self.assertFalse(self.verdict("C3r", null_realm))
-        self.assertTrue(self.verdict("C3r", {"slug": "${slug1}", "status": "active",
-                                             "idp_realm_id": "uat-tmp-x"}))
-        self.assertTrue(self.verdict("C3", null_realm))
-        self.assertNotIn("$.idp_realm_id", self.steps["C3"]["expect"]["json"])
-        self.assertEqual({"exists": True}, self.steps["C3r"]["expect"]["json"]["$.idp_realm_id"])
+    def test_one_run_makes_exactly_one_realm(self):
+        """T-3155: every realm stays until infra's reaper removes it, so only the proof registration may ask the
+        provisioner: the one onboarding call with an e-mail and no realm. E1 and G3 say provision_realm false,
+        F6 runs the F draft, which has no provision step."""
+        asking = [s["id"] for s in self.process["steps"]
+                  if s["do"].get("path") == "/api/v1/onboarding" and "admin_email" in s["do"].get("body", {})
+                  and "idp_realm_id" not in s["do"]["body"]]
+        self.assertEqual(["B1", "F6"], asking)
+        self.assertNotIn("provision_realm", [n["id"] for n in self.steps["F1"]["do"]["body"]["graph"]["nodes"]])
+        for sid in ("E1", "G3"):
+            do = self.steps[sid]["do"]
+            self.assertEqual(("POST", "/api/v1/instances"), (do["api"], do["path"]), sid)
+            self.assertEqual("platform.register_tenant", do["body"]["definition_name"])
+            self.assertIs(False, do["body"]["initial_variables"]["provision_realm"])
+            self.assertIs(True, do["body"]["initial_variables"]["notify_admin"])
 
-    def test_the_description_names_the_setting_and_the_one_blocked_step(self):
+    def test_the_realm_step_does_not_pass_on_a_null_or_a_foreign_realm(self):
+        """T-3107 / T-3155: the realm must be there AND be the one of this tenant (t- + 20 hex of its id)."""
+        tid = "0123abcd-4567-89ef-0123-456789abcdef"
+        expect = runner.substitute(self.steps["C3r"]["expect"], {"tenant1_id": tid})
+        ok = lambda realm: all(r["ok"] for r in runner.run_assertions(expect, 200, {"idp_realm_id": realm}))
+        self.assertTrue(ok("t-0123abcd456789ef0123"))
+        self.assertFalse(ok(None))
+        self.assertFalse(ok("t-ffffffffffffffffffff"))
+        self.assertFalse(ok("bpm-default"))
+        self.assertEqual("$.id", self.steps["C3"]["save"]["tenant1_id"])
+        self.assertNotIn("$.idp_realm_id", self.steps["C3"]["expect"]["json"])
+
+    def test_the_new_administrator_signs_in_and_makes_one_stock_call(self):
+        signin = self.steps["D3"]["do"]["first_signin"]
+        self.assertEqual("${realm1}", signin["realm"])
+        self.assertEqual("reg-${uuid1}@uat.letflow.internal", signin["recipient"])
+        # the realm allows the tenant's own host only, never the QA address the runner defaults to
+        self.assertEqual("https://${slug1}.${hostname_suffix}/", signin["redirect_uri"])
+        self.assertTrue(self.tenant_values("B1")["hostname"].endswith(".${hostname_suffix}"))
+        self.assertEqual("letflow.qa.bizdala.com", self.process["defaults"]["hostname_suffix"])
+        self.assertEqual("Your workspace account", signin["subject"])
+        self.assertEqual("Your workspace account", self.steps["D2"]["do"]["wait_mail"]["subject"])
+        self.assertEqual(["TENANT_ADMIN"], [self.steps["D4"]["expect"]["json"]["$.roles"]["contains"]])
+        stock = [s["id"] for s in self.process["steps"] if "/modules/stock/" in str(s["do"].get("path"))]
+        self.assertEqual(["D5"], stock)
+        # an operator registration installs no module: the new administrator installs stock, dependencies first
+        installed = [self.steps[f"M{n}"]["do"]["body"]["module_id"] for n in range(1, 6)]
+        self.assertEqual(["org", "catalog_items", "codes", "locations", "stock"], installed)
+        for sid in ("D4", "M1", "M5", "D5"):
+            self.assertEqual("new_admin", self.steps[sid]["bearer"])
+        self.assertEqual("new_admin", signin["as"])
+
+    def test_the_cleanup_records_the_realm_of_the_proof_tenant(self):
+        self.assertEqual({"tenant_id": "$.id"}, self.cleanup["c3"]["record_realm"])
+        self.assertEqual(["c3"], [c["id"] for c in self.process["cleanup"] if "record_realm" in c])
+
+    def test_the_description_names_the_setting_and_the_realm_budget(self):
         text = self.process["description"]
         self.assertIn("LETFLOW_PROVISIONER_CREATE_VIA_PROCESS=true", text)
-        self.assertIn("C3r carries the blocked_by marker", text)
+        self.assertIn("exactly ONE realm per run", text)
+        self.assertIn("no step is blocked", text)
         self.assertIn("file", self.steps["F8"]["says"])
 
     def test_a_non_finite_wait_time_is_refused(self):
@@ -512,17 +556,10 @@ class BlockedSteps(H2IsPlayed):
         self.assertIn("steps not run (blocked_by): 1", summary)
         self.assertIn("1 steps NOT RUN", summary)
 
-    def test_the_only_parked_step_is_the_realm_and_it_names_its_owner(self):
-        """T-2827: the create-via-process setting is on at QA; a marker needs an owner and a reason.
-
-        T-3107: the one marker is the realm of the new tenant (C3r): the registration sends no
-        idp_realm_id, so there is no realm to bind on QA (decision 0072) and the step is reported as
-        NOT RUN instead of passing on a null."""
+    def test_no_step_is_parked(self):
+        """T-3155: the realm is made by the process, so C3r is a real step: the scenario reports 0 not run."""
         process = json.loads(FILE.read_text())
-        marked = {x["id"]: x["blocked_by"] for x in process["steps"] if x.get("blocked_by")}
-        self.assertEqual({"C3r"}, set(marked))
-        self.assertIn("owner", marked["C3r"])
-        self.assertIn("T-2727", marked["C3r"])
+        self.assertEqual({}, {x["id"]: x["blocked_by"] for x in process["steps"] if x.get("blocked_by")})
 
     def test_fresh_tenant_module_install_ends_active(self):
         """G14 finding: no shipped definition of a fresh tenant stays a draft; an empty install does not pass."""

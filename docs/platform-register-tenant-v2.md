@@ -464,6 +464,18 @@ under the names v2 declares (the builders take only the keys the original versio
 409. A tenant row already created is untouched. Until the seed has run, a start that must make a realm fails closed
 (`register_tenant_v2_missing`, no start) instead of dropping the variable.
 
+### 12.4 The proof that a created tenant is runnable (T-3155, slice G3)
+
+On QA the engine's smoke plays `BP-PLATFORM-01`: route 1 without a realm (B1), the realm bound (C3r), the registration
+and credential mails (D1, D2), the first sign-in of the new administrator (D3), `TENANT_ADMIN` (D4), the module
+installs (M1..M5) and one stock call (D5), then deactivate and purge. One run makes ONE realm: E1 and G3 start the
+definition directly with `provision_realm` false; the realm name goes to `realms.txt` of the run directory. Route 4
+is off on QA and is proved in the suite, as is the scenario file itself
+(`test/letflow/platform_processes/pilot_scenario_proof_test.exs`).
+
+Routes 1/2 install NO default modules (section 4 row 8, as before): the new administrator of an operator-registered
+tenant has to install a module before using it. Routes 3 and 4 install them.
+
 ## 13. Not in this design
 
 - Routes 1/2 keep T-2704's answer (202). They are not moved to the wait hint.

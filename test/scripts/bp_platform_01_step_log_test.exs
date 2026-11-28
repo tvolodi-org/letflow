@@ -1,10 +1,11 @@
 defmodule Letflow.Scripts.BpPlatform01StepLogTest do
   use ExUnit.Case, async: true
 
-  # T-2840, T-3294: the graph check (A2) and the step-log checks (C2, G5) of the scenario follow the
-  # SEEDED definition (`Letflow.PlatformProcesses.DefinitionV3`, what `Seed` writes), and name every
+  # T-2840, T-3155, T-3294: the graph check (A2) and the step-log checks (C2, G5) of the scenario follow
+  # the SEEDED definition (`Letflow.PlatformProcesses.DefinitionV3`, what `Seed` writes), and name every
   # node by its id: T-3154 added a gateway and every read by position broke on the next smoke. A change
-  # of the shipped graph fails here, before a smoke does.
+  # of the shipped graph fails here, before a smoke does. C2 is the run that makes the realm (B1 sends
+  # none); G5 is a direct start with `provision_realm` false, so the gateway takes the default edge.
   alias Letflow.PlatformProcesses.DefinitionV3
 
   @scenario "test/uat/processes/BP-PLATFORM-01-register-tenant.json"
@@ -61,11 +62,12 @@ defmodule Letflow.Scripts.BpPlatform01StepLogTest do
     end
   end
 
-  test "C2 and G5 name every node of the seeded walk (realm made, notify_admin true)" do
+  test "C2 names every node of the v3 walk that makes the realm; G5 the walk without that step" do
     # the timeline lists the start row too; the scenario asserts the nodes after it
     walk = DefinitionV3.graph()["nodes"] |> tl() |> MapSet.new(& &1["id"])
 
     assert step_nodes("C2") == walk
-    assert step_nodes("G5") == walk
+    assert step_nodes("G5") == MapSet.delete(walk, "provision_realm")
+    assert expected("G5")["$.steps[?node_id=provision_realm]"] == %{"absent" => true}
   end
 end
