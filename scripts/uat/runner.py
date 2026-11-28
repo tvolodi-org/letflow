@@ -115,8 +115,14 @@ PLAIN_DECIMAL = re.compile(r"^-?\d+(\.\d+)?$")
 OPERATORS = {"equals", "contains", "regex", "absent", "exists", "present", "default"}
 
 
-# The temporary password in the text of the mail to the first administrator (the first word after a "password" label).
-TEMP_PASSWORD_RE = r"(?i)temporary password\s*(?:is)?\s*[:=]?\s*(\S+)"
+# The temporary password in the text of the mail to the first administrator: the first word after the label
+# "temporary password" followed by "is", ":" or "=". The real credential mail first says "Use this temporary password
+# to sign in:" in its intro, which must not give the word "to" (T-3155).
+TEMP_PASSWORD_RE = r"(?i)temporary password\s*(?:is\b\s*[:=]?|[:=])\s*(\S+)"
+# the update-profile page of the identity provider (UPDATE_PROFILE / VERIFY_PROFILE): it asks for the names
+PROFILE_PAGE_RE = re.compile(r"<input[^>]*\bname=\"(?:firstName|lastName)\"", re.I)
+PROFILE_NAMES = {"firstName": "UAT", "lastName": "Administrator"}
+REALM_LABEL_RE = re.compile(r"t-[0-9a-f]{20}")
 
 
 class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
@@ -1305,6 +1311,8 @@ class Runner:
             calls = self._execute(step, do, record)
             self._note_started_instances(step, calls)
             status, body, response = calls[0]
+            if "record_realm" in step:
+                self._record_realm(step["record_realm"], body, record)  # before the assertions: a red step records too
             if any(self._is_definition_not_active(c[0], c[1]) for c in calls):
                 self._definition_report("after")
             # T-3034: a capacity refusal gets the counters of the node saved next to it.
@@ -1350,6 +1358,25 @@ class Runner:
         except Exception as err:  # a bug in a process file must not skip the cleanup
             record.update(verdict="error", error=f"{type(err).__name__}: {err}")
             return self._finish(record, started, False)
+
+    def _record_realm(self, spec, body, record):
+        """`record_realm: {"tenant_id": "$.id"}`: append the realm name of the tenant the answer shows to
+        realms.txt of the run directory, for the reaper of the realms a proof run leaves behind. The name is
+        derived the way the product derives it (t- plus the first 20 hex digits of the tenant id,
+        RealmProvisioner.label), so it is written also when the process failed before binding it. Nothing but
+        such a name can reach the file; an answer without a tenant id records nothing."""
+        found, value = json_path(body, spec["tenant_id"])
+        if not found or not isinstance(value, str):
+            return
+        label = "t-" + value.replace("-", "").lower()[:20]
+        if not REALM_LABEL_RE.fullmatch(label):
+            return
+        path = self.run_dir / "realms.txt"
+        have = path.read_text(encoding="utf-8").split() if path.exists() else []
+        if label not in have:
+            with open(path, "a", encoding="utf-8") as fh:
+                fh.write(label + "\n")
+        record["realm_recorded"] = label
 
     def _definition_report(self, kind):
         """T-2992: the read-only definition report of the current tenant, once per kind and tenant, saved in the run
@@ -1880,13 +1907,16 @@ class Runner:
         self.secret_values.add(temporary)
         new_password = self.password_factory()
         self.secret_values.add(new_password)
-        token = self._idp_first_login(idp, realm, username, temporary, new_password, spec)
+        pages = record.setdefault("pages", [])  # the page kinds seen, kept on a refusal too; never a value
+        token = self._idp_first_login(idp, realm, username, temporary, new_password, spec, pages, recipient)
         self.secrets[name] = token
         self.secret_values.add(token)
         return 200, {"signed_in": True}, "{}"
 
-    def _idp_first_login(self, idp, realm, username, temporary, new_password, spec):
-        """The pages of the identity provider: sign-in form, forced password change, code, token."""
+    def _idp_first_login(self, idp, realm, username, temporary, new_password, spec, pages, email):
+        """The pages of the identity provider: sign-in form, forced password change, the profile page when the
+        realm asks for it, code, token. `pages` collects the kinds of page seen (sign-in, password-new, profile;
+        "none" when the sign-in answered with the code at once), never anything of a page."""
         client = str(spec.get("client_id") or "letflow-web")
         redirect = str(spec.get("redirect_uri") or self.base_url + "/")
         verifier = secrets.token_urlsafe(48)
@@ -1933,18 +1963,34 @@ class Runner:
         action = action_of(page) if status == 200 else None
         if not action:
             raise RunnerError("first_signin refused: login_page_missing")
+        pages.append("sign-in")
         status, page, location = follow(*go(action, {"username": username, "password": temporary}))
         code = code_of(status, location)
-        if code is None:
+        done = set()
+        while code is None:  # each kind of page is answered once, so the loop is bounded
             action = action_of(page) if status == 200 else None
-            if not action or "password-new" not in page:
-                raise RunnerError("first_signin refused: temporary_password_rejected")
-            status, page, location = follow(*go(action, {"password-new": new_password,
-                                                         "password-confirm": new_password}))
+            if action and "password-new" in page and "password-new" not in done:
+                kind, form = "password-new", {"password-new": new_password, "password-confirm": new_password}
+            elif action and PROFILE_PAGE_RE.search(page) and "profile" not in done:
+                kind, form = "profile", dict(PROFILE_NAMES, email=email)
+                if re.search(r"<input[^>]*\bname=\"username\"", page, re.I):
+                    form["username"] = username
+            else:
+                if not done:
+                    reason = "temporary_password_rejected"
+                elif status == 200 and "password-new" in page and "password-new" in done:
+                    reason = "password_policy_refused"
+                elif status == 200 and "profile" in done and PROFILE_PAGE_RE.search(page):
+                    reason = "profile_update_refused"
+                else:
+                    reason = "password_change_failed"
+                raise RunnerError(f"first_signin refused: {reason}")
+            done.add(kind)
+            pages.append(kind)
+            status, page, location = follow(*go(action, form))
             code = code_of(status, location)
-            if code is None:
-                raise RunnerError("first_signin refused: password_policy_refused"
-                                  if status == 200 and "password-new" in page else "first_signin refused: password_change_failed")
+        if not done:
+            pages.append("none")
         if not code:
             raise RunnerError("first_signin refused: no_code")
         self.secret_values.add(code)
@@ -3598,6 +3644,11 @@ def validate_step(step, where) -> None:
             raise ConfigError(f"{where}: {key} is a list of names")
     if "blocked_by" in step and not (isinstance(step["blocked_by"], str) and step["blocked_by"].strip()):
         raise ConfigError(f"{where}: blocked_by is a non-empty text (what the step waits for)")
+    if "record_realm" in step:
+        conf = step["record_realm"]
+        if kind != "api" or not isinstance(conf, dict) or set(conf) != {"tenant_id"} \
+                or not str(conf["tenant_id"]).startswith("$."):
+            raise ConfigError(f"{where}: record_realm is {{tenant_id: \"$.<path of the answer>\"}} on an api step")
     if "refusal_probe" in step and step["refusal_probe"] is not True:
         raise ConfigError(f"{where}: refusal_probe can only be true")
     if "refusal_probe" in step and "expect_refused" not in step:
