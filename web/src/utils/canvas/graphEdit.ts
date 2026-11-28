@@ -150,6 +150,14 @@ export function setNodeAttr(g: DefinitionGraph, id: string, key: string, value: 
   })
 }
 
+/** True when every edge leaving START leads to this step: the only place a start form may sit (the server's CHK-31,
+ *  `Graph.check_start_form/1`, which also has the final word). */
+export function isRightAfterStart(g: DefinitionGraph, id: string): boolean {
+  const starts = new Set(g.nodes.filter((n) => n.node_type === 'START').map((n) => n.id))
+  const out = g.edges.filter((e) => starts.has(e.source))
+  return out.length > 0 && out.every((e) => e.target === id)
+}
+
 /** script_key + script_version as ONE unit (Graph.check_service_task_script_reference needs both). A new key starts at version 1; an empty key removes both.
  *  A script binding and a platform call are EXCLUSIVE route kinds (the server refuses a node that carries both,
  *  `Letflow.Definitions.PlatformCalls`), so binding a script drops the platform call. */
