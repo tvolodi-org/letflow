@@ -15,7 +15,8 @@ defmodule Letflow.Scripts.BpPlatform01OnboardingStatusTest do
           get_in(s, ["expect", "status"]) == 202
       end)
 
-    assert length(starts) == 4
+    # B1 and F6; E1 and G3 start the definition directly, so that a run makes one realm (T-3155)
+    assert Enum.map(starts, & &1["id"]) == ["B1", "F6"]
 
     for s <- starts do
       assert get_in(s, ["expect", "json", "$.status"]) == "active", "step #{s["id"]}"
