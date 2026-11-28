@@ -58,7 +58,9 @@ describe('T-2601 the old canvas property panel has no dead field', () => {
         // gets an option of its own; the other controls get a JSON object, which
         // every field of the panel accepts (the two JSON fields parse it).
         const value = control.tagName === 'SELECT' ? 'ROLE' : '{"probe":true}'
-        fireEvent.change(control, { target: { value } })
+        // A checkbox reports its change on a click, not on a new `value`.
+        if (control.getAttribute('type') === 'checkbox') fireEvent.click(control)
+        else fireEvent.change(control, { target: { value } })
         expect(onUpdate, `the control "${testid}" saved nothing`).toHaveBeenCalled()
       }
     },
@@ -123,6 +125,39 @@ describe('T-2601 the old canvas property panel has no dead field', () => {
     fireEvent.change(select, { target: { value: 'STARTER' } })
     expect(writtenAttributes(onUpdate)).toEqual({ assignee_type: 'STARTER' })
     useUiLocaleStore.getState().setLocale('en')
+  })
+
+  it('T-3299: HUMAN_TASK start form mark writes true, keeps the form and is removed when unticked', () => {
+    const form_schema = { type: 'object', properties: { slug: { type: 'string' } } }
+    const { onUpdate } = setup('HUMAN_TASK', { form_schema })
+    const box = document.querySelector('[data-testid="prop-start-form"]')!
+    expect(box).not.toBeChecked()
+    fireEvent.click(box)
+    expect(writtenAttributes(onUpdate)).toEqual({ form_schema, start_form: true })
+    fireEvent.click(box)
+    expect(writtenAttributes(onUpdate)).toEqual({ form_schema })
+  })
+
+  it.each([
+    ['en', 'Start form'],
+    ['ru', 'Форма запуска'],
+    ['kk', 'Бастау формасы'],
+  ] as const)('T-3299: the start form mark and its rule are in %s', (locale, label) => {
+    useUiLocaleStore.getState().setLocale(locale)
+    const { view } = setup('HUMAN_TASK', { start_form: true })
+    expect(view.getByRole('checkbox', { name: label })).toBeChecked()
+    expect(view.getByTestId('prop-start-form-hint').textContent!.length).toBeGreaterThan(20)
+    useUiLocaleStore.getState().setLocale('en')
+  })
+
+  it('T-3299: only a user task has the start form mark; read-only disables it', () => {
+    expect(setup('SERVICE_TASK').view.container.querySelector('[data-testid="prop-start-form"]')).toBeNull()
+    cleanup()
+    render(
+      <PropertyPanel selectedNodeId="n1" selectedNodeData={nodeData('HUMAN_TASK')} selectedEdgeId={null}
+        onUpdateNode={() => {}} onDeleteEdge={() => {}} onClose={() => {}} isReadOnly nodeNames={new Map()} />,
+    )
+    expect(document.querySelector('[data-testid="prop-start-form"]')).toBeDisabled()
   })
 
   it('HUMAN_TASK: the assignee reference writes the role attribute', () => {
