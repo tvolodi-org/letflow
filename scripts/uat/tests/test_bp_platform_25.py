@@ -47,7 +47,10 @@ class Scenario(unittest.TestCase):
         # the imported graph is read back and compared with the exported one, by the same keys
         exported = self.steps["A2"]["expect"]["json"]
         read_back = self.steps["A4"]["expect"]["json"]
-        for key in ("$.graph.nodes[1].id", "$.graph.nodes[1].attributes.platform_call.function", "$.graph.edges[1].target"):
+        for key in ("$.graph.nodes[?id=validate].id",
+                    "$.graph.nodes[?id=validate].attributes.platform_call.function",
+                    "$.graph.edges[?source=validate&target=end].target"):
+            self.assertIsNotNone(exported.get(key), key)
             self.assertEqual(exported.get(key), read_back.get(key), key)
         self.assertIn("refused", json.dumps(self.steps["A6"]))
 
