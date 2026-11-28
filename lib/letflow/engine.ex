@@ -708,6 +708,36 @@ defmodule Letflow.Engine do
     end
   end
 
+  @doc """
+  Would a start of `definition` by this caller pass the definition checks of `create/2`
+  (T-3297, `GET /definitions/startable`)? It runs the SAME chain: uninstalled owner module,
+  module-only definition, start permission, status. `opts` are those of `create/2` (`:prefix`
+  and the server-side `:auth_context` with its `:role_overlay`); `:module_start` and
+  `:system_start` are dropped, so the answer is always the one for a person.
+
+  `{:error, :definition_not_found}` is the answer for a definition the caller may not know
+  (INV-5). `:definition_needs_reactivation` and `:definition_not_active` are only reached by a
+  caller that passed the authority checks. Read-only; the route permission (`:InstancesStart`)
+  is the caller's to check, as it is for `create/2`.
+  """
+  @spec check_startable(Letflow.Definitions.ProcessDefinition.t(), opts()) ::
+          :ok
+          | {:error,
+             :definition_not_found
+             | :definition_not_active
+             | :definition_needs_reactivation}
+  def check_startable(definition, opts) when is_list(opts) do
+    opts =
+      opts
+      |> Keyword.drop([:module_start, :system_start])
+      |> Keyword.put(:startable_check, true)
+
+    case gate_definition({:ok, definition}, opts) do
+      {:ok, _definition} -> :ok
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
   # ---------------------------------------------------------------------
   # Pre-transaction phase (design doc §4) -- zero DB writes attempted.
   # ---------------------------------------------------------------------
@@ -892,15 +922,19 @@ defmodule Letflow.Engine do
   defp resolve_definition(%{definition_id: definition_id}, opts) do
     definition_id
     |> Definitions.get_by_id(opts)
-    |> gate_uninstalled_owner(opts)
-    |> gate_module_only_start(opts)
-    |> gate_start_permission(opts)
-    |> interpret_definition_lookup()
+    |> gate_definition(opts)
   end
 
   defp resolve_definition(%{definition_name: definition_name}, opts) do
     definition_name
     |> Definitions.get_active_by_name(opts)
+    |> gate_definition(opts)
+  end
+
+  # The ONE chain that decides whether a looked-up definition may be started by this caller:
+  # `create/2` runs it, and so does `check_startable/2` (T-3297).
+  defp gate_definition(lookup, opts) do
+    lookup
     |> gate_uninstalled_owner(opts)
     |> gate_module_only_start(opts)
     |> gate_start_permission(opts)
@@ -913,8 +947,9 @@ defmodule Letflow.Engine do
   defp gate_uninstalled_owner({:ok, %{owner_module: module_id} = definition} = found, opts)
        when is_binary(module_id) do
     if StartGate.uninstalled?(module_id, Keyword.get(opts, :prefix)) do
-      Logger.info(
-        "start refused: owner module uninstalled module_id=#{module_id} definition_id=#{definition.id}"
+      log_start_refusal(
+        "start refused: owner module uninstalled module_id=#{module_id} definition_id=#{definition.id}",
+        opts
       )
 
       {:error, :not_found}
@@ -937,7 +972,11 @@ defmodule Letflow.Engine do
     with false <- Keyword.get(opts, :module_start, false) == true,
          {:ok, graph} <- build_graph(definition.graph),
          true <- WriteTargets.module_writes?(graph, Keyword.get(opts, :prefix)) do
-      Logger.info("start refused: module-only definition definition_id=#{definition.id}")
+      log_start_refusal(
+        "start refused: module-only definition definition_id=#{definition.id}",
+        opts
+      )
+
       {:error, :not_found}
     else
       _other -> found
@@ -976,12 +1015,21 @@ defmodule Letflow.Engine do
         found
 
       {:error, :not_found} ->
-        Logger.info("start refused: start permission definition_id=#{definition.id}")
+        log_start_refusal(
+          "start refused: start permission definition_id=#{definition.id}",
+          opts
+        )
+
         {:error, :not_found}
     end
   end
 
   defp gate_start_permission(lookup, _opts), do: lookup
+
+  # A `check_startable/2` caller only asks; nothing was refused, so nothing is logged.
+  defp log_start_refusal(message, opts) do
+    if Keyword.get(opts, :startable_check, false) != true, do: Logger.info(message)
+  end
 
   defp interpret_definition_lookup({:ok, definition}) do
     case definition do

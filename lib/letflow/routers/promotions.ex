@@ -935,6 +935,13 @@ defmodule Letflow.Routers.Promotions do
        ),
        do: Response.start_permission_invalid(conn, violation)
 
+  # T-3297: the promoted graph's declared menu entry was refused.
+  defp render_apply(
+         conn,
+         {:error, {:promotion_failed, {:definition_entry_invalid, violations}}}
+       ),
+       do: Response.definition_entry_invalid(conn, violations)
+
   defp render_apply(conn, {:error, {:promotion_failed, :graph_structure_invalid}}),
     do: Response.unprocessable(conn, "definition graph is not well-formed")
 

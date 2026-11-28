@@ -3,6 +3,7 @@ import type { CanvasNodeData } from '@/utils/canvas/graphToFlow'
 import { validateSubProcessInterface } from '@/utils/canvas/interfaceValidation'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
 import { processDiagramMessages } from '@/i18n/processDiagramMessages'
+import { Checkbox } from '@/components/ui/Checkbox'
 
 interface PropertyPanelProps {
   selectedNodeId: string | null
@@ -402,6 +403,18 @@ function NodePropertyContent({
               </span>
               <span>{formSchemaStatus.message}</span>
             </div>
+            {/* T-3299: marks this form as the process's start form. The server checks the position on save. */}
+            <Checkbox
+              label={processDiagramMessages[locale]['processDiagram.edit.startForm.label']}
+              checked={attrs['start_form'] === true}
+              onChange={(on) => updateAttr('start_form', on || undefined)}
+              disabled={isReadOnly}
+              data-testid="prop-start-form"
+            />
+            <p className="lf-hint" data-testid="prop-start-form-hint">
+              {processDiagramMessages[locale]['processDiagram.edit.startForm.hint']}{' '}
+              {processDiagramMessages[locale]['processDiagram.edit.startForm.notAfterStart']}
+            </p>
           </>
         )
       case 'SERVICE_TASK':
