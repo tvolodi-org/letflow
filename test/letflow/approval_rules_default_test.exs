@@ -256,6 +256,6 @@ defmodule Letflow.ApprovalRulesDefaultTest do
     # T-2589's platform step table, T-2591's start-permission column, T-2592's rate-limited reason and
     # outbound counters, G12's notification-file table and T-2597's outbound allow-list follow)
     assert {@version, CreateApprovalRuleDefaults} =
-             Enum.at(Letflow.TenantProvisioning.tenant_scoped_migrations(), -10)
+             Enum.at(Letflow.TenantProvisioning.tenant_scoped_migrations(), -11)
   end
 end
