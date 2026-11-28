@@ -3096,8 +3096,8 @@ defmodule Letflow.Definitions do
   # T-3045 (D-204 P2a): the ACTIVATION fence for a `module_call` step -- a SERVICE_TASK bound to
   # a MODULE entry of the compiled catalogue. Same four activation paths and the same typed 422 as
   # the platform fence (`{:platform_calls_invalid, violations}`; the codes are `module_call_*`), so
-  # no router needs a new clause. The rules live in `Letflow.Definitions.ModuleCalls`; the step is
-  # not runnable until P2b, so a valid one is refused with `:module_call_runtime_unavailable`.
+  # no router needs a new clause. The rules live in `Letflow.Definitions.ModuleCalls`, the node's
+  # own and the entry-path rule of the whole graph (T-3192).
   @doc false
   @spec check_module_calls(
           ProcessDefinition.t() | map(),
@@ -3109,11 +3109,13 @@ defmodule Letflow.Definitions do
           | {:error, {:platform_calls_invalid, [platform_call_violation()]}}
   def check_module_calls(%{graph: graph_map}, prefix, activator) when is_binary(prefix) do
     case Graph.from_map(graph_map) do
-      {:ok, %Graph{nodes: nodes}} ->
-        violations =
+      {:ok, %Graph{nodes: nodes} = graph} ->
+        node_violations =
           for node <- nodes,
               violation <- ModuleCalls.violations(node, nodes, prefix, activator),
               do: %{node_id: node.id, index: violation.index, code: violation.code}
+
+        violations = node_violations ++ ModuleCalls.entry_path_violations(graph)
 
         if violations == [] do
           :ok
@@ -3509,8 +3511,17 @@ defmodule Letflow.Definitions do
             end
 
           # REQ-688: consent nodes and the activating credential, only for a graph with a consented
-          # SERVICE posting node; every other document stays byte-identical.
-          case ModuleWrites.ledger_consent_nodes(module_declared) do
+          # SERVICE posting node or a posting `module_call` (T-3192: the entry's side-effect class
+          # carries the consent); every other document stays byte-identical.
+          consent_nodes =
+            Enum.sort(
+              Enum.uniq(
+                ModuleWrites.ledger_consent_nodes(module_declared) ++
+                  ModuleCalls.ledger_consent_nodes(module_call_declared)
+              )
+            )
+
+          case consent_nodes do
             [] ->
               record
 

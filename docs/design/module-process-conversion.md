@@ -225,6 +225,22 @@ without an HTTP or script outcome.
   REQ-688). For `module_call`, the entry's side-effect class carries that consent. The activator signs it.
 - Owner question Q8: a durable, asynchronous posting with retry instead.
 
+**As built (P2b).** The step runs in the entering command's transaction, after that command's own writes
+(`Letflow.Engine.ModuleStep`). What the build can and cannot do today:
+
+- A step is entered by the START or by a human task completion, directly or through gateways and other
+  `module_call` steps. Any other way in (a timer, an escalating task, an HTTP, script, platform or notify step,
+  a sub-process) is refused at activation (`module_call_entry_not_supported`).
+- A write handler returns only a `Multi`, so a step produces no output value: a declared `writes` is refused
+  (`module_call_writes_unsupported`). The `outputs` of section 1.3 (`postable`, `entry_id`) need an output
+  channel in the handler contract first.
+- At most 20 steps run in one command; more refuses the command.
+- A definition with a `module_call` is started by the module's start code only (`module_start: true`), which is
+  then the authority of the start. The run-time authority of each step is the catalogue entry, the signed
+  activator and the module's installed manifest.
+- A handler's typed refusal (`record_version_conflict`, `master_inactive`) answers as invalid arguments on this
+  path, as on a service step.
+
 ### 3.3 The start stays one function per kind
 
 The pilot's step 5 (`docs/bp/process-template.md:36-39`) maps onto the existing `Posting.start_post/5`. The issue

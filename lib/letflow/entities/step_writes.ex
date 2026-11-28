@@ -769,6 +769,8 @@ defmodule Letflow.Entities.StepWrites do
       manifest_hash: owner_manifest_hash(ctx),
       # REQ-758: the stamp's module, so the recheck can tell a cross-module posting line from the owner's.
       owner_module_id: owner_module_id(ctx),
+      # T-3192: true only for the engine's `module_call` step (no stamp to recheck).
+      entry_authority: Map.get(ctx, :entry_authority) == true,
       variable_labels: labels,
       ledger_consent:
         Map.get(ctx, :consented, ctx.node_id in Map.get(ctx, :ledger_consent_nodes, []))
