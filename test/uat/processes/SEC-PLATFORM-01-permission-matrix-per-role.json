@@ -1291,18 +1291,13 @@
     {
       "id": "s79",
       "actor": "platform-admin",
-      "says": "Positive control: the platform administrator of the platform tenant is let in (200), so the 403s above are the permission and not a broken route.",
+      "says": "Positive control: the platform administrator of the platform tenant is let in (200), so the 403s above are the permission and not a broken route. The rollouts list may be empty on a quiet QA, so the control is the 200 status, not the list content.",
       "do": {
         "api": "GET",
         "path": "/api/v1/platform-module-rollouts?page_size=5"
       },
       "expect": {
-        "status": 200,
-        "json": {
-          "$.rollouts": {
-            "exists": true
-          }
-        }
+        "status": 200
       }
     },
     {
