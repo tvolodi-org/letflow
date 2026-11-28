@@ -29,7 +29,8 @@ defmodule Letflow.PlatformFunctions.PromotionGuard do
     3. both tenants exist, are active, are not purged and are provisioned;
     4. the source is not a production tenant, and the target is not the platform
        tenant itself;
-    5. the STARTER still holds `:PromotionsManage` with platform scope.
+    5. the STARTER is an ACTIVE user who still holds `:PromotionsManage` with
+       platform scope.
 
   Step 0 of the design record (the step runs in the platform tenant) is proven by
   `Letflow.PlatformFunctions.Guard` before any body runs, and re-proven here by the
@@ -53,6 +54,16 @@ defmodule Letflow.PlatformFunctions.PromotionGuard do
   `INSTANCE_STARTED` event in the platform tenant (engine-owned), never a variable
   a starter or a completer can set. The approver's context is never borrowed: the
   authority that runs the call is the authority that asked for it.
+
+  The CREDENTIAL that started the instance is a different question, and it is
+  answered at the START gate (`Letflow.Definitions.StartPermission`): a start of a
+  definition that calls a platform-only entry whose permission is a tenant-scope
+  permission needs `:PLATFORM_ADMIN` among the roles the caller PRESENTED, so a
+  narrow token of a platform administrator is refused there, before anything is
+  armed. What this guard re-checks is the starter's CURRENT authority: the roles
+  the identity store holds for that user at the moment the step runs, and the
+  fact that the user row is still ACTIVE. A starter whose roles were revoked, or
+  whose user was deactivated, after the start is refused here.
 
   Never raises (INV-8): every failure is an `{:error, code}`.
   """
@@ -198,8 +209,14 @@ defmodule Letflow.PlatformFunctions.PromotionGuard do
   # permission alone is not enough (a company administrator of the platform tenant
   # holds `:PromotionsManage` and may not promote across tenants), and platform
   # scope alone is not enough either.
+  #
+  # The starter's user row must also be ACTIVE: a user deactivated after the
+  # start keeps their group memberships, so the roles alone would still say
+  # PLATFORM_ADMIN (T-3021, security gate finding).
   defp authorized(starter) do
-    with {:ok, prefix} <- platform_prefix() do
+    with {:ok, prefix} <- platform_prefix(),
+         %Identity.User{} = user <- Repo.get(Identity.User, starter, prefix: prefix),
+         true <- Identity.active_user?(user) do
       roles = Identity.list_effective_role_names(starter, prefix: prefix)
       facts = PlatformTenant.scope_facts(PlatformTenant.configured_id(), roles)
 
@@ -213,7 +230,7 @@ defmodule Letflow.PlatformFunctions.PromotionGuard do
 
       if allowed, do: {:ok, roles}, else: {:error, :platform_call_promotion_forbidden}
     else
-      _no_platform_tenant -> {:error, :platform_call_promotion_forbidden}
+      _no_platform_tenant_or_no_active_starter -> {:error, :platform_call_promotion_forbidden}
     end
   end
 

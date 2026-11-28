@@ -28,9 +28,12 @@ defmodule Letflow.PlatformFunctions.Impl.DefinitionPromoteTest do
   alias Letflow.Definitions.Activator
   alias Letflow.Definitions.ProcessDefinition
   alias Letflow.Engine
+  alias Letflow.Engine.PlatformStepRunner
   alias Letflow.Engine.Task
   alias Letflow.EventStore.Registry.EventType
+  alias Letflow.Identity
   alias Letflow.Identity.Tenant
+  alias Letflow.PlatformFunctions.Dispatcher
   alias Letflow.PlatformFunctions.Impl.DefinitionPromote, as: Body
   alias Letflow.Repo
   alias Letflow.Support.PlatformCallFixture, as: Fx
@@ -351,6 +354,67 @@ defmodule Letflow.PlatformFunctions.Impl.DefinitionPromoteTest do
     end
   end
 
+  describe "SF-05: the CREDENTIAL that starts the instance" do
+    test "G17 a narrow token of a platform administrator may not start the definition", ctx do
+      definition = promote_definition!(ctx)
+      token = token_for!(ctx.p.schema_name, ctx.admin, ["TENANT_ADMIN"])
+
+      conn = start_over_http(ctx, definition, token)
+
+      # The answer for an unknown definition (INV-5): nothing is armed, and the
+      # caller may not tell the refusal from a definition that does not exist.
+      assert conn.status == 404
+      assert definitions_in(ctx.b.schema_name, ctx.key) == []
+    end
+
+    test "G18 the same user with a PLATFORM_ADMIN credential starts it, and the promotion runs",
+         ctx do
+      definition = promote_definition!(ctx)
+      token = token_for!(ctx.p.schema_name, ctx.admin, ["PLATFORM_ADMIN"])
+
+      conn = start_over_http(ctx, definition, token)
+
+      assert conn.status == 201
+
+      for _ <- 1..3, do: PlatformStepRunner.run_due(ctx.p.schema_name)
+
+      assert [%{status: :active, version: "1.0.0"}] =
+               definitions_in(ctx.b.schema_name, ctx.key)
+    end
+
+    test "G19 a deactivated starter may not promote at dispatch time", ctx do
+      # The start is fine: the credential is a platform administrator's.
+      definition = promote_definition!(ctx)
+      token = token_for!(ctx.p.schema_name, ctx.admin, ["PLATFORM_ADMIN"])
+
+      conn = start_over_http(ctx, definition, token)
+      assert conn.status == 201
+
+      # The starter is deactivated before the step runs: the group membership
+      # stays, so only the USER ROW says that the authority is gone.
+      Repo.update_all(
+        from(u in Letflow.Identity.User, where: u.id == ^ctx.admin.id),
+        [set: [status: :inactive]],
+        prefix: ctx.p.schema_name
+      )
+
+      for _ <- 1..3, do: PlatformStepRunner.run_due(ctx.p.schema_name)
+
+      assert definitions_in(ctx.b.schema_name, ctx.key) == []
+
+      # The step log says WHY: the guard refused the deactivated starter.
+      instance_id = Jason.decode!(conn.resp_body)["instance_id"]
+
+      assert [row] =
+               Repo.all(
+                 from(d in Dispatcher.StepDispatch, where: d.instance_id == ^instance_id),
+                 prefix: ctx.p.schema_name
+               )
+
+      assert row.last_failure_kind == "platform_call_promotion_forbidden"
+    end
+  end
+
   describe "SF-03: a completer may not set the target" do
     test "G16 a task completion carrying the target is refused by the engine", ctx do
       prefix = ctx.p.schema_name
@@ -422,6 +486,87 @@ defmodule Letflow.PlatformFunctions.Impl.DefinitionPromoteTest do
   # The source moves on: its active version is deprecated and a newer one is active.
   defp auth_context(ctx) do
     %{user_id: ctx.admin.id, tenant_id: ctx.p.tenant_id, roles: ["PLATFORM_ADMIN"]}
+  end
+
+  # START -> definition.promote_check -> definition.promote -> END: the process of
+  # the design record, without the approval task (PROMOTE-2 builds that one).
+  defp promote_graph do
+    targets = %{
+      "source_tenant_id" => %{"var" => "source_tenant_id"},
+      "target_tenant_id" => %{"var" => "target_tenant_id"},
+      "process_key" => %{"var" => "process_key"}
+    }
+
+    check = Fx.call("definition.promote_check", targets)
+
+    promote =
+      Fx.call(
+        "definition.promote",
+        Map.put(targets, "source_version", %{"var" => "source_version"})
+      )
+
+    %{
+      "nodes" => [
+        %{"id" => "start", "node_type" => "START"},
+        %{
+          "id" => "check",
+          "node_type" => "SERVICE_TASK",
+          "attributes" => %{"platform_call" => check}
+        },
+        %{
+          "id" => "promote",
+          "node_type" => "SERVICE_TASK",
+          "attributes" => %{"platform_call" => promote}
+        },
+        %{"id" => "end", "node_type" => "END"}
+      ],
+      "edges" => [
+        %{"id" => "e1", "source" => "start", "target" => "check"},
+        %{"id" => "e2", "source" => "check", "target" => "promote"},
+        %{"id" => "e3", "source" => "promote", "target" => "end"}
+      ]
+    }
+  end
+
+  # The ACTIVE definition of the promotion process, switched on by a platform
+  # administrator (the signed activator the dispatch re-checks).
+  defp promote_definition!(ctx) do
+    draft =
+      Fx.definition!(ctx.p.schema_name, promote_graph(), "t3021-promote-#{Ecto.UUID.generate()}")
+
+    activator = Activator.from_auth_context(auth_context(ctx), true)
+
+    {:ok, _} =
+      Definitions.activate(draft.id, prefix: ctx.p.schema_name, activator: activator)
+
+    draft
+  end
+
+  # A token with EXACTLY these roles, owned by `user`: the narrow credential a
+  # platform administrator holds for automation.
+  defp token_for!(schema, user, roles) do
+    {:ok, %{plaintext: plaintext}} =
+      Identity.create_token(user.id, %{roles: roles, expires_at: nil}, prefix: schema)
+
+    plaintext
+  end
+
+  # The start over HTTP: the real route, with the real credential.
+  defp start_over_http(ctx, definition, token) do
+    slug = Repo.get!(Tenant, ctx.p.tenant_id).slug
+
+    body = %{
+      "definition_id" => definition.id,
+      "initial_variables" => %{
+        "source_tenant_id" => ctx.a.tenant_id,
+        "target_tenant_id" => ctx.b.tenant_id,
+        "process_key" => ctx.key
+      }
+    }
+
+    Fixture.api_conn(:post, "/api/v1/instances", token, slug, body)
+    |> Plug.Conn.put_req_header("idempotency-key", Ecto.UUID.generate())
+    |> Fixture.dispatch_api()
   end
 
   # START -> HUMAN_TASK -> definition.promote_check -> definition.promote -> END.
