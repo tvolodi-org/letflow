@@ -71,6 +71,19 @@ defmodule Letflow.Definitions.Graph do
   `:variable_never_collected` is reported by
   `Letflow.Definitions.SemanticValidation`, not by this module.
 
+  ## Start-form marker (CHK-31, T-3299, START-4)
+
+  A HUMAN_TASK may carry `start_form: true`: its form is the start form of the
+  process, the first screen of a started instance. `check_start_form/1` runs in
+  `validate_flow/1`, because the rule is about position as well as shape, and
+  because that function is the one every save AND `activate/2` run. The
+  attribute is optional (absent, `null` and `false` mean "not marked"). When
+  present: a boolean (`:invalid_start_form`), only on a HUMAN_TASK
+  (`:start_form_on_non_human_task`), on at most one node
+  (`:multiple_start_form_nodes`), and that node is the one right after START:
+  every edge leaving a START node leads to it (`:start_form_not_after_start`).
+  A gateway between START and the marked task is therefore refused.
+
   ## SUB_PROCESS interface check (CHK-18, REQ-032)
 
   CHK-18 (`check_sub_process_interface/1`, REQ-032) delegates to
@@ -272,8 +285,14 @@ defmodule Letflow.Definitions.Graph do
             | :missing_escalation_timer_duration
             | :unreachable_node
             | :no_path_to_end
+            | :definition_entry_invalid
             | :no_default_route
             | :variable_never_collected
+            # T-3299 (CHK-31): the `start_form` marker of the first HUMAN_TASK.
+            | :invalid_start_form
+            | :start_form_on_non_human_task
+            | :multiple_start_form_nodes
+            | :start_form_not_after_start
             | :invalid_required_outputs
             | :required_outputs_on_non_human_task
             | :required_output_without_variable_schema
@@ -291,6 +310,8 @@ defmodule Letflow.Definitions.Graph do
             # and a platform-call node has no HTTP, catalogue-service or script route.
             | :platform_call_not_allowed
             | :conflicting_platform_call_routes
+            # T-3045 (D-204 P2a): a `module_call` node carries no other route.
+            | :conflicting_module_call_routes
             # T-2594 (pilot gap G13): the TYPED STEP MAPPING of a step that maps
             # variables -- the declared reads and writes against the definition's
             # own `variable_schemas`, the reserved engine namespace, and the
@@ -503,6 +524,7 @@ defmodule Letflow.Definitions.Graph do
         &check_service_task_endpoint/1,
         &check_service_task_script_reference/1,
         &check_service_task_platform_call_route/1,
+        &check_service_task_module_call_route/1,
         &check_notify/1,
         &check_human_task_validation_reference/1,
         &check_service_task_timeout/1,
@@ -590,7 +612,8 @@ defmodule Letflow.Definitions.Graph do
   def check_extension_sites(%__MODULE__{}, _other), do: []
 
   @doc """
-  Runs the 3 flow checks (CHK-22..CHK-24, REQ-455) against `graph` and returns
+  Runs the 3 flow checks (CHK-22..CHK-24, REQ-455) and CHK-31 (T-3299, the
+  `start_form` marker) against `graph` and returns
   every violation found -- never short-circuits, same unconditional
   concatenation as `validate_graph/1`. Pure and total: never raises on a
   dangling edge, a duplicate node id, or a graph with no START/END (those are
@@ -602,7 +625,8 @@ defmodule Letflow.Definitions.Graph do
       [
         &check_reachable_from_start/1,
         &check_reaches_end/1,
-        &check_default_route/1
+        &check_default_route/1,
+        &check_start_form/1
       ]
       |> Enum.flat_map(& &1.(graph))
 
@@ -918,6 +942,78 @@ defmodule Letflow.Definitions.Graph do
     end
   end
 
+  # CHK-31 (T-3299): the optional "start_form" marker. A `null` or `false` value on a HUMAN_TASK
+  # is "not marked"; on any other node type every non-null value is a violation (as CHK-25). Zero
+  # START nodes: no position report (CHK-01 owns that).
+  @spec check_start_form(t()) :: [Violation.t()]
+  defp check_start_form(%__MODULE__{nodes: nodes, edges: edges}) do
+    carriers =
+      Enum.flat_map(nodes, fn
+        %Node{attributes: %{"start_form" => value}} = node when not is_nil(value) ->
+          [{node, value}]
+
+        _unmarked ->
+          []
+      end)
+
+    {on_tasks, misplaced} =
+      Enum.split_with(carriers, fn {node, _value} -> node.node_type == :HUMAN_TASK end)
+
+    wrong_type =
+      Enum.map(misplaced, fn {node, _value} ->
+        %Violation{
+          code: :start_form_on_non_human_task,
+          message:
+            "Node '#{node.id}' (#{node.node_type}) has a 'start_form' attribute; it is only allowed on a HUMAN_TASK"
+        }
+      end)
+
+    malformed =
+      for {node, value} <- on_tasks, not is_boolean(value) do
+        %Violation{
+          code: :invalid_start_form,
+          message:
+            "Node '#{node.id}' (HUMAN_TASK) has an invalid 'start_form' attribute; it must be true or false"
+        }
+      end
+
+    marked = for {node, true} <- on_tasks, do: node
+
+    wrong_type ++
+      malformed ++ multiple_start_forms(marked) ++ start_form_position(marked, nodes, edges)
+  end
+
+  defp multiple_start_forms([first | others]) do
+    Enum.map(others, fn node ->
+      %Violation{
+        code: :multiple_start_form_nodes,
+        message:
+          "Node '#{node.id}' (HUMAN_TASK) has 'start_form', but node '#{first.id}' already does; a process has one start form"
+      }
+    end)
+  end
+
+  defp multiple_start_forms([]), do: []
+
+  defp start_form_position(marked, nodes, edges) do
+    start_ids = for %Node{node_type: :START, id: id} <- nodes, do: id
+
+    # The one node every way out of START leads to; nil when START has none or several.
+    first_id =
+      case Enum.uniq(for %Edge{source: s, target: t} <- edges, s in start_ids, do: t) do
+        [only] -> only
+        _none_or_several -> nil
+      end
+
+    for node <- marked, start_ids != [], node.id != first_id do
+      %Violation{
+        code: :start_form_not_after_start,
+        message:
+          "Node '#{node.id}' (HUMAN_TASK) has 'start_form', but it is not the step right after START (the only step START leads to)"
+      }
+    end
+  end
+
   # CHK-06: DFS-based cycle detection. A cycle is permitted iff at least one
   # endpoint of the closing back-edge is a gateway node; otherwise it's a
   # violation. Every node index is visited (not just those reachable from
@@ -1080,6 +1176,9 @@ defmodule Letflow.Definitions.Graph do
     # route, next to the HTTP endpoint, the catalogue service and the Lua script: it
     # carries no endpoint of its own.
     |> Enum.filter(&(attribute_value(&1.attributes, "platform_call") == nil))
+    # T-3045 (D-204 P2a): a SERVICE_TASK bound to a MODULE function is a sixth route and
+    # carries no endpoint of its own.
+    |> Enum.filter(&(attribute_value(&1.attributes, "module_call") == nil))
     # T-2592 (pilot gap G4): a SERVICE_TASK bound to a NOTIFICATION is a fifth
     # route, next to the HTTP endpoint, the catalogue service, the Lua script and
     # the platform call: it carries no endpoint of its own.
@@ -1171,6 +1270,40 @@ defmodule Letflow.Definitions.Graph do
     end)
   end
 
+  # T-3045 (D-204 P2a): a module-call node is a CLOSED catalogue call, like a platform-call
+  # one: it carries no other route, so the runtime cannot dispatch the other route while the
+  # source rules exempt the node as a trusted module step. One route per node, whichever route
+  # attribute the second one is. Messages name the node id only, never an attribute value.
+  @spec check_service_task_module_call_route(t()) :: [Violation.t()]
+  defp check_service_task_module_call_route(%__MODULE__{nodes: nodes}) do
+    nodes
+    |> Enum.filter(&(&1.node_type == :SERVICE_TASK))
+    |> Enum.filter(&(attribute_value(&1.attributes, "module_call") != nil))
+    |> Enum.filter(fn node ->
+      Enum.any?(
+        [
+          "endpoint",
+          "service_id",
+          "script_key",
+          "platform_call",
+          "notify",
+          "entity_writes",
+          "module_writes"
+        ],
+        &(attribute_value(node.attributes, &1) != nil)
+      )
+    end)
+    |> Enum.map(fn node ->
+      %Violation{
+        code: :conflicting_module_call_routes,
+        message:
+          "Node '#{node.id}' (SERVICE_TASK) binds a module call and also carries another route " <>
+            "attribute ('endpoint', 'service_id', 'script_key', 'platform_call', 'notify', " <>
+            "'entity_writes' or 'module_writes')"
+      }
+    end)
+  end
+
   # T-2592 (pilot gap G4): a SERVICE_TASK bound to a NOTIFICATION is a fifth route
   # (next to the HTTP endpoint, the catalogue service, the Lua script and the
   # platform call). The rules of the declaration live in
@@ -1242,6 +1375,7 @@ defmodule Letflow.Definitions.Graph do
     |> Enum.filter(
       &(attribute_value(&1.attributes, "script_key") == nil and
           attribute_value(&1.attributes, "platform_call") == nil and
+          attribute_value(&1.attributes, "module_call") == nil and
           attribute_value(&1.attributes, "notify") == nil)
     )
     |> Enum.filter(&invalid_timeout?(&1.attributes))

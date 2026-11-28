@@ -75,6 +75,17 @@ ROLE_GRANTS_RE = re.compile(r"\brole_grants\b")
 FLOOR_LIB_RE = re.compile(r"^lib/letflow/(engine\.ex$|engine/|record_triggers(\.ex$|/)|entities/)")
 FLOOR_TEST_PREFIXES = ("test/letflow/engine/", "test/letflow/record_triggers/")
 
+# T-3287 (D-217): the upgrade proof of a stock pack bump (open work, real tenant routes, the hard
+# accepted_manifest_hashes check). It guards the pack, the stock module and the upgrade /
+# accepted-hash code, so for such a diff it is a mandatory check: deferred to the nightly run, a
+# bump that loses the old hash would merge green.
+STOCK_PACK_BUMP_TEST = "test/letflow/modules/stock/pack_bump_upgrade_test.exs"
+STOCK_PACK_BUMP_SOURCE_RE = re.compile(
+    r"^(priv/modules/stock/|lib/letflow/modules/stock/|lib/letflow/module_upgrade(\.ex$|/)|"
+    r"lib/letflow/modules/(catalog|ensure_seeds|installs|tenant_module|upgrade_plan)\.ex$|"
+    r"lib/letflow/definitions/module_writes\.ex$|test/fixtures/previous_packs/stock_|"
+    r"test/letflow/modules/stock/pack_bump_fixture\.exs$)"
+)
 # T-2137: single-module selective mode.
 # Regex to extract <m> from module-scoped paths: priv/modules/<m>/*, lib/letflow/modules/<m>/*,
 # test/letflow/modules/<m>/*.  Top-level files (no subdirectory) do not match.
@@ -149,6 +160,7 @@ STANDARD_SECURITY_PROBE_TESTS = [
     "test/letflow/security_probe/g07_cursor_traversal_probe_test.exs",
     "test/letflow/security_probe/g08_uat_safety_equivalence_test.exs",
     "test/letflow/security_probe/g09_migration_impact_test.exs",
+    "test/letflow/security_probe/g12_advisory_gate_test.exs",
     "test/letflow/security_probe/g10_config_registry_test.exs",
     "test/letflow/security_probe/g13_malformed_input_matrix_test.exs",
     "test/letflow/security_probe/g13_route_no_5xx_test.exs",
@@ -258,6 +270,13 @@ ROUTE_INVENTORY_TESTS = [
     "test/letflow/api/route_scope_resolver_test.exs",
     "test/letflow/api/route_scope_on_flip_blocker_test.exs",
     "test/letflow/api/route_scope_exam_guard_test.exs",
+    # T-3034: the admission counters of the node. One file reads the public
+    # liveness route (the aggregate figures), the other the platform-scope
+    # route (the per-tenant rows): a route change can break either, and the
+    # I4 sibling rule of ci_select_tests_test.exs reads the health one as a
+    # platform-scope sibling by its own text.
+    "test/letflow/admission_health_route_test.exs",
+    "test/letflow/routers/platform_status_admission_test.exs",
 ] + ["test/letflow/api/%s_route_classes_test.exs" % name for name in (
     "tasks", "number_sequences", "notification_templates", "notification_deliveries",
     "labels", "entity_views", "entity_type_extensions", "documents", "currencies",
@@ -949,6 +968,8 @@ def inventory_tests(changed, all_tests, root):
             required.update(RAW_SQL_TESTS)
     if any(ACTIVATION_SOURCE_RE.search(p) for p in changed):
         required.update(activation_tests(root))
+    if any(STOCK_PACK_BUMP_SOURCE_RE.search(p) for p in changed):
+        required.add(STOCK_PACK_BUMP_TEST)
     # T-2691: the whole-tree source scans pin the tree they read, so a backend-source diff
     # may break them. They are mandatory checks, not candidates: a deferred scan is a scan
     # that does not run until the nightly job.

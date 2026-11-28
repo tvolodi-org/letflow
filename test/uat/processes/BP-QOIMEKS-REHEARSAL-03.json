@@ -2,7 +2,7 @@
   "id": "BP-QOIMEKS-REHEARSAL-03",
   "bp_entry": "BP-STOCK-13",
   "title": "Client 1 rehearsal 3: the synthetic same-shape set (134 places, 666 items, 600 balances) on a tenant created by the registration process (route 3)",
-  "description": "Walks docs/runbooks/qoimeks-rehearsal.md in its order on a throwaway tenant made by POST /api/v1/onboarding as the platform administrator (the same platform.register_tenant process as POST /admin/v1/tenants; the runner holds no provisioner credential). No idp_realm_id is sent (decision 0072), so the tenant is not loginable and every step that needs the tenant's own administrator is marked blocked_by (counted BLOCKED, not failed) until onboarding-created tenants get a realm (T-2727 provisioner wiring; PM decision). PLAYED: the registration, its completion and the tenant read, and the cleanup (deactivate). BLOCKED, in the runbook order: org master data, allow_negative, check-only runs, load, headers, issue and approve, balances read-back, the quantity compare and the masters compare. The counts compare (qoimeks_compare.sh) needs a database snapshot and stays an operator check; counts are compared only through the API (page_through totals). Synthetic data only (D-050), QA only, nothing on production. Expected values of the played steps follow BP-PLATFORM-01; no record entry exists until a real QA run does. The blocked steps name the actor 'storekeeper' only because the actor roster has no entry for a tenant admin that cannot sign in; they are never sent.",
+  "description": "Walks docs/runbooks/qoimeks-rehearsal.md in its order on a throwaway tenant created by route 3 (POST /admin/v1/tenants, provisioner credential, T-2979) WITH its realm and first administrator (the registration process makes both, T-3154); that administrator signs in with the mailed temporary password and plays the load: modules, org master data, the check-only runs and the load of the synthetic same-shape set (134 places, 666 items, 600 balances; D-050: no real data), the location links, the opening headers (positive first, then allow_negative, then the negative one), the opening lines, issue, approve and posting, and the quantity and masters compares. The tenant is retired through DELETE /admin/v1/tenants/:id. The counts compare (qoimeks_compare.sh) needs a database snapshot and stays an operator check; the API counts are covered by the compares and the import answers. QA only; no record entry exists until a real QA run does. Needs UAT_QA_PROVISIONER_CREDENTIAL in .env.uat.",
   "tenant": "${tenant}",
   "inputs": [],
   "dry_run": {
@@ -12,14 +12,13 @@
         "user": "admin-user",
         "tenant": "bpm-default",
         "base_url": "https://qa.bizdala.com"
-      },
-      "storekeeper": "qoimeks-qa2-storekeeper"
+      }
     },
     "inputs": {}
   },
   "defaults": {
     "hostname_suffix": "letflow.qa.bizdala.com",
-    "run_within_s": "120"
+    "run_within_s": "240"
   },
   "residue_check": false,
   "outputs": {},
@@ -27,105 +26,351 @@
     {
       "id": "r1",
       "actor": "admin",
-      "says": "Route 3: the platform administrator registers the throwaway Client 1 rehearsal tenant through the registration process (POST /api/v1/onboarding starts platform.register_tenant, the same process as POST /admin/v1/tenants): 202 with an instance id. No idp_realm_id is sent (decision 0072).",
+      "says": "Route 3: the platform administrator's provisioner credential creates the throwaway Client 1 rehearsal tenant (POST /admin/v1/tenants on qa.bizdala.com) with no idp_realm_id, so the registration process makes its realm and first administrator (T-3154). 201 when the process finished within the wait, else 202; a status 'failed' is saved too, so the cleanup still runs and r2 names the failure. An answer 401 or 403 here is the edge or the provisioner credential, 429 the edge's rate limit (5/s, burst 10), and a 200 HTML page is the web app instead of the route: none of them is a product answer.",
       "do": {
         "api": "POST",
-        "path": "/api/v1/onboarding",
+        "path": "/admin/v1/tenants",
         "body": {
-          "slug": "uat-tmp-${uuid1}",
-          "display_name": "UAT Client 1 rehearsal 3 ${run_id}",
-          "hostname": "uat-tmp-${uuid1}.${hostname_suffix}",
-          "admin_email": "reh3-${uuid1}@uat.letflow.internal"
+          "tenant_id": "${uuid1}",
+          "name": "UAT Client 1 rehearsal 3 ${run_id}",
+          "language": "en",
+          "tier": "demo",
+          "owner_email": "reh3-${uuid1}@uat.letflow.internal",
+          "hostname": "uat-tmp-${uuid1}.${hostname_suffix}"
         }
       },
       "expect": {
-        "status": 202,
+        "status": [
+          201,
+          202
+        ],
         "json": {
-          "$.instance_id": {
-            "exists": true
-          },
-          "$.status": "active"
+          "$.tenant_id": "${uuid1}",
+          "$.status": {
+            "regex": "^(active|provisioning|failed)$"
+          }
         }
       },
+      "platform_route": true,
+      "bearer_env": "UAT_QA_PROVISIONER_CREDENTIAL",
       "save": {
-        "instance_id1": "$.instance_id",
-        "slug1": "$.slug"
+        "tenant_id1": "$.tenant_id"
       }
     },
     {
       "id": "r2",
       "actor": "admin",
-      "says": "The registration instance runs to its end (instance reads are uppercase).",
+      "says": "The tenant becomes active (GET /admin/v1/tenants/:id, one read every 2 s, bounded). An answer 401 or 403 here is the edge or the provisioner credential, 429 the edge's rate limit (5/s, burst 10), and a 200 HTML page is the web app instead of the route: none of them is a product answer.",
       "do": {
         "api": "GET",
-        "path": "/api/v1/instances/${instance_id1}"
-      },
-      "poll": {
-        "within_s": "${run_within_s}",
-        "interval_s": 2
+        "path": "/admin/v1/tenants/${tenant_id1}"
       },
       "expect": {
         "status": 200,
         "json": {
-          "$.status": "COMPLETED"
+          "$.status": "active",
+          "$.tier": "demo"
         }
+      },
+      "platform_route": true,
+      "bearer_env": "UAT_QA_PROVISIONER_CREDENTIAL",
+      "requires": [
+        "tenant_id1"
+      ],
+      "poll": {
+        "within_s": "${run_within_s}",
+        "interval_s": 2
       }
     },
     {
       "id": "r3",
       "actor": "admin",
-      "says": "The tenant exists and is active (tenant reads are lowercase).",
+      "says": "The registry carries the realm of THIS tenant, t- plus the first 20 hex digits of the tenant id.",
       "do": {
         "api": "GET",
-        "path": "/api/v1/tenants/${slug1}"
+        "path": "/api/v1/tenants/t-${tenant_id1|hex}"
       },
       "expect": {
         "status": 200,
         "json": {
-          "$.status": "active"
+          "$.status": "active",
+          "$.idp_realm_id": "t-${tenant_id1|hex[0:20]}"
         }
+      },
+      "requires": [
+        "tenant_id1"
+      ],
+      "save": {
+        "realm1": "$.idp_realm_id"
       }
     },
     {
-      "id": "m1",
-      "says": "Org master data of the new tenant: legal entity, site, org unit, employee (docs/runbooks/qoimeks-rehearsal.md, 'Minimum master data by API'). NOT PLAYED until the tenant is loginable.",
+      "id": "r4",
+      "actor": "anonymous",
+      "requires": [
+        "realm1"
+      ],
+      "says": "The first administrator signs in for the first time: the temporary password from the mail trap, the forced password change on the new realm's pages, the token of the NEW realm kept as new_admin.",
+      "do": {
+        "first_signin": {
+          "realm": "${realm1}",
+          "recipient": "reh3-${uuid1}@uat.letflow.internal",
+          "subject": "Your workspace account",
+          "redirect_uri": "https://uat-tmp-${uuid1}.${hostname_suffix}/",
+          "as": "new_admin",
+          "within_s": 90
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "r5",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "The first administrator holds TENANT_ADMIN at the first request.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/me/access"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.roles": {
+            "contains": "TENANT_ADMIN"
+          }
+        }
+      },
+      "requires": [
+        "realm1"
+      ]
+    },
+    {
+      "id": "s1",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "The module 'org' is installed (dependencies first); 409 when the registration already installed it.",
       "do": {
         "api": "POST",
-        "path": "/api/v1/modules/org/units",
+        "path": "/api/v1/tenant/modules",
         "body": {
+          "module_id": "org",
+          "rationale": "UAT ${run_id}: Client 1 rehearsal 3"
+        }
+      },
+      "expect": {
+        "status": [
+          201,
+          409
+        ]
+      },
+      "requires": [
+        "realm1"
+      ]
+    },
+    {
+      "id": "s2",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "The module 'catalog_items' is installed (dependencies first); 409 when the registration already installed it.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenant/modules",
+        "body": {
+          "module_id": "catalog_items",
+          "rationale": "UAT ${run_id}: Client 1 rehearsal 3"
+        }
+      },
+      "expect": {
+        "status": [
+          201,
+          409
+        ]
+      },
+      "requires": [
+        "realm1"
+      ]
+    },
+    {
+      "id": "s3",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "The module 'codes' is installed (dependencies first); 409 when the registration already installed it.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenant/modules",
+        "body": {
+          "module_id": "codes",
+          "rationale": "UAT ${run_id}: Client 1 rehearsal 3"
+        }
+      },
+      "expect": {
+        "status": [
+          201,
+          409
+        ]
+      },
+      "requires": [
+        "realm1"
+      ]
+    },
+    {
+      "id": "s4",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "The module 'locations' is installed (dependencies first); 409 when the registration already installed it.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenant/modules",
+        "body": {
+          "module_id": "locations",
+          "rationale": "UAT ${run_id}: Client 1 rehearsal 3"
+        }
+      },
+      "expect": {
+        "status": [
+          201,
+          409
+        ]
+      },
+      "requires": [
+        "realm1"
+      ]
+    },
+    {
+      "id": "s5",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "The module 'stock' is installed (dependencies first); 409 when the registration already installed it.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenant/modules",
+        "body": {
+          "module_id": "stock",
+          "rationale": "UAT ${run_id}: Client 1 rehearsal 3"
+        }
+      },
+      "expect": {
+        "status": [
+          201,
+          409
+        ]
+      },
+      "requires": [
+        "realm1"
+      ]
+    },
+    {
+      "id": "m1",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Org master data (runbook, 'Minimum master data by API'): the legal entity.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/legal-entities",
+        "body": {
+          "code": "REH3-LE",
+          "name": "Rehearsal 3 legal entity",
+          "bin": "990000000003",
           "idempotency_key": "${uuid2}"
         }
       },
       "expect": {
         "status": 201
       },
+      "requires": [
+        "realm1"
+      ],
       "save": {
-        "org_unit": "$.id",
-        "responsible": "$.id"
-      },
-      "actor": "storekeeper",
-      "blocked_by": "the new tenant has no realm (POST /api/v1/onboarding without idp_realm_id is 'not yet loginable', decision 0072: Letflow never creates realms), so no tenant admin can sign in; lifted by the task that gives onboarding-created tenants a realm (T-2727 provisioner wiring), PM decision"
+        "legal_entity": "$.record_id"
+      }
     },
     {
       "id": "m2",
-      "says": "Rehearsal step 5: ledger-settings allow_negative on, with its reason.",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "The site.",
       "do": {
-        "api": "PUT",
-        "path": "/api/v1/ledger-settings/stock",
+        "api": "POST",
+        "path": "/api/v1/modules/org/sites",
         "body": {
-          "allow_negative": true,
-          "reason": "Qoimeks rehearsal: load negative opening balances"
+          "code": "REH3-SITE",
+          "name": "Rehearsal 3 site",
+          "legal_entity_id": "${legal_entity}",
+          "idempotency_key": "${uuid3}"
         }
       },
       "expect": {
-        "status": 200
+        "status": 201
       },
-      "actor": "storekeeper",
-      "blocked_by": "the new tenant has no realm (POST /api/v1/onboarding without idp_realm_id is 'not yet loginable', decision 0072: Letflow never creates realms), so no tenant admin can sign in; lifted by the task that gives onboarding-created tenants a realm (T-2727 provisioner wiring), PM decision"
+      "requires": [
+        "legal_entity"
+      ],
+      "save": {
+        "site": "$.record_id"
+      }
+    },
+    {
+      "id": "m3",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "The org unit, with the external id the converted files name (client1-ou).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/units",
+        "body": {
+          "code": "REH3-OU",
+          "name": "Rehearsal 3 warehouse",
+          "legal_entity_id": "${legal_entity}",
+          "site_id": "${site}",
+          "external_ref_id": "client1-ou",
+          "idempotency_key": "${uuid4}",
+          "external_ref_system": "client1"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "requires": [
+        "site"
+      ],
+      "save": {
+        "org_unit": "$.record_id"
+      }
+    },
+    {
+      "id": "m4",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "The responsible employee, with the external id the converted files name (client1-resp).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/employees",
+        "body": {
+          "code": "REH3-EMP",
+          "full_name": "UAT Responsible",
+          "org_unit_id": "${org_unit}",
+          "external_ref_id": "client1-resp",
+          "idempotency_key": "${uuid5}",
+          "external_ref_system": "client1"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "requires": [
+        "org_unit"
+      ],
+      "save": {
+        "responsible": "$.record_id"
+      }
     },
     {
       "id": "k1",
-      "says": "Rehearsal step 3, check-only run first: the locations file with dry_run=true (raw xlsx body); nothing is written.",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook step 3, check-only run first: 01-locations-01 with dry_run=true; nothing is written.",
       "do": {
         "upload": {
           "api": "POST",
@@ -136,32 +381,25 @@
         }
       },
       "expect": {
-        "status": 200
-      },
-      "actor": "storekeeper",
-      "blocked_by": "the new tenant has no realm (POST /api/v1/onboarding without idp_realm_id is 'not yet loginable', decision 0072: Letflow never creates realms), so no tenant admin can sign in; lifted by the task that gives onboarding-created tenants a realm (T-2727 provisioner wiring), PM decision"
-    },
-    {
-      "id": "k2",
-      "says": "Rehearsal step 3: the items file, check-only (dry_run=true).",
-      "do": {
-        "upload": {
-          "api": "POST",
-          "path": "/api/v1/entities/records/catalog_item/import?upsert_by=external_ref&dry_run=true",
-          "file": "generated/client1/03-items-01.xlsx",
-          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-          "raw": true
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
         }
       },
-      "expect": {
-        "status": 200
-      },
-      "actor": "storekeeper",
-      "blocked_by": "the new tenant has no realm (POST /api/v1/onboarding without idp_realm_id is 'not yet loginable', decision 0072: Letflow never creates realms), so no tenant admin can sign in; lifted by the task that gives onboarding-created tenants a realm (T-2727 provisioner wiring), PM decision"
+      "requires": [
+        "realm1"
+      ]
     },
     {
       "id": "l1",
-      "says": "Rehearsal step 3, the load: locations with atomic=true; the response is kept for the header tool.",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook step 3, the load: 01-locations-01 with atomic=true; the response is kept for the header tool.",
       "do": {
         "upload": {
           "api": "POST",
@@ -173,14 +411,352 @@
         }
       },
       "expect": {
-        "status": 200
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
       },
-      "actor": "storekeeper",
-      "blocked_by": "the new tenant has no realm (POST /api/v1/onboarding without idp_realm_id is 'not yet loginable', decision 0072: Letflow never creates realms), so no tenant admin can sign in; lifted by the task that gives onboarding-created tenants a realm (T-2727 provisioner wiring), PM decision"
+      "requires": [
+        "realm1"
+      ]
+    },
+    {
+      "id": "k2",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook step 3, check-only run first: 02-uoms with dry_run=true; nothing is written.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/catalog_uom/import?upsert_by=external_ref&dry_run=true",
+          "file": "generated/client1/02-uoms.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      },
+      "requires": [
+        "realm1"
+      ]
+    },
+    {
+      "id": "l2",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook step 3, the load: 02-uoms with atomic=true; the response is kept for the header tool.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/catalog_uom/import?upsert_by=external_ref&atomic=true",
+          "file": "generated/client1/02-uoms.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true,
+          "save_response": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      },
+      "requires": [
+        "realm1"
+      ]
+    },
+    {
+      "id": "k3",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook step 3, check-only run first: 03-items-01 with dry_run=true; nothing is written.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/catalog_item/import?upsert_by=external_ref&dry_run=true",
+          "file": "generated/client1/03-items-01.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      },
+      "requires": [
+        "realm1"
+      ]
+    },
+    {
+      "id": "l3",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook step 3, the load: 03-items-01 with atomic=true; the response is kept for the header tool.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/catalog_item/import?upsert_by=external_ref&atomic=true",
+          "file": "generated/client1/03-items-01.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true,
+          "save_response": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      },
+      "requires": [
+        "realm1"
+      ]
+    },
+    {
+      "id": "k4",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook step 3, check-only run first: 03-items-02 with dry_run=true; nothing is written.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/catalog_item/import?upsert_by=external_ref&dry_run=true",
+          "file": "generated/client1/03-items-02.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      },
+      "requires": [
+        "realm1"
+      ]
+    },
+    {
+      "id": "l4",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook step 3, the load: 03-items-02 with atomic=true; the response is kept for the header tool.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/catalog_item/import?upsert_by=external_ref&atomic=true",
+          "file": "generated/client1/03-items-02.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true,
+          "save_response": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      },
+      "requires": [
+        "realm1"
+      ]
+    },
+    {
+      "id": "k5",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook step 3, check-only run first: 03-items-03 with dry_run=true; nothing is written.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/catalog_item/import?upsert_by=external_ref&dry_run=true",
+          "file": "generated/client1/03-items-03.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      },
+      "requires": [
+        "realm1"
+      ]
+    },
+    {
+      "id": "l5",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook step 3, the load: 03-items-03 with atomic=true; the response is kept for the header tool.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/catalog_item/import?upsert_by=external_ref&atomic=true",
+          "file": "generated/client1/03-items-03.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true,
+          "save_response": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      },
+      "requires": [
+        "realm1"
+      ]
+    },
+    {
+      "id": "k6",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook step 3, check-only run first: 03-items-04 with dry_run=true; nothing is written.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/catalog_item/import?upsert_by=external_ref&dry_run=true",
+          "file": "generated/client1/03-items-04.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      },
+      "requires": [
+        "realm1"
+      ]
+    },
+    {
+      "id": "l6",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook step 3, the load: 03-items-04 with atomic=true; the response is kept for the header tool.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/catalog_item/import?upsert_by=external_ref&atomic=true",
+          "file": "generated/client1/03-items-04.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true,
+          "save_response": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      },
+      "requires": [
+        "realm1"
+      ]
+    },
+    {
+      "id": "n1",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Every loaded location is linked to the org unit (runbook master data item 6: an unlinked place makes the opening line refused as not_linked): 142 calls, one per row of the locations response.",
+      "do": {
+        "for_each": {
+          "responses": [
+            "01-locations-01"
+          ],
+          "api": "POST",
+          "path": "/api/v1/modules/locations/links",
+          "body": {
+            "org_unit_id": "${org_unit}",
+            "location_id": "${item}",
+            "idempotency_key": "reh3-link-${item}"
+          },
+          "accept": [
+            201
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.calls": 142
+        }
+      },
+      "requires": [
+        "org_unit"
+      ]
     },
     {
       "id": "h1",
-      "says": "Rehearsal step 4: the converter builds the opening-header bodies from the saved responses.",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook step 4: the converter builds the seven opening-header bodies from the saved responses.",
       "do": {
         "client1_tool": {
           "tool": "headers",
@@ -191,48 +767,1212 @@
       "expect": {
         "status": 200
       },
-      "actor": "storekeeper",
-      "blocked_by": "the new tenant has no realm (POST /api/v1/onboarding without idp_realm_id is 'not yet loginable', decision 0072: Letflow never creates realms), so no tenant admin can sign in; lifted by the task that gives onboarding-created tenants a realm (T-2727 provisioner wiring), PM decision",
+      "requires": [
+        "org_unit",
+        "responsible"
+      ]
+    },
+    {
+      "id": "d1",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook step 4: opening header 01 is created with its first balance (a draft), with an Idempotency-Key so a retry cannot make a second one.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents",
+        "body_file": "generated/client1/headers/QOI-HDR-01.json",
+        "headers": {
+          "Idempotency-Key": "reh3-hdr01-${uuid1}"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "$.id": {
+            "exists": true
+          }
+        }
+      },
+      "requires": [
+        "realm1"
+      ],
       "save": {
-        "doc_id": "$.id"
+        "doc1": "$.id"
       }
+    },
+    {
+      "id": "d2",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook step 4: opening header 02 is created with its first balance (a draft), with an Idempotency-Key so a retry cannot make a second one.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents",
+        "body_file": "generated/client1/headers/QOI-HDR-02.json",
+        "headers": {
+          "Idempotency-Key": "reh3-hdr02-${uuid1}"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "$.id": {
+            "exists": true
+          }
+        }
+      },
+      "requires": [
+        "realm1"
+      ],
+      "save": {
+        "doc2": "$.id"
+      }
+    },
+    {
+      "id": "d3",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook step 4: opening header 03 is created with its first balance (a draft), with an Idempotency-Key so a retry cannot make a second one.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents",
+        "body_file": "generated/client1/headers/QOI-HDR-03.json",
+        "headers": {
+          "Idempotency-Key": "reh3-hdr03-${uuid1}"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "$.id": {
+            "exists": true
+          }
+        }
+      },
+      "requires": [
+        "realm1"
+      ],
+      "save": {
+        "doc3": "$.id"
+      }
+    },
+    {
+      "id": "d4",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook step 4: opening header 04 is created with its first balance (a draft), with an Idempotency-Key so a retry cannot make a second one.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents",
+        "body_file": "generated/client1/headers/QOI-HDR-04.json",
+        "headers": {
+          "Idempotency-Key": "reh3-hdr04-${uuid1}"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "$.id": {
+            "exists": true
+          }
+        }
+      },
+      "requires": [
+        "realm1"
+      ],
+      "save": {
+        "doc4": "$.id"
+      }
+    },
+    {
+      "id": "d5",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook step 4: opening header 05 is created with its first balance (a draft), with an Idempotency-Key so a retry cannot make a second one.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents",
+        "body_file": "generated/client1/headers/QOI-HDR-05.json",
+        "headers": {
+          "Idempotency-Key": "reh3-hdr05-${uuid1}"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "$.id": {
+            "exists": true
+          }
+        }
+      },
+      "requires": [
+        "realm1"
+      ],
+      "save": {
+        "doc5": "$.id"
+      }
+    },
+    {
+      "id": "d6",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook step 4: opening header 06 is created with its first balance (a draft), with an Idempotency-Key so a retry cannot make a second one.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents",
+        "body_file": "generated/client1/headers/QOI-HDR-06.json",
+        "headers": {
+          "Idempotency-Key": "reh3-hdr06-${uuid1}"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "$.id": {
+            "exists": true
+          }
+        }
+      },
+      "requires": [
+        "realm1"
+      ],
+      "save": {
+        "doc6": "$.id"
+      }
+    },
+    {
+      "id": "a1",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook step 5: negative opening balances are allowed on this tenant, with the audited reason. Only now can the header of the negative lines be created.",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/ledger-settings/stock",
+        "body": {
+          "allow_negative": true,
+          "reason": "Qoimeks rehearsal: load negative opening balances"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.allow_negative": true
+        }
+      },
+      "requires": [
+        "realm1"
+      ]
+    },
+    {
+      "id": "d7",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook step 4: opening header 07 is created with its first balance (a draft), with an Idempotency-Key so a retry cannot make a second one.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents",
+        "body_file": "generated/client1/headers/QOI-HDR-07.json",
+        "headers": {
+          "Idempotency-Key": "reh3-hdr07-${uuid1}"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "$.id": {
+            "exists": true
+          }
+        }
+      },
+      "requires": [
+        "realm1"
+      ],
+      "save": {
+        "doc7": "$.id"
+      }
+    },
+    {
+      "id": "c1",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook step 6, check-only: opening lines file 01 with dry_run=true.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/stock_opening_line/import?upsert_by=external_ref&dry_run=true",
+          "file": "generated/client1/04-opening-lines-01.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      },
+      "requires": [
+        "doc1"
+      ]
+    },
+    {
+      "id": "p1",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook step 6, the load: opening lines file 01 with atomic=true (row 1 is the header's first balance).",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/stock_opening_line/import?upsert_by=external_ref&atomic=true",
+          "file": "generated/client1/04-opening-lines-01.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true,
+          "save_response": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      },
+      "requires": [
+        "doc1"
+      ]
+    },
+    {
+      "id": "c2",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook step 6, check-only: opening lines file 02 with dry_run=true.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/stock_opening_line/import?upsert_by=external_ref&dry_run=true",
+          "file": "generated/client1/04-opening-lines-02.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      },
+      "requires": [
+        "doc2"
+      ]
+    },
+    {
+      "id": "p2",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook step 6, the load: opening lines file 02 with atomic=true (row 1 is the header's first balance).",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/stock_opening_line/import?upsert_by=external_ref&atomic=true",
+          "file": "generated/client1/04-opening-lines-02.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true,
+          "save_response": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      },
+      "requires": [
+        "doc2"
+      ]
+    },
+    {
+      "id": "c3",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook step 6, check-only: opening lines file 03 with dry_run=true.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/stock_opening_line/import?upsert_by=external_ref&dry_run=true",
+          "file": "generated/client1/04-opening-lines-03.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      },
+      "requires": [
+        "doc3"
+      ]
+    },
+    {
+      "id": "p3",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook step 6, the load: opening lines file 03 with atomic=true (row 1 is the header's first balance).",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/stock_opening_line/import?upsert_by=external_ref&atomic=true",
+          "file": "generated/client1/04-opening-lines-03.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true,
+          "save_response": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      },
+      "requires": [
+        "doc3"
+      ]
+    },
+    {
+      "id": "c4",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook step 6, check-only: opening lines file 04 with dry_run=true.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/stock_opening_line/import?upsert_by=external_ref&dry_run=true",
+          "file": "generated/client1/04-opening-lines-04.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      },
+      "requires": [
+        "doc4"
+      ]
+    },
+    {
+      "id": "p4",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook step 6, the load: opening lines file 04 with atomic=true (row 1 is the header's first balance).",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/stock_opening_line/import?upsert_by=external_ref&atomic=true",
+          "file": "generated/client1/04-opening-lines-04.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true,
+          "save_response": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      },
+      "requires": [
+        "doc4"
+      ]
+    },
+    {
+      "id": "c5",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook step 6, check-only: opening lines file 05 with dry_run=true.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/stock_opening_line/import?upsert_by=external_ref&dry_run=true",
+          "file": "generated/client1/04-opening-lines-05.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      },
+      "requires": [
+        "doc5"
+      ]
+    },
+    {
+      "id": "p5",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook step 6, the load: opening lines file 05 with atomic=true (row 1 is the header's first balance).",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/stock_opening_line/import?upsert_by=external_ref&atomic=true",
+          "file": "generated/client1/04-opening-lines-05.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true,
+          "save_response": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      },
+      "requires": [
+        "doc5"
+      ]
+    },
+    {
+      "id": "c6",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook step 6, check-only: opening lines file 06 with dry_run=true.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/stock_opening_line/import?upsert_by=external_ref&dry_run=true",
+          "file": "generated/client1/04-opening-lines-06.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      },
+      "requires": [
+        "doc6"
+      ]
+    },
+    {
+      "id": "p6",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook step 6, the load: opening lines file 06 with atomic=true (row 1 is the header's first balance).",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/stock_opening_line/import?upsert_by=external_ref&atomic=true",
+          "file": "generated/client1/04-opening-lines-06.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true,
+          "save_response": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      },
+      "requires": [
+        "doc6"
+      ]
+    },
+    {
+      "id": "c7",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook step 6, check-only: opening lines file 07 with dry_run=true.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/stock_opening_line/import?upsert_by=external_ref&dry_run=true",
+          "file": "generated/client1/04-opening-lines-07.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      },
+      "requires": [
+        "doc7"
+      ]
+    },
+    {
+      "id": "p7",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook step 6, the load: opening lines file 07 with atomic=true (row 1 is the header's first balance).",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/stock_opening_line/import?upsert_by=external_ref&atomic=true",
+          "file": "generated/client1/04-opening-lines-07.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true,
+          "save_response": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      },
+      "requires": [
+        "doc7"
+      ]
     },
     {
       "id": "i1",
-      "says": "Rehearsal step 6: each opening document is issued and its approve task completed (7 documents, positive first, negative last).",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook step 6: opening document 01 is issued (positive documents first, the negative one last).",
       "do": {
         "api": "POST",
-        "path": "/api/v1/modules/stock/documents/${doc_id}/issue",
-        "body": {}
-      },
-      "expect": {
-        "status": 200
-      },
-      "actor": "storekeeper",
-      "blocked_by": "the new tenant has no realm (POST /api/v1/onboarding without idp_realm_id is 'not yet loginable', decision 0072: Letflow never creates realms), so no tenant admin can sign in; lifted by the task that gives onboarding-created tenants a realm (T-2727 provisioner wiring), PM decision",
-      "save": {
-        "doc_id": "$.id"
-      }
-    },
-    {
-      "id": "b1",
-      "says": "Rehearsal step 8: every page of GET /balances is kept for the quantity compare.",
-      "do": {
-        "page_through": {
-          "path": "/api/v1/modules/stock/balances",
-          "items": "rows",
-          "save_as": "balances"
+        "path": "/api/v1/modules/stock/documents/${doc1}/issue",
+        "body": {},
+        "headers": {
+          "Idempotency-Key": "reh3-issue01-${uuid1}"
         }
       },
       "expect": {
         "status": 200
       },
-      "actor": "storekeeper",
-      "blocked_by": "the new tenant has no realm (POST /api/v1/onboarding without idp_realm_id is 'not yet loginable', decision 0072: Letflow never creates realms), so no tenant admin can sign in; lifted by the task that gives onboarding-created tenants a realm (T-2727 provisioner wiring), PM decision"
+      "requires": [
+        "doc1"
+      ]
+    },
+    {
+      "id": "t1",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "The approve task of document 01 is completed (a new tenant: the issuer may approve, D-165).",
+      "do": {
+        "wait_task": {
+          "for_document": "${doc1}",
+          "step": "approve",
+          "within_s": 90,
+          "interval_s": 2
+        },
+        "complete": {
+          "body": {}
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "doc1"
+      ]
+    },
+    {
+      "id": "q1",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Document 01 is posted: its balances exist from here on.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/documents/${doc1}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.state": "posted"
+        }
+      },
+      "requires": [
+        "doc1"
+      ],
+      "poll": {
+        "within_s": "${run_within_s}",
+        "interval_s": 2
+      }
+    },
+    {
+      "id": "i2",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook step 6: opening document 02 is issued (positive documents first, the negative one last).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents/${doc2}/issue",
+        "body": {},
+        "headers": {
+          "Idempotency-Key": "reh3-issue02-${uuid1}"
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "doc2"
+      ]
+    },
+    {
+      "id": "t2",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "The approve task of document 02 is completed (a new tenant: the issuer may approve, D-165).",
+      "do": {
+        "wait_task": {
+          "for_document": "${doc2}",
+          "step": "approve",
+          "within_s": 90,
+          "interval_s": 2
+        },
+        "complete": {
+          "body": {}
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "doc2"
+      ]
+    },
+    {
+      "id": "q2",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Document 02 is posted: its balances exist from here on.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/documents/${doc2}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.state": "posted"
+        }
+      },
+      "requires": [
+        "doc2"
+      ],
+      "poll": {
+        "within_s": "${run_within_s}",
+        "interval_s": 2
+      }
+    },
+    {
+      "id": "i3",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook step 6: opening document 03 is issued (positive documents first, the negative one last).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents/${doc3}/issue",
+        "body": {},
+        "headers": {
+          "Idempotency-Key": "reh3-issue03-${uuid1}"
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "doc3"
+      ]
+    },
+    {
+      "id": "t3",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "The approve task of document 03 is completed (a new tenant: the issuer may approve, D-165).",
+      "do": {
+        "wait_task": {
+          "for_document": "${doc3}",
+          "step": "approve",
+          "within_s": 90,
+          "interval_s": 2
+        },
+        "complete": {
+          "body": {}
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "doc3"
+      ]
+    },
+    {
+      "id": "q3",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Document 03 is posted: its balances exist from here on.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/documents/${doc3}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.state": "posted"
+        }
+      },
+      "requires": [
+        "doc3"
+      ],
+      "poll": {
+        "within_s": "${run_within_s}",
+        "interval_s": 2
+      }
+    },
+    {
+      "id": "i4",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook step 6: opening document 04 is issued (positive documents first, the negative one last).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents/${doc4}/issue",
+        "body": {},
+        "headers": {
+          "Idempotency-Key": "reh3-issue04-${uuid1}"
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "doc4"
+      ]
+    },
+    {
+      "id": "t4",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "The approve task of document 04 is completed (a new tenant: the issuer may approve, D-165).",
+      "do": {
+        "wait_task": {
+          "for_document": "${doc4}",
+          "step": "approve",
+          "within_s": 90,
+          "interval_s": 2
+        },
+        "complete": {
+          "body": {}
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "doc4"
+      ]
+    },
+    {
+      "id": "q4",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Document 04 is posted: its balances exist from here on.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/documents/${doc4}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.state": "posted"
+        }
+      },
+      "requires": [
+        "doc4"
+      ],
+      "poll": {
+        "within_s": "${run_within_s}",
+        "interval_s": 2
+      }
+    },
+    {
+      "id": "i5",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook step 6: opening document 05 is issued (positive documents first, the negative one last).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents/${doc5}/issue",
+        "body": {},
+        "headers": {
+          "Idempotency-Key": "reh3-issue05-${uuid1}"
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "doc5"
+      ]
+    },
+    {
+      "id": "t5",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "The approve task of document 05 is completed (a new tenant: the issuer may approve, D-165).",
+      "do": {
+        "wait_task": {
+          "for_document": "${doc5}",
+          "step": "approve",
+          "within_s": 90,
+          "interval_s": 2
+        },
+        "complete": {
+          "body": {}
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "doc5"
+      ]
+    },
+    {
+      "id": "q5",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Document 05 is posted: its balances exist from here on.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/documents/${doc5}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.state": "posted"
+        }
+      },
+      "requires": [
+        "doc5"
+      ],
+      "poll": {
+        "within_s": "${run_within_s}",
+        "interval_s": 2
+      }
+    },
+    {
+      "id": "i6",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook step 6: opening document 06 is issued (positive documents first, the negative one last).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents/${doc6}/issue",
+        "body": {},
+        "headers": {
+          "Idempotency-Key": "reh3-issue06-${uuid1}"
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "doc6"
+      ]
+    },
+    {
+      "id": "t6",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "The approve task of document 06 is completed (a new tenant: the issuer may approve, D-165).",
+      "do": {
+        "wait_task": {
+          "for_document": "${doc6}",
+          "step": "approve",
+          "within_s": 90,
+          "interval_s": 2
+        },
+        "complete": {
+          "body": {}
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "doc6"
+      ]
+    },
+    {
+      "id": "q6",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Document 06 is posted: its balances exist from here on.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/documents/${doc6}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.state": "posted"
+        }
+      },
+      "requires": [
+        "doc6"
+      ],
+      "poll": {
+        "within_s": "${run_within_s}",
+        "interval_s": 2
+      }
+    },
+    {
+      "id": "i7",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook step 6: opening document 07 is issued (positive documents first, the negative one last).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents/${doc7}/issue",
+        "body": {},
+        "headers": {
+          "Idempotency-Key": "reh3-issue07-${uuid1}"
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "doc7"
+      ]
+    },
+    {
+      "id": "t7",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "The approve task of document 07 is completed (a new tenant: the issuer may approve, D-165).",
+      "do": {
+        "wait_task": {
+          "for_document": "${doc7}",
+          "step": "approve",
+          "within_s": 90,
+          "interval_s": 2
+        },
+        "complete": {
+          "body": {}
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "doc7"
+      ]
+    },
+    {
+      "id": "q7",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Document 07 is posted: its balances exist from here on.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/documents/${doc7}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.state": "posted"
+        }
+      },
+      "requires": [
+        "doc7"
+      ],
+      "poll": {
+        "within_s": "${run_within_s}",
+        "interval_s": 2
+      }
+    },
+    {
+      "id": "b1",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook step 8: every page of GET /balances is kept for the quantity compare.",
+      "do": {
+        "page_through": {
+          "path": "/api/v1/modules/stock/balances",
+          "items": "rows",
+          "size_param": "limit",
+          "page_size": 200,
+          "save_as": "balances"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.truncated": false
+        }
+      },
+      "requires": [
+        "doc7"
+      ]
+    },
+    {
+      "id": "e1",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook step 9: the records export of location_node, every page kept.",
+      "do": {
+        "page_through": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/location_node/export",
+          "body": {},
+          "items": "records",
+          "page_size": 200,
+          "save_as": "export",
+          "file_prefix": "location_node"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.truncated": false
+        }
+      },
+      "requires": [
+        "realm1"
+      ]
+    },
+    {
+      "id": "e2",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook step 9: the records export of catalog_uom, every page kept.",
+      "do": {
+        "page_through": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/catalog_uom/export",
+          "body": {},
+          "items": "records",
+          "page_size": 200,
+          "save_as": "export",
+          "file_prefix": "catalog_uom"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.truncated": false
+        }
+      },
+      "requires": [
+        "realm1"
+      ]
+    },
+    {
+      "id": "e3",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook step 9: the records export of catalog_item, every page kept.",
+      "do": {
+        "page_through": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/catalog_item/export",
+          "body": {},
+          "items": "records",
+          "page_size": 200,
+          "save_as": "export",
+          "file_prefix": "catalog_item"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.truncated": false
+        }
+      },
+      "requires": [
+        "realm1"
+      ]
     },
     {
       "id": "b2",
-      "says": "Rehearsal step 8: the quantity compare (T-2024): no DIFF, equal hashes.",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook steps 6 and 8: the quantity compare (T-2024) of every loaded balance, the 3 negative ones included (the 4 rows the converter drops on purpose are not expected); the record ids are mapped to codes by the export; no DIFF, equal hashes.",
       "do": {
         "client1_tool": {
           "tool": "balances_compare"
@@ -241,12 +1981,15 @@
       "expect": {
         "status": 200
       },
-      "actor": "storekeeper",
-      "blocked_by": "the new tenant has no realm (POST /api/v1/onboarding without idp_realm_id is 'not yet loginable', decision 0072: Letflow never creates realms), so no tenant admin can sign in; lifted by the task that gives onboarding-created tenants a realm (T-2727 provisioner wiring), PM decision"
+      "requires": [
+        "doc7"
+      ]
     },
     {
       "id": "b3",
-      "says": "Rehearsal step 9: the masters compare against the records export of the three tables.",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "Runbook step 9: the masters compare of the three tables (code and name): equal.",
       "do": {
         "client1_tool": {
           "tool": "masters_compare"
@@ -255,26 +1998,66 @@
       "expect": {
         "status": 200
       },
-      "actor": "storekeeper",
-      "blocked_by": "the new tenant has no realm (POST /api/v1/onboarding without idp_realm_id is 'not yet loginable', decision 0072: Letflow never creates realms), so no tenant admin can sign in; lifted by the task that gives onboarding-created tenants a realm (T-2727 provisioner wiring), PM decision"
+      "requires": [
+        "realm1"
+      ]
     }
   ],
   "cleanup": [
     {
-      "id": "c1",
+      "id": "z1",
       "actor": "admin",
       "requires": [
-        "slug1"
+        "tenant_id1"
       ],
-      "says": "Deactivate the throwaway tenant (QA cannot purge it).",
+      "platform_route": true,
+      "bearer_env": "UAT_QA_PROVISIONER_CREDENTIAL",
+      "says": "The throwaway tenant is retired through the product (DELETE /admin/v1/tenants/:id: suspended, deletion requested). Its realm name goes to realms.txt of the run for infra's reaper. An answer 401 or 403 here is the edge or the provisioner credential, 429 the edge's rate limit (5/s, burst 10), and a 200 HTML page is the web app instead of the route: none of them is a product answer.",
       "do": {
-        "api": "POST",
-        "path": "/api/v1/tenants/${slug1}/deactivate",
-        "body": {}
+        "api": "DELETE",
+        "path": "/admin/v1/tenants/${tenant_id1}"
       },
       "expect": {
-        "status": 200
+        "status": 202,
+        "json": {
+          "$.status": "suspended"
+        }
+      },
+      "record_realm": {
+        "tenant_id": "$.tenant_id"
       }
+    },
+    {
+      "id": "z2",
+      "actor": "admin",
+      "requires": [
+        "tenant_id1"
+      ],
+      "platform_route": true,
+      "bearer_env": "UAT_QA_PROVISIONER_CREDENTIAL",
+      "says": "The second DELETE purges the tenant when its retention is over (200 deleted); otherwise it answers 202 and the scheduled sweep purges it later. No hand delete. An answer 401 or 403 here is the edge or the provisioner credential, 429 the edge's rate limit (5/s, burst 10), and a 200 HTML page is the web app instead of the route: none of them is a product answer.",
+      "do": {
+        "api": "DELETE",
+        "path": "/admin/v1/tenants/${tenant_id1}"
+      },
+      "expect": {
+        "status": [
+          200,
+          202
+        ],
+        "json": {
+          "$.status": {
+            "regex": "^(deleted|suspended)$"
+          }
+        }
+      }
+    }
+  ],
+  "residue_allow": [
+    {
+      "type": "stock/documents",
+      "owner": "BA",
+      "reason": "the seven posted opening documents live only in the throwaway tenant this run creates; the cleanup retires the whole tenant through DELETE /admin/v1/tenants/:id and its purge drops its schema"
     }
   ]
 }

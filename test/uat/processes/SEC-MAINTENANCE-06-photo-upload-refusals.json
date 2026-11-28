@@ -17,6 +17,7 @@
   "steps": [
     {
       "id": "s1",
+      "positional_ok": "the query asks limit 1, so the answer holds at most one row; any asset card of the tenant serves the walk",
       "actor": "admin",
       "do": {
         "api": "POST",

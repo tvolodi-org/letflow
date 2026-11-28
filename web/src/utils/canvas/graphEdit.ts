@@ -150,6 +150,14 @@ export function setNodeAttr(g: DefinitionGraph, id: string, key: string, value: 
   })
 }
 
+/** True when every edge leaving START leads to this step: the only place a start form may sit (the server's CHK-31,
+ *  `Graph.check_start_form/1`, which also has the final word). */
+export function isRightAfterStart(g: DefinitionGraph, id: string): boolean {
+  const starts = new Set(g.nodes.filter((n) => n.node_type === 'START').map((n) => n.id))
+  const out = g.edges.filter((e) => starts.has(e.source))
+  return out.length > 0 && out.every((e) => e.target === id)
+}
+
 /** script_key + script_version as ONE unit (Graph.check_service_task_script_reference needs both). A new key starts at version 1; an empty key removes both.
  *  A script binding and a platform call are EXCLUSIVE route kinds (the server refuses a node that carries both,
  *  `Letflow.Definitions.PlatformCalls`), so binding a script drops the platform call. */
@@ -296,4 +304,25 @@ export function withLayoutPositions(g: DefinitionGraph): DefinitionGraph {
       return p ? withAttrs(n, { ...readAttrs(n), position: { x: Math.round(p.x), y: Math.round(p.y) } }) : n
     }),
   }
+}
+
+/** T-2847 (PILOT-SUB-4): the child definition of a SUB_PROCESS and its variable mapping as ONE unit. The mapping model
+ *  is the node's `interface` attribute (`Letflow.Engine.SubProcess`): `inputs` are the parent variables copied into the
+ *  child, `outputs` the child variables merged back, each by the same name. A new child starts with no mapping (the
+ *  old names belong to the old child); an empty name removes both. */
+export function setSubProcessChild(
+  g: DefinitionGraph,
+  id: string,
+  definitionName: string,
+  iface?: { inputs: unknown[]; outputs: unknown[] },
+): EditResult {
+  return mapNode(g, id, (n) => {
+    if (!attributesEditable(n)) return n
+    const attrs = readAttrs(n)
+    if (definitionName === '') delete attrs.definition_name
+    else attrs.definition_name = definitionName
+    if (iface && (iface.inputs.length > 0 || iface.outputs.length > 0)) attrs.interface = iface
+    else delete attrs.interface
+    return withAttrs(n, attrs)
+  })
 }

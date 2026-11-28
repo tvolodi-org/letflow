@@ -332,7 +332,7 @@ defmodule Letflow.CiSelectTestsTest do
 
   # The selector against the real tree, with the deferred list: a deferred whole-tree scan
   # is a scan that does not run until the nightly job.
-  defp select_with_deferred(files) do
+  defp select_with_deferred(files, event \\ "merge_group") do
     plan = Path.join(System.tmp_dir!(), "sel_plan_#{System.unique_integer([:positive])}.txt")
 
     deferred =
@@ -348,7 +348,7 @@ defmodule Letflow.CiSelectTestsTest do
           "printf '%s' \"$IN\" | python3 -I #{@script} \"$@\"",
           "_",
           "--event",
-          "merge_group",
+          event,
           "--plan-out",
           plan,
           "--deferred-out",
@@ -960,6 +960,40 @@ defmodule Letflow.CiSelectTestsTest do
 
       # Two-module diff: not single-module mode; normal closure applies (still selective for small diffs).
       refute kv["reason"] =~ "single module", inspect(kv)
+    end
+  end
+
+  # T-3287 (D-217): the hard accepted_manifest_hashes check of a stock pack bump is a reserved
+  # check: a bump may not merge with it deferred to the nightly run.
+  describe "stock pack bump upgrade proof (T-3287)" do
+    @bump_test "test/letflow/modules/stock/pack_bump_upgrade_test.exs"
+
+    for {rule, paths} <- [
+          {"module version and pack",
+           ["lib/letflow/modules/stock/stock.ex", "priv/modules/stock/pack.json"]},
+          {"module entry file", ["lib/letflow/modules/stock/stock.ex"]},
+          {"pack file", ["priv/modules/stock/pack.json"]},
+          {"two modules", ["priv/modules/stock/pack.json", "priv/modules/exam/pack.json"]},
+          {"upgrade apply", ["lib/letflow/module_upgrade/apply.ex"]},
+          {"upgrade plan", ["lib/letflow/modules/upgrade_plan.ex"]},
+          {"accepted hashes of a write", ["lib/letflow/definitions/module_writes.ex"]},
+          {"module row", ["lib/letflow/modules/tenant_module.ex"]},
+          {"released fixture", ["test/fixtures/previous_packs/stock_0_24_0.json"]},
+          {"bump fixture", ["test/letflow/modules/stock/pack_bump_fixture.exs"]}
+        ],
+        event <- ["pull_request", "merge_group"] do
+      @tag timeout: 30_000
+      test "K1 #{rule} (#{event}): the bump proof is planned, never deferred" do
+        {kv, plan, deferred} = select_with_deferred(unquote(paths), unquote(event))
+        assert kv["mode"] == "selective", inspect(kv)
+        assert Enum.any?(plan, &(plan_path(&1) == @bump_test)), "not in the plan"
+        refute @bump_test in deferred
+      end
+    end
+
+    test "K2: a web-only diff does not reserve the bump proof" do
+      {_, plan} = select(["web/src/x.tsx"])
+      refute Enum.any?(plan, &(plan_path(&1) == @bump_test))
     end
   end
 

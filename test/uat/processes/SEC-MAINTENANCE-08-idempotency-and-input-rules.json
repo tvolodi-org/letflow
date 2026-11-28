@@ -17,6 +17,7 @@
   "steps": [
     {
       "id": "s1",
+      "positional_ok": "the query asks limit 1, so the answer holds at most one row; any asset card of the tenant serves the walk",
       "actor": "admin",
       "do": {
         "api": "POST",
@@ -260,6 +261,7 @@
     },
     {
       "id": "s14",
+      "positional_ok": "page_size=1 answers at most one row; the node id is asserted, the owning order is not",
       "actor": "admin",
       "do": {
         "assert_only": {

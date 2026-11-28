@@ -106,6 +106,9 @@ empty, so it is created together with its first real balance (below).
    following page as `page-002.json`, `page-003.json`, ... until `next_cursor` is null. Run
    `python3 -I scripts/pilot/qoimeks_balances_compare.py --json-pages PAGES --csv IN/balances.csv --items IN/items.csv --locations IN/locations.csv`.
    The tool refuses an incomplete or gapped page sequence. For a one-page export only, `--xlsx stock-balances.xlsx` remains available.
+   `GET /balances` names an item and a place by their record ids: add `--export-dir EXPDIR` (the record export pages of
+   step 9, `catalog_item` and `location_node`) so the ids are mapped to the codes of the CSV. `--keep-negative` compares the
+   negative rows too (the read-back of step 6); rows the converter dropped must not be in the CSV it is compared with.
    It prints one `DIFF` line per item and place that differs (with names), `ROWS` and one sha256 `HASH` per side over the sorted
    (item, place, quantity) list, and `RESULT`. Exit 0 means no difference and equal hashes, 1 differences, 2 bad input.
    Rows with quantity zero or below are left out on both sides (counted in `LEFT_OUT`); `--keep-nonpositive` compares them too.

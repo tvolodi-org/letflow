@@ -172,7 +172,9 @@ defmodule Letflow.Routers.Tenants do
     partial state, not silently retried or rolled back here.
     Followed up as ISS-0230/GH#468, resolved by scoping the recovery path into
     `REQ-076` (tenant onboarding) rather than building it here. The rollback
-    stays absent deliberately — adding one makes the state *worse*, since
+    stays absent from THIS route deliberately (T-3233 added the compensation of
+    the registration chain, `Letflow.PlatformFunctions.CreationCompensation`; this
+    route has no chain, and recovery stays `recover_provisioning/1`) — adding one makes the state *worse*, since
     deleting the `tenants` row after `provision_tenant_schema/1` already
     succeeded orphans a real Postgres schema. "Operationally recoverable" is
     now a measured claim rather than an assumption: re-invoking both
@@ -799,6 +801,26 @@ defmodule Letflow.Routers.Tenants do
 
   defp render_promote(conn, {:ok, result}), do: Response.created(conn, promote_map(result))
 
+  # T-3014: refused, no state change; the audit row goes to the caller's own tenant schema.
+  defp render_promote(conn, {:error, :module_owned_definition}) do
+    case Letflow.TenantProvisioning.schema_name_for_tenant(conn.assigns.auth_context.tenant_id) do
+      {:ok, prefix} ->
+        key = conn.path_params |> Map.get("process_key", "") |> to_string()
+
+        Letflow.Definitions.record_refused_attempt(
+          "definition.promote",
+          binary_part(key, 0, min(64, byte_size(key))),
+          prefix: prefix,
+          actor_id: conn.assigns.auth_context.user_id
+        )
+
+      _ ->
+        :ok
+    end
+
+    Response.conflict(conn, "a module-owned definition cannot be changed by a tenant")
+  end
+
   defp render_promote(conn, {:error, :forbidden}),
     do: Response.forbidden(conn, "insufficient permissions")
 
@@ -867,6 +889,9 @@ defmodule Letflow.Routers.Tenants do
   # the catch-all's 500.
   defp render_promote(conn, {:error, {:start_permission_invalid, violation}}),
     do: Response.start_permission_invalid(conn, violation)
+
+  defp render_promote(conn, {:error, {:definition_entry_invalid, violations}}),
+    do: Response.definition_entry_invalid(conn, violations)
 
   defp render_promote(conn, {:error, {:definition_test_cases_failed, failures}}),
     do: Response.test_cases_failed(conn, failures)

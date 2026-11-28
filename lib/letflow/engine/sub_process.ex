@@ -74,6 +74,7 @@ defmodule Letflow.Engine.SubProcess do
   alias Ecto.Multi
   alias Letflow.Definitions
   alias Letflow.Definitions.Graph
+  alias Letflow.Definitions.ModuleCalls
   alias Letflow.Definitions.PlatformCalls
   alias Letflow.Definitions.SnapshotStore
   alias Letflow.Definitions.SubProcessInterface
@@ -446,7 +447,9 @@ defmodule Letflow.Engine.SubProcess do
   # entry's permission, so the hole this closes is the one a definition edited
   # after the parent started would open.
   defp refuse_platform_call_child(graph) do
-    if PlatformCalls.declares_call?(graph) do
+    # T-3045 (D-204 P2a): a child that carries a `module_call` is refused the same way, for the
+    # same reason (no caller is propagated to the child's activation). P7 hardens module children.
+    if PlatformCalls.declares_call?(graph) or ModuleCalls.declares_call?(graph) do
       {:error, {:definition_not_found, :platform_call_child_start}}
     else
       :ok
@@ -471,6 +474,16 @@ defmodule Letflow.Engine.SubProcess do
   end
 
   def child_definitions(_graph_map, _prefix), do: []
+
+  @doc """
+  The same transitive child list for a graph already built (T-3101): used where only the pinned
+  `%Graph{}` is at hand. `[]` for a graph that is not a `%Graph{}` or a prefix that is not a string.
+  """
+  @spec child_definitions_of_graph(Graph.t() | term(), String.t() | term()) :: [map()]
+  def child_definitions_of_graph(%Graph{} = graph, prefix) when is_binary(prefix),
+    do: graph |> child_definitions_of(prefix, MapSet.new(), []) |> Enum.reverse()
+
+  def child_definitions_of_graph(_graph, _prefix), do: []
 
   defp child_definitions_of(graph, prefix, seen, acc) do
     Enum.reduce(graph.nodes, acc, fn node, acc ->
@@ -598,11 +611,16 @@ defmodule Letflow.Engine.SubProcess do
     event_key = {:sub_process_child_event, child_instance_id}
     parent_token_key = {:sub_process_parent_token, child_instance_id}
     parent_scope_key = {:sub_process_parent_scope, child_instance_id}
+    parent_starter_key = {:sub_process_parent_starter, child_instance_id}
 
     multi
     # REQ-531: a child inherits the parent's stored scope node, never a caller value.
     |> Multi.run(parent_scope_key, fn repo, _changes ->
       read_parent_scope_node(repo, parent_instance_id, prefix)
+    end)
+    # T-3296: and the parent's starter, so a STARTER task of the child goes to the same person.
+    |> Multi.run(parent_starter_key, fn repo, _changes ->
+      read_parent_starter(repo, parent_instance_id, prefix)
     end)
     |> Multi.run(projection_key, fn repo, changes ->
       insert_child_instance_projection(
@@ -615,6 +633,7 @@ defmodule Letflow.Engine.SubProcess do
         parent_instance_id,
         parent_token_record_id,
         Map.fetch!(changes, parent_scope_key),
+        Map.fetch!(changes, parent_starter_key),
         prefix
       )
     end)
@@ -733,6 +752,21 @@ defmodule Letflow.Engine.SubProcess do
     end
   end
 
+  # T-3296 -- the parent's stored starter (nil for a system start). Read from the parent row, never
+  # from `attrs.actor_id`: that is whoever ran the command that spawned the child.
+  defp read_parent_starter(repo, parent_instance_id, prefix) do
+    query =
+      from(p in InstanceProjection,
+        where: p.instance_id == ^parent_instance_id,
+        select: %{started_by: p.started_by}
+      )
+
+    case repo.one(query, prefix: prefix) do
+      %{started_by: started_by} -> {:ok, started_by}
+      nil -> {:error, :parent_projection_missing}
+    end
+  end
+
   # Kept out of `load_parent_context/2`, which reads tasks: the scope ledger test forbids a function
   # that names the column from also naming the Task schema.
   defp with_scope_node(%InstanceState{} = state, %InstanceProjection{} = projection),
@@ -751,6 +785,7 @@ defmodule Letflow.Engine.SubProcess do
          parent_instance_id,
          parent_token_record_id,
          scope_node_id,
+         started_by,
          prefix
        ) do
     attrs = %{
@@ -763,7 +798,8 @@ defmodule Letflow.Engine.SubProcess do
       variable_labels: variable_labels,
       parent_instance_id: parent_instance_id,
       parent_token_id: parent_token_record_id,
-      scope_node_id: scope_node_id
+      scope_node_id: scope_node_id,
+      started_by: started_by
     }
 
     %InstanceProjection{}

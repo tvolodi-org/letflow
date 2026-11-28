@@ -18,6 +18,7 @@
   "steps": [
     {
       "id": "s1",
+      "positional_ok": "the query asks limit 1, so the answer holds at most one row; any asset card of the tenant serves the walk",
       "actor": "admin",
       "do": {
         "api": "POST",
@@ -257,6 +258,7 @@
     },
     {
       "id": "c2",
+      "positional_ok": "page_size=1 answers at most one row; cleanup lookup of the pending work task, the owning order is not checked",
       "actor": "admin",
       "do": {
         "assert_only": {
