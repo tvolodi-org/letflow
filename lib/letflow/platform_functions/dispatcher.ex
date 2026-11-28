@@ -170,6 +170,7 @@ defmodule Letflow.PlatformFunctions.Dispatcher do
   alias Letflow.Definitions.ProcessDefinition
   alias Letflow.EventStore.InstanceProjection
   alias Letflow.PlatformFunctions.Catalog
+  alias Letflow.PlatformFunctions.CreationCompensation
   alias Letflow.PlatformFunctions.Entry
   alias Letflow.PlatformFunctions.Guard
   alias Letflow.PlatformFunctions.Registry
@@ -221,7 +222,9 @@ defmodule Letflow.PlatformFunctions.Dispatcher do
     platform_call_grant_failed
     platform_call_hostname_mismatch
     platform_call_hostname_taken
+    platform_call_idp_unreachable
     platform_call_invalid_display_name
+    platform_call_invite_failed
     platform_call_invalid_email
     platform_call_invalid_slug
     platform_call_mapping_not_declared
@@ -234,6 +237,7 @@ defmodule Letflow.PlatformFunctions.Dispatcher do
     platform_call_onboarding_failed
     platform_call_permission_required
     platform_call_provision_failed
+    platform_call_provisioner_not_configured
     platform_call_purge_failed
     platform_call_purge_not_eligible
     platform_call_purge_not_suspended
@@ -242,6 +246,7 @@ defmodule Letflow.PlatformFunctions.Dispatcher do
     platform_call_reactivate_failed
     platform_call_realm_already_bound
     platform_call_realm_bind_failed
+    platform_call_realm_create_failed
     platform_call_script_policy_failed
     platform_call_signature_invalid
     platform_call_suspend_failed
@@ -1251,8 +1256,13 @@ defmodule Letflow.PlatformFunctions.Dispatcher do
     })
     |> Repo.update(prefix: prefix)
     |> case do
-      {:ok, updated} -> updated
-      {:error, _changeset} -> row
+      {:ok, updated} ->
+        # T-3233: the attempt cap is a terminal failure too (a crash between two steps).
+        CreationCompensation.on_given_up(updated, prefix)
+        updated
+
+      {:error, _changeset} ->
+        row
     end
   end
 
@@ -1459,13 +1469,17 @@ defmodule Letflow.PlatformFunctions.Dispatcher do
           end
 
         {:error, reason} ->
-          write_outcome(dispatch, prefix,
-            set: [
-              status: :given_up,
-              last_failure_kind: failure_kind(reason),
-              dispatched_at: now
-            ]
-          )
+          with :ok <-
+                 write_outcome(dispatch, prefix,
+                   set: [
+                     status: :given_up,
+                     last_failure_kind: failure_kind(reason),
+                     dispatched_at: now
+                   ]
+                 ) do
+            # T-3233: a terminal failure of a chain step undoes the tenant the instance created.
+            CreationCompensation.on_given_up(dispatch, prefix)
+          end
 
         _other ->
           # An outcome that is neither an output map nor a refusal is not a

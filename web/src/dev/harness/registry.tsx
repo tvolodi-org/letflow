@@ -101,6 +101,7 @@ import { diagramEditorFixScreens } from './fixtures/diagramEditorFix'
 import { processDiscoveryScreens } from './fixtures/processDiscovery'
 import { processDesignerVersionsScreens } from './fixtures/processDesignerVersions'
 import { definitionListScreens } from './fixtures/definitionList'
+import { definitionListFilterScreens } from './fixtures/definitionListFilter'
 import { instanceReplayScreens } from './fixtures/instanceReplay'
 import { instanceDetailScreens } from './fixtures/instanceDetail'
 import { waitingSinceScreens } from './fixtures/waitingSince'
@@ -131,6 +132,7 @@ import { quickCountFormatScreens } from './fixtures/quickCountFormats'
 import { canvasPropertyPanelScreens } from './fixtures/canvasPropertyPanel'
 import { signupScreens } from './fixtures/signupScreens'
 import { subProcessPickerScreens } from './fixtures/subProcessPicker'
+import { starterAssigneeScreens } from './fixtures/starterAssignee'
 
 const verifyCertificate: HarnessScreen = {
   name: 'verify-certificate',
@@ -459,5 +461,7 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...signupScreens,
     ...editTenantPageScreens,
     ...subProcessPickerScreens,
+    ...definitionListFilterScreens,
+    ...starterAssigneeScreens,
   ].map(s => [s.name, s]),
 )

@@ -454,7 +454,7 @@ defmodule Letflow.Instances do
   @doc """
   GH #2932: whether the principal takes part in instance `instance_id`: it started the instance
   (the actor of the `INSTANCE_STARTED` event) or a task of the instance is assigned to it, to one
-  of its groups or to a role it holds (`principal` is the `Letflow.Tasks.resolve_principal_scope/2`
+  of its groups or to a role it holds (a `"STARTER"` task: to its starter or its role) (`principal` is the `Letflow.Tasks.resolve_principal_scope/2`
   shape; task status does not matter, so a worker who already completed their step still takes part).
 
   Used by the instance read routes to keep a task-worker-only caller away from the variables and
@@ -484,9 +484,19 @@ defmodule Letflow.Instances do
         [t],
         (t.assignee_type == "USER" and t.assignee_ref == ^user_id) or
           (t.assignee_type == "GROUP" and t.assignee_ref in ^principal.group_ids) or
-          (t.assignee_type == "ROLE" and t.assignee_ref in ^principal.role_names)
+          (t.assignee_type == "ROLE" and t.assignee_ref in ^principal.role_names) or
+          (t.assignee_type == "STARTER" and
+             (t.starter_id == type(^uuid_or_nil(user_id), Ecto.UUID) or
+                t.assignee_ref in ^principal.role_names))
       )
       |> Repo.exists?(prefix: prefix)
+  end
+
+  defp uuid_or_nil(raw) do
+    case Ecto.UUID.cast(raw) do
+      {:ok, uuid} -> uuid
+      :error -> nil
+    end
   end
 
   defp ensure_instance_exists(id, prefix) do

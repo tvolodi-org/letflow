@@ -931,10 +931,12 @@ defmodule Letflow.Engine do
   # The public route, a scheduled job and any other caller answer as for an unknown definition
   # (INV-5), before the status case; the cause goes to the server log only. A child start of a
   # SUB_PROCESS node is refused alike in `SubProcess.resolve_child_definition/2`.
+  # T-3101 (G-SUB-1): a parent whose transitive SUB_PROCESS child carries `module_writes` is
+  # module-only too (its start variables reach the child).
   defp gate_module_only_start({:ok, definition} = found, opts) do
     with false <- Keyword.get(opts, :module_start, false) == true,
          {:ok, graph} <- build_graph(definition.graph),
-         true <- WriteTargets.module_writes?(graph) do
+         true <- WriteTargets.module_writes?(graph, Keyword.get(opts, :prefix)) do
       Logger.info("start refused: module-only definition definition_id=#{definition.id}")
       {:error, :not_found}
     else
@@ -1698,6 +1700,12 @@ defmodule Letflow.Engine do
           {:ok, arm_attrs} -> {:ok_platform, arm_attrs, ctx}
           {:error, reason} -> {:error, {:platform_call_unresolved, node_id, reason}}
         end
+
+      # T-3045 (D-204 P2a): a module-function step has no run time yet (P2b). Activation refuses
+      # it (`ModuleCalls`, `:module_call_runtime_unavailable`); a graph that reaches here anyway fails closed
+      # with a typed refusal instead of falling into another route.
+      {:ok, %ServiceTask.Config{route_kind: :module_call}} ->
+        {:error, {:config_parse_failed, node_id, :module_call_runtime_unavailable}}
 
       # T-2810: a notification step. Nothing is resolved here (the address and the values are
       # read from the instance at run time and never copied into a row, INV-4); the engine arms
@@ -2674,6 +2682,7 @@ defmodule Letflow.Engine do
           initial_variables,
           new_instance_state.join_counters,
           new_instance_state.scope_node_id,
+          starter_of(attrs),
           prefix
         )
       end)
@@ -2936,6 +2945,7 @@ defmodule Letflow.Engine do
          initial_variables,
          join_counters,
          scope_node_id,
+         started_by,
          prefix
        ) do
     attrs = %{
@@ -2946,7 +2956,8 @@ defmodule Letflow.Engine do
       current_nodes: current_node_ids,
       variables: initial_variables,
       join_counters: SnapshotWriter.serialize_join_counters(join_counters),
-      scope_node_id: scope_node_id
+      scope_node_id: scope_node_id,
+      started_by: started_by
     }
 
     %InstanceProjection{}
@@ -2962,6 +2973,20 @@ defmodule Letflow.Engine do
         else
           {:error, changeset}
         end
+    end
+  end
+
+  # T-3296: the person who starts the instance. A system start has no person; an actor id that is
+  # not a UUID is left to the INSTANCE_STARTED append's own typed refusal.
+  defp starter_of(%{system_start: %Letflow.PlatformProcesses.SystemStart{}}), do: nil
+
+  defp starter_of(attrs) do
+    with actor when is_binary(actor) <- Map.get(attrs, :actor_id),
+         {:ok, uuid} <- Ecto.UUID.cast(actor),
+         false <- uuid == EventStore.platform_actor_id() do
+      uuid
+    else
+      _no_person -> nil
     end
   end
 
@@ -8767,7 +8792,7 @@ defmodule Letflow.Engine do
     case Enum.sort(
            Enum.uniq(
              VariableMerge.reserved_keys(output_variables) ++
-               WriteTargets.refused_keys(graph, node_id, output_variables)
+               WriteTargets.refused_keys(graph, node_id, output_variables, prefix)
            )
          ) do
       [] ->

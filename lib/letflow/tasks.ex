@@ -209,7 +209,8 @@ defmodule Letflow.Tasks do
       == user_id` — a caller-supplied `?assignee_id=` filter.
     * `{:principal, principal_scope}` — a task assigned directly to
       `principal_scope.user_id`, OR to a group in `principal_scope.group_ids`,
-      OR to a role in `principal_scope.role_names`. Built via
+      OR to a role in `principal_scope.role_names`. A `"STARTER"` task (T-3296)
+      is in scope for its starter and for the holders of its role. Built via
       `resolve_principal_scope/2`.
 
   Sorted by `inserted_at` descending, then `id` descending — `id` as
@@ -527,7 +528,9 @@ defmodule Letflow.Tasks do
   `attrs.actor_id` belongs to (via `resolve_principal_scope/2`, the same
   group/role resolution `GET /tasks/inbox` already uses -- no second
   resolution path). Rejected when assigned to a specific different user or a
-  group/role the caller does not belong to.
+  group/role the caller does not belong to. A `"STARTER"` task (T-3296) is
+  claimable by its starter or a holder of its role; anyone else gets
+  `{:error, :task_not_found}` (INV-5).
 
   Row-locked via `fetch_and_lock_task/3` (`SELECT ... FOR UPDATE`) inside one
   `Ecto.Multi`, matching `Letflow.Engine.complete_task/3`'s own established
@@ -631,8 +634,50 @@ defmodule Letflow.Tasks do
     end
   end
 
+  # T-3296: the starter, or a holder of the node's role. Anyone else gets the answer of a missing
+  # task (INV-5).
+  defp apply_claim_addressing(
+         _repo,
+         %Task{assignee_type: "STARTER"} = task,
+         actor_id,
+         scope,
+         prefix
+       ) do
+    if starter_or_role?(task, actor_id, scope) do
+      with :ok <- SeparationOfDuties.check_for_claim(task, actor_id, prefix) do
+        write_assignment(task, "USER", actor_id, prefix)
+      end
+    else
+      {:error, :task_not_found}
+    end
+  end
+
   defp apply_claim_addressing(_repo, %Task{}, _actor_id, _scope, _prefix),
     do: {:error, :not_claimable}
+
+  defp starter_or_role?(%Task{starter_id: starter, assignee_ref: ref}, actor_id, scope),
+    do: (is_binary(starter) and starter == starter_id(actor_id)) or ref in scope.role_names
+
+  @doc """
+  Whether `user_id` is the starter of a `"STARTER"` task (T-3296). `false` for any other
+  assignee type: a claimed or reassigned task is a plain `USER` task.
+  """
+  @spec starter?(Task.t(), user_id :: String.t() | nil) :: boolean()
+  def starter?(%Task{assignee_type: "STARTER", starter_id: starter}, user_id)
+      when is_binary(starter),
+      do: starter == starter_id(user_id)
+
+  def starter?(%Task{}, _user_id), do: false
+
+  # The canonical form of a user id, or nil (never equal to a stored starter) for anything else.
+  defp starter_id(user_id) when is_binary(user_id) do
+    case Ecto.UUID.cast(user_id) do
+      {:ok, uuid} -> uuid
+      :error -> nil
+    end
+  end
+
+  defp starter_id(_user_id), do: nil
 
   # =========================================================================
   # authorize_completion/3 (ISS-0942) -- see
@@ -668,7 +713,9 @@ defmodule Letflow.Tasks do
   `USER` assignee matching `actor_id` -> `:ok`, mismatch -> `{:error,
   :assigned_to_other_user}`; `GROUP` assignee the caller belongs to ->
   `:ok`, else `{:error, :assignee_group_not_member}`; `ROLE` assignee the
-  caller holds -> `:ok`, else `{:error, :assignee_role_not_held}`.
+  caller holds -> `:ok`, else `{:error, :assignee_role_not_held}`; `STARTER`
+  (T-3296): the instance's starter or a holder of the role -> `:ok`, else
+  `{:error, :task_not_found}`, the answer of a missing task (INV-5).
 
   Performs no write -- `write_assignment/4` is never called from here. The
   actual completion mutation stays entirely inside
@@ -741,6 +788,10 @@ defmodule Letflow.Tasks do
     else
       {:error, :assignee_role_not_held}
     end
+  end
+
+  defp apply_completion_addressing(%Task{assignee_type: "STARTER"} = task, actor_id, scope) do
+    if starter_or_role?(task, actor_id, scope), do: :ok, else: {:error, :task_not_found}
   end
 
   # A missing snapshot or an unreadable legacy graph keeps the established
@@ -913,7 +964,8 @@ defmodule Letflow.Tasks do
   `attrs.user_id` (REQ-085 design doc §3.6) -- requires the task currently
   have an assignee (`WHERE ... assignee_ref IS NOT NULL`, distinguishing a
   reassign from a first-time assign), unconditionally overwriting whatever
-  `assignee_type`/`assignee_ref` was there before (`"USER"`/`"GROUP"`/`"ROLE"`).
+  `assignee_type`/`assignee_ref` was there before
+  (`"USER"`/`"GROUP"`/`"ROLE"`/`"STARTER"`).
   Same "no group/role check on target `user_id`" note as `assign_task/4`.
   """
   @spec reassign_task(task_id :: String.t(), attrs :: reassign_attrs(), opts :: reassign_opts()) ::
@@ -950,9 +1002,10 @@ defmodule Letflow.Tasks do
   # reassigns the task to themselves and completes it without the routing role. A missing
   # `:actor_id` (key present, value nil) fails closed. A trusted in-process caller that passes no
   # `:actor_id` key at all (no HTTP caller; the router always sets it) is not checked.
-  # USER-assigned tasks are unchanged.
-  defp authorize_reassign(%Task{assignee_type: type, assignee_ref: ref}, attrs, prefix)
-       when type in ["ROLE", "GROUP"] and is_map_key(attrs, :actor_id) do
+  # USER-assigned tasks are unchanged. T-3296: a STARTER task is routed too (its starter or its
+  # role's holders); the refusal is the missing-task answer.
+  defp authorize_reassign(%Task{assignee_type: type, assignee_ref: ref} = task, attrs, prefix)
+       when type in ["ROLE", "GROUP", "STARTER"] and is_map_key(attrs, :actor_id) do
     actor_id = Map.get(attrs, :actor_id)
     token_roles = Map.get(attrs, :actor_roles, [])
 
@@ -963,10 +1016,10 @@ defmodule Letflow.Tasks do
       not is_binary(actor_id) ->
         reassign_refusal(type)
 
-      type == "ROLE" ->
+      type in ["ROLE", "STARTER"] ->
         scope = resolve_principal_scope(actor_id, prefix: prefix)
 
-        if ref in token_roles or ref in scope.role_names,
+        if ref in token_roles or ref in scope.role_names or starter?(task, actor_id),
           do: :ok,
           else: reassign_refusal(type)
 
@@ -990,6 +1043,7 @@ defmodule Letflow.Tasks do
     |> Authorization.has_permission_in_scope?(:TasksReassignRouted, platform_tenant?)
   end
 
+  defp reassign_refusal("STARTER"), do: {:error, :task_not_found}
   defp reassign_refusal("ROLE"), do: {:error, :assignee_role_not_held}
   defp reassign_refusal("GROUP"), do: {:error, :assignee_group_not_member}
 
@@ -1099,7 +1153,10 @@ defmodule Letflow.Tasks do
       where:
         (t.assignee_type == "USER" and t.assignee_ref == ^user_id) or
           (t.assignee_type == "GROUP" and t.assignee_ref in ^group_ids) or
-          (t.assignee_type == "ROLE" and t.assignee_ref in ^role_names)
+          (t.assignee_type == "ROLE" and t.assignee_ref in ^role_names) or
+          (t.assignee_type == "STARTER" and
+             (t.starter_id == type(^starter_id(user_id), Ecto.UUID) or
+                t.assignee_ref in ^role_names))
     )
   end
 

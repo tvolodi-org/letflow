@@ -125,9 +125,9 @@
         "json": {
           "$.bpm_export_schema_version": "bpm/definition/v1",
           "$.name": "uat-tmp-designer-${run_id}-1",
-          "$.graph.nodes[1].id": "validate",
-          "$.graph.nodes[1].attributes.platform_call.function": "platform.validate_registration",
-          "$.graph.edges[1].target": "end"
+          "$.graph.nodes[?id=validate].id": "validate",
+          "$.graph.nodes[?id=validate].attributes.platform_call.function": "platform.validate_registration",
+          "$.graph.edges[?source=validate&target=end].target": "end"
         }
       },
       "requires": [
@@ -243,11 +243,11 @@
       "expect": {
         "status": 200,
         "json": {
-          "$.graph.nodes[1].id": "validate",
-          "$.graph.nodes[1].attributes.platform_call.function": "platform.validate_registration",
-          "$.graph.nodes[1].attributes.platform_call.reads.slug": "string",
-          "$.graph.edges[1].target": "end",
-          "$.graph.nodes[2].node_type": "END"
+          "$.graph.nodes[?id=validate].id": "validate",
+          "$.graph.nodes[?id=validate].attributes.platform_call.function": "platform.validate_registration",
+          "$.graph.nodes[?id=validate].attributes.platform_call.reads.slug": "string",
+          "$.graph.edges[?source=validate&target=end].target": "end",
+          "$.graph.nodes[?id=end].node_type": "END"
         }
       },
       "requires": [
@@ -266,8 +266,8 @@
         "status": 200,
         "json": {
           "$.name": "uat-tmp-designer-${run_id}-2",
-          "$.graph.nodes[1].id": "validate",
-          "$.graph.edges[1].target": "end"
+          "$.graph.nodes[?id=validate].id": "validate",
+          "$.graph.edges[?source=validate&target=end].target": "end"
         }
       },
       "requires": [
@@ -777,6 +777,20 @@
         "sweep": {
           "draft_versions_of": "platform.register_tenant",
           "exclude_contains": "${run_id}"
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "c11",
+      "actor": "admin",
+      "says": "Retention of the throwaway tenants (T-3203): every tenant of the registry that matches the runner's own naming (uat-tmp-*, uat-<date>-<id>), is older than 1 day and is not an owner, fixture or retired tenant is retired through the product's own platform.tenant_lifecycle process (suspend if active, then purge with the slug as confirmation), at most 20 per run, oldest first, a lock per tenant. A tenant the product's retention rule does not release yet is LEFT, not a failure. Never SQL.",
+      "do": {
+        "tenant_retention": {
+          "days": 1,
+          "max_per_run": 20
         }
       },
       "expect": {

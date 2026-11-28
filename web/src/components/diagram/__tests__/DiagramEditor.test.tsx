@@ -324,12 +324,27 @@ describe('T-1563 diagram editor', () => {
       },
     })
     openNode('h')
-    expect(ASSIGNEE_TYPES).toEqual(['ROLE', 'USER'])
+    expect(ASSIGNEE_TYPES).toEqual(['ROLE', 'USER', 'STARTER'])
     expect(screen.queryByTestId('edit-field-assignee-ref')).toBeNull()
     fireEvent.change(screen.getByTestId('edit-field-role'), { target: { value: 'user-42' } })
     const a = readAttrs(latest.graph.nodes.find((x) => x.id === 'h')!)
     expect(a.role).toBe('user-42')
     expect('assignee_ref' in a).toBe(false)
+  })
+
+  it('T-3296 P7 assignee type STARTER is offered with a label, writes the attribute and shows the hint', () => {
+    renderEditor({
+      seed: {
+        nodes: [node('start', 'START', null, null, 0, 0), node('h', 'HUMAN_TASK', 'Do', null, 0, 100), node('end', 'END', null, null, 0, 200)],
+        edges: [],
+      },
+    })
+    openNode('h')
+    expect(screen.queryByTestId('edit-starter-hint')).toBeNull()
+    const option = screen.getByRole('option', { name: 'Process starter' }) as HTMLOptionElement
+    fireEvent.change(option.closest('select')!, { target: { value: 'STARTER' } })
+    expect(readAttrs(latest.graph.nodes.find((x) => x.id === 'h')!).assignee_type).toBe('STARTER')
+    expect(screen.getByTestId('edit-starter-hint')).toBeInTheDocument()
   })
 
   it('P4 timer duration, assignee and sub-process name are edited per type', async () => {

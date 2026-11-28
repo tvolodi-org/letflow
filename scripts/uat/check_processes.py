@@ -13,6 +13,9 @@ A process file is checked for:
   * every ${name} is an input, a default, a built-in (tenant, run_id, now_utc, old_base_url), saved by
     an EARLIER step of the process, or (in a chain) an input or an output of an EARLIER process explicitly
     named in the chain's `pass` list;
+  * a slice placeholder ${name[a:b]}, ${name|hex} or ${name|hex[a:b]} (T-3151: Python slice of the text of a
+    variable; `hex` removes the dashes first, so ${uuid1|hex[0:20]} is 20 hex digits) must parse; a
+    placeholder with a [ or | that does not parse is a problem, and its name is read like any other name;
   * no literal REPLACE-WITH-* placeholder occurs in any process, chain or fixture file;
   * every api path starts with /api/ and matches a route of lib/letflow/modules/stock/router.ex or
     lib/letflow/routers/*.ex (a loose check: the method and the end of the path, wildcards for :id);
@@ -191,6 +194,10 @@ def calls_of(step) -> list:
     if isinstance(do.get("sweep"), dict):
         out.append(("GET", "/api/v1/definitions"))
         out.append(("DELETE", "/api/v1/definitions/${id}"))
+    if isinstance(do.get("tenant_retention"), dict):
+        out.append(("GET", "/api/v1/tenants"))
+        out.append(("POST", "/api/v1/instances"))
+        out.append(("GET", "/api/v1/instances/${id}"))
     for call in do.get("parallel") or []:
         if isinstance(call, dict):
             out.append((str(call.get("api", "")), str(call.get("path", ""))))
@@ -202,6 +209,23 @@ def calls_of(step) -> list:
 
 def refs(value) -> set:
     return runner.referenced_names(value)
+
+
+def bad_slices(value) -> list:
+    """Placeholders that try the slice/filter syntax but do not parse (never an empty string at run time)."""
+    out = []
+    if isinstance(value, str):
+        for m in runner._PLACEHOLDER.finditer(value):
+            inner = m.group(1).strip()
+            if ("[" in inner or "|" in inner) and runner.parse_slice_expr(inner) is None:
+                out.append(inner)
+    elif isinstance(value, list):
+        for v in value:
+            out += bad_slices(v)
+    elif isinstance(value, dict):
+        for k, v in value.items():
+            out += bad_slices(k) + bad_slices(v)
+    return out
 
 
 def step_refs(step) -> set:
@@ -313,12 +337,14 @@ def check_platform_residue(doc, name, problems, defined):
                 problems.append(f"{name}: platform_residue.{key}: ${{{ref}}} is not an input and no step saves it")
 
 
-POSITIONAL = re.compile(r"\$\.items\[\d+\]")
+# `$.items[3]` (an API list) and any index into a graph, nodes or edges list (`$.graph.nodes[11]`, T-3294).
+POSITIONAL = re.compile(r"\$\.items\[\d+\]|(?:\$[\w.\-]*\.|(?<![\w\-]))(?:graph|nodes|edges)\[\d+\]")
 
 
 def positional_reads(value) -> list:
-    """Every JSON path in a step that indexes an API list answer by position (`$.items[3].name`).
-    `$[0]` and `$.rows[0]` read a database answer, not an API list, and are not this rule."""
+    """Every JSON path in a step that indexes an API list answer (`$.items[3].name`) or a graph, nodes or
+    edges list (`$.graph.nodes[11]`) by position. `$[0]` and `$.rows[0]` read a database answer, not an API
+    list, and are not this rule."""
     found = []
     if isinstance(value, str):
         found.extend(POSITIONAL.findall(value))
@@ -336,14 +362,16 @@ def check_positional(step, where, problems):
     """No positional index into a list that can grow: assert by name/key (`$.items[?name=x].field`).
 
     A list that is sorted by contract, or holds exactly one row by its own filter, is exempted by the step key
-    `positional_ok` with the reason as text (T-3105: a catalogue grew and moved `$.items[12]`)."""
+    `positional_ok` with the reason as text (T-3105: a catalogue grew and moved `$.items[12]`; T-3294: a graph
+    grew a gateway and moved `$.graph.nodes[11]`). A node is named `[?id=x]`, an edge `[?source=a&target=b]`."""
     reads = positional_reads({k: v for k, v in step.items() if k != "positional_ok"})
     if not reads:
         return
     reason = step.get("positional_ok")
     if isinstance(reason, str) and reason.strip():
         return
-    problems.append(f"{where}positional index {reads[0]!r}: assert by name/key ($.items[?name=x].field), "
+    problems.append(f"{where}positional index {reads[0]!r}: assert by name/key ($.items[?name=x].field, "
+                    "$.graph.nodes[?id=x], $.graph.edges[?source=a&target=b]), "
                     "or give the step a positional_ok reason (a list sorted by contract or filtered to one row)")
 
 
@@ -403,6 +431,8 @@ def check_process(doc, name, roles, routes, available, strict, problems, in_chai
                     problems.append(f"{where(sid)}actor {role!r} is not in test/fixtures/uat/actors.yaml")
             if not step.get("http_as") and not step.get("actor"):
                 problems.append(f"{where(sid)}no actor")
+            for bad in bad_slices({k: v for k, v in step.items() if k != "id"}):
+                problems.append(f"{where(sid)}${{{bad}}} is not a valid slice (use ${{name[a:b]}}, ${{name|hex}} or ${{name|hex[a:b]}})")
             for name_ in sorted(step_refs(step) - defined):
                 problems.append(f"{where(sid)}${{{name_}}} is not an input and no earlier step or process saves it")
             for method, path in calls_of(step):

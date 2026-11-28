@@ -76,7 +76,7 @@ STABLE_EXTRA_S = 120
 ANONYMOUS_ACTOR = "anonymous"
 PAGE_THROUGH_MAX_PAGES = 15
 DO_KINDS = ("api", "upload", "wait_task", "wait_mail", "login", "first_signin", "assert_only", "repeat", "parallel", "sweep",
-            "module_installed", "tenant_onboarded", "page_through", "client1_tool")
+            "module_installed", "tenant_onboarded", "page_through", "client1_tool", "tenant_retention")
 # The module names of the product (the syntax the infra script checked before any request).
 MODULE_NAME_RE = re.compile(r"[a-z][a-z0-9_]{0,63}")
 BUILTIN_FIXTURES = ("module_installed", "tenant_onboarded")
@@ -115,8 +115,14 @@ PLAIN_DECIMAL = re.compile(r"^-?\d+(\.\d+)?$")
 OPERATORS = {"equals", "contains", "regex", "absent", "exists", "present", "default"}
 
 
-# The temporary password in the text of the mail to the first administrator (the first word after a "password" label).
-TEMP_PASSWORD_RE = r"(?i)temporary password\s*(?:is)?\s*[:=]?\s*(\S+)"
+# The temporary password in the text of the mail to the first administrator: the first word after the label
+# "temporary password" followed by "is", ":" or "=". The real credential mail first says "Use this temporary password
+# to sign in:" in its intro, which must not give the word "to" (T-3155).
+TEMP_PASSWORD_RE = r"(?i)temporary password\s*(?:is\b\s*[:=]?|[:=])\s*(\S+)"
+# the update-profile page of the identity provider (UPDATE_PROFILE / VERIFY_PROFILE): it asks for the names
+PROFILE_PAGE_RE = re.compile(r"<input[^>]*\bname=\"(?:firstName|lastName)\"", re.I)
+PROFILE_NAMES = {"firstName": "UAT", "lastName": "Administrator"}
+REALM_LABEL_RE = re.compile(r"t-[0-9a-f]{20}")
 
 
 class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
@@ -191,6 +197,9 @@ class Undefined(RunnerError):
 _TOKEN = re.compile(r"\s*(?:(\d+(?:\.\d+)?)|([A-Za-z_][A-Za-z0-9_]*)|(.))")
 _PLACEHOLDER = re.compile(r"\$\{([^}]*)\}")
 _NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+# ${name[a:b]}, ${name|hex}, ${name|hex[a:b]}: a slice (Python semantics) of the string of a context
+# variable; the hex filter removes the dashes first (a uuid -> 32 hex digits). a, b may be empty or negative.
+_SLICE_EXPR = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)\s*(\|\s*hex\s*)?(?:\[\s*(-?\d*)\s*:\s*(-?\d*)\s*\])?$")
 
 
 def fmt_decimal(value: Decimal) -> str:
@@ -275,9 +284,39 @@ def eval_expression(text: str, ctx: dict) -> str:
     return fmt_decimal(result)
 
 
+def parse_slice_expr(inner: str):
+    """-> (name, hex?, slice) for a ${name[a:b]} / ${name|hex} / ${name|hex[a:b]} placeholder, else None."""
+    m = _SLICE_EXPR.match(inner.strip())
+    if not m or (not m.group(2) and m.group(3) is None):
+        return None
+    sl = None
+    if m.group(3) is not None:
+        sl = slice(*(int(g) if g else None for g in (m.group(3), m.group(4))))
+    return m.group(1), bool(m.group(2)), sl
+
+
+def eval_slice(parsed, ctx: dict, text: str) -> str:
+    name, hexed, sl = parsed
+    if name not in ctx:
+        raise Undefined(name)
+    val = ctx[name]
+    if val is None or isinstance(val, (dict, list, bool)):
+        raise RunnerError(f"${{{text}}}: variable {name} is not a text")
+    out = str(val)
+    if hexed:
+        out = out.replace("-", "")
+    if sl is not None:
+        out = out[sl]
+        if out == "":
+            raise RunnerError(f"${{{text}}}: the slice of {name} is empty")
+    return out
+
+
 def substitute(value, ctx: dict):
-    """${name} and ${a + 1} in strings, recursively. A string that is exactly one ${name}
-    gives the raw value of the variable; anything else gives a string (numbers as plain decimals)."""
+    """${name}, ${a + 1} and ${name|hex[0:20]} (slice, see _SLICE_EXPR) in strings, recursively. A string that is exactly one ${name}
+    gives the raw value of the variable; anything else gives a string (numbers as plain decimals).
+    The keys of an object are expanded too, always to text: the assertion paths of `expect.json` are keys
+    (`$.items[?id=${id}]`, T-3282). Two keys that become the same text are an error, never a lost entry."""
     if isinstance(value, str):
         whole = _PLACEHOLDER.fullmatch(value)
         if whole and _NAME.match(whole.group(1).strip()):
@@ -288,6 +327,9 @@ def substitute(value, ctx: dict):
 
         def one(match):
             inner = match.group(1).strip()
+            parsed = parse_slice_expr(inner)
+            if parsed:
+                return eval_slice(parsed, ctx, inner)
             if _NAME.match(inner):
                 if inner not in ctx:
                     raise Undefined(inner)
@@ -298,7 +340,13 @@ def substitute(value, ctx: dict):
     if isinstance(value, list):
         return [substitute(v, ctx) for v in value]
     if isinstance(value, dict):
-        return {k: substitute(v, ctx) for k, v in value.items()}
+        out = {}
+        for k, v in value.items():
+            key = str(substitute(k, ctx)) if isinstance(k, str) else k
+            if key in out:
+                raise RunnerError(f"two keys become {key!r} after substitution (one of them: {k!r})")
+            out[key] = substitute(v, ctx)
+        return out
     return value
 
 
@@ -307,13 +355,17 @@ def referenced_names(value) -> set:
     names = set()
     if isinstance(value, str):
         for match in _PLACEHOLDER.finditer(value):
+            parsed = parse_slice_expr(match.group(1))
+            if parsed:
+                names.add(parsed[0])
+                continue
             names.update(n for n in re.findall(r"[A-Za-z_][A-Za-z0-9_]*", match.group(1)))
     elif isinstance(value, list):
         for v in value:
             names |= referenced_names(v)
     elif isinstance(value, dict):
-        for v in value.values():
-            names |= referenced_names(v)
+        for k, v in value.items():
+            names |= referenced_names(k) | referenced_names(v)
     return names
 
 
@@ -896,6 +948,7 @@ class Runner:
         self.records = []
         self.definition_reports = []  # T-2992: {"tenant", "kind", "path", "note"} of the definition reports of the run
         self._definition_seen = set()  # (kind, tenant) already taken
+        self.fixture_repairs = []  # T-3125: the loud lines of the dead-newest repairs of the run
         # T-3034: the admission counters of the node (read-only, public /health): at the start of
         # every tenant's leg and at every 503 whose body says capacity.
         self.admission_counters = []  # {"tenant", "kind", "path", "note"} of the counter reads of the run
@@ -1258,6 +1311,8 @@ class Runner:
             calls = self._execute(step, do, record)
             self._note_started_instances(step, calls)
             status, body, response = calls[0]
+            if "record_realm" in step:
+                self._record_realm(step["record_realm"], body, record)  # before the assertions: a red step records too
             if any(self._is_definition_not_active(c[0], c[1]) for c in calls):
                 self._definition_report("after")
             # T-3034: a capacity refusal gets the counters of the node saved next to it.
@@ -1304,6 +1359,25 @@ class Runner:
             record.update(verdict="error", error=f"{type(err).__name__}: {err}")
             return self._finish(record, started, False)
 
+    def _record_realm(self, spec, body, record):
+        """`record_realm: {"tenant_id": "$.id"}`: append the realm name of the tenant the answer shows to
+        realms.txt of the run directory, for the reaper of the realms a proof run leaves behind. The name is
+        derived the way the product derives it (t- plus the first 20 hex digits of the tenant id,
+        RealmProvisioner.label), so it is written also when the process failed before binding it. Nothing but
+        such a name can reach the file; an answer without a tenant id records nothing."""
+        found, value = json_path(body, spec["tenant_id"])
+        if not found or not isinstance(value, str):
+            return
+        label = "t-" + value.replace("-", "").lower()[:20]
+        if not REALM_LABEL_RE.fullmatch(label):
+            return
+        path = self.run_dir / "realms.txt"
+        have = path.read_text(encoding="utf-8").split() if path.exists() else []
+        if label not in have:
+            with open(path, "a", encoding="utf-8") as fh:
+                fh.write(label + "\n")
+        record["realm_recorded"] = label
+
     def _definition_report(self, kind):
         """T-2992: the read-only definition report of the current tenant, once per kind and tenant, saved in the run
         dir. A failure is a note in the summary and never changes the verdict of the run."""
@@ -1328,12 +1402,75 @@ class Runner:
         path = next((d["path"] for d in self.definition_reports
                      if d["tenant"] == self.tenant and d["kind"] == "before" and d["path"]), "-")
         started = time.monotonic()
+        repaired, why = self._repair_dead_newest(dead, path)
+        if repaired:
+            return True
+        if why:
+            dead_text = f"{why}; DEAD-NEWEST stock definition(s) on {self.tenant}: {', '.join(sorted(dead))} - report {path}"
+            record = {"process": process["id"], "phase": "step", "step": "definition-health", "actor": "-",
+                      "verdict": "fail", "error": dead_text}
+            self._finish(record, started, False)
+            print(f"definition health FAIL {self.tenant}: {dead_text}", file=self.out, flush=True)
+            return False
         record = {"process": process["id"], "phase": "step", "step": "definition-health", "actor": "-",
                   "verdict": "fail",
                   "error": f"DEAD-NEWEST stock definition(s) on {self.tenant}: {', '.join(sorted(dead))} - report {path}"}
         self._finish(record, started, False)
         print(f"definition health FAIL {self.tenant}: {record['error']}", file=self.out, flush=True)
         return False
+
+    def _repair_state_file(self):
+        root = getattr(self, "repair_state_dir", None) or Path(self.run_dir).parent / "fixture-state"
+        return Path(root) / f"definition-repairs-{self.tenant}.json"
+
+    def _repair_dead_newest(self, dead, report_path):
+        """T-3125: the dead-newest stock definition of a QA fixture tenant is repaired through the product's own path:
+        POST /api/v1/tenant/modules/stock/ensure-seeds as the tenant admin of THIS tenant, once, then the report is
+        read again. -> (True, None) repaired; (False, None) not applicable, the caller fails as T-3014 does;
+        (False, text) a failure the caller reports before the dead-newest text. Loud: the line is printed and kept in
+        the summary. A repair recorded for this tenant by an earlier run means the definition died AGAIN: a PRODUCT
+        defect, never repaired a second time."""
+        tenant = self.tenant
+        if tenant in REPAIR_NEVER_TENANTS or tenant not in REPAIR_TENANTS:
+            return False, None
+        try:
+            import definition_report
+            role = definition_report.admin_role(self.actors)
+            if not role:
+                return False, "fixture repair not done: no admin actor in the plan"
+            definition_report.guard(tenant, self.actor_spec(role).get("user") or "", self.base_url, sys.modules[__name__])
+        except Exception as err:  # noqa: BLE001 - a guard refusal is a reason, never a repair
+            return False, f"fixture repair refused: {err}"
+        state_file = self._repair_state_file()
+        if state_file.exists():
+            return False, (f"PRODUCT DEFECT: dead-newest AGAIN on {tenant} after a repair recorded in {state_file} "
+                           "(something archives it again); no second repair")
+        status, body, _ = self.request(role, "POST", REPAIR_PATH,
+                                       {"rationale": "UAT fixture repair of a dead-newest stock definition (T-3125)"})
+        if status != 200 or not isinstance(body, dict):
+            return False, f"fixture repair failed: ensure-seeds answered {status}"
+        listed = [str(x) for key in ("process_drafts", "process_activated") for x in (body.get(key) or [])]
+        missing = [n for n in sorted(dead) if not any(x == n or x.startswith(n + "@") for x in listed)]
+        if missing:
+            return False, ("fixture repair failed: ensure-seeds answered 200 but did not list "
+                           f"{', '.join(missing)} in process_drafts/process_activated")
+        try:
+            state_file.parent.mkdir(parents=True, exist_ok=True)
+            state_file.write_text(json.dumps({"tenant": tenant, "repaired": sorted(dead), "report": report_path,
+                                              "at": datetime.now(timezone.utc).isoformat()}, indent=2), encoding="utf-8")
+        except OSError as err:
+            return False, f"fixture repair done but its record cannot be written ({err}): refused to go on"
+        self.dead_after_repair = list(dead)
+        self._definition_seen.discard(("repaired", tenant))
+        self._definition_report("repaired")
+        still = getattr(self, "dead_after_repair", None) or []
+        if still:
+            return False, f"fixture repair: ensure-seeds applied but still dead-newest: {', '.join(still)}"
+        self.dead_newest.pop(tenant, None)
+        line = f"fixture repair: ensure-seeds applied: {', '.join(sorted(dead))} re-activated"
+        self.fixture_repairs.append(line)
+        print(line, file=self.out, flush=True)
+        return True, None
 
     @staticmethod
     def _is_definition_not_active(status, body):
@@ -1548,6 +1685,8 @@ class Runner:
             return self._repeat(role, do["repeat"], times, http_as, record, extra)
         if "sweep" in do:
             return [self._sweep(role, do["sweep"], http_as, record)]
+        if "tenant_retention" in do:
+            return [self._tenant_retention(role, do["tenant_retention"], http_as, record)]
         if "page_through" in do:
             return [self._page_through(role, do["page_through"], http_as, record, extra)]
         if "upload" in do:
@@ -1768,13 +1907,16 @@ class Runner:
         self.secret_values.add(temporary)
         new_password = self.password_factory()
         self.secret_values.add(new_password)
-        token = self._idp_first_login(idp, realm, username, temporary, new_password, spec)
+        pages = record.setdefault("pages", [])  # the page kinds seen, kept on a refusal too; never a value
+        token = self._idp_first_login(idp, realm, username, temporary, new_password, spec, pages, recipient)
         self.secrets[name] = token
         self.secret_values.add(token)
         return 200, {"signed_in": True}, "{}"
 
-    def _idp_first_login(self, idp, realm, username, temporary, new_password, spec):
-        """The pages of the identity provider: sign-in form, forced password change, code, token."""
+    def _idp_first_login(self, idp, realm, username, temporary, new_password, spec, pages, email):
+        """The pages of the identity provider: sign-in form, forced password change, the profile page when the
+        realm asks for it, code, token. `pages` collects the kinds of page seen (sign-in, password-new, profile;
+        "none" when the sign-in answered with the code at once), never anything of a page."""
         client = str(spec.get("client_id") or "letflow-web")
         redirect = str(spec.get("redirect_uri") or self.base_url + "/")
         verifier = secrets.token_urlsafe(48)
@@ -1821,18 +1963,34 @@ class Runner:
         action = action_of(page) if status == 200 else None
         if not action:
             raise RunnerError("first_signin refused: login_page_missing")
+        pages.append("sign-in")
         status, page, location = follow(*go(action, {"username": username, "password": temporary}))
         code = code_of(status, location)
-        if code is None:
+        done = set()
+        while code is None:  # each kind of page is answered once, so the loop is bounded
             action = action_of(page) if status == 200 else None
-            if not action or "password-new" not in page:
-                raise RunnerError("first_signin refused: temporary_password_rejected")
-            status, page, location = follow(*go(action, {"password-new": new_password,
-                                                         "password-confirm": new_password}))
+            if action and "password-new" in page and "password-new" not in done:
+                kind, form = "password-new", {"password-new": new_password, "password-confirm": new_password}
+            elif action and PROFILE_PAGE_RE.search(page) and "profile" not in done:
+                kind, form = "profile", dict(PROFILE_NAMES, email=email)
+                if re.search(r"<input[^>]*\bname=\"username\"", page, re.I):
+                    form["username"] = username
+            else:
+                if not done:
+                    reason = "temporary_password_rejected"
+                elif status == 200 and "password-new" in page and "password-new" in done:
+                    reason = "password_policy_refused"
+                elif status == 200 and "profile" in done and PROFILE_PAGE_RE.search(page):
+                    reason = "profile_update_refused"
+                else:
+                    reason = "password_change_failed"
+                raise RunnerError(f"first_signin refused: {reason}")
+            done.add(kind)
+            pages.append(kind)
+            status, page, location = follow(*go(action, form))
             code = code_of(status, location)
-            if code is None:
-                raise RunnerError("first_signin refused: password_policy_refused"
-                                  if status == 200 and "password-new" in page else "first_signin refused: password_change_failed")
+        if not done:
+            pages.append("none")
         if not code:
             raise RunnerError("first_signin refused: no_code")
         self.secret_values.add(code)
@@ -1991,11 +2149,27 @@ class Runner:
                 break
         else:
             raise RunnerError(f"sweep: more than {SWEEP_MAX_PAGES} pages of definitions: refused")
-        lines, swept, gone = [], 0, 0
+        lines, swept, gone, left = [], 0, 0, 0
+        best_effort = spec.get("best_effort") is True  # T-3157: a leftover that cannot be deleted is reported, not a RED run
+        deadline = time.monotonic() + SWEEP_BEST_EFFORT_MAX_S
         for def_id, name, state in found:
             if not re.fullmatch(r"[A-Za-z0-9-]{1,64}", def_id):
                 raise RunnerError("sweep: a definition id of the list is not a plain id: refused")
+            if best_effort and time.monotonic() >= deadline:
+                lines.append(f"sweep stopped after {SWEEP_BEST_EFFORT_MAX_S} s: the rest stays for the next run")
+                print(self.scrub(lines[-1]), file=self.out, flush=True)
+                break
             status, _, _ = self.request(role, "DELETE", "/api/v1/definitions/" + def_id, http_as=http_as)
+            if status not in accept and best_effort:
+                left += 1
+                line = f"sweep {def_id} {name} was {state}: LEFT, answered {status} (not deleted, not a failure of this run)"
+                lines.append(line)
+                print(self.scrub(line), file=self.out, flush=True)
+                if status in (401, 403):  # a re-login was already tried by request(): more calls would answer the same
+                    lines.append("sweep stopped: the credential is refused, the rest stays for the next run")
+                    print(self.scrub(lines[-1]), file=self.out, flush=True)
+                    break
+                continue
             if status not in accept:
                 raise RunnerError(f"sweep: DELETE {def_id} ({name}) answered {status}, expected one of {accept}")
             outcome = "already gone" if status in (404, 409) else "swept"
@@ -2004,10 +2178,29 @@ class Runner:
             line = f"sweep {def_id} {name} was {state}: {outcome} ({status})"
             lines.append(line)
             print(self.scrub(line), file=self.out, flush=True)
-        summary = f"sweep {prefix}*: {swept} swept, {gone} already gone"
+        summary = f"sweep {prefix}*: {swept} swept, {gone} already gone" + (f", {left} left" if left else "")
         print(self.scrub(summary), file=self.out, flush=True)
         record.update(method="DELETE", path="/api/v1/definitions/:id", sweep=lines + [summary])
         result = {"swept": swept, "already_gone": gone, "lines": lines}
+        return (200, result, json.dumps(result))
+
+    def _tenant_retention(self, role, spec, http_as, record):
+        """T-3203: purge the throwaway tenants older than N days through the product's own platform.tenant_lifecycle
+        process (see tenant_retention.py for the allow-list, the exclusions, the batch cap and the dry run).
+        -> (200, {"purged": n, "left": m, "candidates": k, "lines": [...]}, text)."""
+        import tenant_retention
+
+        spec = substitute(spec, self.ctx)
+        try:
+            result = tenant_retention.execute(
+                lambda method, path, body=None: self.request(role, method, path, body, http_as=http_as), spec,
+                self.actor_spec(role).get("tenant") or self.tenant, self.actor_base(role), load_retired_checked(),
+                out=lambda text: print(self.scrub(text), file=self.out, flush=True))
+        except (ValueError, RuntimeError) as err:
+            raise RunnerError(f"tenant_retention: {err}") from None
+        record.update(method="POST", path="/api/v1/instances", tenant_retention=result["lines"])
+        if result.get("failed"):
+            raise RunnerError("tenant_retention: " + "; ".join(l for l in result["lines"] if l.startswith("FAILED")))
         return (200, result, json.dumps(result))
 
     def _save_upload_response(self, spec, result):
@@ -3224,6 +3417,13 @@ class Runner:
             lines += ["", "## Definition reports (read-only, T-2992)", ""]
             for d in self.definition_reports:
                 lines.append(f"- {d['tenant']} {d['kind']}: " + (f"`{d['path']}`" if d["path"] else f"NOTE {d['note']}"))
+            try:
+                import definition_report
+                lines.append(f"- {definition_report.JOURNAL_NOTE}")
+            except Exception:  # noqa: BLE001
+                pass
+        for line in self.fixture_repairs:
+            lines += ["", f"> **{line}**"]
         if self.admission_counters:
             lines += ["", "## Admission counters (read-only, T-3034)", ""]
             for d in self.admission_counters:
@@ -3281,7 +3481,11 @@ def refuse_placeholders(text: str, source) -> None:
 
 
 SWEEP_ACCEPT = [200, 204, 404, 409]
+SWEEP_BEST_EFFORT_MAX_S = 60  # T-3157: a best-effort sweep gives up after this long (a 178 s sweep outlived the token)
 SHARED_ACCESS_PATH = "/api/v1/identity/shared-stock-access"
+REPAIR_TENANTS = ("qoimeks-qa2",)  # T-3125: the QA fixture tenants whose dead-newest stock definition the run repairs
+REPAIR_NEVER_TENANTS = ("qoimeks-qa", "qoimeks-qa1", "qoimeks-client1-qa")
+REPAIR_PATH = "/api/v1/tenant/modules/stock/ensure-seeds"
 SHARED_ACCESS_SWEEP_TENANTS = ("qoimeks-qa2",)  # the QA tenants of the reviewed sweep list (T-2980)
 SWEEP_MAX_PAGES = 50
 SWEEP_PREFIX_RE = re.compile(r"uat-tmp-[a-z0-9]+-")  # uat-tmp-designer-, uat-tmp-defproof-, uat-tmp-walk-
@@ -3392,8 +3596,8 @@ def validate_step(step, where) -> None:
             raise ConfigError(f"{where}: repeat needs times of at least 2")
     elif kind == "sweep":
         spec = do["sweep"]
-        if not isinstance(spec, dict) or set(spec) - {"prefix", "draft_versions_of", "exclude_contains", "accept"}:
-            raise ConfigError(f"{where}: sweep is {{prefix | draft_versions_of, exclude_contains, accept?}}")
+        if not isinstance(spec, dict) or set(spec) - {"prefix", "draft_versions_of", "exclude_contains", "accept", "best_effort"}:
+            raise ConfigError(f"{where}: sweep is {{prefix | draft_versions_of, exclude_contains, accept?, best_effort?}}")
         if "draft_versions_of" in spec and ("prefix" in spec or not isinstance(spec["draft_versions_of"], str)
                                             or not SWEEP_VERSIONS_RE.fullmatch(spec["draft_versions_of"])):
             raise ConfigError(f"{where}: sweep draft_versions_of is one dotted definition name and excludes prefix")
@@ -3405,6 +3609,12 @@ def validate_step(step, where) -> None:
         if "accept" in spec and not (isinstance(spec["accept"], list) and spec["accept"]
                                       and all(isinstance(c, int) for c in spec["accept"])):
             raise ConfigError(f"{where}: sweep accept is a list of status codes")
+    elif kind == "tenant_retention":
+        import tenant_retention
+
+        problem = tenant_retention.spec_problem(do["tenant_retention"])
+        if problem:
+            raise ConfigError(f"{where}: {problem}")
     elif kind == "page_through":
         spec = do["page_through"]
         if not isinstance(spec, dict) or not isinstance(spec.get("path"), str) or not spec["path"].strip() \
@@ -3434,6 +3644,11 @@ def validate_step(step, where) -> None:
             raise ConfigError(f"{where}: {key} is a list of names")
     if "blocked_by" in step and not (isinstance(step["blocked_by"], str) and step["blocked_by"].strip()):
         raise ConfigError(f"{where}: blocked_by is a non-empty text (what the step waits for)")
+    if "record_realm" in step:
+        conf = step["record_realm"]
+        if kind != "api" or not isinstance(conf, dict) or set(conf) != {"tenant_id"} \
+                or not str(conf["tenant_id"]).startswith("$."):
+            raise ConfigError(f"{where}: record_realm is {{tenant_id: \"$.<path of the answer>\"}} on an api step")
     if "refusal_probe" in step and step["refusal_probe"] is not True:
         raise ConfigError(f"{where}: refusal_probe can only be true")
     if "refusal_probe" in step and "expect_refused" not in step:

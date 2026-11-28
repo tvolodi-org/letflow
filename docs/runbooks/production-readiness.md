@@ -97,6 +97,8 @@ Entries marked "comment only" appear only in a comment of the file and are not r
 | `LETFLOW_MODULE_UPGRADE_ONE_TX_MAX_RECORDS` | no | default value 1000; an invalid value raises | `config/runtime.exs`, `Letflow.ModuleUpgrade.Settings` (REQ-773) |
 | `LETFLOW_OIDC_ADMIN_BIND_UNVERIFIED_REALMS` | no | default value: empty list (off); a name outside the realm alphabet raises | `config/runtime.exs` (ISS-1030) |
 | `LETFLOW_PLATFORM_TENANT_ID` | no for boot; yes for any platform-scope operation | nothing written; a warning goes to standard error and platform-scope operations are denied for every caller; a malformed value raises | `config/runtime.exs`, `Letflow.PlatformTenant` |
+| `LETFLOW_OUTBOUND_CAP_PER_DAY` | no | 500 sends per day per channel (the platform value; a tenant may only lower its own cap); a non-positive-integer value raises at boot, naming the variable | `config/runtime.exs`, `Letflow.Identity.Tenant.outbound_cap_ceiling/0` (T-3259) |
+| `LETFLOW_OUTBOUND_CAP_PER_HOUR` | no | 60 sends per hour per channel (same rule as the day value) | `config/runtime.exs`, `Letflow.Identity.Tenant.outbound_cap_ceiling/0` (T-3259) |
 | `LETFLOW_OWNER_LIST_SHA256` | no; QA only for the owner list import (T-1963) | nothing written; the `/maintenance/v1` owner-list import answers 404 | `config/runtime.exs`, `Letflow.Routers.MaintenanceOwnerListV1`, `docs/runbooks/problem-report-handoff.md` |
 | `LETFLOW_PROBLEM_REPORT_EXPORT_SHA256` | no; QA only for the problem-report handoff (T-1948) | nothing written; the `/maintenance/v1` export answers 404 | `config/runtime.exs`, `Letflow.Plugs.ReportExportAuth`, `docs/runbooks/problem-report-handoff.md` |
 | `LETFLOW_PROVISIONER_ALLOWED_HOSTNAME_SUFFIXES` | no; the provisioner credential stays unset in production until the owner approves production provisioning (D-019 item 9); this suffix list alone opens no provisioner route and is set to `ai-letflow.com` at the production go for the company host (D-158: `PUT /api/v1/tenants/:slug/hostname`, login mail) | nothing written; the list grants no CORS allowance (T-2621: the CORS decision is per host) | `config/runtime.exs`, `Letflow.TenantProvisioner.Config`, `docs/runbooks/tenant-provisioner-credential.md` |
@@ -162,6 +164,24 @@ Entries marked "comment only" appear only in a comment of the file and are not r
 | Wiring | What | Why | Owner | Rollback |
 |---|---|---|---|---|
 | Network join (T-2780) | `deploy/docker-compose.qa.yml`: service `app` is on `default` and `provisioner_callers`, the external network `tenant-provisioner-qa_callers` | `platform.register_tenant` must reach the tenant-provisioner (`http://10.203.118.2:8080`); inside the app container 127.0.0.1 is the container itself. No port is published, no host network; sign-up stays off | the external network belongs to infra (tenant-provisioner-qa); the compose lines belong to the product | remove the `networks:` lines of `app` and the top-level `provisioner_callers` block, then redeploy (`deploy/redeploy-qa.sh`) |
+
+### Dead-newest stock definition: repair (T-3125)
+
+A module-owned process definition (for example `stock_receipt`) can be left with no ACTIVE row and a newest row that is
+not a DRAFT ("dead-newest"); the stock routes then answer 409 `definition_not_active`. The path, by the tenant admin:
+
+1. Definition-health report of the tenant: `python3 -B scripts/uat/runner.py definition-report --tenant <slug> --admin <admin user>`
+   (read-only; one verdict per name; `dead-newest` is the case).
+2. If a name is `dead-newest`: `POST /api/v1/tenant/modules/stock/ensure-seeds` as the tenant admin of THAT tenant
+   (permission `ModulesManage`; optional body `{"rationale": "..."}`). The answer lists the repaired process in
+   `process_drafts` / `process_activated`.
+3. Run the report again: the name must be `ok`. If it is dead-newest again later, something archives it again: that
+   is a product defect, not a repair case.
+
+Production: `LETFLOW_MODULE_UPGRADE_ON_BOOT` stays unset (false). The module upgrade is an explicit, logged deploy step,
+not a boot side effect; step 2 is the repair path when it did not run or did not reach the tenant. On the QA tenants
+named in `REPAIR_TENANTS` of `scripts/uat/runner.py` the UAT runner does step 2 itself, once, only when the report
+after a deploy still shows dead-newest, and prints `fixture repair: ensure-seeds applied: ...`.
 
 ## Open owner questions
 

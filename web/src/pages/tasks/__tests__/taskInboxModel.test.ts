@@ -14,6 +14,13 @@ describe('taskInboxModel (T12)', () => {
     expect(classify({ ...base, assignee_ref: '66666666-7777-4888-8999-000000000000', assignee_type: 'USER' }, ME)).toBe('other')
     expect(classify({ status: 'COMPLETED', assignee_ref: 'r', assignee_type: 'ROLE' }, ME)).toBe('other')
   })
+  it('T-3296: a STARTER task is mine for the starter and available to a role holder', () => {
+    const task = { ...base, assignee_ref: 'form-reviewers', assignee_type: 'STARTER' }
+    expect(classify({ ...task, is_starter: true }, ME)).toBe('mine')
+    expect(classify({ ...task, is_starter: false }, ME)).toBe('available')
+    expect(matchesFilter({ ...task, is_starter: true }, 'me', ME)).toBe(true)
+    expect(classify({ ...task, status: 'COMPLETED', is_starter: true }, ME)).toBe('mine')
+  })
   it('filters and counts', () => {
     const tasks = [
       { ...base, assignee_ref: ME, assignee_type: 'USER' },
