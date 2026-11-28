@@ -14,7 +14,7 @@ defmodule Letflow.PlatformFunctions.Impl.DefinitionPromoteTest do
       test, and each refusal is one of the codes of section 6;
     * no malformed input raises (INV-8);
     * the SF-03 rule: a completer of a human task may not set the target
-      (`Letflow.Engine.WriteTargets`).
+      (`Letflow.Engine.complete_task/3` refuses the key).
 
   `async: false`: the platform-tenant pin is VM-global.
   """
@@ -25,10 +25,10 @@ defmodule Letflow.PlatformFunctions.Impl.DefinitionPromoteTest do
 
   alias Letflow.Audit.Entry, as: AuditEntry
   alias Letflow.Definitions
-  alias Letflow.Definitions.Graph
+  alias Letflow.Definitions.Activator
   alias Letflow.Definitions.ProcessDefinition
   alias Letflow.Engine
-  alias Letflow.Engine.WriteTargets
+  alias Letflow.Engine.Task
   alias Letflow.EventStore.Registry.EventType
   alias Letflow.Identity.Tenant
   alias Letflow.PlatformFunctions.Impl.DefinitionPromote, as: Body
@@ -169,6 +169,33 @@ defmodule Letflow.PlatformFunctions.Impl.DefinitionPromoteTest do
 
       assert [_only] = definitions_in(ctx.b.schema_name, ctx.key)
       assert [_only] = Repo.all(AuditEntry, prefix: ctx.b.schema_name)
+    end
+
+    test "G3b a row the starter wrote without a promotion is not this call's result", ctx do
+      {:ok, _draft} =
+        Definitions.create(
+          %{
+            name: ctx.key,
+            version: "1.0.0",
+            graph: Scope.valid_graph(),
+            created_by: ctx.admin.id
+          },
+          prefix: ctx.b.schema_name
+        )
+
+      assert {:error, :platform_call_promotion_duplicate_version} = call(ctx, ctx.a, ctx.b)
+      assert [%{status: :draft}] = definitions_in(ctx.b.schema_name, ctx.key)
+    end
+
+    test "G3c a row promoted from another source tenant is not this call's result", ctx do
+      assert {:ok, _first} = call(ctx, ctx.a, ctx.b)
+
+      # A third tenant holds the same key and version.
+      third = Fx.tenant!("t3021-third")
+      Scope.insert_active_definition!(third, ctx.key, "1.0.0")
+
+      assert {:error, :platform_call_promotion_duplicate_version} = call(ctx, third, ctx.b)
+      assert [_only] = definitions_in(ctx.b.schema_name, ctx.key)
     end
 
     test "G4 the source's own version is the one that is promoted", ctx do
@@ -325,51 +352,119 @@ defmodule Letflow.PlatformFunctions.Impl.DefinitionPromoteTest do
   end
 
   describe "SF-03: a completer may not set the target" do
-    test "G16 the engine refuses the target in a completion body", ctx do
-      graph_map = %{
-        "nodes" =>
-          Scope.valid_graph()["nodes"] ++
-            [
-              %{
-                "id" => "call",
-                "node_type" => "SERVICE_TASK",
-                "attributes" => %{
-                  "platform_call" => %{
-                    "function" => "definition.promote",
-                    "args" => %{
-                      "source_tenant_id" => %{"var" => "source_tenant_id"},
-                      "target_tenant_id" => %{"var" => "target_tenant_id"},
-                      "process_key" => %{"var" => "process_key"},
-                      "source_version" => %{"var" => "source_version"}
-                    }
-                  }
-                }
-              }
-            ],
-        "edges" => Scope.valid_graph()["edges"]
+    test "G16 a task completion carrying the target is refused by the engine", ctx do
+      prefix = ctx.p.schema_name
+      draft = Fx.definition!(prefix, sf03_graph(), "t3021-sf03")
+      activator = Activator.from_auth_context(auth_context(ctx), true)
+
+      assert {:ok, %{already_active: false}} =
+               Definitions.activate(draft.id, prefix: prefix, activator: activator)
+
+      assert {:ok, started} =
+               Engine.create(
+                 %{
+                   definition_id: draft.id,
+                   initial_variables: %{
+                     "source_tenant_id" => ctx.a.tenant_id,
+                     "target_tenant_id" => ctx.b.tenant_id,
+                     "process_key" => ctx.key
+                   },
+                   actor_id: ctx.admin.id,
+                   idempotency_key: "t3021-sf03-start"
+                 },
+                 prefix: prefix,
+                 auth_context: auth_context(ctx)
+               )
+
+      task =
+        Task
+        |> where([t], t.instance_id == ^started.instance_id)
+        |> Repo.one!(prefix: prefix)
+
+      forged = %{
+        "source_tenant_id" => ctx.b.tenant_id,
+        "target_tenant_id" => ctx.a.tenant_id,
+        "process_key" => "another-key",
+        "source_version" => "9.9.9"
       }
 
-      {:ok, graph} = Graph.from_map(graph_map)
+      assert {:error, {:output_refused, %{rejected_keys: rejected}}} =
+               Engine.complete_task(
+                 task.id,
+                 %{
+                   output_variables: forged,
+                   actor_id: ctx.admin.id,
+                   idempotency_key: "t3021-sf03-forged"
+                 },
+                 prefix: prefix
+               )
 
-      refused =
-        WriteTargets.refused_keys(graph, "human", %{
-          "source_tenant_id" => ctx.a.tenant_id,
-          "target_tenant_id" => ctx.b.tenant_id,
-          "process_key" => ctx.key,
-          "source_version" => "1.0.0"
-        })
+      assert Enum.sort(rejected) == Enum.sort(Map.keys(forged))
+      # Nothing was written: the task still waits.
+      assert %{status: :pending} = Repo.get!(Task, task.id, prefix: prefix)
 
-      assert "target_tenant_id" in refused
-      assert "source_tenant_id" in refused
-      assert "process_key" in refused
-      assert "source_version" in refused
+      # Control: a key no call reads is accepted, and the process moves on.
+      assert {:ok, completed} =
+               Engine.complete_task(
+                 task.id,
+                 %{
+                   output_variables: %{"note" => "free text"},
+                   actor_id: ctx.admin.id,
+                   idempotency_key: "t3021-sf03-note"
+                 },
+                 prefix: prefix
+               )
 
-      # A key the call does not read is not refused.
-      assert WriteTargets.refused_keys(graph, "human", %{"note" => "free text"}) == []
+      assert completed.current_nodes == ["check"]
     end
   end
 
   # The source moves on: its active version is deprecated and a newer one is active.
+  defp auth_context(ctx) do
+    %{user_id: ctx.admin.id, tenant_id: ctx.p.tenant_id, roles: ["PLATFORM_ADMIN"]}
+  end
+
+  # START -> HUMAN_TASK -> definition.promote_check -> definition.promote -> END.
+  defp sf03_graph do
+    targets = %{
+      "source_tenant_id" => %{"var" => "source_tenant_id"},
+      "target_tenant_id" => %{"var" => "target_tenant_id"},
+      "process_key" => %{"var" => "process_key"}
+    }
+
+    check = Fx.call("definition.promote_check", targets)
+
+    promote =
+      Fx.call(
+        "definition.promote",
+        Map.put(targets, "source_version", %{"var" => "source_version"})
+      )
+
+    %{
+      "nodes" => [
+        %{"id" => "start", "node_type" => "START"},
+        %{"id" => "human", "node_type" => "HUMAN_TASK", "attributes" => %{"role" => "REVIEWER"}},
+        %{
+          "id" => "check",
+          "node_type" => "SERVICE_TASK",
+          "attributes" => %{"platform_call" => check}
+        },
+        %{
+          "id" => "promote",
+          "node_type" => "SERVICE_TASK",
+          "attributes" => %{"platform_call" => promote}
+        },
+        %{"id" => "end", "node_type" => "END"}
+      ],
+      "edges" => [
+        %{"id" => "e1", "source" => "start", "target" => "human"},
+        %{"id" => "e2", "source" => "human", "target" => "check"},
+        %{"id" => "e3", "source" => "check", "target" => "promote"},
+        %{"id" => "e4", "source" => "promote", "target" => "end"}
+      ]
+    }
+  end
+
   defp advance_source!(ctx) do
     Repo.query!(
       ~s(UPDATE "#{ctx.a.schema_name}"."process_definitions" SET status = 'deprecated' ) <>

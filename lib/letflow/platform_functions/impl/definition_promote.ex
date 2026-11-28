@@ -14,8 +14,9 @@ defmodule Letflow.PlatformFunctions.Impl.DefinitionPromote do
        world may have changed during the approval -- a tenant may have been suspended
        or purged, the source may have become a production tenant, and the starter may
        have lost the authority;
-    2. the repeat: the target already carries the row THIS call wrote, so the FIRST
-       result is returned and nothing is written a second time;
+    2. the repeat: the target already carries the row THIS call wrote (this starter,
+       and a promotion audit entry naming this source tenant), so the FIRST result is
+       returned and nothing is written a second time;
     3. the approved version: the source's CURRENT active version must still be the one
        the approver saw (`source_version`, a `:step` input from `definition.promote_check`).
        A source that moved on answers `platform_call_promotion_conflict`; a source that
@@ -40,6 +41,7 @@ defmodule Letflow.PlatformFunctions.Impl.DefinitionPromote do
   the gap the promotion code's own moduledoc states.
   """
 
+  alias Letflow.Audit.Entry, as: AuditEntry
   alias Letflow.Definitions.Activator
   alias Letflow.Definitions.ProcessDefinition
   alias Letflow.Definitions.Promotion
@@ -48,6 +50,8 @@ defmodule Letflow.PlatformFunctions.Impl.DefinitionPromote do
   alias Letflow.PlatformFunctions.Impl.TenantCreate
   alias Letflow.PlatformFunctions.PromotionGuard
   alias Letflow.Repo
+
+  import Ecto.Query, only: [from: 2]
 
   @typedoc "The stable code of a refused promotion."
   @type refusal ::
@@ -104,9 +108,12 @@ defmodule Letflow.PlatformFunctions.Impl.DefinitionPromote do
   end
 
   # The target already carries a row for this key and this version. It is THIS call's
-  # row only when the starter wrote it (the promotion stamps the actor as the row's
-  # `created_by`): a row another author wrote is not our result, and the promotion
-  # runs and answers `platform_call_promotion_duplicate_version` for it.
+  # result only when the starter wrote it (the promotion stamps the actor as the row's
+  # `created_by`) AND the promotion's own audit entry of that row names the same source
+  # tenant (written in the transaction that activated the row, so a row nobody promoted
+  # has none). Any other row is not our result: the promotion runs and answers
+  # `platform_call_promotion_duplicate_version` for it. A later status of the row (a
+  # newer version deprecated it) does not undo the first result.
   defp replay(ctx, source_version) do
     row =
       Repo.get_by(ProcessDefinition, [name: ctx.process_key, version: source_version],
@@ -115,13 +122,27 @@ defmodule Letflow.PlatformFunctions.Impl.DefinitionPromote do
 
     case row do
       %ProcessDefinition{id: id, version: version, created_by: created_by} ->
-        if same_actor?(created_by, ctx.starter),
+        if same_actor?(created_by, ctx.starter) and promoted_from_source?(ctx, id),
           do: {:ok, %{definition_id: id, version: version}},
           else: :no_replay
 
       nil ->
         :no_replay
     end
+  end
+
+  defp promoted_from_source?(ctx, definition_id) do
+    query =
+      from(a in AuditEntry,
+        where:
+          a.resource_type == "definition" and a.resource_id == ^definition_id and
+            a.action == "definition.promote",
+        select: a.after_state
+      )
+
+    query
+    |> Repo.all(prefix: ctx.target_prefix)
+    |> Enum.any?(&match?(%{"source_tenant_id" => id} when id == ctx.source_tenant_id, &1))
   end
 
   defp same_actor?(created_by, starter) when is_binary(created_by) and is_binary(starter),
