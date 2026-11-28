@@ -1038,6 +1038,8 @@ With separation of duties on, the author of a script version may not confirm or 
    Result: the author's own confirmation is refused
 2. **TENANT_ADMIN**: call `POST /api/v1/definitions/:id/reactivate`
    Result: the activator is recorded; a lost-authority activation needs re-activation
+3. **TENANT_ADMIN**: call `PUT /api/v1/definitions/:id`, `DELETE /api/v1/definitions/:id`, `POST /api/v1/definitions/:id/deprecate`, `POST /api/v1/definitions/:id/archive`, function `Letflow.Definitions.deprecate`, `Letflow.Definitions.archive`
+   Result: each change of an active module-owned definition by the tenant is refused 409 and the definition stays as it was
 
 **Refusals.**
 
@@ -1052,7 +1054,7 @@ With separation of duties on, the author of a script version may not confirm or 
 
 - implementation: `implemented`
 - UAT: scripted -- the runner scenario above runs this process.
-- security: yes (partial: the replace of an active module-owned definition is refused 409 (SEC-DESIGNER-07). DEFECT, not walked: DELETE and archive of an active module-owned definition are accepted today (200, definition archived; Definitions.deprecate (definitions.ex:923) and Definitions.archive (definitions.ex:937) have no owner_module guard; Definitions.update refuses a DRAFT with an owner_module (definitions.ex:2137, :module_owned_definition) and run_hard_delete (definitions.ex:2174) checks only that the status is draft; the 409 for an active definition is the not-draft rule, routers/definitions.ex:937). The script separation-of-duties half stays planned (it changes a tenant switch on the shared QA tenant))
+- security: yes (partial: SEC-DESIGNER-07 walks the module-owned protection of an active shipped definition: the replace is refused 409 by the not-draft rule (definitions.ex:2149-2157, routers/definitions.ex:942-943); delete, deprecate and archive are refused 409 'a module-owned definition cannot be changed by a tenant' (definitions.ex:3910 and :3951-3952, routers/definitions.ex:1356-1393; delete of an active row goes through deprecate, routers/definitions.ex:1095-1096). Update of a stamped draft (definitions.ex:2125, :2154-2155) and hard delete (definitions.ex:2200-2224) carry the same owner rule and are not walked (a tenant has no module-owned draft to try them on). The script separation-of-duties half stays planned (it changes a tenant switch on the shared QA tenant))
 
 ## BP-DESIGNER-32 -- SECURITY: scripts are sandboxed and can be switched off
 
