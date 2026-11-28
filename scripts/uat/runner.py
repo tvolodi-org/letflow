@@ -76,7 +76,7 @@ STABLE_EXTRA_S = 120
 ANONYMOUS_ACTOR = "anonymous"
 PAGE_THROUGH_MAX_PAGES = 15
 DO_KINDS = ("api", "upload", "wait_task", "wait_mail", "login", "first_signin", "assert_only", "repeat", "parallel", "sweep",
-            "module_installed", "tenant_onboarded", "page_through")
+            "module_installed", "tenant_onboarded", "page_through", "client1_tool", "tenant_retention", "for_each")
 # The module names of the product (the syntax the infra script checked before any request).
 MODULE_NAME_RE = re.compile(r"[a-z][a-z0-9_]{0,63}")
 BUILTIN_FIXTURES = ("module_installed", "tenant_onboarded")
@@ -112,11 +112,17 @@ EMAIL_SHAPE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 URL_SHAPE = re.compile(r"\b[a-zA-Z][a-zA-Z0-9+.-]*://[^\s'\"<>()]+")
 PHONE_SHAPE = re.compile(r"(?<![\w.-])(?:\+[0-9][0-9\s().-]{6,}[0-9]|[0-9]{10,15}|[0-9][0-9\s()-]{6,}[0-9]|\([0-9]{3}\)[0-9\s.-]{6,}[0-9])(?![\w.-])")
 PLAIN_DECIMAL = re.compile(r"^-?\d+(\.\d+)?$")
-OPERATORS = {"equals", "contains", "regex", "absent", "exists", "default"}
+OPERATORS = {"equals", "contains", "regex", "absent", "exists", "present", "default"}
 
 
-# The temporary password in the text of the mail to the first administrator (the first word after a "password" label).
-TEMP_PASSWORD_RE = r"(?i)temporary password\s*(?:is)?\s*[:=]?\s*(\S+)"
+# The temporary password in the text of the mail to the first administrator: the first word after the label
+# "temporary password" followed by "is", ":" or "=". The real credential mail first says "Use this temporary password
+# to sign in:" in its intro, which must not give the word "to" (T-3155).
+TEMP_PASSWORD_RE = r"(?i)temporary password\s*(?:is\b\s*[:=]?|[:=])\s*(\S+)"
+# the update-profile page of the identity provider (UPDATE_PROFILE / VERIFY_PROFILE): it asks for the names
+PROFILE_PAGE_RE = re.compile(r"<input[^>]*\bname=\"(?:firstName|lastName)\"", re.I)
+PROFILE_NAMES = {"firstName": "UAT", "lastName": "Administrator"}
+REALM_LABEL_RE = re.compile(r"t-[0-9a-f]{20}")
 
 
 class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
@@ -191,6 +197,9 @@ class Undefined(RunnerError):
 _TOKEN = re.compile(r"\s*(?:(\d+(?:\.\d+)?)|([A-Za-z_][A-Za-z0-9_]*)|(.))")
 _PLACEHOLDER = re.compile(r"\$\{([^}]*)\}")
 _NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+# ${name[a:b]}, ${name|hex}, ${name|hex[a:b]}: a slice (Python semantics) of the string of a context
+# variable; the hex filter removes the dashes first (a uuid -> 32 hex digits). a, b may be empty or negative.
+_SLICE_EXPR = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)\s*(\|\s*hex\s*)?(?:\[\s*(-?\d*)\s*:\s*(-?\d*)\s*\])?$")
 
 
 def fmt_decimal(value: Decimal) -> str:
@@ -275,9 +284,39 @@ def eval_expression(text: str, ctx: dict) -> str:
     return fmt_decimal(result)
 
 
+def parse_slice_expr(inner: str):
+    """-> (name, hex?, slice) for a ${name[a:b]} / ${name|hex} / ${name|hex[a:b]} placeholder, else None."""
+    m = _SLICE_EXPR.match(inner.strip())
+    if not m or (not m.group(2) and m.group(3) is None):
+        return None
+    sl = None
+    if m.group(3) is not None:
+        sl = slice(*(int(g) if g else None for g in (m.group(3), m.group(4))))
+    return m.group(1), bool(m.group(2)), sl
+
+
+def eval_slice(parsed, ctx: dict, text: str) -> str:
+    name, hexed, sl = parsed
+    if name not in ctx:
+        raise Undefined(name)
+    val = ctx[name]
+    if val is None or isinstance(val, (dict, list, bool)):
+        raise RunnerError(f"${{{text}}}: variable {name} is not a text")
+    out = str(val)
+    if hexed:
+        out = out.replace("-", "")
+    if sl is not None:
+        out = out[sl]
+        if out == "":
+            raise RunnerError(f"${{{text}}}: the slice of {name} is empty")
+    return out
+
+
 def substitute(value, ctx: dict):
-    """${name} and ${a + 1} in strings, recursively. A string that is exactly one ${name}
-    gives the raw value of the variable; anything else gives a string (numbers as plain decimals)."""
+    """${name}, ${a + 1} and ${name|hex[0:20]} (slice, see _SLICE_EXPR) in strings, recursively. A string that is exactly one ${name}
+    gives the raw value of the variable; anything else gives a string (numbers as plain decimals).
+    The keys of an object are expanded too, always to text: the assertion paths of `expect.json` are keys
+    (`$.items[?id=${id}]`, T-3282). Two keys that become the same text are an error, never a lost entry."""
     if isinstance(value, str):
         whole = _PLACEHOLDER.fullmatch(value)
         if whole and _NAME.match(whole.group(1).strip()):
@@ -288,6 +327,9 @@ def substitute(value, ctx: dict):
 
         def one(match):
             inner = match.group(1).strip()
+            parsed = parse_slice_expr(inner)
+            if parsed:
+                return eval_slice(parsed, ctx, inner)
             if _NAME.match(inner):
                 if inner not in ctx:
                     raise Undefined(inner)
@@ -298,7 +340,13 @@ def substitute(value, ctx: dict):
     if isinstance(value, list):
         return [substitute(v, ctx) for v in value]
     if isinstance(value, dict):
-        return {k: substitute(v, ctx) for k, v in value.items()}
+        out = {}
+        for k, v in value.items():
+            key = str(substitute(k, ctx)) if isinstance(k, str) else k
+            if key in out:
+                raise RunnerError(f"two keys become {key!r} after substitution (one of them: {k!r})")
+            out[key] = substitute(v, ctx)
+        return out
     return value
 
 
@@ -307,13 +355,17 @@ def referenced_names(value) -> set:
     names = set()
     if isinstance(value, str):
         for match in _PLACEHOLDER.finditer(value):
+            parsed = parse_slice_expr(match.group(1))
+            if parsed:
+                names.add(parsed[0])
+                continue
             names.update(n for n in re.findall(r"[A-Za-z_][A-Za-z0-9_]*", match.group(1)))
     elif isinstance(value, list):
         for v in value:
             names |= referenced_names(v)
     elif isinstance(value, dict):
-        for v in value.values():
-            names |= referenced_names(v)
+        for k, v in value.items():
+            names |= referenced_names(k) | referenced_names(v)
     return names
 
 
@@ -340,13 +392,53 @@ def wait_time_ok(value) -> bool:
         return False
 
 
+# The statuses an instance never leaves on its own: `Letflow.EventStore.InstanceProjection.terminal?/1`
+# names exactly COMPLETED and CANCELLED (R-Co's event-store invariant 10 -- an :error instance is NOT
+# terminal, a dead-letter retry can still move it).
+TERMINAL_INSTANCE_STATUSES = ("COMPLETED", "CANCELLED")
+
+
+def is_instance_item(item) -> bool:
+    """An instance as the API renders it: the list item carries instance_id, definition_id and started_at.
+    A TASK item carries an instance_id too, but no definition_id -- so this tells the two apart without
+    guessing from the endpoint."""
+    return (isinstance(item, dict)
+            and isinstance(item.get("instance_id"), str)
+            and isinstance(item.get("definition_id"), str)
+            and isinstance(item.get("started_at"), str))
+
+
+def terminal_instance(body) -> bool:
+    """True when the answer carries exactly ONE instance and that instance is terminal: its answer will not
+    change any more, so a poll that reads it is not asked again (T-3052).
+
+    A page of SEVERAL instances is not a terminal answer: the step may be waiting for one of the others to
+    appear, and the list is sorted by started_at DESC -- the newest first, so the one the step waits for is
+    the one that lands first."""
+    if not isinstance(body, dict):
+        return False
+    if is_instance_item(body):
+        return body.get("status") in TERMINAL_INSTANCE_STATUSES
+    items = body.get("items")
+    if isinstance(items, list) and len(items) == 1 and is_instance_item(items[0]):
+        return items[0].get("status") in TERMINAL_INSTANCE_STATUSES
+    return False
+
+
 # -- JSON path and assertions -------------------------------------------------------------------
 
-_PATH_PART = re.compile(r"\.([A-Za-z0-9_\-]+)|\[(\d+)\]|\[\"([^\"]*)\"\]")
+_PATH_PART = re.compile(r"\.([A-Za-z0-9_\-]+)|\[(\d+)\]|\[\"([^\"]*)\"\]|\[\?([^\]]+)\]")
 
 
 def json_path(doc, path: str):
-    """`$.a.b[0].c` -> (found, value). `$` is the whole document."""
+    """`$.a.b[0].c` -> (found, value). `$` is the whole document.
+
+    A list item may be NAMED instead of counted: `$.items[?name=tenant.validate]` is the
+    first item whose `name` is `tenant.validate` (T-3105). An assertion by position breaks
+    when the server owns the list and adds to it: a new catalogue entry shifts every index
+    after it, and the scenario goes red for a reason that has nothing to do with it. Several
+    fields may be named at once (`[?definition_name=x&node_id=y]`): the item must match all
+    of them."""
     if not path.startswith("$"):
         raise RunnerError(f"path {path!r} must start with $")
     rest = path[1:]
@@ -357,8 +449,12 @@ def json_path(doc, path: str):
         if not match:
             raise RunnerError(f"path {path!r}: cannot read {rest[pos:]!r}")
         pos = match.end()
-        key, index, quoted = match.groups()
-        if index is not None:
+        key, index, quoted, selector = match.groups()
+        if selector is not None:
+            cur = item_by_field(cur, parse_selector(selector))
+            if cur is None:
+                return False, None
+        elif index is not None:
             if not isinstance(cur, list) or int(index) >= len(cur):
                 return False, None
             cur = cur[int(index)]
@@ -368,6 +464,40 @@ def json_path(doc, path: str):
                 return False, None
             cur = cur[key]
     return True, cur
+
+
+def parse_selector(selector: str):
+    """`name=tenant.validate&node_id=work` -> [("name", "tenant.validate"), ("node_id", "work")]."""
+    pairs = []
+    for part in selector.split("&"):
+        field, _, value = part.partition("=")
+        if not field or not value:
+            raise RunnerError(f"path selector {selector!r} must read like name=tenant.validate")
+        pairs.append((field, value))
+    return pairs
+
+
+def item_by_field(items, pairs):
+    """The first item of a list whose fields are the wanted pairs (T-3105), or None.
+
+    The text of the path is a string, so a number of the answer compares as a number."""
+    if not isinstance(items, list):
+        return None
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        if all(field_matches(item.get(field), value) for field, value in pairs):
+            return item
+    return None
+
+
+def field_matches(value, wanted) -> bool:
+    """The value of the field is the wanted text (a number of the answer compares as a number)."""
+    if value is None:
+        return False
+    if value == wanted:
+        return True
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and values_equal(value, wanted)
 
 
 def numbers_equal(actual, expected):
@@ -393,6 +523,18 @@ def values_equal(actual, expected) -> bool:
     return numeric if numeric is not None else actual == expected
 
 
+def value_present(found, actual) -> bool:
+    """Is there a value at this path? T-3107: `exists` means a value that is really there.
+
+    A path that is not found, a value of null and an empty value ('', [], {}) are NOT a
+    value: `exists` used to accept all three, so a step could pass on a null (the pilot
+    scenario BP-PLATFORM-01 read `$.idp_realm_id` as null and step C3 passed). A false and
+    a zero are values: they are not "nothing"."""
+    if not found or actual is None:
+        return False
+    return not (isinstance(actual, (str, list, tuple, dict, set)) and len(actual) == 0)
+
+
 def check_matcher(found, actual, matcher):
     """One matcher against one path result -> (ok, short description of what was expected)."""
     if isinstance(matcher, dict) and matcher.keys() & OPERATORS:
@@ -416,7 +558,12 @@ def check_matcher(found, actual, matcher):
             absent = (not found) or actual is None
             return (absent if matcher["absent"] else not absent), {"absent": matcher["absent"]}
         if "exists" in matcher:
-            return (found if matcher["exists"] else not found), {"exists": matcher["exists"]}
+            present = value_present(found, actual)
+            return (present if matcher["exists"] else not present), {"exists": matcher["exists"]}
+        if "present" in matcher:
+            # T-3107: the explicit "the key is there" matcher: the value may be null or empty.
+            # A step that uses it says so in its own words.
+            return (found if matcher["present"] else not found), {"present": matcher["present"]}
     return found and values_equal(actual, matcher), {"equals": matcher}
 
 
@@ -494,7 +641,8 @@ def set_assertions(expect: dict, body) -> list:
 def run_assertions(expect: dict, status: int, body, text=None, mask=False) -> list:
     """expect = {status: 200 | [200, 201], json: {"$.a.b": matcher, "key": matcher}} or
     {refused: {status, code}} (the expect_refused sugar). mask: a step that handles a secret
-    never shows an actual value."""
+    never shows an actual value. A path names a list item with `$.items[?name=x]` (T-3105):
+    the assertion then holds whatever the order of the list is."""
     if "refused" in expect:
         return refused_results(expect["refused"], status, body, text)
     results = []
@@ -632,8 +780,16 @@ def trap_problem(url: str) -> str:
 # -- HTTP ---------------------------------------------------------------------------------------
 
 
+CLIENT1_TOOLS = ("headers", "balances_compare", "masters_compare")  # T-2857: the fixed allowlist of client1_tool
+CLIENT1_TOOLS_DIR = Path(__file__).resolve().parents[1] / "pilot"
+CLIENT1_TOOL_TIMEOUT_S = 120
+UUID_ARG_RE = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 UPLOAD_MAX_BYTES = 25 * 1024 * 1024  # the server's multipart cap: a bigger file is refused here, before it is sent
 UPLOAD_GENERATED_PREFIX = "generated/client1/"  # built at run time from a seed (client1_workbook.py), never committed
+BODY_FILE_MAX_BYTES = 2 * 1024 * 1024
+# T-2979: the most calls one for_each step makes (the 142 location links of Client 1).
+FOR_EACH_MAX_ITEMS = 500
+BEARER_ENV_RE = re.compile(r"UAT_QA_PROVISIONER_[A-Z0-9_]{1,48}")  # route 3 only: a provisioner credential, by name
 UPLOAD_FIXTURES_DIR = Path(__file__).resolve().parents[2] / "test" / "uat" / "fixtures"
 CONTENT_TYPE_RE = re.compile(r"^[A-Za-z0-9!#$&^_.+-]+/[A-Za-z0-9!#$&^_.+-]+$")
 
@@ -651,6 +807,17 @@ class Multipart:
         self.data = b"".join(parts) + content + f"\r\n--{self.boundary}--\r\n".encode()
         self.content_type = f"multipart/form-data; boundary={self.boundary}"
         self.summary = {"upload": {"field": field, "file": filename, "content_type": content_type,
+                                   "bytes": len(content), "sha256": hashlib.sha256(content).hexdigest()}}
+
+
+class RawFile(Multipart):
+    """The file as the WHOLE request body of its media type (the stock-workbook and records import routes read an
+    xlsx body, not a multipart form; T-2857). The log gets the same summary with `raw: true`."""
+
+    def __init__(self, filename: str, content: bytes, content_type: str):
+        self.data = content
+        self.content_type = content_type
+        self.summary = {"upload": {"raw": True, "file": filename, "content_type": content_type,
                                    "bytes": len(content), "sha256": hashlib.sha256(content).hexdigest()}}
 
 
@@ -733,10 +900,11 @@ class Runner:
                  poll_interval=None, run_id=None, out=None, build_sha=None, old_base_url=None,
                  keep_going=False, label=None, file_issues=False, repo=None, gh_cmd=None, fixtures=None, pass_map=None,
                  overrides=None, cleanup_mode="end", residue_check=True, allow_create=False, mail_trap_url=None,
-                 password_factory=None, upload_dir=None):
+                 password_factory=None, upload_dir=None, body_dir=None):
         if cleanup_mode not in CLEANUP_MODES:
             raise ConfigError(f"cleanup must be one of {', '.join(CLEANUP_MODES)}, got {cleanup_mode!r}")
         self.upload_dir = upload_dir or UPLOAD_FIXTURES_DIR
+        self.body_dir = Path(body_dir) if body_dir else UPLOAD_FIXTURES_DIR.parent  # T-3108: test/uat
         self.residue_check = residue_check  # chain/run level switch; a process may also say "residue_check": false
         self.residue_before = {}  # tenant -> {base_url, actors, docs, tasks} recorded before the first process
         self.platform_before = {}  # tenant -> {base_url, actor, tenants} recorded before the first process
@@ -770,6 +938,7 @@ class Runner:
         self.run_id = run_id or datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + secrets.token_hex(3)
         self.out = out or sys.stdout
         self.secrets = {}  # in memory only: a value a step saved with {"secret": path}
+        self.refreshers = {}  # in memory only: what renews a first_signin session (T-2979)
         self.secret_values = set()
         # The new password of a first sign-in is made here, in memory (a test may give its own maker).
         self.password_factory = password_factory or (lambda: "Aa1!" + secrets.token_urlsafe(18))
@@ -780,6 +949,15 @@ class Runner:
         self.started_instances = []  # the instances this run started: {"instance_id", "tenant", "base_url", "role"}
         self.platform_watch = {}  # what the run watches on the platform tenant: {"definitions": [...], "instances": [...]}
         self.records = []
+        self.definition_reports = []  # T-2992: {"tenant", "kind", "path", "note"} of the definition reports of the run
+        self._definition_seen = set()  # (kind, tenant) already taken
+        self.fixture_repairs = []  # T-3125: the loud lines of the dead-newest repairs of the run
+        # T-3034: the admission counters of the node (read-only, public /health): at the start of
+        # every tenant's leg and at every 503 whose body says capacity.
+        self.admission_counters = []  # {"tenant", "kind", "path", "note"} of the counter reads of the run
+        self._admission_counter_files = set()  # the names already written (the cap of ten per run)
+        self._admission_counter_tenants = set()  # the tenants whose leg start was already read
+        self._admission_503_seq = 0  # the number of the capacity refusals read so far
         self.entries = []  # cleanup list: {process, cleanup: [steps], ctx, done}
         self.issues = {}
         self.replay = False
@@ -904,7 +1082,15 @@ class Runner:
             if not value:
                 raise RunnerError(f"bearer {bearer}: no session yet (an earlier login step must make it)")
             hdrs["Authorization"] = "Bearer " + value
-            return http_call(method, (bearer_base or self.base_url) + path, hdrs, body)
+            base = bearer_base
+            if not base and bearer.startswith("env:"):
+                base = self.actor_base(role)  # route 3: the platform actor names the host that serves /admin/v1
+            base = base or self.base_url
+            result = http_call(method, base + path, hdrs, body)
+            if result[0] == 401 and self._refresh_session(bearer):
+                hdrs["Authorization"] = "Bearer " + self.secrets[bearer]
+                result = http_call(method, base + path, hdrs, body)
+            return result
         if http_as:
             value = self.secrets.get(http_as)
             if not value:
@@ -1136,6 +1322,12 @@ class Runner:
             calls = self._execute(step, do, record)
             self._note_started_instances(step, calls)
             status, body, response = calls[0]
+            if "record_realm" in step:
+                self._record_realm(step["record_realm"], body, record)  # before the assertions: a red step records too
+            if any(self._is_definition_not_active(c[0], c[1]) for c in calls):
+                self._definition_report("after")
+            # T-3034: a capacity refusal gets the counters of the node saved next to it.
+            self._admission_counters_on_capacity(calls)
             results = self._assert_calls(step, do, calls, secret_step)
             record["status"] = status
             record["asserted"] = results
@@ -1178,6 +1370,171 @@ class Runner:
             record.update(verdict="error", error=f"{type(err).__name__}: {err}")
             return self._finish(record, started, False)
 
+    def _record_realm(self, spec, body, record):
+        """`record_realm: {"tenant_id": "$.id"}`: append the realm name of the tenant the answer shows to
+        realms.txt of the run directory, for the reaper of the realms a proof run leaves behind. The name is
+        derived the way the product derives it (t- plus the first 20 hex digits of the tenant id,
+        RealmProvisioner.label), so it is written also when the process failed before binding it. Nothing but
+        such a name can reach the file; an answer without a tenant id records nothing."""
+        found, value = json_path(body, spec["tenant_id"])
+        if not found or not isinstance(value, str):
+            return
+        label = "t-" + value.replace("-", "").lower()[:20]
+        if not REALM_LABEL_RE.fullmatch(label):
+            return
+        path = self.run_dir / "realms.txt"
+        have = path.read_text(encoding="utf-8").split() if path.exists() else []
+        if label not in have:
+            with open(path, "a", encoding="utf-8") as fh:
+                fh.write(label + "\n")
+        record["realm_recorded"] = label
+
+    def _definition_report(self, kind):
+        """T-2992: the read-only definition report of the current tenant, once per kind and tenant, saved in the run
+        dir. A failure is a note in the summary and never changes the verdict of the run."""
+        key = (kind, self.tenant)
+        if key in self._definition_seen or self.replay:
+            return
+        self._definition_seen.add(key)
+        try:
+            import definition_report
+            path, note = definition_report.capture(self, kind, sys.modules[__name__])
+        except Exception as err:  # noqa: BLE001 - never a verdict
+            path, note = None, f"{self.tenant}: definition report ({kind}) failed: {err}"
+        self.definition_reports.append({"tenant": self.tenant, "kind": kind, "path": path, "note": note})
+        print(f"definition report ({kind}) {self.tenant}: {path or note}", file=self.out, flush=True)
+
+    def _definition_health_ok(self, process):
+        """T-3014: a tenant whose definition report shows a dead-newest stock definition fails the stock leg LOUDLY, before
+        the first stock step, with the report path in the verdict line (not only at the 409 later)."""
+        dead = (getattr(self, "dead_newest", None) or {}).get(self.tenant)
+        if not dead:
+            return True
+        path = next((d["path"] for d in self.definition_reports
+                     if d["tenant"] == self.tenant and d["kind"] == "before" and d["path"]), "-")
+        started = time.monotonic()
+        repaired, why = self._repair_dead_newest(dead, path)
+        if repaired:
+            return True
+        if why:
+            dead_text = f"{why}; DEAD-NEWEST stock definition(s) on {self.tenant}: {', '.join(sorted(dead))} - report {path}"
+            record = {"process": process["id"], "phase": "step", "step": "definition-health", "actor": "-",
+                      "verdict": "fail", "error": dead_text}
+            self._finish(record, started, False)
+            print(f"definition health FAIL {self.tenant}: {dead_text}", file=self.out, flush=True)
+            return False
+        record = {"process": process["id"], "phase": "step", "step": "definition-health", "actor": "-",
+                  "verdict": "fail",
+                  "error": f"DEAD-NEWEST stock definition(s) on {self.tenant}: {', '.join(sorted(dead))} - report {path}"}
+        self._finish(record, started, False)
+        print(f"definition health FAIL {self.tenant}: {record['error']}", file=self.out, flush=True)
+        return False
+
+    def _repair_state_file(self):
+        root = getattr(self, "repair_state_dir", None) or Path(self.run_dir).parent / "fixture-state"
+        return Path(root) / f"definition-repairs-{self.tenant}.json"
+
+    def _repair_dead_newest(self, dead, report_path):
+        """T-3125: the dead-newest stock definition of a QA fixture tenant is repaired through the product's own path:
+        POST /api/v1/tenant/modules/stock/ensure-seeds as the tenant admin of THIS tenant, once, then the report is
+        read again. -> (True, None) repaired; (False, None) not applicable, the caller fails as T-3014 does;
+        (False, text) a failure the caller reports before the dead-newest text. Loud: the line is printed and kept in
+        the summary. A repair recorded for this tenant by an earlier run means the definition died AGAIN: a PRODUCT
+        defect, never repaired a second time."""
+        tenant = self.tenant
+        if tenant in REPAIR_NEVER_TENANTS or tenant not in REPAIR_TENANTS:
+            return False, None
+        try:
+            import definition_report
+            role = definition_report.admin_role(self.actors)
+            if not role:
+                return False, "fixture repair not done: no admin actor in the plan"
+            definition_report.guard(tenant, self.actor_spec(role).get("user") or "", self.base_url, sys.modules[__name__])
+        except Exception as err:  # noqa: BLE001 - a guard refusal is a reason, never a repair
+            return False, f"fixture repair refused: {err}"
+        state_file = self._repair_state_file()
+        if state_file.exists():
+            return False, (f"PRODUCT DEFECT: dead-newest AGAIN on {tenant} after a repair recorded in {state_file} "
+                           "(something archives it again); no second repair")
+        status, body, _ = self.request(role, "POST", REPAIR_PATH,
+                                       {"rationale": "UAT fixture repair of a dead-newest stock definition (T-3125)"})
+        if status != 200 or not isinstance(body, dict):
+            return False, f"fixture repair failed: ensure-seeds answered {status}"
+        listed = [str(x) for key in ("process_drafts", "process_activated") for x in (body.get(key) or [])]
+        missing = [n for n in sorted(dead) if not any(x == n or x.startswith(n + "@") for x in listed)]
+        if missing:
+            return False, ("fixture repair failed: ensure-seeds answered 200 but did not list "
+                           f"{', '.join(missing)} in process_drafts/process_activated")
+        try:
+            state_file.parent.mkdir(parents=True, exist_ok=True)
+            state_file.write_text(json.dumps({"tenant": tenant, "repaired": sorted(dead), "report": report_path,
+                                              "at": datetime.now(timezone.utc).isoformat()}, indent=2), encoding="utf-8")
+        except OSError as err:
+            return False, f"fixture repair done but its record cannot be written ({err}): refused to go on"
+        self.dead_after_repair = list(dead)
+        self._definition_seen.discard(("repaired", tenant))
+        self._definition_report("repaired")
+        still = getattr(self, "dead_after_repair", None) or []
+        if still:
+            return False, f"fixture repair: ensure-seeds applied but still dead-newest: {', '.join(still)}"
+        self.dead_newest.pop(tenant, None)
+        line = f"fixture repair: ensure-seeds applied: {', '.join(sorted(dead))} re-activated"
+        self.fixture_repairs.append(line)
+        print(line, file=self.out, flush=True)
+        return True, None
+
+    @staticmethod
+    def _is_definition_not_active(status, body):
+        return status == 409 and isinstance(body, dict) and "definition_not_active" in (
+            body.get("reason"), body.get("error"), body.get("limit"), body.get("detail"))
+
+    # -- the admission counters (T-3034) ------------------------------------------------------
+
+    def _leg_tenant(self):
+        """The tenant of the leg that runs now: the tenant of the current process (a chain entry may run on
+        its own tenant), else the tenant of the run."""
+        return self.process_tenants.get((self.process or {}).get("id"), self.tenant)
+
+    def _admission_counter(self, kind):
+        """T-3034: the admission counters of the node, saved in the run dir. A failure is a note in the
+        summary and never changes the verdict of the run."""
+        if self.replay:
+            return
+        tenant = self._leg_tenant()
+        try:
+            import admission_counter
+            path, note = admission_counter.capture(self, kind, tenant)
+        except Exception as err:  # noqa: BLE001 - never a verdict
+            path, note = None, f"{tenant}: admission counter ({kind}) failed: {err}"
+        self.admission_counters.append({"tenant": tenant, "kind": kind, "path": path, "note": note})
+        print(f"admission counter ({kind}) {tenant}: {path or note}", file=self.out, flush=True)
+
+    def _admission_counter_start(self, tenant=None):
+        """The counters at the START of this tenant's leg (once per tenant of the run)."""
+        tenant = tenant or self._leg_tenant()
+        if tenant in self._admission_counter_tenants:
+            return
+        self._admission_counter_tenants.add(tenant)
+        self._admission_counter("start")
+
+    def _admission_counters_on_capacity(self, calls):
+        """Every 503 whose body says capacity gets the counters of the node saved next to it: the file
+        says what the budget looked like at the moment of the refusal."""
+        for status, body, _text in calls:
+            if status == 503 and self._says_capacity(body):
+                self._admission_counter("503")
+
+    @staticmethod
+    def _says_capacity(body) -> bool:
+        """Whether a 503 body is the admission refusal (its detail names the capacity)."""
+        if not isinstance(body, dict):
+            return False
+        for key in ("detail", "error", "reason", "title", "message"):
+            value = body.get(key)
+            if isinstance(value, str) and "capacity" in value.lower():
+                return True
+        return False
+
     def _blocked_line(self, record, started, step, why):
         """A step that waits for a piece that is not built: reported, never run, never a pass, never a failure.
         The names it would have saved are blocked as well, so the steps that need them are not run either."""
@@ -1193,7 +1550,7 @@ class Runner:
 
     @staticmethod
     def _handles_secret(step) -> bool:
-        if step.get("http_as") or step.get("bearer") or "login" in (step.get("do") or {}):
+        if step.get("http_as") or step.get("bearer") or step.get("bearer_env") or "login" in (step.get("do") or {}):
             return True
         return any(isinstance(spec, dict) and "secret" in spec for spec in (step.get("save") or {}).values())
 
@@ -1319,6 +1676,7 @@ class Runner:
         """-> a list of (status, parsed, text), one per HTTP call (one for api, wait_task, assert_only)."""
         http_as = step.get("http_as")
         role = step.get("actor")
+        extra = self._bearer_extra(step)
         if "wait_task" in do:
             return [self._wait_task(step, do, record)]
         if "wait_mail" in do:
@@ -1335,24 +1693,26 @@ class Runner:
             return self._parallel(role, do["parallel"], http_as, record)
         if "repeat" in do:
             times = int(substitute(do.get("times", 2), self.ctx))
-            return self._repeat(role, do["repeat"], times, http_as, record)
+            return self._repeat(role, do["repeat"], times, http_as, record, extra)
         if "sweep" in do:
             return [self._sweep(role, do["sweep"], http_as, record)]
+        if "tenant_retention" in do:
+            return [self._tenant_retention(role, do["tenant_retention"], http_as, record)]
         if "page_through" in do:
-            return [self._page_through(role, do["page_through"], http_as, record)]
+            return [self._page_through(role, do["page_through"], http_as, record, extra)]
+        if "for_each" in do:
+            return [self._for_each(role, do["for_each"], http_as, record, extra)]
         if "upload" in do:
-            info = self._call(role, dict(do["upload"], api=do["upload"].get("api", "POST")), http_as)
+            info = self._call(role, dict(do["upload"], api=do["upload"].get("api", "POST")), http_as, **extra)
             record.update(method=info["method"], path=info["path"], request=info["request"])
+            if do["upload"].get("save_response") is True:
+                self._save_upload_response(do["upload"], info["result"])
             return [info["result"]]
+        if "client1_tool" in do:
+            return [self._client1_tool(do["client1_tool"], record)]
         spec = do["assert_only"] if "assert_only" in do else do
         if "assert_only" in do:
             spec = dict(spec, api="GET")
-        base = None
-        if step.get("bearer_base"):  # the call goes to a URL an earlier step saved (the new tenant of a sign-up)
-            base = str(self.ctx.get(step["bearer_base"]) or "").rstrip("/")
-            if not base.startswith(("http://", "https://")):
-                raise RunnerError(f"bearer_base {step['bearer_base']}: no URL saved by an earlier step")
-        extra = {"bearer": step.get("bearer"), "bearer_base": base}
         info = self._call(role, spec, http_as, **extra)
         if "poll" in step:
             info = self._poll_call(step, do, role, spec, http_as, info, record, extra)
@@ -1360,6 +1720,26 @@ class Runner:
         if info["request"] is not None:
             record["request"] = info["request"]
         return [info["result"]]
+
+    def _bearer_extra(self, step) -> dict:
+        """The credential keywords of a step (kept on every kind of call: api, upload, repeat, page_through, T-3108).
+        `bearer` names a session; `bearer_env` names an environment variable of the provisioner credential (route 3,
+        POST /admin/v1/tenants): the VALUE is read here, registered as a secret and never written."""
+        base = None
+        if step.get("bearer_base"):  # the call goes to a URL an earlier step saved (the new tenant of a sign-up)
+            base = str(self.ctx.get(step["bearer_base"]) or "").rstrip("/")
+            if not base.startswith(("http://", "https://")):
+                raise RunnerError(f"bearer_base {step['bearer_base']}: no URL saved by an earlier step")
+        bearer = step.get("bearer")
+        env_name = step.get("bearer_env")
+        if env_name:
+            value = os.environ.get(env_name)
+            if not value:
+                raise RunnerError(f"bearer_env {env_name}: not set in the environment (.env.uat); presence only is checked")
+            self.secret_values.add(value)
+            bearer = "env:" + env_name
+            self.secrets[bearer] = value
+        return {"bearer": bearer, "bearer_base": base}
 
     # -- module_installed / tenant_onboarded: the local modes of the QA tenant setup (D-174) -------------
 
@@ -1540,13 +1920,20 @@ class Runner:
         self.secret_values.add(temporary)
         new_password = self.password_factory()
         self.secret_values.add(new_password)
-        token = self._idp_first_login(idp, realm, username, temporary, new_password, spec)
+        pages = record.setdefault("pages", [])  # the page kinds seen, kept on a refusal too; never a value
+        token, refresh = self._idp_first_login(idp, realm, username, temporary, new_password, spec, pages, recipient)
         self.secrets[name] = token
         self.secret_values.add(token)
+        if refresh:
+            self.secret_values.add(refresh)
+            self.refreshers[name] = {"url": f"{idp}/realms/{realm}/protocol/openid-connect/token",
+                                     "client_id": str(spec.get("client_id") or "letflow-web"), "token": refresh}
         return 200, {"signed_in": True}, "{}"
 
-    def _idp_first_login(self, idp, realm, username, temporary, new_password, spec):
-        """The pages of the identity provider: sign-in form, forced password change, code, token."""
+    def _idp_first_login(self, idp, realm, username, temporary, new_password, spec, pages, email):
+        """The pages of the identity provider: sign-in form, forced password change, the profile page when the
+        realm asks for it, code, token. `pages` collects the kinds of page seen (sign-in, password-new, profile;
+        "none" when the sign-in answered with the code at once), never anything of a page."""
         client = str(spec.get("client_id") or "letflow-web")
         redirect = str(spec.get("redirect_uri") or self.base_url + "/")
         verifier = secrets.token_urlsafe(48)
@@ -1593,18 +1980,34 @@ class Runner:
         action = action_of(page) if status == 200 else None
         if not action:
             raise RunnerError("first_signin refused: login_page_missing")
+        pages.append("sign-in")
         status, page, location = follow(*go(action, {"username": username, "password": temporary}))
         code = code_of(status, location)
-        if code is None:
+        done = set()
+        while code is None:  # each kind of page is answered once, so the loop is bounded
             action = action_of(page) if status == 200 else None
-            if not action or "password-new" not in page:
-                raise RunnerError("first_signin refused: temporary_password_rejected")
-            status, page, location = follow(*go(action, {"password-new": new_password,
-                                                         "password-confirm": new_password}))
+            if action and "password-new" in page and "password-new" not in done:
+                kind, form = "password-new", {"password-new": new_password, "password-confirm": new_password}
+            elif action and PROFILE_PAGE_RE.search(page) and "profile" not in done:
+                kind, form = "profile", dict(PROFILE_NAMES, email=email)
+                if re.search(r"<input[^>]*\bname=\"username\"", page, re.I):
+                    form["username"] = username
+            else:
+                if not done:
+                    reason = "temporary_password_rejected"
+                elif status == 200 and "password-new" in page and "password-new" in done:
+                    reason = "password_policy_refused"
+                elif status == 200 and "profile" in done and PROFILE_PAGE_RE.search(page):
+                    reason = "profile_update_refused"
+                else:
+                    reason = "password_change_failed"
+                raise RunnerError(f"first_signin refused: {reason}")
+            done.add(kind)
+            pages.append(kind)
+            status, page, location = follow(*go(action, form))
             code = code_of(status, location)
-            if code is None:
-                raise RunnerError("first_signin refused: password_policy_refused"
-                                  if status == 200 and "password-new" in page else "first_signin refused: password_change_failed")
+        if not done:
+            pages.append("none")
         if not code:
             raise RunnerError("first_signin refused: no_code")
         self.secret_values.add(code)
@@ -1618,23 +2021,57 @@ class Runner:
                     status, text = answer.status, answer.read().decode("utf-8", "replace")
             except urllib.error.HTTPError as err:
                 status, text = err.code, ""
-            token = json.loads(text).get("access_token") if status == 200 else None
+            answer = json.loads(text) if status == 200 else {}
+            token, refresh = answer.get("access_token"), answer.get("refresh_token")
         except (OSError, ValueError, AttributeError):
-            token = None
+            token = refresh = None
         if not isinstance(token, str) or not token:
             raise RunnerError("first_signin refused: token_missing")
-        return token
+        return token, refresh if isinstance(refresh, str) and refresh else None
+
+    def _refresh_session(self, name) -> bool:
+        """T-2979: a new access token for a first_signin session from its refresh token (both stay in memory only).
+        False when the session has none or the identity provider refuses: the 401 then stands."""
+        conf = self.refreshers.get(name)
+        if not conf:
+            return False
+        form = urllib.parse.urlencode({"grant_type": "refresh_token", "client_id": conf["client_id"],
+                                       "refresh_token": conf["token"]}).encode()
+        req = urllib.request.Request(conf["url"], data=form, method="POST",
+                                     headers={"Content-Type": "application/x-www-form-urlencoded",
+                                              "Accept": "application/json"})
+        try:
+            with urllib.request.build_opener(_NoRedirect).open(req, timeout=HTTP_TIMEOUT_S) as answer:
+                data = json.loads(answer.read().decode("utf-8", "replace"))
+            token, refresh = data.get("access_token"), data.get("refresh_token")
+        except (OSError, ValueError, AttributeError):  # HTTPError is an OSError
+            return False
+        if not isinstance(token, str) or not token:
+            return False
+        self.secrets[name] = token
+        self.secret_values.add(token)
+        if isinstance(refresh, str) and refresh:
+            conf["token"] = refresh
+            self.secret_values.add(refresh)
+        self.token_refreshes += 1
+        return True
 
     def _poll_call(self, step, do, role, spec, http_as, info, record, extra=None):
         """A GET step with `poll`: the same read again until its `expect` holds or `within_s` ran out (the engine
         runs the steps of an instance after the start answer, so a read right after it cannot be final). The last
-        answer is the one the step is judged on; `polls` says how often the read ran."""
+        answer is the one the step is judged on; `polls` says how often the read ran.
+
+        A read of a TERMINAL instance stops the loop (T-3052): that instance will not change any more, so the
+        window is not waited out -- a step whose expectation can never hold fails on the answer it already has
+        instead of burning its whole window."""
         conf = substitute(step["poll"], self.ctx)
         within = self._wait_time(conf, "within_s", 60)
         interval = self.poll_interval if self.poll_interval is not None else self._wait_time(conf, "interval_s", 2)
         deadline = time.monotonic() + within
         polls = 1
         while not all(r["ok"] for r in self._assert_calls(step, do, [info["result"]], False)):
+            if terminal_instance(info["result"][1]):
+                break
             if time.monotonic() >= deadline:
                 break
             time.sleep(interval)
@@ -1648,17 +2085,43 @@ class Runner:
         method = str(spec["api"]).upper()
         path = substitute(spec["path"], self.ctx)
         body = redacted = None
-        if "file" in spec and "field" in spec:  # an upload step: the call is a multipart body
+        if "file" in spec and ("field" in spec or spec.get("raw")):  # an upload step: multipart, or the raw file body
             body = self._multipart(spec)
             redacted = body.summary
         elif "body" in spec:
             body = substitute(spec["body"], self.ctx)
+            redacted = redact(body)
+        elif "body_file" in spec:
+            body = substitute(self._body_from_file(spec["body_file"]), self.ctx)
             redacted = redact(body)
         headers = substitute(spec.get("headers") or {}, self.ctx)
         who = spec.get("actor", role)
         result = self.request(who, method, path, body, headers, http_as=spec.get("http_as", http_as), bearer=bearer,
                               bearer_base=bearer_base)
         return {"method": method, "path": path, "request": redacted, "result": result}
+
+    def _body_from_file(self, rel):
+        """T-3108: a JSON body read from a file under test/uat, or (a name under generated/client1/, T-2979) from the
+        generated set of the run directory. The path is relative, has no `..`, and its resolved target (symlinks
+        followed) stays inside that directory."""
+        if not isinstance(rel, str) or not rel or Path(rel).is_absolute() or ".." in Path(rel).parts:
+            raise RunnerError("body_file_path_invalid: the file is a relative name under test/uat")
+        if rel.startswith(UPLOAD_GENERATED_PREFIX):  # T-2979: a body the run built itself (the converter headers)
+            root = (self.run_dir / "generated-fixtures").resolve()
+            path = (self.run_dir / "generated-fixtures" / rel[len("generated/"):]).resolve()
+        else:
+            root = self.body_dir.resolve()
+            path = (root / rel).resolve()
+        if not path.is_relative_to(root):
+            raise RunnerError("body_file_path_invalid: the file is outside test/uat")
+        if not path.is_file():
+            raise RunnerError(f"body_file_missing: no file {rel}")
+        if path.stat().st_size > BODY_FILE_MAX_BYTES:
+            raise RunnerError(f"body_file_too_big: {rel} is over {BODY_FILE_MAX_BYTES} bytes")
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except ValueError:
+            raise RunnerError(f"body_file_not_json: {rel}") from None
 
     def _upload_file(self, rel: str) -> Path:
         """The file of an upload: under test/uat/fixtures, or generated from a seed under run dir. Typed refusals."""
@@ -1677,7 +2140,8 @@ class Runner:
         return path
 
     def _multipart(self, spec) -> Multipart:
-        field = substitute(spec["field"], self.ctx)
+        raw = spec.get("raw") is True
+        field = "file" if raw else substitute(spec["field"], self.ctx)
         if not isinstance(field, str) or not re.fullmatch(r"[A-Za-z0-9_\[\]-]{1,64}", field):
             raise RunnerError("upload: field is a plain form field name")
         ctype = substitute(spec.get("content_type", "application/octet-stream"), self.ctx)
@@ -1691,6 +2155,10 @@ class Runner:
         if not isinstance(fields, dict) or not all(re.fullmatch(r"[A-Za-z0-9_-]{1,64}", str(k)) and
                                                    "\r" not in str(v) and "\n" not in str(v) for k, v in fields.items()):
             raise RunnerError("upload: fields is a map of plain names to one-line values")
+        if raw:
+            if fields:
+                raise RunnerError("upload: a raw upload has no fields (the body is the file)")
+            return RawFile(path.name, path.read_bytes(), ctype)
         return Multipart(fields, field, path.name, path.read_bytes(), ctype)
 
     def _sweep(self, role, spec, http_as, record):
@@ -1731,11 +2199,27 @@ class Runner:
                 break
         else:
             raise RunnerError(f"sweep: more than {SWEEP_MAX_PAGES} pages of definitions: refused")
-        lines, swept, gone = [], 0, 0
+        lines, swept, gone, left = [], 0, 0, 0
+        best_effort = spec.get("best_effort") is True  # T-3157: a leftover that cannot be deleted is reported, not a RED run
+        deadline = time.monotonic() + SWEEP_BEST_EFFORT_MAX_S
         for def_id, name, state in found:
             if not re.fullmatch(r"[A-Za-z0-9-]{1,64}", def_id):
                 raise RunnerError("sweep: a definition id of the list is not a plain id: refused")
+            if best_effort and time.monotonic() >= deadline:
+                lines.append(f"sweep stopped after {SWEEP_BEST_EFFORT_MAX_S} s: the rest stays for the next run")
+                print(self.scrub(lines[-1]), file=self.out, flush=True)
+                break
             status, _, _ = self.request(role, "DELETE", "/api/v1/definitions/" + def_id, http_as=http_as)
+            if status not in accept and best_effort:
+                left += 1
+                line = f"sweep {def_id} {name} was {state}: LEFT, answered {status} (not deleted, not a failure of this run)"
+                lines.append(line)
+                print(self.scrub(line), file=self.out, flush=True)
+                if status in (401, 403):  # a re-login was already tried by request(): more calls would answer the same
+                    lines.append("sweep stopped: the credential is refused, the rest stays for the next run")
+                    print(self.scrub(lines[-1]), file=self.out, flush=True)
+                    break
+                continue
             if status not in accept:
                 raise RunnerError(f"sweep: DELETE {def_id} ({name}) answered {status}, expected one of {accept}")
             outcome = "already gone" if status in (404, 409) else "swept"
@@ -1744,28 +2228,110 @@ class Runner:
             line = f"sweep {def_id} {name} was {state}: {outcome} ({status})"
             lines.append(line)
             print(self.scrub(line), file=self.out, flush=True)
-        summary = f"sweep {prefix}*: {swept} swept, {gone} already gone"
+        summary = f"sweep {prefix}*: {swept} swept, {gone} already gone" + (f", {left} left" if left else "")
         print(self.scrub(summary), file=self.out, flush=True)
         record.update(method="DELETE", path="/api/v1/definitions/:id", sweep=lines + [summary])
         result = {"swept": swept, "already_gone": gone, "lines": lines}
         return (200, result, json.dumps(result))
 
-    def _page_through(self, role, spec, http_as, record):
+    def _tenant_retention(self, role, spec, http_as, record):
+        """T-3203: purge the throwaway tenants older than N days through the product's own platform.tenant_lifecycle
+        process (see tenant_retention.py for the allow-list, the exclusions, the batch cap and the dry run).
+        -> (200, {"purged": n, "left": m, "candidates": k, "lines": [...]}, text)."""
+        import tenant_retention
+
+        spec = substitute(spec, self.ctx)
+        try:
+            result = tenant_retention.execute(
+                lambda method, path, body=None: self.request(role, method, path, body, http_as=http_as), spec,
+                self.actor_spec(role).get("tenant") or self.tenant, self.actor_base(role), load_retired_checked(),
+                out=lambda text: print(self.scrub(text), file=self.out, flush=True))
+        except (ValueError, RuntimeError) as err:
+            raise RunnerError(f"tenant_retention: {err}") from None
+        record.update(method="POST", path="/api/v1/instances", tenant_retention=result["lines"])
+        if result.get("failed"):
+            raise RunnerError("tenant_retention: " + "; ".join(l for l in result["lines"] if l.startswith("FAILED")))
+        return (200, result, json.dumps(result))
+
+    def _save_upload_response(self, spec, result):
+        """T-2857: the response body of an upload, kept as <run dir>/responses/<file stem>.json, which is the
+        file `qoimeks_convert.py headers --responses` reads (results[].record_id). Only the body is kept."""
+        rel = substitute(spec["file"], self.ctx)
+        stem = Path(str(rel)).stem
+        if not re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", stem):
+            raise RunnerError("upload: save_response needs a plain file name")
+        out = self.run_dir / "responses"
+        out.mkdir(parents=True, exist_ok=True)
+        (out / (stem + ".json")).write_text(result[2], encoding="utf-8")
+
+    def _client1_tool(self, spec, record):
+        """T-2857: one of a FIXED set of pilot tools, run as `python3 -I scripts/pilot/<tool>.py` with arguments built
+        only from the run dir and two ids of the context. No free-text argument. Exit 0 = step ok; exit 1 or 2
+        (or a crash) fails the step. The log keeps the RESULT / DIFF lines only, never a cell of the data."""
+        spec = substitute(spec, self.ctx)
+        tool = spec["tool"]
+        gen = self.run_dir / "generated-fixtures" / "client1"
+        csv = gen / "csv"
+        if tool == "headers":
+            for key in ("org_unit_id", "responsible_id"):
+                if not isinstance(spec.get(key), str) or not UUID_ARG_RE.fullmatch(spec[key]):
+                    raise RunnerError(f"client1_tool: {key} must be a record id")
+            argv = ["qoimeks_convert.py", "headers", "--out", gen, "--responses", self.run_dir / "responses",
+                    "--org-unit-id", spec["org_unit_id"], "--responsible-id", spec["responsible_id"]]
+        elif tool == "balances_compare":
+            # T-2979: against the rows the converter loaded, negatives included; the ids of the balances answer
+            # are mapped to codes by the records export saved under pages/export
+            argv = ["qoimeks_balances_compare.py", "--json-pages", self.run_dir / "pages" / "balances",
+                    "--csv", csv / "balances-loaded.csv", "--items", csv / "items.csv",
+                    "--locations", csv / "locations.csv", "--keep-negative"]
+            if (self.run_dir / "pages" / "export").is_dir():
+                argv += ["--export-dir", self.run_dir / "pages" / "export"]
+        elif tool == "masters_compare":
+            argv = ["qoimeks_masters_compare.py", "--locations", csv / "locations.csv", "--items", csv / "items.csv",
+                    "--export-dir", self.run_dir / "pages" / "export"]
+        else:
+            raise RunnerError(f"client1_tool: no tool {tool}")
+        try:
+            done = subprocess.run([sys.executable, "-I", str(CLIENT1_TOOLS_DIR / argv[0]), *map(str, argv[1:])],
+                                  capture_output=True, text=True, timeout=CLIENT1_TOOL_TIMEOUT_S,
+                                  stdin=subprocess.DEVNULL)
+        except (subprocess.TimeoutExpired, OSError) as err:
+            raise RunnerError(f"client1_tool {tool}: did not finish ({type(err).__name__})") from None
+        lines = [ln for ln in done.stdout.splitlines() if ln.startswith(("RESULT", "DIFF", "wrote "))]
+        record.update(method="TOOL", path=tool, tool_exit=done.returncode, tool_lines=lines[:200])
+        if done.returncode != 0:
+            raise RunnerError(f"client1_tool {tool}: exit {done.returncode}, {len(lines)} result lines")
+        result = {"exit": 0, "lines": len(lines)}
+        return (200, result, json.dumps(result))
+
+    def _page_through(self, role, spec, http_as, record, extra=None):
         """T-2941: follow the cursor of a list route. Per page: status 200 and `count` (when the page has one) equal
         to the items returned. -> (200, {"items": all items, "pages": n, "truncated": bool}, text); the asserts
-        age_at_least / unique_ids of the step's expect read that collected set."""
+        age_at_least / unique_ids of the step's expect read that collected set.
+
+        T-2979: `size_param` names the page size parameter (default page_size; "" sends none: a route that refuses
+        unknown keys). `api: "POST"` pages a route whose cursor and size go in the JSON body (the records export);
+        `file_prefix` names the saved pages (default page)."""
         spec = substitute(spec, self.ctx)
+        method = str(spec.get("api", "GET")).upper()
         size = int(spec.get("page_size", 50))
+        size_param = spec.get("size_param", "page_size")
         cap = min(int(spec.get("max_pages", PAGE_THROUGH_MAX_PAGES)), PAGE_THROUGH_MAX_PAGES)
         items_key, cursor_key = spec.get("items", "items"), spec.get("cursor", "next_cursor")
+        prefix = spec.get("file_prefix", "page")
         base = str(spec["path"])
-        joiner = "&" if "?" in base else "?"
         items, cursor, seen, pages = [], None, set(), 0
         while pages < cap:
-            path = f"{base}{joiner}page_size={size}"
+            params = {size_param: size} if size_param else {}
             if cursor:
-                path += "&cursor=" + urllib.parse.quote(str(cursor), safe="")
-            status, body, text = self.request(role, "GET", path, http_as=http_as)
+                params["cursor"] = str(cursor)
+            if method == "POST":
+                path, body_out = base, dict(spec.get("body") or {}, **params)
+            else:
+                query = urllib.parse.urlencode(params, quote_via=urllib.parse.quote, safe="")
+                path = base + (("&" if "?" in base else "?") + query if query else "")
+                body_out = None
+            status, body, text = self.request(role, method, path, body_out, http_as=http_as, **(extra or {}))
             pages += 1
             if status != 200:
                 raise RunnerError(f"page_through: page {pages} answered {status}, expected 200")
@@ -1775,6 +2341,10 @@ class Runner:
             if "count" in body and body["count"] != len(page):
                 raise RunnerError(f"page_through: page {pages} count {body['count']} but {len(page)} items")
             items.extend(page)
+            if spec.get("save_as"):  # T-2857: page-001.json ... for the compare tools
+                pdir = self.run_dir / "pages" / str(spec["save_as"])
+                pdir.mkdir(parents=True, exist_ok=True)
+                (pdir / ("%s-%03d.json" % (prefix, pages))).write_text(text, encoding="utf-8")
             cursor = body.get(cursor_key)
             if not cursor:
                 break
@@ -1782,14 +2352,49 @@ class Runner:
                 raise RunnerError(f"page_through: page {pages} repeats the cursor of an earlier page")
             seen.add(cursor)
         result = {"items": items, "pages": pages, "truncated": bool(cursor)}
-        record.update(method="GET", path=base, pages=pages)
+        record.update(method=method, path=base, pages=pages)
         return (200, result, json.dumps(result))
 
-    def _repeat(self, role, spec, times, http_as, record):
+    def _for_each(self, role, spec, http_as, record, extra=None):
+        """T-2979: one call per row of the saved responses of earlier uploads (`responses`: the file stems under
+        <run dir>/responses, their `results[].record_id`), such as the location links of a load. `${item}` in the
+        path and the body is the record id of the row. Every call must answer one of `accept`; the first other
+        answer ends the step. -> (200, {"calls": n, "statuses": {status: count}}, text)."""
+        accept = spec.get("accept", [200, 201])
+        ids = []
+        for stem in spec["responses"]:
+            path = self.run_dir / "responses" / (stem + ".json")
+            try:
+                rows = json.loads(path.read_text(encoding="utf-8"))["results"]
+                found = [row["record_id"] for row in rows]
+            except (OSError, ValueError, KeyError, TypeError):
+                raise RunnerError(f"for_each: no usable saved response {stem}") from None
+            if not all(isinstance(v, str) and UUID_ARG_RE.fullmatch(v) for v in found):
+                raise RunnerError(f"for_each: response {stem} has a row without a record id")
+            ids.extend(found)
+        if not ids or len(ids) > FOR_EACH_MAX_ITEMS:
+            raise RunnerError(f"for_each: {len(ids)} items, expected 1..{FOR_EACH_MAX_ITEMS}")
+        statuses = {}
+        record.update(method=str(spec["api"]).upper(), path=spec["path"], items=len(ids))
+        for index, item in enumerate(ids, 1):
+            self.ctx["item"] = item
+            try:
+                call = {k: spec[k] for k in ("api", "path", "body") if k in spec}
+                info = self._call(role, call, http_as, **(extra or {}))
+            finally:
+                self.ctx.pop("item", None)
+            status = info["result"][0]
+            statuses[str(status)] = statuses.get(str(status), 0) + 1
+            if status not in accept:
+                raise RunnerError(f"for_each: item {index} of {len(ids)} answered {status}, expected one of {accept}")
+        result = {"calls": len(ids), "statuses": statuses}
+        return (200, result, json.dumps(result))
+
+    def _repeat(self, role, spec, times, http_as, record, extra=None):
         """The same call `times` times with the same body, one after the other (retry, idempotency)."""
         if times < 2:
             raise RunnerError("repeat: times must be at least 2")
-        infos = [self._call(role, spec, http_as) for _ in range(times)]
+        infos = [self._call(role, spec, http_as, **(extra or {})) for _ in range(times)]
         record.update(method=infos[0]["method"], path=infos[0]["path"], calls=[
             {"status": i["result"][0]} for i in infos])
         if infos[0]["request"] is not None:
@@ -1864,6 +2469,7 @@ class Runner:
         return rows
 
     def _wait_task(self, step, do, record):
+        extra = self._bearer_extra(step)
         spec = substitute(do["wait_task"], self.ctx)
         role, doc, node = step["actor"], spec["for_document"], spec["step"]
         within = float(spec.get("within_s", 30))
@@ -1872,7 +2478,7 @@ class Runner:
         polls, last_problem = 0, None
         while True:
             polls += 1
-            task_id, last_problem = self._find_task(role, doc, node)
+            task_id, last_problem = self._find_task(role, doc, node, extra)
             if task_id:
                 break
             if time.monotonic() >= deadline:
@@ -1881,7 +2487,7 @@ class Runner:
             time.sleep(interval)
         record.update(task_id=task_id, polls=polls, method="POST")
         if do.get("claim"):
-            status, _, _ = self.request(role, "POST", f"/api/v1/tasks/{task_id}/claim", {})
+            status, _, _ = self.request(role, "POST", f"/api/v1/tasks/{task_id}/claim", {}, **extra)
             if status >= 300:
                 record.update(path=f"/api/v1/tasks/{task_id}/claim")
                 raise RunnerError(f"claim of task {task_id} answered {status}")
@@ -1889,7 +2495,7 @@ class Runner:
         body = substitute((complete or {}).get("body", {}), self.ctx)
         record["path"] = f"/api/v1/tasks/{task_id}/complete"
         record["request"] = redact(body)
-        return self.request(role, "POST", f"/api/v1/tasks/{task_id}/complete", body)
+        return self.request(role, "POST", f"/api/v1/tasks/{task_id}/complete", body, **extra)
 
     # -- wait_mail (G18) -------------------------------------------------------------------------
 
@@ -2018,16 +2624,16 @@ class Runner:
             return want.strip() in have
         return have.strip() == want.strip()
 
-    def _inbox_page(self, role, cursor=None):
+    def _inbox_page(self, role, cursor=None, extra=None):
         """The inbox endpoint used by wait_task; residue uses the status-filtered task list instead."""
         path = "/api/v1/tasks/inbox?page_size=200" + (f"&cursor={cursor}" if cursor else "")
-        return self.request(role, "GET", path)
+        return self.request(role, "GET", path, **(extra or {}))
 
-    def _find_task(self, role, doc, node):
+    def _find_task(self, role, doc, node, extra=None):
         """The id of a PENDING task `node` whose instance carries variables.document_id == doc."""
         cursor, problem = None, None
         for _ in range(INBOX_PAGES_MAX):
-            status, page, _ = self._inbox_page(role, cursor)
+            status, page, _ = self._inbox_page(role, cursor, extra)
             if status != 200 or not isinstance(page, dict):
                 return None, f"inbox answered {status}"
             for item in page.get("items") or []:
@@ -2035,7 +2641,7 @@ class Runner:
                     continue
                 inst = item.get("instance_id")
                 if inst not in self.instance_docs:
-                    st, body, _ = self.request(role, "GET", f"/api/v1/instances/{inst}")
+                    st, body, _ = self.request(role, "GET", f"/api/v1/instances/{inst}", **(extra or {}))
                     if st != 200 or not isinstance(body, dict):
                         problem = f"instance read answered {st}"
                         continue
@@ -2104,6 +2710,13 @@ class Runner:
             with self._on(process["id"]):
                 if not self._fresh_process_tokens(process):
                     return False
+                if "/modules/stock" in json.dumps(process):
+                    self._definition_report("before")
+                    if not self._definition_health_ok(process):
+                        return False
+                # T-3034: the counters at the start of this tenant's leg (a chain process may have
+                # a tenant of its own; the leg's tenant is the one of the process).
+                self._admission_counter_start(self._leg_tenant())
                 self.entries.append(entry)
                 ok = self._run_process_body(process, isolated, shared, work, entry)
             entry["created"] = [name for name in work if name not in base]
@@ -2493,6 +3106,27 @@ class Runner:
         self.write_line(record)
         return verdict not in ("fail", "error")
 
+    def retire_stale_shared_access(self, started_at, out=None) -> str:
+        """T-2980: retire a shared-stock-access object an EARLIER run left (its cleanup call lost to a 503).
+        Only on a QA tenant of the sweep list, only when GET says exists and created_at is older than this run's
+        start; DELETE as the tenant admin; a 404 is 'already gone'. -> the line printed ('' when nothing to do)."""
+        out = out or self.out
+        if self.tenant not in SHARED_ACCESS_SWEEP_TENANTS or "admin" not in self.actors:
+            return ""
+        status, body, _ = self.request("admin", "GET", SHARED_ACCESS_PATH)
+        if status != 200 or not isinstance(body, dict) or body.get("exists") is not True:
+            return ""
+        created = str(body.get("created_at") or "")
+        if not created or created[:19] >= started_at[:19]:  # ISO UTC strings compare as text; a younger object is this run's
+            return ""
+        status, _, _ = self.request("admin", "DELETE", SHARED_ACCESS_PATH)
+        outcome = "retired" if status in (200, 204) else "already gone" if status == 404 else f"refused ({status})"
+        line = f"{self.tenant}: {outcome} shared-stock-access (created_at {created}, created_by {body.get('created_by')})"
+        if outcome == "retired":
+            line = f"{self.tenant}: retired shared-stock-access (created_at {created}, created_by {body.get('created_by')})"
+        print(line, file=out, flush=True)
+        return line
+
     def record_residue_baseline(self) -> bool:
         """Before the first process: record the existing documents and open tasks of every tenant the run touches,
         and the throwaway platform tenants that exist already. An unreadable baseline is a failing residue row,
@@ -2678,9 +3312,16 @@ class Runner:
             self._summary(started_at, sha_start, None, False, True, False)
             print(f"{self.label}: FAIL (preflight; run dir {self.run_dir})", file=self.out, flush=True)
             return 1
+        # T-3034: the counters of the node at the start of the run's own tenant leg.
+        self._admission_counter_start(self.tenant)
         results = {}
         stopped = False
         cleanup_ok = True
+        if any(SHARED_ACCESS_PATH in json.dumps(p) for p in self.processes):
+            try:
+                self.retire_stale_shared_access(started_at)
+            except RunnerError as err:
+                print(f"{self.label}: shared-stock-access sweep skipped: {err}", file=self.out, flush=True)
         residue_ok = self.record_residue_baseline()
         self._save_safety_expectations()  # what a cleanup replay of this run has to judge (G-08)
         try:
@@ -2872,6 +3513,24 @@ class Runner:
         if first:
             what = f"{first.get('process', '')} {first.get('phase', '')} {first.get('step', '')}".strip()
             lines += ["", f"> **FIRST FAILING STEP: {what}** - {first.get('error', first.get('verdict'))}"]
+            shown = [f"{d['kind']}: {d['path']}" for d in self.definition_reports if d["path"]]
+            if shown:
+                lines += [f"> definition reports: {'; '.join(shown)}"]
+        if self.definition_reports:
+            lines += ["", "## Definition reports (read-only, T-2992)", ""]
+            for d in self.definition_reports:
+                lines.append(f"- {d['tenant']} {d['kind']}: " + (f"`{d['path']}`" if d["path"] else f"NOTE {d['note']}"))
+            try:
+                import definition_report
+                lines.append(f"- {definition_report.JOURNAL_NOTE}")
+            except Exception:  # noqa: BLE001
+                pass
+        for line in self.fixture_repairs:
+            lines += ["", f"> **{line}**"]
+        if self.admission_counters:
+            lines += ["", "## Admission counters (read-only, T-3034)", ""]
+            for d in self.admission_counters:
+                lines.append(f"- {d['tenant']} {d['kind']}: " + (f"`{d['path']}`" if d["path"] else f"NOTE {d['note']}"))
         lines += ["", "## Processes", "", "| process | tenant | verdict | steps | cleanup | duration ms | first failing step |",
                   "|---|---|---|---|---|---|---|"]
         for pid in dict.fromkeys(r["process"] for r in self.records if r.get("phase") in ("step", "cleanup", "inputs", "outputs")):
@@ -2925,6 +3584,12 @@ def refuse_placeholders(text: str, source) -> None:
 
 
 SWEEP_ACCEPT = [200, 204, 404, 409]
+SWEEP_BEST_EFFORT_MAX_S = 60  # T-3157: a best-effort sweep gives up after this long (a 178 s sweep outlived the token)
+SHARED_ACCESS_PATH = "/api/v1/identity/shared-stock-access"
+REPAIR_TENANTS = ("qoimeks-qa2",)  # T-3125: the QA fixture tenants whose dead-newest stock definition the run repairs
+REPAIR_NEVER_TENANTS = ("qoimeks-qa", "qoimeks-qa1", "qoimeks-client1-qa")
+REPAIR_PATH = "/api/v1/tenant/modules/stock/ensure-seeds"
+SHARED_ACCESS_SWEEP_TENANTS = ("qoimeks-qa2",)  # the QA tenants of the reviewed sweep list (T-2980)
 SWEEP_MAX_PAGES = 50
 SWEEP_PREFIX_RE = re.compile(r"uat-tmp-[a-z0-9]+-")  # uat-tmp-designer-, uat-tmp-defproof-, uat-tmp-walk-
 
@@ -2953,6 +3618,8 @@ def sweep_versions_problem(name, marker):
 def validate_call(spec, where):
     if not isinstance(spec, dict) or "api" not in spec or "path" not in spec:
         raise ConfigError(f"{where}: a call needs api (the method) and path")
+    if "body_file" in spec and ("body" in spec or not isinstance(spec["body_file"], str)):
+        raise ConfigError(f"{where}: body_file is a file name under test/uat and excludes body")
 
 
 def validate_step(step, where) -> None:
@@ -2965,11 +3632,16 @@ def validate_step(step, where) -> None:
         validate_call(do, where)
     elif kind == "upload":
         spec = do["upload"]
-        if not isinstance(spec, dict) or not all(isinstance(spec.get(k), str) and spec.get(k).strip()
-                                                  for k in ("path", "field", "file")):
-            raise ConfigError(f"{where}: upload needs a path, a field and a file")
+        need = ("path", "file") if isinstance(spec, dict) and spec.get("raw") is True else ("path", "field", "file")
+        if not isinstance(spec, dict) or not all(isinstance(spec.get(k), str) and spec.get(k).strip() for k in need):
+            raise ConfigError(f"{where}: upload needs a path, a field and a file (a raw upload: a path and a file)")
         if str(spec.get("api", "POST")).upper() not in ("POST", "PUT") or "body" in spec:
             raise ConfigError(f"{where}: upload is a POST or PUT with no JSON body (fields go in fields)")
+    elif kind == "client1_tool":
+        spec = do["client1_tool"]
+        if not isinstance(spec, dict) or spec.get("tool") not in CLIENT1_TOOLS or \
+                set(spec) - {"tool", "org_unit_id", "responsible_id"}:
+            raise ConfigError(f"{where}: client1_tool is {{tool: {'|'.join(CLIENT1_TOOLS)}, org_unit_id?, responsible_id?}}")
     elif kind == "wait_task":
         if not isinstance(do["wait_task"], dict) or not {"for_document", "step"} <= set(do["wait_task"]):
             raise ConfigError(f"{where}: wait_task needs for_document and step")
@@ -3027,8 +3699,8 @@ def validate_step(step, where) -> None:
             raise ConfigError(f"{where}: repeat needs times of at least 2")
     elif kind == "sweep":
         spec = do["sweep"]
-        if not isinstance(spec, dict) or set(spec) - {"prefix", "draft_versions_of", "exclude_contains", "accept"}:
-            raise ConfigError(f"{where}: sweep is {{prefix | draft_versions_of, exclude_contains, accept?}}")
+        if not isinstance(spec, dict) or set(spec) - {"prefix", "draft_versions_of", "exclude_contains", "accept", "best_effort"}:
+            raise ConfigError(f"{where}: sweep is {{prefix | draft_versions_of, exclude_contains, accept?, best_effort?}}")
         if "draft_versions_of" in spec and ("prefix" in spec or not isinstance(spec["draft_versions_of"], str)
                                             or not SWEEP_VERSIONS_RE.fullmatch(spec["draft_versions_of"])):
             raise ConfigError(f"{where}: sweep draft_versions_of is one dotted definition name and excludes prefix")
@@ -3040,14 +3712,43 @@ def validate_step(step, where) -> None:
         if "accept" in spec and not (isinstance(spec["accept"], list) and spec["accept"]
                                       and all(isinstance(c, int) for c in spec["accept"])):
             raise ConfigError(f"{where}: sweep accept is a list of status codes")
+    elif kind == "tenant_retention":
+        import tenant_retention
+
+        problem = tenant_retention.spec_problem(do["tenant_retention"])
+        if problem:
+            raise ConfigError(f"{where}: {problem}")
     elif kind == "page_through":
         spec = do["page_through"]
         if not isinstance(spec, dict) or not isinstance(spec.get("path"), str) or not spec["path"].strip() \
-                or set(spec) - {"path", "page_size", "cursor", "items", "max_pages"}:
-            raise ConfigError(f"{where}: page_through is {{path, page_size?, cursor?, items?, max_pages?}}")
+                or set(spec) - {"path", "page_size", "cursor", "items", "max_pages", "save_as", "size_param",
+                                "api", "body", "file_prefix"}:
+            raise ConfigError(f"{where}: page_through is {{path, page_size?, cursor?, items?, max_pages?, save_as?, "
+                              "size_param?, api?, body?, file_prefix?}")
+        if spec.get("api", "GET") not in ("GET", "POST") or ("body" in spec and (spec.get("api") != "POST"
+                                                             or not isinstance(spec["body"], dict))):
+            raise ConfigError(f"{where}: page_through api is GET or POST; a body (an object) goes with POST")
+        if "size_param" in spec and not (isinstance(spec["size_param"], str)
+                                          and re.fullmatch(r"[a-z_]{0,20}", spec["size_param"])):
+            raise ConfigError(f"{where}: page_through size_param is a parameter name or empty")
+        if "file_prefix" in spec and not (isinstance(spec["file_prefix"], str)
+                                           and re.fullmatch(r"[a-z0-9_]{1,30}", spec["file_prefix"])):
+            raise ConfigError(f"{where}: page_through file_prefix is a short plain name")
+        if "save_as" in spec and not (isinstance(spec["save_as"], str) and re.fullmatch(r"[a-z0-9_]{1,30}", spec["save_as"])):
+            raise ConfigError(f"{where}: page_through save_as is a short plain name")
         mp = spec.get("max_pages", 1)
         if isinstance(mp, int) and not 1 <= mp <= PAGE_THROUGH_MAX_PAGES:
             raise ConfigError(f"{where}: page_through max_pages is 1..{PAGE_THROUGH_MAX_PAGES}")
+    elif kind == "for_each":
+        spec = do["for_each"]
+        if not isinstance(spec, dict) or set(spec) - {"responses", "api", "path", "body", "accept"} \
+                or not isinstance(spec.get("responses"), list) or not spec["responses"] \
+                or not all(isinstance(r, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,80}", r) for r in spec["responses"]):
+            raise ConfigError(f"{where}: for_each is {{responses: [upload file stems], api, path, body?, accept?}}")
+        validate_call(spec, where)
+        if "accept" in spec and not (isinstance(spec["accept"], list) and spec["accept"]
+                                      and all(isinstance(c, int) for c in spec["accept"])):
+            raise ConfigError(f"{where}: for_each accept is a list of status codes")
     elif kind == "parallel":
         calls = do["parallel"]
         if not isinstance(calls, list) or len(calls) < 2 or len(calls) > 6:
@@ -3067,6 +3768,11 @@ def validate_step(step, where) -> None:
             raise ConfigError(f"{where}: {key} is a list of names")
     if "blocked_by" in step and not (isinstance(step["blocked_by"], str) and step["blocked_by"].strip()):
         raise ConfigError(f"{where}: blocked_by is a non-empty text (what the step waits for)")
+    if "record_realm" in step:
+        conf = step["record_realm"]
+        if kind != "api" or not isinstance(conf, dict) or set(conf) != {"tenant_id"} \
+                or not str(conf["tenant_id"]).startswith("$."):
+            raise ConfigError(f"{where}: record_realm is {{tenant_id: \"$.<path of the answer>\"}} on an api step")
     if "refusal_probe" in step and step["refusal_probe"] is not True:
         raise ConfigError(f"{where}: refusal_probe can only be true")
     if "refusal_probe" in step and "expect_refused" not in step:
@@ -3075,6 +3781,12 @@ def validate_step(step, where) -> None:
         raise ConfigError(f"{where}: http_as can only be shared_access")
     if "bearer" in step and not (isinstance(step["bearer"], str) and step["bearer"]):
         raise ConfigError(f"{where}: bearer is the name of a session made by a login step")
+    if "bearer_env" in step and not (isinstance(step["bearer_env"], str) and BEARER_ENV_RE.fullmatch(step["bearer_env"])
+                                     and step.get("platform_route") is True and "bearer" not in step):
+        raise ConfigError(f"{where}: bearer_env is a UAT_QA_PROVISIONER_* variable name, on a platform_route step, "
+                          "without bearer")
+    if "platform_route" in step and step["platform_route"] is not True:
+        raise ConfigError(f"{where}: platform_route can only be true")
     if "bearer_base" in step and not (isinstance(step["bearer_base"], str) and step["bearer_base"]
                                       and step.get("bearer")):
         raise ConfigError(f"{where}: bearer_base is the name of a saved URL and goes with bearer")
@@ -3654,6 +4366,12 @@ def build_parser():
     sweep.add_argument("--base-url")
     sweep.add_argument("--base-url-template")
     sweep.add_argument("--run-dir")
+    rep = sub.add_parser("definition-report", help="read-only report of the stock definitions of ONE QA tenant (T-2982)")
+    rep.add_argument("--tenant", required=True)
+    rep.add_argument("--admin", required=True, help="the keycloak user of the tenant admin")
+    rep.add_argument("--base-url")
+    rep.add_argument("--base-url-template")
+    rep.add_argument("--run-dir")
     return parser
 
 
@@ -3772,6 +4490,10 @@ def main(argv=None) -> int:
         import residue_sweep
 
         return residue_sweep.main(args, sys.modules[__name__])
+    if args.command == "definition-report":
+        import definition_report
+
+        return definition_report.main(args, sys.modules[__name__])
     return main_run(args)
 
 

@@ -15,6 +15,7 @@ import {
   deleteEdges,
   deleteNodes,
   hasServiceBinding,
+  isRightAfterStart,
   readAttrs,
   removeNotifyStep,
   removePlatformCall,
@@ -26,6 +27,7 @@ import {
   setNotifyStep,
   setPlatformCall,
   setScriptBinding,
+  setSubProcessChild,
   type EditResult,
 } from '@/utils/canvas/graphEdit'
 import { emptyPlatformCall, parsePlatformCall, withDerivedMapping } from '@/utils/canvas/platformCall'
@@ -38,6 +40,7 @@ import { Select } from '@/components/ui/Select'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { stepCaption } from './nodeSummary'
 import { PlatformCallEditor, type PlatformCatalogueState } from './PlatformCallEditor'
+import { SubProcessEditor } from './SubProcessEditor'
 import { NotifyStepEditor, type NotifyCatalogueState } from './NotifyStepEditor'
 import { useDiagramText } from './useDiagramText'
 
@@ -53,7 +56,7 @@ function summaryEndpoint(raw: string): string {
 }
 
 /** Types the runtime can claim and complete (Tasks.apply_claim/apply_completion_authz); INITIATOR is not one. */
-export const ASSIGNEE_TYPES = ['ROLE', 'USER']
+export const ASSIGNEE_TYPES = ['ROLE', 'USER', 'STARTER']
 
 export function useEditText() {
   const intl = useIntl()
@@ -73,9 +76,11 @@ interface PanelProps {
   problems: string[]
   /** The tenant the catalogue read is scoped to (the page resolves it from the session). */
   tenantId?: string | null
+  /** T-2847: the `owner_module` stamp of the definition being edited; decides which children the picker offers. */
+  parentOwnerModule?: string | null
 }
 
-export function NodeEditPanel({ graph, nodeId, onApply, onClose, onSelectEdge, problems, tenantId = null }: PanelProps & { nodeId: string }) {
+export function NodeEditPanel({ graph, nodeId, onApply, onClose, onSelectEdge, problems, tenantId = null, parentOwnerModule = null }: PanelProps & { nodeId: string }) {
   const e = useEditText()
   const t = useDiagramText()
   const node = graph.nodes.find((n) => n.id === nodeId)
@@ -116,6 +121,9 @@ export function NodeEditPanel({ graph, nodeId, onApply, onClose, onSelectEdge, p
   const scriptVersion = attrs.script_version
   const hint = scriptBindingHint(scriptKey, scriptVersion)
   const bound = node.node_type === 'SERVICE_TASK' && hasServiceBinding(node)
+  // T-3299: the start form mark. A mark on a wrong step stays removable; a new one is offered only after Start.
+  const startForm = attrs.start_form === true
+  const afterStart = isRightAfterStart(graph, node.id)
   // T-2599: the step's platform call, with its mapping sides derived against the catalogue entry.
   const rawCall = parsePlatformCall(attrs.platform_call)
   const platformEntry = rawCall ? catalogue.entries.find((x) => x.name === rawCall.function) ?? null : null
@@ -175,9 +183,18 @@ export function NodeEditPanel({ graph, nodeId, onApply, onClose, onSelectEdge, p
             label={e('field.assigneeType')}
             value={text('assignee_type')}
             placeholder={e('field.none')}
-            options={ASSIGNEE_TYPES.map((v) => ({ value: v, label: v }))}
+            options={ASSIGNEE_TYPES.map((v) => ({ value: v, label: v === 'STARTER' ? e('assigneeType.starter') : v }))}
             onChange={(v) => setAttr('assignee_type', v)}
           />
+          {text('assignee_type') === 'STARTER' && <p className="lf-hint" data-testid="edit-starter-hint">{e('starterHint')}</p>}
+          <Checkbox
+            label={e('startForm.label')}
+            checked={startForm}
+            disabled={!startForm && !afterStart}
+            onChange={(on) => onApply(setNodeAttr(graph, node.id, 'start_form', on || undefined))}
+            data-testid="edit-field-start-form"
+          />
+          <p className="lf-hint" data-testid="edit-start-form-hint">{e(afterStart ? 'startForm.hint' : 'startForm.notAfterStart')}</p>
         </>
       )}
       {editable && node.node_type === 'SERVICE_TASK' && (
@@ -311,11 +328,16 @@ export function NodeEditPanel({ graph, nodeId, onApply, onClose, onSelectEdge, p
         </Field>
       )}
       {editable && node.node_type === 'SUB_PROCESS' && (
-        <Field label={e('field.subDefinition')}>
-          <input value={text('definition_name')} onChange={(ev) => setAttr('definition_name', ev.target.value)} data-testid="edit-field-sub-definition" />
-        </Field>
+        <SubProcessEditor
+          tenantId={tenantId}
+          parentOwnerModule={parentOwnerModule}
+          definitionName={text('definition_name')}
+          iface={readAttrs(node).interface}
+          onChange={(name, iface) => onApply(setSubProcessChild(graph, node.id, name, iface), undefined, `sub:${node.id}`)}
+        />
       )}
-      {['HUMAN_TASK', 'SERVICE_TASK', 'SUB_PROCESS'].includes(node.node_type) && <p className="lf-hint">{e('structuredInEditor')}</p>}
+      {['HUMAN_TASK', 'SERVICE_TASK'].includes(node.node_type) && <p className="lf-hint">{e('structuredInEditor')}</p>}
+      {node.node_type === 'SUB_PROCESS' && <p className="lf-hint">{e('structuredInEditorSub')}</p>}
 
       <section aria-label={e('connections')} data-testid="edit-connections">
         <h4>{e('connections')}</h4>

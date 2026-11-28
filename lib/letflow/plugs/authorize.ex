@@ -131,26 +131,12 @@ defmodule Letflow.Plugs.Authorize do
         conn |> Response.internal_error() |> halt()
 
       {:ok, prefix: schema} = ok ->
-        # ISS-0993 (design section 4): `platform_tenant?` is RECOMPUTED from the
-        # database-resolved tenant id; the flag stored in auth_context (if any)
-        # is never read, so a hand-assigned context stays fail-closed.
-        platform_tenant? =
-          PlatformTenant.platform_tenant?(Map.get(conn.assigns.auth_context, :tenant_id))
-
-        # REQ-447 PR 2 (design 3.5): PLATFORM_ADMIN is dropped outside the
-        # platform tenant by the one shared resolution function.
-        roles = Authorization.effective_roles(conn.assigns.auth_context.roles, platform_tenant?)
+        ctx = access_context(conn, %{})
 
         # T-1570 (D-097): the tenant's add-only grant overlay, an explicit input of the pure
         # decision; read with the plug's own prefix, `%{}` unless a grantable role is held.
-        overlay = Letflow.Api.TenantGrants.load_for(roles, schema)
-
-        ctx = %Authorization.AccessContext{
-          user_id: conn.assigns.auth_context.user_id,
-          roles: roles,
-          platform_tenant?: platform_tenant?,
-          role_overlay: overlay
-        }
+        overlay = Letflow.Api.TenantGrants.load_for(ctx.roles, schema)
+        ctx = %{ctx | role_overlay: overlay}
 
         # No :policy_key private key present (a plain get/post/patch/delete)
         # -> :Unknown, which evaluate_access/2 denies for every role.
@@ -173,6 +159,37 @@ defmodule Letflow.Plugs.Authorize do
             |> apply_scope_mode(ctx, policy_key)
         end
     end
+  end
+
+  @doc """
+  Would the ROLE check of this plug let the caller of an already authorized `conn` through a
+  route with `policy_key`? The same decision (`Letflow.Api.Authorization.evaluate_access/2`
+  over the same effective roles and grant overlay) for a read that must answer for ANOTHER
+  route without refusing (T-3297, `GET /definitions/startable`). The scope class of that
+  route is not evaluated here (`Letflow.Api.ScopeGate`). Issues no query.
+  """
+  @spec permits?(Plug.Conn.t(), atom()) :: boolean()
+  def permits?(%Plug.Conn{} = conn, policy_key) when is_atom(policy_key) do
+    overlay = Map.get(conn.assigns, :role_overlay, %{})
+    Authorization.evaluate_access(access_context(conn, overlay), policy_key).kind != :Deny403
+  end
+
+  # The one construction of the caller's access context.
+  #
+  # ISS-0993 (design section 4): `platform_tenant?` is RECOMPUTED from the database-resolved
+  # tenant id; the flag stored in auth_context (if any) is never read, so a hand-assigned
+  # context stays fail-closed. REQ-447 PR 2 (design 3.5): PLATFORM_ADMIN is dropped outside
+  # the platform tenant by the one shared resolution function.
+  defp access_context(conn, overlay) do
+    platform_tenant? =
+      PlatformTenant.platform_tenant?(Map.get(conn.assigns.auth_context, :tenant_id))
+
+    %Authorization.AccessContext{
+      user_id: conn.assigns.auth_context.user_id,
+      roles: Authorization.effective_roles(conn.assigns.auth_context.roles, platform_tenant?),
+      platform_tenant?: platform_tenant?,
+      role_overlay: overlay
+    }
   end
 
   # Runs after the assigns, so both modes use this plug's own `scoped_opts[:prefix]`. A

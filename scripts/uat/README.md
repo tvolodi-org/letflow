@@ -96,12 +96,33 @@ Remember the id of the document as `doc_id`."*
   recognisable), `${now_utc}` (the time now), `${old_base_url}` and `${uuid1}` .. `${uuid12}`. Each UUID name is a
   fresh UUID for the run, different from the other names, and keeps the same value wherever it is used, including a
   `repeat` retry. You may add and subtract numbers: `${balance_before + quantity}`.
-  Using a name that nobody gave or saved is a mistake that the static check reports.
+  Using a name that nobody gave or saved is a mistake that the static check reports. Names are replaced in the
+  keys of an object too, so an assertion path may use one (`$.items[?id=${token_id}]`). The paths of `save` are
+  read as they are written: no `${name}` there.
 * `expect`: what a good answer is. `status` is the answer code (one code or a list: `[200, 201]`; without it any
   `2xx` is good). `json` lists values that must be in the answer: the key is a path (`$.state`,
   `$.rows[0].quantity`), the value is what it must be. Numbers compare as numbers (`"10.000000000"` equals `"10"`).
   Besides "equals" you may write `{"contains": "text"}`, `{"regex": "..."}`, `{"exists": true}`, `{"absent": true}`,
-  and `{"equals": "0", "default": "0"}` ("an empty list counts as 0").
+  `{"present": true}`, and `{"equals": "0", "default": "0"}` ("an empty list counts as 0").
+  * `{"exists": true}` means **a value is really there**: the path was found and the value is neither null nor
+    empty (`''`, `[]`, `{}`). A false, a zero and a number are values; a null and an empty string, list or map
+    are not. On a list, `exists` therefore means "the list holds at least one item".
+  * `{"present": true}` means **the key is there**: the value may be null or empty. Use it when the step wants the
+    key and not a value -- a list that may be empty on this environment ("the list may be empty when no backup is
+    configured"), or a field that may be null. A step that uses `present` says so in its own words, so a reader
+    knows the null or the empty list is intended and not an accident.
+  * `{"absent": true}` means the path is missing or the value is null; `{"absent": false}` means the path is there
+    with a value that is not null.
+  * T-3107: `exists` used to mean only "the path was found", so a null passed. The audit of every `exists` in
+    `test/uat/processes` and the fix are in `docs/uat/exists-matcher-audit.md`.
+  A list item may be NAMED instead of counted: `$.items[?name=tenant.validate]` is the first item whose
+  `name` is `tenant.validate` (several fields at once: `$.items[?definition_name=x&node_id=y]`). Name the item
+  of a list the server owns (a compiled catalogue): an assertion by position goes red when the server adds
+  an entry, for a reason that has nothing to do with the scenario (T-3105).
+  `check_processes.py` refuses `$.items[<number>]` in a step (T-3105), and any `[<number>]` into a `graph`, `nodes`
+  or `edges` list (T-3294: a new gateway moves every node after it): name a node `$.graph.nodes[?id=validate]` and
+  an edge `$.graph.edges[?source=validate&target=create]`. A list sorted by contract, or filtered to the rows of
+  this run, is exempted by the step key `"positional_ok": "<reason>"`; the reason is required.
 * `save`: remember something from the answer: `"doc_id": "$.id"`. `{"pick": "$.rows[0].quantity", "default": "0"}`
   remembers the first balance row or `0` when there is none. `{"api": "GET", "path": "...", "pick": "$.x"}` reads
   something else as the same actor and remembers it.
@@ -121,6 +142,11 @@ Remember the id of the document as `doc_id`."*
 | the person takes the task of a document in My Tasks and completes it | `"do": {"wait_task": {"for_document": "${doc_id}", "step": "post", "within_s": 30}, "claim": true, "complete": {"body": {}}}`. `step` is `post` for a receipt, issue or transfer and `reverse` for a reversal |
 | the system must send a mail and the process waits for it | `"do": {"wait_mail": {"recipient": "${admin_email}", "subject": "Tenant registered", "within_s": 60, "interval_s": 2}}` and `"expect": {"status": 200}`. See "Waiting for a mail" below |
 | a user of a realm made DURING the run signs in (the new tenant admin of a sign-up) | a step `"do": {"login": {"realm": "${tenant_realm}", "username": "...", "password": "${signup_password}"}}` (password grant of the identity provider, `BPM_IDP_BASE_URL`, default QA; the realm is the one the provisioner issued (save it from the registry's `idp_realm_id`), the password must be a `${name}` reference, `BPM_IDP_BASE_URL` must be https; the token stays a secret, never in the log) with actor `anonymous`; later steps name it with `"bearer": "session"` (the API of the run, that token; `"bearer_base": "<saved name>"` sends the call to a URL an earlier step saved, such as the new tenant's `tenant_url`) |
+| the FIRST administrator of a tenant made during the run signs in for the first time (T-3149, T-3155) | `"do": {"first_signin": {"realm": "${realm1}", "recipient": "...", "subject": "Your workspace account", "redirect_uri": "https://<tenant host>/", "as": "new_admin"}}` with actor `anonymous`: the temporary password is read from the mail (in memory only), the forced password change is done on the identity provider's pages (and the profile page, `UPDATE_PROFILE`/`VERIFY_PROFILE`, when it appears: names `UAT` / `Administrator`), the token is taken with PKCE; later steps use `"bearer": "new_admin"`. `redirect_uri` defaults to the run's address plus `/`, which a process-made realm refuses: name the tenant's own host (the redirect is read, never followed). The record lists the page kinds seen (`pages`: `sign-in`, `password-new`, `profile`, `none`), no values |
+| remember the realm a proof run leaves behind (T-3155) | on an `api` step: `"record_realm": {"tenant_id": "$.id"}` appends the realm name of that tenant (`t-` plus 20 hex digits of the id, nothing else can be written) to `realms.txt` of the run directory, also when the step fails; infra's reaper removes the realms |
+| the provisioner route 3 (`POST /admin/v1/tenants` answers 202, then poll `GET /admin/v1/tenants/:id`) (T-3108) | a step flagged `"platform_route": true` with `"bearer_env": "UAT_QA_PROVISIONER_<NAME>"`: the NAME of an environment variable (from `.env.uat`) that holds the provisioner credential (`LETFLOW_PROVISIONER_CREDENTIAL_SHA256` of the deployment is its hash, `lib/letflow/plugs/provisioner_auth.ex`); only the name is in the file, the value is a registered secret and never logged; a missing variable fails the step naming the variable. `check_processes.py` accepts a path under `/admin/v1/` only on such a step. `bearer` also stays on `upload`, `repeat` and `page_through`. A JSON body can be read from a file with `"body_file": "<relative name under test/uat>"` (not with `body`; no `..`, no symlink out of test/uat, 2 MiB at most) |
+| one call per row of an earlier upload (the location links of a load, T-2979) | `"do": {"for_each": {"responses": ["01-locations-01"], "api": "POST", "path": "/api/v1/...", "body": {"location_id": "${item}"}, "accept": [201]}}`: `responses` are the file stems of uploads with `save_response`; `${item}` is the record id of one row; the first answer outside `accept` (default 200, 201) ends the step; the answer is `{calls, statuses}`, 500 rows at most |
+| page a list with another size parameter, or a POST list such as the records export (T-2979) | `page_through` takes `size_param` (default `page_size`; `limit` for the stock balances), `api: "POST"` with a `body` (cursor and size go in the body) and `file_prefix` for the saved names (default `page`). A `wait_task` step keeps its `bearer`; a `first_signin` session is renewed from its refresh token after a 401 (the access token of a realm lives a few minutes); a `bearer_env` call goes to the actor's own `base_url`; a `body_file` named `generated/client1/...` is read from the run's generated set |
 | a file goes up (the Excel load of Client 1) | `"do": {"upload": {"api": "POST", "path": "/api/v1/...?dry_run=true", "field": "file", "file": "generated/client1/03-items-01.xlsx", "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "fields": {"mode": "check"}}}` with `expect` and `save` as any step. See "Uploading a file" below |
 | only look and check (no change) | `"do": {"assert_only": {"path": "/api/v1/..."}}` and an `expect`. A read, never a body |
 | the same request twice (a retry: the system must not do it twice) | `"do": {"repeat": {"api": "POST", "path": "...", "body": {...}}}`, `"expect"` for the first answer and `"expect_repeat"` for the second (default: the same as the first) |
@@ -189,6 +215,18 @@ An `upload` step sends one file as `multipart/form-data`: `field` (the form fiel
 content. Refusals before anything is sent carry a class at the start of the error: `upload_fixture_missing`,
 `upload_fixture_path_invalid`, `upload_fixture_too_big` (over 25 MiB, the server's cap). A refusal by the server (wrong
 type, too big) is an expected negative: `"expect": {"status": 415}` as for any step.
+
+**A raw upload (T-2857).** The stock-workbook `check` and `apply` routes and the records import routes read the xlsx as the
+WHOLE request body of its media type (`Letflow.Plugs.XlsxBodyParser`), and answer `xlsx_unreadable` to a multipart form.
+`"raw": true` (no `field`, no `fields`) sends the file bytes as the body with `content_type` as the media type; the log
+keeps the same SHA-256 and byte count with `"raw": true`.
+
+**Client 1 tools (T-2857).** `save_response: true` on an `upload` keeps the response body as `<run dir>/responses/<file stem>.json`;
+`page_through` with `save_as: <name>` keeps each page as `<run dir>/pages/<name>/page-NNN.json`; `client1_workbook.build` keeps the
+generated extract under `generated-fixtures/client1/csv/`. `do: {client1_tool: {tool}}` runs one of a FIXED set
+(`headers` with `org_unit_id` and `responsible_id`, `balances_compare` -- against `csv/balances-loaded.csv`, the extract without the rows the converter drops, negatives included, ids mapped by `pages/export` --, `masters_compare`) as `python3 -I scripts/pilot/<tool>.py`;
+the arguments come only from the run dir and the two ids (no free text). Exit 1 or 2 fails the step; the log keeps the `RESULT`/`DIFF`
+lines only. The counts compare (`qoimeks_compare.sh`) needs a database snapshot and is not a tool of the runner.
 
 **The Client 1 workbook set** is synthetic (D-050: no real data) and is generated, not committed: a file named
 `generated/client1/<name>` is built on first use under `<run dir>/generated-fixtures/client1` by `client1_workbook.py`,
@@ -679,6 +717,26 @@ never reported, a **deactivated** one is final (QA cannot purge a tenant without
 fixture tenant `uat-tmp-fixture` is never residue. The baseline of the platform tenants is in `platform_before.json`
 of the run directory.
 
+### Retention of the throwaway tenants (T-3203)
+
+A scenario's cleanup only retires its own tenant, so older `uat-tmp-*` tenants pile up on QA and every one costs
+tables and catalog memory. The step kind `tenant_retention` (`tenant_retention.py`; BP-PLATFORM-25 cleanup `c11`) lists
+the registry and retires the candidates through the product's own `platform.tenant_lifecycle` process (suspend when
+active, then purge with the slug as confirmation, T-2972); never SQL.
+
+```json
+"do": {"tenant_retention": {"days": 1, "max_per_run": 20, "dry_run": false}}
+```
+
+- Candidates: a slug of `uat-tmp-*` or `uat-<yyyymmdd>-<id>` (or one listed in `test/uat/sweeps/tenant-retention-extra.json`,
+  `extra_allow`, empty: an entry is added per tenant only after the PM's word), older than `days` (default 1) by `inserted_at`.
+- Never touched: `uat-tmp-fixture`, `uat-tmp-admin`, `qoimeks-qa2`, `sss-rehearsal2`, `bpm-default`, `owner-*`, the retired
+  tenants, a `tenant_type` other than `test`, the tenant of the acting administrator, any slug off the allow-list.
+- At most `max_per_run` tenants per run (default 20, hard cap 25), oldest first, a lock file per tenant so two runs do not
+  take the same one. `dry_run: true` only lists. A host that is not a QA host (or loopback) is refused before any request.
+- The product's retention rule decides: a purge that ends in ERROR (not eligible yet) is reported as `LEFT`, not as a
+  failure; the next run tries again. Last line: `tenant retention: N purged, M left, K candidate(s)`.
+
 ### The platform residue check of a platform run (G18)
 
 A platform run (the pilot of the tenant registration: the process runs in the platform tenant as the platform
@@ -747,3 +805,17 @@ The list file names the tenant, its admin user, the documents to reverse (reason
 to complete. Exit 2 and no request for a retired tenant, a tenant other than the list file's, or a base url that is not
 the tenant's QA host. One line per item (done / already gone / refused (status)); "already gone" never fails the run.
 It ends by re-reading the residue baseline and printing its sha256. Run it ONCE before the next RC regression.
+
+**Stale shared-stock-access (T-2980).** On a QA tenant of the sweep list (`SHARED_ACCESS_SWEEP_TENANTS`, qoimeks-qa2) the runner retires a shared-stock-access object created before the run started (GET exists + created_at older than the run, then DELETE as admin; 404 = already gone) before the first step of any run whose scenarios use that route. The line `retired shared-stock-access (created_at ..., created_by ...)` is logged. The reviewed sweep list can ask for the same with `"shared_stock_access": true`.
+
+## definition-report (T-2982)
+
+Read-only report of the stock process definitions of one QA tenant (every version row with status, owner stamp,
+activation state, creator and times, and one verdict per name: ok / foreign / no-active / dead-newest, the paths of
+`Posting.ensure_active/3`). Use it to read why a stock route answers 409 `definition_not_active`:
+
+    python3 -B scripts/uat/runner.py definition-report --tenant qoimeks-qa2 --admin qoimeks-qa2-admin
+
+Output also goes to `<run-dir>/definition_report.json`. The definitions API has no status-change history.
+
+**Dead-newest repair (T-3125).** On the QA tenants of `REPAIR_TENANTS` (runner.py: qoimeks-qa2; never qoimeks-qa, qoimeks-qa1, qoimeks-client1-qa; QA host or loopback only) a run whose "before" definition report shows a dead-newest stock definition (T-3014) calls `POST /api/v1/tenant/modules/stock/ensure-seeds` once as the admin of that tenant, requires the answer to list the process in `process_drafts`/`process_activated`, reads the report again (`definition_report_repaired.json`) and fails if it is still dead. The verdict line prints `fixture repair: ensure-seeds applied: <names> re-activated`. The repair is recorded in `<run-dir root>/fixture-state/definition-repairs-<tenant>.json`; dead-newest AGAIN with that record present fails as a PRODUCT DEFECT (no second repair). A healthy tenant makes no call. The report also says that the module upgrade journal (`left_for_admin` / `failed`) has no read route in the product.

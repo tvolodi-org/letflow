@@ -14,6 +14,12 @@ Run it on QA copies only (docs/runbooks/qoimeks-rehearsal.md, step 8).
               page-002.json, ... in cursor order. Every page but the last must have a non-null next_cursor; the last
               must have next_cursor null, so a partial export is refused instead of reported as a partial difference.
 --csv    the Qoimeks extract (columns sku, loc, qty), the same one `qoimeks_convert.py convert` reads; --mapping as there.
+--export-dir  the saved records export pages (catalog_item-*.json and location_node-*.json, POST
+              /api/v1/entities/records/<type>/export, format json): GET /balances names an item and a place by their
+              record ids, and this maps each id to its code before the compare (T-2979). An id with no record in the
+              pages stays as it is and shows as a difference.
+--keep-negative  compare the negative rows too (zero rows are still left out on both sides): the read-back of
+              REQ-837, runbook step 6.
 --items / --locations  optional extract files (sku, sku_name / loc_code, loc_name): only used to print names next to the codes.
 
 Rows with a quantity of zero or below are left out on BOTH sides by default and counted in the summary;
@@ -191,6 +197,34 @@ def json_pages_totals(path):
     return out
 
 
+# ---------------------------------------------------------------- record ids -> codes
+
+def export_codes(directory, entity_type):
+    """record_id -> code from the saved export pages of one entity type."""
+    pages = sorted(Path(directory).glob(entity_type + "-*.json"))
+    if not pages:
+        fail("no export page found (expected %s-*.json)" % entity_type)
+    out = {}
+    for page in pages:
+        try:
+            records = json.loads(page.read_text(encoding="utf-8"))["records"]
+            for rec in records:
+                code = str(rec["field_values"].get("code", "")).strip()
+                if code and not rec.get("deleted"):
+                    out[str(rec["record_id"])] = code
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            fail("export page is not usable: %s" % page.name)
+    return out
+
+
+def by_code(totals, items, places):
+    out = {}
+    for (sku, loc), q in totals.items():
+        key = (items.get(sku, sku), places.get(loc, loc))
+        out[key] = out.get(key, Decimal(0)) + q
+    return out
+
+
 # ---------------------------------------------------------------- csv
 
 def read_csv(path, mapping, needed):
@@ -250,7 +284,10 @@ def main():
     ap.add_argument("--items")
     ap.add_argument("--locations")
     ap.add_argument("--mapping")
-    ap.add_argument("--keep-nonpositive", action="store_true")
+    keep = ap.add_mutually_exclusive_group()
+    keep.add_argument("--keep-nonpositive", action="store_true")
+    keep.add_argument("--keep-negative", action="store_true")
+    ap.add_argument("--export-dir")
     a = ap.parse_args()
 
     mapping = {}
@@ -266,12 +303,16 @@ def main():
 
     side = "xlsx" if a.xlsx else "letflow"
     letflow = xlsx_totals(a.xlsx) if a.xlsx else json_pages_totals(a.json_pages)
+    if a.export_dir:
+        letflow = by_code(letflow, export_codes(a.export_dir, "catalog_item"),
+                          export_codes(a.export_dir, "location_node"))
     sides = {"csv": csv_totals(a.csv, mapping), side: letflow}
     left_out = {}
     if not a.keep_nonpositive:
         for s in sides:
-            left_out[s] = sum(1 for q in sides[s].values() if q <= 0)
-            sides[s] = {k: q for k, q in sides[s].items() if q > 0}
+            wanted = (lambda q: q != 0) if a.keep_negative else (lambda q: q > 0)
+            left_out[s] = sum(1 for q in sides[s].values() if not wanted(q))
+            sides[s] = {k: q for k, q in sides[s].items() if wanted(q)}
     item_names = names(a.items, mapping, "sku", "sku_name")
     loc_names = names(a.locations, mapping, "loc_code", "loc_name")
 

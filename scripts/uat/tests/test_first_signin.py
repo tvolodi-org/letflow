@@ -8,6 +8,9 @@ Class table (path, trigger, effect, replay, logged/stored):
   mail body                 the picked mail              temporary password cut out of it      never stored               registered secret, never written
   idp auth page + form      temporary password           sign-in form, then password-change    cookies in memory          nothing but the typed reason
   idp password change       password made in memory      code in a redirect (PKCE)             a replay mints a new one   registered secret
+  idp profile page          UPDATE/VERIFY_PROFILE        fixed names + the recipient           answered once              page kind only
+  page kinds                any sign-in                  sign-in, password-new, profile, none  per step                   record["pages"], no value
+  realms.txt                step with record_realm       t-<20 hex> of the tenant id           one line per realm         a realm name, nothing else
   idp token endpoint        code + verifier              access token of the new realm         kept in self.secrets       registered secret, "bearer" only
   failure in the middle     missing mail / policy / ...  RunnerError "first_signin refused: x" step fails, run goes on   typed reason, no secret
 
@@ -42,13 +45,25 @@ CODE = "CODECANARY123"
 REALM = "new-tenant"
 
 
+# the real mail of the product (Letflow.Signup.Messages.first_credential "en"): its intro also says
+# "temporary password"
+REAL_MAIL = ("Your workspace account has been created. Use this temporary password to sign in:\n\n"
+             f"User name: {RECIPIENT}\nTemporary password: {TEMP}\n\n"
+             "You must change the password at first sign-in. A second message with your workspace link will follow.")
+
+
 class FakeRealm:
-    """A realm whose first administrator must change the temporary password. Faults: policy, reject_temp."""
+    """A realm whose first administrator must change the temporary password. Faults: policy, reject_temp.
+    profile: "after" / "before" shows the update-profile page after / instead of first the password page,
+    "stuck" never accepts it; no_action: the sign-in answers with the code at once."""
 
     def __init__(self):
         self.policy_min = 8
         self.reject_temp = False
         self.password = None
+        self.profile = None
+        self.profile_form = None
+        self.no_action = False
         self.seen = []
 
 
@@ -80,16 +95,32 @@ def realm_handler(state):
             length = int(self.headers.get("Content-Length") or 0)
             form = {k: v[0] for k, v in urllib.parse.parse_qs(self.rfile.read(length).decode()).items()}
             path = urllib.parse.urlsplit(self.path).path
+            change_page = f'<form action="{base}/change"><input name="password-new"></form>'
+            profile_page = (f'<form id="kc-update-profile-form" action="{base}/profile">'
+                            '<input type="text" name="firstName"><input type="text" name="lastName">'
+                            '<input type="text" name="email"></form>')
+            done = f"https://app.example/?code={CODE}&state=x"
             if path == base + "/login":
                 if state.reject_temp or form.get("password") != TEMP:
                     return self.send(200, '<form action="%s/login"><p>Invalid password</p></form>' % base)
-                return self.send(200, f'<form action="{base}/change"><input name="password-new"></form>')
+                if state.no_action:
+                    return self.send(302, location=done)
+                return self.send(200, profile_page if state.profile == "before" else change_page)
+            if path == base + "/profile":
+                state.profile_form = form
+                if state.profile == "stuck":
+                    return self.send(200, profile_page)
+                if state.profile == "before":
+                    return self.send(200, change_page)
+                return self.send(302, location=done)
             if path == base + "/change":
                 new = form.get("password-new")
                 if new != form.get("password-confirm") or len(new or "") < state.policy_min:
                     return self.send(200, f'<form action="{base}/change"><input name="password-new">too short</form>')
                 state.password = new
-                return self.send(302, location=f"https://app.example/?code={CODE}&state=x")
+                if state.profile in ("after", "stuck"):
+                    return self.send(200, profile_page)
+                return self.send(302, location=done)
             if path == base + "/token":
                 if form.get("code") == CODE and form.get("code_verifier"):
                     return self.send(200, json.dumps({"access_token": TOKEN}), ctype="application/json")
@@ -197,6 +228,90 @@ class FirstSignin(FakeServerCase, FakeTrapCase):
             code, r = self.run_it(self.doc())
         self.assertEqual(1, code)
         self.assertIn("first_signin refused: idp_not_https", self.written())
+
+    def pages(self):
+        return next(x for x in self.lines() if x.get("step") == "s1" and x.get("phase") == "step").get("pages")
+
+    def test_the_real_credential_mail_gives_the_password_and_not_a_word_of_its_intro(self):
+        self.trap.messages[0]["Text"] = REAL_MAIL
+        code, r = self.run_it(self.doc())
+        self.assertEqual(0, code, self.written())
+        self.assertEqual(NEW, self.realm.password)
+        self.assertIn(TEMP, r.secret_values)
+        self.assertNotIn("to", r.secret_values)
+
+    def test_the_page_kinds_are_logged_without_values(self):
+        code, r = self.run_it(self.doc())
+        self.assertEqual(0, code)
+        self.assertEqual(["sign-in", "password-new"], self.pages())
+
+    def test_a_sign_in_that_asks_for_nothing_logs_none(self):
+        self.realm.no_action = True
+        code, r = self.run_it(self.doc())
+        self.assertEqual(0, code)
+        self.assertEqual(["sign-in", "none"], self.pages())
+
+    def test_the_profile_page_after_the_password_change_is_answered(self):
+        self.realm.profile = "after"
+        code, r = self.run_it(self.doc())
+        self.assertEqual(0, code, self.written())
+        self.assertEqual(["sign-in", "password-new", "profile"], self.pages())
+        self.assertEqual({"firstName": "UAT", "lastName": "Administrator", "email": RECIPIENT},
+                         self.realm.profile_form)
+        self.assert_no_secret(r)
+
+    def test_the_profile_page_before_the_password_change_is_answered(self):
+        self.realm.profile = "before"
+        code, r = self.run_it(self.doc())
+        self.assertEqual(0, code, self.written())
+        self.assertEqual(["sign-in", "profile", "password-new"], self.pages())
+
+    def test_a_profile_page_that_comes_back_is_a_typed_refusal_with_the_pages(self):
+        self.realm.profile = "stuck"
+        code, r = self.run_it(self.doc())
+        self.assertEqual(1, code)
+        self.assertIn("first_signin refused: profile_update_refused", self.written())
+        self.assertEqual(["sign-in", "password-new", "profile"], self.pages())
+        self.assert_no_secret(r)
+
+    def realm_step(self, status=200, body=None):
+        body = {"id": "0123ABCD-4567-89ef-0123-456789abcdef", "idp_realm_id": None} if body is None else body
+        real = runner.http_call
+
+        def fake_call(method, url, headers, sent, timeout=30):
+            if not url.endswith("/deactivate"):
+                return real(method, url, headers, sent, timeout)
+            return status, body, json.dumps(body)
+
+        step = {"id": "c3", "actor": runner.ANONYMOUS_ACTOR, "do": {"api": "POST", "path": "/t/deactivate"},
+                "expect": {"status": 200}, "record_realm": {"tenant_id": "$.id"}}
+        runner.validate_step(step, "c3")
+        with mock.patch.object(runner, "http_call", fake_call):
+            return self.run_it({"id": "R", "steps": [step, dict(step, id="c3b")]})
+
+    def test_record_realm_writes_the_derived_name_once(self):
+        code, r = self.realm_step()
+        self.assertEqual(0, code, self.written())
+        self.assertEqual("t-0123abcd456789ef0123\n", (self.run_dir / "realms.txt").read_text())
+
+    def test_record_realm_writes_also_when_the_step_fails(self):
+        code, r = self.realm_step(status=500)
+        self.assertEqual(1, code)
+        self.assertEqual("t-0123abcd456789ef0123\n", (self.run_dir / "realms.txt").read_text())
+
+    def test_record_realm_writes_nothing_without_a_tenant_id(self):
+        for body in ({"error": "not_found"}, {"id": "not a uuid; SECRET"}, {"id": 7}):
+            self.realm_step(body=body)
+        self.assertFalse((self.run_dir / "realms.txt").exists())
+
+    def test_record_realm_is_validated(self):
+        base = {"id": "X", "actor": "a", "do": {"api": "POST", "path": "/x"}}
+        for bad in ("$.id", {}, {"tenant_id": "id"}, {"tenant_id": "$.id", "extra": 1}):
+            with self.assertRaises(runner.ConfigError):
+                runner.validate_step({**base, "record_realm": bad}, "X")
+        with self.assertRaises(runner.ConfigError):
+            runner.validate_step({"id": "X", "actor": "a", "record_realm": {"tenant_id": "$.id"},
+                                  "do": {"wait_mail": {"recipient": "a@b", "subject": "s"}}}, "X")
 
     def test_validation_refuses_a_literal_password_and_a_missing_realm(self):
         for bad in ({"password": "x"}, {"new_password": "x"}):

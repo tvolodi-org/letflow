@@ -951,6 +951,10 @@ defmodule Letflow.Api.Authorization do
            ],
       do: :DefinitionsRead
 
+  # T-3297 (START-2a): the startable menu entries. Role-agnostic: the handler applies the
+  # checks of `POST /instances` and hides what the caller may not start.
+  def endpoint_policy_key("GET", "/definitions/startable"), do: :MyAccessRead
+
   def endpoint_policy_key("POST", "/instances"), do: :InstancesStart
   def endpoint_policy_key("POST", "/instances/:id/cancel"), do: :InstancesCancel
 

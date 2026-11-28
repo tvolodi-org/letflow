@@ -131,12 +131,14 @@ defmodule Letflow.Definitions do
   alias Letflow.Definitions.ActivatedBy
   alias Letflow.Definitions.Activator
   alias Letflow.Definitions.DefinitionSequence
+  alias Letflow.Definitions.Entry
   alias Letflow.Definitions.Graph
   alias Letflow.Definitions.JsonSchemaShape
   alias Letflow.Definitions.ModuleWrites
   alias Letflow.Definitions.NotifyCalls
   alias Letflow.Definitions.OwnerStamp
   alias Letflow.Definitions.PackUpdateOverrides
+  alias Letflow.Definitions.ModuleCalls
   alias Letflow.Definitions.PlatformCalls
   alias Letflow.Definitions.ProcessDefinition
   alias Letflow.Definitions.PromotionArtifact
@@ -347,7 +349,10 @@ defmodule Letflow.Definitions do
           | common_error()
 
   @type hard_delete_error ::
-          {:error, :not_found} | {:error, :not_draft} | common_error()
+          {:error, :not_found}
+          | {:error, :not_draft}
+          | {:error, :module_owned_definition}
+          | common_error()
 
   @type list_filters :: %{
           optional(:name) => String.t() | nil,
@@ -553,6 +558,8 @@ defmodule Letflow.Definitions do
          :ok <- check_graph_result(Graph.validate_edge_conditions(graph)),
          :ok <- check_graph_result(Graph.validate_flow(graph)),
          :ok <- check_platform_call_tenant(graph, prefix),
+         # T-3297: the declared menu entry of the graph document.
+         :ok <- check_graph_result(Entry.validate(graph_map)),
          :ok <- check_start_permission_name(attrs),
          :ok <- check_test_cases_declaration(attrs) do
       insert_definition(
@@ -607,6 +614,28 @@ defmodule Letflow.Definitions do
         [] -> {:error, :not_found}
         [found | _rest] -> {:ok, found}
       end
+    end
+  end
+
+  @doc """
+  The ACTIVE definitions of the tenant that declare a menu entry (T-3297,
+  `Letflow.Definitions.Entry`), ordered by name, at most `limit` rows. The presence of the
+  `entry` key is decided in SQL; whether the caller may see a row is
+  `Letflow.Definitions.Startable`'s job.
+  """
+  @spec list_active_with_entry(limit :: pos_integer(), opts :: opts()) ::
+          {:ok, [ProcessDefinition.t()]} | common_error()
+  def list_active_with_entry(limit, opts) when is_integer(limit) and is_list(opts) do
+    prefix = Keyword.get(opts, :prefix)
+
+    with {:ok, _} <- TenantProvisioning.tenant_id_for_schema_name(prefix) do
+      {:ok,
+       ProcessDefinition
+       |> where([d], d.status == :active)
+       |> where([d], fragment("jsonb_typeof(? -> 'entry') <> 'null'", d.graph))
+       |> order_by([d], asc: d.name, asc: d.id)
+       |> limit(^limit)
+       |> Repo.all(prefix: prefix)}
     end
   end
 
@@ -749,6 +778,7 @@ defmodule Letflow.Definitions do
           {:ok, %{definition: ProcessDefinition.t(), already_active: boolean()}}
           | {:error, :not_found}
           | {:error, :not_draft}
+          | {:error, :module_owned_definition}
           | {:error, :graph_structure_invalid}
           | {:error, {:service_scope_violation, reason :: term()}}
           | {:error, {:semantic_validation_failed, [Graph.Violation.t()]}}
@@ -769,11 +799,12 @@ defmodule Letflow.Definitions do
     prefix = Keyword.get(opts, :prefix)
     validator = Keyword.get(opts, :service_scope_validator)
     activator = Keyword.get(opts, :activator)
+    tenant_request = Keyword.get(opts, :tenant_request, false)
 
     with {:ok, tenant_id} <- TenantProvisioning.tenant_id_for_schema_name(prefix) do
       try do
         id
-        |> run_activate_transaction(prefix, tenant_id, validator, activator)
+        |> run_activate_transaction(prefix, tenant_id, validator, activator, tenant_request)
         |> interpret_activate_result()
       rescue
         exception -> {:error, {:transaction_failed, exception}}
@@ -826,12 +857,17 @@ defmodule Letflow.Definitions do
         Repo.rollback(:not_found)
 
       %ProcessDefinition{status: :active, needs_reactivation_at: %DateTime{}} ->
+        # T-3014: reactivate is a tenant-only path (the module seed heals its own flag).
+        if not tenant_may_mutate?(definition, prefix), do: Repo.rollback(:module_owned_definition)
+
         with :ok <- check_entity_writes(definition, prefix, activator),
              :ok <- check_platform_calls(definition, prefix, activator),
+             :ok <- check_module_calls(definition, prefix, activator),
              :ok <- check_start_permission(definition, prefix),
              :ok <- check_step_mappings(definition, prefix),
              :ok <- check_notify_calls(definition, prefix),
              :ok <- check_outbound_destinations(definition, prefix),
+             :ok <- check_entry(definition),
              :ok <- check_test_cases(definition) do
           reactivate_row(definition, prefix, tenant_id, activator)
         else
@@ -919,6 +955,7 @@ defmodule Letflow.Definitions do
           {:ok, ProcessDefinition.t()}
           | {:error, :not_found}
           | {:error, :invalid_status_transition}
+          | {:error, :module_owned_definition}
           | common_error()
   def deprecate(id, opts) when is_list(opts) do
     transition(id, opts, :active, :deprecated)
@@ -927,12 +964,15 @@ defmodule Letflow.Definitions do
   @doc """
   Transitions a DEPRECATED process definition to ARCHIVED (PD-04), stamping
   `archived_at`. Every other current status is rejected as
-  `{:error, :invalid_status_transition}`; a missing `id` is `{:error, :not_found}`.
+  `{:error, :invalid_status_transition}`; a missing `id` is `{:error, :not_found}`. A
+  module-owned (stamped) version is refused as `{:error, :module_owned_definition}`
+  (T-3014).
   """
   @spec archive(id :: Ecto.UUID.t(), opts :: opts()) ::
           {:ok, ProcessDefinition.t()}
           | {:error, :not_found}
           | {:error, :invalid_status_transition}
+          | {:error, :module_owned_definition}
           | common_error()
   def archive(id, opts) when is_list(opts) do
     transition(id, opts, :deprecated, :archived)
@@ -1023,6 +1063,7 @@ defmodule Letflow.Definitions do
         ecto_query =
           ProcessDefinition
           |> where_search_match(pattern)
+          |> where_status(Map.get(params, :status))
           |> select_with_rank(query, pattern)
           |> filter_by_search_cursor(query, pattern, cursor_seek)
           |> order_by_rank_paginated(query, pattern)
@@ -1151,6 +1192,7 @@ defmodule Letflow.Definitions do
     permission_checker = Keyword.fetch!(opts, :permission_checker)
     event_appender = Keyword.fetch!(opts, :event_appender)
     activator = Keyword.get(opts, :activator)
+    tenant_request = Keyword.get(opts, :tenant_request, false)
 
     with {:ok, tenant_id} <- TenantProvisioning.tenant_id_for_schema_name(prefix) do
       if permission_checker.(actor_id, tenant_id) do
@@ -1161,7 +1203,8 @@ defmodule Letflow.Definitions do
           tenant_id,
           prefix,
           event_appender,
-          activator
+          activator,
+          tenant_request
         )
       else
         {:error, :forbidden}
@@ -1437,7 +1480,7 @@ defmodule Letflow.Definitions do
 
     with {:ok, %ProcessDefinition{} = definition} <- get_by_id(id, opts),
          {:ok, graph} <- convert_graph(definition.graph) do
-      run_validators(definition, graph, prefix)
+      run_validators(definition, graph, prefix, definition.graph)
     end
   end
 
@@ -1468,7 +1511,13 @@ defmodule Letflow.Definitions do
 
     with {:ok, %ProcessDefinition{} = definition} <- get_by_id(id, opts),
          {:ok, graph} <- convert_graph(graph_map) do
-      run_validators(definition, graph, prefix, Keyword.get(opts, :declared_variables))
+      run_validators(
+        definition,
+        graph,
+        prefix,
+        graph_map,
+        Keyword.get(opts, :declared_variables)
+      )
     end
   end
 
@@ -1549,7 +1598,7 @@ defmodule Letflow.Definitions do
   defp step_mapping_reason(_other),
     do: "the typed mapping of the step is refused"
 
-  defp run_validators(definition, graph, prefix, declared_override \\ nil) do
+  defp run_validators(definition, graph, prefix, graph_map, declared_override \\ nil) do
     with {:ok, declared_fields} <- declared_fields_for(definition, prefix, declared_override) do
       violations =
         Graph.validate_graph(graph).violations ++
@@ -1558,7 +1607,8 @@ defmodule Letflow.Definitions do
           Graph.validate_flow(graph).violations ++
           SemanticValidation.validate(graph, declared_fields).violations ++
           platform_call_violations(graph, prefix) ++
-          graph_step_mapping_violations(graph, declared_fields, prefix)
+          graph_step_mapping_violations(graph, declared_fields, prefix) ++
+          Entry.violations(graph_map)
 
       warnings =
         ValidationWarnings.for_definitions([{definition.name, graph}], prefix: prefix)
@@ -1991,7 +2041,8 @@ defmodule Letflow.Definitions do
            :ok <- check_graph_result(Graph.validate_node_attributes(graph)),
            :ok <- check_graph_result(Graph.validate_edge_conditions(graph)),
            :ok <- check_graph_result(Graph.validate_flow(graph)),
-           :ok <- check_platform_call_tenant(graph, prefix) do
+           :ok <- check_platform_call_tenant(graph, prefix),
+           :ok <- check_graph_result(Entry.validate(graph_map)) do
         :ok
       end
     else
@@ -2071,6 +2122,19 @@ defmodule Letflow.Definitions do
         {:error,
          {:start_permission_invalid,
           start_permission_violation(:start_permission_too_weak, declared, required)}}
+    end
+  end
+
+  # T-3297 (START-2a): the ACTIVATION fence of the declared menu entry
+  # (`Letflow.Definitions.Entry`), on the same four paths as the other fences. The write paths
+  # refuse a malformed entry already; this one covers a row stored before that rule.
+  @doc false
+  @spec check_entry(ProcessDefinition.t() | map()) ::
+          :ok | {:error, {:definition_entry_invalid, [Graph.Violation.t()]}}
+  def check_entry(%{graph: graph_map}) do
+    case Entry.violations(graph_map) do
+      [] -> :ok
+      violations -> {:error, {:definition_entry_invalid, violations}}
     end
   end
 
@@ -2189,14 +2253,18 @@ defmodule Letflow.Definitions do
       |> where(
         [v],
         v.definition_id in subquery(
-          from(d in ProcessDefinition, where: d.id == ^id and d.status == :draft, select: d.id)
+          from(d in ProcessDefinition,
+            where: d.id == ^id and d.status == :draft and is_nil(d.owner_module),
+            select: d.id
+          )
           |> Map.put(:prefix, prefix)
         )
       )
       |> Repo.delete_all(prefix: prefix)
 
       ProcessDefinition
-      |> where([d], d.id == ^id and d.status == :draft)
+      # T-3014: a module-shipped DRAFT is never hard-deleted through the tenant API either.
+      |> where([d], d.id == ^id and d.status == :draft and is_nil(d.owner_module))
       |> Repo.delete_all(prefix: prefix)
       |> case do
         {1, _} -> :deleted
@@ -2775,7 +2843,7 @@ defmodule Letflow.Definitions do
   # activate/2 helpers (design §6.2)
   # -----------------------------------------------------------------------------------
 
-  defp run_activate_transaction(id, prefix, tenant_id, validator, activator) do
+  defp run_activate_transaction(id, prefix, tenant_id, validator, activator, tenant_request) do
     Repo.transaction(fn ->
       ProcessDefinition
       |> where([d], d.id == ^id)
@@ -2792,6 +2860,11 @@ defmodule Letflow.Definitions do
           Repo.rollback(:not_draft)
 
         %ProcessDefinition{status: :draft} = definition ->
+          # T-3014: a tenant request never activates a module-shipped draft, nor a draft of
+          # a name whose ACTIVE version the module shipped (activation would retire it).
+          if tenant_request and not tenant_may_mutate?(definition, prefix),
+            do: Repo.rollback(:module_owned_definition)
+
           case run_service_scope_validator(definition, tenant_id, validator) do
             :ok ->
               with :ok <- precheck_activation(definition, prefix, activator) do
@@ -2808,6 +2881,59 @@ defmodule Letflow.Definitions do
   end
 
   @doc """
+  THE policy of T-3014: may a TENANT actor mutate this definition? `false` for a module-owned
+  row (`owner_module` stamped) and for a row whose name has a module-owned ACTIVE version
+  (activating it would retire that one). Every tenant-side mutation that is not a guarded
+  UPDATE asks this one function: activate, rollback, reactivate. (The guarded UPDATEs of
+  update, deprecate and archive and the hard delete carry the same stamp predicate in SQL;
+  promotion apply asks `Promotion.module_owned_name?/2`.) The module-upgrade and seed paths
+  are the named exemption: they never pass `tenant_request`, and `reactivate/2` has no
+  caller but the tenant route.
+  """
+  @spec tenant_may_mutate?(ProcessDefinition.t(), String.t() | nil) :: boolean()
+  def tenant_may_mutate?(%ProcessDefinition{owner_module: owner}, _prefix)
+      when is_binary(owner),
+      do: false
+
+  def tenant_may_mutate?(%ProcessDefinition{name: name}, prefix) do
+    not (ProcessDefinition
+         |> where([d], d.name == ^name and d.status == :active and not is_nil(d.owner_module))
+         |> Repo.exists?(prefix: prefix))
+  end
+
+  @doc """
+  Writes the audit row of a REFUSED tenant attempt on a module-owned definition (T-3014).
+  The refusal itself rolls its transaction back, so the row is written afterwards, on its
+  own. `resource` is the definition id or the process key the request named. Returns
+  `:ok` always: a failed audit write must not turn the refusal into a 500 (INV-8).
+  """
+  @spec record_refused_attempt(String.t(), String.t(), keyword()) :: :ok
+  def record_refused_attempt(action, resource, opts) when is_binary(action) do
+    prefix = Keyword.get(opts, :prefix)
+    actor_id = Keyword.get(opts, :actor_id)
+
+    try do
+      Audit.insert_entry(
+        Repo,
+        %{
+          actor_id: audit_actor_id(actor_id),
+          action: action <> ".refused",
+          resource_type: "definition",
+          resource_id: resource,
+          before_state: nil,
+          after_state: %{"refused" => "module_owned_definition"},
+          trace_id: nil
+        },
+        prefix
+      )
+    rescue
+      _ -> :ok
+    end
+
+    :ok
+  end
+
+  @doc """
   The read-only validators `activate/2` runs on a DRAFT before its status write (semantic validation,
   reserved references, entity-write authority, script bindings), without opening a transaction or
   writing. T-2353: a caller inside its own transaction (`Letflow.Modules.EnsureSeeds`) checks a draft
@@ -2820,10 +2946,12 @@ defmodule Letflow.Definitions do
          :ok <- check_reserved_references(definition),
          :ok <- check_entity_writes(definition, prefix, activator),
          :ok <- check_platform_calls(definition, prefix, activator),
+         :ok <- check_module_calls(definition, prefix, activator),
          :ok <- check_start_permission(definition, prefix),
          :ok <- check_step_mappings(definition, prefix),
          :ok <- check_notify_calls(definition, prefix),
          :ok <- check_outbound_destinations(definition, prefix),
+         :ok <- check_entry(definition),
          :ok <- check_test_cases(definition) do
       check_script_bindings(definition, prefix)
     end
@@ -2952,6 +3080,39 @@ defmodule Letflow.Definitions do
         violations =
           for node <- nodes,
               violation <- PlatformCalls.violations(node, nodes, prefix, activator),
+              do: %{node_id: node.id, index: violation.index, code: violation.code}
+
+        if violations == [] do
+          :ok
+        else
+          {:error, {:platform_calls_invalid, violations}}
+        end
+
+      :error ->
+        {:error, :graph_structure_invalid}
+    end
+  end
+
+  # T-3045 (D-204 P2a): the ACTIVATION fence for a `module_call` step -- a SERVICE_TASK bound to
+  # a MODULE entry of the compiled catalogue. Same four activation paths and the same typed 422 as
+  # the platform fence (`{:platform_calls_invalid, violations}`; the codes are `module_call_*`), so
+  # no router needs a new clause. The rules live in `Letflow.Definitions.ModuleCalls`; the step is
+  # not runnable until P2b, so a valid one is refused with `:module_call_runtime_unavailable`.
+  @doc false
+  @spec check_module_calls(
+          ProcessDefinition.t() | map(),
+          String.t(),
+          EntityPort.activator() | nil
+        ) ::
+          :ok
+          | {:error, :graph_structure_invalid}
+          | {:error, {:platform_calls_invalid, [platform_call_violation()]}}
+  def check_module_calls(%{graph: graph_map}, prefix, activator) when is_binary(prefix) do
+    case Graph.from_map(graph_map) do
+      {:ok, %Graph{nodes: nodes}} ->
+        violations =
+          for node <- nodes,
+              violation <- ModuleCalls.violations(node, nodes, prefix, activator),
               do: %{node_id: node.id, index: violation.index, code: violation.code}
 
         if violations == [] do
@@ -3301,8 +3462,10 @@ defmodule Letflow.Definitions do
       {{:ok, declared, nodes}, %{user_id: _} = activator} ->
         module_declared = ModuleWrites.declared_nodes(nodes)
         platform_declared = PlatformCalls.declared_nodes(nodes)
+        module_call_declared = ModuleCalls.declared_nodes(nodes)
 
-        if declared == [] and module_declared == [] and platform_declared == [] do
+        if declared == [] and module_declared == [] and platform_declared == [] and
+             module_call_declared == [] do
           nil
         else
           pairs =
@@ -3338,6 +3501,13 @@ defmodule Letflow.Definitions do
               functions -> Map.put(record, "platform_functions", functions)
             end
 
+          # T-3045 (D-204 P2a): the module functions the graph calls, for the same reason.
+          record =
+            case ModuleCalls.function_names(module_call_declared) do
+              [] -> record
+              functions -> Map.put(record, "module_functions", functions)
+            end
+
           # REQ-688: consent nodes and the activating credential, only for a graph with a consented
           # SERVICE posting node; every other document stays byte-identical.
           case ModuleWrites.ledger_consent_nodes(module_declared) do
@@ -3362,8 +3532,8 @@ defmodule Letflow.Definitions do
   defp platform_extra_permissions(nodes, activator) do
     held = Map.get(activator, :catalogue_permissions, [])
 
-    nodes
-    |> PlatformCalls.required_permissions()
+    (PlatformCalls.required_permissions(nodes) ++ ModuleCalls.required_permissions(nodes))
+    |> Enum.uniq()
     |> Enum.map(&Atom.to_string/1)
     |> Enum.filter(&(&1 in held))
     |> Enum.sort()
@@ -3672,6 +3842,9 @@ defmodule Letflow.Definitions do
   defp interpret_activate_result({:error, :not_found}), do: {:error, :not_found}
   defp interpret_activate_result({:error, :not_draft}), do: {:error, :not_draft}
 
+  defp interpret_activate_result({:error, :module_owned_definition}),
+    do: {:error, :module_owned_definition}
+
   defp interpret_activate_result({:error, :graph_structure_invalid}) do
     {:error, :graph_structure_invalid}
   end
@@ -3741,6 +3914,10 @@ defmodule Letflow.Definitions do
   defp interpret_activate_result({:error, {:definition_test_cases_invalid, _reason}} = error),
     do: error
 
+  # T-3297: the declared menu entry's refusal, a pure pass-through.
+  defp interpret_activate_result({:error, {:definition_entry_invalid, _violations}} = error),
+    do: error
+
   # -----------------------------------------------------------------------------------
   # deprecate/2 & archive/2 helpers (design §6.3) -- identical shape, different
   # from-status/to-status pair; archive/2 additionally stamps archived_at.
@@ -3779,8 +3956,10 @@ defmodule Letflow.Definitions do
           before = Repo.get(ProcessDefinition, id, prefix: prefix)
           set = transition_set(to_status, now, seq)
 
+          # T-3014: a module-shipped (stamped) version is never retired through the tenant
+          # API -- the guarded UPDATE matches an UNSTAMPED row only (see fallback_lookup/2).
           ProcessDefinition
-          |> where([d], d.id == ^id and d.status == ^from_status)
+          |> where([d], d.id == ^id and d.status == ^from_status and is_nil(d.owner_module))
           |> select([d], d)
           |> Repo.update_all([set: set], prefix: prefix)
           |> case do
@@ -3818,8 +3997,14 @@ defmodule Letflow.Definitions do
 
   defp fallback_lookup(id, prefix) do
     case Repo.get(ProcessDefinition, id, prefix: prefix) do
-      nil -> Repo.rollback(:not_found)
-      %ProcessDefinition{} -> Repo.rollback(:invalid_status_transition)
+      nil ->
+        Repo.rollback(:not_found)
+
+      %ProcessDefinition{owner_module: owner} when is_binary(owner) ->
+        Repo.rollback(:module_owned_definition)
+
+      %ProcessDefinition{} ->
+        Repo.rollback(:invalid_status_transition)
     end
   end
 
@@ -3858,11 +4043,12 @@ defmodule Letflow.Definitions do
          _tenant_id,
          prefix,
          event_appender,
-         activator
+         activator,
+         tenant_request
        ) do
     transaction_result =
       try do
-        run_rollback_transaction(process_key, target_version, prefix, activator)
+        run_rollback_transaction(process_key, target_version, prefix, activator, tenant_request)
       rescue
         exception -> {:error, {:transaction_failed, exception}}
       end
@@ -3895,7 +4081,7 @@ defmodule Letflow.Definitions do
   # exactly one tenant's schema, so the dropped tenant_id filter was redundant with
   # that schema boundary, not an independent safety check. tenant_id is no longer
   # needed by this function at all -- dropped from its parameter list.
-  defp run_rollback_transaction(process_key, target_version, prefix, activator) do
+  defp run_rollback_transaction(process_key, target_version, prefix, activator, tenant_request) do
     Repo.transaction(fn ->
       rows =
         ProcessDefinition
@@ -3911,6 +4097,10 @@ defmodule Letflow.Definitions do
 
         current_active.version == target_version ->
           Repo.rollback(:already_active)
+
+        # T-3014: a tenant request never moves the active pointer of a module-owned name.
+        tenant_request and Enum.any?(rows, &(not tenant_may_mutate?(&1, prefix))) ->
+          Repo.rollback(:module_owned_definition)
 
         true ->
           # :active | :deprecated per design §3's SUPERSEDED -> :deprecated mapping;
@@ -3930,10 +4120,12 @@ defmodule Letflow.Definitions do
             with :ok <- check_reserved_references(target_row),
                  :ok <- check_entity_writes(target_row, prefix, activator),
                  :ok <- check_platform_calls(target_row, prefix, activator),
+                 :ok <- check_module_calls(target_row, prefix, activator),
                  :ok <- check_start_permission(target_row, prefix),
                  :ok <- check_step_mappings(target_row, prefix),
                  :ok <- check_notify_calls(target_row, prefix),
                  :ok <- check_outbound_destinations(target_row, prefix),
+                 :ok <- check_entry(target_row),
                  :ok <- check_test_cases(target_row),
                  :ok <- check_script_bindings(target_row, prefix) do
               swap_active_pointer(current_active, target_row, prefix, activator)

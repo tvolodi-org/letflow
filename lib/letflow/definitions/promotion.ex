@@ -430,6 +430,8 @@ defmodule Letflow.Definitions.Promotion do
                  :ok <- Letflow.Definitions.check_entity_writes(new_row, target_prefix, activator),
                  :ok <-
                    Letflow.Definitions.check_platform_calls(new_row, target_prefix, activator),
+                 :ok <-
+                   Letflow.Definitions.check_module_calls(new_row, target_prefix, activator),
                  :ok <- Letflow.Definitions.check_step_mappings(new_row, target_prefix),
                  :ok <- Letflow.Definitions.check_start_permission(new_row, target_prefix),
                  :ok <- Letflow.Definitions.check_notify_calls(new_row, target_prefix),
@@ -441,12 +443,19 @@ defmodule Letflow.Definitions.Promotion do
                  # whose list was never read (a tenant whose list is empty
                  # reaches nothing, so the copy would reach everything).
                  :ok <- Letflow.Definitions.check_outbound_destinations(new_row, target_prefix),
+                 :ok <- Letflow.Definitions.check_entry(new_row),
                  :ok <- Letflow.Definitions.check_test_cases(new_row),
                  :ok <- Letflow.Definitions.check_script_bindings(new_row, target_prefix) do
               :ok
             else
               {:error, reason} -> Repo.rollback(reason)
             end
+
+            # T-3014: a promotion is a tenant action (review apply and the tenants promote
+            # route both run as the tenant); it must not retire or shadow a module-owned
+            # definition of that name. Refused before any state change.
+            if module_owned_name?(process_key, target_prefix),
+              do: Repo.rollback(:module_owned_definition)
 
             deprecate_previous_active(process_key, target_prefix)
             activated_row = activate_new_definition(new_row, target_prefix, activator)
@@ -529,6 +538,13 @@ defmodule Letflow.Definitions.Promotion do
   # (the schema this Repo.update_all/3 call is scoped to via `prefix:`) already
   # confines this query to exactly one tenant, so the extra predicate was
   # redundant with the schema boundary and is dropped along with the column.
+  defp module_owned_name?(process_key, target_prefix) do
+    from(d in ProcessDefinition,
+      where: d.name == ^process_key and not is_nil(d.owner_module)
+    )
+    |> Repo.exists?(prefix: target_prefix)
+  end
+
   defp deprecate_previous_active(process_key, target_prefix) do
     from(d in ProcessDefinition,
       where: d.name == ^process_key and d.status == :active

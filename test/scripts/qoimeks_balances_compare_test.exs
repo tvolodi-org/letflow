@@ -7,7 +7,8 @@ defmodule Letflow.Scripts.QoimeksBalancesCompareTest do
 
   BC-1 equal, BC-2 quantity difference, BC-3 only on one side, BC-4 hash independent of row order and lot split,
   BC-5 non-positive rows, BC-6 names, BC-7 bad input, BC-8 a complete multi-page JSON export, BC-9 an incomplete
-  JSON page sequence.
+  JSON page sequence, BC-10 record ids of the balances answer mapped to codes by the records export and the
+  negative rows kept (T-2979).
   """
 
   use ExUnit.Case, async: true
@@ -141,6 +142,60 @@ defmodule Letflow.Scripts.QoimeksBalancesCompareTest do
     assert {out, 2} = run(["--json-pages", pages, "--csv", c])
     assert out =~ "without gaps"
     refute out =~ "Traceback"
+  end
+
+  test "BC-10 record ids are mapped to codes by the export; --keep-negative compares the negative rows",
+       %{dir: d} do
+    pages = Path.join(d, "pages")
+    json_page!(pages, [{"id-i1", "id-l1", "5"}, {"id-i2", "id-l1", "-7"}], nil, "page-001.json")
+    export = Path.join(d, "export")
+    File.mkdir_p!(export)
+
+    for {type, records} <- [
+          catalog_item: [{"id-i1", "001"}, {"id-i2", "002"}],
+          location_node: [{"id-l1", "A"}]
+        ] do
+      body = %{
+        "records" =>
+          for {id, code} <- records do
+            %{"record_id" => id, "field_values" => %{"code" => code}, "deleted" => false}
+          end
+      }
+
+      File.write!(Path.join(export, "#{type}-001.json"), Jason.encode!(body))
+    end
+
+    c = csv!(d, ["001,A,5,", "002,A,-7,", "003,A,0,"])
+
+    # without the export the two sides name different things
+    assert {out, 1} = run(["--json-pages", pages, "--csv", c, "--keep-negative"])
+    assert out =~ "DIFF only_letflow id-i1 id-l1"
+
+    assert {out, 0} =
+             run(["--json-pages", pages, "--csv", c, "--keep-negative", "--export-dir", export])
+
+    assert out =~ "ROWS letflow 2"
+    assert out =~ "LEFT_OUT csv nonpositive 1"
+    assert %{"csv" => h, "letflow" => h} = hashes(out)
+
+    # a wrong negative quantity is a difference
+    wrong = csv!(d, ["001,A,5,", "002,A,-6,"], "wrong.csv")
+
+    assert {out, 1} =
+             run([
+               "--json-pages",
+               pages,
+               "--csv",
+               wrong,
+               "--keep-negative",
+               "--export-dir",
+               export
+             ])
+
+    assert out =~ "DIFF quantity 002 A csv=-6 letflow=-7"
+
+    # an export directory without the pages is bad input
+    assert {_, 2} = run(["--json-pages", pages, "--csv", c, "--export-dir", d])
   end
 
   test "BC-5 zero and negative rows are left out on both sides and counted; kept with the flag",

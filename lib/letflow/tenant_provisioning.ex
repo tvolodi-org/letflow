@@ -1095,7 +1095,11 @@ defmodule Letflow.TenantProvisioning do
     # use to reach outside itself and the destinations it may reach. The list starts empty for
     # every tenant (deny by default); no existing row is altered.
     {20_261_124_100_002, Letflow.Repo.Migrations.CreateOutboundDestinations,
-     "20261124100002_create_outbound_destinations.exs"}
+     "20261124100002_create_outbound_destinations.exs"},
+    # T-3296 (assignee_type STARTER): nullable `instance_projections.started_by` and
+    # `tasks.starter_id`. Existing rows read NULL; no existing flow changes.
+    {20_261_128_100_001, Letflow.Repo.Migrations.AddStarterToInstancesAndTasks,
+     "20261128100001_add_starter_to_instances_and_tasks.exs"}
   ]
 
   @doc """
