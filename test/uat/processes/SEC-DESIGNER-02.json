@@ -111,6 +111,7 @@
         "api": "GET",
         "path": "/api/v1/tasks?instance_id=${inst_id}"
       },
+      "positional_ok": "filtered to one instance that has exactly one task",
       "expect": {
         "status": 200,
         "json": {

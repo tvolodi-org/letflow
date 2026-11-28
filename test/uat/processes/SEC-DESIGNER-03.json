@@ -37,6 +37,7 @@
         "api": "GET",
         "path": "/api/v1/definitions?limit=1"
       },
+      "positional_ok": "limit=1: a single row, any foreign id will do",
       "expect": {
         "status": 200,
         "json": {
@@ -56,6 +57,7 @@
         "api": "GET",
         "path": "/api/v1/entities/definitions"
       },
+      "positional_ok": "any foreign definition id will do; the step only needs one id of the other tenant",
       "expect": {
         "status": 200,
         "json": {
