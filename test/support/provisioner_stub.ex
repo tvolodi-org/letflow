@@ -85,6 +85,12 @@ defmodule Letflow.Test.ProvisionerStub do
         |> put_resp_content_type("application/json")
         |> send_resp(status, Jason.encode!(map))
 
+      {:reply, fun} ->
+        # the answer built from the request body, for a caller that cannot know the tenant id before
+        conn
+        |> put_resp_content_type("application/json")
+        |> send_resp(status, Jason.encode!(fun.(body)))
+
       {:raw, binary} ->
         conn |> put_resp_content_type("application/json") |> send_resp(status, binary)
 

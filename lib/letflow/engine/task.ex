@@ -78,10 +78,16 @@ defmodule Letflow.Engine.Task do
     # response map.
     field(:scope_node_id, :string)
 
+    # T-3296: the starter of the owning instance, on a task whose `assignee_type` is "STARTER"
+    # (`assignee_ref` stays the node's role). In NO cast list; written only by
+    # `TaskActivation.insert_task_row/4` from `instance_projections.started_by`; never in a
+    # response map (the routes answer a per-caller `is_starter` boolean).
+    field(:starter_id, Ecto.UUID)
+
     timestamps(type: :utc_datetime_usec)
   end
 
-  @type t :: %__MODULE__{scope_node_id: String.t() | nil}
+  @type t :: %__MODULE__{scope_node_id: String.t() | nil, starter_id: Ecto.UUID.t() | nil}
 
   @doc """
   The audit-state map of a task: `Letflow.Audit.struct_state/2` minus `scope_node_id` (REQ-518

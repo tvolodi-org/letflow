@@ -179,6 +179,8 @@ const UI: Record<string, Triple> = {
   'processDiagram.edit.field.label': ['Label', 'Название', 'Атауы'],
   'processDiagram.edit.field.role': ['Role', 'Роль', 'Рөл'],
   'processDiagram.edit.field.assigneeType': ['Assignee type', 'Тип исполнителя', 'Орындаушы түрі'],
+  'processDiagram.edit.assigneeType.starter': ['Process starter', 'Инициатор процесса', 'Процесті бастаушы'],
+  'processDiagram.edit.starterHint': ['The step goes to the person who started the process. People who hold the role above can also do it.', 'Шаг получает тот, кто запустил процесс. Выполнить его могут и пользователи с указанной выше ролью.', 'Қадам процесті іске қосқан адамға беріледі. Жоғарыда көрсетілген рөлі бар пайдаланушылар да оны орындай алады.'],
   'processDiagram.edit.field.assigneeRef': ['Assignee', 'Исполнитель', 'Орындаушы'],
   'processDiagram.edit.field.none': ['None', 'Нет', 'Жоқ'],
   'processDiagram.edit.field.scriptKey': ['Script key', 'Ключ скрипта', 'Скрипт кілті'],

@@ -3,6 +3,7 @@ import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import PropertyPanel from './PropertyPanel'
+import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import type { CanvasNodeData } from '@/utils/canvas/graphToFlow'
 import type { NodeType } from '@/types/api'
 
@@ -112,6 +113,16 @@ describe('T-2601 the old canvas property panel has no dead field', () => {
       target: { value: 'USER' },
     })
     expect(writtenAttributes(onUpdate)).toEqual({ assignee_type: 'USER' })
+  })
+
+  it('T-3296: HUMAN_TASK offers STARTER, labelled in the UI language', () => {
+    useUiLocaleStore.getState().setLocale('ru')
+    const { onUpdate } = setup('HUMAN_TASK')
+    const select = document.querySelector('[data-testid="prop-assignee-type"]')!
+    expect(select.querySelector('option[value="STARTER"]')).toHaveTextContent('Инициатор процесса')
+    fireEvent.change(select, { target: { value: 'STARTER' } })
+    expect(writtenAttributes(onUpdate)).toEqual({ assignee_type: 'STARTER' })
+    useUiLocaleStore.getState().setLocale('en')
   })
 
   it('HUMAN_TASK: the assignee reference writes the role attribute', () => {

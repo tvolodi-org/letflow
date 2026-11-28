@@ -117,6 +117,10 @@ defmodule Letflow.Routers.Tasks do
   is a new read rather than a new instance of `Letflow.Engine.PinResolver`'s
   machinery.
 
+  A task whose `assignee_type` is `"STARTER"` (T-3296) additionally carries the boolean
+  `is_starter` on the list, inbox and detail reads: whether the caller started the instance. The
+  starter's id itself is not in any response.
+
   Read responses additionally carry `assignee_name` (T-1994): display name, else
   login name, or null for an unresolved/non-user assignee. Names are batched only
   for the authorized page, in the request's tenant schema; no user-directory
@@ -297,12 +301,14 @@ defmodule Letflow.Routers.Tasks do
 
   defp handle_list_result({:ok, %{items: items, next_cursor: next_cursor}}, conn) do
     names = assignee_names(Enum.map(items, &elem(&1, 0)), conn.assigns.scoped_opts)
+    user_id = conn.assigns.auth_context.user_id
 
     Response.ok(conn, %{
       "items" =>
         Enum.map(items, fn {task, form_version} ->
           task_list_item_map(task, form_version)
           |> Map.put("assignee_name", assignee_name(task, names))
+          |> put_is_starter(task, user_id)
         end),
       "next_cursor" => next_cursor,
       "count" => length(items)
@@ -350,6 +356,7 @@ defmodule Letflow.Routers.Tasks do
           task_detail_map(task, correlation_key, form_version)
           |> Map.put("assignee_name", assignee_name(task, names))
           |> Map.put("self_approval_allowed", allowed)
+          |> put_is_starter(task, conn.assigns.auth_context.user_id)
         )
 
       {:error, :not_found} ->
@@ -831,6 +838,13 @@ defmodule Letflow.Routers.Tasks do
   end
 
   defp assignee_name(_task, _names), do: nil
+
+  # T-3296: only a STARTER task carries `is_starter`, whether the CALLER started the instance. The
+  # starter's own id is never in a response.
+  defp put_is_starter(map, %{assignee_type: "STARTER"} = task, user_id),
+    do: Map.put(map, "is_starter", Tasks.starter?(task, user_id))
+
+  defp put_is_starter(map, _task, _user_id), do: map
 
   @doc false
   # Nine base keys, hand-built -- never a Jason.Encoder derivation over

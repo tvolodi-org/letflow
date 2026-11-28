@@ -1701,6 +1701,12 @@ defmodule Letflow.Engine do
           {:error, reason} -> {:error, {:platform_call_unresolved, node_id, reason}}
         end
 
+      # T-3045 (D-204 P2a): a module-function step has no run time yet (P2b). Activation refuses
+      # it (`ModuleCalls`, `:module_call_runtime_unavailable`); a graph that reaches here anyway fails closed
+      # with a typed refusal instead of falling into another route.
+      {:ok, %ServiceTask.Config{route_kind: :module_call}} ->
+        {:error, {:config_parse_failed, node_id, :module_call_runtime_unavailable}}
+
       # T-2810: a notification step. Nothing is resolved here (the address and the values are
       # read from the instance at run time and never copied into a row, INV-4); the engine arms
       # the row and the runner (`Letflow.Engine.NotifyStepRunner`) sends.
@@ -2676,6 +2682,7 @@ defmodule Letflow.Engine do
           initial_variables,
           new_instance_state.join_counters,
           new_instance_state.scope_node_id,
+          starter_of(attrs),
           prefix
         )
       end)
@@ -2938,6 +2945,7 @@ defmodule Letflow.Engine do
          initial_variables,
          join_counters,
          scope_node_id,
+         started_by,
          prefix
        ) do
     attrs = %{
@@ -2948,7 +2956,8 @@ defmodule Letflow.Engine do
       current_nodes: current_node_ids,
       variables: initial_variables,
       join_counters: SnapshotWriter.serialize_join_counters(join_counters),
-      scope_node_id: scope_node_id
+      scope_node_id: scope_node_id,
+      started_by: started_by
     }
 
     %InstanceProjection{}
@@ -2964,6 +2973,20 @@ defmodule Letflow.Engine do
         else
           {:error, changeset}
         end
+    end
+  end
+
+  # T-3296: the person who starts the instance. A system start has no person; an actor id that is
+  # not a UUID is left to the INSTANCE_STARTED append's own typed refusal.
+  defp starter_of(%{system_start: %Letflow.PlatformProcesses.SystemStart{}}), do: nil
+
+  defp starter_of(attrs) do
+    with actor when is_binary(actor) <- Map.get(attrs, :actor_id),
+         {:ok, uuid} <- Ecto.UUID.cast(actor),
+         false <- uuid == EventStore.platform_actor_id() do
+      uuid
+    else
+      _no_person -> nil
     end
   end
 

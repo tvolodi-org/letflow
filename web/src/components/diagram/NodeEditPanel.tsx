@@ -55,7 +55,7 @@ function summaryEndpoint(raw: string): string {
 }
 
 /** Types the runtime can claim and complete (Tasks.apply_claim/apply_completion_authz); INITIATOR is not one. */
-export const ASSIGNEE_TYPES = ['ROLE', 'USER']
+export const ASSIGNEE_TYPES = ['ROLE', 'USER', 'STARTER']
 
 export function useEditText() {
   const intl = useIntl()
@@ -179,9 +179,10 @@ export function NodeEditPanel({ graph, nodeId, onApply, onClose, onSelectEdge, p
             label={e('field.assigneeType')}
             value={text('assignee_type')}
             placeholder={e('field.none')}
-            options={ASSIGNEE_TYPES.map((v) => ({ value: v, label: v }))}
+            options={ASSIGNEE_TYPES.map((v) => ({ value: v, label: v === 'STARTER' ? e('assigneeType.starter') : v }))}
             onChange={(v) => setAttr('assignee_type', v)}
           />
+          {text('assignee_type') === 'STARTER' && <p className="lf-hint" data-testid="edit-starter-hint">{e('starterHint')}</p>}
         </>
       )}
       {editable && node.node_type === 'SERVICE_TASK' && (

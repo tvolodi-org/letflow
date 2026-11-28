@@ -1,39 +1,73 @@
 defmodule Letflow.Scripts.BpPlatform01StepLogTest do
   use ExUnit.Case, async: true
 
-  # T-2840: the step-log expectations of C2 and G5 follow the SEEDED v2 definition
-  # (`Letflow.PlatformProcesses.DefinitionV2`: ... install_default_modules -> notify_gate ->
-  # notify -> end), not v1's node list. Real log: smoke run 20261126T035144Z-25c9dc.
+  # T-2840, T-3155, T-3294: the graph check (A2) and the step-log checks (C2, G5) of the scenario follow
+  # the SEEDED definition (`Letflow.PlatformProcesses.DefinitionV3`, what `Seed` writes), and name every
+  # node by its id: T-3154 added a gateway and every read by position broke on the next smoke. A change
+  # of the shipped graph fails here, before a smoke does. C2 is the run that makes the realm (B1 sends
+  # none); G5 is a direct start with `provision_realm` false, so the gateway takes the default edge.
+  alias Letflow.PlatformProcesses.DefinitionV3
+
   @scenario "test/uat/processes/BP-PLATFORM-01-register-tenant.json"
 
-  defp expected_nodes(step_id) do
+  defp expected(step_id) do
     steps = @scenario |> File.read!() |> Jason.decode!() |> Map.fetch!("steps")
-    json = steps |> Enum.find(&(&1["id"] == step_id)) |> get_in(["expect", "json"])
+    steps |> Enum.find(&(&1["id"] == step_id)) |> get_in(["expect", "json"])
+  end
 
-    json
-    |> Enum.flat_map(fn
-      {"$.steps[" <> rest, id} when is_binary(id) ->
-        case Integer.parse(rest) do
-          {i, "].node_id"} -> [{i, id}]
-          _ -> []
+  defp step_nodes(step_id) do
+    for {key, _} <- expected(step_id),
+        [_, id] <- [Regex.run(~r/\A\$\.steps\[\?node_id=(\w+)\]\.(?:node_id|result)\z/, key)],
+        into: MapSet.new(),
+        do: id
+  end
+
+  test "A2 names every node of the seeded graph by id, with its type or function" do
+    json = expected("A2")
+
+    for %{"id" => id} = node <- DefinitionV3.graph()["nodes"] do
+      {path, value} =
+        case get_in(node, ["attributes", "platform_call", "function"]) do
+          nil -> {"node_type", node["node_type"]}
+          function -> {"attributes.platform_call.function", function}
         end
 
-      _ ->
-        []
-    end)
-    |> Enum.sort()
-    |> Enum.map(&elem(&1, 1))
+      assert json["$.graph.nodes[?id=#{id}].#{path}"] == value, "node #{id}"
+    end
+
+    ids = MapSet.new(DefinitionV3.graph()["nodes"], & &1["id"])
+
+    for {"$.graph.nodes[?id=" <> rest, _} <- json do
+      [id, _] = String.split(rest, "]", parts: 2)
+      assert id in ids, "A2 names a node the graph does not hold: #{id}"
+    end
   end
 
-  defp v2_walk do
-    nodes = Letflow.PlatformProcesses.DefinitionV2.graph()["nodes"] |> Enum.map(& &1["id"])
-    # the timeline lists the start row at [0]; the scenario asserts from [1]
-    tl(nodes)
+  test "A2 names every edge of the seeded graph by its two ends" do
+    json = expected("A2")
+
+    asserted =
+      for {key, _} <- json,
+          [_, s, t] <- [Regex.run(~r/\A\$\.graph\.edges\[\?source=(\w+)&target=(\w+)\]/, key)],
+          into: MapSet.new(),
+          do: {s, t}
+
+    assert asserted ==
+             MapSet.new(DefinitionV3.graph()["edges"], &{&1["source"], &1["target"]})
+
+    for %{"source" => s, "target" => t} = edge <- DefinitionV3.graph()["edges"],
+        field <- ["condition", "is_default"],
+        Map.has_key?(edge, field) do
+      assert json["$.graph.edges[?source=#{s}&target=#{t}].#{field}"] == edge[field]
+    end
   end
 
-  test "C2 and G5 name every node of the seeded v2 walk (notify_admin true), in order" do
-    assert v2_walk() == expected_nodes("C2")
-    assert v2_walk() == expected_nodes("G5")
-    assert "notify_gate" in expected_nodes("C2")
+  test "C2 names every node of the v3 walk that makes the realm; G5 the walk without that step" do
+    # the timeline lists the start row too; the scenario asserts the nodes after it
+    walk = DefinitionV3.graph()["nodes"] |> tl() |> MapSet.new(& &1["id"])
+
+    assert step_nodes("C2") == walk
+    assert step_nodes("G5") == MapSet.delete(walk, "provision_realm")
+    assert expected("G5")["$.steps[?node_id=provision_realm]"] == %{"absent" => true}
   end
 end

@@ -44,6 +44,10 @@ left C3 and is now the step C3r, which carries a `blocked_by` marker: it is repo
 or reported as not proved; it is never a pass on a `null`. C3 itself asserts what is true on QA
 (the tenant exists and is active) and no longer claims a realm.
 
+**Update (T-3155).** The registration process now makes the realm (T-3154), so C3r is a real step:
+the marker is gone and the step asserts the exact realm of the tenant (`t-` plus the first 20 hex
+digits of its id), which a `null` or another tenant's realm fails.
+
 ## The audit
 
 Every `exists` (and the one `{"absent": false}`) in `test/uat/processes` as it was before this
