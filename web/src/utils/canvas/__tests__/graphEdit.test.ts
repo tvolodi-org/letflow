@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 import type { DefinitionGraph, GraphNode } from '@/types/api'
 import {
   MAX_EDGES, MAX_NODES, SCRIPT_KEY_RE, addNode, connect, connectionRefusal, deleteEdges, deleteNodes, hasServiceBinding,
-  moveNode, nextDraftVersion, positionOf, readAttrs, removeNotifyStep, removePlatformCall, replaceServiceWithScript,
+  isRightAfterStart, moveNode, nextDraftVersion, positionOf, readAttrs, removeNotifyStep, removePlatformCall, replaceServiceWithScript,
   scriptBindingHint, setEdge, setNodeAttr, setNodeLabel, setNotifyStep, setPlatformCall, setScriptBinding,
 } from '../graphEdit'
 import type { NotifyStep } from '../notifyStep'
@@ -226,5 +226,19 @@ describe('graphEdit — the notification step', () => {
     const a = readAttrs(node(must(removeNotifyStep(g0, 's')).graph))
     expect(a.notify).toBeUndefined()
     expect(a.label).toBe('x')
+  })
+})
+
+describe('T-3299 isRightAfterStart', () => {
+  const g = (edges: [string, string][]): DefinitionGraph => ({
+    nodes: (['start', 'a', 'b'] as const).map((id) => ({ id, node_type: id === 'start' ? 'START' : 'HUMAN_TASK', label: null, attributes: null })),
+    edges: edges.map(([source, target]) => ({ id: `${source}-${target}`, source, target })),
+  })
+
+  it('is true only for the one step every arrow from START leads to', () => {
+    expect(isRightAfterStart(g([['start', 'a'], ['a', 'b']]), 'a')).toBe(true)
+    expect(isRightAfterStart(g([['start', 'a'], ['a', 'b']]), 'b')).toBe(false)
+    expect(isRightAfterStart(g([['start', 'a'], ['start', 'b']]), 'a')).toBe(false)
+    expect(isRightAfterStart(g([['a', 'b']]), 'b')).toBe(false)
   })
 })
