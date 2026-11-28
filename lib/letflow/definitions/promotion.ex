@@ -430,6 +430,8 @@ defmodule Letflow.Definitions.Promotion do
                  :ok <- Letflow.Definitions.check_entity_writes(new_row, target_prefix, activator),
                  :ok <-
                    Letflow.Definitions.check_platform_calls(new_row, target_prefix, activator),
+                 :ok <-
+                   Letflow.Definitions.check_module_calls(new_row, target_prefix, activator),
                  :ok <- Letflow.Definitions.check_step_mappings(new_row, target_prefix),
                  :ok <- Letflow.Definitions.check_start_permission(new_row, target_prefix),
                  :ok <- Letflow.Definitions.check_notify_calls(new_row, target_prefix),
@@ -441,6 +443,7 @@ defmodule Letflow.Definitions.Promotion do
                  # whose list was never read (a tenant whose list is empty
                  # reaches nothing, so the copy would reach everything).
                  :ok <- Letflow.Definitions.check_outbound_destinations(new_row, target_prefix),
+                 :ok <- Letflow.Definitions.check_entry(new_row),
                  :ok <- Letflow.Definitions.check_test_cases(new_row),
                  :ok <- Letflow.Definitions.check_script_bindings(new_row, target_prefix) do
               :ok

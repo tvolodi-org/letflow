@@ -1197,6 +1197,9 @@ defmodule Letflow.Routers.SolutionPacks do
        ),
        do: Response.unprocessable(conn, "a referenced service is not usable by this tenant")
 
+  defp render_override_activate_error(conn, {:definition_entry_invalid, violations}),
+    do: Response.definition_entry_invalid(conn, violations)
+
   defp render_override_activate_error(conn, {:definition_test_cases_failed, failures}),
     do: Response.test_cases_failed(conn, failures)
 

@@ -117,7 +117,7 @@ HTML-комментарий под каждым заголовком переч�
 
 <a id="sec-start-and-end"></a>
 ## 6. Начало и конец процесса
-<!-- labels: pd.type.START, pd.type.END, pd.edit.refusal.second_start, pd.edit.refusal.delete_start -->
+<!-- labels: pd.type.START, pd.type.END, pd.edit.refusal.second_start, pd.edit.refusal.delete_start, pd.edit.startForm.label -->
 
 В каждом процессе ровно одно **Начало** и хотя бы один **Конец**.
 
@@ -125,6 +125,9 @@ HTML-комментарий под каждым заголовком переч�
 * Начало нельзя удалить («Начало удалить нельзя.») и нельзя добавить второе («Начало может быть только одно.»).
 * Каждый шаг должен быть достижим от начала, а от каждого шага должен быть путь к концу.
 * Кто может запустить процесс, решает право запуска определения, а не рисунок.
+* **Задачу пользователя** сразу после начала можно отметить как **Форма запуска**: её форма — первый экран
+  запущенного процесса. Отметить можно только один шаг, и все стрелки из начала должны вести к нему. Отметка
+  находится в панели шага (в обоих редакторах); сама форма правится в редакторе.
 
 <a id="sec-validation-messages"></a>
 ## 7. Сообщения проверки
@@ -163,6 +166,10 @@ HTML-комментарий под каждым заголовком переч�
 | Node '`<step>`' (TIMER) has an invalid 'duration_iso8601' attribute | Запишите длительность в формате ISO 8601, например `PT30M`. |
 | ... 'escalation_timer_duration' / 'reminder_timer_duration' invalid, or its role missing, or a role without a duration | Для эскалации и напоминания нужны и корректная длительность, и роль. |
 | ... 'required_outputs' / 'required_permission' / 'distinct_from' invalid, or used on a step that is not a HUMAN_TASK | Эти настройки есть только у задач пользователя и только с корректными значениями. |
+| Node '`<step>`' (TYPE) has a 'start_form' attribute; it is only allowed on a HUMAN_TASK | Снимите отметку с другого шага. |
+| Node '`<step>`' (HUMAN_TASK) has an invalid 'start_form' attribute; it must be true or false | Снимите отметку **Форма запуска** и поставьте снова. |
+| Node '`<step>`' (HUMAN_TASK) has 'start_form', but node '`<other>`' already does; a process has one start form | Оставьте отметку **Форма запуска** только на одном шаге. |
+| Node '`<step>`' (HUMAN_TASK) has 'start_form', but it is not the step right after START (the only step START leads to) | Отметьте **Форма запуска** на задаче пользователя, к которой ведёт начало, или измените стрелки. |
 | Node '`<step>`' (HUMAN_TASK) lists '`<other>`' in distinct_from, but no node '`<other>`' exists in this definition / is not a HUMAN_TASK / is reachable only after '`<step>`' | Правило «должен выполнить другой человек» должно называть существующую задачу пользователя, стоящую раньше. |
 | Node '`<step>`' (HUMAN_TASK) lists itself in distinct_from | Уберите шаг из его собственного списка. |
 | Edge '`<arrow>`' (текст ошибки условия) | В условии синтаксическая ошибка; сообщение указывает место. |

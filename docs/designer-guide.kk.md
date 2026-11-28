@@ -117,7 +117,7 @@
 
 <a id="sec-start-and-end"></a>
 ## 6. Процестің басы мен соңы
-<!-- labels: pd.type.START, pd.type.END, pd.edit.refusal.second_start, pd.edit.refusal.delete_start -->
+<!-- labels: pd.type.START, pd.type.END, pd.edit.refusal.second_start, pd.edit.refusal.delete_start, pd.edit.startForm.label -->
 
 Әр процесте дәл бір **Басы** және кемінде бір **Соңы** болады.
 
@@ -125,6 +125,9 @@
 * Бастауды жоюға болмайды («Бастауды жоюға болмайды.») және екіншісін қосуға болмайды («Бастау біреу ғана болады.»).
 * Әр қадамға бастаудан жетуге болуы керек, ал әр қадамнан аяқталуға апаратын жол болуы керек.
 * Процесті кім іске қоса алатынын сызба емес, анықтаманың іске қосу рұқсаты шешеді.
+* Бастаудан кейінгі бірінші **Пайдаланушы тапсырмасы** қадамын **Бастау формасы** деп белгілеуге болады: оның
+  формасы — іске қосылған процестің алғашқы экраны. Тек бір қадам белгіленеді, және бастаудан шығатын барлық
+  көрсеткі соған апаруы тиіс. Белгі қадам панелінде тұрады (екі өңдегіште де); форманың өзі өңдегіште өңделеді.
 
 <a id="sec-validation-messages"></a>
 ## 7. Тексеру хабарламалары
@@ -163,6 +166,10 @@
 | Node '`<step>`' (TIMER) has an invalid 'duration_iso8601' attribute | Ұзақтықты ISO 8601 пішімінде жазыңыз, мысалы `PT30M`. |
 | ... 'escalation_timer_duration' / 'reminder_timer_duration' invalid, or its role missing, or a role without a duration | Эскалация мен еске салуға дұрыс ұзақтық та, рөл де керек. |
 | ... 'required_outputs' / 'required_permission' / 'distinct_from' invalid, or used on a step that is not a HUMAN_TASK | Бұл баптаулар тек пайдаланушы тапсырмаларында және тек дұрыс мәндермен болады. |
+| Node '`<step>`' (TYPE) has a 'start_form' attribute; it is only allowed on a HUMAN_TASK | Басқа қадамнан белгіні алып тастаңыз. |
+| Node '`<step>`' (HUMAN_TASK) has an invalid 'start_form' attribute; it must be true or false | **Бастау формасы** белгісін алып тастап, қайта қойыңыз. |
+| Node '`<step>`' (HUMAN_TASK) has 'start_form', but node '`<other>`' already does; a process has one start form | **Бастау формасы** белгісін тек бір қадамда қалдырыңыз. |
+| Node '`<step>`' (HUMAN_TASK) has 'start_form', but it is not the step right after START (the only step START leads to) | Бастау апаратын пайдаланушы тапсырмасына **Бастау формасы** белгісін қойыңыз немесе көрсеткілерді өзгертіңіз. |
 | Node '`<step>`' (HUMAN_TASK) lists '`<other>`' in distinct_from, but no node '`<other>`' exists in this definition / is not a HUMAN_TASK / is reachable only after '`<step>`' | «Басқа адам орындауы керек» ережесі бұрын тұрған, бар пайдаланушы тапсырмасын атауы керек. |
 | Node '`<step>`' (HUMAN_TASK) lists itself in distinct_from | Қадамды өзінің тізімінен алып тастаңыз. |
 | Edge '`<arrow>`' (шарт қатесінің мәтіні) | Шартта синтаксис қатесі бар; хабарлама орнын көрсетеді. |
