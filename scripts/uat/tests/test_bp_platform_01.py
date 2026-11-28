@@ -155,7 +155,7 @@ class StepA(unittest.TestCase):
         """T-3105: the catalogue is compiled and grows; an assertion by position goes red for
         a reason that has nothing to do with the scenario (a new entry shifts every index)."""
         catalogue = registry()
-        self.assertEqual(14, len(catalogue["items"]))  # the compiled catalogue of today
+        self.assertEqual(16, len(catalogue["items"]))  # the compiled catalogue of today
         self.assertTrue(self.verdict("A3a", catalogue))
         # the order of the catalogue is no part of the answer
         self.assertTrue(self.verdict("A3a", {"items": list(reversed(catalogue["items"]))}))
