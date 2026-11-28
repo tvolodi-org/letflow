@@ -65,7 +65,7 @@ defmodule Letflow.Tasks.ScopeNodeIdNoWriterScanTest do
       "defp append_instance_started_event/8",
       "defp build_instance_state/3",
       "defp build_instance_state/3",
-      "defp insert_instance_projection/10",
+      "defp insert_instance_projection/11",
       "defp persist/15",
       "defp persist/15",
       "defp put_scope_node/2",
@@ -89,7 +89,7 @@ defmodule Letflow.Tasks.ScopeNodeIdNoWriterScanTest do
       "defp serialize_state/1 (string)"
     ],
     "lib/letflow/engine/sub_process.ex" => [
-      "defp insert_child_instance_projection/10",
+      "defp insert_child_instance_projection/11",
       "defp put_scope_node/2",
       "defp read_parent_scope_node/3",
       "defp read_parent_scope_node/3",

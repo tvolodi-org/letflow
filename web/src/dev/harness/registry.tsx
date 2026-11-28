@@ -132,6 +132,7 @@ import { quickCountFormatScreens } from './fixtures/quickCountFormats'
 import { canvasPropertyPanelScreens } from './fixtures/canvasPropertyPanel'
 import { signupScreens } from './fixtures/signupScreens'
 import { subProcessPickerScreens } from './fixtures/subProcessPicker'
+import { starterAssigneeScreens } from './fixtures/starterAssignee'
 
 const verifyCertificate: HarnessScreen = {
   name: 'verify-certificate',
@@ -461,5 +462,6 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...editTenantPageScreens,
     ...subProcessPickerScreens,
     ...definitionListFilterScreens,
+    ...starterAssigneeScreens,
   ].map(s => [s.name, s]),
 )

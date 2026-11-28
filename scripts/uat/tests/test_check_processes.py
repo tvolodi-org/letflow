@@ -138,6 +138,15 @@ class Process(CheckCase):
 
         self.assertTrue(any("not a valid slice" in p for p in self.check(self.mutated(bad))))
 
+    def test_a_placeholder_in_an_assertion_path_is_read(self):
+        """T-3282: the runner expands the keys of expect.json, so the check reads them too."""
+        for path, wanted in (("$.items[?id=${nope}]", "${nope}"), ("$.items[?id=${run_id[0:x]}]", "not a valid slice")):
+            def change(doc):
+                doc["steps"][2]["expect"] = {"status": 200, "json": {path: {"exists": True}}}
+
+            problems = self.check(self.mutated(change))
+            self.assertTrue(any(wanted in p and "step s3" in p for p in problems), (path, problems))
+
     def test_a_positional_index_into_an_api_list_is_caught_in_expect_and_save(self):
         for where in ("expect", "save"):
             def change(doc):
@@ -148,6 +157,31 @@ class Process(CheckCase):
 
             problems = self.check(self.mutated(change))
             self.assertTrue(any("positional index" in p and "step s3" in p for p in problems), (where, problems))
+
+    def test_a_positional_index_into_a_graph_nodes_or_edges_list_is_caught(self):
+        """T-3294: T-3154 added a gateway and `$.graph.nodes[11]` read another node on every smoke."""
+        for path in ("$.graph.nodes[11].node_type", "$.graph.nodes[12]", "$.graph.edges[1].target",
+                     "$.nodes[0].id", "$.edges[3]", "graph.nodes[1].id"):
+            def change(doc):
+                doc["steps"][2]["expect"] = {"status": 200, "json": {path: "END"}}
+
+            problems = self.check(self.mutated(change))
+            self.assertTrue(any("positional index" in p and "step s3" in p for p in problems), (path, problems))
+
+    def test_a_graph_read_by_node_id_and_edge_ends_passes(self):
+        def change(doc):
+            doc["steps"][2]["expect"] = {"status": 200, "json": {
+                "$.graph.nodes[?id=end].node_type": "END", "$.graph.edges[?source=a&target=b].target": "b"}}
+
+        self.assertEqual(self.check(self.mutated(change)), [])
+
+    def test_no_scenario_of_the_tree_reads_by_position(self):
+        problems = []
+        for file in sorted((Path(__file__).resolve().parents[3] / "test" / "uat" / "processes").glob("*.json")):
+            doc = json.loads(file.read_text())
+            for step in (doc.get("steps") or []) + (doc.get("cleanup") or []):
+                check_processes.check_positional(step, f"{file.name}: step {step.get('id')}: ", problems)
+        self.assertEqual(problems, [])
 
     def test_a_name_selector_passes_the_positional_rule(self):
         def change(doc):

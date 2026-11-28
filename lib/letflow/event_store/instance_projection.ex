@@ -131,6 +131,14 @@ defmodule Letflow.EventStore.InstanceProjection do
   scope node the instance was started under, nullable (existing rows stay NULL). Write-once: only
   `insert_changeset/2` casts it; `update_changeset/2` does not, so no code path re-scopes an instance.
 
+  ## `started_by` (T-3296)
+
+  Added by `priv/repo/migrations/20261128100001_add_starter_to_instances_and_tasks.exs`: the person
+  who started the instance, nullable. Set at creation only (`Letflow.Engine.create/2` from its
+  server-resolved actor; a sub-process child inherits its parent's value, never the actor of the
+  command that spawned it). `update_changeset/2` does not cast it. A projection row rebuilt after a
+  loss (`Letflow.Engine.Reconstruction`) leaves it NULL: fail-closed, the role members only.
+
   ## No `tenant_id` column (Decision 0006 D2)
 
   This table carried `tenant_id` until Decision 0006 D2
@@ -177,6 +185,11 @@ defmodule Letflow.EventStore.InstanceProjection do
     # REQ-531 (decision 0051 T13): the scope node the instance was started under; nullable, write-once.
     field(:scope_node_id, :string)
 
+    # T-3296: the person who started the instance (`assignee_type: "STARTER"`); NULL for a system
+    # start and for rows that predate the column. A sub-process child inherits its parent's value.
+    # Write-once, like `scope_node_id`: only `insert_changeset/2` casts it.
+    field(:started_by, Ecto.UUID)
+
     timestamps(inserted_at: :started_at, type: :utc_datetime_usec)
   end
 
@@ -201,7 +214,8 @@ defmodule Letflow.EventStore.InstanceProjection do
       :variable_labels,
       :parent_instance_id,
       :parent_token_id,
-      :scope_node_id
+      :scope_node_id,
+      :started_by
     ])
     |> validate_required([:instance_id, :status, :definition_id])
     |> unique_constraint(:correlation_key, name: :uq_instance_correlation)
