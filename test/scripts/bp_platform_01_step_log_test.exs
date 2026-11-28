@@ -1,9 +1,10 @@
 defmodule Letflow.Scripts.BpPlatform01StepLogTest do
   use ExUnit.Case, async: true
 
-  # T-2840: the step-log expectations of C2 and G5 follow the SEEDED v2 definition
-  # (`Letflow.PlatformProcesses.DefinitionV2`: ... install_default_modules -> notify_gate ->
-  # notify -> end), not v1's node list. Real log: smoke run 20261126T035144Z-25c9dc.
+  # T-2840, T-3155: the step-log expectations of C2 and G5 follow the SEEDED v3 definition
+  # (`Letflow.PlatformProcesses.DefinitionV3`). C2 is the run that makes the realm (B1 sends none); G5 is a
+  # direct start with `provision_realm` false, so the gateway takes the default edge and provision_realm
+  # has no row.
   @scenario "test/uat/processes/BP-PLATFORM-01-register-tenant.json"
 
   defp expected_nodes(step_id) do
@@ -25,15 +26,14 @@ defmodule Letflow.Scripts.BpPlatform01StepLogTest do
     |> Enum.map(&elem(&1, 1))
   end
 
-  defp v2_walk do
-    nodes = Letflow.PlatformProcesses.DefinitionV2.graph()["nodes"] |> Enum.map(& &1["id"])
-    # the timeline lists the start row at [0]; the scenario asserts from [1]
-    tl(nodes)
+  # the timeline lists the start row at [0]; the scenario asserts from [1]
+  defp walk do
+    tl(Letflow.PlatformProcesses.DefinitionV3.graph()["nodes"] |> Enum.map(& &1["id"]))
   end
 
-  test "C2 and G5 name every node of the seeded v2 walk (notify_admin true), in order" do
-    assert v2_walk() == expected_nodes("C2")
-    assert v2_walk() == expected_nodes("G5")
-    assert "notify_gate" in expected_nodes("C2")
+  test "C2 names every node of the v3 walk that makes the realm; G5 the walk without that step" do
+    assert walk() == expected_nodes("C2")
+    assert walk() -- ["provision_realm"] == expected_nodes("G5")
+    assert "provision_realm" in expected_nodes("C2")
   end
 end
