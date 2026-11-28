@@ -5,7 +5,7 @@ defmodule Letflow.PlatformProcesses.PilotScenarioProofTest do
 
     * Q1 -- the registration steps of `test/uat/processes/BP-PLATFORM-01-register-tenant.json` are
       played FROM THE FILE against the real router, the seeded v3 definition, the platform step runner
-      and the provisioner stub: every status, value, step-log position and saved name the file states
+      and the provisioner stub: every status, value, step-log row and saved name the file states
       holds; the whole run asks the provisioner for exactly ONE realm (B1: E1 and G3 start the
       definition directly with `provision_realm` false, F6 runs a graph without the step); the new
       administrator (the realm's token, no tenant header, as the runner sends it) holds TENANT_ADMIN
@@ -160,15 +160,22 @@ defmodule Letflow.PlatformProcesses.PilotScenarioProofTest do
   defp substitute(list, ctx) when is_list(list), do: Enum.map(list, &substitute(&1, ctx))
   defp substitute(other, _ctx), do: other
 
-  # "$.a.b[2].c" and "$.items[?name=x].c", the paths the played steps use.
+  # "$.a.b[2].c" and "$.items[?name=x&kind=y].c", the paths the played steps use.
   defp lookup(document, "$." <> path) do
     ~r/\[\?[^\]]*\]|\[\d+\]|[^.\[\]]+/
     |> Regex.scan(path)
     |> List.flatten()
     |> Enum.reduce_while({:ok, document}, fn
       "[?" <> selector, {:ok, list} when is_list(list) ->
-        [key, wanted] = selector |> String.trim_trailing("]") |> String.split("=", parts: 2)
-        found(Enum.find(list, &(to_string(&1[key]) == wanted)))
+        wanted =
+          for part <- selector |> String.trim_trailing("]") |> String.split("&"),
+              do: String.split(part, "=", parts: 2)
+
+        found(
+          Enum.find(list, fn item ->
+            Enum.all?(wanted, fn [key, value] -> to_string(item[key]) == value end)
+          end)
+        )
 
       "[" <> index, {:ok, list} when is_list(list) ->
         {n, "]"} = Integer.parse(index)
