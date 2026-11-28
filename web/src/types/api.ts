@@ -168,6 +168,8 @@ export interface Task {
   status: TaskStatus
   assignee_type?: string
   assignee_ref?: string
+  /** Only on an `assignee_type: "STARTER"` task (T-3296): the caller started the instance. */
+  is_starter?: boolean
   assignee_name?: string | null
   form_schema?: Record<string, unknown>
   output_variables?: Record<string, unknown>

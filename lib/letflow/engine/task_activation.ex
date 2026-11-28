@@ -71,6 +71,7 @@ defmodule Letflow.Engine.TaskActivation do
   alias Letflow.Engine.Task
   alias Letflow.Engine.Token
   alias Letflow.Engine.TokenRecord
+  alias Letflow.EventStore.InstanceProjection
   alias Letflow.Scheduler.TimerTypes
 
   require Letflow.Scheduler.TimerTypes
@@ -162,6 +163,10 @@ defmodule Letflow.Engine.TaskActivation do
   group/role-membership resolution (design §4.3, INV-EE47-4). `assignee_ref`
   is `node.attributes["role"]` (guaranteed present and non-empty on a
   structurally valid `:HUMAN_TASK` node by REQ-029's PD-05 CHK-09).
+
+  `"STARTER"` (T-3296) is an explicit type like any other here: `assignee_ref` stays the node's
+  role (its members may still see and complete the task), and `insert_task_row/4` adds the
+  instance's starter.
 
   `assignee_type` resolves in this precedence order (ISS-0905, settling
   req047 OQ-1 permanently — see
@@ -496,6 +501,12 @@ defmodule Letflow.Engine.TaskActivation do
   The column is set on the struct, not cast: `Task.insert_changeset/2` keeps
   it out of every cast list, so no attrs map can choose a different scope.
   Sub-process child tasks (`Letflow.Engine.SubProcess`) are written here too.
+
+  T-3296: an `assignee_type: "STARTER"` task also gets `starter_id`, read from the instance's own
+  `instance_projections.started_by` (the row is inserted earlier in the same transaction). Like the
+  scope node it is set on the struct, never cast, so no attrs map and no completer value can choose
+  who the starter is. No starter (a system start) gives a NULL column: only the node's role
+  members can then see and complete the task.
   """
   @spec insert_task_row(
           repo :: module(),
@@ -504,10 +515,22 @@ defmodule Letflow.Engine.TaskActivation do
           prefix :: String.t()
         ) :: {:ok, Task.t()} | {:error, Ecto.Changeset.t()}
   def insert_task_row(repo, attrs, scope_node_id, prefix) do
-    %Task{scope_node_id: scope_node_id}
+    %Task{scope_node_id: scope_node_id, starter_id: starter_id(repo, attrs, prefix)}
     |> Task.insert_changeset(attrs)
     |> repo.insert(prefix: prefix)
   end
+
+  defp starter_id(repo, %{assignee_type: "STARTER", instance_id: instance_id}, prefix) do
+    repo.one(
+      from(p in InstanceProjection,
+        where: p.instance_id == ^instance_id,
+        select: p.started_by
+      ),
+      prefix: prefix
+    )
+  end
+
+  defp starter_id(_repo, _attrs, _prefix), do: nil
 
   defp do_insert(repo, attrs, scope_node_id, prefix) do
     repo

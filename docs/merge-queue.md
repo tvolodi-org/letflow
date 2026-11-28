@@ -85,6 +85,10 @@ suite, including exam and slow tests. Required check names stay
   anyway, and only the whole run's budget (32 partitions) is a hard bound. A reserved
   set that does not fit the whole run fails selection rather than disappearing from the
   gate.
+- A change of the stock pack or module (`priv/modules/stock/`,
+  `lib/letflow/modules/stock/`), of the upgrade / accepted-manifest-hash code or of the
+  upgrade proof's fixtures reserves the stock pack bump proof
+  (`test/letflow/modules/stock/pack_bump_upgrade_test.exs`, T-3287).
 - Route/router, plug, authorization, permission and scope source changes also reserve
   the tenant-admin/platform inventories, scope route walks and their route-class
   siblings. Route snapshot changes and module permission/policy declarations use the
