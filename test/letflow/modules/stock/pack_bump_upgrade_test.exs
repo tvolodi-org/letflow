@@ -16,7 +16,8 @@ defmodule Letflow.Modules.Stock.PackBumpUpgradeTest do
 
   Which bump is played:
 
-  - compiled stock version == `@released` (no bump on this branch): a TEST-ONLY bump (module
+  - compiled stock version == `@released` (no bump on this branch; `H1` then also requires the
+    compiled pack to equal the released fixture): a TEST-ONLY bump (module
     `0.24.1`, pack `0.2.1`, `stock_receipt` `1.0.1` = the released graph plus one step). It is
     never shipped (`Letflow.StockPackBumpFixture`);
   - compiled stock version != `@released`: the REAL compiled build is the target, so a real bump is
@@ -86,6 +87,11 @@ defmodule Letflow.Modules.Stock.PackBumpUpgradeTest do
 
   defp deploy_target!(ctx) do
     Bump.restore!()
+    compiled_pack!(ctx)
+  end
+
+  # The pack document the compiled build ships.
+  defp compiled_pack!(ctx) do
     path = Path.join(Application.app_dir(:letflow, "priv"), ctx.compiled.pack)
     path |> File.read!() |> Jason.decode!()
   end
@@ -223,6 +229,14 @@ defmodule Letflow.Modules.Stock.PackBumpUpgradeTest do
            "stock was bumped to #{ctx.compiled.version}: run this file (it upgrades " <>
              "#{@released} -> the compiled build, with open work and the accepted-hash check), " <>
              "then set @tested_target to it"
+
+    # No version bump: the compiled pack is not played by the tests below (they play the
+    # test-only bump of the released fixture), so it must still BE the released pack.
+    if ctx.compiled.version == @released do
+      assert compiled_pack!(ctx) == ctx.released,
+             "#{ctx.compiled.pack} differs from the released pack of stock #{@released}: " <>
+               "bump the stock module version so this file upgrades to the changed pack"
+    end
   end
 
   @tag timeout: 120_000
