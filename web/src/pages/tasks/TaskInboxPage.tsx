@@ -166,7 +166,7 @@ export default function TaskInboxPage() {
                 subjectOf={subjectOf}
                 contextOf={contextOf}
                 label={label}
-                assigneeText={(t) => t.assignee_name || actorLabel(t.assignee_ref, userId, refMsg)}
+                assigneeText={(t) => (t.is_starter ? refMsg.you : t.assignee_name || actorLabel(t.assignee_ref, userId, refMsg))}
               />
             )}
           </QueryStateBoundary>

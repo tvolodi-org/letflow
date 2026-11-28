@@ -15,6 +15,7 @@ import {
   deleteEdges,
   deleteNodes,
   hasServiceBinding,
+  isRightAfterStart,
   readAttrs,
   removeNotifyStep,
   removePlatformCall,
@@ -55,7 +56,7 @@ function summaryEndpoint(raw: string): string {
 }
 
 /** Types the runtime can claim and complete (Tasks.apply_claim/apply_completion_authz); INITIATOR is not one. */
-export const ASSIGNEE_TYPES = ['ROLE', 'USER']
+export const ASSIGNEE_TYPES = ['ROLE', 'USER', 'STARTER']
 
 export function useEditText() {
   const intl = useIntl()
@@ -120,6 +121,9 @@ export function NodeEditPanel({ graph, nodeId, onApply, onClose, onSelectEdge, p
   const scriptVersion = attrs.script_version
   const hint = scriptBindingHint(scriptKey, scriptVersion)
   const bound = node.node_type === 'SERVICE_TASK' && hasServiceBinding(node)
+  // T-3299: the start form mark. A mark on a wrong step stays removable; a new one is offered only after Start.
+  const startForm = attrs.start_form === true
+  const afterStart = isRightAfterStart(graph, node.id)
   // T-2599: the step's platform call, with its mapping sides derived against the catalogue entry.
   const rawCall = parsePlatformCall(attrs.platform_call)
   const platformEntry = rawCall ? catalogue.entries.find((x) => x.name === rawCall.function) ?? null : null
@@ -179,9 +183,18 @@ export function NodeEditPanel({ graph, nodeId, onApply, onClose, onSelectEdge, p
             label={e('field.assigneeType')}
             value={text('assignee_type')}
             placeholder={e('field.none')}
-            options={ASSIGNEE_TYPES.map((v) => ({ value: v, label: v }))}
+            options={ASSIGNEE_TYPES.map((v) => ({ value: v, label: v === 'STARTER' ? e('assigneeType.starter') : v }))}
             onChange={(v) => setAttr('assignee_type', v)}
           />
+          {text('assignee_type') === 'STARTER' && <p className="lf-hint" data-testid="edit-starter-hint">{e('starterHint')}</p>}
+          <Checkbox
+            label={e('startForm.label')}
+            checked={startForm}
+            disabled={!startForm && !afterStart}
+            onChange={(on) => onApply(setNodeAttr(graph, node.id, 'start_form', on || undefined))}
+            data-testid="edit-field-start-form"
+          />
+          <p className="lf-hint" data-testid="edit-start-form-hint">{e(afterStart ? 'startForm.hint' : 'startForm.notAfterStart')}</p>
         </>
       )}
       {editable && node.node_type === 'SERVICE_TASK' && (

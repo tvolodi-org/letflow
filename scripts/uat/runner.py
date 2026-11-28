@@ -76,7 +76,7 @@ STABLE_EXTRA_S = 120
 ANONYMOUS_ACTOR = "anonymous"
 PAGE_THROUGH_MAX_PAGES = 15
 DO_KINDS = ("api", "upload", "wait_task", "wait_mail", "login", "first_signin", "assert_only", "repeat", "parallel", "sweep",
-            "module_installed", "tenant_onboarded", "page_through", "client1_tool", "tenant_retention")
+            "module_installed", "tenant_onboarded", "page_through", "client1_tool", "tenant_retention", "for_each")
 # The module names of the product (the syntax the infra script checked before any request).
 MODULE_NAME_RE = re.compile(r"[a-z][a-z0-9_]{0,63}")
 BUILTIN_FIXTURES = ("module_installed", "tenant_onboarded")
@@ -115,8 +115,14 @@ PLAIN_DECIMAL = re.compile(r"^-?\d+(\.\d+)?$")
 OPERATORS = {"equals", "contains", "regex", "absent", "exists", "present", "default"}
 
 
-# The temporary password in the text of the mail to the first administrator (the first word after a "password" label).
-TEMP_PASSWORD_RE = r"(?i)temporary password\s*(?:is)?\s*[:=]?\s*(\S+)"
+# The temporary password in the text of the mail to the first administrator: the first word after the label
+# "temporary password" followed by "is", ":" or "=". The real credential mail first says "Use this temporary password
+# to sign in:" in its intro, which must not give the word "to" (T-3155).
+TEMP_PASSWORD_RE = r"(?i)temporary password\s*(?:is\b\s*[:=]?|[:=])\s*(\S+)"
+# the update-profile page of the identity provider (UPDATE_PROFILE / VERIFY_PROFILE): it asks for the names
+PROFILE_PAGE_RE = re.compile(r"<input[^>]*\bname=\"(?:firstName|lastName)\"", re.I)
+PROFILE_NAMES = {"firstName": "UAT", "lastName": "Administrator"}
+REALM_LABEL_RE = re.compile(r"t-[0-9a-f]{20}")
 
 
 class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
@@ -308,7 +314,9 @@ def eval_slice(parsed, ctx: dict, text: str) -> str:
 
 def substitute(value, ctx: dict):
     """${name}, ${a + 1} and ${name|hex[0:20]} (slice, see _SLICE_EXPR) in strings, recursively. A string that is exactly one ${name}
-    gives the raw value of the variable; anything else gives a string (numbers as plain decimals)."""
+    gives the raw value of the variable; anything else gives a string (numbers as plain decimals).
+    The keys of an object are expanded too, always to text: the assertion paths of `expect.json` are keys
+    (`$.items[?id=${id}]`, T-3282). Two keys that become the same text are an error, never a lost entry."""
     if isinstance(value, str):
         whole = _PLACEHOLDER.fullmatch(value)
         if whole and _NAME.match(whole.group(1).strip()):
@@ -332,7 +340,13 @@ def substitute(value, ctx: dict):
     if isinstance(value, list):
         return [substitute(v, ctx) for v in value]
     if isinstance(value, dict):
-        return {k: substitute(v, ctx) for k, v in value.items()}
+        out = {}
+        for k, v in value.items():
+            key = str(substitute(k, ctx)) if isinstance(k, str) else k
+            if key in out:
+                raise RunnerError(f"two keys become {key!r} after substitution (one of them: {k!r})")
+            out[key] = substitute(v, ctx)
+        return out
     return value
 
 
@@ -350,8 +364,8 @@ def referenced_names(value) -> set:
         for v in value:
             names |= referenced_names(v)
     elif isinstance(value, dict):
-        for v in value.values():
-            names |= referenced_names(v)
+        for k, v in value.items():
+            names |= referenced_names(k) | referenced_names(v)
     return names
 
 
@@ -773,6 +787,8 @@ UUID_ARG_RE = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA
 UPLOAD_MAX_BYTES = 25 * 1024 * 1024  # the server's multipart cap: a bigger file is refused here, before it is sent
 UPLOAD_GENERATED_PREFIX = "generated/client1/"  # built at run time from a seed (client1_workbook.py), never committed
 BODY_FILE_MAX_BYTES = 2 * 1024 * 1024
+# T-2979: the most calls one for_each step makes (the 142 location links of Client 1).
+FOR_EACH_MAX_ITEMS = 500
 BEARER_ENV_RE = re.compile(r"UAT_QA_PROVISIONER_[A-Z0-9_]{1,48}")  # route 3 only: a provisioner credential, by name
 UPLOAD_FIXTURES_DIR = Path(__file__).resolve().parents[2] / "test" / "uat" / "fixtures"
 CONTENT_TYPE_RE = re.compile(r"^[A-Za-z0-9!#$&^_.+-]+/[A-Za-z0-9!#$&^_.+-]+$")
@@ -922,6 +938,7 @@ class Runner:
         self.run_id = run_id or datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + secrets.token_hex(3)
         self.out = out or sys.stdout
         self.secrets = {}  # in memory only: a value a step saved with {"secret": path}
+        self.refreshers = {}  # in memory only: what renews a first_signin session (T-2979)
         self.secret_values = set()
         # The new password of a first sign-in is made here, in memory (a test may give its own maker).
         self.password_factory = password_factory or (lambda: "Aa1!" + secrets.token_urlsafe(18))
@@ -1065,7 +1082,15 @@ class Runner:
             if not value:
                 raise RunnerError(f"bearer {bearer}: no session yet (an earlier login step must make it)")
             hdrs["Authorization"] = "Bearer " + value
-            return http_call(method, (bearer_base or self.base_url) + path, hdrs, body)
+            base = bearer_base
+            if not base and bearer.startswith("env:"):
+                base = self.actor_base(role)  # route 3: the platform actor names the host that serves /admin/v1
+            base = base or self.base_url
+            result = http_call(method, base + path, hdrs, body)
+            if result[0] == 401 and self._refresh_session(bearer):
+                hdrs["Authorization"] = "Bearer " + self.secrets[bearer]
+                result = http_call(method, base + path, hdrs, body)
+            return result
         if http_as:
             value = self.secrets.get(http_as)
             if not value:
@@ -1297,6 +1322,8 @@ class Runner:
             calls = self._execute(step, do, record)
             self._note_started_instances(step, calls)
             status, body, response = calls[0]
+            if "record_realm" in step:
+                self._record_realm(step["record_realm"], body, record)  # before the assertions: a red step records too
             if any(self._is_definition_not_active(c[0], c[1]) for c in calls):
                 self._definition_report("after")
             # T-3034: a capacity refusal gets the counters of the node saved next to it.
@@ -1342,6 +1369,25 @@ class Runner:
         except Exception as err:  # a bug in a process file must not skip the cleanup
             record.update(verdict="error", error=f"{type(err).__name__}: {err}")
             return self._finish(record, started, False)
+
+    def _record_realm(self, spec, body, record):
+        """`record_realm: {"tenant_id": "$.id"}`: append the realm name of the tenant the answer shows to
+        realms.txt of the run directory, for the reaper of the realms a proof run leaves behind. The name is
+        derived the way the product derives it (t- plus the first 20 hex digits of the tenant id,
+        RealmProvisioner.label), so it is written also when the process failed before binding it. Nothing but
+        such a name can reach the file; an answer without a tenant id records nothing."""
+        found, value = json_path(body, spec["tenant_id"])
+        if not found or not isinstance(value, str):
+            return
+        label = "t-" + value.replace("-", "").lower()[:20]
+        if not REALM_LABEL_RE.fullmatch(label):
+            return
+        path = self.run_dir / "realms.txt"
+        have = path.read_text(encoding="utf-8").split() if path.exists() else []
+        if label not in have:
+            with open(path, "a", encoding="utf-8") as fh:
+                fh.write(label + "\n")
+        record["realm_recorded"] = label
 
     def _definition_report(self, kind):
         """T-2992: the read-only definition report of the current tenant, once per kind and tenant, saved in the run
@@ -1654,6 +1700,8 @@ class Runner:
             return [self._tenant_retention(role, do["tenant_retention"], http_as, record)]
         if "page_through" in do:
             return [self._page_through(role, do["page_through"], http_as, record, extra)]
+        if "for_each" in do:
+            return [self._for_each(role, do["for_each"], http_as, record, extra)]
         if "upload" in do:
             info = self._call(role, dict(do["upload"], api=do["upload"].get("api", "POST")), http_as, **extra)
             record.update(method=info["method"], path=info["path"], request=info["request"])
@@ -1872,13 +1920,20 @@ class Runner:
         self.secret_values.add(temporary)
         new_password = self.password_factory()
         self.secret_values.add(new_password)
-        token = self._idp_first_login(idp, realm, username, temporary, new_password, spec)
+        pages = record.setdefault("pages", [])  # the page kinds seen, kept on a refusal too; never a value
+        token, refresh = self._idp_first_login(idp, realm, username, temporary, new_password, spec, pages, recipient)
         self.secrets[name] = token
         self.secret_values.add(token)
+        if refresh:
+            self.secret_values.add(refresh)
+            self.refreshers[name] = {"url": f"{idp}/realms/{realm}/protocol/openid-connect/token",
+                                     "client_id": str(spec.get("client_id") or "letflow-web"), "token": refresh}
         return 200, {"signed_in": True}, "{}"
 
-    def _idp_first_login(self, idp, realm, username, temporary, new_password, spec):
-        """The pages of the identity provider: sign-in form, forced password change, code, token."""
+    def _idp_first_login(self, idp, realm, username, temporary, new_password, spec, pages, email):
+        """The pages of the identity provider: sign-in form, forced password change, the profile page when the
+        realm asks for it, code, token. `pages` collects the kinds of page seen (sign-in, password-new, profile;
+        "none" when the sign-in answered with the code at once), never anything of a page."""
         client = str(spec.get("client_id") or "letflow-web")
         redirect = str(spec.get("redirect_uri") or self.base_url + "/")
         verifier = secrets.token_urlsafe(48)
@@ -1925,18 +1980,34 @@ class Runner:
         action = action_of(page) if status == 200 else None
         if not action:
             raise RunnerError("first_signin refused: login_page_missing")
+        pages.append("sign-in")
         status, page, location = follow(*go(action, {"username": username, "password": temporary}))
         code = code_of(status, location)
-        if code is None:
+        done = set()
+        while code is None:  # each kind of page is answered once, so the loop is bounded
             action = action_of(page) if status == 200 else None
-            if not action or "password-new" not in page:
-                raise RunnerError("first_signin refused: temporary_password_rejected")
-            status, page, location = follow(*go(action, {"password-new": new_password,
-                                                         "password-confirm": new_password}))
+            if action and "password-new" in page and "password-new" not in done:
+                kind, form = "password-new", {"password-new": new_password, "password-confirm": new_password}
+            elif action and PROFILE_PAGE_RE.search(page) and "profile" not in done:
+                kind, form = "profile", dict(PROFILE_NAMES, email=email)
+                if re.search(r"<input[^>]*\bname=\"username\"", page, re.I):
+                    form["username"] = username
+            else:
+                if not done:
+                    reason = "temporary_password_rejected"
+                elif status == 200 and "password-new" in page and "password-new" in done:
+                    reason = "password_policy_refused"
+                elif status == 200 and "profile" in done and PROFILE_PAGE_RE.search(page):
+                    reason = "profile_update_refused"
+                else:
+                    reason = "password_change_failed"
+                raise RunnerError(f"first_signin refused: {reason}")
+            done.add(kind)
+            pages.append(kind)
+            status, page, location = follow(*go(action, form))
             code = code_of(status, location)
-            if code is None:
-                raise RunnerError("first_signin refused: password_policy_refused"
-                                  if status == 200 and "password-new" in page else "first_signin refused: password_change_failed")
+        if not done:
+            pages.append("none")
         if not code:
             raise RunnerError("first_signin refused: no_code")
         self.secret_values.add(code)
@@ -1950,12 +2021,40 @@ class Runner:
                     status, text = answer.status, answer.read().decode("utf-8", "replace")
             except urllib.error.HTTPError as err:
                 status, text = err.code, ""
-            token = json.loads(text).get("access_token") if status == 200 else None
+            answer = json.loads(text) if status == 200 else {}
+            token, refresh = answer.get("access_token"), answer.get("refresh_token")
         except (OSError, ValueError, AttributeError):
-            token = None
+            token = refresh = None
         if not isinstance(token, str) or not token:
             raise RunnerError("first_signin refused: token_missing")
-        return token
+        return token, refresh if isinstance(refresh, str) and refresh else None
+
+    def _refresh_session(self, name) -> bool:
+        """T-2979: a new access token for a first_signin session from its refresh token (both stay in memory only).
+        False when the session has none or the identity provider refuses: the 401 then stands."""
+        conf = self.refreshers.get(name)
+        if not conf:
+            return False
+        form = urllib.parse.urlencode({"grant_type": "refresh_token", "client_id": conf["client_id"],
+                                       "refresh_token": conf["token"]}).encode()
+        req = urllib.request.Request(conf["url"], data=form, method="POST",
+                                     headers={"Content-Type": "application/x-www-form-urlencoded",
+                                              "Accept": "application/json"})
+        try:
+            with urllib.request.build_opener(_NoRedirect).open(req, timeout=HTTP_TIMEOUT_S) as answer:
+                data = json.loads(answer.read().decode("utf-8", "replace"))
+            token, refresh = data.get("access_token"), data.get("refresh_token")
+        except (OSError, ValueError, AttributeError):  # HTTPError is an OSError
+            return False
+        if not isinstance(token, str) or not token:
+            return False
+        self.secrets[name] = token
+        self.secret_values.add(token)
+        if isinstance(refresh, str) and refresh:
+            conf["token"] = refresh
+            self.secret_values.add(refresh)
+        self.token_refreshes += 1
+        return True
 
     def _poll_call(self, step, do, role, spec, http_as, info, record, extra=None):
         """A GET step with `poll`: the same read again until its `expect` holds or `within_s` ran out (the engine
@@ -2002,12 +2101,17 @@ class Runner:
         return {"method": method, "path": path, "request": redacted, "result": result}
 
     def _body_from_file(self, rel):
-        """T-3108: a JSON body read from a file under test/uat (the 142 location links, the converter header bodies).
-        The path is relative, has no `..`, and its resolved target (symlinks followed) stays inside test/uat."""
+        """T-3108: a JSON body read from a file under test/uat, or (a name under generated/client1/, T-2979) from the
+        generated set of the run directory. The path is relative, has no `..`, and its resolved target (symlinks
+        followed) stays inside that directory."""
         if not isinstance(rel, str) or not rel or Path(rel).is_absolute() or ".." in Path(rel).parts:
             raise RunnerError("body_file_path_invalid: the file is a relative name under test/uat")
-        root = self.body_dir.resolve()
-        path = (root / rel).resolve()
+        if rel.startswith(UPLOAD_GENERATED_PREFIX):  # T-2979: a body the run built itself (the converter headers)
+            root = (self.run_dir / "generated-fixtures").resolve()
+            path = (self.run_dir / "generated-fixtures" / rel[len("generated/"):]).resolve()
+        else:
+            root = self.body_dir.resolve()
+            path = (root / rel).resolve()
         if not path.is_relative_to(root):
             raise RunnerError("body_file_path_invalid: the file is outside test/uat")
         if not path.is_file():
@@ -2175,8 +2279,13 @@ class Runner:
             argv = ["qoimeks_convert.py", "headers", "--out", gen, "--responses", self.run_dir / "responses",
                     "--org-unit-id", spec["org_unit_id"], "--responsible-id", spec["responsible_id"]]
         elif tool == "balances_compare":
+            # T-2979: against the rows the converter loaded, negatives included; the ids of the balances answer
+            # are mapped to codes by the records export saved under pages/export
             argv = ["qoimeks_balances_compare.py", "--json-pages", self.run_dir / "pages" / "balances",
-                    "--csv", csv / "balances.csv", "--items", csv / "items.csv", "--locations", csv / "locations.csv"]
+                    "--csv", csv / "balances-loaded.csv", "--items", csv / "items.csv",
+                    "--locations", csv / "locations.csv", "--keep-negative"]
+            if (self.run_dir / "pages" / "export").is_dir():
+                argv += ["--export-dir", self.run_dir / "pages" / "export"]
         elif tool == "masters_compare":
             argv = ["qoimeks_masters_compare.py", "--locations", csv / "locations.csv", "--items", csv / "items.csv",
                     "--export-dir", self.run_dir / "pages" / "export"]
@@ -2198,19 +2307,31 @@ class Runner:
     def _page_through(self, role, spec, http_as, record, extra=None):
         """T-2941: follow the cursor of a list route. Per page: status 200 and `count` (when the page has one) equal
         to the items returned. -> (200, {"items": all items, "pages": n, "truncated": bool}, text); the asserts
-        age_at_least / unique_ids of the step's expect read that collected set."""
+        age_at_least / unique_ids of the step's expect read that collected set.
+
+        T-2979: `size_param` names the page size parameter (default page_size; "" sends none: a route that refuses
+        unknown keys). `api: "POST"` pages a route whose cursor and size go in the JSON body (the records export);
+        `file_prefix` names the saved pages (default page)."""
         spec = substitute(spec, self.ctx)
+        method = str(spec.get("api", "GET")).upper()
         size = int(spec.get("page_size", 50))
+        size_param = spec.get("size_param", "page_size")
         cap = min(int(spec.get("max_pages", PAGE_THROUGH_MAX_PAGES)), PAGE_THROUGH_MAX_PAGES)
         items_key, cursor_key = spec.get("items", "items"), spec.get("cursor", "next_cursor")
+        prefix = spec.get("file_prefix", "page")
         base = str(spec["path"])
-        joiner = "&" if "?" in base else "?"
         items, cursor, seen, pages = [], None, set(), 0
         while pages < cap:
-            path = f"{base}{joiner}page_size={size}"
+            params = {size_param: size} if size_param else {}
             if cursor:
-                path += "&cursor=" + urllib.parse.quote(str(cursor), safe="")
-            status, body, text = self.request(role, "GET", path, http_as=http_as, **(extra or {}))
+                params["cursor"] = str(cursor)
+            if method == "POST":
+                path, body_out = base, dict(spec.get("body") or {}, **params)
+            else:
+                query = urllib.parse.urlencode(params, quote_via=urllib.parse.quote, safe="")
+                path = base + (("&" if "?" in base else "?") + query if query else "")
+                body_out = None
+            status, body, text = self.request(role, method, path, body_out, http_as=http_as, **(extra or {}))
             pages += 1
             if status != 200:
                 raise RunnerError(f"page_through: page {pages} answered {status}, expected 200")
@@ -2223,7 +2344,7 @@ class Runner:
             if spec.get("save_as"):  # T-2857: page-001.json ... for the compare tools
                 pdir = self.run_dir / "pages" / str(spec["save_as"])
                 pdir.mkdir(parents=True, exist_ok=True)
-                (pdir / ("page-%03d.json" % pages)).write_text(text, encoding="utf-8")
+                (pdir / ("%s-%03d.json" % (prefix, pages))).write_text(text, encoding="utf-8")
             cursor = body.get(cursor_key)
             if not cursor:
                 break
@@ -2231,7 +2352,42 @@ class Runner:
                 raise RunnerError(f"page_through: page {pages} repeats the cursor of an earlier page")
             seen.add(cursor)
         result = {"items": items, "pages": pages, "truncated": bool(cursor)}
-        record.update(method="GET", path=base, pages=pages)
+        record.update(method=method, path=base, pages=pages)
+        return (200, result, json.dumps(result))
+
+    def _for_each(self, role, spec, http_as, record, extra=None):
+        """T-2979: one call per row of the saved responses of earlier uploads (`responses`: the file stems under
+        <run dir>/responses, their `results[].record_id`), such as the location links of a load. `${item}` in the
+        path and the body is the record id of the row. Every call must answer one of `accept`; the first other
+        answer ends the step. -> (200, {"calls": n, "statuses": {status: count}}, text)."""
+        accept = spec.get("accept", [200, 201])
+        ids = []
+        for stem in spec["responses"]:
+            path = self.run_dir / "responses" / (stem + ".json")
+            try:
+                rows = json.loads(path.read_text(encoding="utf-8"))["results"]
+                found = [row["record_id"] for row in rows]
+            except (OSError, ValueError, KeyError, TypeError):
+                raise RunnerError(f"for_each: no usable saved response {stem}") from None
+            if not all(isinstance(v, str) and UUID_ARG_RE.fullmatch(v) for v in found):
+                raise RunnerError(f"for_each: response {stem} has a row without a record id")
+            ids.extend(found)
+        if not ids or len(ids) > FOR_EACH_MAX_ITEMS:
+            raise RunnerError(f"for_each: {len(ids)} items, expected 1..{FOR_EACH_MAX_ITEMS}")
+        statuses = {}
+        record.update(method=str(spec["api"]).upper(), path=spec["path"], items=len(ids))
+        for index, item in enumerate(ids, 1):
+            self.ctx["item"] = item
+            try:
+                call = {k: spec[k] for k in ("api", "path", "body") if k in spec}
+                info = self._call(role, call, http_as, **(extra or {}))
+            finally:
+                self.ctx.pop("item", None)
+            status = info["result"][0]
+            statuses[str(status)] = statuses.get(str(status), 0) + 1
+            if status not in accept:
+                raise RunnerError(f"for_each: item {index} of {len(ids)} answered {status}, expected one of {accept}")
+        result = {"calls": len(ids), "statuses": statuses}
         return (200, result, json.dumps(result))
 
     def _repeat(self, role, spec, times, http_as, record, extra=None):
@@ -2313,6 +2469,7 @@ class Runner:
         return rows
 
     def _wait_task(self, step, do, record):
+        extra = self._bearer_extra(step)
         spec = substitute(do["wait_task"], self.ctx)
         role, doc, node = step["actor"], spec["for_document"], spec["step"]
         within = float(spec.get("within_s", 30))
@@ -2321,7 +2478,7 @@ class Runner:
         polls, last_problem = 0, None
         while True:
             polls += 1
-            task_id, last_problem = self._find_task(role, doc, node)
+            task_id, last_problem = self._find_task(role, doc, node, extra)
             if task_id:
                 break
             if time.monotonic() >= deadline:
@@ -2330,7 +2487,7 @@ class Runner:
             time.sleep(interval)
         record.update(task_id=task_id, polls=polls, method="POST")
         if do.get("claim"):
-            status, _, _ = self.request(role, "POST", f"/api/v1/tasks/{task_id}/claim", {})
+            status, _, _ = self.request(role, "POST", f"/api/v1/tasks/{task_id}/claim", {}, **extra)
             if status >= 300:
                 record.update(path=f"/api/v1/tasks/{task_id}/claim")
                 raise RunnerError(f"claim of task {task_id} answered {status}")
@@ -2338,7 +2495,7 @@ class Runner:
         body = substitute((complete or {}).get("body", {}), self.ctx)
         record["path"] = f"/api/v1/tasks/{task_id}/complete"
         record["request"] = redact(body)
-        return self.request(role, "POST", f"/api/v1/tasks/{task_id}/complete", body)
+        return self.request(role, "POST", f"/api/v1/tasks/{task_id}/complete", body, **extra)
 
     # -- wait_mail (G18) -------------------------------------------------------------------------
 
@@ -2467,16 +2624,16 @@ class Runner:
             return want.strip() in have
         return have.strip() == want.strip()
 
-    def _inbox_page(self, role, cursor=None):
+    def _inbox_page(self, role, cursor=None, extra=None):
         """The inbox endpoint used by wait_task; residue uses the status-filtered task list instead."""
         path = "/api/v1/tasks/inbox?page_size=200" + (f"&cursor={cursor}" if cursor else "")
-        return self.request(role, "GET", path)
+        return self.request(role, "GET", path, **(extra or {}))
 
-    def _find_task(self, role, doc, node):
+    def _find_task(self, role, doc, node, extra=None):
         """The id of a PENDING task `node` whose instance carries variables.document_id == doc."""
         cursor, problem = None, None
         for _ in range(INBOX_PAGES_MAX):
-            status, page, _ = self._inbox_page(role, cursor)
+            status, page, _ = self._inbox_page(role, cursor, extra)
             if status != 200 or not isinstance(page, dict):
                 return None, f"inbox answered {status}"
             for item in page.get("items") or []:
@@ -2484,7 +2641,7 @@ class Runner:
                     continue
                 inst = item.get("instance_id")
                 if inst not in self.instance_docs:
-                    st, body, _ = self.request(role, "GET", f"/api/v1/instances/{inst}")
+                    st, body, _ = self.request(role, "GET", f"/api/v1/instances/{inst}", **(extra or {}))
                     if st != 200 or not isinstance(body, dict):
                         problem = f"instance read answered {st}"
                         continue
@@ -3564,13 +3721,34 @@ def validate_step(step, where) -> None:
     elif kind == "page_through":
         spec = do["page_through"]
         if not isinstance(spec, dict) or not isinstance(spec.get("path"), str) or not spec["path"].strip() \
-                or set(spec) - {"path", "page_size", "cursor", "items", "max_pages", "save_as"}:
-            raise ConfigError(f"{where}: page_through is {{path, page_size?, cursor?, items?, max_pages?, save_as?}}")
+                or set(spec) - {"path", "page_size", "cursor", "items", "max_pages", "save_as", "size_param",
+                                "api", "body", "file_prefix"}:
+            raise ConfigError(f"{where}: page_through is {{path, page_size?, cursor?, items?, max_pages?, save_as?, "
+                              "size_param?, api?, body?, file_prefix?}")
+        if spec.get("api", "GET") not in ("GET", "POST") or ("body" in spec and (spec.get("api") != "POST"
+                                                             or not isinstance(spec["body"], dict))):
+            raise ConfigError(f"{where}: page_through api is GET or POST; a body (an object) goes with POST")
+        if "size_param" in spec and not (isinstance(spec["size_param"], str)
+                                          and re.fullmatch(r"[a-z_]{0,20}", spec["size_param"])):
+            raise ConfigError(f"{where}: page_through size_param is a parameter name or empty")
+        if "file_prefix" in spec and not (isinstance(spec["file_prefix"], str)
+                                           and re.fullmatch(r"[a-z0-9_]{1,30}", spec["file_prefix"])):
+            raise ConfigError(f"{where}: page_through file_prefix is a short plain name")
         if "save_as" in spec and not (isinstance(spec["save_as"], str) and re.fullmatch(r"[a-z0-9_]{1,30}", spec["save_as"])):
             raise ConfigError(f"{where}: page_through save_as is a short plain name")
         mp = spec.get("max_pages", 1)
         if isinstance(mp, int) and not 1 <= mp <= PAGE_THROUGH_MAX_PAGES:
             raise ConfigError(f"{where}: page_through max_pages is 1..{PAGE_THROUGH_MAX_PAGES}")
+    elif kind == "for_each":
+        spec = do["for_each"]
+        if not isinstance(spec, dict) or set(spec) - {"responses", "api", "path", "body", "accept"} \
+                or not isinstance(spec.get("responses"), list) or not spec["responses"] \
+                or not all(isinstance(r, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,80}", r) for r in spec["responses"]):
+            raise ConfigError(f"{where}: for_each is {{responses: [upload file stems], api, path, body?, accept?}}")
+        validate_call(spec, where)
+        if "accept" in spec and not (isinstance(spec["accept"], list) and spec["accept"]
+                                      and all(isinstance(c, int) for c in spec["accept"])):
+            raise ConfigError(f"{where}: for_each accept is a list of status codes")
     elif kind == "parallel":
         calls = do["parallel"]
         if not isinstance(calls, list) or len(calls) < 2 or len(calls) > 6:
@@ -3590,6 +3768,11 @@ def validate_step(step, where) -> None:
             raise ConfigError(f"{where}: {key} is a list of names")
     if "blocked_by" in step and not (isinstance(step["blocked_by"], str) and step["blocked_by"].strip()):
         raise ConfigError(f"{where}: blocked_by is a non-empty text (what the step waits for)")
+    if "record_realm" in step:
+        conf = step["record_realm"]
+        if kind != "api" or not isinstance(conf, dict) or set(conf) != {"tenant_id"} \
+                or not str(conf["tenant_id"]).startswith("$."):
+            raise ConfigError(f"{where}: record_realm is {{tenant_id: \"$.<path of the answer>\"}} on an api step")
     if "refusal_probe" in step and step["refusal_probe"] is not True:
         raise ConfigError(f"{where}: refusal_probe can only be true")
     if "refusal_probe" in step and "expect_refused" not in step:

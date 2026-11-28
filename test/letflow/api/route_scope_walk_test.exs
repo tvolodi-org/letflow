@@ -90,6 +90,8 @@ defmodule Letflow.Api.RouteScopeWalkTest do
              |> Enum.map(&RouteScope.snapshot_line/1)
              |> Enum.sort() ==
                Enum.sort([
+                 # T-3297: the startable menu entries.
+                 "GET /definitions/startable MyAccessRead",
                  "POST /entities/query EntitiesQuery",
                  "POST /entities/query/aggregate EntitiesAggregate",
                  "POST /entities/records/:entity_type/export EntitiesRecordsExport",
@@ -369,6 +371,8 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  # REQ-635: the EntityScopeDeclarations router: set and list, both declared
                  {"PUT", "/:entity_type", :tenant_wide},
                  {"GET", "/", :tenant_wide},
+                 # T-3297: the startable menu entries (the handler applies the scope)
+                 {"GET", "/startable", :filter},
                  # REQ-546: the two single-object definition reads
                  {"GET", "/active/:name", :self_service},
                  {"GET", "/:id", :self_service},

@@ -96,7 +96,9 @@ Remember the id of the document as `doc_id`."*
   recognisable), `${now_utc}` (the time now), `${old_base_url}` and `${uuid1}` .. `${uuid12}`. Each UUID name is a
   fresh UUID for the run, different from the other names, and keeps the same value wherever it is used, including a
   `repeat` retry. You may add and subtract numbers: `${balance_before + quantity}`.
-  Using a name that nobody gave or saved is a mistake that the static check reports.
+  Using a name that nobody gave or saved is a mistake that the static check reports. Names are replaced in the
+  keys of an object too, so an assertion path may use one (`$.items[?id=${token_id}]`). The paths of `save` are
+  read as they are written: no `${name}` there.
 * `expect`: what a good answer is. `status` is the answer code (one code or a list: `[200, 201]`; without it any
   `2xx` is good). `json` lists values that must be in the answer: the key is a path (`$.state`,
   `$.rows[0].quantity`), the value is what it must be. Numbers compare as numbers (`"10.000000000"` equals `"10"`).
@@ -117,8 +119,10 @@ Remember the id of the document as `doc_id`."*
   `name` is `tenant.validate` (several fields at once: `$.items[?definition_name=x&node_id=y]`). Name the item
   of a list the server owns (a compiled catalogue): an assertion by position goes red when the server adds
   an entry, for a reason that has nothing to do with the scenario (T-3105).
-  `check_processes.py` refuses `$.items[<number>]` in a step (T-3105). A list sorted by contract, or filtered to the
-  rows of this run, is exempted by the step key `"positional_ok": "<reason>"`; the reason is required.
+  `check_processes.py` refuses `$.items[<number>]` in a step (T-3105), and any `[<number>]` into a `graph`, `nodes`
+  or `edges` list (T-3294: a new gateway moves every node after it): name a node `$.graph.nodes[?id=validate]` and
+  an edge `$.graph.edges[?source=validate&target=create]`. A list sorted by contract, or filtered to the rows of
+  this run, is exempted by the step key `"positional_ok": "<reason>"`; the reason is required.
 * `save`: remember something from the answer: `"doc_id": "$.id"`. `{"pick": "$.rows[0].quantity", "default": "0"}`
   remembers the first balance row or `0` when there is none. `{"api": "GET", "path": "...", "pick": "$.x"}` reads
   something else as the same actor and remembers it.
@@ -138,7 +142,11 @@ Remember the id of the document as `doc_id`."*
 | the person takes the task of a document in My Tasks and completes it | `"do": {"wait_task": {"for_document": "${doc_id}", "step": "post", "within_s": 30}, "claim": true, "complete": {"body": {}}}`. `step` is `post` for a receipt, issue or transfer and `reverse` for a reversal |
 | the system must send a mail and the process waits for it | `"do": {"wait_mail": {"recipient": "${admin_email}", "subject": "Tenant registered", "within_s": 60, "interval_s": 2}}` and `"expect": {"status": 200}`. See "Waiting for a mail" below |
 | a user of a realm made DURING the run signs in (the new tenant admin of a sign-up) | a step `"do": {"login": {"realm": "${tenant_realm}", "username": "...", "password": "${signup_password}"}}` (password grant of the identity provider, `BPM_IDP_BASE_URL`, default QA; the realm is the one the provisioner issued (save it from the registry's `idp_realm_id`), the password must be a `${name}` reference, `BPM_IDP_BASE_URL` must be https; the token stays a secret, never in the log) with actor `anonymous`; later steps name it with `"bearer": "session"` (the API of the run, that token; `"bearer_base": "<saved name>"` sends the call to a URL an earlier step saved, such as the new tenant's `tenant_url`) |
+| the FIRST administrator of a tenant made during the run signs in for the first time (T-3149, T-3155) | `"do": {"first_signin": {"realm": "${realm1}", "recipient": "...", "subject": "Your workspace account", "redirect_uri": "https://<tenant host>/", "as": "new_admin"}}` with actor `anonymous`: the temporary password is read from the mail (in memory only), the forced password change is done on the identity provider's pages (and the profile page, `UPDATE_PROFILE`/`VERIFY_PROFILE`, when it appears: names `UAT` / `Administrator`), the token is taken with PKCE; later steps use `"bearer": "new_admin"`. `redirect_uri` defaults to the run's address plus `/`, which a process-made realm refuses: name the tenant's own host (the redirect is read, never followed). The record lists the page kinds seen (`pages`: `sign-in`, `password-new`, `profile`, `none`), no values |
+| remember the realm a proof run leaves behind (T-3155) | on an `api` step: `"record_realm": {"tenant_id": "$.id"}` appends the realm name of that tenant (`t-` plus 20 hex digits of the id, nothing else can be written) to `realms.txt` of the run directory, also when the step fails; infra's reaper removes the realms |
 | the provisioner route 3 (`POST /admin/v1/tenants` answers 202, then poll `GET /admin/v1/tenants/:id`) (T-3108) | a step flagged `"platform_route": true` with `"bearer_env": "UAT_QA_PROVISIONER_<NAME>"`: the NAME of an environment variable (from `.env.uat`) that holds the provisioner credential (`LETFLOW_PROVISIONER_CREDENTIAL_SHA256` of the deployment is its hash, `lib/letflow/plugs/provisioner_auth.ex`); only the name is in the file, the value is a registered secret and never logged; a missing variable fails the step naming the variable. `check_processes.py` accepts a path under `/admin/v1/` only on such a step. `bearer` also stays on `upload`, `repeat` and `page_through`. A JSON body can be read from a file with `"body_file": "<relative name under test/uat>"` (not with `body`; no `..`, no symlink out of test/uat, 2 MiB at most) |
+| one call per row of an earlier upload (the location links of a load, T-2979) | `"do": {"for_each": {"responses": ["01-locations-01"], "api": "POST", "path": "/api/v1/...", "body": {"location_id": "${item}"}, "accept": [201]}}`: `responses` are the file stems of uploads with `save_response`; `${item}` is the record id of one row; the first answer outside `accept` (default 200, 201) ends the step; the answer is `{calls, statuses}`, 500 rows at most |
+| page a list with another size parameter, or a POST list such as the records export (T-2979) | `page_through` takes `size_param` (default `page_size`; `limit` for the stock balances), `api: "POST"` with a `body` (cursor and size go in the body) and `file_prefix` for the saved names (default `page`). A `wait_task` step keeps its `bearer`; a `first_signin` session is renewed from its refresh token after a 401 (the access token of a realm lives a few minutes); a `bearer_env` call goes to the actor's own `base_url`; a `body_file` named `generated/client1/...` is read from the run's generated set |
 | a file goes up (the Excel load of Client 1) | `"do": {"upload": {"api": "POST", "path": "/api/v1/...?dry_run=true", "field": "file", "file": "generated/client1/03-items-01.xlsx", "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "fields": {"mode": "check"}}}` with `expect` and `save` as any step. See "Uploading a file" below |
 | only look and check (no change) | `"do": {"assert_only": {"path": "/api/v1/..."}}` and an `expect`. A read, never a body |
 | the same request twice (a retry: the system must not do it twice) | `"do": {"repeat": {"api": "POST", "path": "...", "body": {...}}}`, `"expect"` for the first answer and `"expect_repeat"` for the second (default: the same as the first) |
@@ -216,7 +224,7 @@ keeps the same SHA-256 and byte count with `"raw": true`.
 **Client 1 tools (T-2857).** `save_response: true` on an `upload` keeps the response body as `<run dir>/responses/<file stem>.json`;
 `page_through` with `save_as: <name>` keeps each page as `<run dir>/pages/<name>/page-NNN.json`; `client1_workbook.build` keeps the
 generated extract under `generated-fixtures/client1/csv/`. `do: {client1_tool: {tool}}` runs one of a FIXED set
-(`headers` with `org_unit_id` and `responsible_id`, `balances_compare`, `masters_compare`) as `python3 -I scripts/pilot/<tool>.py`;
+(`headers` with `org_unit_id` and `responsible_id`, `balances_compare` -- against `csv/balances-loaded.csv`, the extract without the rows the converter drops, negatives included, ids mapped by `pages/export` --, `masters_compare`) as `python3 -I scripts/pilot/<tool>.py`;
 the arguments come only from the run dir and the two ids (no free text). Exit 1 or 2 fails the step; the log keeps the `RESULT`/`DIFF`
 lines only. The counts compare (`qoimeks_compare.sh`) needs a database snapshot and is not a tool of the runner.
 

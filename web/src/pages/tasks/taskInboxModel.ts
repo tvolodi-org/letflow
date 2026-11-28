@@ -7,23 +7,26 @@ export type FilterType = 'me' | 'group' | 'all'
 export type TaskClass = 'mine' | 'available' | 'other'
 export type ActionKind = 'post' | 'approve' | 'reverse' | 'other'
 
-export function classify(task: Pick<Task, 'status' | 'assignee_ref' | 'assignee_type'>, userId: string | null): TaskClass {
-  if (userId !== null && task.assignee_ref === userId) return 'mine'
-  if (task.status !== 'PENDING') return 'other'
+type Addressed = Pick<Task, 'status' | 'assignee_ref' | 'assignee_type' | 'is_starter'>
+
+export function classify(task: Addressed, userId: string | null): TaskClass {
   const type = (task.assignee_type ?? '').toUpperCase()
-  if (!task.assignee_ref || type === '' || type === 'ROLE' || type === 'GROUP') return 'available'
+  // T-3296: the starter completes their STARTER task directly; a holder of its role claims it first, like a role task.
+  if ((userId !== null && task.assignee_ref === userId) || (type === 'STARTER' && task.is_starter === true)) return 'mine'
+  if (task.status !== 'PENDING') return 'other'
+  if (!task.assignee_ref || type === '' || type === 'ROLE' || type === 'GROUP' || type === 'STARTER') return 'available'
   return 'other'
 }
 
 /** What the filter shows. `all` is the caller's (it needs TasksAssign); the filter itself never narrows it. */
-export function matchesFilter(task: Pick<Task, 'status' | 'assignee_ref' | 'assignee_type'>, filter: FilterType, userId: string | null): boolean {
+export function matchesFilter(task: Addressed, filter: FilterType, userId: string | null): boolean {
   if (filter === 'all') return true
   const c = classify(task, userId)
   if (filter === 'group') return c === 'available'
   return c === 'mine' || c === 'available'
 }
 
-export function counts(tasks: Pick<Task, 'status' | 'assignee_ref' | 'assignee_type'>[], userId: string | null): Record<FilterType, number> {
+export function counts(tasks: Addressed[], userId: string | null): Record<FilterType, number> {
   return {
     me: tasks.filter((t) => matchesFilter(t, 'me', userId)).length,
     group: tasks.filter((t) => matchesFilter(t, 'group', userId)).length,

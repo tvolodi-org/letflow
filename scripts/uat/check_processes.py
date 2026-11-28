@@ -190,7 +190,9 @@ def calls_of(step) -> list:
     if isinstance(do.get("repeat"), dict):
         out.append((str(do["repeat"].get("api", "")), str(do["repeat"].get("path", ""))))
     if isinstance(do.get("page_through"), dict):
-        out.append(("GET", str(do["page_through"].get("path", ""))))
+        out.append((str(do["page_through"].get("api", "GET")), str(do["page_through"].get("path", ""))))
+    if isinstance(do.get("for_each"), dict):
+        out.append((str(do["for_each"].get("api", "")), str(do["for_each"].get("path", ""))))
     if isinstance(do.get("sweep"), dict):
         out.append(("GET", "/api/v1/definitions"))
         out.append(("DELETE", "/api/v1/definitions/${id}"))
@@ -223,8 +225,8 @@ def bad_slices(value) -> list:
         for v in value:
             out += bad_slices(v)
     elif isinstance(value, dict):
-        for v in value.values():
-            out += bad_slices(v)
+        for k, v in value.items():
+            out += bad_slices(k) + bad_slices(v)
     return out
 
 
@@ -234,6 +236,8 @@ def step_refs(step) -> set:
     names = refs(body)
     for spec in (step.get("save") or {}).values():
         names |= refs(spec)
+    if "for_each" in (step.get("do") or {}):
+        names.discard("item")  # T-2979: the row of the saved response the call is made for
     return names
 
 
@@ -337,12 +341,14 @@ def check_platform_residue(doc, name, problems, defined):
                 problems.append(f"{name}: platform_residue.{key}: ${{{ref}}} is not an input and no step saves it")
 
 
-POSITIONAL = re.compile(r"\$\.items\[\d+\]")
+# `$.items[3]` (an API list) and any index into a graph, nodes or edges list (`$.graph.nodes[11]`, T-3294).
+POSITIONAL = re.compile(r"\$\.items\[\d+\]|(?:\$[\w.\-]*\.|(?<![\w\-]))(?:graph|nodes|edges)\[\d+\]")
 
 
 def positional_reads(value) -> list:
-    """Every JSON path in a step that indexes an API list answer by position (`$.items[3].name`).
-    `$[0]` and `$.rows[0]` read a database answer, not an API list, and are not this rule."""
+    """Every JSON path in a step that indexes an API list answer (`$.items[3].name`) or a graph, nodes or
+    edges list (`$.graph.nodes[11]`) by position. `$[0]` and `$.rows[0]` read a database answer, not an API
+    list, and are not this rule."""
     found = []
     if isinstance(value, str):
         found.extend(POSITIONAL.findall(value))
@@ -360,14 +366,16 @@ def check_positional(step, where, problems):
     """No positional index into a list that can grow: assert by name/key (`$.items[?name=x].field`).
 
     A list that is sorted by contract, or holds exactly one row by its own filter, is exempted by the step key
-    `positional_ok` with the reason as text (T-3105: a catalogue grew and moved `$.items[12]`)."""
+    `positional_ok` with the reason as text (T-3105: a catalogue grew and moved `$.items[12]`; T-3294: a graph
+    grew a gateway and moved `$.graph.nodes[11]`). A node is named `[?id=x]`, an edge `[?source=a&target=b]`."""
     reads = positional_reads({k: v for k, v in step.items() if k != "positional_ok"})
     if not reads:
         return
     reason = step.get("positional_ok")
     if isinstance(reason, str) and reason.strip():
         return
-    problems.append(f"{where}positional index {reads[0]!r}: assert by name/key ($.items[?name=x].field), "
+    problems.append(f"{where}positional index {reads[0]!r}: assert by name/key ($.items[?name=x].field, "
+                    "$.graph.nodes[?id=x], $.graph.edges[?source=a&target=b]), "
                     "or give the step a positional_ok reason (a list sorted by contract or filtered to one row)")
 
 

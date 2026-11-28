@@ -101,6 +101,8 @@ defmodule Letflow.Api.RouteScope do
   # adds `GET /tasks` and `GET /tasks/inbox` (listed below). The walk fails a `:filter` route that is not listed
   # AND a listed route that is mounted with another class (AC 18).
   @expected_filter_routes [
+    # T-3297: the handler lists nothing unless the caller holds InstancesStart tenant-wide.
+    "GET /definitions/startable MyAccessRead",
     "POST /entities/query EntitiesQuery",
     "POST /entities/query/aggregate EntitiesAggregate",
     "POST /entities/records/:entity_type/export EntitiesRecordsExport",
