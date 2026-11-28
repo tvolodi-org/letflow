@@ -190,7 +190,9 @@ def calls_of(step) -> list:
     if isinstance(do.get("repeat"), dict):
         out.append((str(do["repeat"].get("api", "")), str(do["repeat"].get("path", ""))))
     if isinstance(do.get("page_through"), dict):
-        out.append(("GET", str(do["page_through"].get("path", ""))))
+        out.append((str(do["page_through"].get("api", "GET")), str(do["page_through"].get("path", ""))))
+    if isinstance(do.get("for_each"), dict):
+        out.append((str(do["for_each"].get("api", "")), str(do["for_each"].get("path", ""))))
     if isinstance(do.get("sweep"), dict):
         out.append(("GET", "/api/v1/definitions"))
         out.append(("DELETE", "/api/v1/definitions/${id}"))
@@ -234,6 +236,8 @@ def step_refs(step) -> set:
     names = refs(body)
     for spec in (step.get("save") or {}).values():
         names |= refs(spec)
+    if "for_each" in (step.get("do") or {}):
+        names.discard("item")  # T-2979: the row of the saved response the call is made for
     return names
 
 
