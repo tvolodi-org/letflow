@@ -379,31 +379,53 @@ def check_area(root: Path, area: str, entries: list[dict], orphans: list[dict], 
             "missing": [{"id": m["id"], "path": m["path"], "line": m["line"], "name": m["name"]} for m in missing]}
 
 
-CHAINS = ("rc-sss", "rc-sec")
+# The release-candidate chains. rc-sss is one file; the security registry is one fragment per area
+# (rc-sec-<area>.json, T-3330), so that two area tasks never edit the same file. The fragments are found in the
+# tree, not listed here: a new area adds its own file and nothing shared.
+SSS_CHAIN = "rc-sss"
+SEC_FRAGMENT_PREFIX = "rc-sec-"
+SPLIT_CHAIN = "rc-sec"  # the former single security registry: refused
+SEC_AREA_RE = re.compile(r"^SEC-(.+?)-\d+(?:-|$)")
+
+
+def sec_fragment_of(stem: str) -> str:
+    """The fragment a SEC process file belongs to (SEC-TENANT-ADMIN-01-x -> rc-sec-tenant-admin)."""
+    m = SEC_AREA_RE.match(stem)
+    return SEC_FRAGMENT_PREFIX + (m.group(1).lower() if m else "<area>")
 
 
 def check_chain_coverage(root: Path, errors: list[str]) -> None:
-    """Every test/uat/processes/SEC-*.json is listed in exactly one of the two release-candidate chains.
+    """Every test/uat/processes/SEC-*.json is listed exactly once in the release-candidate chains.
 
-    An entry is a string or an object with a `process` key; it names a file by its id or by the id plus `-<slug>`
-    (the same resolution the chain runner uses). A chain entry that names no process file fails too.
+    The chains are rc-sss.json and the per-area fragments rc-sec-<area>.json; a fragment's id is its file name
+    and it lists only the SEC-<AREA>-nn processes of its area. An entry is a string or an object with a `process`
+    key; it names a file by its id or by the id plus `-<slug>` (the same resolution the chain runner uses). A
+    chain entry that names no process file fails too, and so does the former single file rc-sec.json.
     """
     proc_dir = root / "test/uat/processes"
     chain_dir = root / "test/uat/chains"
     sec = sorted(f.stem for f in proc_dir.glob("SEC-*.json")) if proc_dir.is_dir() else []
-    if not sec and not any((chain_dir / f"{c}.json").is_file() for c in CHAINS):
+    chains = [SSS_CHAIN] if (chain_dir / f"{SSS_CHAIN}.json").is_file() else []
+    chains += sorted(f.stem for f in chain_dir.glob(f"{SEC_FRAGMENT_PREFIX}*.json"))
+    if (chain_dir / f"{SPLIT_CHAIN}.json").is_file():
+        errors.append(
+            f"ERROR test/uat/chains/{SPLIT_CHAIN}.json: this registry was split by area; move its entries to "
+            f"{SEC_FRAGMENT_PREFIX}<area>.json and delete the file"
+        )
+    elif not sec and not chains:
         return
     all_stems = sorted(f.stem for f in proc_dir.glob("*.json")) if proc_dir.is_dir() else []
     listed: dict[str, list[str]] = {s: [] for s in sec}
-    for chain in CHAINS:
+    for chain in chains:
         path = chain_dir / f"{chain}.json"
-        if not path.is_file():
-            continue
         try:
             doc = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError) as exc:
             errors.append(f"ERROR test/uat/chains/{chain}.json: unreadable ({exc})")
             continue
+        fragment = chain.startswith(SEC_FRAGMENT_PREFIX)
+        if fragment and (not isinstance(doc, dict) or doc.get("id") != chain):
+            errors.append(f"ERROR test/uat/chains/{chain}.json: the id of a fragment must be its file name, {chain}")
         entries = doc.get("processes") if isinstance(doc, dict) else None
         for e in entries if isinstance(entries, list) else []:
             name = e if isinstance(e, str) else (e.get("process") if isinstance(e, dict) else None)
@@ -414,13 +436,23 @@ def check_chain_coverage(root: Path, errors: list[str]) -> None:
             if not hits:
                 errors.append(f"ERROR test/uat/chains/{chain}.json: entry {name} names no file in test/uat/processes")
             for s in hits:
+                if fragment and sec_fragment_of(s) != chain:
+                    where = f" (it belongs in {sec_fragment_of(s)}.json)" if s in listed else ""
+                    errors.append(
+                        f"ERROR test/uat/chains/{chain}.json: entry {name} is not a security process of this area{where}"
+                    )
                 if s in listed:
                     listed[s].append(chain)
-    for s, chains in listed.items():
-        if not chains:
-            errors.append(f"ERROR test/uat/processes/{s}.json: listed in none of {', '.join(CHAINS)} (exactly one required)")
-        elif len(chains) > 1:
-            errors.append(f"ERROR test/uat/processes/{s}.json: listed in more than one chain ({', '.join(chains)}); exactly one required")
+    for s, found in listed.items():
+        if not found:
+            errors.append(
+                f"ERROR test/uat/processes/{s}.json: listed in no release-candidate chain; add it to "
+                f"test/uat/chains/{sec_fragment_of(s)}.json (exactly one entry required)"
+            )
+        elif len(found) > 1:
+            errors.append(
+                f"ERROR test/uat/processes/{s}.json: listed more than once ({', '.join(found)}); exactly one entry required"
+            )
 
 
 def main(argv: list[str] | None = None) -> int:
