@@ -32,6 +32,7 @@ defmodule Letflow.ExamFixtures do
   alias Letflow.Modules.Exam
   alias Letflow.Modules.TenantModule
   alias Letflow.Repo
+  alias Letflow.Test.DbGone
   alias Letflow.TenantProvisioning
   alias Letflow.TenantProvisioning.ColumnPromotion
   alias Letflow.TenantProvisioning.Registration
@@ -85,30 +86,7 @@ defmodule Letflow.ExamFixtures do
 
     tenant = insert_tenant!(slug_prefix)
 
-    on_exit(fn ->
-      case TenantProvisioning.schema_name_for_tenant(tenant.id) do
-        {:ok, schema_name} -> drop_schema!(schema_name)
-        {:error, :invalid_tenant_id} -> :ok
-      end
-
-      Repo.delete_all(from(r in Registration, where: r.tenant_id == ^tenant.id))
-
-      # ISS-0648 fix note: `session_question` (and any other entity type in
-      # this fixture's list that declares a `constraints` entry) is now
-      # auto-promoted on activation, which inserts a real
-      # `entity_column_promotions` row -- a GLOBAL table with an FK to
-      # `tenants` (same class of cleanup gap
-      # `test/letflow/entities/iss0648_column_promotion_trigger_test.exs`'s
-      # own `provisioned_tenant/0` and
-      # `test/letflow/packs/bilimbaga_pack_install_test.exs`'s own tenant
-      # fixture already guard against). Without this, deleting the `tenants`
-      # row below raises a `foreign_key_violation` in `on_exit` for every
-      # test using this fixture, once any of its entity types has a
-      # constraint.
-      Repo.delete_all(from(cp in ColumnPromotion, where: cp.tenant_id == ^tenant.id))
-
-      Repo.delete_all(from(t in Tenant, where: t.id == ^tenant.id))
-    end)
+    on_exit(fn -> teardown_tenant(tenant.id) end)
 
     # T-1138: clone the prepared template schema (the default of `TenantFixture`) instead of
     # replaying every tenant migration per test.
@@ -155,16 +133,7 @@ defmodule Letflow.ExamFixtures do
 
     tenant = insert_tenant!(slug_prefix)
 
-    on_exit(fn ->
-      case TenantProvisioning.schema_name_for_tenant(tenant.id) do
-        {:ok, schema_name} -> drop_schema!(schema_name)
-        {:error, :invalid_tenant_id} -> :ok
-      end
-
-      Repo.delete_all(from(r in Registration, where: r.tenant_id == ^tenant.id))
-      Repo.delete_all(from(cp in ColumnPromotion, where: cp.tenant_id == ^tenant.id))
-      Repo.delete_all(from(t in Tenant, where: t.id == ^tenant.id))
-    end)
+    on_exit(fn -> teardown_tenant(tenant.id) end)
 
     # T-1138: clone the prepared template schema (the default of `TenantFixture`) instead of
     # replaying every tenant migration per test.
@@ -704,6 +673,53 @@ defmodule Letflow.ExamFixtures do
       :disabled
     )
     |> Repo.insert!()
+  end
+
+  @doc """
+  Drops a tenant this fixture provisioned: its schema, its registration row, its
+  column-promotion rows and its tenant row.
+
+  The same statements, in the same order, as the `on_exit/1` callback of
+  `provisioned_tenant_with_exam_definitions/1` and
+  `provisioned_tenant_without_module_install/1` -- exposed as a callable step so
+  that a test can prove the teardown's tolerance of a database that is gone
+  (T-3333).
+
+  T-3333: a CI partition that overran its wall-clock bound is TERMed, the Repo
+  is stopped under the running test, and the teardown then fails against a
+  closing database ("tcp recv: closed"). `Letflow.Test.DbGone.run/1` swallows
+  exactly that class and re-raises every other failure, so a real cleanup gap
+  (the foreign-key violation the ISS-0648 note below is about) still fails the
+  run.
+  """
+  @spec teardown_tenant(Ecto.UUID.t()) :: :ok
+  def teardown_tenant(tenant_id) do
+    DbGone.run(fn ->
+      case TenantProvisioning.schema_name_for_tenant(tenant_id) do
+        {:ok, schema_name} -> drop_schema!(schema_name)
+        {:error, :invalid_tenant_id} -> :ok
+      end
+
+      Repo.delete_all(from(r in Registration, where: r.tenant_id == ^tenant_id))
+
+      # ISS-0648 fix note: `session_question` (and any other entity type in
+      # this fixture's list that declares a `constraints` entry) is now
+      # auto-promoted on activation, which inserts a real
+      # `entity_column_promotions` row -- a GLOBAL table with an FK to
+      # `tenants` (same class of cleanup gap
+      # `test/letflow/entities/iss0648_column_promotion_trigger_test.exs`'s
+      # own `provisioned_tenant/0` and
+      # `test/letflow/packs/bilimbaga_pack_install_test.exs`'s own tenant
+      # fixture already guard against). Without this, deleting the `tenants`
+      # row below raises a `foreign_key_violation` in `on_exit` for every
+      # test using this fixture, once any of its entity types has a
+      # constraint.
+      Repo.delete_all(from(cp in ColumnPromotion, where: cp.tenant_id == ^tenant_id))
+
+      Repo.delete_all(from(t in Tenant, where: t.id == ^tenant_id))
+
+      :ok
+    end)
   end
 
   defp drop_schema!(schema_name) do
