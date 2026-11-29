@@ -18,6 +18,7 @@ defmodule Letflow.Test.LoginDirectoryFixture do
 
   alias Letflow.Identity.TenantLoginDirectoryEntry
   alias Letflow.Repo
+  alias Letflow.Test.DbGone
   alias Letflow.Test.SandboxAutoMode
   alias Letflow.TenantFixture
   alias Letflow.TenantProvisioning
@@ -81,15 +82,22 @@ defmodule Letflow.Test.LoginDirectoryFixture do
   @doc "Deletes a tenant's directory rows, schema, registration and tenant row (committed cleanup)."
   @spec drop_tenant!(Ecto.UUID.t()) :: :ok
   def drop_tenant!(tenant_id) do
-    case TenantProvisioning.schema_name_for_tenant(tenant_id) do
-      {:ok, schema_name} -> Repo.query!(~s(DROP SCHEMA IF EXISTS "#{schema_name}" CASCADE))
-      {:error, :invalid_tenant_id} -> :ok
-    end
+    # T-3333: this runs from an `on_exit/1`, and a CI partition that overran its
+    # wall-clock bound is TERMed under the running test -- the Repo is then
+    # stopped and these statements fail against a closing database. A cleanup
+    # that cannot run because the database is gone is not a test failure.
+    DbGone.run(fn ->
+      case TenantProvisioning.schema_name_for_tenant(tenant_id) do
+        {:ok, schema_name} -> Repo.query!(~s(DROP SCHEMA IF EXISTS "#{schema_name}" CASCADE))
+        {:error, :invalid_tenant_id} -> :ok
+      end
 
-    Repo.delete_all(from(d in TenantLoginDirectoryEntry, where: d.tenant_id == ^tenant_id))
-    Repo.delete_all(from(r in Registration, where: r.tenant_id == ^tenant_id))
-    Repo.delete_all(from(t in Letflow.Identity.Tenant, where: t.id == ^tenant_id))
-    :ok
+      Repo.delete_all(from(d in TenantLoginDirectoryEntry, where: d.tenant_id == ^tenant_id))
+      Repo.delete_all(from(r in Registration, where: r.tenant_id == ^tenant_id))
+      Repo.delete_all(from(t in Letflow.Identity.Tenant, where: t.id == ^tenant_id))
+
+      :ok
+    end)
   end
 
   @doc "All directory rows of `tenant_id` (bypasses the context under test)."

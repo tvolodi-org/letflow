@@ -170,38 +170,45 @@ defmodule Letflow.Test.SignupHelpers do
 
     Letflow.Test.SandboxAutoMode.enter_auto_mode!(Repo)
 
-    case Letflow.TenantProvisioning.schema_name_for_tenant(tenant_id) do
-      {:ok, schema} -> Repo.query!(~s(DROP SCHEMA IF EXISTS "#{schema}" CASCADE))
-      _invalid -> :ok
-    end
+    # T-3333: this runs from an `on_exit/1`, and a CI partition that overran its
+    # wall-clock bound is TERMed under the running test -- the Repo is then
+    # stopped and these statements fail against a closing database. A cleanup
+    # that cannot run because the database is gone is not a test failure.
+    Letflow.Test.DbGone.run(fn ->
+      case Letflow.TenantProvisioning.schema_name_for_tenant(tenant_id) do
+        {:ok, schema} -> Repo.query!(~s(DROP SCHEMA IF EXISTS "#{schema}" CASCADE))
+        _invalid -> :ok
+      end
 
-    # Module installs add global rows that reference the tenant: delete from every public table with
-    # a tenant foreign key before the lifecycle and tenant rows.
-    %{rows: tables} =
-      Repo.query!("""
-      SELECT DISTINCT c.conrelid::regclass::text, a.attname FROM pg_constraint c
-      JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
-      WHERE c.contype = 'f' AND c.confrelid = 'public.tenants'::regclass
-        AND c.conrelid::regclass::text NOT IN ('tenant_lifecycles', 'onboarding_registry', 'tenant_schemas')
-      """)
+      # Module installs add global rows that reference the tenant: delete from every public table with
+      # a tenant foreign key before the lifecycle and tenant rows.
+      %{rows: tables} =
+        Repo.query!("""
+        SELECT DISTINCT c.conrelid::regclass::text, a.attname FROM pg_constraint c
+        JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
+        WHERE c.contype = 'f' AND c.confrelid = 'public.tenants'::regclass
+          AND c.conrelid::regclass::text NOT IN ('tenant_lifecycles', 'onboarding_registry', 'tenant_schemas')
+        """)
 
-    for [table, column] <- tables do
-      Repo.query!("DELETE FROM #{table} WHERE #{column} = $1", [Ecto.UUID.dump!(tenant_id)])
-    end
+      for [table, column] <- tables do
+        Repo.query!("DELETE FROM #{table} WHERE #{column} = $1", [Ecto.UUID.dump!(tenant_id)])
+      end
 
-    # T-3154: route 4 starts the registration process, which reserves an admission per tenant.
-    for mod <- [
-          Letflow.TenantProvisioner.Admission,
-          Letflow.TenantProvisioner.Lifecycle,
-          Letflow.Identity.OnboardingRecord,
-          Letflow.TenantProvisioning.Registration
-        ] do
-      Repo.delete_all(from(x in mod, where: x.tenant_id == ^tenant_id))
-    end
+      # T-3154: route 4 starts the registration process, which reserves an admission per tenant.
+      for mod <- [
+            Letflow.TenantProvisioner.Admission,
+            Letflow.TenantProvisioner.Lifecycle,
+            Letflow.Identity.OnboardingRecord,
+            Letflow.TenantProvisioning.Registration
+          ] do
+        Repo.delete_all(from(x in mod, where: x.tenant_id == ^tenant_id))
+      end
 
-    Repo.delete_all(from(t in Letflow.Identity.Tenant, where: t.id == ^tenant_id))
-    Repo.delete_all(from(r in Letflow.Signup.Request, where: r.tenant_id == ^tenant_id))
-    :ok
+      Repo.delete_all(from(t in Letflow.Identity.Tenant, where: t.id == ^tenant_id))
+      Repo.delete_all(from(r in Letflow.Signup.Request, where: r.tenant_id == ^tenant_id))
+
+      :ok
+    end)
   end
 
   @doc "Registers the on_exit cleanup of a tenant the test may create."

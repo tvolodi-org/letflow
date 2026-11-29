@@ -25,6 +25,7 @@ defmodule Letflow.EntityWritesFixture do
   alias Letflow.Identity.User
   alias Letflow.Repo
   alias Letflow.TenantFixture
+  alias Letflow.Test.DbGone
 
   @doc "A unique greppable string."
   @spec unique(String.t()) :: String.t()
@@ -87,30 +88,37 @@ defmodule Letflow.EntityWritesFixture do
   @doc "Drops a tenant built by `committed_tenant_case!/1`."
   @spec drop_committed_tenant!(String.t()) :: :ok
   def drop_committed_tenant!(tenant_id) do
-    # A module with a pack (REQ-700: stock) leaves install rows that reference the tenant.
-    Repo.delete_all(
-      from(i in Letflow.Definitions.SolutionPackInstall, where: i.tenant_id == ^tenant_id)
-    )
+    # T-3333: this runs from an `on_exit/1`, and a CI partition that overran its
+    # wall-clock bound is TERMed under the running test -- the Repo is then
+    # stopped and these statements fail against a closing database. A cleanup
+    # that cannot run because the database is gone is not a test failure.
+    DbGone.run(fn ->
+      # A module with a pack (REQ-700: stock) leaves install rows that reference the tenant.
+      Repo.delete_all(
+        from(i in Letflow.Definitions.SolutionPackInstall, where: i.tenant_id == ^tenant_id)
+      )
 
-    Repo.delete_all(
-      from(b in Letflow.Definitions.SolutionPackArtefactBase, where: b.tenant_id == ^tenant_id)
-    )
+      Repo.delete_all(
+        from(b in Letflow.Definitions.SolutionPackArtefactBase, where: b.tenant_id == ^tenant_id)
+      )
 
-    Repo.delete_all(
-      from(cp in Letflow.TenantProvisioning.ColumnPromotion, where: cp.tenant_id == ^tenant_id)
-    )
+      Repo.delete_all(
+        from(cp in Letflow.TenantProvisioning.ColumnPromotion, where: cp.tenant_id == ^tenant_id)
+      )
 
-    case Letflow.TenantProvisioning.schema_name_for_tenant(tenant_id) do
-      {:ok, name} -> Repo.query!(~s(DROP SCHEMA IF EXISTS "#{name}" CASCADE))
-      {:error, :invalid_tenant_id} -> :ok
-    end
+      case Letflow.TenantProvisioning.schema_name_for_tenant(tenant_id) do
+        {:ok, name} -> Repo.query!(~s(DROP SCHEMA IF EXISTS "#{name}" CASCADE))
+        {:error, :invalid_tenant_id} -> :ok
+      end
 
-    Repo.delete_all(
-      from(r in Letflow.TenantProvisioning.Registration, where: r.tenant_id == ^tenant_id)
-    )
+      Repo.delete_all(
+        from(r in Letflow.TenantProvisioning.Registration, where: r.tenant_id == ^tenant_id)
+      )
 
-    Repo.delete_all(from(t in Letflow.Identity.Tenant, where: t.id == ^tenant_id))
-    :ok
+      Repo.delete_all(from(t in Letflow.Identity.Tenant, where: t.id == ^tenant_id))
+
+      :ok
+    end)
   end
 
   @doc "An active internal user in `schema`."
