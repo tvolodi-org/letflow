@@ -47,11 +47,12 @@ function useOpenDrawerWhenNarrow(enabled: boolean) {
 /** T-2216: the drawer states of the phone menu on the page that is already shown. Drives the real controls: the menu button
  *  opens the drawer; for `tapped` a click on the entry of the page shown follows, with the navigation itself suppressed in the
  *  capture phase (the route does not change, which is the case the pathname effect never covered). */
-export type DrawerStep = 'open' | 'tapped'
+/** `none` leaves the drawer closed: the page of a menu entry that is not in the menu (T-3298). */
+export type DrawerStep = 'open' | 'tapped' | 'none'
 
 function useDrawerSteps(step: DrawerStep | undefined, currentPath: string) {
   useEffect(() => {
-    if (step == null || !window.matchMedia?.('(max-width: 900px)').matches) return
+    if (step == null || step === 'none' || !window.matchMedia?.('(max-width: 900px)').matches) return
     const stopNavigation = (e: MouseEvent) => {
       if ((e.target as Element | null)?.closest('.lf-sidenav__item')) e.preventDefault()
     }

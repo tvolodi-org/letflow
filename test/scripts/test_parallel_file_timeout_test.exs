@@ -56,6 +56,9 @@ defmodule Letflow.Scripts.TestParallelFileTimeoutTest do
   #             formatter does) naming the running file, then sleeps forever
   #   create    `mix ecto.create`/`ecto.migrate` sleep forever (the create phase
   #             never finishes)
+  #   slow      `mix test` publishes the marker with the running test's own declared
+  #             limit (STUB_LIMIT_S, `limit=`), stays silent for a few seconds and
+  #             then prints a Result line
   defp write_stubs(tmp) do
     bin = Path.join(tmp, "stubbin")
     File.mkdir_p!(bin)
@@ -80,6 +83,13 @@ defmodule Letflow.Scripts.TestParallelFileTimeoutTest do
               "${STUB_STALL_FILE}" "$((now - 300))" "$((now - 300))" > "$marker"
           fi
           sleep 600
+        fi
+        if [ "${STUB_MODE:-pass}" = "slow" ]; then
+          marker="${TEST_PARALLEL_FILE_MARKER_DIR:-}/current-${MIX_TEST_PARTITION:-0}.txt"
+          now=$(date +%s)
+          printf 'file=%s\\nmodule=Letflow.Fixtures.HangingFileTest\\nstarted=%s\\nprogress=%s\\nlimit=%s\\ntests=Letflow.Fixtures.HangingFileTest.test is long\\n' \\
+            "${STUB_STALL_FILE}" "$((now - 300))" "$((now - 300))" "${STUB_LIMIT_S}" > "$marker"
+          sleep 5
         fi
         echo "Result: 1 passed"
         exit 0 ;;
@@ -231,6 +241,83 @@ defmodule Letflow.Scripts.TestParallelFileTimeoutTest do
 
     assert out =~ "create+migrate phase",
            "the failure must name the phase that hung:\n#{out}"
+  end
+
+  test "a test that declares a longer stall limit is not killed before it", %{tmp_dir: tmp} do
+    # 300 s without a finished test: far past the 2 s default, inside the declared 600 s.
+    {status, out} =
+      run_script(
+        tmp,
+        [
+          {"STUB_MODE", "slow"},
+          {"STUB_STALL_FILE", @hanging_file},
+          {"STUB_LIMIT_S", "600"},
+          {"TEST_PARALLEL_FILE_TIMEOUT_S", "2"}
+        ],
+        120_000
+      )
+
+    assert status == 0, out
+    refute out =~ "has not completed a test", out
+  end
+
+  test "a declared stall limit that is exceeded still kills, naming that limit", %{tmp_dir: tmp} do
+    {status, out} =
+      run_script(
+        tmp,
+        [
+          {"STUB_MODE", "slow"},
+          {"STUB_STALL_FILE", @hanging_file},
+          {"STUB_LIMIT_S", "100"},
+          {"TEST_PARALLEL_FILE_TIMEOUT_S", "2"}
+        ],
+        120_000
+      )
+
+    assert status != :timeout, "the script did not return:\n#{out}"
+    assert status != 0, out
+    assert out =~ "file_stall_limit_s=100s", out
+    assert out =~ @hanging_file, out
+  end
+
+  test "a declared limit shorter than the default does not tighten it", %{tmp_dir: tmp} do
+    {status, out} =
+      run_script(
+        tmp,
+        [
+          {"STUB_MODE", "slow"},
+          {"STUB_STALL_FILE", @hanging_file},
+          {"STUB_LIMIT_S", "1"},
+          {"TEST_PARALLEL_FILE_TIMEOUT_S", "600"}
+        ],
+        120_000
+      )
+
+    assert status == 0, out
+  end
+
+  test "the summary of a killed partition names the watchdog kill, not only a missing Result", %{
+    tmp_dir: tmp
+  } do
+    {status, out} =
+      run_script(
+        tmp,
+        [
+          {"STUB_MODE", "stall"},
+          {"STUB_STALL_FILE", @hanging_file},
+          {"TEST_PARALLEL_FILE_TIMEOUT_S", "2"}
+        ],
+        120_000
+      )
+
+    assert status != :timeout and status != 0, out
+
+    [_, summary] = String.split(out, "partition 1 has no Result: line", parts: 2)
+
+    assert summary =~ "was killed by this script's stall watchdog",
+           "the end of the log must say who killed the partition:\n#{out}"
+
+    assert summary =~ @hanging_file, out
   end
 
   test "a healthy run is untouched by the file limit", %{tmp_dir: tmp} do

@@ -17,12 +17,15 @@ defmodule Letflow.RecordTriggers.TerminalTest do
 
   import Ecto.Query, only: [from: 2]
 
+  require Logger
+
   alias Letflow.EntityWritesFixture, as: Fx
   alias Letflow.RecordTriggers.Apply
   alias Letflow.RecordTriggers.OutboxRow
   alias Letflow.RecordTriggers.Runner
   alias Letflow.RecordTriggers.Worker
   alias Letflow.RecordTriggerRunFixture, as: R
+  alias Letflow.Test.LoggerCollector
 
   setup do
     schema = R.tenant!("r628t")
@@ -93,6 +96,23 @@ defmodule Letflow.RecordTriggers.TerminalTest do
     after
       0 -> []
     end
+  end
+
+  # `{result, warnings_and_above}` of `fun`, counting only events of this process and the tasks it
+  # starts. A global capture also receives other processes' lines, for example the OIDC discovery
+  # retry of an issuer an earlier test started (T-3310).
+  defp own_warnings(fun) do
+    {result, entries} = LoggerCollector.capture(fun, attribute_to: self())
+    {result, Enum.filter(entries, &(Logger.compare_levels(&1.level, :warning) != :lt))}
+  end
+
+  # An error line from a process that is not this test's (a bare spawn: no `$callers`), emitted
+  # before this returns.
+  defp unrelated_error_log do
+    {pid, ref} =
+      spawn_monitor(fn -> Logger.error("Metadata load failed for issuer (unrelated noise)") end)
+
+    assert_receive {:DOWN, ^ref, :process, ^pid, :normal}, 5_000
   end
 
   # ── T: the second terminal transaction ───────────────────────────────────────
@@ -254,6 +274,22 @@ defmodule Letflow.RecordTriggers.TerminalTest do
   # ── C: CAS and retriable causes ──────────────────────────────────────────────
 
   describe "C: compare and set, retriable causes" do
+    @tag :capture_log
+    test "C0 the log filter keeps this test's lines and drops an unrelated process's" do
+      {_, logged} =
+        own_warnings(fn ->
+          unrelated_error_log()
+          Logger.debug("own debug line")
+          Logger.warning("own warning line")
+          Task.await(Task.async(fn -> Logger.error("own task line") end))
+        end)
+
+      assert [%{level: :warning, text: own}, %{level: :error, text: from_task}] = logged
+      assert own =~ "own warning line"
+      assert from_task =~ "own task line"
+    end
+
+    @tag :capture_log
     test "C1 a stale claim writes nothing and is counted once, without a log line", %{
       schema: s,
       id: id
@@ -268,12 +304,13 @@ defmodule Letflow.RecordTriggers.TerminalTest do
       :ok = set_columns(s, first.id, lease_expires_at: ago(60))
       assert %{swept: 1} = Worker.sweep_expired_leases(s, 64)
 
-      log =
-        ExUnit.CaptureLog.capture_log([level: :warning], fn ->
+      {_, logged} =
+        own_warnings(fn ->
+          unrelated_error_log()
           assert Worker.run_row(first, s) == :stale
         end)
 
-      assert log == ""
+      assert logged == []
       assert [nil] == telemetry_reasons([:letflow, :record_trigger, :stale])
 
       # (a) re-claimed as attempt 2: attempt 1 is still stale

@@ -21,6 +21,7 @@ import InstanceBoardPage from '@/pages/instances/InstanceBoardPage'
 import InstanceDetailPage from '@/pages/instances/InstanceDetailPage'
 import AttachmentViewerPage from '@/pages/instances/AttachmentViewerPage'
 import TaskInboxPage from '@/pages/tasks/TaskInboxPage'
+import StartEntryPage from '@/pages/start/StartEntryPage'
 import UsersPage from '@/pages/admin/UsersPage'
 import UserDetailPage from '@/pages/admin/UserDetailPage'
 import UsersImportPage from '@/pages/admin/usersImport/UsersImportPage'
@@ -152,6 +153,8 @@ export const appRoutes: RouteObject[] = [
       { path: 'instances/:id', element: <InstanceDetailPage /> },
       { path: 'instances/:id/attachments/:attachmentId', element: <AttachmentViewerPage /> },
       { path: 'tasks', element: <TaskInboxPage /> },
+      // T-3298: the page a "start a process" side menu entry opens (the entries come from GET /definitions/startable).
+      { path: 'start/:name', element: <RequirePermission permission={P.InstancesStart}><StartEntryPage /></RequirePermission> },
       { path: 'admin/users', element: <RequirePermission permission={P.UsersGroupsRolesManage}><UsersPage /></RequirePermission> },
       { path: 'admin/users/import', element: <RequirePermission permission={P.UsersGroupsRolesManage}><UsersImportPage /></RequirePermission> },
       { path: 'admin/users/:userId', element: <RequirePermission permission={P.UsersGroupsRolesManage}><UserDetailPage /></RequirePermission> },

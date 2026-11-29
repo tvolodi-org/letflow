@@ -1,0 +1,207 @@
+{
+  "id": "SEC-MAINTENANCE-04",
+  "bp_entry": "BP-MAINTENANCE-16",
+  "title": "Permission matrix: a role without the maintenance permissions is refused on every route (403), the administrator is served",
+  "description": "SECURITY, read-and-refuse only. The three maintenance permissions (create a request, read, manage orders) have no role grant: only the tenant administrator (and the platform administrator, outside this tenant) holds them. The storekeeper, a role without them, is refused 403 on all twelve routes: create, list, read and reject a request, photo upload, photo list, original and thumbnail, create, list, read and assign an order (the permission check runs before the body is read and before the id is looked up, so made-up ids give 403, not 404). The administrator reads both lists (200) as the control. Nothing is created, so there is nothing to clean up. Not walked: TASK_WORKER, PROCESS_OPERATOR and TENANT_AUDITOR have no login in the roster; they are covered by the ExUnit tests R-06 and R-07 of requests_router_test.exs; a role-less login would be a runner/environment task. Rules: access.ex:19, maintenance.ex:98 (role_grants empty). SENSITIVE path touched: lib/letflow/api/authorized_router (the authz_* macros that answer 403).",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {},
+    "blocked_by": "module-not-installed-on-active-tenant: module maintenance is installed on no active roster tenant and the release flag :maintenance_enabled is off on QA, so every route answers 404; infra decides where to install it and switch the flag on (BP-MAINTENANCE-14 precondition)"
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/requests",
+        "body": {
+          "asset_card_id": "00000000-0000-4000-8000-0000000000d1",
+          "description": "x",
+          "urgency": "low",
+          "idempotency_key": "k"
+        }
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/maintenance/requests"
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/maintenance/requests/00000000-0000-4000-8000-0000000000d1"
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/requests/00000000-0000-4000-8000-0000000000d1/reject",
+        "body": {
+          "reason": "x"
+        }
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/maintenance/requests/00000000-0000-4000-8000-0000000000d1/photos"
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s6",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/maintenance/requests/00000000-0000-4000-8000-0000000000d1/photos/00000000-0000-4000-8000-0000000000d2/original"
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s7",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/maintenance/requests/00000000-0000-4000-8000-0000000000d1/photos/00000000-0000-4000-8000-0000000000d2/thumbnail"
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s8",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/orders",
+        "body": {
+          "asset_card_id": "00000000-0000-4000-8000-0000000000d1",
+          "description": "x",
+          "urgency": "low",
+          "idempotency_key": "k"
+        }
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s9",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/maintenance/orders"
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s10",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/maintenance/orders/00000000-0000-4000-8000-0000000000d1"
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s11",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/orders/00000000-0000-4000-8000-0000000000d1/assign",
+        "body": {
+          "user_id": "00000000-0000-4000-8000-0000000000d1"
+        }
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s12",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/requests/00000000-0000-4000-8000-0000000000d1/photos",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s13",
+      "actor": "admin",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/modules/maintenance/requests?limit=1"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.rows": {
+            "exists": true
+          }
+        }
+      }
+    },
+    {
+      "id": "s14",
+      "actor": "admin",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/modules/maintenance/orders?limit=1"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.rows": {
+            "exists": true
+          }
+        }
+      }
+    }
+  ],
+  "touches_sensitive": [
+    "lib/letflow/api/authorized_router.ex"
+  ]
+}

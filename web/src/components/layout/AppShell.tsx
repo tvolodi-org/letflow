@@ -32,6 +32,8 @@ import { NotificationBell } from './NotificationBell'
 import { ReportProblemButton } from './ReportProblemButton'
 import { installActionCapture, recordAction, resetCapture } from '@/lib/problemReport/capture'
 import { visibleNavGroups, type NavGroup, type NavItem } from './navVisibility'
+import { startableNavItems } from './startableNav'
+import { useStartableEntries } from '@/hooks/useStartableEntries'
 
 const NARROW_QUERY = '(max-width: 900px)'
 const isNarrow = () => typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia(NARROW_QUERY).matches
@@ -190,12 +192,15 @@ export function AppShell({ fluid: fluidProp = false }: { fluid?: boolean } = {})
   const pendingDlqCount = dlqSummary?.items?.length ?? 0
   const dlqSeverity = pendingDlqCount <= 0 ? 'none' : (pendingDlqCount > dlqThreshold ? 'critical' : 'warning')
 
+  // T-3298: the processes the caller may start, from the server. Loading or failed: no entry.
+  const { data: startable } = useStartableEntries()
+
   const moduleNavItems = getInstalledModuleNavItems(installedModules)
   const importTypeCount = getImportTypesFor(installedModules, (p) => access.can(p as Permission)).length
   // Nothing gated renders until /me/access is ready: can() is false while loading or failed.
   const visibleGroups = visibleNavGroups({
     groups: NAV_GROUPS,
-    items: NAV_ITEMS,
+    items: [...NAV_ITEMS, ...startableNavItems(startable?.items, uiLocale, access.isPlatformTenant)],
     moduleItems: moduleNavItems,
     can: (p) => access.can(p as Permission),
     isPlatformTenant: access.isPlatformTenant,
@@ -236,6 +241,11 @@ export function AppShell({ fluid: fluidProp = false }: { fluid?: boolean } = {})
               ))}
             </div>
           ))}
+          {startable?.truncated === true && access.can(P.InstancesStart) && (
+            <p className="lf-sidenav__label" data-testid="nav-startable-truncated">
+              {navMessages[uiLocale].startTruncated}
+            </p>
+          )}
         </nav>
 
         <div className="lf-sidenav__foot">

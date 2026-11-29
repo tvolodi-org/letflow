@@ -1,0 +1,239 @@
+{
+  "id": "SEC-PROCUREMENT-03",
+  "bp_entry": "BP-PROCUREMENT-07",
+  "title": "Procurement ids that are absent, malformed or foreign get one uniform 404; another company's administrator gets nothing",
+  "description": "SECURITY, read-and-refuse only. Home tenant qoimeks-qa2 (procurement must be installed) and the FOREIGN tenant sss-rehearsal2, whose administrator signs in to their own company (stock only, no procurement). The home administrator asks for a request, a line, the file list, a file and a decision by an id that does not exist, and by a malformed id: every answer is the 404 of step 1 (same title and detail), so a foreign id cannot be told from an absent one (INV-5). A tenant id or a performer written into the decision body is ignored (the tenant comes from the token and the performer is the caller): same 404. A tenant name in the query changes nothing. The foreign administrator, calling the same routes with the home ids, gets 404 on every one and cannot create. LIMIT, stated on purpose: a request of a real foreign tenant is not read here because making one leaves a document that no route removes (the module has no delete or cancel for a request); the crafted-id and token-derived-tenant rules are proven in the ExUnit tests named in the map entry. Nothing is created, so there is nothing to clean up. Precondition: the foreign tenant must NOT have procurement installed; if infra installs it there, steps 9 to 14 answer 403 or 422 instead and the file needs a review.",
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "blocked_by": "module-not-installed-on-active-tenant",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper",
+      "sss-rehearsal2-admin": "sss-rehearsal2-admin"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "actor": "admin",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/modules/procurement/purchase-requests/00000000-0000-4000-8000-0000000000d1"
+        }
+      },
+      "expect": {
+        "status": 404
+      },
+      "save": {
+        "nf_detail": "$.detail",
+        "nf_title": "$.title"
+      },
+      "id": "s1"
+    },
+    {
+      "actor": "admin",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/modules/procurement/purchase-requests/not-a-uuid"
+        }
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "detail": "${nf_detail}",
+          "title": "${nf_title}"
+        }
+      },
+      "id": "s2"
+    },
+    {
+      "actor": "admin",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/modules/procurement/purchase-requests/00000000-0000-4000-8000-0000000000d1/lines/1"
+        }
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "detail": "${nf_detail}",
+          "title": "${nf_title}"
+        }
+      },
+      "id": "s3"
+    },
+    {
+      "actor": "admin",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/modules/procurement/purchase-requests/00000000-0000-4000-8000-0000000000d1/attachments"
+        }
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "detail": "${nf_detail}",
+          "title": "${nf_title}"
+        }
+      },
+      "id": "s4"
+    },
+    {
+      "actor": "admin",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/modules/procurement/purchase-requests/00000000-0000-4000-8000-0000000000d1/attachments/00000000-0000-4000-8000-0000000000d2/content"
+        }
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "detail": "${nf_detail}",
+          "title": "${nf_title}"
+        }
+      },
+      "id": "s5"
+    },
+    {
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/procurement/purchase-requests/00000000-0000-4000-8000-0000000000d1/decisions",
+        "body": {
+          "version_no": 1,
+          "content_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+          "decision": "approve",
+          "idempotency_key": "uat-sec-procurement-1"
+        }
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "detail": "${nf_detail}",
+          "title": "${nf_title}"
+        }
+      },
+      "id": "s6"
+    },
+    {
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/procurement/purchase-requests/00000000-0000-4000-8000-0000000000d1/decisions",
+        "body": {
+          "version_no": 1,
+          "content_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+          "decision": "approve",
+          "idempotency_key": "uat-sec-procurement-1",
+          "tenant_id": "00000000-0000-4000-8000-0000000000e1",
+          "performer": "00000000-0000-4000-8000-0000000000d3"
+        }
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "detail": "${nf_detail}",
+          "title": "${nf_title}"
+        }
+      },
+      "id": "s7"
+    },
+    {
+      "actor": "admin",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/modules/procurement/purchase-requests/00000000-0000-4000-8000-0000000000d1?tenant=sss-rehearsal2"
+        }
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "detail": "${nf_detail}",
+          "title": "${nf_title}"
+        }
+      },
+      "id": "s8"
+    },
+    {
+      "actor": "sss-rehearsal2-admin",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/modules/procurement/purchase-requests/00000000-0000-4000-8000-0000000000d1"
+        }
+      },
+      "expect_refused": {
+        "status": 404
+      },
+      "id": "s9"
+    },
+    {
+      "actor": "sss-rehearsal2-admin",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/modules/procurement/purchase-requests/00000000-0000-4000-8000-0000000000d1/lines/1"
+        }
+      },
+      "expect_refused": {
+        "status": 404
+      },
+      "id": "s10"
+    },
+    {
+      "actor": "sss-rehearsal2-admin",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/modules/procurement/purchase-requests/00000000-0000-4000-8000-0000000000d1/attachments"
+        }
+      },
+      "expect_refused": {
+        "status": 404
+      },
+      "id": "s11"
+    },
+    {
+      "actor": "sss-rehearsal2-admin",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/modules/procurement/purchase-requests/00000000-0000-4000-8000-0000000000d1/attachments/00000000-0000-4000-8000-0000000000d2/content"
+        }
+      },
+      "expect_refused": {
+        "status": 404
+      },
+      "id": "s12"
+    },
+    {
+      "actor": "sss-rehearsal2-admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/procurement/purchase-requests/00000000-0000-4000-8000-0000000000d1/decisions",
+        "body": {
+          "version_no": 1,
+          "content_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+          "decision": "approve",
+          "idempotency_key": "uat-sec-procurement-1"
+        }
+      },
+      "expect_refused": {
+        "status": 404
+      },
+      "id": "s13"
+    },
+    {
+      "actor": "sss-rehearsal2-admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/procurement/purchase-requests",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 404
+      },
+      "id": "s14"
+    }
+  ],
+  "outputs": {},
+  "cleanup": [],
+  "inputs": [],
+  "tenant": "${tenant}"
+}
