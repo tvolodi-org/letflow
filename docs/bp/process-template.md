@@ -1,5 +1,15 @@
 # How to turn a business function into a real process
 
+## Start from the rule of thumb
+
+A process with a human in it (a decision, an approval, a form in a sequence, waiting, routing) is a business process. A
+flow with no human is a function, a script or a service. Refinement 1: one document form with no routing and no waiting
+is a document form, not a process. Refinement 2: a machine-only main path is a script that runs on every record; when
+something is wrong it starts a business process with a task for a person. A machine-only flow becomes a system process
+only when it needs retries, long waits or an audit trail that administrators can see; a high volume never runs one
+process per record. Exceptions are allowed: say which rule you break and why. For every flow in your design, say which
+side of the rule it is on.
+
 The template of the "Register a tenant" pilot (decisions D-175/D-176; the worked example is the definition
 `platform.register_tenant`). A "real process" is an ordinary, versioned definition that the BPM engine runs, that
 a business user can edit in the designer, and that is the ONLY way to do the business function. Do the steps in
