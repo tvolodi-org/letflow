@@ -166,7 +166,7 @@ defmodule Letflow.Definitions.PlatformCalls do
   # (T-3024, SF-04): `tenant.set_script_policy` writes the policy row the
   # `PUT /tenants/:slug/script-policy/*` routes refuse to an API token, so the process may not be
   # a way round that rule.
-  @interactive_start_functions ["tenant.set_script_policy"]
+  @interactive_only_functions ["tenant.set_script_policy"]
 
   # The node types that may declare a `platform_call`: a SERVICE_TASK bound to
   # a platform function instead of an HTTP endpoint or a Lua script.
@@ -412,7 +412,7 @@ defmodule Letflow.Definitions.PlatformCalls do
     |> declared_nodes()
     |> Enum.any?(fn {_node, call} ->
       match?(
-        {:ok, %Entry{name: name}} when name in @interactive_start_functions,
+        {:ok, %Entry{name: name}} when name in @interactive_only_functions,
         entry(call)
       )
     end)
