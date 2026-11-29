@@ -40,7 +40,7 @@ class Rehearsal3(unittest.TestCase):
         self.assertFalse([s["id"] for s in ALL if "/api/v1/onboarding" in json.dumps(s["do"])])
 
     def test_r3_every_route_3_call_is_flagged_credentialed_and_paced(self):
-        self.assertEqual([s["id"] for s in ROUTE3], ["r1", "r2", "z0", "z1", "z2"])
+        self.assertEqual([s["id"] for s in ROUTE3], ["r1", "r2", "z1", "z2"])
         for s in ALL:
             path = s["do"].get("path", "")
             self.assertEqual(path.startswith("/admin/v1/"), s in ROUTE3, s["id"])
@@ -88,18 +88,18 @@ class Rehearsal3(unittest.TestCase):
         self.assertEqual(tools, ["headers", "balances_compare", "masters_compare"])
 
     def test_r6_the_tenant_is_retired_through_the_product(self):
-        # T-3336: z0 retires the leftover of an earlier run; z1 and z2 retire this run's tenant by the id the run
-        # chose (the one r1 sends), so they need nothing from the answer of r1 and accept "no such tenant".
+        # T-3336, T-3345: z1 and z2 retire this run's tenant by the id the run chose (the one r1 sends), so they
+        # need nothing from the answer of r1 and accept "no such tenant". The third cleanup step z0, which retired
+        # the leftover of an earlier run, is gone: the tenant it named was purged on 29 November 2026 (T-3311).
         cleanup = {s["id"]: s for s in DOC["cleanup"]}
-        self.assertEqual([s["id"] for s in DOC["cleanup"]], ["z0", "z1", "z2"])
+        self.assertEqual([s["id"] for s in DOC["cleanup"]], ["z1", "z2"])
         self.assertEqual(STEPS["r1"]["do"]["body"]["tenant_id"], "${uuid1}")
-        paths = {"z0": "/admin/v1/tenants/e98d60fa-0cf4-401b-b36f-a6fe63a00e91",
-                 "z1": "/admin/v1/tenants/${uuid1}", "z2": "/admin/v1/tenants/${uuid1}"}
+        paths = {"z1": "/admin/v1/tenants/${uuid1}", "z2": "/admin/v1/tenants/${uuid1}"}
         for sid, s in cleanup.items():
             self.assertEqual(s["do"], {"api": "DELETE", "path": paths[sid]}, sid)
             self.assertNotIn("requires", s, sid)
             self.assertIn(404, s["expect"]["status"], sid)
-        for sid in ("z0", "z1"):
+        for sid in ("z1",):
             self.assertEqual(cleanup[sid]["record_realm"], {"tenant_id": "$.tenant_id"}, sid)
 
 if __name__ == "__main__":
