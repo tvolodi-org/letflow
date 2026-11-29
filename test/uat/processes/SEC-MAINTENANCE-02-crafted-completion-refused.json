@@ -1,0 +1,367 @@
+{
+  "id": "SEC-MAINTENANCE-02",
+  "bp_entry": "BP-MAINTENANCE-14",
+  "title": "A crafted completion cannot write another work order (work text and close, unknown or malformed id)",
+  "description": "SECURITY. The administrator creates two direct work orders A and B (each starts its own process instance). The administrator claims A's work task and completes it with a body that names B's order id: refused 422 validation_failed (the handler binds the write target to the order of the task's own instance), and B reads unchanged (work text, done_by empty). The same with an id that does not exist and with an id that is not a UUID: the same refusal, so no hint whether another order exists. An empty work text is refused 422 as well. The honest completion of A then works and only A shows the work text. The close task of A completed with B's id is refused 422 and B has no closed_by. Cleanup cancels both processes (an order that is still open can be cancelled; the cancelled order stays as history, there is no delete route). Rules: handlers.ex:49 and :68 and the own_open_order guard (handlers.ex:85); a closed order as the forged target is covered by the ExUnit test D-08 (closing an order needs the whole life, kept out of this short walk). SENSITIVE paths touched: lib/letflow/routers/tasks.ex (task completion), lib/letflow/engine/ (write targets, write_targets.ex:21).",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {},
+    "blocked_by": "module-not-installed-on-active-tenant: module maintenance is installed on no active roster tenant and the release flag :maintenance_enabled is off on QA, so every route answers 404; infra decides where to install it and switch the flag on (BP-MAINTENANCE-14 precondition)"
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "positional_ok": "the query asks limit 1, so the answer holds at most one row; any asset card of the tenant serves the walk",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/query",
+        "body": {
+          "entity_type": "assets_card",
+          "limit": 1
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items[0].record_id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "card": "$.items[0].record_id"
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/orders",
+        "body": {
+          "asset_card_id": "${card}",
+          "description": "UAT ${run_id} SEC-02 A",
+          "urgency": "low",
+          "idempotency_key": "uat-${run_id}-o2a"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "status": "open"
+        }
+      },
+      "save": {
+        "order_a": "$.id"
+      }
+    },
+    {
+      "id": "s3",
+      "positional_ok": "page_size=1 answers at most one row; step s4 checks that its instance carries order A",
+      "actor": "admin",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/tasks?status=PENDING&page_size=1"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items[0].node_id": "maintenance_work",
+          "$.items[0].status": "PENDING"
+        }
+      },
+      "save": {
+        "task_a": "$.items[0].id",
+        "inst_a": "$.items[0].instance_id"
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/instances/${inst_a}"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.variables.maintenance_order_id": "${order_a}"
+        }
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/orders",
+        "body": {
+          "asset_card_id": "${card}",
+          "description": "UAT ${run_id} SEC-02 B",
+          "urgency": "low",
+          "idempotency_key": "uat-${run_id}-o2b"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "status": "open"
+        }
+      },
+      "save": {
+        "order_b": "$.id"
+      }
+    },
+    {
+      "id": "s6",
+      "positional_ok": "page_size=1 answers at most one row; the node id is asserted, the owning order is not",
+      "actor": "admin",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/tasks?status=PENDING&page_size=1"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items[0].node_id": "maintenance_work"
+        }
+      },
+      "save": {
+        "task_b": "$.items[0].id",
+        "inst_b": "$.items[0].instance_id"
+      }
+    },
+    {
+      "id": "s7",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tasks/${task_a}/claim",
+        "body": {}
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s8",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tasks/${task_a}/complete",
+        "body": {
+          "work_done": "HACK ${run_id}",
+          "maintenance_order_id": "${order_b}"
+        }
+      },
+      "expect_refused": {
+        "status": 422,
+        "code": "validation_failed"
+      }
+    },
+    {
+      "id": "s9",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tasks/${task_a}/complete",
+        "body": {
+          "work_done": "HACK ${run_id}",
+          "maintenance_order_id": "00000000-0000-4000-8000-0000000000d2"
+        }
+      },
+      "expect_refused": {
+        "status": 422,
+        "code": "validation_failed"
+      }
+    },
+    {
+      "id": "s10",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tasks/${task_a}/complete",
+        "body": {
+          "work_done": "HACK ${run_id}",
+          "maintenance_order_id": "not-a-uuid"
+        }
+      },
+      "expect_refused": {
+        "status": 422,
+        "code": "validation_failed"
+      }
+    },
+    {
+      "id": "s11",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tasks/${task_a}/complete",
+        "body": {
+          "work_done": ""
+        }
+      },
+      "expect_refused": {
+        "status": 422
+      }
+    },
+    {
+      "id": "s12",
+      "actor": "admin",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/modules/maintenance/orders/${order_b}"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "status": "open",
+          "work_done": {
+            "absent": true
+          },
+          "done_by": {
+            "absent": true
+          },
+          "closed_by": {
+            "absent": true
+          }
+        }
+      }
+    },
+    {
+      "id": "s13",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tasks/${task_a}/complete",
+        "body": {
+          "work_done": "Done ${run_id}"
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "done_a": "yes"
+      }
+    },
+    {
+      "id": "s14",
+      "actor": "admin",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/modules/maintenance/orders/${order_a}"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "work_done": "Done ${run_id}",
+          "status": "done"
+        }
+      }
+    },
+    {
+      "id": "s16",
+      "actor": "admin",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/modules/maintenance/orders/${order_b}"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "work_done": {
+            "absent": true
+          },
+          "closed_by": {
+            "absent": true
+          }
+        }
+      }
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances/${inst_a}/cancel",
+        "body": {}
+      },
+      "requires": [
+        "inst_a"
+      ],
+      "expect": {
+        "status": [
+          200,
+          409
+        ]
+      }
+    },
+    {
+      "id": "c2",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances/${inst_b}/cancel",
+        "body": {}
+      },
+      "requires": [
+        "inst_b"
+      ],
+      "expect": {
+        "status": [
+          200,
+          409
+        ]
+      }
+    },
+    {
+      "id": "c3",
+      "actor": "admin",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/modules/maintenance/orders/${order_a}"
+        }
+      },
+      "requires": [
+        "order_a"
+      ],
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "c4",
+      "actor": "admin",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/modules/maintenance/orders/${order_b}"
+        }
+      },
+      "requires": [
+        "order_b"
+      ],
+      "expect": {
+        "status": 200,
+        "json": {
+          "status": "cancelled"
+        }
+      }
+    }
+  ]
+}

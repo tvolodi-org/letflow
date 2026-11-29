@@ -114,6 +114,12 @@
 #       run 45000653967, shard 1/8, --slowest-modules) while the slowest single
 #       TEST takes ~26 s, so a total-duration limit would kill healthy files and
 #       a stall limit does not. 0 disables the limit.
+#       T-3319: a single test that is legitimately longer than the limit says so
+#       with `@moduletag file_stall_limit_s: <seconds>` (or `@tag`); the marker
+#       publishes it as `limit=`, and while that test runs the watchdog uses the
+#       LARGER of the two. Keep it under TEST_PARALLEL_OUTPUT_TIMEOUT_S: a test
+#       running alone prints nothing. (Run 46198142800: a one-test file needing
+#       63 s on an idle host was killed after 121 s on a loaded runner.)
 #   TEST_PARALLEL_CREATE_TIMEOUT_S (default 300) -- bound on the whole
 #       create+migrate phase (Step 1.7). A `mix ecto.create`/`ecto.migrate`
 #       that never returns used to hang the shard until the CI job limit (see
@@ -1301,6 +1307,9 @@ test_parallel_stall_report() {
   local pfx seed marker_file last_test load blk
   pfx="test_parallel: ERROR partition $idx: "
   blk="$tmp_dir/stall-block-$idx.txt"
+  # T-3319: kept for the end-of-run summary, which is printed long after this
+  # report and would otherwise only say "no Result: line".
+  printf '%s\n' "$reason" > "$tmp_dir/killed-$idx.txt" 2>/dev/null || true
   {
     echo "${pfx}${reason} -- killing the partition"
     # The ExUnit seed: "Running ExUnit with seed: 424242, max_cases: 8" on
@@ -1470,14 +1479,22 @@ while [ "$i" -le "$LAST" ]; do
         [ -n "$_file" ] || continue
         _now=$(date +%s)
         _stall=$((_now - _progress))
-        if [ "$_stall" -gt "$file_timeout_s" ]; then
+        # T-3319: the running test's own declared limit, only ever a LONGER one.
+        _limit=$file_timeout_s
+        _limit_name=TEST_PARALLEL_FILE_TIMEOUT_S
+        _declared=$(sed -n 's/^limit=\([0-9]\{1,6\}\)$/\1/p' "$_marker" 2>/dev/null | head -n 1)
+        if [ -n "$_declared" ] && [ "$_declared" -gt "$_limit" ]; then
+          _limit=$_declared
+          _limit_name=file_stall_limit_s
+        fi
+        if [ "$_stall" -gt "$_limit" ]; then
           # The partition may have finished between the marker write and this
           # poll; a partition that already reported is never killed.
           if grep -q '^Result: ' "$_plog" 2>/dev/null; then break; fi
           # T-2692: the report is the shared one, so a stalled FILE and a
           # silent PARTITION are reported the same way -- with the seed and
           # the runner load next to the file's name.
-          test_parallel_stall_report "$i" "test file $_file has not completed a test for ${_stall}s (TEST_PARALLEL_FILE_TIMEOUT_S=${file_timeout_s}s)" "$_plog"
+          test_parallel_stall_report "$i" "test file $_file has not completed a test for ${_stall}s (${_limit_name}=${_limit}s)" "$_plog"
           kill -TERM -- "-$_part_pid" 2>/dev/null
           sleep "$partition_kill_grace_s"
           if kill -0 "$_part_pid" 2>/dev/null; then
@@ -1689,6 +1706,12 @@ while [ "$i" -le "$LAST" ]; do
     # signal N, e.g. 137=KILL, 143=TERM -- the "someone else killed it" vs "it
     # crashed on its own" discriminator) and print the log tail inline, since
     # $tmp_dir is deleted by the EXIT trap and nothing else would keep it.
+    # T-3319: a BEAM that gets TERM shuts down noisily (an `elixir_config` /
+    # `untrap_signal` "no process" EXIT) and may exit 0, which reads like a test
+    # that killed a VM service. Say who killed it, next to that noise.
+    if [ -f "$tmp_dir/killed-$i.txt" ]; then
+      echo "test_parallel: ERROR partition $i was killed by this script's stall watchdog: $(cat "$tmp_dir/killed-$i.txt") -- shutdown errors in the log below follow from that kill" >&2
+    fi
     if [ "$ex" -gt 128 ] 2>/dev/null; then
       echo "test_parallel: partition $i exit $ex = killed by signal $((ex - 128)) ($(kill -l $((ex - 128)) 2>/dev/null || echo unknown)) -- external kill or OOM, not an ExUnit failure" >&2
     fi

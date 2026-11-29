@@ -169,5 +169,54 @@
     "status": "planned",
     "requirement": "none yet: MES plan tasks M2..M11 in docs/design/mes/13-phase1-plan.md have no REQ entry in docs/requirements.yaml",
     "gap": "WHY PLANNED (no runner scenario, T-2969): mes_core has no routes, screens, handlers, permissions, roles, uploads, webhooks or approval steps on main, so there is nothing to refuse and a scenario would only assert a 404. Owner: whoever delivers MES plan tasks M2..M11 (docs/design/mes/13-phase1-plan.md); each of them adds its negative walkthrough with the thing it tests. The one MES path that exists today, module management per role, is walked in SEC-MES-03. No REQ entry exists for M2..M11 yet (PM to queue the requirement)."
+  },
+  {
+    "id": "BP-MES-05",
+    "area": "mes",
+    "title": "Security: a module the catalog does not know is answered with one zero-detail 404 and nothing is written",
+    "description": "Negative process (D-170). The tenant administrator asks for the upgrade plan and for the ensure-seeds repair of a module id that is in no catalog entry. Both routes look the module up in the catalog first and answer the router's not-found problem with no detail (INV-5), the same title and detail on both routes; no journal row and no seed is created. The shell mes_core itself is not named because it may be installed on the QA company.",
+    "actors": [
+      {
+        "role": "TENANT_ADMIN",
+        "permission": "ModulesManage"
+      }
+    ],
+    "preconditions": [
+      "the administrator signs in to the company's own address"
+    ],
+    "tasks": [
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [],
+        "route": "POST /api/v1/tenant/modules/:module_id/upgrade/plan",
+        "code_refs": [
+          "lib/letflow/routers/tenant_modules.ex:79",
+          "lib/letflow/routers/tenant_modules.ex:185",
+          "lib/letflow/modules/upgrade_plan.ex:68"
+        ],
+        "result": "404 not found with the zero-detail body; nothing journaled"
+      },
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [],
+        "route": "POST /api/v1/tenant/modules/:module_id/ensure-seeds",
+        "code_refs": [
+          "lib/letflow/routers/tenant_modules.ex:91",
+          "lib/letflow/routers/tenant_modules.ex:250",
+          "lib/letflow/modules/installs.ex:672"
+        ],
+        "result": "404 not found, the same title and detail as the plan route; nothing seeded"
+      }
+    ],
+    "inputs": [],
+    "outputs": [],
+    "refusals": [
+      "unknown module on the plan route: 404",
+      "unknown module on the ensure-seeds route: 404, identical body"
+    ],
+    "scenario": "test/uat/processes/SEC-MES-01-unknown-module-uniform-404.json",
+    "status": "implemented"
   }
 ]

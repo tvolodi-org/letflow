@@ -508,10 +508,10 @@
     "refusals": [
       "a role without the permission is 403 on every one of the 14 routes (router_test A1, C2, P2; line_routes_test)"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/SEC-PROCUREMENT-02-permission-matrix.json",
     "status": "implemented",
     "security": true,
-    "automation": "planned: the existing ExUnit tests cover it (router_test.exs A1/C2/P2, line_routes_test.exs); a runner scenario needs a QA tenant with procurement installed and a TASK_WORKER actor with a login, which the roster does not have for any tenant that installs the module (actors.yaml)",
+    "automation": "scripted (refusal-only API walk, creates nothing); the ExUnit tests stay the proof for the cases that need a real request. Blocked on the dry run: dry_run.blocked_by module-not-installed-on-active-tenant (no active QA tenant of the roster has procurement installed; infra decides where to install it).",
     "tests": [
       "test/letflow/modules/procurement/router_test.exs",
       "test/letflow/modules/procurement/line_routes_test.exs",
@@ -581,10 +581,10 @@
       "absent, malformed, other-tenant ids give byte-identical 404 bodies without trace id (router_test A4, A5)",
       "a non-installed module is 404 (Routers.Modules gate)"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/SEC-PROCUREMENT-03-cross-tenant-uniform-404.json",
     "status": "implemented",
     "security": true,
-    "automation": "planned: covered by router_test.exs A4/A5 and the line/attachment route tests; a runner scenario needs two QA tenants with procurement installed and one administrator in each (roster: swiftroute and bilimbaga logins exist in actors.yaml but their provisioning for the runner is not confirmed)",
+    "automation": "scripted (refusal-only API walk, creates nothing); the ExUnit tests stay the proof for the cases that need a real request. Blocked on the dry run: dry_run.blocked_by module-not-installed-on-active-tenant (no active QA tenant of the roster has procurement installed; infra decides where to install it).",
     "tests": [
       "test/letflow/modules/procurement/router_test.exs",
       "test/letflow/modules/procurement/attachment_routes_test.exs",
@@ -732,10 +732,10 @@
       "a client total that differs from the calculated total is 422 mismatch",
       "a forged hash is 422 binding_refused and the answer carries a reason code, never a hash"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/SEC-PROCUREMENT-04-crafted-bodies-and-no-token.json",
     "status": "implemented",
     "security": true,
-    "automation": "planned: covered by purchase_request_test.exs, decisions_test.exs and router_test.exs; a runner scenario waits for the QA tenant with the module and two administrators",
+    "automation": "scripted (refusal-only API walk, creates nothing); the ExUnit tests stay the proof for the cases that need a real request. Blocked on the dry run: dry_run.blocked_by module-not-installed-on-active-tenant (no active QA tenant of the roster has procurement installed; infra decides where to install it).",
     "tests": [
       "test/letflow/modules/procurement/purchase_request_test.exs",
       "test/letflow/modules/procurement/decisions_test.exs"
@@ -961,6 +961,60 @@
     "tests": [
       "test/letflow/modules/procurement/decisions_test.exs",
       "test/letflow/modules/procurement/line_events_test.exs"
+    ]
+  },
+  {
+    "id": "BP-PROCUREMENT-13",
+    "area": "procurement",
+    "title": "SECURITY: the module has no process to start from outside (start by name refused)",
+    "description": "Procurement declares no pack and no process definition (procurement.ex pack: nil); its operations run only through its 14 module routes. A tenant administrator who starts a process with a procurement-like name through the public start route gets the answer of an unknown process (404, same title and detail); the storekeeper, who does not hold the start permission, gets 403. Nothing is started. Sensitive-list files touched by the area the scenario probes: lib/letflow/engine (start route resolution, engine.ex resolve_definition), lib/letflow/routers/tasks.ex is not touched.",
+    "actors": [
+      {
+        "role": "TENANT_ADMIN",
+        "permission": "InstancesStart (answer 404, unknown process)"
+      },
+      {
+        "role": "STOREKEEPER",
+        "permission": "none (refused 403)"
+      }
+    ],
+    "preconditions": [
+      "module procurement installed for the tenant (depends on org and catalog_items)",
+      "a department (org unit) and a unit of measure exist and are active"
+    ],
+    "tasks": [
+      {
+        "actor": "TENANT_ADMIN, STOREKEEPER",
+        "forms": [],
+        "functions": [
+          "Letflow.Engine.create",
+          "Letflow.Engine.resolve_definition"
+        ],
+        "route": [
+          "POST /api/v1/instances"
+        ],
+        "code_refs": [
+          "lib/letflow/modules/procurement/procurement.ex:56",
+          "lib/letflow/routers/instances.ex:429",
+          "lib/letflow/engine.ex:892",
+          "lib/letflow/engine.ex:901"
+        ],
+        "result": "404 unknown process for the administrator (same detail as a name nobody has), 403 for the storekeeper; nothing started"
+      }
+    ],
+    "inputs": [],
+    "outputs": [
+      "404 / 403"
+    ],
+    "refusals": [
+      "a start by a procurement-like name is refused as an unknown process; a role without InstancesStart is 403"
+    ],
+    "scenario": "test/uat/processes/SEC-PROCUREMENT-01-start-route-refused.json",
+    "status": "partial",
+    "security": true,
+    "automation": "scripted (creates nothing). Blocked on the dry run: dry_run.blocked_by module-not-installed-on-active-tenant (no active QA tenant of the roster has procurement installed; infra decides where to install it). Status partial: there is no ExUnit test of this exact refusal for procurement; the generic start refusal is tested for the other modules.",
+    "tests": [
+      "test/letflow/modules/procurement/registration_test.exs"
     ]
   }
 ]

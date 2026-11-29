@@ -37,6 +37,7 @@ defmodule Letflow.Oidc.TokenVerifier.Oidcc do
 
   require Logger
 
+  alias Letflow.Oidc.InfrastructureFailure
   alias Letflow.Oidc.ProviderRegistry
 
   @type crash_reason ::
@@ -57,6 +58,12 @@ defmodule Letflow.Oidc.TokenVerifier.Oidcc do
   returned as `{:error, {:verifier_crashed, %{kind: ..., classification: ...}}}`,
   the same as any other verification failure (unresolvable provider config,
   expired token, bad signature, wrong algorithm, untrusted issuer).
+
+  T-3204: when the token cannot be checked because of the infrastructure (the trust lookup
+  cannot reach the database, the realm's signing keys are not loaded, its provider process
+  cannot be started or does not answer) the answer is `{:error, {:unavailable, cause}}`,
+  never a verify failure. Such a failure is never an `{:ok, _}`: nothing is accepted
+  without a signature check.
   """
   @impl Letflow.Oidc.TokenVerifier
   @spec verify_bearer_token(raw_token :: String.t()) ::
@@ -75,7 +82,11 @@ defmodule Letflow.Oidc.TokenVerifier.Oidcc do
         "Letflow.Oidc.TokenVerifier.Oidcc crashed verifying a bearer token kind=error classification=#{classification}"
       )
 
-      {:error, {:verifier_crashed, %{kind: :error, classification: classification}}}
+      if InfrastructureFailure.exception?(exception) do
+        {:error, {:unavailable, classification}}
+      else
+        {:error, {:verifier_crashed, %{kind: :error, classification: classification}}}
+      end
   catch
     kind, reason ->
       classification =
@@ -89,7 +100,11 @@ defmodule Letflow.Oidc.TokenVerifier.Oidcc do
         "Letflow.Oidc.TokenVerifier.Oidcc crashed verifying a bearer token kind=#{kind} classification=#{classification}"
       )
 
-      {:error, {:verifier_crashed, %{kind: kind, classification: classification}}}
+      if kind == :exit and InfrastructureFailure.exit?(reason) do
+        {:error, {:unavailable, :call_failed}}
+      else
+        {:error, {:verifier_crashed, %{kind: kind, classification: classification}}}
+      end
   end
 
   # Step 1-2: unverified peek + realm parse. A malformed/missing "iss", or
@@ -113,13 +128,13 @@ defmodule Letflow.Oidc.TokenVerifier.Oidcc do
 
   # Step 3: the trust gate. :unknown_realm (no tenant row bound to this
   # realm) becomes the callback contract's dedicated :untrusted_issuer atom.
-  # Any other ensure_started/1 error (a genuine JWKS-fetch/discovery failure
-  # for a realm that IS trusted) propagates as-is.
+  # Any other ensure_started/1 error is a failure to start the provider of a
+  # realm that IS trusted: infrastructure, not the token (T-3204).
   defp resolve_provider(realm) do
     case ProviderRegistry.ensure_started(realm) do
       {:ok, provider_ref} -> {:ok, provider_ref}
       {:error, :unknown_realm} -> {:error, :untrusted_issuer}
-      {:error, reason} -> {:error, reason}
+      {:error, reason} -> {:error, {:unavailable, reason}}
     end
   end
 
@@ -148,16 +163,23 @@ defmodule Letflow.Oidc.TokenVerifier.Oidcc do
     client_id = Keyword.fetch!(oidc_config, :client_id)
     signing_algs = Keyword.fetch!(oidc_config, :signing_algs)
 
-    with pid when is_pid(pid) <- GenServer.whereis(provider_ref) || {:error, :provider_not_ready},
-         {:ok, client_context} <-
-           Oidcc.ClientContext.from_configuration_worker(
-             pid,
-             client_id,
-             :unauthenticated
-           ),
+    with {:ok, client_context} <- client_context(provider_ref, client_id),
          {:ok, claims} <-
            Oidcc.Token.validate_jwt(raw_token, client_context, %{signing_algs: signing_algs}) do
       {:ok, claims}
+    end
+  end
+
+  # T-3204: no provider process, or one whose discovery document or signing keys are not
+  # loaded (the identity provider is unreachable, or the first load failed), means the
+  # token cannot be checked -- not that it is bad.
+  defp client_context(provider_ref, client_id) do
+    with pid when is_pid(pid) <- GenServer.whereis(provider_ref),
+         {:ok, client_context} <-
+           Oidcc.ClientContext.from_configuration_worker(pid, client_id, :unauthenticated) do
+      {:ok, client_context}
+    else
+      _not_ready -> {:error, {:unavailable, :provider_not_ready}}
     end
   end
 end

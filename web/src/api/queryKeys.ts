@@ -128,6 +128,8 @@ export const queryKeys = {
       [...queryKeys.definitions.all(tenantId), 'list', filters] as const,
     detail: (tenantId: string, id: string) => [...queryKeys.definitions.all(tenantId), 'detail', id] as const,
     active: (tenantId: string, name: string) => [...queryKeys.definitions.all(tenantId), 'active', name] as const,
+    /** T-3298: under `all`, so activating or deprecating a process re-reads the side menu. */
+    startable: (tenantId: string) => [...queryKeys.definitions.all(tenantId), 'startable'] as const,
     versions: (tenantId: string, name: string) => [...queryKeys.definitions.all(tenantId), 'versions', name] as const,
     search: (tenantId: string, query: string, page_size?: number, cursor?: string, status?: string) =>
       [...queryKeys.definitions.all(tenantId), 'search', query, page_size, cursor, status] as const,
