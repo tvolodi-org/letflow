@@ -418,12 +418,13 @@ defmodule Letflow.Scripts.CheckCatalogTest do
     assert [%{"executed_by" => %{"direct" => 2, "definition" => 1, "n/a" => 0}}] = result["areas"]
   end
 
-  # T-2543: chain coverage. Every SEC file is listed in exactly one of the two release-candidate chains.
+  # T-2543: chain coverage. Every SEC file is listed exactly once in the release-candidate chains: rc-sss
+  # and the per-area fragments rc-sec-<area>.json (T-3330).
   defp chain_fixture(dir, chains) do
     build(dir)
     catalog(dir, [entry()])
     write(dir, "test/uat/processes/SEC-AAA-01-one.json", "{}")
-    write(dir, "test/uat/processes/SEC-AAA-02-two.json", "{}")
+    write(dir, "test/uat/processes/SEC-BBB-01-two.json", "{}")
 
     for {name, entries} <- chains do
       write(
@@ -437,8 +438,8 @@ defmodule Letflow.Scripts.CheckCatalogTest do
   test "chain coverage: every SEC file in exactly one chain (string and object entries) passes",
        %{tmp_dir: dir} do
     chain_fixture(dir, %{
-      "rc-sss" => ["SEC-AAA-01"],
-      "rc-sec" => [%{"process" => "SEC-AAA-02", "dry_run" => true}]
+      "rc-sec-aaa" => ["SEC-AAA-01"],
+      "rc-sec-bbb" => [%{"process" => "SEC-BBB-01", "dry_run" => true}]
     })
 
     {out, code} = run(dir)
@@ -446,28 +447,53 @@ defmodule Letflow.Scripts.CheckCatalogTest do
     assert out =~ "check_catalog: PASS"
   end
 
-  test "chain coverage: a SEC file in no chain fails and is named", %{tmp_dir: dir} do
-    chain_fixture(dir, %{"rc-sss" => ["SEC-AAA-01"], "rc-sec" => []})
+  test "chain coverage: a SEC file in no chain fails and names the fragment", %{tmp_dir: dir} do
+    chain_fixture(dir, %{"rc-sec-aaa" => ["SEC-AAA-01"]})
     {out, code} = run(dir)
     assert code == 1
-    assert out =~ "SEC-AAA-02-two.json: listed in none of rc-sss, rc-sec"
+    assert out =~ "SEC-BBB-01-two.json: listed in no release-candidate chain"
+    assert out =~ "test/uat/chains/rc-sec-bbb.json"
   end
 
-  test "chain coverage: a SEC file in both chains fails and is named", %{tmp_dir: dir} do
+  test "chain coverage: a SEC file in two chains fails and is named", %{tmp_dir: dir} do
     chain_fixture(dir, %{
-      "rc-sss" => ["SEC-AAA-01", "SEC-AAA-02"],
-      "rc-sec" => [%{"process" => "SEC-AAA-02"}]
+      "rc-sss" => ["SEC-BBB-01"],
+      "rc-sec-aaa" => ["SEC-AAA-01"],
+      "rc-sec-bbb" => [%{"process" => "SEC-BBB-01"}]
     })
 
     {out, code} = run(dir)
     assert code == 1
-    assert out =~ "SEC-AAA-02-two.json: listed in more than one chain (rc-sss, rc-sec)"
+    assert out =~ "SEC-BBB-01-two.json: listed more than once (rc-sss, rc-sec-bbb)"
+  end
+
+  test "chain coverage: an entry of another area in a fragment fails", %{tmp_dir: dir} do
+    chain_fixture(dir, %{"rc-sec-aaa" => ["SEC-AAA-01", "SEC-BBB-01"]})
+    {out, code} = run(dir)
+    assert code == 1
+    assert out =~ "rc-sec-aaa.json: entry SEC-BBB-01 is not a security process of this area"
+  end
+
+  test "chain coverage: the former single registry rc-sec.json fails", %{tmp_dir: dir} do
+    chain_fixture(dir, %{
+      "rc-sec" => [],
+      "rc-sec-aaa" => ["SEC-AAA-01"],
+      "rc-sec-bbb" => ["SEC-BBB-01"]
+    })
+
+    {out, code} = run(dir)
+    assert code == 1
+    assert out =~ "test/uat/chains/rc-sec.json: this registry was split by area"
   end
 
   test "chain coverage: an entry naming a missing file fails", %{tmp_dir: dir} do
-    chain_fixture(dir, %{"rc-sss" => ["SEC-AAA-01", "SEC-ZZZ-09"], "rc-sec" => ["SEC-AAA-02"]})
+    chain_fixture(dir, %{
+      "rc-sec-aaa" => ["SEC-AAA-01", "SEC-AAA-09"],
+      "rc-sec-bbb" => ["SEC-BBB-01"]
+    })
+
     {out, code} = run(dir)
     assert code == 1
-    assert out =~ "entry SEC-ZZZ-09 names no file in test/uat/processes"
+    assert out =~ "entry SEC-AAA-09 names no file in test/uat/processes"
   end
 end

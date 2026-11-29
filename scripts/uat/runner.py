@@ -162,6 +162,10 @@ class ConfigError(Exception):
     """The process file or the command line is wrong; nothing was run."""
 
 
+class AllBlocked(ConfigError):
+    """Every process of the chain is blocked_by something: there is nothing to run."""
+
+
 def actor_spec(value, where="actor") -> dict:
     """-> {"user": str, "tenant": str|None, "base_url": str|None}: one actor of a run.
 
@@ -4105,7 +4109,7 @@ def load_chain(path) -> tuple:
             continue
         processes.append(process)
     if not processes:
-        raise ConfigError("every process of the chain is blocked_by something: nothing to run")
+        raise AllBlocked("every process of the chain is blocked_by something: nothing to run")
     ids = [p["id"] for p in processes]
     if len(set(ids)) != len(ids):
         raise ConfigError("a process appears twice in the chain: " + ", ".join(sorted({i for i in ids if ids.count(i) > 1})))
@@ -4364,8 +4368,16 @@ def cmd_dry_run(args, out=None) -> int:
         why = blocked_reason(doc)
         if why:
             print(f"dry-run: SKIPPED {path.name}: blocked_by {why} (not run: {len(doc.get('steps') or [])} step(s))", file=out)
-        else:
-            runnable.append(path)
+            continue
+        if "processes" in doc:
+            try:
+                load_chain(path)
+            except AllBlocked as err:  # one area's fragment may hold only blocked processes
+                print(f"dry-run: SKIPPED {path.name}: {err}", file=out)
+                continue
+            except ConfigError:
+                pass  # reported per file below
+        runnable.append(path)
     files = runnable
     if not files:
         print("dry-run: NOT RUN (every file is blocked: nothing was run, this is not a pass)", file=out)
