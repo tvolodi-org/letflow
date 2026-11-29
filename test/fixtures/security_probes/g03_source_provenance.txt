@@ -170,6 +170,14 @@ write_target | fixture_ledger_post.post_alpha:twice | write_target=refused write
 write_target | platform.validate_registration:display_name | write_target=refused write_target_exception=allowed
 write_target | platform.validate_registration:email | write_target=refused write_target_exception=allowed
 write_target | platform.validate_registration:slug | write_target=refused write_target_exception=allowed
+#
+# The PROBLEM REPORT family's entries (T-3022, BP-PLATFORM-12 G1) are in the
+# block too: the report id is a `:start` class input (it comes from the start
+# form of the person who started the instance), so it is refused in a completion
+# body like every other trusted input -- the human task in the middle of the
+# process may not decide which report the platform steps read.
+write_target | problem_report.read:report_id | write_target=refused write_target_exception=allowed
+write_target | problem_report.require_closed:report_id | write_target=refused write_target_exception=allowed
 write_target | tenant.bind_realm:realm_id | write_target=refused write_target_exception=allowed
 write_target | tenant.bind_realm:tenant_id | write_target=refused write_target_exception=allowed
 write_target | tenant.create:name | write_target=refused write_target_exception=allowed

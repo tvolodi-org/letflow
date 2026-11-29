@@ -94,10 +94,14 @@ config :letflow, :modules, [
 # entry that proves the path of a platform step end to end.
 # T-3021 (BP-PLATFORM-14 PROMOTE-1) adds the definition family: the promotion of a tested
 # process definition into another tenant (`definition.promote_check`, `definition.promote`).
+# T-3022 (BP-PLATFORM-12 G1) adds the problem report family: the platform owner reads the
+# report of the owner inbox and checks that it is closed (`problem_report.read`,
+# `problem_report.require_closed`).
 config :letflow, :platform_functions, [
   Letflow.PlatformFunctions.TenantFamily,
   Letflow.PlatformFunctions.RegistrationFamily,
-  Letflow.PlatformFunctions.DefinitionFamily
+  Letflow.PlatformFunctions.DefinitionFamily,
+  Letflow.PlatformFunctions.ProblemReportFamily
 ]
 
 config :letflow,
