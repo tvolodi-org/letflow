@@ -1,0 +1,375 @@
+{
+  "id": "SEC-EXAM-04",
+  "bp_entry": "BP-EXAM-11",
+  "title": "Exam: who may call each route (candidate, administrator, no sign-in)",
+  "description": "SECURITY, read-and-refuse only, on bilimbaga. The module has fifteen routes in three groups: session routes (permissions ExamSessionStart, Read, Save, Submit, ReportEvent, ExamCertificateIssue: granted to CANDIDATE by the module), authoring routes (ExamAuthoringWrite) and grading routes (ExamGradingRead, ExamGradingWrite): the last two groups have no role grant and are held only through the core rules (platform and tenant administrator). The candidate reads the list of available exams (200) and is refused 403 on the three authoring routes and the three grading routes. The tenant administrator reads the grading queue (200) and gets 404, not 403, on a grading detail that does not exist (the permission is held). A caller with no sign-in is refused 401 on all fifteen routes. Not walked: a login that holds neither the candidate nor an administrator role (the bilimbaga roster has none) and the administrator on the session routes (not a candidate function: the module reads the caller's own sessions). Not shown: the candidate's list of own finished sessions (/exam-sessions/mine) is expected to answer 200, but answered 500 on bilimbaga; that step is marked blocked_by (product defect, see BP-EXAM-11), so a PASS of this file says nothing about it. Nothing is created, so there is nothing to clean up.",
+  "tenant": "${tenant}",
+  "residue_check": false,
+  "inputs": [],
+  "defaults": {
+    "missing_id": "00000000-0000-4000-8000-000000000000"
+  },
+  "dry_run": {
+    "tenant": "bilimbaga",
+    "actors": {
+      "candidate": "actor-candidate-user",
+      "admin": "actor-bilimbaga-admin"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "candidate",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/exam/exam-sessions/available"
+      },
+      "expect": {
+        "status": 200
+      },
+      "says": "The candidate holds the six session permissions: the list of available exams answers 200."
+    },
+    {
+      "id": "s2",
+      "blocked_by": "product defect: the candidate's own finished-sessions list answered 500 instead of 200 on bilimbaga (run log dryrun-1795723136.log of this task, step s2, trace id e8bcfb84-cafa-4b2a-b685-ad3f354c62df; route lib/letflow/modules/exam/router.ex:189). Not re-checked on a later build; remove this marker when the defect is fixed",
+      "actor": "candidate",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/exam/exam-sessions/mine"
+      },
+      "expect": {
+        "status": 200
+      },
+      "says": "The candidate holds the permission to read his own sessions: the list of his finished sessions answers 200."
+    },
+    {
+      "id": "s3",
+      "actor": "candidate",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/authoring/category",
+        "body": {
+          "field_values": {
+            "name": {
+              "en": "UAT ${run_id} sec category"
+            },
+            "sort_order": 0
+          }
+        }
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "says": "The candidate has no grant for authoring or grading: refused at the permission check, before any lookup."
+    },
+    {
+      "id": "s4",
+      "actor": "candidate",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/modules/exam/authoring/category/${missing_id}",
+        "body": {
+          "field_values": {
+            "name": {
+              "en": "UAT ${run_id} sec category"
+            },
+            "sort_order": 0
+          }
+        }
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "says": "The candidate has no grant for authoring or grading: refused at the permission check, before any lookup."
+    },
+    {
+      "id": "s5",
+      "actor": "candidate",
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/modules/exam/authoring/category/${missing_id}"
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "says": "The candidate has no grant for authoring or grading: refused at the permission check, before any lookup."
+    },
+    {
+      "id": "s6",
+      "actor": "candidate",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/exam/grading-queue"
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "says": "The candidate has no grant for authoring or grading: refused at the permission check, before any lookup."
+    },
+    {
+      "id": "s7",
+      "actor": "candidate",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/exam/grading-queue/${missing_id}/${missing_id}"
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "says": "The candidate has no grant for authoring or grading: refused at the permission check, before any lookup."
+    },
+    {
+      "id": "s8",
+      "actor": "candidate",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/grading-queue/${missing_id}/${missing_id}/grade",
+        "body": {
+          "score": 1
+        }
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "says": "The candidate has no grant for authoring or grading: refused at the permission check, before any lookup."
+    },
+    {
+      "id": "s9",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/exam/grading-queue"
+      },
+      "expect": {
+        "status": 200
+      },
+      "says": "The tenant administrator holds the examiner permissions through the core rules: the queue reads 200."
+    },
+    {
+      "id": "s10",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/exam/grading-queue/${missing_id}/${missing_id}"
+      },
+      "expect": {
+        "status": 404
+      },
+      "says": "The administrator may read the grading detail: the permission is held, the answer does not exist: 404 (the candidate got 403 above)."
+    },
+    {
+      "id": "s11",
+      "actor": "anonymous",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/exam-sessions",
+        "body": {
+          "exam_id": "${missing_id}"
+        }
+      },
+      "expect_refused": {
+        "status": 401
+      },
+      "says": "No sign-in: 401 on every route of the module, the permission check never runs."
+    },
+    {
+      "id": "s12",
+      "actor": "anonymous",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/exam/exam-sessions/available"
+      },
+      "expect_refused": {
+        "status": 401
+      },
+      "says": "No sign-in: 401 on every route of the module, the permission check never runs."
+    },
+    {
+      "id": "s13",
+      "actor": "anonymous",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/exam/exam-sessions/mine"
+      },
+      "expect_refused": {
+        "status": 401
+      },
+      "says": "No sign-in: 401 on every route of the module, the permission check never runs."
+    },
+    {
+      "id": "s14",
+      "actor": "anonymous",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/exam/exam-sessions/${missing_id}"
+      },
+      "expect_refused": {
+        "status": 401
+      },
+      "says": "No sign-in: 401 on every route of the module, the permission check never runs."
+    },
+    {
+      "id": "s15",
+      "actor": "anonymous",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/modules/exam/exam-sessions/${missing_id}/answers/${missing_id}",
+        "body": {
+          "selected_option_ids": [],
+          "time_spent_seconds": 1
+        }
+      },
+      "expect_refused": {
+        "status": 401
+      },
+      "says": "No sign-in: 401 on every route of the module, the permission check never runs."
+    },
+    {
+      "id": "s16",
+      "actor": "anonymous",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/exam-sessions/${missing_id}/submit",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 401
+      },
+      "says": "No sign-in: 401 on every route of the module, the permission check never runs."
+    },
+    {
+      "id": "s17",
+      "actor": "anonymous",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/exam-sessions/${missing_id}/events",
+        "body": {
+          "type": "blur"
+        }
+      },
+      "expect_refused": {
+        "status": 401
+      },
+      "says": "No sign-in: 401 on every route of the module, the permission check never runs."
+    },
+    {
+      "id": "s18",
+      "actor": "anonymous",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/exam-sessions/${missing_id}/certificate",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 401
+      },
+      "says": "No sign-in: 401 on every route of the module, the permission check never runs."
+    },
+    {
+      "id": "s19",
+      "actor": "anonymous",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/exam/exam-sessions/${missing_id}/certificate/download"
+      },
+      "expect_refused": {
+        "status": 401
+      },
+      "says": "No sign-in: 401 on every route of the module, the permission check never runs."
+    },
+    {
+      "id": "s20",
+      "actor": "anonymous",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/authoring/category",
+        "body": {
+          "field_values": {
+            "name": {
+              "en": "UAT ${run_id} sec category"
+            },
+            "sort_order": 0
+          }
+        }
+      },
+      "expect_refused": {
+        "status": 401
+      },
+      "says": "No sign-in: 401 on every route of the module, the permission check never runs."
+    },
+    {
+      "id": "s21",
+      "actor": "anonymous",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/modules/exam/authoring/category/${missing_id}",
+        "body": {
+          "field_values": {
+            "name": {
+              "en": "UAT ${run_id} sec category"
+            },
+            "sort_order": 0
+          }
+        }
+      },
+      "expect_refused": {
+        "status": 401
+      },
+      "says": "No sign-in: 401 on every route of the module, the permission check never runs."
+    },
+    {
+      "id": "s22",
+      "actor": "anonymous",
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/modules/exam/authoring/category/${missing_id}"
+      },
+      "expect_refused": {
+        "status": 401
+      },
+      "says": "No sign-in: 401 on every route of the module, the permission check never runs."
+    },
+    {
+      "id": "s23",
+      "actor": "anonymous",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/exam/grading-queue"
+      },
+      "expect_refused": {
+        "status": 401
+      },
+      "says": "No sign-in: 401 on every route of the module, the permission check never runs."
+    },
+    {
+      "id": "s24",
+      "actor": "anonymous",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/exam/grading-queue/${missing_id}/${missing_id}"
+      },
+      "expect_refused": {
+        "status": 401
+      },
+      "says": "No sign-in: 401 on every route of the module, the permission check never runs."
+    },
+    {
+      "id": "s25",
+      "actor": "anonymous",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/grading-queue/${missing_id}/${missing_id}/grade",
+        "body": {
+          "score": 1
+        }
+      },
+      "expect_refused": {
+        "status": 401
+      },
+      "says": "No sign-in: 401 on every route of the module, the permission check never runs."
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}

@@ -60,6 +60,7 @@ defmodule Letflow.TenantFixture do
   alias Letflow.Repo
   alias Letflow.TenantProvisioning
   alias Letflow.TenantProvisioning.Registration
+  alias Letflow.Test.DbGone
 
   @typedoc """
   What `provisioned_tenant!/1` hands back. Map destructuring is partial in Elixir, so
@@ -81,6 +82,12 @@ defmodule Letflow.TenantFixture do
           template: :clone | :replay,
           pool: boolean()
         ]
+
+  @typedoc """
+  Who the teardown belongs to: the test module and the test name, as read by
+  `owning_test/0` (the module is `inspect`ed, so it is a string).
+  """
+  @type owner :: {String.t(), String.t() | atom()}
 
   @typedoc """
   One-shot snapshot of a tenant's provisioning state at the moment of a failure.
@@ -347,7 +354,7 @@ defmodule Letflow.TenantFixture do
       |> Repo.insert!()
 
     if Keyword.get(opts, :teardown, true) do
-      on_exit(fn -> teardown(tenant.id, owner) end)
+      on_exit(fn -> teardown_tenant(tenant.id, owner) end)
     end
 
     schema_name = provision_schema!(template, tenant.id)
@@ -1081,20 +1088,42 @@ defmodule Letflow.TenantFixture do
   # -----------------------------------------------------------------------------------
   # Teardown -- today's three statements, unchanged in content and order (INV-F-5),
   # plus exactly ONE log line before the DROP.
+  #
+  # T-3333: the teardown is a CLEANUP step, and a cleanup that cannot run must
+  # never turn a red into a failure of the test it belongs to. The CI partition
+  # watchdog TERMs a partition that overran its wall-clock bound; the BEAM then
+  # stops the Repo while the test that was running still has this callback to
+  # run, and the statements below then fail against a closing database ("tcp
+  # recv: closed") or against a Repo that was already stopped ("could not
+  # lookup Ecto repo ..."). `Letflow.Test.DbGone.run/1` swallows exactly that
+  # class and re-raises every other failure, so a real cleanup gap (a
+  # foreign-key violation a test left behind) still fails the run.
   # -----------------------------------------------------------------------------------
 
-  defp teardown(tenant_id, owner) do
-    case TenantProvisioning.schema_name_for_tenant(tenant_id) do
-      {:ok, schema_name} ->
-        log_teardown(tenant_id, schema_name, owner)
-        Repo.query!(~s(DROP SCHEMA IF EXISTS "#{schema_name}" CASCADE))
+  @doc """
+  Drops a provisioned tenant: its schema, its registration row and its tenant row.
 
-      {:error, :invalid_tenant_id} ->
-        :ok
-    end
+  The same three statements, in the same order, as the `on_exit/1` callback of
+  `provisioned_tenant!/1` -- exposed as a callable step so that a test can prove
+  the teardown's tolerance of a database that is gone (T-3333).
+  """
+  @spec teardown_tenant(Ecto.UUID.t(), owner()) :: :ok
+  def teardown_tenant(tenant_id, owner) do
+    DbGone.run(fn ->
+      case TenantProvisioning.schema_name_for_tenant(tenant_id) do
+        {:ok, schema_name} ->
+          log_teardown(tenant_id, schema_name, owner)
+          Repo.query!(~s(DROP SCHEMA IF EXISTS "#{schema_name}" CASCADE))
 
-    Repo.delete_all(from(r in Registration, where: r.tenant_id == ^tenant_id))
-    Repo.delete_all(from(t in Tenant, where: t.id == ^tenant_id))
+        {:error, :invalid_tenant_id} ->
+          :ok
+      end
+
+      Repo.delete_all(from(r in Registration, where: r.tenant_id == ^tenant_id))
+      Repo.delete_all(from(t in Tenant, where: t.id == ^tenant_id))
+
+      :ok
+    end)
   end
 
   # `schema_present_before_drop` distinguishes "we tore down a schema that was still
