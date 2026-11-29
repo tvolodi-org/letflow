@@ -220,7 +220,7 @@ defmodule Letflow.AdmissionObservabilityTest do
 
   describe "the stale in-flight sweep" do
     test "logs an over-age admission ONCE with its route class, and does not release it" do
-      {_pid, name} =
+      {pid, name} =
         start_admission(
           pool_size: 9,
           reserved_headroom: 2,
@@ -228,9 +228,20 @@ defmodule Letflow.AdmissionObservabilityTest do
           stale_sweep_interval_ms: 10
         )
 
-      {:ok, ref} = Admission.try_acquire({:tenant, "tenant_a"}, name, class: @class)
+      # T-3333: the collector is attached BEFORE the admission exists, and it
+      # only accepts the events of THIS admission server. The sweep logs an
+      # over-age admission exactly ONCE (the `stale_logged?` flag), so a
+      # collector attached after that emission can never see the line -- which
+      # is what happened in the extended CI run of 2026-11-29 (run 46215226961,
+      # Backend shard 7/8 partition 25): on that loaded runner the attach took
+      # longer than the 20 ms age bound, the line was emitted before the
+      # collector existed, and the await below timed out with `{:timeout, []}`.
+      # Attaching first removes the race; `attribute_to:` removes the other
+      # half of it -- an unrelated admission of a concurrent test must not be
+      # counted as this server's line.
+      collector = LoggerCollector.attach!(attribute_to: pid)
 
-      collector = LoggerCollector.attach!()
+      {:ok, ref} = Admission.try_acquire({:tenant, "tenant_a"}, name, class: @class)
 
       try do
         {:ok, entries} =
@@ -265,8 +276,49 @@ defmodule Letflow.AdmissionObservabilityTest do
       Admission.release(ref)
     end
 
+    test "the sweep logs the over-age admission ONCE, so a collector attached after it sees nothing (T-3333)" do
+      # The mechanism behind the CI flake of 2026-11-29: the sweep logs an
+      # over-age admission exactly ONCE (the `stale_logged?` flag), so a
+      # collector that is attached after that emission can never observe the
+      # line -- there is no second chance at it. The stale-sweep test above
+      # therefore attaches its collector BEFORE the admission exists; this test
+      # pins the other half of that pair, the one-shot emission itself.
+      {pid, name} =
+        start_admission(
+          pool_size: 9,
+          reserved_headroom: 2,
+          max_in_flight_age_ms: 20,
+          stale_sweep_interval_ms: 10
+        )
+
+      {:ok, ref} = Admission.try_acquire({:tenant, "tenant_a"}, name, class: @class)
+
+      # the sweep fires every 10 ms and logs the admission once it is over the
+      # 20 ms bound: give it time to do so, then attach
+      Process.sleep(200)
+
+      collector = LoggerCollector.attach!(attribute_to: pid)
+
+      try do
+        {:timeout, entries} =
+          LoggerCollector.await(
+            collector,
+            fn got -> Enum.any?(got, &String.contains?(&1.text, "admission_stale")) end,
+            200
+          )
+
+        assert entries == []
+      after
+        LoggerCollector.detach(collector)
+      end
+
+      # the line was logged (once) -- the admission is still held
+      assert Admission.counters(name).in_use == 1
+      Admission.release(ref)
+    end
+
     test "a bound of 0 switches the sweep off entirely" do
-      {_pid, name} =
+      {pid, name} =
         start_admission(
           pool_size: 9,
           reserved_headroom: 2,
@@ -276,7 +328,9 @@ defmodule Letflow.AdmissionObservabilityTest do
 
       {:ok, ref} = Admission.try_acquire({:tenant, "tenant_a"}, name, class: @class)
 
-      collector = LoggerCollector.attach!()
+      # T-3333: only THIS server's events count -- an unrelated admission of a
+      # concurrent test must not be read as this server's stale line.
+      collector = LoggerCollector.attach!(attribute_to: pid)
 
       try do
         Process.sleep(150)
