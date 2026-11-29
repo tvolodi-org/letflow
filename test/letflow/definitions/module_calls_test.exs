@@ -92,6 +92,12 @@ defmodule Letflow.Definitions.ModuleCallsTest do
     nodes =
       [
         %{"id" => "start", "node_type" => "START"},
+        # T-3048: a posting call needs an approval on every path to it.
+        %{
+          "id" => "approval",
+          "node_type" => "HUMAN_TASK",
+          "attributes" => %{"role" => "R", "required_permission" => "FxlpPost"}
+        },
         %{
           "id" => "call",
           "node_type" => "SERVICE_TASK",

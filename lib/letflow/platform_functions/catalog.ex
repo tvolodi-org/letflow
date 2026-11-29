@@ -33,6 +33,13 @@ defmodule Letflow.PlatformFunctions.Catalog do
   the platform tenant only (see
   `Letflow.PlatformFunctions.ModuleTenantRule`).
 
+  ## The core family (T-3048)
+
+  `Letflow.PlatformFunctions.ApprovalFamily` declares the `:core` entries (the four-eyes
+  gateway). They carry no permission, are called by `module_call` steps only, and `list/1` does
+  not show them yet: the one picker that reads the list draws `platform_call` steps, which cannot
+  name them (the designer task, D-204 P5, offers them for `module_call`).
+
   ## What a caller may see
 
   `list/1` shows only the entries the CALLER's tenant may use: an entry marked
@@ -102,6 +109,7 @@ defmodule Letflow.PlatformFunctions.Catalog do
 
   @permission_atoms @entries
                     |> Enum.map(& &1.permission)
+                    |> Enum.reject(&is_nil/1)
                     |> Enum.uniq()
                     |> Enum.sort()
 
@@ -119,6 +127,7 @@ defmodule Letflow.PlatformFunctions.Catalog do
 
     @entry_map
     |> Map.values()
+    |> Enum.reject(&Entry.core?/1)
     |> Enum.filter(fn entry -> not entry.platform_tenant_only or platform_tenant? end)
     |> Enum.sort_by(& &1.name)
   end

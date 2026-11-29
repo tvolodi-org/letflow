@@ -55,7 +55,22 @@ defmodule Letflow.Engine.ModuleCallAuthorityTest do
     }
   end
 
-  defp human(id), do: %{"id" => id, "node_type" => "HUMAN_TASK", "attributes" => %{"role" => "R"}}
+  # T-3048: a posting call needs an approval before it, so a step the START enters uses the
+  # entry that posts no ledger.
+  defp plain_node(id, note_var),
+    do:
+      put_in(
+        call_node(id, note_var),
+        ["attributes", "module_call", "function"],
+        "fixture_ledger_post.plain"
+      )
+
+  defp human(id),
+    do: %{
+      "id" => id,
+      "node_type" => "HUMAN_TASK",
+      "attributes" => %{"role" => "R", "required_permission" => "FxlpPost"}
+    }
 
   defp sub(child_name),
     do: %{
@@ -199,7 +214,7 @@ defmodule Letflow.Engine.ModuleCallAuthorityTest do
   describe "AUTH-2 module-only start is transitive" do
     test "a parent whose child carries a module_call is unknown to every caller but module code" do
       ctx = platform_tenant!("t3046-transitive")
-      child = activate!(ctx, chain([call_node("post", "n")]))
+      child = activate!(ctx, chain([plain_node("post", "n")]))
       parent = activate!(ctx, chain([human("approve"), sub(child.name)]))
       opts = [auth_context: platform_caller(ctx)]
 
@@ -215,7 +230,7 @@ defmodule Letflow.Engine.ModuleCallAuthorityTest do
 
     test "the route answers the 404 of an unknown definition and writes nothing" do
       ctx = platform_tenant!("t3046-route")
-      child = activate!(ctx, chain([call_node("post", "n")]))
+      child = activate!(ctx, chain([plain_node("post", "n")]))
       parent = activate!(ctx, chain([sub(child.name)]))
 
       conn =
@@ -242,7 +257,7 @@ defmodule Letflow.Engine.ModuleCallAuthorityTest do
 
     test "the module_call is found through a grandchild" do
       ctx = platform_tenant!("t3046-grandchild")
-      child = activate!(ctx, chain([call_node("post", "n")]))
+      child = activate!(ctx, chain([plain_node("post", "n")]))
       middle = activate!(ctx, chain([sub(child.name)]))
       parent = activate!(ctx, chain([sub(middle.name)]))
 
@@ -278,7 +293,7 @@ defmodule Letflow.Engine.ModuleCallAuthorityTest do
       task = Fx.pending_task!(ctx.schema, id)
 
       child_v2 =
-        activate!(ctx, chain([call_node("post", "n")]), name: child.name, version: "2.0")
+        activate!(ctx, chain([plain_node("post", "n")]), name: child.name, version: "2.0")
 
       # The completer may not write what the child's call would read.
       assert {:error, {:output_refused, %{rejected_keys: ["n"]}}} =
@@ -331,7 +346,7 @@ defmodule Letflow.Engine.ModuleCallAuthorityTest do
 
     test "found by a start, it marks the definition and writes no instance" do
       ctx = tenant!("t3046-lost-start")
-      definition = activate!(ctx, chain([call_node("post", "n"), human("approve")]))
+      definition = activate!(ctx, chain([plain_node("post", "n"), human("approve")]))
       PFx.revoke_roles!(ctx)
 
       assert {:error, :entity_write_needs_reactivation} =
@@ -346,7 +361,7 @@ defmodule Letflow.Engine.ModuleCallAuthorityTest do
 
     test "a module-owned definition is refused but not marked: no path could clear the mark" do
       ctx = tenant!("t3046-owned")
-      definition = activate!(ctx, chain([call_node("post", "n")]))
+      definition = activate!(ctx, chain([plain_node("post", "n")]))
 
       Repo.query!(~s(ALTER TABLE "#{ctx.schema}"."process_definitions" DISABLE TRIGGER USER))
 
@@ -376,7 +391,7 @@ defmodule Letflow.Engine.ModuleCallAuthorityTest do
 
     test "another refusal marks nothing" do
       ctx = tenant!("t3046-other")
-      definition = activate!(ctx, chain([call_node("post", "n")]))
+      definition = activate!(ctx, chain([plain_node("post", "n")]))
 
       Repo.query!(
         ~s(UPDATE "#{ctx.schema}"."tenant_modules" SET status = 'uninstalled' WHERE module_id = 'fixture_ledger_post')

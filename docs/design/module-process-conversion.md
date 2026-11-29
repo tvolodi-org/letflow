@@ -183,7 +183,7 @@ eyes_gate --(default)--> self (module_call approval.record_self_approval)
   The gateway therefore adds the routing to the definition without moving the authority out of the engine.
 - **Kept as is.** The admin screen and routes (`GET /approval-rules`, `PUT /approval-rules/:definition_name/:node_id`,
   `approval_rules.ex:3-4`), the reason and the audit `approval_rule.changed`, and the setting key
-  `(definition_name, node_id)`. A tenant-edited version keeps its node id `approve`, so the setting still applies;
+  `(definition_name, node_id)`. A tenant copy keeps the node id `approve`, so the setting of the copy's own name applies;
   the designer must warn when that id is renamed.
 - **The two old-app exceptions** (`:shared_access`, `:system_self_approval`) stay engine code on
   `stock_quick_count/approve` (owner question Q11).
@@ -192,13 +192,28 @@ eyes_gate --(default)--> self (module_call approval.record_self_approval)
   pairs, both already proven OFF end to end (`four-eyes-switch.md:216-217`, slices 2 and 3). The quick count
   comes after them, because of its two old-app exceptions.
 
-**Activation fence (new).** A tenant edit must not be able to delete the four eyes silently. A version whose
+**Activation fence (new).** A tenant copy must not be able to delete the approval silently (owner D-221: a standard,
+module-shipped process is not changed; a tenant copies it and changes the copy). A version whose
 `stock.post_document` step is reachable from START by a path that passes neither a HUMAN_TASK with
 `required_permission` `StockApprove` nor an `approval.four_eyes_required` gateway is refused at activation. The
 body of `post_document` checks it again at run time from engine-owned data: a completed task of this instance
 with `StockApprove` by a person other than the `submit` completer, OR a `task.self_approved` row of this
 instance. This is the SF-03 pattern (`handlers.ex:279-302`). Whether a tenant may ever remove the approval is owner
 question Q2.
+
+### 2.4 As built (T-3048, task P4)
+
+| Piece | Where | The rule as built |
+|---|---|---|
+| The two core calls | `Letflow.PlatformFunctions.ApprovalFamily` (`family: :core`) | `module_call` only, any tenant, no permission of their own; `node_id` must be a `const`; `approval.four_eyes_required` declares `writes: {"four_eyes": "boolean"}`. The designer's list does not show them yet (task P5). |
+| Their bodies | `Letflow.Engine.ApprovalStep` | `four_eyes` is `false` only for an `:oidc` person who holds the approval node's `required_permission` now, with the effective setting OFF. Everything else is `true`: service users, API tokens, a start, the two old-app credentials, an unreadable setting. `record_self_approval` asks the same question again and refuses (403) when the answer is `true`. |
+| The activation fence | `Letflow.Definitions.ModuleCalls.approval_path_violations/1` (`module_call_approval_path_missing`) | applies to EVERY `module_call` whose entry posts a ledger, not to one function by name. A path is approved by a HUMAN_TASK with the entry's permission, or by an edge from a four-eyes step (about such a task) into an EXCLUSIVE_GATEWAY. |
+| The run-time twin | `Letflow.Engine.ApprovalStep.evidence/4`, before the posting step runs (the engine, not each handler body, so every posting entry has it) | the latest completion of an approval task by a person who did not submit (`distinct_from`, or the task leading into the four-eyes step), or a `task.self_approved` row of this instance for an approval node; neither older than the latest submission. Else 403 and nothing is written. |
+
+A conversion that starts and submits in one request (stock and asset opening) must pass the issuing request's
+credential to the `submit` completion (`Posting.complete_submit` passes none today), or every issue takes the ON
+branch. The setting is keyed by the definition NAME, so a tenant copy under another name has its own row (or the
+tenant default).
 
 ## 3. What the definition does and what stays code
 

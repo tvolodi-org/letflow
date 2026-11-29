@@ -54,8 +54,11 @@ defmodule Letflow.Routers.PlatformFunctionsTest do
       # this route carries is "the platform administrator reads EXACTLY the
       # compiled catalogue -- nothing more, nothing less". The catalogue's own
       # set is pinned in `test/letflow/platform_functions/catalog_test.exs`.
-      assert length(items) == length(Catalog.names())
-      assert Enum.map(items, & &1["name"]) == Catalog.names()
+      # T-3048: the core approval entries are `module_call` calls, which the list leaves out.
+      listed = Enum.reject(Catalog.names(), &String.starts_with?(&1, "approval."))
+      assert listed != Catalog.names()
+      assert length(items) == length(listed)
+      assert Enum.map(items, & &1["name"]) == listed
       assert Enum.map(items, & &1["name"]) == Enum.sort(Enum.map(items, & &1["name"]))
 
       # D-204: two families. A PLATFORM entry carries the atom of ITS family

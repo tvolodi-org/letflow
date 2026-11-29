@@ -97,11 +97,14 @@ config :letflow, :modules, [
 # T-3022 (BP-PLATFORM-12 G1) adds the problem report family: the platform owner reads the
 # report of the owner inbox and checks that it is closed (`problem_report.read`,
 # `problem_report.require_closed`).
+# T-3048 (D-204 P4) adds the CORE approval family: the two calls of the four-eyes gateway
+# (`approval.four_eyes_required`, `approval.record_self_approval`), called by `module_call`.
 config :letflow, :platform_functions, [
   Letflow.PlatformFunctions.TenantFamily,
   Letflow.PlatformFunctions.RegistrationFamily,
   Letflow.PlatformFunctions.DefinitionFamily,
-  Letflow.PlatformFunctions.ProblemReportFamily
+  Letflow.PlatformFunctions.ProblemReportFamily,
+  Letflow.PlatformFunctions.ApprovalFamily
 ]
 
 config :letflow,
