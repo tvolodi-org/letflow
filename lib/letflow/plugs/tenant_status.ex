@@ -51,6 +51,11 @@ defmodule Letflow.Plugs.TenantStatus do
   REVIEWER has confirmed this holds for the REQ-075 check too (INV-8 does
   not favor a narrower/isolated alternative — see the sign-off entry above).
 
+  T-3204: the fail-closed outcome of an INFRASTRUCTURE failure of that lookup
+  (`Letflow.Oidc.InfrastructureFailure`) is now the retryable 503 of
+  `Letflow.Api.Response.dependency_unavailable/1` instead of a crash: the request is still
+  refused and halted, so the safeguard is not bypassed. Every other error still propagates.
+
   **Mounted since REQ-071**, immediately after `Letflow.Plugs.AuthPipeline` in
   `Letflow.Plugs.ApiPipeline`'s plug chain, matching this module's own calling
   convention above — every `/api/v1/*` request has `conn.assigns[:auth_context]`
@@ -59,9 +64,13 @@ defmodule Letflow.Plugs.TenantStatus do
 
   @behaviour Plug
 
+  require Logger
+
   import Plug.Conn
 
+  alias Letflow.Api.Response
   alias Letflow.Identity.Tenant
+  alias Letflow.Oidc.InfrastructureFailure
   alias Letflow.PlatformTenant
   alias Letflow.Repo
 
@@ -85,7 +94,10 @@ defmodule Letflow.Plugs.TenantStatus do
   defp check_tenant_status(conn, nil), do: conn
 
   defp check_tenant_status(conn, tenant_id) do
-    case Repo.get(Tenant, tenant_id) do
+    case fetch_tenant(tenant_id) do
+      :unavailable ->
+        conn |> Response.dependency_unavailable() |> halt()
+
       nil ->
         # Should not occur — AuthPipeline already resolved this tenant via
         # resolve_tenant_by_realm/1. A race/deletion between steps, not a
@@ -113,6 +125,27 @@ defmodule Letflow.Plugs.TenantStatus do
             conn
         end
     end
+  end
+
+  # T-3204: `:unavailable` for an infrastructure failure only; anything else propagates.
+  defp fetch_tenant(tenant_id) do
+    Repo.get(Tenant, tenant_id)
+  rescue
+    exception ->
+      if InfrastructureFailure.exception?(exception) do
+        Logger.warning(
+          "auth_dependency_unavailable step=tenant_status cause=#{inspect(exception.__struct__)}"
+        )
+
+        :unavailable
+      else
+        reraise exception, __STACKTRACE__
+      end
+  catch
+    :exit, reason ->
+      if InfrastructureFailure.exit?(reason),
+        do: :unavailable,
+        else: :erlang.raise(:exit, reason, __STACKTRACE__)
   end
 
   defp reject_inactive(conn) do

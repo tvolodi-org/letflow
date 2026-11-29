@@ -11,6 +11,7 @@ import { RequirePermission } from '@/auth/access'
 import { appRoutes } from '@/router'
 import { REGISTERED_MODULES } from '@/modules/registry'
 import { NAV_ITEMS } from '../AppShell'
+import { startableNavItems } from '../startableNav'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { navMessages } from '../navMessages'
@@ -63,6 +64,15 @@ describe('N10 nav entry permission equals its route guard', () => {
     expect(guard.permission).toBe(e.permission)
     expect(guard.platformOnly).toBe(e.platformOnly)
   })
+})
+
+it('T-3298 a startable process entry (built from the server list) carries the permission of its page guard', () => {
+  const row = { name: 'leave_request', group: 'work', label: { en: 'Leave', ru: 'Отпуск', kk: 'Демалыс' } }
+  for (const item of startableNavItems([row], 'en', false)) {
+    expect(item.to).toBe('/start/leave_request')
+    expect(guards.get('/start/:name')).toEqual({ permission: item.permission, platformOnly: false })
+  }
+  expect(startableNavItems([row], 'en', false)).toHaveLength(1)
 })
 
 it('T2012 every page is in the menu or has a documented exception', () => {

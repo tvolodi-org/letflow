@@ -1,0 +1,212 @@
+{
+  "id": "SEC-MAINTENANCE-06",
+  "bp_entry": "BP-MAINTENANCE-18",
+  "title": "Photo upload refuses non-images, unknown parts and photos on a request that has left status new",
+  "description": "SECURITY. The administrator makes a request and tries to attach a text file as the original photo: refused 422 (the attachment service accepts images only), a photo with an unknown extra form part: refused 422 field_not_allowed, an upload with no original: refused 422. The photo list stays empty after the three refusals. The administrator then rejects the request and a further upload is refused 409 request_not_new (a photo is added only while the request is new). Cleanup: the request is already rejected; nothing else is left. NOT walked, with the reason: the sixth photo (owner_cap_reached), an oversized or infected image and the storage quota need image fixtures and a scanner state the runner set does not carry; they stay ExUnit tests P-02 and P-03. The fixture of this walk is the existing test/uat/fixtures/asset_card.json (JSON, not an image) and the multipart step of the runner. Rules: photos.ex:52 (upload keys) and :166. SENSITIVE path touched: lib/letflow/attachments (the service every photo goes through).",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {},
+    "blocked_by": "module-not-installed-on-active-tenant: module maintenance is installed on no active roster tenant and the release flag :maintenance_enabled is off on QA, so every route answers 404; infra decides where to install it and switch the flag on (BP-MAINTENANCE-14 precondition)"
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "positional_ok": "the query asks limit 1, so the answer holds at most one row; any asset card of the tenant serves the walk",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/query",
+        "body": {
+          "entity_type": "assets_card",
+          "limit": 1
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items[0].record_id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "card": "$.items[0].record_id"
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/requests",
+        "body": {
+          "asset_card_id": "${card}",
+          "description": "UAT ${run_id} SEC-06 request",
+          "urgency": "low",
+          "idempotency_key": "uat-${run_id}-r6"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "status": "new"
+        }
+      },
+      "save": {
+        "req_id": "$.id"
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/modules/maintenance/requests/${req_id}/photos",
+          "field": "original",
+          "file": "asset_card.json",
+          "content_type": "text/plain"
+        }
+      },
+      "expect_refused": {
+        "status": 422
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/modules/maintenance/requests/${req_id}/photos",
+          "field": "original",
+          "file": "asset_card.json",
+          "content_type": "image/png",
+          "fields": {
+            "evil": "x"
+          }
+        }
+      },
+      "expect_refused": {
+        "status": 422,
+        "code": "field_not_allowed"
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "admin",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/modules/maintenance/requests/${req_id}/photos",
+          "field": "caption",
+          "file": "asset_card.json",
+          "content_type": "text/plain"
+        }
+      },
+      "expect_refused": {
+        "status": 422
+      }
+    },
+    {
+      "id": "s6",
+      "actor": "admin",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/modules/maintenance/requests/${req_id}/photos"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.photos[0]": {
+            "absent": true
+          }
+        }
+      }
+    },
+    {
+      "id": "s7",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/requests/${req_id}/reject",
+        "body": {
+          "reason": "UAT ${run_id} SEC-06 reject"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "status": "rejected"
+        }
+      },
+      "save": {
+        "rejected": "yes"
+      }
+    },
+    {
+      "id": "s8",
+      "actor": "admin",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/modules/maintenance/requests/${req_id}/photos",
+          "field": "original",
+          "file": "asset_card.json",
+          "content_type": "image/png"
+        }
+      },
+      "expect_refused": {
+        "status": 409,
+        "code": "request_not_new"
+      }
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/requests/${req_id}/reject",
+        "body": {
+          "reason": "UAT ${run_id} cleanup SEC-06"
+        }
+      },
+      "requires": [
+        "req_id"
+      ],
+      "expect": {
+        "status": [
+          200,
+          409
+        ]
+      }
+    },
+    {
+      "id": "c2",
+      "actor": "admin",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/modules/maintenance/requests/${req_id}"
+        }
+      },
+      "requires": [
+        "req_id"
+      ],
+      "expect": {
+        "status": 200,
+        "json": {
+          "status": "rejected"
+        }
+      }
+    }
+  ]
+}
