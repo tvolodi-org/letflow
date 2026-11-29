@@ -736,6 +736,23 @@ defmodule Letflow.Api.Response do
   @spec service_unavailable(Plug.Conn.t(), String.t()) :: Plug.Conn.t()
   def service_unavailable(conn, detail), do: send_problem(conn, Error.service_unavailable(detail))
 
+  @dependency_retry_after_seconds 5
+
+  @doc """
+  T-3204: the one answer for "a dependency (the database, the identity provider's keys) is
+  unavailable, so this request could not be checked": 503, `retry-after`, a constant detail
+  that names no cause (INV-4, INV-5). Never a 401: the caller's credential was not judged.
+  """
+  @spec dependency_unavailable(Plug.Conn.t()) :: Plug.Conn.t()
+  def dependency_unavailable(conn) do
+    conn
+    |> Plug.Conn.put_resp_header(
+      "retry-after",
+      Integer.to_string(@dependency_retry_after_seconds)
+    )
+    |> service_unavailable("the service is temporarily unavailable; retry shortly")
+  end
+
   # See send_problem/2's doc for the precedence this implements.
   @spec effective_trace_id(String.t(), Plug.Conn.t()) :: String.t()
   defp effective_trace_id("", conn), do: conn.assigns[:trace_id] || ""

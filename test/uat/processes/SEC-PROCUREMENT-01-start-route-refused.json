@@ -1,0 +1,101 @@
+{
+  "id": "SEC-PROCUREMENT-01",
+  "bp_entry": "BP-PROCUREMENT-13",
+  "title": "Procurement has no process of its own to start from outside: a start by name is refused like an unknown process",
+  "description": "SECURITY, read-and-refuse only. The procurement module ships no process definition and no pack (it declares pack nil); its operations are called by a definition's service task through the module routes, never started as a process. A tenant administrator who tries to start a process named like the module's operations (purchase request, purchase request approval) with start values of their own choosing gets the answer of a process that does not exist (404, same title and detail as a name nobody has). The storekeeper, who may not start processes at all, is refused 403. Nothing is started, so there is nothing to clean up. Needs the procurement module installed on the tenant (see the dry_run blocker).",
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "blocked_by": "module-not-installed-on-active-tenant",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances",
+        "body": {
+          "definition_name": "uat-sec-no-such-process-${run_id}",
+          "initial_variables": {}
+        }
+      },
+      "expect": {
+        "status": 404
+      },
+      "save": {
+        "nf_detail": "$.detail",
+        "nf_title": "$.title"
+      },
+      "id": "s1"
+    },
+    {
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances",
+        "body": {
+          "definition_name": "procurement_purchase_request",
+          "initial_variables": {
+            "document_id": "00000000-0000-4000-8000-0000000000d1",
+            "version_no": 1,
+            "decision": "approve"
+          }
+        }
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "detail": "${nf_detail}",
+          "title": "${nf_title}"
+        }
+      },
+      "id": "s2"
+    },
+    {
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances",
+        "body": {
+          "definition_name": "procurement_request_approval",
+          "initial_variables": {
+            "document_id": "00000000-0000-4000-8000-0000000000d1",
+            "version_no": 1,
+            "decision": "approve"
+          }
+        }
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "detail": "${nf_detail}",
+          "title": "${nf_title}"
+        }
+      },
+      "id": "s3"
+    },
+    {
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances",
+        "body": {
+          "definition_name": "procurement_purchase_request",
+          "initial_variables": {}
+        }
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "id": "s4"
+    }
+  ],
+  "outputs": {},
+  "cleanup": [],
+  "inputs": [],
+  "tenant": "${tenant}"
+}

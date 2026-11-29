@@ -1,0 +1,52 @@
+{
+  "id": "SEC-MES-01",
+  "bp_entry": "BP-MES-05",
+  "title": "Module management by the tenant administrator: a module the catalog does not know is answered with the same zero-detail 404 on every route that reads it, and nothing is written",
+  "description": "The administrator (ModulesManage) names a module id that no catalog entry has. The upgrade plan and the ensure-seeds repair look the module up in the catalog before they touch the company's data, so both answer 404 with the router's zero-detail body (title and detail identical on both routes, and identical to a missing record), so a prober learns nothing about which modules exist or are installed, and no journal row or seed is created. The mes_core module itself is not named: whether it is installed on the shared QA company can change, and the answer for an installed module is a real upgrade report. Read-only on the company: no cleanup, no residue. Touches the team's sensitive list: lib/letflow/routers/tenant_modules.ex is not on it, but lib/letflow/plugs/ (authorisation of the route) and lib/letflow/api/authz* (the ModulesManage decision) are; this file only exercises them.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenant/modules/mes_no_such_module/upgrade/plan",
+        "body": {}
+      },
+      "expect": {
+        "status": 404
+      },
+      "save": {
+        "nf_title": "$.title",
+        "nf_detail": "$.detail"
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenant/modules/mes_no_such_module_b/ensure-seeds",
+        "body": {}
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "$.title": "${nf_title}",
+          "$.detail": "${nf_detail}"
+        }
+      }
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}

@@ -1,0 +1,245 @@
+{
+  "id": "SEC-PROCUREMENT-04",
+  "bp_entry": "BP-PROCUREMENT-09",
+  "title": "Crafted procurement bodies are refused or ignored and write nothing; a call without a token is 401",
+  "description": "SECURITY, read-and-refuse only. The administrator sends bodies that try to set what the server owns: a requester that is not the caller (422 validation, field requester), a client id, a negative quantity with a wrong total, a body that is not an object, a decision with a version 0, a hash that is not 64 hex digits, a decision word outside approve, reject and return and a key with a space (422, every bad field named), a document id written into a decision body (ignored: the path id wins, so 404), a submit with a text version and a short hash (422), a file with base64 that does not decode and a file with no content field (422 validation naming the field), a line cancel with no reason (422) and a line number that is not a number (404, same as an absent line). Every refusal is answered before anything is written, so no request, decision or file exists afterwards and there is nothing to clean up. A caller with no token is refused 401 on a read, a decision and a create. Needs the procurement module installed on the tenant (see the dry_run blocker).",
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "blocked_by": "module-not-installed-on-active-tenant",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/procurement/purchase-requests",
+        "body": {
+          "requester": "00000000-0000-4000-8000-0000000000d3",
+          "department_id": "00000000-0000-4000-8000-0000000000d2",
+          "lines": []
+        }
+      },
+      "expect": {
+        "status": 422,
+        "json": {
+          "reason": "validation"
+        }
+      },
+      "id": "s1"
+    },
+    {
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/procurement/purchase-requests",
+        "body": {
+          "id": "00000000-0000-4000-8000-0000000000d1",
+          "requester": "00000000-0000-4000-8000-0000000000d3",
+          "total": "1",
+          "lines": [
+            {
+              "kind": "material",
+              "description": "x",
+              "quantity": "-1",
+              "unit_id": "00000000-0000-4000-8000-0000000000d2"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 422
+      },
+      "id": "s2"
+    },
+    {
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/procurement/purchase-requests",
+        "body": [
+          1,
+          2
+        ]
+      },
+      "expect": {
+        "status": 422
+      },
+      "id": "s3"
+    },
+    {
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/procurement/purchase-requests/00000000-0000-4000-8000-0000000000d1/decisions",
+        "body": {
+          "version_no": 0,
+          "content_hash": "xyz",
+          "decision": "approve_all",
+          "idempotency_key": "bad key"
+        }
+      },
+      "expect": {
+        "status": 422,
+        "json": {
+          "reason": "validation"
+        }
+      },
+      "id": "s4"
+    },
+    {
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/procurement/purchase-requests/00000000-0000-4000-8000-0000000000d1/decisions",
+        "body": {
+          "version_no": 1,
+          "content_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+          "decision": "approve",
+          "idempotency_key": "uat-sec-procurement-1",
+          "document_id": "00000000-0000-4000-8000-0000000000d3"
+        }
+      },
+      "expect": {
+        "status": 404
+      },
+      "id": "s5"
+    },
+    {
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/procurement/purchase-requests/00000000-0000-4000-8000-0000000000d1/submit",
+        "body": {
+          "version_no": "1",
+          "content_hash": "short"
+        }
+      },
+      "expect": {
+        "status": 422,
+        "json": {
+          "reason": "validation"
+        }
+      },
+      "id": "s6"
+    },
+    {
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/procurement/purchase-requests/00000000-0000-4000-8000-0000000000d1/attachments",
+        "body": {
+          "file_name": "a.txt",
+          "content_type": "text/plain",
+          "content_base64": "***not base64***"
+        }
+      },
+      "expect": {
+        "status": 422,
+        "json": {
+          "reason": "validation"
+        }
+      },
+      "id": "s7"
+    },
+    {
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/procurement/purchase-requests/00000000-0000-4000-8000-0000000000d1/attachments",
+        "body": {
+          "file_name": "a.txt",
+          "content_type": "text/plain"
+        }
+      },
+      "expect": {
+        "status": 422,
+        "json": {
+          "reason": "validation"
+        }
+      },
+      "id": "s8"
+    },
+    {
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/procurement/purchase-requests/00000000-0000-4000-8000-0000000000d1/lines/1/cancel",
+        "body": {
+          "idempotency_key": "uat-sec-procurement-1"
+        }
+      },
+      "expect": {
+        "status": 422,
+        "json": {
+          "reason": "validation"
+        }
+      },
+      "id": "s9"
+    },
+    {
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/procurement/purchase-requests/00000000-0000-4000-8000-0000000000d1/lines/zero/cancel",
+        "body": {
+          "reason": "UAT probe",
+          "idempotency_key": "uat-sec-procurement-1"
+        }
+      },
+      "expect": {
+        "status": 404
+      },
+      "id": "s10"
+    },
+    {
+      "actor": "anonymous",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/modules/procurement/purchase-requests/00000000-0000-4000-8000-0000000000d1"
+        }
+      },
+      "expect_refused": {
+        "status": 401
+      },
+      "id": "s11"
+    },
+    {
+      "actor": "anonymous",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/procurement/purchase-requests/00000000-0000-4000-8000-0000000000d1/decisions",
+        "body": {
+          "version_no": 1,
+          "content_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+          "decision": "approve",
+          "idempotency_key": "uat-sec-procurement-1"
+        }
+      },
+      "expect_refused": {
+        "status": 401
+      },
+      "id": "s12"
+    },
+    {
+      "actor": "anonymous",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/procurement/purchase-requests",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 401
+      },
+      "id": "s13"
+    }
+  ],
+  "outputs": {},
+  "cleanup": [],
+  "inputs": [],
+  "tenant": "${tenant}"
+}

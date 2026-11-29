@@ -56,6 +56,7 @@ entry; they do not each need their own menu item.
 | `/me/problem-reports` | My reports link in the shell top bar and the receipt of Report a problem. |
 | `/me/settings` | My settings link in the shell. |
 | `/platform-dashboard` | Platform home selected for platform users. |
+| `/start/:name` | Side menu entry of a process the user may start (one per process, from the server's startable list). |
 | `/solution-packs/:packId/overrides` | Overrides action within a solution pack. |
 | `/solution-packs/:packId/update-review` | Review opened by the pack update launcher. |
 | `/verify/:handle` | Public certificate link provided to its holder. |

@@ -30,6 +30,10 @@ defmodule Letflow.Test.FileTimeoutMarker do
       started=<unix seconds when that module started>
       progress=<unix seconds of the last test start/finish in that module>
       tests=<last started test names, newest first, separated by " | ">
+      limit=<seconds>   (only while the last started test of that module declares one)
+
+  T-3319: a test that is legitimately longer than the runner's stall limit tags
+  itself `file_stall_limit_s: <seconds>`; the runner then allows that much.
 
   `progress` is what the runner compares against the limit: a file that keeps
   starting and finishing tests is progressing, a file whose current test never
@@ -120,7 +124,12 @@ defmodule Letflow.Test.FileTimeoutMarker do
 
     state = %{
       state
-      | modules: Map.put(state.modules, key_of(test), %{entry | progress: now()}),
+      | modules:
+          Map.put(
+            state.modules,
+            key_of(test),
+            Map.merge(entry, %{progress: now(), limit: declared_limit(test)})
+          ),
         tests: Enum.take([test_name(test) | state.tests], @last_tests)
     }
 
@@ -165,7 +174,8 @@ defmodule Letflow.Test.FileTimeoutMarker do
             "module=#{entry.module}\n",
             "started=#{entry.started}\n",
             "progress=#{entry.progress}\n",
-            "tests=#{Enum.join(state.tests, " | ")}\n"
+            "tests=#{Enum.join(state.tests, " | ")}\n",
+            limit_line(entry)
           ]
           |> IO.iodata_to_binary()
       end
@@ -180,6 +190,12 @@ defmodule Letflow.Test.FileTimeoutMarker do
     # simply keeps no marker and enforces nothing.
     _ -> :ok
   end
+
+  defp declared_limit(%{tags: %{file_stall_limit_s: s}}) when is_integer(s) and s > 0, do: s
+  defp declared_limit(_test), do: nil
+
+  defp limit_line(%{limit: s}) when is_integer(s), do: "limit=#{s}\n"
+  defp limit_line(_entry), do: ""
 
   defp key_of(%{module: module}), do: module
   defp key_of(%{name: name}), do: name

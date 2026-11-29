@@ -14,7 +14,7 @@ import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { AppShell } from '../AppShell'
 import { appRoutes } from '@/router'
-import { ALL_MODULE_IDS, NAV_ROLE_PERMISSIONS, type NavRole } from '@/dev/harness/navRoleAccess'
+import { ALL_MODULE_IDS, NAV_ROLE_PERMISSIONS, STARTABLE_SAMPLE, type NavRole } from '@/dev/harness/navRoleAccess'
 expect.extend(jestDomMatchers)
 
 const auth = {
@@ -27,7 +27,9 @@ const auth = {
 function reply(url: string): Response {
   const body = url.includes('/api/v1/me/modules')
     ? { installed_modules: ALL_MODULE_IDS.map((m) => ({ module_id: m, version: '1' })) }
-    : { items: [], rows: [], next_cursor: null, count: 0 }
+    : url.includes('/api/v1/definitions/startable')
+      ? STARTABLE_SAMPLE
+      : { items: [], rows: [], next_cursor: null, count: 0 }
   return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
 }
 
@@ -66,7 +68,8 @@ function navLinks(): { href: string; label: string }[] {
 
 const REFUSED = ['permission-denied', 'access-error', 'not-found-page']
 
-const EXPECTED_COUNT: Record<NavRole, number> = { admin: 46, storekeeper: 10, worker: 4, scoped: 2 }
+// admin holds the start permission: its 46 fixed and module entries plus the two startable processes (T-3298).
+const EXPECTED_COUNT: Record<NavRole, number> = { admin: 48, storekeeper: 10, worker: 4, scoped: 2 }
 
 describe('T-1522 walk: every visible sidebar entry opens a page, for each role', () => {
   it.each(['admin', 'storekeeper', 'worker', 'scoped'] as const)('%s', async (role) => {
@@ -74,6 +77,9 @@ describe('T-1522 walk: every visible sidebar entry opens a page, for each role',
     await waitFor(() => expect(navLinks().length).toBe(EXPECTED_COUNT[role]))
     const links = navLinks()
     first.unmount()
+    // T-3298: one entry per startable process, only for a role that holds the start permission.
+    const starts = (NAV_ROLE_PERMISSIONS[role] as readonly string[]).includes('InstancesStart') ? STARTABLE_SAMPLE.items : []
+    expect(links.filter((l) => l.href.startsWith('/start/')).map((l) => l.label).sort()).toEqual(starts.map((e) => e.label.en).sort())
     for (const link of links) {
       const view = mount(role, link.href)
       await waitFor(() => expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument())
