@@ -173,6 +173,33 @@ class Changed(DryRunCase):
         self.assertEqual(self.state.fx, {})  # the value was revoked before the second process ran
 
 
+    def blocked_chain(self):
+        """A fragment of an area whose processes are all blocked (T-3330: rc-sec-maintenance, rc-sec-procurement)."""
+        doc = self.dry_doc(proc("BP-A", [call("s1", "POST", "/api/v1/echo", {"a": 1})]), inputs={},
+                           blocked_by="module-not-installed")
+        self.write("BP-A-a.json", doc)
+        chain = {"id": "chain-d", "processes": ["BP-A"],
+                 "dry_run": {"tenant": "qoimeks-qa2", "actors": dict(USERS), "inputs": {}}}
+        return self.write("c.json", chain, folder="chains")
+
+    def test_a_chain_with_only_blocked_processes_is_skipped_and_says_it_ran_nothing(self):
+        path = self.blocked_chain()
+        code, out, err = self.main(files=[path])
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("SKIPPED c.json", out)
+        self.assertIn("NOT RUN", out)
+        self.assertEqual(self.state.log, [])
+
+    def test_a_blocked_chain_does_not_stop_the_other_changed_files(self):
+        self.blocked_chain()
+        quiet = proc("BP-02", [call("s1", "POST", "/api/v1/echo", {"who": "bp02"})])
+        self.write("BP-02-quiet.json", self.dry_doc(quiet, inputs={}))
+        code, out, err = self.main()
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("SKIPPED c.json", out)
+        self.assertEqual(len(self.state.calls("POST", "/echo")), 1)
+
+
 class Refusals(DryRunCase):
     def test_a_file_without_a_dry_run_block_fails_the_static_check_and_nothing_runs(self):
         doc = json.loads(PROCESS_FILE.read_text())

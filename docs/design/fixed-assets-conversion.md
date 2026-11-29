@@ -278,7 +278,8 @@ BP-STOCK-45 and of BP-PLATFORM-24. Expected values come from the first real run'
 
 - **Tenant:** a dedicated QA tenant with assets installed (runner fixtures `tenant_onboarded` + `module_installed`,
   `98b71255a`), never `qoimeks-qa2` or `sss-rehearsal2` while Client 1's chains use them (residue and lock rules).
-- rc-sec and rc-sss are not changed by this lane. Part 0 joins rc-sec only after the go (Q1).
+- rc-sec and rc-sss are not changed by this lane. Part 0 joins rc-sec (the fragment `rc-sec-assets.json`) only after
+  the go (Q1).
 - Red first: the first run on a build without A1 must be red on parts 1-8 and green on part 0.
 
 ## 5. Estimate, and what T-2432 becomes
