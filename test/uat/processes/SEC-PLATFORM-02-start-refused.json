@@ -1,0 +1,164 @@
+{
+  "id": "SEC-PLATFORM-02-start-refused",
+  "bp_entry": "BP-PLATFORM-27",
+  "title": "Start routes refused: a company administrator cannot start the platform registration process, by name or by id, and the answer is the one of a process that does not exist",
+  "description": "SECURITY (D-170 item 1), refuse only. The tenant registration (platform.register_tenant and its validation process) is started by the platform route POST /api/v1/tenants of the platform administrator; the generic start route POST /api/v1/instances must not start it from a company. The tenant administrator of qoimeks-qa2 names the process and sends crafted start values (slug, name, realm, mail): the answer is the 404 of an unknown process, with the same title and detail as a process that does not exist, by name, by an unknown definition id, and for the validation process; reading the definition by name gives the same 404; the storekeeper is refused too; and no tenant of the crafted slug exists afterwards. Why: the company has no such definition, and the system start is allowed only for the platform tenant's own definition with the closed contract (lib/letflow/definitions/start_permission.ex system_check, Letflow.PlatformProcesses.RouteStart). NOT covered: the sub-process start of a platform process from a company process (a company has no definition of that name to name as a child, so the case cannot be built through the API; the guard is in start_permission.ex sub_process_node? and covered by the Elixir tests of the definitions), and a start by the platform administrator through /instances (a legal start path). SENSITIVE PATHS touched: lib/letflow/definitions/start_permission.ex, lib/letflow/routers/tenants.ex, lib/letflow/plugs/. Nothing is created: no cleanup, no residue.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper",
+      "platform-admin": {
+        "user": "admin-user",
+        "tenant": "bpm-default",
+        "base_url": "https://qa.bizdala.com"
+      }
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "says": "Reference answer: a start of a process that does not exist is 404; remember its title and detail.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances",
+        "body": {
+          "definition_name": "uat-sec-no-such-process-${run_id}",
+          "initial_variables": {}
+        }
+      },
+      "expect": {
+        "status": 404
+      },
+      "save": {
+        "nf_detail": "$.detail",
+        "nf_title": "$.title"
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "says": "The tenant administrator starts the platform registration process by name with start values of their own choosing (a tenant name, a slug, a realm, a mail address): refused exactly like an unknown process. The registration is started by the platform route POST /api/v1/tenants and by nothing else (start_permission.ex system_check).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances",
+        "body": {
+          "definition_name": "platform.register_tenant",
+          "initial_variables": {
+            "slug": "uat-tmp-crafted-${run_id}",
+            "name": "UAT crafted ${run_id}",
+            "realm_id": "uat-tmp-crafted-${run_id}",
+            "admin_email": "uat-crafted@uat.letflow.internal",
+            "notify_admin": true
+          }
+        }
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "detail": "${nf_detail}",
+          "title": "${nf_title}"
+        }
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "says": "The same for the validation process that the registration uses.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances",
+        "body": {
+          "definition_name": "platform.validate_registration",
+          "initial_variables": {
+            "slug": "uat-tmp-crafted-${run_id}"
+          }
+        }
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "detail": "${nf_detail}",
+          "title": "${nf_title}"
+        }
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "says": "A start by definition id (an id of a definition the caller's company does not have) is the same 404.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances",
+        "body": {
+          "definition_id": "${uuid1}",
+          "initial_variables": {
+            "slug": "uat-tmp-crafted-${run_id}"
+          }
+        }
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "detail": "${nf_detail}",
+          "title": "${nf_title}"
+        }
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "admin",
+      "says": "The platform definition cannot be read by name either: the company has none (the same 404 as an unknown name).",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/definitions/active/platform.register_tenant"
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "detail": "${nf_detail}",
+          "title": "${nf_title}"
+        }
+      }
+    },
+    {
+      "id": "s6",
+      "actor": "storekeeper",
+      "says": "The storekeeper (no permission to start processes) is refused too: 403 or the uniform 404.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances",
+        "body": {
+          "definition_name": "platform.register_tenant",
+          "initial_variables": {
+            "slug": "uat-tmp-crafted-${run_id}"
+          }
+        }
+      },
+      "expect_refused": {
+        "status": [
+          403,
+          404
+        ]
+      }
+    },
+    {
+      "id": "s7",
+      "actor": "platform-admin",
+      "says": "Nothing was started or created: no tenant of that slug exists.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants/uat-tmp-crafted-${run_id}"
+      },
+      "expect": {
+        "status": 404
+      }
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}
