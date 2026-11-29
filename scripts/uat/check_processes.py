@@ -27,6 +27,8 @@ A process file is checked for:
     `instances`, each a list of names; a ${name} in it must be defined like any other name;
   * a `wait_mail` step (the mail trap, G18): a recipient, a subject and a time the runner can read (a number,
     a numeric text or a ${name} of the context);
+  * a `timeout_s` on a step (T-3316): the read timeout of that step's own request, a number of 1 to 120 seconds
+    (the default is 30);
   * (--strict, T-2885) every document a step CREATES (a POST to a document collection route: a route of a
     module router without wildcards that the same router can undo with POST <it>/:id/reverse|cancel; /quick-counts counts as /documents) has a cleanup step of the same file that undoes that
     collection (a reverse, cancel or delete), or a top-level `residue_allow` entry
@@ -444,6 +446,14 @@ def check_process(doc, name, roles, routes, available, strict, problems, in_chai
                            platform_route=step.get("platform_route") is True)
             if "wait_mail" in (step.get("do") or {}):
                 check_wait_mail(step, where(sid), problems)
+            if "timeout_s" in step:
+                # T-3316: the read timeout of the step's own request (a number of 1..120 s). The runner refuses
+                # the file with the same rule (scripts/uat/runner.py, step_timeout_s/1), so the two never
+                # disagree about one file.
+                try:
+                    runner.step_timeout_s(step)
+                except runner.ConfigError as err:
+                    problems.append(f"{where(sid)}{err}")
             check_positional(step, where(sid), problems)
             defined |= saves(step)
     outputs = doc.get("outputs") or {}
