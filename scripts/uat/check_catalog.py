@@ -9,7 +9,8 @@ Checks (every problem is one line `ERROR <file>: <what>`):
   * ids are unique across all catalog files and have the form BP-<AREA>-nn for the area of the file;
   * status is implemented | partial | planned (planned needs a `requirement`; the other two need tasks with code_refs);
   * every code_ref `path:line` resolves: the file exists under the root and the line is within its length;
-  * every `scenario` path exists, or is null;
+  * every `scenario` path exists, or is null, and the `timeout_s` of every step of that scenario is a number of
+    1 to 120 seconds (T-3316: the read timeout of the step's own request);
   * the optional `executed_by` of every entry: `direct` (the default) or `definition:<process_key>`; any
     other form is an error, and a `definition:` value must name a process key;
   * COVERAGE: every item of `bp_inventory.py <area>` is referenced by at least one process task (code_refs /
@@ -82,7 +83,44 @@ def load_inventory_module():
     return mod
 
 
+def load_runner_module():
+    """The UAT runner (the file that plays a scenario): it owns the rule of the step keys."""
+    spec = importlib.util.spec_from_file_location("uat_runner", HERE / "runner.py")
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["uat_runner"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
 INV = load_inventory_module()
+RUNNER = load_runner_module()
+
+
+def scenario_timeout_problems(path: Path, where: str) -> list[str]:
+    """The `timeout_s` of every step of a scenario file must be a number of 1..120 s (T-3316).
+
+    The rule lives in the runner (the file that plays the scenario) and the static check of the process files
+    (scripts/uat/check_processes.py) asks the runner for it, so the three never disagree about one file. The
+    catalog asks too: it is what names the scenario files. A file that does not parse is not this check's
+    problem: the runner refuses it (exit 2) and check_processes.py names the line."""
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    if not isinstance(doc, dict):
+        return []
+    problems = []
+    for group, steps in (("step", doc.get("steps") or []), ("cleanup", doc.get("cleanup") or [])):
+        if not isinstance(steps, list):
+            continue
+        for step in steps:
+            if not isinstance(step, dict) or "timeout_s" not in step:
+                continue
+            try:
+                RUNNER.step_timeout_s(step)
+            except RUNNER.ConfigError as err:
+                problems.append(f"ERROR {where}: {group} {step.get('id', '?')}: {err}")
+    return problems
 
 
 def norm_route(route: str) -> str:
@@ -201,6 +239,8 @@ def validate_entry(root: Path, fname: str, area: str, e, errors: list[str]) -> N
     if "scenario" in e and scenario is not None:
         if not isinstance(scenario, str) or not (root / scenario).is_file():
             errors.append(f"ERROR {where}: scenario {scenario!r} does not exist (use null when there is none)")
+        else:
+            errors += scenario_timeout_problems(root / scenario, where)
     tasks = e.get("tasks")
     if "tasks" in e:
         if not isinstance(tasks, list):

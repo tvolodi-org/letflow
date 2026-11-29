@@ -29,6 +29,13 @@ reaches the log, the recipient and the address of the trap are masked) and a pro
 on the platform tenant (`platform_residue`: the definitions that must be back on their version and the instances
 that must not be left open).
 
+A step may name the read timeout of the calls it makes against the application (`timeout_s`: a number of 1 to 120
+seconds; the default is the 30 seconds of HTTP_TIMEOUT_S). It is for a route that holds its answer before it
+answers it: the provisioner route 3 (POST /admin/v1/tenants) holds the create up to
+LETFLOW_PROVISIONER_CREATE_WAIT_SECONDS (0 to 55 s, 30 s on QA) before its 202, and the default can never see it.
+The value belongs to those calls and to nothing else: the window of a `poll`, the wait of wait_task and of
+wait_mail, the mail trap and the identity provider keep their own bounds.
+
 A step may sign in the first administrator of a tenant made during the run (`first_signin`: realm, recipient, mail
 subject; the temporary password is read from the trap, the forced password change is done at the identity
 provider with a password made in memory, the token is kept as a secret under `as`, default `new_admin`, and used
@@ -69,6 +76,13 @@ from pathlib import Path
 
 HTTP_TIMEOUT_S = 30
 TOKEN_CMD_TIMEOUT_S = 60
+# The read timeout of a step's own request (T-3316): HTTP_TIMEOUT_S (30 s) by default, a step may raise it with
+# "timeout_s" (1..120 s). A step on /admin/v1 must stay ABOVE the wait of the server (the provisioner holds a
+# create up to LETFLOW_PROVISIONER_CREATE_WAIT_SECONDS, 0..55 s, 30 s on QA) and must NOT sit at the 60 s read timeout
+# of the nginx in front of QA: a wait of exactly 60 s races a 504.
+STEP_TIMEOUT_MIN_S = 1
+STEP_TIMEOUT_MAX_S = 120
+STEP_TIMEOUT_DEFAULT_S = HTTP_TIMEOUT_S
 INBOX_PAGES_MAX = 10
 RESPONSE_EXCERPT_MAX = 2000
 STABLE_EXTRA_S = 120
@@ -369,6 +383,25 @@ def referenced_names(value) -> set:
     return names
 
 
+def _finite(value) -> bool:
+    """Is this number finite?
+
+    A boolean is not a number here (the callers refuse it before). An int of any size is finite: a JSON file
+    can carry a 400-digit number, and math.isfinite/1 raises OverflowError on it (it converts the int to a
+    float first). A float is finite when it is neither inf nor nan: a JSON file can carry one (1e400, NaN)."""
+    if isinstance(value, bool):
+        return False
+    if isinstance(value, int):
+        return True
+    return math.isfinite(value)
+
+
+def _short_number(value) -> str:
+    """The number in an error message, without its 400 digits (a JSON file can carry such a number)."""
+    text = repr(value)
+    return text if len(text) <= 24 else text[:21] + "..."
+
+
 def wait_time_ok(value) -> bool:
     """Can the runner read this as a wait time (wait_mail within_s, interval_s)?
 
@@ -378,7 +411,7 @@ def wait_time_ok(value) -> bool:
     if isinstance(value, bool):
         return False
     if isinstance(value, (int, float)):
-        return math.isfinite(value)
+        return _finite(value)
     if not isinstance(value, str):
         return False
     text = value.strip()
@@ -390,6 +423,34 @@ def wait_time_ok(value) -> bool:
         return math.isfinite(float(text))
     except ValueError:
         return False
+
+
+def step_timeout_s(step) -> float:
+    """The read timeout of a step's own request: `timeout_s` of the step, or the default (30 s).
+
+    A step on a route that holds its answer (the provisioner route 3 holds a create up to
+    LETFLOW_PROVISIONER_CREATE_WAIT_SECONDS before its 202) cannot be read with the default: the step names
+    the time it waits for. A number of 1..120 s; a text, a boolean, zero, a negative and a value above the
+    cap are a bad scenario (ConfigError: the file is refused, nothing runs).
+
+    The value is the timeout of the calls the step makes against the application (api, assert_only, upload,
+    repeat, parallel, for_each, page_through and the reads of a poll step) and of nothing else: the poll
+    window, the wait of wait_task and of wait_mail, the mail trap and the identity provider keep their own
+    bounds."""
+    if not isinstance(step, dict) or "timeout_s" not in step:
+        return STEP_TIMEOUT_DEFAULT_S
+    value = step["timeout_s"]
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ConfigError(f"timeout_s must be a number of {STEP_TIMEOUT_MIN_S}..{STEP_TIMEOUT_MAX_S} seconds")
+    if not _finite(value):
+        # a float that is not finite (inf, nan): a JSON file can carry one (1e400, NaN)
+        raise ConfigError(f"timeout_s must be a number of {STEP_TIMEOUT_MIN_S}..{STEP_TIMEOUT_MAX_S} seconds")
+    if value < STEP_TIMEOUT_MIN_S or value > STEP_TIMEOUT_MAX_S:
+        # the range is compared on the number itself: a JSON file can carry a 400-digit integer, and it is
+        # refused here (never converted to a float, which would raise OverflowError on it)
+        raise ConfigError(f"timeout_s must be between {STEP_TIMEOUT_MIN_S} and {STEP_TIMEOUT_MAX_S} seconds, "
+                          f"got {_short_number(value)}")
+    return value
 
 
 # The statuses an instance never leaves on its own: `Letflow.EventStore.InstanceProjection.terminal?/1`
@@ -1075,7 +1136,11 @@ class Runner:
     def token_for(self, role: str) -> str:
         return self._token_of(self.actor_spec(role), role)
 
-    def request(self, role, method, path, body=None, headers=None, http_as=None, bearer=None, bearer_base=None):
+    def request(self, role, method, path, body=None, headers=None, http_as=None, bearer=None, bearer_base=None,
+                timeout=None):
+        """One HTTP request of the run. `timeout` is the read timeout of THIS request in seconds (T-3316: the
+        step's own `timeout_s`); without it the default (HTTP_TIMEOUT_S) is used."""
+        read_timeout = HTTP_TIMEOUT_S if timeout is None else timeout
         hdrs = dict(headers or {})
         if bearer:
             value = self.secrets.get(bearer)
@@ -1086,10 +1151,10 @@ class Runner:
             if not base and bearer.startswith("env:"):
                 base = self.actor_base(role)  # route 3: the platform actor names the host that serves /admin/v1
             base = base or self.base_url
-            result = http_call(method, base + path, hdrs, body)
+            result = http_call(method, base + path, hdrs, body, timeout=read_timeout)
             if result[0] == 401 and self._refresh_session(bearer):
                 hdrs["Authorization"] = "Bearer " + self.secrets[bearer]
-                result = http_call(method, base + path, hdrs, body)
+                result = http_call(method, base + path, hdrs, body, timeout=read_timeout)
             return result
         if http_as:
             value = self.secrets.get(http_as)
@@ -1099,20 +1164,20 @@ class Runner:
             if not self.old_base_url:
                 raise RunnerError(f"http_as {http_as}: --old-base-url is not set")
             hdrs["Authorization"] = "Bearer " + value
-            return http_call(method, self.old_base_url + path, hdrs, body)
+            return http_call(method, self.old_base_url + path, hdrs, body, timeout=read_timeout)
         if role == ANONYMOUS_ACTOR:
             # The public routes (the sign-up): no token, no Authorization header, the address of the run.
-            return http_call(method, self.base_url + path, hdrs, body)
+            return http_call(method, self.base_url + path, hdrs, body, timeout=read_timeout)
         base = self.actor_base(role)
         hdrs["Authorization"] = "Bearer " + self.token_for(role)
-        result = http_call(method, base + path, hdrs, body)
+        result = http_call(method, base + path, hdrs, body, timeout=read_timeout)
         if result[0] == 401:
             # A chain can outlive the preflight token. Re-login this actor once and retry only this request;
             # a second 401 is returned to the step's normal assertions and fails it.
             self.token_refreshes += 1
             self.tokens.pop(self._token_key(self.actor_spec(role)), None)
             hdrs["Authorization"] = "Bearer " + self.token_for(role)
-            result = http_call(method, base + path, hdrs, body)
+            result = http_call(method, base + path, hdrs, body, timeout=read_timeout)
         return result
 
     def _fresh_process_tokens(self, process) -> bool:
@@ -1677,6 +1742,9 @@ class Runner:
         http_as = step.get("http_as")
         role = step.get("actor")
         extra = self._bearer_extra(step)
+        # T-3316: the read timeout of this step's own request(s). It belongs to the step and to nothing else:
+        # the poll window, the wait of wait_task and of wait_mail keep their own bounds.
+        timeout = step_timeout_s(step)
         if "wait_task" in do:
             return [self._wait_task(step, do, record)]
         if "wait_mail" in do:
@@ -1690,20 +1758,21 @@ class Runner:
         if "tenant_onboarded" in do:
             return [self._tenant_onboarded(step, do, record)]
         if "parallel" in do:
-            return self._parallel(role, do["parallel"], http_as, record)
+            return self._parallel(role, do["parallel"], http_as, record, timeout)
         if "repeat" in do:
             times = int(substitute(do.get("times", 2), self.ctx))
-            return self._repeat(role, do["repeat"], times, http_as, record, extra)
+            return self._repeat(role, do["repeat"], times, http_as, record, extra, timeout)
         if "sweep" in do:
             return [self._sweep(role, do["sweep"], http_as, record)]
         if "tenant_retention" in do:
             return [self._tenant_retention(role, do["tenant_retention"], http_as, record)]
         if "page_through" in do:
-            return [self._page_through(role, do["page_through"], http_as, record, extra)]
+            return [self._page_through(role, do["page_through"], http_as, record, extra, timeout)]
         if "for_each" in do:
-            return [self._for_each(role, do["for_each"], http_as, record, extra)]
+            return [self._for_each(role, do["for_each"], http_as, record, extra, timeout)]
         if "upload" in do:
-            info = self._call(role, dict(do["upload"], api=do["upload"].get("api", "POST")), http_as, **extra)
+            info = self._call(role, dict(do["upload"], api=do["upload"].get("api", "POST")), http_as, **extra,
+                              timeout=timeout)
             record.update(method=info["method"], path=info["path"], request=info["request"])
             if do["upload"].get("save_response") is True:
                 self._save_upload_response(do["upload"], info["result"])
@@ -1713,9 +1782,9 @@ class Runner:
         spec = do["assert_only"] if "assert_only" in do else do
         if "assert_only" in do:
             spec = dict(spec, api="GET")
-        info = self._call(role, spec, http_as, **extra)
+        info = self._call(role, spec, http_as, **extra, timeout=timeout)
         if "poll" in step:
-            info = self._poll_call(step, do, role, spec, http_as, info, record, extra)
+            info = self._poll_call(step, do, role, spec, http_as, info, record, extra, timeout)
         record.update(method=info["method"], path=info["path"])
         if info["request"] is not None:
             record["request"] = info["request"]
@@ -2056,7 +2125,7 @@ class Runner:
         self.token_refreshes += 1
         return True
 
-    def _poll_call(self, step, do, role, spec, http_as, info, record, extra=None):
+    def _poll_call(self, step, do, role, spec, http_as, info, record, extra=None, timeout=None):
         """A GET step with `poll`: the same read again until its `expect` holds or `within_s` ran out (the engine
         runs the steps of an instance after the start answer, so a read right after it cannot be final). The last
         answer is the one the step is judged on; `polls` says how often the read ran.
@@ -2075,13 +2144,16 @@ class Runner:
             if time.monotonic() >= deadline:
                 break
             time.sleep(interval)
-            info = self._call(role, spec, http_as, **(extra or {}))
+            info = self._call(role, spec, http_as, **(extra or {}), timeout=timeout)
             polls += 1
         record["polls"] = polls
         return info
 
-    def _call(self, role, spec, http_as=None, bearer=None, bearer_base=None):
-        """One HTTP call of a step (thread safe): the substituted request and the answer."""
+    def _call(self, role, spec, http_as=None, bearer=None, bearer_base=None, timeout=None):
+        """One HTTP call of a step (thread safe): the substituted request and the answer.
+
+        `timeout` is the read timeout of this request in seconds (T-3316: the `timeout_s` of the step).
+        """
         method = str(spec["api"]).upper()
         path = substitute(spec["path"], self.ctx)
         body = redacted = None
@@ -2097,7 +2169,7 @@ class Runner:
         headers = substitute(spec.get("headers") or {}, self.ctx)
         who = spec.get("actor", role)
         result = self.request(who, method, path, body, headers, http_as=spec.get("http_as", http_as), bearer=bearer,
-                              bearer_base=bearer_base)
+                              bearer_base=bearer_base, timeout=timeout)
         return {"method": method, "path": path, "request": redacted, "result": result}
 
     def _body_from_file(self, rel):
@@ -2304,7 +2376,7 @@ class Runner:
         result = {"exit": 0, "lines": len(lines)}
         return (200, result, json.dumps(result))
 
-    def _page_through(self, role, spec, http_as, record, extra=None):
+    def _page_through(self, role, spec, http_as, record, extra=None, timeout=None):
         """T-2941: follow the cursor of a list route. Per page: status 200 and `count` (when the page has one) equal
         to the items returned. -> (200, {"items": all items, "pages": n, "truncated": bool}, text); the asserts
         age_at_least / unique_ids of the step's expect read that collected set.
@@ -2331,7 +2403,8 @@ class Runner:
                 query = urllib.parse.urlencode(params, quote_via=urllib.parse.quote, safe="")
                 path = base + (("&" if "?" in base else "?") + query if query else "")
                 body_out = None
-            status, body, text = self.request(role, method, path, body_out, http_as=http_as, **(extra or {}))
+            status, body, text = self.request(role, method, path, body_out, http_as=http_as, **(extra or {}),
+                                               timeout=timeout)
             pages += 1
             if status != 200:
                 raise RunnerError(f"page_through: page {pages} answered {status}, expected 200")
@@ -2355,7 +2428,7 @@ class Runner:
         record.update(method=method, path=base, pages=pages)
         return (200, result, json.dumps(result))
 
-    def _for_each(self, role, spec, http_as, record, extra=None):
+    def _for_each(self, role, spec, http_as, record, extra=None, timeout=None):
         """T-2979: one call per row of the saved responses of earlier uploads (`responses`: the file stems under
         <run dir>/responses, their `results[].record_id`), such as the location links of a load. `${item}` in the
         path and the body is the record id of the row. Every call must answer one of `accept`; the first other
@@ -2380,7 +2453,7 @@ class Runner:
             self.ctx["item"] = item
             try:
                 call = {k: spec[k] for k in ("api", "path", "body") if k in spec}
-                info = self._call(role, call, http_as, **(extra or {}))
+                info = self._call(role, call, http_as, **(extra or {}), timeout=timeout)
             finally:
                 self.ctx.pop("item", None)
             status = info["result"][0]
@@ -2390,18 +2463,18 @@ class Runner:
         result = {"calls": len(ids), "statuses": statuses}
         return (200, result, json.dumps(result))
 
-    def _repeat(self, role, spec, times, http_as, record, extra=None):
+    def _repeat(self, role, spec, times, http_as, record, extra=None, timeout=None):
         """The same call `times` times with the same body, one after the other (retry, idempotency)."""
         if times < 2:
             raise RunnerError("repeat: times must be at least 2")
-        infos = [self._call(role, spec, http_as, **(extra or {})) for _ in range(times)]
+        infos = [self._call(role, spec, http_as, **(extra or {}), timeout=timeout) for _ in range(times)]
         record.update(method=infos[0]["method"], path=infos[0]["path"], calls=[
             {"status": i["result"][0]} for i in infos])
         if infos[0]["request"] is not None:
             record["request"] = infos[0]["request"]
         return [i["result"] for i in infos]
 
-    def _parallel(self, role, specs, http_as, record):
+    def _parallel(self, role, specs, http_as, record, timeout=None):
         """The calls at the same moment (a barrier releases them together): concurrency."""
         barrier = threading.Barrier(len(specs))
         for spec in specs:  # tokens are fetched here, not inside a thread
@@ -2420,7 +2493,7 @@ class Runner:
             except threading.BrokenBarrierError:
                 pass
             return {"method": method, "path": path, "request": redact(body) if body is not None else None,
-                    "result": self.request(who, method, path, body, headers, http_as=as_)}
+                    "result": self.request(who, method, path, body, headers, http_as=as_, timeout=timeout)}
 
         with ThreadPoolExecutor(max_workers=len(specs)) as pool:
             futures = [pool.submit(fire, spec) for spec in specs]
@@ -2552,8 +2625,9 @@ class Runner:
         value = spec[key]
         try:
             number = float(value)
-        except (TypeError, ValueError):
-            raise RunnerError(f"wait_mail {key} must be a number, got {value!r}") from None
+        except (TypeError, ValueError, OverflowError):
+            # OverflowError: a JSON file can carry a 400-digit number and float/1 cannot hold it
+            raise RunnerError(f"wait_mail {key} must be a number, got {_short_number(value)}") from None
         if not math.isfinite(number):
             raise RunnerError(f"wait_mail {key} must be a finite number, got {value!r}")
         return number
@@ -3763,6 +3837,12 @@ def validate_step(step, where) -> None:
         for key in ("within_s", "interval_s"):
             if key in conf and not wait_time_ok(conf[key]):
                 raise ConfigError(f"{where}: poll {key} must be a number")
+    if "timeout_s" in step:
+        # T-3316: the read timeout of the step's own request. A number of 1..120 s; the file is refused otherwise.
+        try:
+            step_timeout_s(step)
+        except ConfigError as err:
+            raise ConfigError(f"{where}: {err}") from None
     for key in ("requires", "skip_if"):
         if key in step and not (isinstance(step[key], list) and all(isinstance(n, str) for n in step[key])):
             raise ConfigError(f"{where}: {key} is a list of names")
