@@ -64,6 +64,7 @@ defmodule Letflow.Scheduler.ScheduledJobSweep do
   alias Letflow.ScheduledJobs.Job
   alias Letflow.ScheduledJobs.Schedule
   alias Letflow.TenantProvisioning
+  alias Letflow.TenantProvisioning.SchemaAccess
 
   @default_batch_limit 100
   @disable_after 5
@@ -129,9 +130,19 @@ defmodule Letflow.Scheduler.ScheduledJobSweep do
       {:error, _reason} -> :error
     end
   rescue
-    _error ->
-      Logger.warning("scheduled job claim failed", schema: schema)
-      :error
+    error ->
+      # T-3248: a tenant whose schema was purged is skipped quietly -- one debug
+      # line from `SchemaAccess.classify_error/2`, no warning per tick. A schema
+      # missing for a tenant that is still registered and active is a real defect:
+      # the same helper logs it as an error and it is NOT swallowed.
+      case SchemaAccess.classify_error(schema, error, context: "scheduled job claim") do
+        :other ->
+          Logger.warning("scheduled job claim failed", schema: schema)
+          :error
+
+        _gone_or_unavailable ->
+          :error
+      end
   end
 
   # Phase 2: nothing is held here. Every exit is one code of the closed list.

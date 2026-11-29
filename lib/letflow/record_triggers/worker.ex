@@ -45,6 +45,7 @@ defmodule Letflow.RecordTriggers.Worker do
   alias Letflow.RecordTriggers.Runner
   alias Letflow.Repo
   alias Letflow.TenantProvisioning.Registration
+  alias Letflow.TenantProvisioning.SchemaAccess
 
   # Same figures as the script dispatcher (0067 D2 names none).
   @defaults [
@@ -242,9 +243,17 @@ defmodule Letflow.RecordTriggers.Worker do
   defp safe_claim(prefix) do
     claim_next(prefix)
   rescue
-    _ ->
-      log_caught(prefix, "raised")
-      :error
+    error ->
+      # T-3248: same rule as the tenant sweep above -- a purged tenant is a quiet
+      # skip, a live tenant without its schema is a logged defect.
+      case SchemaAccess.classify_error(prefix, error, context: "record trigger") do
+        :other ->
+          log_caught(prefix, "raised")
+          :error
+
+        _gone_or_unavailable ->
+          :error
+      end
   catch
     kind, _ ->
       log_caught(prefix, class_tag(kind))
@@ -382,9 +391,19 @@ defmodule Letflow.RecordTriggers.Worker do
         sweep_failed: summary.sweep_failed + failed
     }
   rescue
-    _ ->
-      log_caught(prefix, "raised")
-      %{summary | sweep_failed: summary.sweep_failed + 1}
+    error ->
+      # T-3248: a tenant whose schema was purged is skipped quietly -- one debug
+      # line from `SchemaAccess.classify_error/2`, no error line per cycle. A
+      # schema missing for a tenant that is still registered and active is a real
+      # defect: the same helper logs it as an error and it is NOT swallowed.
+      case SchemaAccess.classify_error(prefix, error, context: "record trigger") do
+        :other ->
+          log_caught(prefix, "raised")
+          %{summary | sweep_failed: summary.sweep_failed + 1}
+
+        _gone_or_unavailable ->
+          %{summary | sweep_failed: summary.sweep_failed + 1}
+      end
   catch
     kind, _ ->
       log_caught(prefix, class_tag(kind))

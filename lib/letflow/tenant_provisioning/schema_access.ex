@@ -9,7 +9,7 @@ defmodule Letflow.TenantProvisioning.SchemaAccess do
   tenant whose schema is already gone: the query then raises `Postgrex.Error`
   with the PostgreSQL code `:undefined_table` ("relation service_task_dispatches
   does not exist"). On QA that crashed the service-task dispatch poller and made
-  the scheduler's own sweeps write a warning per tick for every purged runner
+  every other per-tenant sweep write a warning per tick for every purged runner
   tenant -- a log storm, since the runner purges its own tenants at the end of
   every run.
 
@@ -24,10 +24,15 @@ defmodule Letflow.TenantProvisioning.SchemaAccess do
     * any other exception -> re-raised unchanged, so the sweep's own handling
       stays in charge of it.
 
-  `classify_error/2` is the same classification for a call site that already has
+  `classify_error/3` is the same classification for a call site that already has
   its own broad `rescue` (the script dispatcher, the record-trigger worker, the
-  notification step runner): it answers `:gone`, `:schema_unavailable` or
-  `:other` and writes the same log line the wrapper writes.
+  notification step runner, the scheduler's own sweep runner): it answers
+  `:gone`, `:schema_unavailable` or `:other` and writes the same log line the
+  wrapper writes.
+
+  Both take an optional `context:` -- the name of the sweep ("retention sweep",
+  "timer poll", ...) -- which is written into the log line's metadata, so a
+  reader of the log can tell which sweep hit the missing schema.
 
   ## The tenant prefix comes from the registry only
 
@@ -65,14 +70,16 @@ defmodule Letflow.TenantProvisioning.SchemaAccess do
   @doc """
   Runs `fun` for `tenant_schema` and folds a missing schema into one of three
   outcomes. See the moduledoc for the three cases.
+
+  `opts[:context]` names the sweep in the log line's metadata.
   """
-  @spec with_tenant_schema(String.t(), (-> term())) :: result()
-  def with_tenant_schema(tenant_schema, fun)
+  @spec with_tenant_schema(String.t(), (-> term()), keyword()) :: result()
+  def with_tenant_schema(tenant_schema, fun, opts \\ [])
       when is_binary(tenant_schema) and is_function(fun, 0) do
     {:ok, fun.()}
   rescue
     error ->
-      case classify_error(tenant_schema, error) do
+      case classify_error(tenant_schema, error, opts) do
         :gone -> :gone
         :schema_unavailable -> {:error, :schema_unavailable}
         :other -> reraise error, __STACKTRACE__
@@ -84,23 +91,27 @@ defmodule Letflow.TenantProvisioning.SchemaAccess do
   legitimately gone -- one debug line), `:schema_unavailable` (the schema is missing
   for a tenant that is still registered and active -- one error line) or `:other`
   (not a missing schema at all -- the caller keeps its own handling).
+
+  `opts[:context]` names the sweep in the log line's metadata.
   """
-  @spec classify_error(String.t(), Exception.t()) :: outcome()
-  def classify_error(tenant_schema, error) when is_binary(tenant_schema) do
+  @spec classify_error(String.t(), Exception.t(), keyword()) :: outcome()
+  def classify_error(tenant_schema, error, opts \\ []) when is_binary(tenant_schema) do
     if gone_error?(error) do
+      context = Keyword.get(opts, :context)
+      suffix = if context, do: " -- #{context}", else: ""
+      metadata = [schema: tenant_schema] ++ if(context, do: [context: context], else: [])
+
       if still_expected?(tenant_schema) do
         Logger.error(
-          "tenant schema is missing for a registered, active tenant",
-          schema: tenant_schema,
-          reason: :schema_unavailable
+          "tenant schema unavailable" <> suffix <> ": " <> tenant_schema,
+          metadata ++ [reason: :schema_unavailable]
         )
 
         :schema_unavailable
       else
         Logger.debug(
-          "tenant schema is gone, skipping the tenant",
-          schema: tenant_schema,
-          reason: :schema_unavailable
+          "tenant schema is gone, skipping the tenant" <> suffix <> ": " <> tenant_schema,
+          metadata ++ [reason: :tenant_schema_gone]
         )
 
         :gone
