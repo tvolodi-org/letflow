@@ -19,7 +19,7 @@ The area `exam` has 12 process(es): 7 implemented, 5 partial. Executed by: 12 di
 | BP-EXAM-06 | See my results and get the certificate | The candidate opens the list of their finished sessions with score, pass/fail and certificate status, opens one result, and, when the ses... | CANDIDATE | partial | direct | no | no | see report |
 | BP-EXAM-07 | Security: roles and crafted input are refused | The permission matrix of the exam module and the crafted-input refusals, at API level: the candidate cannot write the question bank, read... | CANDIDATE, TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-EXAM-08 | Security: the exam module has no process to start (start and completion refused) | The exam module ships no process definition (priv/modules/exam/pack.json: "definitions": []), so there is no start route, sub-process sta... | TENANT_ADMIN, CANDIDATE | implemented | direct | yes | yes | see report |
-| BP-EXAM-09 | Security: results, certificates and assignments are written only by the module | Seventeen record types belong to the exam module (manages_entity_types). | TENANT_ADMIN, CANDIDATE | implemented | direct | yes | yes | see report |
+| BP-EXAM-09 | Security: results, certificates and assignments must be written only by the module (partly unproven on bilimbaga) | Seventeen record types belong to the exam module (manages_entity_types). | TENANT_ADMIN, CANDIDATE | implemented | direct | yes | yes | see report |
 | BP-EXAM-10 | Security: another company's ids and token reach nothing in the exam module | Cross-tenant, read-and-refuse. The foreign tenant is sss-rehearsal2 (no exam module). | TENANT_ADMIN, CANDIDATE | implemented | direct | yes | yes | see report |
 | BP-EXAM-11 | Security: permission matrix of the exam module | Fifteen routes, nine permissions. CANDIDATE holds the six session permissions by the module's role_grants; ExamAuthoringWrite, ExamGradin... | TENANT_ADMIN, CANDIDATE | implemented | direct | yes | yes | see report |
 | BP-EXAM-12 | Security: crafted input is refused cleanly; a repeated authoring write returns the first result | Body and path checks that run before any lookup, the signal-type check that runs before the session lookup, the grade body that takes onl... | TENANT_ADMIN, CANDIDATE | implemented | direct | yes | yes | see report |
@@ -314,7 +314,7 @@ The exam module ships no process definition (priv/modules/exam/pack.json: "defin
 - security: yes
 - automation: scripted
 
-## BP-EXAM-09 -- Security: results, certificates and assignments are written only by the module
+## BP-EXAM-09 -- Security: results, certificates and assignments must be written only by the module (partly unproven on bilimbaga)
 
 Seventeen record types belong to the exam module (manages_entity_types). The generic record routes refuse them with the constant 403 entity_type_managed, the module's authoring route knows only its ten authoring types.
 
@@ -355,6 +355,7 @@ Seventeen record types belong to the exam module (manages_entity_types). The gen
 - OPEN SECURITY GAP: generic record route for the 'question' type (403 entity_type_managed): not played: module stamp not applied on bilimbaga. Seen (SEC-EXAM-02 s5, run 20261129T012719Z-2d2c23): the tenant administrator's empty create answered 422 payload validation instead of 403, so the managed-type refusal did not apply; no record was written (required fields missing) and a complete body was not sent. The 403 protection of this type is unproven on that tenant and stays an open security gap unless a scenario on a stamped tenant shows it. Process that would apply the stamp: BP-TENANT-ADMIN-19 (module install and upgrade, decisions 0055 and 0080), run by the tenant administrator; remove the step's blocked_by then
 - OPEN SECURITY GAP: generic record route for the 'answer_option' type (403 entity_type_managed): not played: module stamp not applied on bilimbaga. Seen (SEC-EXAM-02 s6, run 20261129T012930Z-421df1): the tenant administrator's empty create answered 422 payload validation instead of 403, so the managed-type refusal did not apply; no record was written (required fields missing) and a complete body was not sent. The 403 protection of this type is unproven on that tenant and stays an open security gap unless a scenario on a stamped tenant shows it. Process that would apply the stamp: BP-TENANT-ADMIN-19 (module install and upgrade, decisions 0055 and 0080), run by the tenant administrator; remove the step's blocked_by then
 - generic record route for the other managed types not named in SEC-EXAM-02 on bilimbaga: not played, so nothing is claimed for them on that tenant; shown refused with 403 there only for 'session' (SEC-EXAM-02 s1, s7, s8 and s17 for the candidate)
+- pointer: SEC-STOCK-12 (BP-STOCK-45) shows the generic-route refusal on a stamped tenant for stock-owned types only; it proves nothing about any exam type, so the gaps below stay open
 - OPEN SECURITY GAP: generic record route for the 'certificate' type (403 entity_type_managed): not played: module stamp not applied on bilimbaga. Seen: 404 instead of 403 (runs 20261126T200912Z-b8af2a and 20261126T203146Z-612655); the cause was not read from the tenant itself. The 403 protection of this type is unproven on that tenant and stays an open security gap unless a scenario on a stamped tenant shows it (test/letflow/routers/exam_managed_types_http_test.exs T-20 is a code test, not such a scenario). Process that would apply the stamp: the product's module install and upgrade process, BP-TENANT-ADMIN-19 'Install, set up, upgrade and remove modules and solutions' (upgrade plan, then upgrade; decisions 0055 and 0080), run by the tenant administrator; restore the step afterwards
 - OPEN SECURITY GAP: generic record route for the 'exam_assignment' type (403 entity_type_managed): not played: module stamp not applied on bilimbaga. Seen: 404 instead of 403 (runs 20261126T211311Z-5dc584, 20261126T223529Z-a495aa and 20261128T061343Z-2321a1); the cause was not read from the tenant itself. The 403 protection of this type is unproven on that tenant and stays an open security gap unless a scenario on a stamped tenant shows it (test/letflow/routers/exam_managed_types_http_test.exs T-20 is a code test, not such a scenario). Process that would apply the stamp: the product's module install and upgrade process, BP-TENANT-ADMIN-19 'Install, set up, upgrade and remove modules and solutions' (upgrade plan, then upgrade; decisions 0055 and 0080), run by the tenant administrator; restore the step afterwards
 
@@ -406,13 +407,15 @@ Fifteen routes, nine permissions. CANDIDATE holds the six session permissions by
 
 **Steps.**
 
-1. **CANDIDATE**: call `GET /api/v1/modules/exam/exam-sessions/available`, `GET /api/v1/modules/exam/exam-sessions/mine`
+1. **CANDIDATE**: call `GET /api/v1/modules/exam/exam-sessions/available`
    Result: 200
-2. **CANDIDATE**: call `POST /api/v1/modules/exam/authoring/:entity_type`, `PUT /api/v1/modules/exam/authoring/:entity_type/:record_id`, `DELETE /api/v1/modules/exam/authoring/:entity_type/:record_id`, `GET /api/v1/modules/exam/grading-queue`, `GET /api/v1/modules/exam/grading-queue/:session_id/:question_id`, `POST /api/v1/modules/exam/grading-queue/:session_id/:question_id/grade`
+2. **CANDIDATE**: call `GET /api/v1/modules/exam/exam-sessions/mine`
+   Result: 200 expected from the code; NOT shown on bilimbaga: answered 500 (product defect, SEC-EXAM-04 s2 blocked_by)
+3. **CANDIDATE**: call `POST /api/v1/modules/exam/authoring/:entity_type`, `PUT /api/v1/modules/exam/authoring/:entity_type/:record_id`, `DELETE /api/v1/modules/exam/authoring/:entity_type/:record_id`, `GET /api/v1/modules/exam/grading-queue`, `GET /api/v1/modules/exam/grading-queue/:session_id/:question_id`, `POST /api/v1/modules/exam/grading-queue/:session_id/:question_id/grade`
    Result: 403 before any lookup
-3. **TENANT_ADMIN**: call `GET /api/v1/modules/exam/grading-queue`, `GET /api/v1/modules/exam/grading-queue/:session_id/:question_id`
+4. **TENANT_ADMIN**: call `GET /api/v1/modules/exam/grading-queue`, `GET /api/v1/modules/exam/grading-queue/:session_id/:question_id`
    Result: 200 on the queue; 404 on a detail that does not exist (permission held)
-4. **anonymous**: call `every route of the module (fifteen)`
+5. **anonymous**: call `every route of the module (fifteen)`
    Result: 401 on each
 
 **Refusals.**
@@ -434,6 +437,7 @@ Fifteen routes, nine permissions. CANDIDATE holds the six session permissions by
 **Gaps.**
 
 - a login with neither the candidate nor an administrator role, and the administrator on the session routes: planned, the bilimbaga roster has no such login
+- PRODUCT DEFECT, not shown: GET /api/v1/modules/exam/exam-sessions/mine for the candidate (200 expected, :ExamSessionRead is granted to CANDIDATE): answered 500 on bilimbaga (run log dryrun-1795723136.log of task T-2565, SEC-EXAM-04 s2, trace id e8bcfb84-cafa-4b2a-b685-ad3f354c62df). Not re-checked on a later build. SEC-EXAM-04 s2 is marked blocked_by; remove the marker when the defect is fixed
 
 ## BP-EXAM-12 -- Security: crafted input is refused cleanly; a repeated authoring write returns the first result
 

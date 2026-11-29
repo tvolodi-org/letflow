@@ -2,7 +2,7 @@
   "id": "SEC-EXAM-04",
   "bp_entry": "BP-EXAM-11",
   "title": "Exam: who may call each route (candidate, administrator, no sign-in)",
-  "description": "SECURITY, read-and-refuse only, on bilimbaga. The module has fifteen routes in three groups: session routes (permissions ExamSessionStart, Read, Save, Submit, ReportEvent, ExamCertificateIssue: granted to CANDIDATE by the module), authoring routes (ExamAuthoringWrite) and grading routes (ExamGradingRead, ExamGradingWrite): the last two groups have no role grant and are held only through the core rules (platform and tenant administrator). The candidate reads the two lists (200) and is refused 403 on the three authoring routes and the three grading routes. The tenant administrator reads the grading queue (200) and gets 404, not 403, on a grading detail that does not exist (the permission is held). A caller with no sign-in is refused 401 on all fifteen routes. Not walked: a login that holds neither the candidate nor an administrator role (the bilimbaga roster has none) and the administrator on the session routes (not a candidate function: the module reads the caller's own sessions). Nothing is created, so there is nothing to clean up.",
+  "description": "SECURITY, read-and-refuse only, on bilimbaga. The module has fifteen routes in three groups: session routes (permissions ExamSessionStart, Read, Save, Submit, ReportEvent, ExamCertificateIssue: granted to CANDIDATE by the module), authoring routes (ExamAuthoringWrite) and grading routes (ExamGradingRead, ExamGradingWrite): the last two groups have no role grant and are held only through the core rules (platform and tenant administrator). The candidate reads the list of available exams (200) and is refused 403 on the three authoring routes and the three grading routes. The tenant administrator reads the grading queue (200) and gets 404, not 403, on a grading detail that does not exist (the permission is held). A caller with no sign-in is refused 401 on all fifteen routes. Not walked: a login that holds neither the candidate nor an administrator role (the bilimbaga roster has none) and the administrator on the session routes (not a candidate function: the module reads the caller's own sessions). Not shown: the candidate's list of own finished sessions (/exam-sessions/mine) is expected to answer 200, but answered 500 on bilimbaga; that step is marked blocked_by (product defect, see BP-EXAM-11), so a PASS of this file says nothing about it. Nothing is created, so there is nothing to clean up.",
   "tenant": "${tenant}",
   "residue_check": false,
   "inputs": [],
@@ -29,6 +29,19 @@
         "status": 200
       },
       "says": "The candidate holds the six session permissions: the list of available exams answers 200."
+    },
+    {
+      "id": "s2",
+      "blocked_by": "product defect: the candidate's own finished-sessions list answered 500 instead of 200 on bilimbaga (run log dryrun-1795723136.log of this task, step s2, trace id e8bcfb84-cafa-4b2a-b685-ad3f354c62df; route lib/letflow/modules/exam/router.ex:189). Not re-checked on a later build; remove this marker when the defect is fixed",
+      "actor": "candidate",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/exam/exam-sessions/mine"
+      },
+      "expect": {
+        "status": 200
+      },
+      "says": "The candidate holds the permission to read his own sessions: the list of his finished sessions answers 200."
     },
     {
       "id": "s3",

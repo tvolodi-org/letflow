@@ -1,7 +1,7 @@
 {
   "id": "SEC-EXAM-02",
   "bp_entry": "BP-EXAM-09",
-  "title": "Exam: results, certificates and assignments cannot be written outside the module",
+  "title": "Exam: the module's record types must not be writable outside the module (partly unproven on bilimbaga)",
   "description": "SECURITY, read-and-refuse only, on bilimbaga. The exam module owns seventeen record types (sessions, answers, scores, certificates, assignments, exams, questions, answer options and the rest). A record of such a type may be written only by the module's own routes. The tenant administrator tries the generic record routes (create, update, delete) for the types it can reach on QA: every answer is the constant 403 entity_type_managed, whatever the body holds and before the record is looked up. The module's own authoring route is asked for the result types (session, certificate, assignment, answer, event): 404 as for any type that is not one of its ten authoring types. A candidate tries to write his own session record through the generic route: refused 403. Nothing is written, so there is nothing to clean up. Precondition: the exam definitions on the tenant carry the module stamp (the upgrade has run). Not played on bilimbaga: the generic route for the 'certificate', 'exam_assignment', 'exam', 'question' and 'answer_option' types (module stamp not applied there, see BP-EXAM-09; the last three are marked blocked_by); that refusal is an OPEN SECURITY GAP until a scenario on a stamped tenant shows it.",
   "tenant": "${tenant}",
   "residue_check": false,
