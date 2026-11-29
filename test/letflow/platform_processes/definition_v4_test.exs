@@ -2,7 +2,8 @@ defmodule Letflow.PlatformProcesses.DefinitionV4Test do
   @moduledoc """
   T-3301 (START-5a) and T-3302 (START-5b): version "4" of `platform.register_tenant` is v3 plus
   `form_gate`, the `tenant_data` start-form task (design record "process start and forms", sections
-  8 and 9) and the menu entry of the process. The seed writes it as of T-3302.
+  8 and 9) and the menu entry of the process. The seed writes it when the host's switch says so
+  (`LETFLOW_SEED_REGISTER_TENANT_V4`, default OFF).
 
   `async: false`: the platform tenant pin is application configuration, which is VM-global.
   """
@@ -83,7 +84,7 @@ defmodule Letflow.PlatformProcesses.DefinitionV4Test do
     assert Graph.validate_flow(graph).valid
   end
 
-  test "the seed writes v4: the document and the seed name it" do
+  test "the seed names v4 for the switch that writes it, and v3 while it is off" do
     users =
       "lib/**/*.ex"
       |> Path.wildcard()
@@ -91,6 +92,11 @@ defmodule Letflow.PlatformProcesses.DefinitionV4Test do
 
     assert "lib/letflow/platform_processes/definition_v4.ex" in users
     assert "lib/letflow/platform_processes/seed.ex" in users
+
+    # the seed reads the host's switch (T-3302) and writes v4 only with it on
+    seed = File.read!("lib/letflow/platform_processes/seed.ex")
+    assert seed =~ "DefinitionV3"
+    assert seed =~ ":seed_register_tenant_v4"
   end
 
   test "the graph declares the menu entry of the process, in the three languages" do

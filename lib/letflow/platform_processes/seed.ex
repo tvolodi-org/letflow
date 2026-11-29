@@ -4,21 +4,37 @@ defmodule Letflow.PlatformProcesses.Seed do
   "Register a tenant" pilot; the spike is `project/pilot-register-tenant-design.md`
   of the team repository, section 3).
 
-  It writes ONE version of ONE key -- `platform.register_tenant` v1 -- into
-  the PLATFORM tenant, as an ordinary, unstamped, editable definition
-  (`Letflow.PlatformProcesses.Definition` holds the document), and it never
-  overwrites a version an administrator already made.
+  It writes ONE version of ONE key -- `platform.register_tenant` (v3 or v4, the
+  host's switch, see below) -- into the PLATFORM tenant, as an ordinary,
+  unstamped, editable definition (the `DefinitionV3`/`DefinitionV4` modules hold
+  the documents), and it never overwrites a version an administrator already
+  made.
 
-  ## v2 (T-2727)
+  ## Which document is written (T-2727, T-3302)
 
-  The seed writes `Letflow.PlatformProcesses.DefinitionV4` (version "4", T-3302: v3's graph with the
-  start form -- the `form_gate` and the `tenant_data` task -- and the menu entry of the process). Over
-  an earlier version of its own it writes v4 and switches it on (`:created`); the older version is
-  deprecated by the activation and instances that run on it finish on their snapshot. A version "4" that
-  carries another document is answered `:version_taken` and nothing is written. This is the upgrade path
-  of an environment that already holds the stamped v2 or v3 (QA): the boot seed (`BootSeed`,
-  `LETFLOW_SEED_PLATFORM_DEFINITIONS=true`) or the deploy's `BootSeed.run(force: true)` runs this same
-  function.
+  The seed writes ONE version of the registration definition, and WHICH version is a switch of the
+  host (T-3302), not a fact of this code:
+
+    * `LETFLOW_SEED_REGISTER_TENANT_V4` off (the default): `Letflow.PlatformProcesses.DefinitionV3`
+      (version "3"), the document of the platform before T-3302 -- no start form and no menu entry of
+      the process;
+    * on: `Letflow.PlatformProcesses.DefinitionV4` (version "4"): v3's graph with the start form (the
+      `form_gate` and the `tenant_data` task) and the menu entry of the process.
+
+  The switch-off state is the behaviour before T-3302, row for row: the same document, the same
+  answers, the same writes. The switch is read when the seed runs, so a host that changes it changes
+  the document the NEXT seed writes; a seed that does not run writes nothing either way.
+
+  Over an earlier version of its own it writes its version and switches it on (`:created`); the older
+  version is deprecated by the activation and instances that run on it finish on their snapshot. A
+  version that carries another document is answered `:version_taken` and nothing is written. This is the
+  upgrade path of an environment that already holds the stamped v2 or v3 (QA): the boot seed
+  (`BootSeed`, `LETFLOW_SEED_PLATFORM_DEFINITIONS=true`) or the deploy's `BootSeed.run(force: true)`
+  runs this same function.
+
+  A host that ran the seed with the switch ON keeps its v4 when the switch goes OFF: the seed never
+  replaces a NEWER active version with an older one (see `write/3`). The switch is therefore turned
+  ON for an environment that already holds v4, never off.
 
   ## The answers
 
@@ -120,7 +136,8 @@ defmodule Letflow.PlatformProcesses.Seed do
   alias Letflow.Definitions.ProcessDefinition
   alias Letflow.Identity
   alias Letflow.OutboundDestinations
-  alias Letflow.PlatformProcesses.DefinitionV4, as: Definition
+  alias Letflow.PlatformProcesses.DefinitionV3
+  alias Letflow.PlatformProcesses.DefinitionV4
   alias Letflow.PlatformTenant
 
   @typedoc "What the seed did."
@@ -162,7 +179,23 @@ defmodule Letflow.PlatformProcesses.Seed do
 
   # The document to seed: the registration definition by default (T-2972: a second platform
   # process, `Letflow.PlatformProcesses.TenantLifecycleDefinition`, is seeded the same way).
-  defp defn(opts), do: Keyword.get(opts, :definition, Definition)
+  #
+  # T-3302: WHICH registration document that is, is the host's switch and not a fact of this code:
+  # v3 while the switch is off (the default), v4 when it is on (the start form and the menu entry).
+  defp defn(opts) do
+    case Keyword.get(opts, :definition) do
+      nil -> default_definition()
+      definition -> definition
+    end
+  end
+
+  defp default_definition do
+    if Application.get_env(:letflow, :seed_register_tenant_v4, false) == true do
+      DefinitionV4
+    else
+      DefinitionV3
+    end
+  end
 
   defp prefix(opts) do
     case Keyword.get(opts, :prefix) do
