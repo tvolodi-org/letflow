@@ -247,6 +247,44 @@ form is no source there).
 **Residual risk.** The values are now typed after the start by a holder of the permission who need not be the starter, so the
 audit trail of "who chose these values" is the task completion, not the start event.
 
+## Amendment 2026-11-29: the taint through a read-only step (T-3353)
+
+Decision (b) carries the T-2430 rule by input source class: "a write-like input of a catalogue call reads only start variables or
+earlier platform-step outputs, never a human task's completer". The rule compared the NAMES of the variables, so it did not ask
+where a value CAME from. A read-only step may read a person's value -- that is intended, the read step is where the value is
+checked -- but the value it computes may not reach a write-like call one step further:
+
+    start -> human task (writes "slug")
+          -> platform.validate_registration (reads "slug", writes "normalized_slug")
+          -> tenant.create (reads "normalized_slug")
+
+The chain meets "earlier platform-step outputs" and defeats "never a human task's completer": the completer of the human task
+decides what the platform writes.
+
+**What changes.**
+
+1. The taint flows through the graph: a human task writes `k`; a read-only catalogue step reads `k`; that step writes `o`; a
+   write-like call reads `o` -- refused with the SAME code as the direct case (`:platform_call_input_source_refused`), because the
+   source of the value IS a person either way. The set is closed over the graph, so a chain of read-only steps is closed too. A
+   graph with no read-only step, or a read-only step that reads no person's value, taints nothing.
+2. The rule runs at every switch-on door -- activation, reactivate, version rollback and promotion apply, the same four paths the
+   other fences of this record run -- and at dispatch (the dispatch guard re-checks the graph it is about to run, so a version
+   switched on before the rule existed is refused too).
+3. The `module_call` fence asks the same rule of the same graph: the taint is a property of the GRAPH, so a read-only step of
+   either kind may carry the value into a later step of either kind. The module fence keeps its own list of human tasks (a start
+   form is no source there), so it asks for the taint without the exemption.
+4. The ONE start form (the amendment above) is not a taint: its values are typed by a person who holds the calls' permissions, so
+   they stay a start source.
+
+**What does not change.** The foreign-source rule, the exclusive step routes, the start permission, the signed activator, the
+dispatch guard, the completion refusal of every other read key (422 `output_refused`), and the direct source rule (a write-like
+call still reads no variable a human task may write directly).
+
+**The class, not the example.** The carriers are the READ-ONLY entries of the compiled catalogue that have outputs: today
+`platform.validate_registration` and `definition.promote_check` (`tenant.validate` is read-only but produces no output, so it
+carries nothing). The test reads the catalogue instead of naming the entries, so a new read-only entry with outputs joins the
+class automatically. The class and its tests are in row A17 of `docs/g2-source-class-table.md`.
+
 ## Residual risks, stated plainly
 
 * A stolen `PLATFORM_ADMIN` session can do everything the platform admin can, now also through a definition. The audit actor and the
