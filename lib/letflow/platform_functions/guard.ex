@@ -26,6 +26,10 @@ defmodule Letflow.PlatformFunctions.Guard do
       merges a value from outside its own trusted inputs (an inline HTTP
       service task, a script-bound one, a sub-process) next to the write-like
       catalogue call, so the value the call reads may have been overwritten.
+    * `:platform_call_input_source_refused` -- the graph carries a write-like
+      catalogue call that reads a variable a person's value reached through a
+      READ-ONLY step of the same graph (T-3353): the person behind the human
+      task would decide what the platform writes.
     * `:conflicting_platform_call_routes` -- the node declares a platform call
       and also carries an `endpoint`, `service_id` or `script_key`; the runtime
       would otherwise dispatch that other route.
@@ -57,6 +61,7 @@ defmodule Letflow.PlatformFunctions.Guard do
           | :platform_call_permission_required
           | :platform_call_needs_reactivation
           | :platform_call_foreign_source_refused
+          | :platform_call_input_source_refused
           | :conflicting_platform_call_routes
 
   @doc """
@@ -110,18 +115,25 @@ defmodule Letflow.PlatformFunctions.Guard do
   # node carrying another route is refused first: otherwise it could dispatch
   # as outbound HTTP or a script while claiming to be a closed catalogue call.
   # A foreign source beside a write-like call is refused as at activation,
-  # because its output can overwrite the value the call reads.
+  # because its output can overwrite the value the call reads. The taint
+  # (T-3353) is refused as at activation too: a write-like call that reads a
+  # variable a person's value reached through a read-only step is a graph that
+  # was switched on before the rule existed, and the instance variables it
+  # holds may already carry the value.
   defp check_graph_sources(definition) when is_map(definition) do
     case Map.get(definition, :graph) do
       graph_map when is_map(graph_map) ->
         case Graph.from_map(graph_map) do
-          {:ok, %Graph{nodes: nodes}} ->
+          {:ok, %Graph{nodes: nodes} = graph} ->
             cond do
               PlatformCalls.conflicting_route_graph?(nodes) ->
                 {:error, :conflicting_platform_call_routes}
 
               PlatformCalls.foreign_source_graph?(nodes) ->
                 {:error, :platform_call_foreign_source_refused}
+
+              PlatformCalls.tainted_write_call?(nodes, Graph.start_form_node_id(graph)) ->
+                {:error, :platform_call_input_source_refused}
 
               true ->
                 :ok
