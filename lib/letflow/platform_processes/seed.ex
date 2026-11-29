@@ -11,13 +11,14 @@ defmodule Letflow.PlatformProcesses.Seed do
 
   ## v2 (T-2727)
 
-  The seed writes `Letflow.PlatformProcesses.DefinitionV3` (version "3", T-3154: the realm gateway and
-  the `provision_realm_and_invite` step before `bind_realm`). Over an earlier version of its own it writes
-  v3 and switches it on (`:created`); the older version is deprecated by the activation and instances that
-  run on it finish on their snapshot. A version "3" that carries another document is answered
-  `:version_taken` and nothing is written. This is the upgrade path of an environment that already holds
-  the stamped v2 (QA): the boot seed (`BootSeed`, `LETFLOW_SEED_PLATFORM_DEFINITIONS=true`) or the deploy's
-  `BootSeed.run(force: true)` runs this same function.
+  The seed writes `Letflow.PlatformProcesses.DefinitionV4` (version "4", T-3302: v3's graph with the
+  start form -- the `form_gate` and the `tenant_data` task -- and the menu entry of the process). Over
+  an earlier version of its own it writes v4 and switches it on (`:created`); the older version is
+  deprecated by the activation and instances that run on it finish on their snapshot. A version "4" that
+  carries another document is answered `:version_taken` and nothing is written. This is the upgrade path
+  of an environment that already holds the stamped v2 or v3 (QA): the boot seed (`BootSeed`,
+  `LETFLOW_SEED_PLATFORM_DEFINITIONS=true`) or the deploy's `BootSeed.run(force: true)` runs this same
+  function.
 
   ## The answers
 
@@ -119,7 +120,7 @@ defmodule Letflow.PlatformProcesses.Seed do
   alias Letflow.Definitions.ProcessDefinition
   alias Letflow.Identity
   alias Letflow.OutboundDestinations
-  alias Letflow.PlatformProcesses.DefinitionV3, as: Definition
+  alias Letflow.PlatformProcesses.DefinitionV4, as: Definition
   alias Letflow.PlatformTenant
 
   @typedoc "What the seed did."

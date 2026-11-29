@@ -301,7 +301,9 @@ defmodule Letflow.PlatformProcesses.PilotScenarioProofTest do
     run = fn ids, state -> Enum.reduce(ids, state, &play(&1, &2, env)) end
 
     capture_log(fn ->
-      state = run.(~w(A1 A2 A3a B0a B0b B0c B1), {steps, ctx})
+      # T-3302: B1 starts the instance through the menu route, B1t finds its start-form task,
+      # B1f completes that form and B1v reads the values the instance holds.
+      state = run.(~w(A1 A2 A3a B0a B0b B0c B1 B1t B1f B1v), {steps, ctx})
       state = run.(~w(B2 B3 C1 C2 C3 C3r), state)
       {_, after_b} = state
 

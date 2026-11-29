@@ -2,8 +2,8 @@
   {
     "id": "BP-PLATFORM-01",
     "area": "platform",
-    "title": "Register a tenant (company) directly and look it up",
-    "description": "The platform operator creates a tenant record with its schema, lists all tenants, opens one, and edits its settings. Only the operator of the platform tenant may do this; no tenant carve-out for its own record.",
+    "title": "Register a tenant (company) through the registration process and look it up",
+    "description": "The platform operator starts the registration process of the platform tenant from the menu entry, fills its start form (the first task of the instance) and the process creates the tenant, its schema, its realm and its first administrator; the operator then lists all tenants, opens one and edits its settings. Only the operator of the platform tenant may do this; no tenant carve-out for its own record.",
     "actors": [
       {
         "role": "PLATFORM_ADMIN (platform tenant only)",
@@ -15,6 +15,29 @@
       "the slug is not used"
     ],
     "tasks": [
+      {
+        "actor": "PLATFORM_ADMIN",
+        "forms": [
+          "platform/start/register_tenant"
+        ],
+        "functions": [
+          "Letflow.Engine.create",
+          "Letflow.Engine.complete_task",
+          "Letflow.Engine.StartFormAuthority.derive_variables/4"
+        ],
+        "route": [
+          "POST /api/v1/instances",
+          "GET /api/v1/tasks?instance_id=",
+          "POST /api/v1/tasks/:id/complete"
+        ],
+        "code_refs": [
+          "lib/letflow/platform_processes/definition_v4.ex:79",
+          "lib/letflow/engine/start_form_authority.ex:47",
+          "lib/letflow/routers/instances.ex:449",
+          "lib/letflow/routers/tasks.ex:163"
+        ],
+        "result": "201 with the instance reference (instance_id, status); the first screen is the pending start-form task of the instance (the tenant data); completing it merges the typed values and the two DERIVED ones (notify_admin, provision_realm) and the process continues on its platform steps"
+      },
       {
         "actor": "PLATFORM_ADMIN",
         "forms": [
@@ -74,7 +97,12 @@
     ],
     "inputs": [
       "slug",
-      "display name"
+      "name (the display name)",
+      "hostname",
+      "realm_id (optional: the process makes one)",
+      "admin_email",
+      "tenant_type",
+      "language"
     ],
     "outputs": [
       "tenant_id"
@@ -90,7 +118,7 @@
       "web/src/pages/admin/tenants/__tests__/TenantsPage.test.tsx"
     ],
     "scenario": "test/uat/processes/BP-PLATFORM-01-register-tenant.json",
-    "uat": "step A is runnable and read-only (A1 definition active, A2 graph with function names and notify template and recipient, A3 registry and template options; A4 is the Playwright check web/tests/e2e/pilot-register-tenant-qa.e2e.spec.ts); steps B..H (T-2608) start a throwaway tenant, wait for the instance, read the step log, read the mail, force and retry a failure, edit the definition through the designer API, roll it back and check the refusals; T-3155: the process makes the realm (C3r), the new administrator signs in for the first time with the mailed temporary password, installs the stock module (an operator registration installs none) and makes one stock call (D2..D5); not yet covered: a download route of the notification file. Refusals of today's routes are automated in BP-PLATFORM-16",
+    "uat": "step A is runnable and read-only (A1 definition active, A2 graph with function names and notify template and recipient, A3 registry and template options; A4 is the Playwright check web/tests/e2e/pilot-register-tenant-qa.e2e.spec.ts); steps B..H (T-2608) start a throwaway tenant through the MENU route (B1 POST /instances with no variables, B1t the pending start-form task of that instance, B1f the completion of that form, B1v the slug the run registered), wait for the instance, read the step log, read the mail, force and retry a failure, edit the definition through the designer API, roll it back and check the refusals; T-3155: the process makes the realm (C3r), the new administrator signs in for the first time with the mailed temporary password, installs the stock module (an operator registration installs none) and makes one stock call (D2..D5); not yet covered: a download route of the notification file. Refusals of today's routes are automated in BP-PLATFORM-16",
     "status": "implemented",
     "acceptance": [
       {

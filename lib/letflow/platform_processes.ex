@@ -76,6 +76,33 @@ defmodule Letflow.PlatformProcesses do
   end
 
   @doc """
+  The variables the REGISTRATION's start form DERIVES from the values the person typed
+  (design record "process start and forms" section 9; T-3302). `nil` when the graph is not the
+  registration's: another definition's start form derives nothing here.
+
+  `notify_admin` is true when an administrator address was given, and `provision_realm` is true
+  when no realm was given and there is an administrator to invite -- the two values the API
+  doors carry in their start variables (`operator_variables/3`), so the form path and the API
+  doors reach the same gates of the same graph.
+
+  The values are DERIVED, never taken from the person: the completion overwrites a submitted
+  value of either name with the derived one (`Letflow.Engine.StartFormAuthority.derive_variables/4`).
+  """
+  @spec derive_start_form_variables(Letflow.Definitions.Graph.t(), map()) :: map() | nil
+  def derive_start_form_variables(%Letflow.Definitions.Graph{} = graph, form)
+      when is_map(form) do
+    if registration_graph?(graph) do
+      %{
+        "notify_admin" => present?(Map.get(form, "admin_email")),
+        "provision_realm" =>
+          not present?(Map.get(form, "realm_id")) and present?(Map.get(form, "admin_email"))
+      }
+    else
+      nil
+    end
+  end
+
+  @doc """
   The idempotency key of a route's start: the SLUG alone (PM decision, T-2704).
 
   The same slug with the SAME values is a replay of the first start (a double
@@ -180,6 +207,14 @@ defmodule Letflow.PlatformProcesses do
   end
 
   defp present?(value), do: is_binary(value) and value != ""
+
+  # The registration is the graph that calls `tenant.validate`: the one platform process whose
+  # start form carries the registration's values.
+  defp registration_graph?(%Letflow.Definitions.Graph{nodes: nodes}) do
+    Enum.any?(nodes, fn node ->
+      get_in(node.attributes, ["platform_call", "function"]) == "tenant.validate"
+    end)
+  end
 
   # T-3154 (v3): the process makes the realm when none was supplied and there is a first administrator
   # to invite. An operator form (routes 1 and 2) also needs the provisioner to be configured: an

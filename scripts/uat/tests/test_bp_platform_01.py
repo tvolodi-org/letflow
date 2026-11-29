@@ -35,15 +35,19 @@ CALLS = {
     "install_default_modules": "tenant.install_default_modules",
     "notify": "tenant.notify_admin",
 }
-V3 = ["start", "validate", "create", "provision", "record_lifecycle", "record_onboarding", "realm_gate",
-      "provision_realm", "bind_realm", "grant_first_admins", "install_default_modules", "notify_gate", "notify", "end"]
-EDGES = [("start", "validate"), ("validate", "create"), ("create", "provision"), ("provision", "record_lifecycle"),
+V4 = ["start", "form_gate", "tenant_data", "validate", "create", "provision", "record_lifecycle",
+      "record_onboarding", "realm_gate", "provision_realm", "bind_realm", "grant_first_admins",
+      "install_default_modules", "notify_gate", "notify", "end"]
+EDGES = [("start", "form_gate"), ("form_gate", "validate"), ("form_gate", "tenant_data"),
+         ("tenant_data", "validate"), ("validate", "create"), ("create", "provision"), ("provision", "record_lifecycle"),
          ("record_lifecycle", "record_onboarding"), ("record_onboarding", "realm_gate"),
          ("realm_gate", "provision_realm"), ("realm_gate", "bind_realm"), ("provision_realm", "bind_realm"),
          ("bind_realm", "grant_first_admins"), ("grant_first_admins", "install_default_modules"),
          ("install_default_modules", "notify_gate"), ("notify_gate", "notify"), ("notify_gate", "end"),
          ("notify", "end")]
-CONDITIONS = {("realm_gate", "provision_realm"): {"condition": "variables.provision_realm == true"},
+CONDITIONS = {("form_gate", "validate"): {"condition": "variables.slug != null"},
+              ("form_gate", "tenant_data"): {"is_default": True},
+              ("realm_gate", "provision_realm"): {"condition": "variables.provision_realm == true"},
               ("realm_gate", "bind_realm"): {"is_default": True},
               ("notify_gate", "notify"): {"condition": "variables.notify_admin == true"},
               ("notify_gate", "end"): {"is_default": True}}
@@ -70,15 +74,16 @@ FUNCTIONS = [
 
 def definition():
     nodes = []
-    for node_id in V3:
+    for node_id in V4:
         if node_id in CALLS:
             nodes.append({"id": node_id, "node_type": "SERVICE_TASK",
                           "attributes": {"platform_call": {"function": CALLS[node_id]}}})
         else:
-            kind = {"start": "START", "end": "END"}.get(node_id, "EXCLUSIVE_GATEWAY")
+            kind = {"start": "START", "end": "END", "tenant_data": "HUMAN_TASK"}.get(
+                node_id, "EXCLUSIVE_GATEWAY")
             nodes.append({"id": node_id, "node_type": kind})
     edges = [{"id": f"{s}-{t}", "source": s, "target": t, **CONDITIONS.get((s, t), {})} for s, t in EDGES]
-    return {"id": "d1", "name": "platform.register_tenant", "version": "3", "status": "ACTIVE",
+    return {"id": "d1", "name": "platform.register_tenant", "version": "4", "status": "ACTIVE",
             "graph": {"nodes": nodes, "edges": edges}}
 
 
@@ -118,8 +123,8 @@ class StepA(unittest.TestCase):
         return all(r["ok"] for r in rows)
 
     def test_step_a_is_read_only(self):
-        self.assertEqual(["A1", "A2", "A3a", "A3b"], list(self.steps)[:4])
-        for sid in ("A1", "A2", "A3a", "A3b"):
+        self.assertEqual(["A1", "A2", "A3a", "A3b", "A5", "A6"], list(self.steps)[:6])
+        for sid in ("A1", "A2", "A3a", "A3b", "A5", "A6"):
             self.assertEqual("GET", self.steps[sid]["do"]["api"])
         self.assertIsNone(re.search(r"qoimeks-qa(?!2)", FILE.read_text()))
         self.assertEqual("bpm-default", self.process["dry_run"]["actors"]["admin"]["tenant"])
@@ -160,7 +165,7 @@ class StepA(unittest.TestCase):
         self.assertFalse(self.verdict("A2", d))
 
     def test_a2_a_missing_node_or_edge_fails(self):
-        for node_id in V3:
+        for node_id in V4:
             d = definition()
             d["graph"]["nodes"].remove(node(d, node_id))
             self.assertFalse(self.verdict("A2", d), node_id)
@@ -234,13 +239,15 @@ class StepsBToH(unittest.TestCase):
                 for n in nodes]
         return {"items": [], "steps": rows}
 
-    DIRECT = [n for n in V3 if n != "provision_realm"]  # E1, G3: provision_realm false, the default edge
+    # E1, G3: a start with the values given skips the form task, and provision_realm false takes
+    # the default edge of the realm gateway
+    DIRECT = [n for n in V4 if n not in ("provision_realm", "tenant_data")]
     DRAFT = ["start", "validate", "create", "provision", "bind_realm", "grant_first_admins", "notify"]
     FILED = DRAFT + ["notify_file", "end"]
 
     def test_the_steps_run_in_the_order_of_the_scenario(self):
         ids = list(self.steps)
-        order = ["A1", "A2", "A3a", "A3b", "B0a", "B0b", "B0c", "B1n", "B1", "B2", "B3", "C1", "C2", "C3", "C3r", "C4", "C5", "D1",
+        order = ["A1", "A2", "A3a", "A3b", "A5", "A6", "B0a", "B0b", "B0c", "B1n", "B1", "B1t", "B1f", "B1v", "B2", "B3", "C1", "C2", "C3", "C3r", "C4", "C5", "D1",
                  "D2", "D3", "D4", "M1", "M2", "M3", "M4", "M5", "D5", "E1", "E2", "E3", "E4", "E5", "E6", "F1", "F2", "F3", "F5", "F6", "F7", "F8", "F9", "F10", "G1", "G2",
                  "G3", "G4", "G5", "G6", "H1", "H2", "H3", "H4", "H5", "H6"]
         self.assertEqual(order, ids)
@@ -252,7 +259,7 @@ class StepsBToH(unittest.TestCase):
 
     def test_only_throwaway_tenants_are_created_and_each_is_deactivated(self):
         slugs = set()
-        for sid in ("B1", "E1", "F6", "G3"):
+        for sid in ("B1f", "E1", "F6", "G3"):
             body = self.tenant_values(sid)
             self.assertTrue(body["slug"].startswith("uat-tmp-"), sid)
             self.assertTrue(body["hostname"].startswith(body["slug"]), sid)
@@ -295,22 +302,22 @@ class StepsBToH(unittest.TestCase):
         self.assertEqual("60", self.process["defaults"]["stuck_after_s"])
 
     def test_c2_every_node_of_the_walk_completed(self):
-        self.assertTrue(self.verdict("C2", self.log(V3)))
-        self.assertTrue(self.verdict("C2", self.log(list(reversed(V3)))))  # a row is read by its node id
+        self.assertTrue(self.verdict("C2", self.log(V4)))
+        self.assertTrue(self.verdict("C2", self.log(list(reversed(V4)))))  # a row is read by its node id
         self.assertFalse(self.verdict("C2", self.log(self.DIRECT)))  # no provision_realm row: the proof is not made
 
     def test_c2_a_missing_or_failed_step_fails(self):
-        for node_id in V3[1:]:
-            self.assertFalse(self.verdict("C2", self.log([n for n in V3 if n != node_id])), node_id)
-        for node_id in V3[1:-1]:
-            self.assertFalse(self.verdict("C2", self.log(V3, {node_id: "failed"})), node_id)
-        self.assertFalse(self.verdict("C2", self.log(V3, {"notify": "running"})))
+        for node_id in V4[1:]:
+            self.assertFalse(self.verdict("C2", self.log([n for n in V4 if n != node_id])), node_id)
+        for node_id in V4[1:-1]:
+            self.assertFalse(self.verdict("C2", self.log(V4, {node_id: "failed"})), node_id)
+        self.assertFalse(self.verdict("C2", self.log(V4, {"notify": "running"})))
 
     def test_c1_the_instance_must_be_completed(self):
         self.assertTrue(self.verdict("C1", {"status": "COMPLETED"}))
         self.assertFalse(self.verdict("C1", {"status": "ACTIVE"}))
-        self.assertFalse(self.verdict("B3", self.log(V3, {"validate": "running"})))
-        self.assertTrue(self.verdict("B3", self.log(V3)))
+        self.assertFalse(self.verdict("B3", self.log(V4, {"validate": "running"})))
+        self.assertTrue(self.verdict("B3", self.log(V4)))
         self.assertFalse(self.verdict("B2", {"steps": []}))
 
     def test_e3_the_failed_step_is_named(self):
@@ -329,9 +336,9 @@ class StepsBToH(unittest.TestCase):
 
     def test_f_the_edited_version_has_the_file_step_and_g_the_rollback_does_not(self):
         self.assertTrue(self.verdict("F8", self.log(self.FILED)))
-        self.assertFalse(self.verdict("F8", self.log(V3)))
+        self.assertFalse(self.verdict("F8", self.log(V4)))
         self.assertTrue(self.verdict("G5", self.log(self.DIRECT)))
-        self.assertFalse(self.verdict("G5", self.log(V3)))  # a second realm would be a defect of the file
+        self.assertFalse(self.verdict("G5", self.log(V4)))  # a second realm would be a defect of the file
         self.assertFalse(self.verdict("G5", self.log(self.FILED)))
         self.assertFalse(self.verdict("G5", self.log(self.DRAFT + ["end"])))
 
@@ -414,7 +421,13 @@ class StepsBToH(unittest.TestCase):
         asking = [s["id"] for s in self.process["steps"]
                   if s["do"].get("path") == "/api/v1/onboarding" and "admin_email" in s["do"].get("body", {})
                   and "idp_realm_id" not in s["do"]["body"]]
-        self.assertEqual(["B1", "F6"], asking)
+        self.assertEqual(["F6"], asking)
+        # the MENU route asks the provisioner through the FORM of the first task: no realm in it
+        form = self.steps["B1f"]["do"]["body"]
+        self.assertEqual(("POST", "/api/v1/tasks/${task_id1}/complete"),
+                         (self.steps["B1f"]["do"]["api"], self.steps["B1f"]["do"]["path"]))
+        self.assertNotIn("realm_id", form)
+        self.assertTrue(form["admin_email"].endswith("uat.letflow.internal"))
         self.assertNotIn("provision_realm", [n["id"] for n in self.steps["F1"]["do"]["body"]["graph"]["nodes"]])
         for sid in ("E1", "G3"):
             do = self.steps[sid]["do"]
@@ -441,7 +454,7 @@ class StepsBToH(unittest.TestCase):
         self.assertEqual("reg-${uuid1}@uat.letflow.internal", signin["recipient"])
         # the realm allows the tenant's own host only, never the QA address the runner defaults to
         self.assertEqual("https://${slug1}.${hostname_suffix}/", signin["redirect_uri"])
-        self.assertTrue(self.tenant_values("B1")["hostname"].endswith(".${hostname_suffix}"))
+        self.assertTrue(self.tenant_values("B1f")["hostname"].endswith(".${hostname_suffix}"))
         self.assertEqual("letflow.qa.bizdala.com", self.process["defaults"]["hostname_suffix"])
         self.assertEqual("Your workspace account", signin["subject"])
         self.assertEqual("Your workspace account", self.steps["D2"]["do"]["wait_mail"]["subject"])
@@ -558,10 +571,13 @@ class BlockedSteps(H2IsPlayed):
         self.assertIn("steps not run (blocked_by): 1", summary)
         self.assertIn("1 steps NOT RUN", summary)
 
-    def test_no_step_is_parked(self):
-        """T-3155: the realm is made by the process, so C3r is a real step: the scenario reports 0 not run."""
+    def test_only_the_browser_click_is_parked(self):
+        """T-3302: the runner drives the API, it does not click: the browser check of the side menu entry is the
+        one parked step, and it names its owner. The realm is made by the process, so C3r is a real step."""
         process = json.loads(FILE.read_text())
-        self.assertEqual({}, {x["id"]: x["blocked_by"] for x in process["steps"] if x.get("blocked_by")})
+        parked = {x["id"]: x["blocked_by"] for x in process["steps"] if x.get("blocked_by")}
+        self.assertEqual(["A6"], list(parked))
+        self.assertIn("OWNER: FRONTEND", parked["A6"])
 
     def test_fresh_tenant_module_install_ends_active(self):
         """G14 finding: no shipped definition of a fresh tenant stays a draft; an empty install does not pass."""
