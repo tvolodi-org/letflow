@@ -3,8 +3,9 @@ defmodule Letflow.PlatformProcesses.BootSeed do
   Runs the platform-definition seed (`Letflow.PlatformProcesses.Seed`) without an
   operator (T-2739, gap G9b of the "Register a tenant" pilot).
 
-  No new way to create anything: this only seeds the SHIPPED definition
-  `platform.register_tenant` through the same idempotent seed the mix task uses.
+  No new way to create anything: this only seeds the SHIPPED platform definitions
+  (`platform.register_tenant`, then `platform.tenant_lifecycle` and
+  `platform.set_script_policy`) through the same idempotent seed the mix task uses.
 
   Two callers:
 
@@ -34,6 +35,10 @@ defmodule Letflow.PlatformProcesses.BootSeed do
   alias Letflow.PlatformTenant
 
   @key "platform.register_tenant"
+  @other_definitions [
+    Letflow.PlatformProcesses.TenantLifecycleDefinition,
+    Letflow.PlatformProcesses.ScriptPolicyDefinition
+  ]
 
   @doc "True only when the setting is exactly `true`."
   @spec flag_on?() :: boolean()
@@ -74,7 +79,7 @@ defmodule Letflow.PlatformProcesses.BootSeed do
         case Seed.seed([]) do
           {:ok, %{outcome: outcome}} ->
             Logger.info("platform definitions seed: #{@key} #{inspect(outcome)}")
-            seed_lifecycle()
+            seed_others()
             {:ok, outcome}
 
           {:error, reason} ->
@@ -84,16 +89,21 @@ defmodule Letflow.PlatformProcesses.BootSeed do
     end
   end
 
-  # T-2972: the tenant lifecycle process is seeded next to the registration one. Its failure never
-  # changes the registration seed's answer (a boot must not depend on the second process).
-  defp seed_lifecycle do
-    case Seed.seed(definition: Letflow.PlatformProcesses.TenantLifecycleDefinition) do
+  # T-2972, T-3024: the other platform processes are seeded next to the registration one. A
+  # failure of one never changes the registration seed's answer (a boot must not depend on them),
+  # and never stops the next one.
+  defp seed_others do
+    Enum.each(@other_definitions, &seed_other/1)
+  end
+
+  defp seed_other(definition) do
+    case Seed.seed(definition: definition) do
       {:ok, %{outcome: outcome}} ->
-        Logger.info("platform definitions seed: platform.tenant_lifecycle #{inspect(outcome)}")
+        Logger.info("platform definitions seed: #{definition.name()} #{inspect(outcome)}")
 
       {:error, reason} ->
         Logger.error(
-          "platform definitions seed failed for platform.tenant_lifecycle: #{inspect(reason)}"
+          "platform definitions seed failed for #{definition.name()}: #{inspect(reason)}"
         )
     end
   end
