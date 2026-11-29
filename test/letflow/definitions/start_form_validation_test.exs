@@ -55,6 +55,31 @@ defmodule Letflow.Definitions.StartFormValidationTest do
     end
   end
 
+  describe "the gateway before the start form (T-3301) and start_form_node_id/1" do
+    test "START -> one exclusive gateway -> the marked task passes and is trusted" do
+      graph = chain([node("gate", :EXCLUSIVE_GATEWAY), marked("data")]) |> default_out("gate")
+
+      assert codes(graph) == []
+      assert Graph.start_form_node_id(graph) == "data"
+      assert Graph.start_form_node_id(chain([marked("data")])) == "data"
+    end
+
+    test "no marker, two markers or a second way into the task or the gate: no trusted node" do
+      gated = chain([node("gate", :EXCLUSIVE_GATEWAY), marked("data"), human("later")])
+
+      for graph <- [
+            chain([human("a")]),
+            chain([marked("one"), marked("two")]),
+            %{gated | edges: [edge("later", "data") | gated.edges]},
+            %{gated | edges: [edge("later", "gate") | gated.edges]},
+            %{gated | edges: [edge("later", "start") | gated.edges]},
+            %{gated | nodes: [human("data") | gated.nodes]}
+          ] do
+        assert Graph.start_form_node_id(graph) == nil
+      end
+    end
+  end
+
   describe "CHK-31 refusals" do
     test "a value that is not true or false is :invalid_start_form, and only that" do
       for raw <- ["true", 1, [], %{}] do
@@ -92,10 +117,16 @@ defmodule Letflow.Definitions.StartFormValidationTest do
       assert message =~ "Node 'second'"
     end
 
-    test "a task behind a gateway is not right after START" do
-      graph = chain([node("gate", :EXCLUSIVE_GATEWAY), marked("data")]) |> default_out("gate")
+    test "a task behind a second gateway, or a parallel gateway, is not the first step" do
+      two = [node("g1", :EXCLUSIVE_GATEWAY), node("g2", :EXCLUSIVE_GATEWAY), marked("data")]
+      graph = chain(two) |> default_out("g1") |> default_out("g2")
 
       assert codes(graph) == [:start_form_not_after_start]
+      assert Graph.start_form_node_id(graph) == nil
+
+      parallel = chain([node("gate", :PARALLEL_GATEWAY), marked("data")])
+      assert :start_form_not_after_start in codes(parallel)
+      assert Graph.start_form_node_id(parallel) == nil
     end
 
     test "a START with a second way out does not lead to one first task" do

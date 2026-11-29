@@ -536,6 +536,7 @@ defmodule Letflow.Engine do
   alias Letflow.Engine.RequiredOutputs
   alias Letflow.Engine.SeparationOfDuties
   alias Letflow.Engine.SnapshotWriter
+  alias Letflow.Engine.StartFormAuthority
   alias Letflow.Engine.ServiceTask
   alias Letflow.Engine.ServiceTaskDispatcher
   alias Letflow.Engine.ServiceTaskDispatcher.ServiceTaskDispatch
@@ -9301,6 +9302,7 @@ defmodule Letflow.Engine do
           map()
         ) ::
           {:ok, :guards_passed | :no_guards | {:self_approved, map()}}
+          | {:error, :task_not_found}
           | {:error, {:completion_refused, completion_refusal()}}
   defp check_completion_guards(
          repo,
@@ -9316,7 +9318,10 @@ defmodule Letflow.Engine do
     # node that declares `entity_writes` while this completion has NO plan is refused
     # fail-closed (nothing committed, 500 through `entity_write_failed`). A node without
     # lines takes no new branch, so a completion without lines is byte-identical to before.
-    with {:ok, _passed} = passed <-
+    # T-3301 (decision 0094 (b)): FIRST, the completer of a start form whose values reach a
+    # platform call must hold that call's permission NOW; anyone else gets the missing task.
+    with :ok <- StartFormAuthority.check_completer(graph, task.node_id, actor_id, prefix),
+         {:ok, _passed} = passed <-
            existing_completion_guards(
              repo,
              graph,
