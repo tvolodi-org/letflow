@@ -595,7 +595,11 @@ merge conflict of `docs/bp/master.json` and nothing said so); with `--strict` a 
   `error` = the step could not run or the answer could not be read; `skipped`), `error`, `ms` (the step's duration).
   A failing line also has `response_excerpt` (first 2000 characters, masked). A `wait_task` line has `task_id` and
   `polls`; a `repeat` or `parallel` line has `calls` (status of each call); a failing line has the failing call's
-  answer. A step that handles a secret never shows the answer's values (`***`, `<withheld...>`).
+  answer. A step that handles a secret never shows the answer's values (`***`, `<withheld...>`). The one exception
+  is the refusal of a step of the provisioner route (a `bearer_env` / `platform_route` step, T-3314): a 4xx/5xx
+  answer of such a step shows its `error`, `message` and `field` (masked as every other value, at most 2000
+  characters) and the message reaches the verdict line, because a red that says only `invalid_request` leaves the
+  field to be guessed at. A 2xx answer of such a step stays withheld.
 * `summary.md`: the verdict, the sha at start and end, the duration, the **first failing step** (a quote at the top
   and `**>>**` on its row), a table per process (pass/FAIL of steps and cleanup, total ms, first failing step), the
   table of every line, the outputs and **the context at the end**, the issues filed.

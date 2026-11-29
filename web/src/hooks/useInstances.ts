@@ -226,9 +226,11 @@ export function useStartInstance() {
 
 export function useCancelInstance() {
   const qc = useQueryClient()
-  const instanceKeys = useTenantScopedQueryKeys().instances
+  const keys = useTenantScopedQueryKeys()
+  const instanceKeys = keys.instances
+  const taskKeys = keys.tasks
   return useMutation({
-    mutationFn: ({ id, reason }: { id: string; reason?: string }) =>
+    mutationFn: ({ id, reason }: { id: string; reason?: string; taskId?: string }) =>
       instancesApi.cancel(id, reason),
     onMutate: async ({ id }) => {
       await qc.cancelQueries({ queryKey: instanceKeys.detail(id) })
@@ -241,9 +243,13 @@ export function useCancelInstance() {
     onError: (_err, { id }, ctx) => {
       qc.setQueryData(instanceKeys.detail(id), ctx?.previous)
     },
-    onSettled: (_data, _err, { id }) => {
+    onSettled: (_data, _err, { id, taskId }) => {
       qc.invalidateQueries({ queryKey: instanceKeys.detail(id) })
       qc.invalidateQueries({ queryKey: instanceKeys.all() })
+      // T-3303: the task of a cancelled instance ends with it, so the panel that asked for the
+      // cancel re-reads the task and the inbox.
+      if (taskId) qc.invalidateQueries({ queryKey: taskKeys.detail(taskId) })
+      qc.invalidateQueries({ queryKey: taskKeys.inbox() })
     },
   })
 }
