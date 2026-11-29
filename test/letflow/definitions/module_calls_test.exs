@@ -1,9 +1,9 @@
 defmodule Letflow.Definitions.ModuleCallsTest do
   @moduledoc """
   T-3045 (D-204 task P2a, `docs/design-module-process-conversion.md` section 6.1): the step kind
-  `module_call` on a SERVICE_TASK -- parse, graph checks and the activation fence. The run time of
-  the step is P2b, so a step that passes every check is refused at activation with
-  `:module_call_runtime_unavailable` (nothing may be switched on that the engine cannot run).
+  `module_call` on a SERVICE_TASK -- parse, graph checks and the activation fence. A step that
+  passes every check is switched on and signed (the run time, T-3192, is
+  `test/letflow/engine/module_call_runtime_test.exs`).
 
   The FAKED module entry of P1 is `fixture_ledger_post.post_alpha` (the one converted handler of
   the test-only fixture module `Letflow.Modules.FixtureLedgerPost`; permission `:FxlpPost`).
@@ -282,15 +282,15 @@ defmodule Letflow.Definitions.ModuleCallsTest do
       %{ctx: tenant!("t3045-a", true)}
     end
 
-    test "P2a-12 a fully valid module_call is refused only because the run time is P2b", %{
-      ctx: ctx
-    } do
+    test "P2a-12 a fully valid module_call is switched on and signed", %{ctx: ctx} do
       {draft, result} = activate(ctx, graph(call()), activator(ctx.user, ["FxlpPost"]))
 
-      assert codes(result) == [:module_call_runtime_unavailable]
+      assert {:ok, _activated} = result
       row = Repo.get!(ProcessDefinition, draft.id, prefix: ctx.schema)
-      assert row.status == :draft
-      assert row.activated_by == nil
+      assert row.status == :active
+      assert row.activated_by["module_functions"] == [@function]
+      assert "FxlpPost" in row.activated_by["permissions"]
+      assert row.activated_by["ledger_consent_nodes"] == ["call"]
     end
 
     test "P2a-13 no activator at all is refused", %{ctx: ctx} do
@@ -371,7 +371,7 @@ defmodule Letflow.Definitions.ModuleCallsTest do
       }
 
       {_d, result} = activate(ctx, graph(call(), [second]), activator(ctx.user, ["FxlpPost"]))
-      assert codes(result) == [:module_call_arg_missing, :module_call_runtime_unavailable]
+      assert codes(result) == [:module_call_arg_missing]
     end
 
     test "P2a-21 the pre-check of a transaction answers like the activation", %{ctx: ctx} do

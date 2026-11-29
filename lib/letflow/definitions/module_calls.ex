@@ -31,18 +31,21 @@ defmodule Letflow.Definitions.ModuleCalls do
   `:module_call_module_not_installed`, `:module_call_module_hash_mismatch`,
   `:module_call_module_upgrade_required`, `:module_call_foreign_source_refused`,
   `:module_call_input_source_refused`, `:module_call_arg_unknown`, `:module_call_arg_missing`,
-  `:module_call_arg_source_invalid`, `:module_call_arg_sys_reference` and
-  `:module_call_runtime_unavailable`.
+  `:module_call_arg_source_invalid`, `:module_call_arg_sys_reference`,
+  `:module_call_writes_unsupported` and `:module_call_entry_not_supported`.
 
-  ## NOT RUNNABLE YET (P2b)
+  ## What the run time can do (T-3192, P2b)
 
-  The run time of the step (in the transaction that ENTERS the node, section 3.2) is task P2b.
-  Until it lands, `runtime_violations/0` always answers and a graph whose `module_call` steps are
-  otherwise valid is refused at activation with `:module_call_runtime_unavailable`, so no version
-  can be switched on that the engine could not run. The engine itself also refuses such a node at
-  entry (`Letflow.Engine`, `:config_parse_failed`), fail closed. P2b empties `runtime_violations/0`,
-  adds the typed step mapping of the declared writes (`PlatformCalls.mappings/1` has no module
-  twin yet) and removes both refusals.
+  The step runs in the transaction that ENTERS its node (section 3.2;
+  `Letflow.Engine.ModuleStep`). Two limits of that are refused at activation, so no version can be
+  switched on that the engine could not run as written:
+
+    * `:module_call_writes_unsupported` -- a write handler returns only a `Multi`, so a call
+      produces no output value; a step that declares `writes` would leave the variables unset;
+    * `:module_call_entry_not_supported` -- the step must be entered by the START or by a human
+      task completion, directly or through gateways and other `module_call` steps. A step behind a
+      timer, an asynchronous service or script step, a sub-process or an escalating human task
+      has no such command to run in (`entry_path_violations/1`).
   """
 
   alias Letflow.Definitions.Graph
@@ -149,6 +152,95 @@ defmodule Letflow.Definitions.ModuleCalls do
   end
 
   @doc """
+  The `{node_id, code}` of every `module_call` step of `graph` that could be entered by something
+  other than a start or a human task completion (see the moduledoc). Walks the edges backwards
+  from each step through gateways and other `module_call` steps; every origin it reaches must be
+  the START or a HUMAN_TASK without an escalation timer.
+  """
+  @spec entry_path_violations(Graph.t()) :: [%{node_id: String.t(), index: 0, code: atom()}]
+  def entry_path_violations(%Graph{nodes: nodes, edges: edges}) do
+    by_id = Map.new(nodes, &{&1.id, &1})
+    incoming = Enum.group_by(edges, & &1.target, & &1.source)
+
+    for {node, _call} <- declared_nodes(nodes),
+        not supported_entry?([node.id], MapSet.new(), by_id, incoming),
+        do: %{node_id: node.id, index: 0, code: :module_call_entry_not_supported}
+  end
+
+  defp supported_entry?([], _seen, _by_id, _incoming), do: true
+
+  defp supported_entry?([id | rest], seen, by_id, incoming) do
+    incoming
+    |> Map.get(id, [])
+    |> Enum.reduce_while({rest, seen}, fn source, {queue, seen} ->
+      cond do
+        MapSet.member?(seen, source) ->
+          {:cont, {queue, seen}}
+
+        true ->
+          case origin_kind(Map.get(by_id, source)) do
+            :origin -> {:cont, {queue, MapSet.put(seen, source)}}
+            :pass -> {:cont, {[source | queue], MapSet.put(seen, source)}}
+            :refused -> {:halt, :refused}
+          end
+      end
+    end)
+    |> case do
+      :refused -> false
+      {queue, seen} -> supported_entry?(queue, seen, by_id, incoming)
+    end
+  end
+
+  defp origin_kind(%Graph.Node{node_type: :START}), do: :origin
+
+  defp origin_kind(%Graph.Node{node_type: :HUMAN_TASK, attributes: attributes}) do
+    if is_map(attributes) and Map.get(attributes, "escalation_timer_duration") != nil,
+      do: :refused,
+      else: :origin
+  end
+
+  defp origin_kind(%Graph.Node{node_type: type})
+       when type in [:EXCLUSIVE_GATEWAY, :PARALLEL_GATEWAY],
+       do: :pass
+
+  defp origin_kind(%Graph.Node{node_type: :SERVICE_TASK} = node),
+    do: if(pure_module_call?(node), do: :pass, else: :refused)
+
+  defp origin_kind(_other), do: :refused
+
+  @doc """
+  The ids of the `module_call` steps among `declared` (`declared_nodes/1`) whose entry posts a
+  ledger: the entry's side-effect class carries the consent REQ-688 asks of a service posting
+  (design 3.2), and the activator signs it (`ledger_consent_nodes` of `activated_by`).
+  """
+  @spec ledger_consent_nodes([{Graph.Node.t(), term()}]) :: [String.t()]
+  def ledger_consent_nodes(declared) do
+    ids =
+      for {%Graph.Node{node_type: :SERVICE_TASK, id: id}, call} <- declared,
+          {:ok, entry} <- [entry(call)],
+          Enum.any?(entry.side_effects, &(&1.class == :ledger_post)),
+          do: id
+
+    ids |> Enum.uniq() |> Enum.sort()
+  end
+
+  @doc """
+  The source rules of one `module_call` step alone (who may write what the call reads): the run
+  time checks them again on the PINNED graph, as activation did on the row.
+  """
+  @spec source_violations(Graph.Node.t(), [Graph.Node.t()]) :: [violation()]
+  def source_violations(%Graph.Node{attributes: %{} = attributes}, nodes) do
+    call = Map.get(attributes, @attribute)
+
+    case entry(call) do
+      {:ok, entry} -> source_violations(entry, call, nodes)
+      {:error, :not_found} -> [v(:module_call_function_unknown)]
+    end
+  end
+
+  def source_violations(_node, _nodes), do: [v(:module_call_malformed)]
+
+  @doc """
   The violations of one node's `module_call`, in the order they are checked. `nodes` is the whole
   graph's node list; `prefix` the tenant schema the definition lives in; `activator` the signed
   authority of the person switching the version on (nil when there is none).
@@ -231,19 +323,19 @@ defmodule Letflow.Definitions.ModuleCalls do
   defp detail_violations(entry, call, nodes, prefix) do
     case tenant_violations(entry, prefix) do
       [] ->
-        case source_violations(entry, call, nodes) ++ argument_violations(entry, call) do
-          [] -> runtime_violations()
-          refused -> refused
-        end
+        source_violations(entry, call, nodes) ++
+          argument_violations(entry, call) ++ write_violations(call)
 
       refused ->
         refused
     end
   end
 
-  # P2b replaces this with `[]` when the run time of the step lands (see the moduledoc).
-  defp runtime_violations do
-    [v(:module_call_runtime_unavailable)]
+  # A write handler returns no output value, so a declared write could never happen.
+  defp write_violations(call) do
+    if Map.get(call, "writes") in [nil, [], %{}],
+      do: [],
+      else: [v(:module_call_writes_unsupported)]
   end
 
   defp tenant_violations(entry, prefix) do

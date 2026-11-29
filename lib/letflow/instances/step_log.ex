@@ -216,6 +216,8 @@ defmodule Letflow.Instances.StepLog do
         node_type: fragment("?->>'node_type'", e.payload),
         affected_kind: fragment("?->'affected'->>'kind'", e.payload),
         affected_node_id: fragment("?->'affected'->>'node_id'", e.payload),
+        # T-3192: the catalogue name a `module_call` completion records (a name, never a value).
+        function: fragment("?->>'function'", e.payload),
         actor_id: e.actor_id,
         metadata: e.metadata,
         at: e.created_at
@@ -384,7 +386,9 @@ defmodule Letflow.Instances.StepLog do
   end
 
   defp apply_event(%{type: type} = event, steps) when type in @completion_event_types do
-    close_visit(steps, event.node_id, "completed", event.at, event.actor_id, event.metadata)
+    steps
+    |> name_visit(event.node_id, Map.get(event, :function))
+    |> close_visit(event.node_id, "completed", event.at, event.actor_id, event.metadata)
   end
 
   defp apply_event(%{type: "EXECUTION_ERROR"} = event, steps) do
@@ -437,6 +441,16 @@ defmodule Letflow.Instances.StepLog do
     |> Enum.find_value(fn {step, index} ->
       if step.open? and step.node_id == node_id, do: index
     end)
+  end
+
+  # A completion that names its function (T-3192, `module_call`: no dispatch row names it).
+  defp name_visit(steps, _node_id, nil), do: steps
+
+  defp name_visit(steps, node_id, function) do
+    case open_index(steps, node_id) do
+      nil -> steps
+      index -> List.update_at(steps, index, &Map.put(&1, :step, function))
+    end
   end
 
   defp close_visit(steps, node_id, result, at, actor_id, metadata) do

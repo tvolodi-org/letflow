@@ -191,11 +191,35 @@ defmodule Letflow.Definitions.StartPermission do
     # admitted by `system_check/4` only (one definition, platform prefix, exact permission, no child,
     # v2 contract); a system start that is not admitted is refused, whatever `auth_context` says.
     case Keyword.get(opts, :system_start) do
-      nil -> check_person(definition, auth_context, children)
+      nil -> check_person(for_start(definition, opts), auth_context, children)
       %SystemStart{} = system_start -> system_check(system_start, definition, children, opts)
       _other -> {:error, :not_found}
     end
   end
+
+  # T-3192 (design D-204 1.4): a definition with a `module_call` is started by its module only
+  # (`Letflow.Engine`'s module-only gate refuses every other caller), and the module's start code
+  # is the authority of that start, as for `module_writes`. For such a start the `module_call`
+  # permissions are not asked of the caller; every other requirement (a platform call, a declared
+  # `start_permission`, a child's) is unchanged.
+  defp for_start(%{graph: %{"nodes" => nodes} = graph} = definition, opts) when is_list(nodes) do
+    if Keyword.get(opts, :module_call_start) == true do
+      stripped =
+        Enum.map(nodes, fn
+          %{"attributes" => %{} = attributes} = node ->
+            %{node | "attributes" => Map.delete(attributes, "module_call")}
+
+          node ->
+            node
+        end)
+
+      %{definition | graph: %{graph | "nodes" => stripped}}
+    else
+      definition
+    end
+  end
+
+  defp for_start(definition, _opts), do: definition
 
   defp check_person(definition, auth_context, children) when is_map(definition) do
     derived = required_permission_atoms(definition, children)
