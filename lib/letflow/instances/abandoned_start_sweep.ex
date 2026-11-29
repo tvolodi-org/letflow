@@ -35,8 +35,10 @@ defmodule Letflow.Instances.AbandonedStartSweep do
 
   It calls the EXISTING instance cancel (`Letflow.Engine.cancel_instance/3`) — the same function the
   `POST /instances/:id/cancel` route calls. No second cancel path, no second set of rules. The actor is the
-  platform sentinel (`Letflow.EventStore.platform_actor_id/0`) and the audit row says `actor_kind: "system"`
-  (SF-07): no person did this.
+  platform sentinel (`Letflow.EventStore.platform_actor_id/0`) and the cancel says so in the row itself
+  (`actor_kind: "system"`, SF-07): no person did this, so the audit row names NO actor (the shape decision
+  0094 (d) settled for the platform's own system start) while the INSTANCE_CANCELLED event carries the
+  sentinel.
 
   ## Configuration (`config :letflow, :abandoned_start_sweep, [...]`)
 
@@ -175,9 +177,10 @@ defmodule Letflow.Instances.AbandonedStartSweep do
       %{acc | failed: acc.failed + 1}
   end
 
-  # The actor is the platform sentinel (no person did this) and the audit row says so
-  # (`actor_kind: "system"`, SF-07). The key is stable per instance, so a repeated sweep of the same
-  # instance is an idempotent replay, never a second cancel.
+  # The actor is the platform sentinel (no person did this) and the cancel says so in the row itself
+  # (`actor_kind: "system"`, SF-07: the audit row then names NO actor, decision 0094 (d); the event
+  # keeps the sentinel). The key is stable per instance, so a repeated sweep of the same instance is an
+  # idempotent replay, never a second cancel.
   defp sweep_attrs(instance_id) do
     %{
       actor_id: EventStore.platform_actor_id(),

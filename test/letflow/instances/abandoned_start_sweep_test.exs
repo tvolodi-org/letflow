@@ -224,10 +224,15 @@ defmodule Letflow.Instances.AbandonedStartSweepTest do
       assert cancelled_task.status == :cancelled
       assert cancelled_task.cancelled_at != nil
 
+      # The EVENT names the platform actor; the AUDIT row names NO person and says in the row
+      # itself that the system did it (decision 0094 (d), C2: `actor_id: nil`, `actor_kind:
+      # "system"`).
       assert [event] = cancelled_events(schema_name, instance_id)
+      assert event.event_type == "INSTANCE_CANCELLED"
+      assert event.actor_id == EventStore.platform_actor_id()
 
       assert [audit_row] = cancel_audit_rows(schema_name, instance_id)
-      assert audit_row.actor_id == EventStore.platform_actor_id()
+      assert audit_row.actor_id == nil
       assert audit_row.actor_kind == "system"
     end
   end

@@ -22,6 +22,7 @@ defmodule Letflow.EngineCancelInstanceTest do
   import Ecto.Query
 
   alias Letflow.Definitions
+  alias Letflow.Audit.Entry, as: AuditEntry
   alias Letflow.Definitions.Graph
   alias Letflow.Engine
   alias Letflow.Engine.InstanceState
@@ -165,6 +166,16 @@ defmodule Letflow.EngineCancelInstanceTest do
   defp cancelled_events(schema_name, instance_id) do
     Event
     |> where([e], e.instance_id == ^instance_id and e.event_type == "INSTANCE_CANCELLED")
+    |> Repo.all(prefix: schema_name)
+  end
+
+  defp cancel_audit_rows(schema_name, instance_id) do
+    AuditEntry
+    |> where(
+      [a],
+      a.resource_id == ^instance_id and a.resource_type == "instance" and
+        a.action == "instance.cancel"
+    )
     |> Repo.all(prefix: schema_name)
   end
 
@@ -546,6 +557,53 @@ defmodule Letflow.EngineCancelInstanceTest do
       assert projection_after.cancelled_at == nil
 
       assert cancelled_events(schema_name, instance_id) == []
+    end
+  end
+
+  # ---------------------------------------------------------------------------------
+  # T-3303 -- the cancel audit row's actor and kind follow the CALLER's own statement
+  # (SF-07; decision 0094 (d): a caller that is not a person writes NO actor and says
+  # so in the row itself; a person-driven path names the person).
+  # ---------------------------------------------------------------------------------
+
+  describe "T-3303: the cancel audit row names the person, or says in the row that the system did it" do
+    test "a person-driven cancel names the person and the audit derives the kind \"user\"" do
+      %{schema_name: schema_name} = provisioned_tenant()
+      instance_id = start_instance!(schema_name, graph_human_task_end())
+      actor_id = Ecto.UUID.generate()
+
+      assert {:ok, _result} =
+               Engine.cancel_instance(
+                 instance_id,
+                 cancel_attrs(%{actor_id: actor_id}),
+                 prefix: schema_name
+               )
+
+      assert [audit_row] = cancel_audit_rows(schema_name, instance_id)
+      assert audit_row.actor_id == actor_id
+      assert audit_row.actor_kind == "user"
+    end
+
+    test "a system caller writes NO actor and says \"system\" in the row; the event keeps the actor" do
+      %{schema_name: schema_name} = provisioned_tenant()
+      instance_id = start_instance!(schema_name, graph_human_task_end())
+
+      assert {:ok, _result} =
+               Engine.cancel_instance(
+                 instance_id,
+                 cancel_attrs(%{
+                   actor_id: EventStore.platform_actor_id(),
+                   actor_kind: "system"
+                 }),
+                 prefix: schema_name
+               )
+
+      assert [audit_row] = cancel_audit_rows(schema_name, instance_id)
+      assert audit_row.actor_id == nil
+      assert audit_row.actor_kind == "system"
+
+      assert [event] = cancelled_events(schema_name, instance_id)
+      assert event.actor_id == EventStore.platform_actor_id()
     end
   end
 end
