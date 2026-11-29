@@ -498,6 +498,10 @@ defmodule Letflow.Tasks.ScopeNodeIdNoWriterScanTest do
              }
 
       # the remaining raw struct_state calls of the engine are the INSTANCE audits (create, cancel)
+      # T-3303: the cancel audit's row shape depends on the CALLER (a person names the person, a
+      # system caller writes no actor and says "system" in the row), so the payload and the actor
+      # fields live in `cancel_audit_attrs/4` -- still the two raw struct_state calls of the cancel
+      # audit, one before-state and one after-state, and still three in the engine.
       raw =
         "lib/letflow/engine.ex"
         |> File.read!()
@@ -505,8 +509,8 @@ defmodule Letflow.Tasks.ScopeNodeIdNoWriterScanTest do
         |> struct_state_sites()
 
       assert raw == [
-               "defp record_instance_cancel_audit/4",
-               "defp record_instance_cancel_audit/4",
+               "defp cancel_audit_attrs/4",
+               "defp cancel_audit_attrs/4",
                "defp record_instance_create_audit/4"
              ]
 

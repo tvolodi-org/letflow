@@ -31,6 +31,9 @@ vi.mock('@/hooks/useTasks', () => ({
 }))
 vi.mock('@/hooks/useTaskSubjects', () => ({ useTaskSubjects: () => () => 'subject' }))
 vi.mock('@/hooks/useAttachments', () => ({ useTaskCompletionAttachments: () => ({ data: [] }) }))
+// T-3303: the panel offers the Cancel action on the first task of an instance the caller started;
+// the hook that performs it (and re-reads the task) is mocked out here as the other hooks are.
+vi.mock('@/hooks/useInstances', () => ({ useCancelInstance: () => ({ mutate: vi.fn(), isPending: false }) }))
 vi.mock('@/hooks/useToast', () => ({ useToast: () => ({ show: vi.fn(), success: vi.fn(), error: vi.fn() }) }))
 vi.mock('@/auth/access', () => ({
   P: new Proxy({}, { get: (_t, k) => String(k) }),
