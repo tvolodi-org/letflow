@@ -76,6 +76,8 @@ function MockProcessCanvas({
   }, [])
   return <div data-testid="mock-canvas" />
 }
+// T-3300: the Start button reads the startable list; this suite renders without a query client (tested in startProcess.test).
+vi.mock('@/hooks/useStartableEntries', () => ({ useStartableEntries: () => ({ data: undefined }) }))
 vi.mock('@/components/canvas/ProcessCanvas', () => ({ default: MockProcessCanvas }))
 vi.mock('@/components/canvas/NodePalette', () => ({ default: () => <div data-testid="mock-palette" /> }))
 vi.mock('@/components/canvas/PropertyPanel', () => ({ default: () => <div data-testid="mock-property-panel" /> }))

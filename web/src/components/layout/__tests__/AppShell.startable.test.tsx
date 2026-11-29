@@ -13,7 +13,6 @@ import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { accessState, type AccessFixtureName } from '@/auth/access/fixtures'
 import { useUiLocaleStore, UI_LOCALES } from '@/i18n/uiLocaleStore'
-import { instancesMessages } from '@/pages/instances/instancesMessages'
 import { startEntryMessages } from '@/pages/start/startEntryMessages'
 import { appRoutes } from '@/router'
 import { AppShell } from '../AppShell'
@@ -147,25 +146,23 @@ describe('T-3298 startable processes in the side menu', () => {
 })
 
 describe('T-3298 the page a start entry opens', () => {
-  it('SP1 names the process and shows the way to start it today, in en, ru and kk', async () => {
+  it('SP1 names the process and offers the start, in en, ru and kk; opening the address starts nothing', async () => {
     mount('operator', '/start/leave.request')
     await screen.findByTestId('start-entry-page')
     for (const locale of UI_LOCALES) {
       act(() => useUiLocaleStore.getState().setLocaleTransient(locale))
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(`leave.request ${locale}`)
-      const how = screen.getByTestId('start-entry-how')
-      expect(how).toHaveTextContent('leave.request')
-      expect(how).toHaveTextContent(navMessages[locale].items['/instances'])
-      expect(how).toHaveTextContent(instancesMessages[locale].startInstance)
-      expect(how.textContent).not.toMatch(/[{}]/)
-      expect(screen.getByRole('link', { name: startEntryMessages[locale].open })).toHaveAttribute('href', '/instances?definitionName=leave.request')
+      expect(screen.getByTestId('start-entry-ready')).toHaveTextContent(startEntryMessages[locale].lede)
+      expect(screen.getByTestId('start-entry-button')).toHaveTextContent(startEntryMessages[locale].start)
     }
+    await new Promise((r) => setTimeout(r, 30))
+    expect(requested.some((u) => u.includes('/api/v1/instances'))).toBe(false)
   })
 
   it('SP2 a listed process that nobody can start now says why and offers no start', async () => {
     mount('operator', '/start/review')
     expect(await screen.findByTestId('start-entry-blocked')).toHaveTextContent(startEntryMessages.en.blocked)
-    expect(screen.queryByRole('link', { name: startEntryMessages.en.open })).toBeNull()
+    expect(screen.queryByTestId('start-entry-button')).toBeNull()
   })
 
   it('SP3 a name the server does not list is the not-found page (no existence answer)', async () => {
