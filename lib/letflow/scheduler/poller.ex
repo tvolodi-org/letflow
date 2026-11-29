@@ -219,6 +219,7 @@ defmodule Letflow.Scheduler.Poller do
   alias Letflow.Scheduler.RecordDeadlineSweep
   alias Letflow.Scheduler.ScheduledJobSweep
   alias Letflow.TenantProvisioning.Registration
+  alias Letflow.TenantProvisioning.SchemaAccess
 
   import Ecto.Query
 
@@ -426,13 +427,25 @@ defmodule Letflow.Scheduler.Poller do
   end
 
   defp log_task_raise(schema_name, op, error, stacktrace) do
-    Logger.warning("poller sweep task raised, skipping schema/operation",
-      schema: schema_name,
-      op: op,
-      error: Exception.format(:error, error, stacktrace)
-    )
+    # T-3248: a tenant whose schema was purged between this tick's schema list
+    # and this task's query is a quiet skip -- `SchemaAccess.classify_error/2`
+    # writes ONE debug line for it and this sweep writes nothing else. A schema
+    # that is missing for a tenant that is still registered and active is a real
+    # defect: the same helper logs it as an error and it is NOT swallowed. Any
+    # other raise keeps this sweep's own warning.
+    case SchemaAccess.classify_error(schema_name, error, context: "poller sweep: #{op}") do
+      :other ->
+        Logger.warning("poller sweep task raised, skipping schema/operation",
+          schema: schema_name,
+          op: op,
+          error: Exception.format(:error, error, stacktrace)
+        )
 
-    :ok
+        :ok
+
+      _gone_or_unavailable ->
+        :ok
+    end
   end
 
   defp compute_lag(nil, _now), do: nil
