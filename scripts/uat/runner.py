@@ -1515,15 +1515,18 @@ class Runner:
             return self._finish(record, started, False)
 
     def _record_realm(self, spec, body, record):
-        """`record_realm: {"tenant_id": "$.id"}`: append the realm name of the tenant the answer shows to
-        realms.txt of the run directory, for the reaper of the realms a proof run leaves behind. The name is
-        derived the way the product derives it (t- plus the first 20 hex digits of the tenant id,
-        RealmProvisioner.label), so it is written also when the process failed before binding it. Nothing but
-        such a name can reach the file; an answer without a tenant id records nothing."""
-        found, value = json_path(body, spec["tenant_id"])
+        """`record_realm` appends the realm name of the tenant the answer shows to realms.txt of the run
+        directory, one name per line and once, for the reaper of the realms a run leaves behind. Two forms:
+        `{"tenant_id": "$.id"}`, for a tenant created on a path that makes a realm: the name is derived the way
+        the product derives it (t- plus the first 20 hex digits of the tenant id, RealmProvisioner.label), so it
+        is written also when the process failed before binding it. `{"realm": "$.idp_realm_id"}`, for a tenant
+        whose creation need not make one: only the realm the answer shows, so a run that makes no realm writes
+        nothing. Nothing but such a name can reach the file; an answer without the value records nothing."""
+        derived = "tenant_id" in spec
+        found, value = json_path(body, spec["tenant_id" if derived else "realm"])
         if not found or not isinstance(value, str):
             return
-        label = "t-" + value.replace("-", "").lower()[:20]
+        label = "t-" + value.replace("-", "").lower()[:20] if derived else value
         if not REALM_LABEL_RE.fullmatch(label):
             return
         path = self.run_dir / "realms.txt"
@@ -3942,9 +3945,10 @@ def validate_step(step, where) -> None:
         raise ConfigError(f"{where}: blocked_by is a non-empty text (what the step waits for)")
     if "record_realm" in step:
         conf = step["record_realm"]
-        if kind != "api" or not isinstance(conf, dict) or set(conf) != {"tenant_id"} \
-                or not str(conf["tenant_id"]).startswith("$."):
-            raise ConfigError(f"{where}: record_realm is {{tenant_id: \"$.<path of the answer>\"}} on an api step")
+        if kind != "api" or not isinstance(conf, dict) or set(conf) not in ({"tenant_id"}, {"realm"}) \
+                or not str(next(iter(conf.values()))).startswith("$."):
+            raise ConfigError(f"{where}: record_realm is {{tenant_id: \"$.<path of the answer>\"}} or "
+                              "{realm: \"$.<path>\"} on an api step")
     if "refusal_probe" in step and step["refusal_probe"] is not True:
         raise ConfigError(f"{where}: refusal_probe can only be true")
     if "refusal_probe" in step and "expect_refused" not in step:
