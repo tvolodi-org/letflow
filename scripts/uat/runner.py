@@ -85,6 +85,9 @@ STEP_TIMEOUT_MAX_S = 120
 STEP_TIMEOUT_DEFAULT_S = HTTP_TIMEOUT_S
 INBOX_PAGES_MAX = 10
 RESPONSE_EXCERPT_MAX = 2000
+# The fields of a refusal that name its cause (T-3314): the code, the message and the field. Only these three are
+# read: the answer of a step that handles a credential may carry it.
+REFUSAL_FIELDS = ("error", "message", "field")
 STABLE_EXTRA_S = 120
 # A step with this actor sends no Authorization header (the public sign-up routes); it is no roster entry.
 ANONYMOUS_ACTOR = "anonymous"
@@ -824,6 +827,37 @@ def excerpt(text, limit=RESPONSE_EXCERPT_MAX) -> str:
     return json.dumps(redact(parsed), ensure_ascii=False)[:limit]
 
 
+def provisioner_route(step) -> bool:
+    """A step of the provisioner route (route 3): it calls a mount that answers with a named credential, so its
+    answer may hold that credential (T-3314)."""
+    return bool(step.get("bearer_env")) or step.get("platform_route") is True
+
+
+def refusal_fields(body, secret_values=()) -> dict:
+    """The fields of a refusal that name its cause: the code, the message and the field (T-3314).
+
+    Only these three are read, and every value is masked as the log masks it: a secret-looking name is `***`, a
+    value that IS a credential is `***`, the shapes of a credential are masked. The rest is kept as it is."""
+    if not isinstance(body, dict):
+        return {}
+    safe = {}
+    for key in REFUSAL_FIELDS:
+        if key not in body:
+            continue
+        value = body[key]
+        if SECRET_KEY.search(str(key)):
+            safe[key] = "***"
+            continue
+        if isinstance(value, str):
+            value = value[:RESPONSE_EXCERPT_MAX]  # the bound before the per-character work of the mask
+            for secret in secret_values:
+                if secret:
+                    value = value.replace(secret, "***")
+            value = redact_text(value)
+        safe[key] = value
+    return safe
+
+
 def log_safe_url(url: str) -> str:
     """A URL as it may be written in a log or a record: the scheme, the host and the path, without the
     userinfo, the query and the fragment.
@@ -1443,6 +1477,8 @@ class Runner:
             if failed:
                 first = failed[0]
                 what = first["what"]
+                which = re.match(r"call (\d+):", first["what"])
+                shown = calls[int(which.group(1)) - 1] if which and int(which.group(1)) <= len(calls) else calls[0]
                 label = f"expected {first['expected']} got {first['actual']}" if what == "status" else \
                     f"expected {what} {first['expected']} got {first['actual']}"
                 reason = None
@@ -1455,13 +1491,16 @@ class Runner:
                             break
                 if reason:
                     label += f" (reason: {reason})"  # a closed reason such as demo_cap_reached reaches the verdict line
+                # T-3314: the message of a refusal of the provisioner route names the cause of the red ("invalid
+                # field: <name>"); the answer itself stays withheld, the message is not a secret.
+                message = self._refusal_fields(step, shown[0], shown[1]).get("message")
+                if isinstance(message, str) and message:
+                    label += f" (message: {message[:200]})"
                 if refusal and 200 <= status < 300:
                     # a refusal test that got a 2xx: a tenant WAS created, name it
                     label += self._retire_created_tenant(step, create, body, record)
                 record.update(verdict="fail", error=label)
-                which = re.match(r"call (\d+):", first["what"])
-                shown = calls[int(which.group(1)) - 1] if which and int(which.group(1)) <= len(calls) else calls[0]
-                record["response_excerpt"] = self._excerpt(shown[2], secret_step, shown[0])
+                record["response_excerpt"] = self._excerpt(shown[2], step, shown[0], shown[1])
                 return self._finish(record, started, False)
             self._save(step, body if len(calls) == 1 or "repeat" in do else [c[1] for c in calls], record)
             record["verdict"] = "pass"
@@ -1469,7 +1508,7 @@ class Runner:
         except RunnerError as err:
             record.update(verdict="error", error=str(err))
             if response:
-                record["response_excerpt"] = self._excerpt(response, secret_step, 0)
+                record["response_excerpt"] = self._excerpt(response, step, 0)
             return self._finish(record, started, False)
         except Exception as err:  # a bug in a process file must not skip the cleanup
             record.update(verdict="error", error=f"{type(err).__name__}: {err}")
@@ -1760,11 +1799,25 @@ class Runner:
                 return "already created today"
         return ""
 
-    @staticmethod
-    def _excerpt(text, secret_step, _status):
-        if secret_step:
-            return "<withheld: the answer carries a secret>"
-        return excerpt(text)
+    def _refusal_fields(self, step, status, body) -> dict:
+        """The fields of a refusal that name its cause, for a step of the provisioner route (T-3314).
+
+        A step that carries a credential shows no answer, but the refusal of the provisioner route is not a
+        secret: its code and its message say what the server refused and why, and a red without them can only
+        be guessed at."""
+        if not provisioner_route(step) or not 400 <= status < 600:
+            return {}
+        return refusal_fields(body, self.secret_values)
+
+    def _excerpt(self, text, step, status, body=None):
+        """The answer of a step for the log: withheld whole when the step may carry a secret, except the refusal
+        of a step of the provisioner route (T-3314), whose code, message and field name the cause of the red."""
+        if not self._handles_secret(step):
+            return excerpt(text)
+        fields = self._refusal_fields(step, status, body)
+        if fields:
+            return json.dumps(fields, ensure_ascii=False)[:RESPONSE_EXCERPT_MAX]
+        return "<withheld: the answer carries a secret>"
 
     def _finish(self, record, started, ok):
         refreshed = record.pop("_token_refreshes", self.token_refreshes)
