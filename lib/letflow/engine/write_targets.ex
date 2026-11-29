@@ -27,9 +27,10 @@ defmodule Letflow.Engine.WriteTargets do
 
   The same hole is open at instance START: `POST /instances` takes `initial_variables` from the
   caller, and the first node of a module definition reads the write targets from them. A definition
-  any node of which carries `module_writes` is therefore started only by module code
+  any node of which carries `module_writes` or a `module_call` (T-3192), its own or a SUB_PROCESS
+  child's (T-3101, T-3046), is therefore started only by module code
   (`Engine.create/2` with `module_start: true`, variables built server-side from issued documents).
-  `module_writes?/1` is the one test of that. A caller that is not module code (the public route, a
+  `module_only?/2` is the one test of that. A caller that is not module code (the public route, a
   scheduled job, a SUB_PROCESS node of a tenant parent) is answered as for an unknown definition
   (INV-5): this refuses every write-target key at once, so no per-key list is needed on the start side.
   No shipped pack declares a start-node input over a write key, so no exception exists.
@@ -103,22 +104,26 @@ defmodule Letflow.Engine.WriteTargets do
   def module_writes?(_other), do: false
 
   @doc """
-  `module_writes?/1` of the graph or of any SUB_PROCESS child it starts, transitively (T-3101, pilot
-  gap G-SUB-1): a parent with no `module_writes` of its own that starts a module-only child passes
-  its start variables to that child, so it is module-only too.
+  True when `graph`, or any SUB_PROCESS child it starts (transitively), writes module data from
+  the instance variables: a non-empty `module_writes` list (`module_writes?/1`, T-3101, pilot gap
+  G-SUB-1) or a `module_call` step (T-3046, D-204 P3). Such a definition is module-only: a parent
+  with neither of its own passes its start variables to the child that has one.
   """
-  @spec module_writes?(Graph.t() | term(), String.t() | nil) :: boolean()
-  def module_writes?(graph, prefix) do
-    module_writes?(graph) or
+  @spec module_only?(Graph.t() | term(), String.t() | nil) :: boolean()
+  def module_only?(graph, prefix) do
+    own_module_write?(graph) or
       graph
       |> SubProcess.child_definitions_of_graph(prefix)
       |> Enum.any?(fn definition ->
         case Letflow.Engine.build_graph(definition.graph) do
-          {:ok, child_graph} -> module_writes?(child_graph)
+          {:ok, child_graph} -> own_module_write?(child_graph)
           _not_a_graph -> false
         end
       end)
   end
+
+  defp own_module_write?(graph),
+    do: module_writes?(graph) or ModuleCalls.declares_call?(graph)
 
   @doc """
   The names the node declares as a person's input: its `completer_inputs` list and the properties

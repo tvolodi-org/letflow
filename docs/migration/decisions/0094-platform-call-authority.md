@@ -285,6 +285,76 @@ call still reads no variable a human task may write directly).
 carries nothing). The test reads the catalogue instead of naming the entries, so a new read-only entry with outputs joins the
 class automatically. The class and its tests are in row A17 of `docs/g2-source-class-table.md`.
 
+## Amendment 2026-11-29: module families -- the authority of a `module_call` (T-3046, D-204 task P3)
+
+Decisions (b) and (e) were written for the PLATFORM family. A MODULE family step, `attributes["module_call"]`
+(`docs/design/module-process-conversion.md` section 1.4; built by tasks P1, P2a and P2b), follows the same idea with one
+difference in the tenant rule and one in who may start. This amendment is the authority model as built. It changes nothing
+for `platform_call` steps and nothing for `module_writes` lines, which keep the owner stamp.
+
+**Who may switch a version on.** The activator must hold the permission of EVERY module entry the graph calls, in the
+definition's own tenant (`Letflow.Definitions.ModuleCalls.violations/4`, on activate, reactivate, version rollback and
+promotion apply). The module must be installed in that tenant with the compiled manifest hash
+(`Letflow.PlatformFunctions.ModuleTenantRule`). The rule is "the module is installed here", not "platform tenant only".
+
+**How the activator is signed.** The same `activated_by` document and per-tenant HMAC as for a platform call
+(`Letflow.Definitions.ActivatedBy`), bound to the row's id, version and graph. For a `module_call` it records the user id,
+the entry permissions the activator held, `module_functions`, and for a posting entry `ledger_consent_nodes` and the
+credential kind.
+
+**What replaces the owner stamp and the body hash.** At every run, inside the entering transaction
+(`Letflow.Engine.ModuleStep.authorize/4`): the compiled entry exists; the pinned graph still obeys the source rules; the
+definition is not flagged and the document's signature verifies; the document records this function and its permission;
+the activator is an active user who holds the permission NOW; the module is installed with the compiled manifest. The
+columns `owner_module`, `owner_module_version`, `owner_manifest_hash` and `owner_body_hash` are not read for this
+decision, so a tenant may draw or edit the graph. What a call writes is still bound by the function body to engine-owned
+data of the instance; the definition decides the order of steps, never the document.
+
+A permission found missing at a run marks a TENANT-OWNED definition `needs_reactivation`
+(`activator_lost_catalogue_permission`, after the refused command rolled back), as for a platform call: new starts are
+refused, and a person who holds the permission reactivates it, which also heals the waiting instances. A module-owned row
+is not marked (see the residual risks of this amendment).
+
+**Who may start.** Only the module's start code (`Letflow.Engine.create/2` with `module_start: true`, set by no route).
+A definition is MODULE-ONLY when its own graph, or that of any SUB_PROCESS child it starts (transitively, the active
+version of each child), has `module_writes` or a `module_call` (`Letflow.Engine.WriteTargets.module_only?/2`). The public
+route, the startable list, a scheduled job and every other caller get the answer for an UNKNOWN definition (INV-5), and
+nothing is written. For a module start the caller is not asked for the entry permissions of the definition's OWN steps:
+the activator's signed authority covers them. A child's requirements are still asked of the starter.
+
+**The `:420` fence and what stays refused for a tenant parent.** Neither fence of
+`lib/letflow/engine/sub_process.ex` is weakened:
+
+| Case | Answer | Where |
+|---|---|---|
+| a child with `module_writes` under a parent that lacks the same module's stamp | refused as an unknown definition (unchanged) | `refuse_module_only_child/4` |
+| a child with a `module_call` (or `platform_call`) under ANY parent, tenant-made or module-stamped | refused (unchanged); no child is written: a start that reaches it fails, a waiting parent lands in ERROR | `refuse_platform_call_child/1` |
+| a public start of a parent that reaches such a child | unknown definition, nothing written (extended here to `module_call`) | `module_only?/2` |
+| a task completion that sets a variable a child's call reads | 422 `output_refused` | `WriteTargets.refused_keys/4` |
+| a tenant-made or edited definition with a `module_writes` line | refused at activation, `module_write_stamp_missing` (unchanged) | `Letflow.Definitions.ModuleWrites` |
+| a write-like `module_call` beside a sub-process, an inline HTTP or a script step | refused at activation and at run | `ModuleCalls`, foreign-source rule |
+
+For a `module_call` child the replacement of the same-module rule ("the parent's activator holds every entry permission of
+the child") is NOT built: it belongs to task P7, behind owner question Q13. Until then the child stays refused outright.
+P7 may not lift `refuse_platform_call_child/1` without it.
+
+**Residual risks of this amendment.**
+
+* `module_start: true` does not name the starting module. A module's start code starts the active definition of a name,
+  and the signed activator of that version decides which functions run. The person who starts needs the route's
+  permission, not the entry's: this is the intended delegation.
+* The issue routes of stock and assets still start only their own STAMPED definitions (`ensure_active`). No shipped
+  definition carries a `module_call` yet; each conversion task changes its module's start check.
+* The module's system activator (`Letflow.Modules.ProcessActivator`) holds no entry permission, so it cannot switch on
+  a definition with a `module_call`, and a module-owned definition activated by a person who later loses the permission
+  stays refused until the permission is restored. The first conversion that ships a `module_call` in a pack must settle
+  this activator path.
+* A lost permission is found at the next run, not when the role changes (the role writers reconcile
+  `EntitiesRecordsWrite` only).
+
+Tests: `test/letflow/engine/module_call_authority_test.exs` (AUTH-1..AUTH-4),
+`test/letflow/engine/module_call_runtime_test.exs`, `test/letflow/definitions/module_calls_test.exs`.
+
 ## Residual risks, stated plainly
 
 * A stolen `PLATFORM_ADMIN` session can do everything the platform admin can, now also through a definition. The audit actor and the

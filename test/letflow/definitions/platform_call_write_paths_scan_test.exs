@@ -70,6 +70,7 @@ defmodule Letflow.Definitions.PlatformCallWritePathsScanTest do
     {"Letflow.Definitions.Promotion", :promote_active_definition} => :switch_on,
     {"Letflow.Definitions.Promotion", :apply_review} => :switch_on,
     {"Letflow.Definitions.Reactivation", :mark_definition} => :status_only,
+    {"Letflow.Definitions.Reactivation", :mark_lost_call_authority} => :status_only,
     {"Letflow.Definitions.Reactivation", :reconcile_user} => :status_only,
     {"Letflow.Definitions.Reactivation", :reconcile_users} => :status_only,
     {"Letflow.Definitions.Reactivation", :reconcile_group} => :status_only
