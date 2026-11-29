@@ -134,6 +134,7 @@ import { signupScreens } from './fixtures/signupScreens'
 import { subProcessPickerScreens } from './fixtures/subProcessPicker'
 import { starterAssigneeScreens } from './fixtures/starterAssignee'
 import { startFormScreens } from './fixtures/startForm'
+import { taskStarterCancelScreens } from './fixtures/taskStarterCancel'
 
 const verifyCertificate: HarnessScreen = {
   name: 'verify-certificate',
@@ -465,5 +466,6 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...definitionListFilterScreens,
     ...starterAssigneeScreens,
     ...startFormScreens,
+    ...taskStarterCancelScreens,
   ].map(s => [s.name, s]),
 )

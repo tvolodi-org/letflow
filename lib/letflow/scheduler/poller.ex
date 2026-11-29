@@ -198,6 +198,15 @@ defmodule Letflow.Scheduler.Poller do
   tick. See `Letflow.Scheduler.ScheduledJobSweep` for how a tenant job differs from a platform timer
   and from the record transition sweep.
 
+  ## T-3303 addition -- the sweep of abandoned empty starts
+
+  An ELEVENTH per-tenant sweep, `maybe_run_abandoned_start_sweep/2`, same shape: one `run_sweep/4`,
+  `with_admission/3`, inline `try/rescue -> :ok`, and its own cadence
+  (`Letflow.Instances.AbandonedStartSweep.due?/1`, tracked in the state as
+  `last_abandoned_start_run_at`). It runs only while
+  `Letflow.Instances.AbandonedStartSweep.enabled?/0` (config `:abandoned_start_sweep`, default off) is
+  true; nothing is queried while it is off.
+
   ## C12 addition -- asset expiry reminders
 
   A TENTH per-tenant sweep, `maybe_run_asset_expiry_sweep/1`, same shape: one `run_sweep/4`,
@@ -212,6 +221,7 @@ defmodule Letflow.Scheduler.Poller do
 
   alias Letflow.Admission
   alias Letflow.Engine
+  alias Letflow.Instances.AbandonedStartSweep
   alias Letflow.Metrics.Registry, as: MetricsRegistry
   alias Letflow.Obs.Alerts
   alias Letflow.ScheduledJobs
@@ -227,7 +237,8 @@ defmodule Letflow.Scheduler.Poller do
   @type state :: %{
           last_retention_run_at: DateTime.t() | nil,
           last_tick_started_at: DateTime.t() | nil,
-          last_partition_maintenance_run_at: DateTime.t() | nil
+          last_partition_maintenance_run_at: DateTime.t() | nil,
+          last_abandoned_start_run_at: DateTime.t() | nil
         }
 
   # See "REQ-219 addition" moduledoc section above. Resolved once at
@@ -248,7 +259,8 @@ defmodule Letflow.Scheduler.Poller do
       %{
         last_retention_run_at: nil,
         last_tick_started_at: nil,
-        last_partition_maintenance_run_at: nil
+        last_partition_maintenance_run_at: nil,
+        last_abandoned_start_run_at: nil
       },
       name: __MODULE__
     )
@@ -311,6 +323,10 @@ defmodule Letflow.Scheduler.Poller do
           maybe_run_deadline_sweep(schemas)
           maybe_run_scheduled_job_sweep(schemas)
           maybe_run_asset_expiry_sweep(schemas)
+
+          partition_maintenance_state =
+            maybe_run_abandoned_start_sweep(schemas, partition_maintenance_state)
+
           Map.put(partition_maintenance_state, :last_tick_started_at, now)
 
         :error ->
@@ -559,6 +575,29 @@ defmodule Letflow.Scheduler.Poller do
           end
         end)
       end)
+    end
+  end
+
+  # T-3303 (START-6, P6): the sweep of abandoned empty starts -- an instance whose FIRST task is
+  # untouched past the configured age is cancelled. Flag read fresh each tick; off (the default) means
+  # nothing is queried. Own cadence (`Letflow.Instances.AbandonedStartSweep.due?/1`), own admission
+  # unit, own inline try/rescue -- the exact shape of maybe_run_asset_expiry_sweep/1 above.
+  defp maybe_run_abandoned_start_sweep(schemas, state) do
+    if AbandonedStartSweep.enabled?() and
+         AbandonedStartSweep.due?(Map.get(state, :last_abandoned_start_run_at)) do
+      run_sweep(schemas, :abandoned_start_sweep, sweep_concurrency(), fn schema_name ->
+        with_admission(schema_name, :abandoned_start_sweep, fn ->
+          try do
+            AbandonedStartSweep.run(schema_name)
+          rescue
+            _ -> :ok
+          end
+        end)
+      end)
+
+      Map.put(state, :last_abandoned_start_run_at, DateTime.utc_now())
+    else
+      state
     end
   end
 

@@ -498,6 +498,8 @@ defmodule Letflow.Tasks.ScopeNodeIdNoWriterScanTest do
              }
 
       # the remaining raw struct_state calls of the engine are the INSTANCE audits (create, cancel)
+      # T-3303: the cancel audit takes the actor KIND as well (the abandoned-start sweep acts as the
+      # platform, SF-07), so its own definition carries one argument more.
       raw =
         "lib/letflow/engine.ex"
         |> File.read!()
@@ -505,8 +507,8 @@ defmodule Letflow.Tasks.ScopeNodeIdNoWriterScanTest do
         |> struct_state_sites()
 
       assert raw == [
-               "defp record_instance_cancel_audit/4",
-               "defp record_instance_cancel_audit/4",
+               "defp record_instance_cancel_audit/5",
+               "defp record_instance_cancel_audit/5",
                "defp record_instance_create_audit/4"
              ]
 

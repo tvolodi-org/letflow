@@ -11161,7 +11161,11 @@ defmodule Letflow.Engine do
 
   @type cancel_attrs :: %{
           required(:actor_id) => Ecto.UUID.t(),
-          required(:idempotency_key) => String.t()
+          required(:idempotency_key) => String.t(),
+          # T-3303: the KIND of the actor, for a caller that is not a person (the abandoned-start sweep
+          # acts as the platform, SF-07). Optional: without it the audit row derives the kind from the
+          # actor id, exactly as before.
+          optional(:actor_kind) => String.t()
         }
 
   @type cancel_opts :: [prefix: String.t()]
@@ -11234,6 +11238,10 @@ defmodule Letflow.Engine do
   payload to validate (design doc §5, diverging from `complete_task/3`'s own
   "no pre-check, let `append/2` validate" convention).
 
+  T-3303: `attrs[:actor_kind]` is optional and says in the audit row that the
+  caller was not a person (`"system"`); without it the row derives the kind
+  from the actor id, exactly as before.
+
   See this module's moduledoc for the `Letflow.ParallelApproval`/
   `Letflow.ApprovalSupervisor` SUPERSESSION and the SCH-03/REQ-056 scope
   boundary this function does not implement.
@@ -11256,7 +11264,8 @@ defmodule Letflow.Engine do
         actor_id,
         idempotency_key,
         cancelled_at,
-        prefix
+        prefix,
+        Map.get(attrs, :actor_kind)
       )
     end
   end
@@ -11298,13 +11307,28 @@ defmodule Letflow.Engine do
   # once. Nothing is committed by an aborted attempt, so a retry is safe.
   @cancel_max_attempts 3
 
-  defp run_cancel_instance(instance_id, actor_id, idempotency_key, cancelled_at, prefix) do
+  defp run_cancel_instance(
+         instance_id,
+         actor_id,
+         idempotency_key,
+         cancelled_at,
+         prefix,
+         actor_kind
+       ) do
     started_at = System.monotonic_time(:millisecond)
     nested? = Repo.in_transaction?()
     retry? = not nested?
 
     attempt = fn ->
-      cancel_attempt(instance_id, actor_id, idempotency_key, cancelled_at, prefix, nested?)
+      cancel_attempt(
+        instance_id,
+        actor_id,
+        idempotency_key,
+        cancelled_at,
+        prefix,
+        nested?,
+        actor_kind
+      )
     end
 
     run_cancel_attempts(attempt, 1, started_at, retry?, instance_id)
@@ -11345,10 +11369,26 @@ defmodule Letflow.Engine do
     end
   end
 
-  defp cancel_attempt(instance_id, actor_id, idempotency_key, cancelled_at, prefix, nested?) do
+  defp cancel_attempt(
+         instance_id,
+         actor_id,
+         idempotency_key,
+         cancelled_at,
+         prefix,
+         nested?,
+         actor_kind
+       ) do
     try do
       result =
-        cancel_multi(instance_id, actor_id, idempotency_key, cancelled_at, prefix, nested?)
+        cancel_multi(
+          instance_id,
+          actor_id,
+          idempotency_key,
+          cancelled_at,
+          prefix,
+          nested?,
+          actor_kind
+        )
 
       case result do
         {:error, :open_tasks_recheck, :cancel_task_held_by_other, _changes} ->
@@ -11378,7 +11418,15 @@ defmodule Letflow.Engine do
   defp set_cancel_lock_timeout(repo, nested?),
     do: Contention.set_cancel_lock_timeout(repo, nested?)
 
-  defp cancel_multi(instance_id, actor_id, idempotency_key, cancelled_at, prefix, nested?) do
+  defp cancel_multi(
+         instance_id,
+         actor_id,
+         idempotency_key,
+         cancelled_at,
+         prefix,
+         nested?,
+         actor_kind
+       ) do
     Multi.new()
     |> Multi.run(:lock_timeout, fn repo, _changes -> set_cancel_lock_timeout(repo, nested?) end)
     |> Multi.run(:open_tasks, fn repo, _changes ->
@@ -11476,7 +11524,7 @@ defmodule Letflow.Engine do
       cancel_instance_projection(repo, projection, cancelled_at, prefix)
     end)
     |> Multi.merge(fn changes ->
-      record_instance_cancel_audit(changes, instance_id, actor_id, prefix)
+      record_instance_cancel_audit(changes, instance_id, actor_id, actor_kind, prefix)
     end)
     |> Repo.transaction()
   end
@@ -11504,7 +11552,7 @@ defmodule Letflow.Engine do
   # pre-cancel row (:instance_projection, fetched+locked earlier in this
   # same Multi); after_state is the post-cancel row this Multi's own
   # :projection step just produced.
-  defp record_instance_cancel_audit(changes, instance_id, actor_id, prefix) do
+  defp record_instance_cancel_audit(changes, instance_id, actor_id, actor_kind, prefix) do
     before = Map.fetch!(changes, :instance_projection)
     updated = Map.fetch!(changes, :projection)
 
@@ -11513,6 +11561,9 @@ defmodule Letflow.Engine do
       :audit,
       %{
         actor_id: actor_id,
+        # T-3303 (SF-07): a caller that is not a person (the abandoned-start sweep acts as the
+        # platform) says so in the row itself; without it the audit derives the kind from the actor id.
+        actor_kind: actor_kind,
         action: "instance.cancel",
         resource_type: "instance",
         resource_id: instance_id,
