@@ -4,7 +4,7 @@ defmodule Letflow.PlatformProcesses.PilotScenarioProofTest do
   the suite for what the QA smoke plays and for what it cannot play.
 
     * Q1 -- the registration steps of `test/uat/processes/BP-PLATFORM-01-register-tenant.json` are
-      played FROM THE FILE against the real router, the seeded v3 definition, the platform step runner
+      played FROM THE FILE against the real router, the seeded v4 definition, the platform step runner
       and the provisioner stub: every status, value, step-log row and saved name the file states
       holds; the whole run asks the provisioner for exactly ONE realm (B1: E1 and G3 start the
       definition directly with `provision_realm` false, F6 runs a graph without the step); the new
@@ -59,6 +59,20 @@ defmodule Letflow.PlatformProcesses.PilotScenarioProofTest do
     end)
 
     platform = tenant_create_env!("letflow.qa.bizdala.com")
+
+    # T-3302: the seeded document is the host's switch: this proof plays the v4 document (the
+    # start form and the menu entry), so the switch is on for the run and restored after it.
+    previous_v4 = Application.get_env(:letflow, :seed_register_tenant_v4)
+
+    Application.put_env(:letflow, :seed_register_tenant_v4, true)
+
+    on_exit(fn ->
+      case previous_v4 do
+        nil -> Application.delete_env(:letflow, :seed_register_tenant_v4)
+        value -> Application.put_env(:letflow, :seed_register_tenant_v4, value)
+      end
+    end)
+
     RegisterTenantProcessFixture.seed!(platform.schema_name)
 
     Application.put_env(:letflow, Letflow.TenantProvisioner,
@@ -301,7 +315,9 @@ defmodule Letflow.PlatformProcesses.PilotScenarioProofTest do
     run = fn ids, state -> Enum.reduce(ids, state, &play(&1, &2, env)) end
 
     capture_log(fn ->
-      state = run.(~w(A1 A2 A3a B0a B0b B0c B1), {steps, ctx})
+      # T-3302: B1 starts the instance through the menu route, B1t finds its start-form task,
+      # B1f completes that form and B1v reads the values the instance holds.
+      state = run.(~w(A1 A2 A3a B0a B0b B0c B1 B1t B1f B1v), {steps, ctx})
       state = run.(~w(B2 B3 C1 C2 C3 C3r), state)
       {_, after_b} = state
 

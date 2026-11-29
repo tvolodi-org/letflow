@@ -1,8 +1,9 @@
 defmodule Letflow.PlatformProcesses.DefinitionV4Test do
   @moduledoc """
-  T-3301 (START-5a): version "4" of `platform.register_tenant` is v3 plus `form_gate` and the
-  `tenant_data` start-form task (design record "process start and forms", sections 8 and 9). It is
-  NOT seeded in this slice.
+  T-3301 (START-5a) and T-3302 (START-5b): version "4" of `platform.register_tenant` is v3 plus
+  `form_gate`, the `tenant_data` start-form task (design record "process start and forms", sections
+  8 and 9) and the menu entry of the process. The seed writes it when the host's switch says so
+  (`LETFLOW_SEED_REGISTER_TENANT_V4`, default OFF).
 
   `async: false`: the platform tenant pin is application configuration, which is VM-global.
   """
@@ -22,6 +23,7 @@ defmodule Letflow.PlatformProcesses.DefinitionV4Test do
   alias Letflow.Support.PlatformTenantFixture, as: PlatformFx
 
   @form_keys ~w(slug name hostname realm_id admin_email tenant_type language)
+  @derived_keys ~w(notify_admin provision_realm)
 
   defp nodes(graph), do: Map.new(graph["nodes"], &{&1["id"], &1})
 
@@ -62,14 +64,16 @@ defmodule Letflow.PlatformProcesses.DefinitionV4Test do
     assert attributes["completer_inputs"] == @form_keys
 
     schema = attributes["form_schema"]
+
     assert Enum.sort(Map.keys(schema["properties"])) == Enum.sort(@form_keys)
     assert schema["required"] == ["slug", "name"]
     assert schema["properties"]["tenant_type"]["enum"] == ["test", "production"]
     assert schema["properties"]["language"]["enum"] == ["ru", "kk", "en"]
     assert Enum.all?(Map.values(schema["properties"]), &is_binary(&1["title"]))
 
-    # derived or system-only values are not on the form
-    for key <- ~w(provision_realm notify_admin requested_tenant_id tenant_id schema_name),
+    # the derived values and the system-only values are NOT on the form: the person fills in
+    # the seven fields, and the server derives the two flags from them
+    for key <- @derived_keys ++ ~w(requested_tenant_id tenant_id schema_name),
         do: refute(Map.has_key?(schema["properties"], key))
 
     assert {:ok, graph} = Graph.from_map(DefinitionV4.graph())
@@ -80,13 +84,30 @@ defmodule Letflow.PlatformProcesses.DefinitionV4Test do
     assert Graph.validate_flow(graph).valid
   end
 
-  test "v4 is not seeded: nothing in lib/ but the document itself names it" do
+  test "the seed names v4 for the switch that writes it, and v3 while it is off" do
     users =
       "lib/**/*.ex"
       |> Path.wildcard()
       |> Enum.filter(&(File.read!(&1) =~ "DefinitionV4"))
 
-    assert users == ["lib/letflow/platform_processes/definition_v4.ex"]
+    assert "lib/letflow/platform_processes/definition_v4.ex" in users
+    assert "lib/letflow/platform_processes/seed.ex" in users
+
+    # the seed reads the host's switch (T-3302) and writes v4 only with it on
+    seed = File.read!("lib/letflow/platform_processes/seed.ex")
+    assert seed =~ "DefinitionV3"
+    assert seed =~ ":seed_register_tenant_v4"
+  end
+
+  test "the graph declares the menu entry of the process, in the three languages" do
+    entry = DefinitionV4.graph()["entry"]
+
+    assert entry["group"] == "platform"
+    assert Map.keys(entry["label"]) == ["en", "kk", "ru"]
+    assert Enum.all?(Map.values(entry["label"]), &(is_binary(&1) and &1 != ""))
+
+    assert {:ok, parsed} = Letflow.Definitions.Entry.parse(DefinitionV4.graph())
+    assert parsed.group == "platform"
   end
 
   describe "in the platform tenant" do
@@ -165,6 +186,76 @@ defmodule Letflow.PlatformProcesses.DefinitionV4Test do
                )
 
       assert completed.current_nodes == ["validate"]
+    end
+
+    test "the completion DERIVES notify_admin and provision_realm from the form", ctx do
+      {_, [task]} = ctx.start.(%{})
+
+      assert {:ok, completed} =
+               Engine.complete_task(
+                 task.id,
+                 %{
+                   output_variables: %{
+                     "slug" => "acme",
+                     "name" => "Acme",
+                     "admin_email" => "admin@acme.test"
+                   },
+                   actor_id: ctx.admin.id,
+                   idempotency_key: Ecto.UUID.generate()
+                 },
+                 prefix: ctx.prefix
+               )
+
+      # no realm was given and an administrator is there: the process makes the realm and mails it
+      assert completed.variables["notify_admin"] == true
+      assert completed.variables["provision_realm"] == true
+    end
+
+    test "a submitted flag never wins: the server's derived value overwrites it", ctx do
+      {_, [task]} = ctx.start.(%{})
+
+      assert {:ok, completed} =
+               Engine.complete_task(
+                 task.id,
+                 %{
+                   output_variables: %{
+                     "slug" => "acme",
+                     "name" => "Acme",
+                     "admin_email" => "admin@acme.test",
+                     "provision_realm" => false,
+                     "notify_admin" => false
+                   },
+                   actor_id: ctx.admin.id,
+                   idempotency_key: Ecto.UUID.generate()
+                 },
+                 prefix: ctx.prefix
+               )
+
+      assert completed.variables["notify_admin"] == true
+      assert completed.variables["provision_realm"] == true
+    end
+
+    test "a realm given in the form means no realm is made, and no mail without an address",
+         ctx do
+      {_, [task]} = ctx.start.(%{})
+
+      assert {:ok, completed} =
+               Engine.complete_task(
+                 task.id,
+                 %{
+                   output_variables: %{
+                     "slug" => "acme",
+                     "name" => "Acme",
+                     "realm_id" => "acme-realm"
+                   },
+                   actor_id: ctx.admin.id,
+                   idempotency_key: Ecto.UUID.generate()
+                 },
+                 prefix: ctx.prefix
+               )
+
+      assert completed.variables["notify_admin"] == false
+      assert completed.variables["provision_realm"] == false
     end
   end
 end

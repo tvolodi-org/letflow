@@ -4138,12 +4138,26 @@ defmodule Letflow.Engine do
            output_labels: output_labels,
            events: form_events
          }} ->
+          # T-3302: the variables a start-form task DERIVES from the person's values (the
+          # registration's `notify_admin` and `provision_realm`) are the server's, not the
+          # person's: a submitted value of either name is overwritten here, before the merge.
+          output_variables =
+            Map.merge(
+              corrected_output_variables,
+              StartFormAuthority.derive_variables(
+                graph,
+                task.node_id,
+                corrected_output_variables,
+                prefix
+              )
+            )
+
           projection
           |> merge_output_variables(
             actor_id,
             idempotency_key,
             seed_state.variables,
-            corrected_output_variables,
+            output_variables,
             output_labels,
             repo,
             prefix,

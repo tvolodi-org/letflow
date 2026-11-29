@@ -13,9 +13,25 @@ defmodule Letflow.PlatformProcesses.DefinitionV4 do
   the platform calls by the 2026-11-29 amendment of decision 0094 (b), and completing it needs
   the calls' permissions (`Letflow.Engine.StartFormAuthority`). The variables are v3's.
 
-  NOT SEEDED: `Letflow.PlatformProcesses.Seed` still writes v3. Before v4 may go live the
-  completion has to derive `provision_realm` and `notify_admin` (the form does not ask for them)
-  and claim the slug's idempotency key (part 1b).
+  ## The two derived variables (T-3302)
+
+  `notify_admin` and `provision_realm` are NOT fields the person fills in: they are DERIVED from
+  the fields that are (design record section 9), by the SERVER, at the completion of the task
+  (`Letflow.Engine.StartFormAuthority.derive_variables/4` ->
+  `Letflow.PlatformProcesses.derive_start_form_variables/2`). A submitted value of either name
+  is overwritten by the derived one, so the form path reaches the same gates as the API doors,
+  which carry the same two values in their start variables
+  (`Letflow.PlatformProcesses.operator_variables/3`).
+
+  ## The menu entry (T-3302)
+
+  The graph carries the `entry` attribute (`Letflow.Definitions.Entry`): the side menu entry of
+  the process, in the three languages of the platform. It is a HINT of the menu only: who may
+  start the process is decided by the start checks of `Letflow.Engine.create/2`, never by this
+  attribute.
+
+  SEEDED: `Letflow.PlatformProcesses.Seed` writes this document when the host's switch says so
+  (T-3302, `LETFLOW_SEED_REGISTER_TENANT_V4`, off by default: the seed writes v3 while it is off).
   """
 
   alias Letflow.PlatformProcesses.DefinitionV2
@@ -34,6 +50,18 @@ defmodule Letflow.PlatformProcesses.DefinitionV4 do
     {"tenant_type", "Tenant type", %{"enum" => ["test", "production"]}},
     {"language", "Invitation language", %{"enum" => ["ru", "kk", "en"]}}
   ]
+
+  # The menu entry of the process (T-3302): the three languages of the platform, the platform
+  # menu group. `permission_hint` is a hint only (never read to decide anything).
+  @entry %{
+    "label" => %{
+      "en" => "Register tenant",
+      "ru" => "Регистрация организации",
+      "kk" => "Ұйымды тіркеу"
+    },
+    "group" => "platform",
+    "permission_hint" => "TenantsManage"
+  }
 
   @spec name() :: String.t()
   def name, do: DefinitionV2.name()
@@ -77,7 +105,7 @@ defmodule Letflow.PlatformProcesses.DefinitionV4 do
     gate = %{"id" => "form_gate", "node_type" => "EXCLUSIVE_GATEWAY"}
     [start | steps] = v3["nodes"]
 
-    %{"nodes" => [start, gate, tenant_data() | steps], "edges" => edges}
+    %{"nodes" => [start, gate, tenant_data() | steps], "edges" => edges, "entry" => @entry}
   end
 
   defp tenant_data do

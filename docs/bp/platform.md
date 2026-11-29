@@ -11,7 +11,7 @@ The area `platform` has 29 process(es): 21 implemented, 8 partial. Executed by: 
 
 | id | name | in one line | actors | status | executed by | scenario | security | machine-proven |
 |---|---|---|---|---|---|---|---|---|
-| BP-PLATFORM-01 | Register a tenant (company) directly and look it up | The platform operator creates a tenant record with its schema, lists all tenants, opens one, and edits its settings. | PLATFORM_ADMIN (platform tenant only) | implemented | direct | yes | no | see report |
+| BP-PLATFORM-01 | Register a tenant (company) through the registration process and look it up | The platform operator starts the registration process of the platform tenant from the menu entry, fills its start form (the first task of... | PLATFORM_ADMIN (platform tenant only) | implemented | direct | yes | no | see report |
 | BP-PLATFORM-02 | Suspend, reactivate and purge a tenant | The operator deactivates a tenant (its users get 403 tenant_inactive, its runtime is released), may reactivate it, and later purges its d... | PLATFORM_ADMIN (platform tenant only) | implemented | direct | yes | no | see report |
 | BP-PLATFORM-03 | Give a company its own host name (set and remove) | The operator sets or removes the company host of an existing tenant. | PLATFORM_ADMIN (platform tenant only) | implemented | direct | yes | no | see report |
 | BP-PLATFORM-04 | Set a tenant's script policy (kill switch, solo-audited) | The operator reads a tenant's script policy and flips the platform kill switch or the platform flag that allows the solo_audited mode. | PLATFORM_ADMIN (platform tenant only) | implemented | direct | yes | no | see report |
@@ -41,9 +41,9 @@ The area `platform` has 29 process(es): 21 implemented, 8 partial. Executed by: 
 | BP-PLATFORM-28 | SECURITY: a company cannot save a process with a platform step (crafted write refused) | The platform processes write engine-owned data through platform steps (a SERVICE_TASK with a platform_call, run by the engine's dispatche... | TENANT_ADMIN, STOREKEEPER | implemented | direct | yes | yes | see report |
 | BP-PLATFORM-29 | SECURITY: idempotency and replay of the tenant registration (the same slug never creates a second tenant) | POST /api/v1/tenants starts the registration process with the slug as the start key: the same registration twice is a replay of the first... | PLATFORM_ADMIN (platform tenant only) | implemented | direct | yes | yes | see report |
 
-## BP-PLATFORM-01 -- Register a tenant (company) directly and look it up
+## BP-PLATFORM-01 -- Register a tenant (company) through the registration process and look it up
 
-The platform operator creates a tenant record with its schema, lists all tenants, opens one, and edits its settings. Only the operator of the platform tenant may do this; no tenant carve-out for its own record.
+The platform operator starts the registration process of the platform tenant from the menu entry, fills its start form (the first task of the instance) and the process creates the tenant, its schema, its realm and its first administrator; the operator then lists all tenants, opens one and edits its settings. Only the operator of the platform tenant may do this; no tenant carve-out for its own record. The menu entry and the start form come with the register-tenant definition v4, which the platform seed writes only when LETFLOW_SEED_REGISTER_TENANT_V4=true (off by default, T-3302).
 
 **Actors and their permissions.**
 
@@ -51,11 +51,13 @@ The platform operator creates a tenant record with its schema, lists all tenants
 
 **Steps.**
 
-1. **PLATFORM_ADMIN**: screen `admin/tenants`, `platform-dashboard`, call `GET /api/v1/tenants`, function `Letflow.Identity.list_tenants`
+1. **PLATFORM_ADMIN**: screen `platform/start/register_tenant`, call `POST /api/v1/instances`, `GET /api/v1/tasks?instance_id=`, `POST /api/v1/tasks/:id/complete`, function `Letflow.Engine.create`, `Letflow.Engine.complete_task`, `Letflow.Engine.StartFormAuthority.derive_variables/4`
+   Result: 201 with the instance reference (instance_id, status); the first screen is the pending start-form task of the instance (the tenant data); completing it merges the typed values and the two DERIVED ones (notify_admin, provision_realm) and the process continues on its platform steps
+2. **PLATFORM_ADMIN**: screen `admin/tenants`, `platform-dashboard`, call `GET /api/v1/tenants`, function `Letflow.Identity.list_tenants`
    Result: the paginated list of all tenants
-2. **PLATFORM_ADMIN**: call `POST /api/v1/tenants`, function `Letflow.PlatformProcesses.start_register_tenant`
+3. **PLATFORM_ADMIN**: call `POST /api/v1/tenants`, function `Letflow.PlatformProcesses.start_register_tenant`
    Result: 202 with the platform.register_tenant instance reference (instance_id, status, slug); an identical replay answers the same 202; 409 slug already exists or same slug with different values; 422 validation failed; provisioning runs as steps of the instance, a failed step shows as instance ERROR on the timeline, not as a 5xx
-3. **PLATFORM_ADMIN**: screen `admin/tenants/:slug/edit`, call `GET /api/v1/tenants/:slug`, `PATCH /api/v1/tenants/:slug`, function `Letflow.Identity.patch_tenant`
+4. **PLATFORM_ADMIN**: screen `admin/tenants/:slug/edit`, call `GET /api/v1/tenants/:slug`, `PATCH /api/v1/tenants/:slug`, function `Letflow.Identity.patch_tenant`
    Result: 200 with the tenant record; unknown slug 404
 
 **Refusals.**
@@ -77,7 +79,7 @@ The platform operator creates a tenant record with its schema, lists all tenants
 **Status.**
 
 - implementation: `implemented`
-- UAT: step A is runnable and read-only (A1 definition active, A2 graph with function names and notify template and recipient, A3 registry and template options; A4 is the Playwright check web/tests/e2e/pilot-register-tenant-qa.e2e.spec.ts); steps B..H (T-2608) start a throwaway tenant, wait for the instance, read the step log, read the mail, force and retry a failure, edit the definition through the designer API, roll it back and check the refusals; T-3155: the process makes the realm (C3r), the new administrator signs in for the first time with the mailed temporary password, installs the stock module (an operator registration installs none) and makes one stock call (D2..D5); not yet covered: a download route of the notification file. Refusals of today's routes are automated in BP-PLATFORM-16
+- UAT: step A is runnable and read-only (A1 definition active, A2 graph with function names and notify template and recipient, A3 registry and template options; A4 is the Playwright check web/tests/e2e/pilot-register-tenant-qa.e2e.spec.ts); steps B..H (T-2608) start a throwaway tenant through the MENU route (B1 POST /instances with no variables, B1t the pending start-form task of that instance, B1f the completion of that form, B1v the slug the run registered), wait for the instance, read the step log, read the mail, force and retry a failure, edit the definition through the designer API, roll it back and check the refusals; T-3155: the process makes the realm (C3r), the new administrator signs in for the first time with the mailed temporary password, installs the stock module (an operator registration installs none) and makes one stock call (D2..D5); not yet covered: a download route of the notification file. Refusals of today's routes are automated in BP-PLATFORM-16; T-3302: the steps that need v4 or the menu route (A2, A5, B1, B1t, B1f, B1v, D2, G5) are parked while the seed's switch LETFLOW_SEED_REGISTER_TENANT_V4 is off (the default), so the scenario stays green on a host that carries v3
 - security: no
 
 **Gaps.**

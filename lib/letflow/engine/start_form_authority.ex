@@ -32,6 +32,37 @@ defmodule Letflow.Engine.StartFormAuthority do
 
   @type refusal :: {:error, :task_not_found}
 
+  @doc """
+  The variables the completion of a start-form task DERIVES from the person's values (T-3302).
+
+  A start-form task's values reach the platform calls of the definition, so the variables the
+  process derives from them (the registration's `notify_admin` and `provision_realm`) are derived
+  by the SERVER at the completion, and a submitted value of either name is overwritten by the
+  derived one: the person cannot decide whether a realm is made or a mail is sent.
+
+  Only the platform tenant's registration derives anything here; every other graph derives
+  nothing (`%{}`).
+  """
+  @spec derive_variables(Graph.t(), String.t(), map(), String.t()) :: map()
+  def derive_variables(%Graph{} = graph, node_id, output_variables, prefix)
+      when is_map(output_variables) do
+    if PlatformTenant.platform_prefix?(prefix) and start_form?(graph, node_id) do
+      case Letflow.PlatformProcesses.derive_start_form_variables(graph, output_variables) do
+        nil -> %{}
+        derived -> derived
+      end
+    else
+      %{}
+    end
+  end
+
+  defp start_form?(%Graph{nodes: nodes}, node_id) do
+    Enum.any?(nodes, fn
+      %Graph.Node{id: ^node_id, attributes: %{"start_form" => true}} -> true
+      _other -> false
+    end)
+  end
+
   @doc "The database roles of `actor_id` must hold every permission the calls need."
   @spec check_completer(Graph.t(), String.t(), term(), String.t()) :: :ok | refusal()
   def check_completer(%Graph{} = graph, node_id, actor_id, prefix) do

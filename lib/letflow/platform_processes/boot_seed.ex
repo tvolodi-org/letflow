@@ -17,6 +17,10 @@ defmodule Letflow.PlatformProcesses.BootSeed do
       (a bare `bin/letflow eval` has no started repo), then
       `bin/letflow rpc 'Letflow.PlatformProcesses.BootSeed.check()'`.
 
+  WHICH document of the registration the seed writes is the host's other switch (T-3302:
+  `LETFLOW_SEED_REGISTER_TENANT_V4`, default OFF -- v3 while it is off, v4 when it is on); the boot
+  seed runs the same seed either way.
+
   Idempotent: a second run answers `:already_present` or `:newer_version_kept`
   and never overwrites or deprecates a newer version. A platform tenant that is
   not configured (`LETFLOW_PLATFORM_TENANT_ID`) logs one clear line and writes

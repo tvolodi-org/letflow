@@ -89,6 +89,7 @@ env|LETFLOW_REALM_USERS_PROVISIONER_URL|signup|platform|runtime|url|none|yes|Let
 env|LETFLOW_RUNTIME_DEMO_RELEASE|operations|platform|runtime|plain|none|no|none|Release the runtime demo module is bound to.
 env|LETFLOW_SECRETS_MASTER_KEY|platform|platform|runtime|secret|none|yes|none|AES-256-GCM key that wraps every tenant secret, required in every environment and never defaulted.
 env|LETFLOW_SEED_PLATFORM_DEFINITIONS|platform|platform|runtime|flag|false|no|none|Switch that seeds the shipped platform definitions at boot, off in production; exactly the string true enables it.
+env|LETFLOW_SEED_REGISTER_TENANT_V4|platform|platform|runtime|flag|false|no|none|Switch that makes the platform seed write the register-tenant definition v4 instead of v3, off by default; exactly the string true enables it.
 env|LETFLOW_SHARED_STOCK_ACCESS_TENANTS|stock|platform|runtime|plain|none|yes|none|Comma separated slugs of the tenants that may read each other's stock.
 env|LETFLOW_SIGNUP_ABANDON_DAYS|signup|platform|runtime|plain|none|no|none|Days after which an unfinished sign-up is abandoned.
 env|LETFLOW_SIGNUP_ALLOW_DOMAINS|signup|platform|runtime|plain|none|no|none|Domains whose sign-ups are always allowed.
@@ -264,6 +265,7 @@ app_env|:letflow:script_task_sweep_fault|scripts|test|runtime|plain|none|no|none
 app_env|:letflow:scripts_test_hooks|testing|test|runtime|flag|false|yes|none|Switch of the script test hooks, refused in a release build.
 app_env|:letflow:secrets_master_key|platform|platform|runtime|secret|none|yes|none|AES-256-GCM key that wraps every tenant secret, by reference only.
 app_env|:letflow:seed_platform_definitions_on_boot|platform|platform|runtime|flag|false|no|none|Switch that seeds the shipped platform definitions at boot, off by default.
+app_env|:letflow:seed_register_tenant_v4|platform|platform|runtime|flag|false|no|none|Switch that makes the platform seed write the register-tenant definition v4 instead of v3, off by default.
 app_env|:letflow:service_multi_probe|engine|test|runtime|plain|none|no|none|Seam that lets a test observe the service call of a multi step.
 app_env|:letflow:service_task_dispatcher|engine|platform|runtime|plain|none|no|none|Module that dispatches the service tasks of an instance.
 app_env|:letflow:script_task_dispatcher|scripts|platform|runtime|plain|none|no|none|Module that dispatches the script tasks of an instance.

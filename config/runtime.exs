@@ -295,6 +295,14 @@ config :letflow,
        :seed_platform_definitions_on_boot,
        System.get_env("LETFLOW_SEED_PLATFORM_DEFINITIONS") == "true"
 
+# T-3302: WHICH document the platform seed writes. Default OFF: the seed writes v3 of
+# platform.register_tenant (the document of the platform before T-3302), the menu carries no entry of the
+# process and the process has no start form. ON: the seed writes v4 (the start form and the menu entry of
+# the process) and switches it on. Exactly the string "true" turns it on; the switch-on is the owner's word.
+config :letflow,
+       :seed_register_tenant_v4,
+       System.get_env("LETFLOW_SEED_REGISTER_TENANT_V4") == "true"
+
 # T-2703: the platform step runner (pilot gap G1). Default off; exactly the string "true" turns it on.
 config :letflow,
        :start_platform_step_runner,

@@ -2,7 +2,7 @@
   "id": "BP-PLATFORM-01-register-tenant",
   "bp_entry": "BP-PLATFORM-01",
   "title": "Register a tenant as a configurable process: start, run, step log, mail, retry, designer edit, rollback, refusals",
-  "description": "The pilot scenario of the tenant registration (T-2744 step A, T-2608 steps B..H). Step A reads the shipped definition (read-only). B..G run in the platform tenant as the platform administrator and create throwaway tenants uat-tmp-<uuid> only: B starts a registration from the route (202) and checks that the engine ARMED the first step (B2) and that the platform step RAN (B3; the two steps name the two causes of an instance that sits in started: nothing armed, or the step runner off on the host); C the instance COMPLETES, the step log lists every node of the walk by its node id (the v3 definition: a realm gateway and the provision_realm step before bind_realm), the tenant is active and its realm, made by the process, is bound (C3r: t- plus the first 20 hex digits of the tenant id); D the registration mail and the first-credential mail are in Mailpit, the new administrator signs in for the first time (forced password change), holds TENANT_ADMIN, installs the stock module with its dependencies (an operator registration installs none) and makes ONE stock call: the tenant is runnable (T-3155, D-195); E a forced failure (a direct start of the definition with provision_realm false, so it makes no realm: an administrator address whose domain is not on the email allow-list: the notify step is refused, platform_call_notify_refused) ends in ERROR, the timeline names the step, the DLQ entry is retried (second attempt shown); F a new draft through the designer API adds the file step, a path-like file name is refused at activation, the draft is activated, a start runs the file step, the first instance stays on version 1; G one call rolls back, a start has no file step; H a company user is refused on the start, the activation and the reads. The scenario adds the catcher domain to the platform tenant's outbound allow-list as the explicit step B0 (the notify step is refused at dispatch without it) and the cleanup removes it, deactivates and then purges (T-3210, POST /api/v1/tenants/<slug>/purge) every throwaway tenant and rolls the definition back if a step failed before G1; the platform residue block watches the definition and the instances. A4 is the one browser check: the Playwright spec web/tests/e2e/pilot-register-tenant-qa.e2e.spec.ts against the real designer page https://qa.bizdala.com/definitions/<id>, with the id of A1 supplied as QA_DESIGNER_URL and a signed-in platform administrator's saved browser state as QA_STORAGE_STATE. T-2827: the steps that need a registration to reach the engine on QA (B1 C1-C3 D1 E F6-F10 G3-G6 H4 H5) run with LETFLOW_PROVISIONER_CREATE_VIA_PROCESS=true set on QA by infra (2026-11-25 18:39Z); the new tenant's administrator is the runner actor new_admin. T-3155: no step is blocked. REALMS: exactly ONE realm per run of this file (B1, the proof registration); E1 and G3 start the definition directly with provision_realm false and F6 runs the F draft, which has no provision step. The engine's smoke plays the file once per QA build, plus one rerun, until infra's reaper removes the realms; the cleanup writes the realm name of the proof tenant to realms.txt of the run directory (never a secret). The temporary and the new password are never stored. The QA build id, verdict line and residue result come from the engine's post-deploy run of this file, not from a step. Inputs: none. Defaults: hostname_suffix, stuck_after_s (default 60), run_within_s (default 120). Actors: admin = the platform administrator (an actor object of the platform tenant), storekeeper = a user of a company tenant. Graph nodes, graph edges, step-log rows and catalogue entries are read by name, never by position (T-3105, T-3294).",
+  "description": "The pilot scenario of the tenant registration (T-2744 step A, T-2608 steps B..H). Step A reads the shipped definition (read-only). B..G run in the platform tenant as the platform administrator and create throwaway tenants uat-tmp-<uuid> only: B starts a registration from the route (202) and checks that the engine ARMED the first step (B2) and that the platform step RAN (B3; the two steps name the two causes of an instance that sits in started: nothing armed, or the step runner off on the host); C the instance COMPLETES, the step log lists every node of the walk by its node id (the v3 definition: a realm gateway and the provision_realm step before bind_realm), the tenant is active and its realm, made by the process, is bound (C3r: t- plus the first 20 hex digits of the tenant id); D the registration mail and the first-credential mail are in Mailpit, the new administrator signs in for the first time (forced password change), holds TENANT_ADMIN, installs the stock module with its dependencies (an operator registration installs none) and makes ONE stock call: the tenant is runnable (T-3155, D-195); E a forced failure (a direct start of the definition with provision_realm false, so it makes no realm: an administrator address whose domain is not on the email allow-list: the notify step is refused, platform_call_notify_refused) ends in ERROR, the timeline names the step, the DLQ entry is retried (second attempt shown); F a new draft through the designer API adds the file step, a path-like file name is refused at activation, the draft is activated, a start runs the file step, the first instance stays on version 1; G one call rolls back, a start has no file step; H a company user is refused on the start, the activation and the reads. The scenario adds the catcher domain to the platform tenant's outbound allow-list as the explicit step B0 (the notify step is refused at dispatch without it) and the cleanup removes it, deactivates and then purges (T-3210, POST /api/v1/tenants/<slug>/purge) every throwaway tenant and rolls the definition back if a step failed before G1; the platform residue block watches the definition and the instances. A4 is the one browser check of the designer page: the Playwright spec web/tests/e2e/pilot-register-tenant-qa.e2e.spec.ts against the real designer page https://qa.bizdala.com/definitions/<id>, with the id of A1 supplied as QA_DESIGNER_URL and a signed-in platform administrator's saved browser state as QA_STORAGE_STATE. T-2827: the steps that need a registration to reach the engine on QA (B1 C1-C3 D1 E F6-F10 G3-G6 H4 H5) run with LETFLOW_PROVISIONER_CREATE_VIA_PROCESS=true set on QA by infra (2026-11-25 18:39Z); the new tenant's administrator is the runner actor new_admin. T-3302: the steps that need v4 or the menu route (A2, A5, B1, B1t, B1f, B1v, D2, G5) are parked with an owner text that names the switch LETFLOW_SEED_REGISTER_TENANT_V4 (default OFF): the seed writes v3 while the switch is off, so the menu carries no entry of the process and the process has no start form; those steps are not run and are never a failure, and the PM removes their markers when a host may carry v4. A6 is the browser check of the menu entry and stays parked for the frontend. REALMS: exactly ONE realm per run of this file (B1, the proof registration); E1 and G3 start the definition directly with provision_realm false and F6 runs the F draft, which has no provision step. The engine's smoke plays the file once per QA build, plus one rerun, until infra's reaper removes the realms; the cleanup writes the realm name of the proof tenant to realms.txt of the run directory (never a secret). The temporary and the new password are never stored. The QA build id, verdict line and residue result come from the engine's post-deploy run of this file, not from a step. Inputs: none. Defaults: hostname_suffix, stuck_after_s (default 60), run_within_s (default 120). Actors: admin = the platform administrator (an actor object of the platform tenant), storekeeper = a user of a company tenant. Graph nodes, graph edges, step-log rows and catalogue entries are read by name, never by position (T-3105, T-3294).",
   "tenant": "${tenant}",
   "inputs": [],
   "dry_run": {
@@ -45,7 +45,7 @@
     {
       "id": "A2",
       "actor": "admin",
-      "says": "The graph the designer page loads, the seeded definition v3 (definition_v3.ex): every node read by its id (every service step carries its function name, the notify node included: tenant.notify_admin sends the tenant_registered template; T-2727 V8) and every edge by its two ends, with the two gateways (realm_gate: provision_realm makes a realm when variables.provision_realm is true, T-3154; notify_gate). No node or edge is read by position (T-3294).",
+      "says": "The graph the designer page loads, the seeded definition v4 (definition_v4.ex): every node read by its id (every service step carries its function name, the notify node included: tenant.notify_admin sends the tenant_registered template; T-2727 V8) and every edge by its two ends, with the two gateways (realm_gate: provision_realm makes a realm when variables.provision_realm is true, T-3154; notify_gate). No node or edge is read by position (T-3294).",
       "do": {
         "api": "GET",
         "path": "/api/v1/definitions/${definition_id}"
@@ -54,6 +54,8 @@
         "status": 200,
         "json": {
           "$.graph.nodes[?id=start].node_type": "START",
+          "$.graph.nodes[?id=form_gate].node_type": "EXCLUSIVE_GATEWAY",
+          "$.graph.nodes[?id=tenant_data].node_type": "HUMAN_TASK",
           "$.graph.nodes[?id=realm_gate].node_type": "EXCLUSIVE_GATEWAY",
           "$.graph.nodes[?id=notify_gate].node_type": "EXCLUSIVE_GATEWAY",
           "$.graph.nodes[?id=end].node_type": "END",
@@ -67,7 +69,12 @@
           "$.graph.nodes[?id=grant_first_admins].attributes.platform_call.function": "tenant.grant_first_admins",
           "$.graph.nodes[?id=install_default_modules].attributes.platform_call.function": "tenant.install_default_modules",
           "$.graph.nodes[?id=notify].attributes.platform_call.function": "tenant.notify_admin",
-          "$.graph.edges[?source=start&target=validate]": {
+          "$.graph.edges[?source=start&target=form_gate]": {
+            "exists": true
+          },
+          "$.graph.edges[?source=form_gate&target=validate].condition": "variables.slug != null",
+          "$.graph.edges[?source=form_gate&target=tenant_data].is_default": true,
+          "$.graph.edges[?source=tenant_data&target=validate]": {
             "exists": true
           },
           "$.graph.edges[?source=validate&target=create]": {
@@ -108,7 +115,8 @@
       },
       "requires": [
         "definition_id"
-      ]
+      ],
+      "blocked_by": "OWNER: PM: this step needs the register-tenant definition v4 (the start form and the menu entry of the process). The seed writes v4 only with LETFLOW_SEED_REGISTER_TENANT_V4=true, OFF by default (T-3302; the switch-on is the PM's word): while the switch is off the seed writes v3, the step is not run and is never a failure, and the PM removes this marker when the switch goes on."
     },
     {
       "id": "A3a",
@@ -176,6 +184,40 @@
           }
         }
       }
+    },
+    {
+      "id": "A5",
+      "actor": "admin",
+      "says": "A. The side menu of the platform tenant carries the entry of the registration process: the menu is built from the definitions that declare one and that the caller may start (GET /api/v1/definitions/startable). The entry is read by its name, never by its position (T-3102, T-3114).",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/definitions/startable"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items[?name=platform.register_tenant].name": "platform.register_tenant",
+          "$.items[?name=platform.register_tenant].group": "platform",
+          "$.items[?name=platform.register_tenant].may_start": true,
+          "$.items[?name=platform.register_tenant].label.en": "Register tenant",
+          "$.items[?name=platform.register_tenant].label.ru": "Регистрация организации",
+          "$.items[?name=platform.register_tenant].label.kk": "Ұйымды тіркеу"
+        }
+      },
+      "blocked_by": "OWNER: PM: this step needs the register-tenant definition v4 (the start form and the menu entry of the process). The seed writes v4 only with LETFLOW_SEED_REGISTER_TENANT_V4=true, OFF by default (T-3302; the switch-on is the PM's word): while the switch is off the seed writes v3, the step is not run and is never a failure, and the PM removes this marker when the switch goes on."
+    },
+    {
+      "id": "A6",
+      "actor": "admin",
+      "says": "A. The menu entry in the BROWSER: the click that starts the instance and opens its first task (the form). The runner drives the API (B1..B1f), it does not click.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/definitions/startable"
+      },
+      "expect": {
+        "status": 200
+      },
+      "blocked_by": "OWNER: FRONTEND: the side menu click that starts the instance and opens its form task is a browser check (a Playwright spec under web/tests/e2e with a signed-in platform administrator's saved browser state, QA_STORAGE_STATE). The runner cannot click; A5 proves the same entry through the API it is built from."
     },
     {
       "id": "B0a",
@@ -251,30 +293,98 @@
     {
       "id": "B1",
       "actor": "admin",
-      "says": "B. The platform administrator registers a throwaway tenant (uat-tmp-*) from the registration route: 202 with an instance id, no direct create or provision call. The form names NO realm and an administrator e-mail, so the PROCESS makes the realm and the first administrator through the provisioner (T-3154) and mails the temporary password. The hostname is <label>.letflow.qa.bizdala.com: the realm allows the sign-in redirect to exactly that host.",
+      "says": "B. The platform administrator starts the registration through the MENU ROUTE (the route the Register tenant menu entry calls): POST /instances with the definition name and NO variables. No tenant is created by this call: the instance is, and its first screen is the form task of the process (T-3302, D-219).",
       "do": {
         "api": "POST",
-        "path": "/api/v1/onboarding",
+        "path": "/api/v1/instances",
+        "body": {
+          "definition_name": "platform.register_tenant",
+          "initial_variables": {}
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "$.instance_id": {
+            "exists": true
+          },
+          "$.status": "ACTIVE"
+        }
+      },
+      "save": {
+        "instance_id1": "$.instance_id"
+      },
+      "blocked_by": "OWNER: PM: this step needs the register-tenant definition v4 (the start form and the menu entry of the process). The seed writes v4 only with LETFLOW_SEED_REGISTER_TENANT_V4=true, OFF by default (T-3302; the switch-on is the PM's word): while the switch is off the seed writes v3, the step is not run and is never a failure, and the PM removes this marker when the switch goes on."
+    },
+    {
+      "id": "B1t",
+      "positional_ok": "the list is filtered by this step's own query to the rows of this run; the first row is the one asked for",
+      "actor": "admin",
+      "says": "B. The instance waits for its first task: the pending task of THIS instance (the start form of the process, assigned to the starter). The list is filtered by the instance, so the first row is the run's own task.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tasks?instance_id=${instance_id1}&status=PENDING"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items[0].id": {
+            "exists": true
+          },
+          "$.items[0].node_id": "tenant_data"
+        }
+      },
+      "save": {
+        "task_id1": "$.items[0].id"
+      },
+      "requires": [
+        "instance_id1"
+      ],
+      "blocked_by": "OWNER: PM: this step needs the register-tenant definition v4 (the start form and the menu entry of the process). The seed writes v4 only with LETFLOW_SEED_REGISTER_TENANT_V4=true, OFF by default (T-3302; the switch-on is the PM's word): while the switch is off the seed writes v3, the step is not run and is never a failure, and the PM removes this marker when the switch goes on."
+    },
+    {
+      "id": "B1f",
+      "actor": "admin",
+      "says": "B. The form is completed: the tenant data of the throwaway tenant (uat-tmp-*). The form names NO realm and an administrator e-mail, so the PROCESS makes the realm and the first administrator through the provisioner (T-3154) and mails the temporary password. The hostname is <label>.letflow.qa.bizdala.com: the realm allows the sign-in redirect to exactly that host.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tasks/${task_id1}/complete",
         "body": {
           "slug": "uat-tmp-${uuid1}",
-          "display_name": "UAT registration ${run_id}",
+          "name": "UAT registration ${run_id}",
           "hostname": "uat-tmp-${uuid1}.${hostname_suffix}",
           "admin_email": "reg-${uuid1}@uat.letflow.internal"
         }
       },
       "expect": {
-        "status": 202,
+        "status": 200
+      },
+      "requires": [
+        "task_id1"
+      ],
+      "blocked_by": "OWNER: PM: this step needs the register-tenant definition v4 (the start form and the menu entry of the process). The seed writes v4 only with LETFLOW_SEED_REGISTER_TENANT_V4=true, OFF by default (T-3302; the switch-on is the PM's word): while the switch is off the seed writes v3, the step is not run and is never a failure, and the PM removes this marker when the switch goes on."
+    },
+    {
+      "id": "B1v",
+      "actor": "admin",
+      "says": "B. The instance holds the values of the form: the slug the run registered.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/instances/${instance_id1}"
+      },
+      "expect": {
+        "status": 200,
         "json": {
-          "$.instance_id": {
-            "exists": true
-          },
-          "$.status": "active"
+          "$.variables.slug": "uat-tmp-${uuid1}"
         }
       },
       "save": {
-        "instance_id1": "$.instance_id",
-        "slug1": "$.slug"
-      }
+        "slug1": "$.variables.slug"
+      },
+      "requires": [
+        "instance_id1"
+      ],
+      "blocked_by": "OWNER: PM: this step needs the register-tenant definition v4 (the start form and the menu entry of the process). The seed writes v4 only with LETFLOW_SEED_REGISTER_TENANT_V4=true, OFF by default (T-3302; the switch-on is the PM's word): while the switch is off the seed writes v3, the step is not run and is never a failure, and the PM removes this marker when the switch goes on."
     },
     {
       "id": "B2",
@@ -296,7 +406,10 @@
             "absent": false
           }
         }
-      }
+      },
+      "requires": [
+        "instance_id1"
+      ]
     },
     {
       "id": "B3",
@@ -315,7 +428,10 @@
         "json": {
           "$.steps[?node_id=validate].result": "completed"
         }
-      }
+      },
+      "requires": [
+        "instance_id1"
+      ]
     },
     {
       "id": "C1",
@@ -334,12 +450,15 @@
         "json": {
           "$.status": "COMPLETED"
         }
-      }
+      },
+      "requires": [
+        "instance_id1"
+      ]
     },
     {
       "id": "C2",
       "actor": "admin",
-      "says": "C. The step log of the seeded v3 definition (definition_v3.ex), each row read by its node id: the platform steps, the realm_gate gateway, the provision_realm step (taken because B1 sends admin_email and no idp_realm_id, so provision_realm is true; T-3154), the notify_gate gateway, the notify step (notify_admin is true) and the end, all completed. Who/when/duration are on the row; no value is on it. The order of the nodes is the edges A2 reads.",
+      "says": "C. The step log of the seeded v4 definition (definition_v4.ex), each row read by its node id: the form gate, the tenant data task (the form of this run), the platform steps, the realm_gate gateway, the provision_realm step (taken because B1 sends admin_email and no idp_realm_id, so provision_realm is true; T-3154), the notify_gate gateway, the notify step (notify_admin is true) and the end, all completed. Who/when/duration are on the row; no value is on it. The order of the nodes is the edges A2 reads.",
       "do": {
         "api": "GET",
         "path": "/api/v1/instances/${instance_id1}/timeline"
@@ -351,6 +470,10 @@
       "expect": {
         "status": 200,
         "json": {
+          "$.steps[?node_id=form_gate].node_id": "form_gate",
+          "$.steps[?node_id=form_gate].result": "completed",
+          "$.steps[?node_id=tenant_data].node_id": "tenant_data",
+          "$.steps[?node_id=tenant_data].result": "completed",
           "$.steps[?node_id=validate].node_id": "validate",
           "$.steps[?node_id=validate].result": "completed",
           "$.steps[?node_id=create].node_id": "create",
@@ -383,7 +506,10 @@
           },
           "$.steps[?node_id=end].node_id": "end"
         }
-      }
+      },
+      "requires": [
+        "instance_id1"
+      ]
     },
     {
       "id": "C3",
@@ -482,7 +608,10 @@
       },
       "expect": {
         "status": 200
-      }
+      },
+      "requires": [
+        "slug1"
+      ]
     },
     {
       "id": "D2",
@@ -498,7 +627,8 @@
       },
       "expect": {
         "status": 200
-      }
+      },
+      "blocked_by": "OWNER: PM: this step needs the register-tenant definition v4 (the start form and the menu entry of the process). The seed writes v4 only with LETFLOW_SEED_REGISTER_TENANT_V4=true, OFF by default (T-3302; the switch-on is the PM's word): while the switch is off the seed writes v3, the step is not run and is never a failure, and the PM removes this marker when the switch goes on."
     },
     {
       "id": "D3",
@@ -1545,6 +1675,8 @@
       "expect": {
         "status": 200,
         "json": {
+          "$.steps[?node_id=form_gate].node_id": "form_gate",
+          "$.steps[?node_id=form_gate].result": "completed",
           "$.steps[?node_id=validate].node_id": "validate",
           "$.steps[?node_id=validate].result": "completed",
           "$.steps[?node_id=create].node_id": "create",
@@ -1570,12 +1702,16 @@
           "$.steps[?node_id=provision_realm]": {
             "absent": true
           },
+          "$.steps[?node_id=tenant_data]": {
+            "absent": true
+          },
           "$.steps[?node_id=notify_file]": {
             "absent": true
           },
           "$.steps[?node_id=end].node_id": "end"
         }
-      }
+      },
+      "blocked_by": "OWNER: PM: this step needs the register-tenant definition v4 (the start form and the menu entry of the process). The seed writes v4 only with LETFLOW_SEED_REGISTER_TENANT_V4=true, OFF by default (T-3302; the switch-on is the PM's word): while the switch is off the seed writes v3, the step is not run and is never a failure, and the PM removes this marker when the switch goes on."
     },
     {
       "id": "G6",

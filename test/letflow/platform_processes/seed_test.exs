@@ -3,13 +3,18 @@ defmodule Letflow.PlatformProcesses.SeedTest do
   The SEED of the pilot's registration definition (T-2595, gap G9 of the
   "Register a tenant" pilot).
 
-  The seed writes `platform.register_tenant` v2 (T-2727) into the PLATFORM tenant as an
+  The seed writes `platform.register_tenant` into the PLATFORM tenant as an
   ordinary, unstamped, editable definition, switches it on with the authority
   of a real platform administrator, and never overwrites a version an
   administrator already made.
 
-  `async: false`: the platform tenant pin is application configuration, which
-  is VM-global.
+  WHICH version it writes is the host's switch (T-3302, `LETFLOW_SEED_REGISTER_TENANT_V4`):
+  v4 with the switch on, v3 with it off (the default). The tests of the v4
+  document run with the switch ON; the test of the switch-off state writes v3
+  and proves that no v4 row and no menu entry exist.
+
+  `async: false`: the platform tenant pin and the switch are application
+  configuration, which is VM-global.
   """
 
   use Letflow.DataCase, async: false
@@ -20,7 +25,8 @@ defmodule Letflow.PlatformProcesses.SeedTest do
   alias Letflow.Definitions
   alias Letflow.Definitions.Activator
   alias Letflow.Definitions.ProcessDefinition
-  alias Letflow.PlatformProcesses.DefinitionV3, as: Definition
+  alias Letflow.PlatformProcesses.DefinitionV3
+  alias Letflow.PlatformProcesses.DefinitionV4, as: Definition
   alias Letflow.PlatformProcesses.Seed
   alias Letflow.Repo
   alias Letflow.Support.PlatformCallFixture, as: Fx
@@ -35,15 +41,26 @@ defmodule Letflow.PlatformProcesses.SeedTest do
 
     outsider = Fx.user!(tenant.schema_name, "outsider")
 
+    previous = Application.get_env(:letflow, :seed_register_tenant_v4)
+
+    on_exit(fn ->
+      if is_nil(previous),
+        do: Application.delete_env(:letflow, :seed_register_tenant_v4),
+        else: Application.put_env(:letflow, :seed_register_tenant_v4, previous)
+    end)
+
+    # the v4 document is the one the seed writes with the switch ON (T-3302)
+    Application.put_env(:letflow, :seed_register_tenant_v4, true)
+
     %{tenant: tenant, admin: admin, outsider: outsider}
   end
 
   test "the seed writes the definition into the platform tenant and switches it on", ctx do
-    assert {:ok, %{outcome: :created, definition: definition, version: "3"}} =
+    assert {:ok, %{outcome: :created, definition: definition, version: "4"}} =
              Seed.seed(prefix: ctx.tenant.schema_name, activator_user_id: ctx.admin.id)
 
     assert definition.name == "platform.register_tenant"
-    assert definition.version == "3"
+    assert definition.version == "4"
     assert definition.status == :active
     assert definition.graph == Definition.graph()
     assert definition.start_permission == "TenantsManage"
@@ -55,6 +72,74 @@ defmodule Letflow.PlatformProcesses.SeedTest do
              )
 
     assert active.id == definition.id
+  end
+
+  test "the switch OFF (the default): the seed writes v3, no v4 row, and no menu entry", ctx do
+    Application.put_env(:letflow, :seed_register_tenant_v4, false)
+
+    assert {:ok, %{outcome: :created, definition: definition, version: "3"}} =
+             Seed.seed(prefix: ctx.tenant.schema_name, activator_user_id: ctx.admin.id)
+
+    assert definition.version == "3"
+    assert definition.graph == DefinitionV3.graph()
+
+    # no row of v4 at all: the document of the switch-off state is the only one
+    versions =
+      Repo.all(
+        from(d in ProcessDefinition,
+          where: d.name == "platform.register_tenant",
+          select: d.version
+        ),
+        prefix: ctx.tenant.schema_name
+      )
+
+    assert versions == ["3"]
+
+    # the menu carries no entry of the process: the active graph declares none
+    {:ok, active} =
+      Definitions.get_active_by_name("platform.register_tenant",
+        prefix: ctx.tenant.schema_name
+      )
+
+    assert :none == Letflow.Definitions.Entry.parse(active.graph)
+  end
+
+  test "the switch ON over a v3 the switch OFF wrote: v4 is seeded, v3 is deprecated", ctx do
+    # the state of a host that ran the seed before the switch existed
+    Application.put_env(:letflow, :seed_register_tenant_v4, false)
+
+    assert {:ok, %{outcome: :created, version: "3"}} =
+             Seed.seed(prefix: ctx.tenant.schema_name, activator_user_id: ctx.admin.id)
+
+    # then the switch goes on: the seed writes v4 and switches it on
+    Application.put_env(:letflow, :seed_register_tenant_v4, true)
+
+    assert {:ok, %{outcome: :created, definition: definition, version: "4"}} =
+             Seed.seed(prefix: ctx.tenant.schema_name, activator_user_id: ctx.admin.id)
+
+    assert definition.graph == Definition.graph()
+
+    # the older version is deprecated by the activation of the newer one
+    rows =
+      Repo.all(
+        from(d in ProcessDefinition,
+          where: d.name == "platform.register_tenant",
+          select: {d.version, d.status}
+        ),
+        prefix: ctx.tenant.schema_name
+      )
+
+    assert {"3", :deprecated} in rows
+    assert {"4", :active} in rows
+
+    # the menu carries the entry of the process
+    {:ok, active} =
+      Definitions.get_active_by_name("platform.register_tenant",
+        prefix: ctx.tenant.schema_name
+      )
+
+    assert {:ok, entry} = Letflow.Definitions.Entry.parse(active.graph)
+    assert entry.group == "platform"
   end
 
   test "the seeded definition is ORDINARY: no owner stamp, so an administrator may edit it",
@@ -74,7 +159,7 @@ defmodule Letflow.PlatformProcesses.SeedTest do
              Definitions.create_with_variable_schemas(
                %{
                  name: "platform.register_tenant",
-                 version: "4",
+                 version: "5",
                  graph: Definition.graph(),
                  created_by: ctx.admin.id
                },
@@ -97,7 +182,7 @@ defmodule Letflow.PlatformProcesses.SeedTest do
     assert {:ok, %{outcome: :created}} =
              Seed.seed(prefix: ctx.tenant.schema_name, activator_user_id: ctx.admin.id)
 
-    assert {:ok, %{outcome: :already_present, version: "3"}} =
+    assert {:ok, %{outcome: :already_present, version: "4"}} =
              Seed.seed(prefix: ctx.tenant.schema_name, activator_user_id: ctx.admin.id)
 
     rows =
@@ -109,7 +194,7 @@ defmodule Letflow.PlatformProcesses.SeedTest do
         prefix: ctx.tenant.schema_name
       )
 
-    assert rows == ["3"]
+    assert rows == ["4"]
   end
 
   test "the seed never replaces a NEWER version an administrator made", ctx do
@@ -189,7 +274,7 @@ defmodule Letflow.PlatformProcesses.SeedTest do
              Definitions.create_with_variable_schemas(
                %{
                  name: "platform.register_tenant",
-                 version: "3",
+                 version: "4",
                  graph: Definition.graph(),
                  created_by: ctx.admin.id
                },
@@ -204,7 +289,7 @@ defmodule Letflow.PlatformProcesses.SeedTest do
              Definitions.create_with_variable_schemas(
                %{
                  name: "platform.register_tenant",
-                 version: "4",
+                 version: "5",
                  graph: simple_graph(),
                  created_by: ctx.admin.id
                },
@@ -216,7 +301,7 @@ defmodule Letflow.PlatformProcesses.SeedTest do
              Definitions.activate(theirs.id, prefix: ctx.tenant.schema_name)
 
     # the seed must not switch its own OLDER draft on over that version
-    assert {:ok, %{outcome: :newer_version_kept, version: "4"}} =
+    assert {:ok, %{outcome: :newer_version_kept, version: "5"}} =
              Seed.seed(prefix: ctx.tenant.schema_name, activator_user_id: ctx.admin.id)
 
     # the administrator's newer version is still the one that runs
@@ -225,7 +310,7 @@ defmodule Letflow.PlatformProcesses.SeedTest do
                prefix: ctx.tenant.schema_name
              )
 
-    assert active.version == "4"
+    assert active.version == "5"
 
     # and the seed wrote nothing: its own draft is still a draft
     rows =
@@ -237,7 +322,7 @@ defmodule Letflow.PlatformProcesses.SeedTest do
         prefix: ctx.tenant.schema_name
       )
 
-    assert Enum.sort(rows) == [{"3", :draft}, {"4", :active}]
+    assert Enum.sort(rows) == [{"4", :draft}, {"5", :active}]
   end
 
   test "the seed keeps an existing version of the key and writes nothing", ctx do
@@ -247,7 +332,7 @@ defmodule Letflow.PlatformProcesses.SeedTest do
              Definitions.create_with_variable_schemas(
                %{
                  name: "platform.register_tenant",
-                 version: "3",
+                 version: "4",
                  graph: simple_graph(),
                  created_by: ctx.admin.id
                },
@@ -267,7 +352,7 @@ defmodule Letflow.PlatformProcesses.SeedTest do
         prefix: ctx.tenant.schema_name
       )
 
-    assert rows == [{"3", :draft}]
+    assert rows == [{"4", :draft}]
   end
 
   test "the seed finishes its own unfinished switch-on, and leaves an administrator's draft alone",
@@ -278,7 +363,7 @@ defmodule Letflow.PlatformProcesses.SeedTest do
              Definitions.create_with_variable_schemas(
                %{
                  name: "platform.register_tenant",
-                 version: "3",
+                 version: "4",
                  graph: Definition.graph(),
                  created_by: ctx.admin.id
                },
