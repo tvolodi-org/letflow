@@ -183,6 +183,38 @@
     {
       "process": "SEC-MASTER-05",
       "dry_run": true
+    },
+    {
+      "process": "SEC-MAINTENANCE-01",
+      "dry_run": true
+    },
+    {
+      "process": "SEC-MAINTENANCE-02",
+      "dry_run": true
+    },
+    {
+      "process": "SEC-MAINTENANCE-03",
+      "dry_run": true
+    },
+    {
+      "process": "SEC-MAINTENANCE-04",
+      "dry_run": true
+    },
+    {
+      "process": "SEC-MAINTENANCE-05",
+      "dry_run": true
+    },
+    {
+      "process": "SEC-MAINTENANCE-06",
+      "dry_run": true
+    },
+    {
+      "process": "SEC-MAINTENANCE-07",
+      "dry_run": true
+    },
+    {
+      "process": "SEC-MAINTENANCE-08",
+      "dry_run": true
     }
   ],
   "pass": {}

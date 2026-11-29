@@ -918,14 +918,14 @@
       "write target of another instance, closed or unknown order: the same refusal (no hint whether it exists)",
       "the record is not updated outside the fields the manifest allows (work_done, done_by, done_at / closed_by, closed_at)"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/SEC-MAINTENANCE-02-crafted-completion-refused.json",
     "status": "implemented",
     "tests": [
       "test/letflow/modules/maintenance/order_life_test.exs D-03, D-06, D-07, D-08"
     ],
     "security": true,
-    "automation": "planned",
-    "automation_note": "No runner scenario yet, by environment, not by choice: the release flag is false on QA and production (the module answers 404 everywhere), the actor roster has no tenant with maintenance installed and no technician login, and the runner has no multipart step. Covered today by the ExUnit tests named in `tests`. The scenario is written when a QA tenant has the module on."
+    "automation": "scenario_blocked",
+    "automation_note": "Runner scenario written (T-2564, D-170) and kept out of the dry-run set by `dry_run.blocked_by: module-not-installed-on-active-tenant`: module maintenance is installed on no active roster tenant and the release flag is off on QA (every route answers 404). Infra decides where to install it and switch the flag on; the marker is then removed by that task."
   },
   {
     "id": "BP-MAINTENANCE-15",
@@ -999,7 +999,7 @@
       "every cross-tenant id: 404, no 403, no existence signal (INV-5)",
       "an asset card of another tenant in POST /requests or POST /orders: 422 asset_card_not_found"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/SEC-MAINTENANCE-03-cross-tenant-refused.json",
     "status": "implemented",
     "tests": [
       "test/letflow/modules/maintenance/requests_router_test.exs R-04",
@@ -1007,8 +1007,8 @@
       "test/letflow/modules/maintenance/orders_router_test.exs O-08"
     ],
     "security": true,
-    "automation": "planned",
-    "automation_note": "No runner scenario yet, by environment, not by choice: the release flag is false on QA and production (the module answers 404 everywhere), the actor roster has no tenant with maintenance installed and no technician login, and the runner has no multipart step. Covered today by the ExUnit tests named in `tests`. The scenario is written when a QA tenant has the module on."
+    "automation": "scenario_blocked",
+    "automation_note": "Runner scenario written (T-2564, D-170) and kept out of the dry-run set by `dry_run.blocked_by: module-not-installed-on-active-tenant`: module maintenance is installed on no active roster tenant and the release flag is off on QA (every route answers 404). Infra decides where to install it and switch the flag on; the marker is then removed by that task."
   },
   {
     "id": "BP-MAINTENANCE-16",
@@ -1079,7 +1079,7 @@
       "403 for a role without the atom",
       "the permission matrix has no new row beyond the three atoms and the two catch-alls"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/SEC-MAINTENANCE-04-permission-matrix.json",
     "status": "implemented",
     "tests": [
       "test/letflow/modules/maintenance/requests_router_test.exs R-06, R-07",
@@ -1088,8 +1088,8 @@
       "test/letflow/modules/maintenance/orders_router_test.exs O-08"
     ],
     "security": true,
-    "automation": "planned",
-    "automation_note": "No runner scenario yet, by environment, not by choice: the release flag is false on QA and production (the module answers 404 everywhere), the actor roster has no tenant with maintenance installed and no technician login, and the runner has no multipart step. Covered today by the ExUnit tests named in `tests`. The scenario is written when a QA tenant has the module on."
+    "automation": "scenario_blocked",
+    "automation_note": "Runner scenario written (T-2564, D-170) and kept out of the dry-run set by `dry_run.blocked_by: module-not-installed-on-active-tenant`: module maintenance is installed on no active roster tenant and the release flag is off on QA (every route answers 404). Infra decides where to install it and switch the flag on; the marker is then removed by that task. Only the storekeeper is a roster non-holder; TASK_WORKER, PROCESS_OPERATOR and TENANT_AUDITOR have no login and stay ExUnit R-06, R-07."
   },
   {
     "id": "BP-MAINTENANCE-17",
@@ -1162,7 +1162,7 @@
       "API token or org-scoped grant: 404 / empty list (fail closed)",
       "flag off: 404 on every route"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/SEC-MAINTENANCE-05-no-credential-refused.json",
     "status": "implemented",
     "tests": [
       "test/letflow/modules/maintenance/requests_router_test.exs R-06",
@@ -1171,8 +1171,8 @@
       "test/letflow/plugs/auth_pipeline_test.exs (no header, malformed prefix, empty token, lowercase bearer, unverifiable token, realm-ownership guard, tenant resolution failure)"
     ],
     "security": true,
-    "automation": "planned",
-    "automation_note": "No runner scenario yet, by environment, not by choice: the release flag is false on QA and production (the module answers 404 everywhere), the actor roster has no tenant with maintenance installed and no technician login, and the runner has no multipart step. Covered today by the ExUnit tests named in `tests`. The scenario is written when a QA tenant has the module on."
+    "automation": "scenario_blocked",
+    "automation_note": "Runner scenario written (T-2564, D-170) and kept out of the dry-run set by `dry_run.blocked_by: module-not-installed-on-active-tenant`: module maintenance is installed on no active roster tenant and the release flag is off on QA (every route answers 404). Infra decides where to install it and switch the flag on; the marker is then removed by that task. The file walks only the credential refusals (401); the API-token, org-scoped and flag-off cases stay ExUnit tests (the runner cannot mint those callers)."
   },
   {
     "id": "BP-MAINTENANCE-18",
@@ -1217,14 +1217,14 @@
       "sixth photo: 422 owner_cap_reached",
       "extra multipart key: 422 field_not_allowed"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/SEC-MAINTENANCE-06-photo-upload-refusals.json",
     "status": "implemented",
     "tests": [
       "test/letflow/modules/maintenance/request_photos_router_test.exs P-02, P-03"
     ],
     "security": true,
-    "automation": "planned",
-    "automation_note": "No runner scenario yet, by environment, not by choice: the release flag is false on QA and production (the module answers 404 everywhere), the actor roster has no tenant with maintenance installed and no technician login, and the runner has no multipart step. Covered today by the ExUnit tests named in `tests`. The scenario is written when a QA tenant has the module on."
+    "automation": "scenario_blocked",
+    "automation_note": "Runner scenario written (T-2564, D-170) and kept out of the dry-run set by `dry_run.blocked_by: module-not-installed-on-active-tenant`: module maintenance is installed on no active roster tenant and the release flag is off on QA (every route answers 404). Infra decides where to install it and switch the flag on; the marker is then removed by that task. The file walks the text-file, extra-part, missing-original and not-new refusals; the sixth photo, oversize and infected cases need image fixtures and stay ExUnit P-02, P-03."
   },
   {
     "id": "BP-MAINTENANCE-19",
@@ -1286,15 +1286,15 @@
       "assign on a closed order: 409 order_not_assignable",
       "no update or delete route for an order"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/SEC-MAINTENANCE-07-separation-of-duties.json",
     "status": "implemented",
     "tests": [
       "test/letflow/modules/maintenance/orders_router_test.exs O-05, O-06",
       "test/letflow/modules/maintenance/order_life_test.exs D-04"
     ],
     "security": true,
-    "automation": "planned",
-    "automation_note": "No runner scenario yet, by environment, not by choice: the release flag is false on QA and production (the module answers 404 everywhere), the actor roster has no tenant with maintenance installed and no technician login, and the runner has no multipart step. Covered today by the ExUnit tests named in `tests`. The scenario is written when a QA tenant has the module on."
+    "automation": "scenario_blocked",
+    "automation_note": "Runner scenario written (T-2564, D-170) and kept out of the dry-run set by `dry_run.blocked_by: module-not-installed-on-active-tenant`: module maintenance is installed on no active roster tenant and the release flag is off on QA (every route answers 404). Infra decides where to install it and switch the flag on; the marker is then removed by that task."
   },
   {
     "id": "BP-MAINTENANCE-20",
@@ -1363,7 +1363,7 @@
     ],
     "security": true,
     "automation": "planned",
-    "automation_note": "No runner scenario yet, by environment, not by choice: the release flag is false on QA and production (the module answers 404 everywhere), the actor roster has no tenant with maintenance installed and no technician login, and the runner has no multipart step. Covered today by the ExUnit tests named in `tests`. The scenario is written when a QA tenant has the module on."
+    "automation_note": "No runner scenario, by a runner gap (T-2564, D-170): scripts/uat/check_processes.py check_path refuses any path that does not start with /api/ (the two mounts sit at /maintenance/v1/...), so the credential-refusal steps cannot be written. Runner task: allow a platform-mount path with a list of the router files it is checked against, then write the nine 401 steps (no credential, wrong bearer, empty bearer, the company administrator's OIDC token on export, error-groups and import). Also confirm that both credential hashes are set on QA. Covered today by the ExUnit tests named in `tests`."
   },
   {
     "id": "BP-MAINTENANCE-21",
@@ -1407,7 +1407,111 @@
     "tests": [],
     "security": true,
     "automation": "planned",
-    "automation_note": "No runner scenario yet, by environment, not by choice: the release flag is false on QA and production (the module answers 404 everywhere), the actor roster has no tenant with maintenance installed and no technician login, and the runner has no multipart step. Covered today by the ExUnit tests named in `tests`. The scenario is written when a QA tenant has the module on.",
-    "gap": "Nothing to walk: the row records inputs that do not exist. Its one positive claim (a path outside the twelve routes is refused as unmatched) needs an ExUnit test first (owner: a maintenance test task; grep -rn unmatched test/letflow/modules/maintenance is empty) and a QA tenant with the flag on (owner PM); a runner step would only see 404 today. Not written as a scenario on purpose (no write endpoint is probed to see if it works)."
+    "automation_note": "No runner scenario, by a runner gap (T-2564, D-170): check_processes.py check_path refuses a step whose method and path match no route of the router files (check_processes.py:380), and this process is exactly the claim that paths and methods outside the twelve routes (voice, webhook, shared access, PATCH, PUT or DELETE on an order) are answered 404. Runner task: an explicit `unmatched_probe` step marker that exempts the route check, then write the probes. Also needs the module installed on a QA tenant and the missing ExUnit test of the unmatched path.",
+    "gap": "Nothing to walk today: its one positive claim (a path outside the twelve routes is refused as unmatched) needs an ExUnit test first (grep -rn unmatched test/letflow/modules/maintenance is empty), a QA tenant with the release flag on, and a runner marker for unmatched probes. Not probed to see if it works."
+  },
+  {
+    "id": "BP-MAINTENANCE-22",
+    "area": "maintenance",
+    "title": "Security: the work order process cannot be started from outside",
+    "description": "The work order process (maintenance_work_order) reads its write targets from its start values, so only the module may start it. A tenant administrator who starts it through the public start route (by name or by id, with values of their choosing) is answered as for a process that does not exist (404, same detail); a role without the start permission gets 403. Nothing starts.",
+    "actors": [
+      {
+        "role": "TENANT_ADMIN",
+        "permission": "MaintenanceRequestCreate, MaintenanceRead, MaintenanceOrderManage (TENANT_ADMIN catch-all)"
+      }
+    ],
+    "preconditions": [
+      "the release flag `:maintenance_enabled` is on (it is false in config/config.exs and turned on only by config/test.exs: OFF on QA and production today)",
+      "module maintenance (version 0.5.0) is installed for the tenant by a tenant administrator",
+      "the tenant's assets module has an active asset card with an org unit"
+    ],
+    "tasks": [
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [
+          "Letflow.Engine.gate_module_only_start",
+          "Letflow.Modules.Maintenance.Orders.create (starts with module_start: true)"
+        ],
+        "route": "POST /api/v1/instances",
+        "code_refs": [
+          "lib/letflow/engine.ex:935",
+          "lib/letflow/modules/maintenance/orders.ex:326",
+          "lib/letflow/routers/instances.ex:53"
+        ],
+        "result": "404 as for an unknown definition; no instance, no order"
+      }
+    ],
+    "inputs": [],
+    "outputs": [],
+    "refusals": [
+      "start of a module-only definition by a caller: answered as an unknown definition (INV-5)"
+    ],
+    "scenario": "test/uat/processes/SEC-MAINTENANCE-01-start-route-refused.json",
+    "status": "implemented",
+    "tests": [
+      "test/letflow/engine/module_start_test.exs (generic gate; no maintenance-specific test pins it: gap, covered by the runner scenario)"
+    ],
+    "security": true,
+    "automation": "scenario_blocked",
+    "automation_note": "Runner scenario written (T-2564, D-170) and kept out of the dry-run set by `dry_run.blocked_by: module-not-installed-on-active-tenant`: module maintenance is installed on no active roster tenant and the release flag is off on QA (every route answers 404). Infra decides where to install it and switch the flag on; the marker is then removed by that task."
+  },
+  {
+    "id": "BP-MAINTENANCE-23",
+    "area": "maintenance",
+    "title": "Security: retries and malformed inputs on the creating routes",
+    "description": "A request or an order created with the same client key and the same body is the same record (no second number, no second process); the same key with another body is 409 idempotency_key_reuse; a missing key is 422 field_invalid; an unknown field, a bad urgency, an empty or over-long description are refused 422 with a fixed reason; a second reject is 409 request_not_new.",
+    "actors": [
+      {
+        "role": "TENANT_ADMIN",
+        "permission": "MaintenanceRequestCreate, MaintenanceRead, MaintenanceOrderManage (TENANT_ADMIN catch-all)"
+      }
+    ],
+    "preconditions": [
+      "the release flag `:maintenance_enabled` is on (it is false in config/config.exs and turned on only by config/test.exs: OFF on QA and production today)",
+      "module maintenance (version 0.5.0) is installed for the tenant by a tenant administrator",
+      "the tenant's assets module has an active asset card with an org unit"
+    ],
+    "tasks": [
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [
+          "Letflow.Modules.Maintenance.Requests.create",
+          "Letflow.Modules.Maintenance.Orders.create",
+          "Letflow.Modules.RouterKit.pop_key"
+        ],
+        "route": [
+          "POST /api/v1/modules/maintenance/requests",
+          "POST /api/v1/modules/maintenance/orders",
+          "POST /api/v1/modules/maintenance/requests/:id/reject"
+        ],
+        "code_refs": [
+          "lib/letflow/modules/maintenance/requests.ex:77",
+          "lib/letflow/modules/maintenance/requests.ex:174",
+          "lib/letflow/modules/router_kit.ex:73",
+          "lib/letflow/modules/maintenance/router.ex:50",
+          "lib/letflow/modules/maintenance/router.ex:134"
+        ],
+        "result": "replay = same record; reuse = 409; malformed = 422 with the reason; nothing extra written"
+      }
+    ],
+    "inputs": [],
+    "outputs": [],
+    "refusals": [
+      "409 idempotency_key_reuse",
+      "422 field_invalid / field_not_allowed / invalid_urgency / description_required / description_too_long",
+      "409 request_not_new on a second reject"
+    ],
+    "scenario": "test/uat/processes/SEC-MAINTENANCE-08-idempotency-and-input-rules.json",
+    "status": "implemented",
+    "tests": [
+      "test/letflow/modules/maintenance/requests_router_test.exs R-02, R-03, R-05",
+      "test/letflow/modules/maintenance/orders_router_test.exs O-02"
+    ],
+    "security": true,
+    "automation": "scenario_blocked",
+    "automation_note": "Runner scenario written (T-2564, D-170) and kept out of the dry-run set by `dry_run.blocked_by: module-not-installed-on-active-tenant`: module maintenance is installed on no active roster tenant and the release flag is off on QA (every route answers 404). Infra decides where to install it and switch the flag on; the marker is then removed by that task."
   }
 ]
