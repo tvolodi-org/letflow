@@ -155,6 +155,7 @@ app_env|:letflow:Letflow.Signup|signup|platform|runtime|plain|none|no|none|Setti
 app_env|:letflow:Letflow.Signup.RealmUsers|signup|platform|runtime|plain|none|no|none|Settings of the realm user provisioning of a signed-up tenant.
 app_env|:letflow:Letflow.TenantProvisioner|provisioner|platform|runtime|plain|none|yes|none|Settings of the tenant provisioner, its credential and its demo caps.
 app_env|:letflow:Limiter|identity|platform|runtime|plain|none|no|none|Buckets of the rate limiters that count the attempts per client.
+app_env|:letflow:abandoned_start_sweep|scheduler|platform|runtime|plain|none|no|none|Sweep that cancels the instances whose first task was never filled: its switch (off until a deployment turns it on), the age of that task and the minutes between two sweeps.
 app_env|:letflow:activation_test_hooks_enabled?|testing|test|compile_time|flag|false|no|none|Compile-time switch of the activation test hooks, on in the test build only.
 app_env|:letflow:admission|platform|platform|runtime|plain|none|no|none|Capacity of the admission pool and the headroom kept free for the operator.
 app_env|:letflow:alert_hooks|operations|platform|runtime|plain|none|no|none|Where the operational alerts are sent.

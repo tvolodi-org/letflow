@@ -78,6 +78,13 @@ export interface TaskMessages {
   errConflict: string
   errDocumentChanged: string
   errMasterRetired: string
+  /** T-3303: the Cancel action on the first task of an instance the caller started. */
+  cancel: string
+  cancelTitle: string
+  cancelBody: string
+  cancelConfirm: string
+  cancelDone: string
+  cancelFailed: string
 }
 
 export const TASK_MESSAGES: Record<UiLocale, TaskMessages> = {
@@ -122,6 +129,9 @@ export const TASK_MESSAGES: Record<UiLocale, TaskMessages> = {
     errConflict: 'This item was changed by someone else. Reload the page and check its current state.',
     errDocumentChanged: 'This document was changed or cancelled after it was issued. Reopen the document and check its current state.',
     errMasterRetired: 'An item, unit, lot, place, department or person on this document has been retired since it was issued. Ask an administrator to restore it, or cancel the document.',
+    cancel: 'Cancel start', cancelTitle: 'Cancel this start?', cancelConfirm: 'Cancel the instance',
+    cancelBody: 'This cancels the instance you started from this task. The task and everything the process started will end. This cannot be undone.',
+    cancelDone: 'The instance is cancelled.', cancelFailed: 'The instance could not be cancelled.',
   },
   ru: {
     title: 'Мои задачи', close: 'Закрыть', eyebrow: 'Работа', lede: 'Документы, которые ждут проведения, утверждения или сторнирования.', listPane: 'Задачи',
@@ -164,6 +174,9 @@ export const TASK_MESSAGES: Record<UiLocale, TaskMessages> = {
     errConflict: 'Запись изменил кто-то другой. Обновите страницу и проверьте её текущее состояние.',
     errDocumentChanged: 'Документ изменён или отменён после выпуска. Откройте документ заново и проверьте его текущее состояние.',
     errMasterRetired: 'Номенклатура, единица, партия, место, подразделение или сотрудник из этого документа выведены из использования после выпуска. Попросите администратора восстановить запись или отмените документ.',
+    cancel: 'Отменить запуск', cancelTitle: 'Отменить этот запуск?', cancelConfirm: 'Отменить экземпляр',
+    cancelBody: 'Это отменит экземпляр, который вы запустили из этой задачи. Задача и всё, что запустил процесс, будут завершены. Отменить это нельзя.',
+    cancelDone: 'Экземпляр отменён.', cancelFailed: 'Не удалось отменить экземпляр.',
   },
   kk: {
     title: 'Менің тапсырмаларым', close: 'Жабу', eyebrow: 'Жұмыс', lede: 'Өткізуді, бекітуді немесе сторнолауды күтетін құжаттар.', listPane: 'Тапсырмалар',
@@ -206,5 +219,8 @@ export const TASK_MESSAGES: Record<UiLocale, TaskMessages> = {
     errConflict: 'Жазбаны басқа адам өзгертті. Бетті жаңартып, ағымдағы күйін тексеріңіз.',
     errDocumentChanged: 'Құжат шығарылғаннан кейін өзгертілді немесе бас тартылды. Құжатты қайта ашып, ағымдағы күйін тексеріңіз.',
     errMasterRetired: 'Бұл құжаттағы тауар, өлшем бірлігі, партия, орын, бөлім немесе қызметкер шығарылғаннан кейін қолданыстан шығарылды. Әкімшіден жазбаны қалпына келтіруін сұраңыз немесе құжаттан бас тартыңыз.',
+    cancel: 'Бастауды бас тарту', cancelTitle: 'Осы бастауды бас тартасыз ба?', cancelConfirm: 'Экземплярды бас тарту',
+    cancelBody: 'Бұл осы тапсырмадан бастаған экземплярды бас тартады. Тапсырма және процестің бастаған барлығы тоқтайды. Оны кері қайтару мүмкін емес.',
+    cancelDone: 'Экземпляр бас тартылды.', cancelFailed: 'Экземплярды бас тарту мүмкін болмады.',
   },
 }

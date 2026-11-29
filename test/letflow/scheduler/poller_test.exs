@@ -1333,4 +1333,128 @@ defmodule Letflow.Scheduler.PollerTest do
       assert timer_status!(schema_name, timer_id) == "fired"
     end
   end
+
+  # ===================================================================================
+  # T-3303 (START-6, P6) -- the sweep of abandoned empty starts on the tick. The sweep
+  # itself is tested in test/letflow/instances/abandoned_start_sweep_test.exs; what
+  # belongs here is the WIRING: the tick runs it, and only while the flag is on.
+  # ===================================================================================
+
+  # START -> HUMAN_TASK(STARTER) -> END: the first task of a menu-started process (D-219).
+  defp graph_starter_task do
+    %{
+      "nodes" => [
+        %{"id" => "start", "node_type" => "START"},
+        %{
+          "id" => "task",
+          "node_type" => "HUMAN_TASK",
+          "attributes" => %{"role" => "approver", "assignee_type" => "STARTER"}
+        },
+        %{"id" => "end", "node_type" => "END"}
+      ],
+      "edges" => [
+        %{"id" => "e1", "source" => "start", "target" => "task"},
+        %{"id" => "e2", "source" => "task", "target" => "end"}
+      ]
+    }
+  end
+
+  defp start_starter_instance!(schema_name) do
+    assert {:ok, definition} =
+             Definitions.create(
+               %{
+                 name: unique_name("t3303-poller-def"),
+                 version: "1.0.0",
+                 graph: graph_starter_task(),
+                 created_by: Ecto.UUID.generate()
+               },
+               prefix: schema_name
+             )
+
+    assert {:ok, %{definition: activated}} =
+             Definitions.activate(definition.id, prefix: schema_name)
+
+    assert {:ok, result} =
+             Engine.create(
+               %{
+                 definition_id: activated.id,
+                 initial_variables: %{},
+                 actor_id: Ecto.UUID.generate(),
+                 idempotency_key: unique_name("t3303-poller-start")
+               },
+               prefix: schema_name
+             )
+
+    result.instance_id
+  end
+
+  defp backdate_task!(schema_name, instance_id) do
+    old =
+      DateTime.utc_now()
+      |> DateTime.add(-2 * 86_400, :second)
+      |> DateTime.truncate(:microsecond)
+
+    {1, _} =
+      Repo.update_all(
+        from(t in Letflow.Engine.Task,
+          prefix: ^schema_name,
+          where: t.instance_id == ^instance_id
+        ),
+        set: [inserted_at: old]
+      )
+
+    :ok
+  end
+
+  describe "T-3303: the abandoned-start sweep runs on the tick" do
+    test "an instance whose first task is untouched past the age is cancelled by the tick" do
+      Application.put_env(:letflow, :abandoned_start_sweep,
+        enabled: true,
+        max_age_seconds: 3_600,
+        interval_minutes: 60
+      )
+
+      on_exit(fn -> Application.delete_env(:letflow, :abandoned_start_sweep) end)
+
+      %{schema_name: schema_name} = provisioned_tenant("t3303-poller")
+      instance_id = start_starter_instance!(schema_name)
+      backdate_task!(schema_name, instance_id)
+
+      assert {:noreply, new_state} =
+               Poller.handle_info(:tick, %{
+                 last_retention_run_at: nil,
+                 last_tick_started_at: nil,
+                 last_partition_maintenance_run_at: nil
+               })
+
+      assert %DateTime{} = new_state.last_abandoned_start_run_at
+
+      projection =
+        Repo.get!(Letflow.EventStore.InstanceProjection, instance_id, prefix: schema_name)
+
+      assert projection.status == :cancelled
+    end
+
+    test "the flag is off by default: nothing is queried and nothing is cancelled" do
+      %{schema_name: schema_name} = provisioned_tenant("t3303-poller-off")
+      instance_id = start_starter_instance!(schema_name)
+      backdate_task!(schema_name, instance_id)
+
+      assert Application.get_env(:letflow, :abandoned_start_sweep) == nil
+
+      assert {:noreply, new_state} =
+               Poller.handle_info(:tick, %{
+                 last_retention_run_at: nil,
+                 last_tick_started_at: nil,
+                 last_partition_maintenance_run_at: nil
+               })
+
+      refute Map.has_key?(new_state, :last_abandoned_start_run_at)
+
+      projection =
+        Repo.get!(Letflow.EventStore.InstanceProjection, instance_id, prefix: schema_name)
+
+      assert projection.status == :active
+    end
+  end
 end

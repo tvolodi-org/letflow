@@ -1,17 +1,21 @@
 /** TaskDetail — T-1380. The detail panel of a task: the action named for the task (Claim, then Post / Approve / Reverse),
  *  the separation-of-duties hint (hidden when the step's four eyes are off, T-1987) and refusal as readable text, the document (header and lines, read-only) and the task
- *  form. No id is shown: references go through useReferenceLabels (code - title). */
+ *  form. No id is shown: references go through useReferenceLabels (code - title).
+ *  T-3303: the Cancel action on the FIRST task of an instance the caller started -- the existing instance
+ *  cancel (`POST /instances/:id/cancel`), offered on a pending starter task the caller may cancel. */
 import { formatQuantity } from '@/lib/formatQuantity'
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useTask, useCompleteTask, useClaimTask } from '@/hooks/useTasks'
+import { useCancelInstance } from '@/hooks/useInstances'
 import { useTaskSubjects } from '@/hooks/useTaskSubjects'
 import { useTaskCompletionAttachments } from '@/hooks/useAttachments'
 import { isSeparationOfDuties } from '@/api/client'
 import { useToast } from '@/hooks/useToast'
 import { P, useAccess } from '@/auth/access'
 import { Checkbox } from '@/components/ui/Checkbox'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Field } from '@/components/ui/Field'
 import { Button } from '@/components/ui/Button'
 import { DetailHeader } from '@/components/ui/DetailHeader'
@@ -136,12 +140,15 @@ export function TaskDetail({ taskId, onClose, m, locale, userId }: {
   const { data: task, isLoading } = useTask(taskId)
   const complete = useCompleteTask()
   const claim = useClaimTask()
+  const cancelInstance = useCancelInstance()
   const toast = useToast()
   const { can } = useAccess()
   const canCompleteTask = can(P.TasksComplete)
+  const canCancelInstance = can(P.InstancesCancel)
   const refMsg = REFERENCE_MESSAGES[locale]
   const completionAttachments = useTaskCompletionAttachments(task?.instance_id ?? '', taskId, task?.status === 'COMPLETED')
   const [formValues, setFormValues] = useState<Record<string, unknown>>({})
+  const [showCancel, setShowCancel] = useState(false)
   const subjectOf = useTaskSubjects(task ? [task.instance_id] : [])
   const contextOf = useTaskContexts(task ? [task.instance_id] : [])
   const ctx = task ? contextOf(task.instance_id) : undefined
@@ -194,6 +201,23 @@ export function TaskDetail({ taskId, onClose, m, locale, userId }: {
       },
     )
 
+  // T-3303: the Cancel action on the first task of an instance the caller started. The instance
+  // itself is cancelled (the existing `POST /instances/:id/cancel`), so the task ends with it; the
+  // hook re-reads the task and the inbox afterwards.
+  const doCancel = () =>
+    cancelInstance.mutate(
+      { id: task.instance_id, taskId },
+      {
+        onSuccess: () => {
+          setShowCancel(false)
+          toast.success(m.cancelDone)
+        },
+        onError: () => toast.error(m.cancelFailed),
+      },
+    )
+
+  const mayCancel = pending && task.is_starter === true && canCancelInstance
+
   const properties = (task.form_schema && typeof task.form_schema === 'object'
     ? ((task.form_schema as Record<string, unknown>).properties as Record<string, Record<string, unknown>> | undefined)
     : undefined) ?? {}
@@ -224,16 +248,21 @@ export function TaskDetail({ taskId, onClose, m, locale, userId }: {
       )}
 
       {pending && !canCompleteTask && <p className="lf-muted">{m.noPermission}</p>}
-      {pending && canCompleteTask && (
+      {pending && (canCompleteTask || mayCancel) && (
         <div className="lf-btn-row">
-          {cls === 'available' && (
+          {canCompleteTask && cls === 'available' && (
             <Button variant="primary" size="md" data-testid="task-claim-button" onClick={doClaim} loading={claim.isPending}>
               {claim.isPending ? m.claiming : m.claim}
             </Button>
           )}
-          {cls === 'mine' && (
+          {canCompleteTask && cls === 'mine' && (
             <Button variant="primary" size="md" data-testid="task-complete-button" onClick={doComplete} loading={complete.isPending}>
               {complete.isPending ? m.completing : actionWord}
+            </Button>
+          )}
+          {mayCancel && (
+            <Button variant="danger" size="md" data-testid="task-cancel-button" onClick={() => setShowCancel(true)} disabled={cancelInstance.isPending}>
+              {m.cancel}
             </Button>
           )}
         </div>
@@ -312,6 +341,17 @@ export function TaskDetail({ taskId, onClose, m, locale, userId }: {
         </div>
       )}
       </div>
+      <ConfirmDialog
+        open={showCancel}
+        title={m.cancelTitle}
+        body={m.cancelBody}
+        confirmText={m.cancelConfirm}
+        cancelText={m.close}
+        confirmVariant="danger"
+        onConfirm={doCancel}
+        onCancel={() => setShowCancel(false)}
+        isLoading={cancelInstance.isPending}
+      />
     </div>
   )
 }
