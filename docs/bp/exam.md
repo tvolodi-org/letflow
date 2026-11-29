@@ -19,7 +19,7 @@ The area `exam` has 12 process(es): 7 implemented, 5 partial. Executed by: 12 di
 | BP-EXAM-06 | See my results and get the certificate | The candidate opens the list of their finished sessions with score, pass/fail and certificate status, opens one result, and, when the ses... | CANDIDATE | partial | direct | no | no | see report |
 | BP-EXAM-07 | Security: roles and crafted input are refused | The permission matrix of the exam module and the crafted-input refusals, at API level: the candidate cannot write the question bank, read... | CANDIDATE, TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-EXAM-08 | Security: the exam module has no process to start (start and completion refused) | The exam module ships no process definition (priv/modules/exam/pack.json: "definitions": []), so there is no start route, sub-process sta... | TENANT_ADMIN, CANDIDATE | implemented | direct | yes | yes | see report |
-| BP-EXAM-09 | Security: results, certificates and assignments are written only by the module | Sixteen record types belong to the exam module (manages_entity_types). | TENANT_ADMIN, CANDIDATE | implemented | direct | yes | yes | see report |
+| BP-EXAM-09 | Security: results, certificates and assignments are written only by the module | Seventeen record types belong to the exam module (manages_entity_types). | TENANT_ADMIN, CANDIDATE | implemented | direct | yes | yes | see report |
 | BP-EXAM-10 | Security: another company's ids and token reach nothing in the exam module | Cross-tenant, read-and-refuse. The foreign tenant is sss-rehearsal2 (no exam module). | TENANT_ADMIN, CANDIDATE | implemented | direct | yes | yes | see report |
 | BP-EXAM-11 | Security: permission matrix of the exam module | Fifteen routes, nine permissions. CANDIDATE holds the six session permissions by the module's role_grants; ExamAuthoringWrite, ExamGradin... | TENANT_ADMIN, CANDIDATE | implemented | direct | yes | yes | see report |
 | BP-EXAM-12 | Security: crafted input is refused cleanly; a repeated authoring write returns the first result | Body and path checks that run before any lookup, the signal-type check that runs before the session lookup, the grade body that takes onl... | TENANT_ADMIN, CANDIDATE | implemented | direct | yes | yes | see report |
@@ -316,7 +316,7 @@ The exam module ships no process definition (priv/modules/exam/pack.json: "defin
 
 ## BP-EXAM-09 -- Security: results, certificates and assignments are written only by the module
 
-Sixteen record types belong to the exam module (manages_entity_types). The generic record routes refuse them with the constant 403 entity_type_managed, the module's authoring route knows only its ten authoring types.
+Seventeen record types belong to the exam module (manages_entity_types). The generic record routes refuse them with the constant 403 entity_type_managed, the module's authoring route knows only its ten authoring types.
 
 **Actors and their permissions.**
 

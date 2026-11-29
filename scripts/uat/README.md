@@ -61,7 +61,7 @@ after itself (it reverses what it posted), so the test tenant is left as it was 
 | part | meaning |
 |---|---|
 | `id`, `title`, `description` | what the process is, in your words |
-| `bp_entry` | the id of the entry of the business-process map that this file implements (the same id as in the map) |
+| `bp_entry` | the id of the entry of the business-process map that this file implements (the same id as in the map; the check says so when the id is in no `docs/bp/<area>.json`) |
 | `inputs` | the names of the things the process needs from outside: the item, the place, a document of an earlier process. The person who starts the run gives their values |
 | `defaults` | an input with a value already filled in (here `quantity` 5) |
 | `dry_run` | what the **dry run on QA** uses: the tenant, a user name for each actor, and a value for each input. Needed on every file the BA writes, see section 4. An actor may be an object instead of a user name, see "An actor of another tenant" below |
@@ -134,6 +134,16 @@ Remember the id of the document as `doc_id`."*
   step, so nothing is reversed that was never created. List every value the cleanup assertion needs (for example both
   `posted_doc_id` and `balance_to_before`): when any one is missing the step is **skipped**, not failed, and the log's
   `requires ...` note names the missing values.
+* `timeout_s` (optional): the read timeout of **the calls this step makes against the application** (the calls of
+  `api`, `assert_only`, `upload`, `repeat`, `parallel`, `for_each`, `page_through` and the reads of a `poll` step),
+  in seconds: a number of 1 to 120. Without it the runner waits 30 s (`HTTP_TIMEOUT_S`), as it always did. Give it
+  to a step whose route holds its answer before it answers it: the provisioner route 3 (`POST /admin/v1/tenants`)
+  holds the create up to `LETFLOW_PROVISIONER_CREATE_WAIT_SECONDS` (0 to 55 s, 30 s on QA) before its 202, and the
+  default 30 s can never see it. A step on `/admin/v1` must stay **above** that wait of the server and must **not**
+  sit at the 60 s read timeout of the nginx in front of QA (a wait of exactly 60 s races a 504); 75 s is the safe
+  shape. The value belongs to those calls and to nothing else: the window of a `poll`, the wait of `wait_task` and
+  of `wait_mail`, the mail trap and the identity provider keep their own bounds. A value above the cap, a value of
+  zero and a text are refused: the runner refuses the file (exit 2) and `check_processes.py` reports the step.
 
 ### Special steps
 
@@ -144,7 +154,7 @@ Remember the id of the document as `doc_id`."*
 | a user of a realm made DURING the run signs in (the new tenant admin of a sign-up) | a step `"do": {"login": {"realm": "${tenant_realm}", "username": "...", "password": "${signup_password}"}}` (password grant of the identity provider, `BPM_IDP_BASE_URL`, default QA; the realm is the one the provisioner issued (save it from the registry's `idp_realm_id`), the password must be a `${name}` reference, `BPM_IDP_BASE_URL` must be https; the token stays a secret, never in the log) with actor `anonymous`; later steps name it with `"bearer": "session"` (the API of the run, that token; `"bearer_base": "<saved name>"` sends the call to a URL an earlier step saved, such as the new tenant's `tenant_url`) |
 | the FIRST administrator of a tenant made during the run signs in for the first time (T-3149, T-3155) | `"do": {"first_signin": {"realm": "${realm1}", "recipient": "...", "subject": "Your workspace account", "redirect_uri": "https://<tenant host>/", "as": "new_admin"}}` with actor `anonymous`: the temporary password is read from the mail (in memory only), the forced password change is done on the identity provider's pages (and the profile page, `UPDATE_PROFILE`/`VERIFY_PROFILE`, when it appears: names `UAT` / `Administrator`), the token is taken with PKCE; later steps use `"bearer": "new_admin"`. `redirect_uri` defaults to the run's address plus `/`, which a process-made realm refuses: name the tenant's own host (the redirect is read, never followed). The record lists the page kinds seen (`pages`: `sign-in`, `password-new`, `profile`, `none`), no values |
 | remember the realm a proof run leaves behind (T-3155) | on an `api` step: `"record_realm": {"tenant_id": "$.id"}` appends the realm name of that tenant (`t-` plus 20 hex digits of the id, nothing else can be written) to `realms.txt` of the run directory, also when the step fails; infra's reaper removes the realms |
-| the provisioner route 3 (`POST /admin/v1/tenants` answers 202, then poll `GET /admin/v1/tenants/:id`) (T-3108) | a step flagged `"platform_route": true` with `"bearer_env": "UAT_QA_PROVISIONER_<NAME>"`: the NAME of an environment variable (from `.env.uat`) that holds the provisioner credential (`LETFLOW_PROVISIONER_CREDENTIAL_SHA256` of the deployment is its hash, `lib/letflow/plugs/provisioner_auth.ex`); only the name is in the file, the value is a registered secret and never logged; a missing variable fails the step naming the variable. `check_processes.py` accepts a path under `/admin/v1/` only on such a step. `bearer` also stays on `upload`, `repeat` and `page_through`. A JSON body can be read from a file with `"body_file": "<relative name under test/uat>"` (not with `body`; no `..`, no symlink out of test/uat, 2 MiB at most) |
+| the provisioner route 3 (`POST /admin/v1/tenants` answers 202, then poll `GET /admin/v1/tenants/:id`) (T-3108) | a step flagged `"platform_route": true` with `"bearer_env": "UAT_QA_PROVISIONER_<NAME>"`: the NAME of an environment variable (from `.env.uat`) that holds the provisioner credential (`LETFLOW_PROVISIONER_CREDENTIAL_SHA256` of the deployment is its hash, `lib/letflow/plugs/provisioner_auth.ex`); only the name is in the file, the value is a registered secret and never logged; a missing variable fails the step naming the variable. `check_processes.py` accepts a path under `/admin/v1/` only on such a step. `bearer` also stays on `upload`, `repeat` and `page_through`. A JSON body can be read from a file with `"body_file": "<relative name under test/uat>"` (not with `body`; no `..`, no symlink out of test/uat, 2 MiB at most). The step that posts needs `"timeout_s": 75`: the server holds the create up to `LETFLOW_PROVISIONER_CREATE_WAIT_SECONDS` (up to 55 s, 30 s on QA) before its 202, so the default 30 s can never see the answer, and 75 s stays clear of the 60 s read timeout of the nginx in front of QA |
 | one call per row of an earlier upload (the location links of a load, T-2979) | `"do": {"for_each": {"responses": ["01-locations-01"], "api": "POST", "path": "/api/v1/...", "body": {"location_id": "${item}"}, "accept": [201]}}`: `responses` are the file stems of uploads with `save_response`; `${item}` is the record id of one row; the first answer outside `accept` (default 200, 201) ends the step; the answer is `{calls, statuses}`, 500 rows at most |
 | page a list with another size parameter, or a POST list such as the records export (T-2979) | `page_through` takes `size_param` (default `page_size`; `limit` for the stock balances), `api: "POST"` with a `body` (cursor and size go in the body) and `file_prefix` for the saved names (default `page`). A `wait_task` step keeps its `bearer`; a `first_signin` session is renewed from its refresh token after a 401 (the access token of a realm lives a few minutes); a `bearer_env` call goes to the actor's own `base_url`; a `body_file` named `generated/client1/...` is read from the run's generated set |
 | a file goes up (the Excel load of Client 1) | `"do": {"upload": {"api": "POST", "path": "/api/v1/...?dry_run=true", "field": "file", "file": "generated/client1/03-items-01.xlsx", "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "fields": {"mode": "check"}}}` with `expect` and `save` as any step. See "Uploading a file" below |
@@ -550,8 +560,8 @@ instead of the changed ones; `--base-url` forces one address for all.
 
 ## 4. For the business analyst: before you hand a process over
 
-1. `bp_entry` names the map entry; `dry_run` has the tenant, a user for every actor and a value for **every** input
-   (use ids that exist on the QA tenant of the dry run).
+1. `bp_entry` names the map entry (an id that is in some `docs/bp/<area>.json`); `dry_run` has the tenant, a user for
+   every actor and a value for **every** input (use ids that exist on the QA tenant of the dry run).
 2. `python3 scripts/uat/check_processes.py --strict test/uat/processes/<file>` says `0 problem(s)`.
 3. `python3 scripts/uat/runner.py dry-run --files test/uat/processes/<file>` passes on QA. The engine runs the same
    command for the changed files (`dry-run --changed`) before the work is accepted.
@@ -571,7 +581,9 @@ chain, a fixture or an earlier output named by `pass`; a literal `REPLACE-WITH-*
 chain or fixture; an invalid `pass` list; an `api` path that does not start with `/api/`, or that matches no route (a
 loose check against `lib/letflow/modules/stock/router.ex` and `lib/letflow/routers/*.ex`: the method and the end of
 the path; `:id` matches anything; a route made only of `:id` counts only behind its router's mount name; `http_as` steps are
-checked against `shared_stock_access.ex`); a chain whose process file is missing; with `--strict` a missing
+checked against `shared_stock_access.ex`); a chain whose process file is missing; a `bp_entry` that is in no
+`docs/bp/<area>.json` (the map entry this process implements does not exist -- T-2562 lost BP-MASTER-17 to 19 in a
+merge conflict of `docs/bp/master.json` and nothing said so); with `--strict` a missing
 `bp_entry` or `dry_run`, and a `dry_run` without a user for an actor or a value for an input. Exit 0 or 1.
 
 ## 6. Reading the run directory
@@ -638,7 +650,8 @@ How to run the RC:
 "dry_run": {tenant, actors, inputs, base_url?, old_base_url?}, "steps": [step], "outputs": {name: expression},
 "cleanup": [step], "platform_residue": {definitions?: [names], instances?: [names]} }`. A step: `id`, `actor` (not for
 `http_as`), `do`, one of `expect` / `expect_refused`, optional
-`expect_repeat`, `save`, `requires`, `http_as`. `do` is exactly one of: `{api, path, body?, headers?}`,
+`expect_repeat`, `save`, `requires`, `http_as`, `timeout_s` (the read timeout of the calls the step makes against the
+application, 1 to 120 s, 30 s by default). `do` is exactly one of: `{api, path, body?, headers?}`,
 `{wait_task: {for_document, step, within_s?, interval_s?}, claim?, complete?: {body}}`,
 `{wait_mail: {recipient, subject, within_s?, interval_s?, subject_contains?, trap_url?}}`,
 `{assert_only: {path, headers?}}`,

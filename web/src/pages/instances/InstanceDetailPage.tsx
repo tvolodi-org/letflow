@@ -24,6 +24,7 @@ import { GraphModeSwitch, InstanceReplay } from '@/components/instances/Instance
 import { InstanceWaitingSince } from '@/components/instances/InstanceWaitingSince'
 import { CoreHelpLink } from '@/pages/help/CoreHelpLink'
 import { CancelInstanceDialog } from '@/components/instances/CancelInstanceDialog'
+import { StartProcessButton } from '@/components/instances/StartProcessButton'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
 import { Button } from '@/components/ui/Button'
@@ -100,6 +101,11 @@ function useReadonlyGraph(
 
 export default function InstanceDetailPage() {
   const { id } = useParams<{ id: string }>()
+  // T-3300: "Start process" goes from one instance to another on this same route; the page state is per instance.
+  return <InstanceDetail key={id} id={id} />
+}
+
+function InstanceDetail({ id }: { id: string | undefined }) {
   const uiLocale = useUiLocale()
   const m = instanceDetailMessages[uiLocale]
   const tenantKeys = useTenantScopedQueryKeys()
@@ -243,11 +249,12 @@ export default function InstanceDetailPage() {
         columns={[{ widthPercent: 20 }, { widthPercent: 20 }, { widthPercent: 15 }, { widthPercent: 15 }, { widthPercent: 15 }, { widthPercent: 15 }]}
       >
       {instance && (<>
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: '1rem', marginBottom: '1.25rem' }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.25rem' }}>
         <h2 style={{ margin: 0 }}>{m.title}</h2>
         <code style={{ fontSize: 'var(--text-sm)', color: 'var(--text-secondary)' }}>{instance.instance_id}</code>
-        {instance.status === 'ACTIVE' && canCancel && (
-          <span style={{ marginLeft: 'auto' }}>
+        <span className="lf-btn-row" style={{ marginLeft: 'auto' }}>
+          <StartProcessButton key={definition?.name} name={definition?.name} />
+          {instance.status === 'ACTIVE' && canCancel && (
             <Button
               variant="danger"
               size="sm"
@@ -256,8 +263,8 @@ export default function InstanceDetailPage() {
             >
               {m.cancel}
             </Button>
-          </span>
-        )}
+          )}
+        </span>
       </div>
 
       <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '.6rem', marginBottom: '.8rem' }}>

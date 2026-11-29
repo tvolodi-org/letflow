@@ -122,8 +122,10 @@ class Signup(unittest.TestCase):
     def test_anonymous_sends_no_authorization_and_mints_no_token(self):
         seen = {}
 
-        def fake(method, url, headers, body):
-            seen.update(url=url, headers=headers)
+        # T-3316: the runner names the read timeout of every request it makes (the default without a
+        # `timeout_s` of the step), so the fake of http_call takes it.
+        def fake(method, url, headers, body, timeout=None):
+            seen.update(url=url, headers=headers, timeout=timeout)
             return 200, {}, "{}"
 
         original = runner.http_call
@@ -138,6 +140,7 @@ class Signup(unittest.TestCase):
             runner.http_call = original
         self.assertEqual("http://x/api/signup/config", seen["url"])
         self.assertNotIn("Authorization", seen["headers"])
+        self.assertEqual(runner.HTTP_TIMEOUT_S, seen["timeout"])
 
 
 class TenantLifecycle(unittest.TestCase):

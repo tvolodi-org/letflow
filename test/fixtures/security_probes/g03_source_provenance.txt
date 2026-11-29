@@ -151,6 +151,13 @@ dual_route | module_writes:write_tenant_registry | activation=:conflicting_platf
 # as its own input keeps it (the reviewed exception).
 #
 # The block is sorted by entry name and then by input name.
+write_target | definition.promote:process_key | write_target=refused write_target_exception=allowed
+write_target | definition.promote:source_tenant_id | write_target=refused write_target_exception=allowed
+write_target | definition.promote:source_version | write_target=refused write_target_exception=allowed
+write_target | definition.promote:target_tenant_id | write_target=refused write_target_exception=allowed
+write_target | definition.promote_check:process_key | write_target=refused write_target_exception=allowed
+write_target | definition.promote_check:source_tenant_id | write_target=refused write_target_exception=allowed
+write_target | definition.promote_check:target_tenant_id | write_target=refused write_target_exception=allowed
 #
 # A MODULE family's entry (D-204) is in the block too: its inputs are
 # `:start` class (they come from the instance's start variables), so they are

@@ -1,26 +1,49 @@
-/** StartEntryPage — T-3298 (START-2b). The page a "start a process" side menu entry opens. It starts nothing yet (the
- *  Start action is a later slice): it names the process and shows today's way to start it. A name the server does not
- *  list is the not-found page (hide, not forbid). States: loading skeleton, load error with retry, may start, blocked. */
-import { Link, useParams } from 'react-router-dom'
-import { P, useAccess } from '@/auth/access'
-import { navMessages } from '@/components/layout/navMessages'
+/** StartEntryPage — T-3298 / T-3300 (START-2b, START-3). The page a "start a process" side menu entry opens. A click on
+ *  the entry (router state `start`) starts the process at once and goes to its first task, or to the instance page when
+ *  there is none. A direct URL, a reload or a failed start shows the Start button instead: nothing is started by merely
+ *  loading the address. A name the server does not list is the not-found page (hide, not forbid). States: loading
+ *  skeleton, load error with retry, starting, start failed, may start, blocked. */
+import { useEffect } from 'react'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { isStartRequest } from '@/components/layout/startableNav'
+import { Banner } from '@/components/ui/Banner'
+import { Button } from '@/components/ui/Button'
+import { useFeedbackMessages } from '@/components/ui/feedbackMessages'
 import { FetchError } from '@/components/ui/FetchError'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { useStartableEntries } from '@/hooks/useStartableEntries'
+import { useStartProcess } from '@/hooks/useStartProcess'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
-import { instancesMessages } from '@/pages/instances/instancesMessages'
 import { NotFoundPage } from '@/pages/NotFoundPage'
-import { startEntryMessages } from './startEntryMessages'
+import { startEntryMessages, startErrorText } from './startEntryMessages'
 
 export default function StartEntryPage() {
   const { name = '' } = useParams()
+  // Keyed by the process: another entry gets its own state, and a start left in flight does not pull the user back.
+  return <StartEntry key={name} name={name} />
+}
+
+function StartEntry({ name }: { name: string }) {
   const locale = useUiLocale()
   const m = startEntryMessages[locale]
-  const mayRead = useAccess().can(P.InstancesRead)
+  const feedback = useFeedbackMessages()
+  const location = useLocation()
+  const navigate = useNavigate()
   const startable = useStartableEntries()
+  const { start, pending, error } = useStartProcess()
+  const entry = startable.data?.items.find((e) => e.name === name)
+  const requested = isStartRequest(location.state)
+  const startNow = requested && entry?.may_start === true
 
-  if (startable.isError) return <FetchError onRetry={() => void startable.refetch()} />
+  useEffect(() => {
+    if (!startNow) return
+    // Consume the request first: a reload or "back" must not start a second instance.
+    navigate(location.pathname + location.search, { replace: true, state: null })
+    void start(name, { replace: true })
+  }, [startNow, name, start, navigate, location.pathname, location.search])
+
+  if (startable.isError && !startable.data) return <FetchError onRetry={() => void startable.refetch()} />
   if (!startable.data) {
     return (
       <div data-testid="start-entry-loading" aria-busy="true" aria-label={m.loading}>
@@ -28,30 +51,30 @@ export default function StartEntryPage() {
       </div>
     )
   }
-  const entry = startable.data.items.find((e) => e.name === name)
   if (!entry) return <NotFoundPage />
 
-  const how = m.how
-    .replace('{page}', navMessages[locale].items['/instances'])
-    .replace('{button}', instancesMessages[locale].startInstance)
-    .replace('{name}', () => entry.name)
-
+  const busy = pending || startNow
   return (
-    <div data-testid="start-entry-page">
-      <div data-testid={entry.may_start ? 'start-entry-how' : 'start-entry-blocked'}>
+    <div className="lf-form" data-testid="start-entry-page">
+      <div data-testid={entry.may_start ? 'start-entry-ready' : 'start-entry-blocked'}>
         <PageHeader
           eyebrow={m.eyebrow}
           title={entry.label[locale]}
-          lede={entry.may_start ? `${m.lede} ${how}` : m.blocked}
+          lede={entry.may_start ? m.lede : m.blocked}
           actions={
-            entry.may_start && mayRead ? (
-              <Link className="lf-btn lf-btn--primary" to={`/instances?definitionName=${encodeURIComponent(entry.name)}`}>
-                {m.open}
-              </Link>
+            entry.may_start ? (
+              <Button variant="primary" size="md" data-testid="start-entry-button" onClick={() => void start(name, { replace: true })} loading={busy}>
+                {busy ? m.starting : m.start}
+              </Button>
             ) : undefined
           }
         />
       </div>
+      {error != null && (
+        <Banner tone="danger">
+          <span role="alert" data-testid="start-entry-error">{startErrorText(error, m, feedback)}</span>
+        </Banner>
+      )}
     </div>
   )
 }

@@ -662,7 +662,7 @@
     "id": "BP-EXAM-09",
     "area": "exam",
     "title": "Security: results, certificates and assignments are written only by the module",
-    "description": "Sixteen record types belong to the exam module (manages_entity_types). The generic record routes refuse them with the constant 403 entity_type_managed, the module's authoring route knows only its ten authoring types.",
+    "description": "Seventeen record types belong to the exam module (manages_entity_types). The generic record routes refuse them with the constant 403 entity_type_managed, the module's authoring route knows only its ten authoring types.",
     "actors": [
       {
         "role": "TENANT_ADMIN",

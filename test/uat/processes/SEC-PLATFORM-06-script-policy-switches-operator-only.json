@@ -1,0 +1,293 @@
+{
+  "id": "SEC-PLATFORM-06-script-policy-switches-operator-only",
+  "bp_entry": "BP-PLATFORM-21",
+  "title": "Platform switches are separated by credential: a company administrator and a storekeeper cannot flip or read a tenant's script kill switch or solo-audited switch; the refused attempts change nothing",
+  "description": "SECURITY (D-170 item 6: area rule 'platform actions are separated by credential'). On the fixture tenant uat-tmp-fixture (looked up or created by f1..f4, never purged, never residue): the operator resets the kill switch to off; the company administrator and the storekeeper of qoimeks-qa2 send the kill-switch and solo-audited PUTs and the script-policy read and are refused 403 (route permission TenantsManage, PLATFORM_ADMIN only: lib/letflow/routers/tenants.ex authz_put '/:slug/script-policy/kill-switch'); the policy is read back unchanged; the operator flips the switch on as the positive control. The fixture is left in the known state: active, kill switch off (the cleanup), solo audit not allowed. While the fixture does not exist and the run has no --allow-create, every step that needs it is SKIPPED with 'requires fixture_id': a PASS then says nothing about them. NOT covered here: the OIDC-only rule of the PUT and the realm bind of an already bound realm (the first needs a non-OIDC credential the runner cannot make; the second is the duplicate-realm step E1..E4 of BP-PLATFORM-01-register-tenant; both covered by test/letflow/routers/tenants_script_policy_test.exs and onboarding_test.exs). SENSITIVE PATHS touched: lib/letflow/routers/tenants.ex, lib/letflow/scripts (policy), lib/letflow/routers/platform_. The throwaway tenant is never purged (QA has no lifecycle row for it).",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper",
+      "platform-admin": {
+        "user": "admin-user",
+        "tenant": "bpm-default",
+        "base_url": "https://qa.bizdala.com"
+      }
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "f1",
+      "actor": "platform-admin",
+      "says": "Look for the fixture tenant by its fixed slug (404 is an answer, not a failure).",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants/uat-tmp-fixture"
+      },
+      "expect": {
+        "status": [
+          200,
+          404
+        ]
+      },
+      "save": {
+        "fixture_slug": "uat-tmp-fixture",
+        "fixture_id": {
+          "pick": "$.id",
+          "optional": true
+        }
+      }
+    },
+    {
+      "id": "f2",
+      "actor": "platform-admin",
+      "says": "Create it only when absent (the run must be started with --allow-create; without the flag the step is skipped).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants",
+        "body": {
+          "slug": "uat-tmp-fixture",
+          "display_name": "UAT platform fixture (never purged)"
+        }
+      },
+      "expect": {
+        "status": 202,
+        "json": {
+          "$.slug": "uat-tmp-fixture"
+        }
+      },
+      "save": {
+        "fixture_created": "yes"
+      },
+      "skip_if": [
+        "fixture_id"
+      ]
+    },
+    {
+      "id": "f3",
+      "actor": "platform-admin",
+      "says": "Wait until the tenant exists (the registration process creates it in the background).",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants/uat-tmp-fixture"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.slug": "uat-tmp-fixture"
+        }
+      },
+      "save": {
+        "fixture_id": "$.id"
+      },
+      "poll": {
+        "within_s": 90,
+        "interval_s": 3
+      },
+      "requires": [
+        "fixture_created"
+      ]
+    },
+    {
+      "id": "f4",
+      "actor": "platform-admin",
+      "says": "Known state: active (reactivating an active tenant is a no-op that answers 200).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants/uat-tmp-fixture/reactivate"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.slug": "uat-tmp-fixture",
+          "$.status": "active"
+        }
+      },
+      "requires": [
+        "fixture_id"
+      ]
+    },
+    {
+      "id": "s1",
+      "actor": "platform-admin",
+      "says": "Known state: the fixture's platform kill switch is off (the operator resets it).",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/tenants/uat-tmp-fixture/script-policy/kill-switch",
+        "body": {
+          "on": false,
+          "reason": "UAT reset ${run_id}"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.platform.on": false
+        }
+      },
+      "requires": [
+        "fixture_id"
+      ]
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "says": "A company administrator tries to flip the fixture's kill switch: 403 (TenantsManage).",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/tenants/uat-tmp-fixture/script-policy/kill-switch",
+        "body": {
+          "on": true,
+          "reason": "UAT ${run_id} crafted"
+        }
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      },
+      "requires": [
+        "fixture_id"
+      ]
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "says": "The same for the solo-audited switch.",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/tenants/uat-tmp-fixture/script-policy/solo-audited",
+        "body": {
+          "allowed": true,
+          "reason": "UAT ${run_id} crafted"
+        }
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      },
+      "requires": [
+        "fixture_id"
+      ]
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "says": "And may not read the fixture's script policy.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants/uat-tmp-fixture/script-policy"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      },
+      "requires": [
+        "fixture_id"
+      ]
+    },
+    {
+      "id": "s5",
+      "actor": "storekeeper",
+      "says": "The storekeeper is refused the kill switch too.",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/tenants/uat-tmp-fixture/script-policy/kill-switch",
+        "body": {
+          "on": true,
+          "reason": "UAT ${run_id} crafted"
+        }
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      },
+      "requires": [
+        "fixture_id"
+      ]
+    },
+    {
+      "id": "s6",
+      "actor": "platform-admin",
+      "says": "Nothing changed: the kill switch is still off and solo audit is still not allowed.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants/uat-tmp-fixture/script-policy"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.platform.on": false,
+          "$.solo_audited.allowed": false
+        }
+      },
+      "requires": [
+        "fixture_id"
+      ]
+    },
+    {
+      "id": "s7",
+      "actor": "platform-admin",
+      "says": "The operator's own flip is audited and works (positive control); the cleanup puts it back.",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/tenants/uat-tmp-fixture/script-policy/kill-switch",
+        "body": {
+          "on": true,
+          "reason": "UAT ${run_id} control"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.platform.on": true
+        }
+      },
+      "save": {
+        "kill_switch_flipped": "yes"
+      },
+      "requires": [
+        "fixture_id"
+      ]
+    }
+  ],
+  "outputs": {},
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "platform-admin",
+      "says": "Put the kill switch back to off.",
+      "requires": [
+        "kill_switch_flipped"
+      ],
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/tenants/uat-tmp-fixture/script-policy/kill-switch",
+        "body": {
+          "on": false,
+          "reason": "UAT cleanup ${run_id}"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.platform.on": false
+        }
+      }
+    }
+  ]
+}

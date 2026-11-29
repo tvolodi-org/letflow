@@ -1696,7 +1696,7 @@
       "test/letflow/routers/platform_status_test.exs"
     ],
     "scenario": "test/uat/processes/BP-PLATFORM-16-platform-routes-refused.json",
-    "uat": "automated for the TENANT_ADMIN half (runner, read and harmless refusals); planned for the unmatched sub-path, the no-token, other-tenant PLATFORM_ADMIN and operator positive control (the runner holds one tenant and always has a token)",
+    "uat": "automated: BP-PLATFORM-16 (tenant administrator, reads and harmless refusals) and SEC-PLATFORM-01 (tenant administrator and storekeeper on every platform route, write probes, the operator's positive control); no-token 401 is SEC-PLATFORM-05",
     "status": "implemented"
   },
   {
@@ -1744,7 +1744,7 @@
       "test/letflow/api/tenant_target_test.exs"
     ],
     "scenario": "test/uat/processes/BP-PLATFORM-16-platform-routes-refused.json",
-    "uat": "automated (the last step of BP-PLATFORM-16, with an unused id); the two-real-tenants variant is planned",
+    "uat": "automated: BP-PLATFORM-16 (an unused id) and SEC-PLATFORM-04 (the real foreign tenant id of sss-rehearsal2, both directions, the foreign company unchanged)",
     "status": "implemented"
   },
   {
@@ -1792,8 +1792,8 @@
     "tests": [
       "test/letflow/routers/admin_v1_test.exs"
     ],
-    "scenario": null,
-    "uat": "planned: needs the infra credential, which the runner must not hold",
+    "scenario": "test/uat/processes/SEC-PLATFORM-08-provisioner-credential-class.json",
+    "uat": "BLOCKED: qa-provisioner-config (the scenario file carries the platform-side observations; the /admin/v1 calls need a runner credential step and /admin/v1 paths in the static check)",
     "status": "implemented"
   },
   {
@@ -1841,8 +1841,8 @@
       "test/letflow/routers/login_discovery_timing_test.exs",
       "test/letflow/routers/metrics_exposition_test.exs"
     ],
-    "scenario": null,
-    "uat": "planned: public write endpoints that send mail are not probed on QA",
+    "scenario": "test/uat/processes/BP-PLATFORM-13-signup-and-email-lookup.json",
+    "uat": "automated for the public sign-up and login-discovery answers (BP-PLATFORM-13, which runs the half that the QA switches allow) and the unknown host (SEC-ID-01); GAP, a runner limit: GET /metrics (outside /api/) cannot be called by the static check; runner task: allow the anonymous actor on /health, /ready and /metrics",
     "status": "implemented"
   },
   {
@@ -1892,8 +1892,8 @@
       "test/letflow/routers/tenants_test.exs",
       "test/letflow/routers/platform_scope_routes_test.exs"
     ],
-    "scenario": null,
-    "uat": "planned: needs a throw-away tenant (BP-PLATFORM-01/02 chain)",
+    "scenario": "test/uat/processes/SEC-PLATFORM-07-platform-and-company-tenants-separated.json",
+    "uat": "automated for the company administrator's refusals and the fixture's inactive state; the 403 tenant_inactive of an inactive tenant's users (the fixture has no user), the platform tenant's own deactivate guard (a failing guard would take the platform down) and the purge steps (qa-provisioner-config) are written with blocked_by",
     "status": "implemented"
   },
   {
@@ -1941,8 +1941,8 @@
       "test/letflow/routers/onboarding_test.exs",
       "test/letflow/routers/tenants_script_policy_test.exs"
     ],
-    "scenario": null,
-    "uat": "planned",
+    "scenario": "test/uat/processes/SEC-PLATFORM-06-script-policy-switches-operator-only.json",
+    "uat": "automated for the refusals of the script switches on the fixture; the duplicate-realm refusal is step E1..E4 of BP-PLATFORM-01",
     "status": "implemented"
   },
   {
@@ -2006,10 +2006,10 @@
       "test/letflow/plugs/auth_pipeline_test.exs",
       "test/letflow/routers/tenant_config_host_test.exs"
     ],
-    "scenario": null,
-    "uat": "token (other company) and host kinds are walked by SEC-ID-02 and SEC-ID-01 (owned by area tenant-admin); the other kinds are owned by the named areas (stock SEC-OLD-*, SEC-STOCK-*). This coverage list has no scenario of its own on purpose",
+    "scenario": "test/uat/processes/SEC-PLATFORM-05-no-token-and-bad-token.json",
+    "uat": "automated for no token and a made-up token (SEC-PLATFORM-05); the unknown host is walked by SEC-ID-01; an expired token is covered by auth_pipeline_test.exs",
     "status": "partial",
-    "gap": "stays partial: the missing/garbage/revoked/expired-token case needs a runner step kind with its own Authorization header (runner feature, not in this task); the host rate limit is not walked on purpose"
+    "gap": "unknown host walked by SEC-ID-01 only; /metrics not callable by the runner"
   },
   {
     "id": "BP-PLATFORM-23",
@@ -2264,5 +2264,169 @@
     "status": "partial",
     "gap": "route 3 needs a provisioner credential the runner does not hold; route 4 needs the mailed verify link; 'no tenant row before the first step is armed' is proved in code only",
     "executed_by": "n/a"
+  },
+  {
+    "id": "BP-PLATFORM-27",
+    "area": "platform",
+    "security": true,
+    "title": "SECURITY: the platform registration process cannot be started from a company (start routes refused)",
+    "description": "The tenant registration (platform.register_tenant, platform.validate_registration) is started by the platform route POST /api/v1/tenants of the platform administrator. A company administrator who starts it through the generic start route, by name or by definition id, with crafted start values, gets the 404 of an unknown process (same title and detail), the storekeeper is refused too, and nothing is created. The system start is allowed only for the platform tenant's own definition with the closed contract.",
+    "actors": [
+      {
+        "role": "TENANT_ADMIN",
+        "permission": "none of the platform permissions"
+      },
+      {
+        "role": "STOREKEEPER",
+        "permission": "none"
+      }
+    ],
+    "preconditions": [
+      "a tenant administrator and a storekeeper of a company tenant on QA"
+    ],
+    "tasks": [
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [
+          "Letflow.Definitions.StartPermission.system_check"
+        ],
+        "route": [
+          "POST /api/v1/instances"
+        ],
+        "code_refs": [
+          "lib/letflow/routers/instances.ex:428",
+          "lib/letflow/definitions/start_permission.ex:194"
+        ],
+        "result": "404 with the title and detail of an unknown process, for platform.register_tenant, platform.validate_registration and an unknown definition id; no tenant is created"
+      },
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [],
+        "route": [
+          "GET /api/v1/definitions/active/:name"
+        ],
+        "code_refs": [
+          "lib/letflow/routers/definitions.ex:914"
+        ],
+        "result": "the company has no such definition: the same 404"
+      }
+    ],
+    "inputs": [],
+    "outputs": [],
+    "refusals": [
+      "a start of a platform process from a company: 404 like an unknown process",
+      "storekeeper: 403 or 404"
+    ],
+    "tests": [
+      "test/letflow/definitions/start_permission_test.exs",
+      "test/letflow/routers/instances_test.exs"
+    ],
+    "scenario": "test/uat/processes/SEC-PLATFORM-02-start-refused.json",
+    "uat": "automated (SEC-PLATFORM-02); NOT automated: the sub-process start of a platform process from a company process (a company has no such definition to name as a child; the guard is sub_process_node? in start_permission.ex, covered by the definitions tests)",
+    "status": "implemented"
+  },
+  {
+    "id": "BP-PLATFORM-28",
+    "area": "platform",
+    "security": true,
+    "title": "SECURITY: a company cannot save a process with a platform step (crafted write refused)",
+    "description": "The platform processes write engine-owned data through platform steps (a SERVICE_TASK with a platform_call, run by the engine's dispatcher) and have no human completion to craft. A company designer who puts such a step into a process of their own (a write such as tenant.create, a read such as tenant.validate, or an unknown function) is refused at save with 422 platform_calls_invalid, violation platform_call_not_allowed; nothing is stored; the function catalogue is a platform read (403 for a company).",
+    "actors": [
+      {
+        "role": "TENANT_ADMIN",
+        "permission": "none of the platform permissions"
+      },
+      {
+        "role": "STOREKEEPER",
+        "permission": "none"
+      }
+    ],
+    "preconditions": [
+      "a tenant administrator of a company tenant on QA"
+    ],
+    "tasks": [
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [
+          "designer"
+        ],
+        "functions": [
+          "Letflow.Definitions.PlatformCalls.tenant_violations"
+        ],
+        "route": [
+          "POST /api/v1/definitions",
+          "GET /api/v1/platform-functions"
+        ],
+        "code_refs": [
+          "lib/letflow/definitions/platform_calls.ex:163",
+          "lib/letflow/routers/definitions.ex:914",
+          "lib/letflow/api/response.ex:518",
+          "lib/letflow/routers/platform_functions.ex:36"
+        ],
+        "result": "422 {error: platform_calls_invalid, violations[0].code: platform_call_not_allowed}; no definition stored; the catalogue read is 403"
+      }
+    ],
+    "inputs": [],
+    "outputs": [],
+    "refusals": [
+      "any platform_call in a company's definition: 422 on create, PUT, PATCH, import, activation and promotion"
+    ],
+    "tests": [
+      "test/letflow/definitions/platform_call_company_tenant_refused_test.exs"
+    ],
+    "scenario": "test/uat/processes/SEC-PLATFORM-03-crafted-platform-step-refused.json",
+    "uat": "automated (SEC-PLATFORM-03) on create; PUT, PATCH, import, activation and promotion are covered by the Elixir test",
+    "status": "implemented"
+  },
+  {
+    "id": "BP-PLATFORM-29",
+    "area": "platform",
+    "security": true,
+    "title": "SECURITY: idempotency and replay of the tenant registration (the same slug never creates a second tenant)",
+    "description": "POST /api/v1/tenants starts the registration process with the slug as the start key: the same registration twice is a replay of the first start (202 replayed true) or, when the slug exists without a start of that form, 409 slug already exists; the same slug with other values is 409; no second tenant or instance appears. Fixture: the fixed throwaway tenant uat-tmp-fixture, never purged.",
+    "actors": [
+      {
+        "role": "PLATFORM_ADMIN (platform tenant only)",
+        "permission": "TenantsManage"
+      }
+    ],
+    "preconditions": [
+      "the fixture tenant uat-tmp-fixture (looked up or created by the run)"
+    ],
+    "tasks": [
+      {
+        "actor": "PLATFORM_ADMIN",
+        "forms": [
+          "admin/tenants"
+        ],
+        "functions": [
+          "Letflow.PlatformProcesses.RouteStart.respond"
+        ],
+        "route": [
+          "POST /api/v1/tenants"
+        ],
+        "code_refs": [
+          "lib/letflow/routers/tenants.ex:397",
+          "lib/letflow/platform_processes/route_start.ex:43",
+          "lib/letflow/platform_processes/route_start.ex:65"
+        ],
+        "result": "202 replayed, or 409; 409 for other values; the fixture's id is unchanged"
+      }
+    ],
+    "inputs": [],
+    "outputs": [],
+    "refusals": [
+      "same slug, other values: 409",
+      "a second creation: never"
+    ],
+    "tests": [
+      "test/letflow/routers/tenants_test.exs",
+      "test/letflow/platform_processes/route_start_test.exs"
+    ],
+    "scenario": "test/uat/processes/SEC-PLATFORM-09-registration-replay.json",
+    "uat": "automated (SEC-PLATFORM-09); other posting paths of the area (event-retention retirements, fleet rollouts) are not driven: no QA-safe input",
+    "status": "implemented"
   }
 ]

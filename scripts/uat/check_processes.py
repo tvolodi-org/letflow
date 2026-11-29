@@ -27,11 +27,16 @@ A process file is checked for:
     `instances`, each a list of names; a ${name} in it must be defined like any other name;
   * a `wait_mail` step (the mail trap, G18): a recipient, a subject and a time the runner can read (a number,
     a numeric text or a ${name} of the context);
+  * a `timeout_s` on a step (T-3316): the read timeout of that step's own request, a number of 1 to 120 seconds
+    (the default is 30);
   * (--strict, T-2885) every document a step CREATES (a POST to a document collection route: a route of a
     module router without wildcards that the same router can undo with POST <it>/:id/reverse|cancel; /quick-counts counts as /documents) has a cleanup step of the same file that undoes that
     collection (a reverse, cancel or delete), or a top-level `residue_allow` entry
     {"type": "<collection>[:<kind>]", "reason": "...", "owner": "..."} with a reason and an owner;
-  * bp_entry and a dry_run block {tenant, actors, inputs} when present (--strict: required).
+  * bp_entry and a dry_run block {tenant, actors, inputs} when present (--strict: required);
+  * a bp_entry that names an entry of the business-process map: the id must be in some docs/bp/<area>.json
+    (T-3325: a merge conflict in a map file dropped its entries while the process files kept pointing at
+    them -- T-2562 lost BP-MASTER-17 to 19 -- and nothing said so);
 """
 
 from __future__ import annotations
@@ -45,6 +50,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import retired  # noqa: E402
 import runner  # noqa: E402
+import check_catalog  # noqa: E402
 
 ROUTE_RE = re.compile(r"^\s*(?:authz_)?(get|post|put|patch|delete)\s+\"([^\"]*)\"", re.M)
 ACTOR_RE = re.compile(r"^\s*(actor-[A-Za-z0-9_.-]+):", re.M)
@@ -53,6 +59,7 @@ STOCK_ROUTER = "lib/letflow/modules/stock/router.ex"
 STOCK_MOUNT = ["modules", "stock"]
 API_PIPELINE = "lib/letflow/plugs/api_pipeline.ex"
 FORWARD_RE = re.compile(r"^\s*forward\(\s*\"([^\"]*)\"\s*,\s*to:\s*Letflow\.Routers\.([A-Za-z0-9_.]+)", re.M)
+BP_DIR = "docs/bp"
 
 
 UNDO_TAILS = ("reverse", "cancel")
@@ -75,6 +82,35 @@ def forwarded_mounts(root: Path) -> dict:
 
 def default_root() -> Path:
     return Path(__file__).resolve().parents[2]
+
+
+def load_map_ids(root: Path) -> set | None:
+    """The ids of the business-process map (docs/bp/<area>.json), or None when the checkout has no map.
+
+    The support files of the folder (public-routes.json, dead-code*.json) are not area catalogs: the one
+    list of them lives in check_catalog.py and is read from there, so the check and the renderer of the
+    map (scripts/bp/bp_doc.py) read the same area files. A file that is not JSON is skipped here:
+    check_catalog.py reports a broken map itself."""
+    directory = root / BP_DIR
+    if not directory.is_dir():
+        return None
+    ids = set()
+    for path in sorted(directory.glob("*.json")):
+        if path.name in check_catalog.NON_AREA_FILES:
+            continue
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, list):
+            continue
+        for entry in data:
+            if not isinstance(entry, dict):
+                continue
+            eid = entry.get("id")
+            if isinstance(eid, str) and eid.strip():
+                ids.add(eid)
+    return ids
 
 
 def segments(path: str) -> list:
@@ -393,9 +429,10 @@ def check_wait_mail(step, where, problems):
             problems.append(f"{where}wait_mail {key} must be a number (a ${{name}} of the context is read as one)")
 
 
-def check_process(doc, name, roles, routes, available, strict, problems, in_chain=False):
+def check_process(doc, name, roles, routes, available, strict, problems, in_chain=False, map_ids=None):
     """available: names defined before this process (chain inputs and earlier outputs). -> its outputs.
-    In a chain every declared input must come from the chain or an earlier process."""
+    In a chain every declared input must come from the chain or an earlier process.
+    map_ids: the ids of the business-process map, or None when the checkout has no map."""
     where = lambda step=None: f"{name}: " + (f"step {step}: " if step else "")  # noqa: E731
     if not isinstance(doc, dict) or not doc.get("id"):
         problems.append(f"{name}: a process needs an id")
@@ -413,8 +450,16 @@ def check_process(doc, name, roles, routes, available, strict, problems, in_chai
             problems.append(f"{name}: bp_entry is missing (the id of the map entry this process implements)")
         if not isinstance(doc.get("dry_run"), dict):
             problems.append(f"{name}: dry_run is missing (the block {{tenant, actors, inputs}} for the dry run on QA)")
-    if "bp_entry" in doc and not (isinstance(doc["bp_entry"], str) and doc["bp_entry"].strip()):
+    bp_entry = doc.get("bp_entry")
+    if "bp_entry" in doc and not (isinstance(bp_entry, str) and bp_entry.strip()):
         problems.append(f"{name}: bp_entry must be a text")
+    elif map_ids is not None and isinstance(bp_entry, str) and bp_entry.strip():
+        # T-3325: the id names an entry of the map (docs/bp/<area>.json). A merge conflict in a map file
+        # dropped its entries while the process files kept pointing at them (T-2562: BP-MASTER-17 to 19).
+        entry = bp_entry.strip()
+        if entry not in map_ids:
+            problems.append(f"{name}: bp_entry {entry!r} is in no docs/bp/*.json "
+                            "(the map entry this process implements does not exist)")
     if "dry_run" in doc:
         check_dry_run(doc, name, problems)
     seen_ids = set()
@@ -444,6 +489,14 @@ def check_process(doc, name, roles, routes, available, strict, problems, in_chai
                            platform_route=step.get("platform_route") is True)
             if "wait_mail" in (step.get("do") or {}):
                 check_wait_mail(step, where(sid), problems)
+            if "timeout_s" in step:
+                # T-3316: the read timeout of the step's own request (a number of 1..120 s). The runner refuses
+                # the file with the same rule (scripts/uat/runner.py, step_timeout_s/1), so the two never
+                # disagree about one file.
+                try:
+                    runner.step_timeout_s(step)
+                except runner.ConfigError as err:
+                    problems.append(f"{where(sid)}{err}")
             check_positional(step, where(sid), problems)
             defined |= saves(step)
     outputs = doc.get("outputs") or {}
@@ -523,6 +576,7 @@ def check_files(files, root=None, strict=False) -> list:
     roster = root / "test/fixtures/uat/actors.yaml"
     roles = roster_roles(root) if roster.is_file() else None
     routes = Routes(root)
+    ids = load_map_ids(root)
     for f in files:
         f = Path(f)
         name = f.name
@@ -539,12 +593,12 @@ def check_files(files, root=None, strict=False) -> list:
         problems.extend(retired.violations(doc, name, retired_map))
         fdir = runner.fixtures_dir_for(f)
         if isinstance(doc, dict) and "processes" in doc:
-            check_chain(f, doc, roles, routes, strict, problems, retired_map)
+            check_chain(f, doc, roles, routes, strict, problems, retired_map, ids)
         elif isinstance(doc, dict) and f.parent.name == "fixtures":
-            check_fixture(f, doc, roles, routes, problems)
+            check_fixture(f, doc, roles, routes, problems, ids)
         else:
             provided = fixture_provides(doc, name, fdir, problems)
-            check_process(doc, name, roles, routes, provided, strict, problems)
+            check_process(doc, name, roles, routes, provided, strict, problems, map_ids=ids)
     return problems
 
 
@@ -563,7 +617,7 @@ def fixture_provides(doc, name, fixtures_dir, problems) -> set:
     return names
 
 
-def check_fixture(path: Path, doc, roles, routes, problems):
+def check_fixture(path: Path, doc, roles, routes, problems, map_ids=None):
     """A fixture file: a process-like file, plus description, leaves, provides (each saved by a step) and needs."""
     name = path.name
     try:
@@ -584,7 +638,7 @@ def check_fixture(path: Path, doc, roles, routes, problems):
     for step in doc.get("cleanup") or []:
         if isinstance(step, dict) and not step.get("requires"):
             problems.append(f"{name}: cleanup step {step.get('id')}: needs `requires` (a fixture removes only what it created)")
-    check_process(doc, name, roles, routes, available, False, problems)
+    check_process(doc, name, roles, routes, available, False, problems, map_ids=map_ids)
     saved = set()
     for step in doc["steps"]:
         saved |= saves(step)
@@ -593,7 +647,7 @@ def check_fixture(path: Path, doc, roles, routes, problems):
             problems.append(f"{name}: provides {n!r} but no step saves it")
 
 
-def check_chain(path: Path, doc, roles, routes, strict, problems, retired_map=None):
+def check_chain(path: Path, doc, roles, routes, strict, problems, retired_map=None, map_ids=None):
     name = path.name
     if not doc.get("id") or not isinstance(doc.get("processes"), list) or not doc["processes"]:
         problems.append(f"{name}: a chain needs an id and a non-empty processes list")
@@ -644,7 +698,7 @@ def check_chain(path: Path, doc, roles, routes, strict, problems, retired_map=No
         # a process inside a chain needs no dry_run of its own: the chain carries it
         outputs = check_process(pdoc, f"{name} > {pfile.name}", roles, routes,
                                 (set(own.get("inputs") or {}) | set(runner.BUILTIN_NAMES)) if own else available,
-                                False, problems, in_chain=True)
+                                False, problems, in_chain=True, map_ids=map_ids)
         passed = pass_map.get(pdoc.get("id"), [])
         if not isinstance(passed, list) or not all(isinstance(n, str) and n for n in passed):
             problems.append(f"{name}: pass.{pdoc.get('id')} must be a list of output names")

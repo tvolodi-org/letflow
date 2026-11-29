@@ -48,6 +48,8 @@ CONDITIONS = {("realm_gate", "provision_realm"): {"condition": "variables.provis
               ("notify_gate", "notify"): {"condition": "variables.notify_admin == true"},
               ("notify_gate", "end"): {"is_default": True}}
 FUNCTIONS = [
+    "definition.promote",
+    "definition.promote_check",
     "platform.validate_registration",
     "tenant.bind_realm",
     "tenant.create",
@@ -192,7 +194,7 @@ class StepA(unittest.TestCase):
         """T-3105: the catalogue is compiled and grows; an assertion by position goes red for
         a reason that has nothing to do with the scenario (a new entry shifts every index)."""
         catalogue = registry()
-        self.assertEqual(15, len(catalogue["items"]))  # the compiled catalogue of today
+        self.assertEqual(17, len(catalogue["items"]))  # the compiled catalogue of today
         self.assertTrue(self.verdict("A3a", catalogue))
         # the order of the catalogue is no part of the answer
         self.assertTrue(self.verdict("A3a", {"items": list(reversed(catalogue["items"]))}))
