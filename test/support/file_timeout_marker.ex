@@ -35,6 +35,27 @@ defmodule Letflow.Test.FileTimeoutMarker do
   T-3319: a test that is legitimately longer than the runner's stall limit tags
   itself `file_stall_limit_s: <seconds>`; the runner then allows that much.
 
+  T-3321: the file an instance writes is resolved ONCE, when the instance
+  starts, and never changes afterwards. Two consequences, both about writers
+  that must not share a file:
+
+    * the suite's own formatter (installed by `test/test_helper.exs` whenever
+      `TEST_PARALLEL_FILE_MARKER_DIR` is set, i.e. in every CI partition) keeps
+      publishing into the partition's file even while a test moves the
+      environment. Before, a test that moved the environment moved the REAL
+      partition's marker with it, and the CI watchdog was left reading a file
+      nobody wrote;
+    * a test's own instance and the suite's formatter can never end up writing
+      the same file. They did, and the reader saw whichever wrote last: push CI
+      run 46206660191 (Backend shard 3/8, partition 11) failed
+      `test/letflow/file_timeout_marker_test.exs:128` because the suite's
+      formatter published the REAL running module into the test's file between
+      the test's write and the test's read, and the declared stall limit the
+      test had just written read back as `nil`.
+
+  A caller that owns its file says so: `GenServer.start_link(__MODULE__,
+  marker_path: "/some/file")` publishes there, whatever the environment says.
+
   `progress` is what the runner compares against the limit: a file that keeps
   starting and finishing tests is progressing, a file whose current test never
   returns is not. `idle=1` is written instead when no test module is in flight.
@@ -92,8 +113,8 @@ defmodule Letflow.Test.FileTimeoutMarker do
   # --- GenServer (the ExUnit formatter) ---------------------------------------
 
   @impl GenServer
-  def init(_opts) do
-    {:ok, publish(%{modules: %{}, tests: []})}
+  def init(opts) do
+    {:ok, publish(%{modules: %{}, tests: [], path: path_of(opts)})}
   end
 
   @impl GenServer
@@ -147,22 +168,37 @@ defmodule Letflow.Test.FileTimeoutMarker do
 
   # --- internals --------------------------------------------------------------
 
+  # The file THIS instance writes.
+  #
+  # Resolved once, when the instance starts, and never re-resolved: see the
+  # moduledoc (T-3321). `opts` may name a file of the caller's own
+  # (`:marker_path`); without one the instance takes the environment's path,
+  # read here and not on every write.
+  defp path_of(opts) do
+    explicit = if Keyword.keyword?(opts), do: Keyword.get(opts, :marker_path), else: nil
+
+    case explicit do
+      path when is_binary(path) and path != "" -> path
+      _ -> marker_path()
+    end
+  end
+
   # Writes the marker (the most stalled in-flight module wins) and returns the
   # state. Every event rewrites it: the marker is a few hundred bytes, the write
   # costs far less than the second the runner's poll waits between two reads, and
   # "the last thing that happened" must never be stale -- a stale marker would
   # name a module that has already finished.
   defp publish(state) do
-    if enabled?() do
-      write_marker(state)
-    end
+    write_marker(state)
 
     state
   end
 
-  defp write_marker(state) do
-    path = marker_path()
+  # An instance with no file writes nothing: the marker is off (no directory in
+  # the environment, and no file of its own was named).
+  defp write_marker(%{path: nil}), do: :ok
 
+  defp write_marker(%{path: path} = state) do
     content =
       case Enum.min_by(Map.values(state.modules), & &1.progress, fn -> nil end) do
         nil ->

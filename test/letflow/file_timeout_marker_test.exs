@@ -7,6 +7,18 @@ defmodule Letflow.Test.FileTimeoutMarkerTest do
 
   The marker is off unless `TEST_PARALLEL_FILE_MARKER_DIR` is set, so a plain
   `mix test` pays nothing and publishes nothing.
+
+  T-3321: in a CI partition the marker is ON, so the suite installs its own marker
+  formatter (`test/test_helper.exs`). That formatter publishes into the file the
+  ENVIRONMENT names, and ExUnit casts its events to it asynchronously -- so a test
+  that reads a file named by the environment reads a file another writer may publish
+  into. Push CI run 46206660191 (Backend shard 3/8, partition 11) lost the declared
+  stall limit that way: `test/letflow/file_timeout_marker_test.exs:128` read `limit`
+  as `nil`, because the suite's formatter published the REAL running module into the
+  test's file between the test's write and the test's read.
+
+  So a test that reads the marker's CONTENT publishes into a file of its own
+  (`marker_path:`); the test that pins the environment's path keeps using it.
   """
 
   use ExUnit.Case, async: false
@@ -40,6 +52,22 @@ defmodule Letflow.Test.FileTimeoutMarkerTest do
       [k, v] = String.split(line, "=", parts: 2)
       {k, v}
     end)
+  end
+
+  # A marker instance that publishes into a file of THIS test's own, and that
+  # file's path.
+  #
+  # The instance is told where to write, so no other writer -- the suite's own
+  # marker formatter above all -- can publish into the file this test reads,
+  # whatever the environment says at the time.
+  defp own_marker(tmp) do
+    path = Path.join(tmp, "own-marker.txt")
+    {:ok, pid} = GenServer.start_link(FileTimeoutMarker, marker_path: path)
+    {pid, path}
+  end
+
+  defp test_started(module, name, tags) do
+    {:test_started, %ExUnit.Test{module: module, name: name, tags: tags}}
   end
 
   test "the marker is off unless its directory is set" do
@@ -94,10 +122,7 @@ defmodule Letflow.Test.FileTimeoutMarkerTest do
   end
 
   test "the most stalled file is the one reported", %{tmp_dir: tmp} do
-    System.put_env("TEST_PARALLEL_FILE_MARKER_DIR", tmp)
-    System.put_env("MIX_TEST_PARTITION", "1")
-
-    {:ok, pid} = GenServer.start_link(FileTimeoutMarker, [])
+    {pid, path} = own_marker(tmp)
 
     GenServer.cast(pid, {
       :module_started,
@@ -108,18 +133,14 @@ defmodule Letflow.Test.FileTimeoutMarkerTest do
     # is the one a stalled file would be blamed on.
     Process.sleep(1_100)
 
-    GenServer.cast(pid, {
-      :test_started,
-      %ExUnit.Test{
-        module: Letflow.FreshTest,
-        name: :"test two",
-        tags: %{file: "test/letflow/fresh_test.exs"}
-      }
-    })
+    GenServer.cast(
+      pid,
+      test_started(Letflow.FreshTest, :"test two", %{file: "test/letflow/fresh_test.exs"})
+    )
 
     :sys.get_state(pid)
 
-    fields = marker_fields(FileTimeoutMarker.marker_path())
+    fields = marker_fields(path)
 
     assert fields["file"] == "test/letflow/fresh_test.exs"
     assert fields["tests"] =~ "Letflow.FreshTest.test two"
@@ -128,23 +149,20 @@ defmodule Letflow.Test.FileTimeoutMarkerTest do
   test "the marker carries the running test's declared stall limit, and drops it after", %{
     tmp_dir: tmp
   } do
-    System.put_env("TEST_PARALLEL_FILE_MARKER_DIR", tmp)
-    System.put_env("MIX_TEST_PARTITION", "1")
-
-    {:ok, pid} = GenServer.start_link(FileTimeoutMarker, [])
+    {pid, path} = own_marker(tmp)
 
     started = fn name, tags ->
-      GenServer.cast(pid, {
-        :test_started,
-        %ExUnit.Test{
-          module: Letflow.LongTest,
-          name: name,
-          tags: Map.put(tags, :file, "test/letflow/long_test.exs")
-        }
-      })
+      GenServer.cast(
+        pid,
+        test_started(
+          Letflow.LongTest,
+          name,
+          Map.put(tags, :file, "test/letflow/long_test.exs")
+        )
+      )
 
       :sys.get_state(pid)
-      marker_fields(FileTimeoutMarker.marker_path())
+      marker_fields(path)
     end
 
     assert started.(:"test long", %{file_stall_limit_s: 360})["limit"] == "360"
@@ -162,16 +180,88 @@ defmodule Letflow.Test.FileTimeoutMarkerTest do
   end
 
   test "a finished module leaves no running file behind", %{tmp_dir: tmp} do
-    System.put_env("TEST_PARALLEL_FILE_MARKER_DIR", tmp)
-    System.put_env("MIX_TEST_PARTITION", "1")
-
-    {:ok, pid} = GenServer.start_link(FileTimeoutMarker, [])
+    {pid, path} = own_marker(tmp)
 
     module = %ExUnit.TestModule{file: "test/letflow/foo_test.exs", name: Letflow.FooTest}
     GenServer.cast(pid, {:module_started, module})
     GenServer.cast(pid, {:module_finished, module})
     :sys.get_state(pid)
 
-    assert File.read!(FileTimeoutMarker.marker_path()) =~ "idle=1"
+    assert File.read!(path) =~ "idle=1"
+  end
+
+  test "an instance publishes into the file it was given, whatever the environment says", %{
+    tmp_dir: tmp
+  } do
+    System.delete_env("TEST_PARALLEL_FILE_MARKER_DIR")
+
+    {pid, path} = own_marker(tmp)
+
+    GenServer.cast(
+      pid,
+      test_started(Letflow.LongTest, :"test long", %{file: "test/letflow/long_test.exs"})
+    )
+
+    :sys.get_state(pid)
+
+    fields = marker_fields(path)
+
+    assert fields["module"] == "Letflow.LongTest"
+    assert fields["file"] == "test/letflow/long_test.exs"
+  end
+
+  test "the suite's marker formatter and a test's own instance never share one file", %{
+    tmp_dir: tmp
+  } do
+    # The suite installs its marker formatter at ExUnit.start/1, i.e. with the
+    # RUNNER's environment, before any test body runs. A test that then moves the
+    # environment must not make that formatter publish into the test's own file:
+    # the two would fight over one file, and the reader would see whichever wrote
+    # last.
+    #
+    # This is the shape of push CI run 46206660191 (Backend shard 3/8, partition
+    # 11): the suite's formatter published the REAL running module into the
+    # test's file between the test's write and the test's read, and the declared
+    # stall limit the test had just written read back as nil.
+    suite_dir = Path.join(tmp, "suite-markers")
+    File.mkdir_p!(suite_dir)
+
+    System.put_env("TEST_PARALLEL_FILE_MARKER_DIR", suite_dir)
+    System.put_env("MIX_TEST_PARTITION", "11")
+
+    # stands in for the suite's formatter: it starts with the runner's environment
+    {:ok, suite} = GenServer.start_link(FileTimeoutMarker, [])
+
+    # the test moves the environment, as the marker tests do
+    System.put_env("TEST_PARALLEL_FILE_MARKER_DIR", tmp)
+    System.put_env("MIX_TEST_PARTITION", "1")
+
+    {:ok, own} = GenServer.start_link(FileTimeoutMarker, [])
+
+    GenServer.cast(
+      own,
+      test_started(Letflow.LongTest, :"test long", %{
+        file: "test/letflow/long_test.exs",
+        file_stall_limit_s: 360
+      })
+    )
+
+    :sys.get_state(own)
+
+    # the suite's formatter publishes now: ExUnit casts its events to it
+    # asynchronously, so it lands at an arbitrary moment of a test's body.
+    GenServer.cast(
+      suite,
+      test_started(Letflow.OtherTest, :"other test", %{file: "test/letflow/other_test.exs"})
+    )
+
+    :sys.get_state(suite)
+
+    # the test's own file still carries what the test wrote
+    assert marker_fields(FileTimeoutMarker.marker_path())["limit"] == "360"
+
+    # and the suite's formatter published into the file it resolved when it
+    # started, not into the test's
+    assert marker_fields(Path.join(suite_dir, "current-11.txt"))["module"] == "Letflow.OtherTest"
   end
 end
