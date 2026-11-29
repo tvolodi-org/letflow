@@ -1,0 +1,368 @@
+{
+  "id": "rc-platform",
+  "title": "Release candidate run for the platform area: every BP-PLATFORM and SEC-PLATFORM process on one build, residue check on",
+  "cleanup": "per_process",
+  "tenant": "bpm-default",
+  "actors": {
+    "admin": {
+      "user": "admin-user",
+      "tenant": "bpm-default",
+      "base_url": "https://qa.bizdala.com"
+    },
+    "platform-admin": {
+      "user": "admin-user",
+      "tenant": "bpm-default",
+      "base_url": "https://qa.bizdala.com"
+    }
+  },
+  "dry_run": {
+    "tenant": "bpm-default",
+    "actors": {
+      "admin": {
+        "user": "admin-user",
+        "tenant": "bpm-default",
+        "base_url": "https://qa.bizdala.com"
+      },
+      "platform-admin": {
+        "user": "admin-user",
+        "tenant": "bpm-default",
+        "base_url": "https://qa.bizdala.com"
+      }
+    },
+    "inputs": {}
+  },
+  "processes": [
+    {
+      "process": "BP-PLATFORM-07-module-rollout-read-only",
+      "dry_run": true,
+      "actors": {
+        "platform-admin": {
+          "user": "admin-user",
+          "tenant": "bpm-default",
+          "base_url": "https://qa.bizdala.com"
+        },
+        "admin": {
+          "user": "qoimeks-qa2-admin",
+          "tenant": "qoimeks-qa2",
+          "base_url": "https://bpm-default.letflow.qa.bizdala.com"
+        }
+      }
+    },
+    {
+      "process": "BP-PLATFORM-08-migration-fanout-read-only",
+      "dry_run": true,
+      "actors": {
+        "platform-admin": {
+          "user": "admin-user",
+          "tenant": "bpm-default",
+          "base_url": "https://qa.bizdala.com"
+        },
+        "admin": {
+          "user": "qoimeks-qa2-admin",
+          "tenant": "qoimeks-qa2",
+          "base_url": "https://bpm-default.letflow.qa.bizdala.com"
+        }
+      }
+    },
+    {
+      "process": "BP-PLATFORM-09-event-retention",
+      "dry_run": true,
+      "actors": {
+        "platform-admin": {
+          "user": "admin-user",
+          "tenant": "bpm-default",
+          "base_url": "https://qa.bizdala.com"
+        },
+        "admin": {
+          "user": "qoimeks-qa2-admin",
+          "tenant": "qoimeks-qa2",
+          "base_url": "https://bpm-default.letflow.qa.bizdala.com"
+        },
+        "storekeeper": {
+          "user": "qoimeks-qa2-storekeeper",
+          "tenant": "qoimeks-qa2",
+          "base_url": "https://bpm-default.letflow.qa.bizdala.com"
+        }
+      }
+    },
+    {
+      "process": "BP-PLATFORM-10-watch-platform",
+      "dry_run": true,
+      "actors": {
+        "platform-admin": {
+          "user": "admin-user",
+          "tenant": "bpm-default",
+          "base_url": "https://qa.bizdala.com"
+        },
+        "admin": {
+          "user": "qoimeks-qa2-admin",
+          "tenant": "qoimeks-qa2",
+          "base_url": "https://bpm-default.letflow.qa.bizdala.com"
+        },
+        "storekeeper": {
+          "user": "qoimeks-qa2-storekeeper",
+          "tenant": "qoimeks-qa2",
+          "base_url": "https://bpm-default.letflow.qa.bizdala.com"
+        }
+      }
+    },
+    {
+      "process": "BP-PLATFORM-11-service-catalogue",
+      "dry_run": true,
+      "actors": {
+        "platform-admin": {
+          "user": "admin-user",
+          "tenant": "bpm-default",
+          "base_url": "https://qa.bizdala.com"
+        },
+        "admin": {
+          "user": "qoimeks-qa2-admin",
+          "tenant": "qoimeks-qa2",
+          "base_url": "https://bpm-default.letflow.qa.bizdala.com"
+        },
+        "storekeeper": {
+          "user": "qoimeks-qa2-storekeeper",
+          "tenant": "qoimeks-qa2",
+          "base_url": "https://bpm-default.letflow.qa.bizdala.com"
+        }
+      }
+    },
+    {
+      "process": "BP-PLATFORM-12-problem-reports",
+      "dry_run": true,
+      "actors": {
+        "platform-admin": {
+          "user": "admin-user",
+          "tenant": "bpm-default",
+          "base_url": "https://qa.bizdala.com"
+        },
+        "admin": {
+          "user": "qoimeks-qa2-admin",
+          "tenant": "qoimeks-qa2",
+          "base_url": "https://bpm-default.letflow.qa.bizdala.com"
+        },
+        "storekeeper": {
+          "user": "qoimeks-qa2-storekeeper",
+          "tenant": "qoimeks-qa2",
+          "base_url": "https://bpm-default.letflow.qa.bizdala.com"
+        }
+      }
+    },
+    {
+      "process": "BP-PLATFORM-13-signup-and-email-lookup",
+      "dry_run": true,
+      "actors": {
+        "platform-admin": {
+          "user": "admin-user",
+          "tenant": "bpm-default",
+          "base_url": "https://qa.bizdala.com"
+        },
+        "admin": {
+          "user": "qoimeks-qa2-admin",
+          "tenant": "qoimeks-qa2",
+          "base_url": "https://bpm-default.letflow.qa.bizdala.com"
+        },
+        "storekeeper": {
+          "user": "qoimeks-qa2-storekeeper",
+          "tenant": "qoimeks-qa2",
+          "base_url": "https://bpm-default.letflow.qa.bizdala.com"
+        }
+      }
+    },
+    {
+      "process": "BP-PLATFORM-14-promote-definition",
+      "dry_run": true,
+      "actors": {
+        "platform-admin": {
+          "user": "admin-user",
+          "tenant": "bpm-default",
+          "base_url": "https://qa.bizdala.com"
+        },
+        "admin": {
+          "user": "qoimeks-qa2-admin",
+          "tenant": "qoimeks-qa2",
+          "base_url": "https://bpm-default.letflow.qa.bizdala.com"
+        },
+        "storekeeper": {
+          "user": "qoimeks-qa2-storekeeper",
+          "tenant": "qoimeks-qa2",
+          "base_url": "https://bpm-default.letflow.qa.bizdala.com"
+        }
+      }
+    },
+    {
+      "process": "BP-PLATFORM-15-runtime-demo-ping",
+      "dry_run": true,
+      "actors": {
+        "platform-admin": {
+          "user": "admin-user",
+          "tenant": "bpm-default",
+          "base_url": "https://qa.bizdala.com"
+        },
+        "admin": {
+          "user": "qoimeks-qa2-admin",
+          "tenant": "qoimeks-qa2",
+          "base_url": "https://bpm-default.letflow.qa.bizdala.com"
+        },
+        "storekeeper": {
+          "user": "qoimeks-qa2-storekeeper",
+          "tenant": "qoimeks-qa2",
+          "base_url": "https://bpm-default.letflow.qa.bizdala.com"
+        }
+      }
+    },
+    {
+      "process": "BP-PLATFORM-02-tenant-lifecycle",
+      "dry_run": true,
+      "actors": {
+        "platform-admin": {
+          "user": "admin-user",
+          "tenant": "bpm-default",
+          "base_url": "https://qa.bizdala.com"
+        },
+        "admin": {
+          "user": "qoimeks-qa2-admin",
+          "tenant": "qoimeks-qa2",
+          "base_url": "https://bpm-default.letflow.qa.bizdala.com"
+        }
+      }
+    },
+    {
+      "process": "BP-PLATFORM-03-host-name",
+      "dry_run": true,
+      "actors": {
+        "platform-admin": {
+          "user": "admin-user",
+          "tenant": "bpm-default",
+          "base_url": "https://qa.bizdala.com"
+        },
+        "admin": {
+          "user": "qoimeks-qa2-admin",
+          "tenant": "qoimeks-qa2",
+          "base_url": "https://bpm-default.letflow.qa.bizdala.com"
+        }
+      }
+    },
+    {
+      "process": "BP-PLATFORM-04-script-policy",
+      "dry_run": true,
+      "actors": {
+        "platform-admin": {
+          "user": "admin-user",
+          "tenant": "bpm-default",
+          "base_url": "https://qa.bizdala.com"
+        },
+        "admin": {
+          "user": "qoimeks-qa2-admin",
+          "tenant": "qoimeks-qa2",
+          "base_url": "https://bpm-default.letflow.qa.bizdala.com"
+        }
+      }
+    },
+    {
+      "process": "BP-PLATFORM-05-onboarding-records",
+      "dry_run": true,
+      "actors": {
+        "platform-admin": {
+          "user": "admin-user",
+          "tenant": "bpm-default",
+          "base_url": "https://qa.bizdala.com"
+        },
+        "admin": {
+          "user": "qoimeks-qa2-admin",
+          "tenant": "qoimeks-qa2",
+          "base_url": "https://bpm-default.letflow.qa.bizdala.com"
+        }
+      }
+    },
+    {
+      "process": "BP-PLATFORM-25-designer",
+      "dry_run": true,
+      "actors": {
+        "admin": {
+          "user": "admin-user",
+          "tenant": "bpm-default",
+          "base_url": "https://qa.bizdala.com"
+        },
+        "storekeeper": {
+          "user": "qoimeks-qa2-storekeeper",
+          "tenant": "qoimeks-qa2",
+          "base_url": "https://bpm-default.letflow.qa.bizdala.com"
+        }
+      }
+    },
+    {
+      "process": "BP-PLATFORM-01-register-tenant",
+      "dry_run": true,
+      "actors": {
+        "admin": {
+          "user": "admin-user",
+          "tenant": "bpm-default",
+          "base_url": "https://qa.bizdala.com"
+        },
+        "storekeeper": {
+          "user": "qoimeks-qa2-storekeeper",
+          "tenant": "qoimeks-qa2",
+          "base_url": "https://bpm-default.letflow.qa.bizdala.com"
+        }
+      }
+    },
+    {
+      "process": "BP-PLATFORM-02-tenant-lifecycle-process",
+      "dry_run": true
+    },
+    {
+      "process": "BP-PLATFORM-26-no-bypass",
+      "dry_run": true
+    },
+    {
+      "process": "BP-PLATFORM-24-definition-drives-execution",
+      "dry_run": true
+    },
+    {
+      "process": "SEC-PLATFORM-06-script-policy-switches-operator-only",
+      "dry_run": true
+    },
+    {
+      "process": "SEC-PLATFORM-07-platform-and-company-tenants-separated",
+      "dry_run": true
+    },
+    {
+      "process": "SEC-PLATFORM-09-registration-replay",
+      "dry_run": true
+    },
+    {
+      "process": "BP-PLATFORM-16",
+      "dry_run": true
+    },
+    {
+      "process": "SEC-PLATFORM-05-no-token-and-bad-token",
+      "dry_run": true
+    },
+    {
+      "process": "SEC-PLATFORM-01-permission-matrix-per-role",
+      "dry_run": true
+    },
+    {
+      "process": "SEC-PLATFORM-02-start-refused",
+      "dry_run": true
+    },
+    {
+      "process": "SEC-PLATFORM-03-crafted-platform-step-refused",
+      "dry_run": true
+    },
+    {
+      "process": "SEC-PLATFORM-04-cross-tenant-refused",
+      "dry_run": true
+    },
+    {
+      "process": "BP-PLATFORM-06-provisioner",
+      "dry_run": true
+    },
+    {
+      "process": "SEC-PLATFORM-08-provisioner-credential-class",
+      "dry_run": true
+    }
+  ],
+  "pass": {}
+}
