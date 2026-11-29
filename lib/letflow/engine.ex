@@ -529,6 +529,7 @@ defmodule Letflow.Engine do
   alias Letflow.Engine.FormExpressionReevaluation
   alias Letflow.Engine.IdempotentReplay
   alias Letflow.Engine.InstanceState
+  alias Letflow.Engine.ApprovalStep
   alias Letflow.Engine.ModuleStep
   alias Letflow.Engine.NodeEntries
   alias Letflow.Engine.PinResolver
@@ -561,6 +562,7 @@ defmodule Letflow.Engine do
   alias Letflow.EventStore.Registry, as: EventRegistry
   alias Letflow.Identity
   alias Letflow.Modules.StartGate
+  alias Letflow.PlatformFunctions.ApprovalFamily
   alias Letflow.PlatformFunctions.Dispatcher, as: PlatformDispatcher
   alias Letflow.PlatformFunctions.Dispatcher.StepDispatch, as: PlatformStepDispatch
   alias Letflow.Repo
@@ -2859,7 +2861,7 @@ defmodule Letflow.Engine do
       |> append_module_calls(
         prepared_service_task_dispatches,
         instance_id,
-        Map.get(attrs, :actor_id),
+        %{actor_id: Map.get(attrs, :actor_id), credential: nil},
         0,
         prefix
       )
@@ -4217,7 +4219,8 @@ defmodule Letflow.Engine do
       )
     end)
     # T-3192: the `module_call` steps this completion entered, LAST, in this same transaction.
-    |> maybe_complete_task_module_calls(module_calls, actor_id, prefix)
+    # T-3048: with the completing request's own credential, which decides who may self-approve.
+    |> maybe_complete_task_module_calls(module_calls, actor_id, credential, prefix)
   end
 
   # ---------------------------------------------------------------------
@@ -4312,9 +4315,9 @@ defmodule Letflow.Engine do
   defp maybe_module_call_type_locks(multi, lines, prefix),
     do: EntityPort.lock_types(multi, [], lines, %{prefix: prefix})
 
-  defp maybe_complete_task_module_calls(multi, nil, _actor_id, _prefix), do: multi
+  defp maybe_complete_task_module_calls(multi, nil, _actor_id, _credential, _prefix), do: multi
 
-  defp maybe_complete_task_module_calls(multi, _lines, actor_id, prefix) do
+  defp maybe_complete_task_module_calls(multi, _lines, actor_id, credential, prefix) do
     Multi.merge(multi, fn
       %{
         task: task,
@@ -4324,7 +4327,7 @@ defmodule Letflow.Engine do
           Multi.new(),
           prepared_dispatches,
           task.instance_id,
-          actor_id,
+          %{actor_id: actor_id, credential: credential},
           0,
           prefix
         )
@@ -4339,23 +4342,24 @@ defmodule Letflow.Engine do
   defp module_call_ctx(_completion, ctx), do: ctx
 
   # Appends the `:module_calls` step when `prepared_dispatches` holds a module step; its value is
-  # the instance projection after the last of them.
-  defp append_module_calls(multi, prepared_dispatches, instance_id, actor_id, depth, prefix) do
+  # the instance projection after the last of them. `caller` is who ran the command that entered
+  # the steps: `%{actor_id, credential}` (T-3048: a start carries no credential).
+  defp append_module_calls(multi, prepared_dispatches, instance_id, caller, depth, prefix) do
     case for(%{kind: :module, node_id: node_id} <- prepared_dispatches, do: node_id) do
       [] ->
         multi
 
       node_ids ->
         Multi.run(multi, :module_calls, fn repo, _changes ->
-          run_module_calls(repo, node_ids, instance_id, actor_id, depth, prefix)
+          run_module_calls(repo, node_ids, instance_id, caller, depth, prefix)
         end)
     end
   end
 
-  defp run_module_calls(repo, node_ids, instance_id, actor_id, depth, prefix) do
+  defp run_module_calls(repo, node_ids, instance_id, caller, depth, prefix) do
     node_ids
     |> Enum.reduce_while(:ok, fn node_id, :ok ->
-      case run_module_call(repo, node_id, instance_id, actor_id, depth + 1, prefix) do
+      case run_module_call(repo, node_id, instance_id, caller, depth + 1, prefix) do
         :ok -> {:cont, :ok}
         {:error, _reason} = error -> {:halt, error}
       end
@@ -4375,14 +4379,14 @@ defmodule Letflow.Engine do
     end
   end
 
-  defp run_module_call(_repo, _node_id, _instance_id, _actor_id, depth, _prefix)
+  defp run_module_call(_repo, _node_id, _instance_id, _caller, depth, _prefix)
        when depth > @max_module_calls do
     {:error,
      {:module_call_refused, {:entity_write_refused, 0, :validation_failed}, :validation_failed,
       :too_many_module_calls}}
   end
 
-  defp run_module_call(repo, node_id, instance_id, actor_id, depth, prefix) do
+  defp run_module_call(repo, node_id, instance_id, caller, depth, prefix) do
     case fetch_and_lock_instance_projection(repo, instance_id, prefix) do
       {:ok, %InstanceProjection{status: :active} = projection} ->
         records = load_active_tokens(repo, instance_id, prefix)
@@ -4394,7 +4398,7 @@ defmodule Letflow.Engine do
             :ok
 
           token ->
-            apply_module_call(repo, projection, records, tokens, token, actor_id, depth, prefix)
+            apply_module_call(repo, projection, records, tokens, token, caller, depth, prefix)
         end
 
       # An earlier branch of this command ended the instance: nothing left to run.
@@ -4406,50 +4410,44 @@ defmodule Letflow.Engine do
     end
   end
 
-  defp apply_module_call(repo, projection, records, tokens, token, actor_id, depth, prefix) do
+  defp apply_module_call(repo, projection, records, tokens, token, caller, depth, prefix) do
     instance_id = projection.instance_id
 
     with {:ok, graph} <- fetch_graph(instance_id, prefix),
          {:ok, definition} <- Definitions.get_by_id(projection.definition_id, prefix: prefix),
          node = find_node(graph, token.node_id),
-         {:ok, authority} <- authorize_module_call(node, graph, definition, prefix) do
-      dispatch_id = Ecto.UUID.generate()
-
-      plan = %{
-        lines: [],
-        module_writes: [authority.line],
-        owner: nil,
-        entry_authority: true,
-        audit_actor_id: actor_id,
-        node_id: token.node_id,
-        instance_id: instance_id,
-        dispatch_id: dispatch_id,
-        definition_id: definition.id,
-        definition_version: definition.version,
-        activator_id: authority.activator_id,
-        authorized: [],
-        credential: authority.credential,
-        ledger_consent_nodes: authority.ledger_consent_nodes,
-        guard_budget_ms: 10_000
-      }
-
-      completion = %{
-        event_type: "SERVICE_TASK_COMPLETED",
-        # A handler returns no output value, so nothing is merged (`decoded_body` is empty).
-        event_payload: %{
-          dispatch_id: dispatch_id,
-          node_id: token.node_id,
-          decoded_body: %{},
-          function: authority.function
-        },
-        idempotency_key: "module_call:" <> dispatch_id,
-        actor_id: actor_id,
-        module_call_depth: depth,
-        entity_plan: plan,
-        refuse_no_matching_edge: true,
-        on_advanced: &Function.identity/1,
-        on_no_matching_edge: &Function.identity/1
-      }
+         {:ok, authority} <- authorize_module_call(node, graph, definition, prefix),
+         dispatch_id = Ecto.UUID.generate(),
+         step = %{
+           instance_id: instance_id,
+           node_id: token.node_id,
+           dispatch_id: dispatch_id,
+           definition: definition,
+           graph: graph
+         },
+         {:ok, outputs, parts} <- module_call_parts(authority, step, caller, prefix) do
+      completion =
+        Map.merge(
+          %{
+            event_type: "SERVICE_TASK_COMPLETED",
+            # A write handler returns no output value (`decoded_body` is empty); a core read
+            # returns the values its step declares, merged here and again by replay.
+            event_payload: %{
+              dispatch_id: dispatch_id,
+              node_id: token.node_id,
+              decoded_body: outputs,
+              function: authority.function
+            },
+            idempotency_key: "module_call:" <> dispatch_id,
+            actor_id: caller.actor_id,
+            module_call_depth: depth,
+            module_call_credential: caller.credential,
+            refuse_no_matching_edge: true,
+            on_advanced: &Function.identity/1,
+            on_no_matching_edge: &Function.identity/1
+          },
+          parts
+        )
 
       seed_state =
         build_instance_state(
@@ -4465,7 +4463,8 @@ defmodule Letflow.Engine do
         token_id: token.token_id
       }
 
-      with :ok <- check_module_call_schema(plan.module_writes, prefix),
+      with :ok <- check_module_call_schema(authority, prefix),
+           {:ok, advanced_state} <- merge_module_call_outputs(seed_state, outputs),
            {:ok, :advanced} <-
              persist_service_task_advance(
                repo,
@@ -4473,7 +4472,7 @@ defmodule Letflow.Engine do
                projection,
                graph,
                seed_state,
-               seed_state,
+               advanced_state,
                records,
                token,
                completion,
@@ -4483,6 +4482,99 @@ defmodule Letflow.Engine do
       else
         {:error, reason} -> {:error, module_call_failure(reason)}
       end
+    end
+  end
+
+  # What ONE step adds to the service apply. A write handler: its line, under the entry
+  # authority, after the approval evidence of a posting (T-3048, the run-time twin of the
+  # activation fence).
+  defp module_call_parts(%{kind: :module} = authority, step, caller, prefix) do
+    case ApprovalStep.evidence(authority.entry, step.graph, step.instance_id, prefix) do
+      :ok ->
+        plan = %{
+          lines: [],
+          module_writes: [authority.line],
+          owner: nil,
+          entry_authority: true,
+          audit_actor_id: caller.actor_id,
+          node_id: step.node_id,
+          instance_id: step.instance_id,
+          dispatch_id: step.dispatch_id,
+          definition_id: step.definition.id,
+          definition_version: step.definition.version,
+          activator_id: authority.activator_id,
+          authorized: [],
+          credential: authority.credential,
+          ledger_consent_nodes: authority.ledger_consent_nodes,
+          guard_budget_ms: 10_000
+        }
+
+        {:ok, %{}, %{entity_plan: plan}}
+
+      {:error, detail} ->
+        module_call_not_permitted(detail)
+    end
+  end
+
+  # T-3048: the core approval calls (`Letflow.Engine.ApprovalStep`).
+  defp module_call_parts(%{kind: :core} = authority, step, caller, prefix) do
+    context = %{
+      instance_id: step.instance_id,
+      graph: step.graph,
+      node_id: get_in(authority.args, ["node_id", "const"]),
+      actor_id: caller.actor_id,
+      credential: caller.credential,
+      prefix: prefix
+    }
+
+    four_eyes_required = ApprovalFamily.four_eyes_required_name()
+    record_self_approval = ApprovalFamily.record_self_approval_name()
+
+    case authority.function do
+      ^four_eyes_required ->
+        {:ok, %{"four_eyes" => ApprovalStep.four_eyes_required(context)}, %{}}
+
+      ^record_self_approval ->
+        case ApprovalStep.self_approval(context) do
+          {:ok, approval} ->
+            audit = fn multi ->
+              Multi.append(
+                multi,
+                self_approved_audit_multi(
+                  %{
+                    completion_guards: {:self_approved, approval.info},
+                    task: %{id: approval.task_id}
+                  },
+                  caller.actor_id,
+                  prefix
+                )
+              )
+            end
+
+            {:ok, %{}, %{on_advanced: audit}}
+
+          {:error, detail} ->
+            module_call_not_permitted(detail)
+        end
+    end
+  end
+
+  defp module_call_not_permitted(detail) do
+    {:error,
+     {:module_call_refused, {:entity_write_refused, 0, :write_not_permitted},
+      :write_not_permitted, detail}}
+  end
+
+  defp merge_module_call_outputs(%InstanceState{} = state, outputs) when map_size(outputs) == 0,
+    do: {:ok, state}
+
+  defp merge_module_call_outputs(%InstanceState{} = state, outputs) do
+    case VariableMerge.merge(state.variables, state.variable_labels, outputs, %{}, nil) do
+      {:ok, variables, labels, _events} ->
+        {:ok, VariableLabels.put_merged(state, variables, labels)}
+
+      {:rejected, _variables, _events} ->
+        {:error, {:service_refused, 0, :validation_failed, :output_rejected}}
     end
   end
 
@@ -4496,8 +4588,10 @@ defmodule Letflow.Engine do
     end
   end
 
-  defp check_module_call_schema(module_lines, prefix),
-    do: check_service_applied_event_schema(module_lines, [], prefix)
+  defp check_module_call_schema(%{kind: :core}, _prefix), do: :ok
+
+  defp check_module_call_schema(%{line: line}, prefix),
+    do: check_service_applied_event_schema([line], [], prefix)
 
   # The apply's reason, as the refusal a `module_writes` completion would give.
   defp module_call_failure({:entity_write_step_failed, failed_step, inner}) do
@@ -7536,7 +7630,10 @@ defmodule Letflow.Engine do
               |> append_module_calls(
                 prepared_service_task_dispatches,
                 dispatch.instance_id,
-                Map.get(completion, :actor_id),
+                %{
+                  actor_id: Map.get(completion, :actor_id),
+                  credential: Map.get(completion, :module_call_credential)
+                },
                 Map.get(completion, :module_call_depth, 0),
                 prefix
               )
@@ -10661,6 +10758,8 @@ defmodule Letflow.Engine do
   # T-1986: "self-approved, four-eyes off". Only when the completion guard returned
   # `{:self_approved, info}`; appended to the same completion transaction, so nothing is written
   # when the completion fails or is refused.
+  # The ONE writer of the row, for a self-approved completion and for the four-eyes-off branch of
+  # a gateway (T-3048, `approval.record_self_approval`, which hangs it on the submit task).
   defp self_approved_audit_multi(
          %{completion_guards: {:self_approved, info}, task: task},
          actor_id,

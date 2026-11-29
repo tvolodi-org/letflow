@@ -77,7 +77,13 @@ defmodule Letflow.Modules.FixtureLedgerPost do
         name: "plain",
         function: {Letflow.Modules.FixtureLedgerPost.Handlers, :plain},
         targets: ["fxlp_note"],
-        args: %{"note" => %{required: true}}
+        args: %{"note" => %{required: true}},
+        # T-3048: a catalogue entry that writes a record and posts NO ledger: it needs no
+        # approval before it, so a step a start enters can still be tested.
+        permission: :FxlpPost,
+        outputs: [],
+        idempotency_inputs: ["note"],
+        side_effect_classes: [:write_module_record]
       },
       # REQ-829 (OQ-R4 read facade): `make_note` writes a note with an `active` flag, `read_probe`
       # reads one record by type and id and records the answers in a note, `read_maybe` reads once

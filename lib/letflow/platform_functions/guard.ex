@@ -104,6 +104,8 @@ defmodule Letflow.PlatformFunctions.Guard do
 
   defp check_function(function) when is_binary(function) do
     case Catalog.fetch(function) do
+      # T-3048: a core entry is a `module_call` only; to a platform step it is an unknown name.
+      {:ok, %{family: :core}} -> {:error, :platform_call_function_unknown}
       {:ok, entry} -> {:ok, entry}
       {:error, :not_found} -> {:error, :platform_call_function_unknown}
     end

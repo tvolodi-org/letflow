@@ -16,12 +16,14 @@ defmodule Letflow.PlatformFunctions.Entry do
 
     * `name` -- the function name a definition's `platform_call` step names
       (`"tenant.create"`);
-    * `family` -- `:platform` for the core platform family, or a module id;
+    * `family` -- `:platform` for the core platform family, `:core` for the core calls any tenant
+      may use in a `module_call` step, or a module id;
     * `version` -- the entry's own version;
     * `inputs` -- typed inputs, each with a SOURCE CLASS (see `Input`);
     * `outputs` -- the typed names the next steps may read;
     * `permission` -- the atom the ACTIVATOR and the STARTER must hold
-      (`:TenantsManage` for the tenant family);
+      (`:TenantsManage` for the tenant family); `nil` for a `:core` entry only, which has no
+      permission of its own;
     * `side_effects` -- plain words plus a class, shown in the designer;
     * `idempotency_key` -- the input names that make a repeat the same call;
     * `platform_tenant_only` -- true for the platform family: the call may run
@@ -35,7 +37,11 @@ defmodule Letflow.PlatformFunctions.Entry do
   own write-handler registration (see `Letflow.PlatformFunctions.ModuleFamily`),
   never written by hand.
 
-  The two families have two different TENANT RULES, and the entry says which:
+  The `:core` family (T-3048, D-204 task P4; `Letflow.PlatformFunctions.ApprovalFamily`) belongs
+  to neither: it has no module to install, runs in any tenant (`platform_tenant_only: false`) and
+  carries no permission of its own.
+
+  The families have different TENANT RULES, and the entry says which:
 
     * the platform family (`platform_tenant_only: true`) may run only in the
       platform tenant (INV-10);
@@ -148,7 +154,7 @@ defmodule Letflow.PlatformFunctions.Entry do
     :platform_tenant_only
   ]
 
-  @type family :: :platform | String.t()
+  @type family :: :platform | :core | String.t()
 
   @type t :: %__MODULE__{
           name: String.t(),
@@ -156,7 +162,7 @@ defmodule Letflow.PlatformFunctions.Entry do
           version: String.t(),
           inputs: [Input.t()],
           outputs: [Output.t()],
-          permission: atom(),
+          permission: atom() | nil,
           side_effects: [SideEffect.t()],
           idempotency_key: [String.t()],
           platform_tenant_only: boolean()
@@ -187,15 +193,19 @@ defmodule Letflow.PlatformFunctions.Entry do
   module that owns the function, not the platform.
   """
   @spec module_family?(t()) :: boolean()
-  def module_family?(%__MODULE__{family: family}), do: family != :platform
+  def module_family?(%__MODULE__{family: family}), do: is_binary(family)
+
+  @doc "True when the entry is one of the CORE family (T-3048): the approval calls."
+  @spec core?(t()) :: boolean()
+  def core?(%__MODULE__{family: family}), do: family == :core
 
   @doc """
   The id of the module that owns a MODULE-family entry, or `nil` for the
-  platform family. The module id is what the tenant rule looks up: the module
+  platform and the core family. The module id is what the tenant rule looks up: the module
   must be installed in the instance's tenant.
   """
   @spec module_id(t()) :: String.t() | nil
-  def module_id(%__MODULE__{family: :platform}), do: nil
+  def module_id(%__MODULE__{family: family}) when family in [:platform, :core], do: nil
   def module_id(%__MODULE__{family: family}) when is_binary(family), do: family
 
   @doc """
@@ -226,7 +236,9 @@ defmodule Letflow.PlatformFunctions.Entry do
       raise "platform function entry without a name"
     end
 
-    unless is_atom(entry.permission) and not is_nil(entry.permission) do
+    # Only a :core entry has no permission of its own (T-3048); every other entry names one.
+    unless is_atom(entry.permission) and
+             (not is_nil(entry.permission) or entry.family == :core) do
       raise "platform function entry #{entry.name} without a permission"
     end
 
@@ -261,6 +273,12 @@ defmodule Letflow.PlatformFunctions.Entry do
 
   defp validate_family!(%__MODULE__{family: :platform}),
     do: raise("a platform family entry must be platform_tenant_only")
+
+  defp validate_family!(%__MODULE__{family: :core, platform_tenant_only: false, permission: nil}),
+    do: :ok
+
+  defp validate_family!(%__MODULE__{family: :core}),
+    do: raise("a core family entry has no permission and is not platform_tenant_only")
 
   defp validate_family!(%__MODULE__{family: family, platform_tenant_only: false})
        when is_binary(family) and family != "",

@@ -162,6 +162,7 @@ write_target | definition.promote_check:target_tenant_id | write_target=refused 
 # A MODULE family's entry (D-204) is in the block too: its inputs are
 # `:start` class (they come from the instance's start variables), so they are
 # refused in a completion body like every other trusted input.
+write_target | fixture_ledger_post.plain:note | write_target=refused write_target_exception=allowed
 write_target | fixture_ledger_post.post_alpha:before | write_target=refused write_target_exception=allowed
 write_target | fixture_ledger_post.post_alpha:note | write_target=refused write_target_exception=allowed
 write_target | fixture_ledger_post.post_alpha:posting | write_target=refused write_target_exception=allowed

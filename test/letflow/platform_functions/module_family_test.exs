@@ -56,9 +56,14 @@ defmodule Letflow.PlatformFunctions.ModuleFamilyTest do
     def manifest, do: raise("the module's own manifest is broken")
   end
 
+  defp post_alpha_entry do
+    {:ok, entries} = ModuleFamily.module_entries(FixtureLedgerPost)
+    Enum.find(entries, &(&1.name == "fixture_ledger_post.post_alpha"))
+  end
+
   describe "the derivation" do
-    test "D-204-P1 the one converted handler becomes one entry of the module's own family" do
-      assert {:ok, [entry]} = ModuleFamily.module_entries(FixtureLedgerPost)
+    test "D-204-P1 a converted handler becomes an entry of the module's own family" do
+      entry = post_alpha_entry()
 
       assert entry.name == "fixture_ledger_post.post_alpha"
       assert entry.family == "fixture_ledger_post"
@@ -71,7 +76,7 @@ defmodule Letflow.PlatformFunctions.ModuleFamilyTest do
     end
 
     test "D-204-P1 the declared outputs are the entry's outputs" do
-      {:ok, [entry]} = ModuleFamily.module_entries(FixtureLedgerPost)
+      entry = post_alpha_entry()
 
       assert [
                %Entry.Output{name: "note_id", type: :uuid},
@@ -83,14 +88,14 @@ defmodule Letflow.PlatformFunctions.ModuleFamilyTest do
     end
 
     test "D-204-P1 the idempotency key is the declared idempotency input" do
-      {:ok, [entry]} = ModuleFamily.module_entries(FixtureLedgerPost)
+      entry = post_alpha_entry()
 
       assert entry.idempotency_key == ["note"]
       assert Catalog.entry_map(entry)["idempotency_inputs"] == ["note"]
     end
 
     test "D-204-P1 the two MODULE side-effect classes carry the handler's own targets" do
-      {:ok, [entry]} = ModuleFamily.module_entries(FixtureLedgerPost)
+      entry = post_alpha_entry()
 
       assert Enum.map(entry.side_effects, & &1.class) == [:write_module_record, :ledger_post]
       assert Entry.write_like?(entry)
@@ -102,7 +107,7 @@ defmodule Letflow.PlatformFunctions.ModuleFamilyTest do
     end
 
     test "D-204-P1 every input of a module function comes from the START, never from a person" do
-      {:ok, [entry]} = ModuleFamily.module_entries(FixtureLedgerPost)
+      entry = post_alpha_entry()
 
       assert Enum.map(entry.inputs, & &1.name) == [
                "before",
@@ -120,7 +125,12 @@ defmodule Letflow.PlatformFunctions.ModuleFamilyTest do
     test "D-204-P1 a handler WITHOUT a permission is no entry (it stays on the owner-stamp path)" do
       {:ok, entries} = ModuleFamily.module_entries(FixtureLedgerPost)
 
-      assert Enum.map(entries, & &1.name) == ["fixture_ledger_post.post_alpha"]
+      # T-3048: `plain` opted in too (a write that posts no ledger); every other handler of the
+      # fixture declares no permission.
+      assert Enum.map(entries, & &1.name) == [
+               "fixture_ledger_post.post_alpha",
+               "fixture_ledger_post.plain"
+             ]
 
       refute ModuleFamily.catalogue_handler?(%WriteHandlerSpec{
                name: "post_beta",
