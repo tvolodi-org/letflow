@@ -1,0 +1,391 @@
+{
+  "id": "SEC-EXAM-05",
+  "bp_entry": "BP-EXAM-12",
+  "title": "Exam: crafted input is refused with a clean answer; a repeated write returns the first result",
+  "description": "SECURITY, on bilimbaga. Eighteen refusals of malformed or crafted input, none of which reaches a stored record: an exam start with no, empty, malformed or unknown exam id (422, the same answer whether the exam exists or not), an answer or anti-cheat signal with a missing or wrong-typed field (422) or a signal type outside the three known ones (400, checked before the session is looked up), ids that are not ids (404, no server error), a repeated certificate request on a missing session (404 both times, nothing issued), a mark with no score, a negative or non-numeric score, or with a grader or state the caller must not supply (422), and authoring requests with no values (422), a bad record id (404) or a bad sequence guard (400). Then the replay rule of the authoring write: a category created with a client key is created once; the same request again returns the same record; the same key with other content is refused 422. The category is deleted in the walk (and by the cleanup if the run stops early). Not walked: a certificate issued twice for a real finished session and an answer or signal after the deadline of a real session: they need an exam assigned to a candidate, and no route or fixture assigns one yet (orphans-exam.md).",
+  "tenant": "${tenant}",
+  "residue_check": false,
+  "inputs": [],
+  "defaults": {
+    "missing_id": "00000000-0000-4000-8000-000000000000"
+  },
+  "dry_run": {
+    "tenant": "bilimbaga",
+    "actors": {
+      "candidate": "actor-candidate-user",
+      "admin": "actor-bilimbaga-admin"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "candidate",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/exam-sessions",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 422
+      },
+      "says": "No exam named: refused 422 by the body check."
+    },
+    {
+      "id": "s2",
+      "actor": "candidate",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/exam-sessions",
+        "body": {
+          "exam_id": ""
+        }
+      },
+      "expect_refused": {
+        "status": 422
+      },
+      "says": "An empty exam id: 422."
+    },
+    {
+      "id": "s3",
+      "actor": "candidate",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/exam-sessions",
+        "body": {
+          "exam_id": "not-a-uuid"
+        }
+      },
+      "expect_refused": {
+        "status": 422
+      },
+      "says": "An exam id that is not an id: the answer of an exam that is not active, 422, no server error."
+    },
+    {
+      "id": "s4",
+      "actor": "candidate",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/exam-sessions",
+        "body": {
+          "exam_id": "${missing_id}"
+        }
+      },
+      "expect_refused": {
+        "status": 422
+      },
+      "says": "An exam that does not exist: the same 422 (nothing says whether the exam exists)."
+    },
+    {
+      "id": "s5",
+      "actor": "candidate",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/modules/exam/exam-sessions/${missing_id}/answers/${missing_id}",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 422
+      },
+      "says": "An answer with no time spent: 422 before any session lookup."
+    },
+    {
+      "id": "s6",
+      "actor": "candidate",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/modules/exam/exam-sessions/${missing_id}/answers/${missing_id}",
+        "body": {
+          "time_spent_seconds": "x"
+        }
+      },
+      "expect_refused": {
+        "status": 422
+      },
+      "says": "Time spent that is not a number: 422."
+    },
+    {
+      "id": "s7",
+      "actor": "candidate",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/exam-sessions/${missing_id}/events",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 422
+      },
+      "says": "A signal with no type: 422."
+    },
+    {
+      "id": "s8",
+      "actor": "candidate",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/exam-sessions/${missing_id}/events",
+        "body": {
+          "type": "devtools_open"
+        }
+      },
+      "expect_refused": {
+        "status": 400
+      },
+      "says": "A signal type outside the three the module knows (tab_switch, blur, fullscreen_exit): 400, before the session is looked up."
+    },
+    {
+      "id": "s9",
+      "actor": "candidate",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/exam-sessions/not-a-uuid/submit",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 404
+      },
+      "says": "A session id that is not an id: 404, no server error."
+    },
+    {
+      "id": "s10",
+      "actor": "candidate",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/exam-sessions/${missing_id}/certificate",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 404
+      },
+      "says": "Certificate of a session that does not exist, first request: 404."
+    },
+    {
+      "id": "s11",
+      "actor": "candidate",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/exam-sessions/${missing_id}/certificate",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 404
+      },
+      "says": "The same request again: the same 404, nothing is issued by a repeat."
+    },
+    {
+      "id": "s12",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/grading-queue/${missing_id}/${missing_id}/grade",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 422
+      },
+      "says": "A mark with no score: 422."
+    },
+    {
+      "id": "s13",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/grading-queue/${missing_id}/${missing_id}/grade",
+        "body": {
+          "score": -1
+        }
+      },
+      "expect_refused": {
+        "status": 422
+      },
+      "says": "A negative score: 422."
+    },
+    {
+      "id": "s14",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/grading-queue/${missing_id}/${missing_id}/grade",
+        "body": {
+          "score": "high"
+        }
+      },
+      "expect_refused": {
+        "status": 422
+      },
+      "says": "A score that is not a number: 422."
+    },
+    {
+      "id": "s15",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/grading-queue/${missing_id}/${missing_id}/grade",
+        "body": {
+          "score": 1,
+          "grader_id": "${missing_id}",
+          "session_status": "graded"
+        }
+      },
+      "expect_refused": {
+        "status": 422
+      },
+      "says": "A mark that names the grader or the session state: 422 for each unknown key (the grader is always the caller)."
+    },
+    {
+      "id": "s16",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/authoring/category",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 422
+      },
+      "says": "A category with no field values: 422."
+    },
+    {
+      "id": "s17",
+      "actor": "admin",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/modules/exam/authoring/category/not-a-uuid",
+        "body": {
+          "field_values": {
+            "name": {
+              "en": "UAT ${run_id} sec category"
+            },
+            "sort_order": 0
+          }
+        }
+      },
+      "expect_refused": {
+        "status": 404
+      },
+      "says": "A record id that is not an id: 404."
+    },
+    {
+      "id": "s18",
+      "actor": "admin",
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/modules/exam/authoring/category/${missing_id}?expected_last_event_global_seq=abc"
+      },
+      "expect_refused": {
+        "status": 400
+      },
+      "says": "A delete with a sequence guard that is not a number: 400."
+    },
+    {
+      "id": "s19",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/authoring/category",
+        "body": {
+          "field_values": {
+            "name": {
+              "en": "UAT ${run_id} sec category"
+            },
+            "sort_order": 0
+          },
+          "idempotency_key": "uat-${run_id}-sec-cat"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "$.record_id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "cat_a": "$.record_id"
+      },
+      "says": "Replay: the administrator creates a category with a client key."
+    },
+    {
+      "id": "s20",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/authoring/category",
+        "body": {
+          "field_values": {
+            "name": {
+              "en": "UAT ${run_id} sec category"
+            },
+            "sort_order": 0
+          },
+          "idempotency_key": "uat-${run_id}-sec-cat"
+        }
+      },
+      "expect": {
+        "status": [
+          200,
+          201
+        ],
+        "json": {
+          "$.record_id": "${cat_a}"
+        }
+      },
+      "says": "The same request with the same key again returns the SAME record, no second category."
+    },
+    {
+      "id": "s21",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/authoring/category",
+        "body": {
+          "field_values": {
+            "name": {
+              "en": "UAT ${run_id} sec category other"
+            },
+            "sort_order": 1
+          },
+          "idempotency_key": "uat-${run_id}-sec-cat"
+        }
+      },
+      "expect_refused": {
+        "status": 422
+      },
+      "says": "The same key with another content is refused 422, the first record stays."
+    },
+    {
+      "id": "s22",
+      "actor": "admin",
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/modules/exam/authoring/category/${cat_a}"
+      },
+      "expect": {
+        "status": 200
+      },
+      "says": "Cleanup in the walk: the category is removed."
+    }
+  ],
+  "outputs": {},
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "requires": [
+        "cat_a"
+      ],
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/modules/exam/authoring/category/${cat_a}"
+      },
+      "expect": {
+        "status": [
+          200,
+          404,
+          409,
+          422
+        ]
+      }
+    }
+  ]
+}
