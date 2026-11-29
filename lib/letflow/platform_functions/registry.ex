@@ -69,7 +69,13 @@ defmodule Letflow.PlatformFunctions.Registry do
     # another tenant. The read half answers the plan, the write half copies the definition.
     {"definition.promote_check",
      {Letflow.PlatformFunctions.Impl.DefinitionPromoteCheck, :run, 1}},
-    {"definition.promote", {Letflow.PlatformFunctions.Impl.DefinitionPromote, :run, 1}}
+    {"definition.promote", {Letflow.PlatformFunctions.Impl.DefinitionPromote, :run, 1}},
+    # T-3022 (BP-PLATFORM-12 G1): the problem report family. The read half answers the status
+    # and the number of the report the platform owner handles; the closing check passes only
+    # when the report is closed. Both read the platform schema and write nothing.
+    {"problem_report.read", {Letflow.PlatformFunctions.Impl.ProblemReportRead, :run, 1}},
+    {"problem_report.require_closed",
+     {Letflow.PlatformFunctions.Impl.ProblemReportRequireClosed, :run, 1}}
   ]
 
   # The compile-time check: every body is declared in the compiled catalogue.
