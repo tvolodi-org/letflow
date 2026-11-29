@@ -51,7 +51,7 @@ defmodule Letflow.Definitions.StartPermissionTest do
     assert :ok = StartPermission.check(definition, platform_admin)
   end
 
-  test "a company tenant may not start it at all", ctx do
+  test "a company tenant may not start it at all", _ctx do
     definition = %{graph: definition_family_graph(), start_permission: nil}
 
     # Outside the platform tenant `:PLATFORM_ADMIN` does not count at all.
