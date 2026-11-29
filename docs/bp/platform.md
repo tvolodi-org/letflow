@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `platform` has 26 process(es): 18 implemented, 8 partial. Executed by: 23 direct, 0 definition, 3 n/a.
+The area `platform` has 29 process(es): 21 implemented, 8 partial. Executed by: 26 direct, 0 definition, 3 n/a.
 
 ## The processes of the area
 
@@ -28,15 +28,18 @@ The area `platform` has 26 process(es): 18 implemented, 8 partial. Executed by: 
 | BP-PLATFORM-15 | Prove a module's runtime is alive (runtime demo ping) | A holder of RuntimeDemoRead calls the demo module's ping and gets the module's release version: the platform's proof that an installed mo... | any role holding RuntimeDemoRead | partial | direct | yes | no | see report |
 | BP-PLATFORM-16 | SECURITY: the permission matrix of the platform routes (who may, who gets 403) | Every platform route (tenants, onboarding, platform migrations, module rollouts, event retention, backup status, service catalogue, probl... | TENANT_ADMIN, PLATFORM_ADMIN (platform tenant only) | implemented | direct | yes | yes | see report |
 | BP-PLATFORM-17 | SECURITY: cross-tenant naming refused with a uniform 404 (promotion source, other company's slug) | A token of tenant A that names tenant B's id as the promotion source gets the zero-detail 404, byte-identical to a source that does not e... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
-| BP-PLATFORM-18 | SECURITY: the provisioner credential class (wrong, missing, read-only, unconfigured) | The /admin/v1 mount is reachable only with the provisioner credential. | provisioner credential | implemented | direct | no | yes | see report |
-| BP-PLATFORM-19 | SECURITY: public inputs (sign-up, login discovery, metrics) leak nothing | Public mounts answer uniformly: sign-up 202 neutral for every well-formed request, one generic 400 for any bad token, login discovery 202... | anyone (no login) | implemented | direct | no | yes | see report |
-| BP-PLATFORM-20 | SECURITY: separation between the platform tenant and company tenants (platform tenant protected, inactive tenant refused) | The platform tenant can never be deactivated (409) or purged (404); a deactivated company's own callers get 403 tenant_inactive on every... | PLATFORM_ADMIN (platform tenant only), TENANT_ADMIN of a deactivated tenant | implemented | direct | no | yes | see report |
-| BP-PLATFORM-21 | SECURITY: platform actions are separated by credential and by approval (onboarding realm, script kill switch) | Binding an identity realm and flipping the script kill switch need an OIDC sign-in of the operator, are audited on the platform chain wit... | PLATFORM_ADMIN (platform tenant only) | implemented | direct | no | yes | see report |
-| BP-PLATFORM-22 | SECURITY: coverage list of the D-170 kinds for the platform area (token, host, upload, old address, voice/webhook, crafted writes) | Lists each security process kind the owner named (D-170) with its status and, where the kind is owned by another area, the area. | anyone (no token, wrong token, other-tenant token) | partial | direct | no | yes | see report |
+| BP-PLATFORM-18 | SECURITY: the provisioner credential class (wrong, missing, read-only, unconfigured) | The /admin/v1 mount is reachable only with the provisioner credential. | provisioner credential | implemented | direct | yes | yes | see report |
+| BP-PLATFORM-19 | SECURITY: public inputs (sign-up, login discovery, metrics) leak nothing | Public mounts answer uniformly: sign-up 202 neutral for every well-formed request, one generic 400 for any bad token, login discovery 202... | anyone (no login) | implemented | direct | yes | yes | see report |
+| BP-PLATFORM-20 | SECURITY: separation between the platform tenant and company tenants (platform tenant protected, inactive tenant refused) | The platform tenant can never be deactivated (409) or purged (404); a deactivated company's own callers get 403 tenant_inactive on every... | PLATFORM_ADMIN (platform tenant only), TENANT_ADMIN of a deactivated tenant | implemented | direct | yes | yes | see report |
+| BP-PLATFORM-21 | SECURITY: platform actions are separated by credential and by approval (onboarding realm, script kill switch) | Binding an identity realm and flipping the script kill switch need an OIDC sign-in of the operator, are audited on the platform chain wit... | PLATFORM_ADMIN (platform tenant only) | implemented | direct | yes | yes | see report |
+| BP-PLATFORM-22 | SECURITY: coverage list of the D-170 kinds for the platform area (token, host, upload, old address, voice/webhook, crafted writes) | Lists each security process kind the owner named (D-170) with its status and, where the kind is owned by another area, the area. | anyone (no token, wrong token, other-tenant token) | partial | direct | yes | yes | see report |
 | BP-PLATFORM-23 | Check a certificate by its public handle (no login) | Anyone holding the one-time public handle of an issued certificate (printed or sent by the exam application, BP-EXAM) opens the public pa... | anyone (no login) | partial | direct | no | no | see report |
 | BP-PLATFORM-24 | Prove that the process definition drives execution (reordered, removed, added and re-addressed steps) | A platform administrator can trust that a platform process is executed by its stored definition and not by a fixed chain of functions in... | platform administrator | partial | n/a | yes | no | see report |
 | BP-PLATFORM-25 | The process designer without a browser: export/import round trip, instances, step log and dead-letter retry | The platform administrator's designer work that the runner can do through the API: export a definition, import the document and compare t... | platform administrator | partial | n/a | yes | no | see report |
 | BP-PLATFORM-26 | No bypass: every tenant-creating route starts an instance of platform.register_tenant | The platform administrator (and the provisioner and a sign-up visitor) can ask for a tenant through four routes. | platform administrator | partial | n/a | yes | no | see report |
+| BP-PLATFORM-27 | SECURITY: the platform registration process cannot be started from a company (start routes refused) | The tenant registration (platform.register_tenant, platform.validate_registration) is started by the platform route POST /api/v1/tenants... | TENANT_ADMIN, STOREKEEPER | implemented | direct | yes | yes | see report |
+| BP-PLATFORM-28 | SECURITY: a company cannot save a process with a platform step (crafted write refused) | The platform processes write engine-owned data through platform steps (a SERVICE_TASK with a platform_call, run by the engine's dispatche... | TENANT_ADMIN, STOREKEEPER | implemented | direct | yes | yes | see report |
+| BP-PLATFORM-29 | SECURITY: idempotency and replay of the tenant registration (the same slug never creates a second tenant) | POST /api/v1/tenants starts the registration process with the slug as the start key: the same registration twice is a replay of the first... | PLATFORM_ADMIN (platform tenant only) | implemented | direct | yes | yes | see report |
 
 ## BP-PLATFORM-01 -- Register a tenant (company) directly and look it up
 
@@ -680,11 +683,12 @@ Every platform route (tenants, onboarding, platform migrations, module rollouts,
 **Runner scenario.**
 
 - `test/uat/processes/BP-PLATFORM-16-platform-routes-refused.json` (runner id `BP-PLATFORM-16`)
+- `test/uat/processes/SEC-PLATFORM-01-permission-matrix-per-role.json` (runner id `SEC-PLATFORM-01-permission-matrix-per-role`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: automated for the TENANT_ADMIN half (runner, read and harmless refusals); planned for the unmatched sub-path, the no-token, other-tenant PLATFORM_ADMIN and operator positive control (the runner holds one tenant and always has a token)
+- UAT: automated: BP-PLATFORM-16 (tenant administrator, reads and harmless refusals) and SEC-PLATFORM-01 (tenant administrator and storekeeper on every platform route, write probes, the operator's positive control); no-token 401 is SEC-PLATFORM-05
 - security: yes
 
 ## BP-PLATFORM-17 -- SECURITY: cross-tenant naming refused with a uniform 404 (promotion source, other company's slug)
@@ -712,13 +716,13 @@ A token of tenant A that names tenant B's id as the promotion source gets the ze
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/SEC-PLATFORM-04-cross-tenant-refused.json` (runner id `SEC-PLATFORM-04-cross-tenant-refused`)
 - the map names `test/uat/processes/BP-PLATFORM-16-platform-routes-refused.json`
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: automated (the last step of BP-PLATFORM-16, with an unused id); the two-real-tenants variant is planned
+- UAT: automated: BP-PLATFORM-16 (an unused id) and SEC-PLATFORM-04 (the real foreign tenant id of sss-rehearsal2, both directions, the foreign company unchanged)
 - security: yes
 
 ## BP-PLATFORM-18 -- SECURITY: the provisioner credential class (wrong, missing, read-only, unconfigured)
@@ -744,12 +748,12 @@ The /admin/v1 mount is reachable only with the provisioner credential. A missing
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/SEC-PLATFORM-08-provisioner-credential-class.json` (runner id `SEC-PLATFORM-08-provisioner-credential-class`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned: needs the infra credential, which the runner must not hold
+- UAT: BLOCKED: qa-provisioner-config (the scenario file carries the platform-side observations; the /admin/v1 calls need a runner credential step and /admin/v1 paths in the static check)
 - security: yes
 
 ## BP-PLATFORM-19 -- SECURITY: public inputs (sign-up, login discovery, metrics) leak nothing
@@ -780,11 +784,12 @@ Public mounts answer uniformly: sign-up 202 neutral for every well-formed reques
 **Runner scenario.**
 
 - none yet
+- the map names `test/uat/processes/BP-PLATFORM-13-signup-and-email-lookup.json`
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned: public write endpoints that send mail are not probed on QA
+- UAT: automated for the public sign-up and login-discovery answers (BP-PLATFORM-13, which runs the half that the QA switches allow) and the unknown host (SEC-ID-01); GAP, a runner limit: GET /metrics (outside /api/) cannot be called by the static check; runner task: allow the anonymous actor on /health, /ready and /metrics
 - security: yes
 
 ## BP-PLATFORM-20 -- SECURITY: separation between the platform tenant and company tenants (platform tenant protected, inactive tenant refused)
@@ -814,12 +819,12 @@ The platform tenant can never be deactivated (409) or purged (404); a deactivate
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/SEC-PLATFORM-07-platform-and-company-tenants-separated.json` (runner id `SEC-PLATFORM-07-platform-and-company-tenants-separated`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned: needs a throw-away tenant (BP-PLATFORM-01/02 chain)
+- UAT: automated for the company administrator's refusals and the fixture's inactive state; the 403 tenant_inactive of an inactive tenant's users (the fixture has no user), the platform tenant's own deactivate guard (a failing guard would take the platform down) and the purge steps (qa-provisioner-config) are written with blocked_by
 - security: yes
 
 ## BP-PLATFORM-21 -- SECURITY: platform actions are separated by credential and by approval (onboarding realm, script kill switch)
@@ -848,12 +853,12 @@ Binding an identity realm and flipping the script kill switch need an OIDC sign-
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/SEC-PLATFORM-06-script-policy-switches-operator-only.json` (runner id `SEC-PLATFORM-06-script-policy-switches-operator-only`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned
+- UAT: automated for the refusals of the script switches on the fixture; the duplicate-realm refusal is step E1..E4 of BP-PLATFORM-01
 - security: yes
 
 ## BP-PLATFORM-22 -- SECURITY: coverage list of the D-170 kinds for the platform area (token, host, upload, old address, voice/webhook, crafted writes)
@@ -887,17 +892,17 @@ Lists each security process kind the owner named (D-170) with its status and, wh
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/SEC-PLATFORM-05-no-token-and-bad-token.json` (runner id `SEC-PLATFORM-05-no-token-and-bad-token`)
 
 **Status.**
 
 - implementation: `partial`
-- UAT: token (other company) and host kinds are walked by SEC-ID-02 and SEC-ID-01 (owned by area tenant-admin); the other kinds are owned by the named areas (stock SEC-OLD-*, SEC-STOCK-*). This coverage list has no scenario of its own on purpose
+- UAT: automated for no token and a made-up token (SEC-PLATFORM-05); the unknown host is walked by SEC-ID-01; an expired token is covered by auth_pipeline_test.exs
 - security: yes
 
 **Gaps.**
 
-- stays partial: the missing/garbage/revoked/expired-token case needs a runner step kind with its own Authorization header (runner feature, not in this task); the host rate limit is not walked on purpose
+- unknown host walked by SEC-ID-01 only; /metrics not callable by the runner
 
 ## BP-PLATFORM-23 -- Check a certificate by its public handle (no login)
 
@@ -1046,6 +1051,107 @@ The platform administrator (and the provisioner and a sign-up visitor) can ask f
 
 - route 3 needs a provisioner credential the runner does not hold; route 4 needs the mailed verify link; 'no tenant row before the first step is armed' is proved in code only
 
+## BP-PLATFORM-27 -- SECURITY: the platform registration process cannot be started from a company (start routes refused)
+
+The tenant registration (platform.register_tenant, platform.validate_registration) is started by the platform route POST /api/v1/tenants of the platform administrator. A company administrator who starts it through the generic start route, by name or by definition id, with crafted start values, gets the 404 of an unknown process (same title and detail), the storekeeper is refused too, and nothing is created. The system start is allowed only for the platform tenant's own definition with the closed contract.
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- none of the platform permissions
+- `STOREKEEPER` -- none
+
+**Steps.**
+
+1. **TENANT_ADMIN**: call `POST /api/v1/instances`, function `Letflow.Definitions.StartPermission.system_check`
+   Result: 404 with the title and detail of an unknown process, for platform.register_tenant, platform.validate_registration and an unknown definition id; no tenant is created
+2. **TENANT_ADMIN**: call `GET /api/v1/definitions/active/:name`
+   Result: the company has no such definition: the same 404
+
+**Refusals.**
+
+- a start of a platform process from a company: 404 like an unknown process
+- storekeeper: 403 or 404
+
+**Tests.**
+
+- `test/letflow/definitions/start_permission_test.exs`
+- `test/letflow/routers/instances_test.exs`
+
+**Runner scenario.**
+
+- `test/uat/processes/SEC-PLATFORM-02-start-refused.json` (runner id `SEC-PLATFORM-02-start-refused`)
+
+**Status.**
+
+- implementation: `implemented`
+- UAT: automated (SEC-PLATFORM-02); NOT automated: the sub-process start of a platform process from a company process (a company has no such definition to name as a child; the guard is sub_process_node? in start_permission.ex, covered by the definitions tests)
+- security: yes
+
+## BP-PLATFORM-28 -- SECURITY: a company cannot save a process with a platform step (crafted write refused)
+
+The platform processes write engine-owned data through platform steps (a SERVICE_TASK with a platform_call, run by the engine's dispatcher) and have no human completion to craft. A company designer who puts such a step into a process of their own (a write such as tenant.create, a read such as tenant.validate, or an unknown function) is refused at save with 422 platform_calls_invalid, violation platform_call_not_allowed; nothing is stored; the function catalogue is a platform read (403 for a company).
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- none of the platform permissions
+- `STOREKEEPER` -- none
+
+**Steps.**
+
+1. **TENANT_ADMIN**: screen `designer`, call `POST /api/v1/definitions`, `GET /api/v1/platform-functions`, function `Letflow.Definitions.PlatformCalls.tenant_violations`
+   Result: 422 {error: platform_calls_invalid, violations[0].code: platform_call_not_allowed}; no definition stored; the catalogue read is 403
+
+**Refusals.**
+
+- any platform_call in a company's definition: 422 on create, PUT, PATCH, import, activation and promotion
+
+**Tests.**
+
+- `test/letflow/definitions/platform_call_company_tenant_refused_test.exs`
+
+**Runner scenario.**
+
+- `test/uat/processes/SEC-PLATFORM-03-crafted-platform-step-refused.json` (runner id `SEC-PLATFORM-03-crafted-platform-step-refused`)
+
+**Status.**
+
+- implementation: `implemented`
+- UAT: automated (SEC-PLATFORM-03) on create; PUT, PATCH, import, activation and promotion are covered by the Elixir test
+- security: yes
+
+## BP-PLATFORM-29 -- SECURITY: idempotency and replay of the tenant registration (the same slug never creates a second tenant)
+
+POST /api/v1/tenants starts the registration process with the slug as the start key: the same registration twice is a replay of the first start (202 replayed true) or, when the slug exists without a start of that form, 409 slug already exists; the same slug with other values is 409; no second tenant or instance appears. Fixture: the fixed throwaway tenant uat-tmp-fixture, never purged.
+
+**Actors and their permissions.**
+
+- `PLATFORM_ADMIN (platform tenant only)` -- TenantsManage
+
+**Steps.**
+
+1. **PLATFORM_ADMIN**: screen `admin/tenants`, call `POST /api/v1/tenants`, function `Letflow.PlatformProcesses.RouteStart.respond`
+   Result: 202 replayed, or 409; 409 for other values; the fixture's id is unchanged
+
+**Refusals.**
+
+- same slug, other values: 409
+- a second creation: never
+
+**Tests.**
+
+- `test/letflow/platform_processes/route_start_test.exs`
+- `test/letflow/routers/tenants_test.exs`
+
+**Runner scenario.**
+
+- `test/uat/processes/SEC-PLATFORM-09-registration-replay.json` (runner id `SEC-PLATFORM-09-registration-replay`)
+
+**Status.**
+
+- implementation: `implemented`
+- UAT: automated (SEC-PLATFORM-09); other posting paths of the area (event-retention retirements, fleet rollouts) are not driven: no QA-safe input
+- security: yes
+
 ## Orphans (docs/bp/orphans-platform.md)
 
 | function | file:line | what it does | history | why it exists | proposed action |
@@ -1054,5 +1160,5 @@ The platform administrator (and the provisioner and a sign-up visitor) can ask f
 
 ## Gaps of the area
 
-- 6 process(es) have no runner scenario: BP-PLATFORM-18, BP-PLATFORM-19, BP-PLATFORM-20, BP-PLATFORM-21, BP-PLATFORM-22, BP-PLATFORM-23
+- 1 process(es) have no runner scenario: BP-PLATFORM-23
 - 8 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26

@@ -405,6 +405,54 @@ class BpEntryAndDryRun(CheckCase):
         self.assertTrue(any("bp_entry must be a text" in p for p in self.check(self.doc(bp_entry=""))))
 
 
+class BpEntryResolves(CheckCase):
+    """T-3325: the bp_entry of a process names an entry of the map (docs/bp/<area>.json).
+
+    T-2562 lost BP-MASTER-17 to 19 in a merge conflict of docs/bp/master.json: the entries were gone
+    and nothing said so, because the check only wanted a non-empty text. The process files that point
+    at a dropped entry now say which file and which id dangle."""
+
+    def map(self, *ids):
+        path = self.root / "docs/bp/demo.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps([{"id": i, "area": "demo", "title": "t"} for i in ids]))
+
+    def doc(self, **over):
+        doc = copy.deepcopy(GOOD)
+        doc["bp_entry"] = "BP-GONE"
+        doc.update(over)
+        return doc
+
+    def test_a_bp_entry_that_is_in_no_map_file_is_a_problem_naming_the_file_and_the_id(self):
+        self.map("BP-OTHER")
+        problems = self.check(self.doc())
+        self.assertTrue(any("BP-T.json" in p and "'BP-GONE'" in p for p in problems), problems)
+
+    def test_a_bp_entry_that_is_in_the_map_is_no_problem(self):
+        self.map("BP-GONE")
+        self.assertEqual(self.check(self.doc()), [])
+
+    def test_a_checkout_without_a_map_says_nothing_about_the_bp_entry(self):
+        """A tree without docs/bp (a test tree) has no map to resolve the name against."""
+        self.assertEqual(self.check(self.doc()), [])
+
+    def test_the_process_file_of_a_chain_is_checked_too(self):
+        self.map("BP-OTHER")
+        proc = self.doc()
+        proc["id"] = "BP-P"
+        (self.root / "test/uat/processes/BP-P-x.json").write_text(json.dumps(proc))
+        path = self.write({"id": "c", "processes": ["BP-P"], "inputs": {"item": "i"}},
+                           rel="test/uat/chains/c.json")
+        problems = check_processes.check_files([path], root=self.root)
+        self.assertTrue(any("BP-P-x.json" in p and "'BP-GONE'" in p for p in problems), problems)
+
+    def test_no_shipped_process_file_names_a_bp_entry_that_is_in_no_map_file(self):
+        files = sorted((REPO / "test/uat/processes").glob("*.json"))
+        self.assertTrue(files)
+        problems = check_processes.check_files(files, root=REPO)
+        self.assertEqual([p for p in problems if "bp_entry" in p], [])
+
+
 class Chains(CheckCase):
     def chain(self, procs, **over):
         for doc in procs:

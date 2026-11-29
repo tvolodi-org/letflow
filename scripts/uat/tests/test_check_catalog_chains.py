@@ -185,11 +185,11 @@ class TwoAreaTasks(unittest.TestCase):
         self.assertEqual(self.listed("assets")[-1], "SEC-ASSETS-90")
 
     def test_two_new_areas_merge_without_a_conflict(self):
-        self.register("first", "exam", "SEC-EXAM-90")
-        self.register("second", "designer", "SEC-DESIGNER-90")
+        self.register("first", "alpha", "SEC-ALPHA-90")
+        self.register("second", "beta", "SEC-BETA-90")
         self.merge_both()
-        self.assertEqual(self.listed("exam"), ["SEC-EXAM-90"])
-        self.assertEqual(self.listed("designer"), ["SEC-DESIGNER-90"])
+        self.assertEqual(self.listed("alpha"), ["SEC-ALPHA-90"])
+        self.assertEqual(self.listed("beta"), ["SEC-BETA-90"])
 
     def test_registering_a_scenario_changes_only_that_areas_chain(self):
         path = self.register("first", "stock", "SEC-STOCK-90")

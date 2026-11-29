@@ -61,7 +61,7 @@ after itself (it reverses what it posted), so the test tenant is left as it was 
 | part | meaning |
 |---|---|
 | `id`, `title`, `description` | what the process is, in your words |
-| `bp_entry` | the id of the entry of the business-process map that this file implements (the same id as in the map) |
+| `bp_entry` | the id of the entry of the business-process map that this file implements (the same id as in the map; the check says so when the id is in no `docs/bp/<area>.json`) |
 | `inputs` | the names of the things the process needs from outside: the item, the place, a document of an earlier process. The person who starts the run gives their values |
 | `defaults` | an input with a value already filled in (here `quantity` 5) |
 | `dry_run` | what the **dry run on QA** uses: the tenant, a user name for each actor, and a value for each input. Needed on every file the BA writes, see section 4. An actor may be an object instead of a user name, see "An actor of another tenant" below |
@@ -561,8 +561,8 @@ instead of the changed ones; `--base-url` forces one address for all.
 
 ## 4. For the business analyst: before you hand a process over
 
-1. `bp_entry` names the map entry; `dry_run` has the tenant, a user for every actor and a value for **every** input
-   (use ids that exist on the QA tenant of the dry run).
+1. `bp_entry` names the map entry (an id that is in some `docs/bp/<area>.json`); `dry_run` has the tenant, a user for
+   every actor and a value for **every** input (use ids that exist on the QA tenant of the dry run).
 2. `python3 scripts/uat/check_processes.py --strict test/uat/processes/<file>` says `0 problem(s)`.
 3. `python3 scripts/uat/runner.py dry-run --files test/uat/processes/<file>` passes on QA. The engine runs the same
    command for the changed files (`dry-run --changed`) before the work is accepted.
@@ -582,7 +582,9 @@ chain, a fixture or an earlier output named by `pass`; a literal `REPLACE-WITH-*
 chain or fixture; an invalid `pass` list; an `api` path that does not start with `/api/`, or that matches no route (a
 loose check against `lib/letflow/modules/stock/router.ex` and `lib/letflow/routers/*.ex`: the method and the end of
 the path; `:id` matches anything; a route made only of `:id` counts only behind its router's mount name; `http_as` steps are
-checked against `shared_stock_access.ex`); a chain whose process file is missing; with `--strict` a missing
+checked against `shared_stock_access.ex`); a chain whose process file is missing; a `bp_entry` that is in no
+`docs/bp/<area>.json` (the map entry this process implements does not exist -- T-2562 lost BP-MASTER-17 to 19 in a
+merge conflict of `docs/bp/master.json` and nothing said so); with `--strict` a missing
 `bp_entry` or `dry_run`, and a `dry_run` without a user for an actor or a value for an input. Exit 0 or 1.
 
 ## 6. Reading the run directory

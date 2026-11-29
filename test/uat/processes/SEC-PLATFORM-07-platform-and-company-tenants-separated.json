@@ -1,0 +1,330 @@
+{
+  "id": "SEC-PLATFORM-07-platform-and-company-tenants-separated",
+  "bp_entry": "BP-PLATFORM-20",
+  "title": "Platform tenant and company tenants are separated: a company administrator cannot deactivate, reactivate or purge a tenant (also its own); the refused calls change nothing",
+  "description": "SECURITY (D-170 item 6: separation rule). The fixture tenant uat-tmp-fixture is looked up or created (f1..f4). The company administrator of qoimeks-qa2 is refused deactivate, reactivate and purge of the fixture and the registry record of its own company (no own-company carve-out): 403, same body, also while the fixture is inactive; the storekeeper is refused the registry list; the registry still shows the fixture active. The operator then deactivates the fixture (known inactive state) and the cleanup reactivates it, so the fixture ends active, no host name, kill switch off, solo audit not allowed. Steps NOT RUN, with the visible reason in the log: the 403 tenant_inactive of an inactive tenant's own callers (the fixture has no user), the platform tenant's own deactivate guard (409) and purge (404) (a failing guard would take the platform down; decision recorded in BP-PLATFORM-02, covered by test/letflow/routers/tenants_test.exs), and the purge steps (qa-provisioner-config: QA cannot purge, no lifecycle row for uat-tmp tenants, infra 2026-11-21). Deactivated uat-tmp tenants accumulate on QA (a final state; a periodic clean-up is for the owner and infra to decide). SENSITIVE PATHS touched: lib/letflow/routers/tenants.ex, lib/letflow/tenant_lifecycle, lib/letflow/plugs/tenant_status.ex.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper",
+      "platform-admin": {
+        "user": "admin-user",
+        "tenant": "bpm-default",
+        "base_url": "https://qa.bizdala.com"
+      }
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "f1",
+      "actor": "platform-admin",
+      "says": "Look for the fixture tenant by its fixed slug (404 is an answer, not a failure).",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants/uat-tmp-fixture"
+      },
+      "expect": {
+        "status": [
+          200,
+          404
+        ]
+      },
+      "save": {
+        "fixture_slug": "uat-tmp-fixture",
+        "fixture_id": {
+          "pick": "$.id",
+          "optional": true
+        }
+      }
+    },
+    {
+      "id": "f2",
+      "actor": "platform-admin",
+      "says": "Create it only when absent (the run must be started with --allow-create; without the flag the step is skipped).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants",
+        "body": {
+          "slug": "uat-tmp-fixture",
+          "display_name": "UAT platform fixture (never purged)"
+        }
+      },
+      "expect": {
+        "status": 202,
+        "json": {
+          "$.slug": "uat-tmp-fixture"
+        }
+      },
+      "save": {
+        "fixture_created": "yes"
+      },
+      "skip_if": [
+        "fixture_id"
+      ]
+    },
+    {
+      "id": "f3",
+      "actor": "platform-admin",
+      "says": "Wait until the tenant exists (the registration process creates it in the background).",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants/uat-tmp-fixture"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.slug": "uat-tmp-fixture"
+        }
+      },
+      "save": {
+        "fixture_id": "$.id"
+      },
+      "poll": {
+        "within_s": 90,
+        "interval_s": 3
+      },
+      "requires": [
+        "fixture_created"
+      ]
+    },
+    {
+      "id": "f4",
+      "actor": "platform-admin",
+      "says": "Known state: active (reactivating an active tenant is a no-op that answers 200).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants/uat-tmp-fixture/reactivate"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.slug": "uat-tmp-fixture",
+          "$.status": "active"
+        }
+      },
+      "requires": [
+        "fixture_id"
+      ]
+    },
+    {
+      "id": "s1",
+      "actor": "admin",
+      "says": "A company administrator is refused the lifecycle of the fixture tenant: deactivate, reactivate, purge, rename (403 before any lookup).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants/uat-tmp-fixture/deactivate"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      },
+      "requires": [
+        "fixture_id"
+      ]
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "says": "Reactivate refused.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants/uat-tmp-fixture/reactivate"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      },
+      "requires": [
+        "fixture_id"
+      ]
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "says": "Purge refused.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants/uat-tmp-fixture/purge"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      },
+      "requires": [
+        "fixture_id"
+      ]
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "says": "There is no own-company carve-out: the registry record of the administrator's OWN company is refused as well (403, the same body as the fixture).",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants/${tenant}"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "storekeeper",
+      "says": "The storekeeper is refused the own company's registry list.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s6",
+      "actor": "platform-admin",
+      "says": "The registry still shows the fixture active: the refused calls changed nothing.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants/uat-tmp-fixture"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.status": "active"
+        }
+      },
+      "requires": [
+        "fixture_id"
+      ]
+    },
+    {
+      "id": "s7",
+      "actor": "platform-admin",
+      "says": "The operator deactivates the fixture, and the registry shows it inactive (the state in which its own callers would get 403 tenant_inactive).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants/uat-tmp-fixture/deactivate"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.status": "inactive"
+        }
+      },
+      "save": {
+        "fixture_deactivated": "yes"
+      },
+      "requires": [
+        "fixture_id"
+      ]
+    },
+    {
+      "id": "s8",
+      "actor": "admin",
+      "says": "While the fixture is inactive the company administrator is still refused its lifecycle (403, not 409 or 200).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants/uat-tmp-fixture/reactivate"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      },
+      "requires": [
+        "fixture_deactivated"
+      ]
+    },
+    {
+      "id": "s9",
+      "actor": "platform-admin",
+      "says": "The sign-in refusal of an inactive tenant's own users (403 tenant_inactive on every method before any sub-router runs, auth_pipeline.ex:213 and tenant_status.ex:106) needs a user on the fixture; it has none.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants/uat-tmp-fixture"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.status": "inactive"
+        }
+      },
+      "blocked_by": "fixture-has-no-user: the fixture tenant has no sign-in; the tenant_inactive 403 is covered by test/letflow/routers/tenants_test.exs",
+      "requires": [
+        "fixture_deactivated"
+      ]
+    },
+    {
+      "id": "s10",
+      "actor": "platform-admin",
+      "says": "The platform tenant itself cannot be deactivated (409 'the platform tenant cannot be deactivated', tenants.ex:714) and cannot be purged (404). Not sent: if the guard failed the call would deactivate the platform tenant (recorded decision of BP-PLATFORM-02).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants/bpm-default/deactivate"
+      },
+      "expect_refused": {
+        "status": 409
+      },
+      "blocked_by": "platform-tenant-guard-probe-not-sent: a failing guard would deactivate the platform tenant; covered by test/letflow/routers/tenants_test.exs (decision recorded in BP-PLATFORM-02)"
+    },
+    {
+      "id": "s11",
+      "actor": "platform-admin",
+      "says": "Purge of an active tenant is refused 409 not_eligible, and a purged tenant cannot be reactivated (409): purge is not runnable on QA.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants/uat-tmp-fixture/purge"
+      },
+      "expect": {
+        "status": 409
+      },
+      "blocked_by": "qa-provisioner-config",
+      "requires": [
+        "fixture_id"
+      ]
+    }
+  ],
+  "outputs": {},
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "platform-admin",
+      "says": "Reactivate the fixture whatever happened (a no-op when it is active).",
+      "requires": [
+        "fixture_id"
+      ],
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants/uat-tmp-fixture/reactivate"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.status": "active"
+        }
+      }
+    }
+  ]
+}

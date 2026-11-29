@@ -1,0 +1,456 @@
+{
+  "id": "SEC-DESIGNER-04",
+  "bp_entry": "BP-DESIGNER-24",
+  "title": "Permission matrix of the designer area: the storekeeper is refused on every other route, the administrator reads them",
+  "description": "SECURITY, read-and-refuse only, on qoimeks-qa2. The storekeeper (holds only the task, entity-type read, query and stock rights; effective.golden) is refused 403 on 30 further routes of the area beyond BP-DESIGNER-24: import, update, patch, delete, activate, deprecate, archive and rollback of a definition; start, cancel, advance-timer and list of instances; assign and reassign of a task; script rule list and publish; script policy read and separation-of-duties switch; webhook list and delete; dead-letter list and discard; integration mappings; promotions list and apply; public read handle; entity type activation, restriction import and record export. The refusal comes before the id or the body is read, so the all-zero id and empty bodies are used and nothing can change. Controls: the storekeeper may read entity types (200), the administrator reads definitions, script policy, webhook subscriptions, dead letters, mappings, promotions and script rules (200). Scheduled jobs are not walked: the whole route family answers 404 on this tenant because scheduled jobs are switched off (flag in config/config.exs, see SEC-STOCK-01). The roles with no roster actor (process designer, operator, task worker, auditor) are not walked: no login exists for them. Sensitive-list files: lib/letflow/api/authoriz*, lib/letflow/routers/promotions.ex, lib/letflow/webhooks, lib/letflow/scripts.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/definitions/import",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "storekeeper",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/definitions/00000000-0000-4000-8000-000000000000",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "storekeeper",
+      "do": {
+        "api": "PATCH",
+        "path": "/api/v1/definitions/00000000-0000-4000-8000-000000000000",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "storekeeper",
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/definitions/00000000-0000-4000-8000-000000000000"
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/definitions/00000000-0000-4000-8000-000000000000/activate"
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s6",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/definitions/00000000-0000-4000-8000-000000000000/deprecate"
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s7",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/definitions/00000000-0000-4000-8000-000000000000/archive"
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s8",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/definitions/uat-none/rollback",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s9",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances",
+        "body": {
+          "definition_name": "uat-none",
+          "initial_variables": {}
+        }
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s10",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances/00000000-0000-4000-8000-000000000000/cancel",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s11",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances/00000000-0000-4000-8000-000000000000/advance-timer",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s12",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/instances"
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s13",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tasks/00000000-0000-4000-8000-000000000000/assign",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s14",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tasks/00000000-0000-4000-8000-000000000000/reassign",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s15",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/script-rules"
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s16",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/script-rules/uat-none/versions/1/publish",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s17",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/script-policy"
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s18",
+      "actor": "storekeeper",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/script-policy/sod",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s19",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/webhooks/subscriptions"
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s20",
+      "actor": "storekeeper",
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/webhooks/subscriptions/00000000-0000-4000-8000-000000000000"
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s21",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/dlq"
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s22",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/dlq/00000000-0000-4000-8000-000000000000/discard"
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s23",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/integration-mappings"
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s24",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/integration-mappings",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s25",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/promotions"
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s26",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/promotions/00000000-0000-4000-8000-000000000000/apply"
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s27",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/public-read-handles",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s28",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/definitions/uat-none/activate"
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s29",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/restrictions/import",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s30",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/records/uat-none/export",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s31",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/entities/definitions"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s32",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/definitions"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s33",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/script-policy"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s34",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/webhooks/subscriptions"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s35",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/dlq"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s36",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/integration-mappings"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s37",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/promotions"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s38",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/script-rules"
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}

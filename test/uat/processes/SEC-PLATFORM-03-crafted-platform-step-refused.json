@@ -1,0 +1,326 @@
+{
+  "id": "SEC-PLATFORM-03-crafted-platform-step-refused",
+  "bp_entry": "BP-PLATFORM-28",
+  "title": "Crafted write refused: a company cannot save a process with a platform step (tenant create, validate, an unknown function): 422 platform_calls_invalid, nothing stored",
+  "description": "SECURITY (D-170 item 2), refuse only. The platform processes write engine-owned data through platform steps (a SERVICE_TASK with a platform_call, run by the engine's dispatcher), and they have no human completion to craft: the nearest crafted write is a company designer putting such a step into a process of their own. The tenant administrator of qoimeks-qa2 saves a draft with a platform_call of tenant.create (a write), of tenant.validate (a read) and of an unknown function: each is refused with 422 and the one fixed code platform_calls_invalid, violation platform_call_not_allowed (lib/letflow/definitions/platform_calls.ex tenant_violations: only the platform tenant's definitions may carry a platform step; lib/letflow/routers/definitions.ex render_write; lib/letflow/api/response.ex platform_calls_invalid). The function catalogue is a platform read route (403 for the company), the storekeeper cannot save definitions, and the list of definitions shows nothing stored. SENSITIVE PATHS touched: lib/letflow/definitions/platform_calls.ex, lib/letflow/platform_functions (catalogue), lib/letflow/routers/platform_functions.ex. Nothing is stored, so there is no cleanup and no residue.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "says": "The tenant administrator (who may design processes) saves a draft with a platform step that calls tenant.create (it would write a tenant): refused at SAVE time with the fixed code, nothing is stored.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/definitions",
+        "body": {
+          "name": "uat-sec-platform-call-${run_id}",
+          "version": "1.0",
+          "description": "UAT ${run_id}: security walk SEC-PLATFORM-03, refused, nothing stored",
+          "graph": {
+            "nodes": [
+              {
+                "id": "start",
+                "node_type": "START"
+              },
+              {
+                "id": "call",
+                "node_type": "SERVICE_TASK",
+                "attributes": {
+                  "platform_call": {
+                    "function": "tenant.create",
+                    "args": {
+                      "name": {
+                        "var": "name"
+                      },
+                      "slug": {
+                        "var": "slug"
+                      }
+                    },
+                    "reads": {
+                      "name": "string",
+                      "slug": "string"
+                    },
+                    "writes": {
+                      "tenant_id": "string"
+                    }
+                  }
+                }
+              },
+              {
+                "id": "end",
+                "node_type": "END"
+              }
+            ],
+            "edges": [
+              {
+                "id": "e1",
+                "source": "start",
+                "target": "call"
+              },
+              {
+                "id": "e2",
+                "source": "call",
+                "target": "end"
+              }
+            ]
+          }
+        }
+      },
+      "expect": {
+        "status": 422,
+        "json": {
+          "$.error": "platform_calls_invalid",
+          "$.violations[0].code": "platform_call_not_allowed",
+          "$.violations[0].node_id": "call"
+        }
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "says": "A platform step that only reads (tenant.validate) is refused the same way: the rule is the tenant, not the function.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/definitions",
+        "body": {
+          "name": "uat-sec-platform-call-${run_id}",
+          "version": "1.1",
+          "description": "UAT ${run_id}: security walk SEC-PLATFORM-03, refused, nothing stored",
+          "graph": {
+            "nodes": [
+              {
+                "id": "start",
+                "node_type": "START"
+              },
+              {
+                "id": "call",
+                "node_type": "SERVICE_TASK",
+                "attributes": {
+                  "platform_call": {
+                    "function": "tenant.validate",
+                    "args": {
+                      "name": {
+                        "var": "name"
+                      },
+                      "slug": {
+                        "var": "slug"
+                      }
+                    },
+                    "reads": {
+                      "name": "string",
+                      "slug": "string"
+                    },
+                    "writes": {}
+                  }
+                }
+              },
+              {
+                "id": "end",
+                "node_type": "END"
+              }
+            ],
+            "edges": [
+              {
+                "id": "e1",
+                "source": "start",
+                "target": "call"
+              },
+              {
+                "id": "e2",
+                "source": "call",
+                "target": "end"
+              }
+            ]
+          }
+        }
+      },
+      "expect": {
+        "status": 422,
+        "json": {
+          "$.error": "platform_calls_invalid",
+          "$.violations[0].code": "platform_call_not_allowed"
+        }
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "says": "A function name that is not in the catalogue is refused with the same fixed code (no hint which names exist).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/definitions",
+        "body": {
+          "name": "uat-sec-platform-call-${run_id}",
+          "version": "1.2",
+          "description": "UAT ${run_id}: security walk SEC-PLATFORM-03, refused, nothing stored",
+          "graph": {
+            "nodes": [
+              {
+                "id": "start",
+                "node_type": "START"
+              },
+              {
+                "id": "call",
+                "node_type": "SERVICE_TASK",
+                "attributes": {
+                  "platform_call": {
+                    "function": "tenant.no_such_function",
+                    "args": {
+                      "name": {
+                        "var": "name"
+                      },
+                      "slug": {
+                        "var": "slug"
+                      }
+                    },
+                    "reads": {
+                      "name": "string",
+                      "slug": "string"
+                    },
+                    "writes": {}
+                  }
+                }
+              },
+              {
+                "id": "end",
+                "node_type": "END"
+              }
+            ],
+            "edges": [
+              {
+                "id": "e1",
+                "source": "start",
+                "target": "call"
+              },
+              {
+                "id": "e2",
+                "source": "call",
+                "target": "end"
+              }
+            ]
+          }
+        }
+      },
+      "expect": {
+        "status": 422,
+        "json": {
+          "$.error": "platform_calls_invalid",
+          "$.violations[0].code": "platform_call_not_allowed"
+        }
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "says": "The catalogue of platform functions is not shown to a company: 403 (TenantsManage), so the names cannot be learned from the API.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/platform-functions"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "storekeeper",
+      "says": "The storekeeper cannot save a definition at all: 403.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/definitions",
+        "body": {
+          "name": "uat-sec-platform-call-${run_id}",
+          "version": "1.3",
+          "description": "UAT ${run_id}: security walk SEC-PLATFORM-03, refused, nothing stored",
+          "graph": {
+            "nodes": [
+              {
+                "id": "start",
+                "node_type": "START"
+              },
+              {
+                "id": "call",
+                "node_type": "SERVICE_TASK",
+                "attributes": {
+                  "platform_call": {
+                    "function": "tenant.create",
+                    "args": {
+                      "name": {
+                        "var": "name"
+                      },
+                      "slug": {
+                        "var": "slug"
+                      }
+                    },
+                    "reads": {
+                      "name": "string",
+                      "slug": "string"
+                    },
+                    "writes": {
+                      "tenant_id": "string"
+                    }
+                  }
+                }
+              },
+              {
+                "id": "end",
+                "node_type": "END"
+              }
+            ],
+            "edges": [
+              {
+                "id": "e1",
+                "source": "start",
+                "target": "call"
+              },
+              {
+                "id": "e2",
+                "source": "call",
+                "target": "end"
+              }
+            ]
+          }
+        }
+      },
+      "expect_refused": {
+        "status": [
+          403,
+          404
+        ]
+      }
+    },
+    {
+      "id": "s6",
+      "positional_ok": "the list is filtered by this step's own name query to the definition of this run; the first row is the one asked for, and the expectation is that there is none",
+      "actor": "admin",
+      "says": "Nothing was stored: no definition of that name exists in the company.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/definitions?name=uat-sec-platform-call-${run_id}&page_size=5"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items[0]": {
+            "absent": true
+          }
+        }
+      }
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}
