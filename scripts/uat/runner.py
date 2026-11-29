@@ -125,6 +125,11 @@ AUTHORIZATION_HEADER = re.compile(r"(?im)(?<![\"A-Za-z0-9_])(Authorization\s*:\s
 EMAIL_SHAPE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 URL_SHAPE = re.compile(r"\b[a-zA-Z][a-zA-Z0-9+.-]*://[^\s'\"<>()]+")
 PHONE_SHAPE = re.compile(r"(?<![\w.-])(?:\+[0-9][0-9\s().-]{6,}[0-9]|[0-9]{10,15}|[0-9][0-9\s()-]{6,}[0-9]|\([0-9]{3}\)[0-9\s.-]{6,}[0-9])(?![\w.-])")
+# What is a secret in a file a cleanup replay reads back (T-3340). Narrower than the log shapes above on purpose:
+# a value is removed only when it is unambiguously a credential. The word "bearer" alone, a host name with three
+# labels or a long number stay: the replay needs them.
+DATA_SECRET_SHAPES = (re.compile(r"\bBearer[ \t]+[A-Za-z0-9._~+/=-]{8,}", re.I),
+                      re.compile(r"(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*"))
 PLAIN_DECIMAL = re.compile(r"^-?\d+(\.\d+)?$")
 OPERATORS = {"equals", "contains", "regex", "absent", "exists", "present", "default"}
 
@@ -777,6 +782,34 @@ def redact(value):
     return value
 
 
+def state_safe(value, secret_values=()):
+    """Data for a file a cleanup replay reads back (T-3340): every secret value the run has seen, and every value
+    with the unambiguous shape of a credential, is removed from the strings. Keys, names of environment
+    variables, addresses and identifiers are kept as they are. The log mask (redact) is never used here."""
+    if isinstance(value, dict):
+        return {state_safe(k, secret_values): state_safe(v, secret_values) for k, v in value.items()}
+    if isinstance(value, list):
+        return [state_safe(v, secret_values) for v in value]
+    if isinstance(value, str):
+        for secret in secret_values:
+            value = value.replace(secret, "***")
+        for shape in DATA_SECRET_SHAPES:
+            value = shape.sub("***", value)
+    return value
+
+
+def withhold_secrets(value):
+    """The values of a context as they may be kept in a file: the value under a secret-looking name (password,
+    token, ...) is withheld, recursively. A name that ends in _id names a record, not a secret."""
+    if isinstance(value, dict):
+        return {k: ("***" if SECRET_KEY.search(str(k)) and not str(k).lower().endswith(("_id", "_ids"))
+                    and not (v is None or isinstance(v, bool)) else withhold_secrets(v))
+                for k, v in value.items()}
+    if isinstance(value, list):
+        return [withhold_secrets(v) for v in value]
+    return value
+
+
 def excerpt(text, limit=RESPONSE_EXCERPT_MAX) -> str:
     """The start of an answer for the log, with secret fields and sensitive strings masked."""
     text = text or ""
@@ -1074,23 +1107,26 @@ class Runner:
         print(self.scrub(f"{record.get('phase', ''):9} {step:12} {record['verdict']:7} {record.get('ms', 0)} ms{tail}"),
               file=self.out, flush=True)
 
-    def _atomic_write(self, name, text):
+    def _atomic_write(self, name, data, sort_keys=False):
+        """Write a state file of the run (JSON). These files are read back (the cleanup replay, --input-file), so
+        they are not masked like the log: only secrets are removed (state_safe)."""
         path = self.run_dir / name
         tmp = path.with_suffix(".tmp")
-        tmp.write_text(self.scrub(text), encoding="utf-8")
+        data = state_safe(json.loads(json.dumps(data, default=str)), self.secret_values)
+        tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False, sort_keys=sort_keys), encoding="utf-8")
         os.replace(tmp, path)
 
     def save_context(self):
         if not self.replay:  # a cleanup replay must not overwrite the context of the run it cleans up
-            self._atomic_write("context.json", json.dumps(redact(self.ctx), indent=2, ensure_ascii=False, default=str))
+            self._atomic_write("context.json", withhold_secrets(self.ctx))
         if self.entries:
-            self._atomic_write("cleanup.json", json.dumps(redact(self.entries), indent=2, ensure_ascii=False, default=str))
+            self._atomic_write("cleanup.json", [dict(e, ctx=withhold_secrets(e.get("ctx") or {})) for e in self.entries])
 
     def save_meta(self, started_at):
         meta = {"run_id": self.run_id, "label": self.label, "tenant": self.tenant, "base_url": self.base_url,
                 "health_url": self.health_url, "old_base_url": self.old_base_url, "actors": self.actors,
                 "started": started_at, "processes": [p["id"] for p in self.processes]}
-        self._atomic_write("meta.json", json.dumps(redact(meta), indent=2, ensure_ascii=False))
+        self._atomic_write("meta.json", meta)
 
     # -- tokens -------------------------------------------------------------------------------
 
@@ -2984,8 +3020,7 @@ class Runner:
     def _save_platform_watch(self):
         """Keep the watch of the run and the instances it started in the run dir: the cleanup replay of an
         interrupted run judges that run, so it needs both."""
-        self._atomic_write("platform_watch.json", json.dumps(
-            {"watch": self.platform_watch, "started": self.started_instances}, indent=2, ensure_ascii=False))
+        self._atomic_write("platform_watch.json", {"watch": self.platform_watch, "started": self.started_instances})
 
     def _restore_platform_watch(self) -> None:
         """Read the watch and the started instances of the run this replay cleans up."""
@@ -3257,9 +3292,9 @@ class Runner:
                                   f"{where}, no actor of this run reads the platform tenant, the run cannot "
                                   "watch it") and ok
         if self.residue_before:
-            self._atomic_write("residue_before.json", json.dumps(self.residue_before, indent=2, ensure_ascii=False))
+            self._atomic_write("residue_before.json", self.residue_before)
         if self.platform_before:
-            self._atomic_write("platform_before.json", json.dumps(self.platform_before, indent=2, ensure_ascii=False))
+            self._atomic_write("platform_before.json", self.platform_before)
         if watched:
             self._save_platform_watch()
         return ok
@@ -3334,11 +3369,11 @@ class Runner:
         """What the cleanup replay of this run has to judge: the baselines it must find and the platform watch
         it must keep. A replay without them cannot say whether the run was clean, so it fails closed."""
         groups = self._residue_groups()
-        self._atomic_write("safety.json", json.dumps({
+        self._atomic_write("safety.json", {
             "residue_tenants": sorted({g["tenant"] for g in groups if g["plain"]}),
             "platform_tenants": sorted(self.platform_before),
             "watch": self._platform_residue_watch(),
-        }, indent=2, ensure_ascii=False))
+        })
 
     def _replay_baseline_problems(self) -> list:
         """What the replay of this run cannot judge: the run dir does not say what the run did, or a baseline the
@@ -3562,7 +3597,7 @@ class Runner:
             out = (done.stdout or "").strip().splitlines()
             self.issues[pid] = out[-1] if done.returncode == 0 and out else f"NOT FILED (gh exit {done.returncode})"
             print(self.scrub(f"issue     {pid:12} {self.issues[pid]}"), file=self.out, flush=True)
-        self._atomic_write("issues.json", json.dumps(self.issues, indent=2))
+        self._atomic_write("issues.json", self.issues)
 
     # -- summary ------------------------------------------------------------------------------
 

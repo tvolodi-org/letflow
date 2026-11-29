@@ -471,7 +471,7 @@ class NoSecrets(FakeServerCase):
             "shared_access": "shared-access-leak-736",
             "authorization": "Bearer authorization-leak-737",
             "note": "a Bearer loose-bearer-leak-738 in prose",
-            "jwt": "abc_def-123.ghiJKL_456.mnoPQR_789",
+            "jwt": "eyJhbGciOiJub25lIn0.ghiJKL_456.mnoPQR_789",
             "email": "person@example.test",
             "phone": "+7 (701) 234-56-78",
         }
@@ -485,14 +485,20 @@ class NoSecrets(FakeServerCase):
         self.assertEqual(code, 1)  # the fake echoes the request and its Authorization header in the failing answer
         files = [self.run_dir / name for name in ("run.jsonl", "summary.md", "context.json", "cleanup.json")]
         sensitive = ["Bearer", "TOKEN_", SECRET, "person@example.test", "+7 (701) 234-56-78",
-                     "abc_def-123.ghiJKL_456.mnoPQR_789", "authorization-leak-737", "loose-bearer-leak-738"]
+                     "eyJhbGciOiJub25lIn0.ghiJKL_456.mnoPQR_789", "authorization-leak-737", "loose-bearer-leak-738"]
         sensitive += [value for key, value in leaks.items() if key not in ("authorization", "note", "jwt", "email", "phone")]
+        personal = ("person@example.test", "+7 (701) 234-56-78")
         for path in files:
             text = path.read_text()
+            replayed = path.name in ("context.json", "cleanup.json")
             for value in sensitive:
-                self.assertNotIn(value, text, f"{path.name} leaked {value}")
-        self.assertIn("+* (***) ***-**-**", (self.run_dir / "context.json").read_text())
-        self.assertIn("******@*******.****", (self.run_dir / "context.json").read_text())
+                if not (replayed and value in personal):
+                    self.assertNotIn(value, text, f"{path.name} leaked {value}")
+        # the log and the summary mask contact details; the files a replay reads keep them (T-3340)
+        self.assertIn("+* (***) ***-**-**", (self.run_dir / "summary.md").read_text())
+        self.assertIn("******@*******.****", (self.run_dir / "summary.md").read_text())
+        kept = json.loads((self.run_dir / "context.json").read_text())["leaks"]
+        self.assertEqual((kept["email"], kept["phone"]), personal)
 
     def test_a_shared_access_value_is_withheld_from_an_error_response(self):
         process = {
