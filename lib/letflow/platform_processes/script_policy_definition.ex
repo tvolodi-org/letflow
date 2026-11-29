@@ -11,20 +11,22 @@ defmodule Letflow.PlatformProcesses.ScriptPolicyDefinition do
 
   ## The start variables and who may start
 
-  `tenant_id` (the target tenant), `setting` (`kill_switch` | `solo_audited`, a closed enum),
-  `value` (boolean) and `reason` (text). A value of the wrong
-  type does not start an instance, and the step body refuses another `setting` or a bad reason;
-  nothing is written in either case. The start permission is `TenantsManage`, the catalogue's
-  own, so a caller of a company tenant gets the answer of an unknown definition. The person the
-  audit names is the STARTER of the instance, read by the body from the engine's own start event.
-  Unlike the two `PUT /tenants/:slug/script-policy/*` routes, the start does not ask for an
-  interactive sign-in: an API token that carries the permission starts it too.
+  `tenant_id` (the target tenant), `setting` (`kill_switch` | `solo_audited`), `value` (boolean)
+  and `reason` (text). A missing value or one of the wrong type does not start an instance. The
+  `setting` enum of the variable schema is not enforced at the start: the step body refuses
+  another `setting`, or a bad reason, and writes nothing. The start permission is
+  `TenantsManage`, the catalogue's own, so a caller of a company tenant gets the answer of an
+  unknown definition. As with the two `PUT /tenants/:slug/script-policy/*` routes, only an
+  interactive sign-in may do it: a start with an API token gets the same unknown-definition
+  answer (`Letflow.Definitions.StartPermission`). The person the audit names is the STARTER of
+  the instance, read by the body from the engine's own start event.
 
   ## The target cannot be changed by a completer
 
   The graph has no HUMAN_TASK, no SUB_PROCESS and no script, so every argument of the call comes
-  from the start event alone, and a later version that lets a human task write one of them is
-  refused at activation (decision 0094 (b), `Letflow.Definitions.PlatformCalls`).
+  from the start event alone, and a later version that lets a human task write one of them --
+  a start-form task included -- is refused at activation (decision 0094 (b),
+  `Letflow.Definitions.PlatformCalls`).
 
   The second-holder approval for a loosening change (and the optional notification) is not part of
   this version: it is gap G3 of the design record.

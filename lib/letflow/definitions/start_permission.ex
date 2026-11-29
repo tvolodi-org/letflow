@@ -70,6 +70,16 @@ defmodule Letflow.Definitions.StartPermission do
   platform-only entry whose permission is platform scope needs no extra rule
   (the permission check already refuses everybody but `:PLATFORM_ADMIN`).
 
+  ## The INTERACTIVE start (T-3024, SF-04)
+
+  Some writes the product accepts from an interactive sign-in only: the script
+  policy routes refuse an API token (`Letflow.Scripts.Policy`). The platform step
+  that makes the same write runs from a queue and has no credential of its own, so
+  the rule is held at the start: a definition (or a child it starts) that calls
+  such a function (`Letflow.Definitions.PlatformCalls.interactive_start_required?/1`)
+  starts only with `auth_context.credential == :oidc`. An API token, and a context
+  that names no credential, get the same INV-5 answer as every other refusal.
+
   ## The answer
 
   A caller without the permission, and every caller outside the platform tenant
@@ -226,15 +236,19 @@ defmodule Letflow.Definitions.StartPermission do
     declared = declared_atoms(definition, children)
     platform_scope = platform_scope_required?(definition, children)
 
-    if derived == [] and declared == [] and not platform_scope do
-      # A definition with no requirement starts exactly as it always did -- a
-      # caller that is not an HTTP principal (module code) included.
-      :ok
-    else
-      case authorize(auth_context, derived, declared, platform_scope) do
-        :ok -> :ok
-        {:error, :not_found} -> {:error, :not_found}
-      end
+    cond do
+      derived == [] and declared == [] and not platform_scope ->
+        # A definition with no requirement starts exactly as it always did -- a
+        # caller that is not an HTTP principal (module code) included. (A call that
+        # needs an interactive start always has a derived requirement.)
+        :ok
+
+      interactive_start_required?(definition, children) and
+          not interactive?(auth_context) ->
+        {:error, :not_found}
+
+      true ->
+        authorize(auth_context, derived, declared, platform_scope)
     end
   end
 
@@ -328,6 +342,24 @@ defmodule Letflow.Definitions.StartPermission do
   end
 
   defp platform_scope_required?(_definition, _children), do: false
+
+  # The children count with the parent here too: a child runs on the parent's start.
+  defp interactive_start_required?(%{graph: graph_map}, children) do
+    own =
+      case Graph.from_map(graph_map) do
+        {:ok, graph} -> PlatformCalls.interactive_start_required?(graph.nodes)
+        :error -> false
+      end
+
+    own or Enum.any?(children, &interactive_start_required?(&1, []))
+  end
+
+  defp interactive_start_required?(_definition, _children), do: false
+
+  # An allowlist: the auth pipeline sets `:oidc` or `:api_token`; anything else is not a person
+  # at an interactive sign-in.
+  defp interactive?(%{credential: :oidc}), do: true
+  defp interactive?(_auth_context), do: false
 
   # The DERIVED requirements are platform-scope: the start happens in the
   # platform tenant (INV-10), so a caller outside it is refused before the

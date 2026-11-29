@@ -53,7 +53,9 @@ defmodule Letflow.Definitions.PlatformCalls do
        `Letflow.Engine.WriteTargets` refuses such a key at run time. ONE human
        task is excepted (T-3301): the start form
        (`Graph.start_form_node_id/1`), whose completer must hold the calls'
-       permissions (`Letflow.Engine.StartFormAuthority`). The rule has a second
+       permissions (`Letflow.Engine.StartFormAuthority`); a graph that calls a
+       function needing an interactive start has no such exception (T-3024,
+       `interactive_start_required?/1`). The rule has a second
        half, one step further (T-3353): a write-like entry reads no variable a
        READ-ONLY step of the same graph carries a person's value into -- see
        "The taint through a read-only step" below;
@@ -159,6 +161,12 @@ defmodule Letflow.Definitions.PlatformCalls do
   # apart from the route list above: they route nothing by themselves, so they are not a
   # foreign source beside a call and do not cost a `notify` node its exemption.
   @platform_call_line_attributes ["entity_writes", "module_writes"]
+
+  # The catalogue functions whose write the product accepts from an interactive sign-in only
+  # (T-3024, SF-04): `tenant.set_script_policy` writes the policy row the
+  # `PUT /tenants/:slug/script-policy/*` routes refuse to an API token, so the process may not be
+  # a way round that rule.
+  @interactive_start_functions ["tenant.set_script_policy"]
 
   # The node types that may declare a `platform_call`: a SERVICE_TASK bound to
   # a platform function instead of an HTTP endpoint or a Lua script.
@@ -392,6 +400,25 @@ defmodule Letflow.Definitions.PlatformCalls do
   end
 
   @doc """
+  True when the declared steps call a function whose write needs an INTERACTIVE
+  sign-in (T-3024): a definition that carries one is started with `credential:
+  :oidc` only (`Letflow.Definitions.StartPermission`), and no start-form task is
+  a start source of it (the completer's credential is not known to be
+  interactive).
+  """
+  @spec interactive_start_required?([Graph.Node.t()]) :: boolean()
+  def interactive_start_required?(nodes) when is_list(nodes) do
+    nodes
+    |> declared_nodes()
+    |> Enum.any?(fn {_node, call} ->
+      match?(
+        {:ok, %Entry{name: name}} when name in @interactive_start_functions,
+        entry(call)
+      )
+    end)
+  end
+
+  @doc """
   The violations of one node's `platform_call`, in the order they are checked.
   `nodes` is the whole graph's node list (the human tasks of the same graph
   decide which variables a person may write); `prefix` is the tenant schema
@@ -524,12 +551,14 @@ defmodule Letflow.Definitions.PlatformCalls do
   # write-like catalogue call therefore carries no foreign source at all.
   #
   # `start_form_id` names the one start-form task (T-3301, 0094 (b) amendment): what it
-  # declares counts as a start value. A key another human task declares too stays refused.
+  # declares counts as a start value. A key another human task declares too stays refused. A
+  # graph that needs an interactive start (T-3024) has no such task.
   #
   # The taint (T-3353) is the second half of the same rule: a write-like call may read no
   # variable a READ-ONLY step of the graph carries a person's value into.
   defp source_violations(entry, call, {nodes, start_form_id}) do
     if Entry.write_like?(entry) do
+      start_form_id = if interactive_start_required?(nodes), do: nil, else: start_form_id
       completer_writable = human_writable_keys(nodes, start_form_id)
       tainted = person_tainted_vars(nodes, start_form_id)
 

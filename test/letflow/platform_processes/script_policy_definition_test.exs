@@ -2,10 +2,11 @@ defmodule Letflow.PlatformProcesses.ScriptPolicyDefinitionTest do
   @moduledoc """
   The definition `platform.set_script_policy`, its seed and its start permission (T-3024,
   BP-PLATFORM-04 G2; `docs/design-bp-platform-04.md` section 8). Start requests go through the
-  real router with a real API token; the platform step runner is run by hand (the poller is off in
-  the test environment).
+  real router with an interactive (OIDC) session or a real API token; the platform step runner is
+  run by hand (the poller is off in the test environment). The OIDC verifier is the suite's
+  configurable double.
 
-  `async: false`: the platform tenant pin is VM-global.
+  `async: false`: the platform tenant pin and the verifier setting are VM-global.
   """
 
   use Letflow.DataCase, async: false
@@ -14,9 +15,12 @@ defmodule Letflow.PlatformProcesses.ScriptPolicyDefinitionTest do
 
   alias Letflow.Definitions
   alias Letflow.Definitions.ProcessDefinition
+  alias Letflow.Definitions.StartPermission
   alias Letflow.Engine.PlatformStepRunner
   alias Letflow.EventStore.Event
   alias Letflow.EventStore.InstanceProjection
+  alias Letflow.Identity.Tenant
+  alias Letflow.Oidc.ConfigurableTokenVerifierDouble
   alias Letflow.PlatformProcesses.BootSeed
   alias Letflow.PlatformProcesses.ScriptPolicyDefinition, as: Definition
   alias Letflow.PlatformProcesses.Seed
@@ -24,6 +28,7 @@ defmodule Letflow.PlatformProcesses.ScriptPolicyDefinitionTest do
   alias Letflow.Support.PlatformCallFixture, as: Fx
   alias Letflow.Support.PlatformTenantFixture, as: Fixture
   alias Letflow.Support.ScriptPolicyFixture, as: SP
+  alias Letflow.Support.TokenMintFixture
 
   @name "platform.set_script_policy"
   @kill_platform "platform.tenant_script_kill_switch.set"
@@ -33,7 +38,40 @@ defmodule Letflow.PlatformProcesses.ScriptPolicyDefinitionTest do
     Fixture.pin!(tenants.p.tenant_id)
     admin = Fx.user!(tenants.p.schema_name, "t3024-activator")
     Fx.platform_admin!(tenants.p.schema_name, admin)
+
+    original_oidc = Application.fetch_env!(:letflow, :oidc)
+
+    Application.put_env(
+      :letflow,
+      :oidc,
+      Keyword.put(original_oidc, :token_verifier, ConfigurableTokenVerifierDouble)
+    )
+
+    on_exit(fn -> Application.put_env(:letflow, :oidc, original_oidc) end)
+
     {:ok, Map.put(tenants, :admin, admin)}
+  end
+
+  # Binds `tenant` to a fresh realm, signs one user in (the first request provisions it) and
+  # gives it `role`: what a person at the browser holds. Returns the bearer of that session.
+  defp session!(tenant, role) do
+    realm = Letflow.TenantSlugFixture.unique_realm("t3024")
+
+    {1, _} =
+      Repo.update_all(from(t in Tenant, where: t.id == ^tenant.tenant_id),
+        set: [idp_realm_id: realm]
+      )
+
+    bearer = "realm-token:#{realm}:sub=t3024-#{Ecto.UUID.generate()}"
+
+    first =
+      :get
+      |> Fixture.api_conn("/api/v1/instances", bearer, tenant.tenant.slug, nil)
+      |> Fixture.dispatch_api()
+
+    assert %{credential: :oidc, user_id: user_id} = first.assigns.auth_context
+    TokenMintFixture.grant_roles!(tenant.schema_name, user_id, [role])
+    bearer
   end
 
   defp seed!(ctx) do
@@ -47,12 +85,16 @@ defmodule Letflow.PlatformProcesses.ScriptPolicyDefinitionTest do
     definition
   end
 
-  defp start(tenant, roles, variables) do
-    token = Fixture.mint_token!(tenant, roles)
+  defp token_start(tenant, roles, variables, name \\ @name),
+    do: post_start(tenant, Fixture.mint_token!(tenant, roles), variables, name)
 
+  defp session_start(tenant, role, variables),
+    do: post_start(tenant, session!(tenant, role), variables, @name)
+
+  defp post_start(tenant, bearer, variables, name) do
     :post
-    |> Fixture.api_conn("/api/v1/instances", token, tenant.tenant.slug, %{
-      "definition_name" => @name,
+    |> Fixture.api_conn("/api/v1/instances", bearer, tenant.tenant.slug, %{
+      "definition_name" => name,
       "initial_variables" => variables,
       "idempotency_key" => "t3024-#{Ecto.UUID.generate()}"
     })
@@ -184,11 +226,11 @@ defmodule Letflow.PlatformProcesses.ScriptPolicyDefinitionTest do
       seed!(ctx)
 
       # a company administrator: the definition is unknown in the company's own tenant
-      conn = start(ctx.a, ["TENANT_ADMIN"], variables(ctx.b))
+      conn = session_start(ctx.a, "TENANT_ADMIN", variables(ctx.b))
       assert conn.status == 404, conn.resp_body
 
       # a (legacy) PLATFORM_ADMIN token of a company tenant carries no authority there
-      conn = start(ctx.a, ["PLATFORM_ADMIN"], variables(ctx.b))
+      conn = token_start(ctx.a, ["PLATFORM_ADMIN"], variables(ctx.b))
       assert conn.status == 403, conn.resp_body
 
       assert started_events(ctx.a.schema_name) == []
@@ -198,14 +240,15 @@ defmodule Letflow.PlatformProcesses.ScriptPolicyDefinitionTest do
 
     test "G2-8 a platform-tenant user without TenantsManage cannot start it", ctx do
       seed!(ctx)
-      conn = start(ctx.p, ["TENANT_ADMIN"], variables(ctx.a))
+      conn = session_start(ctx.p, "TENANT_ADMIN", variables(ctx.a))
       assert conn.status == 404, conn.resp_body
       assert started_events(ctx.p.schema_name) == []
     end
 
-    test "G2-9 a platform administrator starts it; the step sets the target only", ctx do
+    test "G2-9 a signed-in platform administrator starts it; the step sets the target only",
+         ctx do
       seed!(ctx)
-      conn = start(ctx.p, ["PLATFORM_ADMIN"], variables(ctx.a))
+      conn = session_start(ctx.p, "PLATFORM_ADMIN", variables(ctx.a))
       assert conn.status == 201, conn.resp_body
       instance_id = Jason.decode!(conn.resp_body)["instance_id"]
 
@@ -226,7 +269,10 @@ defmodule Letflow.PlatformProcesses.ScriptPolicyDefinitionTest do
 
     test "G2-10 an unknown setting fails the step and writes nothing", ctx do
       seed!(ctx)
-      conn = start(ctx.p, ["PLATFORM_ADMIN"], variables(ctx.a, %{"setting" => "tenant_latch"}))
+
+      conn =
+        session_start(ctx.p, "PLATFORM_ADMIN", variables(ctx.a, %{"setting" => "tenant_latch"}))
+
       assert conn.status == 201, conn.resp_body
       instance_id = Jason.decode!(conn.resp_body)["instance_id"]
 
@@ -240,14 +286,74 @@ defmodule Letflow.PlatformProcesses.ScriptPolicyDefinitionTest do
       assert SP.entries(ctx.p.schema_name, @kill_platform) == []
     end
 
-    # The status of this refusal is the engine's own (`platform_call_unresolved`), so only the
-    # facts that matter here are pinned: nothing starts and nothing changes.
-    test "G2-12 a non-boolean value starts nothing", ctx do
+    test "G2-12 a non-boolean value is a 422, starts nothing and changes nothing", ctx do
       seed!(ctx)
-      conn = start(ctx.p, ["PLATFORM_ADMIN"], variables(ctx.a, %{"value" => "yes"}))
-      refute conn.status in 200..299
+      conn = session_start(ctx.p, "PLATFORM_ADMIN", variables(ctx.a, %{"value" => "yes"}))
+      assert conn.status == 422, conn.resp_body
       assert started_events(ctx.p.schema_name) == []
       refute policy(ctx.a).platform_kill_switch
+    end
+
+    # The two PUT .../script-policy/* routes refuse an API token; the process must not be a way
+    # round that rule. The refusal is the answer of an unknown definition (INV-5).
+    test "G2-13 a platform administrator's API token cannot start it", ctx do
+      seed!(ctx)
+      conn = token_start(ctx.p, ["PLATFORM_ADMIN"], variables(ctx.a))
+      assert conn.status == 404, conn.resp_body
+
+      unknown =
+        token_start(ctx.p, ["PLATFORM_ADMIN"], variables(ctx.a), "platform.no_such_definition")
+
+      assert unknown.status == 404
+
+      assert Map.delete(Jason.decode!(conn.resp_body), "trace_id") ==
+               Map.delete(Jason.decode!(unknown.resp_body), "trace_id")
+
+      assert started_events(ctx.p.schema_name) == []
+      refute policy(ctx.a).platform_kill_switch
+    end
+
+    test "G2-14 the credential rule holds for a direct start and for a parent of it", ctx do
+      definition = seed!(ctx)
+
+      parent = %{
+        name: "t3024-parent",
+        graph: %{
+          "nodes" => [
+            %{"id" => "start", "node_type" => "START"},
+            %{
+              "id" => "child",
+              "node_type" => "SUB_PROCESS",
+              "attributes" => %{"definition_name" => @name}
+            },
+            %{"id" => "end", "node_type" => "END"}
+          ],
+          "edges" => [
+            %{"id" => "e1", "source" => "start", "target" => "child"},
+            %{"id" => "e2", "source" => "child", "target" => "end"}
+          ]
+        }
+      }
+
+      session = %{
+        user_id: ctx.admin.id,
+        tenant_id: ctx.p.tenant_id,
+        roles: ["PLATFORM_ADMIN"],
+        credential: :oidc
+      }
+
+      for {subject, children} <- [{definition, []}, {parent, [definition]}] do
+        assert :ok = StartPermission.check(subject, session, children)
+
+        # a token, an unknown kind and a context that names no kind: all refused
+        for auth <- [
+              %{session | credential: :api_token},
+              %{session | credential: nil},
+              Map.delete(session, :credential)
+            ] do
+          assert {:error, :not_found} = StartPermission.check(subject, auth, children)
+        end
+      end
     end
   end
 
@@ -300,6 +406,62 @@ defmodule Letflow.PlatformProcesses.ScriptPolicyDefinitionTest do
 
         assert Repo.get!(ProcessDefinition, draft.id, prefix: ctx.p.schema_name).status == :draft
       end
+    end
+
+    # A start form's values are typed by whoever completes it, with whatever credential. For a
+    # call that asks for an interactive start they are therefore no start source.
+    test "G2-15 a start form that writes the arguments is refused at activation", ctx do
+      form = %{
+        "id" => "form",
+        "node_type" => "HUMAN_TASK",
+        "attributes" => %{
+          "role" => "PLATFORM_ADMIN",
+          "assignee_type" => "STARTER",
+          "start_form" => true,
+          "completer_inputs" => ["value"]
+        }
+      }
+
+      gate = %{"id" => "gate", "node_type" => "EXCLUSIVE_GATEWAY"}
+
+      edges = [
+        %{"id" => "e0", "source" => "start", "target" => "gate"},
+        %{
+          "id" => "e1",
+          "source" => "gate",
+          "target" => "set_policy",
+          "condition" => "variables.value != null"
+        },
+        %{"id" => "e1f", "source" => "gate", "target" => "form", "is_default" => true},
+        %{"id" => "e1s", "source" => "form", "target" => "set_policy"},
+        %{"id" => "e2", "source" => "set_policy", "target" => "end"}
+      ]
+
+      graph = Definition.graph()
+      graph = %{graph | "nodes" => graph["nodes"] ++ [gate, form], "edges" => edges}
+
+      {:ok, parsed} = Letflow.Definitions.Graph.from_map(graph)
+      # the premise: the graph's own shape does make `form` a start form
+      assert Letflow.Definitions.Graph.start_form_node_id(parsed) == "form"
+
+      {:ok, draft} =
+        Definitions.create_with_variable_schemas(
+          Map.put(%{Definition.attrs() | graph: graph}, :created_by, ctx.admin.id),
+          Definition.variable_schemas(),
+          prefix: ctx.p.schema_name
+        )
+
+      activator =
+        Letflow.Definitions.Activator.from_auth_context(
+          %{user_id: ctx.admin.id, roles: ["PLATFORM_ADMIN"]},
+          true
+        )
+
+      assert {:error, reason} =
+               Definitions.activate(draft.id, prefix: ctx.p.schema_name, activator: activator)
+
+      assert inspect(reason) =~ "platform_call_input_source_refused"
+      assert Repo.get!(ProcessDefinition, draft.id, prefix: ctx.p.schema_name).status == :draft
     end
   end
 end
