@@ -1,0 +1,230 @@
+{
+  "id": "SEC-PLATFORM-04-cross-tenant-refused",
+  "bp_entry": "BP-PLATFORM-17",
+  "title": "Cross-tenant refused: one company's administrator cannot name, read or change another company on the platform routes; a foreign promotion source is the uniform 404",
+  "description": "SECURITY (D-170 item 3), refuse only. The foreign company is the input other_company (dry run: sss-rehearsal2; this company is qoimeks-qa2). The platform administrator reads both ids. The administrator of qoimeks-qa2 then names the foreign company's real id and its slug as the source of a promotion: the zero-detail 404, identical to a source that does not exist (checked before any read of the source tenant: lib/letflow/routers/tenants.ex handle_promote, lib/letflow/api/tenant_target.ex authorize_target_tenant); the registry record, deactivate, purge and the script kill switch of the foreign company are refused 403; the administrator of the foreign company gets the same answers for this company; and the platform administrator sees the foreign company unchanged. The promotion route is never driven to success (the process key is unknown on purpose). SENSITIVE PATHS touched: lib/letflow/routers/tenants.ex, lib/letflow/routers/promotions.ex (prefix), lib/letflow/plugs/. Read-only and refusals: no cleanup, no residue.",
+  "tenant": "${tenant}",
+  "inputs": [
+    "other_company"
+  ],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "rehearsal2-admin": "sss-rehearsal2-admin",
+      "platform-admin": {
+        "user": "admin-user",
+        "tenant": "bpm-default",
+        "base_url": "https://qa.bizdala.com"
+      }
+    },
+    "inputs": {
+      "other_company": "sss-rehearsal2"
+    }
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "platform-admin",
+      "says": "The operator reads the foreign company (the input other_company) and remembers its id and status.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants/${other_company}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.slug": "${other_company}",
+          "$.status": "active"
+        }
+      },
+      "save": {
+        "foreign_id": "$.id",
+        "foreign_status": "$.status"
+      }
+    },
+    {
+      "id": "s1b",
+      "actor": "platform-admin",
+      "says": "The operator reads this company's id (to be named by the foreign administrator in s9).",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants/${tenant}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.slug": "${tenant}"
+        }
+      },
+      "save": {
+        "this_tenant_id": "$.id"
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "says": "Reference: promotion with a source id that does not exist is the zero-detail 404; remember its body.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants/${uuid1}/promote/uat-no-such-process"
+      },
+      "expect": {
+        "status": 404
+      },
+      "save": {
+        "nf_detail": "$.detail",
+        "nf_title": "$.title"
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "says": "The administrator of this company names the FOREIGN company's real id as the promotion source: the same 404, byte for byte (no existence oracle; checked before any read of the foreign tenant).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants/${foreign_id}/promote/uat-no-such-process"
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "detail": "${nf_detail}",
+          "title": "${nf_title}"
+        }
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "says": "The foreign company's slug in place of an id: the same 404.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants/${other_company}/promote/uat-no-such-process"
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "detail": "${nf_detail}",
+          "title": "${nf_title}"
+        }
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "admin",
+      "says": "Reading the foreign company's registry record: 403 (TenantsManage), the same as for the own company.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants/${other_company}"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s6",
+      "actor": "admin",
+      "says": "Changing the foreign company (deactivate, purge, host name, script policy): each refused 403 before the lookup.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants/${other_company}/deactivate"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s7",
+      "actor": "admin",
+      "says": "The same for purge.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants/${other_company}/purge"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s8",
+      "actor": "admin",
+      "says": "The same for the foreign company's script policy kill switch.",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/tenants/${other_company}/script-policy/kill-switch",
+        "body": {
+          "on": true,
+          "reason": "UAT ${run_id} crafted"
+        }
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s9",
+      "actor": "rehearsal2-admin",
+      "says": "The reverse direction: the administrator of the foreign company names THIS company's id as the promotion source: the same zero-detail 404.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants/${this_tenant_id}/promote/uat-no-such-process"
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "detail": "${nf_detail}",
+          "title": "${nf_title}"
+        }
+      }
+    },
+    {
+      "id": "s10",
+      "actor": "rehearsal2-admin",
+      "says": "And is refused this company's registry record: 403.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants/${tenant}"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s11",
+      "actor": "platform-admin",
+      "says": "Nothing changed: the foreign company is still active.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants/${other_company}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.status": "${foreign_status}"
+        }
+      }
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}
