@@ -187,10 +187,9 @@ def capture(run, kind, runner):
         if (run.run_dir / name).exists() or name in getattr(run, "_definition_names", set()):
             name = f"{base}.{tenant}.json"
         run._definition_names = getattr(run, "_definition_names", set()) | {name}
-        run._atomic_write(name, json.dumps(
-            {"tenant": tenant, "kind": kind, "verdicts": {n: v for n, (v, _) in result.items()}, "rows": rows,
-             "module_journal": JOURNAL_NOTE},
-            indent=2, sort_keys=True))
+        run._atomic_write(name, {"tenant": tenant, "kind": kind,
+                                 "verdicts": {n: v for n, (v, _) in result.items()}, "rows": rows,
+                                 "module_journal": JOURNAL_NOTE}, sort_keys=True)
         return str((run.run_dir / name).resolve()), None
     except Exception as err:  # noqa: BLE001
         return None, f"{tenant}: definition report ({kind}) failed: {err}"
