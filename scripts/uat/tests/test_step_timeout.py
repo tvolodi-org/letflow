@@ -97,7 +97,13 @@ class TimeoutSpy:
 
 
 class SlowAnswer(FakeServerCase):
-    """The runner plays a step whose answer comes late."""
+    """The runner plays a step whose answer comes late.
+
+    The two cases play at the same moment against the same server: the step that waits 60 s reads the answer
+    of the server (35 s), the same step without a timeout gives up at the default (30 s). Together they cost
+    the 35 s of the server and not 35 + 30 s: the suite of the UAT tooling runs in ONE System.cmd
+    (test/scripts/uat_tooling_test.exs) and its wall clock is a CI cost.
+    """
 
     def setUp(self):
         super().setUp()
@@ -109,28 +115,44 @@ class SlowAnswer(FakeServerCase):
         self.slow_url = f"http://127.0.0.1:{self.slow.server_address[1]}"
         self.actors = {"admin": {"user": "admin-user", "tenant": "bpm-default", "base_url": self.slow_url}}
 
-    def run_it(self, *steps):
+    def run_in(self, run_dir, *steps):
         out = io.StringIO()
         process = {"id": "SLOW", "steps": list(steps), "residue_check": False}
         r = runner.Runner(process, base_url=self.base, tenant="qoimeks-qa2", actors=self.actors,
-                          run_dir=self.run_dir, inputs={}, poll_interval=0.01, out=out)
+                          run_dir=run_dir, inputs={}, poll_interval=0.01, out=out)
         return r.run()
 
-    def row(self, step_id="s1"):
-        return next(x for x in self.lines() if x["phase"] == "step" and x["step"] == step_id)
+    def row_of(self, run_dir, step_id="s1"):
+        lines = [json.loads(x) for x in (run_dir / "run.jsonl").read_text(encoding="utf-8").splitlines()]
+        return next(x for x in lines if x["phase"] == "step" and x["step"] == step_id)
 
-    def test_a_step_that_waits_longer_reads_the_late_answer(self):
-        # the server answers after 35 s; the step waits 60 s: the answer is read
-        code = self.run_it(slow_step(timeout_s=60))
-        self.assertEqual(0, code)
-        self.assertEqual("pass", self.row()["verdict"])
+    def test_the_step_timeout_reads_the_late_answer_and_the_default_gives_up_on_it(self):
+        # the server answers after 35 s. The step with `timeout_s: 60` reads that answer; the same step
+        # without a timeout gives up at the default (30 s) before it comes.
+        with_dir = Path(self.tmp.name) / "run-with"
+        without_dir = Path(self.tmp.name) / "run-without"
+        codes = {}
 
-    def test_without_a_timeout_the_default_gives_up_on_the_late_answer(self):
-        # the same server, the same step without `timeout_s`: the default (30 s) is over before the answer
-        code = self.run_it(slow_step())
-        self.assertEqual(1, code)
-        self.assertEqual("error", self.row()["verdict"])
-        self.assertIn("timed out", self.row()["error"])
+        def play(name, run_dir, *steps):
+            codes[name] = self.run_in(run_dir, *steps)
+
+        threads = [
+            threading.Thread(target=play, args=("with", with_dir, slow_step(timeout_s=60))),
+            threading.Thread(target=play, args=("without", without_dir, slow_step())),
+        ]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+
+        with self.subTest(case="a step that waits longer reads the late answer"):
+            self.assertEqual(0, codes["with"])
+            self.assertEqual("pass", self.row_of(with_dir)["verdict"])
+        with self.subTest(case="without a timeout the default gives up on the late answer"):
+            self.assertEqual(1, codes["without"])
+            row = self.row_of(without_dir)
+            self.assertEqual("error", row["verdict"])
+            self.assertIn("timed out", row["error"])
 
 
 class TimeoutValue(FakeServerCase):
@@ -167,6 +189,26 @@ class TimeoutValue(FakeServerCase):
         for value in (0, -1, "60", True, None):
             with self.assertRaises(runner.ConfigError):
                 runner.validate_step(slow_step(timeout_s=value), "s1")
+
+    def test_a_timeout_that_is_not_a_finite_number_is_refused(self):
+        # a JSON file can carry a 400-digit number (or 1e400, or NaN): the file is refused and the runner
+        # does not crash on it. The checkers catch only ConfigError, so an exception of their own would
+        # break them with a traceback instead of a problem line.
+        for value in (10 ** 400, -10 ** 400, float("inf"), float("nan")):
+            with self.subTest(value=repr(value)[:40]):
+                with self.assertRaises(runner.ConfigError):
+                    runner.step_timeout_s(slow_step(timeout_s=value))
+                with self.assertRaises(runner.ConfigError):
+                    runner.validate_step(slow_step(timeout_s=value), "s1")
+
+    def test_the_static_check_refuses_a_timeout_that_is_not_a_finite_number(self):
+        import check_processes
+
+        problems = []
+        process = {"id": "SLOW", "steps": [slow_step(timeout_s=10 ** 400)]}
+        check_processes.check_process(process, "SLOW", roles=None, routes=None, available=set(), strict=False,
+                                      problems=problems)
+        self.assertTrue(any("timeout_s" in p for p in problems), problems)
 
     def test_a_timeout_inside_the_range_is_accepted(self):
         for value in (1, 30, 60, 120, 90.5):
@@ -231,6 +273,15 @@ class CatalogRefuses(unittest.TestCase):
             errors = []
             cc.validate_entry(root, "slow.json", "slow", self.entry(scenario), errors)
             self.assertEqual([], [e for e in errors if "timeout_s" in e])
+
+    def test_the_catalog_refuses_a_scenario_with_a_timeout_that_is_not_a_finite_number(self):
+        cc = self.catalog()
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            scenario = self.scenario_file(root, 10 ** 400)
+            errors = []
+            cc.validate_entry(root, "slow.json", "slow", self.entry(scenario), errors)
+            self.assertTrue(any("timeout_s" in e for e in errors), errors)
 
 
 class PollKeepsItsBounds(FakeServerCase):

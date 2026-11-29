@@ -32,9 +32,9 @@ that must not be left open).
 A step may name the read timeout of the calls it makes against the application (`timeout_s`: a number of 1 to 120
 seconds; the default is the 30 seconds of HTTP_TIMEOUT_S). It is for a route that holds its answer before it
 answers it: the provisioner route 3 (POST /admin/v1/tenants) holds the create up to
-LETFLOW_PROVISIONER_CREATE_WAIT_SECONDS before its 202, and the default can never see it. The value belongs to
-those calls and to nothing else: the window of a `poll`, the wait of wait_task and of wait_mail, the mail trap and
-the identity provider keep their own bounds.
+LETFLOW_PROVISIONER_CREATE_WAIT_SECONDS (0 to 55 s, 30 s on QA) before its 202, and the default can never see it.
+The value belongs to those calls and to nothing else: the window of a `poll`, the wait of wait_task and of
+wait_mail, the mail trap and the identity provider keep their own bounds.
 
 A step may sign in the first administrator of a tenant made during the run (`first_signin`: realm, recipient, mail
 subject; the temporary password is read from the trap, the forced password change is done at the identity
@@ -78,7 +78,7 @@ HTTP_TIMEOUT_S = 30
 TOKEN_CMD_TIMEOUT_S = 60
 # The read timeout of a step's own request (T-3316): HTTP_TIMEOUT_S (30 s) by default, a step may raise it with
 # "timeout_s" (1..120 s). A step on /admin/v1 must stay ABOVE the wait of the server (the provisioner holds a
-# create up to LETFLOW_PROVISIONER_CREATE_WAIT_SECONDS, 0..55 s on QA) and must NOT sit at the 60 s read timeout
+# create up to LETFLOW_PROVISIONER_CREATE_WAIT_SECONDS, 0..55 s, 30 s on QA) and must NOT sit at the 60 s read timeout
 # of the nginx in front of QA: a wait of exactly 60 s races a 504.
 STEP_TIMEOUT_MIN_S = 1
 STEP_TIMEOUT_MAX_S = 120
@@ -383,6 +383,25 @@ def referenced_names(value) -> set:
     return names
 
 
+def _finite(value) -> bool:
+    """Is this number finite?
+
+    A boolean is not a number here (the callers refuse it before). An int of any size is finite: a JSON file
+    can carry a 400-digit number, and math.isfinite/1 raises OverflowError on it (it converts the int to a
+    float first). A float is finite when it is neither inf nor nan: a JSON file can carry one (1e400, NaN)."""
+    if isinstance(value, bool):
+        return False
+    if isinstance(value, int):
+        return True
+    return math.isfinite(value)
+
+
+def _short_number(value) -> str:
+    """The number in an error message, without its 400 digits (a JSON file can carry such a number)."""
+    text = repr(value)
+    return text if len(text) <= 24 else text[:21] + "..."
+
+
 def wait_time_ok(value) -> bool:
     """Can the runner read this as a wait time (wait_mail within_s, interval_s)?
 
@@ -392,7 +411,7 @@ def wait_time_ok(value) -> bool:
     if isinstance(value, bool):
         return False
     if isinstance(value, (int, float)):
-        return math.isfinite(value)
+        return _finite(value)
     if not isinstance(value, str):
         return False
     text = value.strip()
@@ -423,11 +442,14 @@ def step_timeout_s(step) -> float:
     value = step["timeout_s"]
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ConfigError(f"timeout_s must be a number of {STEP_TIMEOUT_MIN_S}..{STEP_TIMEOUT_MAX_S} seconds")
-    if not math.isfinite(value):
+    if not _finite(value):
+        # a float that is not finite (inf, nan): a JSON file can carry one (1e400, NaN)
         raise ConfigError(f"timeout_s must be a number of {STEP_TIMEOUT_MIN_S}..{STEP_TIMEOUT_MAX_S} seconds")
     if value < STEP_TIMEOUT_MIN_S or value > STEP_TIMEOUT_MAX_S:
+        # the range is compared on the number itself: a JSON file can carry a 400-digit integer, and it is
+        # refused here (never converted to a float, which would raise OverflowError on it)
         raise ConfigError(f"timeout_s must be between {STEP_TIMEOUT_MIN_S} and {STEP_TIMEOUT_MAX_S} seconds, "
-                          f"got {value}")
+                          f"got {_short_number(value)}")
     return value
 
 
@@ -2603,8 +2625,9 @@ class Runner:
         value = spec[key]
         try:
             number = float(value)
-        except (TypeError, ValueError):
-            raise RunnerError(f"wait_mail {key} must be a number, got {value!r}") from None
+        except (TypeError, ValueError, OverflowError):
+            # OverflowError: a JSON file can carry a 400-digit number and float/1 cannot hold it
+            raise RunnerError(f"wait_mail {key} must be a number, got {_short_number(value)}") from None
         if not math.isfinite(number):
             raise RunnerError(f"wait_mail {key} must be a finite number, got {value!r}")
         return number
