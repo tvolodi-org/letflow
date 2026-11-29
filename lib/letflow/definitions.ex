@@ -1551,7 +1551,7 @@ defmodule Letflow.Definitions do
   # version is switched on.
   defp graph_step_mapping_violations(graph, declared_fields, prefix) do
     graph.nodes
-    |> step_mapping_violations(declared_fields, prefix)
+    |> step_mapping_violations(declared_fields, prefix, Graph.start_form_node_id(graph))
     |> Enum.map(&%Graph.Violation{code: &1.code, message: step_mapping_message(&1)})
   end
 
@@ -3076,10 +3076,13 @@ defmodule Letflow.Definitions do
           | {:error, {:platform_calls_invalid, [platform_call_violation()]}}
   def check_platform_calls(%{graph: graph_map}, prefix, activator) when is_binary(prefix) do
     case Graph.from_map(graph_map) do
-      {:ok, %Graph{nodes: nodes}} ->
+      {:ok, %Graph{nodes: nodes} = graph} ->
+        start_form_id = Graph.start_form_node_id(graph)
+
         violations =
           for node <- nodes,
-              violation <- PlatformCalls.violations(node, nodes, prefix, activator),
+              violation <-
+                PlatformCalls.violations(node, nodes, prefix, activator, start_form_id),
               do: %{node_id: node.id, index: violation.index, code: violation.code}
 
         if violations == [] do
@@ -3286,10 +3289,12 @@ defmodule Letflow.Definitions do
           | {:error, {:step_mappings_invalid, [step_mapping_violation()]}}
   def check_step_mappings(%{graph: graph_map} = definition, prefix) when is_binary(prefix) do
     case Graph.from_map(graph_map) do
-      {:ok, %Graph{nodes: nodes}} ->
+      {:ok, %Graph{nodes: nodes} = graph} ->
         with {:ok, declared_fields} <-
                VariableSchema.fetch_schemas(Repo, definition.id, prefix: prefix) do
-          case step_mapping_violations(nodes, declared_fields, prefix) do
+          start_form_id = Graph.start_form_node_id(graph)
+
+          case step_mapping_violations(nodes, declared_fields, prefix, start_form_id) do
             [] -> :ok
             violations -> {:error, {:step_mappings_invalid, violations}}
           end
@@ -3302,11 +3307,17 @@ defmodule Letflow.Definitions do
 
   # The violations of the typed mapping, over every step of the graph that maps
   # variables. Pure: the schemas and the graph are read by the caller.
-  @spec step_mapping_violations([Graph.Node.t()], map(), String.t()) ::
+  # `start_form_id` (T-3301, decision 0094 (b)): the one start-form task is a start source, so
+  # a step may write a key that task declares, as it may overwrite a start variable.
+  @spec step_mapping_violations([Graph.Node.t()], map(), String.t(), String.t() | nil) ::
           [step_mapping_violation()]
-  def step_mapping_violations(nodes, declared_fields, prefix)
+  def step_mapping_violations(nodes, declared_fields, prefix, start_form_id \\ nil)
       when is_list(nodes) and is_map(declared_fields) and is_binary(prefix) do
-    completer_writable = StepMapping.completer_writable_keys(nodes)
+    completer_writable =
+      nodes
+      |> Enum.reject(&(start_form_id != nil and &1.id == start_form_id))
+      |> StepMapping.completer_writable_keys()
+
     mapped = mapping_nodes(nodes, prefix)
 
     mappings =

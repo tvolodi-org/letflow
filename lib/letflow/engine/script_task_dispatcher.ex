@@ -61,6 +61,7 @@ defmodule Letflow.Engine.ScriptTaskDispatcher do
   alias Letflow.Repo
   alias Letflow.Scripts.Runtime
   alias Letflow.TenantProvisioning
+  alias Letflow.TenantProvisioning.SchemaAccess
 
   @platform_max_wall_ms 5_000
   @caller_margin_ms 2_000
@@ -221,8 +222,20 @@ defmodule Letflow.Engine.ScriptTaskDispatcher do
     %{summary | swept: summary.swept + swept, sweep_failed: summary.sweep_failed + failed}
   rescue
     e ->
-      log_caught(nil, prefix, "raised", e)
-      summary
+      # T-3248: a tenant whose schema was purged between this cycle's schema list
+      # and this query is skipped quietly -- `SchemaAccess.classify_error/2` writes
+      # ONE debug line for it and this sweep writes nothing else, so a runner
+      # that purges its tenants after every smoke cannot make a log storm. A
+      # schema missing for a tenant that is still registered and active is a real
+      # defect: the same helper logs it as an error and it is NOT swallowed.
+      case SchemaAccess.classify_error(prefix, e, context: "script task dispatch") do
+        :other ->
+          log_caught(nil, prefix, "raised", e)
+          summary
+
+        _gone_or_unavailable ->
+          summary
+      end
   catch
     kind, _ ->
       log_caught(nil, prefix, class_tag(kind))
@@ -292,8 +305,16 @@ defmodule Letflow.Engine.ScriptTaskDispatcher do
     claim_next(prefix)
   rescue
     e ->
-      log_caught(nil, prefix, "raised", e)
-      :none
+      # T-3248: same rule as `sweep_tenant/2` -- a purged tenant is a quiet skip
+      # (one debug line), a live tenant without its schema is a logged defect.
+      case SchemaAccess.classify_error(prefix, e, context: "script task dispatch") do
+        :other ->
+          log_caught(nil, prefix, "raised", e)
+          :none
+
+        _gone_or_unavailable ->
+          :none
+      end
   catch
     kind, _ ->
       log_caught(nil, prefix, class_tag(kind))

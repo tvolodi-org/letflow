@@ -601,25 +601,33 @@ defmodule Letflow.SchedulerTest do
   end
 
   describe "ISS-0444: claim_due_timer_ids/2 against a genuinely-absent tenant schema" do
-    test "returns [] instead of raising a Postgrex.Error, and logs a warning naming the schema" do
+    test "returns [] instead of raising a Postgrex.Error, and (T-3248) skips the tenant quietly" do
       schema_name = never_provisioned_schema_name()
 
       log =
-        ExUnit.CaptureLog.capture_log(fn ->
+        ExUnit.CaptureLog.capture_log([level: :debug], fn ->
           assert Scheduler.claim_due_timer_ids(schema_name, 10) == []
         end)
 
-      assert log =~ "tenant schema unavailable"
+      # T-3248: a schema that is not registered any more (a purged tenant, or a
+      # name that was never registered) is a QUIET skip -- one debug line, no
+      # warning and no error line, so a runner that purges its tenants after
+      # every smoke cannot make a log storm. A schema that is missing for a
+      # tenant that is still registered and active is a real defect and IS
+      # logged as an error (see test/letflow/tenant_provisioning/schema_access_test.exs).
+      assert log =~ "tenant schema is gone, skipping the tenant"
       assert log =~ schema_name
+      refute log =~ "tenant schema unavailable"
+      refute log =~ "[error]"
     end
   end
 
   describe "ISS-0444: poll_and_fire/1's own 'never raises' contract now holds for a genuinely-absent schema" do
-    test "returns an all-zero poll_result() instead of raising, and logs a warning" do
+    test "returns an all-zero poll_result() instead of raising, and (T-3248) skips the tenant quietly" do
       schema_name = never_provisioned_schema_name()
 
       log =
-        ExUnit.CaptureLog.capture_log(fn ->
+        ExUnit.CaptureLog.capture_log([level: :debug], fn ->
           assert Scheduler.poll_and_fire(schema_name) == %{
                    tenant_schema: schema_name,
                    claimed: 0,
@@ -630,22 +638,30 @@ defmodule Letflow.SchedulerTest do
                  }
         end)
 
-      assert log =~ "tenant schema unavailable"
+      # T-3248: the quiet skip (one debug line, no warning, no error line) --
+      # see the claim_due_timer_ids/2 case above for the rule.
+      assert log =~ "tenant schema is gone, skipping the tenant"
+      refute log =~ "tenant schema unavailable"
+      refute log =~ "[error]"
     end
   end
 
   describe "ISS-0444: run_retention_sweep/1 against a genuinely-absent tenant schema" do
-    test "returns {:error, {:schema_unavailable, _}} instead of raising, and logs a warning" do
+    test "returns {:error, {:schema_unavailable, _}} instead of raising, and (T-3248) skips the tenant quietly" do
       schema_name = never_provisioned_schema_name()
 
       log =
-        ExUnit.CaptureLog.capture_log(fn ->
+        ExUnit.CaptureLog.capture_log([level: :debug], fn ->
           assert Scheduler.run_retention_sweep(schema_name) ==
                    {:error, {:schema_unavailable, schema_name}}
         end)
 
-      assert log =~ "tenant schema unavailable"
+      # T-3248: the quiet skip (one debug line, no warning, no error line) --
+      # see the claim_due_timer_ids/2 case above for the rule.
+      assert log =~ "tenant schema is gone, skipping the tenant"
       assert log =~ "retention sweep"
+      refute log =~ "tenant schema unavailable"
+      refute log =~ "[error]"
     end
   end
 

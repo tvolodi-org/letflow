@@ -80,9 +80,11 @@ defmodule Letflow.Definitions.Graph do
   attribute is optional (absent, `null` and `false` mean "not marked"). When
   present: a boolean (`:invalid_start_form`), only on a HUMAN_TASK
   (`:start_form_on_non_human_task`), on at most one node
-  (`:multiple_start_form_nodes`), and that node is the one right after START:
-  every edge leaving a START node leads to it (`:start_form_not_after_start`).
-  A gateway between START and the marked task is therefore refused.
+  (`:multiple_start_form_nodes`), and that node is the first step: every edge
+  leaving a START node leads to it, or to ONE `EXCLUSIVE_GATEWAY` that has an
+  edge to it (T-3301, a start that may skip the form); anything else is
+  `:start_form_not_after_start`. `start_form_node_id/1` is the stricter
+  question decision 0094 (b) asks before it trusts the form's values.
 
   ## SUB_PROCESS interface check (CHK-18, REQ-032)
 
@@ -1005,12 +1007,60 @@ defmodule Letflow.Definitions.Graph do
         _none_or_several -> nil
       end
 
-    for node <- marked, start_ids != [], node.id != first_id do
+    gated = gated_ids(first_id, nodes, edges)
+
+    for node <- marked, start_ids != [], node.id != first_id, node.id not in gated do
       %Violation{
         code: :start_form_not_after_start,
         message:
           "Node '#{node.id}' (HUMAN_TASK) has 'start_form', but it is not the step right after START (the only step START leads to)"
       }
+    end
+  end
+
+  # The steps behind `id` when `id` is an exclusive gateway (and nothing else); else none.
+  defp gated_ids(id, nodes, edges) do
+    case Enum.filter(nodes, &(&1.id == id)) do
+      [%Node{node_type: :EXCLUSIVE_GATEWAY}] -> for %Edge{source: ^id, target: t} <- edges, do: t
+      _other -> []
+    end
+  end
+
+  @doc """
+  The id of the ONE start-form task whose values count as start values (T-3301, the 2026-11-29
+  amendment of decision 0094 (b)), or `nil`. Pure and total; every doubt is `nil`.
+
+  Stricter than CHK-31: the marked HUMAN_TASK satisfies CHK-31, its id names one node, and it is
+  entered ONCE, at the start -- every edge into it comes from the one START, or from the one
+  exclusive gateway behind START that nothing but START enters, and no edge leads into START. A
+  task the process can come back to is not a start form: its values could change a later step.
+  """
+  @spec start_form_node_id(t()) :: String.t() | nil
+  def start_form_node_id(%__MODULE__{nodes: nodes, edges: edges} = graph) do
+    marked =
+      for %Node{node_type: :HUMAN_TASK, attributes: %{"start_form" => true}, id: id} <- nodes,
+          do: id
+
+    with [] <- check_start_form(graph),
+         [id] <- marked,
+         [_one] <- Enum.filter(nodes, &(&1.id == id)),
+         [start_id] <- for(%Node{node_type: :START, id: s} <- nodes, do: s),
+         [] <- sources_into(edges, start_id),
+         true <- entered_from_start_only?(id, start_id, edges) do
+      id
+    else
+      _doubt -> nil
+    end
+  end
+
+  defp sources_into(edges, id), do: Enum.uniq(for %Edge{source: s, target: ^id} <- edges, do: s)
+
+  # CHK-31 already holds, so a single source other than START is the gateway behind START.
+  defp entered_from_start_only?(id, start_id, edges) do
+    case sources_into(edges, id) do
+      [^start_id] -> true
+      [gate] -> sources_into(edges, gate) == [start_id]
+      _none_or_several -> false
     end
   end
 

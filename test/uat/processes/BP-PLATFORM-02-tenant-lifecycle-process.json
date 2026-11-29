@@ -21,7 +21,7 @@
     {
       "id": "A1",
       "actor": "admin",
-      "says": "The platform administrator reads the active definition platform.tenant_lifecycle of the platform tenant: it exists, it is ACTIVE.",
+      "says": "The platform administrator reads the active definition platform.tenant_lifecycle of the platform tenant: it exists, it is ACTIVE. Its declared start permission is not asserted here: the definition read route does not serve that field (routers/definitions.ex definition_map).",
       "do": {
         "api": "GET",
         "path": "/api/v1/definitions/active/platform.tenant_lifecycle"
@@ -30,8 +30,7 @@
         "status": 200,
         "json": {
           "$.name": "platform.tenant_lifecycle",
-          "$.status": "ACTIVE",
-          "$.start_permission": "TenantsManage"
+          "$.status": "ACTIVE"
         }
       }
     },

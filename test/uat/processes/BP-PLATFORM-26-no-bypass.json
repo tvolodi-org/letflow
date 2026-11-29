@@ -2,7 +2,7 @@
   "id": "BP-PLATFORM-26-no-bypass",
   "bp_entry": "BP-PLATFORM-26",
   "title": "No bypass: every tenant-creating route starts an instance of platform.register_tenant and none creates a tenant directly",
-  "description": "Pilot acceptance map item 9, shown on QA. Four routes make a tenant: POST /api/v1/onboarding (lib/letflow/routers/onboarding.ex), POST /api/v1/tenants (tenants.ex handle_create, TenantsManage), POST /admin/v1/tenants (admin_v1.ex, provisioner credential) and POST /api/signup (signup.ex, public, then a verify link). Routes 1 and 2 are played: each asks for one throwaway tenant (uat-tmp-*), must answer 202 with an instance id (a 201 or an answer with the tenant at once is the direct path and the defect this scenario exists to show), the instance carries the definition id of platform.register_tenant (A1), its history opens with INSTANCE_STARTED, the timeline names the platform step validate, and the instance COMPLETES. Routes 3 and 4 carry blocked_by with owners (no provisioner credential in the runner; sign-up needs the mailed link). NOT asserted: that no tenant row exists before the first step is armed - the 202 and the first read race with the worker, so the runner cannot observe the moment; that part stays proved in code (system_start_test.exs, system_start_canary_test.exs, system_start_callers_test.exs, g02_writer_start_inventory_test.exs). The cleanup deactivates both throwaway tenants (QA cannot purge a tenant made through the routes). Defaults: hostname_suffix, stuck_after_s, run_within_s. Actors: admin = platform administrator.",
+  "description": "Pilot acceptance map item 9, shown on QA. Four routes make a tenant: POST /api/v1/onboarding (lib/letflow/routers/onboarding.ex), POST /api/v1/tenants (tenants.ex handle_create, TenantsManage), POST /admin/v1/tenants (admin_v1.ex, provisioner credential) and POST /api/signup (signup.ex, public, then a verify link). Before them the run opens the mail channel and the QA mail-trap domain on the platform tenant's allow-list (the registration notice is refused otherwise) and step Z1 removes the domain after the instances completed. Routes 1 and 2 are played: each asks for one throwaway tenant (uat-tmp-*), must answer 202 with an instance id (a 201 or an answer with the tenant at once is the direct path and the defect this scenario exists to show), the instance carries the definition id of platform.register_tenant (A1), its history opens with INSTANCE_STARTED, the timeline names the platform step validate, and the instance COMPLETES. Routes 3 and 4 carry blocked_by with owners (no provisioner credential in the runner; sign-up needs the mailed link). NOT asserted: that no tenant row exists before the first step is armed - the 202 and the first read race with the worker, so the runner cannot observe the moment; that part stays proved in code (system_start_test.exs, system_start_canary_test.exs, system_start_callers_test.exs, g02_writer_start_inventory_test.exs). The cleanup deactivates both throwaway tenants (QA cannot purge a tenant made through the routes). Defaults: hostname_suffix, stuck_after_s, run_within_s. Actors: admin = platform administrator.",
   "tenant": "${tenant}",
   "inputs": [
     "provisioned_slug"
@@ -39,6 +39,40 @@
       },
       "save": {
         "definition_id": "$.id"
+      }
+    },
+    {
+      "id": "A0a",
+      "actor": "admin",
+      "says": "The platform tenant's allow-list: the mail channel is open (without it the registration notice of the routes below is refused and the instance ends in ERROR at node notify).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/outbound-destinations",
+        "body": {
+          "channel": "email"
+        }
+      },
+      "expect": {
+        "status": 201
+      }
+    },
+    {
+      "id": "A0b",
+      "actor": "admin",
+      "says": "The catcher domain of the QA mail trap is allowed for the registration notice (adding an entry that is already there answers 201 with the same row; step Z1 removes it).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/outbound-destinations",
+        "body": {
+          "channel": "email",
+          "destination": "uat.letflow.internal"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "domain_added": "$.destination"
       }
     },
     {
@@ -260,6 +294,24 @@
       "requires": [
         "instance_id2"
       ]
+    },
+    {
+      "id": "Z1",
+      "actor": "admin",
+      "requires": [
+        "domain_added"
+      ],
+      "says": "Remove the catcher domain from the platform tenant's allow-list, after both instances have sent their notice. If an earlier step failed this step is skipped and the domain stays (it is the QA mail trap; the next add is harmless and BP-PLATFORM-01 and 24 remove it in their cleanup).",
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/outbound-destinations?channel=email&destination=uat.letflow.internal"
+      },
+      "expect": {
+        "status": [
+          200,
+          204
+        ]
+      }
     },
     {
       "id": "R3a",

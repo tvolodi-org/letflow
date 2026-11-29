@@ -125,7 +125,10 @@ Every process has exactly one **Start** and at least one **End**.
 * Who may start a run is decided by the start permission of the definition, not by the drawing.
 * A **User task** right after the start may be ticked **Start form**: its form is the first screen of a started
   process. At most one step can be ticked, and every arrow from the start must lead to it. The tick is in the
-  step's panel (both editors); the form itself is edited in the Editor.
+  step's panel (both editors); the form itself is edited in the Editor. The server also accepts one exclusive
+  gateway between the start and the ticked step (a start that may skip the form); the editors do not offer the
+  tick on such a step yet. In the platform tenant, the values of this form may feed platform steps, and only a
+  person who holds those steps' permission can complete it.
 
 <a id="sec-validation-messages"></a>
 ## 7. The validation messages
