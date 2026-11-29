@@ -92,6 +92,7 @@ defmodule Letflow.Scheduler do
   alias Letflow.Scheduler.Timer
   alias Letflow.Scheduler.TimerTypes
   alias Letflow.TenantProvisioning
+  alias Letflow.TenantProvisioning.SchemaAccess
 
   @default_poll_interval_ms 5_000
   @default_jitter_ms 0
@@ -418,20 +419,19 @@ defmodule Letflow.Scheduler do
     Repo.all(query, prefix: tenant_schema)
   rescue
     error in Postgrex.Error ->
-      if match?(
-           %Postgrex.Error{postgres: %{code: code}}
-           when code in [:undefined_table, :undefined_schema],
-           error
-         ) do
-        Logger.warning(
-          "scheduler: tenant schema unavailable, skipping timer poll for this tick",
-          schema: tenant_schema,
-          reason: :schema_unavailable
-        )
+      # T-3248: a tenant whose schema was purged (the purge drops the schema AND
+      # deletes its `tenant_schemas` row in one transaction) is skipped quietly --
+      # one debug line, no warning per tick, so a runner that purges its tenants
+      # after every smoke cannot make a log storm. A schema that is missing for a
+      # tenant that is still registered and active is a real defect:
+      # `SchemaAccess.classify_error/2` logs it as an error and does NOT swallow
+      # it.
+      case SchemaAccess.classify_error(tenant_schema, error, context: "timer poll") do
+        :other ->
+          reraise error, __STACKTRACE__
 
-        []
-      else
-        reraise error, __STACKTRACE__
+        _gone_or_unavailable ->
+          []
       end
   end
 
@@ -1074,20 +1074,14 @@ defmodule Letflow.Scheduler do
     EventStore.archive(prefix: tenant_schema, retention_days: retention_days())
   rescue
     error in Postgrex.Error ->
-      if match?(
-           %Postgrex.Error{postgres: %{code: code}}
-           when code in [:undefined_table, :undefined_schema],
-           error
-         ) do
-        Logger.warning(
-          "scheduler: tenant schema unavailable, skipping retention sweep for this tick",
-          schema: tenant_schema,
-          reason: :schema_unavailable
-        )
+      # T-3248: same rule as `claim_due_timer_ids/2` -- a purged tenant is a quiet
+      # skip (one debug line), a live tenant without its schema is a logged defect.
+      case SchemaAccess.classify_error(tenant_schema, error, context: "retention sweep") do
+        :other ->
+          reraise error, __STACKTRACE__
 
-        {:error, {:schema_unavailable, tenant_schema}}
-      else
-        reraise error, __STACKTRACE__
+        _gone_or_unavailable ->
+          {:error, {:schema_unavailable, tenant_schema}}
       end
   end
 
@@ -1137,20 +1131,18 @@ defmodule Letflow.Scheduler do
     EventStore.PartitionMaintenance.ensure_future_partitions(tenant_schema)
   rescue
     error in Postgrex.Error ->
-      if match?(
-           %Postgrex.Error{postgres: %{code: code}}
-           when code in [:undefined_table, :undefined_schema],
-           error
-         ) do
-        Logger.warning(
-          "scheduler: tenant schema unavailable, skipping partition maintenance sweep for this tick",
-          schema: tenant_schema,
-          reason: :schema_unavailable
-        )
+      # T-3248: same rule as `claim_due_timer_ids/2` -- a purged tenant is a quiet
+      # skip (one debug line), a live tenant without its schema is a logged defect.
+      case SchemaAccess.classify_error(
+             tenant_schema,
+             error,
+             context: "partition maintenance sweep"
+           ) do
+        :other ->
+          reraise error, __STACKTRACE__
 
-        {:error, {:schema_unavailable, tenant_schema}}
-      else
-        reraise error, __STACKTRACE__
+        _gone_or_unavailable ->
+          {:error, {:schema_unavailable, tenant_schema}}
       end
   end
 

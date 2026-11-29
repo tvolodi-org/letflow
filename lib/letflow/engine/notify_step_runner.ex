@@ -48,6 +48,7 @@ defmodule Letflow.Engine.NotifyStepRunner do
   alias Letflow.Repo
   alias Letflow.TenantProvisioning
   alias Letflow.TenantProvisioning.Registration
+  alias Letflow.TenantProvisioning.SchemaAccess
 
   @function "notify.send"
   @lease_ms 300_000
@@ -162,7 +163,13 @@ defmodule Letflow.Engine.NotifyStepRunner do
 
     sweep(prefix, limit, counts)
   rescue
-    _exception -> {:error, :notify_step_raised}
+    error ->
+      # T-3248: a tenant whose schema was purged is skipped quietly -- one debug
+      # line from `SchemaAccess.classify_error/2` and nothing else. A schema
+      # missing for a tenant that is still registered and active is a real defect:
+      # the same helper logs it as an error, so it is NOT swallowed here.
+      _ = SchemaAccess.classify_error(prefix, error, context: "notify step")
+      {:error, :notify_step_raised}
   end
 
   # A row whose result commit and engine apply were split by a death: `advanced` with the

@@ -421,6 +421,38 @@ function raises past it any longer.
   actual pre-fix commit, confirm it fails with the real `Postgrex.Error`, then
   confirm it passes on the fix commit.
 
+## 6a. Amendment (T-3248, 2026-11-29) — a purged tenant is a quiet skip, not a warning per tick
+
+Sections 1, 3 and 4 above settled the shape of the "the tenant's schema is not
+there" line: one `Logger.warning/1` per tick, per tenant, and the rescue
+boundary inside the sweep functions. **T-3248 amends the log level and adds the
+distinction the warning did not have**, because the QA observation of
+2026-11-28 was not one broken tenant but a log storm: the runner purges its own
+tenants at the end of every smoke, so a warning per purged tenant per tick
+floods the log — and the service-task dispatch poller, which had no rescue at
+all, died and restarted on the same condition.
+
+The rule now (implemented in `Letflow.TenantProvisioning.SchemaAccess`, the one
+shared place every per-tenant sweep asks the question):
+
+* the tenant is **not registered any more** (the purge drops the schema AND
+  deletes the `tenant_schemas` row in one transaction) -> the sweep skips the
+  tenant and writes **one debug line**. No warning, no error, no crash, no
+  restart, and the other tenants of the same tick are served.
+* the tenant **is still registered and active** but its schema is gone -> the
+  line stays, at **error** level: a real defect (the schema of a live tenant
+  vanished), never swallowed.
+* any other error -> unchanged: re-raised by the sweep functions, logged by the
+  sweeps that already had a broad rescue.
+
+The rescue boundaries of §1 and §4 are unchanged; the return shapes of §2 and
+§4 (`poll_result()`'s all-zero map, `{:error, {:schema_unavailable,
+tenant_schema}}`) are unchanged. Only the log level and the added
+registered-or-not distinction changed, and the same rule now covers every other
+per-tenant sweep (timers, event retirement, partition maintenance, the
+scheduler's sweep runner, the script-task and record-trigger outboxes, the
+notification runner and the scheduled-job sweep).
+
 ## 7. Open questions
 
 * **Q1 (§2) — `poll_result()` left unchanged (no new field).** This design's firm
