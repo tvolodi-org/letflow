@@ -28,6 +28,9 @@ defmodule Letflow.Engine.ModuleCallRuntimeTest do
   alias Letflow.Repo
 
   @function "fixture_ledger_post.post_alpha"
+  # T-3048: a posting call needs an approval before it, so a step the START enters uses the
+  # entry that posts no ledger.
+  @plain "fixture_ledger_post.plain"
 
   # ── graphs ───────────────────────────────────────────────────────────────────────────────
 
@@ -48,8 +51,12 @@ defmodule Letflow.Engine.ModuleCallRuntimeTest do
     do: %{
       "id" => id,
       "node_type" => "HUMAN_TASK",
-      "attributes" => Map.merge(%{"role" => "REVIEWER"}, extra)
+      "attributes" =>
+        Map.merge(%{"role" => "REVIEWER", "required_permission" => "FxlpPost"}, extra)
     }
+
+  defp plain_node(id, note_var),
+    do: put_in(call_node(id, note_var), ["attributes", "module_call", "function"], @plain)
 
   # START -> the given nodes in order -> END.
   defp chain(middle) do
@@ -154,7 +161,7 @@ defmodule Letflow.Engine.ModuleCallRuntimeTest do
   describe "RT-1 the step runs in the entering transaction" do
     test "a start runs the step it enters and stops at the next human task" do
       ctx = tenant!("t3192-start")
-      definition = activate!(ctx, chain([call_node("first", "a"), human("approve")]))
+      definition = activate!(ctx, chain([plain_node("first", "a"), human("approve")]))
 
       assert {:ok, created} = start(ctx, definition, %{"a" => "from-start"})
 
@@ -275,7 +282,7 @@ defmodule Letflow.Engine.ModuleCallRuntimeTest do
 
     test "a refused start writes nothing at all" do
       ctx = tenant!("t3192-refuse-start")
-      definition = activate!(ctx, chain([call_node("first", "missing"), human("approve")]))
+      definition = activate!(ctx, chain([plain_node("first", "missing"), human("approve")]))
       events_before = Repo.aggregate(Event, :count, prefix: ctx.schema)
 
       assert {:error, {:entity_write_refused, 0, :validation_failed}} =
@@ -388,7 +395,7 @@ defmodule Letflow.Engine.ModuleCallRuntimeTest do
       graph = %{
         "nodes" => [
           %{"id" => "start", "node_type" => "START"},
-          call_node("again", "n"),
+          plain_node("again", "n"),
           %{"id" => "gate", "node_type" => "EXCLUSIVE_GATEWAY"},
           %{"id" => "end", "node_type" => "END"}
         ],
@@ -423,7 +430,7 @@ defmodule Letflow.Engine.ModuleCallRuntimeTest do
   describe "RT-3 who may start and what may be switched on" do
     test "only the module's start code starts it; every other caller sees an unknown definition" do
       ctx = tenant!("t3192-modonly")
-      definition = activate!(ctx, chain([call_node("first", "a"), human("approve")]))
+      definition = activate!(ctx, chain([plain_node("first", "a"), human("approve")]))
 
       caller = %{
         user_id: ctx.completer.id,
@@ -476,7 +483,7 @@ defmodule Letflow.Engine.ModuleCallRuntimeTest do
         })
 
       for middle <- [
-            [timer, call_node("post", "n")],
+            [human("first"), timer, call_node("post", "n")],
             [escalating, call_node("post", "n")]
           ] do
         assert {:error, {:platform_calls_invalid, violations}} = activate(ctx, chain(middle))
@@ -489,7 +496,7 @@ defmodule Letflow.Engine.ModuleCallRuntimeTest do
 
     test "a step that declares writes is refused: a handler returns no value" do
       ctx = tenant!("t3192-writes")
-      node = call_node("post", "n")
+      node = plain_node("post", "n")
 
       node =
         put_in(node, ["attributes", "module_call", "writes"], [%{"name" => "note_id"}])

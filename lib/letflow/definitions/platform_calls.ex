@@ -473,6 +473,10 @@ defmodule Letflow.Definitions.PlatformCalls do
               {:error, :not_found} ->
                 [%{index: 0, code: :platform_call_function_unknown}]
 
+              # T-3048: a core entry is a `module_call` only.
+              {:ok, %Entry{family: :core}} ->
+                [%{index: 0, code: :platform_call_function_unknown}]
+
               {:ok, entry} ->
                 authority_violations(entry, call, graph, activator) ++
                   argument_violations(entry, call)

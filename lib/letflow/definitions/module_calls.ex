@@ -12,8 +12,9 @@ defmodule Letflow.Definitions.ModuleCalls do
 
   It is the twin of `Letflow.Definitions.PlatformCalls`, with three differences:
 
-    * the entry is a MODULE entry (`Entry.module_family?/1`); a platform entry named here is the
-      same `:module_call_function_unknown` as an unknown name, so the step kind cannot be used to
+    * the entry is a MODULE entry (`Entry.module_family?/1`) or a CORE one (`Entry.core?/1`, the
+      approval calls, T-3048); a platform entry named here is the same
+      `:module_call_function_unknown` as an unknown name, so the step kind cannot be used to
       reach the platform family;
     * the tenant rule is the module's (`Letflow.PlatformFunctions.ModuleTenantRule`: installed in
       THIS tenant, manifest hash accepted), not "platform tenant only"; any tenant may carry the
@@ -33,7 +34,29 @@ defmodule Letflow.Definitions.ModuleCalls do
   `:module_call_module_upgrade_required`, `:module_call_foreign_source_refused`,
   `:module_call_input_source_refused`, `:module_call_arg_unknown`, `:module_call_arg_missing`,
   `:module_call_arg_source_invalid`, `:module_call_arg_sys_reference`,
-  `:module_call_writes_unsupported` and `:module_call_entry_not_supported`.
+  `:module_call_writes_unsupported`, `:module_call_entry_not_supported` and
+  `:module_call_approval_path_missing`.
+
+  ## The approval-path fence (T-3048, D-204 task P4, design 2.3)
+
+  A tenant copy of a process must not drop the approval before a posting
+  (`approval_path_violations/1`). Every `module_call` step whose entry posts a ledger
+  (`:ledger_post`) is refused when some path from the START reaches it that passes neither
+
+    * a HUMAN_TASK whose `required_permission` is the entry's permission, nor
+    * the four-eyes gateway: an edge from an `approval.four_eyes_required` step that names such a
+      task (`node_id` const) into an EXCLUSIVE_GATEWAY.
+
+  The fence reads the shape of the graph only. What really happened is checked again when the
+  posting runs (`Letflow.Engine.ApprovalStep.evidence/4`), so a gateway whose branches skip both
+  the task and `approval.record_self_approval` posts nothing.
+
+  ## The core calls (T-3048)
+
+  A core entry has no permission of its own and no module to install. Its `node_id` must be a
+  `const`, and its `writes` must declare exactly the entry's outputs with their types
+  (`%{"four_eyes" => "boolean"}`), else `:module_call_arg_source_invalid` /
+  `:module_call_writes_unsupported`: the engine returns those values itself.
 
   ## What the run time can do (T-3192, P2b)
 
@@ -56,6 +79,7 @@ defmodule Letflow.Definitions.ModuleCalls do
   alias Letflow.Definitions.Graph
   alias Letflow.Definitions.PlatformCalls
   alias Letflow.Engine.WriteTargets
+  alias Letflow.PlatformFunctions.ApprovalFamily
   alias Letflow.PlatformFunctions.Catalog
   alias Letflow.PlatformFunctions.Entry
   alias Letflow.PlatformFunctions.ModuleTenantRule
@@ -95,13 +119,14 @@ defmodule Letflow.Definitions.ModuleCalls do
   def declares_call?(_other), do: false
 
   @doc """
-  The MODULE entry a call names, or `{:error, :not_found}`. A platform entry is not found here.
+  The MODULE or CORE entry a call names, or `{:error, :not_found}`. A platform entry is not
+  found here.
   """
   @spec entry(map() | term()) :: {:ok, Entry.t()} | {:error, :not_found}
   def entry(call) when is_map(call) do
     with name when is_binary(name) <- function_name(call),
          {:ok, entry} <- Catalog.fetch(name),
-         true <- Entry.module_family?(entry) do
+         true <- Entry.module_family?(entry) or Entry.core?(entry) do
       {:ok, entry}
     else
       _no_module_entry -> {:error, :not_found}
@@ -112,7 +137,8 @@ defmodule Letflow.Definitions.ModuleCalls do
 
   @doc """
   The permission atoms the declared steps require (the entries' permissions), sorted, one per
-  distinct permission: what the activator must hold and what the signed document records.
+  distinct permission: what the activator must hold and what the signed document records. A core
+  entry adds none.
   """
   @spec required_permissions([Graph.Node.t()]) :: [atom()]
   def required_permissions(nodes) when is_list(nodes) do
@@ -120,6 +146,7 @@ defmodule Letflow.Definitions.ModuleCalls do
     |> declared_nodes()
     |> Enum.flat_map(fn {_node, call} ->
       case entry(call) do
+        {:ok, %Entry{permission: nil}} -> []
         {:ok, entry} -> [entry.permission]
         {:error, :not_found} -> []
       end
@@ -212,6 +239,97 @@ defmodule Letflow.Definitions.ModuleCalls do
     do: if(pure_module_call?(node), do: :pass, else: :refused)
 
   defp origin_kind(_other), do: :refused
+
+  @doc """
+  The `{node_id, :module_call_approval_path_missing}` of every posting `module_call` step of
+  `graph` that a path from the START reaches without an approval (see the moduledoc).
+  """
+  @spec approval_path_violations(Graph.t()) :: [%{node_id: String.t(), index: 0, code: atom()}]
+  def approval_path_violations(%Graph{nodes: nodes, edges: edges} = graph) do
+    starts = for %Graph.Node{node_type: :START, id: id} <- nodes, do: id
+    outgoing = Enum.group_by(edges, & &1.source, & &1.target)
+
+    for {node, call} <- declared_nodes(nodes),
+        {:ok, entry} <- [entry(call)],
+        posting?(entry),
+        approvals = approval_node_ids(graph, entry.permission),
+        node.id in unapproved_reach(starts, outgoing, approvals, gateway_edges(graph, approvals)),
+        do: %{node_id: node.id, index: 0, code: :module_call_approval_path_missing}
+  end
+
+  @doc "True when the entry posts a ledger: the call that needs an approval before it."
+  @spec posting?(Entry.t()) :: boolean()
+  def posting?(%Entry{side_effects: side_effects}),
+    do: Enum.any?(side_effects, &(&1.class == :ledger_post))
+
+  @doc """
+  The ids of the HUMAN_TASK nodes of `graph` whose `required_permission` is `permission`: the
+  approval steps of a posting that needs it.
+  """
+  @spec approval_node_ids(Graph.t(), atom()) :: MapSet.t(String.t())
+  def approval_node_ids(%Graph{nodes: nodes}, permission) when is_atom(permission) do
+    wanted = Atom.to_string(permission)
+
+    for %Graph.Node{node_type: :HUMAN_TASK, id: id, attributes: %{} = attributes} <- nodes,
+        Map.get(attributes, "required_permission") == wanted,
+        into: MapSet.new(),
+        do: id
+  end
+
+  @doc """
+  The `{node, target node id}` of every `approval.four_eyes_required` step of `graph`: the step
+  and the approval node its `node_id` const names.
+  """
+  @spec four_eyes_steps(Graph.t()) :: [{Graph.Node.t(), String.t()}]
+  def four_eyes_steps(%Graph{nodes: nodes}) do
+    name = ApprovalFamily.four_eyes_required_name()
+
+    for {node, %{"function" => ^name, "args" => %{"node_id" => %{"const" => target}}}} <-
+          declared_nodes(nodes),
+        is_binary(target),
+        do: {node, target}
+  end
+
+  # The four-eyes gateway: the edges from a four-eyes step that asks about one of `approvals`
+  # into an EXCLUSIVE_GATEWAY.
+  defp gateway_edges(%Graph{nodes: nodes, edges: edges} = graph, approvals) do
+    gateways =
+      for %Graph.Node{node_type: :EXCLUSIVE_GATEWAY, id: id} <- nodes, into: MapSet.new(), do: id
+
+    steps =
+      for {node, target} <- four_eyes_steps(graph),
+          MapSet.member?(approvals, target),
+          into: MapSet.new(),
+          do: node.id
+
+    for %{source: source, target: target} <- edges,
+        MapSet.member?(steps, source),
+        MapSet.member?(gateways, target),
+        into: MapSet.new(),
+        do: {source, target}
+  end
+
+  # The node ids reachable from the START without passing an approval: no walk goes on past an
+  # approval task, and none crosses a four-eyes gateway edge.
+  defp unapproved_reach(starts, outgoing, approvals, gateway_edges),
+    do: walk(starts, MapSet.new(starts), outgoing, approvals, gateway_edges)
+
+  defp walk([], seen, _outgoing, _approvals, _gateway_edges), do: seen
+
+  defp walk([id | queue], seen, outgoing, approvals, gateway_edges) do
+    next =
+      if MapSet.member?(approvals, id) do
+        []
+      else
+        for target <- Map.get(outgoing, id, []),
+            not MapSet.member?(gateway_edges, {id, target}),
+            not MapSet.member?(seen, target),
+            uniq: true,
+            do: target
+      end
+
+    walk(next ++ queue, Enum.into(next, seen), outgoing, approvals, gateway_edges)
+  end
 
   @doc """
   The ids of the `module_call` steps among `declared` (`declared_nodes/1`) whose entry posts a
@@ -315,6 +433,9 @@ defmodule Letflow.Definitions.ModuleCalls do
   # effective roles in THIS tenant, so a role dropped outside the platform tenant is not counted.
   defp authority_violations(_entry, nil), do: [v(:module_call_activator_required)]
 
+  # A core entry has no permission of its own; the activator still signs the version.
+  defp authority_violations(%Entry{permission: nil}, activator) when is_map(activator), do: []
+
   defp authority_violations(entry, activator) when is_map(activator) do
     held = Map.get(activator, :catalogue_permissions, [])
 
@@ -329,19 +450,31 @@ defmodule Letflow.Definitions.ModuleCalls do
     case tenant_violations(entry, prefix) do
       [] ->
         source_violations(entry, call, nodes) ++
-          argument_violations(entry, call) ++ write_violations(call)
+          argument_violations(entry, call) ++ write_violations(entry, call)
 
       refused ->
         refused
     end
   end
 
+  # A core call's values come from the engine: it declares exactly the entry's outputs.
+  defp write_violations(%Entry{family: :core, outputs: [_ | _] = outputs}, call) do
+    declared = Map.new(outputs, &{&1.name, Atom.to_string(&1.type)})
+
+    if Map.get(call, "writes") == declared,
+      do: [],
+      else: [v(:module_call_writes_unsupported)]
+  end
+
   # A write handler returns no output value, so a declared write could never happen.
-  defp write_violations(call) do
+  defp write_violations(_entry, call) do
     if Map.get(call, "writes") in [nil, [], %{}],
       do: [],
       else: [v(:module_call_writes_unsupported)]
   end
+
+  # A core entry has no module to install.
+  defp tenant_violations(%Entry{family: :core}, _prefix), do: []
 
   defp tenant_violations(entry, prefix) do
     case ModuleTenantRule.check(entry, prefix) do
@@ -412,11 +545,20 @@ defmodule Letflow.Definitions.ModuleCalls do
 
     source =
       for {_name, src} <- Map.to_list(args),
-          code <- source_codes(src),
+          code <- source_codes(src) ++ core_source_codes(entry, src),
+          uniq: true,
           do: v(code)
 
     unknown ++ missing ++ source
   end
+
+  # T-3048: a core call's argument is a const of the definition, never a variable.
+  defp core_source_codes(%Entry{family: :core}, %{"const" => value})
+       when is_binary(value) and value != "",
+       do: []
+
+  defp core_source_codes(%Entry{family: :core}, _src), do: [:module_call_arg_source_invalid]
+  defp core_source_codes(_entry, _src), do: []
 
   # The ONE parse of an argument source is the platform call's; its codes are renamed.
   defp source_codes(src), do: Enum.map(PlatformCalls.arg_source_codes(src), &rename/1)

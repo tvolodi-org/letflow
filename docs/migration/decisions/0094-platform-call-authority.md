@@ -352,6 +352,14 @@ P7 may not lift `refuse_platform_call_child/1` without it.
 * A lost permission is found at the next run, not when the role changes (the role writers reconcile
   `EntitiesRecordsWrite` only).
 
+**The core calls and the approval before a posting (T-3048, D-204 task P4).** Two `module_call` entries belong to no
+module (`approval.four_eyes_required`, `approval.record_self_approval`). They carry no permission: the version is still
+signed by an activator who must be active at each run, and what the CALLER of a command must hold is the
+`required_permission` of the approval task the call names. A version in which a ledger-posting `module_call` can be
+reached without that task or the four-eyes gateway is refused at activation, and the posting checks the instance's own
+approval again when it runs (`docs/design/module-process-conversion.md` section 2.4). Tests:
+`test/letflow/engine/module_call_approval_test.exs`.
+
 Tests: `test/letflow/engine/module_call_authority_test.exs` (AUTH-1..AUTH-4),
 `test/letflow/engine/module_call_runtime_test.exs`, `test/letflow/definitions/module_calls_test.exs`.
 

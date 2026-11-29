@@ -15,7 +15,10 @@ defmodule Letflow.Engine.ModuleStep do
   retry is the caller's repeat of the command (a platform call instead parks in ERROR plus the
   DLQ, because it runs outside every transaction).
 
-  This module writes nothing and calls no handler.
+  This module writes nothing and calls no handler. A CORE step (T-3048,
+  `Letflow.PlatformFunctions.ApprovalFamily`) has no handler, no permission and no module: its
+  authority is the signed document and the active activator, and `Letflow.Engine.ApprovalStep`
+  is its body.
 
   ## The authority
 
@@ -43,6 +46,7 @@ defmodule Letflow.Engine.ModuleStep do
   alias Letflow.Definitions.Graph
   alias Letflow.Definitions.ModuleCalls
   alias Letflow.Identity
+  alias Letflow.PlatformFunctions.Entry
   alias Letflow.PlatformFunctions.ModuleTenantRule
   alias Letflow.PlatformTenant
 
@@ -52,10 +56,16 @@ defmodule Letflow.Engine.ModuleStep do
           | :module_upgrade_required
           | {:entity_write_refused, non_neg_integer(), atom()}
 
-  @typedoc "What the engine needs to run one step."
+  @typedoc """
+  What the engine needs to run one step. `kind` is `:module` (a write handler, `line`) or `:core`
+  (an approval call; `line` is nil and `args` are its constants).
+  """
   @type authority :: %{
+          kind: :module | :core,
+          entry: Letflow.PlatformFunctions.Entry.t(),
+          args: map(),
           function: String.t(),
-          line: map(),
+          line: map() | nil,
           activator_id: Ecto.UUID.t(),
           credential: :oidc | nil,
           ledger_consent_nodes: [String.t()]
@@ -71,6 +81,7 @@ defmodule Letflow.Engine.ModuleStep do
     |> ModuleCalls.declared_nodes()
     |> Enum.flat_map(fn {_node, call} ->
       case ModuleCalls.entry(call) do
+        {:ok, %Entry{family: :core}} -> []
         {:ok, entry} -> [line(call, entry)]
         {:error, :not_found} -> []
       end
@@ -80,6 +91,8 @@ defmodule Letflow.Engine.ModuleStep do
   def lines(_graph), do: []
 
   # The handler call of an entry: the entry name is "<module id>.<handler name>".
+  defp line(_call, %Entry{family: :core}), do: nil
+
   defp line(call, entry) do
     %{
       "module" => entry.family,
@@ -111,6 +124,9 @@ defmodule Letflow.Engine.ModuleStep do
          :ok <- check_tenant(entry, prefix) do
       {:ok,
        %{
+         kind: if(Entry.core?(entry), do: :core, else: :module),
+         entry: entry,
+         args: Map.get(call, "args", %{}),
          function: entry.name,
          line: line(call, entry),
          activator_id: activator_id,
@@ -152,7 +168,7 @@ defmodule Letflow.Engine.ModuleStep do
        when is_list(permissions) and is_list(functions) do
     with {:ok, uuid} <- Ecto.UUID.cast(user_id),
          true <- entry.name in functions,
-         true <- Atom.to_string(entry.permission) in permissions do
+         true <- recorded_permission?(entry, permissions) do
       {:ok, uuid}
     else
       _not_recorded -> reactivation(:not_recorded)
@@ -161,12 +177,19 @@ defmodule Letflow.Engine.ModuleStep do
 
   defp check_recorded(_document, _entry), do: reactivation(:not_recorded)
 
+  defp recorded_permission?(%Entry{permission: nil}, _permissions), do: true
+
+  defp recorded_permission?(entry, permissions),
+    do: Atom.to_string(entry.permission) in permissions
+
   defp check_activator(activator_id, entry, prefix) do
     case Identity.get_user(activator_id, prefix: prefix) do
       {:ok, %{status: :active}} -> check_permission(activator_id, entry, prefix)
       _inactive_or_absent -> reactivation(:activator)
     end
   end
+
+  defp check_permission(_activator_id, %Entry{permission: nil}, _prefix), do: :ok
 
   defp check_permission(activator_id, entry, prefix) do
     platform? = PlatformTenant.platform_prefix?(prefix)
@@ -186,6 +209,8 @@ defmodule Letflow.Engine.ModuleStep do
       do: :ok,
       else: reactivation(:activator_lost_permission)
   end
+
+  defp check_tenant(%Entry{family: :core}, _prefix), do: :ok
 
   defp check_tenant(entry, prefix) do
     case ModuleTenantRule.check(entry, prefix) do

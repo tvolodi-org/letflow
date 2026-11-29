@@ -62,6 +62,10 @@ defmodule Letflow.PlatformFunctions.CatalogTest do
     "problem_report.require_closed"
   ]
 
+  # T-3048 (D-204 P4): the CORE family, the two calls of the four-eyes gateway. No permission,
+  # no tenant rule, called by `module_call` only; the read route's list does not show them.
+  @core_entries ["approval.four_eyes_required", "approval.record_self_approval"]
+
   # The permission of each family: the tenant family and the registration family
   # manage tenants, the definition family manages promotions (T-3021), the problem
   # report family manages the owner inbox (T-3022).
@@ -72,7 +76,7 @@ defmodule Letflow.PlatformFunctions.CatalogTest do
   # The one converted handler of the test-only fixture module is the worked
   # example; a production build has none yet, so the catalogue of a build
   # without a converted module is the catalogue it was before.
-  @module_entries ["fixture_ledger_post.post_alpha"]
+  @module_entries ["fixture_ledger_post.plain", "fixture_ledger_post.post_alpha"]
 
   @entry_map_keys [
     "family",
@@ -87,8 +91,21 @@ defmodule Letflow.PlatformFunctions.CatalogTest do
   ]
 
   describe "the compiled catalogue" do
-    test "it holds exactly the tenant family's chain, the registration, definition and problem report families and the module family" do
-      assert Catalog.names() == Enum.sort(@entries ++ @module_entries)
+    test "it holds exactly the tenant family's chain, the registration, definition and problem report families, the core family and the module family" do
+      assert Catalog.names() == Enum.sort(@entries ++ @core_entries ++ @module_entries)
+    end
+
+    test "T-3048 a CORE entry has no permission, and the list does not show it" do
+      for name <- @core_entries do
+        {:ok, entry} = Catalog.fetch(name)
+
+        assert entry.family == :core
+        assert entry.permission == nil
+        assert entry.platform_tenant_only == false
+        refute name in Enum.map(Catalog.list(platform_tenant?: true), & &1.name)
+      end
+
+      refute nil in Catalog.permission_atoms()
     end
 
     test "every PLATFORM entry needs the platform atom and runs only in the platform tenant" do

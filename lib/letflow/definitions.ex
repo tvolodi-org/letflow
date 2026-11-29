@@ -3100,7 +3100,8 @@ defmodule Letflow.Definitions do
   # a MODULE entry of the compiled catalogue. Same four activation paths and the same typed 422 as
   # the platform fence (`{:platform_calls_invalid, violations}`; the codes are `module_call_*`), so
   # no router needs a new clause. The rules live in `Letflow.Definitions.ModuleCalls`, the node's
-  # own and the entry-path rule of the whole graph (T-3192).
+  # own, the entry-path rule of the whole graph (T-3192) and the approval-path rule of a posting
+  # (T-3048: a tenant copy must not drop the approval before a posting).
   @doc false
   @spec check_module_calls(
           ProcessDefinition.t() | map(),
@@ -3118,7 +3119,10 @@ defmodule Letflow.Definitions do
               violation <- ModuleCalls.violations(node, nodes, prefix, activator),
               do: %{node_id: node.id, index: violation.index, code: violation.code}
 
-        violations = node_violations ++ ModuleCalls.entry_path_violations(graph)
+        violations =
+          node_violations ++
+            ModuleCalls.entry_path_violations(graph) ++
+            ModuleCalls.approval_path_violations(graph)
 
         if violations == [] do
           :ok
