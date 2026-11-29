@@ -53,6 +53,10 @@
       "dry_run": true
     },
     {
+      "process": "SEC-STOCK-12",
+      "dry_run": true
+    },
+    {
       "process": "SEC-STOCK-07",
       "dry_run": true
     },

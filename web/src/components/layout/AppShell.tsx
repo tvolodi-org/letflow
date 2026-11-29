@@ -32,7 +32,7 @@ import { NotificationBell } from './NotificationBell'
 import { ReportProblemButton } from './ReportProblemButton'
 import { installActionCapture, recordAction, resetCapture } from '@/lib/problemReport/capture'
 import { visibleNavGroups, type NavGroup, type NavItem } from './navVisibility'
-import { startableNavItems } from './startableNav'
+import { navLinkState, startableNavItems } from './startableNav'
 import { useStartableEntries } from '@/hooks/useStartableEntries'
 
 const NARROW_QUERY = '(max-width: 900px)'
@@ -226,7 +226,7 @@ export function AppShell({ fluid: fluidProp = false }: { fluid?: boolean } = {})
             <div key={g.id} className="lf-sidenav__group" role="group" aria-label={navMessages[uiLocale].groups[g.id]} data-testid={`nav-group-${g.id}`}>
               <div className="lf-sidenav__label">{navMessages[uiLocale].groups[g.id]}</div>
               {g.items.map((n) => (
-                <NavLink key={n.to} to={n.to} className="lf-sidenav__item" title={navLabel(uiLocale, n.to, n.label)} onClick={() => setNavOpen(false)}>
+                <NavLink key={n.to} to={n.to} state={navLinkState(n.to)} className="lf-sidenav__item" title={navLabel(uiLocale, n.to, n.label)} onClick={() => setNavOpen(false)}>
                   <NavIcon to={n.to} label={navLabel(uiLocale, n.to, n.label)} />
                   <span>{navLabel(uiLocale, n.to, n.label)}</span>
                   {n.to === '/dlq' && dlqSeverity !== 'none' && (

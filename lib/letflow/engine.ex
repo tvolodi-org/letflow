@@ -519,6 +519,7 @@ defmodule Letflow.Engine do
   alias Letflow.Definitions.ActivatedBy
   alias Letflow.Definitions.Graph
   alias Letflow.Definitions.InstanceDefinitionSnapshot
+  alias Letflow.Definitions.ModuleCalls
   alias Letflow.Definitions.PlatformCalls
   alias Letflow.Definitions.SnapshotStore
   alias Letflow.Definitions.StartPermission
@@ -528,6 +529,7 @@ defmodule Letflow.Engine do
   alias Letflow.Engine.FormExpressionReevaluation
   alias Letflow.Engine.IdempotentReplay
   alias Letflow.Engine.InstanceState
+  alias Letflow.Engine.ModuleStep
   alias Letflow.Engine.NodeEntries
   alias Letflow.Engine.PinResolver
   alias Letflow.Engine.Reconstruction
@@ -971,7 +973,10 @@ defmodule Letflow.Engine do
   defp gate_module_only_start({:ok, definition} = found, opts) do
     with false <- Keyword.get(opts, :module_start, false) == true,
          {:ok, graph} <- build_graph(definition.graph),
-         true <- WriteTargets.module_writes?(graph, Keyword.get(opts, :prefix)) do
+         # T-3192: a `module_call` reads what it writes from the start variables too (SF-03).
+         true <-
+           ModuleCalls.declares_call?(graph) or
+             WriteTargets.module_writes?(graph, Keyword.get(opts, :prefix)) do
       log_start_refusal(
         "start refused: module-only definition definition_id=#{definition.id}",
         opts
@@ -1009,6 +1014,9 @@ defmodule Letflow.Engine do
            Keyword.get(opts, :auth_context),
            children,
            system_start: Keyword.get(opts, :system_start),
+           # T-3192: only the module-only gate above lets a module start through; this tells the
+           # permission check which of its requirements that start already settles.
+           module_call_start: Keyword.get(opts, :module_start) == true,
            prefix: Keyword.get(opts, :prefix)
          ) do
       :ok ->
@@ -1099,6 +1107,7 @@ defmodule Letflow.Engine do
            ),
          {:ok, prepared_timers} <-
            prepare_timer_arms(pending_events, graph, instance_id, now),
+         :ok <- prepare_module_calls(ModuleStep.lines(graph), prefix),
          {:ok, prepared_service_task_dispatches} <-
            prepare_service_task_dispatch_for_create(
              pending_events,
@@ -1110,7 +1119,8 @@ defmodule Letflow.Engine do
                pin_source: {:pins, pins},
                tenant_id: tenant_id,
                variable_labels: new_instance_state.variable_labels,
-               actor_id: Map.get(attrs, :actor_id)
+               actor_id: Map.get(attrs, :actor_id),
+               module_calls: :run
              }
            ) do
       persist(
@@ -1552,7 +1562,7 @@ defmodule Letflow.Engine do
           required(:token_id) => String.t(),
           required(:node_id) => String.t(),
           required(:arm_attrs) => map(),
-          optional(:kind) => :http | :script | :platform | :notify
+          optional(:kind) => :http | :script | :platform | :notify | :module
         }
   # ISS-0917 (design D2) -- where the instance's effective pins come from and
   # which tenant's visibility applies when a `route_kind: :catalog_service`
@@ -1573,7 +1583,8 @@ defmodule Letflow.Engine do
            required(:pin_source) => catalog_pin_source(),
            required(:tenant_id) => Ecto.UUID.t() | {:schema_prefix, String.t()},
            required(:variable_labels) => %{optional(String.t()) => [String.t()]},
-           optional(:actor_id) => Ecto.UUID.t() | nil
+           optional(:actor_id) => Ecto.UUID.t() | nil,
+           optional(:module_calls) => :run
          }
   @typep catalog_resolution_reason ::
            {:pin_missing, :catalog_entry, String.t()}
@@ -1627,6 +1638,10 @@ defmodule Letflow.Engine do
                 kind: :platform
               }
 
+              {:cont, {:ok, [prepared | acc], ctx}}
+
+            {:ok_module, ctx} ->
+              prepared = %{token_id: token_id, node_id: node_id, arm_attrs: %{}, kind: :module}
               {:cont, {:ok, [prepared | acc], ctx}}
 
             # T-2810: a notification step: the same durable row as a platform step.
@@ -1749,11 +1764,14 @@ defmodule Letflow.Engine do
           {:error, reason} -> {:error, {:platform_call_unresolved, node_id, reason}}
         end
 
-      # T-3045 (D-204 P2a): a module-function step has no run time yet (P2b). Activation refuses
-      # it (`ModuleCalls`, `:module_call_runtime_unavailable`); a graph that reaches here anyway fails closed
-      # with a typed refusal instead of falling into another route.
+      # T-3192 (D-204 P2b): a module-function step arms nothing; the caller runs it at the end of
+      # its own transaction (`append_module_calls/6`). Only a start, a task completion and the
+      # step before it say they can (`module_calls: :run`); activation refuses a graph that could
+      # reach the step another way, and such an entry fails closed here.
       {:ok, %ServiceTask.Config{route_kind: :module_call}} ->
-        {:error, {:config_parse_failed, node_id, :module_call_runtime_unavailable}}
+        if Map.get(ctx, :module_calls) == :run,
+          do: {:ok_module, ctx},
+          else: {:error, {:config_parse_failed, node_id, :module_call_entry_not_supported}}
 
       # T-2810: a notification step. Nothing is resolved here (the address and the values are
       # read from the instance at run time and never copied into a row, INV-4); the engine arms
@@ -2196,6 +2214,10 @@ defmodule Letflow.Engine do
       row_id = Ecto.UUID.generate()
 
       case Map.get(prepared, :kind, :http) do
+        # T-3192: no row; the token waits at the node until `append_module_calls/6` moves it.
+        :module ->
+          acc_multi
+
         :http ->
           attrs =
             arm_attrs
@@ -2676,8 +2698,11 @@ defmodule Letflow.Engine do
        ) do
     current_node_ids = Enum.map(new_instance_state.tokens, & &1.node_id)
 
+    module_lines = ModuleStep.lines(graph)
+
     try do
       Multi.new()
+      |> maybe_module_call_timeouts(module_lines)
       |> lock_scope_node(Map.get(attrs, :scope_node_id), prefix)
       |> lock_owner_module(definition, prefix)
       |> Multi.run(:instance_projection, fn repo, _changes ->
@@ -2754,6 +2779,9 @@ defmodule Letflow.Engine do
         Map.get(attrs, :idempotency_key),
         prefix
       )
+      # T-3192 (decision 0061): the type rows of the graph's `module_call` steps, before the first
+      # audit chain row of this command.
+      |> maybe_module_call_type_locks(module_lines, prefix)
       |> Multi.run(:token_record, fn repo, _changes ->
         insert_token_records(repo, instance_id, new_instance_state.tokens, prefix)
       end)
@@ -2826,6 +2854,14 @@ defmodule Letflow.Engine do
       |> Multi.merge(fn changes ->
         record_instance_create_audit(changes, instance_id, attrs, prefix)
       end)
+      # T-3192: the `module_call` steps this start entered, LAST, in this same transaction.
+      |> append_module_calls(
+        prepared_service_task_dispatches,
+        instance_id,
+        Map.get(attrs, :actor_id),
+        0,
+        prefix
+      )
       |> Repo.transaction()
       |> maybe_snapshot_after_create(instance_id, new_instance_state, prefix)
       |> interpret_create_result(
@@ -2838,6 +2874,7 @@ defmodule Letflow.Engine do
         prefix
       )
       |> resolve_start_race(instance_id, attrs, initial_variables, prefix)
+      |> unwrap_module_call_refusal()
     rescue
       exception -> {:error, {:transaction_failed, exception}}
     end
@@ -2937,6 +2974,16 @@ defmodule Letflow.Engine do
   # and swallowed, not propagated. Runs after Repo.transaction/1 commits
   # (not folded into the Multi itself) -- instance_state_snapshots is a
   # separate table this Multi has no atomicity obligation toward.
+  # T-3192: the `module_call` steps moved the instance past `new_instance_state` and appended
+  # events: a snapshot of that state would be stale, so none is taken (the log is authoritative).
+  defp maybe_snapshot_after_create(
+         {:ok, %{module_calls: _projection}} = result,
+         _instance_id,
+         _new_instance_state,
+         _prefix
+       ),
+       do: result
+
   defp maybe_snapshot_after_create(
          {:ok, %{event: %{sequence_number: sequence_number}}} = result,
          instance_id,
@@ -3237,6 +3284,32 @@ defmodule Letflow.Engine do
   # ---------------------------------------------------------------------
   # Result assembly (design doc §6 step 11).
   # ---------------------------------------------------------------------
+
+  # T-3192: the state the `module_call` steps of this start left behind.
+  defp interpret_create_result(
+         {:ok,
+          %{
+            instance_projection: %InstanceProjection{} = started,
+            module_calls: %InstanceProjection{} = projection
+          }},
+         instance_id,
+         definition,
+         _status,
+         _current_node_ids,
+         _initial_variables,
+         _actor_id,
+         _prefix
+       ) do
+    {:ok,
+     %{
+       instance_id: instance_id,
+       definition_id: definition.id,
+       status: projection.status,
+       current_nodes: projection.current_nodes,
+       variables: projection.variables,
+       started_at: started.started_at
+     }}
+  end
 
   defp interpret_create_result(
          {:ok, %{instance_projection: %InstanceProjection{} = projection}},
@@ -3590,9 +3663,9 @@ defmodule Letflow.Engine do
       # GH #2587 PR B2 (design 7.3, P0/P1): the read-only plan phase and `prepare/2` run
       # BEFORE the transaction. `nil` plan = no lines = today's Multi, step for step.
       case plan_entity_writes(task_id, actor_id, prefix) do
-        {:ok, plan, hook} ->
+        {:ok, plan, hook, module_calls} ->
           run_complete_task_transaction(
-            {plan, hook},
+            {plan, hook, module_calls},
             task_id,
             output_variables,
             actor_id,
@@ -3614,7 +3687,7 @@ defmodule Letflow.Engine do
   end
 
   defp run_complete_task_transaction(
-         {plan, hook},
+         {plan, hook, module_calls},
          task_id,
          output_variables,
          actor_id,
@@ -3637,7 +3710,8 @@ defmodule Letflow.Engine do
       f1,
       hidden_check,
       hook,
-      credential
+      credential,
+      module_calls
     )
     |> run_transaction(plan)
     |> audit_form_hook_refusal(actor_id, prefix, attempt >= @form_hook_busy_attempts)
@@ -3667,7 +3741,7 @@ defmodule Letflow.Engine do
             :skip | {:check, term()}
           ) :: {:ok, [term()]} | {:error, term()}
     def __complete_task_multi_step_names__(task_id, actor_id, prefix, hidden_check) do
-      with {:ok, plan, hook} <- plan_entity_writes(task_id, actor_id, prefix) do
+      with {:ok, plan, hook, module_calls} <- plan_entity_writes(task_id, actor_id, prefix) do
         names =
           plan
           |> build_complete_task_multi(
@@ -3680,7 +3754,8 @@ defmodule Letflow.Engine do
             :off,
             hidden_check,
             hook,
-            nil
+            nil,
+            module_calls
           )
           |> Multi.to_list()
           |> Enum.map(fn
@@ -3968,10 +4043,12 @@ defmodule Letflow.Engine do
          f1,
          hidden_check,
          hook,
-         credential
+         credential,
+         module_calls
        ) do
     Multi.new()
     |> maybe_entity_write_timeouts(plan)
+    |> maybe_module_call_timeouts(if(plan, do: [], else: module_calls))
     |> Multi.run(:task, fn repo, _changes -> fetch_and_lock_task(repo, task_id, prefix) end)
     # REQ-518 PR 2d (design C.4, AC 15): the approver rule F1, re-checked INSIDE the transaction
     # right after the task row lock (a grant revoked since the request began is seen). `f1` is
@@ -4106,6 +4183,9 @@ defmodule Letflow.Engine do
           {:ok, []}
       end
     end)
+    # T-3192: the type rows of the graph's `module_call` steps, after the ancestor group and
+    # before this completion's audit chain rows (decision 0061).
+    |> maybe_module_call_type_locks(module_calls, prefix)
     # GH #2587 PR B2 (D-B.2): AFTER :transition (which only computes) and before the tail,
     # skipped on either execution error, so a failed completion writes no record.
     |> maybe_entity_writes(plan, actor_id, prefix, entity_write_credential(credential))
@@ -4120,6 +4200,8 @@ defmodule Letflow.Engine do
         prefix
       )
     end)
+    # T-3192: the `module_call` steps this completion entered, LAST, in this same transaction.
+    |> maybe_complete_task_module_calls(module_calls, actor_id, prefix)
   end
 
   # ---------------------------------------------------------------------
@@ -4172,6 +4254,273 @@ defmodule Letflow.Engine do
     :upgrade_required
   ]
 
+  # ---------------------------------------------------------------------
+  # T-3192 (D-204 P2b): the run time of a `module_call` step
+  # (`docs/design-module-process-conversion.md` 3.2; authority in
+  # `Letflow.Engine.ModuleStep`). The step runs in the transaction that ENTERS its node, after
+  # that command's own writes, through the apply of a service step (the R5 plan). The token is
+  # parked at the node until then. Any refusal rolls the whole command back.
+  # ---------------------------------------------------------------------
+
+  # The bound on the steps one command may run (a graph may loop through gateways).
+  @max_module_calls 20
+
+  # Before the transaction: the synthetic type instances the handlers' targets need. A start
+  # inside a caller's own transaction cannot prepare; a missing instance then refuses the write.
+  defp prepare_module_calls(lines, _prefix) when lines in [nil, []], do: :ok
+
+  defp prepare_module_calls(lines, prefix) do
+    case EntityPort.impl().prepare([], %{prefix: prefix, module_writes: lines}) do
+      :ok -> :ok
+      {:error, :prepare_inside_transaction} -> :ok
+      {:error, :entity_write_contention} = error -> contention_refusal(error)
+      {:error, _prepare_failure} -> {:error, {:entity_write_failed, 0, :prepare}}
+    end
+  end
+
+  defp contention_refusal({:error, code}),
+    do: {:error, {:entity_write_refused, :contention, code}}
+
+  defp maybe_module_call_timeouts(multi, lines) when lines in [nil, []], do: multi
+
+  defp maybe_module_call_timeouts(multi, _lines) do
+    Multi.run(multi, :module_call_timeouts, fn repo, _changes ->
+      repo.query!(@entity_write_set_lock_timeout)
+      repo.query!(@entity_write_set_statement_timeout)
+      {:ok, nil}
+    end)
+  end
+
+  defp maybe_module_call_type_locks(multi, lines, _prefix) when lines in [nil, []], do: multi
+
+  defp maybe_module_call_type_locks(multi, lines, prefix),
+    do: EntityPort.lock_types(multi, [], lines, %{prefix: prefix})
+
+  defp maybe_complete_task_module_calls(multi, nil, _actor_id, _prefix), do: multi
+
+  defp maybe_complete_task_module_calls(multi, _lines, actor_id, prefix) do
+    Multi.merge(multi, fn
+      %{
+        task: task,
+        transition: {:advanced, _state, _children, _timers, prepared_dispatches, _node_entries}
+      } ->
+        append_module_calls(
+          Multi.new(),
+          prepared_dispatches,
+          task.instance_id,
+          actor_id,
+          0,
+          prefix
+        )
+
+      _execution_error ->
+        Multi.new()
+    end)
+  end
+
+  # Only the apply of a `module_call` step may enter the next one in the same transaction.
+  defp module_call_ctx(%{module_call_depth: _depth}, ctx), do: Map.put(ctx, :module_calls, :run)
+  defp module_call_ctx(_completion, ctx), do: ctx
+
+  # Appends the `:module_calls` step when `prepared_dispatches` holds a module step; its value is
+  # the instance projection after the last of them.
+  defp append_module_calls(multi, prepared_dispatches, instance_id, actor_id, depth, prefix) do
+    case for(%{kind: :module, node_id: node_id} <- prepared_dispatches, do: node_id) do
+      [] ->
+        multi
+
+      node_ids ->
+        Multi.run(multi, :module_calls, fn repo, _changes ->
+          run_module_calls(repo, node_ids, instance_id, actor_id, depth, prefix)
+        end)
+    end
+  end
+
+  defp run_module_calls(repo, node_ids, instance_id, actor_id, depth, prefix) do
+    node_ids
+    |> Enum.reduce_while(:ok, fn node_id, :ok ->
+      case run_module_call(repo, node_id, instance_id, actor_id, depth + 1, prefix) do
+        :ok -> {:cont, :ok}
+        {:error, _reason} = error -> {:halt, error}
+      end
+    end)
+    |> case do
+      :ok -> read_projection_after_module_calls(repo, instance_id, prefix)
+      error -> error
+    end
+  end
+
+  # The state the steps left: the instance may have completed, so this is a plain read of the
+  # row this transaction already holds locked.
+  defp read_projection_after_module_calls(repo, instance_id, prefix) do
+    case repo.get_by(InstanceProjection, [instance_id: instance_id], prefix: prefix) do
+      %InstanceProjection{} = projection -> {:ok, projection}
+      nil -> {:error, :instance_not_found}
+    end
+  end
+
+  defp run_module_call(_repo, _node_id, _instance_id, _actor_id, depth, _prefix)
+       when depth > @max_module_calls do
+    {:error,
+     {:module_call_refused, {:entity_write_refused, 0, :validation_failed}, :validation_failed,
+      :too_many_module_calls}}
+  end
+
+  defp run_module_call(repo, node_id, instance_id, actor_id, depth, prefix) do
+    case fetch_and_lock_instance_projection(repo, instance_id, prefix) do
+      {:ok, %InstanceProjection{status: :active} = projection} ->
+        records = load_active_tokens(repo, instance_id, prefix)
+        tokens = Enum.map(records, &to_pure_token/1)
+
+        case Enum.find(tokens, &(&1.node_id == node_id)) do
+          # An earlier step of this chain (a loop) already moved the token on.
+          nil ->
+            :ok
+
+          token ->
+            apply_module_call(repo, projection, records, tokens, token, actor_id, depth, prefix)
+        end
+
+      # An earlier branch of this command ended the instance: nothing left to run.
+      {:error, {:instance_not_active, :completed}} ->
+        :ok
+
+      {:error, _reason} = error ->
+        error
+    end
+  end
+
+  defp apply_module_call(repo, projection, records, tokens, token, actor_id, depth, prefix) do
+    instance_id = projection.instance_id
+
+    with {:ok, graph} <- fetch_graph(instance_id, prefix),
+         {:ok, definition} <- Definitions.get_by_id(projection.definition_id, prefix: prefix),
+         node = find_node(graph, token.node_id),
+         {:ok, authority} <- authorize_module_call(node, graph, definition, prefix) do
+      dispatch_id = Ecto.UUID.generate()
+
+      plan = %{
+        lines: [],
+        module_writes: [authority.line],
+        owner: nil,
+        entry_authority: true,
+        audit_actor_id: actor_id,
+        node_id: token.node_id,
+        instance_id: instance_id,
+        dispatch_id: dispatch_id,
+        definition_id: definition.id,
+        definition_version: definition.version,
+        activator_id: authority.activator_id,
+        authorized: [],
+        credential: authority.credential,
+        ledger_consent_nodes: authority.ledger_consent_nodes,
+        guard_budget_ms: 10_000
+      }
+
+      completion = %{
+        event_type: "SERVICE_TASK_COMPLETED",
+        # A handler returns no output value, so nothing is merged (`decoded_body` is empty).
+        event_payload: %{
+          dispatch_id: dispatch_id,
+          node_id: token.node_id,
+          decoded_body: %{},
+          function: authority.function
+        },
+        idempotency_key: "module_call:" <> dispatch_id,
+        actor_id: actor_id,
+        module_call_depth: depth,
+        entity_plan: plan,
+        refuse_no_matching_edge: true,
+        on_advanced: &Function.identity/1,
+        on_no_matching_edge: &Function.identity/1
+      }
+
+      seed_state =
+        build_instance_state(
+          projection,
+          tokens,
+          load_pending_task_tokens(repo, instance_id, prefix)
+        )
+
+      ref = %{
+        id: dispatch_id,
+        instance_id: instance_id,
+        node_id: token.node_id,
+        token_id: token.token_id
+      }
+
+      with :ok <- check_module_call_schema(plan.module_writes, prefix),
+           {:ok, :advanced} <-
+             persist_service_task_advance(
+               repo,
+               ref,
+               projection,
+               graph,
+               seed_state,
+               seed_state,
+               records,
+               token,
+               completion,
+               prefix
+             ) do
+        :ok
+      else
+        {:error, reason} -> {:error, module_call_failure(reason)}
+      end
+    end
+  end
+
+  defp authorize_module_call(node, graph, definition, prefix) do
+    case ModuleStep.authorize(node, graph, definition, prefix) do
+      {:ok, authority} ->
+        {:ok, authority}
+
+      {:error, public, detail} ->
+        {:error, {:module_call_refused, public, :write_not_permitted, detail}}
+    end
+  end
+
+  defp check_module_call_schema(module_lines, prefix),
+    do: check_service_applied_event_schema(module_lines, [], prefix)
+
+  # The apply's reason, as the refusal a `module_writes` completion would give.
+  defp module_call_failure({:entity_write_step_failed, failed_step, inner}) do
+    case EntityPort.impl().interpret_failure(failed_step, inner) do
+      {:refused, _index, :entity_write_contention = code, _detail} ->
+        {:entity_write_refused, :contention, code}
+
+      {:refused, index, code, detail} ->
+        {:module_call_refused, {:entity_write_refused, index, code}, code, detail}
+
+      {:refused_detailed, index, code, wire, detail, details} ->
+        {:module_call_refused, {:entity_write_refused_detailed, index, code, wire, details}, code,
+         detail}
+
+      {:failed, index, step} ->
+        {:entity_write_failed, index, step}
+
+      :not_a_line_failure ->
+        inner
+    end
+  end
+
+  defp module_call_failure({:service_refused, index, code, detail}),
+    do: {:module_call_refused, {:entity_write_refused, index, code}, code, detail}
+
+  defp module_call_failure({:transaction_failed, %Postgrex.Error{postgres: %{code: code}}})
+       when code in @contention_error_codes,
+       do: {:entity_write_refused, :contention, :entity_write_contention}
+
+  # A later step of the chain: already mapped.
+  defp module_call_failure(reason), do: reason
+
+  # A start has no task to hang an audit entry on and its instance is rolled back: the caller
+  # gets the public refusal.
+  defp unwrap_module_call_refusal({:error, {:module_call_refused, public, _code, _detail}}),
+    do: {:error, public}
+
+  defp unwrap_module_call_refusal(result), do: result
+
   # P0 + P1 (design 7.3). Read-only except `prepare/2`'s own short transaction. Never fails the
   # completion by itself for a read problem (`{:ok, nil}`: the in-transaction steps return
   # today's canonical errors, and the fail-closed guard refuses "lines but no plan").
@@ -4182,23 +4531,28 @@ defmodule Letflow.Engine do
   # rows and answers `task_not_pending` / `snapshot_not_found` before any step runs (a
   # non-pending task never becomes pending again; the snapshot is write-once).
   @spec plan_entity_writes(Ecto.UUID.t(), term(), String.t()) ::
-          {:ok, entity_plan() | nil, form_hook() | nil} | {:error, term()}
+          {:ok, entity_plan() | nil, form_hook() | nil, [map()]} | {:error, term()}
   defp plan_entity_writes(task_id, actor_id, prefix) do
     with %Task{status: :pending} = task <- Repo.get(Task, task_id, prefix: prefix),
          {:ok, graph, raw_graph} <- fetch_graph_with_raw(task.instance_id, prefix),
          %{attributes: %{} = attributes} <- find_node(graph, task.node_id) do
       hook = read_form_hook(task, attributes, prefix)
+      # T-3192: the lines of the graph's `module_call` steps (this completion may enter one);
+      # nil for a graph with none, whose completion Multi stays step for step what it was.
+      module_calls = if ModuleCalls.declares_call?(graph), do: ModuleStep.lines(graph)
 
       case declared_writes(attributes) do
         {:ok, [], []} ->
-          {:ok, nil, hook}
+          with :ok <- prepare_module_calls(module_calls, prefix),
+               do: {:ok, nil, hook, module_calls}
 
         declared ->
           with {:ok, plan} <- resolve_entity_plan(task, declared, raw_graph, actor_id, prefix),
-               do: {:ok, plan, hook}
+               :ok <- prepare_module_calls(module_calls, prefix),
+               do: {:ok, plan, hook, module_calls}
       end
     else
-      _no_lines_or_unreadable -> {:ok, nil, nil}
+      _no_lines_or_unreadable -> {:ok, nil, nil, nil}
     end
   end
 
@@ -4915,6 +5269,10 @@ defmodule Letflow.Engine do
   # mutate any already-persisted token, only the merged variables and the
   # instance's status change). Same best-effort/log-and-swallow contract as
   # maybe_snapshot_after_create/4.
+  # T-3192: as above, `module_call` steps ran after the state in hand.
+  defp maybe_snapshot_after_complete_task({:ok, %{module_calls: _projection}} = result, _prefix),
+    do: result
+
   defp maybe_snapshot_after_complete_task(
          {:ok,
           %{
@@ -6979,11 +7337,11 @@ defmodule Letflow.Engine do
                dispatch.instance_id,
                advanced_state.variables,
                now,
-               %{
+               module_call_ctx(completion, %{
                  pin_source: {:reconstruct, dispatch.instance_id, prefix},
                  tenant_id: tenant_id,
                  variable_labels: advanced_state.variable_labels
-               }
+               })
              ),
            {:ok, sub_process_outcome} <-
              prepare_sub_process_children_for_completion(
@@ -7139,6 +7497,14 @@ defmodule Letflow.Engine do
                 prefix
               )
               |> append_service_entity_write_audits(completion, dispatch, prefix)
+              # T-3192: a `module_call` step that leads to the next one runs it here, LAST.
+              |> append_module_calls(
+                prepared_service_task_dispatches,
+                dispatch.instance_id,
+                Map.get(completion, :actor_id),
+                Map.get(completion, :module_call_depth, 0),
+                prefix
+              )
 
             probe_service_multi(multi)
 
@@ -7171,6 +7537,10 @@ defmodule Letflow.Engine do
               when ledger_tag in [:ledger_lock, :ledger_write] and
                      is_map_key(completion, :entity_plan) ->
                 {:error, {:entity_write_step_failed, failed_step, reason}}
+
+              # T-3192: a refusal of a LATER step of a `module_call` chain is already public.
+              {:error, :module_calls, reason, _changes} ->
+                {:error, reason}
 
               {:error, _failed_step, reason, _changes} ->
                 # ISS-0784 follow-up fix (ISS-0784, same root cause as
@@ -7255,7 +7625,8 @@ defmodule Letflow.Engine do
       instance_id: dispatch.instance_id,
       event_type: completion.event_type,
       payload: payload,
-      actor_id: EventStore.platform_actor_id(),
+      # T-3192: a `module_call` step records who caused it (the person whose command entered it).
+      actor_id: Map.get(completion, :actor_id) || EventStore.platform_actor_id(),
       idempotency_key: completion.idempotency_key
     }
 
@@ -7735,7 +8106,8 @@ defmodule Letflow.Engine do
       # REQ-688: from the verified `activated_by` only; the handler call sees them through the
       # per-call token, never through the context it can read.
       credential: plan.credential,
-      ledger_consent_nodes: plan.ledger_consent_nodes
+      ledger_consent_nodes: plan.ledger_consent_nodes,
+      entry_authority: Map.get(plan, :entry_authority, false)
     }
 
     multi
@@ -7772,6 +8144,7 @@ defmodule Letflow.Engine do
         credential: plan.credential,
         consented: plan.node_id in plan.ledger_consent_nodes,
         owner: plan.owner,
+        entry_authority: Map.get(plan, :entry_authority, false),
         entity_write_count: length(plan.lines),
         variables: advanced_state.variables,
         variable_labels: advanced_state.variable_labels
@@ -7857,7 +8230,12 @@ defmodule Letflow.Engine do
     end)
     # REQ-688 (criterion 6): the `ledger.posted` audit of a SERVICE posting, actor the platform
     # sentinel; the ledger rows were taken by the pre-step, before the first audit chain row.
-    |> append_ledger_posted_audits(Map.get(result, :ledger_posts, []), sentinel, prefix)
+    |> append_ledger_posted_audits(
+      Map.get(result, :ledger_posts, []),
+      # T-3192: a `module_call` step is caused by a person's command; its audit rows name them.
+      Map.get(plan, :audit_actor_id) || sentinel,
+      prefix
+    )
   end
 
   defp service_entity_tail_events(:skipped, _plan, _completion_key, _prefix), do: Multi.new()
@@ -7879,7 +8257,7 @@ defmodule Letflow.Engine do
 
       Enum.reduce(applied, Multi.new(), fn line, acc ->
         attrs = %{
-          actor_id: EventStore.platform_actor_id(),
+          actor_id: Map.get(plan, :audit_actor_id) || EventStore.platform_actor_id(),
           action: "entity_write.process_step",
           resource_type: "entity_record",
           resource_id: line.record_id,
@@ -9376,7 +9754,8 @@ defmodule Letflow.Engine do
       pin_source: {:reconstruct, projection.instance_id, prefix},
       tenant_id: {:schema_prefix, prefix},
       actor_id: actor_id,
-      variable_labels: variable_labels
+      variable_labels: variable_labels,
+      module_calls: :run
     }
 
     case prepare_service_task_dispatch(
@@ -10437,6 +10816,50 @@ defmodule Letflow.Engine do
          _prefix
        ) do
     {:error, {:instance_execution_error, error_args.error_type, error_args.affected}}
+  end
+
+  # T-3192: `module_call` steps moved the instance on after the completion's own writes: the
+  # answer is the state they left (`:module_calls`, the last projection).
+  defp interpret_complete_result(
+         {:ok,
+          %{
+            complete_task_outcome: :completed,
+            task: %Task{} = task,
+            task_complete: %Task{} = completed_task,
+            module_calls: %InstanceProjection{} = projection
+          }},
+         _actor_id,
+         _prefix
+       ) do
+    {:ok,
+     %{
+       task_id: task.id,
+       instance_id: task.instance_id,
+       instance_status: projection.status,
+       current_nodes: projection.current_nodes,
+       variables: projection.variables,
+       variable_labels: projection.variable_labels,
+       completed_at: completed_task.completed_at
+     }}
+  end
+
+  # T-3192: a refused `module_call` step rolled the whole completion back; one best-effort audit
+  # entry after the rollback (ids and closed atoms only), then the public refusal.
+  defp interpret_complete_result(
+         {:error, :module_calls, {:module_call_refused, public, code, detail}, changes},
+         actor_id,
+         prefix
+       ) do
+    record_entity_write_refusal_audit(
+      Map.fetch!(changes, :task),
+      actor_id,
+      0,
+      code,
+      detail,
+      prefix
+    )
+
+    {:error, public}
   end
 
   defp interpret_complete_result(

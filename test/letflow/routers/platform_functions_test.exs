@@ -48,25 +48,25 @@ defmodule Letflow.Routers.PlatformFunctionsTest do
       assert conn.status == 200, conn.resp_body
       items = Jason.decode!(conn.resp_body)["items"]
 
-      # The count is DERIVED from the compiled catalogue (seven entries today:
-      # the pilot's tenant family of six plus the registration family's
-      # `platform.validate_registration`), not pinned as a literal: the
-      # catalogue grows with every family, and the invariant this route
-      # carries is "the platform administrator reads EXACTLY the compiled
-      # catalogue -- nothing more, nothing less". The catalogue's own set is
-      # pinned in `test/letflow/platform_functions/catalog_test.exs`.
+      # The count is DERIVED from the compiled catalogue (the pilot's tenant
+      # family, the registration family and the definition family), not pinned
+      # as a literal: the catalogue grows with every family, and the invariant
+      # this route carries is "the platform administrator reads EXACTLY the
+      # compiled catalogue -- nothing more, nothing less". The catalogue's own
+      # set is pinned in `test/letflow/platform_functions/catalog_test.exs`.
       assert length(items) == length(Catalog.names())
       assert Enum.map(items, & &1["name"]) == Catalog.names()
       assert Enum.map(items, & &1["name"]) == Enum.sort(Enum.map(items, & &1["name"]))
 
-      # D-204 (the module-process conversion, section 1.2): the catalogue holds
-      # two families now. Every PLATFORM entry keeps the platform atom and the
-      # platform-tenant rule; a MODULE entry carries the module's own
-      # permission and runs where the module is installed, not in the platform
-      # tenant only.
+      # D-204: two families. A PLATFORM entry carries the atom of ITS family
+      # (`:TenantsManage` for the tenant family, `:PromotionsManage` for the
+      # definition family) and runs in the platform tenant only; a MODULE entry
+      # carries the module's own permission and runs where the module is installed.
+      atoms = Enum.map(Catalog.permission_atoms(), &Atom.to_string/1)
+
       for item <- items do
         if item["family"] == "platform" do
-          assert item["permission"] == "TenantsManage"
+          assert item["permission"] in atoms
           assert item["platform_tenant_only"] == true
         else
           assert item["platform_tenant_only"] == false

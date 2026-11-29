@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `stock` has 44 process(es): 44 implemented. Executed by: 44 direct, 0 definition.
+The area `stock` has 45 process(es): 45 implemented. Executed by: 45 direct, 0 definition.
 
 ## The processes of the area
 
@@ -55,6 +55,7 @@ The area `stock` has 44 process(es): 44 implemented. Executed by: 44 direct, 0 d
 | BP-STOCK-42 | Excel stock workbook: who may export, check, apply and cancel a load (security) | The storekeeper may export the workbook, list the loads and run the check (writes nothing) but not apply a load (403); administrators pas... | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-STOCK-43 | Retry and replay never act twice (security) | A repeated create with the same client key answers the same document, a changed body with the key is 409 idempotency_key_reuse; a repeate... | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-STOCK-44 | A completer cannot redirect a post or reversal task to another document or entry (security) | The storekeeper (no StockApprove) cannot claim or complete a post task (404). | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | yes | see report |
+| BP-STOCK-45 | The generic record routes refuse a stock-owned type (security) | On a company with the stock module installed, a write of a stock-owned record type (stock_receipt, stock_issue) through the generic recor... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 
 ## BP-STOCK-01 -- Receive goods
 
@@ -1632,6 +1633,39 @@ The storekeeper (no StockApprove) cannot claim or complete a post task (404). Th
 **Runner scenario.**
 
 - `test/uat/processes/SEC-STOCK-03-completion-write-targets-refused.json` (runner id `SEC-STOCK-03`)
+
+**Status.**
+
+- implementation: `implemented`
+- UAT: scripted -- the runner scenario above runs this process.
+- security: yes
+- automation: scripted
+
+## BP-STOCK-45 -- The generic record routes refuse a stock-owned type (security)
+
+On a company with the stock module installed, a write of a stock-owned record type (stock_receipt, stock_issue) through the generic record routes is refused 403 entity_type_managed for the tenant administrator too, before the body is read and before any record is looked up; these records are written only by the stock module. A type no module owns and the company does not have is answered 404, not this refusal. Nothing is written.
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- EntitiesRecordsWrite
+
+**Steps.**
+
+1. **TENANT_ADMIN**: call `POST /api/v1/entities/records/:entity_type`, `PUT /api/v1/entities/records/:entity_type/:record_id`
+   Result: 403 entity_type_managed for stock_receipt and stock_issue; 404 for a type no module owns; nothing written
+
+**Refusals.**
+
+- 403 entity_type_managed for a create or change of a stock-owned type, whatever the body holds
+- 404 for a type no module owns and the company does not have
+
+**Tests.**
+
+- `test/letflow/routers/entities_managed_by_test.exs`
+
+**Runner scenario.**
+
+- `test/uat/processes/SEC-STOCK-12-module-owned-type-generic-route-refused.json` (runner id `SEC-STOCK-12`)
 
 **Status.**
 

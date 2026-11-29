@@ -3611,5 +3611,52 @@
       }
     ],
     "scenario": "test/uat/processes/SEC-STOCK-03-completion-write-targets-refused.json"
+  },
+  {
+    "id": "BP-STOCK-45",
+    "area": "stock",
+    "title": "The generic record routes refuse a stock-owned type (security)",
+    "description": "On a company with the stock module installed, a write of a stock-owned record type (stock_receipt, stock_issue) through the generic record routes is refused 403 entity_type_managed for the tenant administrator too, before the body is read and before any record is looked up; these records are written only by the stock module. A type no module owns and the company does not have is answered 404, not this refusal. Nothing is written.",
+    "actors": [
+      {
+        "role": "TENANT_ADMIN",
+        "permission": "EntitiesRecordsWrite"
+      }
+    ],
+    "preconditions": [
+      "the stock module is installed on the company and its record types carry the module stamp"
+    ],
+    "inputs": [],
+    "outputs": [],
+    "refusals": [
+      "403 entity_type_managed for a create or change of a stock-owned type, whatever the body holds",
+      "404 for a type no module owns and the company does not have"
+    ],
+    "status": "implemented",
+    "automation": "scripted",
+    "security": true,
+    "tasks": [
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [],
+        "route": [
+          "POST /api/v1/entities/records/:entity_type",
+          "PUT /api/v1/entities/records/:entity_type/:record_id"
+        ],
+        "code_refs": [
+          "lib/letflow/routers/entities.ex:360",
+          "lib/letflow/routers/entities.ex:366",
+          "lib/letflow/routers/entities/record_writes.ex:72",
+          "lib/letflow/routers/entities/record_writes.ex:239",
+          "lib/letflow/entities/record_access.ex:75",
+          "lib/letflow/modules/stock/stock.ex:544",
+          "lib/letflow/api/error.ex:464",
+          "test/letflow/routers/entities_managed_by_test.exs:1"
+        ],
+        "result": "403 entity_type_managed for stock_receipt and stock_issue; 404 for a type no module owns; nothing written"
+      }
+    ],
+    "scenario": "test/uat/processes/SEC-STOCK-12-module-owned-type-generic-route-refused.json"
   }
 ]

@@ -56,6 +56,8 @@ defmodule Letflow.SecurityProbe.G02WriterStartInventoryTest do
     {"lib/letflow/modules/stock/documents/posting.ex", "Letflow.Definitions", :activate},
     {"lib/letflow/platform_functions/guard.ex", "Letflow.Definitions.Reactivation",
      :mark_definition},
+    {"lib/letflow/platform_functions/impl/definition_promote.ex", "Letflow.Definitions.Promotion",
+     :promote_active_definition},
     {"lib/letflow/platform_processes/seed.ex", "Letflow.Definitions", :activate},
     {"lib/letflow/platform_processes/seed.ex", "Letflow.Definitions",
      :create_with_variable_schemas},
