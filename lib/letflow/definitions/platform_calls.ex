@@ -53,7 +53,10 @@ defmodule Letflow.Definitions.PlatformCalls do
        `Letflow.Engine.WriteTargets` refuses such a key at run time. ONE human
        task is excepted (T-3301): the start form
        (`Graph.start_form_node_id/1`), whose completer must hold the calls'
-       permissions (`Letflow.Engine.StartFormAuthority`);
+       permissions (`Letflow.Engine.StartFormAuthority`). The rule has a second
+       half, one step further (T-3353): a write-like entry reads no variable a
+       READ-ONLY step of the same graph carries a person's value into -- see
+       "The taint through a read-only step" below;
     6. the node declares ONLY the platform-call route: no `endpoint`,
        `service_id` or `script_key` beside it. The step kinds are exclusive, so
        a closed catalogue call cannot dispatch as an outbound or script step.
@@ -83,6 +86,42 @@ defmodule Letflow.Definitions.PlatformCalls do
   "switched on by someone who holds the entry's permission, in the right
   tenant, with a signature checked at every call".
 
+  ## The taint through a read-only step (T-3353)
+
+  Rule 5 compares the NAMES of the variables a write-like call reads with the
+  names the human tasks declare. It does not ask where a variable CAME from.
+  A read-only call may read a person's value -- that is intended, the read
+  step is where the value is checked -- but the value it computes (the
+  normalized slug, the version a promotion plan read) may not reach a
+  WRITE-LIKE call one step further:
+
+      start -> human task (writes "slug")
+            -> platform.validate_registration (reads "slug", writes "normalized_slug")
+            -> tenant.create (reads "normalized_slug")
+            -> end
+
+  The completer of the human task would then decide what the platform writes.
+  Decision 0094 (b) allows "earlier platform-step outputs" and says "never a
+  human task's completer": the chain meets the first and defeats the second.
+
+  So the taint flows through the graph: a human task writes `k`; a read-only
+  call reads `k`; that call writes `o`; a write-like call reads `o` -- refused,
+  with the same code as the direct case (`:platform_call_input_source_refused`),
+  because the source of the value IS a person either way. The taint is closed
+  over the whole graph, so a chain of read-only steps is closed too.
+
+  The ONE start form (T-3301) is not a taint: its values are typed by a person
+  who holds the calls' permissions, so they stay a start source. A graph with
+  no read-only step, or a read-only step that reads no person's value, taints
+  nothing.
+
+  The rule is the same one the `module_call` fence applies
+  (`Letflow.Definitions.ModuleCalls`), because the taint is a property of the
+  GRAPH: a read-only step of either kind may carry a person's value into a
+  later step of either kind. The module fence keeps its own list of human
+  tasks (a start form is no source there), so it asks for the taint without
+  the exemption.
+
   ## The one code a company tenant ever sees
 
   A company-tenant definition that carries a `platform_call` step is refused
@@ -108,6 +147,10 @@ defmodule Letflow.Definitions.PlatformCalls do
 
   @attribute "platform_call"
   @notify_attribute "notify"
+  # The two attributes a catalogue call may wear: the platform one and the module one
+  # (`Letflow.Definitions.ModuleCalls`). The taint rule is a property of the GRAPH, so it reads
+  # both: a read-only step of either kind may carry a person's value into a later step.
+  @call_attributes ["platform_call", "module_call"]
   @call_keys ["function", "args", "reads", "writes"]
   @conflicting_route_attributes ["endpoint", "service_id", "script_key"]
   # `entity_writes` / `module_writes` on a platform_call node count as a second route: the
@@ -482,12 +525,13 @@ defmodule Letflow.Definitions.PlatformCalls do
   #
   # `start_form_id` names the one start-form task (T-3301, 0094 (b) amendment): what it
   # declares counts as a start value. A key another human task declares too stays refused.
+  #
+  # The taint (T-3353) is the second half of the same rule: a write-like call may read no
+  # variable a READ-ONLY step of the graph carries a person's value into.
   defp source_violations(entry, call, {nodes, start_form_id}) do
     if Entry.write_like?(entry) do
-      completer_writable =
-        nodes
-        |> Enum.reject(&(start_form_id != nil and &1.id == start_form_id))
-        |> completer_writable_keys()
+      completer_writable = human_writable_keys(nodes, start_form_id)
+      tainted = person_tainted_vars(nodes, start_form_id)
 
       cond do
         foreign_source?(nodes) ->
@@ -496,12 +540,144 @@ defmodule Letflow.Definitions.PlatformCalls do
         Enum.any?(trusted_vars(call), &(&1 in completer_writable)) ->
           [%{index: 0, code: :platform_call_input_source_refused}]
 
+        Enum.any?(trusted_vars(call), &MapSet.member?(tainted, &1)) ->
+          [%{index: 0, code: :platform_call_input_source_refused}]
+
         true ->
           []
       end
     else
       []
     end
+  end
+
+  @doc """
+  The variable names a PERSON's value reaches in `nodes` through a read-only
+  catalogue step (T-3353, the second half of the source rule).
+
+  A human task of the graph writes `k`; a read-only catalogue step reads `k`;
+  that step writes `o`; `o` is tainted, and so is every variable a later
+  read-only step derives from it (the set is closed over the graph). A
+  write-like step that reads a tainted variable is refused: the person behind
+  the human task would decide what the platform writes.
+
+  `exempt_node_id` is the one start-form task (T-3301): its values are typed by
+  a person who holds the calls' permissions, so they are a start source and not
+  a taint. `nil` exempts nobody (the `module_call` fence, where a start form is
+  no source either).
+
+  Pure and total: a malformed call is read as "reads nothing, writes nothing",
+  so an unknown declaration taints less here and the shape rules refuse it
+  elsewhere.
+  """
+  @spec person_tainted_vars([Graph.Node.t()], String.t() | nil) :: MapSet.t(String.t())
+  def person_tainted_vars(nodes, exempt_node_id \\ nil) when is_list(nodes) do
+    human = human_writable_keys(nodes, exempt_node_id)
+
+    nodes
+    |> catalogue_calls()
+    |> read_only_calls()
+    |> taint_fixpoint(human, MapSet.new())
+  end
+
+  @doc """
+  True when the graph carries a write-like catalogue step that reads a variable
+  a person's value reached through a read-only step (T-3353).
+
+  The dispatch-time twin of the activation refusal: a graph that was switched
+  on before the rule existed may still carry the shape, and the instance
+  variables it holds may already carry the value.
+  """
+  @spec tainted_write_call?([Graph.Node.t()], String.t() | nil) :: boolean()
+  def tainted_write_call?(nodes, exempt_node_id \\ nil) when is_list(nodes) do
+    tainted = person_tainted_vars(nodes, exempt_node_id)
+
+    nodes
+    |> catalogue_calls()
+    |> Enum.any?(fn {_node, call} ->
+      case entry(call) do
+        {:ok, entry} ->
+          Entry.write_like?(entry) and
+            Enum.any?(trusted_vars(call), &MapSet.member?(tainted, &1))
+
+        {:error, :not_found} ->
+          false
+      end
+    end)
+  end
+
+  # The taint, closed over the graph: a read-only step that reads a tainted
+  # variable taints its own outputs too, so a chain of read-only steps is
+  # closed as well. The set only grows, so its size is the measure of the
+  # fixpoint.
+  defp taint_fixpoint(calls, human, tainted) do
+    next =
+      Enum.reduce(calls, tainted, fn {_node, call}, acc ->
+        if tainted_read?(call, human, acc) do
+          MapSet.union(acc, written_outputs(call))
+        else
+          acc
+        end
+      end)
+
+    if MapSet.size(next) == MapSet.size(tainted),
+      do: tainted,
+      else: taint_fixpoint(calls, human, next)
+  end
+
+  # True when the read-only call reads a variable a human may write, or one
+  # that is already tainted.
+  defp tainted_read?(call, human, tainted) do
+    reads = MapSet.new(read_var_names(call))
+
+    Enum.any?(reads, &(MapSet.member?(human, &1) or MapSet.member?(tainted, &1)))
+  end
+
+  # The variables the call writes: the outputs it DECLARES, because those are
+  # the ones the dispatcher cuts its result to. A declaration that is missing or
+  # malformed writes nothing the dispatcher may cut -- the entry's own outputs
+  # are used instead, so an unknown declaration taints more, never less.
+  defp written_outputs(call) do
+    case Map.get(call, "writes") do
+      declared when is_map(declared) -> MapSet.new(Map.keys(declared))
+      _absent_or_malformed -> entry_outputs(call)
+    end
+  end
+
+  defp entry_outputs(call) do
+    case entry(call) do
+      {:ok, entry} -> MapSet.new(Enum.map(entry.outputs, & &1.name))
+      {:error, :not_found} -> MapSet.new()
+    end
+  end
+
+  # The catalogue calls of the graph: the platform ones AND the module ones.
+  # The taint is a property of the GRAPH, not of one step kind.
+  defp catalogue_calls(nodes) do
+    for node <- nodes,
+        is_map(node.attributes),
+        attribute <- @call_attributes,
+        call = Map.get(node.attributes, attribute),
+        is_map(call),
+        not is_struct(call),
+        do: {node, call}
+  end
+
+  # The calls whose entry is READ-ONLY: only those may carry a person's value
+  # into a later step.
+  defp read_only_calls(calls) do
+    for {node, call} <- calls,
+        {:ok, entry} <- [entry(call)],
+        not Entry.write_like?(entry),
+        do: {node, call}
+  end
+
+  # The variable names a human task of the graph may write, minus the one
+  # exempt task (the start form, T-3301).
+  defp human_writable_keys(nodes, exempt_node_id) do
+    nodes
+    |> Enum.reject(&(exempt_node_id != nil and &1.id == exempt_node_id))
+    |> completer_writable_keys()
   end
 
   # True when the graph carries a node that merges a value into the instance

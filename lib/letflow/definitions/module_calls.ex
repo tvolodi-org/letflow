@@ -46,6 +46,10 @@ defmodule Letflow.Definitions.ModuleCalls do
       task completion, directly or through gateways and other `module_call` steps. A step behind a
       timer, an asynchronous service or script step, a sub-process or an escalating human task
       has no such command to run in (`entry_path_violations/1`).
+
+  The person-source rule has a second half (T-3353): a write-like entry reads no variable a
+  READ-ONLY step of the graph carries a person's value into. The taint is asked of the whole
+  graph, so a read-only step of either step kind may carry the value.
   """
 
   alias Letflow.Definitions.Graph
@@ -352,6 +356,11 @@ defmodule Letflow.Definitions.ModuleCalls do
   # write-like entry reads no variable a human task of the graph may write, and the graph holds no
   # foreign source (an inline HTTP, script or sub-process node) that could overwrite a value the
   # entry reads. A pure `module_call` step and a well-formed notification step are not foreign.
+  #
+  # The taint (T-3353) is the second half of the same rule: a write-like entry reads no variable
+  # a READ-ONLY step of the graph carries a person's value into. The taint is a property of the
+  # GRAPH, so it is asked of the whole node list -- and the module fence exempts nobody: a start
+  # form is no source here either (its own list above says so).
   defp source_violations(entry, call, nodes) do
     if Entry.write_like?(entry) do
       completer_writable =
@@ -360,11 +369,16 @@ defmodule Letflow.Definitions.ModuleCalls do
         |> Enum.flat_map(&WriteTargets.completer_inputs/1)
         |> MapSet.new()
 
+      tainted = PlatformCalls.person_tainted_vars(nodes, nil)
+
       cond do
         PlatformCalls.foreign_source_beside?(nodes, &pure_module_call?/1) ->
           [v(:module_call_foreign_source_refused)]
 
         Enum.any?(trusted_vars(call), &MapSet.member?(completer_writable, &1)) ->
+          [v(:module_call_input_source_refused)]
+
+        Enum.any?(trusted_vars(call), &MapSet.member?(tainted, &1)) ->
           [v(:module_call_input_source_refused)]
 
         true ->
