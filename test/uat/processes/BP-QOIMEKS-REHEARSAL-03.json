@@ -2,7 +2,7 @@
   "id": "BP-QOIMEKS-REHEARSAL-03",
   "bp_entry": "BP-STOCK-13",
   "title": "Client 1 rehearsal 3: the synthetic same-shape set (134 places, 666 items, 600 balances) on a tenant created by the registration process (route 3)",
-  "description": "Walks docs/runbooks/qoimeks-rehearsal.md in its order on a throwaway tenant created by route 3 (POST /admin/v1/tenants, provisioner credential, T-2979) WITH its realm and first administrator (the registration process makes both, T-3154); that administrator signs in with the mailed temporary password and plays the load: modules, org master data, the check-only runs and the load of the synthetic same-shape set (134 places, 666 items, 600 balances; D-050: no real data), the location links, the opening headers (positive first, then allow_negative, then the negative one), the opening lines, issue, approve and posting, and the quantity and masters compares. The tenant is retired through DELETE /admin/v1/tenants/:id. The counts compare (qoimeks_compare.sh) needs a database snapshot and stays an operator check; the API counts are covered by the compares and the import answers. QA only. Runner dry run on QA, 29 November 2026 (run 20261129T061402Z-edca09, build 1bfcdfe1): PASS, 77 of 77 steps, 0 not run, cleanup 3 of 3, residue check pass. Needs UAT_QA_PROVISIONER_CREDENTIAL in .env.uat.",
+  "description": "Walks docs/runbooks/qoimeks-rehearsal.md in its order on a throwaway tenant created by route 3 (POST /admin/v1/tenants, provisioner credential, T-2979) WITH its realm and first administrator (the registration process makes both, T-3154); that administrator signs in with the mailed temporary password and plays the load: modules, org master data, the check-only runs and the load of the synthetic same-shape set (134 places, 666 items, 600 balances; D-050: no real data), the location links, the opening headers (positive first, then allow_negative, then the negative one), the opening lines, issue, approve and posting, and the quantity and masters compares. The tenant is retired through DELETE /admin/v1/tenants/:id. The counts compare (qoimeks_compare.sh) needs a database snapshot and stays an operator check; the API counts are covered by the compares and the import answers. QA only. Runner dry run on QA, 29 November 2026 (run 20261129T061402Z-edca09, build 1bfcdfe1): PASS, 77 of 77 steps, 0 not run, cleanup 3 of 3, residue check pass (that run still had the third cleanup step z0; the leftover tenant it retired was purged on 29 November 2026, T-3311, and z0 was removed on the same day, T-3345, so the file keeps the two cleanup steps z1 and z2). Needs UAT_QA_PROVISIONER_CREDENTIAL in .env.uat.",
   "tenant": "${tenant}",
   "inputs": [],
   "dry_run": {
@@ -2005,27 +2005,6 @@
     }
   ],
   "cleanup": [
-    {
-      "id": "z0",
-      "actor": "admin",
-      "platform_route": true,
-      "bearer_env": "UAT_QA_PROVISIONER_CREDENTIAL",
-      "says": "Retires the throwaway tenant an earlier run of this file left behind when the answer of r1 timed out (host uat-tmp-e98d60fa-0cf4-401b-b36f-a6fe63a00e91, created 28 Nov). DELETE /admin/v1/tenants/:id: 202 retention running, 200 purged, 404 no such tenant, all accepted. An answer 401 or 403 here is the edge or the provisioner credential, 429 the edge's rate limit (5/s, burst 10): none of them is a product answer.",
-      "do": {
-        "api": "DELETE",
-        "path": "/admin/v1/tenants/e98d60fa-0cf4-401b-b36f-a6fe63a00e91"
-      },
-      "expect": {
-        "status": [
-          200,
-          202,
-          404
-        ]
-      },
-      "record_realm": {
-        "tenant_id": "$.tenant_id"
-      }
-    },
     {
       "id": "z1",
       "actor": "admin",
