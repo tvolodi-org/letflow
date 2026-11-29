@@ -13,6 +13,8 @@ export interface NavCatalog {
   mainNav: string
   /** Accessible name of the `aside` that holds the menu. */
   sidebar: string
+  /** T-3298: shown when the server cut the list of processes that can be started from the menu. */
+  startTruncated: string
 }
 
 export const navMessages: Record<UiLocale, NavCatalog> = {
@@ -21,6 +23,7 @@ export const navMessages: Record<UiLocale, NavCatalog> = {
     signOut: 'Sign out',
     mainNav: 'Main',
     sidebar: 'Sidebar',
+    startTruncated: 'Not all processes you can start are listed here.',
     items: {
       '/instances': 'Instances',
       '/tasks': 'My Tasks',
@@ -83,6 +86,7 @@ export const navMessages: Record<UiLocale, NavCatalog> = {
     signOut: 'Выйти',
     mainNav: 'Основная навигация',
     sidebar: 'Боковая панель',
+    startTruncated: 'Показаны не все процессы, которые вы можете запустить.',
     items: {
       '/instances': 'Экземпляры',
       '/tasks': 'Мои задачи',
@@ -145,6 +149,7 @@ export const navMessages: Record<UiLocale, NavCatalog> = {
     signOut: 'Шығу',
     mainNav: 'Негізгі навигация',
     sidebar: 'Бүйір панелі',
+    startTruncated: 'Іске қоса алатын процестердің барлығы көрсетілмеген.',
     items: {
       '/instances': 'Орындалып жатқан процестер',
       '/tasks': 'Менің тапсырмаларым',
