@@ -6,10 +6,20 @@ defmodule Letflow.Scripts.UatToolingTest do
   the whole suite, so a change of the runner is checked by the backend gate.
 
   The suite is pure: fake HTTP servers on 127.0.0.1, a fake mail trap, no database, no network, no model.
-  It takes about fifteen seconds.
+  It takes about a minute: T-3316 added a scripted server that answers after 35 s, because a step timeout
+  has to be read on a real socket.
   """
   use ExUnit.Case, async: true
   @moduletag :unit
+
+  # The suite above waits for a REAL late answer (the scripted server of the step timeout answers after
+  # 35 s): about 60 s on an idle host, and over the runner's 120 s per-file stall limit on a loaded CI
+  # runner (T-3319, run 46198142800 -- the same shape as the rehearsal3 scenario proof test). The tags say
+  # so; the stall watchdog (scripts/test_parallel.sh, TEST_PARALLEL_FILE_TIMEOUT_S) reads the
+  # file_stall_limit_s of the running test and allows this file that much. The test still measures the
+  # same thing: the suite exits 0 and prints "OK".
+  @moduletag timeout: 600_000
+  @moduletag file_stall_limit_s: 360
 
   @root Path.expand("../..", __DIR__)
   @tests Path.join([@root, "scripts", "uat", "tests"])
