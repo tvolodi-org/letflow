@@ -1,0 +1,172 @@
+{
+  "id": "SEC-EXAM-01",
+  "bp_entry": "BP-EXAM-08",
+  "title": "Exam: the module has no process to start, so no process can be started with crafted values",
+  "description": "SECURITY, read-and-refuse only, on bilimbaga (the tenant with the exam module). The exam module ships no process definition at all (its pack lists none), so the start routes and the sub-process start that guard the posting areas have nothing to guard here, and a completion body cannot reach an engine-owned write target. This scenario proves that: an administrator who names a process the exam module might be expected to own (session, grading, certificate, assignment) with crafted start values gets the same 404 as for a process that does not exist (same title and detail), a candidate is refused 403 and a caller with no sign-in 401. Nothing is started, nothing is created, so there is nothing to clean up. The crafted-completion refusal (422 output_refused) has no exam counterpart: there is no task of the module to complete.",
+  "tenant": "${tenant}",
+  "residue_check": false,
+  "inputs": [],
+  "defaults": {
+    "missing_id": "00000000-0000-4000-8000-000000000000"
+  },
+  "dry_run": {
+    "tenant": "bilimbaga",
+    "actors": {
+      "candidate": "actor-candidate-user",
+      "admin": "actor-bilimbaga-admin"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances",
+        "body": {
+          "definition_name": "uat-sec-no-such-process-${run_id}",
+          "initial_variables": {}
+        }
+      },
+      "expect": {
+        "status": 404
+      },
+      "save": {
+        "nf_detail": "$.detail",
+        "nf_title": "$.title"
+      },
+      "says": "A process that does not exist is answered 404; this answer is the reference."
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances",
+        "body": {
+          "definition_name": "exam_session",
+          "initial_variables": {
+            "session_id": "00000000-0000-4000-8000-0000000000e1",
+            "score": 99,
+            "posting": {}
+          }
+        }
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "detail": "${nf_detail}",
+          "title": "${nf_title}"
+        }
+      },
+      "says": "The administrator names a process 'exam_session' with crafted start values: the exam module ships no process, so the answer is the one of a process that does not exist."
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances",
+        "body": {
+          "definition_name": "exam_grading",
+          "initial_variables": {
+            "session_id": "00000000-0000-4000-8000-0000000000e1",
+            "score": 99,
+            "posting": {}
+          }
+        }
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "detail": "${nf_detail}",
+          "title": "${nf_title}"
+        }
+      },
+      "says": "The administrator names a process 'exam_grading' with crafted start values: the exam module ships no process, so the answer is the one of a process that does not exist."
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances",
+        "body": {
+          "definition_name": "exam_certificate",
+          "initial_variables": {
+            "session_id": "00000000-0000-4000-8000-0000000000e1",
+            "score": 99,
+            "posting": {}
+          }
+        }
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "detail": "${nf_detail}",
+          "title": "${nf_title}"
+        }
+      },
+      "says": "The administrator names a process 'exam_certificate' with crafted start values: the exam module ships no process, so the answer is the one of a process that does not exist."
+    },
+    {
+      "id": "s5",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances",
+        "body": {
+          "definition_name": "exam_assignment",
+          "initial_variables": {
+            "session_id": "00000000-0000-4000-8000-0000000000e1",
+            "score": 99,
+            "posting": {}
+          }
+        }
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "detail": "${nf_detail}",
+          "title": "${nf_title}"
+        }
+      },
+      "says": "The administrator names a process 'exam_assignment' with crafted start values: the exam module ships no process, so the answer is the one of a process that does not exist."
+    },
+    {
+      "id": "s6",
+      "actor": "candidate",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances",
+        "body": {
+          "definition_name": "exam_session",
+          "initial_variables": {}
+        }
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "says": "A candidate may not start processes at all: refused at the permission check."
+    },
+    {
+      "id": "s7",
+      "actor": "anonymous",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances",
+        "body": {
+          "definition_name": "exam_session",
+          "initial_variables": {}
+        }
+      },
+      "expect_refused": {
+        "status": 401
+      },
+      "says": "Without a sign-in: 401."
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}
