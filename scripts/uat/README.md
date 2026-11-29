@@ -607,10 +607,20 @@ merge conflict of `docs/bp/master.json` and nothing said so); with `--strict` a 
   the issues filed.
 
 Nothing secret is written: tokens and shared access values are kept in memory, never put in the log, and every one
-the runner has seen is replaced by `***` in every file before it is written. Secret-looking fields (password, passwd,
-secret, token, api key, authorization, credential and access), every Authorization or Bearer value and every JWT-shaped
-string are masked. E-mail addresses and phone-number-shaped strings are masked character by character so their shape
-remains visible without retaining the address or number.
+the runner has seen is replaced by `***` in every file before it is written.
+
+The **log mask** applies to the log and the reports only (`run.jsonl`, the screen, `summary*.md`, issue texts):
+secret-looking fields (password, passwd, secret, token, api key, authorization, credential and access), every
+Authorization or Bearer value and every JWT-shaped string are masked, and e-mail addresses and phone-number-shaped
+strings are masked character by character so their shape remains visible without retaining the address or number.
+
+The **state files** (`context.json`, `cleanup.json`, `meta.json`, the baselines `residue_before.json` and
+`platform_before.json`, `safety.json`, `platform_watch.json` and the other JSON files of the run) are read back, so
+they are not masked that way: keys, the names of environment variables (`bearer_env`), addresses, identifiers and
+the e-mail addresses and numbers of the context stay as they are. Removed from them are the secret values the run has
+seen, strings with a `Bearer <value>` or `eyJ...` token shape and, in a context only, the value under a
+secret-looking name (a name that ends in `_id` names a record and is kept). A run dir therefore may hold contact
+details: treat it as local test data. A run dir written before T-3340 stays masked and cannot be replayed as it is.
 
 ## 7. How to run it on a release candidate
 
