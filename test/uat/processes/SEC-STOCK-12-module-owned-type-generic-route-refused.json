@@ -1,0 +1,47 @@
+{
+  "id": "SEC-STOCK-12",
+  "bp_entry": "BP-STOCK-45",
+  "title": "The generic record route refuses a stock-owned type with entity_type_managed; a type no module owns gets its own answer",
+  "description": "SECURITY. On a company with the stock module installed, the tenant administrator writes through the generic record routes. The types stock_receipt and stock_issue are owned by the stock module (manages_entity_types in lib/letflow/modules/stock/stock.ex; decision 0050 D7): creating a stock_receipt, creating a stock_issue with an empty body and changing a stock_receipt id that does not exist are each refused 403 entity_type_managed, whatever the body holds and before any record is looked up (without the guard the empty body would end in a validation answer and the unknown id in a not-found answer). Control: the same create for a type nobody owns and the tenant does not have (uat_unowned_type) is answered 404 Not Found with no code, so the refusal above is not the answer to every request. Read-and-refuse only: every request is refused, nothing is written, there is no cleanup.",
+  "tenant": "${tenant}",
+  "residue_check": false,
+  "inputs": [],
+  "defaults": {
+    "missing_id": "00000000-0000-4000-8000-000000000000"
+  },
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "do": {"api": "POST", "path": "/api/v1/entities/records/stock_receipt", "body": {"field_values": {}}},
+      "expect": {"status": 403, "json": {"$.code": "entity_type_managed", "$.title": "Entity Type Is Managed by a Module"}}
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "do": {"api": "POST", "path": "/api/v1/entities/records/stock_issue", "body": {}},
+      "expect": {"status": 403, "json": {"$.code": "entity_type_managed", "$.title": "Entity Type Is Managed by a Module"}}
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "do": {"api": "PUT", "path": "/api/v1/entities/records/stock_receipt/${missing_id}", "body": {}},
+      "expect": {"status": 403, "json": {"$.code": "entity_type_managed", "$.title": "Entity Type Is Managed by a Module"}}
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "do": {"api": "POST", "path": "/api/v1/entities/records/uat_unowned_type", "body": {"field_values": {}}},
+      "expect": {"status": 404, "json": {"$.title": "Not Found", "$.code": {"absent": true}}}
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}
