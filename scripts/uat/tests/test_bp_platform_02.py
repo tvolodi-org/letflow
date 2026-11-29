@@ -47,7 +47,7 @@ class Signup(unittest.TestCase):
 
     def test_first_credential_chain_order_and_inputs(self):
         ids = [s["id"] for s in self.process["steps"]]
-        self.assertEqual(["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9", "S10", "S11"], ids)
+        self.assertEqual(["S1", "S1a", "S1b", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9", "S10", "S11"], ids)
         s8 = self.steps["S8"]["do"]["first_signin"]
         self.assertEqual("${tenant_realm}", s8["realm"])  # the realm of the registry, never derived from the slug
         self.assertEqual("Your workspace account", s8["subject"])  # Signup.Messages.first_credential, en
@@ -63,7 +63,7 @@ class Signup(unittest.TestCase):
     def test_the_steps_the_runner_cannot_do_are_blocked_with_an_owner_and_the_rest_run(self):
         for sid in ("S6", "S7", "S8", "S9", "S10"):
             self.assertIn("owner: operator", self.steps[sid]["blocked_by"])
-        for sid in ("S1", "S2", "S3", "S4", "S5", "S11"):
+        for sid in ("S1", "S1a", "S1b", "S2", "S3", "S4", "S5", "S11"):
             self.assertNotIn("blocked_by", self.steps[sid])
         self.assertNotIn("blocked_by", self.process["dry_run"])  # the file itself is not blocked
         self.assertIsNone(runner.blocked_reason(self.process))
@@ -105,9 +105,14 @@ class Signup(unittest.TestCase):
         self.assertEqual(["admin"], r.needed_roles())
 
     def test_config_on_and_off(self):
-        self.assertTrue(self.ok("S1", {"enabled": True, "languages": ["en", "ru", "kk"]}, 200))
-        self.assertFalse(self.ok("S1", {"error": "not_found"}, 404))
-        self.assertFalse(self.ok("S1", {"enabled": False, "languages": ["en"]}, 200))
+        # S1 reads the switch (200 on, 404 off); S1a judges the ON answer, S1b the OFF one (T-3349)
+        self.assertTrue(self.ok("S1", {"enabled": True, "terms_version": "v1"}, 200))
+        self.assertTrue(self.ok("S1", {"title": "Not Found"}, 404))
+        self.assertFalse(self.ok("S1", {}, 503))
+        self.assertTrue(self.ok("S1a", {"enabled": True, "languages": ["en", "ru", "kk"]}, 200))
+        self.assertFalse(self.ok("S1a", {"enabled": False, "languages": ["en"]}, 200))
+        self.assertTrue(self.ok("S1b", {"title": "Not Found"}, 404))
+        self.assertFalse(self.ok("S1b", {"error": "invalid_request"}, 422))
 
     def test_accepted_is_202_only(self):
         self.assertTrue(self.ok("S4", {"status": "check_your_mail"}, 202))
