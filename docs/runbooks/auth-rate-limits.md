@@ -16,6 +16,12 @@ correctly signed) JWT, and any successful request. A request is never refused be
 credential is checked: a valid JWT or API token is handled normally even when the address's
 failure allowance is spent; only a failing credential gets 429 instead of 401. A busy office
 behind one address is therefore not throttled by its own good traffic.
+Also not counted: a **503 with `retry-after: 5`** from the authentication path (T-3204). It means
+the credential could not be checked: the database is down or recovering, or the signing keys of a
+bound realm are not loaded (identity provider unreachable, or the realm does not exist there).
+The log has `auth_dependency_unavailable step=... cause=...`. It is never a 401, so no web user
+is signed out by it; a client retries.
+
 `/api/login-discovery`, `/api/public` and `/admin/v1` have their own limiters (unchanged).
 
 ## Reading a 429

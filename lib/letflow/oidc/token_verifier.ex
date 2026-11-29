@@ -39,12 +39,18 @@ defmodule Letflow.Oidc.TokenVerifier do
   `Letflow.Plugs.AuthPipeline.handle_auth_error/2`'s existing generic-401
   catch-all, identically to every other verify failure — no new
   HTTP-distinguishable oracle is introduced.
+
+  T-3204: `{:unavailable, cause}` means the token could NOT BE CHECKED because of an
+  infrastructure failure (database outage, signing keys not loaded). It says nothing about
+  the token: `Letflow.Plugs.AuthPipeline` answers it with a retryable 503, never a 401.
+  An implementation must not use it for any property of the token itself.
   """
   @type verify_error ::
           :malformed_token
           | :untrusted_issuer
           | {:verifier_crashed,
              %{kind: :error | :exit | :throw, classification: module() | atom()}}
+          | {:unavailable, term()}
           | term()
 
   @doc """
