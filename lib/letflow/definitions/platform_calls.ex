@@ -50,7 +50,10 @@ defmodule Letflow.Definitions.PlatformCalls do
     5. a WRITE-LIKE entry (one whose side effects are more than a read) reads
        no variable that a human task of the same graph may write: the
        T-2430 rule carried over by source class, enforced the way
-       `Letflow.Engine.WriteTargets` refuses such a key at run time;
+       `Letflow.Engine.WriteTargets` refuses such a key at run time. ONE human
+       task is excepted (T-3301): the start form
+       (`Graph.start_form_node_id/1`), whose completer must hold the calls'
+       permissions (`Letflow.Engine.StartFormAuthority`);
     6. the node declares ONLY the platform-call route: no `endpoint`,
        `service_id` or `script_key` beside it. The step kinds are exclusive, so
        a closed catalogue call cannot dispatch as an outbound or script step.
@@ -353,11 +356,14 @@ defmodule Letflow.Definitions.PlatformCalls do
   switching the version on (nil when there is none).
   """
   @spec violations(Graph.Node.t(), [Graph.Node.t()], String.t(), term()) :: [violation()]
+  def violations(node, nodes, prefix, activator, start_form_id \\ nil)
+
   def violations(
         %Graph.Node{node_type: node_type, attributes: attributes},
         nodes,
         prefix,
-        activator
+        activator,
+        start_form_id
       )
       when is_binary(prefix) and is_list(nodes) do
     call = if is_map(attributes), do: Map.get(attributes, @attribute), else: nil
@@ -366,7 +372,7 @@ defmodule Letflow.Definitions.PlatformCalls do
       []
     else
       if PlatformTenant.platform_prefix?(prefix) do
-        call_violations(call, node_type, attributes, nodes, activator)
+        call_violations(call, node_type, attributes, {nodes, start_form_id}, activator)
       else
         # One fixed code for a company tenant: the answer must not tell whether
         # the function exists (INV-5).
@@ -375,11 +381,11 @@ defmodule Letflow.Definitions.PlatformCalls do
     end
   end
 
-  def violations(_node, _nodes, _prefix, _activator), do: []
+  def violations(_node, _nodes, _prefix, _activator, _start_form_id), do: []
 
   # ── the platform tenant ────────────────────────────────────────────────────────────────
 
-  defp call_violations(call, node_type, attributes, nodes, activator) do
+  defp call_violations(call, node_type, attributes, graph, activator) do
     cond do
       platform_call_conflict?(attributes) ->
         [%{index: 0, code: :conflicting_platform_call_routes}]
@@ -398,7 +404,7 @@ defmodule Letflow.Definitions.PlatformCalls do
                 [%{index: 0, code: :platform_call_function_unknown}]
 
               {:ok, entry} ->
-                authority_violations(entry, call, nodes, activator) ++
+                authority_violations(entry, call, graph, activator) ++
                   argument_violations(entry, call)
             end
 
@@ -431,12 +437,12 @@ defmodule Letflow.Definitions.PlatformCalls do
 
   # ── the activator's authority ───────────────────────────────────────────────────────────
 
-  defp authority_violations(_entry, _call, _nodes, nil),
+  defp authority_violations(_entry, _call, _graph, nil),
     do: [%{index: 0, code: :platform_call_activator_required}]
 
-  defp authority_violations(entry, call, nodes, activator) do
+  defp authority_violations(entry, call, graph, activator) do
     if holds_permission?(activator, entry.permission) do
-      source_violations(entry, call, nodes)
+      source_violations(entry, call, graph)
     else
       [%{index: 0, code: :platform_call_permission_required}]
     end
@@ -473,9 +479,15 @@ defmodule Letflow.Definitions.PlatformCalls do
   # variables, so they can overwrite the value the catalogue call reads -- a
   # source the human-task comparison above cannot see. A graph that carries a
   # write-like catalogue call therefore carries no foreign source at all.
-  defp source_violations(entry, call, nodes) do
+  #
+  # `start_form_id` names the one start-form task (T-3301, 0094 (b) amendment): what it
+  # declares counts as a start value. A key another human task declares too stays refused.
+  defp source_violations(entry, call, {nodes, start_form_id}) do
     if Entry.write_like?(entry) do
-      completer_writable = completer_writable_keys(nodes)
+      completer_writable =
+        nodes
+        |> Enum.reject(&(start_form_id != nil and &1.id == start_form_id))
+        |> completer_writable_keys()
 
       cond do
         foreign_source?(nodes) ->

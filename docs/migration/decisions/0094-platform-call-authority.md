@@ -218,6 +218,35 @@ permissions without restricting the definition name. This change adds no restric
 `tenant.create` is a further caller of the same primitive, reachable only from an active, signed definition in the platform tenant. A source-scan pin (`system_start_callers_test.exs`) keeps `SystemStart` and `start_register_tenant_system/3`
 inside the allowed files.
 
+## Amendment 2026-11-29: the start form is a start source (T-3301, PM ruling D-220, part 1a)
+
+Owner requirement D-219: the "Register tenant" menu entry STARTS an instance, and the tenant's data is typed in the first task
+of it. Decision (b) refused exactly that (`:platform_call_input_source_refused`). It is amended NARROWLY; PM ruling D-220 chose
+this over keeping (b) unchanged.
+
+**What changes.**
+
+1. Only the one start_form HUMAN_TASK counts as a start-class source. It is the node `Graph.start_form_node_id/1` answers: the
+   only node marked `start_form: true`, a HUMAN_TASK, the step START leads to -- directly or through ONE exclusive gateway -- and
+   entered once: nothing but START enters it or that gateway, so the process can never come back to it. The variables it
+   declares (`completer_inputs`, `form_schema` properties) may feed a write-like call, and a step may declare it writes one of
+   them (as it may overwrite a start variable). EVERY OTHER HUMAN TASK STAYS REFUSED, also for a key the start form declares
+   too. Any doubt about the shape means no node is trusted.
+2. Completing that task needs the completer to hold, AT THAT MOMENT, every platform permission the definition's calls need
+   (`:TenantsManage`, platform tenant), whatever made them the assignee. It is checked twice
+   (`Letflow.Engine.StartFormAuthority`): the person's database roles inside the completion transaction (every caller of
+   `Engine.complete_task/3`), and the roles of the request's credential at the route. It applies to every node marked
+   `start_form` in a graph with a platform call. It fails closed (no actor, unknown function, unreadable snapshot), and the
+   answer is the missing task's (INV-5): nothing is written.
+3. CHK-31 accepts ONE exclusive gateway between START and the start-form task.
+
+**What does not change.** The foreign-source rule, the exclusive step routes, the start permission, the signed activator, the
+dispatch guard, the completion refusal of every other read key (422 `output_refused`), and the `module_call` fence (a start
+form is no source there).
+
+**Residual risk.** The values are now typed after the start by a holder of the permission who need not be the starter, so the
+audit trail of "who chose these values" is the task completion, not the start event.
+
 ## Residual risks, stated plainly
 
 * A stolen `PLATFORM_ADMIN` session can do everything the platform admin can, now also through a definition. The audit actor and the
