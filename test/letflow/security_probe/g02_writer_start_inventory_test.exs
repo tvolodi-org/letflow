@@ -38,6 +38,7 @@ defmodule Letflow.SecurityProbe.G02WriterStartInventoryTest do
   # row is a reviewed entry path (HTTP router, module seed or activation, identity reconciliation,
   # engine snapshot) named in the class table's W1 section.
   @definition_callers [
+    {"lib/letflow/engine.ex", "Letflow.Definitions.Reactivation", :mark_lost_call_authority},
     {"lib/letflow/engine.ex", "Letflow.Definitions.SnapshotStore", :create},
     {"lib/letflow/engine/sub_process.ex", "Letflow.Definitions.SnapshotStore", :create},
     {"lib/letflow/identity.ex", "Letflow.Definitions.Reactivation", :reconcile_user},
@@ -131,6 +132,7 @@ defmodule Letflow.SecurityProbe.G02WriterStartInventoryTest do
     {"Letflow.Definitions.PromotionReviewStore", :reject_review, 3} => :review_write,
     {"Letflow.Definitions.PromotionReviewStore", :supersede_review, 3} => :review_write,
     {"Letflow.Definitions.Reactivation", :mark_definition, 3} => :reactivation,
+    {"Letflow.Definitions.Reactivation", :mark_lost_call_authority, 2} => :reactivation,
     {"Letflow.Definitions.Reactivation", :reconcile_group, 2} => :reactivation,
     {"Letflow.Definitions.Reactivation", :reconcile_user, 2} => :reactivation,
     {"Letflow.Definitions.Reactivation", :reconcile_users, 2} => :reactivation,

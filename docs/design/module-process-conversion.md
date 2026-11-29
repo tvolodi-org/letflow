@@ -104,6 +104,10 @@ of steps. It never decides which document is posted.
 | May a tenant edit the graph | no (the stamp is lost) | yes, in the platform tenant | yes. The `module_call` step no longer needs the stamp or the body hash, because authority comes from the entry and the binding checks run in the body. Owner question Q1/Q2: may an edit REMOVE the approval? |
 | Run time | in the completing transaction | durable dispatcher outside every transaction (`dispatcher.ex:13-34`), platform tenant only (`engine/platform_step_runner.ex:30-33`, `:74-84`) | **in the transaction that enters the node** (section 3.2) |
 
+As built (T-3046, task P3): `docs/migration/decisions/0094-platform-call-authority.md`, the amendment of 2026-11-29 for
+module families. It adds that the module-only start follows SUB_PROCESS children, and that a `module_call` child stays
+refused for every parent until task P7.
+
 ## 2. The human task, the form and the approval in the definition
 
 ### 2.1 The form

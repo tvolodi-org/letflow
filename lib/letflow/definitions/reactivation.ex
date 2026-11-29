@@ -21,7 +21,8 @@ defmodule Letflow.Definitions.Reactivation do
   run-time check treats an absent or inactive activator as `entity_write_needs_reactivation`.
 
   Reasons are a closed set (no ids, no free text): `activator_absent`, `activator_deactivated`,
-  `activator_lost_entities_records_write`. The audit rows carry no actor (`actor_id: nil`) and
+  `activator_lost_entities_records_write`, and `activator_lost_catalogue_permission` (written by
+  the run-time authority of a catalogue call: `mark_definition/3`, `mark_lost_call_authority/2`). The audit rows carry no actor (`actor_id: nil`) and
   say so in the row itself: `actor_kind: "system"`, because the caller here is module code and
   not a person (decision (d) of
   `docs/migration/decisions/0094-platform-call-authority.md`; the "nobody" and "the system" are
@@ -29,6 +30,8 @@ defmodule Letflow.Definitions.Reactivation do
   """
 
   import Ecto.Query
+
+  require Logger
 
   alias Letflow.Definitions
   alias Letflow.Definitions.Activator
@@ -96,6 +99,41 @@ defmodule Letflow.Definitions.Reactivation do
     else
       :error -> {:error, :invalid_definition_id}
     end
+  end
+
+  @doc """
+  The writer of the `module_call` run time (T-3046, D-204 P3): the activator of the definition
+  `id` lost the entry's permission, found where the step would have run. Called AFTER the refused
+  command rolled back.
+
+  Only a definition the tenant can reactivate is marked
+  (`Letflow.Definitions.tenant_may_mutate?/2`). A module-owned row is left alone: a tenant may
+  not reactivate it (T-3014) and the module's system activator holds no entry permission, so a
+  mark could never be cleared. Its run stays refused until the permission is back.
+
+  Best-effort and total (INV-8): inside a caller's own transaction it writes nothing, and no
+  failure changes the refusal the caller already has; the run-time check stays the backstop.
+  """
+  @spec mark_lost_call_authority(Ecto.UUID.t(), String.t()) :: :ok
+  def mark_lost_call_authority(id, prefix) when is_binary(id) and is_binary(prefix) do
+    with false <- Repo.in_transaction?(),
+         {:ok, definition} <- Definitions.get_by_id(id, prefix: prefix),
+         true <- Definitions.tenant_may_mutate?(definition, prefix),
+         {:error, reason} <-
+           mark_definition(id, :activator_lost_catalogue_permission, prefix) do
+      log_mark_failure(id, reason)
+    else
+      _marked_or_not_applicable -> :ok
+    end
+  rescue
+    exception -> log_mark_failure(id, exception.__struct__)
+  end
+
+  # Ids and the failure's tag only (INV-4).
+  defp log_mark_failure(id, reason) do
+    tag = if is_atom(reason), do: inspect(reason), else: "database_error"
+    Logger.warning("could not mark definition #{id} needs_reactivation: #{tag}")
+    :ok
   end
 
   @doc "`reconcile_user/2` for each id; stops at the first error."

@@ -20,7 +20,8 @@ defmodule Letflow.Definitions.ModuleCalls do
       step, and the module rule decides whether it may be switched on;
     * the authority is the activator's: the signed `activated_by` document records the entry's
       permission (`required_permissions/1`, `function_names/1`), exactly as for a platform call.
-      The stamp-free run-time authority is task P3; this task reuses the signed document.
+      The run time reads that signed document and no owner stamp or body hash
+      (`Letflow.Engine.ModuleStep`; decision 0094, amendment for module families).
 
   ## The refusals (activation)
 
