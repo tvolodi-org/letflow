@@ -32,7 +32,10 @@ defmodule Letflow.Engine.ModuleStep do
       (`Letflow.PlatformFunctions.ModuleTenantRule`).
 
   Fail closed: every refusal is a typed tuple with a stable public error and a closed audit
-  detail atom (INV-4, INV-5, INV-8).
+  detail atom (INV-4, INV-5, INV-8). On `:activator_lost_permission` the engine marks a
+  tenant-owned definition `needs_reactivation` after the command rolled back (T-3046,
+  `Letflow.Definitions.Reactivation.mark_lost_call_authority/2`), so a person who holds the
+  permission can switch it on again and the waiting instances heal (decision 0094).
   """
 
   alias Letflow.Api.Authorization

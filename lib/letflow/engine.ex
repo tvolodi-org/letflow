@@ -672,7 +672,8 @@ defmodule Letflow.Engine do
 
   ## Module-only definitions (T-2444)
 
-  A definition any node of which carries `module_writes` (`Letflow.Engine.WriteTargets.module_writes?/1`)
+  A definition any node of which carries `module_writes` or a `module_call`, in its own graph or in
+  a SUB_PROCESS child's (`Letflow.Engine.WriteTargets.module_only?/2`, T-3101, T-3046),
   is started only with `module_start: true` in `opts`, which the stock, assets and maintenance start code
   sets and no route does (the router builds `opts` from the pipeline, never from the body). Any other
   start (`POST /instances`, a scheduled job) answers `{:error, :definition_not_found}`, the answer for
@@ -970,14 +971,13 @@ defmodule Letflow.Engine do
   # (INV-5), before the status case; the cause goes to the server log only. A child start of a
   # SUB_PROCESS node is refused alike in `SubProcess.resolve_child_definition/2`.
   # T-3101 (G-SUB-1): a parent whose transitive SUB_PROCESS child carries `module_writes` is
-  # module-only too (its start variables reach the child).
+  # module-only too (its start variables reach the child); T-3046 (D-204 P3): the same for a
+  # child that carries a `module_call`.
   defp gate_module_only_start({:ok, definition} = found, opts) do
     with false <- Keyword.get(opts, :module_start, false) == true,
          {:ok, graph} <- build_graph(definition.graph),
          # T-3192: a `module_call` reads what it writes from the start variables too (SF-03).
-         true <-
-           ModuleCalls.declares_call?(graph) or
-             WriteTargets.module_writes?(graph, Keyword.get(opts, :prefix)) do
+         true <- WriteTargets.module_only?(graph, Keyword.get(opts, :prefix)) do
       log_start_refusal(
         "start refused: module-only definition definition_id=#{definition.id}",
         opts
@@ -2875,6 +2875,7 @@ defmodule Letflow.Engine do
         prefix
       )
       |> resolve_start_race(instance_id, attrs, initial_variables, prefix)
+      |> mark_lost_authority_on_start(definition.id, prefix)
       |> unwrap_module_call_refusal()
     rescue
       exception -> {:error, {:transaction_failed, exception}}
@@ -4535,6 +4536,25 @@ defmodule Letflow.Engine do
     do: {:error, public}
 
   defp unwrap_module_call_refusal(result), do: result
+
+  # T-3046 (D-204 P3, decision 0094): a refused `module_call` step found that the activator lost
+  # the entry's permission. The definition is marked AFTER the command rolled back (a mark inside
+  # it would be undone), so the reactivation path can heal it. The refusal itself is unchanged.
+  defp mark_lost_authority_on_start(
+         {:error, {:module_call_refused, _public, _code, detail}} = result,
+         definition_id,
+         prefix
+       ) do
+    mark_lost_module_call_authority(detail, definition_id, prefix)
+    result
+  end
+
+  defp mark_lost_authority_on_start(result, _definition_id, _prefix), do: result
+
+  defp mark_lost_module_call_authority(:activator_lost_permission, definition_id, prefix),
+    do: Letflow.Definitions.Reactivation.mark_lost_call_authority(definition_id, prefix)
+
+  defp mark_lost_module_call_authority(_detail, _definition_id, _prefix), do: :ok
 
   # P0 + P1 (design 7.3). Read-only except `prepare/2`'s own short transaction. Never fails the
   # completion by itself for a read problem (`{:ok, nil}`: the in-transaction steps return
@@ -10869,14 +10889,14 @@ defmodule Letflow.Engine do
          actor_id,
          prefix
        ) do
-    record_entity_write_refusal_audit(
-      Map.fetch!(changes, :task),
-      actor_id,
-      0,
-      code,
-      detail,
-      prefix
-    )
+    task = Map.fetch!(changes, :task)
+
+    record_entity_write_refusal_audit(task, actor_id, 0, code, detail, prefix)
+
+    %InstanceProjection{definition_id: definition_id} =
+      Map.fetch!(changes, :instance_projection)
+
+    mark_lost_module_call_authority(detail, definition_id, prefix)
 
     {:error, public}
   end

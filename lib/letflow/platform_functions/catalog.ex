@@ -47,8 +47,8 @@ defmodule Letflow.PlatformFunctions.Catalog do
   `GET /platform-functions`, whose policy `:TenantsManage` is PLATFORM scope,
   so in practice a company tenant's designer CANNOT yet pick a module family
   entry. The exposure is narrower than the filter, and it fails closed. Making
-  the module family reachable for a company tenant is a P3 question (the
-  module-call authority), not a property of this catalogue.
+  the module family reachable for a company tenant belongs to the designer task
+  (D-204 P5), not to this catalogue.
 
   ## Compile-time checks
 
