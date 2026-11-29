@@ -45,7 +45,35 @@ const startScreen = (name: string, process: string, drawer: DrawerStep, startabl
   render: ({ state }) => <Suspense fallback={null}><Shell screen={name} role="admin" state={state} at={`/start/${process}`} drawer={drawer} /></Suspense>,
 })
 
+/** T-3300: the Start action. The start page after a press of its button (`-starting` never gets the answer, `-failed` is
+ *  refused), the Start button of the instance and definition pages (the supplier check cannot be started now), and the
+ *  first task a start opens. */
+const startGraph = { nodes: [], edges: [] }
+const startActionRoutes = (process: string): FixtureRoute[] => [
+  { match: (p) => p === '/api/v1/instances/inst-1', reply: () => ({ status: 200, body: { instance_id: 'inst-1', definition_id: 'def-1', status: 'ACTIVE', current_nodes: ['form'], definition_snapshot: startGraph, variables: {}, started_at: '2026-11-29T09:00:00Z' } }) },
+  { match: (p) => p === '/api/v1/definitions/def-1', reply: () => ({ status: 200, body: { id: 'def-1', name: process, version: '1.0.0', status: 'ACTIVE', graph: startGraph, created_at: '2026-11-20T09:00:00Z', updated_at: '2026-11-20T09:00:00Z' } }) },
+  { match: (p) => p === '/api/v1/tasks/task-1', reply: () => ({ status: 200, body: { id: 'task-1', instance_id: 'inst-1', token_id: 'k', node_id: 'form', node_name: 'Leave details', definition_name: 'leave_request', status: 'PENDING', assignee_type: 'STARTER', is_starter: true, created_at: '2026-11-29T09:00:00Z', form_schema: { type: 'object', required: ['reason'], properties: { reason: { type: 'string', title: 'Reason' }, days: { type: 'number', title: 'Days' } } } } }) },
+  { match: (p) => p.endsWith('/history') || p.endsWith('/timeline'), reply: () => ({ status: 200, body: { items: [], next_cursor: null, count: 0 } }) },
+]
+const actionScreen = (name: string, at: string, opts: { process?: string; click?: string; start?: Omit<FixtureRoute, 'match'> } = {}): HarnessScreen => ({
+  name,
+  routes: [
+    ...(opts.start ? [{ match: (p: string, m: string) => p === '/api/v1/instances' && m === 'POST', ...opts.start }] : []),
+    ...startActionRoutes(opts.process ?? 'leave_request'),
+    ...routes,
+  ],
+  render: ({ state }) => <Suspense fallback={null}><Shell screen={name} role="admin" state={state} at={at} drawer="none" click={opts.click} /></Suspense>,
+})
+const pressStart = '[data-testid="start-entry-button"]'
+
 export const navRoleScreens: HarnessScreen[] = [
+  actionScreen('start-action-starting', '/start/leave_request', { click: pressStart, start: { pending: true, reply: () => ({ status: 201, body: {} }) } }),
+  actionScreen('start-action-failed', '/start/leave_request', { click: pressStart, start: { reply: () => ({ status: 404, body: { title: 'not found' } }) } }),
+  actionScreen('start-action-instance', '/instances/inst-1'),
+  actionScreen('start-action-instance-blocked', '/instances/inst-1', { process: 'vendor_review' }),
+  actionScreen('start-action-definition', '/definitions/def-1'),
+  actionScreen('start-action-definition-blocked', '/definitions/def-1', { process: 'vendor_review' }),
+  actionScreen('start-action-task', '/tasks?task=task-1'),
   startScreen('nav-start', 'leave_request', 'tapped'),
   startScreen('nav-start-menu', 'leave_request', 'open'),
   startScreen('nav-start-blocked', 'vendor_review', 'tapped'),

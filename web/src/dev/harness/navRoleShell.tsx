@@ -78,7 +78,22 @@ function useDrawerSteps(step: DrawerStep | undefined, currentPath: string) {
   }, [step, currentPath])
 }
 
-export default function NavRoleShell({ screen, role, state, at, drawer }: { screen: string; role: NavRole; state: HarnessState; at?: string; drawer?: DrawerStep }) {
+/** T-3300: presses one control once it is on the page, so a shot shows the state after the press. */
+function useClickWhenPresent(selector: string | undefined) {
+  useEffect(() => {
+    if (selector == null) return
+    const timer = window.setInterval(() => {
+      const control = document.querySelector<HTMLButtonElement>(selector)
+      if (control == null) return
+      window.clearInterval(timer)
+      control.click()
+    }, 20)
+    return () => window.clearInterval(timer)
+  }, [selector])
+}
+
+export default function NavRoleShell({ screen, role, state, at, drawer, click }: { screen: string; role: NavRole; state: HarnessState; at?: string; drawer?: DrawerStep; click?: string }) {
+  useClickWhenPresent(click)
   useOpenDrawerWhenNarrow(drawer == null)
   useDrawerSteps(drawer, at ?? '/')
   return (

@@ -21,6 +21,8 @@ vi.mock('@xyflow/react', () => ({
   ReactFlowProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }))
 
+// T-3300: the Start button reads the startable list; this suite renders without a query client (tested in startProcess.test).
+vi.mock('@/hooks/useStartableEntries', () => ({ useStartableEntries: () => ({ data: undefined }) }))
 vi.mock('@/components/canvas/ProcessCanvas', () => ({ default: () => null }))
 vi.mock('@/components/canvas/NodePalette', () => ({ default: () => null }))
 vi.mock('@/components/canvas/PropertyPanel', () => ({ default: () => null }))

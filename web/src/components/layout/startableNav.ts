@@ -10,6 +10,19 @@ export function startPath(name: string): string {
   return `/start/${encodeURIComponent(name)}`
 }
 
+/** T-3300: the router state a click on a start entry carries. It is what asks the start page to start the process;
+ *  the address alone starts nothing. */
+export const START_REQUEST = { start: true } as const
+
+export function isStartRequest(state: unknown): boolean {
+  return (state as { start?: unknown } | null)?.start === true
+}
+
+/** The state of a side menu link: only a start entry carries one. */
+export function navLinkState(to: string): typeof START_REQUEST | undefined {
+  return to.startsWith('/start/') ? START_REQUEST : undefined
+}
+
 function menuGroup(key: string, isPlatformTenant: boolean): NavGroup {
   if (key === 'platform') return isPlatformTenant ? 'platform' : 'work'
   return key === 'tenant_admin' || key === 'tenant-admin' ? 'tenantAdmin' : 'work'

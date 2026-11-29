@@ -34,6 +34,7 @@ import { useDefinitionDraftStore } from '@/stores/definitionDraftStore'
 import { DraftBanner } from '@/components/definitions/DraftBanner'
 import type { ApiError } from '@/types/api'
 import { getRetryAfterSeconds } from '@/utils/getRetryAfterSeconds'
+import { StartProcessButton } from '@/components/instances/StartProcessButton'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { JsonEditor } from '@/components/ui/JsonEditor'
 import { Banner } from '@/components/ui/Banner'
@@ -840,6 +841,7 @@ export default function DefinitionEditorPage() {
           <Button variant="secondary" size="sm" data-testid="btn-guide" onClick={() => useGuideStore.getState().openGuide()}>
             {dm.guideButton}
           </Button>
+          {!isNew && def?.status === 'ACTIVE' && <StartProcessButton key={def.name} name={def.name} />}
           {hasDesignerRole && !isNew && view === 'edit' && def?.status === 'DRAFT' && (
             <Button
               variant="primary"
