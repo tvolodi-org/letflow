@@ -116,7 +116,8 @@
       "an unknown or other-tenant id gets the same 404"
     ],
     "scenario": "test/uat/processes/BP-DESIGNER-01.json",
-    "status": "implemented"
+    "status": "implemented",
+    "note": "Replay: a second create of the same name and version is refused 409 and the first is unchanged (test/uat/processes/SEC-DESIGNER-06.json)."
   },
   {
     "id": "BP-DESIGNER-02",
@@ -1830,7 +1831,8 @@
     ],
     "scenario": "test/uat/processes/BP-DESIGNER-24.json",
     "status": "implemented",
-    "security_status": "automated (storekeeper only); planned for the roles with no roster actor (process designer, operator, task worker, auditor)"
+    "security_status": "automated for the storekeeper (BP-DESIGNER-24, SEC-DESIGNER-04); planned for the roles with no roster actor (process designer, operator, task worker, auditor); scheduled jobs are not walked (the route family is switched off, 404)",
+    "note": "Also walked by the wider matrix test/uat/processes/SEC-DESIGNER-04.json (30 more routes refused for the storekeeper, 7 read controls for the administrator)."
   },
   {
     "id": "BP-DESIGNER-25",
@@ -1877,9 +1879,9 @@
     "refusals": [
       "404 identical for foreign and absent"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/SEC-DESIGNER-03.json",
     "status": "implemented",
-    "security_status": "partial: the absent-id half is automated in BP-DESIGNER-26; the two-token half is planned (the runner runs one tenant per run)"
+    "security_status": "automated for definitions and entity types of another company (SEC-DESIGNER-03: foreign id read, export, activate, archive, delete answer the same 404 as an unknown id); planned for instances, tasks, promotions, webhooks, scheduled jobs and mappings (the foreign tenant holds no such row; Elixir isolation tests cover them)"
   },
   {
     "id": "BP-DESIGNER-26",
@@ -1928,7 +1930,8 @@
     ],
     "scenario": "test/uat/processes/BP-DESIGNER-26.json",
     "status": "implemented",
-    "security_status": "automated for the definition routes; planned for the public address"
+    "security_status": "automated for the definition routes; planned for the public address",
+    "note": "Also walked for the other id routes (instances, history, tasks, entity types, promotions, mappings, scheduled jobs, dead letters, webhook subscriptions, cancel) by test/uat/processes/SEC-DESIGNER-05.json: one uniform 404."
   },
   {
     "id": "BP-DESIGNER-27",
@@ -1976,9 +1979,10 @@
       "start of a module-write definition: 404, nothing started",
       "completion with crafted body: 422 output_refused, no write"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/SEC-DESIGNER-01.json",
     "status": "implemented",
-    "security_status": "planned: the stock BP-09 scenario (stock area) covers the module case; a designer-area generic scenario needs a test definition"
+    "security_status": "automated: start of a module's own process refused 404 (SEC-DESIGNER-01) and a crafted completion refused (SEC-DESIGNER-02); sub-process start walked by SEC-STOCK-02",
+    "note": "Also walked by test/uat/processes/SEC-DESIGNER-02.json (crafted completion of a tenant process with the engine-owned variable _sys, refused, task stays open) and, for the module write targets, by BP-09-crafted-completion-start-refused."
   },
   {
     "id": "BP-DESIGNER-28",
@@ -2170,6 +2174,29 @@
           "lib/letflow/routers/definitions.ex:272"
         ],
         "result": "the activator is recorded; a lost-authority activation needs re-activation"
+      },
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [
+          "Letflow.Definitions.deprecate",
+          "Letflow.Definitions.archive"
+        ],
+        "route": [
+          "PUT /api/v1/definitions/:id",
+          "DELETE /api/v1/definitions/:id",
+          "POST /api/v1/definitions/:id/deprecate",
+          "POST /api/v1/definitions/:id/archive"
+        ],
+        "code_refs": [
+          "lib/letflow/routers/definitions.ex:284",
+          "lib/letflow/routers/definitions.ex:292",
+          "lib/letflow/routers/definitions.ex:276",
+          "lib/letflow/routers/definitions.ex:280",
+          "lib/letflow/definitions.ex:3910",
+          "lib/letflow/routers/definitions.ex:1364"
+        ],
+        "result": "each change of an active module-owned definition by the tenant is refused 409 and the definition stays as it was"
       }
     ],
     "inputs": [],
@@ -2178,9 +2205,9 @@
       "409/403 for the author",
       "409 for a module-owned version"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/SEC-DESIGNER-07.json",
     "status": "implemented",
-    "security_status": "planned: needs two administrators (admin2 is a precondition of the roster)"
+    "security_status": "partial: SEC-DESIGNER-07 walks the module-owned protection of an active shipped definition: the replace is refused 409 by the not-draft rule (definitions.ex:2149-2157, routers/definitions.ex:942-943); delete, deprecate and archive are refused 409 'a module-owned definition cannot be changed by a tenant' (definitions.ex:3910 and :3951-3952, routers/definitions.ex:1356-1393; delete of an active row goes through deprecate, routers/definitions.ex:1095-1096). Update of a stamped draft (definitions.ex:2125, :2154-2155) and hard delete (definitions.ex:2200-2224) carry the same owner rule and are not walked (a tenant has no module-owned draft to try them on). The script separation-of-duties half stays planned (it changes a tenant switch on the shared QA tenant)"
   },
   {
     "id": "BP-DESIGNER-32",

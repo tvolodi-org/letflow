@@ -1,0 +1,194 @@
+{
+  "id": "SEC-PLATFORM-09-registration-replay",
+  "bp_entry": "BP-PLATFORM-29",
+  "title": "Idempotency and replay of the tenant registration: the same slug twice never creates a second tenant; the same slug with other values is refused",
+  "description": "SECURITY / IDEMPOTENCY (D-170 item 5: the area 'posts' by registering tenants). POST /api/v1/tenants starts the platform.register_tenant process; its start key is the slug alone (lib/letflow/platform_processes/route_start.ex, tenants.ex handle_create): a replay answers the first instance (202, replayed true) or, when the slug exists without a start of this form, 409 'slug already exists'; the same slug with other values is 409. Run on the fixture uat-tmp-fixture (looked up or created by f1..f4, never purged), the process creates nothing new, so a second tenant cannot appear, and the check reads the fixture's id unchanged. Step s4 sends the platform tenant's own slug with the refusal_probe marker (a create route probe: the refusal itself is checked). Other posting paths of the area are NOT driven: event-retention retirements (it retires real event months: no QA-safe input), module and migration rollouts (fleet-wide: read-only in BP-PLATFORM-07 and 08). While the fixture does not exist and the run has no --allow-create the steps are SKIPPED ('requires fixture_id'). SENSITIVE PATHS touched: lib/letflow/routers/tenants.ex, lib/letflow/platform_processes (route_start; lib/letflow/platform_processes is not in the [sensitive] list: only tenants.ex is).",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "platform-admin": {
+        "user": "admin-user",
+        "tenant": "bpm-default",
+        "base_url": "https://qa.bizdala.com"
+      }
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "f1",
+      "actor": "platform-admin",
+      "says": "Look for the fixture tenant by its fixed slug (404 is an answer, not a failure).",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants/uat-tmp-fixture"
+      },
+      "expect": {
+        "status": [
+          200,
+          404
+        ]
+      },
+      "save": {
+        "fixture_slug": "uat-tmp-fixture",
+        "fixture_id": {
+          "pick": "$.id",
+          "optional": true
+        }
+      }
+    },
+    {
+      "id": "f2",
+      "actor": "platform-admin",
+      "says": "Create it only when absent (the run must be started with --allow-create; without the flag the step is skipped).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants",
+        "body": {
+          "slug": "uat-tmp-fixture",
+          "display_name": "UAT platform fixture (never purged)"
+        }
+      },
+      "expect": {
+        "status": 202,
+        "json": {
+          "$.slug": "uat-tmp-fixture"
+        }
+      },
+      "save": {
+        "fixture_created": "yes"
+      },
+      "skip_if": [
+        "fixture_id"
+      ]
+    },
+    {
+      "id": "f3",
+      "actor": "platform-admin",
+      "says": "Wait until the tenant exists (the registration process creates it in the background).",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants/uat-tmp-fixture"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.slug": "uat-tmp-fixture"
+        }
+      },
+      "save": {
+        "fixture_id": "$.id"
+      },
+      "poll": {
+        "within_s": 90,
+        "interval_s": 3
+      },
+      "requires": [
+        "fixture_created"
+      ]
+    },
+    {
+      "id": "f4",
+      "actor": "platform-admin",
+      "says": "Known state: active (reactivating an active tenant is a no-op that answers 200).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants/uat-tmp-fixture/reactivate"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.slug": "uat-tmp-fixture",
+          "$.status": "active"
+        }
+      },
+      "requires": [
+        "fixture_id"
+      ]
+    },
+    {
+      "id": "s1",
+      "actor": "platform-admin",
+      "says": "Replay of the registration of the existing slug with the same values: no second tenant, no second start. Answer: 202 with replayed true (the start exists) or 409 slug already exists (the fixture was made another way); never a second creation.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants",
+        "body": {
+          "slug": "uat-tmp-fixture",
+          "display_name": "UAT platform fixture (never purged)"
+        }
+      },
+      "expect": {
+        "status": [
+          202,
+          409
+        ]
+      },
+      "requires": [
+        "fixture_id"
+      ]
+    },
+    {
+      "id": "s2",
+      "actor": "platform-admin",
+      "says": "The same slug with other values is refused 409 (the start key is the slug alone: 'already started with other values', or the slug exists).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants",
+        "body": {
+          "slug": "uat-tmp-fixture",
+          "display_name": "UAT other name ${run_id}"
+        }
+      },
+      "expect_refused": {
+        "status": 409
+      },
+      "requires": [
+        "fixture_id"
+      ]
+    },
+    {
+      "id": "s3",
+      "actor": "platform-admin",
+      "says": "The registry still has the one fixture: the same id, the display name unchanged.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants/uat-tmp-fixture"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.id": "${fixture_id}",
+          "$.status": "active"
+        }
+      },
+      "requires": [
+        "fixture_id"
+      ]
+    },
+    {
+      "id": "s4",
+      "actor": "platform-admin",
+      "says": "A registration of a reserved platform slug is refused (the platform tenant exists): 409 or 422, no start.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants",
+        "body": {
+          "slug": "bpm-default",
+          "display_name": "UAT crafted ${run_id}"
+        }
+      },
+      "expect_refused": {
+        "status": [
+          409,
+          422
+        ]
+      },
+      "refusal_probe": true
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}

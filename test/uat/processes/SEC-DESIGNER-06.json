@@ -1,0 +1,153 @@
+{
+  "id": "SEC-DESIGNER-06",
+  "bp_entry": "BP-DESIGNER-01",
+  "title": "A second create of the same process name and version is refused and the first stays unchanged",
+  "description": "SECURITY, replay of a posting write of the area. The administrator drafts a process named from the run id; sending the same name and version again is refused (the pair is unique) and the first definition is read back unchanged (still a draft, same id). Cleanup removes the draft. Not walked: replay of a task completion (the first completion closes the task; a second answers 409) and replay of an instance start by correlation key, because they need an open task or an active custom definition (SEC-DESIGNER-02 holds the pattern); no designer route takes an Idempotency-Key header.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/definitions",
+        "body": {
+          "name": "uat-sec-dup-${run_id}",
+          "version": "1.0.0",
+          "description": "UAT ${run_id} SEC-DESIGNER-06",
+          "graph": {
+            "nodes": [
+              {
+                "id": "start",
+                "node_type": "START"
+              },
+              {
+                "id": "task",
+                "node_type": "HUMAN_TASK",
+                "attributes": {
+                  "role": "TENANT_ADMIN"
+                }
+              },
+              {
+                "id": "end",
+                "node_type": "END"
+              }
+            ],
+            "edges": [
+              {
+                "id": "e1",
+                "source": "start",
+                "target": "task"
+              },
+              {
+                "id": "e2",
+                "source": "task",
+                "target": "end"
+              }
+            ]
+          }
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "status": "DRAFT"
+        }
+      },
+      "save": {
+        "def_id": "$.id"
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/definitions",
+        "body": {
+          "name": "uat-sec-dup-${run_id}",
+          "version": "1.0.0",
+          "description": "UAT ${run_id} SEC-DESIGNER-06 again",
+          "graph": {
+            "nodes": [
+              {
+                "id": "start",
+                "node_type": "START"
+              },
+              {
+                "id": "task",
+                "node_type": "HUMAN_TASK",
+                "attributes": {
+                  "role": "TENANT_ADMIN"
+                }
+              },
+              {
+                "id": "end",
+                "node_type": "END"
+              }
+            ],
+            "edges": [
+              {
+                "id": "e1",
+                "source": "start",
+                "target": "task"
+              },
+              {
+                "id": "e2",
+                "source": "task",
+                "target": "end"
+              }
+            ]
+          }
+        }
+      },
+      "expect_refused": {
+        "status": 409
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/definitions/${def_id}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "id": "${def_id}",
+          "status": "DRAFT"
+        }
+      }
+    }
+  ],
+  "outputs": {},
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "requires": [
+        "def_id"
+      ],
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/definitions/${def_id}"
+      },
+      "expect": {
+        "status": [
+          200,
+          204
+        ]
+      }
+    }
+  ]
+}
