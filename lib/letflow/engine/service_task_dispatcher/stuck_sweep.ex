@@ -38,6 +38,7 @@ defmodule Letflow.Engine.ServiceTaskDispatcher.StuckSweep do
   alias Letflow.EventStore.IdempotencyRecord
   alias Letflow.EventStore.InstanceProjection
   alias Letflow.Repo
+  alias Letflow.TenantProvisioning.SchemaAccess
 
   @type cursor :: {DateTime.t(), Ecto.UUID.t()} | nil
   @type summary :: %{
@@ -73,11 +74,19 @@ defmodule Letflow.Engine.ServiceTaskDispatcher.StuckSweep do
           Map.put(acc, schema, next_cursor)
         rescue
           error ->
-            Logger.error(
-              "stuck_advance sweep failed: tenant=#{schema} reason=#{inspect(error.__struct__)}"
-            )
+            # T-3248: a tenant whose schema is gone (purged between the schema list and
+            # this query) is skipped quietly; every other failure keeps its own log line.
+            case SchemaAccess.classify_error(schema, error) do
+              :other ->
+                Logger.error(
+                  "stuck_advance sweep failed: tenant=#{schema} reason=#{inspect(error.__struct__)}"
+                )
 
-            acc
+                acc
+
+              _gone_or_unavailable ->
+                acc
+            end
         end
       end
     end)

@@ -40,6 +40,18 @@ defmodule Letflow.Engine.ServiceTaskDispatcher.Poller do
   `stuck_advance_sweep_interval_ms` and skipped entirely while `stuck_advance_mode` is `:off`
   (the default). Per-tenant keyset cursors and the tenant rotation live in this process's state
   only; a restart starts the walk over.
+
+  ## A tenant whose schema is gone (T-3248)
+
+  The schema list is read once per tick, so a tenant purged in between (the purge drops the
+  schema and deletes its registration row in one transaction) can still be named by the list
+  this tick iterates. The query then raises `Postgrex.Error` with the code `:undefined_table`
+  -- which crashed this process (and with it the dispatch of every other tenant) until
+  T-3248. `poll_schemas/1` now runs every tenant's poll through
+  `Letflow.TenantProvisioning.SchemaAccess.with_tenant_schema/2`: a purged tenant is skipped
+  quietly (one debug line, no error log, no crash, the other tenants are served), while a
+  tenant that is still registered and active without its schema is a real defect and is
+  logged as an error.
   """
 
   use GenServer
@@ -48,6 +60,7 @@ defmodule Letflow.Engine.ServiceTaskDispatcher.Poller do
   alias Letflow.Engine.ServiceTaskDispatcher.StuckSweep
   alias Letflow.Repo
   alias Letflow.TenantProvisioning.Registration
+  alias Letflow.TenantProvisioning.SchemaAccess
 
   import Ecto.Query
 
@@ -76,9 +89,7 @@ defmodule Letflow.Engine.ServiceTaskDispatcher.Poller do
     new_state =
       case fetch_tenant_schemas() do
         {:ok, schemas} ->
-          Enum.each(schemas, fn schema_name ->
-            ServiceTaskDispatcher.poll_and_dispatch(schema_name)
-          end)
+          _ = poll_schemas(schemas)
 
           %{maybe_sweep(state, schemas, now) | last_tick_started_at: now}
 
@@ -89,6 +100,33 @@ defmodule Letflow.Engine.ServiceTaskDispatcher.Poller do
     schedule_next_tick()
 
     {:noreply, new_state}
+  end
+
+  @doc """
+  One tick over `schemas`: polls the due dispatches of every tenant.
+
+  A tenant whose schema was purged between the schema list and the query is skipped
+  quietly (T-3248): one debug line, no error log, no crash of this process, and the
+  other tenants of the list are served. A tenant whose schema is missing while it is
+  still registered and active is a real defect -- it is logged as an error by
+  `Letflow.TenantProvisioning.SchemaAccess` and that tenant is skipped for this tick
+  only, so the other tenants are still served.
+
+  Returns one `{schema, outcome}` pair per tenant: `:served` (the poll ran),
+  `:gone` (the schema is gone and the tenant is purged) or `:schema_unavailable`
+  (the schema is missing for a registered, active tenant).
+  """
+  @spec poll_schemas([String.t()]) :: [{String.t(), :served | :gone | :schema_unavailable}]
+  def poll_schemas(schemas) when is_list(schemas) do
+    Enum.map(schemas, fn schema_name ->
+      case SchemaAccess.with_tenant_schema(schema_name, fn ->
+             ServiceTaskDispatcher.poll_and_dispatch(schema_name)
+           end) do
+        {:ok, _result} -> {schema_name, :served}
+        :gone -> {schema_name, :gone}
+        {:error, :schema_unavailable} -> {schema_name, :schema_unavailable}
+      end
+    end)
   end
 
   @doc false
