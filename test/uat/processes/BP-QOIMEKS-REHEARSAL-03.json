@@ -26,7 +26,7 @@
     {
       "id": "r1",
       "actor": "admin",
-      "says": "Route 3: the platform administrator's provisioner credential creates the throwaway Client 1 rehearsal tenant (POST /admin/v1/tenants on qa.bizdala.com) with no idp_realm_id, so the registration process makes its realm and first administrator (T-3154). 201 when the process finished within the wait, else 202; a status 'failed' is saved too, so the cleanup still runs and r2 names the failure. An answer 401 or 403 here is the edge or the provisioner credential, 429 the edge's rate limit (5/s, burst 10), and a 200 HTML page is the web app instead of the route: none of them is a product answer.",
+      "says": "Route 3: the platform administrator's provisioner credential creates the throwaway Client 1 rehearsal tenant (POST /admin/v1/tenants on qa.bizdala.com) with no idp_realm_id, so the registration process makes its realm and first administrator (T-3154). 201 when the process finished within the wait, else 202; a status 'failed' is saved too, so the cleanup still runs and r2 names the failure. An answer 401 or 403 here is the edge or the provisioner credential, 429 the edge's rate limit (5/s, burst 10), and a 200 HTML page is the web app instead of the route: none of them is a product answer. The step waits 75 s: the route holds the create up to its create wait (30 s on QA) before the 202.",
       "do": {
         "api": "POST",
         "path": "/admin/v1/tenants",
@@ -39,6 +39,7 @@
           "hostname": "uat-tmp-${uuid1}.${hostname_suffix}"
         }
       },
+      "timeout_s": 75,
       "expect": {
         "status": [
           201,
@@ -2005,22 +2006,46 @@
   ],
   "cleanup": [
     {
-      "id": "z1",
+      "id": "z0",
       "actor": "admin",
-      "requires": [
-        "tenant_id1"
-      ],
       "platform_route": true,
       "bearer_env": "UAT_QA_PROVISIONER_CREDENTIAL",
-      "says": "The throwaway tenant is retired through the product (DELETE /admin/v1/tenants/:id: suspended, deletion requested). Its realm name goes to realms.txt of the run for infra's reaper. An answer 401 or 403 here is the edge or the provisioner credential, 429 the edge's rate limit (5/s, burst 10), and a 200 HTML page is the web app instead of the route: none of them is a product answer.",
+      "says": "Retires the throwaway tenant an earlier run of this file left behind when the answer of r1 timed out (host uat-tmp-e98d60fa-0cf4-401b-b36f-a6fe63a00e91, created 28 Nov). DELETE /admin/v1/tenants/:id: 202 retention running, 200 purged, 404 no such tenant, all accepted. An answer 401 or 403 here is the edge or the provisioner credential, 429 the edge's rate limit (5/s, burst 10): none of them is a product answer.",
       "do": {
         "api": "DELETE",
-        "path": "/admin/v1/tenants/${tenant_id1}"
+        "path": "/admin/v1/tenants/e98d60fa-0cf4-401b-b36f-a6fe63a00e91"
       },
       "expect": {
-        "status": 202,
+        "status": [
+          200,
+          202,
+          404
+        ]
+      },
+      "record_realm": {
+        "tenant_id": "$.tenant_id"
+      }
+    },
+    {
+      "id": "z1",
+      "actor": "admin",
+      "platform_route": true,
+      "bearer_env": "UAT_QA_PROVISIONER_CREDENTIAL",
+      "says": "The throwaway tenant is retired through the product (DELETE /admin/v1/tenants/:id: suspended, deletion requested). Its realm name goes to realms.txt of the run for infra's reaper. An answer 401 or 403 here is the edge or the provisioner credential, 429 the edge's rate limit (5/s, burst 10), and a 200 HTML page is the web app instead of the route: none of them is a product answer. The id is the one this run chose, so the step runs also when the answer of r1 was lost. A 404 is accepted: no tenant with this id exists, for example when the create was refused.",
+      "do": {
+        "api": "DELETE",
+        "path": "/admin/v1/tenants/${uuid1}"
+      },
+      "expect": {
+        "status": [
+          202,
+          404
+        ],
         "json": {
-          "$.status": "suspended"
+          "$.status": {
+            "regex": "^suspended$",
+            "default": "suspended"
+          }
         }
       },
       "record_realm": {
@@ -2030,24 +2055,23 @@
     {
       "id": "z2",
       "actor": "admin",
-      "requires": [
-        "tenant_id1"
-      ],
       "platform_route": true,
       "bearer_env": "UAT_QA_PROVISIONER_CREDENTIAL",
-      "says": "The second DELETE purges the tenant when its retention is over (200 deleted); otherwise it answers 202 and the scheduled sweep purges it later. No hand delete. An answer 401 or 403 here is the edge or the provisioner credential, 429 the edge's rate limit (5/s, burst 10), and a 200 HTML page is the web app instead of the route: none of them is a product answer.",
+      "says": "The second DELETE purges the tenant when its retention is over (200 deleted); otherwise it answers 202 and the scheduled sweep purges it later. No hand delete. An answer 401 or 403 here is the edge or the provisioner credential, 429 the edge's rate limit (5/s, burst 10), and a 200 HTML page is the web app instead of the route: none of them is a product answer. The id is the one this run chose, so the step runs also when the answer of r1 was lost. A 404 is accepted: no tenant with this id exists, for example when the create was refused.",
       "do": {
         "api": "DELETE",
-        "path": "/admin/v1/tenants/${tenant_id1}"
+        "path": "/admin/v1/tenants/${uuid1}"
       },
       "expect": {
         "status": [
           200,
-          202
+          202,
+          404
         ],
         "json": {
           "$.status": {
-            "regex": "^(deleted|suspended)$"
+            "regex": "^(deleted|suspended)$",
+            "default": "deleted"
           }
         }
       }
