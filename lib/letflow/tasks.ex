@@ -161,6 +161,7 @@ defmodule Letflow.Tasks do
   alias Letflow.Definitions.Graph
   alias Letflow.Definitions.InstanceDefinitionSnapshot
   alias Letflow.Engine.SeparationOfDuties
+  alias Letflow.Engine.StartFormAuthority
   alias Letflow.Engine.Task
   alias Letflow.EventStore.InstanceProjection
   alias Letflow.Identity.GroupMember
@@ -717,6 +718,10 @@ defmodule Letflow.Tasks do
   (T-3296): the instance's starter or a holder of the role -> `:ok`, else
   `{:error, :task_not_found}`, the answer of a missing task (INV-5).
 
+  A start-form task of a definition with platform calls also needs the calls'
+  permissions in THIS request's roles (`StartFormAuthority.check_request/3`,
+  T-3301), with the same missing-task answer.
+
   Performs no write -- `write_assignment/4` is never called from here. The
   actual completion mutation stays entirely inside
   `Letflow.Engine.complete_task/3`'s own transaction, unchanged by this
@@ -746,7 +751,8 @@ defmodule Letflow.Tasks do
   end
 
   defp apply_completion_authz(task, actor_id, scope, prefix, authorization) do
-    with :ok <- check_required_permission(task, prefix, authorization) do
+    with :ok <- check_required_permission(task, prefix, authorization),
+         :ok <- StartFormAuthority.check_request(task, prefix, authorization) do
       apply_completion_addressing(task, actor_id, scope)
     end
   end
