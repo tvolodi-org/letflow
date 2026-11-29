@@ -552,7 +552,8 @@ is recorded as `NOT FILED` in `issues.json` and does not change the exit code.
 For the `bp_dryrun` capability and for the business analyst before a merge. It finds the `test/uat/processes/*.json`
 and `test/uat/chains/*.json` that differ from `origin/main` (committed, edited or new), runs `check_processes.py
 --strict` on them (a failure stops everything, nothing is sent to QA), then runs each file on QA with **its own
-`dry_run` block** `{tenant, actors, inputs}` (a chain: the chain's block). Every file cleans up after itself. Exit 0
+`dry_run` block** `{tenant, actors, inputs}` (a chain: the chain's block; a chain whose processes are all
+`blocked_by` something is SKIPPED). Every file cleans up after itself. Exit 0
 only when all pass, 1 otherwise; no changed file is exit 0 ("nothing to run"). `--files F ...` runs the named files
 instead of the changed ones; `--base-url` forces one address for all.
 
@@ -653,6 +654,27 @@ How to run the RC:
    cleaned up).
 6. BP-08 calls the old address of the tenant: pass `--old-base-url https://qa.bizdala.com/qoimeks/<slug>/api` (or set
    `old_base_url` in the chain file) for the tenant under test.
+
+## 7b. The release-candidate chains for the security processes (`test/uat/chains/rc-sec-<area>.json`)
+
+The security registry is **one fragment per area** (`rc-sec-assets.json`, `rc-sec-stock.json`, ...): the fragment of
+area `<area>` lists the `SEC-<AREA>-nn` processes of that area and nothing else, and its `id` is its file name. A task
+that adds a security scenario edits only its area's fragment; a new area adds its own fragment, with the header of an
+existing one (tenant, actors, `dry_run`, `"cleanup": "per_process"`, empty `pass`). No list of the fragments exists:
+`check_catalog.py` finds them in the tree and fails a `SEC-*.json` that is not listed exactly once (in a fragment or in
+`rc-sss`), an entry in another area's fragment, and the former single file `rc-sec.json`.
+
+How to run all of them on a release candidate (one sha, one command per fragment, each with its own run directory):
+
+```
+for chain in test/uat/chains/rc-sec-*.json; do
+  python3 scripts/uat/runner.py chain "$chain" --build-sha <sha> --run-dir <dir>/"$(basename "$chain" .json)"
+done
+```
+
+With `team.py uat run` the target is the fragment's name (`rc-sec-stock`). A fragment whose processes are **all**
+`blocked_by` something has nothing to run: `chain` says so and exits 2 (not a pass, and not a product failure), and
+`dry-run` reports it as SKIPPED.
 
 ## 8. The process file, reference
 
