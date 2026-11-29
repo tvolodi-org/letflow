@@ -155,6 +155,8 @@ defmodule Letflow.Engine.EntityPort do
           # REQ-688: the SERVICE origin only; both come from the VERIFIED `activated_by` document.
           optional(:ledger_consent_nodes) => [String.t()],
           optional(:owner) => owner_stamp() | nil,
+          # T-3192: a `module_call` step: no owner stamp, authorised by the engine.
+          optional(:entry_authority) => boolean(),
           optional(:entity_write_count) => non_neg_integer()
         }
 

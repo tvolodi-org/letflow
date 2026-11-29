@@ -50,6 +50,26 @@ defmodule Letflow.Definitions.StartPermission do
   (`activation_violation/2`). A weaker declaration would look like a guard
   while granting less than the step actually needs.
 
+  ## The CREDENTIAL's platform scope (T-3021, SF-05)
+
+  A derived permission is not always enough to say "this caller may start it".
+  The permission of a PLATFORM-ONLY entry that is a TENANT-scope permission
+  (`:PromotionsManage` for the definition family) is held by the platform
+  tenant's own `TENANT_ADMIN` as well as by `:PLATFORM_ADMIN`, so the permission
+  alone does not say that the caller is the platform operator.
+
+  Such a start therefore requires PLATFORM SCOPE OF THE CREDENTIAL:
+  `:PLATFORM_ADMIN` among the roles the caller PRESENTED
+  (`auth_context.roles` -- the roles of the API token, not the roles its owner
+  happens to hold). A narrow token of a platform administrator is a narrow
+  credential, and a start under it is a start under that credential, not under
+  its owner's full authority.
+
+  The rule is derived from the entry itself
+  (`Letflow.Definitions.PlatformCalls.platform_scope_required?/1`): a
+  platform-only entry whose permission is platform scope needs no extra rule
+  (the permission check already refuses everybody but `:PLATFORM_ADMIN`).
+
   ## The answer
 
   A caller without the permission, and every caller outside the platform tenant
@@ -171,22 +191,47 @@ defmodule Letflow.Definitions.StartPermission do
     # admitted by `system_check/4` only (one definition, platform prefix, exact permission, no child,
     # v2 contract); a system start that is not admitted is refused, whatever `auth_context` says.
     case Keyword.get(opts, :system_start) do
-      nil -> check_person(definition, auth_context, children)
+      nil -> check_person(for_start(definition, opts), auth_context, children)
       %SystemStart{} = system_start -> system_check(system_start, definition, children, opts)
       _other -> {:error, :not_found}
     end
   end
 
+  # T-3192 (design D-204 1.4): a definition with a `module_call` is started by its module only
+  # (`Letflow.Engine`'s module-only gate refuses every other caller), and the module's start code
+  # is the authority of that start, as for `module_writes`. For such a start the `module_call`
+  # permissions are not asked of the caller; every other requirement (a platform call, a declared
+  # `start_permission`, a child's) is unchanged.
+  defp for_start(%{graph: %{"nodes" => nodes} = graph} = definition, opts) when is_list(nodes) do
+    if Keyword.get(opts, :module_call_start) == true do
+      stripped =
+        Enum.map(nodes, fn
+          %{"attributes" => %{} = attributes} = node ->
+            %{node | "attributes" => Map.delete(attributes, "module_call")}
+
+          node ->
+            node
+        end)
+
+      %{definition | graph: %{graph | "nodes" => stripped}}
+    else
+      definition
+    end
+  end
+
+  defp for_start(definition, _opts), do: definition
+
   defp check_person(definition, auth_context, children) when is_map(definition) do
     derived = required_permission_atoms(definition, children)
     declared = declared_atoms(definition, children)
+    platform_scope = platform_scope_required?(definition, children)
 
-    if derived == [] and declared == [] do
+    if derived == [] and declared == [] and not platform_scope do
       # A definition with no requirement starts exactly as it always did -- a
       # caller that is not an HTTP principal (module code) included.
       :ok
     else
-      case authorize(auth_context, derived, declared) do
+      case authorize(auth_context, derived, declared, platform_scope) do
         :ok -> :ok
         {:error, :not_found} -> {:error, :not_found}
       end
@@ -268,14 +313,31 @@ defmodule Letflow.Definitions.StartPermission do
 
   defp required_permission_atoms(_definition, _children), do: []
 
+  # The PLATFORM SCOPE the credential must carry: true when the definition (or
+  # one of the children it starts) calls a platform-only entry whose permission
+  # does not itself restrict the caller to platform authority. The children
+  # count with the parent, exactly as their derived permissions do.
+  defp platform_scope_required?(%{graph: graph_map}, children) do
+    own =
+      case Graph.from_map(graph_map) do
+        {:ok, graph} -> PlatformCalls.platform_scope_required?(graph.nodes)
+        :error -> false
+      end
+
+    own or Enum.any?(children, &platform_scope_required?(&1, []))
+  end
+
+  defp platform_scope_required?(_definition, _children), do: false
+
   # The DERIVED requirements are platform-scope: the start happens in the
   # platform tenant (INV-10), so a caller outside it is refused before the
   # permission is even looked at. The DECLARED requirement is evaluated in the
   # CALLER's own tenant scope: it is a property of the definition, not a
   # platform power, so a company definition may declare one.
-  defp authorize(nil, _derived, _declared), do: {:error, :not_found}
+  defp authorize(nil, _derived, _declared, _platform_scope), do: {:error, :not_found}
 
-  defp authorize(auth_context, derived, declared) when is_map(auth_context) do
+  defp authorize(auth_context, derived, declared, platform_scope)
+       when is_map(auth_context) do
     user_id = Map.get(auth_context, :user_id)
     tenant_id = Map.get(auth_context, :tenant_id)
     role_strings = Map.get(auth_context, :roles) || []
@@ -307,7 +369,14 @@ defmodule Letflow.Definitions.StartPermission do
           atom -> Authorization.has_permission_in_scope?(roles, atom, platform?, overlay)
         end)
 
-      if derived_ok? and declared_ok? do
+      # The CREDENTIAL's own platform scope (T-3021, SF-05): the roles the
+      # caller PRESENTED, not the roles its user holds in the identity store.
+      # `effective_roles/2` has already dropped `:PLATFORM_ADMIN` outside the
+      # platform tenant, so this is the platform scope of the start.
+      platform_scope_ok? =
+        not platform_scope or Authorization.has_role?(roles, :PLATFORM_ADMIN)
+
+      if derived_ok? and declared_ok? and platform_scope_ok? do
         :ok
       else
         {:error, :not_found}
@@ -315,7 +384,7 @@ defmodule Letflow.Definitions.StartPermission do
     end
   end
 
-  defp authorize(_auth_context, _derived, _declared), do: {:error, :not_found}
+  defp authorize(_auth_context, _derived, _declared, _platform_scope), do: {:error, :not_found}
 
   @doc """
   The activation-time refusal of a DECLARED `start_permission` that is weaker

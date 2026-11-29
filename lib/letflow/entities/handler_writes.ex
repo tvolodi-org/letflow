@@ -883,7 +883,11 @@ defmodule Letflow.Entities.HandlerWrites do
 
     multi
     |> Multi.run({:line, k0, :owner_recheck}, fn _repo, _changes ->
-      owner_recheck(module_id, prefix, stamp_hash, owner_module_id)
+      # T-3192: a `module_call` has no owner stamp (its authority is the catalogue entry and the
+      # signed activator, checked by the engine); only the engine sets `:entry_authority`.
+      if Map.get(attrs, :entry_authority) == true,
+        do: installed_recheck(module_id, prefix),
+        else: owner_recheck(module_id, prefix, stamp_hash, owner_module_id)
     end)
     |> Multi.merge(fn changes -> invoke(attrs, line, variables, k0, changes) end)
   end
@@ -898,15 +902,8 @@ defmodule Letflow.Entities.HandlerWrites do
   # line, so a caller that does not set it can never weaken the check.
   defp owner_recheck(module_id, prefix, stamp_hash, owner_module_id)
        when is_binary(module_id) and is_binary(stamp_hash) and is_binary(owner_module_id) and
-              module_id != owner_module_id do
-    with {:ok, %{installed: installed}} <- Installs.install_hashes(module_id, prefix: prefix),
-         {:ok, compiled} <- Catalog.manifest_hash(module_id),
-         true <- installed == compiled do
-      {:ok, :verified}
-    else
-      _mismatch -> {:error, :hash_mismatch}
-    end
-  end
+              module_id != owner_module_id,
+       do: installed_recheck(module_id, prefix)
 
   defp owner_recheck(module_id, prefix, stamp_hash, _owner_module_id)
        when is_binary(module_id) and is_binary(stamp_hash) do
@@ -923,6 +920,19 @@ defmodule Letflow.Entities.HandlerWrites do
 
   defp owner_recheck(_module_id, _prefix, _stamp_hash, _owner_module_id),
     do: {:error, :hash_mismatch}
+
+  # The installed manifest of `module_id` must be the compiled one (no stamp is compared).
+  defp installed_recheck(module_id, prefix) when is_binary(module_id) do
+    with {:ok, %{installed: installed}} <- Installs.install_hashes(module_id, prefix: prefix),
+         {:ok, compiled} <- Catalog.manifest_hash(module_id),
+         true <- installed == compiled do
+      {:ok, :verified}
+    else
+      _mismatch -> {:error, :hash_mismatch}
+    end
+  end
+
+  defp installed_recheck(_module_id, _prefix), do: {:error, :hash_mismatch}
 
   @doc """
   REQ-688 (decision 0073 D-L12): the WRITE-FREE dry build of one posting line, for the service

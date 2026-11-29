@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `exam` has 7 process(es): 2 implemented, 5 partial. Executed by: 7 direct, 0 definition.
+The area `exam` has 12 process(es): 7 implemented, 5 partial. Executed by: 12 direct, 0 definition.
 
 ## The processes of the area
 
@@ -18,6 +18,11 @@ The area `exam` has 7 process(es): 2 implemented, 5 partial. Executed by: 7 dire
 | BP-EXAM-05 | Grade short-text answers | An examiner (today a tenant administrator) opens the grading queue, sees the short-text answers waiting for a mark (optionally for one ex... | TENANT_ADMIN | partial | direct | no | no | see report |
 | BP-EXAM-06 | See my results and get the certificate | The candidate opens the list of their finished sessions with score, pass/fail and certificate status, opens one result, and, when the ses... | CANDIDATE | partial | direct | no | no | see report |
 | BP-EXAM-07 | Security: roles and crafted input are refused | The permission matrix of the exam module and the crafted-input refusals, at API level: the candidate cannot write the question bank, read... | CANDIDATE, TENANT_ADMIN | implemented | direct | yes | yes | see report |
+| BP-EXAM-08 | Security: the exam module has no process to start (start and completion refused) | The exam module ships no process definition (priv/modules/exam/pack.json: "definitions": []), so there is no start route, sub-process sta... | TENANT_ADMIN, CANDIDATE | implemented | direct | yes | yes | see report |
+| BP-EXAM-09 | Security: results, certificates and assignments must be written only by the module (partly unproven on bilimbaga) | Seventeen record types belong to the exam module (manages_entity_types). | TENANT_ADMIN, CANDIDATE | implemented | direct | yes | yes | see report |
+| BP-EXAM-10 | Security: another company's ids and token reach nothing in the exam module | Cross-tenant, read-and-refuse. The foreign tenant is sss-rehearsal2 (no exam module). | TENANT_ADMIN, CANDIDATE | implemented | direct | yes | yes | see report |
+| BP-EXAM-11 | Security: permission matrix of the exam module | Fifteen routes, nine permissions. CANDIDATE holds the six session permissions by the module's role_grants; ExamAuthoringWrite, ExamGradin... | TENANT_ADMIN, CANDIDATE | implemented | direct | yes | yes | see report |
+| BP-EXAM-12 | Security: crafted input is refused cleanly; a repeated authoring write returns the first result | Body and path checks that run before any lookup, the signal-type check that runs before the session lookup, the grade body that takes onl... | TENANT_ADMIN, CANDIDATE | implemented | direct | yes | yes | see report |
 
 ## BP-EXAM-01 -- Write the question bank
 
@@ -276,6 +281,205 @@ The permission matrix of the exam module and the crafted-input refusals, at API 
 - implementation: `implemented`
 - UAT: scripted -- the runner scenario above runs this process.
 - security: yes
+
+## BP-EXAM-08 -- Security: the exam module has no process to start (start and completion refused)
+
+The exam module ships no process definition (priv/modules/exam/pack.json: "definitions": []), so there is no start route, sub-process start or task completion of the module to craft. A name the module might be expected to own answers like any process that does not exist.
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- ExamAuthoringWrite, ExamGradingRead, ExamGradingWrite (core rules)
+- `CANDIDATE` -- ExamSession* (six atoms)
+
+**Steps.**
+
+1. **TENANT_ADMIN**: call `POST /api/v1/instances`, function `Letflow.Engine.create`
+   Result: 404 with the same title and detail as an unknown process; nothing started
+2. **CANDIDATE**: call `POST /api/v1/instances`
+   Result: 403 (no InstancesStart grant); with no sign-in 401
+
+**Refusals.**
+
+- no process in the module: crafted completion (422 output_refused) has no exam task to apply to; stated, not tested
+- no sign-in: 401
+
+**Runner scenario.**
+
+- `test/uat/processes/SEC-EXAM-01-no-process-to-start.json` (runner id `SEC-EXAM-01`)
+
+**Status.**
+
+- implementation: `implemented`
+- UAT: scripted -- the runner scenario above runs this process.
+- security: yes
+- automation: scripted
+
+## BP-EXAM-09 -- Security: results, certificates and assignments must be written only by the module (partly unproven on bilimbaga)
+
+Seventeen record types belong to the exam module (manages_entity_types). The generic record routes refuse them with the constant 403 entity_type_managed, the module's authoring route knows only its ten authoring types.
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- ExamAuthoringWrite, ExamGradingRead, ExamGradingWrite (core rules)
+- `CANDIDATE` -- ExamSession* (six atoms)
+
+**Steps.**
+
+1. **TENANT_ADMIN**: call `POST /api/v1/entities/records/:entity_type`, `PUT /api/v1/entities/records/:entity_type/:record_id`, `DELETE /api/v1/entities/records/:entity_type/:record_id`, function `Letflow.Entities.RecordAccess.write`
+   Result: 403 entity_type_managed before the body or the record id is read; nothing written (proven in test/letflow/routers/exam_managed_types_http_test.exs T-20)
+2. **TENANT_ADMIN**: call `POST /api/v1/modules/exam/authoring/:entity_type`, function `Letflow.Modules.Exam.Authoring.access`
+   Result: 404 for session, certificate, exam_assignment, session_answer, session_event (not among the ten authoring types)
+3. **CANDIDATE**: call `POST /api/v1/entities/records/:entity_type`
+   Result: 403 (no record write permission)
+
+**Refusals.**
+
+- 403 entity_type_managed on every managed type
+- 404 on a result type through the authoring route
+
+**Runner scenario.**
+
+- `test/uat/processes/SEC-EXAM-02-managed-types-not-writable.json` (runner id `SEC-EXAM-02`)
+
+**Status.**
+
+- implementation: `implemented`
+- UAT: scripted -- the runner scenario above runs this process.
+- security: yes
+- automation: scripted
+
+**Gaps.**
+
+- import route (POST /entities/records/:type/import) for a managed exam type: proven by exam_managed_types_http_test.exs, not played (needs a file body)
+- OPEN SECURITY GAP: generic record route for the 'exam' type (403 entity_type_managed): not played: module stamp not applied on bilimbaga. Seen (SEC-EXAM-02 s4, run 20261129T012450Z-b70b0c): the tenant administrator's empty create answered 422 payload validation instead of 403, so the managed-type refusal did not apply; no record was written (required fields missing) and a complete body was not sent. The 403 protection of this type is unproven on that tenant and stays an open security gap unless a scenario on a stamped tenant shows it. Process that would apply the stamp: BP-TENANT-ADMIN-19 (module install and upgrade, decisions 0055 and 0080), run by the tenant administrator; remove the step's blocked_by then
+- OPEN SECURITY GAP: generic record route for the 'question' type (403 entity_type_managed): not played: module stamp not applied on bilimbaga. Seen (SEC-EXAM-02 s5, run 20261129T012719Z-2d2c23): the tenant administrator's empty create answered 422 payload validation instead of 403, so the managed-type refusal did not apply; no record was written (required fields missing) and a complete body was not sent. The 403 protection of this type is unproven on that tenant and stays an open security gap unless a scenario on a stamped tenant shows it. Process that would apply the stamp: BP-TENANT-ADMIN-19 (module install and upgrade, decisions 0055 and 0080), run by the tenant administrator; remove the step's blocked_by then
+- OPEN SECURITY GAP: generic record route for the 'answer_option' type (403 entity_type_managed): not played: module stamp not applied on bilimbaga. Seen (SEC-EXAM-02 s6, run 20261129T012930Z-421df1): the tenant administrator's empty create answered 422 payload validation instead of 403, so the managed-type refusal did not apply; no record was written (required fields missing) and a complete body was not sent. The 403 protection of this type is unproven on that tenant and stays an open security gap unless a scenario on a stamped tenant shows it. Process that would apply the stamp: BP-TENANT-ADMIN-19 (module install and upgrade, decisions 0055 and 0080), run by the tenant administrator; remove the step's blocked_by then
+- generic record route for the other managed types not named in SEC-EXAM-02 on bilimbaga: not played, so nothing is claimed for them on that tenant; shown refused with 403 there only for 'session' (SEC-EXAM-02 s1, s7, s8 and s17 for the candidate)
+- pointer: SEC-STOCK-12 (BP-STOCK-45) shows the generic-route refusal on a stamped tenant for stock-owned types only; it proves nothing about any exam type, so the gaps below stay open
+- OPEN SECURITY GAP: generic record route for the 'certificate' type (403 entity_type_managed): not played: module stamp not applied on bilimbaga. Seen: 404 instead of 403 (runs 20261126T200912Z-b8af2a and 20261126T203146Z-612655); the cause was not read from the tenant itself. The 403 protection of this type is unproven on that tenant and stays an open security gap unless a scenario on a stamped tenant shows it (test/letflow/routers/exam_managed_types_http_test.exs T-20 is a code test, not such a scenario). Process that would apply the stamp: the product's module install and upgrade process, BP-TENANT-ADMIN-19 'Install, set up, upgrade and remove modules and solutions' (upgrade plan, then upgrade; decisions 0055 and 0080), run by the tenant administrator; restore the step afterwards
+- OPEN SECURITY GAP: generic record route for the 'exam_assignment' type (403 entity_type_managed): not played: module stamp not applied on bilimbaga. Seen: 404 instead of 403 (runs 20261126T211311Z-5dc584, 20261126T223529Z-a495aa and 20261128T061343Z-2321a1); the cause was not read from the tenant itself. The 403 protection of this type is unproven on that tenant and stays an open security gap unless a scenario on a stamped tenant shows it (test/letflow/routers/exam_managed_types_http_test.exs T-20 is a code test, not such a scenario). Process that would apply the stamp: the product's module install and upgrade process, BP-TENANT-ADMIN-19 'Install, set up, upgrade and remove modules and solutions' (upgrade plan, then upgrade; decisions 0055 and 0080), run by the tenant administrator; restore the step afterwards
+
+## BP-EXAM-10 -- Security: another company's ids and token reach nothing in the exam module
+
+Cross-tenant, read-and-refuse. The foreign tenant is sss-rehearsal2 (no exam module). A real id of the foreign company used on every id-taking exam route answers the same 404 as a missing id; the foreign administrator gets 404 on the module routes.
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- ExamAuthoringWrite, ExamGradingRead, ExamGradingWrite (core rules)
+- `CANDIDATE` -- ExamSession* (six atoms)
+
+**Steps.**
+
+1. **CANDIDATE**: call `GET /api/v1/modules/exam/exam-sessions/:id`, `PUT /api/v1/modules/exam/exam-sessions/:id/answers/:question_id`, `POST /api/v1/modules/exam/exam-sessions/:id/submit`, `POST /api/v1/modules/exam/exam-sessions/:id/events`, `POST /api/v1/modules/exam/exam-sessions/:id/certificate`, `GET /api/v1/modules/exam/exam-sessions/:id/certificate/download`
+   Result: the one 404 of Response.not_found (session_not_found and not_owner fold); the foreign id is not found under the home tenant's prefix
+2. **TENANT_ADMIN**: call `GET /api/v1/modules/exam/grading-queue/:session_id/:question_id`, `POST /api/v1/modules/exam/grading-queue/:session_id/:question_id/grade`, `PUT /api/v1/modules/exam/authoring/:entity_type/:record_id`, `DELETE /api/v1/modules/exam/authoring/:entity_type/:record_id`
+   Result: 404, same title and detail
+3. **TENANT_ADMIN**: call `GET /api/v1/modules/exam/grading-queue`, `GET /api/v1/modules/exam/exam-sessions/mine`, `POST /api/v1/modules/exam/authoring/:entity_type`
+   Result: the foreign administrator (company without the module): 404, nothing created
+
+**Refusals.**
+
+- uniform 404 for a foreign id
+
+**Runner scenario.**
+
+- `test/uat/processes/SEC-EXAM-03-cross-tenant-refused.json` (runner id `SEC-EXAM-03`)
+
+**Status.**
+
+- implementation: `implemented`
+- UAT: scripted -- the runner scenario above runs this process.
+- security: yes
+- automation: scripted
+
+**Gaps.**
+
+- a real exam session of the home company read from the foreign company: planned, needs exam sessions the runner can read (no route assigns an exam to a candidate; see orphans-exam.md)
+
+## BP-EXAM-11 -- Security: permission matrix of the exam module
+
+Fifteen routes, nine permissions. CANDIDATE holds the six session permissions by the module's role_grants; ExamAuthoringWrite, ExamGradingRead and ExamGradingWrite have no role grant (PLATFORM_ADMIN and TENANT_ADMIN only, through the core rules). No sign-in: 401 on every route.
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- ExamAuthoringWrite, ExamGradingRead, ExamGradingWrite (core rules)
+- `CANDIDATE` -- ExamSession* (six atoms)
+
+**Steps.**
+
+1. **CANDIDATE**: call `GET /api/v1/modules/exam/exam-sessions/available`
+   Result: 200
+2. **CANDIDATE**: call `GET /api/v1/modules/exam/exam-sessions/mine`
+   Result: 200 expected from the code; NOT shown on bilimbaga: answered 500 (product defect, SEC-EXAM-04 s2 blocked_by)
+3. **CANDIDATE**: call `POST /api/v1/modules/exam/authoring/:entity_type`, `PUT /api/v1/modules/exam/authoring/:entity_type/:record_id`, `DELETE /api/v1/modules/exam/authoring/:entity_type/:record_id`, `GET /api/v1/modules/exam/grading-queue`, `GET /api/v1/modules/exam/grading-queue/:session_id/:question_id`, `POST /api/v1/modules/exam/grading-queue/:session_id/:question_id/grade`
+   Result: 403 before any lookup
+4. **TENANT_ADMIN**: call `GET /api/v1/modules/exam/grading-queue`, `GET /api/v1/modules/exam/grading-queue/:session_id/:question_id`
+   Result: 200 on the queue; 404 on a detail that does not exist (permission held)
+5. **anonymous**: call `every route of the module (fifteen)`
+   Result: 401 on each
+
+**Refusals.**
+
+- 403 for the candidate on the six authoring and grading routes
+- 401 without a sign-in on all fifteen
+
+**Runner scenario.**
+
+- `test/uat/processes/SEC-EXAM-04-permission-matrix.json` (runner id `SEC-EXAM-04`)
+
+**Status.**
+
+- implementation: `implemented`
+- UAT: scripted -- the runner scenario above runs this process.
+- security: yes
+- automation: scripted
+
+**Gaps.**
+
+- a login with neither the candidate nor an administrator role, and the administrator on the session routes: planned, the bilimbaga roster has no such login
+- PRODUCT DEFECT, not shown: GET /api/v1/modules/exam/exam-sessions/mine for the candidate (200 expected, :ExamSessionRead is granted to CANDIDATE): answered 500 on bilimbaga (run log dryrun-1795723136.log of task T-2565, SEC-EXAM-04 s2, trace id e8bcfb84-cafa-4b2a-b685-ad3f354c62df). Not re-checked on a later build. SEC-EXAM-04 s2 is marked blocked_by; remove the marker when the defect is fixed
+
+## BP-EXAM-12 -- Security: crafted input is refused cleanly; a repeated authoring write returns the first result
+
+Body and path checks that run before any lookup, the signal-type check that runs before the session lookup, the grade body that takes only the score (grader is the caller), and the idempotency key of an authoring create (same key and content: same record; same key, other content: 422).
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- ExamAuthoringWrite, ExamGradingRead, ExamGradingWrite (core rules)
+- `CANDIDATE` -- ExamSession* (six atoms)
+
+**Steps.**
+
+1. **CANDIDATE**: call `POST /api/v1/modules/exam/exam-sessions`, `PUT /api/v1/modules/exam/exam-sessions/:id/answers/:question_id`, `POST /api/v1/modules/exam/exam-sessions/:id/events`, `POST /api/v1/modules/exam/exam-sessions/:id/submit`, `POST /api/v1/modules/exam/exam-sessions/:id/certificate`, function `Letflow.Modules.Exam.AntiCheat.record_signal`
+   Result: 422 for a missing or wrong-typed field, 400 for a signal type outside tab_switch, blur, fullscreen_exit, 404 for a non-id; a repeated certificate request on a missing session is 404 each time
+2. **TENANT_ADMIN**: call `POST /api/v1/modules/exam/grading-queue/:session_id/:question_id/grade`
+   Result: 422 for no score, a negative or non-numeric score and for every key but score (grader_id, session_status)
+3. **TENANT_ADMIN**: call `POST /api/v1/modules/exam/authoring/:entity_type`, `PUT /api/v1/modules/exam/authoring/:entity_type/:record_id`, `DELETE /api/v1/modules/exam/authoring/:entity_type/:record_id`
+   Result: no values 422; bad record id 404; bad sequence guard 400; replay with the same key returns the same record; same key with other content 422; the record is deleted in the walk
+
+**Refusals.**
+
+- 422/400/404 as listed
+- 422 for a reused client key with other content
+
+**Tests.**
+
+- `test/letflow/modules/exam/exam_authoring_test.exs`
+
+**Runner scenario.**
+
+- `test/uat/processes/SEC-EXAM-05-crafted-input-and-replay.json` (runner id `SEC-EXAM-05`)
+
+**Status.**
+
+- implementation: `implemented`
+- UAT: scripted -- the runner scenario above runs this process.
+- security: yes
+- automation: scripted
+
+**Gaps.**
+
+- certificate issued twice for a real finished session, an answer or signal after the deadline: planned, needs an exam assigned to a candidate (no route or fixture does that yet)
 
 ## Orphans (docs/bp/orphans-exam.md)
 

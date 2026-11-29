@@ -1,0 +1,284 @@
+{
+  "id": "SEC-EXAM-03",
+  "bp_entry": "BP-EXAM-10",
+  "title": "Exam: another company's ids and another company's token reach nothing",
+  "description": "SECURITY, read-and-refuse only. Home tenant bilimbaga (has the exam module) and the FOREIGN tenant sss-rehearsal2 (stock only; its administrator signs in to their own company). The foreign administrator's real id is read at run time from the foreign company's own stock list; the home candidate asks the session routes (read, answer, submit, certificate issue and download, anti-cheat signal) with it, and the home administrator asks the grading queue and the authoring routes with it: every answer is the 404 of an id that does not exist (same title and detail as the reference answer of a missing id). The foreign administrator, in turn, gets 404 on the exam routes (its company has no exam module) and creates nothing. Not walked: a session of the home company read from the foreign company with a REAL exam id, because no roster tenant holds exam sessions the runner can read at run time (data precondition: exam data is seeded by the module's fixture task, not by a route). Nothing is created, so there is nothing to clean up.",
+  "tenant": "${tenant}",
+  "residue_check": false,
+  "inputs": [],
+  "defaults": {
+    "missing_id": "00000000-0000-4000-8000-000000000000"
+  },
+  "dry_run": {
+    "tenant": "bilimbaga",
+    "actors": {
+      "candidate": "actor-candidate-user",
+      "admin": "actor-bilimbaga-admin",
+      "sss-rehearsal2-admin": "sss-rehearsal2-admin"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "sss-rehearsal2-admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/documents?limit=1"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.rows[0].id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "foreign_doc": "$.rows[0].id"
+      },
+      "says": "The foreign tenant's administrator reads one real id of its own company (a stock document: this company has no exam data)."
+    },
+    {
+      "id": "s2",
+      "actor": "candidate",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/exam/exam-sessions/${missing_id}"
+      },
+      "expect": {
+        "status": 404
+      },
+      "save": {
+        "nf_detail": "$.detail",
+        "nf_title": "$.title"
+      },
+      "says": "Reference: a session id that does not exist is answered 404."
+    },
+    {
+      "id": "s3",
+      "actor": "candidate",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/exam/exam-sessions/${foreign_doc}"
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "detail": "${nf_detail}",
+          "title": "${nf_title}"
+        }
+      },
+      "says": "The foreign company's real id read as a session: the same 404."
+    },
+    {
+      "id": "s4",
+      "actor": "candidate",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/modules/exam/exam-sessions/${foreign_doc}/answers/${foreign_doc}",
+        "body": {
+          "selected_option_ids": [],
+          "time_spent_seconds": 1
+        }
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "detail": "${nf_detail}",
+          "title": "${nf_title}"
+        }
+      },
+      "says": "An answer written to it: the same 404."
+    },
+    {
+      "id": "s5",
+      "actor": "candidate",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/exam-sessions/${foreign_doc}/submit",
+        "body": {}
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "detail": "${nf_detail}",
+          "title": "${nf_title}"
+        }
+      },
+      "says": "Submit: the same 404."
+    },
+    {
+      "id": "s6",
+      "actor": "candidate",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/exam-sessions/${foreign_doc}/certificate",
+        "body": {}
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "detail": "${nf_detail}",
+          "title": "${nf_title}"
+        }
+      },
+      "says": "Certificate issue: the same 404."
+    },
+    {
+      "id": "s7",
+      "actor": "candidate",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/exam/exam-sessions/${foreign_doc}/certificate/download"
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "detail": "${nf_detail}",
+          "title": "${nf_title}"
+        }
+      },
+      "says": "Certificate download: the same 404."
+    },
+    {
+      "id": "s8",
+      "actor": "candidate",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/exam-sessions/${foreign_doc}/events",
+        "body": {
+          "type": "blur"
+        }
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "detail": "${nf_detail}",
+          "title": "${nf_title}"
+        }
+      },
+      "says": "An anti-cheat signal: the same 404."
+    },
+    {
+      "id": "s9",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/exam/grading-queue/${foreign_doc}/${foreign_doc}"
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "detail": "${nf_detail}",
+          "title": "${nf_title}"
+        }
+      },
+      "says": "The home administrator asks the grading queue for the foreign id: the same 404."
+    },
+    {
+      "id": "s10",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/grading-queue/${foreign_doc}/${foreign_doc}/grade",
+        "body": {
+          "score": 1
+        }
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "detail": "${nf_detail}",
+          "title": "${nf_title}"
+        }
+      },
+      "says": "A mark on it: the same 404."
+    },
+    {
+      "id": "s11",
+      "actor": "admin",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/modules/exam/authoring/category/${foreign_doc}",
+        "body": {
+          "field_values": {
+            "name": {
+              "en": "UAT ${run_id} sec category"
+            },
+            "sort_order": 0
+          }
+        }
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "detail": "${nf_detail}",
+          "title": "${nf_title}"
+        }
+      },
+      "says": "The home administrator updates a category with the foreign id: 404."
+    },
+    {
+      "id": "s12",
+      "actor": "admin",
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/modules/exam/authoring/category/${foreign_doc}"
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "detail": "${nf_detail}",
+          "title": "${nf_title}"
+        }
+      },
+      "says": "Deletes it: 404."
+    },
+    {
+      "id": "s13",
+      "actor": "sss-rehearsal2-admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/exam/grading-queue"
+      },
+      "expect_refused": {
+        "status": 404
+      },
+      "says": "The foreign administrator reaches the exam routes of a company that has the module: its own company has none, so the module's routes answer 404."
+    },
+    {
+      "id": "s14",
+      "actor": "sss-rehearsal2-admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/exam/exam-sessions/mine"
+      },
+      "expect_refused": {
+        "status": 404
+      }
+    },
+    {
+      "id": "s15",
+      "actor": "sss-rehearsal2-admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/authoring/category",
+        "body": {
+          "field_values": {
+            "name": {
+              "en": "UAT ${run_id} sec category"
+            },
+            "sort_order": 0
+          }
+        }
+      },
+      "expect_refused": {
+        "status": 404
+      },
+      "says": "Nothing is created in the foreign company."
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}

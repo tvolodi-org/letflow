@@ -314,6 +314,38 @@ defmodule Letflow.Definitions.PlatformCalls do
   end
 
   @doc """
+  True when the declared steps call a PLATFORM-ONLY entry whose permission does
+  not itself carry PLATFORM AUTHORITY.
+
+  A platform-only entry may run only in the platform tenant (INV-10), so it is a
+  platform power. When its permission is PLATFORM scope (`:TenantsManage` for the
+  tenant and the registration family), the permission check already refuses
+  everybody but `:PLATFORM_ADMIN`. When the permission is TENANT scope
+  (`:PromotionsManage` for the definition family of T-3021), the permission alone
+  does NOT: the platform tenant's own `TENANT_ADMIN` holds it. The caller who
+  starts such a definition must therefore carry PLATFORM SCOPE of its own -- see
+  `Letflow.Definitions.StartPermission`.
+
+  A step whose function is not in the compiled catalogue is not a platform-only
+  entry (the activation fence refuses the call), so it does not make the scope
+  required.
+  """
+  @spec platform_scope_required?([Graph.Node.t()]) :: boolean()
+  def platform_scope_required?(nodes) when is_list(nodes) do
+    nodes
+    |> declared_nodes()
+    |> Enum.any?(fn {_node, call} ->
+      case entry(call) do
+        {:ok, %Entry{platform_tenant_only: true, permission: permission}} ->
+          Authorization.permission_scope(permission) == :tenant
+
+        _other ->
+          false
+      end
+    end)
+  end
+
+  @doc """
   The violations of one node's `platform_call`, in the order they are checked.
   `nodes` is the whole graph's node list (the human tasks of the same graph
   decide which variables a person may write); `prefix` is the tenant schema
