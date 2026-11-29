@@ -22,7 +22,6 @@ changes the verdict of the run.
 
 from __future__ import annotations
 
-import json
 import threading
 
 TIMEOUT_S = 60
@@ -110,8 +109,7 @@ def capture(run, kind, tenant):
 
         name = file_name(run, kind)
         names.add(name)
-        run._atomic_write(name, json.dumps({"tenant": tenant, "kind": kind, "counters": section},
-                                           indent=2, sort_keys=True))
+        run._atomic_write(name, {"tenant": tenant, "kind": kind, "counters": section}, sort_keys=True)
         return str((run.run_dir / name).resolve()), None
     except Exception as err:  # noqa: BLE001 - never a verdict
         return None, f"{tenant}: admission counter ({kind}) failed: {err}"
