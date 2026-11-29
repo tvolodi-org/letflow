@@ -35,13 +35,13 @@ The area `designer` has 34 process(es): 32 implemented, 2 partial. Executed by: 
 | BP-DESIGNER-22 | Share a record read-only with an outside person (public read) | An administrator issues a handle for one record kind and id; the outside person opens the public address with the handle and sees a fixed... | TENANT_ADMIN | partial | direct | yes | no | see report |
 | BP-DESIGNER-23 | List the services a process may call | A designer looks up the services the tenant may use as service tasks in a process. | PROCESS_DESIGNER | implemented | direct | yes | no | see report |
 | BP-DESIGNER-24 | SECURITY: permission matrix of the designer area, role by role | Each write route of the area is refused with 403 to a role that does not hold its permission (storekeeper, task worker, auditor, operator... | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | yes | see report |
-| BP-DESIGNER-25 | SECURITY: cross-tenant read and write refused, uniform 404 | A token of tenant A used on an id of tenant B (definition, entity definition, record, instance, task, webhook subscription, script versio... | TENANT_ADMIN | implemented | direct | no | yes | see report |
+| BP-DESIGNER-25 | SECURITY: cross-tenant read and write refused, uniform 404 | A token of tenant A used on an id of tenant B (definition, entity definition, record, instance, task, webhook subscription, script versio... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-DESIGNER-26 | SECURITY: unknown, malformed and absent ids answer one uniform 404 | An id that does not exist in the tenant is answered by the same 404 on the read and the write routes of definitions, with no change. | TENANT_ADMIN | implemented | direct | yes | yes | see report |
-| BP-DESIGNER-27 | SECURITY: crafted start and completion refused (write targets) | Starting an instance of a definition whose nodes carry module write targets through POST /instances is refused with 404 (the answer for a... | PROCESS_OPERATOR, TASK_WORKER | implemented | direct | no | yes | see report |
+| BP-DESIGNER-27 | SECURITY: crafted start and completion refused (write targets) | Starting an instance of a definition whose nodes carry module write targets through POST /instances is refused with 404 (the answer for a... | PROCESS_OPERATOR, TASK_WORKER | implemented | direct | yes | yes | see report |
 | BP-DESIGNER-28 | SECURITY: token and host lookup (wrong, expired, other-tenant token; unknown host) | A request with no token, a bad or expired token, or a token of another tenant's issuer is refused 401 with the same body, before any hand... | anyone | implemented | direct | no | yes | see report |
 | BP-DESIGNER-29 | SECURITY: upload types and limits | An instance attachment whose declared content type is outside the allowlist (415, REQ-389, Letflow.Repository.Attachments.upload/2) or ov... | PROCESS_OPERATOR, TENANT_ADMIN | implemented | direct | no | yes | see report |
 | BP-DESIGNER-30 | SECURITY: outbound URLs, webhook inputs and the public handle | A webhook URL that points at a private or internal address is refused (INV-9); the HMAC secret is shown once; the public read handle give... | PROCESS_OPERATOR, TENANT_ADMIN | implemented | direct | no | yes | see report |
-| BP-DESIGNER-31 | SECURITY: separation of duties for scripts and definitions | With separation of duties on, the author of a script version may not confirm or publish it; activating a definition records the signed ac... | TENANT_ADMIN, PROCESS_DESIGNER | implemented | direct | no | yes | see report |
+| BP-DESIGNER-31 | SECURITY: separation of duties for scripts and definitions | With separation of duties on, the author of a script version may not confirm or publish it; activating a definition records the signed ac... | TENANT_ADMIN, PROCESS_DESIGNER | implemented | direct | yes | yes | see report |
 | BP-DESIGNER-32 | SECURITY: scripts are sandboxed and can be switched off | A script runs with no access to the file system, network or other tenants; the kill switch stops every script of the tenant; a script fai... | TENANT_ADMIN | implemented | direct | no | yes | see report |
 | BP-DESIGNER-33 | SECURITY: module-managed entity types cannot be redefined by the tenant | A tenant request to define or write a managed entity type (owned by an installed module) is refused with entity_type_managed. | PROCESS_DESIGNER | implemented | direct | no | yes | see report |
 | BP-DESIGNER-34 | Prove that a process definition can be a sub-process of another (input filtered, output merged, child failure, missing and upgraded child) | A process designer can compose a parent definition from a child definition with a SUB_PROCESS node. | platform administrator | partial | n/a | yes | no | see report |
@@ -79,12 +79,17 @@ A process designer writes a new process (a graph of start, task and end nodes) a
 **Runner scenario.**
 
 - `test/uat/processes/BP-DESIGNER-01.json` (runner id `BP-DESIGNER-01`)
+- `test/uat/processes/SEC-DESIGNER-06.json` (runner id `SEC-DESIGNER-06`)
 
 **Status.**
 
 - implementation: `implemented`
 - UAT: scripted -- the runner scenario above runs this process.
 - security: no
+
+**Gaps.**
+
+- Replay: a second create of the same name and version is refused 409 and the first is unchanged (test/uat/processes/SEC-DESIGNER-06.json).
 
 ## BP-DESIGNER-02 -- Activate, retire and archive a process definition
 
@@ -816,12 +821,17 @@ Each write route of the area is refused with 403 to a role that does not hold it
 **Runner scenario.**
 
 - `test/uat/processes/BP-DESIGNER-24.json` (runner id `BP-DESIGNER-24`)
+- `test/uat/processes/SEC-DESIGNER-04.json` (runner id `SEC-DESIGNER-04`)
 
 **Status.**
 
 - implementation: `implemented`
 - UAT: scripted -- the runner scenario above runs this process.
-- security: yes (automated (storekeeper only); planned for the roles with no roster actor (process designer, operator, task worker, auditor))
+- security: yes (automated for the storekeeper (BP-DESIGNER-24, SEC-DESIGNER-04); planned for the roles with no roster actor (process designer, operator, task worker, auditor); scheduled jobs are not walked (the route family is switched off, 404))
+
+**Gaps.**
+
+- Also walked by the wider matrix test/uat/processes/SEC-DESIGNER-04.json (30 more routes refused for the storekeeper, 7 read controls for the administrator).
 
 ## BP-DESIGNER-25 -- SECURITY: cross-tenant read and write refused, uniform 404
 
@@ -842,13 +852,13 @@ A token of tenant A used on an id of tenant B (definition, entity definition, re
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/SEC-DESIGNER-03.json` (runner id `SEC-DESIGNER-03`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
-- security: yes (partial: the absent-id half is automated in BP-DESIGNER-26; the two-token half is planned (the runner runs one tenant per run))
+- UAT: scripted -- the runner scenario above runs this process.
+- security: yes (automated for definitions and entity types of another company (SEC-DESIGNER-03: foreign id read, export, activate, archive, delete answer the same 404 as an unknown id); planned for instances, tasks, promotions, webhooks, scheduled jobs and mappings (the foreign tenant holds no such row; Elixir isolation tests cover them))
 
 ## BP-DESIGNER-26 -- SECURITY: unknown, malformed and absent ids answer one uniform 404
 
@@ -872,12 +882,17 @@ An id that does not exist in the tenant is answered by the same 404 on the read 
 **Runner scenario.**
 
 - `test/uat/processes/BP-DESIGNER-26.json` (runner id `BP-DESIGNER-26`)
+- `test/uat/processes/SEC-DESIGNER-05.json` (runner id `SEC-DESIGNER-05`)
 
 **Status.**
 
 - implementation: `implemented`
 - UAT: scripted -- the runner scenario above runs this process.
 - security: yes (automated for the definition routes; planned for the public address)
+
+**Gaps.**
+
+- Also walked for the other id routes (instances, history, tasks, entity types, promotions, mappings, scheduled jobs, dead letters, webhook subscriptions, cancel) by test/uat/processes/SEC-DESIGNER-05.json: one uniform 404.
 
 ## BP-DESIGNER-27 -- SECURITY: crafted start and completion refused (write targets)
 
@@ -902,13 +917,18 @@ Starting an instance of a definition whose nodes carry module write targets thro
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/SEC-DESIGNER-01.json` (runner id `SEC-DESIGNER-01`)
+- `test/uat/processes/SEC-DESIGNER-02.json` (runner id `SEC-DESIGNER-02`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
-- security: yes (planned: the stock BP-09 scenario (stock area) covers the module case; a designer-area generic scenario needs a test definition)
+- UAT: scripted -- the runner scenario above runs this process.
+- security: yes (automated: start of a module's own process refused 404 (SEC-DESIGNER-01) and a crafted completion refused (SEC-DESIGNER-02); sub-process start walked by SEC-STOCK-02)
+
+**Gaps.**
+
+- Also walked by test/uat/processes/SEC-DESIGNER-02.json (crafted completion of a tenant process with the engine-owned variable _sys, refused, task stays open) and, for the module write targets, by BP-09-crafted-completion-start-refused.
 
 ## BP-DESIGNER-28 -- SECURITY: token and host lookup (wrong, expired, other-tenant token; unknown host)
 
@@ -1020,6 +1040,8 @@ With separation of duties on, the author of a script version may not confirm or 
    Result: the author's own confirmation is refused
 2. **TENANT_ADMIN**: call `POST /api/v1/definitions/:id/reactivate`
    Result: the activator is recorded; a lost-authority activation needs re-activation
+3. **TENANT_ADMIN**: call `PUT /api/v1/definitions/:id`, `DELETE /api/v1/definitions/:id`, `POST /api/v1/definitions/:id/deprecate`, `POST /api/v1/definitions/:id/archive`, function `Letflow.Definitions.deprecate`, `Letflow.Definitions.archive`
+   Result: each change of an active module-owned definition by the tenant is refused 409 and the definition stays as it was
 
 **Refusals.**
 
@@ -1028,13 +1050,13 @@ With separation of duties on, the author of a script version may not confirm or 
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/SEC-DESIGNER-07.json` (runner id `SEC-DESIGNER-07`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
-- security: yes (planned: needs two administrators (admin2 is a precondition of the roster))
+- UAT: scripted -- the runner scenario above runs this process.
+- security: yes (partial: SEC-DESIGNER-07 walks the module-owned protection of an active shipped definition: the replace is refused 409 by the not-draft rule (definitions.ex:2149-2157, routers/definitions.ex:942-943); delete, deprecate and archive are refused 409 'a module-owned definition cannot be changed by a tenant' (definitions.ex:3910 and :3951-3952, routers/definitions.ex:1356-1393; delete of an active row goes through deprecate, routers/definitions.ex:1095-1096). Update of a stamped draft (definitions.ex:2125, :2154-2155) and hard delete (definitions.ex:2200-2224) carry the same owner rule and are not walked (a tenant has no module-owned draft to try them on). The script separation-of-duties half stays planned (it changes a tenant switch on the shared QA tenant))
 
 ## BP-DESIGNER-32 -- SECURITY: scripts are sandboxed and can be switched off
 
@@ -1134,5 +1156,5 @@ The orphan file of the area lists no orphan row (the file itself explains why: `
 
 ## Gaps of the area
 
-- 28 process(es) have no runner scenario: BP-DESIGNER-02, BP-DESIGNER-03, BP-DESIGNER-04, BP-DESIGNER-05, BP-DESIGNER-06, BP-DESIGNER-07, BP-DESIGNER-08, BP-DESIGNER-09, BP-DESIGNER-10, BP-DESIGNER-11, BP-DESIGNER-12, BP-DESIGNER-13, BP-DESIGNER-14, BP-DESIGNER-15, BP-DESIGNER-16, BP-DESIGNER-17, BP-DESIGNER-18, BP-DESIGNER-19, BP-DESIGNER-20, BP-DESIGNER-21, BP-DESIGNER-25, BP-DESIGNER-27, BP-DESIGNER-28, BP-DESIGNER-29, BP-DESIGNER-30, BP-DESIGNER-31, BP-DESIGNER-32, BP-DESIGNER-33
+- 25 process(es) have no runner scenario: BP-DESIGNER-02, BP-DESIGNER-03, BP-DESIGNER-04, BP-DESIGNER-05, BP-DESIGNER-06, BP-DESIGNER-07, BP-DESIGNER-08, BP-DESIGNER-09, BP-DESIGNER-10, BP-DESIGNER-11, BP-DESIGNER-12, BP-DESIGNER-13, BP-DESIGNER-14, BP-DESIGNER-15, BP-DESIGNER-16, BP-DESIGNER-17, BP-DESIGNER-18, BP-DESIGNER-19, BP-DESIGNER-20, BP-DESIGNER-21, BP-DESIGNER-28, BP-DESIGNER-29, BP-DESIGNER-30, BP-DESIGNER-32, BP-DESIGNER-33
 - 2 process(es) are not implemented: BP-DESIGNER-22, BP-DESIGNER-34

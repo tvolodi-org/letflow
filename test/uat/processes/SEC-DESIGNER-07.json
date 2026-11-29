@@ -1,0 +1,137 @@
+{
+  "id": "SEC-DESIGNER-07",
+  "bp_entry": "BP-DESIGNER-31",
+  "title": "The tenant cannot replace, delete, deprecate or archive an active definition that an installed module ships",
+  "description": "SECURITY, on qoimeks-qa2 (stock installed). The administrator reads the active stock_issue definition (owner module stock) and saves its id and version. Then they try to replace it (PUT): refused 409, because only a DRAFT definition can be modified (lib/letflow/definitions.ex:2149-2157, lib/letflow/routers/definitions.ex:942-943). Then they try to delete, deprecate and archive it (routes at routers/definitions.ex:292, :276, :280): each is refused 409 'a module-owned definition cannot be changed by a tenant' (definitions.ex:3910 updates unstamped rows only and :3951-3952 answers :module_owned_definition; routers/definitions.ex:1356-1393 refuse_module_owned). The same definition is read back active with the same id and version. No definition changes; each of the three module-owned refusals writes one audit row (record_refused_attempt), which stays. These refusals need a build that contains the product fix a602f6bfa; on an older build the delete would archive the shipped definition. Nothing is created, so there is nothing to clean up.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/definitions/active/stock_issue"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "owner_module": "stock",
+          "status": "ACTIVE"
+        }
+      },
+      "save": {
+        "mod_def": "$.id",
+        "mod_version": "$.version"
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/definitions/${mod_def}",
+        "body": {
+          "name": "stock_issue",
+          "version": "9.9.9",
+          "graph": {
+            "nodes": [
+              {
+                "id": "start",
+                "node_type": "START"
+              },
+              {
+                "id": "task",
+                "node_type": "HUMAN_TASK",
+                "attributes": {
+                  "role": "TENANT_ADMIN"
+                }
+              },
+              {
+                "id": "end",
+                "node_type": "END"
+              }
+            ],
+            "edges": [
+              {
+                "id": "e1",
+                "source": "start",
+                "target": "task"
+              },
+              {
+                "id": "e2",
+                "source": "task",
+                "target": "end"
+              }
+            ]
+          }
+        }
+      },
+      "expect_refused": {
+        "status": 409
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/definitions/${mod_def}"
+      },
+      "expect_refused": {
+        "status": 409,
+        "code": "a module-owned definition cannot be changed by a tenant"
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/definitions/${mod_def}/deprecate"
+      },
+      "expect_refused": {
+        "status": 409,
+        "code": "a module-owned definition cannot be changed by a tenant"
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/definitions/${mod_def}/archive"
+      },
+      "expect_refused": {
+        "status": 409,
+        "code": "a module-owned definition cannot be changed by a tenant"
+      }
+    },
+    {
+      "id": "s6",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/definitions/active/stock_issue"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "id": "${mod_def}",
+          "version": "${mod_version}",
+          "status": "ACTIVE"
+        }
+      }
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}

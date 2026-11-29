@@ -1,0 +1,180 @@
+{
+  "id": "SEC-DESIGNER-03",
+  "bp_entry": "BP-DESIGNER-25",
+  "title": "Another company's definitions are not found: read, export, activate, archive and delete all answer the uniform 404",
+  "description": "SECURITY, read-and-refuse only. Home tenant qoimeks-qa2; the FOREIGN tenant is sss-rehearsal2 (its administrator signs in to their own company). The foreign administrator lists their own definitions and entity types and the ids are saved at run time. The home administrator asks for those real foreign ids: read, export, activate, archive, delete of a definition and read of an entity type. Every answer is the 404 of an id that does not exist (same title and detail as an unknown id read first). The foreign administrator still reads their own definition afterwards (control: nothing changed). Not walked here: instances, tasks, promotions, webhook subscriptions, scheduled jobs and mappings of another company (the foreign tenant holds no such row to read; the Elixir isolation tests cover them). Nothing is created.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper",
+      "sss-rehearsal2-admin": "sss-rehearsal2-admin"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/definitions/${uuid1}"
+      },
+      "expect": {
+        "status": 404
+      },
+      "save": {
+        "nf_detail": "$.detail",
+        "nf_title": "$.title"
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "sss-rehearsal2-admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/definitions?limit=1"
+      },
+      "positional_ok": "limit=1: a single row, any foreign id will do",
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items[0].id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "foreign_def": "$.items[0].id"
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "sss-rehearsal2-admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/entities/definitions"
+      },
+      "positional_ok": "any foreign definition id will do; the step only needs one id of the other tenant",
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items[0].id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "foreign_entity_def": "$.items[0].id"
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/definitions/${foreign_def}"
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "detail": "${nf_detail}",
+          "title": "${nf_title}"
+        }
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/definitions/${foreign_def}/export"
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "detail": "${nf_detail}",
+          "title": "${nf_title}"
+        }
+      }
+    },
+    {
+      "id": "s6",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/definitions/${foreign_def}/activate"
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "detail": "${nf_detail}",
+          "title": "${nf_title}"
+        }
+      }
+    },
+    {
+      "id": "s7",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/definitions/${foreign_def}/archive"
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "detail": "${nf_detail}",
+          "title": "${nf_title}"
+        }
+      }
+    },
+    {
+      "id": "s8",
+      "actor": "admin",
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/definitions/${foreign_def}"
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "detail": "${nf_detail}",
+          "title": "${nf_title}"
+        }
+      }
+    },
+    {
+      "id": "s9",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/entities/definitions/${foreign_entity_def}"
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "detail": "${nf_detail}",
+          "title": "${nf_title}"
+        }
+      }
+    },
+    {
+      "id": "s10",
+      "actor": "sss-rehearsal2-admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/definitions/${foreign_def}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "id": "${foreign_def}"
+        }
+      }
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}
