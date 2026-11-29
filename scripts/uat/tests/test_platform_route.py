@@ -28,6 +28,7 @@ CRED = "PROVISIONER-SECRET-CANARY-5521"
 
 class Echo(BaseHTTPRequestHandler):
     seen = []
+    fault = None  # (status, body): the answer of the provisioner route instead of its 202 (T-3314)
 
     def handle_any(self):
         size = int(self.headers.get("Content-Length") or 0)
@@ -42,7 +43,8 @@ class Echo(BaseHTTPRequestHandler):
             return
         type(self).seen.append((self.command, self.path, self.headers.get("Authorization"), data))
         if self.path.startswith("/admin/v1/tenants") and self.command == "POST":
-            status, doc = 202, {"tenant_id": "t-1", "status": "pending", "poll": "/admin/v1/tenants/t-1"}
+            status, doc = type(self).fault or (202, {"tenant_id": "t-1", "status": "pending",
+                                                     "poll": "/admin/v1/tenants/t-1"})
         elif self.path.startswith("/admin/v1/tenants/t-1"):
             status, doc = 200, {"tenant_id": "t-1", "status": "active"}
         elif self.path.startswith("/api/v1/list"):
@@ -71,6 +73,7 @@ def step(sid, do, **kw):
 class Base(unittest.TestCase):
     def setUp(self):
         Echo.seen = []
+        Echo.fault = None
         self.srv = ThreadingHTTPServer(("127.0.0.1", 0), Echo)
         threading.Thread(target=self.srv.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
         self.addCleanup(self.srv.server_close)
@@ -142,6 +145,56 @@ class Route3(Base):
             with self.assertRaises(runner.ConfigError, msg=bad):
                 runner.validate_step(bad, "x")
         runner.validate_step(dict(base, platform_route=True, bearer_env=CRED_ENV), "x")
+
+
+class Refusal(Base):
+    """T-3314: the refusal of a provisioner route names its cause; the answer of a 2xx stays withheld."""
+
+    def create(self):
+        return [step("p1", {"api": "POST", "path": "/admin/v1/tenants", "body": {"slug": "uat-tmp-1"}},
+                     platform_route=True, bearer_env=CRED_ENV, expect={"status": 202})]
+
+    def test_the_refusal_of_a_platform_route_names_its_cause(self):
+        Echo.fault = (400, {"error": "invalid_request", "message": "invalid field: display_name",
+                            "field": "admin_email"})
+        code, _ = self.play(self.create())
+        self.assertNotEqual(code, 0)
+        line = next(x for x in self.lines() if x["step"] == "p1")
+        self.assertEqual(line["verdict"], "fail")
+        self.assertIn("invalid_request", line["response_excerpt"])
+        self.assertIn("invalid field: display_name", line["response_excerpt"])
+        self.assertIn("admin_email", line["response_excerpt"])
+        self.assertNotIn("withheld", line["response_excerpt"])
+        self.assertIn("invalid field: display_name", line["error"])  # the verdict line names the cause
+        self.assertNotIn(CRED.encode(), self.blob())  # the credential is not printed
+
+    def test_a_credential_in_the_message_is_masked_and_the_rest_is_kept(self):
+        Echo.fault = (400, {"error": "invalid_request", "message": "the credential " + CRED + " is refused"})
+        code, _ = self.play(self.create())
+        self.assertNotEqual(code, 0)
+        line = next(x for x in self.lines() if x["step"] == "p1")
+        self.assertIn("the credential", line["response_excerpt"])
+        self.assertIn("is refused", line["response_excerpt"])
+        self.assertNotIn(CRED, line["response_excerpt"])
+        self.assertNotIn(CRED.encode(), self.blob())
+
+    def test_the_excerpt_of_a_refusal_is_capped(self):
+        Echo.fault = (400, {"error": "invalid_request", "message": "x" * 5000})
+        code, _ = self.play(self.create())
+        self.assertNotEqual(code, 0)
+        line = next(x for x in self.lines() if x["step"] == "p1")
+        self.assertLessEqual(len(line["response_excerpt"]), 2000)
+        self.assertIn("invalid_request", line["response_excerpt"])
+        self.assertLess(len(line["error"]), 1000)  # the verdict line stays one line
+
+    def test_a_2xx_answer_of_a_platform_route_stays_withheld(self):
+        Echo.fault = (201, {"tenant_id": "t-1", "access_token": "TOKEN-CANARY-9911"})
+        code, _ = self.play(self.create())
+        self.assertNotEqual(code, 0)
+        line = next(x for x in self.lines() if x["step"] == "p1")
+        self.assertEqual(line["verdict"], "fail")
+        self.assertIn("withheld", line["response_excerpt"])
+        self.assertNotIn(b"TOKEN-CANARY-9911", self.blob())
 
 
 class BearerKept(Base):
