@@ -332,6 +332,9 @@
           200,
           404
         ]
+      },
+      "record_realm": {
+        "tenant_id": "$.id"
       }
     },
     {

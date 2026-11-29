@@ -469,7 +469,8 @@ under the names v2 declares (the builders take only the keys the original versio
 On QA the engine's smoke plays `BP-PLATFORM-01`: route 1 without a realm (B1), the realm bound (C3r), the registration
 and credential mails (D1, D2), the first sign-in of the new administrator (D3), `TENANT_ADMIN` (D4), the module
 installs (M1..M5) and one stock call (D5), then deactivate and purge. One run makes ONE realm: E1 and G3 start the
-definition directly with `provision_realm` false; the realm name goes to `realms.txt` of the run directory. Route 4
+definition directly with `provision_realm` false; the realm name goes to `realms.txt` of the run directory (so does the
+bound realm of any other tenant of the run, T-3383; the E1, F6 and G3 tenants have none). Route 4
 is off on QA and is proved in the suite, as is the scenario file itself
 (`test/letflow/platform_processes/pilot_scenario_proof_test.exs`).
 
