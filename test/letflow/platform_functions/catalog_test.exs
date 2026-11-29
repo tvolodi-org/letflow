@@ -38,6 +38,8 @@ defmodule Letflow.PlatformFunctions.CatalogTest do
   # `platform.validate_registration` joins the tenant family's chain.
   # T-3021 (BP-PLATFORM-14 PROMOTE-1) adds the definition family's two entries:
   # the promotion of a tested process definition into another tenant.
+  # T-3022 (BP-PLATFORM-12 G1) adds the problem report family's two entries: the
+  # platform owner reads the report of the owner inbox and checks that it is closed.
   @entries [
     "platform.validate_registration",
     "tenant.validate",
@@ -55,12 +57,15 @@ defmodule Letflow.PlatformFunctions.CatalogTest do
     "tenant.purge",
     "tenant.set_script_policy",
     "definition.promote_check",
-    "definition.promote"
+    "definition.promote",
+    "problem_report.read",
+    "problem_report.require_closed"
   ]
 
   # The permission of each family: the tenant family and the registration family
-  # manage tenants, the definition family manages promotions (T-3021).
-  @permissions [:TenantsManage, :PromotionsManage]
+  # manage tenants, the definition family manages promotions (T-3021), the problem
+  # report family manages the owner inbox (T-3022).
+  @permissions [:TenantsManage, :PromotionsManage, :ProblemReportsManage]
   # D-204 (the module-process conversion, section 1.2): the MODULE FAMILY of
   # the catalogue. Its entries are DERIVED from a module's own write handlers,
   # never written by hand, and they carry the module's own id as their family.
@@ -82,7 +87,7 @@ defmodule Letflow.PlatformFunctions.CatalogTest do
   ]
 
   describe "the compiled catalogue" do
-    test "it holds exactly the tenant family's chain, the registration family's entry and the module family" do
+    test "it holds exactly the tenant family's chain, the registration, definition and problem report families and the module family" do
       assert Catalog.names() == Enum.sort(@entries ++ @module_entries)
     end
 
