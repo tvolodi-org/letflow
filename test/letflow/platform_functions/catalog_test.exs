@@ -36,6 +36,8 @@ defmodule Letflow.PlatformFunctions.CatalogTest do
   # T-2589 (gap G1a) adds the registration family's entry: the catalogue is the
   # closed list of names a definition may call, and the registration family's
   # `platform.validate_registration` joins the tenant family's chain.
+  # T-3021 (BP-PLATFORM-14 PROMOTE-1) adds the definition family's two entries:
+  # the promotion of a tested process definition into another tenant.
   @entries [
     "platform.validate_registration",
     "tenant.validate",
@@ -51,9 +53,14 @@ defmodule Letflow.PlatformFunctions.CatalogTest do
     "tenant.suspend",
     "tenant.reactivate",
     "tenant.purge",
-    "tenant.set_script_policy"
+    "tenant.set_script_policy",
+    "definition.promote_check",
+    "definition.promote"
   ]
 
+  # The permission of each family: the tenant family and the registration family
+  # manage tenants, the definition family manages promotions (T-3021).
+  @permissions [:TenantsManage, :PromotionsManage]
   # D-204 (the module-process conversion, section 1.2): the MODULE FAMILY of
   # the catalogue. Its entries are DERIVED from a module's own write handlers,
   # never written by hand, and they carry the module's own id as their family.
@@ -80,12 +87,12 @@ defmodule Letflow.PlatformFunctions.CatalogTest do
     end
 
     test "every PLATFORM entry needs the platform atom and runs only in the platform tenant" do
-      assert Catalog.permission_atoms() == [:FxlpPost, :TenantsManage]
+      assert Catalog.permission_atoms() == Enum.sort([:FxlpPost | @permissions])
 
       for name <- @entries do
         {:ok, entry} = Catalog.fetch(name)
 
-        assert entry.permission == :TenantsManage
+        assert entry.permission in @permissions
         assert entry.platform_tenant_only == true
         assert entry.family == :platform
       end

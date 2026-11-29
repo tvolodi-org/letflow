@@ -236,6 +236,12 @@ defmodule Letflow.PlatformFunctions.Dispatcher do
     platform_call_node_not_declared
     platform_call_onboarding_failed
     platform_call_permission_required
+    platform_call_promotion_conflict
+    platform_call_promotion_duplicate_version
+    platform_call_promotion_failed
+    platform_call_promotion_forbidden
+    platform_call_promotion_source_invalid
+    platform_call_promotion_tenant_refused
     platform_call_provision_failed
     platform_call_provisioner_not_configured
     platform_call_purge_failed
@@ -249,6 +255,7 @@ defmodule Letflow.PlatformFunctions.Dispatcher do
     platform_call_realm_create_failed
     platform_call_script_policy_failed
     platform_call_signature_invalid
+    platform_call_source_definition_missing
     platform_call_suspend_failed
     platform_call_tenant_create_failed
     platform_call_tenant_not_active

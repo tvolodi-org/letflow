@@ -92,9 +92,12 @@ config :letflow, :modules, [
 # an entry is whoever may merge code (review, tests, CI). The core declares the platform family.
 # T-2589 (pilot gap G1a) adds the registration family: the harmless `platform.validate_registration`
 # entry that proves the path of a platform step end to end.
+# T-3021 (BP-PLATFORM-14 PROMOTE-1) adds the definition family: the promotion of a tested
+# process definition into another tenant (`definition.promote_check`, `definition.promote`).
 config :letflow, :platform_functions, [
   Letflow.PlatformFunctions.TenantFamily,
-  Letflow.PlatformFunctions.RegistrationFamily
+  Letflow.PlatformFunctions.RegistrationFamily,
+  Letflow.PlatformFunctions.DefinitionFamily
 ]
 
 config :letflow,
