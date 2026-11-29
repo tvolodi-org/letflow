@@ -4,7 +4,7 @@
 import {
   Activity, BarChart3, Boxes, ClipboardList, FileCheck, FileUp, GitBranch, Globe, HeartPulse, Inbox,
   KeyRound, Layers, ListTodo, Package, Puzzle, ScrollText, Server, ShieldCheck, Users, UsersRound, Webhook, Workflow,
-  Building2, History, Hourglass, MessageSquareWarning, PackageCheck, type LucideIcon,
+  Building2, CirclePlay, History, Hourglass, MessageSquareWarning, PackageCheck, type LucideIcon,
 } from 'lucide-react'
 
 const ICONS: Record<string, LucideIcon> = {
@@ -40,7 +40,8 @@ const ICONS: Record<string, LucideIcon> = {
 
 /** Nav icon for a route; an entry with no mapping gets the first letter of its label as a glyph. */
 export function NavIcon({ to, label }: { to: string; label: string }) {
-  const Icon = ICONS[to]
+  // T-3298: the entries of the startable processes (`/start/<name>`) share one icon.
+  const Icon = to.startsWith('/start/') ? CirclePlay : ICONS[to]
   if (Icon) return <Icon className="lf-icon lf-icon--18" aria-hidden="true" />
   const letter = (label.trim().charAt(0) || '•').toUpperCase()
   return (

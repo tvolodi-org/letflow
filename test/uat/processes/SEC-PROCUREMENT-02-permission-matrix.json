@@ -1,0 +1,301 @@
+{
+  "id": "SEC-PROCUREMENT-02",
+  "bp_entry": "BP-PROCUREMENT-06",
+  "title": "Permission matrix of the 14 procurement routes: the storekeeper is refused on every one, the administrator passes the gate",
+  "description": "SECURITY, read-and-refuse only. The manifest gives no role grants, so only the tenant administrator (and the platform administrator in the platform tenant) holds the four procurement permissions; the storekeeper holds none. Steps 1 to 14: the storekeeper calls each of the 14 routes (with an id that does not exist and a well-formed body) and is refused 403 at the permission gate, before any handler runs. Steps 15 to 19: the administrator, who holds the permission, gets 404 (the id does not exist) where the storekeeper got 403, on the request read, the line read, the file list, a decision and a line cancel. Step 20: an empty create body from the administrator is refused 422 (validation lists every missing field) and writes nothing. Nothing is created, so there is nothing to clean up. Needs the procurement module installed on the tenant (see the dry_run blocker).",
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "blocked_by": "module-not-installed-on-active-tenant",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/procurement/purchase-requests",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "id": "s1"
+    },
+    {
+      "actor": "storekeeper",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/modules/procurement/purchase-requests/00000000-0000-4000-8000-0000000000d1"
+        }
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "id": "s2"
+    },
+    {
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/procurement/purchase-requests/00000000-0000-4000-8000-0000000000d1/submit",
+        "body": {
+          "version_no": 1,
+          "idempotency_key": "uat-sec-procurement-1"
+        }
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "id": "s3"
+    },
+    {
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/procurement/purchase-requests/00000000-0000-4000-8000-0000000000d1/revise",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "id": "s4"
+    },
+    {
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/procurement/purchase-requests/00000000-0000-4000-8000-0000000000d1/decisions",
+        "body": {
+          "version_no": 1,
+          "content_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+          "decision": "approve",
+          "idempotency_key": "uat-sec-procurement-1"
+        }
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "id": "s5"
+    },
+    {
+      "actor": "storekeeper",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/modules/procurement/purchase-requests/00000000-0000-4000-8000-0000000000d1/lines/1"
+        }
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "id": "s6"
+    },
+    {
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/procurement/purchase-requests/00000000-0000-4000-8000-0000000000d1/lines/1/officer",
+        "body": {
+          "officer_id": "00000000-0000-4000-8000-0000000000d2",
+          "idempotency_key": "uat-sec-procurement-1"
+        }
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "id": "s7"
+    },
+    {
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/procurement/purchase-requests/00000000-0000-4000-8000-0000000000d1/lines/1/supplier",
+        "body": {
+          "source_system": "uat",
+          "identifier": "uat-1",
+          "display_name": "UAT",
+          "idempotency_key": "uat-sec-procurement-1"
+        }
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "id": "s8"
+    },
+    {
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/procurement/purchase-requests/00000000-0000-4000-8000-0000000000d1/lines/1/reference",
+        "body": {
+          "source_system": "uat",
+          "identifier": "uat-1",
+          "kind": "purchase_order",
+          "idempotency_key": "uat-sec-procurement-1"
+        }
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "id": "s9"
+    },
+    {
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/procurement/purchase-requests/00000000-0000-4000-8000-0000000000d1/lines/1/cancel",
+        "body": {
+          "reason": "UAT probe",
+          "idempotency_key": "uat-sec-procurement-1"
+        }
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "id": "s10"
+    },
+    {
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/procurement/purchase-requests/00000000-0000-4000-8000-0000000000d1/attachments",
+        "body": {
+          "file_name": "a.txt",
+          "content_type": "text/plain",
+          "content_base64": "dWF0"
+        }
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "id": "s11"
+    },
+    {
+      "actor": "storekeeper",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/modules/procurement/purchase-requests/00000000-0000-4000-8000-0000000000d1/attachments"
+        }
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "id": "s12"
+    },
+    {
+      "actor": "storekeeper",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/modules/procurement/purchase-requests/00000000-0000-4000-8000-0000000000d1/attachments/00000000-0000-4000-8000-0000000000d2/content"
+        }
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "id": "s13"
+    },
+    {
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/procurement/purchase-requests/00000000-0000-4000-8000-0000000000d1/attachments/00000000-0000-4000-8000-0000000000d2/replace",
+        "body": {
+          "file_name": "a.txt",
+          "content_type": "text/plain",
+          "content_base64": "dWF0"
+        }
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "id": "s14"
+    },
+    {
+      "actor": "admin",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/modules/procurement/purchase-requests/00000000-0000-4000-8000-0000000000d1"
+        }
+      },
+      "expect": {
+        "status": 404
+      },
+      "id": "s15"
+    },
+    {
+      "actor": "admin",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/modules/procurement/purchase-requests/00000000-0000-4000-8000-0000000000d1/lines/1"
+        }
+      },
+      "expect": {
+        "status": 404
+      },
+      "id": "s16"
+    },
+    {
+      "actor": "admin",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/modules/procurement/purchase-requests/00000000-0000-4000-8000-0000000000d1/attachments"
+        }
+      },
+      "expect": {
+        "status": 404
+      },
+      "id": "s17"
+    },
+    {
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/procurement/purchase-requests/00000000-0000-4000-8000-0000000000d1/decisions",
+        "body": {
+          "version_no": 1,
+          "content_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+          "decision": "approve",
+          "idempotency_key": "uat-sec-procurement-1"
+        }
+      },
+      "expect": {
+        "status": 404
+      },
+      "id": "s18"
+    },
+    {
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/procurement/purchase-requests/00000000-0000-4000-8000-0000000000d1/lines/1/cancel",
+        "body": {
+          "reason": "UAT probe",
+          "idempotency_key": "uat-sec-procurement-1"
+        }
+      },
+      "expect": {
+        "status": 404
+      },
+      "id": "s19"
+    },
+    {
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/procurement/purchase-requests",
+        "body": {}
+      },
+      "expect": {
+        "status": 422
+      },
+      "id": "s20"
+    }
+  ],
+  "outputs": {},
+  "cleanup": [],
+  "inputs": [],
+  "tenant": "${tenant}"
+}

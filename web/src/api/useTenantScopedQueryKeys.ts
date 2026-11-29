@@ -59,6 +59,7 @@ export function useTenantScopedQueryKeys() {
       list: queryKeys.definitions.list.bind(null, tenantId),
       detail: queryKeys.definitions.detail.bind(null, tenantId),
       active: queryKeys.definitions.active.bind(null, tenantId),
+      startable: () => queryKeys.definitions.startable(tenantId),
       versions: queryKeys.definitions.versions.bind(null, tenantId),
       search: queryKeys.definitions.search.bind(null, tenantId),
     },

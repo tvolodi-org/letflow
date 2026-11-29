@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `mes` has 4 process(es): 2 implemented, 1 partial, 1 planned. Executed by: 4 direct, 0 definition.
+The area `mes` has 5 process(es): 3 implemented, 1 partial, 1 planned. Executed by: 5 direct, 0 definition.
 
 ## The processes of the area
 
@@ -15,6 +15,7 @@ The area `mes` has 4 process(es): 2 implemented, 1 partial, 1 planned. Executed 
 | BP-MES-02 | Security: the install of mes_core is refused without its dependencies and does not leak to another company | Negative process (D-170). Installing mes_core in a company that lacks a dependency is refused and installs nothing; installing it in one... | TENANT_ADMIN | implemented | direct | no | yes | see report |
 | BP-MES-03 | Security: who may install or remove the module (permission matrix of the module-management routes) | Negative process (D-170). The module-management routes (install, settings, uninstall, reactivate, upgrade, rollback, ensure-seeds) need M... | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-MES-04 | Security: MES data paths (crafted writes, cross-company reads, token and host, uploads, webhooks, approval) -- not buildable yet | Negative processes required by D-170 for the MES data paths: crafted completion or start refused (write targets), a token of company A ag... | TENANT_ADMIN | planned | direct | no | yes | see report |
+| BP-MES-05 | Security: a module the catalog does not know is answered with one zero-detail 404 and nothing is written | Negative process (D-170). The tenant administrator asks for the upgrade plan and for the ensure-seeds repair of a module id that is in no... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 
 ## BP-MES-01 -- Install the manufacturing module shell (mes_core) in a company
 
@@ -144,6 +145,36 @@ Negative processes required by D-170 for the MES data paths: crafted completion 
 **Gaps.**
 
 - WHY PLANNED (no runner scenario, T-2969): mes_core has no routes, screens, handlers, permissions, roles, uploads, webhooks or approval steps on main, so there is nothing to refuse and a scenario would only assert a 404. Owner: whoever delivers MES plan tasks M2..M11 (docs/design/mes/13-phase1-plan.md); each of them adds its negative walkthrough with the thing it tests. The one MES path that exists today, module management per role, is walked in SEC-MES-03. No REQ entry exists for M2..M11 yet (PM to queue the requirement).
+
+## BP-MES-05 -- Security: a module the catalog does not know is answered with one zero-detail 404 and nothing is written
+
+Negative process (D-170). The tenant administrator asks for the upgrade plan and for the ensure-seeds repair of a module id that is in no catalog entry. Both routes look the module up in the catalog first and answer the router's not-found problem with no detail (INV-5), the same title and detail on both routes; no journal row and no seed is created. The shell mes_core itself is not named because it may be installed on the QA company.
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- ModulesManage
+
+**Steps.**
+
+1. **TENANT_ADMIN**: call `POST /api/v1/tenant/modules/:module_id/upgrade/plan`
+   Result: 404 not found with the zero-detail body; nothing journaled
+2. **TENANT_ADMIN**: call `POST /api/v1/tenant/modules/:module_id/ensure-seeds`
+   Result: 404 not found, the same title and detail as the plan route; nothing seeded
+
+**Refusals.**
+
+- unknown module on the plan route: 404
+- unknown module on the ensure-seeds route: 404, identical body
+
+**Runner scenario.**
+
+- `test/uat/processes/SEC-MES-01-unknown-module-uniform-404.json` (runner id `SEC-MES-01`)
+
+**Status.**
+
+- implementation: `implemented`
+- UAT: scripted -- the runner scenario above runs this process.
+- security: yes
 
 ## Orphans (docs/bp/orphans-mes.md)
 
