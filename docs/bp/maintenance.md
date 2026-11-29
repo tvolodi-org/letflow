@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `maintenance` has 21 process(es): 17 implemented, 4 partial. Executed by: 21 direct, 0 definition.
+The area `maintenance` has 23 process(es): 19 implemented, 4 partial. Executed by: 23 direct, 0 definition.
 
 ## The processes of the area
 
@@ -24,14 +24,16 @@ The area `maintenance` has 21 process(es): 17 implemented, 4 partial. Executed b
 | BP-MAINTENANCE-11 | My work orders on the phone app and PWA | The assigned person sees their open work orders in the phone app (and its PWA), built on the task inbox, and opens the generic task scree... | TASK_WORKER (the technician, addressed by the work order) | partial | direct | no | no | see report |
 | BP-MAINTENANCE-12 | Problem-report export for the PM handoff (platform) | The operator session polls the read-only export with a hash-configured bearer credential; each new problem report (older than the settle... | PM export credential (bearer, hash-configured; not a user role) | implemented | direct | no | no | see report |
 | BP-MAINTENANCE-13 | Import the owner list into the platform company | The owner's team posts the JSON copy of the lab list with a write credential of its own; new items (with thread and screenshots) are stor... | Owner-list credential (bearer, hash-configured; not a user role) | implemented | direct | no | no | see report |
-| BP-MAINTENANCE-14 | Security: a crafted completion cannot write another work order | The completer of a task can name any non-system output variable. | TASK_WORKER (the technician, addressed by the work order), TENANT_ADMIN | implemented | direct | no | yes | see report |
-| BP-MAINTENANCE-15 | Security: cross-tenant read and write refused with one uniform 404 | A token of tenant A used with the ids of tenant B's requests, orders and photos reads or changes nothing: the answer is the 404 of an unk... | TENANT_ADMIN | implemented | direct | no | yes | see report |
-| BP-MAINTENANCE-16 | Security: permission matrix per role | Three atoms (MaintenanceRequestCreate, MaintenanceRead, MaintenanceOrderManage), no role grant: only TENANT_ADMIN and PLATFORM_ADMIN (cat... | TASK_WORKER, PROCESS_OPERATOR, STOREKEEPER, TENANT_AUDITOR, TENANT_ADMIN | implemented | direct | no | yes | see report |
-| BP-MAINTENANCE-17 | Security: token kind, scope and release flag | A holder of the permission still gets the 404 of an unknown request unless the caller is an interactive user with the permission tenant-w... | TENANT_ADMIN | implemented | direct | no | yes | see report |
-| BP-MAINTENANCE-18 | Security: photo upload types and limits | Only images pass the attachment service: one byte parse, metadata strip, scan, per-owner cap (5), quota, upload rate; an unknown key in t... | TENANT_ADMIN | implemented | direct | no | yes | see report |
-| BP-MAINTENANCE-19 | Security: separation of duties on the work order | Who may do what is fixed by the process, not by the caller: the work task is completed only by the addressed user (a colleague is refused... | TASK_WORKER (the technician, addressed by the work order), TENANT_ADMIN | implemented | direct | no | yes | see report |
+| BP-MAINTENANCE-14 | Security: a crafted completion cannot write another work order | The completer of a task can name any non-system output variable. | TASK_WORKER (the technician, addressed by the work order), TENANT_ADMIN | implemented | direct | yes | yes | see report |
+| BP-MAINTENANCE-15 | Security: cross-tenant read and write refused with one uniform 404 | A token of tenant A used with the ids of tenant B's requests, orders and photos reads or changes nothing: the answer is the 404 of an unk... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
+| BP-MAINTENANCE-16 | Security: permission matrix per role | Three atoms (MaintenanceRequestCreate, MaintenanceRead, MaintenanceOrderManage), no role grant: only TENANT_ADMIN and PLATFORM_ADMIN (cat... | TASK_WORKER, PROCESS_OPERATOR, STOREKEEPER, TENANT_AUDITOR, TENANT_ADMIN | implemented | direct | yes | yes | see report |
+| BP-MAINTENANCE-17 | Security: token kind, scope and release flag | A holder of the permission still gets the 404 of an unknown request unless the caller is an interactive user with the permission tenant-w... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
+| BP-MAINTENANCE-18 | Security: photo upload types and limits | Only images pass the attachment service: one byte parse, metadata strip, scan, per-owner cap (5), quota, upload rate; an unknown key in t... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
+| BP-MAINTENANCE-19 | Security: separation of duties on the work order | Who may do what is fixed by the process, not by the caller: the work task is completed only by the addressed user (a colleague is refused... | TASK_WORKER (the technician, addressed by the work order), TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-MAINTENANCE-20 | Security: credentials of the problem-report export and the owner-list import | Both mounts sit outside the API pipeline and accept only their own hash-configured bearer. | no credential, wrong credential, API token, export token on the import | implemented | direct | no | yes | see report |
 | BP-MAINTENANCE-21 | Security: inputs that do not exist in this area (recorded, not applicable) | The operator asked for voice, webhook and old-address inputs. | TENANT_ADMIN | partial | direct | no | yes | see report |
+| BP-MAINTENANCE-22 | Security: the work order process cannot be started from outside | The work order process (maintenance_work_order) reads its write targets from its start values, so only the module may start it. | TENANT_ADMIN | implemented | direct | yes | yes | see report |
+| BP-MAINTENANCE-23 | Security: retries and malformed inputs on the creating routes | A request or an order created with the same client key and the same body is the same record (no second number, no second process); the sa... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 
 ## BP-MAINTENANCE-01 -- Report a fault on an asset (work request)
 
@@ -507,14 +509,14 @@ The completer of a task can name any non-system output variable. A technician wh
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/SEC-MAINTENANCE-02-crafted-completion-refused.json` (runner id `SEC-MAINTENANCE-02`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: yes
-- automation: planned
+- automation: scenario_blocked
 
 ## BP-MAINTENANCE-15 -- Security: cross-tenant read and write refused with one uniform 404
 
@@ -544,14 +546,14 @@ A token of tenant A used with the ids of tenant B's requests, orders and photos 
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/SEC-MAINTENANCE-03-cross-tenant-refused.json` (runner id `SEC-MAINTENANCE-03`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: yes
-- automation: planned
+- automation: scenario_blocked
 
 ## BP-MAINTENANCE-16 -- Security: permission matrix per role
 
@@ -583,14 +585,14 @@ Three atoms (MaintenanceRequestCreate, MaintenanceRead, MaintenanceOrderManage),
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/SEC-MAINTENANCE-04-permission-matrix.json` (runner id `SEC-MAINTENANCE-04`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: yes
-- automation: planned
+- automation: scenario_blocked
 
 ## BP-MAINTENANCE-17 -- Security: token kind, scope and release flag
 
@@ -623,14 +625,14 @@ A holder of the permission still gets the 404 of an unknown request unless the c
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/SEC-MAINTENANCE-05-no-credential-refused.json` (runner id `SEC-MAINTENANCE-05`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: yes
-- automation: planned
+- automation: scenario_blocked
 
 ## BP-MAINTENANCE-18 -- Security: photo upload types and limits
 
@@ -657,14 +659,14 @@ Only images pass the attachment service: one byte parse, metadata strip, scan, p
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/SEC-MAINTENANCE-06-photo-upload-refusals.json` (runner id `SEC-MAINTENANCE-06`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: yes
-- automation: planned
+- automation: scenario_blocked
 
 ## BP-MAINTENANCE-19 -- Security: separation of duties on the work order
 
@@ -695,14 +697,14 @@ Who may do what is fixed by the process, not by the caller: the work task is com
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/SEC-MAINTENANCE-07-separation-of-duties.json` (runner id `SEC-MAINTENANCE-07`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: yes
-- automation: planned
+- automation: scenario_blocked
 
 ## BP-MAINTENANCE-20 -- Security: credentials of the problem-report export and the owner-list import
 
@@ -773,7 +775,74 @@ The operator asked for voice, webhook and old-address inputs. The maintenance mo
 
 **Gaps.**
 
-- Nothing to walk: the row records inputs that do not exist. Its one positive claim (a path outside the twelve routes is refused as unmatched) needs an ExUnit test first (owner: a maintenance test task; grep -rn unmatched test/letflow/modules/maintenance is empty) and a QA tenant with the flag on (owner PM); a runner step would only see 404 today. Not written as a scenario on purpose (no write endpoint is probed to see if it works).
+- Nothing to walk today: its one positive claim (a path outside the twelve routes is refused as unmatched) needs an ExUnit test first (grep -rn unmatched test/letflow/modules/maintenance is empty), a QA tenant with the release flag on, and a runner marker for unmatched probes. Not probed to see if it works.
+
+## BP-MAINTENANCE-22 -- Security: the work order process cannot be started from outside
+
+The work order process (maintenance_work_order) reads its write targets from its start values, so only the module may start it. A tenant administrator who starts it through the public start route (by name or by id, with values of their choosing) is answered as for a process that does not exist (404, same detail); a role without the start permission gets 403. Nothing starts.
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- MaintenanceRequestCreate, MaintenanceRead, MaintenanceOrderManage (TENANT_ADMIN catch-all)
+
+**Steps.**
+
+1. **TENANT_ADMIN**: call `POST /api/v1/instances`, function `Letflow.Engine.gate_module_only_start`, `Letflow.Modules.Maintenance.Orders.create (starts with module_start: true)`
+   Result: 404 as for an unknown definition; no instance, no order
+
+**Refusals.**
+
+- start of a module-only definition by a caller: answered as an unknown definition (INV-5)
+
+**Tests.**
+
+- `test/letflow/engine/module_start_test.exs (generic gate; no maintenance-specific test pins it`
+
+**Runner scenario.**
+
+- `test/uat/processes/SEC-MAINTENANCE-01-start-route-refused.json` (runner id `SEC-MAINTENANCE-01`)
+
+**Status.**
+
+- implementation: `implemented`
+- UAT: scripted -- the runner scenario above runs this process.
+- security: yes
+- automation: scenario_blocked
+
+## BP-MAINTENANCE-23 -- Security: retries and malformed inputs on the creating routes
+
+A request or an order created with the same client key and the same body is the same record (no second number, no second process); the same key with another body is 409 idempotency_key_reuse; a missing key is 422 field_invalid; an unknown field, a bad urgency, an empty or over-long description are refused 422 with a fixed reason; a second reject is 409 request_not_new.
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- MaintenanceRequestCreate, MaintenanceRead, MaintenanceOrderManage (TENANT_ADMIN catch-all)
+
+**Steps.**
+
+1. **TENANT_ADMIN**: call `POST /api/v1/modules/maintenance/requests`, `POST /api/v1/modules/maintenance/orders`, `POST /api/v1/modules/maintenance/requests/:id/reject`, function `Letflow.Modules.Maintenance.Requests.create`, `Letflow.Modules.Maintenance.Orders.create`, `Letflow.Modules.RouterKit.pop_key`
+   Result: replay = same record; reuse = 409; malformed = 422 with the reason; nothing extra written
+
+**Refusals.**
+
+- 409 idempotency_key_reuse
+- 422 field_invalid / field_not_allowed / invalid_urgency / description_required / description_too_long
+- 409 request_not_new on a second reject
+
+**Tests.**
+
+- `test/letflow/modules/maintenance/orders_router_test.exs O-02`
+- `test/letflow/modules/maintenance/requests_router_test.exs R-02, R-03, R-05`
+
+**Runner scenario.**
+
+- `test/uat/processes/SEC-MAINTENANCE-08-idempotency-and-input-rules.json` (runner id `SEC-MAINTENANCE-08`)
+
+**Status.**
+
+- implementation: `implemented`
+- UAT: scripted -- the runner scenario above runs this process.
+- security: yes
+- automation: scenario_blocked
 
 ## Orphans (docs/bp/orphans-maintenance.md)
 
@@ -781,5 +850,5 @@ The orphan file of the area lists no orphan row (the file itself explains why: `
 
 ## Gaps of the area
 
-- 21 process(es) have no runner scenario: BP-MAINTENANCE-01, BP-MAINTENANCE-02, BP-MAINTENANCE-03, BP-MAINTENANCE-04, BP-MAINTENANCE-05, BP-MAINTENANCE-06, BP-MAINTENANCE-07, BP-MAINTENANCE-08, BP-MAINTENANCE-09, BP-MAINTENANCE-10, BP-MAINTENANCE-11, BP-MAINTENANCE-12, BP-MAINTENANCE-13, BP-MAINTENANCE-14, BP-MAINTENANCE-15, BP-MAINTENANCE-16, BP-MAINTENANCE-17, BP-MAINTENANCE-18, BP-MAINTENANCE-19, BP-MAINTENANCE-20, BP-MAINTENANCE-21
+- 15 process(es) have no runner scenario: BP-MAINTENANCE-01, BP-MAINTENANCE-02, BP-MAINTENANCE-03, BP-MAINTENANCE-04, BP-MAINTENANCE-05, BP-MAINTENANCE-06, BP-MAINTENANCE-07, BP-MAINTENANCE-08, BP-MAINTENANCE-09, BP-MAINTENANCE-10, BP-MAINTENANCE-11, BP-MAINTENANCE-12, BP-MAINTENANCE-13, BP-MAINTENANCE-20, BP-MAINTENANCE-21
 - 4 process(es) are not implemented: BP-MAINTENANCE-09, BP-MAINTENANCE-10, BP-MAINTENANCE-11, BP-MAINTENANCE-21

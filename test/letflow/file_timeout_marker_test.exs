@@ -125,6 +125,42 @@ defmodule Letflow.Test.FileTimeoutMarkerTest do
     assert fields["tests"] =~ "Letflow.FreshTest.test two"
   end
 
+  test "the marker carries the running test's declared stall limit, and drops it after", %{
+    tmp_dir: tmp
+  } do
+    System.put_env("TEST_PARALLEL_FILE_MARKER_DIR", tmp)
+    System.put_env("MIX_TEST_PARTITION", "1")
+
+    {:ok, pid} = GenServer.start_link(FileTimeoutMarker, [])
+
+    started = fn name, tags ->
+      GenServer.cast(pid, {
+        :test_started,
+        %ExUnit.Test{
+          module: Letflow.LongTest,
+          name: name,
+          tags: Map.put(tags, :file, "test/letflow/long_test.exs")
+        }
+      })
+
+      :sys.get_state(pid)
+      marker_fields(FileTimeoutMarker.marker_path())
+    end
+
+    assert started.(:"test long", %{file_stall_limit_s: 360})["limit"] == "360"
+    refute Map.has_key?(started.(:"test short", %{}), "limit")
+    refute Map.has_key?(started.(:"test bad", %{file_stall_limit_s: "360"}), "limit")
+  end
+
+  test "the long rehearsal scenario declares a stall limit under the output-silence bound" do
+    # T-3319: one test, 63 s on an idle host, over 120 s on a loaded 4-core CI runner.
+    source =
+      File.read!("test/letflow/platform_processes/rehearsal3_scenario_proof_test.exs")
+
+    assert [_, seconds] = Regex.run(~r/@moduletag file_stall_limit_s: (\d+)/, source)
+    assert String.to_integer(seconds) in 300..479
+  end
+
   test "a finished module leaves no running file behind", %{tmp_dir: tmp} do
     System.put_env("TEST_PARALLEL_FILE_MARKER_DIR", tmp)
     System.put_env("MIX_TEST_PARTITION", "1")

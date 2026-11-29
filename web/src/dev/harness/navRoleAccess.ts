@@ -29,3 +29,13 @@ export type NavRole = keyof typeof NAV_ROLE_PERMISSIONS
 
 /** Module ids the tenant of the role screens has installed (all registered modules). */
 export const ALL_MODULE_IDS = ['exam', 'org', 'locations', 'codes', 'catalog_items', 'stock', 'assets', 'maintenance']
+
+/** T-3298: the answer of `GET /definitions/startable` on the role screens and in the walk (invented processes). Only a
+ *  role holding the start permission asks for it. */
+export const STARTABLE_SAMPLE = {
+  items: [
+    { name: 'leave_request', group: 'work', may_start: true, label: { en: 'Leave request', ru: 'Заявление на отпуск', kk: 'Демалысқа өтініш' } },
+    { name: 'vendor_review', group: 'tenant_admin', may_start: false, label: { en: 'Supplier check', ru: 'Проверка поставщика', kk: 'Жеткізушіні тексеру' } },
+  ],
+  truncated: false,
+}

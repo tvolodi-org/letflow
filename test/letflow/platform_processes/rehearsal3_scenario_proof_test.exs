@@ -14,6 +14,9 @@ defmodule Letflow.PlatformProcesses.Rehearsal3ScenarioProofTest do
 
   use Letflow.DataCase, async: false
   @moduletag timeout: 600_000
+  # T-3319: one test, ~60 s on an idle host and over the runner's 120 s per-file stall limit on a
+  # loaded CI runner (run 46198142800). Under the 480 s output-silence bound.
+  @moduletag file_stall_limit_s: 360
 
   import ExUnit.CaptureLog
   import Letflow.Test.SignupHelpers

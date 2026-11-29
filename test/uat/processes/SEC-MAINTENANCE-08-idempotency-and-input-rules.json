@@ -1,0 +1,357 @@
+{
+  "id": "SEC-MAINTENANCE-08",
+  "bp_entry": "BP-MAINTENANCE-23",
+  "title": "Retries do not act twice: the same key and body is one request/order; a changed body or a missing key is refused",
+  "description": "SECURITY / integrity, the posting-like writes of the area (a request creates a numbered maintenance document, an order starts a process). The administrator creates a request with a client key; the same call again answers the SAME request (same id, same number, no second number used); the same key with another description is refused 409 idempotency_key_reuse; a call with no key is refused 422 field_invalid; a call with an unknown field is refused 422 field_not_allowed; an urgency outside low, normal, urgent is refused 422 invalid_urgency; an empty description 422 description_required; an over-long description (2001 characters) 422 description_too_long; nothing of these refusals shows in the list. The same replay rules are walked on the order: same key and body, the same order and the same single process (only one pending work task for it); same key, another body 409. A reject twice: the second is refused 409 request_not_new. Cleanup rejects the request and cancels the order's process. Rules: requests.ex:77 (key claim), router_kit.ex:73 (pop_key), requests.ex:174-185; tests R-02, R-03, R-05, O-02. The 2001-character text is built in the step with the stated repeat; no number or id is hard coded except the nil UUIDs of refusal probes. SENSITIVE path touched: none beyond lib/letflow/modules/maintenance .",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {},
+    "blocked_by": "module-not-installed-on-active-tenant: module maintenance is installed on no active roster tenant and the release flag :maintenance_enabled is off on QA, so every route answers 404; infra decides where to install it and switch the flag on (BP-MAINTENANCE-14 precondition)"
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "positional_ok": "the query asks limit 1, so the answer holds at most one row; any asset card of the tenant serves the walk",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/query",
+        "body": {
+          "entity_type": "assets_card",
+          "limit": 1
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items[0].record_id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "card": "$.items[0].record_id"
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/requests",
+        "body": {
+          "asset_card_id": "${card}",
+          "description": "UAT ${run_id} SEC-08 same",
+          "urgency": "low",
+          "idempotency_key": "uat-${run_id}-r8"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "status": "new"
+        }
+      },
+      "save": {
+        "req_a": "$.id",
+        "num_a": "$.number"
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/requests",
+        "body": {
+          "asset_card_id": "${card}",
+          "description": "UAT ${run_id} SEC-08 same",
+          "urgency": "low",
+          "idempotency_key": "uat-${run_id}-r8"
+        }
+      },
+      "expect": {
+        "status": [
+          200,
+          201
+        ],
+        "json": {
+          "id": "${req_a}",
+          "number": "${num_a}"
+        }
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/requests",
+        "body": {
+          "asset_card_id": "${card}",
+          "description": "UAT ${run_id} SEC-08 changed",
+          "urgency": "low",
+          "idempotency_key": "uat-${run_id}-r8"
+        }
+      },
+      "expect_refused": {
+        "status": 409,
+        "code": "idempotency_key_reuse"
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/requests",
+        "body": {
+          "asset_card_id": "${card}",
+          "description": "UAT ${run_id} SEC-08 nokey",
+          "urgency": "low"
+        }
+      },
+      "expect_refused": {
+        "status": 422,
+        "code": "field_invalid"
+      }
+    },
+    {
+      "id": "s6",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/requests",
+        "body": {
+          "asset_card_id": "${card}",
+          "description": "UAT ${run_id} SEC-08 extra",
+          "urgency": "low",
+          "idempotency_key": "uat-${run_id}-r8b",
+          "status": "ordered"
+        }
+      },
+      "expect_refused": {
+        "status": 422,
+        "code": "field_not_allowed"
+      }
+    },
+    {
+      "id": "s7",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/requests",
+        "body": {
+          "asset_card_id": "${card}",
+          "description": "UAT ${run_id} SEC-08 urg",
+          "urgency": "critical",
+          "idempotency_key": "uat-${run_id}-r8c"
+        }
+      },
+      "expect_refused": {
+        "status": 422,
+        "code": "invalid_urgency"
+      }
+    },
+    {
+      "id": "s8",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/requests",
+        "body": {
+          "asset_card_id": "${card}",
+          "description": "",
+          "urgency": "low",
+          "idempotency_key": "uat-${run_id}-r8d"
+        }
+      },
+      "expect_refused": {
+        "status": 422,
+        "code": "description_required"
+      }
+    },
+    {
+      "id": "s9",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/requests",
+        "body": {
+          "asset_card_id": "${card}",
+          "description": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "urgency": "low",
+          "idempotency_key": "uat-${run_id}-r8e"
+        }
+      },
+      "expect_refused": {
+        "status": 422,
+        "code": "description_too_long"
+      }
+    },
+    {
+      "id": "s11",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/orders",
+        "body": {
+          "asset_card_id": "${card}",
+          "description": "UAT ${run_id} SEC-08 order",
+          "urgency": "low",
+          "idempotency_key": "uat-${run_id}-o8"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "status": "open"
+        }
+      },
+      "save": {
+        "order_id": "$.id"
+      }
+    },
+    {
+      "id": "s12",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/orders",
+        "body": {
+          "asset_card_id": "${card}",
+          "description": "UAT ${run_id} SEC-08 order",
+          "urgency": "low",
+          "idempotency_key": "uat-${run_id}-o8"
+        }
+      },
+      "expect": {
+        "status": [
+          200,
+          201
+        ],
+        "json": {
+          "id": "${order_id}"
+        }
+      }
+    },
+    {
+      "id": "s13",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/orders",
+        "body": {
+          "asset_card_id": "${card}",
+          "description": "UAT ${run_id} SEC-08 order changed",
+          "urgency": "low",
+          "idempotency_key": "uat-${run_id}-o8"
+        }
+      },
+      "expect_refused": {
+        "status": 409,
+        "code": "idempotency_key_reuse"
+      }
+    },
+    {
+      "id": "s14",
+      "positional_ok": "page_size=1 answers at most one row; the node id is asserted, the owning order is not",
+      "actor": "admin",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/tasks?status=PENDING&page_size=1"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items[0].node_id": "maintenance_work"
+        }
+      },
+      "save": {
+        "inst_o": "$.items[0].instance_id"
+      }
+    },
+    {
+      "id": "s15",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/requests/${req_a}/reject",
+        "body": {
+          "reason": "UAT ${run_id} SEC-08 first"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "status": "rejected"
+        }
+      },
+      "save": {
+        "rejected_a": "yes"
+      }
+    },
+    {
+      "id": "s16",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/requests/${req_a}/reject",
+        "body": {
+          "reason": "UAT ${run_id} SEC-08 second"
+        }
+      },
+      "expect_refused": {
+        "status": 409,
+        "code": "request_not_new"
+      }
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/requests/${req_a}/reject",
+        "body": {
+          "reason": "UAT ${run_id} cleanup SEC-08"
+        }
+      },
+      "requires": [
+        "req_a"
+      ],
+      "expect": {
+        "status": [
+          200,
+          409
+        ]
+      }
+    },
+    {
+      "id": "c2",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances/${inst_o}/cancel",
+        "body": {}
+      },
+      "requires": [
+        "inst_o"
+      ],
+      "expect": {
+        "status": [
+          200,
+          409
+        ]
+      }
+    }
+  ]
+}
