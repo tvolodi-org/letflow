@@ -2,7 +2,7 @@
   "id": "BP-PLATFORM-02-self-service-signup",
   "bp_entry": "BP-PLATFORM-02",
   "title": "Self-service sign-up (route 4): sign-up, first credential mail, forced password change, first sign-in, one stock call, cleanup",
-  "description": "T-3152, route 4 of the tenant-creation routes (PM 27 Nov, item 11). Route 3 needs an existing realm; the sign-up creates it and mails the first credential (signup/provisioning.ex send_credential -> Messages.first_credential). Expectations come from the code: the sign-up form takes no password (config password_required=false; the interim is a mailed temporary password), POST /api/signup answers 202 check_your_mail and nothing else, the tenant is made only after POST /api/signup/verify with the token of the verification mail, and the first-credential mail (subject 'Your workspace account') carries the temporary password and the forced change at first sign-in. The runner address is uat-tmp-<run_id>@uat.letflow.internal (mail trap); synthetic names only; no qoimeks tenant is touched. S1-S5 and S11 run today (S1 is RED when the sign-up is switched off, as on QA on 2026-11-26: 'sign-up not enabled'). S6-S10 are blocked_by the one step the runner cannot do (take the token of the verification mail and open the link; owner: operator, a runner task); each reports NOT RUN, never a pass. The cleanup deactivates and then purges only the tenant uat-tmp-<run_id> (200, or 404 when nothing was made); the platform residue check fails the run on a leftover active uat-tmp-* tenant. The file is NOT in test/uat/pilot-scenarios.txt until it is green on QA.",
+  "description": "T-3152, route 4 of the tenant-creation routes (PM 27 Nov, item 11). Route 3 needs an existing realm; the sign-up creates it and mails the first credential (signup/provisioning.ex send_credential -> Messages.first_credential). Expectations come from the code: the sign-up form takes no password (config password_required=false; the interim is a mailed temporary password), POST /api/signup answers 202 check_your_mail and nothing else, the tenant is made only after POST /api/signup/verify with the token of the verification mail, and the first-credential mail (subject 'Your workspace account') carries the temporary password and the forced change at first sign-in. The runner address is uat-tmp-<run_id>@uat.letflow.internal (mail trap); synthetic names only; no qoimeks tenant is touched. The public sign-up has a switch, LETFLOW_SIGNUP_ENABLED (config/runtime.exs; default off; routers/signup.ex enabled_gate answers the standard 404 on every /api/signup route while it is off). It is off on QA on purpose (public sign-up stays off; seen 2026-11-26 and 2026-11-29), and the file says which half it ran (T-3349): OFF, S1 and S1b run (S1b: the submit itself answers the app's standard 404) and S1a, S2-S5 and S11 are SKIPPED with 'requires signup_on', so a PASS then proves only that the sign-up is off; ON (the config answers 200 with a terms_version), S1, S1a, S2-S5 and S11 run and S1b is skipped. The demo cap is not behind a 404 (it fails the tenant creation after the verification, reason demo_cap_reached). S6-S10 are blocked_by the one step the runner cannot do (take the token of the verification mail and open the link; owner: operator, a runner task); each reports NOT RUN, never a pass. The cleanup deactivates and then purges only the tenant uat-tmp-<run_id> (200, or 404 when nothing was made); the platform residue check fails the run on a leftover active uat-tmp-* tenant. The file is NOT in test/uat/pilot-scenarios.txt until it is green on QA.",
   "later_steps": [],
   "tenant": "${tenant}",
   "inputs": [
@@ -26,7 +26,28 @@
     {
       "id": "S1",
       "actor": "anonymous",
-      "says": "Anyone may read the public sign-up config: it is switched on and offers the three languages. If it answers 404 the sign-up is not enabled on this build: RED, reason 'sign-up not enabled'.",
+      "says": "Anyone reads the public sign-up config: 200 when the sign-up is switched on, 404 (the standard answer of a disabled mount) when it is off, which is the state of QA. The terms version is remembered only when it is on.",
+      "do": {
+        "api": "GET",
+        "path": "/api/signup/config"
+      },
+      "expect": {
+        "status": [
+          200,
+          404
+        ]
+      },
+      "save": {
+        "signup_on": {
+          "pick": "$.terms_version",
+          "optional": true
+        }
+      }
+    },
+    {
+      "id": "S1a",
+      "actor": "anonymous",
+      "says": "SIGN-UP ON: the config says it is enabled and offers the languages.",
       "do": {
         "api": "GET",
         "path": "/api/signup/config"
@@ -39,7 +60,34 @@
             "contains": "en"
           }
         }
-      }
+      },
+      "requires": [
+        "signup_on"
+      ]
+    },
+    {
+      "id": "S1b",
+      "actor": "anonymous",
+      "says": "SIGN-UP OFF: the submit answers the app's own standard 404 (not a proxy page). The body does not accept the terms, so nothing could be recorded even if the sign-up were on.",
+      "do": {
+        "api": "POST",
+        "path": "/api/signup",
+        "body": {
+          "company_name": "uat-tmp-${run_id}",
+          "email": "uat-tmp-${run_id}@uat.letflow.internal",
+          "language": "en",
+          "terms_accepted": false
+        }
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "$.title": "Not Found"
+        }
+      },
+      "skip_if": [
+        "signup_on"
+      ]
     },
     {
       "id": "S2",
@@ -58,7 +106,10 @@
       "expect_refused": {
         "status": 422,
         "code": "invalid_request"
-      }
+      },
+      "requires": [
+        "signup_on"
+      ]
     },
     {
       "id": "S3",
@@ -77,7 +128,10 @@
       "expect_refused": {
         "status": 422,
         "code": "invalid_request"
-      }
+      },
+      "requires": [
+        "signup_on"
+      ]
     },
     {
       "id": "S4",
@@ -98,7 +152,10 @@
         "json": {
           "$.status": "check_your_mail"
         }
-      }
+      },
+      "requires": [
+        "signup_on"
+      ]
     },
     {
       "id": "S5",
@@ -115,7 +172,9 @@
       "expect": {
         "status": 200
       },
-      "requires": []
+      "requires": [
+        "signup_on"
+      ]
     },
     {
       "id": "S6",
@@ -135,6 +194,9 @@
           "$.status": "verified"
         }
       },
+      "requires": [
+        "signup_on"
+      ],
       "save": {
         "signup_made": "yes"
       }
@@ -250,7 +312,10 @@
       "expect_refused": {
         "status": 422,
         "code": "invalid_request"
-      }
+      },
+      "requires": [
+        "signup_on"
+      ]
     }
   ],
   "cleanup": [
