@@ -470,7 +470,11 @@ class StepsBToH(unittest.TestCase):
 
     def test_the_cleanup_records_the_realm_of_the_proof_tenant(self):
         self.assertEqual({"tenant_id": "$.id"}, self.cleanup["c3"]["record_realm"])
-        self.assertEqual(["c3"], [c["id"] for c in self.process["cleanup"] if "record_realm" in c])
+        # T-3383: every other tenant of the run records the realm its answer shows (none for E1, F6, G3 today)
+        recorded = {c["id"]: c["record_realm"] for c in self.process["cleanup"] if "record_realm" in c}
+        self.assertEqual(["c3", "c4", "c5", "c6"], list(recorded))
+        for sid in ("c4", "c5", "c6"):
+            self.assertEqual({"realm": "$.idp_realm_id"}, recorded[sid])
 
     def test_the_description_names_the_setting_and_the_realm_budget(self):
         text = self.process["description"]

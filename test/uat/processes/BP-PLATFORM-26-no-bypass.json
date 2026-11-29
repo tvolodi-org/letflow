@@ -367,6 +367,9 @@
       },
       "expect": {
         "status": 200
+      },
+      "record_realm": {
+        "tenant_id": "$.id"
       }
     },
     {
@@ -399,6 +402,9 @@
       },
       "expect": {
         "status": 200
+      },
+      "record_realm": {
+        "realm": "$.idp_realm_id"
       }
     },
     {

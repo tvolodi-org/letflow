@@ -633,6 +633,9 @@
           200,
           409
         ]
+      },
+      "record_realm": {
+        "realm": "$.idp_realm_id"
       }
     },
     {
