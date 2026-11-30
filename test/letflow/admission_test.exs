@@ -60,25 +60,17 @@ defmodule Letflow.AdmissionTest do
     end
   end
 
-  # AC2: per-tenant cap enforced independently -- A's exhaustion doesn't
-  # block B.
-  describe "AC2: per-tenant caps are independent across tenants" do
-    test "tenant A exhausting its own share still leaves tenant B able to acquire up to B's own share" do
-      # global cap 10. Track tenant B FIRST (one attempt) so both tenants
-      # are tracked before A's share is computed -- otherwise, with only A
-      # tracked, A's own cap would be floor(10/1) = 10, not the floor(10/2)
-      # = 5 this test means to exercise.
+  # AC2 (T-3472): one tenant's load never takes another ACTIVE tenant's floor.
+  describe "AC2: an active tenant keeps its floor whatever another tenant holds" do
+    test "tenant A filling the budget still leaves tenant B its floor" do
+      # global cap 10, floor 2. B is active (admitted once, still held).
       {_pid, name} = start_admission(pool_size: 12, reserved_headroom: 2)
 
       {:ok, _b_ref0} = Admission.try_acquire({:tenant, "tenant_b"}, name)
 
-      # now 2 tenants tracked -> each gets floor(10/2) = 5
-      a_refs = for _ <- 1..5, do: Admission.try_acquire({:tenant, "tenant_a"}, name) |> elem(1)
-      assert length(a_refs) == 5
-      assert {:error, :capacity} = Admission.try_acquire({:tenant, "tenant_a"}, name)
+      # B holds 1 and is one below its floor -> A may take 10 - 1 - 1 = 8
+      assert length(hammer(name, "tenant_a")) == 8
 
-      # tenant B, simultaneously, can still acquire up to its own share
-      # (already used 1 of 5)
       assert {:ok, _ref} = Admission.try_acquire({:tenant, "tenant_b"}, name)
     end
   end
@@ -171,67 +163,232 @@ defmodule Letflow.AdmissionTest do
     end
   end
 
-  # AC5: per-tenant cap = floor(global_cap / tracked_tenant_count), floor 1.
-  describe "AC5: per-tenant cap is an equal fair-share split with a floor of 1" do
-    test "3 tracked tenants against a global cap of 10 -> each gets floor(10/3) = 3, not 1" do
-      {_pid, name} = start_admission(pool_size: 12, reserved_headroom: 2)
-      # cap == 10
+  # T-3472: the per-tenant limit is WORK-CONSERVING. A tenant may use the
+  # global cap minus what the others hold, minus the floor kept for every OTHER
+  # active tenant that is below it. The old equal split
+  # (div(cap, tracked tenants)) refused a lone page load while the node was idle.
+  describe "T-3472: work-conserving per-tenant limit" do
+    test "nine concurrent requests of one tenant are admitted while three tracked tenants are idle" do
+      # cap 18, four tracked tenants: the QA numbers of the defect
+      {_pid, name} = start_admission(pool_size: 20, reserved_headroom: 2)
 
-      # touch all three tenants once each so all three are tracked before
-      # asserting the per-tenant cap
-      {:ok, _} = Admission.try_acquire({:tenant, "t1"}, name)
-      {:ok, _} = Admission.try_acquire({:tenant, "t2"}, name)
-      {:ok, _} = Admission.try_acquire({:tenant, "t3"}, name)
-
-      # t1 already holds 1; floor(10/3) == 3, so 2 more should succeed, then reject
-      assert {:ok, _} = Admission.try_acquire({:tenant, "t1"}, name)
-      assert {:ok, _} = Admission.try_acquire({:tenant, "t1"}, name)
-      assert {:error, :capacity} = Admission.try_acquire({:tenant, "t1"}, name)
-    end
-
-    test "5 tenants against a global cap of 9 -> each gets the floor of 1, not 0, isolated from global exhaustion" do
-      # global cap deliberately large enough (9) that it is NOT the
-      # bottleneck for this assertion -- floor(9/5) == 1 is what's under
-      # test, isolated from AC3's separate global-exhaustion behavior.
-      {_pid, name} = start_admission(pool_size: 11, reserved_headroom: 2)
-      # cap == 9
-
-      # each of the 5 tenants' FIRST attempt succeeds (proves the floor is
-      # 1, not 0 -- a floor of 0 would reject every one of these)
-      for schema <- ["t1", "t2", "t3", "t4", "t5"] do
-        assert {:ok, _} = Admission.try_acquire({:tenant, schema}, name)
+      for schema <- ["t1", "t2", "t3"] do
+        {:ok, ref} = Admission.try_acquire({:tenant, schema}, name)
+        :ok = Admission.release(ref, name)
       end
 
-      # a SECOND attempt by any one of them is rejected by its own
-      # per-tenant cap (floor(9/5) == 1), even though the global budget
-      # still has 4 units free (9 - 5 == 4) -- proves the rejection is the
-      # per-tenant gate, not global exhaustion
-      assert {:error, :capacity} = Admission.try_acquire({:tenant, "t1"}, name)
-      # confirmed still not globally exhausted
-      assert {:ok, _} = Admission.try_acquire(:global, name)
+      parent = self()
+
+      pids =
+        for _ <- 1..9 do
+          spawn_link(fn ->
+            send(parent, {:answer, self(), Admission.try_acquire({:tenant, "busy"}, name)})
+            Process.sleep(:infinity)
+          end)
+        end
+
+      answers =
+        for pid <- pids do
+          assert_receive {:answer, ^pid, answer}, 1_000
+          answer
+        end
+
+      assert Enum.all?(answers, &match?({:ok, _}, &1)), inspect(answers)
+      assert Admission.counters(name).tracked_tenants == 4
+
+      Enum.each(pids, fn pid ->
+        Process.unlink(pid)
+        Process.exit(pid, :kill)
+      end)
     end
 
-    test "the per-tenant cap recomputes as the tracked-tenant set grows (never retroactively revokes)" do
-      {_pid, name} = start_admission(pool_size: 12, reserved_headroom: 2)
-      # cap == 10
+    test "a lone active tenant takes the whole cap; with idle active tenants it leaves their floors" do
+      {_pid, name} = start_admission(pool_size: 20, reserved_headroom: 2)
+      assert length(hammer(name, "only")) == 18
 
-      # tenant A alone: floor(10/1) == 10, acquire 3
-      refs_a = for _ <- 1..3, do: Admission.try_acquire({:tenant, "a"}, name) |> elem(1)
-      assert length(refs_a) == 3
+      {_pid2, other} = start_admission(pool_size: 20, reserved_headroom: 2)
 
-      # a 4th... actually 2nd and 3rd tenant now attempt, shrinking A's
-      # NEXT computed cap without touching A's already-held refs
-      {:ok, _} = Admission.try_acquire({:tenant, "b"}, name)
-      {:ok, _} = Admission.try_acquire({:tenant, "c"}, name)
-      # now 3 tenants tracked -> floor(10/3) == 3, A already holds 3 -> A's
-      # next attempt is rejected
-      assert {:error, :capacity} = Admission.try_acquire({:tenant, "a"}, name)
-
-      # but every ref A already holds remains valid and freely releasable
-      for ref <- refs_a do
-        assert :ok = Admission.release(ref, name)
+      for schema <- ["t1", "t2", "t3"] do
+        {:ok, ref} = Admission.try_acquire({:tenant, schema}, other)
+        :ok = Admission.release(ref, other)
       end
+
+      # 18 - 3 idle active tenants * floor 2
+      assert length(hammer(other, "busy")) == 12
+
+      # and every one of them gets its floor at once
+      for schema <- ["t1", "t2", "t3"] do
+        assert {:ok, _} = Admission.try_acquire({:tenant, schema}, other)
+        assert {:ok, _} = Admission.try_acquire({:tenant, schema}, other)
+        assert {:error, :capacity} = Admission.try_acquire({:tenant, schema}, other)
+      end
+
+      assert Admission.usage(other) == %{in_use: 18, cap: 18}
     end
+
+    test "a tracked tenant that is not active any more reserves nothing" do
+      {_pid, name} =
+        start_admission(pool_size: 12, reserved_headroom: 2, active_window_ms: 0)
+
+      {:ok, ref} = Admission.try_acquire({:tenant, "gone_quiet"}, name)
+      :ok = Admission.release(ref, name)
+
+      assert length(hammer(name, "busy")) == 10
+      assert %{tracked_tenants: 2, active_tenants: 1} = Admission.counters(name)
+    end
+
+    test "the floor is a setting: tenant_floor overrides the default of 2" do
+      {_pid, name} = start_admission(pool_size: 12, reserved_headroom: 2, tenant_floor: 4)
+
+      {:ok, ref} = Admission.try_acquire({:tenant, "idle"}, name)
+      :ok = Admission.release(ref, name)
+
+      assert length(hammer(name, "busy")) == 6
+      assert Admission.counters(name).tenant_floor == 4
+
+      {_pid2, default} = start_admission(pool_size: 12, reserved_headroom: 2)
+      assert Admission.counters(default).tenant_floor == 2
+    end
+
+    test "global exhaustion refuses the next request, also one under its floor" do
+      {_pid, name} = start_admission(pool_size: 5, reserved_headroom: 2)
+
+      assert length(hammer(name, "a")) == 3
+      assert {:error, :capacity} = Admission.try_acquire({:tenant, "b"}, name)
+      assert {:error, :capacity} = Admission.try_acquire(:global, name)
+      assert Admission.usage(name) == %{in_use: 3, cap: 3}
+    end
+
+    test "global units held outside any tenant never eat into a reserved floor" do
+      {_pid, name} = start_admission(pool_size: 12, reserved_headroom: 2)
+
+      {:ok, ref} = Admission.try_acquire({:tenant, "idle"}, name)
+      :ok = Admission.release(ref, name)
+
+      for _ <- 1..4, do: {:ok, _} = Admission.try_acquire(:global, name)
+
+      # 10 - 4 anonymous - 2 reserved
+      assert length(hammer(name, "busy")) == 4
+      assert length(hammer(name, "idle")) == 2
+    end
+
+    test "two tenants hammering above the cap each keep their floor and never pass the cap" do
+      {_pid, name} = start_admission(pool_size: 12, reserved_headroom: 2)
+      # both active before the contention starts
+      for schema <- ["a", "b"] do
+        {:ok, ref} = Admission.try_acquire({:tenant, schema}, name)
+        :ok = Admission.release(ref, name)
+      end
+
+      parent = self()
+
+      pids =
+        for schema <- ["a", "b"], _ <- 1..20 do
+          spawn_link(fn ->
+            answer = Admission.try_acquire({:tenant, schema}, name)
+            send(parent, {:answer, self(), schema, answer})
+            Process.sleep(:infinity)
+          end)
+        end
+
+      held =
+        for pid <- pids do
+          assert_receive {:answer, ^pid, schema, answer}, 1_000
+          {schema, answer}
+        end
+        |> Enum.filter(&match?({_, {:ok, _}}, &1))
+        |> Enum.frequencies_by(&elem(&1, 0))
+
+      assert held["a"] >= 2
+      assert held["b"] >= 2
+      assert held["a"] + held["b"] == 10
+      assert Admission.usage(name) == %{in_use: 10, cap: 10}
+
+      Enum.each(pids, fn pid ->
+        Process.unlink(pid)
+        Process.exit(pid, :kill)
+      end)
+    end
+
+    test "a quiet tenant arriving while one tenant holds the whole cap gets its floor as units free up" do
+      {_pid, name} = start_admission(pool_size: 12, reserved_headroom: 2)
+
+      [first, second, third | _] = hammer(name, "hog")
+      assert {:error, :capacity} = Admission.try_acquire({:tenant, "quiet"}, name)
+
+      :ok = Admission.release(first, name)
+      # the freed unit is kept for the quiet tenant: the hog cannot take it back
+      assert {:error, :capacity} = Admission.try_acquire({:tenant, "hog"}, name)
+      assert {:ok, _} = Admission.try_acquire({:tenant, "quiet"}, name)
+
+      :ok = Admission.release(second, name)
+      assert {:error, :capacity} = Admission.try_acquire({:tenant, "hog"}, name)
+      assert {:ok, _} = Admission.try_acquire({:tenant, "quiet"}, name)
+
+      # the floor is reached: the next freed unit is anybody's again
+      :ok = Admission.release(third, name)
+      assert {:ok, _} = Admission.try_acquire({:tenant, "hog"}, name)
+    end
+
+    test "1000 random acquires and releases leak no unit and never go negative or past the cap" do
+      {_pid, name} =
+        start_admission(
+          pool_size: 12,
+          reserved_headroom: 2,
+          max_in_flight_age_ms: 1,
+          stale_sweep_interval_ms: 1
+        )
+
+      :rand.seed(:exsss, {3472, 1, 1})
+
+      held =
+        Enum.reduce(1..1000, [], fn step, held ->
+          if held != [] and :rand.uniform(2) == 1 do
+            {ref, rest} = List.pop_at(held, :rand.uniform(length(held)) - 1)
+            :ok = Admission.release(ref, name)
+            # a second release of the same ref changes nothing
+            :ok = Admission.release(ref, name)
+            check_counters!(name, step)
+            rest
+          else
+            pool = Enum.random([:global, {:tenant, "a"}, {:tenant, "b"}, {:tenant, "c"}])
+            answer = Admission.try_acquire(pool, name)
+
+            # a purge in the middle of the run
+            if rem(step, 97) == 0, do: :ok = Admission.forget_tenant("c", name)
+            check_counters!(name, step)
+
+            case answer do
+              {:ok, ref} -> [ref | held]
+              {:error, :capacity} -> held
+            end
+          end
+        end)
+
+      # let the stale sweep run over the held admissions: it logs, it releases nothing
+      send(name, :sweep_stale)
+      assert Admission.usage(name).in_use == length(held)
+
+      Enum.each(held, &Admission.release(&1, name))
+
+      state = :sys.get_state(name)
+      assert state.global_in_use == 0
+      assert state.refs == %{}
+      assert Enum.all?(state.tenants, fn {_schema, entry} -> entry.in_use == 0 end)
+    end
+  end
+
+  defp hammer(name, schema) do
+    Stream.repeatedly(fn -> Admission.try_acquire({:tenant, schema}, name) end)
+    |> Enum.take_while(&match?({:ok, _}, &1))
+    |> Enum.map(fn {:ok, ref} -> ref end)
+  end
+
+  defp check_counters!(name, step) do
+    state = :sys.get_state(name)
+    assert state.global_in_use == map_size(state.refs), "step #{step}"
+    assert state.global_in_use <= state.global_cap, "step #{step}"
+    assert Enum.all?(state.tenants, fn {_, entry} -> entry.in_use >= 0 end), "step #{step}"
   end
 
   # ISS-0421 §3a/§7: `global_cap/1` is a new read-only accessor added so
@@ -317,27 +474,19 @@ defmodule Letflow.AdmissionTest do
   # permanently diluting every remaining active tenant's fair-share cap. See
   # lib/letflow/design/iss0437-admission-tenant-eviction.md §6.
   describe "ISS-0437: forget_tenant/2 tenant eviction" do
-    test "forget_tenant/2 genuinely shrinks the fair-share divisor, un-gating another tenant (Test 1)" do
-      {_pid, name} = start_admission(pool_size: 5, reserved_headroom: 2)
-      # global_cap == 3 (deliberately > 2, so the global budget still has
-      # one spare unit after "a" and "b" each acquire once -- the load-
-      # bearing rejection/admission below must turn on the per-tenant
-      # fairness divisor shrinking, not on global exhaustion)
-
-      assert {:ok, _a_ref} = Admission.try_acquire({:tenant, "a"}, name)
+    test "forget_tenant/2 drops the evicted tenant's reserved floor, un-gating another tenant (Test 1)" do
+      {_pid, name} = start_admission(pool_size: 6, reserved_headroom: 2)
+      # global_cap == 4. "b" is active and one below its floor of 2, so "a"
+      # may hold 4 - 1 - 1 = 2 while one global unit stays free for "b".
       assert {:ok, _b_ref} = Admission.try_acquire({:tenant, "b"}, name)
-      # map_size(tenants) == 2 -> per_tenant_cap == max(div(3, 2), 1) == 1,
-      # and "a" is already at that cap (global_in_use == 2 < 3, so this
-      # rejection is the per-tenant gate, not global exhaustion)
-      assert {:error, :capacity} = Admission.try_acquire({:tenant, "a"}, name)
+      assert length(hammer(name, "a")) == 2
+      assert Admission.usage(name).in_use == 3
 
       assert :ok = Admission.forget_tenant("b", name)
+      assert Admission.counters(name).tracked_tenants == 1
 
-      # map_size(tenants) == 1 -> per_tenant_cap == max(div(3, 1), 1) == 3,
-      # strictly greater than "a"'s unchanged in_use == 1, and global_in_use
-      # (2) is still < global_cap (3) -- this is only possible because the
-      # divisor genuinely shrank.
-      assert {:ok, _a_ref2} = Admission.try_acquire({:tenant, "a"}, name)
+      # only possible because the reservation went with the entry
+      assert {:ok, _a_ref} = Admission.try_acquire({:tenant, "a"}, name)
     end
 
     test "eviction while a ref is still held does not crash release/2, and the tenant never reactivates (Test 2)" do
@@ -366,61 +515,33 @@ defmodule Letflow.AdmissionTest do
       {:ok, _} = Admission.try_acquire({:tenant, "e"}, name)
       assert :ok = Admission.forget_tenant("d", name)
 
-      # "d" is admitted exactly as a never-before-seen schema would be, and
-      # is freshly counted into the fair-share divisor alongside "e"
-      # (2 tracked tenants -> per_tenant_cap == max(div(10, 2), 1) == 5)
-      assert {:ok, _} = Admission.try_acquire({:tenant, "d"}, name)
-
-      for _ <- 1..3, do: {:ok, _} = Admission.try_acquire({:tenant, "d"}, name)
-      # "d" now holds 4 (one from the fresh admission above + 3 more) -- one
-      # more attempt succeeds (5th, at cap), then rejects
-      assert {:ok, _} = Admission.try_acquire({:tenant, "d"}, name)
-      assert {:error, :capacity} = Admission.try_acquire({:tenant, "d"}, name)
+      # "d" is admitted exactly as a never-before-seen schema would be: a fresh
+      # entry at 0. "e" holds 1 and has 1 reserved; the evicted epoch's unit is
+      # still held globally, so "d" gets 10 - 2 - 1 = 7.
+      assert length(hammer(name, "d")) == 7
+      assert :sys.get_state(name).tenants["d"].in_use == 7
     end
 
     test "deactivate -> reactivate -> stale pre-eviction releases never corrupt the fresh entry's in_use (Test 4)" do
       {_pid, name} = start_admission(pool_size: 7, reserved_headroom: 2)
-      # global_cap == 5. A second tenant ("spectator") is tracked first so
-      # that "a"'s own per_tenant_cap is a tight 2 (max(div(5, 2), 1) == 2)
-      # while the GLOBAL cap (5) still has enough headroom to admit a
-      # post-reactivation attempt on top of two still-live, pre-eviction
-      # refs -- decoupling the tenant-cap boundary this test is pinning from
-      # the global-cap arithmetic, which a single-tracked-tenant setup can't
-      # do (per_tenant_cap always equals global_cap when only one tenant is
-      # tracked).
-      assert {:ok, _spectator_ref} = Admission.try_acquire({:tenant, "spectator"}, name)
+      # global_cap == 5
 
-      # two tracked tenants now -> per_tenant_cap == max(div(5, 2), 1) == 2
       ref1 = Admission.try_acquire({:tenant, "a"}, name) |> elem(1)
       ref2 = Admission.try_acquire({:tenant, "a"}, name) |> elem(1)
-      # tenants["a"].in_use == 2 == per_tenant_cap, both refs live and
-      # unreleased -- a third (pre-forget) attempt is rejected
-      assert {:error, :capacity} = Admission.try_acquire({:tenant, "a"}, name)
 
       assert :ok = Admission.forget_tenant("a", name)
 
-      # a third admission attempt -- simulating a post-reactivation request
-      # reaching the gate again -- starts a fresh epoch at in_use == 0 -> 1
+      # a post-reactivation request starts a fresh epoch at in_use 0 -> 1
       assert {:ok, _ref3} = Admission.try_acquire({:tenant, "a"}, name)
-      # exactly one more succeeds (fresh in_use 1 -> 2, still == cap 2) --
-      # if the fresh entry had wrongly inherited the discarded epoch's
-      # in_use == 2, this would already reject; if in_use had started
-      # corrupted/negative, more than one further success would be possible
-      assert {:ok, _ref4} = Admission.try_acquire({:tenant, "a"}, name)
-      # now fresh in_use == 2 == per_tenant_cap -- a further attempt rejects
-      assert {:error, :capacity} = Admission.try_acquire({:tenant, "a"}, name)
+      assert :sys.get_state(name).tenants["a"].in_use == 1
 
-      # release the two STALE refs from the discarded epoch (captured at
-      # generation 0; the fresh entry is generation 1) -- neither may raise,
-      # and neither may free a slot in the fresh epoch
+      # the two STALE refs of the discarded epoch free their global units and
+      # nothing of the fresh entry
       assert :ok = Admission.release(ref1, name)
       assert :ok = Admission.release(ref2, name)
 
-      # the fresh epoch's admission state is unchanged by those stale
-      # releases: still at cap, not wrongly freed to 1/0/negative -- this is
-      # the load-bearing assertion distinguishing this fix from both the
-      # original crash/dilution bug and the rejected floor-clamp alternative
-      assert {:error, :capacity} = Admission.try_acquire({:tenant, "a"}, name)
+      assert :sys.get_state(name).tenants["a"].in_use == 1
+      assert Admission.usage(name).in_use == 1
     end
   end
 

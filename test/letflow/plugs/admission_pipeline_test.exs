@@ -124,14 +124,12 @@ defmodule Letflow.Plugs.AdmissionPipelineTest do
       {_user_a, plaintext_a} = tenant_admin_token!(tenant_a)
       {_user_b, plaintext_b} = tenant_admin_token!(tenant_b)
 
-      # Track tenant B first (one attempt, released immediately) so both
-      # tenants are counted in the fair-share divisor before tenant A's own
-      # share is computed -- mirrors test/letflow/admission_test.exs's own
-      # AC2 setup precedent for the exact same reason.
+      # Make tenant B active first (one admission, released immediately) so its
+      # floor is kept free while tenant A takes everything else.
       {:ok, b_probe_ref} = Admission.try_acquire({:tenant, tenant_b.schema_name})
       :ok = Admission.release(b_probe_ref)
 
-      # Exhaust tenant A's own fair share directly against the real singleton
+      # Exhaust what tenant A may take, directly against the real singleton
       # (never released -- held for the duration of this test).
       a_refs =
         Stream.repeatedly(fn -> Admission.try_acquire({:tenant, tenant_a.schema_name}) end)
@@ -161,6 +159,47 @@ defmodule Letflow.Plugs.AdmissionPipelineTest do
       # passed BOTH admission gates.
       refute conn_b.status == 503
       assert conn_b.status == 403
+    end
+  end
+
+  describe "T-3472: the per-tenant gate is work-conserving over real HTTP" do
+    test "the ninth concurrent request of one tenant is admitted while three tenants are idle; a full node answers 503" do
+      AdmissionTestHelpers.restart_admission!(pool_size: 20, reserved_headroom: 2)
+      tenant = TenantFixture.provisioned_tenant!(slug_prefix: "t3472-busy")
+      {_user, plaintext} = tenant_admin_token!(tenant)
+
+      for schema <- ["tenant_idle_1", "tenant_idle_2", "tenant_idle_3"] do
+        {:ok, ref} = Admission.try_acquire({:tenant, schema})
+        :ok = Admission.release(ref)
+      end
+
+      # eight requests of the tenant are in flight
+      held =
+        for _ <- 1..8 do
+          assert {:ok, ref} = Admission.try_acquire({:tenant, tenant.schema_name})
+          ref
+        end
+
+      on_exit(fn -> Enum.each(held, &Admission.release/1) end)
+
+      request = fn ->
+        api_token_request(:get, "/api/v1/identity/anything", plaintext, tenant.tenant.slug)
+        |> dispatch()
+      end
+
+      assert request.().status == 403
+
+      # the global budget is exhausted: the next request is refused
+      rest =
+        Stream.repeatedly(fn -> Admission.try_acquire(:global) end)
+        |> Enum.take_while(&match?({:ok, _}, &1))
+        |> Enum.map(fn {:ok, ref} -> ref end)
+
+      on_exit(fn -> Enum.each(rest, &Admission.release/1) end)
+
+      refused = request.()
+      assert refused.status == 503
+      assert get_resp_header(refused, "retry-after") == ["1"]
     end
   end
 
