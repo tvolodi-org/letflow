@@ -100,6 +100,7 @@ import { processDiagramScreens } from './fixtures/processDiagram'
 import { processDesignerEditScreens } from './fixtures/processDesignerEdit'
 import { diagramEditorFixScreens } from './fixtures/diagramEditorFix'
 import { processDiscoveryScreens } from './fixtures/processDiscovery'
+import { tenantSwitchScreens } from './fixtures/tenantSwitch'
 import { processDesignerVersionsScreens } from './fixtures/processDesignerVersions'
 import { definitionListScreens } from './fixtures/definitionList'
 import { definitionListFilterScreens } from './fixtures/definitionListFilter'
@@ -469,5 +470,6 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...startFormScreens,
     ...taskStarterCancelScreens,
     ...registerTenantEntryScreens,
+    ...tenantSwitchScreens,
   ].map(s => [s.name, s]),
 )

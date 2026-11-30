@@ -9,9 +9,9 @@ defmodule Letflow.NotificationTemplates.RegistryTest do
 
   @deny ~w(password token secret key api credential session sec)
 
-  test "RG1 the eight keys have the exact allow-lists" do
+  test "RG1 the nine keys have the exact allow-lists" do
     assert Registry.keys() ==
-             ~w(asset_expiry_reminder exam_assigned exam_reminder exam_result password_reset_hint problem_report_status task_assigned tenant_registered)
+             ~w(asset_expiry_reminder exam_assigned exam_reminder exam_result password_reset_hint problem_report_handled problem_report_status task_assigned tenant_registered)
 
     for key <- ~w(exam_assigned exam_reminder),
         do:
@@ -35,6 +35,10 @@ defmodule Letflow.NotificationTemplates.RegistryTest do
     assert Registry.placeholders("tenant_registered") ==
              ~w(tenant_name tenant_slug registered_by)
 
+    # T-3027 (BP-PLATFORM-12 G2): the receipt of the platform owner that the report was
+    # handled. The placeholders are display values only: the number and the status.
+    assert Registry.placeholders("problem_report_handled") == ~w(report_number report_status)
+
     assert Registry.fetch("other") == :error
     assert Registry.placeholders("other") == []
   end
@@ -52,6 +56,40 @@ defmodule Letflow.NotificationTemplates.RegistryTest do
                NotificationTemplates.validate_subject(key, Registry.default(key, :subject))
 
       assert {:ok, _} = NotificationTemplates.validate_body(key, Registry.default(key, :body))
+    end
+  end
+
+  test "RG2 a key that ships translations answers the text of the locale it is given" do
+    # T-3027: the platform's own wording of a key it ships, in the locale of the recipient.
+    for locale <- ~w(en ru kk) do
+      assert {:ok, _} =
+               NotificationTemplates.validate_subject(
+                 "problem_report_handled",
+                 Registry.default("problem_report_handled", :subject, locale)
+               )
+
+      assert {:ok, _} =
+               NotificationTemplates.validate_body(
+                 "problem_report_handled",
+                 Registry.default("problem_report_handled", :body, locale)
+               )
+    end
+
+    # the Russian and the Kazakh text are the platform's own, not the English one
+    refute Registry.default("problem_report_handled", :subject, "ru") ==
+             Registry.default("problem_report_handled", :subject)
+
+    refute Registry.default("problem_report_handled", :body, "kk") ==
+             Registry.default("problem_report_handled", :body)
+
+    # a locale the key does not translate falls back to the default
+    assert Registry.default("problem_report_handled", :subject, "de") ==
+             Registry.default("problem_report_handled", :subject)
+
+    # a key without translations answers the same text in every locale
+    for locale <- ~w(en ru kk) do
+      assert Registry.default("tenant_registered", :subject, locale) ==
+               Registry.default("tenant_registered", :subject)
     end
   end
 end

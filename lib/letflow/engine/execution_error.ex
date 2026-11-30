@@ -153,6 +153,142 @@ defmodule Letflow.Engine.ExecutionError do
           | {:error, {:instance_already_error, error_detail :: map()}}
           | {:error, {:instance_terminal, status :: :completed | :cancelled}}
 
+  # The names of the steps this module appends. The landing of the instance itself keeps the
+  # historical names; the landing of its WAITING PARENT (D-204 P7) carries the level of the
+  # propagation chain in its name, so the landings of a whole chain -- which all live in ONE
+  # Multi, because an Ecto.Multi rejects a duplicate step name -- never collide.
+  @error_step_names %{
+    projection_lock: :execution_error_projection_lock,
+    eligibility: :execution_error_eligibility,
+    lock_ancestors: :execution_error_lock_ancestors,
+    cancel_timers: :execution_error_cancel_timers,
+    event: :execution_error_event,
+    dlq_landing: :execution_error_dlq_landing,
+    projection_update: :execution_error_projection_update,
+    parent_lookup: :execution_error_parent_lookup
+  }
+
+  # The bound of the propagation chain (D-204 P7): an instance that lands in ERROR takes its
+  # waiting parent with it, and that parent takes ITS waiting parent, and so on. The chain is
+  # the SUB_PROCESS tree, whose depth the child's own activation bounds (the depth cap of
+  # `Letflow.Engine.SubProcess`), so this bound is a second, independent guard against a
+  # corrupt tree.
+  @max_parent_propagation_depth 10
+
+  # The step names of the landings of the chain, one map per level.
+  #
+  # They are written out, and not computed, on purpose. A name built from the level
+  # (`:"parent_execution_error_event_#{level}"`) creates an atom from a computed value, and the
+  # G-12 SAST scan refuses that (`unsafe_atom`): an atom is never released, so a name built from
+  # a value that is not a literal is a denial of service in waiting. The set of names here is
+  # closed -- ten levels, eight steps each, all of them written below -- so it is written out.
+  #
+  # Every name of every level is different from every other name: the landings of a whole chain
+  # share ONE Multi (the chain is one transaction), and an Ecto.Multi rejects a duplicate step
+  # name.
+  @step_names_by_level %{
+    1 => %{
+      projection_lock: :parent_execution_error_projection_lock_1,
+      eligibility: :parent_execution_error_eligibility_1,
+      lock_ancestors: :parent_execution_error_lock_ancestors_1,
+      cancel_timers: :parent_execution_error_cancel_timers_1,
+      event: :parent_execution_error_event_1,
+      dlq_landing: :parent_execution_error_dlq_landing_1,
+      projection_update: :parent_execution_error_projection_update_1,
+      parent_lookup: :parent_execution_error_parent_lookup_1
+    },
+    2 => %{
+      projection_lock: :parent_execution_error_projection_lock_2,
+      eligibility: :parent_execution_error_eligibility_2,
+      lock_ancestors: :parent_execution_error_lock_ancestors_2,
+      cancel_timers: :parent_execution_error_cancel_timers_2,
+      event: :parent_execution_error_event_2,
+      dlq_landing: :parent_execution_error_dlq_landing_2,
+      projection_update: :parent_execution_error_projection_update_2,
+      parent_lookup: :parent_execution_error_parent_lookup_2
+    },
+    3 => %{
+      projection_lock: :parent_execution_error_projection_lock_3,
+      eligibility: :parent_execution_error_eligibility_3,
+      lock_ancestors: :parent_execution_error_lock_ancestors_3,
+      cancel_timers: :parent_execution_error_cancel_timers_3,
+      event: :parent_execution_error_event_3,
+      dlq_landing: :parent_execution_error_dlq_landing_3,
+      projection_update: :parent_execution_error_projection_update_3,
+      parent_lookup: :parent_execution_error_parent_lookup_3
+    },
+    4 => %{
+      projection_lock: :parent_execution_error_projection_lock_4,
+      eligibility: :parent_execution_error_eligibility_4,
+      lock_ancestors: :parent_execution_error_lock_ancestors_4,
+      cancel_timers: :parent_execution_error_cancel_timers_4,
+      event: :parent_execution_error_event_4,
+      dlq_landing: :parent_execution_error_dlq_landing_4,
+      projection_update: :parent_execution_error_projection_update_4,
+      parent_lookup: :parent_execution_error_parent_lookup_4
+    },
+    5 => %{
+      projection_lock: :parent_execution_error_projection_lock_5,
+      eligibility: :parent_execution_error_eligibility_5,
+      lock_ancestors: :parent_execution_error_lock_ancestors_5,
+      cancel_timers: :parent_execution_error_cancel_timers_5,
+      event: :parent_execution_error_event_5,
+      dlq_landing: :parent_execution_error_dlq_landing_5,
+      projection_update: :parent_execution_error_projection_update_5,
+      parent_lookup: :parent_execution_error_parent_lookup_5
+    },
+    6 => %{
+      projection_lock: :parent_execution_error_projection_lock_6,
+      eligibility: :parent_execution_error_eligibility_6,
+      lock_ancestors: :parent_execution_error_lock_ancestors_6,
+      cancel_timers: :parent_execution_error_cancel_timers_6,
+      event: :parent_execution_error_event_6,
+      dlq_landing: :parent_execution_error_dlq_landing_6,
+      projection_update: :parent_execution_error_projection_update_6,
+      parent_lookup: :parent_execution_error_parent_lookup_6
+    },
+    7 => %{
+      projection_lock: :parent_execution_error_projection_lock_7,
+      eligibility: :parent_execution_error_eligibility_7,
+      lock_ancestors: :parent_execution_error_lock_ancestors_7,
+      cancel_timers: :parent_execution_error_cancel_timers_7,
+      event: :parent_execution_error_event_7,
+      dlq_landing: :parent_execution_error_dlq_landing_7,
+      projection_update: :parent_execution_error_projection_update_7,
+      parent_lookup: :parent_execution_error_parent_lookup_7
+    },
+    8 => %{
+      projection_lock: :parent_execution_error_projection_lock_8,
+      eligibility: :parent_execution_error_eligibility_8,
+      lock_ancestors: :parent_execution_error_lock_ancestors_8,
+      cancel_timers: :parent_execution_error_cancel_timers_8,
+      event: :parent_execution_error_event_8,
+      dlq_landing: :parent_execution_error_dlq_landing_8,
+      projection_update: :parent_execution_error_projection_update_8,
+      parent_lookup: :parent_execution_error_parent_lookup_8
+    },
+    9 => %{
+      projection_lock: :parent_execution_error_projection_lock_9,
+      eligibility: :parent_execution_error_eligibility_9,
+      lock_ancestors: :parent_execution_error_lock_ancestors_9,
+      cancel_timers: :parent_execution_error_cancel_timers_9,
+      event: :parent_execution_error_event_9,
+      dlq_landing: :parent_execution_error_dlq_landing_9,
+      projection_update: :parent_execution_error_projection_update_9,
+      parent_lookup: :parent_execution_error_parent_lookup_9
+    },
+    10 => %{
+      projection_lock: :parent_execution_error_projection_lock_10,
+      eligibility: :parent_execution_error_eligibility_10,
+      lock_ancestors: :parent_execution_error_lock_ancestors_10,
+      cancel_timers: :parent_execution_error_cancel_timers_10,
+      event: :parent_execution_error_event_10,
+      dlq_landing: :parent_execution_error_dlq_landing_10,
+      projection_update: :parent_execution_error_projection_update_10,
+      parent_lookup: :parent_execution_error_parent_lookup_10
+    }
+  }
+
   @doc """
   Appends the EE-10 `ERROR`-transition steps onto `multi` — the shared,
   composable sink every engine-internal failure funnels into
@@ -224,7 +360,11 @@ defmodule Letflow.Engine.ExecutionError do
           opts :: [
             prefix: String.t(),
             locked_projection: InstanceProjection.t() | nil,
-            dlq_landed_externally: boolean()
+            dlq_landed_externally: boolean(),
+            step_names: map(),
+            on_ineligible: :error | :skip,
+            propagate_to_parent: boolean(),
+            parent_depth: non_neg_integer()
           ]
         ) :: Multi.t()
   def append_multi(%Multi{} = multi, error_args, opts)
@@ -232,28 +372,169 @@ defmodule Letflow.Engine.ExecutionError do
     prefix = Keyword.get(opts, :prefix)
     locked_projection = Keyword.get(opts, :locked_projection)
     dlq_landed_externally = Keyword.get(opts, :dlq_landed_externally, false)
+    step_names = Keyword.get(opts, :step_names, @error_step_names)
+    on_ineligible = Keyword.get(opts, :on_ineligible, :error)
+    propagate? = Keyword.get(opts, :propagate_to_parent, true)
+    parent_depth = Keyword.get(opts, :parent_depth, 0)
+    group_mode = if propagate?, do: :parent_update, else: :key_share
 
     multi
-    |> maybe_lock_projection(error_args.instance_id, prefix, locked_projection)
-    |> Multi.run(:execution_error_eligibility, fn _repo, changes ->
+    |> maybe_lock_projection(error_args.instance_id, prefix, locked_projection, step_names)
+    |> Multi.run(step_names.eligibility, fn _repo, changes ->
       check_eligibility(
-        locked_projection || Map.fetch!(changes, :execution_error_projection_lock)
+        locked_projection || Map.fetch!(changes, step_names.projection_lock),
+        on_ineligible
       )
     end)
-    |> Multi.run(:execution_error_lock_ancestors, fn repo, _changes ->
-      SubProcess.lock_waiting_parent(repo, error_args.instance_id, prefix, :key_share)
+    |> Multi.run(step_names.lock_ancestors, fn repo, _changes ->
+      # D-204 P7: a landing that propagates to the waiting parent UPDATES the parent's own
+      # projection row, so that row is locked FOR UPDATE from the start (an upgrade later would
+      # wait behind a concurrent parent cancel's own request for the same row -- a deadlock).
+      # The parent's TOKEN stays FOR KEY SHARE: the landing never completes the parent.
+      SubProcess.lock_waiting_parent(repo, error_args.instance_id, prefix, group_mode)
     end)
-    |> Multi.run(:execution_error_cancel_timers, fn repo, _changes ->
-      cancel_pending_timers(repo, error_args.instance_id, prefix)
+    |> Multi.run(step_names.cancel_timers, fn repo, changes ->
+      if skipped?(changes, step_names) do
+        {:ok, nil}
+      else
+        cancel_pending_timers(repo, error_args.instance_id, prefix)
+      end
     end)
-    |> Multi.run(:execution_error_event, fn _repo, changes ->
-      projection = locked_projection || Map.fetch!(changes, :execution_error_projection_lock)
-      append_execution_error_event(error_args, projection, prefix)
+    |> Multi.run(step_names.event, fn _repo, changes ->
+      if skipped?(changes, step_names) do
+        {:ok, nil}
+      else
+        projection = locked_projection || Map.fetch!(changes, step_names.projection_lock)
+        append_execution_error_event(error_args, projection, prefix)
+      end
     end)
-    |> maybe_land_dlq_entry(error_args, prefix, dlq_landed_externally)
-    |> Multi.run(:execution_error_projection_update, fn repo, changes ->
-      update_projection_to_error(repo, changes.execution_error_eligibility, error_args, prefix)
+    |> maybe_land_dlq_entry(error_args, prefix, dlq_landed_externally, step_names)
+    |> Multi.run(step_names.projection_update, fn repo, changes ->
+      case Map.fetch!(changes, step_names.eligibility) do
+        :skipped ->
+          {:ok, nil}
+
+        %InstanceProjection{} = projection ->
+          update_projection_to_error(repo, projection, error_args, prefix)
+      end
     end)
+    |> maybe_propagate_to_parent(error_args, prefix, step_names, parent_depth, propagate?)
+  end
+
+  # D-204 P7: the waiting parent of the instance that just landed in ERROR lands in ERROR as
+  # well, with its own code. The parent is found through the waiting token (the same way the
+  # group lock finds it), so an instance nobody waits for propagates to nobody.
+  defp maybe_propagate_to_parent(
+         %Multi{} = multi,
+         _error_args,
+         _prefix,
+         _step_names,
+         _parent_depth,
+         false
+       ),
+       do: multi
+
+  defp maybe_propagate_to_parent(
+         %Multi{} = multi,
+         error_args,
+         prefix,
+         step_names,
+         parent_depth,
+         true
+       )
+       when parent_depth < @max_parent_propagation_depth do
+    multi
+    |> Multi.run(step_names.parent_lookup, fn repo, _changes ->
+      {:ok, SubProcess.find_waiting_parent_context(repo, error_args.instance_id, prefix)}
+    end)
+    |> Multi.merge(fn changes ->
+      case Map.fetch!(changes, step_names.parent_lookup) do
+        nil ->
+          Multi.new()
+
+        parent ->
+          Multi.new()
+          |> append_multi(
+            parent_failure_args(parent, error_args),
+            prefix: prefix,
+            step_names: Map.fetch!(@step_names_by_level, parent_depth + 1),
+            on_ineligible: :skip,
+            parent_depth: parent_depth + 1
+          )
+      end
+    end)
+  end
+
+  defp maybe_propagate_to_parent(%Multi{} = multi, _error_args, _prefix, _step_names, _depth, _),
+    do: multi
+
+  # The parent's own failure record: the child's failure is the reason, and the child's own
+  # error type and reason travel with it.
+  defp parent_failure_args(parent, child_error_args) do
+    %{
+      instance_id: parent.instance_id,
+      error_type: :subprocess_child_failed,
+      affected: {:node, parent.node_id},
+      reason:
+        "sub-process child #{child_error_args.instance_id} failed: #{child_error_args.reason}",
+      variables: parent.variables,
+      details: %{
+        code: "SUB_PROCESS_CHILD_FAILED",
+        child_instance_id: child_error_args.instance_id,
+        child_error_type: to_string(child_error_args.error_type),
+        child_reason: child_error_args.reason
+      },
+      labels: parent.labels,
+      actor_id: child_error_args.actor_id,
+      # The `event_idempotency.idempotency_key` index is schema-wide unique, so the parent's
+      # landing needs a key of its own (derived, so a replay of the same command reuses it).
+      idempotency_key:
+        SubProcess.derive_parent_failure_key(
+          child_error_args.idempotency_key,
+          parent.instance_id
+        )
+    }
+  end
+
+  # D-204 P7: the landing was skipped (the instance is already terminal or already in ERROR).
+  defp skipped?(changes, step_names), do: Map.get(changes, step_names.eligibility) == :skipped
+
+  @doc """
+  The step names of the landing at `level` of the propagation chain (D-204 P7).
+
+  Level 0 is the landing of the instance itself (the historical names); level N is the landing
+  of the Nth waiting parent above it. The names differ per level because the landings of a
+  whole chain share one Multi, and an Ecto.Multi rejects a duplicate step name.
+  """
+  @spec step_names_for_level(non_neg_integer()) :: map()
+  def step_names_for_level(level) when is_integer(level) and level >= 0 do
+    if level == 0 do
+      @error_step_names
+    else
+      Map.fetch!(@step_names_by_level, level)
+    end
+  end
+
+  @doc """
+  The failure record of the WAITING PARENT of a child that was CANCELLED (D-204 P7).
+
+  The design record 9.3(c): "a child cancel or ERROR moves the parent to ERROR with a code, so
+  the DLQ and retry of the pilot apply". A cancelled child never completes, so without this the
+  parent would wait for ever.
+  """
+  @spec parent_cancel_args(map(), Ecto.UUID.t(), Ecto.UUID.t() | nil, String.t()) :: error_args()
+  def parent_cancel_args(parent, child_instance_id, actor_id, idempotency_key) do
+    %{
+      instance_id: parent.instance_id,
+      error_type: :subprocess_child_failed,
+      affected: {:node, parent.node_id},
+      reason: "sub-process child #{child_instance_id} was cancelled",
+      variables: parent.variables,
+      details: %{code: "SUB_PROCESS_CHILD_CANCELLED", child_instance_id: child_instance_id},
+      labels: parent.labels,
+      actor_id: actor_id,
+      idempotency_key: SubProcess.derive_parent_failure_key(idempotency_key, parent.instance_id)
+    }
   end
 
   # GH #2830 (decision 0061 rule 1): the landing cancels the instance's pending timers inside its own
@@ -268,11 +549,14 @@ defmodule Letflow.Engine.ExecutionError do
     )
   end
 
-  defp maybe_land_dlq_entry(%Multi{} = multi, _error_args, _prefix, true), do: multi
+  defp maybe_land_dlq_entry(%Multi{} = multi, _error_args, _prefix, true, _step_names), do: multi
 
-  defp maybe_land_dlq_entry(%Multi{} = multi, error_args, prefix, false) do
-    Multi.run(multi, :execution_error_dlq_landing, fn _repo, changes ->
-      land_execution_error_dlq_entry(changes.execution_error_event, error_args, prefix)
+  defp maybe_land_dlq_entry(%Multi{} = multi, error_args, prefix, false, step_names) do
+    Multi.run(multi, step_names.dlq_landing, fn _repo, changes ->
+      case Map.get(changes, step_names.event) do
+        nil -> {:ok, nil}
+        event -> land_execution_error_dlq_entry(event, error_args, prefix)
+      end
     end)
   end
 
@@ -315,12 +599,17 @@ defmodule Letflow.Engine.ExecutionError do
     end
   end
 
-  defp maybe_lock_projection(%Multi{} = multi, _instance_id, _prefix, %InstanceProjection{}) do
-    multi
-  end
+  defp maybe_lock_projection(
+         %Multi{} = multi,
+         _instance_id,
+         _prefix,
+         %InstanceProjection{},
+         _step_names
+       ),
+       do: multi
 
-  defp maybe_lock_projection(%Multi{} = multi, instance_id, prefix, nil) do
-    Multi.run(multi, :execution_error_projection_lock, fn repo, _changes ->
+  defp maybe_lock_projection(%Multi{} = multi, instance_id, prefix, nil, step_names) do
+    Multi.run(multi, step_names.projection_lock, fn repo, _changes ->
       fetch_and_lock_projection(repo, instance_id, prefix)
     end)
   end
@@ -340,12 +629,23 @@ defmodule Letflow.Engine.ExecutionError do
     end
   end
 
-  @spec check_eligibility(InstanceProjection.t()) ::
-          {:ok, InstanceProjection.t()} | eligibility_error()
-  defp check_eligibility(%InstanceProjection{status: status} = projection) do
+  @spec check_eligibility(InstanceProjection.t(), :error | :skip) ::
+          {:ok, InstanceProjection.t() | :skipped} | eligibility_error()
+  defp check_eligibility(%InstanceProjection{status: status} = projection, :error) do
     cond do
       status in [:completed, :cancelled] -> {:error, {:instance_terminal, status}}
       status == :error -> {:error, {:instance_already_error, projection.error_detail}}
+      true -> {:ok, projection}
+    end
+  end
+
+  # D-204 P7: the tolerant form. The landing of a WAITING PARENT uses it: a parent that was
+  # cancelled, or that has already failed, must not roll back the failure of the child that
+  # caused it — the child's own landing is the one that has to stand.
+  defp check_eligibility(%InstanceProjection{status: status} = projection, :skip) do
+    cond do
+      status in [:completed, :cancelled] -> {:ok, :skipped}
+      status == :error -> {:ok, :skipped}
       true -> {:ok, projection}
     end
   end

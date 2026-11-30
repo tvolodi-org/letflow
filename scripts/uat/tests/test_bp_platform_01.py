@@ -576,17 +576,17 @@ class BlockedSteps(H2IsPlayed):
         self.assertIn("1 steps NOT RUN", summary)
 
     def test_only_the_switch_gated_steps_and_the_browser_click_are_parked(self):
-        """T-3302: the seed writes the register-tenant definition v4 (the start form and the menu entry) only with
-        LETFLOW_SEED_REGISTER_TENANT_V4=true, which is OFF by default, so the steps that need v4 or the menu route
-        are parked with an owner text that names the switch. The runner drives the API, it does not click: the
-        browser check of the side menu entry stays parked for the frontend. The realm is made by the process, so
-        C3r is a real step."""
+        """T-3302 parked the steps that need v4 or the menu route behind LETFLOW_SEED_REGISTER_TENANT_V4; T-3411
+        switches it on for QA and lifts those markers (all of them, never some). The runner drives the API, it does
+        not click: the browser check of the side menu entry stays parked for the frontend. The realm is made by the
+        process, so C3r is a real step."""
         process = json.loads(FILE.read_text())
         parked = {x["id"]: x["blocked_by"] for x in process["steps"] if x.get("blocked_by")}
-        self.assertEqual(["A2", "A5", "A6", "B1", "B1t", "B1f", "B1v", "D2", "G5"], list(parked))
-        self.assertIn("OWNER: FRONTEND", parked["A6"])
-        for sid in ("A2", "A5", "B1", "B1t", "B1f", "B1v", "D2", "G5"):
-            self.assertIn("LETFLOW_SEED_REGISTER_TENANT_V4", parked[sid], sid)
+        gated = ["A2", "A5", "B1", "B1t", "B1f", "B1v", "D2", "G5"]
+        self.assertIn("OWNER: FRONTEND", parked.pop("A6"))
+        self.assertIn(list(parked), ([], gated))
+        for sid, why in parked.items():
+            self.assertIn("LETFLOW_SEED_REGISTER_TENANT_V4", why, sid)
 
     def test_fresh_tenant_module_install_ends_active(self):
         """G14 finding: no shipped definition of a fresh tenant stays a draft; an empty install does not pass."""

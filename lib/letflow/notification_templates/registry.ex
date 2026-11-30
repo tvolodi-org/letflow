@@ -6,7 +6,19 @@ defmodule Letflow.NotificationTemplates.Registry do
 
   The allow-list names non-secret display values only. No placeholder stands for a secret, a
   token, a credential or a `sec://` reference (INV-4); a test pins that no name looks like one.
-  The defaults are locale-independent constants: the locale selects a stored row, not a default.
+  The default of a key is a locale-independent constant: the locale selects a stored row, not a
+  default. A key that ships its OWN translations is the one exception (the section below).
+
+  ## A key that carries its own translations (T-3027)
+
+  A key may declare `translations`: the platform's own text of that key in another locale
+  (`"ru"`, `"kk"`). The locale of the RECIPIENT selects the text: the tenant's stored row
+  wins, then the key's translation for that locale, then the key's own default (English).
+  A key without translations behaves exactly as before -- one text for every locale.
+
+  The translation is the platform's own wording of a key it ships, not a tenant's: a tenant
+  that wants its own wording stores a row (`Letflow.NotificationTemplates.put/7`), and that
+  row wins over the translation.
   """
 
   @entries %{
@@ -66,6 +78,24 @@ defmodule Letflow.NotificationTemplates.Registry do
       placeholders: ~w(tenant_name tenant_slug registered_by),
       subject: "Tenant {tenant_slug} is registered",
       body: "Hello {registered_by}, the tenant {tenant_name} ({tenant_slug}) is registered."
+    },
+    # T-3027 (BP-PLATFORM-12 G2): the receipt the platform owner gets that the problem
+    # report they handled is done. The placeholders are the number and the status of the
+    # report -- the customer's text never leaves the platform schema (INV-4).
+    "problem_report_handled" => %{
+      placeholders: ~w(report_number report_status),
+      subject: "Problem report {report_number} handled",
+      body: "The problem report {report_number} is now: {report_status}.",
+      translations: %{
+        "ru" => %{
+          subject: "Обращение {report_number} обработано",
+          body: "Обращение {report_number} имеет статус: {report_status}."
+        },
+        "kk" => %{
+          subject: "{report_number} өтініші өңделді",
+          body: "{report_number} өтінішінің мәртебесі: {report_status}."
+        }
+      }
     }
   }
 
@@ -91,5 +121,23 @@ defmodule Letflow.NotificationTemplates.Registry do
   @spec default(String.t(), :subject | :body) :: String.t()
   def default(key, field) when field in [:subject, :body] do
     @entries |> Map.fetch!(key) |> Map.fetch!(field)
+  end
+
+  @doc """
+  The platform default text of a registered key IN ONE LOCALE.
+
+  A key that declares a translation for the locale answers that text; every other locale
+  answers the key's own default. The locale selects a STORED row first
+  (`Letflow.NotificationTemplates.preview/6` reads it before this function), so this is
+  what the platform says when the tenant stored nothing.
+  """
+  @spec default(String.t(), :subject | :body, String.t() | nil) :: String.t()
+  def default(key, field, locale) when field in [:subject, :body] do
+    entry = Map.fetch!(@entries, key)
+
+    case Map.get(Map.get(entry, :translations, %{}), locale) do
+      %{^field => text} -> text
+      _other -> Map.fetch!(entry, field)
+    end
   end
 end
