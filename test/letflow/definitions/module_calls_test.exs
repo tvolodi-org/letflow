@@ -18,6 +18,7 @@ defmodule Letflow.Definitions.ModuleCallsTest do
   alias Letflow.Definitions
   alias Letflow.Definitions.Graph
   alias Letflow.Definitions.ModuleCalls
+  alias Letflow.Definitions.PlatformCalls
   alias Letflow.Definitions.ProcessDefinition
   alias Letflow.Definitions.SolutionPackArtefactBase
   alias Letflow.Definitions.SolutionPackInstall
@@ -385,6 +386,171 @@ defmodule Letflow.Definitions.ModuleCallsTest do
 
       assert {:error, {:platform_calls_invalid, [%{code: :module_call_permission_required}]}} =
                Definitions.precheck_activation(draft, ctx.schema, activator(ctx.user, []))
+    end
+  end
+
+  # ── decision 0094, amendment 2026-11-30 (T-3449, G2-A): a SUB_PROCESS that merges nothing ───
+
+  describe "a SUB_PROCESS beside a write-like call" do
+    setup do
+      %{ctx: tenant!("t3449-a", true)}
+    end
+
+    defp sub_process(interface \\ :absent, id \\ "sub") do
+      attributes = %{"definition_name" => "t3449-child"}
+
+      attributes =
+        if interface == :absent,
+          do: attributes,
+          else: Map.put(attributes, "interface", interface)
+
+      %{"id" => id, "node_type" => "SUB_PROCESS", "attributes" => attributes}
+    end
+
+    defp output(name),
+      do: %{"name" => name, "json_schema" => %{"type" => "string"}, "required" => false}
+
+    # Activation codes, and the codes of the run-time twin (`source_violations/2`, which
+    # `Letflow.Engine.ModuleStep.authorize/4` asks of the pinned graph).
+    defp both_fences(ctx, graph_map) do
+      {_draft, activation} = activate(ctx, graph_map, activator(ctx.user, ["FxlpPost"]))
+      nodes = parsed_nodes(graph_map)
+      node = Enum.find(nodes, &(&1.id == "call"))
+
+      {activation, Enum.map(ModuleCalls.source_violations(node, nodes), & &1.code)}
+    end
+
+    test "G2A-1 a child interface with outputs [] is not a foreign source", %{ctx: ctx} do
+      for interface <- [
+            %{"outputs" => []},
+            %{"inputs" => [], "outputs" => []},
+            %{"inputs" => [output("note")], "outputs" => []}
+          ] do
+        {activation, dispatch} = both_fences(ctx, graph(call(), [sub_process(interface)]))
+
+        assert {:ok, _activated} = activation, inspect(interface)
+        assert dispatch == [], inspect(interface)
+      end
+    end
+
+    test "G2A-2 two such children beside the call are allowed", %{ctx: ctx} do
+      children = [
+        sub_process(%{"outputs" => []}, "receipt"),
+        sub_process(%{"outputs" => []}, "writeoff")
+      ]
+
+      {activation, dispatch} = both_fences(ctx, graph(call(), children))
+
+      assert {:ok, _activated} = activation
+      assert dispatch == []
+    end
+
+    test "G2A-3 a child interface that declares an output stays refused", %{ctx: ctx} do
+      graph_map = graph(call(), [sub_process(%{"outputs" => [output("x")]})])
+      {activation, dispatch} = both_fences(ctx, graph_map)
+
+      assert codes(activation) == [:module_call_foreign_source_refused]
+      assert dispatch == [:module_call_foreign_source_refused]
+    end
+
+    test "G2A-4 a child with no interface stays refused", %{ctx: ctx} do
+      {activation, dispatch} = both_fences(ctx, graph(call(), [sub_process()]))
+
+      assert codes(activation) == [:module_call_foreign_source_refused]
+      assert dispatch == [:module_call_foreign_source_refused]
+    end
+
+    test "G2A-5 one bare child beside an allowed one is still refused", %{ctx: ctx} do
+      children = [sub_process(%{"outputs" => []}, "receipt"), sub_process(:absent, "writeoff")]
+      {activation, dispatch} = both_fences(ctx, graph(call(), children))
+
+      assert codes(activation) == [:module_call_foreign_source_refused]
+      assert dispatch == [:module_call_foreign_source_refused]
+    end
+
+    test "G2A-6 an unreadable or incomplete interface is refused (fail safe)" do
+      call_node = service_node(%{"module_call" => call()})
+
+      for interface <- [
+            nil,
+            "outputs: []",
+            [],
+            %{},
+            %{"inputs" => []},
+            %{"outputs" => nil},
+            %{"outputs" => %{}},
+            %{"outputs" => ""},
+            %{"outputs" => [1]},
+            %{"outputs" => [%{"name" => "x"}]},
+            %{"outputs" => [], "inputs" => "x"},
+            %{"outputs" => [], "inputs" => [1]},
+            %{outputs: []}
+          ] do
+        child = %Graph.Node{
+          id: "sub",
+          node_type: :SUB_PROCESS,
+          attributes: %{"definition_name" => "c", "interface" => interface}
+        }
+
+        assert Enum.map(
+                 ModuleCalls.source_violations(call_node, [call_node, child]),
+                 & &1.code
+               ) == [:module_call_foreign_source_refused],
+               inspect(interface)
+      end
+
+      bare = %Graph.Node{id: "sub", node_type: :SUB_PROCESS, attributes: nil}
+
+      assert [%{code: :module_call_foreign_source_refused}] =
+               ModuleCalls.source_violations(call_node, [call_node, bare])
+    end
+
+    test "G2A-7 a SUB_PROCESS carrying a module_call attribute needs the interface too" do
+      call_node = service_node(%{"module_call" => call()})
+
+      child = %Graph.Node{
+        id: "sub",
+        node_type: :SUB_PROCESS,
+        attributes: %{"definition_name" => "c", "module_call" => call()}
+      }
+
+      assert [%{code: :module_call_foreign_source_refused}] =
+               ModuleCalls.source_violations(call_node, [call_node, child])
+    end
+
+    test "G2A-8 an inline HTTP or script node beside an allowed child stays refused", %{ctx: ctx} do
+      for attributes <- [
+            %{"endpoint" => "https://example.test/x", "timeout_ms" => 1000},
+            %{"script_key" => "a_script", "script_version" => 1, "timeout_ms" => 1000},
+            # an interface on a SERVICE_TASK says nothing about what it merges
+            %{
+              "endpoint" => "https://example.test/x",
+              "timeout_ms" => 1000,
+              "interface" => %{"outputs" => []}
+            }
+          ] do
+        foreign = %{"id" => "foreign", "node_type" => "SERVICE_TASK", "attributes" => attributes}
+        graph_map = graph(call(), [sub_process(%{"outputs" => []}), foreign])
+        {activation, dispatch} = both_fences(ctx, graph_map)
+
+        assert :module_call_foreign_source_refused in codes(activation), inspect(attributes)
+        assert dispatch == [:module_call_foreign_source_refused], inspect(attributes)
+      end
+    end
+
+    test "G2A-9 the platform-call fence is unchanged: outputs [] is still a foreign source" do
+      nodes = parsed_nodes(graph(call(%{}, "tenant.create"), [sub_process(%{"outputs" => []})]))
+
+      nodes =
+        Enum.map(nodes, fn
+          %Graph.Node{id: "call"} = node ->
+            %{node | attributes: %{"platform_call" => node.attributes["module_call"]}}
+
+          node ->
+            node
+        end)
+
+      assert PlatformCalls.foreign_source_graph?(nodes)
     end
   end
 

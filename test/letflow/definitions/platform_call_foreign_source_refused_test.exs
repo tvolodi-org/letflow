@@ -165,6 +165,21 @@ defmodule Letflow.Definitions.PlatformCallForeignSourceRefusedTest do
     assert %{code: :platform_call_foreign_source_refused} = violation
   end
 
+  # Decision 0094, amendment 2026-11-30 (T-3449): the narrowing for a child that merges nothing
+  # is the MODULE fence's only.
+  test "a sub-process whose interface declares no outputs still refuses a platform call", ctx do
+    child = put_in(sub_process_node(), ["attributes", "interface"], %{"outputs" => []})
+    draft = Fx.definition!(ctx.tenant.schema_name, graph_with(child), "pcf-foreign-sub-empty")
+
+    assert {:error, {:platform_calls_invalid, [violation]}} =
+             Definitions.activate(draft.id,
+               prefix: ctx.tenant.schema_name,
+               activator: activator(ctx)
+             )
+
+    assert %{code: :platform_call_foreign_source_refused} = violation
+  end
+
   test "a sub-process in the graph refuses the activation", ctx do
     draft =
       Fx.definition!(ctx.tenant.schema_name, graph_with(sub_process_node()), "pcf-foreign-sub")

@@ -37,6 +37,18 @@ defmodule Letflow.Definitions.ModuleCalls do
   `:module_call_writes_unsupported`, `:module_call_entry_not_supported` and
   `:module_call_approval_path_missing`.
 
+  ## The foreign source, and the child that merges nothing (T-3449)
+
+  A write-like entry sits beside no foreign source (`:module_call_foreign_source_refused`): a
+  node that merges its own output into the instance variables could overwrite a value the call
+  reads. A SUB_PROCESS node is NOT one when its `interface` is well formed and declares
+  `"outputs": []` explicitly: such a child merges nothing back
+  (`Letflow.Engine.SubProcess.build_parent_merge_variables/2`). With no interface the child
+  merges EVERYTHING, so that node stays refused, and so does an interface that is malformed,
+  omits `outputs` or declares any output. The interface is an attribute of the PARENT's node, so
+  activation and the run-time guard read it from the graph alone. The platform-call fence is not
+  narrowed (decision 0094, amendment of 2026-11-30).
+
   ## The approval-path fence (T-3048, D-204 task P4, design 2.3)
 
   A tenant copy of a process must not drop the approval before a posting
@@ -78,6 +90,7 @@ defmodule Letflow.Definitions.ModuleCalls do
 
   alias Letflow.Definitions.Graph
   alias Letflow.Definitions.PlatformCalls
+  alias Letflow.Definitions.SubProcessInterface
   alias Letflow.Engine.WriteTargets
   alias Letflow.PlatformFunctions.ApprovalFamily
   alias Letflow.PlatformFunctions.Catalog
@@ -489,7 +502,8 @@ defmodule Letflow.Definitions.ModuleCalls do
   # The T-2430 rule by source class, carried over (as `PlatformCalls.source_violations/3`): a
   # write-like entry reads no variable a human task of the graph may write, and the graph holds no
   # foreign source (an inline HTTP, script or sub-process node) that could overwrite a value the
-  # entry reads. A pure `module_call` step and a well-formed notification step are not foreign.
+  # entry reads. A pure `module_call` step, a well-formed notification step and a SUB_PROCESS
+  # whose interface declares no outputs (T-3449) are not foreign.
   #
   # The taint (T-3353) is the second half of the same rule: a write-like entry reads no variable
   # a READ-ONLY step of the graph carries a person's value into. The taint is a property of the
@@ -506,7 +520,7 @@ defmodule Letflow.Definitions.ModuleCalls do
       tainted = PlatformCalls.person_tainted_vars(nodes, nil)
 
       cond do
-        PlatformCalls.foreign_source_beside?(nodes, &pure_module_call?/1) ->
+        PlatformCalls.foreign_source_beside?(nodes, &trusted_beside_module_call?/1) ->
           [v(:module_call_foreign_source_refused)]
 
         Enum.any?(trusted_vars(call), &MapSet.member?(completer_writable, &1)) ->
@@ -523,10 +537,26 @@ defmodule Letflow.Definitions.ModuleCalls do
     end
   end
 
-  defp pure_module_call?(%Graph.Node{attributes: attributes}) when is_map(attributes),
-    do: Map.get(attributes, @attribute) != nil and not conflict?(attributes)
+  defp trusted_beside_module_call?(node),
+    do: pure_module_call?(node) or child_without_outputs?(node)
+
+  defp pure_module_call?(%Graph.Node{node_type: :SERVICE_TASK, attributes: attributes})
+       when is_map(attributes),
+       do: Map.get(attributes, @attribute) != nil and not conflict?(attributes)
 
   defp pure_module_call?(_node), do: false
+
+  # Fail safe: only a well-formed interface that SAYS `"outputs" => []` counts. The parse
+  # defaults an absent key to `[]` and drops a malformed entry, so the raw value is matched too
+  # and any violation refuses.
+  defp child_without_outputs?(%Graph.Node{
+         id: id,
+         node_type: :SUB_PROCESS,
+         attributes: %{"interface" => %{"outputs" => []} = interface}
+       }),
+       do: match?({%{outputs: []}, []}, SubProcessInterface.parse_interface(id, interface))
+
+  defp child_without_outputs?(_node), do: false
 
   defp argument_violations(entry, call) do
     args = Map.get(call, "args", %{})
