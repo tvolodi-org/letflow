@@ -50,6 +50,7 @@ defmodule Letflow.NotificationSteps.Dispatcher do
   alias Letflow.Notifications
   alias Letflow.Notifications.Address
   alias Letflow.OutboundDestinations
+  alias Letflow.TenantProvisioning
 
   # The byte cap of ONE resolved value. The template renderer walks the value
   # (it counts its codepoints), so the value is bounded in bytes BEFORE it is
@@ -89,6 +90,9 @@ defmodule Letflow.NotificationSteps.Dispatcher do
   file area -- there is no address to send a file to, so the file channel
   carries no recipient.
 
+  A tenant whose outbound sends are held (`Letflow.Release.hold_outbound/1`) answers
+  `{:error, :notify_outbound_held}`: nothing is sent and no row is written.
+
   Never raises.
   """
   @spec run(term(), map(), keyword()) ::
@@ -100,7 +104,8 @@ defmodule Letflow.NotificationSteps.Dispatcher do
          :ok <- refuse_restricted(declaration, labels),
          {:ok, address} <- recipient(declaration, variables),
          :ok <- allow_destination(declaration, address, opts),
-         {:ok, values} <- values(declaration, variables) do
+         {:ok, values} <- values(declaration, variables),
+         :ok <- refuse_held(opts) do
       deliver(declaration, address, values, trigger_ref, opts)
     end
   rescue
@@ -176,6 +181,14 @@ defmodule Letflow.NotificationSteps.Dispatcher do
       {:error, :invalid_schema_name} -> {:error, :notify_invalid_schema}
       {status, reason} -> {:ok, status, reason}
     end
+  end
+
+  # Restore mode (T-3440), asked LAST, right before the send: an operator's hold refuses the
+  # step before the cap is reserved or a row is written.
+  defp refuse_held(opts) do
+    if TenantProvisioning.outbound_held?(prefix(opts)),
+      do: {:error, :notify_outbound_held},
+      else: :ok
   end
 
   # A variable that carries a label is a sensitive value: the engine marked it
