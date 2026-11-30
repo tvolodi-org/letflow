@@ -11,6 +11,18 @@ D-019 item 9, "build approved on QA only") and D-086 states "not lifted: product
 and creates no environment: it builds nothing in infra and enables nothing. Every infra step it mentions is an owner
 or infra item (see "Open owner questions").
 
+### Go condition: the per-tenant admission limit (T-3472)
+
+The production build must contain **T-3472** (the work-conserving per-tenant admission: a tenant may use the
+global cap minus what the other tenants hold, with a floor kept for every active one). Without it the per-tenant
+limit is an equal share of the cap between the tenants counted since the last restart, and the go plan counts three
+of them: the platform company, the owner's own company and the customer company. At a pool of 30 (cap 28) an equal
+share gives each tenant 9 requests at once, and the stock register's own screen sends 7 to 10 at once (counted from
+the web app's code, 30 November 2026), so one user alone can be refused with
+`503 tenant at capacity, retry shortly`. With T-3472 in the build the cap is shared and the floor (4 on production)
+is what every active tenant keeps while the cap has room. The floor on its own does not make the old code
+work-conserving: the build that goes live must carry T-3472.
+
 ## Sign-in per company
 
 Each customer company signs in through its own tenant and realm. Each statement names its source.
@@ -91,12 +103,19 @@ How to read the tables:
 | `LETFLOW_SEED_REGISTER_TENANT_V4` | off (unset) until the PM's word | off until the same word | The switch-on is the owner's word (T-3302): nothing may reach QA with it on before that. |
 | `LETFLOW_SIGNUP_ENABLED` | off (unset or `false`) | off | Public sign-up is not approved for production. |
 
+### Production values of the admission limits
+
+| Limit | Production | QA | Why |
+|---|---|---|---|
+| `POOL_SIZE` | 30 | unchanged by this page (the QA pool is infra's order; `docs/runbooks/capacity-limits.md` carries the QA numbers) | The Ecto pool size and the base of the global admission cap (`POOL_SIZE - RESERVED_HEADROOM`, so 28 on production). The PM's decision of 30 November 2026 keeps 30 on production (not 20): with 20 the cap is 18 and an equal share between the three tenants of the go plan is 6. Infra re-checks the production database limit against 30 backends at the memory measured with 37 tenant schemas. |
+| `LETFLOW_ADMISSION_TENANT_FLOOR` | 4 | 2 (the default) | The requests an active tenant is sure of while the global cap has room (T-3472). The PM's decision of 30 November 2026: 4 on production with a pool of 30, 2 on QA. At a cap of 28 a floor of 4 still lets one tenant hold 16 requests, and it doubles what every other tenant is sure of under a flood. |
+
 ### Database
 
 | Setting | Required in :prod | When unset (default) | When wrong | Secret | Read at (source) |
 |---|---|---|---|---|---|
 | `DATABASE_URL` | yes | raises at boot (prod block) | the database pool cannot connect | yes (holds the password) | `config/runtime.exs:809` |
-| `POOL_SIZE` | no | default value 30 (prod block) | not an integer, or blank: boot stops | no | `config/runtime.exs:824` (ISS-0908) |
+| `POOL_SIZE` | no; **production sets it to 30** | default value 30 (prod block): the Ecto pool size and the base of the global admission cap (`POOL_SIZE - RESERVED_HEADROOM`). The PM's decision of 30 November 2026 keeps 30 on production (not 20); infra re-checks the production database limit against 30 backends at the memory measured with 37 tenant schemas | not an integer, or blank: boot stops | no | `config/runtime.exs:824` (ISS-0908) |
 | **`RELEASE_NAME`** | set by the release itself, never by hand | the boot script of the release exports it | without it the boot runs no database migration | no | `lib/letflow/supervisor/infrastructure.ex:439` |
 
 ### Identity and OIDC
@@ -237,7 +256,7 @@ are all set, so typed and scanned entry work with none of them.
 | `CORS_ALLOWED_ORIGINS` | no (the app's own origins; a company's own host needs no entry since T-2621 — a LISTED origin is allowed on EVERY host, so list the app's own origins only) | the exact list is empty; only a company origin on its OWN host is allowed (the CORS decision is per host) | an origin that does not match exactly is not allowed by the list | no | `config/runtime.exs:869` (REQ-118, T-2621) |
 | `LETFLOW_TRUSTED_PROXIES` | yes when login discovery or sign-up is enabled | default value: empty list; with either enabled in :prod an empty list raises | an invalid CIDR entry raises; a `/0` entry only warns and makes the client address spoofable | no | `config/runtime.exs:228`, `Letflow.Plugs.ClientIp` (REQ-439) |
 | `LETFLOW_AUTH_FAILURES_PER_MIN` | no | nothing written; the limiter keeps its built-in default of 10 failures per address and minute | a non-positive-integer value raises | no | `config/runtime.exs:338`, `Letflow.Plugs.AuthAttemptLimit` |
-| `LETFLOW_ADMISSION_TENANT_FLOOR` | no | default value 2 (prod block; blank counts as unset): the requests an active tenant may always run at once while the global cap has room, lowered to cap / active tenants (at least 1) | not a positive integer: boot stops, naming the variable | no | `config/runtime.exs:931` (T-3472) |
+| `LETFLOW_ADMISSION_TENANT_FLOOR` | no; **production sets it to 4** | default value 2 (prod block; blank counts as unset): the requests an active tenant may always run at once while the global cap has room, lowered to cap / active tenants (at least 1). QA keeps the default 2 | not a positive integer: boot stops, naming the variable | no | `config/runtime.exs:931` (T-3472) |
 | `RESERVED_HEADROOM` | no | default value 2 (prod block) | not an integer, or blank: boot stops | no | `config/runtime.exs:834` (ISS-0908) |
 | `MAX_INFLIGHT_AGE_MS` | no | default value 120000 (prod block): an admission held longer than this is logged once with its route class and its age; it is never released. 0 switches the sweep off | not an integer, or blank: boot stops | no | `config/runtime.exs:844` (T-3034) |
 | `STALE_SWEEP_INTERVAL_MS` | no | default value 1000 (prod block): how often the node looks for an over-age in-flight admission | not an integer, or blank: boot stops | no | `config/runtime.exs:846` (T-3034) |
