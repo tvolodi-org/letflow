@@ -440,6 +440,119 @@ defmodule Letflow.TenantProvisioning do
   end
 
   @doc """
+  T-3441 (P3) -- the migration version the tenant schema's OWN `schema_migrations` table
+  records: the tenant's own applied version, which is what a restored schema carries
+  back from its dump (T-3408 Q3: the backup set's `schema_version` column is the GLOBAL
+  version and says nothing about the tenant). `0` when the tenant schema has no
+  `schema_migrations` table yet (a schema that was never migrated).
+  """
+  @spec tenant_migration_version(String.t()) :: non_neg_integer()
+  def tenant_migration_version(schema_name) when is_binary(schema_name) do
+    if schema_migrations_table?(schema_name) do
+      Repo.one(from(m in "schema_migrations", prefix: ^schema_name, select: max(m.version))) || 0
+    else
+      0
+    end
+  end
+
+  @doc """
+  T-3441 (P3) -- replays the tenant-scoped migrations for ONE tenant, named by its
+  schema, and reports the tenant's own migration version before and after. The operator
+  entry point is `Letflow.Release.migrate_tenant/1`.
+
+  Only the named tenant's schema is touched: the replay runs with that schema as the
+  migrator's `prefix`, and no other tenant is enumerated -- unlike
+  `replay_all_pending/0`, the boot-time replay, which replays for EVERY registered
+  tenant on EVERY boot (T-3408 Q3).
+
+  The replay runs under the same advisory lock KEY family `provision_tenant_schema/1`
+  takes (`hashtext(schema_name)`), so it serializes with the provisioning of that tenant
+  and with any restore tool that takes the same key: a per-tenant migration waits for a
+  swap in flight instead of running against a half-swapped schema. The lock itself is a
+  session lock on the connection the replay runs on (see `replay_for_tenant/2` for why it
+  cannot be a transaction lock).
+  """
+  @spec replay_migrations_for_schema(term()) ::
+          {:ok,
+           %{
+             required(:schema_name) => String.t(),
+             required(:version_before) => non_neg_integer(),
+             required(:version_after) => non_neg_integer(),
+             required(:applied) => [pos_integer()]
+           }}
+          | {:error,
+             :not_in_registry
+             | {:migration_failed, Exception.t()}
+             | {:event_type_seed_failed, term()}}
+  def replay_migrations_for_schema(schema_name) when is_binary(schema_name) do
+    case Repo.get_by(Registration, schema_name: schema_name) do
+      nil ->
+        {:error, :not_in_registry}
+
+      %Registration{tenant_id: tenant_id, schema_name: name} ->
+        replay_for_tenant(tenant_id, name)
+    end
+  end
+
+  def replay_migrations_for_schema(_schema_name), do: {:error, :not_in_registry}
+
+  defp replay_for_tenant(tenant_id, schema_name) do
+    try do
+      version_before = tenant_migration_version(schema_name)
+
+      result =
+        Repo.checkout(fn ->
+          # The advisory lock of the product's own key family: `provision_tenant_schema/1`
+          # takes it, and so does any restore tool that takes the same key, so this
+          # operator action waits for a swap in flight instead of running against a
+          # half-swapped schema (T-3408 Q6).
+          #
+          # It is a SESSION lock on the connection checked out here, and NOT a transaction
+          # lock: the migrator creates the tenant's `schema_migrations` table with a DDL on
+          # the calling process's connection, so a transaction around the replay would keep
+          # that CREATE uncommitted and the migrator's own connection would not see the
+          # table (see `docs/anti-patterns.md`). The lock is released in the `after` below,
+          # and a session lock dies with its connection.
+          Repo.query!("SELECT pg_advisory_lock(hashtext($1))", [schema_name])
+
+          try do
+            replay_migrations(tenant_id)
+          after
+            Repo.query!("SELECT pg_advisory_unlock(hashtext($1))", [schema_name])
+          end
+        end)
+
+      case result do
+        {:ok, applied} ->
+          {:ok,
+           %{
+             schema_name: schema_name,
+             version_before: version_before,
+             version_after: tenant_migration_version(schema_name),
+             applied: applied
+           }}
+
+        {:error, reason} ->
+          {:error, reason}
+      end
+    rescue
+      exception -> {:error, {:migration_failed, exception}}
+    end
+  end
+
+  # `to_regclass` takes the qualified name as a VALUE (a bind parameter), so the
+  # schema name never reaches the SQL text (INV-7).
+  defp schema_migrations_table?(schema_name) do
+    %{rows: [[exists?]]} =
+      Repo.query!(
+        "SELECT to_regclass(format('%I.schema_migrations', $1::text)) IS NOT NULL",
+        [schema_name]
+      )
+
+    exists?
+  end
+
+  @doc """
   T-3440: whether the outbound sends of the tenant behind `schema_name` are held. Every sender
   asks right before it sends. Fails CLOSED: a registry that cannot be read answers `true`, so
   nothing is sent. A name with no registry row is not held.

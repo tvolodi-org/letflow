@@ -213,6 +213,43 @@ Order for a restore: pause, hold, replace the schema, resume, check, release.
   while that matters), sign-up and platform mail, and a send already in progress.
 * Both refuse a schema that is not in the registry and the platform tenant.
 
+### Restore one tenant: check and migrate
+
+Two operator functions serve the live restore of ONE tenant. Neither is an HTTP route, neither takes
+a tenant id: both name the tenant by its schema, and both refuse a name that is not in the registry
+(`public.tenant_schemas`) — a refused name never reaches SQL.
+
+    bin/letflow eval 'Letflow.Release.restore_check("tenant_<id>")'
+    bin/letflow eval 'Letflow.Release.migrate_tenant("tenant_<id>")'
+
+**`restore_check`** prints the manifest lines of that schema — the same `key=value` lines
+`scripts/backup/manifest.sql` prints (row counts and digests only, never a record value) — plus two
+facts the manifest does not carry:
+
+    tenant_<id>.events=3
+    tenant_<id>.ledger_replay_diff=0
+    ...
+    check.table_count=116
+    check.migration_version=20261128100001
+
+The `check.` lines stand apart from the manifest's own `<schema>.*` lines, so `grep "^tenant_<id>\."`
+takes exactly the manifest lines and they can be diffed against the set's `manifest.txt` the way
+`restore_test.sh` does. `check.migration_version` is the version the tenant's OWN `schema_migrations`
+table records: the set's `schema_version` column is the GLOBAL version and says nothing about the
+tenant.
+
+**`migrate_tenant`** replays the tenant-scoped migrations for that ONE schema and reports the
+tenant's own version before and after:
+
+    TENANT_MIGRATION schema=tenant_<id> version_before=0 version_after=20261128100001 applied=175
+
+Only the named tenant's schema is touched. The boot-time replay (`replay_all_pending`) migrates EVERY
+registered tenant on EVERY boot; this is the per-tenant step of a restore, and it changes no other
+schema. The replay runs under the same advisory lock key the product's own provisioning takes
+(`hashtext(schema_name)`), so it serializes with the provisioning of that tenant and with any
+restore tool that takes the same key — it waits for a swap in flight instead of running against
+a half-swapped schema. A second run applies nothing.
+
 ### Per-schema dump: how it fails, sizes, locks
 
 * `backup.sh dump` reads the schema list from `public.tenant_schemas` (the registry), never from a
