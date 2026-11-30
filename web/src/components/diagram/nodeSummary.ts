@@ -6,6 +6,10 @@ import { FORMAT_KEYS, diagramConfig } from './diagramConfig'
 export interface NodeSummary {
   /** The short line under the node label. */
   subLine: string | null
+  /** T-3448: what the step does, in the definition's own words. */
+  description?: string
+  /** T-3448: the variables a start may carry, as the START node declares them. */
+  startInputs?: StartInput[]
   role?: string
   assignee?: string
   formFields?: { key: string; title: string }[]
@@ -27,6 +31,13 @@ export interface NodeSummary {
   notifyTemplate?: string
   notifyRecipientVar?: string
   otherCount: number
+}
+
+export interface StartInput {
+  name: string
+  type?: string
+  required: boolean
+  source?: string
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
@@ -79,6 +90,14 @@ export function summariseNode(
   const out: NodeSummary = { subLine: null, otherCount: Object.keys(attrs).filter((k) => !known.has(k)).length }
   const has = (k: string) => known.has(k) && attrs[k] !== undefined && attrs[k] !== null
 
+  if (has('description')) out.description = str(attrs.description)
+  if (has('start_inputs') && Array.isArray(attrs.start_inputs)) {
+    out.startInputs = (attrs.start_inputs as unknown[]).flatMap((raw) => {
+      if (!isObj(raw)) return []
+      const name = str(raw.name)
+      return name ? [{ name, type: str(raw.type), required: raw.required === true, source: str(raw.source) }] : []
+    })
+  }
   if (has('role')) out.role = str(attrs.role)
   if (has('assignee_ref')) out.assignee = str(attrs.assignee_ref)
   if (has('form_schema')) {

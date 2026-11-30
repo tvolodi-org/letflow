@@ -4,7 +4,8 @@
 `docs/bp/<area>.json` is the map of one area: a JSON list of business processes, written in
 the user's words (the schema: docs/bp/README.md). This tool renders that map into
 `docs/bp/<area>.md` -- a document the owner can read: the processes of the area in a table,
-then every process in plain words: what it is, who may do it, the numbered steps with the
+then every process in plain words: what it is, who may do it, its definition node by node
+with the start inputs (when the map carries one), the numbered steps with the
 screen and the call of each step, what it refuses, the tests, the runner scenario, the
 status and the gaps.
 
@@ -321,6 +322,46 @@ def step_lines(task: dict) -> list[str]:
     return [line]
 
 
+def table_lines(header: list[str], rows: list[list[object]]) -> list[str]:
+    """A Markdown table."""
+    out = ["| " + " | ".join(header) + " |", "|" + "|".join("---" for _ in header) + "|"]
+    out.extend("| " + " | ".join(cell(c) for c in row) + " |" for row in rows)
+    return out
+
+
+def definition_lines(entry: dict) -> list[str]:
+    """The definition of a process that runs as one (the optional `definition` field): its
+    description, every node in the order of the map with its description, and the start inputs."""
+    definition = entry.get("definition")
+    if not isinstance(definition, dict):
+        return []
+    out = [
+        f"**The definition `{flat(definition.get('key'))}`, version {flat(definition.get('version'))}.** "
+        f"{flat(definition.get('description'))}",
+        "",
+    ]
+    nodes = [n for n in definition.get("nodes") or [] if isinstance(n, dict)]
+    if nodes:
+        rows = [[f"`{flat(n.get('id'))}`", n.get("type"), n.get("description")] for n in nodes]
+        out.extend(table_lines(["node", "type", "what it does"], rows))
+        out.append("")
+    inputs = [i for i in definition.get("start_inputs") or [] if isinstance(i, dict)]
+    if inputs:
+        rows = [
+            [
+                f"`{flat(i.get('name'))}`",
+                i.get("type"),
+                "yes" if i.get("required") is True else "no",
+                i.get("source"),
+            ]
+            for i in inputs
+        ]
+        out.extend(["**Start inputs** (declared at the Start node).", ""])
+        out.extend(table_lines(["variable", "type", "required", "comes from"], rows))
+        out.append("")
+    return out
+
+
 def status_lines(entry: dict, has_scenario: bool) -> list[str]:
     """The implementation, UAT, security and automation status of a process."""
     out: list[str] = []
@@ -468,6 +509,7 @@ def render_area(
             for role, permission in actors:
                 lines.append(f"- `{role}` -- {permission or 'no permission'}")
             lines.append("")
+        lines.extend(definition_lines(entry))
         steps: list[str] = []
         for task in entry.get("tasks") or []:
             steps.extend(step_lines(task))

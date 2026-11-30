@@ -199,7 +199,7 @@ are all set, so typed and scanned entry work with none of them.
 |---|---|---|---|---|---|
 | `LETFLOW_START_PLATFORM_STEP_RUNNER` | no | default false; exactly `true` turns the platform step runner on (T-2703). With it off, an instance that reaches a platform step STARTS and NEVER RUNS: it waits at the node with no error and no DLQ entry (T-2707) | any other word leaves it off, with no message | no | `config/runtime.exs:310` |
 | `LETFLOW_SEED_PLATFORM_DEFINITIONS` | no; **production must never set it** | default false; exactly `true` runs the platform definition seed at EVERY boot (T-2739): it writes platform.register_tenant, platform.tenant_lifecycle and platform.set_script_policy where the seed's version is missing, and switches it on. QA does not set it either: the CD deploy runs a forced seed (see "How the platform definitions are seeded" below) | any other word leaves it off, with no message | no | `config/runtime.exs:296` |
-| `LETFLOW_SEED_REGISTER_TENANT_V4` | no; off until the PM's word | default false; exactly `true` makes the platform seed write v4 of platform.register_tenant (the start form and the menu entry of the process) instead of v3 (T-3302). While it is off the seed writes v3, the menu carries no entry of the process and the process has no start form. Read at the app's BOOT from the container environment; v4 is written by a forced seed run AFTER that boot. Unsetting it never puts v3 back (see "How the platform definitions are seeded" below). The switch-on is the owner's word: nothing may reach QA with it on | any other word leaves it off, with no message | no | `config/runtime.exs:304`, `Letflow.PlatformProcesses.Seed` |
+| `LETFLOW_SEED_REGISTER_TENANT_V4` | no; off until the PM's word | default false; exactly `true` makes the platform seed write v5 of platform.register_tenant (the newest version: the start form, the menu entry of the process and a description of every step) instead of v3 (T-3302, T-3448; a v4 the seed wrote earlier is deprecated by it). While it is off the seed writes v3, the menu carries no entry of the process and the process has no start form. Read at the app's BOOT from the container environment; v5 is written by a forced seed run AFTER that boot. Unsetting it never puts v3 back (see "How the platform definitions are seeded" below). The switch-on is the owner's word: nothing may reach QA with it on | any other word leaves it off, with no message | no | `config/runtime.exs:304`, `Letflow.PlatformProcesses.Seed` |
 
 #### How the platform definitions are seeded
 
@@ -216,7 +216,7 @@ are all set, so typed and scanned entry work with none of them.
   `bin/letflow rpc 'IO.inspect(Letflow.PlatformProcesses.BootSeed.check())'`. The printed result of the first command
   and the check cover platform.register_tenant only; read the outcome of the two other definitions in the log.
 * **`LETFLOW_SEED_REGISTER_TENANT_V4`** is read at the app's BOOT from the container environment. Setting it writes
-  nothing by itself: the seed that writes v4 is a forced seed run AFTER that boot.
+  nothing by itself: the seed that writes v5 is a forced seed run AFTER that boot.
 * **Unsetting it never puts v3 back:** the seed never replaces a newer active version. The way back is the definition
   rollback, `POST /api/v1/definitions/platform.register_tenant/rollback` with the body `{"target_version": "3"}`,
   allowed for the platform administrator (it needs a v3 that was active before on that environment).

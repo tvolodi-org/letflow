@@ -2,8 +2,10 @@ defmodule Letflow.PlatformProcesses.DefinitionV4Test do
   @moduledoc """
   T-3301 (START-5a) and T-3302 (START-5b): version "4" of `platform.register_tenant` is v3 plus
   `form_gate`, the `tenant_data` start-form task (design record "process start and forms", sections
-  8 and 9) and the menu entry of the process. The seed writes it when the host's switch says so
-  (`LETFLOW_SEED_REGISTER_TENANT_V4`, default OFF).
+  8 and 9) and the menu entry of the process.
+
+  T-3448: v4 is v5's base and is no longer seeded; the behaviour tests of the platform tenant run
+  over the seeded version, `DefinitionV5` (the same graph with descriptions).
 
   `async: false`: the platform tenant pin is application configuration, which is VM-global.
   """
@@ -17,7 +19,7 @@ defmodule Letflow.PlatformProcesses.DefinitionV4Test do
   alias Letflow.Definitions.Graph
   alias Letflow.Engine
   alias Letflow.Engine.Task
-  alias Letflow.PlatformProcesses.{DefinitionV3, DefinitionV4}
+  alias Letflow.PlatformProcesses.{DefinitionV3, DefinitionV4, DefinitionV5}
   alias Letflow.Repo
   alias Letflow.Support.PlatformCallFixture, as: Fx
   alias Letflow.Support.PlatformTenantFixture, as: PlatformFx
@@ -84,21 +86,6 @@ defmodule Letflow.PlatformProcesses.DefinitionV4Test do
     assert Graph.validate_flow(graph).valid
   end
 
-  test "the seed names v4 for the switch that writes it, and v3 while it is off" do
-    users =
-      "lib/**/*.ex"
-      |> Path.wildcard()
-      |> Enum.filter(&(File.read!(&1) =~ "DefinitionV4"))
-
-    assert "lib/letflow/platform_processes/definition_v4.ex" in users
-    assert "lib/letflow/platform_processes/seed.ex" in users
-
-    # the seed reads the host's switch (T-3302) and writes v4 only with it on
-    seed = File.read!("lib/letflow/platform_processes/seed.ex")
-    assert seed =~ "DefinitionV3"
-    assert seed =~ ":seed_register_tenant_v4"
-  end
-
   test "the graph declares the menu entry of the process, in the three languages" do
     entry = DefinitionV4.graph()["entry"]
 
@@ -112,7 +99,7 @@ defmodule Letflow.PlatformProcesses.DefinitionV4Test do
 
   describe "in the platform tenant" do
     setup do
-      tenant = Fx.tenant!("t3301-v4")
+      tenant = Fx.tenant!("t3301-v5")
       PlatformFx.pin!(tenant.tenant_id)
       admin = Fx.user!(tenant.schema_name, "admin")
       Fx.platform_admin!(tenant.schema_name, admin)
@@ -120,12 +107,12 @@ defmodule Letflow.PlatformProcesses.DefinitionV4Test do
 
       {:ok, draft} =
         Definitions.create_with_variable_schemas(
-          Map.put(DefinitionV4.attrs(), :created_by, admin.id),
-          DefinitionV4.variable_schemas(),
+          Map.put(DefinitionV5.attrs(), :created_by, admin.id),
+          DefinitionV5.variable_schemas(),
           prefix: prefix
         )
 
-      Letflow.OutboundAllowFixture.allow_graph!(prefix, DefinitionV4.graph())
+      Letflow.OutboundAllowFixture.allow_graph!(prefix, DefinitionV5.graph())
 
       activator =
         Activator.from_auth_context(%{user_id: admin.id, roles: ["PLATFORM_ADMIN"]}, true)
