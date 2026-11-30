@@ -176,8 +176,10 @@ defmodule Letflow.Engine.CancelChildLockOrderTest do
       assert is_integer(begin_at) and is_integer(commit_at), "no begin/commit in the trace"
       assert begin_at < first_at and last_at < commit_at
 
-      # and in the committed end state the parent rows were really untouched by the cancel
-      assert Fx.projection!(base.schema, parent_id).status == :active
+      # D-204 P7: the child's cancel now moves its waiting parent to ERROR (the design record
+      # 9.3(c)), so the parent's row IS written by the cancel -- but only its status and its
+      # error detail: the cancel never completes the parent and never touches its token.
+      assert Fx.projection!(base.schema, parent_id).status == :error
     end
   end
 
@@ -192,9 +194,12 @@ defmodule Letflow.Engine.CancelChildLockOrderTest do
       {result, queries} = PlatformTenantFixture.capture_repo_queries(cancel_fn(base, child_id))
       assert {:ok, _} = result
 
+      # D-204 P7: the cancel of a child moves its waiting parent to ERROR, so the parent's
+      # PROJECTION row is locked FOR UPDATE (the parent's TOKEN stays FOR KEY SHARE below: a
+      # cancel never completes the child).
       parent_projection =
         Enum.find_index(queries, fn q ->
-          q.query =~ "instance_projections" and q.query =~ "FOR KEY SHARE" and
+          q.query =~ "instance_projections" and q.query =~ "FOR UPDATE" and
             parent_id in params(q)
         end)
 
@@ -236,9 +241,11 @@ defmodule Letflow.Engine.CancelChildLockOrderTest do
       assert is_integer(own_projection) and own_projection < parent_projection
       assert is_integer(audit_row) and waiting_token < audit_row
 
-      # the mode is KEY SHARE (a cancel never completes the child): no FOR UPDATE on the parent
+      # the parent's TOKEN stays KEY SHARE (a cancel never completes the child): no FOR UPDATE
+      # on the parent's waiting token.
       refute Enum.any?(queries, fn q ->
-               q.query =~ "FOR UPDATE" and parent_id in params(q)
+               q.query =~ "tokens" and q.query =~ "FOR UPDATE" and
+                 parent_id in params(q)
              end)
     end
 
@@ -323,17 +330,27 @@ defmodule Letflow.Engine.CancelChildLockOrderTest do
     end
   end
 
-  describe "C4: existing semantics, documented" do
+  describe "C4: the semantics of D-204 P7" do
     setup :tenant
 
-    test "a cancelled child leaves the parent active with its token waiting", %{base: base} do
+    test "a cancelled child moves its waiting parent to ERROR with a code", %{base: base} do
       {parent_id, child_id} = pair!(base)
       assert {:ok, _} = cancel_fn(base, child_id).()
 
       assert Fx.projection!(base.schema, child_id).status == :cancelled
-      assert Fx.projection!(base.schema, parent_id).status == :active
       assert [] = Fx.instance_events(base.schema, parent_id, "SUB_PROCESS_COMPLETED")
 
+      # D-204 P7 (the design record 9.3(c)): "a child cancel or ERROR moves the parent to
+      # ERROR with a code, so the DLQ and retry of the pilot apply". Before P7 the parent
+      # stayed active with its token waiting for ever.
+      parent = Fx.projection!(base.schema, parent_id)
+      assert parent.status == :error
+      assert parent.error_detail["error_type"] == "subprocess_child_failed"
+      assert parent.error_detail["details"]["code"] == "SUB_PROCESS_CHILD_CANCELLED"
+
+      # The parent's own token stays :waiting: the ERROR landing flips the instance's status
+      # and writes its error detail, exactly as every other ERROR landing of the engine does
+      # (the task stays :pending there too).
       waiting =
         Repo.all(
           from(t in Letflow.Engine.TokenRecord,
@@ -345,10 +362,17 @@ defmodule Letflow.Engine.CancelChildLockOrderTest do
       assert [_one] = waiting
     end
 
-    test "cancelling the parent does not go child-ward", %{base: base} do
+    test "cancelling the parent does not go child-ward (the cascade of 9.3(c) is not in this change)",
+         %{base: base} do
       {parent_id, child_id} = pair!(base)
       assert {:ok, _} = cancel_fn(base, parent_id).()
 
+      # D-204 P7 changed the OTHER direction (the child's failure or cancellation moves the
+      # waiting parent to ERROR). This direction is unchanged: a cancelled parent leaves its
+      # child running. The cascade of the design record 9.3(c) ("a parent cancel cancels its
+      # open children") is NOT part of this change: it changes the concurrency semantics that
+      # decision 0061's lock-order family pins (this very file's forced-overlap cases), so it
+      # needs its own round in that family.
       assert Fx.projection!(base.schema, parent_id).status == :cancelled
       assert Fx.projection!(base.schema, child_id).status == :active
     end

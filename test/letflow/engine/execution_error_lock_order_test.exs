@@ -400,9 +400,13 @@ defmodule Letflow.Engine.ExecutionErrorLockOrderTest do
 
       assert {:ok, _} = result
 
+      # D-204 P7: a landing that propagates to the waiting parent UPDATES the parent's own
+      # projection row, so that row is locked FOR UPDATE from the start (an upgrade later would
+      # wait behind a concurrent parent cancel's own request for the same row -- a deadlock).
+      # The parent's waiting TOKEN stays FOR KEY SHARE: the landing never completes the parent.
       parent_projection =
         Enum.find_index(queries, fn q ->
-          q.query =~ "instance_projections" and q.query =~ "FOR KEY SHARE" and
+          q.query =~ "instance_projections" and q.query =~ "FOR UPDATE" and
             parent_id in params(q)
         end)
 

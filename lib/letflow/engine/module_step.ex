@@ -189,9 +189,33 @@ defmodule Letflow.Engine.ModuleStep do
     end
   end
 
+  @doc """
+  True when `activator_id` is an ACTIVE user who holds `permission` in this tenant NOW.
+
+  The same question the run-time `module_call` authority asks (`check_permission/3` below),
+  asked of one permission atom instead of one catalogue entry, so the SUB_PROCESS fence of
+  D-204 P7 (the permission rule of the design record 9.2(d): "the parent's activator holds every
+  entry permission of the child") reads the ONE resolution this codebase has for "does this user
+  hold this permission" -- never a second one that could drift from it.
+  """
+  @spec holds_permission?(Ecto.UUID.t(), atom(), String.t()) :: boolean()
+  def holds_permission?(activator_id, permission, prefix)
+      when is_binary(activator_id) and is_atom(permission) and is_binary(prefix) do
+    case Identity.get_user(activator_id, prefix: prefix) do
+      {:ok, %{status: :active}} -> permission_allowed?(activator_id, permission, prefix)
+      _inactive_or_absent -> false
+    end
+  end
+
   defp check_permission(_activator_id, %Entry{permission: nil}, _prefix), do: :ok
 
   defp check_permission(activator_id, entry, prefix) do
+    if permission_allowed?(activator_id, entry.permission, prefix),
+      do: :ok,
+      else: reactivation(:activator_lost_permission)
+  end
+
+  defp permission_allowed?(activator_id, permission, prefix) do
     platform? = PlatformTenant.platform_prefix?(prefix)
 
     roles =
@@ -205,9 +229,7 @@ defmodule Letflow.Engine.ModuleStep do
       platform_tenant?: platform?
     }
 
-    if Authorization.evaluate_access(ctx, entry.permission).kind == :Allow,
-      do: :ok,
-      else: reactivation(:activator_lost_permission)
+    Authorization.evaluate_access(ctx, permission).kind == :Allow
   end
 
   defp check_tenant(%Entry{family: :core}, _prefix), do: :ok
