@@ -21,7 +21,9 @@ defmodule Letflow.Engine.EntityParentLockOrderTest do
       service shaped;
     * E4x: a completion whose transition is an execution error does not raise (the
       `:lock_ancestors` step returns `{:ok, []}`); the only group lock is the ExecutionError
-      landing's own `FOR KEY SHARE` (GH #2709);
+      landing's own (GH #2709). D-204 P7: a landing that PROPAGATES to the waiting parent moves
+      that parent to ERROR, so the parent's PROJECTION row is locked `FOR UPDATE` from the start
+      and the parent's waiting TOKEN stays `FOR KEY SHARE`;
     * E3: a HUMAN child completion against the parent's OWN completion with lines on the type;
     * E5 / E6 (the demonstrating tests of GH #2705, "I4"): a service apply that activates a HUMAN
       task (so it writes `task.create` and takes `A`) versus a HUMAN completion with lines on the
@@ -526,7 +528,7 @@ defmodule Letflow.Engine.EntityParentLockOrderTest do
       assert_key_share_group(group_lock_modes(queries, parent_id))
     end
 
-    test "E4x: an execution-error transition does not raise; the landing takes the KEY SHARE pair",
+    test "E4x: an execution-error transition does not raise; the landing takes the UPDATE/KEY SHARE pair",
          %{
            base: base
          } do
@@ -575,14 +577,28 @@ defmodule Letflow.Engine.EntityParentLockOrderTest do
       assert Fx.records(base.schema, "stock_move") == []
 
       # the completion's own `:lock_ancestors` step took nothing (its result is `{:ok, []}`); since
-      # GH #2709 the ExecutionError landing itself locks the group, `FOR KEY SHARE` and never
-      # `FOR UPDATE` (the landing never completes the child), so that is the only group lock here
-      assert_key_share_group(group_lock_modes(queries, parent_id))
+      # GH #2709 the ExecutionError landing itself locks the group, so that is the only group lock
+      # here. D-204 P7: this landing PROPAGATES to the waiting parent (the parent moves to ERROR,
+      # the design record 9.3(c)), so the parent's PROJECTION row is written and therefore locked
+      # `FOR UPDATE` from the start -- an upgrade of a held KEY SHARE would wait behind a
+      # concurrent parent cancel's own request for the same row, which is a deadlock. The parent's
+      # waiting TOKEN stays `FOR KEY SHARE`: the landing never completes the parent.
+      modes = group_lock_modes(queries, parent_id)
 
-      # ... and it is taken before the first UPDATE of the child's projection (the FK checks queue
-      # on the second one)
+      assert {:parent_projection, :update} in modes
+      assert {:waiting_token, :key_share} in modes
+
+      # ... and never the other way round: no KEY SHARE on the parent's projection and no FOR
+      # UPDATE on its waiting token
+      refute {:parent_projection, :key_share} in modes
+      refute {:waiting_token, :update} in modes
+
+      # ... and the group is taken before the first UPDATE of the child's projection (the FK checks
+      # queue on the second one)
       first_group =
-        first_index(queries, fn q -> q.query =~ "FOR KEY SHARE" and group_kind(q, parent_id) end)
+        first_index(queries, fn q ->
+          (q.query =~ "FOR UPDATE" or q.query =~ "FOR KEY SHARE") and group_kind(q, parent_id)
+        end)
 
       first_update =
         first_index(queries, &(&1.query =~ ~r/UPDATE "[^"]+"\."instance_projections"/))
