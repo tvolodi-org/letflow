@@ -15,9 +15,10 @@ services:
     networks:
       - default
       - provisioner_callers
-    # Equal limits: no swap. A CD recreate applies these (a live `docker update` is lost then).
+    # memswap_limit is memory + swap in total (1024m of swap). A CD recreate applies these (a live
+    # `docker update` is lost then). Do not set it equal to mem_limit: on this host that gave unlimited swap.
     mem_limit: 768m
-    memswap_limit: 768m
+    memswap_limit: 1792m
     restart: unless-stopped
   db:
     image: postgres:16-alpine
@@ -34,9 +35,10 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
-    # TEMPORARY until the schema cleanup (T-3467) is done and measured; equal limits: no swap.
+    # TEMPORARY until the schema cleanup (T-3467) is done and measured. memswap_limit is memory + swap
+    # in total (4096m of swap).
     mem_limit: 5632m
-    memswap_limit: 5632m
+    memswap_limit: 9728m
     restart: unless-stopped
 networks:
   # Owned by infra (tenant-provisioner-qa); the app reaches the provisioner on it (T-2780).
