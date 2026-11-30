@@ -19,6 +19,12 @@ defmodule Letflow.Modules.Stock.Router do
   of a posted document, `cancel` cancels the issued version) and makes `issue` start the posting
   instance; see `Letflow.Modules.Stock.Documents.Posting`.
 
+  T-3459 (stage 1 of D-224) adds `POST /documents/:id/withdraw` (`StockWithdraw`, body `{"reason"}`, at most 500
+  characters, 200 document): the AUTHOR of a pending posting request takes it back (`Posting.withdraw/5`). Refusals:
+  403 `not_request_author` (everybody else, an administrator included) or `service_principal`; 409 `document_posted`
+  (use a reversal), `document_not_issued` (a draft, or already cancelled) or `request_not_pending`; 422
+  `reason_required`, `reason_too_long`, `reason_invalid`; 404 outside the caller's tenant or unit and for an API token.
+
   REQ-712 / GH #3749 adds six document routes over `Letflow.Modules.Stock.Documents` (no SQL here):
 
   | Route | Permission | Ok |
@@ -705,6 +711,28 @@ defmodule Letflow.Modules.Stock.Router do
     end)
   end
 
+  # T-3459 (stage 1 of D-224): the author takes back their own pending posting request. Who the
+  # author is comes from the instance, never from the body; see `Posting.withdraw/5`.
+  authz_post "/documents/:id/withdraw", :StockWithdraw,
+    scope: {:resolver, {Letflow.Modules.Stock.Access, :document_scope}} do
+    doc_write(conn, :withdraw, :stored, fn conn, access ->
+      authorized = read_authorized(conn)
+      fetch = fn prefix, id -> Documents.fetch(prefix, id, authorized) end
+
+      result =
+        Posting.withdraw(access.prefix, conn.params["id"], body(conn), access.actor_id, fetch)
+
+      case result do
+        {:error, :document_posted} ->
+          detail = "the document is already posted: use a reversal"
+          problem(conn, Error.conflict(detail), "document_posted")
+
+        other ->
+          render_document(conn, other, 200)
+      end
+    end)
+  end
+
   authz_get "/documents", :StockRead do
     with_access(conn, :read, fn conn, access ->
       case Documents.list(access.prefix, list_params(conn)) do
@@ -1149,6 +1177,13 @@ defmodule Letflow.Modules.Stock.Router do
     do: problem(conn, Error.conflict("request refused"), Atom.to_string(reason))
 
   defp refuse_document(conn, :reason_invalid), do: unprocessable(conn, "reason_invalid")
+
+  # T-3459: the refusals of the withdraw route. The posted case says what to do instead.
+  defp refuse_document(conn, :request_not_pending),
+    do: problem(conn, Error.conflict("request refused"), "request_not_pending")
+
+  defp refuse_document(conn, reason) when reason in [:not_request_author, :service_principal],
+    do: problem(conn, Error.forbidden("not permitted"), Atom.to_string(reason))
 
   defp refuse_document(conn, {:unprocessable, reason}) when is_atom(reason),
     do: unprocessable(conn, Atom.to_string(reason))

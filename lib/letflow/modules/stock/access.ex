@@ -20,21 +20,25 @@ defmodule Letflow.Modules.Stock.Access do
   alias Letflow.Modules.Stock.Documents
   alias Letflow.Modules.Stock.Documents.Kinds
 
+  @type purpose ::
+          :read | :post | :reverse | :withdraw | :quick_count | :workbook_apply | :approve
+
   @doc "The permission each purpose needs (the ledger registration names the same atoms)."
-  @spec permission(:read | :post | :reverse | :quick_count | :workbook_apply | :approve) :: atom()
+  @spec permission(purpose()) :: atom()
   def permission(:read), do: :StockRead
   def permission(:post), do: :StockPost
   def permission(:reverse), do: :StockReverse
   def permission(:quick_count), do: :StockQuickCount
   def permission(:workbook_apply), do: :StockWorkbookApply
   def permission(:approve), do: :StockApprove
+  def permission(:withdraw), do: :StockWithdraw
 
   @doc """
-  `:read` is tenant-wide only. `:post` and `:reverse` (REQ-831) also accept a scoped principal: the
-  answer then carries `scope: {:nodes, ids}` and the router checks every org unit of the document
+  `:read` is tenant-wide only. `:post`, `:reverse` (REQ-831) and `:withdraw` (T-3459) also accept a
+  scoped principal: the answer then carries `scope: {:nodes, ids}` and the router checks every org unit of the document
   against it; a tenant-wide principal gets `scope: :all`.
   """
-  @spec check(Plug.Conn.t(), :read | :post | :reverse | :quick_count | :workbook_apply | :approve) ::
+  @spec check(Plug.Conn.t(), purpose()) ::
           {:ok,
            %{
              required(:prefix) => String.t(),
@@ -56,7 +60,7 @@ defmodule Letflow.Modules.Stock.Access do
   # Decision 0093 F2: the approver's own probe; tenant-wide only, like the other single-permission purposes.
   def check(%Plug.Conn{} = conn, :approve), do: ModuleGuard.check(conn, permission(:approve))
 
-  def check(%Plug.Conn{} = conn, purpose) when purpose in [:post, :reverse],
+  def check(%Plug.Conn{} = conn, purpose) when purpose in [:post, :reverse, :withdraw],
     do: ModuleGuard.check_scoped(conn, permission(purpose))
 
   @doc """
