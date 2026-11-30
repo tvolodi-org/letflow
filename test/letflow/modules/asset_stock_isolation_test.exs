@@ -65,6 +65,7 @@ defmodule Letflow.Modules.AssetStockIsolationTest do
     {:sdoc, "POST", "/documents/:id/post", nil, :call},
     {:sdoc, "POST", "/documents/:id/reverse", :reverse, :call},
     {:sdoc, "POST", "/documents/:id/cancel", :cancel, :call},
+    {:sdoc, "POST", "/documents/:id/withdraw", :cancel, :call},
     # REQ-816 (asset count K1): flag `count_enabled` is on in both tenants, so B's 404 is the cross-tenant one.
     {:acount, "PUT", "/counts/:id", :acount_put, :call},
     {:acount, "GET", "/counts/:id", nil, :call},
