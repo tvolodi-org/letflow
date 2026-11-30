@@ -439,6 +439,52 @@ defmodule Letflow.TenantProvisioning do
     end
   end
 
+  @doc """
+  T-3440: whether the outbound sends of the tenant behind `schema_name` are held. Every sender
+  asks right before it sends. Fails CLOSED: a registry that cannot be read answers `true`, so
+  nothing is sent. A name with no registry row is not held.
+  """
+  @spec outbound_held?(schema_name :: term()) :: boolean()
+  def outbound_held?(schema_name) when is_binary(schema_name) do
+    Registration
+    |> where([r], r.schema_name == ^schema_name and not is_nil(r.outbound_held_at))
+    |> Repo.exists?()
+  rescue
+    _exception -> true
+  end
+
+  def outbound_held?(_schema_name), do: false
+
+  @doc """
+  T-3440: holds the outbound sends of ONE tenant, named by its schema
+  (`Letflow.Release.hold_outbound/1`). Idempotent: a held row keeps the moment it was first
+  held. Refuses what `pause_schema/1` refuses. Neither the pause nor the status changes.
+  """
+  @spec hold_outbound_schema(schema_name :: term()) ::
+          {:ok, Registration.t()} | {:error, :not_in_registry | :platform_tenant_protected}
+  def hold_outbound_schema(schema_name) do
+    with {:ok, %Registration{tenant_id: tenant_id}} <- pausable_registration(schema_name) do
+      now = NaiveDateTime.utc_now() |> NaiveDateTime.truncate(:second)
+
+      from(r in Registration, where: r.tenant_id == ^tenant_id and is_nil(r.outbound_held_at))
+      |> Repo.update_all(set: [outbound_held_at: now])
+
+      {:ok, Repo.get_by!(Registration, tenant_id: tenant_id)}
+    end
+  end
+
+  @doc "T-3440: releases the hold of ONE tenant (`Letflow.Release.release_outbound/1`). Idempotent."
+  @spec release_outbound_schema(schema_name :: term()) ::
+          {:ok, Registration.t()} | {:error, :not_in_registry | :platform_tenant_protected}
+  def release_outbound_schema(schema_name) do
+    with {:ok, %Registration{tenant_id: tenant_id}} <- pausable_registration(schema_name) do
+      from(r in Registration, where: r.tenant_id == ^tenant_id)
+      |> Repo.update_all(set: [outbound_held_at: nil])
+
+      {:ok, Repo.get_by!(Registration, tenant_id: tenant_id)}
+    end
+  end
+
   # The shape check runs first, so nothing but a schema name reaches the query.
   defp pausable_registration(schema_name) do
     with {:ok, _tenant_id} <- tenant_id_for_schema_name(schema_name),
