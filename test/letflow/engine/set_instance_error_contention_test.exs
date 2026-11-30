@@ -272,9 +272,18 @@ defmodule Letflow.Engine.SetInstanceErrorContentionTest do
 
       assert Fx.projection!(base.schema, child_id).status == :error
       assert [_one] = Fx.instance_events(base.schema, child_id, "EXECUTION_ERROR")
-      # the regular landing wrote its own row, the contention path none
-      assert [row] = Fx.dlq_entries(base.schema)
-      refute row.context_json == %{"landing" => "contention"}
+
+      # D-204 P7 (the design record 9.3(c)): the child's landing writes its own DLQ row and
+      # the WAITING PARENT's landing writes its own ("a child cancel or ERROR moves the parent
+      # to ERROR with a code, so the DLQ and retry of the pilot apply"). The contention path
+      # writes none.
+      assert [child_row, parent_row] = Fx.dlq_entries(base.schema)
+      refute child_row.context_json == %{"landing" => "contention"}
+      refute parent_row.context_json == %{"landing" => "contention"}
+      assert child_row.instance_id == child_id
+      assert child_row.reason == @secret_reason
+      assert parent_row.instance_id == parent_id
+      assert parent_row.reason =~ "sub-process child #{child_id} failed"
     end
   end
 
