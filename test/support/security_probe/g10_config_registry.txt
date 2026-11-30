@@ -37,7 +37,7 @@ env|GIT_CONFIG_PARAMETERS|operations|platform|runtime|plain|none|no|none|Git set
 env|GIT_DIFF_OPTS|operations|platform|runtime|plain|none|no|none|Git setting the risk tier neutralises for every git child process, so that no git config key can change a verdict; the product never reads its value.
 env|GIT_EXTERNAL_DIFF|operations|platform|runtime|plain|none|no|none|Git setting the risk tier neutralises for every git child process, so that no git config key can change a verdict; the product never reads its value.
 env|KEYCLOAK_BASE_URL|web|platform|runtime|url|none|no|none|Legacy name of the identity provider address the browser is sent to.
-env|LETFLOW_ADMISSION_TENANT_FLOOR|platform|platform|runtime|plain|2|no|none|Number of requests an active tenant may always run at once while the node has capacity left.
+env|LETFLOW_ADMISSION_TENANT_FLOOR|platform|platform|runtime|plain|2|no|none|Number of requests an active tenant may always run at once while the node has capacity left, lowered to an equal share of the capacity when many tenants are active.
 env|LETFLOW_AUTH_FAILURES_PER_MIN|identity|platform|runtime|plain|1000000|no|none|Rate of failed sign-in attempts per minute at which a caller is refused.
 env|LETFLOW_BACKUP_STATUS_DIR|operations|platform|runtime|plain|none|no|none|Directory the backup status file is written to and read from.
 env|LETFLOW_BUILD_SHA|operations|platform|runtime|plain|none|no|none|Commit the running build was made from, reported by the build info.

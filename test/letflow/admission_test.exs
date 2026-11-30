@@ -250,6 +250,55 @@ defmodule Letflow.AdmissionTest do
       assert Admission.counters(default).tenant_floor == 2
     end
 
+    # The floors never promise more than the cap: the guaranteed floor of an
+    # active tenant is min(tenant_floor, div(cap, active tenants)), at least 1.
+    test "10 active tenants, floor 4, cap 28: every one keeps at least 2, also beside a hog" do
+      {name, tenants} = start_active(10)
+
+      # 28 - 9 other tenants * 2
+      assert length(hammer(name, hd(tenants))) == 10
+
+      for schema <- tl(tenants), do: assert(length(hammer(name, schema)) == 2, schema)
+
+      assert Admission.usage(name) == %{in_use: 28, cap: 28}
+    end
+
+    test "3 active tenants, floor 4, cap 28: the guaranteed floor stays 4" do
+      {name, [hog | others]} = start_active(3)
+
+      assert length(hammer(name, hog)) == 20
+      for schema <- others, do: assert(length(hammer(name, schema)) == 4, schema)
+    end
+
+    test "1 active tenant, floor 4, cap 28: it may use all, nothing is reserved for nobody" do
+      {name, [only]} = start_active(1)
+
+      assert length(hammer(name, only)) == 28
+    end
+
+    test "for 1 to 28 active tenants the guaranteed floors add up to no more than the cap" do
+      for count <- 1..28 do
+        {name, [hog | others]} = start_active(count)
+        guaranteed = min(4, div(28, count))
+        assert guaranteed * count <= 28
+
+        held = length(hammer(name, hog))
+        assert held == 28 - guaranteed * (count - 1), "#{count} active"
+
+        for schema <- others do
+          assert length(hammer(name, schema)) == guaranteed, "#{count} active, #{schema}"
+        end
+      end
+    end
+
+    test "more active tenants than the cap: the floor stays 1 and the cap still wins" do
+      {name, tenants} = start_active(5, pool_size: 5)
+
+      held = Enum.map(tenants, &length(hammer(name, &1)))
+      assert held == [1, 1, 1, 0, 0]
+      assert Admission.usage(name) == %{in_use: 3, cap: 3}
+    end
+
     test "global exhaustion refuses the next request, also one under its floor" do
       {_pid, name} = start_admission(pool_size: 5, reserved_headroom: 2)
 
@@ -376,6 +425,22 @@ defmodule Letflow.AdmissionTest do
       assert state.refs == %{}
       assert Enum.all?(state.tenants, fn {_schema, entry} -> entry.in_use == 0 end)
     end
+  end
+
+  # An instance with floor 4 (cap 28 unless `pool_size` says otherwise) and `count`
+  # tracked tenants that are active and hold nothing yet.
+  defp start_active(count, opts \\ []) do
+    {_pid, name} =
+      start_admission(Keyword.merge([pool_size: 30, reserved_headroom: 2, tenant_floor: 4], opts))
+
+    tenants = Enum.map(1..count, &"t#{&1}")
+
+    for schema <- tenants do
+      {:ok, ref} = Admission.try_acquire({:tenant, schema}, name)
+      :ok = Admission.release(ref, name)
+    end
+
+    {name, tenants}
   end
 
   defp hammer(name, schema) do

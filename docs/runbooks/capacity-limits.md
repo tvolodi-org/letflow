@@ -28,9 +28,13 @@ Points that are easy to get wrong:
   `config :letflow, Letflow.Scheduler.Poller, sweep_concurrency: N` and the boot log line
   "scheduler sweep concurrency bound" shows the effective value (T-3055).
 - **The per-tenant limit is work-conserving (T-3472).** With room in the global cap, a tenant is
-  admitted when it holds fewer than `tenant_floor` units (default 2,
-  `LETFLOW_ADMISSION_TENANT_FLOOR`), or when the free units are more than the floors still owed to the
-  other **active** tenants (`floor - in use` for each of them that is below its floor).
+  admitted when it holds fewer units than its guaranteed floor, or when the free units are more than
+  the floors still owed to the other **active** tenants (`guaranteed floor - in use` for each of them
+  that is below it).
+- **Guaranteed floor** = `min(tenant_floor, cap / active tenants)`, rounded down, never below 1
+  (`tenant_floor`: default 2, `LETFLOW_ADMISSION_TENANT_FLOOR`). The floors therefore never promise
+  more than the cap: with cap 28 and floor 4 it is 4 for up to 7 active tenants and 2 for 10. Only
+  with more active tenants than the cap is 1 each more than the cap can give; the cap then wins.
 - **Active** = requests in flight now, or a request (admitted or refused) in the last 10 seconds. A
   tenant that is only tracked since the last restart reserves nothing. A deactivated or purged tenant
   is dropped at once (`forget_tenant/2`).
@@ -40,8 +44,8 @@ Points that are easy to get wrong:
 - A quiet tenant that arrives while another tenant holds the whole cap becomes active with its first
   attempt that reaches the tenant gate; the busy tenant then cannot take back the units kept for it.
   Before that, both compete for each freed unit at the global gate.
-- **Noisy-neighbour bound that remains:** one tenant can hold the whole cap minus the floors of the
-  other active tenants, for as long as its requests run.
+- **Noisy-neighbour bound that remains:** one tenant can hold the whole cap minus the guaranteed
+  floors of the other active tenants, for as long as its requests run.
 
 | Other active tenants (all idle) | Most one tenant can hold (global cap 28, floor 2) |
 |---|---|
@@ -49,7 +53,9 @@ Points that are easy to get wrong:
 | 1 | 26 |
 | 3 | 22 |
 | 7 | 14 |
-| 13 or more | 2 (its floor; more only while units are free beyond the floors owed) |
+| 13 | 2 |
+| 14 | 14 (the guaranteed floor drops to 1) |
+| 27 or more | 1 |
 
 ## How to size it for N users
 
@@ -66,7 +72,7 @@ number of requests *in flight at the same instant*, not the number of users.
   limit on their own when other tenants are active. Two runner runs against different tenants at the same time also share
   the global 28.
 - Global cap needed so that a tenant can always reach `B` peak simultaneous requests while `N` other
-  tenants are active but idle: `B + floor x N`. With 3 other tenants, a peak of 10 and a floor of 2
+  tenants are active but idle: `B + floor x N` (for `B` of at least the floor). With 3 other tenants, a peak of 10 and a floor of 2
   that is 16. When several tenants peak at once they share the cap, so size for the sum of the peaks.
 
 `POOL_SIZE` is also the Ecto database pool: every admitted request may need a connection, so the pool
@@ -79,7 +85,7 @@ below.
 |---|---|---|
 | `POOL_SIZE` | 30 | Ecto pool size, and the base of the global cap |
 | `RESERVED_HEADROOM` | 2 | slots taken off `POOL_SIZE` for work that is not admission-gated (health, background); global cap = `POOL_SIZE - RESERVED_HEADROOM` |
-| `LETFLOW_ADMISSION_TENANT_FLOOR` | 2 | requests an active tenant may always run at once while the global cap has room; a positive integer, anything else stops boot |
+| `LETFLOW_ADMISSION_TENANT_FLOOR` | 2 | requests an active tenant may always run at once while the global cap has room, lowered to `cap / active tenants` (at least 1) when that is smaller; a positive integer, anything else stops boot |
 | `MAX_INFLIGHT_AGE_MS` | 120000 | age bound of an in-flight admission: an admission held longer than this is logged once with its route class and its age (never released). `0` switches the sweep off |
 | `STALE_SWEEP_INTERVAL_MS` | 1000 | how often the node looks for an over-age in-flight admission |
 
@@ -137,7 +143,7 @@ of 60 on QA would still fit; two app instances at 60 would not.
 
 Since T-3472 idle tenants take nothing from Client 1 except the floors of the ones active in the last
 10 seconds, so a plain page load on an idle node is admitted. Under real contention each active tenant
-is sure of its floor only. If Client 1 needs more than that guaranteed, raise the floor (it applies to
+is sure of its guaranteed floor only. If Client 1 needs more than that guaranteed, raise the floor (it applies to
 every tenant) or the global cap (`POOL_SIZE` and the database limits).
 
 ## What the user sees
@@ -157,7 +163,8 @@ every tenant) or the global cap (`POOL_SIZE` and the database limits).
 
 1. Read the detail string: `server at capacity` = global gate, `tenant at capacity` = per-tenant gate.
 2. Read `GET /health` -> `admission`: `in_use` and `cap` say whether the budget is really full,
-   `active_tenants` and `tenant_floor` say how many floors are protected (the table above), `pool_size` and
+   `active_tenants` and `tenant_floor` say how many floors are protected and how high
+   (`min(tenant_floor, cap / active_tenants)`, at least 1), `pool_size` and
    `reserved_headroom` say what the node actually applied (a `POOL_SIZE` that is not what the
    deployment believes shows up here), and `rejections` says how many refusals of each kind the node
    has seen since it started.

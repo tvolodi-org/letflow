@@ -922,7 +922,7 @@ config :letflow,
         end)
 
 # T-3472: the units an ACTIVE tenant is always able to hold while the global admission cap has
-# room; above it a tenant may use whatever the others leave. OPTIONAL
+# room (lowered to cap / active tenants); above it, what the others leave. OPTIONAL
 # LETFLOW_ADMISSION_TENANT_FLOOR (prod only, beside the other admission variables above), a
 # positive integer; unset or blank = 2. Any other value stops the boot, naming the variable and
 # not the value. Kept at the end of this file: the runbooks cite its line numbers.

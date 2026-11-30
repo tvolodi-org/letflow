@@ -48,17 +48,23 @@ defmodule Letflow.Admission do
   There is no fixed per-tenant share. With free global budget, a tenant is
   admitted when
 
-      tenant.in_use < tenant_floor
+      tenant.in_use < guaranteed_floor
       or global_in_use + reserved_for_others < global_cap
 
-  where `reserved_for_others` is the sum of `tenant_floor - in_use` over every
-  OTHER **active** tenant that is below its floor. Read the second line as
+  where `guaranteed_floor` is
+  `max(min(tenant_floor, div(global_cap, active tenants)), 1)` and
+  `reserved_for_others` is the sum of `guaranteed_floor - in_use` over every
+  OTHER **active** tenant that is below it. Read the second line as
   "a tenant may use the global cap minus what the others hold, minus the floors
   still owed to the others": everything in use counts, including `:global`
   admissions that belong to no tenant.
 
     * `tenant_floor` is config `:letflow, :admission, :tenant_floor` (env
-      `LETFLOW_ADMISSION_TENANT_FLOOR`, default 2).
+      `LETFLOW_ADMISSION_TENANT_FLOOR`, default 2). It is the most a tenant is
+      guaranteed: with many active tenants each is guaranteed only an equal
+      integer part of the cap, so the floors never promise more than the cap
+      (cap 28, floor 4: 4 for up to 7 active tenants, 2 for 10). The one
+      exception is more active tenants than the cap, where the floor stays 1.
     * **Active** means `in_use > 0`, or the tenant asked for a unit (admitted OR
       refused) within the last 10 seconds (`@active_window_ms`). Counting a
       refused attempt is what gets a quiet tenant its floor when it arrives while
@@ -66,9 +72,9 @@ defmodule Letflow.Admission do
       A tenant merely tracked since boot reserves nothing.
 
   **The noisy-neighbour bound that remains:** one tenant can hold the whole cap
-  minus the floors of the other ACTIVE tenants, for as long as its requests run.
-  A tenant that has been quiet longer than the window has no reservation until
-  it asks again. When the active tenants' floors add up to more than the cap, the
+  minus the guaranteed floors of the other ACTIVE tenants, for as long as its
+  requests run. A tenant that has been quiet longer than the window has no
+  reservation until it asks again. With more active tenants than the cap, the
   global cap still wins. The earlier equal split
   (`div(global_cap, tracked_tenants)`) refused one tenant's ordinary page load
   while the node was idle.
@@ -699,19 +705,21 @@ defmodule Letflow.Admission do
 
   # The caller has already checked the global cap. Below its floor a tenant is always
   # admitted; above it only while the free units still cover the floors owed to others.
+  # The asking tenant counts as active whatever the window: it is asking now.
   defp tenant_admissible?(state, schema, now) do
-    state.tenants[schema].in_use < state.tenant_floor or
-      state.global_in_use + reserved_for_others(state, schema, now) < state.global_cap
+    others =
+      for {other, entry} <- state.tenants, other != schema, active?(state, entry, now), do: entry
+
+    floor = guaranteed_floor(state, length(others) + 1)
+    reserved = Enum.reduce(others, 0, &(&2 + max(floor - &1.in_use, 0)))
+
+    state.tenants[schema].in_use < floor or state.global_in_use + reserved < state.global_cap
   end
 
-  defp reserved_for_others(state, schema, now) do
-    Enum.reduce(state.tenants, 0, fn {other, entry}, reserved ->
-      if other != schema and active?(state, entry, now) do
-        reserved + max(state.tenant_floor - entry.in_use, 0)
-      else
-        reserved
-      end
-    end)
+  # The setting, lowered to an equal integer part of the cap so that the floors of the
+  # active tenants never add up to more than the cap; never below 1.
+  defp guaranteed_floor(state, active_count) do
+    state.tenant_floor |> min(div(state.global_cap, active_count)) |> max(1)
   end
 
   defp active?(state, entry, now) do
