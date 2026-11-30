@@ -2,9 +2,14 @@
 Young tenant kept, old matching tenant purged through the process, every excluded tenant kept, dry run purges nothing,
 a batch cap, a lock, a not-eligible purge is a loud FAILED line. No network, no model.
 
+T-3482 adds the rules that keep the retention from sticking: a purged tenant is no candidate, every attempt starts
+the process with a fresh request id, a refused start is a failure (not a "left"), and a run that purged nothing
+while it refused or left five or more tenants fails the step with the counts in the message.
+
 Run: python3 -B -m unittest -v scripts/uat/tests/test_tenant_retention.py   (from the repository root)
 """
 
+import io
 import json
 import sys
 import tempfile
@@ -33,6 +38,7 @@ class FakePlatform:
         self.not_eligible = set(not_eligible)
         self.instances = {}
         self.started = []  # (slug, action)
+        self.request_ids = []  # the request id of every start (T-3482: fresh per attempt)
 
     def __call__(self, method, path, body=None):
         if method == "GET" and path.startswith("/api/v1/tenants"):
@@ -40,6 +46,7 @@ class FakePlatform:
         if method == "POST" and path == "/api/v1/instances":
             v = body["initial_variables"]
             self.started.append((v["slug"], v["action"]))
+            self.request_ids.append(v["request_id"])
             assert body["definition_name"] == "platform.tenant_lifecycle" and v["confirm"] == v["slug"]
             iid = f"i{len(self.started)}"
             tenant, state = self.tenants[v["slug"]], "COMPLETED"
@@ -199,9 +206,127 @@ class Retention(unittest.TestCase):
         self.assertEqual(step["do"]["tenant_retention"]["max_per_run"], 20)
         self.assertEqual((tr.DEFAULT_DAYS, tr.DEFAULT_MAX_PER_RUN), (1, 20))
 
+    def test_the_shipped_step_dry_runs(self):
+        """T-3482: the merge must not delete anything: the first live purge of the stale runner tenants waits for
+        the PM's word, so the shipped step only lists."""
+        doc = json.loads((HERE.parents[2] / "test" / "uat" / "processes" / "BP-PLATFORM-25-designer.json").read_text())
+        step = next(s for s in doc["cleanup"] if s["id"] == "c11")
+        self.assertTrue(step["do"]["tenant_retention"]["dry_run"])
+
     def test_a_batch_of_20_is_allowed_and_26_is_not(self):
         self.assertIsNone(tr.spec_problem({"max_per_run": 25}))
         self.assertIsNotNone(tr.spec_problem({"max_per_run": 26}))
+
+
+class RetentionStuckRules(unittest.TestCase):
+    """T-3482: the rules that keep the retention from sticking (a purged tenant, a fixed request id, a refused
+    start that was counted as a "left", and a run that purged nothing and was green anyway)."""
+
+    def setUp(self):
+        self.locks = tempfile.mkdtemp()
+        self.out = []
+
+    def go(self, fake, spec=None):
+        return tr.execute(fake, spec if spec is not None else {}, "bpm-default", BASE, {"qoimeks-qa": ""}, now=NOW,
+                          lock_root=self.locks, extra=[], sleep=lambda s: None, out=self.out.append)
+
+    @staticmethod
+    def refusing(fake, status=500):
+        """A platform that refuses to start the process (the admission gate, the stuck call key)."""
+        def call(method, path, body=None):
+            if method == "POST" and path == "/api/v1/instances":
+                return status, {"error": "internal_error"}, ""
+            return fake(method, path, body)
+        return call
+
+    def test_a_purged_tenant_is_never_a_candidate(self):
+        fake = FakePlatform([row("uat-tmp-gone", 9, status="inactive", display_name="purged"),
+                             row("uat-tmp-here", 9, status="inactive")])
+        result = self.go(fake)
+        self.assertEqual(fake.started, [("uat-tmp-here", "purge")])
+        self.assertEqual(result["candidates"], 1)
+        self.assertIn("uat-tmp-gone", fake.tenants)
+
+    def test_the_request_id_is_new_for_every_attempt(self):
+        fake = FakePlatform([row("uat-tmp-stuck", 9, status="inactive")], not_eligible=["uat-tmp-stuck"])
+        self.go(fake)  # the purge is refused as not eligible: the tenant stays
+        self.go(fake)  # the next run tries the same tenant again
+        self.assertEqual(len(fake.request_ids), 2)
+        self.assertNotEqual(fake.request_ids[0], fake.request_ids[1])
+
+    def test_a_refused_start_is_a_failure_and_not_a_left(self):
+        fake = FakePlatform([row("uat-tmp-refused", 9, status="inactive")])
+        result = self.go(self.refusing(fake))
+        self.assertEqual((result["purged"], result["left"], result["refused"]), (0, 0, 1))
+        self.assertTrue([l for l in self.out if l.startswith("FAILED")], self.out)
+
+    def test_a_refused_start_does_not_stop_the_batch(self):
+        fake = FakePlatform([row("uat-tmp-a", 9, status="inactive"), row("uat-tmp-b", 8, status="inactive")])
+        result = self.go(self.refusing(fake))
+        self.assertEqual(result["refused"], 2)
+        self.assertEqual(result["failed"], 0)
+
+    def test_a_run_without_progress_fails_with_the_counts(self):
+        fake = FakePlatform([row(f"uat-tmp-t{i}", 9 + i, status="inactive") for i in range(6)])
+        result = self.go(self.refusing(fake))
+        self.assertEqual(result["purged"], 0)
+        self.assertEqual(result["refused"], 6)
+        self.assertIn("no progress", result["no_progress"])
+        self.assertIn("6", result["no_progress"])
+
+    def test_four_refused_tenants_are_below_the_threshold(self):
+        self.assertEqual(tr.NO_PROGRESS_THRESHOLD, 5)
+        fake = FakePlatform([row(f"uat-tmp-t{i}", 9 + i, status="inactive") for i in range(4)])
+        result = self.go(self.refusing(fake))
+        self.assertEqual(result["purged"], 0)
+        self.assertEqual(result["no_progress"], "")  # four refused tenants are below the threshold
+
+    def test_a_dry_run_never_fails_for_no_progress(self):
+        fake = FakePlatform([row(f"uat-tmp-t{i}", 9 + i, status="inactive") for i in range(6)])
+        result = self.go(self.refusing(fake), {"dry_run": True})
+        self.assertEqual(result["no_progress"], "")
+        self.assertEqual(fake.started, [])
+
+    def test_the_live_fixture_tenants_are_excluded_by_name(self):
+        for slug in ("uat-tmp-fixture", "uat-tmp-admin", "sss-rehearsal", "sss-rehearsal2"):
+            with self.subTest(slug=slug):
+                fake = FakePlatform([row(slug, 90)])
+                self.go(fake)
+                self.assertEqual(fake.started, [])
+                self.assertEqual(tr.exclusion(row(slug, 90), {}, "bpm-default", []), "fixture tenant")
+
+
+class RetentionStep(unittest.TestCase):
+    """The step of the runner (T-3482): a refused start and a run without progress fail the STEP, so the smoke
+    that plays it is red instead of green."""
+
+    def setUp(self):
+        self.out = io.StringIO()
+
+    def runner(self, fake):
+        r = runner.Runner([{"id": "p", "steps": []}], base_url=BASE, tenant="bpm-default",
+                          actors={"admin": {"user": "admin-user", "tenant": "bpm-default"}},
+                          run_dir=tempfile.mkdtemp(), out=self.out)
+        r.request = lambda role, method, path, body=None, http_as=None: fake(method, path, body)
+        return r
+
+    def test_a_refused_start_fails_the_step(self):
+        fake = FakePlatform([row("uat-tmp-refused", 9, status="inactive")])
+        with self.assertRaises(runner.RunnerError) as caught:
+            self.runner(RetentionStuckRules.refusing(fake))._tenant_retention("admin", {"days": 1}, None, {})
+        self.assertIn("FAILED", str(caught.exception))
+
+    def test_a_run_without_progress_fails_the_step(self):
+        fake = FakePlatform([row(f"uat-tmp-t{i}", 9 + i, status="inactive") for i in range(6)])
+        with self.assertRaises(runner.RunnerError) as caught:
+            self.runner(RetentionStuckRules.refusing(fake))._tenant_retention("admin", {"days": 1}, None, {})
+        self.assertIn("no progress", str(caught.exception))
+        self.assertIn("6", str(caught.exception))
+
+    def test_a_healthy_run_passes_the_step(self):
+        fake = FakePlatform([row("uat-tmp-old", 9, status="inactive")])
+        status, result, _ = self.runner(fake)._tenant_retention("admin", {"days": 1}, None, {})
+        self.assertEqual((status, result["purged"]), (200, 1))
 
 
 if __name__ == "__main__":
