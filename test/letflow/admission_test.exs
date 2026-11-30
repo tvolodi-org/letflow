@@ -457,8 +457,8 @@ defmodule Letflow.AdmissionTest do
   end
 
   # T-3465 (problem report SR-7): QA runs a pool of 20 with a headroom of 2 (global
-  # cap 18). With four companies tracked one company's share is max(div(18, 4), 1) = 4,
-  # so a page that sends nine reads at once gets five of them refused.
+  # cap 18). The old equal split gave each of four tracked companies 4, so a page that
+  # sends nine reads at once got five of them refused. T-3472 removed that split.
   describe "T-3465: nine requests of one company at once on the QA settings" do
     # Nine callers, each holding its admission until told to stop, as nine requests
     # that are all still running would.
@@ -486,7 +486,7 @@ defmodule Letflow.AdmissionTest do
       Enum.frequencies_by(answers, &elem(&1, 0))
     end
 
-    test "four tracked tenants -> share 4: four are admitted, five are refused as capacity" do
+    test "four tracked tenants, three of them idle -> all nine are admitted (T-3472)" do
       {_pid, name} = start_admission(pool_size: 20, reserved_headroom: 2)
       assert Admission.global_cap(name) == 18
 
@@ -496,12 +496,10 @@ defmodule Letflow.AdmissionTest do
         :ok = Admission.release(ref, name)
       end
 
-      assert nine_at_once(name, "t1") == %{ok: 4, error: 5}
-      # the refusals are the tenant's share, not the node: 14 global units are still free
-      assert {:ok, _ref} = Admission.try_acquire(:global, name)
+      assert nine_at_once(name, "t1") == %{ok: 9}
     end
 
-    test "the same company tracked alone -> share 18: all nine are admitted" do
+    test "the same company tracked alone -> all nine are admitted" do
       {_pid, name} = start_admission(pool_size: 20, reserved_headroom: 2)
 
       assert nine_at_once(name, "t1") == %{ok: 9}
