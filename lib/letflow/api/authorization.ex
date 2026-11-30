@@ -1680,6 +1680,10 @@ defmodule Letflow.Api.Authorization do
   def endpoint_policy_key("GET", "/platform-problem-reports/:id/images/:image_id"),
     do: :ProblemReportsManage
 
+  # T-3028 (BP-PLATFORM-12 G3): the owner starts the tracking instance of a report.
+  def endpoint_policy_key("POST", "/platform-problem-reports/:id/tracking"),
+    do: :ProblemReportsManage
+
   # T-1948/T-1949: own reports; role-agnostic self-service atoms.
   def endpoint_policy_key("GET", "/me/problem-reports"), do: :MyAccessRead
   def endpoint_policy_key("POST", "/me/problem-reports"), do: :MyPreferencesSet

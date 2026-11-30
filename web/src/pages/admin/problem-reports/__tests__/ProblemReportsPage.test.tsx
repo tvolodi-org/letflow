@@ -14,7 +14,7 @@ import ProblemReportsPage from '../ProblemReportsPage'
 
 expect.extend(jestDomMatchers)
 
-const api = vi.hoisted(() => ({ list: vi.fn(), get: vi.fn(), decide: vi.fn() }))
+const api = vi.hoisted(() => ({ list: vi.fn(), get: vi.fn(), decide: vi.fn(), startTracking: vi.fn() }))
 const layoutMock = vi.hoisted(() => ({ value: 'row' as 'row' | 'tabs' }))
 vi.mock('@/api/platformProblemReports', () => ({ platformProblemReportsApi: api }))
 vi.mock('@/hooks/useDocumentLayout', () => ({ useDocumentLayout: () => layoutMock.value }))
@@ -36,13 +36,14 @@ void queryKeys
 const summary = (over: Partial<InboxSummary> = {}): InboxSummary => ({
   id: 'r1', number: 'SR-14', class: 'problem', status: 'received', last_action: null,
   received_at: '2026-11-15T09:00:00Z', decided_at: null,
-  reporter: { tenant_name: 'Acme', name: 'Aida' }, text_preview: 'It broke', ...over,
+  reporter: { tenant_name: 'Acme', name: 'Aida' }, text_preview: 'It broke', tracking: null, ...over,
 })
 const detail = (over: Partial<InboxDetail> = {}): InboxDetail => ({
   id: 'r1', number: 'SR-14', class: 'problem', status: 'received', last_action: null,
   received_at: '2026-11-15T09:00:00Z', decided_at: null, decided_by_user_id: null,
   reporter: { tenant_id: 'tt', tenant_name: 'Acme', user_id: 'uu', name: 'Aida', roles: ['role-a'], permissions: ['InstancesRead'] },
   text: 'It broke when I pressed Save', server_version: '1.4.0', trace_id: 'trace-xyz', reply_text: null, dev_summary: null,
+  tracking: null,
   context: {
     route: '/admin/assets', ui_language: 'en', browser: { user_agent: 'UA/1', viewport: '1440x900', language: 'en' },
     actions: [{ at: 't1', kind: 'click', name: 'Save' }], requests: [],
@@ -52,7 +53,7 @@ const detail = (over: Partial<InboxDetail> = {}): InboxDetail => ({
 
 function Loc() {
   const l = useLocation()
-  return <span data-testid="loc">{l.search}</span>
+  return <span data-testid="loc">{`${l.pathname}${l.search}`}</span>
 }
 function renderPage(initial = '/admin/problem-reports?report=r1') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -71,6 +72,7 @@ beforeEach(() => {
   api.list.mockReset().mockResolvedValue({ reports: [summary()], next_before: null })
   api.get.mockReset().mockResolvedValue(detail())
   api.decide.mockReset()
+  api.startTracking.mockReset().mockResolvedValue({ instance_id: 'i-1', status: 'ACTIVE' })
   layoutMock.value = 'row'
 })
 afterEach(() => {
@@ -293,5 +295,50 @@ describe('catalog', () => {
       expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument()
       cleanup()
     }
+  })
+})
+
+describe('PR-C12 tracking (BP-PLATFORM-12 G3)', () => {
+  const tracked = {
+    instance_id: 'i-1',
+    status: 'ACTIVE',
+    task: { node_id: 'handle', status: 'PENDING' },
+  }
+
+  it('a report nobody tracked shows the action, and the click starts the tracking', async () => {
+    renderPage('/admin/problem-reports')
+    const button = await screen.findByTestId('pr-track-r1')
+    expect(button).toHaveTextContent('Track this report')
+    fireEvent.click(button)
+    await waitFor(() => expect(api.startTracking).toHaveBeenCalledWith('r1'))
+    expect(await screen.findByText('The report is now tracked.')).toBeInTheDocument()
+  })
+
+  it('a tracked report shows the state of the instance and of its task', async () => {
+    api.list.mockResolvedValue({ reports: [summary({ tracking: tracked })], next_before: null })
+    renderPage('/admin/problem-reports')
+    expect(await screen.findByTestId('pr-tracking-state-r1')).toHaveTextContent('Waiting for you')
+    expect(screen.queryByTestId('pr-track-r1')).toBeNull()
+  })
+
+  it('the click on the tracked row opens the FIRST instance', async () => {
+    api.list.mockResolvedValue({ reports: [summary({ tracking: tracked })], next_before: null })
+    renderPage('/admin/problem-reports')
+    fireEvent.click(await screen.findByTestId('pr-open-r1'))
+    expect(screen.getByTestId('loc')).toHaveTextContent('/instances/i-1')
+  })
+
+  it('a second start answers the first instance and says so', async () => {
+    api.startTracking.mockResolvedValue({ instance_id: 'i-1', status: 'ACTIVE', replayed: true })
+    renderPage('/admin/problem-reports')
+    fireEvent.click(await screen.findByTestId('pr-track-r1'))
+    expect(await screen.findByText('This report was already tracked: the first tracking is open.')).toBeInTheDocument()
+  })
+
+  it('a refused start says so and starts nothing else', async () => {
+    api.startTracking.mockRejectedValue({ status: 503 })
+    renderPage('/admin/problem-reports')
+    fireEvent.click(await screen.findByTestId('pr-track-r1'))
+    expect(await screen.findByText('The tracking was not started. Try again.')).toBeInTheDocument()
   })
 })

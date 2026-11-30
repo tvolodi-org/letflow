@@ -13,7 +13,7 @@ defmodule Letflow.ProblemReports.Inbox do
   require Logger
 
   alias Letflow.{Attachments, Audit, PlatformTenant, ProblemReports, Repo}
-  alias Letflow.ProblemReports.{Capture, Report, ReportImage, Review, Status}
+  alias Letflow.ProblemReports.{Capture, Report, ReportImage, Review, Status, Tracking}
 
   @actions ~w(answer develop reject ask fixed)
   @closed ~w(answered fixed not_done)
@@ -114,7 +114,8 @@ defmodule Letflow.ProblemReports.Inbox do
       query = if before, do: from(r in query, where: r.seq < ^before), else: query
       rows = Repo.all(query, prefix: prefix)
       next = if length(rows) == limit, do: List.last(rows).seq, else: nil
-      {:ok, %{"reports" => Enum.map(rows, &summary/1), "next_before" => next}}
+      tracking = tracking(Enum.map(rows, & &1.id))
+      {:ok, %{"reports" => Enum.map(rows, &summary(&1, tracking)), "next_before" => next}}
     end
   rescue
     _ -> {:error, :internal}
@@ -237,7 +238,7 @@ defmodule Letflow.ProblemReports.Inbox do
     end
   end
 
-  defp summary(r) do
+  defp summary(r, tracking) do
     %{
       "id" => r.id,
       "number" => ProblemReports.number(r),
@@ -247,8 +248,21 @@ defmodule Letflow.ProblemReports.Inbox do
       "received_at" => r.consented_at,
       "decided_at" => r.decided_at,
       "reporter" => %{"tenant_name" => r.reporter_tenant_name, "name" => r.reporter_name},
-      "text_preview" => String.slice(r.text, 0, 140)
+      "text_preview" => String.slice(r.text, 0, 140),
+      # BP-PLATFORM-12 G3: the tracking instance of this report, if the owner started one.
+      "tracking" => Map.get(tracking, r.id)
     }
+  end
+
+  # The tracking state of the given reports (BP-PLATFORM-12 G3): ONE read of the instances
+  # and their open tasks for the whole page, never one read per row. A platform tenant that
+  # is not configured answers an empty map: the inbox itself is unavailable then, so the
+  # row carries no tracking rather than a broken one.
+  defp tracking(report_ids) do
+    case Tracking.for_reports(report_ids) do
+      {:ok, map} -> map
+      {:error, _reason} -> %{}
+    end
   end
 
   defp detail(r, prefix) do
@@ -269,7 +283,7 @@ defmodule Letflow.ProblemReports.Inbox do
 
     images = Enum.sort_by(legacy_images ++ service_images, & &1["position"])
 
-    summary(r)
+    summary(r, tracking([r.id]))
     |> Map.delete("text_preview")
     |> Map.merge(%{
       "decided_by_user_id" => r.decided_by_user_id,

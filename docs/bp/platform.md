@@ -515,6 +515,8 @@ The owner of the platform company reads the inbox of problem reports and review 
    Result: 201 comment; state changed
 4. **PLATFORM_ADMIN**: screen `admin/problem-reports`, call `GET /api/v1/platform-problem-reports/:id/images/:image_id`, function `Letflow.ProblemReports.Review.image`
    Result: the image bytes with its content type
+5. **PLATFORM_ADMIN**: screen `admin/problem-reports`, call `POST /api/v1/platform-problem-reports/:id/tracking`, function `Letflow.ProblemReports.Tracking.start`, `Letflow.PlatformProcesses.start_handle_problem_report`
+   Result: the tracking instance of the report (202); a second click of the same owner answers the first instance
 
 **Refusals.**
 

@@ -54,10 +54,22 @@ const REPORTS: Record<string, Det> = {
     reply_text: 'Open the card and press Print, then pick Official form.', dev_summary: 'Question about printing; no defect.',
   }),
   rxss: report('rxss', 'SR-99', 'received', { text: EVIL, context: { actions: [{ at: 't', kind: 'click', name: '<b>x</b>' }] } }),
+  // T-3028 (BP-PLATFORM-12 G3): a report the owner already tracks -- the instance waits at the
+  // owner's own task.
+  r15: report('r15', 'SR-15', 'in_work', {
+    last_action: 'develop', received_at: '2026-11-15T08:40:00Z', text: 'The card of the asset does not open after commissioning.',
+    tracking: { instance_id: '11111111-2222-3333-4444-555555555555', status: 'ACTIVE', task: { node_id: 'handle', status: 'PENDING' } },
+  }),
+  // ...and one whose tracking failed: the closing check refused it.
+  r16: report('r16', 'SR-16', 'in_work', {
+    last_action: 'develop', received_at: '2026-11-15T08:10:00Z', text: 'The quantity of the card does not match the document.',
+    tracking: { instance_id: '66666666-7777-8888-9999-000000000000', status: 'ERROR', task: null },
+  }),
 }
 const summary = (r: Det) => ({
   id: r.id, number: r.number, class: 'problem', status: r.status, last_action: r.last_action, received_at: r.received_at, decided_at: r.decided_at,
   reporter: { tenant_name: reporter.tenant_name, name: reporter.name }, text_preview: String(r.text).slice(0, 140),
+  tracking: r.tracking ?? null,
 })
 const NEXT: Record<string, string> = { develop: 'in_work', ask: 'in_work', fixed: 'fixed', reject: 'not_done', answer: 'answered' }
 
@@ -74,6 +86,16 @@ const routes = (layout: 'row' | 'tabs', ids: string[]): FixtureRoute[] => [
       if (s === 'error') return { status: 500, body: { title: 'internal_error', status: 500 } }
       if (s === 'empty') return { status: 200, body: { reports: [], next_before: null } }
       return { status: 200, body: { reports: ids.map((id) => summary(REPORTS[id])), next_before: null } }
+    },
+  },
+  {
+    match: (p, m) => m === 'POST' && /^\/api\/v1\/platform-problem-reports\/[^/]+\/tracking$/.test(p),
+    reply: (_s, p) => {
+      const id = p.split('/')[4] ?? ''
+      const r = REPORTS[id]
+      if (!r) return { status: 404, body: { title: 'not_found', status: 404 } }
+      const instance_id = (r.tracking as { instance_id?: string } | undefined)?.instance_id ?? '99999999-8888-7777-6666-555555555555'
+      return { status: 202, body: { instance_id, status: 'ACTIVE' } }
     },
   },
   {
@@ -144,6 +166,11 @@ const forbidden: HarnessScreen = {
 }
 
 export const problemReportsScreens: HarnessScreen[] = [
+  // The LIST view of the tracking column (no report chosen): at 390 the record replaces the
+  // list, so the list of the tracking states needs a screen of its own.
+  screen('problem-reports-tracking-list', '/admin/problem-reports', { ids: ['r15', 'r16', 'r14'] }),
+  screen('problem-reports-tracked', '/admin/problem-reports?report=r15', { ids: ['r15', 'r14'] }),
+  screen('problem-reports-tracking-error', '/admin/problem-reports?report=r16', { ids: ['r16', 'r14'] }),
   screen('problem-reports-shell', '/admin/problem-reports?report=r14'),
   screen('problem-reports-shell-list', '/admin/problem-reports'),
   screen('problem-reports-closed', '/admin/problem-reports?report=r12&status=closed', { ids: ['r12'], click: '#pr-tab-decision' }),

@@ -1356,10 +1356,29 @@
           "GET /api/v1/platform-problem-reports/:id/images/:image_id"
         ],
         "code_refs": [
-          "lib/letflow/routers/platform_problem_reports.ex:56",
+          "lib/letflow/routers/platform_problem_reports.ex:70",
           "web/src/router.tsx:169"
         ],
         "result": "the image bytes with its content type"
+      },
+      {
+        "actor": "PLATFORM_ADMIN",
+        "forms": [
+          "admin/problem-reports"
+        ],
+        "functions": [
+          "Letflow.ProblemReports.Tracking.start",
+          "Letflow.PlatformProcesses.start_handle_problem_report"
+        ],
+        "route": [
+          "POST /api/v1/platform-problem-reports/:id/tracking"
+        ],
+        "code_refs": [
+          "lib/letflow/routers/platform_problem_reports.ex:59",
+          "lib/letflow/problem_reports/tracking.ex:1",
+          "web/src/router.tsx:169"
+        ],
+        "result": "the tracking instance of the report (202); a second click of the same owner answers the first instance"
       }
     ],
     "inputs": [],

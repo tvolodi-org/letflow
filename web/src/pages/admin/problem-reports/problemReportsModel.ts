@@ -2,7 +2,7 @@
  *  The server stays the authority for every rule here (`Letflow.ProblemReports.Inbox`); these only keep a request
  *  from being sent that it would refuse, and turn its answers into message keys. */
 import type { StatusGlyph, StatusTone } from '@/components/ui/StatusPill'
-import type { DecisionAction, InboxDetail, InboxFilter } from '@/api/platformProblemReports'
+import type { DecisionAction, InboxDetail, InboxFilter, Tracking } from '@/api/platformProblemReports'
 import type { ApiError } from '@/types/api'
 
 export interface Look {
@@ -17,6 +17,32 @@ export const STATUS_LOOK: Record<string, Look> = {
   not_done: { tone: 'neutral', glyph: 'dash' },
 }
 export const UNKNOWN_LOOK: Look = { tone: 'neutral', glyph: 'ring' }
+
+/** The state of the tracking instance of a report (BP-PLATFORM-12 G3). */
+export type TrackingState = 'waiting' | 'running' | 'completed' | 'error' | 'cancelled' | 'unknown'
+
+export const TRACKING_LOOK: Record<TrackingState, Look> = {
+  waiting: { tone: 'current', glyph: 'ring' },
+  running: { tone: 'info', glyph: 'half' },
+  completed: { tone: 'success', glyph: 'dot' },
+  error: { tone: 'danger', glyph: 'triangle' },
+  cancelled: { tone: 'neutral', glyph: 'dash' },
+  unknown: { tone: 'neutral', glyph: 'ring' },
+}
+
+/**
+ * The state of the tracking of a report: `null` when nobody tracked it. An instance that
+ * waits at the owner's task is `waiting`, a running one without an open task is `running`
+ * (the read step is still on its way).
+ */
+export function trackingState(tracking: Tracking | null | undefined): TrackingState | null {
+  if (!tracking) return null
+  if (tracking.status === 'COMPLETED') return 'completed'
+  if (tracking.status === 'ERROR') return 'error'
+  if (tracking.status === 'CANCELLED') return 'cancelled'
+  if (tracking.status === 'ACTIVE') return tracking.task?.status === 'PENDING' ? 'waiting' : 'running'
+  return 'unknown'
+}
 
 /** A decision can be sent only from these two statuses; an unknown status counts as closed. */
 export function isOpen(status: string): boolean {
