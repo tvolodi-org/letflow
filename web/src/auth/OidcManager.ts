@@ -25,10 +25,10 @@ export function buildOidcSettings(authority: string, clientId: string): UserMana
       end_session_endpoint: `${normalizedAuthority}/protocol/openid-connect/logout`,
       jwks_uri: `${normalizedAuthority}/protocol/openid-connect/certs`,
     },
-    // FNFR-06 / OIDC-F-02: keep oidc-client-ts internal state (ID token,
-    // refresh token, PKCE verifier) in memory only — never in sessionStorage
-    // or localStorage. InMemoryWebStorage is the in-memory Storage backend;
-    // WebStorageStateStore wraps it to satisfy the StateStore interface.
+    // FNFR-06 / OIDC-F-02: keep the oidc-client-ts user (ID token, refresh
+    // token) in memory only — never in sessionStorage or localStorage. The PKCE
+    // verifier is not part of the user: it lives in the library's STATE store
+    // (localStorage). WebStorageStateStore wraps the in-memory Storage backend.
     userStore: new WebStorageStateStore({ store: new InMemoryWebStorage() }),
     // No login iframe (T-3410): renewal uses the refresh token only. The empty
     // silent_redirect_uri (the library defaults it to redirect_uri) makes
