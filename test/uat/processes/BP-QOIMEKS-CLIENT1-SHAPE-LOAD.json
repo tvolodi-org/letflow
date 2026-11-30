@@ -1,0 +1,2279 @@
+{
+  "id": "BP-QOIMEKS-CLIENT1-SHAPE-LOAD",
+  "bp_entry": "BP-STOCK-13",
+  "title": "Client 1 shaped synthetic data (134 places, 666 items, 600 balances) loaded into the rehearsal tenant and kept",
+  "description": "Loads the synthetic Client 1 shaped data set into the QA tenant sss-rehearsal and KEEPS it, so the owner can look at it: there is NO cleanup and the tenant is not retired. NO real customer data (D-050): the files are built at run time (generated/client1/) by scripts/uat/client1_workbook.py from scripts/pilot/qoimeks_gen.py (seed 42) and scripts/pilot/qoimeks_convert.py, external system client1. Expected after the load: 142 location nodes (134 places and 8 parents), 1 unit, 666 items, 603 balance rows in the org unit C1-OU (600 positive, 3 negative), total quantity 120006.139 (positive 120084.139, negative -78), 7 posted opening documents. The steps are those of BP-QOIMEKS-REHEARSAL-03 without the tenant creation and without the cleanup; the order is the runbook docs/runbooks/qoimeks-rehearsal.md. Check-only (dry_run=true) runs before the load of each master file and of each lines file; it writes nothing. The tenant is not empty (a site, org unit, location, unit, item and older documents of earlier walks): the compares therefore read only this load (balances of C1-OU, records of system client1). Settings written and kept, each with its reason: negative balances allowed for stock, the quick count approval OFF (D-164), the opening approval OFF (one administrator). Safe to run again on the same tenant: master data is looked up before it is created, the imports upsert, headers and issues carry fixed idempotency keys, and the draft-only steps of an issued or posted document are skipped. A run again fails, and changes no stock, when someone has since reversed an opening document, moved stock of C1-OU or changed a loaded name. Precondition: tenant sss-rehearsal with its administrator login; QA only; the run needs a quiet QA window.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "sss-rehearsal",
+    "actors": {
+      "admin": "sss-rehearsal-admin"
+    },
+    "inputs": {}
+  },
+  "defaults": {
+    "run_within_s": "240"
+  },
+  "residue_check": false,
+  "residue_allow": [
+    {
+      "type": "stock/documents",
+      "owner": "BA",
+      "reason": "the seven posted opening documents ARE the product of this load: they are kept on the rehearsal tenant sss-rehearsal for the owner to look at (T-3438)"
+    }
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "says": "The module 'org' is installed (dependencies first); 409 = already installed.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenant/modules",
+        "body": {
+          "module_id": "org",
+          "rationale": "UAT ${run_id}: Client 1 shaped synthetic load"
+        }
+      },
+      "expect": {
+        "status": [
+          201,
+          409
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "says": "The module 'catalog_items' is installed (dependencies first); 409 = already installed.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenant/modules",
+        "body": {
+          "module_id": "catalog_items",
+          "rationale": "UAT ${run_id}: Client 1 shaped synthetic load"
+        }
+      },
+      "expect": {
+        "status": [
+          201,
+          409
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "says": "The module 'codes' is installed (dependencies first); 409 = already installed.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenant/modules",
+        "body": {
+          "module_id": "codes",
+          "rationale": "UAT ${run_id}: Client 1 shaped synthetic load"
+        }
+      },
+      "expect": {
+        "status": [
+          201,
+          409
+        ]
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "says": "The module 'locations' is installed (dependencies first); 409 = already installed.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenant/modules",
+        "body": {
+          "module_id": "locations",
+          "rationale": "UAT ${run_id}: Client 1 shaped synthetic load"
+        }
+      },
+      "expect": {
+        "status": [
+          201,
+          409
+        ]
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "admin",
+      "says": "The module 'stock' is installed (dependencies first); 409 = already installed.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenant/modules",
+        "body": {
+          "module_id": "stock",
+          "rationale": "UAT ${run_id}: Client 1 shaped synthetic load"
+        }
+      },
+      "expect": {
+        "status": [
+          201,
+          409
+        ]
+      }
+    },
+    {
+      "id": "g1",
+      "actor": "admin",
+      "says": "Look first: is the legal entity of this load already there?",
+      "positional_ok": "the query filters on the unique code or external reference of this load: at most one record",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/query",
+        "body": {
+          "entity_type": "org_legal_entity",
+          "filters": [
+            {
+              "field": "code",
+              "op": "eq",
+              "value": "C1-LE"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "legal_entity": {
+          "pick": "$.items[0].record_id",
+          "optional": true
+        }
+      }
+    },
+    {
+      "id": "m1",
+      "actor": "admin",
+      "says": "Org master data: the legal entity, created only when it does not exist yet.",
+      "skip_if": [
+        "legal_entity"
+      ],
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/legal-entities",
+        "body": {
+          "code": "C1-LE",
+          "name": "Client 1 shaped legal entity (synthetic)",
+          "bin": "990000000003",
+          "idempotency_key": "${uuid1}"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "legal_entity": "$.record_id"
+      }
+    },
+    {
+      "id": "g2",
+      "actor": "admin",
+      "says": "Look first: is the site already there?",
+      "positional_ok": "the query filters on the unique code or external reference of this load: at most one record",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/query",
+        "body": {
+          "entity_type": "org_site",
+          "filters": [
+            {
+              "field": "code",
+              "op": "eq",
+              "value": "C1-SITE"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "site": {
+          "pick": "$.items[0].record_id",
+          "optional": true
+        }
+      }
+    },
+    {
+      "id": "m2",
+      "actor": "admin",
+      "says": "The site, created only when it does not exist yet.",
+      "skip_if": [
+        "site"
+      ],
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/sites",
+        "body": {
+          "code": "C1-SITE",
+          "name": "Client 1 shaped site (synthetic)",
+          "legal_entity_id": "${legal_entity}",
+          "idempotency_key": "${uuid2}"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "site": "$.record_id"
+      },
+      "requires": [
+        "legal_entity"
+      ]
+    },
+    {
+      "id": "g3",
+      "actor": "admin",
+      "says": "Look first: is the org unit with the external id of the converted files (client1-ou) already there?",
+      "positional_ok": "the query filters on the unique code or external reference of this load: at most one record",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/query",
+        "body": {
+          "entity_type": "org_unit",
+          "filters": [
+            {
+              "field": "external_ref_system",
+              "op": "eq",
+              "value": "client1"
+            },
+            {
+              "field": "external_ref_id",
+              "op": "eq",
+              "value": "client1-ou"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "org_unit": {
+          "pick": "$.items[0].record_id",
+          "optional": true
+        }
+      }
+    },
+    {
+      "id": "m3",
+      "actor": "admin",
+      "says": "The org unit with the external id the converted files name (client1-ou), created only when it does not exist yet.",
+      "skip_if": [
+        "org_unit"
+      ],
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/units",
+        "body": {
+          "code": "C1-OU",
+          "name": "Client 1 shaped warehouse (synthetic)",
+          "legal_entity_id": "${legal_entity}",
+          "site_id": "${site}",
+          "external_ref_system": "client1",
+          "external_ref_id": "client1-ou",
+          "idempotency_key": "${uuid3}"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "org_unit": "$.record_id"
+      },
+      "requires": [
+        "legal_entity",
+        "site"
+      ]
+    },
+    {
+      "id": "g4",
+      "actor": "admin",
+      "says": "Look first: is the responsible employee (client1-resp) already there?",
+      "positional_ok": "the query filters on the unique code or external reference of this load: at most one record",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/query",
+        "body": {
+          "entity_type": "org_employee",
+          "filters": [
+            {
+              "field": "external_ref_system",
+              "op": "eq",
+              "value": "client1"
+            },
+            {
+              "field": "external_ref_id",
+              "op": "eq",
+              "value": "client1-resp"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "responsible": {
+          "pick": "$.items[0].record_id",
+          "optional": true
+        }
+      }
+    },
+    {
+      "id": "m4",
+      "actor": "admin",
+      "says": "The responsible employee with the external id the converted files name (client1-resp), created only when it does not exist yet.",
+      "skip_if": [
+        "responsible"
+      ],
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/employees",
+        "body": {
+          "code": "C1-EMP",
+          "full_name": "Client 1 shaped responsible (synthetic)",
+          "org_unit_id": "${org_unit}",
+          "external_ref_system": "client1",
+          "external_ref_id": "client1-resp",
+          "idempotency_key": "${uuid4}"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "responsible": "$.record_id"
+      },
+      "requires": [
+        "org_unit"
+      ]
+    },
+    {
+      "id": "k1",
+      "actor": "admin",
+      "says": "Runbook step 3, check-only run first: 01-locations-01 with dry_run=true; nothing is written.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/location_node/import?upsert_by=external_ref&dry_run=true",
+          "file": "generated/client1/01-locations-01.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      }
+    },
+    {
+      "id": "l1",
+      "actor": "admin",
+      "says": "Runbook step 3, the load: 01-locations-01 with atomic=true; the response is kept for the header tool.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/location_node/import?upsert_by=external_ref&atomic=true",
+          "file": "generated/client1/01-locations-01.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true,
+          "save_response": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      }
+    },
+    {
+      "id": "k2",
+      "actor": "admin",
+      "says": "Runbook step 3, check-only run first: 02-uoms with dry_run=true; nothing is written.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/catalog_uom/import?upsert_by=external_ref&dry_run=true",
+          "file": "generated/client1/02-uoms.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      }
+    },
+    {
+      "id": "l2",
+      "actor": "admin",
+      "says": "Runbook step 3, the load: 02-uoms with atomic=true; the response is kept for the header tool.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/catalog_uom/import?upsert_by=external_ref&atomic=true",
+          "file": "generated/client1/02-uoms.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true,
+          "save_response": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      }
+    },
+    {
+      "id": "k3",
+      "actor": "admin",
+      "says": "Runbook step 3, check-only run first: 03-items-01 with dry_run=true; nothing is written.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/catalog_item/import?upsert_by=external_ref&dry_run=true",
+          "file": "generated/client1/03-items-01.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      }
+    },
+    {
+      "id": "l3",
+      "actor": "admin",
+      "says": "Runbook step 3, the load: 03-items-01 with atomic=true; the response is kept for the header tool.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/catalog_item/import?upsert_by=external_ref&atomic=true",
+          "file": "generated/client1/03-items-01.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true,
+          "save_response": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      }
+    },
+    {
+      "id": "k4",
+      "actor": "admin",
+      "says": "Runbook step 3, check-only run first: 03-items-02 with dry_run=true; nothing is written.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/catalog_item/import?upsert_by=external_ref&dry_run=true",
+          "file": "generated/client1/03-items-02.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      }
+    },
+    {
+      "id": "l4",
+      "actor": "admin",
+      "says": "Runbook step 3, the load: 03-items-02 with atomic=true; the response is kept for the header tool.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/catalog_item/import?upsert_by=external_ref&atomic=true",
+          "file": "generated/client1/03-items-02.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true,
+          "save_response": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      }
+    },
+    {
+      "id": "k5",
+      "actor": "admin",
+      "says": "Runbook step 3, check-only run first: 03-items-03 with dry_run=true; nothing is written.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/catalog_item/import?upsert_by=external_ref&dry_run=true",
+          "file": "generated/client1/03-items-03.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      }
+    },
+    {
+      "id": "l5",
+      "actor": "admin",
+      "says": "Runbook step 3, the load: 03-items-03 with atomic=true; the response is kept for the header tool.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/catalog_item/import?upsert_by=external_ref&atomic=true",
+          "file": "generated/client1/03-items-03.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true,
+          "save_response": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      }
+    },
+    {
+      "id": "k6",
+      "actor": "admin",
+      "says": "Runbook step 3, check-only run first: 03-items-04 with dry_run=true; nothing is written.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/catalog_item/import?upsert_by=external_ref&dry_run=true",
+          "file": "generated/client1/03-items-04.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      }
+    },
+    {
+      "id": "l6",
+      "actor": "admin",
+      "says": "Runbook step 3, the load: 03-items-04 with atomic=true; the response is kept for the header tool.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/catalog_item/import?upsert_by=external_ref&atomic=true",
+          "file": "generated/client1/03-items-04.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true,
+          "save_response": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      }
+    },
+    {
+      "id": "n1",
+      "actor": "admin",
+      "says": "Every loaded location is linked to the org unit (runbook master data item 6: an unlinked place makes the opening line refused as not_linked): 142 calls, one per row of the locations response; a pair that is already linked answers 201 too and writes nothing.",
+      "do": {
+        "for_each": {
+          "responses": [
+            "01-locations-01"
+          ],
+          "api": "POST",
+          "path": "/api/v1/modules/locations/links",
+          "body": {
+            "org_unit_id": "${org_unit}",
+            "location_id": "${item}",
+            "idempotency_key": "c1shape-link-${item}"
+          },
+          "accept": [
+            201
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.calls": 142
+        }
+      },
+      "requires": [
+        "org_unit"
+      ]
+    },
+    {
+      "id": "h1",
+      "actor": "admin",
+      "says": "Runbook step 4: the converter builds the seven opening-header bodies from the saved responses.",
+      "do": {
+        "client1_tool": {
+          "tool": "headers",
+          "org_unit_id": "${org_unit}",
+          "responsible_id": "${responsible}"
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "org_unit",
+        "responsible"
+      ]
+    },
+    {
+      "id": "d1",
+      "actor": "admin",
+      "says": "Runbook step 4: opening header 01 is created with its first balance (a draft). The Idempotency-Key is fixed for this tenant, so a second run gets the same document back and makes no second one.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents",
+        "body_file": "generated/client1/headers/QOI-HDR-01.json",
+        "headers": {
+          "Idempotency-Key": "c1shape-hdr01-${tenant}"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "$.id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "doc1": "$.id"
+      },
+      "requires": [
+        "org_unit",
+        "responsible"
+      ]
+    },
+    {
+      "id": "d2",
+      "actor": "admin",
+      "says": "Runbook step 4: opening header 02 is created with its first balance (a draft). The Idempotency-Key is fixed for this tenant, so a second run gets the same document back and makes no second one.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents",
+        "body_file": "generated/client1/headers/QOI-HDR-02.json",
+        "headers": {
+          "Idempotency-Key": "c1shape-hdr02-${tenant}"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "$.id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "doc2": "$.id"
+      },
+      "requires": [
+        "org_unit",
+        "responsible"
+      ]
+    },
+    {
+      "id": "d3",
+      "actor": "admin",
+      "says": "Runbook step 4: opening header 03 is created with its first balance (a draft). The Idempotency-Key is fixed for this tenant, so a second run gets the same document back and makes no second one.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents",
+        "body_file": "generated/client1/headers/QOI-HDR-03.json",
+        "headers": {
+          "Idempotency-Key": "c1shape-hdr03-${tenant}"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "$.id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "doc3": "$.id"
+      },
+      "requires": [
+        "org_unit",
+        "responsible"
+      ]
+    },
+    {
+      "id": "d4",
+      "actor": "admin",
+      "says": "Runbook step 4: opening header 04 is created with its first balance (a draft). The Idempotency-Key is fixed for this tenant, so a second run gets the same document back and makes no second one.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents",
+        "body_file": "generated/client1/headers/QOI-HDR-04.json",
+        "headers": {
+          "Idempotency-Key": "c1shape-hdr04-${tenant}"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "$.id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "doc4": "$.id"
+      },
+      "requires": [
+        "org_unit",
+        "responsible"
+      ]
+    },
+    {
+      "id": "d5",
+      "actor": "admin",
+      "says": "Runbook step 4: opening header 05 is created with its first balance (a draft). The Idempotency-Key is fixed for this tenant, so a second run gets the same document back and makes no second one.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents",
+        "body_file": "generated/client1/headers/QOI-HDR-05.json",
+        "headers": {
+          "Idempotency-Key": "c1shape-hdr05-${tenant}"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "$.id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "doc5": "$.id"
+      },
+      "requires": [
+        "org_unit",
+        "responsible"
+      ]
+    },
+    {
+      "id": "d6",
+      "actor": "admin",
+      "says": "Runbook step 4: opening header 06 is created with its first balance (a draft). The Idempotency-Key is fixed for this tenant, so a second run gets the same document back and makes no second one.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents",
+        "body_file": "generated/client1/headers/QOI-HDR-06.json",
+        "headers": {
+          "Idempotency-Key": "c1shape-hdr06-${tenant}"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "$.id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "doc6": "$.id"
+      },
+      "requires": [
+        "org_unit",
+        "responsible"
+      ]
+    },
+    {
+      "id": "a1",
+      "actor": "admin",
+      "says": "Runbook step 5: negative opening balances are allowed on this tenant, with the audited reason (the same value again changes nothing). Only now can the header of the negative lines be created.",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/ledger-settings/stock",
+        "body": {
+          "allow_negative": true,
+          "reason": "Client 1, load negative opening balances"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.allow_negative": true
+        }
+      }
+    },
+    {
+      "id": "a3",
+      "actor": "admin",
+      "says": "The count approval is OFF as for Client 1 (owner decision D-164; a tenant created before D-165 switches it off once). The same value again writes nothing.",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/approval-rules/stock_quick_count/approve",
+        "body": {
+          "four_eyes": false,
+          "reason": "Client 1, storekeeper counts from the phone, one administrator, owner decision D-164"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.four_eyes": false
+        }
+      }
+    },
+    {
+      "id": "d7",
+      "actor": "admin",
+      "says": "Runbook step 4: opening header 07 is created with its first balance (a draft). The Idempotency-Key is fixed for this tenant, so a second run gets the same document back and makes no second one.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents",
+        "body_file": "generated/client1/headers/QOI-HDR-07.json",
+        "headers": {
+          "Idempotency-Key": "c1shape-hdr07-${tenant}"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "$.id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "doc7": "$.id"
+      },
+      "requires": [
+        "org_unit",
+        "responsible"
+      ]
+    },
+    {
+      "id": "w1",
+      "actor": "admin",
+      "says": "The state of opening document 01 is read: an earlier run may have issued or posted it, and then the steps that need a draft are skipped. A reversed or cancelled document fails here.",
+      "requires": [
+        "doc1"
+      ],
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/documents/${doc1}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.state": {
+            "regex": "^(draft|issued|posted)$"
+          }
+        }
+      },
+      "save": {
+        "doc1_number": {
+          "pick": "$.number",
+          "optional": true
+        },
+        "doc1_posted_at": {
+          "pick": "$.posted_at",
+          "optional": true
+        }
+      }
+    },
+    {
+      "id": "w2",
+      "actor": "admin",
+      "says": "The state of opening document 02 is read: an earlier run may have issued or posted it, and then the steps that need a draft are skipped. A reversed or cancelled document fails here.",
+      "requires": [
+        "doc2"
+      ],
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/documents/${doc2}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.state": {
+            "regex": "^(draft|issued|posted)$"
+          }
+        }
+      },
+      "save": {
+        "doc2_number": {
+          "pick": "$.number",
+          "optional": true
+        },
+        "doc2_posted_at": {
+          "pick": "$.posted_at",
+          "optional": true
+        }
+      }
+    },
+    {
+      "id": "w3",
+      "actor": "admin",
+      "says": "The state of opening document 03 is read: an earlier run may have issued or posted it, and then the steps that need a draft are skipped. A reversed or cancelled document fails here.",
+      "requires": [
+        "doc3"
+      ],
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/documents/${doc3}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.state": {
+            "regex": "^(draft|issued|posted)$"
+          }
+        }
+      },
+      "save": {
+        "doc3_number": {
+          "pick": "$.number",
+          "optional": true
+        },
+        "doc3_posted_at": {
+          "pick": "$.posted_at",
+          "optional": true
+        }
+      }
+    },
+    {
+      "id": "w4",
+      "actor": "admin",
+      "says": "The state of opening document 04 is read: an earlier run may have issued or posted it, and then the steps that need a draft are skipped. A reversed or cancelled document fails here.",
+      "requires": [
+        "doc4"
+      ],
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/documents/${doc4}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.state": {
+            "regex": "^(draft|issued|posted)$"
+          }
+        }
+      },
+      "save": {
+        "doc4_number": {
+          "pick": "$.number",
+          "optional": true
+        },
+        "doc4_posted_at": {
+          "pick": "$.posted_at",
+          "optional": true
+        }
+      }
+    },
+    {
+      "id": "w5",
+      "actor": "admin",
+      "says": "The state of opening document 05 is read: an earlier run may have issued or posted it, and then the steps that need a draft are skipped. A reversed or cancelled document fails here.",
+      "requires": [
+        "doc5"
+      ],
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/documents/${doc5}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.state": {
+            "regex": "^(draft|issued|posted)$"
+          }
+        }
+      },
+      "save": {
+        "doc5_number": {
+          "pick": "$.number",
+          "optional": true
+        },
+        "doc5_posted_at": {
+          "pick": "$.posted_at",
+          "optional": true
+        }
+      }
+    },
+    {
+      "id": "w6",
+      "actor": "admin",
+      "says": "The state of opening document 06 is read: an earlier run may have issued or posted it, and then the steps that need a draft are skipped. A reversed or cancelled document fails here.",
+      "requires": [
+        "doc6"
+      ],
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/documents/${doc6}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.state": {
+            "regex": "^(draft|issued|posted)$"
+          }
+        }
+      },
+      "save": {
+        "doc6_number": {
+          "pick": "$.number",
+          "optional": true
+        },
+        "doc6_posted_at": {
+          "pick": "$.posted_at",
+          "optional": true
+        }
+      }
+    },
+    {
+      "id": "w7",
+      "actor": "admin",
+      "says": "The state of opening document 07 is read: an earlier run may have issued or posted it, and then the steps that need a draft are skipped. A reversed or cancelled document fails here.",
+      "requires": [
+        "doc7"
+      ],
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/documents/${doc7}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.state": {
+            "regex": "^(draft|issued|posted)$"
+          }
+        }
+      },
+      "save": {
+        "doc7_number": {
+          "pick": "$.number",
+          "optional": true
+        },
+        "doc7_posted_at": {
+          "pick": "$.posted_at",
+          "optional": true
+        }
+      }
+    },
+    {
+      "id": "c1",
+      "actor": "admin",
+      "says": "Runbook step 6, check-only: opening lines file 01 with dry_run=true.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/stock_opening_line/import?upsert_by=external_ref&dry_run=true",
+          "file": "generated/client1/04-opening-lines-01.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      },
+      "requires": [
+        "doc1"
+      ],
+      "skip_if": [
+        "doc1_number"
+      ]
+    },
+    {
+      "id": "p1",
+      "actor": "admin",
+      "says": "Runbook step 6, the load: opening lines file 01 with atomic=true (row 1 is the header's first balance).",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/stock_opening_line/import?upsert_by=external_ref&atomic=true",
+          "file": "generated/client1/04-opening-lines-01.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true,
+          "save_response": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      },
+      "requires": [
+        "doc1"
+      ],
+      "skip_if": [
+        "doc1_number"
+      ]
+    },
+    {
+      "id": "c2",
+      "actor": "admin",
+      "says": "Runbook step 6, check-only: opening lines file 02 with dry_run=true.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/stock_opening_line/import?upsert_by=external_ref&dry_run=true",
+          "file": "generated/client1/04-opening-lines-02.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      },
+      "requires": [
+        "doc2"
+      ],
+      "skip_if": [
+        "doc2_number"
+      ]
+    },
+    {
+      "id": "p2",
+      "actor": "admin",
+      "says": "Runbook step 6, the load: opening lines file 02 with atomic=true (row 1 is the header's first balance).",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/stock_opening_line/import?upsert_by=external_ref&atomic=true",
+          "file": "generated/client1/04-opening-lines-02.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true,
+          "save_response": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      },
+      "requires": [
+        "doc2"
+      ],
+      "skip_if": [
+        "doc2_number"
+      ]
+    },
+    {
+      "id": "c3",
+      "actor": "admin",
+      "says": "Runbook step 6, check-only: opening lines file 03 with dry_run=true.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/stock_opening_line/import?upsert_by=external_ref&dry_run=true",
+          "file": "generated/client1/04-opening-lines-03.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      },
+      "requires": [
+        "doc3"
+      ],
+      "skip_if": [
+        "doc3_number"
+      ]
+    },
+    {
+      "id": "p3",
+      "actor": "admin",
+      "says": "Runbook step 6, the load: opening lines file 03 with atomic=true (row 1 is the header's first balance).",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/stock_opening_line/import?upsert_by=external_ref&atomic=true",
+          "file": "generated/client1/04-opening-lines-03.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true,
+          "save_response": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      },
+      "requires": [
+        "doc3"
+      ],
+      "skip_if": [
+        "doc3_number"
+      ]
+    },
+    {
+      "id": "c4",
+      "actor": "admin",
+      "says": "Runbook step 6, check-only: opening lines file 04 with dry_run=true.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/stock_opening_line/import?upsert_by=external_ref&dry_run=true",
+          "file": "generated/client1/04-opening-lines-04.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      },
+      "requires": [
+        "doc4"
+      ],
+      "skip_if": [
+        "doc4_number"
+      ]
+    },
+    {
+      "id": "p4",
+      "actor": "admin",
+      "says": "Runbook step 6, the load: opening lines file 04 with atomic=true (row 1 is the header's first balance).",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/stock_opening_line/import?upsert_by=external_ref&atomic=true",
+          "file": "generated/client1/04-opening-lines-04.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true,
+          "save_response": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      },
+      "requires": [
+        "doc4"
+      ],
+      "skip_if": [
+        "doc4_number"
+      ]
+    },
+    {
+      "id": "c5",
+      "actor": "admin",
+      "says": "Runbook step 6, check-only: opening lines file 05 with dry_run=true.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/stock_opening_line/import?upsert_by=external_ref&dry_run=true",
+          "file": "generated/client1/04-opening-lines-05.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      },
+      "requires": [
+        "doc5"
+      ],
+      "skip_if": [
+        "doc5_number"
+      ]
+    },
+    {
+      "id": "p5",
+      "actor": "admin",
+      "says": "Runbook step 6, the load: opening lines file 05 with atomic=true (row 1 is the header's first balance).",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/stock_opening_line/import?upsert_by=external_ref&atomic=true",
+          "file": "generated/client1/04-opening-lines-05.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true,
+          "save_response": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      },
+      "requires": [
+        "doc5"
+      ],
+      "skip_if": [
+        "doc5_number"
+      ]
+    },
+    {
+      "id": "c6",
+      "actor": "admin",
+      "says": "Runbook step 6, check-only: opening lines file 06 with dry_run=true.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/stock_opening_line/import?upsert_by=external_ref&dry_run=true",
+          "file": "generated/client1/04-opening-lines-06.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      },
+      "requires": [
+        "doc6"
+      ],
+      "skip_if": [
+        "doc6_number"
+      ]
+    },
+    {
+      "id": "p6",
+      "actor": "admin",
+      "says": "Runbook step 6, the load: opening lines file 06 with atomic=true (row 1 is the header's first balance).",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/stock_opening_line/import?upsert_by=external_ref&atomic=true",
+          "file": "generated/client1/04-opening-lines-06.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true,
+          "save_response": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      },
+      "requires": [
+        "doc6"
+      ],
+      "skip_if": [
+        "doc6_number"
+      ]
+    },
+    {
+      "id": "c7",
+      "actor": "admin",
+      "says": "Runbook step 6, check-only: opening lines file 07 with dry_run=true.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/stock_opening_line/import?upsert_by=external_ref&dry_run=true",
+          "file": "generated/client1/04-opening-lines-07.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      },
+      "requires": [
+        "doc7"
+      ],
+      "skip_if": [
+        "doc7_number"
+      ]
+    },
+    {
+      "id": "p7",
+      "actor": "admin",
+      "says": "Runbook step 6, the load: opening lines file 07 with atomic=true (row 1 is the header's first balance).",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/stock_opening_line/import?upsert_by=external_ref&atomic=true",
+          "file": "generated/client1/04-opening-lines-07.xlsx",
+          "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "raw": true,
+          "save_response": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.results[?outcome=refused]": {
+            "absent": true
+          },
+          "$.results[0].outcome": {
+            "regex": "^(created|unchanged|updated)$"
+          }
+        }
+      },
+      "requires": [
+        "doc7"
+      ],
+      "skip_if": [
+        "doc7_number"
+      ]
+    },
+    {
+      "id": "i1",
+      "actor": "admin",
+      "says": "Runbook step 6: opening document 01 is issued (positive documents first, the negative one last).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents/${doc1}/issue",
+        "body": {},
+        "headers": {
+          "Idempotency-Key": "c1shape-issue01-${tenant}"
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "doc1"
+      ],
+      "skip_if": [
+        "doc1_posted_at"
+      ]
+    },
+    {
+      "id": "a2",
+      "actor": "admin",
+      "says": "One administrator issues and approves (a tenant created before D-165 asks for a second person by default): the opening approval is switched off with its reason, runbook step 6. It is done after the first issue, which makes the process definition active; the same value again writes nothing.",
+      "requires": [
+        "doc1"
+      ],
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/approval-rules/stock_opening/approve",
+        "body": {
+          "four_eyes": false,
+          "reason": "one-person Qoimeks rehearsal company"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.four_eyes": false
+        }
+      }
+    },
+    {
+      "id": "t1",
+      "actor": "admin",
+      "says": "The approve task of document 01 is completed by the administrator who issued it.",
+      "do": {
+        "wait_task": {
+          "for_document": "${doc1}",
+          "step": "approve",
+          "within_s": 90,
+          "interval_s": 2
+        },
+        "complete": {
+          "body": {}
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "doc1"
+      ],
+      "skip_if": [
+        "doc1_posted_at"
+      ]
+    },
+    {
+      "id": "q1",
+      "actor": "admin",
+      "says": "Document 01 is posted: its balances exist from here on.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/documents/${doc1}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.state": "posted"
+        }
+      },
+      "requires": [
+        "doc1"
+      ],
+      "poll": {
+        "within_s": "${run_within_s}",
+        "interval_s": 2
+      }
+    },
+    {
+      "id": "i2",
+      "actor": "admin",
+      "says": "Runbook step 6: opening document 02 is issued (positive documents first, the negative one last).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents/${doc2}/issue",
+        "body": {},
+        "headers": {
+          "Idempotency-Key": "c1shape-issue02-${tenant}"
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "doc2"
+      ],
+      "skip_if": [
+        "doc2_posted_at"
+      ]
+    },
+    {
+      "id": "t2",
+      "actor": "admin",
+      "says": "The approve task of document 02 is completed by the administrator who issued it.",
+      "do": {
+        "wait_task": {
+          "for_document": "${doc2}",
+          "step": "approve",
+          "within_s": 90,
+          "interval_s": 2
+        },
+        "complete": {
+          "body": {}
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "doc2"
+      ],
+      "skip_if": [
+        "doc2_posted_at"
+      ]
+    },
+    {
+      "id": "q2",
+      "actor": "admin",
+      "says": "Document 02 is posted: its balances exist from here on.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/documents/${doc2}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.state": "posted"
+        }
+      },
+      "requires": [
+        "doc2"
+      ],
+      "poll": {
+        "within_s": "${run_within_s}",
+        "interval_s": 2
+      }
+    },
+    {
+      "id": "i3",
+      "actor": "admin",
+      "says": "Runbook step 6: opening document 03 is issued (positive documents first, the negative one last).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents/${doc3}/issue",
+        "body": {},
+        "headers": {
+          "Idempotency-Key": "c1shape-issue03-${tenant}"
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "doc3"
+      ],
+      "skip_if": [
+        "doc3_posted_at"
+      ]
+    },
+    {
+      "id": "t3",
+      "actor": "admin",
+      "says": "The approve task of document 03 is completed by the administrator who issued it.",
+      "do": {
+        "wait_task": {
+          "for_document": "${doc3}",
+          "step": "approve",
+          "within_s": 90,
+          "interval_s": 2
+        },
+        "complete": {
+          "body": {}
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "doc3"
+      ],
+      "skip_if": [
+        "doc3_posted_at"
+      ]
+    },
+    {
+      "id": "q3",
+      "actor": "admin",
+      "says": "Document 03 is posted: its balances exist from here on.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/documents/${doc3}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.state": "posted"
+        }
+      },
+      "requires": [
+        "doc3"
+      ],
+      "poll": {
+        "within_s": "${run_within_s}",
+        "interval_s": 2
+      }
+    },
+    {
+      "id": "i4",
+      "actor": "admin",
+      "says": "Runbook step 6: opening document 04 is issued (positive documents first, the negative one last).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents/${doc4}/issue",
+        "body": {},
+        "headers": {
+          "Idempotency-Key": "c1shape-issue04-${tenant}"
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "doc4"
+      ],
+      "skip_if": [
+        "doc4_posted_at"
+      ]
+    },
+    {
+      "id": "t4",
+      "actor": "admin",
+      "says": "The approve task of document 04 is completed by the administrator who issued it.",
+      "do": {
+        "wait_task": {
+          "for_document": "${doc4}",
+          "step": "approve",
+          "within_s": 90,
+          "interval_s": 2
+        },
+        "complete": {
+          "body": {}
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "doc4"
+      ],
+      "skip_if": [
+        "doc4_posted_at"
+      ]
+    },
+    {
+      "id": "q4",
+      "actor": "admin",
+      "says": "Document 04 is posted: its balances exist from here on.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/documents/${doc4}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.state": "posted"
+        }
+      },
+      "requires": [
+        "doc4"
+      ],
+      "poll": {
+        "within_s": "${run_within_s}",
+        "interval_s": 2
+      }
+    },
+    {
+      "id": "i5",
+      "actor": "admin",
+      "says": "Runbook step 6: opening document 05 is issued (positive documents first, the negative one last).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents/${doc5}/issue",
+        "body": {},
+        "headers": {
+          "Idempotency-Key": "c1shape-issue05-${tenant}"
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "doc5"
+      ],
+      "skip_if": [
+        "doc5_posted_at"
+      ]
+    },
+    {
+      "id": "t5",
+      "actor": "admin",
+      "says": "The approve task of document 05 is completed by the administrator who issued it.",
+      "do": {
+        "wait_task": {
+          "for_document": "${doc5}",
+          "step": "approve",
+          "within_s": 90,
+          "interval_s": 2
+        },
+        "complete": {
+          "body": {}
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "doc5"
+      ],
+      "skip_if": [
+        "doc5_posted_at"
+      ]
+    },
+    {
+      "id": "q5",
+      "actor": "admin",
+      "says": "Document 05 is posted: its balances exist from here on.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/documents/${doc5}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.state": "posted"
+        }
+      },
+      "requires": [
+        "doc5"
+      ],
+      "poll": {
+        "within_s": "${run_within_s}",
+        "interval_s": 2
+      }
+    },
+    {
+      "id": "i6",
+      "actor": "admin",
+      "says": "Runbook step 6: opening document 06 is issued (positive documents first, the negative one last).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents/${doc6}/issue",
+        "body": {},
+        "headers": {
+          "Idempotency-Key": "c1shape-issue06-${tenant}"
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "doc6"
+      ],
+      "skip_if": [
+        "doc6_posted_at"
+      ]
+    },
+    {
+      "id": "t6",
+      "actor": "admin",
+      "says": "The approve task of document 06 is completed by the administrator who issued it.",
+      "do": {
+        "wait_task": {
+          "for_document": "${doc6}",
+          "step": "approve",
+          "within_s": 90,
+          "interval_s": 2
+        },
+        "complete": {
+          "body": {}
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "doc6"
+      ],
+      "skip_if": [
+        "doc6_posted_at"
+      ]
+    },
+    {
+      "id": "q6",
+      "actor": "admin",
+      "says": "Document 06 is posted: its balances exist from here on.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/documents/${doc6}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.state": "posted"
+        }
+      },
+      "requires": [
+        "doc6"
+      ],
+      "poll": {
+        "within_s": "${run_within_s}",
+        "interval_s": 2
+      }
+    },
+    {
+      "id": "i7",
+      "actor": "admin",
+      "says": "Runbook step 6: opening document 07 is issued (positive documents first, the negative one last).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents/${doc7}/issue",
+        "body": {},
+        "headers": {
+          "Idempotency-Key": "c1shape-issue07-${tenant}"
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "doc7"
+      ],
+      "skip_if": [
+        "doc7_posted_at"
+      ]
+    },
+    {
+      "id": "t7",
+      "actor": "admin",
+      "says": "The approve task of document 07 is completed by the administrator who issued it.",
+      "do": {
+        "wait_task": {
+          "for_document": "${doc7}",
+          "step": "approve",
+          "within_s": 90,
+          "interval_s": 2
+        },
+        "complete": {
+          "body": {}
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "doc7"
+      ],
+      "skip_if": [
+        "doc7_posted_at"
+      ]
+    },
+    {
+      "id": "q7",
+      "actor": "admin",
+      "says": "Document 07 is posted: its balances exist from here on.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/documents/${doc7}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.state": "posted"
+        }
+      },
+      "requires": [
+        "doc7"
+      ],
+      "poll": {
+        "within_s": "${run_within_s}",
+        "interval_s": 2
+      }
+    },
+    {
+      "id": "b1",
+      "actor": "admin",
+      "says": "Runbook step 8: every page of the balances of the org unit of this load is kept for the quantity compare (the tenant's older balances belong to other org units and are not part of it).",
+      "do": {
+        "page_through": {
+          "path": "/api/v1/modules/stock/balances?org_unit=${org_unit}",
+          "items": "rows",
+          "size_param": "limit",
+          "page_size": 200,
+          "save_as": "balances"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.truncated": false,
+          "$.items[602]": {
+            "exists": true
+          },
+          "$.items[603]": {
+            "absent": true
+          }
+        }
+      },
+      "requires": [
+        "org_unit",
+        "doc7"
+      ],
+      "positional_ok": "a count check over every page: exactly 603 entries, whatever their order"
+    },
+    {
+      "id": "e1",
+      "actor": "admin",
+      "says": "Runbook step 9: the records export of location_node, only the records of this load (external system client1), every page kept. Exactly 142 records.",
+      "do": {
+        "page_through": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/location_node/export",
+          "body": {
+            "filters": [
+              {
+                "field": "external_ref_system",
+                "op": "eq",
+                "value": "client1"
+              }
+            ]
+          },
+          "items": "records",
+          "page_size": 200,
+          "save_as": "export",
+          "file_prefix": "location_node"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.truncated": false,
+          "$.items[141]": {
+            "exists": true
+          },
+          "$.items[142]": {
+            "absent": true
+          }
+        }
+      },
+      "positional_ok": "a count check over every page: exactly 142 entries, whatever their order"
+    },
+    {
+      "id": "e2",
+      "actor": "admin",
+      "says": "Runbook step 9: the records export of catalog_uom, only the records of this load (external system client1), every page kept. Exactly 1 records.",
+      "do": {
+        "page_through": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/catalog_uom/export",
+          "body": {
+            "filters": [
+              {
+                "field": "external_ref_system",
+                "op": "eq",
+                "value": "client1"
+              }
+            ]
+          },
+          "items": "records",
+          "page_size": 200,
+          "save_as": "export",
+          "file_prefix": "catalog_uom"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.truncated": false,
+          "$.items[0]": {
+            "exists": true
+          },
+          "$.items[1]": {
+            "absent": true
+          }
+        }
+      },
+      "positional_ok": "a count check over every page: exactly 1 entries, whatever their order"
+    },
+    {
+      "id": "e3",
+      "actor": "admin",
+      "says": "Runbook step 9: the records export of catalog_item, only the records of this load (external system client1), every page kept. Exactly 666 records.",
+      "do": {
+        "page_through": {
+          "api": "POST",
+          "path": "/api/v1/entities/records/catalog_item/export",
+          "body": {
+            "filters": [
+              {
+                "field": "external_ref_system",
+                "op": "eq",
+                "value": "client1"
+              }
+            ]
+          },
+          "items": "records",
+          "page_size": 200,
+          "save_as": "export",
+          "file_prefix": "catalog_item"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.truncated": false,
+          "$.items[665]": {
+            "exists": true
+          },
+          "$.items[666]": {
+            "absent": true
+          }
+        }
+      },
+      "positional_ok": "a count check over every page: exactly 666 entries, whatever their order"
+    },
+    {
+      "id": "b2",
+      "actor": "admin",
+      "says": "Runbook steps 6 and 8: the quantity compare of every loaded balance, the 3 negative ones included: 603 item and place rows (600 positive, 3 negative); no DIFF, equal hashes. The result lines are the proof of every quantity, so of the total too (120006.139).",
+      "do": {
+        "client1_tool": {
+          "tool": "balances_compare"
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "doc7"
+      ]
+    },
+    {
+      "id": "b3",
+      "actor": "admin",
+      "says": "Runbook step 9: the masters compare of the three tables (code and name) over the records of this load: 142 location nodes (134 places and 8 parents), 1 unit, 666 items; equal.",
+      "do": {
+        "client1_tool": {
+          "tool": "masters_compare"
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}
