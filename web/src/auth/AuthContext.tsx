@@ -3,8 +3,10 @@
 import { createContext, useContext } from 'react'
 import type { UserSession } from '@/types/api'
 
-/** REQ-384 §5.3 — outcome of an in-app tenant switch. */
-export type SwitchTenantOutcome = 'ok' | 'interaction_required' | 'error'
+/** Outcome of a tenant switch (T-3410). `'ok'`: the browser was sent to the target
+ *  realm (the value arrives only if this page is shown again). `'error'`: nothing was
+ *  navigated and the current session is untouched. */
+export type SwitchTenantOutcome = 'ok' | 'error'
 
 export interface AuthContextValue {
   session: UserSession | null
@@ -14,12 +16,11 @@ export interface AuthContextValue {
   login: (token: string) => Promise<void>
   logout: () => void
   setSession: (s: UserSession) => void
-  /** REQ-384 §5.3 — in-app, no-full-page-reload switch to `targetSlug`. See
-   *  `AuthProvider.tsx`'s own implementation for the exact ordering
-   *  (cache-clear-before-setSessionState) that AC3 depends on. */
+  /** Switches to `targetSlug` by a full-page sign-in redirect to that tenant's realm,
+   *  keeping the current path (T-3410). */
   switchTenant: (targetSlug: string) => Promise<SwitchTenantOutcome>
-  /** REQ-384 §7.3.2 — the switch currently in flight, or null. Drives the
-   *  shell remount `key` and `TenantSwitchTransitionScreen` (§7.3.3). */
+  /** The switch whose redirect is in flight, or null. Drives
+   *  `TenantSwitchTransitionScreen` (REQ-384 §7.3.3). */
   switchingToTenantSlug: string | null
 }
 

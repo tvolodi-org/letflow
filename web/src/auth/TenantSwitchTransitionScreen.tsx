@@ -1,25 +1,35 @@
-/** REQ-384 §7.3.3 — dedicated transition placeholder shown between
- *  `switchTenant`'s cache-clear step and the remounted shell settling on
- *  real data. Deliberately its own dedicated screen, not a route change to
- *  some default screen that might itself carry stale cache — driven by
- *  `AuthContext`'s own `switchingToTenantSlug` (set for the duration of
- *  `switchTenant`'s in-flight promise), not a heuristic like `isFetching`.
+/** REQ-384 §7.3.3 — transition placeholder laid over the shell while the browser
+ *  leaves for the target tenant's sign-in page (`AuthContext`'s
+ *  `switchingToTenantSlug`, T-3410).
  */
+import { useUiLocale } from '@/i18n/uiLocaleStore'
+import type { UiLocale } from '@/i18n/uiLocaleStore'
+
+const SWITCHING: Record<UiLocale, (slug: string) => string> = {
+  en: slug => `Switching to ${slug}…`,
+  ru: slug => `Переход в организацию ${slug}…`,
+  kk: slug => `${slug} ұйымына ауысу…`,
+}
+
 export function TenantSwitchTransitionScreen({ targetSlug }: { targetSlug: string }): JSX.Element {
+  const switching = SWITCHING[useUiLocale()]
   return (
     <div
       data-testid="tenant-switch-transition"
       style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 1000,
+        background: 'var(--paper)',
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        height: '100vh',
         gap: '.75rem',
         color: 'var(--text-secondary)',
       }}
     >
-      <div>Switching to {targetSlug}…</div>
+      <div>{switching(targetSlug)}</div>
     </div>
   )
 }

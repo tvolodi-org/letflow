@@ -21,14 +21,17 @@ import { isSafeRestorePath } from './safeRestorePath'
  * address typed on the email-first page. It is omitted entirely otherwise, so
  * existing callers' results are unchanged.
  *
+ * `options.realmSlug` (T-3410, tenant switch) names the TARGET realm; without it the
+ * current realm (URL, then sessionStorage) is used.
+ *
  * Returns `{ redirect_uri, state?, login_hint? }` when a realm slug is resolvable, or
  * `undefined` to let the UserManager use its configured default redirect_uri.
  */
 export function buildRedirectArgs(
   capturePath?: string,
-  options?: { loginHint?: string },
+  options?: { loginHint?: string; realmSlug?: string },
 ): { redirect_uri?: string; state?: string; login_hint?: string } | undefined {
-  const slug = resolveRealmFromUrl()
+  const slug = options?.realmSlug ?? resolveRealmFromUrl()
   if (!slug) {
     // Default realm: keep UserManager's configured redirect_uri but still carry the
     // requested inner path (T-2241), so a reload or typed address returns to it.
@@ -50,4 +53,12 @@ export function buildRedirectArgs(
     args.login_hint = options.loginHint
   }
   return args
+}
+
+/** The current in-app location without its `realm` parameter: the return path of a tenant
+ *  switch (a kept `?realm=<old>` would select the old company again after the sign-in). */
+export function returnPathWithoutRealm(): string {
+  const url = new URL(window.location.href)
+  url.searchParams.delete('realm')
+  return url.pathname + url.search
 }

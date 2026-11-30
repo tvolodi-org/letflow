@@ -7,9 +7,9 @@
  * replaced by test doubles (DIRECTIVE T-2's "mock the layer directly beneath
  * the unit under test"):
  *
- * TC-REQ384-10: while `switchingToTenantSlug` is set, the transition
- *   placeholder renders and `AppShell` does NOT — no route to a screen that
- *   might carry stale tenant-A cache/local state mid-switch.
+ * TC-REQ384-10 (T-3410): while `switchingToTenantSlug` is set (redirect in
+ *   flight), the transition placeholder renders over the shell, which stays
+ *   mounted so the switcher can report a redirect that did not start.
  * TC-REQ384-11: once settled on a NEW tenant_id, the shell subtree is fully
  *   REMOUNTED (a fresh component instance — proven via a mount counter), not
  *   merely re-rendered — the guarantee that closes the "component-local
@@ -67,16 +67,17 @@ afterEach(() => {
 })
 
 describe('AuthenticatedShellRoot — REQ-384 §7.3.2/§7.3.3', () => {
-  it('TC-REQ384-10: renders the transition placeholder, NOT AppShell, while a switch is in flight', () => {
-    mockUseAuth.mockReturnValue({
-      session: { tenant_id: 'tid-a' },
-      switchingToTenantSlug: 'tenant-b',
-    })
+  it('TC-REQ384-10: lays the transition placeholder over the still-mounted shell while a switch is in flight', () => {
+    mockUseAuth.mockReturnValue({ session: { tenant_id: 'tid-a' }, switchingToTenantSlug: null })
+    const { rerender } = render(<AuthenticatedShellRoot />)
+    expect(screen.queryByTestId('transition-screen-double')).toBeNull()
 
-    render(<AuthenticatedShellRoot />)
+    mockUseAuth.mockReturnValue({ session: { tenant_id: 'tid-a' }, switchingToTenantSlug: 'tenant-b' })
+    rerender(<AuthenticatedShellRoot />)
 
     expect(screen.getByTestId('transition-screen-double')).toBeInTheDocument()
-    expect(screen.queryByTestId('app-shell-double')).toBeNull()
+    expect(screen.getByTestId('app-shell-double')).toBeInTheDocument()
+    expect(appShellMountCount).toBe(1)
   })
 
   it('TC-REQ384-11: a changed tenant_id fully remounts the shell (fresh component instance)', () => {
