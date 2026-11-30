@@ -342,6 +342,8 @@ defmodule Letflow.Entities.HandlerWritesCallersTest do
           fun == :read_document_version and length(args) == 3 -> []
           # T-2431: the instance's own start variables, the seventh handler-facing call.
           fun == :read_instance_start and length(args) == 1 -> []
+          # T-3455: the saved completion values of an earlier human task, the eighth handler-facing call.
+          fun == :completed_task_output and length(args) == 2 -> []
           true -> [{:handler_writes, fun}]
         end
 
@@ -641,6 +643,9 @@ end", {:call, :from}},
         # T-2431: read_instance_start/1 is handler-facing; other arities are not.
         {body.("HandlerWrites.read_instance_start(c, 1)"),
          {:handler_writes, :read_instance_start}},
+        # T-3455: completed_task_output/2 is handler-facing; other arities are not.
+        {body.("HandlerWrites.completed_task_output(c, \"n\", 1)"),
+         {:handler_writes, :completed_task_output}},
         {body.("HandlerWrites.__token__(c)"), {:handler_writes, :__token__}},
         {body.("HandlerWrites.__next_ordinal__(c)"), {:handler_writes, :__next_ordinal__}},
         {body.("HandlerWrites.__record__(c, [])"), {:handler_writes, :__record__}},
@@ -726,6 +731,19 @@ end", {:call, :from}},
       """
 
       assert purity_violations(reads) == []
+    end
+
+    test "H4: the completed-task read (T-3455) is allowed in a handler file" do
+      completed_task = """
+      defmodule H do
+        def h(multi, ctx, %{"node" => node}) do
+          {:ok, _values} = Letflow.Entities.HandlerWrites.completed_task_output(ctx, node)
+          {:ok, multi}
+        end
+      end
+      """
+
+      assert purity_violations(completed_task) == []
     end
   end
 end
