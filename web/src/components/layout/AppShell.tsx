@@ -32,7 +32,7 @@ import { NotificationBell } from './NotificationBell'
 import { ReportProblemButton } from './ReportProblemButton'
 import { installActionCapture, recordAction, resetCapture } from '@/lib/problemReport/capture'
 import { visibleNavGroups, type NavGroup, type NavItem } from './navVisibility'
-import { navLinkState, startableNavItems } from './startableNav'
+import { navLinkState, startableNavItems, hasRegisterTenantEntry, REGISTER_TENANT_NAV_ITEM } from './startableNav'
 import { useStartableEntries } from '@/hooks/useStartableEntries'
 
 const NARROW_QUERY = '(max-width: 900px)'
@@ -195,12 +195,18 @@ export function AppShell({ fluid: fluidProp = false }: { fluid?: boolean } = {})
   // T-3298: the processes the caller may start, from the server. Loading or failed: no entry.
   const { data: startable } = useStartableEntries()
 
+  // T-3403: when the server's menu carries the server-driven entry of `platform.register_tenant` (the definition v4
+  // writes it), that entry replaces the static "Register Tenant" item: the item is not shown. A menu that could not be
+  // read keeps the static item (fail safe).
+  const registerTenantIsServerDriven = hasRegisterTenantEntry(startable?.items)
+  const navItems = NAV_ITEMS.filter((n) => !(registerTenantIsServerDriven && n.to === REGISTER_TENANT_NAV_ITEM))
+
   const moduleNavItems = getInstalledModuleNavItems(installedModules)
   const importTypeCount = getImportTypesFor(installedModules, (p) => access.can(p as Permission)).length
   // Nothing gated renders until /me/access is ready: can() is false while loading or failed.
   const visibleGroups = visibleNavGroups({
     groups: NAV_GROUPS,
-    items: [...NAV_ITEMS, ...startableNavItems(startable?.items, uiLocale, access.isPlatformTenant)],
+    items: [...navItems, ...startableNavItems(startable?.items, uiLocale, access.isPlatformTenant)],
     moduleItems: moduleNavItems,
     can: (p) => access.can(p as Permission),
     isPlatformTenant: access.isPlatformTenant,
