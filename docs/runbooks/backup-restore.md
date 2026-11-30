@@ -191,6 +191,28 @@ its schema. The other tenants are not affected.
 * Both refuse a schema that is not in the registry and the platform tenant; `resume_tenant` also
   refuses an inactive tenant.
 
+### Hold a tenant's outgoing mail and webhooks
+
+Restore mode. A restored tenant carries the pending sends and the delivery log of the dump, so a
+mail that left after the dump would be sent again. Hold the tenant BEFORE you resume it:
+
+    bin/letflow eval 'Letflow.Release.hold_outbound("tenant_<id>")'
+    bin/letflow eval 'Letflow.Release.release_outbound("tenant_<id>")'
+
+Order for a restore: pause, hold, replace the schema, resume, check, release.
+
+* While held: a notification step (mail or file) stays pending and unclaimed, a manual retry of
+  it is refused (`notify_outbound_held`), and a webhook delivery is refused before the request.
+* Only `release_outbound` lifts the hold. Reactivating and `resume_tenant` do not.
+* Release sends EVERY pending step, also one that was already sent after the dump. Before the
+  release, cancel the instances whose step must not be sent again.
+* Mail to a user of the tenant (task assignment, reminders, exam and problem report mails) has no
+  queue: one that falls due during the hold is not sent later, except an asset reminder, which is
+  tried again on its next run. In-app notifications are not affected.
+* NOT held: the HTTP call of a service task (it leaves the tenant too; keep the tenant paused
+  while that matters), sign-up and platform mail, and a send already in progress.
+* Both refuse a schema that is not in the registry and the platform tenant.
+
 ### Per-schema dump: how it fails, sizes, locks
 
 * `backup.sh dump` reads the schema list from `public.tenant_schemas` (the registry), never from a

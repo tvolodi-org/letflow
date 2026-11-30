@@ -23,6 +23,13 @@ defmodule Letflow.Engine.NotifyStepRunner do
        entry of type `Letflow.Instances.StepRetry.notify_step_entry_type/0`
        (`Letflow.Engine.fail_platform_step/2`), which the retry of gap G7 re-runs.
 
+  ## Restore mode (T-3440)
+
+  While an operator holds the tenant's outbound sends (`Letflow.Release.hold_outbound/1`) no
+  row is claimed: it stays as it is, no attempt is counted and none is given up. A hold that
+  lands after a claim puts the row back to `pending` (the dispatcher refuses the send). The
+  sweep still applies results that are already recorded: it sends nothing.
+
   ## Replay
 
   The send is never repeated by a replay: `Dispatcher.retry/3` asks the delivery log whether the
@@ -205,6 +212,10 @@ defmodule Letflow.Engine.NotifyStepRunner do
               :dropped -> acc
             end
 
+          {:error, "notify_outbound_held"} ->
+            :ok = unclaim(row, prefix)
+            acc
+
           {:error, code} ->
             case finish(row, :given_up, code, prefix) do
               :ok -> fail(id, prefix, acc)
@@ -324,6 +335,9 @@ defmodule Letflow.Engine.NotifyStepRunner do
       row.status == :running and DateTime.compare(row.next_attempt_at, now) == :gt ->
         Repo.rollback(:notify_step_in_flight)
 
+      TenantProvisioning.outbound_held?(prefix) ->
+        Repo.rollback(:notify_outbound_held)
+
       mode == :automatic and row.attempt_index >= @max_attempts ->
         {:ok, updated} =
           row
@@ -348,6 +362,22 @@ defmodule Letflow.Engine.NotifyStepRunner do
 
         {:claimed, updated}
     end
+  end
+
+  # Gives a claim back: nothing was sent, so the attempt is not counted and the row is due
+  # again. Written only while the row still carries THIS attempt's claim token.
+  defp unclaim(row, prefix) do
+    now = DateTime.utc_now() |> DateTime.truncate(:microsecond)
+
+    from(d in StepDispatch,
+      where: d.id == ^row.id and d.status == :running and d.attempt_index == ^row.attempt_index
+    )
+    |> Repo.update_all(
+      [set: [status: :pending, attempt_index: row.attempt_index - 1, next_attempt_at: now]],
+      prefix: prefix
+    )
+
+    :ok
   end
 
   # The result is written only while the row still carries THIS attempt's claim token.
@@ -386,7 +416,8 @@ defmodule Letflow.Engine.NotifyStepRunner do
 
   @doc """
   Runs a failed step ONCE more, on an operator's request, and resumes the instance. A step that
-  already delivered is not sent again (`already_done`). A row in flight is refused.
+  already delivered is not sent again (`already_done`). A row in flight is refused, and so is
+  a retry while the tenant's outbound sends are held: the row is not changed.
   """
   @spec retry(StepDispatch.t(), String.t()) :: {:ok, map()} | {:error, atom()}
   def retry(%StepDispatch{} = row, prefix) do
@@ -398,6 +429,9 @@ defmodule Letflow.Engine.NotifyStepRunner do
 
       row.status == :running and DateTime.compare(row.next_attempt_at, now) == :gt ->
         {:error, :notify_step_in_flight}
+
+      TenantProvisioning.outbound_held?(prefix) ->
+        {:error, :notify_outbound_held}
 
       true ->
         {:ok, _} =

@@ -39,6 +39,10 @@ defmodule Letflow.Release do
   retention fanout) while its `status` is unchanged, for example during a one-tenant restore.
   See `docs/runbooks/backup-restore.md`, "Pause one tenant".
 
+  T-3440 adds restore mode for ONE tenant (`hold_outbound/1`, `release_outbound/1`): its
+  outgoing mail and webhooks wait until an operator releases them. See the same runbook,
+  "Hold a tenant's outgoing mail and webhooks".
+
   T-0934 adds the built-in role group check and heal (`check_platform_role_groups/1`,
   `backfill_platform_roles/1`); see the runbook's "Platform role groups" section.
 
@@ -371,6 +375,46 @@ defmodule Letflow.Release do
   def resume_tenant(schema_name, opts \\ []) do
     maybe_start(opts)
     report_pause(TenantProvisioning.resume_schema(schema_name), opts)
+  end
+
+  @doc """
+  T-3440 -- restore mode: holds the outgoing mail and webhooks of ONE tenant, named by its
+  schema, until `release_outbound/2`. A pending notification step stays pending and unclaimed.
+  A send already in progress is not interrupted. The pause and the status are not changed.
+  Refuses a name that is not in the registry and the platform tenant. Prints one
+  `TENANT_OUTBOUND` line, or `ERROR <reason>` and halts non-zero. Idempotent. Options (tests):
+  `:halt`, `:start` (both default `true`).
+  """
+  @spec hold_outbound(term(), keyword()) :: {:ok, map()} | {:error, atom()}
+  def hold_outbound(schema_name, opts \\ []) do
+    maybe_start(opts)
+    report_hold(TenantProvisioning.hold_outbound_schema(schema_name), opts)
+  end
+
+  @doc """
+  T-3440 -- releases the hold of ONE tenant (see `hold_outbound/2`): every pending notification
+  step is sent from the next tick.
+  """
+  @spec release_outbound(term(), keyword()) :: {:ok, map()} | {:error, atom()}
+  def release_outbound(schema_name, opts \\ []) do
+    maybe_start(opts)
+    report_hold(TenantProvisioning.release_outbound_schema(schema_name), opts)
+  end
+
+  defp report_hold({:ok, registration}, _opts) do
+    held_at = registration.outbound_held_at
+
+    IO.puts(
+      "TENANT_OUTBOUND schema=#{registration.schema_name} held=#{not is_nil(held_at)} " <>
+        "held_at=#{if held_at, do: NaiveDateTime.to_iso8601(held_at), else: "none"}"
+    )
+
+    {:ok, Map.take(registration, [:tenant_id, :schema_name, :outbound_held_at])}
+  end
+
+  defp report_hold({:error, reason} = error, opts) do
+    IO.puts("ERROR #{reason}")
+    halt_or_return(error, opts)
   end
 
   # The name is printed only once the registry has confirmed it: a refused argument is not
