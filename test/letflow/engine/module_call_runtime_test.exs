@@ -553,7 +553,7 @@ defmodule Letflow.Engine.ModuleCallRuntimeTest do
       end
     end
 
-    test "a step that declares writes is refused: a handler returns no value" do
+    test "a writes declaration that is no mapping of outputs is refused" do
       ctx = tenant!("t3192-writes")
       node = plain_node("post", "n")
 

@@ -92,7 +92,8 @@ defmodule Letflow.Modules.Catalog do
       posts_ledger: nil,
       updates: %{},
       reads: [],
-      reads_documents: false
+      reads_documents: false,
+      outputs: []
     ]
 
     @type t :: %__MODULE__{
@@ -104,7 +105,8 @@ defmodule Letflow.Modules.Catalog do
             posts_ledger: String.t() | nil,
             updates: %{optional(String.t()) => [String.t()]},
             reads: [String.t()],
-            reads_documents: boolean()
+            reads_documents: boolean(),
+            outputs: [%{name: String.t(), type: atom()}]
           }
   end
 
@@ -314,7 +316,8 @@ defmodule Letflow.Modules.Catalog do
          posts_ledger: spec.posts_ledger,
          updates: spec.updates,
          reads: spec.reads,
-         reads_documents: spec.reads_documents
+         reads_documents: spec.reads_documents,
+         outputs: spec.outputs
        }, spec.function}
     else
       _ -> :error

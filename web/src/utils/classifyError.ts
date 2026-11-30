@@ -1,3 +1,4 @@
+import { isServerBusy } from '@/api/busyRetry'
 import type { ApiError } from '@/types/api'
 
 export type RendererState =
@@ -7,12 +8,14 @@ export type RendererState =
   | 'permission-denied'
   | 'stale-version'
   | 'rate-limit'
+  | 'server-busy'
 
 export function classifyError(error: unknown): RendererState {
   const e = error as ApiError | null | undefined
   if (!e || typeof e !== 'object' || typeof (e as ApiError).status !== 'number') {
     return 'fetch-failure'
   }
+  if (isServerBusy(e)) return 'server-busy'
   const status = (e as ApiError).status
   if (status === 401 || status === 403) return 'permission-denied'
   if (status === 409) return 'stale-version'

@@ -5,10 +5,10 @@ import type { FixtureRoute, HarnessState } from './types'
 
 const PROBLEM_500 = { type: 'about:blank', title: 'Fixture error', status: 500 }
 
-function jsonResponse(status: number, body: unknown): Response {
+function jsonResponse(status: number, body: unknown, headers?: Record<string, string>): Response {
   // T-2042: a fixture may answer real bytes (a photo) with a Blob; its own type is the Content-Type
   if (body instanceof Blob) return new Response(body, { status, headers: { 'Content-Type': body.type || 'application/octet-stream' } })
-  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...headers } })
 }
 
 /** Requests answered but not yet settled; the loading state's never-answered ones are not counted. */
@@ -50,9 +50,9 @@ export function makeFixtureFetch(routes: FixtureRoute[], state: HarnessState): t
     }
     if (state === 'loading' || route.pending) return new Promise<Response>(() => {})
     if (state === 'error') return Promise.resolve(jsonResponse(500, PROBLEM_500))
-    const { status, body } = route.reply(state, path, parseBody(init?.body))
+    const { status, body, headers } = route.reply(state, path, parseBody(init?.body))
     inFlight += 1
-    return Promise.resolve(jsonResponse(status, body)).finally(() => {
+    return Promise.resolve(jsonResponse(status, body, headers)).finally(() => {
       inFlight -= 1
     })
   }

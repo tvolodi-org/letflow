@@ -337,6 +337,35 @@ defmodule Letflow.Engine.ModuleCallApprovalTest do
       end
     end
 
+    # T-3451: the core outputs are engine-owned too, so a name a person writes is refused here;
+    # otherwise the version would be switched on and that completion refused for ever.
+    test "a core output is no name a human task of the graph may write", %{ctx: ctx} do
+      for attributes <- [
+            %{"completer_inputs" => ["four_eyes"]},
+            %{"form_schema" => %{"properties" => %{"four_eyes" => %{"type" => "boolean"}}}}
+          ] do
+        refused = codes(activate(ctx, standard(submit(attributes))))
+
+        assert {"eyes", :module_call_writes_unsupported} in refused, inspect(attributes)
+
+        assert {:ok, %Graph{nodes: nodes}} = Graph.from_map(standard(submit(attributes)))
+        eyes = Enum.find(nodes, &(&1.id == "eyes"))
+
+        assert [%{code: :module_call_writes_unsupported}] =
+                 ModuleCalls.output_violations(eyes, nodes),
+               inspect(attributes)
+      end
+    end
+
+    test "a core step beside human tasks that name other fields is switched on", %{ctx: ctx} do
+      attributes = %{
+        "completer_inputs" => ["comment"],
+        "form_schema" => %{"properties" => %{"comment" => %{"type" => "string"}}}
+      }
+
+      assert {:ok, _} = activate(ctx, standard(submit(attributes)))
+    end
+
     test "a platform_call cannot name a core entry", %{ctx: ctx} do
       PlatformTenantFixture.pin!(ctx.tenant.tenant_id)
 
