@@ -58,7 +58,7 @@ class FakeStock:
         self.fx_log = []  # (verb, name)
         self.fx_make_status = 201
         self.modules = {}  # installed module_id -> version (the /me/modules and /tenant/modules routes)
-        self.module_catalog = {"org": "0.3.0", "assets": "0.31.0", "stock": "0.24.0"}  # what the product knows
+        self.module_catalog = {"org": "0.3.0", "assets": "0.31.0", "stock": "0.25.0"}  # what the product knows
         self.module_hidden_reads = 0  # the first N /me/modules reads show nothing (an install that raced ours)
         self.module_needs = {"assets": ["org"]}  # unmet dependency -> 422
         self.legal_entities = []  # the org_legal_entity rows a query finds

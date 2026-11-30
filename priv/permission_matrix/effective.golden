@@ -1,10 +1,10 @@
 # letflow effective permission matrix
 # format: 1
 # regenerate: MIX_ENV=dev mix letflow.permission_matrix --write
-# modules: assets@0.31.0,catalog_items@0.5.0,codes@0.7.0,exam@0.1.0,locations@0.5.0,maintenance@0.5.0,mes_core@0.1.0,org@0.3.0,procurement@0.1.0,stock@0.24.0
+# modules: assets@0.31.0,catalog_items@0.5.0,codes@0.7.0,exam@0.1.0,locations@0.5.0,maintenance@0.5.0,mes_core@0.1.0,org@0.3.0,procurement@0.1.0,stock@0.25.0
 # roles: 9
-# permissions: 110
-# rows: 990
+# permissions: 111
+# rows: 999
 # columns: role permission allowed owner via
 AGENT_RUNNER ApprovalRulesManage false core -
 AGENT_RUNNER AssetsApprove false module:assets -
@@ -103,6 +103,7 @@ AGENT_RUNNER StockQuickCount false module:stock -
 AGENT_RUNNER StockRead false module:stock -
 AGENT_RUNNER StockReconcile false module:stock -
 AGENT_RUNNER StockReverse false module:stock -
+AGENT_RUNNER StockWithdraw false module:stock -
 AGENT_RUNNER StockWorkbookApply false module:stock -
 AGENT_RUNNER TasksAssign false core -
 AGENT_RUNNER TasksComplete false core -
@@ -213,6 +214,7 @@ CANDIDATE StockQuickCount false module:stock -
 CANDIDATE StockRead false module:stock -
 CANDIDATE StockReconcile false module:stock -
 CANDIDATE StockReverse false module:stock -
+CANDIDATE StockWithdraw false module:stock -
 CANDIDATE StockWorkbookApply false module:stock -
 CANDIDATE TasksAssign false core -
 CANDIDATE TasksComplete false core -
@@ -323,6 +325,7 @@ PLATFORM_ADMIN StockQuickCount true module:stock core
 PLATFORM_ADMIN StockRead true module:stock core
 PLATFORM_ADMIN StockReconcile true module:stock core
 PLATFORM_ADMIN StockReverse true module:stock core
+PLATFORM_ADMIN StockWithdraw true module:stock core
 PLATFORM_ADMIN StockWorkbookApply true module:stock core
 PLATFORM_ADMIN TasksAssign true core core
 PLATFORM_ADMIN TasksComplete true core core
@@ -433,6 +436,7 @@ PROCESS_DESIGNER StockQuickCount false module:stock -
 PROCESS_DESIGNER StockRead false module:stock -
 PROCESS_DESIGNER StockReconcile false module:stock -
 PROCESS_DESIGNER StockReverse false module:stock -
+PROCESS_DESIGNER StockWithdraw false module:stock -
 PROCESS_DESIGNER StockWorkbookApply false module:stock -
 PROCESS_DESIGNER TasksAssign false core -
 PROCESS_DESIGNER TasksComplete false core -
@@ -543,6 +547,7 @@ PROCESS_OPERATOR StockQuickCount false module:stock -
 PROCESS_OPERATOR StockRead false module:stock -
 PROCESS_OPERATOR StockReconcile false module:stock -
 PROCESS_OPERATOR StockReverse false module:stock -
+PROCESS_OPERATOR StockWithdraw false module:stock -
 PROCESS_OPERATOR StockWorkbookApply false module:stock -
 PROCESS_OPERATOR TasksAssign true core core
 PROCESS_OPERATOR TasksComplete true core core
@@ -653,6 +658,7 @@ STOREKEEPER StockQuickCount true module:stock grant
 STOREKEEPER StockRead true module:stock grant
 STOREKEEPER StockReconcile false module:stock -
 STOREKEEPER StockReverse true module:stock grant
+STOREKEEPER StockWithdraw true module:stock grant
 STOREKEEPER StockWorkbookApply false module:stock -
 STOREKEEPER TasksAssign false core -
 STOREKEEPER TasksComplete true core core
@@ -763,6 +769,7 @@ TASK_WORKER StockQuickCount false module:stock -
 TASK_WORKER StockRead false module:stock -
 TASK_WORKER StockReconcile false module:stock -
 TASK_WORKER StockReverse false module:stock -
+TASK_WORKER StockWithdraw false module:stock -
 TASK_WORKER StockWorkbookApply false module:stock -
 TASK_WORKER TasksAssign false core -
 TASK_WORKER TasksComplete true core core
@@ -873,6 +880,7 @@ TENANT_ADMIN StockQuickCount true module:stock core
 TENANT_ADMIN StockRead true module:stock core
 TENANT_ADMIN StockReconcile true module:stock core
 TENANT_ADMIN StockReverse true module:stock core
+TENANT_ADMIN StockWithdraw true module:stock core
 TENANT_ADMIN StockWorkbookApply true module:stock core
 TENANT_ADMIN TasksAssign true core core
 TENANT_ADMIN TasksComplete true core core
@@ -983,6 +991,7 @@ TENANT_AUDITOR StockQuickCount false module:stock -
 TENANT_AUDITOR StockRead false module:stock -
 TENANT_AUDITOR StockReconcile false module:stock -
 TENANT_AUDITOR StockReverse false module:stock -
+TENANT_AUDITOR StockWithdraw false module:stock -
 TENANT_AUDITOR StockWorkbookApply false module:stock -
 TENANT_AUDITOR TasksAssign false core -
 TENANT_AUDITOR TasksComplete false core -

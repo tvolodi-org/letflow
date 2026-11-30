@@ -1,8 +1,8 @@
 defmodule Letflow.Modules.Stock.Documents.Posting do
   @moduledoc """
   REQ-713 / GH #3748 (assets B4 part 2): posting, reversal and cancel of an issued stock document.
-  Public functions: `ensure_active/3`, `start_post/4`, `post/4`, `reverse/6`, `cancel/5` (the routes'
-  work), `state_fields/3` and `states_for/2` (the read side). The tenant is the `prefix` argument
+  Public functions: `ensure_active/3`, `start_post/4`, `post/4`, `reverse/6`, `cancel/5`,
+  `withdraw/5` (the routes' work), `state_fields/3` and `states_for/2` (the read side). The tenant is the `prefix` argument
   and nothing else (INV-1); every read and write passes it.
 
   ## How a document posts
@@ -40,6 +40,20 @@ defmodule Letflow.Modules.Stock.Documents.Posting do
   The ordinary `Definitions.activate/2` validators, signed authority and activation audit still run.
   Tenant versions, changed graphs, deprecated definitions and a deactivated system user fail closed.
 
+  ## Withdrawal by the author (T-3459, stage 1 of D-224)
+
+  `withdraw/5` lets the AUTHOR of a pending posting request take it back before it is approved: the
+  author is `instance_projections.started_by` of every pending posting instance of the document (read
+  by the server, never taken from the request) and nobody else, an administrator included. There is
+  no override here: that is stage 2, and until it is built the refusal is `:not_request_author`.
+  One transaction cancels the instance (`Letflow.Engine.cancel_instance/3`, the existing
+  `INSTANCE_CANCELLED` event, no new event type), cancels the issued version
+  (`Letflow.Documents.cancel/3`) and writes the audit row `task.withdrawn` (actor, task, instance,
+  document, reason), beside the existing `instance.cancel` and `document.cancelled` rows. A completed
+  approval posts in its own transaction, so afterwards the answer is `:document_posted` (use a
+  reversal). The four-eyes comparison is not touched: a withdrawn request has no completed approval.
+  A pending reversal or count posting request is not withdrawable here.
+
   ## Read states
 
   `state_fields/3` derives `posted_at`, `posted_by`, `entry_id`, `reversed_at`, `reversed_by` and
@@ -53,6 +67,7 @@ defmodule Letflow.Modules.Stock.Documents.Posting do
 
   require Logger
 
+  alias Letflow.Audit
   alias Letflow.Definitions
   alias Letflow.Definitions.OwnerStamp
   alias Letflow.Definitions.ProcessDefinition
@@ -60,9 +75,12 @@ defmodule Letflow.Modules.Stock.Documents.Posting do
   alias Letflow.Documents.Document
   alias Letflow.Documents.DocumentVersion
   alias Letflow.Engine
+  alias Letflow.Engine.Contention
   alias Letflow.Engine.Task
   alias Letflow.Entities.Record.Latest
   alias Letflow.EventStore.InstanceProjection
+  alias Letflow.Identity.ServicePrincipal
+  alias Letflow.Identity.User
   alias Letflow.Ledger
   alias Letflow.Modules.ProcessActivator
   alias Letflow.Modules.Stock.ActorLabel
@@ -80,6 +98,8 @@ defmodule Letflow.Modules.Stock.Documents.Posting do
   @mark_type "stock_posting_mark"
   @reasons ~w(wrong_document wrong_quantity wrong_master_data other)
   @reason_text_max 500
+  # 500 characters of any script fit; checked before any per-character work (INV-8).
+  @withdraw_reason_max_bytes 2_000
   @max_number 10_000_000
 
   @doc "The closed list of reversal reason codes."
@@ -710,6 +730,172 @@ defmodule Letflow.Modules.Stock.Documents.Posting do
       ),
       prefix: prefix
     )
+  end
+
+  # -- withdrawal by the author (T-3459) -----------------------------------------------------------
+
+  @doc """
+  Withdraw route (see the moduledoc). `body` is the decoded JSON map with `reason` (required, at
+  most 500 characters). Reasons: `:not_found`, `:reason_invalid`, `{:unprocessable, atom}`,
+  `:document_not_issued`, `:document_posted`, `:request_not_pending`, `:not_request_author`,
+  `:service_principal`, `:busy`, `:internal`.
+  """
+  @spec withdraw(String.t(), term(), term(), String.t(), term()) ::
+          {:ok, map()} | {:error, term()}
+  def withdraw(prefix, id, body, actor, fetch) do
+    with {:ok, view} <- fetch.(prefix, id),
+         {:ok, reason} <- withdrawal_reason(body),
+         :ok <- withdrawable_state(view) do
+      case withdraw_once(prefix, view, reason, actor) do
+        {:ok, :ok} -> fetch.(prefix, id)
+        {:error, :moved} -> moved(prefix, id, fetch)
+        {:error, reason} -> {:error, reason}
+      end
+    end
+  end
+
+  # A lock wait over the bound, or a deadlock this transaction loses, rolled everything back: busy
+  # (a retry is safe). Any other database failure is not hidden.
+  defp withdraw_once(prefix, view, reason, actor) do
+    Repo.transaction(fn -> withdraw_locked(prefix, view, reason, actor) end)
+  rescue
+    error in Postgrex.Error ->
+      case Contention.contention_code(error) do
+        {:ok, _code} -> {:error, :busy}
+        :error -> reraise error, __STACKTRACE__
+      end
+  end
+
+  defp withdrawal_reason(%{"reason" => reason}) when is_binary(reason) do
+    cond do
+      byte_size(reason) > @withdraw_reason_max_bytes ->
+        {:error, {:unprocessable, :reason_too_long}}
+
+      not String.valid?(reason) or String.contains?(reason, <<0>>) ->
+        {:error, :reason_invalid}
+
+      true ->
+        Documents.validate_cancel_reason(reason)
+    end
+  end
+
+  defp withdrawal_reason(%{} = body), do: checked_reason(body)
+  defp withdrawal_reason(_body), do: {:error, :reason_invalid}
+
+  defp withdrawable_state(%{state: "issued"}), do: :ok
+
+  defp withdrawable_state(%{state: state}) when state in ["posted", "reversed"],
+    do: {:error, :document_posted}
+
+  defp withdrawable_state(%{state: state}) when state in ["draft", "cancelled"],
+    do: {:error, :document_not_issued}
+
+  defp withdrawable_state(_confirmed), do: {:error, :request_not_pending}
+
+  # Runs inside one transaction: a refused step leaves the instance, its tasks and the document as
+  # they were. `:moved` means the request was no longer pending when we got to it.
+  defp withdraw_locked(prefix, view, reason, actor) do
+    # the cancel below runs nested, so it does not bound its own lock waits: bound them here
+    {:ok, _} = Contention.set_cancel_lock_timeout(Repo, false)
+
+    with [_ | _] = requests <- pending_requests(prefix, view.id),
+         :ok <- authored_by(requests, actor),
+         :ok <- person(prefix, actor),
+         %{} = issued <- issued(prefix, view.id) || {:error, :moved},
+         :ok <- cancel_requests(prefix, requests, actor),
+         {:ok, _version} <- do_cancel(prefix, view, issued, reason, actor),
+         :ok <- audit_withdrawal(prefix, view, issued, requests, reason, actor) do
+      :ok
+    else
+      [] -> Repo.rollback(:moved)
+      {:error, error} -> Repo.rollback(error)
+    end
+  end
+
+  # Another request got there first (an approval, a cancel): answer from the document as it is now.
+  defp moved(prefix, id, fetch) do
+    with {:ok, view} <- fetch.(prefix, id),
+         :ok <- withdrawable_state(view) do
+      {:error, :request_not_pending}
+    end
+  end
+
+  # The pending posting tasks of the document with the person who started each instance.
+  defp pending_requests(prefix, id) do
+    ids = Enum.flat_map(Kinds.definition_names(), &definition_ids(prefix, &1))
+
+    Repo.all(
+      from(t in Task,
+        join: p in InstanceProjection,
+        on: p.instance_id == t.instance_id,
+        where:
+          t.status == :pending and t.node_id in ^@post_nodes and p.status == :active and
+            p.definition_id in ^ids and fragment("?->>'document_id' = ?", p.variables, ^id),
+        order_by: [asc: t.instance_id, asc: t.id],
+        select: %{
+          task_id: t.id,
+          node_id: t.node_id,
+          instance_id: t.instance_id,
+          started_by: p.started_by
+        }
+      ),
+      prefix: prefix
+    )
+  end
+
+  # Stage 2 of D-224 (an administrator override) is not built: only the author passes.
+  defp authored_by(requests, actor) do
+    if Enum.all?(requests, &(&1.started_by == actor)),
+      do: :ok,
+      else: {:error, :not_request_author}
+  end
+
+  defp person(prefix, actor) do
+    if ServicePrincipal.flagged?(Repo.get(User, actor, prefix: prefix)),
+      do: {:error, :service_principal},
+      else: :ok
+  end
+
+  defp cancel_requests(prefix, requests, actor) do
+    requests
+    |> Enum.map(& &1.instance_id)
+    |> Enum.uniq()
+    |> Enum.reduce_while(:ok, fn instance_id, :ok ->
+      attrs = %{actor_id: actor, idempotency_key: "stock-author-withdraw:#{instance_id}"}
+
+      case Engine.cancel_instance(instance_id, attrs, prefix: prefix) do
+        {:ok, _} -> {:cont, :ok}
+        {:error, {:instance_already_terminal, _}} -> {:halt, {:error, :moved}}
+        {:error, busy} when busy in [:busy, :cancel_contention] -> {:halt, {:error, :busy}}
+        {:error, other} -> {:halt, {:error, log_internal(other)}}
+      end
+    end)
+  end
+
+  defp audit_withdrawal(prefix, view, issued, requests, reason, actor) do
+    Enum.reduce_while(requests, :ok, fn request, :ok ->
+      attrs = %{
+        actor_id: actor,
+        action: "task.withdrawn",
+        resource_type: "task",
+        resource_id: request.task_id,
+        before_state: %{"status" => "pending"},
+        after_state: %{
+          "status" => "cancelled",
+          "instance_id" => request.instance_id,
+          "node_id" => request.node_id,
+          "document_id" => view.id,
+          "version_no" => issued.version_no,
+          "reason" => reason
+        },
+        trace_id: nil
+      }
+
+      case Audit.insert_entry(Repo, attrs, prefix) do
+        {:ok, _entry} -> {:cont, :ok}
+        {:error, other} -> {:halt, {:error, log_internal(other)}}
+      end
+    end)
   end
 
   defp do_cancel(prefix, view, issued, reason, actor) do

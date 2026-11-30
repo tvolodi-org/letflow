@@ -476,12 +476,18 @@ A posted document (or a posted count) is reversed with a reason: a reversal task
    Result: an issued, unposted document becomes cancelled
 4. **STOREKEEPER**: screen `admin/stock/counts/:id -> CountsPage`, call `POST /api/v1/modules/stock/counts/:id/reverse`
    Result: a posted count is reversed through the same stock_reversal process (reason_code and reason_text required)
+5. **STOREKEEPER**: call `POST /api/v1/modules/stock/documents/:id/withdraw`
+   Result: the AUTHOR of a request that waits at its approval withdraws it (permission StockWithdraw, a reason of at most 500 characters): the process instance and the issued document become cancelled, nothing is posted, one task.withdrawn audit row; anybody else is refused 403 not_request_author, after the approval 409 document_posted (use a reversal). No screen yet
 
 **Refusals.**
 
 - document_not_posted, document_reversed, reversal_pending, posting_inconsistent (409)
 - reason_required / reason_invalid / reason_too_long (422)
 - the reversed balance may not go below zero unless the tenant allows it
+
+**Tests.**
+
+- `test/letflow/modules/stock/withdraw_request_test.exs`
 
 **Runner scenario.**
 
