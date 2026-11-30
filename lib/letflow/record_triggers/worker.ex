@@ -106,6 +106,7 @@ defmodule Letflow.RecordTriggers.Worker do
     schemas =
       Registration
       |> where([r], not is_nil(r.migrations_applied_at))
+      |> where([r], is_nil(r.paused_at))
       |> order_by([r], asc: r.schema_name)
       |> select([r], r.schema_name)
       |> Repo.all()

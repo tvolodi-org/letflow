@@ -2547,7 +2547,9 @@ defmodule Letflow.Identity do
   end
 
   @doc """
-  Sets a tenant's `status` to `:inactive`, via `Tenant.status_changeset/2`.
+  Sets a tenant's `status` to `:inactive`, via `Tenant.status_changeset/2`, and pauses its
+  registry row (T-3439, `TenantProvisioning.pause_registration/1`) in the same transaction, so
+  the tenant's background work stops too.
   Idempotent (design §6.5/§9 OQ-2): re-deactivating an already-`:inactive`
   tenant succeeds as a no-op, same final state — there is no
   `:invalid_transition` error variant, matching this codebase's own
@@ -2565,8 +2567,9 @@ defmodule Letflow.Identity do
   def deactivate_tenant(slug), do: set_tenant_status(slug, :inactive)
 
   @doc """
-  Sets a tenant's `status` to `:active`, via `Tenant.status_changeset/2`.
-  Idempotent, same reasoning as `deactivate_tenant/1`.
+  Sets a tenant's `status` to `:active`, via `Tenant.status_changeset/2`, and clears the
+  pause of its registry row (T-3439), also one an operator set with
+  `Letflow.Release.pause_tenant/1`. Idempotent, same reasoning as `deactivate_tenant/1`.
 
   REQ-580: a purged tenant (its `tenant_lifecycles.purged_at` is set) is never reactivated; the call
   returns `{:error, :tenant_purged}` before any write.
@@ -2619,21 +2622,42 @@ defmodule Letflow.Identity do
     end
   end
 
+  # T-3439: the status and the registry pause change in one transaction. The tenant row is locked
+  # and read again, also when the status does not change, so a concurrent deactivate and
+  # reactivate cannot leave an inactive tenant unpaused. The two refusals come before the
+  # transaction, so they never abort a caller's own one.
   defp set_tenant_status(slug, status) do
     case Repo.get_by(Tenant, slug: slug) do
       nil ->
         {:error, :not_found}
 
-      %Tenant{} = tenant ->
-        if status == :inactive and Letflow.PlatformTenant.platform_tenant?(tenant.id) do
+      %Tenant{id: id} ->
+        if status == :inactive and Letflow.PlatformTenant.platform_tenant?(id) do
           {:error, :platform_tenant_protected}
         else
-          tenant
-          |> Tenant.status_changeset(%{status: status})
-          |> Repo.update()
+          Repo.transaction(fn ->
+            locked =
+              Repo.one(from(t in Tenant, where: t.id == ^id, lock: "FOR NO KEY UPDATE")) ||
+                Repo.rollback(:not_found)
+
+            case locked |> Tenant.status_changeset(%{status: status}) |> Repo.update() do
+              {:ok, updated} ->
+                :ok = sync_registry_pause(id, status)
+                updated
+
+              {:error, changeset} ->
+                Repo.rollback(changeset)
+            end
+          end)
         end
     end
   end
+
+  defp sync_registry_pause(tenant_id, :inactive),
+    do: TenantProvisioning.pause_registration(tenant_id)
+
+  defp sync_registry_pause(tenant_id, :active),
+    do: TenantProvisioning.resume_registration(tenant_id)
 
   # ── Tenant administration private helpers ───────────────────────────────
 
