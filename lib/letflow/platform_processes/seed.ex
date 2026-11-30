@@ -66,7 +66,8 @@ defmodule Letflow.PlatformProcesses.Seed do
 
   A definition that calls a platform function may be switched on only by
   someone who holds the catalogue entry's permission -- `:TenantsManage` in
-  the platform tenant -- because the SIGNED `activated_by` document is the
+  the platform tenant for the tenant family, `:ProblemReportsManage` for the
+  problem report family (T-3027) -- because the SIGNED `activated_by` document is the
   authority the run-time fence checks again (`Letflow.PlatformFunctions.Guard`).
   A seed cannot invent that authority: the seed names the platform
   administrator whose authority signs the version, and it READS that
@@ -133,7 +134,10 @@ defmodule Letflow.PlatformProcesses.Seed do
   alias Letflow.Api.Authorization
   alias Letflow.Definitions
   alias Letflow.Definitions.Activator
+  alias Letflow.Definitions.Graph
+  alias Letflow.Definitions.PlatformCalls
   alias Letflow.Definitions.ProcessDefinition
+  alias Letflow.Definitions.StartPermission
   alias Letflow.Identity
   alias Letflow.OutboundDestinations
   alias Letflow.PlatformProcesses.DefinitionV3
@@ -223,7 +227,7 @@ defmodule Letflow.PlatformProcesses.Seed do
     with {:ok, user_id} <- activator_user_id(opts, prefix),
          {:ok, roles} <- roles(user_id, prefix),
          {:ok, activator} <- build_activator(user_id, roles),
-         :ok <- permitted(activator) do
+         :ok <- permitted(defn(opts), activator) do
       {:ok, activator}
     end
   end
@@ -263,14 +267,43 @@ defmodule Letflow.PlatformProcesses.Seed do
   end
 
   # The activator must hold the permission the catalogue entries of this
-  # definition require (`:TenantsManage`), else the activation fence would
-  # refuse the version and the seed would leave a draft behind.
-  defp permitted(activator) do
-    if "TenantsManage" in Map.get(activator, :catalogue_permissions, []) do
+  # definition require, else the activation fence would refuse the version and
+  # the seed would leave a draft behind.
+  #
+  # T-3027: the requirement is the DEFINITION'S OWN, not a hard-coded atom: the tenant
+  # family's entries ask for `:TenantsManage`, the problem report family's for
+  # `:ProblemReportsManage` (BP-PLATFORM-12 G2). The atoms are read from the compiled
+  # catalogue -- the same list the activation fence checks -- and from the definition's own
+  # declaration, so the seed and the fence can never disagree about who may switch it on.
+  defp permitted(defn, activator) do
+    held = Map.get(activator, :catalogue_permissions, [])
+
+    if Enum.all?(required_permissions(defn), &(&1 in held)) do
       :ok
     else
       {:error, :activator_not_permitted}
     end
+  end
+
+  # The permission atoms the definition's own catalogue steps require of the person who
+  # switches it on: the entries' permissions plus the atom the definition declares for its
+  # start. A definition with no catalogue step requires its declared atom only.
+  defp required_permissions(defn) do
+    derived =
+      case Graph.from_map(defn.graph()) do
+        {:ok, graph} -> PlatformCalls.required_permissions(graph.nodes)
+        :error -> []
+      end
+
+    declared =
+      case StartPermission.declared(defn.attrs()) do
+        {:ok, atom} -> [atom]
+        _other -> []
+      end
+
+    (derived ++ declared)
+    |> Enum.uniq()
+    |> Enum.map(&Atom.to_string/1)
   end
 
   # ── the write ────────────────────────────────────────────────────────────────────────

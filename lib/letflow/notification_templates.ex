@@ -215,7 +215,9 @@ defmodule Letflow.NotificationTemplates do
   @doc """
   Renders a template with sample `values` (string-keyed map). Each of `subject_in` and `body_in`
   comes from the request when given (validated like `put/7`, so a preview cannot render text a
-  PUT would refuse), else from the stored row of `locale`, else from the platform default.
+  PUT would refuse), else from the stored row of `locale`, else from the platform default IN
+  THAT LOCALE (a key that ships its own translations answers the one of the recipient's locale,
+  `Letflow.NotificationTemplates.Registry`).
   `source` is `:request` when any text came from the request, else `:stored` when a stored row
   supplied it, else `:default`. Writes nothing.
   """
@@ -234,8 +236,10 @@ defmodule Letflow.NotificationTemplates do
           |> Repo.one(prefix: prefix)
         end
 
-      subject = subject_req || (stored && stored.subject) || Registry.default(key, :subject)
-      body = body_req || (stored && stored.body) || Registry.default(key, :body)
+      subject =
+        subject_req || (stored && stored.subject) || Registry.default(key, :subject, locale)
+
+      body = body_req || (stored && stored.body) || Registry.default(key, :body, locale)
 
       source =
         cond do
