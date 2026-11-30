@@ -308,6 +308,22 @@
       }
     },
     {
+      "process": "BP-PLATFORM-G16-ROLLBACK",
+      "dry_run": true,
+      "actors": {
+        "admin": {
+          "user": "admin-user",
+          "tenant": "bpm-default",
+          "base_url": "https://qa.bizdala.com"
+        },
+        "storekeeper": {
+          "user": "qoimeks-qa2-storekeeper",
+          "tenant": "qoimeks-qa2",
+          "base_url": "https://bpm-default.letflow.qa.bizdala.com"
+        }
+      }
+    },
+    {
       "process": "BP-PLATFORM-02-tenant-lifecycle-process",
       "dry_run": true
     },

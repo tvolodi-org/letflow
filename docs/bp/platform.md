@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `platform` has 29 process(es): 21 implemented, 8 partial. Executed by: 26 direct, 0 definition, 3 n/a.
+The area `platform` has 30 process(es): 22 implemented, 8 partial. Executed by: 27 direct, 0 definition, 3 n/a.
 
 ## The processes of the area
 
@@ -40,6 +40,7 @@ The area `platform` has 29 process(es): 21 implemented, 8 partial. Executed by: 
 | BP-PLATFORM-27 | SECURITY: the platform registration process cannot be started from a company (start routes refused) | The tenant registration (platform.register_tenant, platform.validate_registration) is started by the platform route POST /api/v1/tenants... | TENANT_ADMIN, STOREKEEPER | implemented | direct | yes | yes | see report |
 | BP-PLATFORM-28 | SECURITY: a company cannot save a process with a platform step (crafted write refused) | The platform processes write engine-owned data through platform steps (a SERVICE_TASK with a platform_call, run by the engine's dispatche... | TENANT_ADMIN, STOREKEEPER | implemented | direct | yes | yes | see report |
 | BP-PLATFORM-29 | SECURITY: idempotency and replay of the tenant registration (the same slug never creates a second tenant) | POST /api/v1/tenants starts the registration process with the slug as the start key: the same registration twice is a replay of the first... | PLATFORM_ADMIN (platform tenant only) | implemented | direct | yes | yes | see report |
+| BP-PLATFORM-30 | Roll the tenant registration process back to its previous version and forward again | The platform operator rolls the platform-seeded definition platform.register_tenant back from version 4 to version 3 in one call: the men... | PLATFORM_ADMIN (platform tenant only) | implemented | direct | yes | no | see report |
 
 ## BP-PLATFORM-01 -- Register a tenant (company) through the registration process and look it up
 
@@ -79,12 +80,12 @@ The platform operator starts the registration process of the platform tenant fro
 **Status.**
 
 - implementation: `implemented`
-- UAT: step A is runnable and read-only (A1 definition active, A2 graph with function names and notify template and recipient, A3 registry and template options; A4 is the Playwright check web/tests/e2e/pilot-register-tenant-qa.e2e.spec.ts); steps B..H (T-2608) start a throwaway tenant through the MENU route (B1 POST /instances with no variables, B1t the pending start-form task of that instance, B1f the completion of that form, B1v the slug the run registered), wait for the instance, read the step log, read the mail, force and retry a failure, edit the definition through the designer API, roll it back and check the refusals; T-3155: the process makes the realm (C3r), the new administrator signs in for the first time with the mailed temporary password, installs the stock module (an operator registration installs none) and makes one stock call (D2..D5); not yet covered: a download route of the notification file. Refusals of today's routes are automated in BP-PLATFORM-16; T-3302: the steps that need v4 or the menu route (A2, A5, B1, B1t, B1f, B1v, D2, G5) are parked while the seed's switch LETFLOW_SEED_REGISTER_TENANT_V4 is off (the default), so the scenario stays green on a host that carries v3
+- UAT: step A is runnable and read-only (A1 definition active, A2 graph with function names and notify template and recipient, A3 registry and template options; A4 is the Playwright check web/tests/e2e/pilot-register-tenant-qa.e2e.spec.ts); steps B..H (T-2608) start a throwaway tenant through the MENU route (B1 POST /instances with no variables, B1t the pending start-form task of that instance, B1f the completion of that form, B1v the slug the run registered), wait for the instance, read the step log, read the mail, force and retry a failure, edit the definition through the designer API, roll it back and check the refusals; T-3155: the process makes the realm (C3r), the new administrator signs in for the first time with the mailed temporary password, installs the stock module (an operator registration installs none) and makes one stock call (D2..D5); not yet covered: a download route of the notification file. Refusals of today's routes are automated in BP-PLATFORM-16; T-3411: the seed's switch LETFLOW_SEED_REGISTER_TENANT_V4 is on on QA, so the steps that need v4 or the menu route (A2, A5, B1, B1t, B1f, B1v, D2, G5) run; only the browser click on the menu entry (A6) is not run. A host that carries v3 fails these steps. The rollback to v3 and back is BP-PLATFORM-30
 - security: no
 
 **Gaps.**
 
-- AREA GAP LIST of the platform area (the release-candidate chain test/uat/chains/rc-platform.json, T-2576, D-173): the chain lists 29 of the 30 BP-PLATFORM and SEC-PLATFORM process files, with the residue check on; the reasons below are the honest gaps. (1) File NOT in the chain: BP-PLATFORM-02-self-service-signup. Sign-up is off on QA (GET /api/signup/config answers 404, seen 2026-11-29; app setting LETFLOW_SIGNUP_ENABLED), the file is red by design while it is off and its unit test (scripts/uat/tests/test_bp_platform_02.py) forbids a file-level blocked marker; the file is listed in no chain at all, so no release-candidate run plays it until it is added to rc-platform. Owner: infra and the PM; add it to the chain when the sign-up is switched on. Its steps S6-S10 also stay blocked (no runner step follows the verification link). (2) Entry WITHOUT a scenario: BP-PLATFORM-23 (certificate by public handle): only a draft in test/uat/processes/planned, because the static check cannot match /api/public/:kind/:handle (runner task wanted), and the success half needs an issued certificate. (3) Scenario files listed in the chain but SKIPPED as a whole, blocked_by qa-provisioner-config: BP-PLATFORM-06 (provisioner interface) and SEC-PLATFORM-08 (provisioner credential class, entry BP-PLATFORM-18). The files hold no /admin/v1 call; the part of their blocked reason that says the runner cannot call /admin/v1 or send the credential is out of date (the runner now has platform_route steps with a bearer_env variable), so writing the two scenarios is a follow-up once QA is confirmed configured. (4) Entry with no file of its own: BP-PLATFORM-19, run in part by BP-PLATFORM-13 (this chain) and SEC-ID-01 (rc-sec-id); GET /metrics is not callable by the static check. Every other entry has at least one file of its own (a BP-PLATFORM or a SEC-PLATFORM file). (5) Steps not run (blocked_by, each with its reason in the file): BP-PLATFORM-02 lifecycle s10 and the lifecycle process step G5 (provisioner window; retention days zero); BP-PLATFORM-14 s1 (defect: 500 instead of 404); BP-PLATFORM-25 D1-D4 (browser checks); BP-PLATFORM-26 R3a, R4a; SEC-PLATFORM-07 s9-s11. (6) Read-only or refusal-only by decision, because the real run changes the whole fleet, acts on real data or has no undo: BP-PLATFORM-07, 08, 09, 12 (decide, comment and change of review state act on real reports of real companies), 14 (success path) and 15 (install and releases). Read-only for another reason: BP-PLATFORM-11, whose lifecycle (register, publish, scope, retire, delete) is only a draft that is not run, test/uat/processes/planned/BP-PLATFORM-11-service-catalogue-lifecycle.draft.txt, waiting for a runner task. Further paths not automated or not run are named, with their reasons, in the entries BP-PLATFORM-02, 03, 04, 05, 10, 13 and 27. The reason for each is in its entry. (7) Not enforced by a check: check_catalog.py reads only rc-sss and the security fragments rc-sec-<area>, not rc-platform, so a platform process file missing from rc-platform fails no check (a follow-up engineering task in scripts/uat is needed); a chain entry that names no process file is still reported by check_processes.py and the dry run. SEC-PLATFORM files stay listed in rc-sec-platform as well.
+- AREA GAP LIST of the platform area (the release-candidate chain test/uat/chains/rc-platform.json, T-2576, D-173): the chain lists 30 of the 31 BP-PLATFORM and SEC-PLATFORM process files, with the residue check on; the reasons below are the honest gaps. (1) File NOT in the chain: BP-PLATFORM-02-self-service-signup. Sign-up is off on QA (GET /api/signup/config answers 404, seen 2026-11-29; app setting LETFLOW_SIGNUP_ENABLED), the file is red by design while it is off and its unit test (scripts/uat/tests/test_bp_platform_02.py) forbids a file-level blocked marker; the file is listed in no chain at all, so no release-candidate run plays it until it is added to rc-platform. Owner: infra and the PM; add it to the chain when the sign-up is switched on. Its steps S6-S10 also stay blocked (no runner step follows the verification link). (2) Entry WITHOUT a scenario: BP-PLATFORM-23 (certificate by public handle): only a draft in test/uat/processes/planned, because the static check cannot match /api/public/:kind/:handle (runner task wanted), and the success half needs an issued certificate. (3) Scenario files listed in the chain but SKIPPED as a whole, blocked_by qa-provisioner-config: BP-PLATFORM-06 (provisioner interface) and SEC-PLATFORM-08 (provisioner credential class, entry BP-PLATFORM-18). The files hold no /admin/v1 call; the part of their blocked reason that says the runner cannot call /admin/v1 or send the credential is out of date (the runner now has platform_route steps with a bearer_env variable), so writing the two scenarios is a follow-up once QA is confirmed configured. (4) Entry with no file of its own: BP-PLATFORM-19, run in part by BP-PLATFORM-13 (this chain) and SEC-ID-01 (rc-sec-id); GET /metrics is not callable by the static check. Every other entry has at least one file of its own (a BP-PLATFORM or a SEC-PLATFORM file). (5) Steps not run (blocked_by, each with its reason in the file): BP-PLATFORM-01 A6 (browser click on the menu entry); BP-PLATFORM-02 lifecycle s10 and the lifecycle process step G5 (provisioner window; retention days zero); BP-PLATFORM-14 s1 (defect: 500 instead of 404); BP-PLATFORM-25 D1-D4 (browser checks); BP-PLATFORM-26 R3a, R4a; SEC-PLATFORM-07 s9-s11. (6) Read-only or refusal-only by decision, because the real run changes the whole fleet, acts on real data or has no undo: BP-PLATFORM-07, 08, 09, 12 (decide, comment and change of review state act on real reports of real companies), 14 (success path) and 15 (install and releases). Read-only for another reason: BP-PLATFORM-11, whose lifecycle (register, publish, scope, retire, delete) is only a draft that is not run, test/uat/processes/planned/BP-PLATFORM-11-service-catalogue-lifecycle.draft.txt, waiting for a runner task. Further paths not automated or not run are named, with their reasons, in the entries BP-PLATFORM-02, 03, 04, 05, 10, 13 and 27. The reason for each is in its entry. (7) Not enforced by a check: check_catalog.py reads only rc-sss and the security fragments rc-sec-<area>, not rc-platform, so a platform process file missing from rc-platform fails no check (a follow-up engineering task in scripts/uat is needed); a chain entry that names no process file is still reported by check_processes.py and the dry run. SEC-PLATFORM files stay listed in rc-sec-platform as well.
 
 ## BP-PLATFORM-02 -- Suspend, reactivate and purge a tenant
 
@@ -1162,6 +1163,44 @@ POST /api/v1/tenants starts the registration process with the slug as the start 
 - implementation: `implemented`
 - UAT: automated (SEC-PLATFORM-09); other posting paths of the area (event-retention retirements, fleet rollouts) are not driven: no QA-safe input
 - security: yes
+
+## BP-PLATFORM-30 -- Roll the tenant registration process back to its previous version and forward again
+
+The platform operator rolls the platform-seeded definition platform.register_tenant back from version 4 to version 3 in one call: the menu entry of the process is gone (only version 4 declares it), an instance waiting at the version 4 start form keeps its task, and the version 4 row stays deprecated. The same route with target version 4 brings version 4 and the menu entry back. The seed does not move the pointer: only the rollback route does (rollback guardrail G16).
+
+**Actors and their permissions.**
+
+- `PLATFORM_ADMIN (platform tenant only)` -- DefinitionsRollback
+
+**Steps.**
+
+1. **PLATFORM_ADMIN**: call `POST /api/v1/definitions/:process_key/rollback`, function `Letflow.Definitions.rollback_definition_version`
+   Result: 200 with version and rolled_back_from_version; the target row is active, the former active row deprecated; 422 when the target is already active
+2. **PLATFORM_ADMIN**: call `GET /api/v1/definitions/startable`, `GET /api/v1/definitions/active/:name`, function `Letflow.Definitions.Startable.list`
+   Result: the menu list holds the entry of the process only while a version that declares it is active
+3. **PLATFORM_ADMIN**: call `POST /api/v1/definitions/:id/activate`, function `Letflow.Definitions.activate`
+   Result: 409 only a DRAFT definition can be activated for the deprecated version 4 row
+
+**Refusals.**
+
+- a company user: 403 or 404
+- activate on a deprecated version: 409
+- target version already active: 422
+
+**Tests.**
+
+- `test/letflow/definitions/rollback_test.exs`
+- `test/letflow/routers/definitions_startable_test.exs`
+
+**Runner scenario.**
+
+- `test/uat/processes/BP-PLATFORM-G16-ROLLBACK.json` (runner id `BP-PLATFORM-G16-ROLLBACK`)
+
+**Status.**
+
+- implementation: `implemented`
+- UAT: automated (BP-PLATFORM-G16-ROLLBACK): version 4 to 3 and back, the menu entry gone and back, the waiting instance untouched; no tenant and no realm is made; the cleanup leaves version 4 active
+- security: no
 
 ## Orphans (docs/bp/orphans-platform.md)
 
