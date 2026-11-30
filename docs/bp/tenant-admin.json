@@ -1476,10 +1476,10 @@
         "route": null,
         "code_refs": [
           "lib/letflow/approval_rules.ex:69",
-          "lib/letflow/modules/stock/documents.ex:306",
+          "lib/letflow/modules/stock/documents.ex:310",
           "lib/letflow/modules/stock/old_app_writes.ex:262"
         ],
-        "result": "the stock quick count posts at once when the quick-count approve switch is OFF (lib/letflow/modules/stock/documents.ex:306 and old_app_writes.ex:262 ask four_eyes_off?)"
+        "result": "the stock quick count posts at once when the quick-count approve switch is OFF (lib/letflow/modules/stock/documents.ex:310 and old_app_writes.ex:262 ask four_eyes_off?)"
       },
       {
         "actor": "TENANT_ADMIN",
@@ -3085,7 +3085,7 @@
         ],
         "code_refs": [
           "lib/letflow/routers/identity.ex:223",
-          "lib/letflow/modules/stock/router.ex:745",
+          "lib/letflow/modules/stock/router.ex:754",
           "lib/letflow/api/error.ex:199"
         ],
         "result": "404 Not Found, detail 'the requested resource was not found' (one body for every miss, INV-5) for A's ids and for an id that does not exist"
@@ -3446,7 +3446,7 @@
         "functions": [],
         "route": "GET /api/v1/modules/stock/approval-access",
         "code_refs": [
-          "lib/letflow/modules/stock/router.ex:481"
+          "lib/letflow/modules/stock/router.ex:482"
         ],
         "result": "403 Forbidden, detail 'insufficient permissions' (one body for every refusal)"
       },
@@ -3456,8 +3456,8 @@
         "functions": [],
         "route": "GET /api/v1/modules/stock/approval-access",
         "code_refs": [
-          "lib/letflow/modules/stock/router.ex:481",
-          "lib/letflow/modules/stock/stock.ex:473",
+          "lib/letflow/modules/stock/router.ex:482",
+          "lib/letflow/modules/stock/stock.ex:453",
           "lib/letflow/api/authorization.ex:2137"
         ],
         "result": "200 can_approve true"

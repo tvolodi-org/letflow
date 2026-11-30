@@ -38,6 +38,7 @@ defmodule Letflow.Modules.Stock.Router do
   | `POST /documents/:id/reverse` | `StockReverse` | 200 document (starts the reversal instance) |
   | `POST /documents/:id/cancel` | `StockReverse` | 200 document (state `cancelled`) |
   | `POST /quick-counts` (REQ-854; flat body: `org_unit_id`, `location_id`, `catalog_item_id`, `catalog_uom_id`, `counted_quantity` (0 allowed), `reason_code`, optional `catalog_lot_id`, `responsible_id`, `reason_text`) | `StockQuickCount` | 201 issued `quick_count` document (`book_quantity`, `counted_quantity`, `difference` on its line); 422 `count_in_progress` with `held_by`, 409 `definition_not_active` (also a missing document type on a pre-0.20 install); with the count rule OFF an interactive caller's own count is approved by the system in the same call and answers `posted` (T-2410) |
+  | `POST /inspections` (T-3453; body `receipt_document_id`, optional `note` (500 bytes), `lines` of `line_no` and `damaged_quantity`, every receipt line once) | `StockInspect` (administrators only) | 201 issued `inspection` document (posts nothing, starts no process); 422 shape reasons, `receipt_not_found`, `receipt_not_issued`, `receipt_already_inspected`, `line_not_in_receipt`, `lines_incomplete`, `damaged_exceeds_received`; 409 `definition_not_active` (the tenant has no `stock_inspection` document type yet) |
   | `GET /documents` | `StockRead` | 200 `rows, next_cursor` |
   | `GET /documents/:id` | `StockRead` | 200 document |
 
@@ -46,7 +47,7 @@ defmodule Letflow.Modules.Stock.Router do
   module. Refusals: 404 (unknown, malformed or another tenant's id), 409 with a `reason`
   (`document_not_draft`, `definition_not_active`, `document_not_issued`, `document_cancelled`,
   `document_posted`, `posting_pending`, `document_not_posted`, `document_reversed`, `reversal_pending`,
-  `posting_inconsistent`), 422 with a `reason` (shape reasons, `invalid_filter`, the issue checks,
+  `posting_inconsistent`, `document_not_postable`: the post route on an inspection, T-3453), 422 with a `reason` (shape reasons, `invalid_filter`, the issue checks,
   `reason_invalid`, `reason_required`, `reason_too_long`), 503 `busy`.
 
   Both read routes take `format=json|xlsx` (REQ-728 / GH #3772; default `json`). `xlsx` renders the same
@@ -689,6 +690,14 @@ defmodule Letflow.Modules.Stock.Router do
     end)
   end
 
+  # T-3453: the inspection of one issued receipt. Tenant-wide callers only; the unit is the receipt's.
+  authz_post "/inspections", :StockInspect do
+    with_access(conn, :inspection, fn conn, access ->
+      result = Documents.inspection(access.prefix, body(conn), access.actor_id)
+      render_document(conn, result, 201)
+    end)
+  end
+
   # T-2410 (D-164): only an interactive caller (`:oidc`) can have its own count approved by the system
   # when the count switch is OFF; an API token, or a context without a credential, never.
   defp self_approve_credential(conn) do
@@ -1171,7 +1180,7 @@ defmodule Letflow.Modules.Stock.Router do
 
   @conflicts ~w(document_not_issued document_cancelled document_posted posting_pending
                 document_not_posted document_reversed reversal_pending posting_inconsistent
-                definition_not_active external_ref_taken)a
+                definition_not_active external_ref_taken document_not_postable)a
 
   defp refuse_document(conn, reason) when reason in @conflicts,
     do: problem(conn, Error.conflict("request refused"), Atom.to_string(reason))

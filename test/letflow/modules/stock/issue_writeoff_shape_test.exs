@@ -45,11 +45,12 @@ defmodule Letflow.Modules.Stock.IssueWriteoffShapeTest do
     refute Kinds.get("issue").two_sided?
     assert {%{}, nil} = Kinds.sides(Kinds.get("write_off"), %{})
 
-    # opening and quick_count are never offline: they carry no device_id (nil); the rest are distinct
+    # opening, quick_count and inspection are never offline: they carry no device_id (nil); the rest are distinct
     device_ids = for %{device_id: id} <- Kinds.all(), id != nil, do: id
     assert length(Enum.uniq(device_ids)) == length(device_ids)
 
     assert Enum.sort(for(%{device_id: nil, kind: k} <- Kinds.all(), do: k)) == [
+             "inspection",
              "opening",
              "quick_count"
            ]

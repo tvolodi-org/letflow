@@ -47,7 +47,7 @@
         "route": "POST /api/v1/modules/stock/documents",
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:25",
-          "lib/letflow/modules/stock/router.ex:577"
+          "lib/letflow/modules/stock/router.ex:578"
         ],
         "result": "a draft receipt (lines with item, unit, quantity, optional lot, price, supplier document, received-on date)"
       },
@@ -68,14 +68,14 @@
         "route": "POST /api/v1/modules/stock/documents/:id/issue",
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:33",
-          "lib/letflow/modules/stock/documents/checks.ex:46",
-          "lib/letflow/modules/stock/documents/checks.ex:40",
-          "lib/letflow/modules/stock/documents/checks.ex:97",
-          "lib/letflow/modules/stock/documents/checks.ex:62",
-          "lib/letflow/modules/stock/documents/checks.ex:80",
-          "lib/letflow/modules/stock/documents/checks.ex:209",
-          "lib/letflow/modules/stock/documents/checks.ex:240",
-          "lib/letflow/modules/stock/router.ex:610"
+          "lib/letflow/modules/stock/documents/checks.ex:47",
+          "lib/letflow/modules/stock/documents/checks.ex:41",
+          "lib/letflow/modules/stock/documents/checks.ex:98",
+          "lib/letflow/modules/stock/documents/checks.ex:63",
+          "lib/letflow/modules/stock/documents/checks.ex:81",
+          "lib/letflow/modules/stock/documents/checks.ex:260",
+          "lib/letflow/modules/stock/documents/checks.ex:291",
+          "lib/letflow/modules/stock/router.ex:611"
         ],
         "result": "the issue checks run (master data, event-time window); the document is fixed (state issued) and the stock_receipt instance is started with a Post task addressed to the tenant administrator role label"
       },
@@ -93,7 +93,7 @@
         ],
         "code_refs": [
           "priv/modules/stock/pack.json:55",
-          "lib/letflow/modules/stock/stock.ex:610",
+          "lib/letflow/modules/stock/stock.ex:596",
           "lib/letflow/modules/stock/ledger_policy/declare.ex:59"
         ],
         "result": "the administrator claims and completes the Post task (StockApprove); the document is posted and one ledger entry is written"
@@ -107,7 +107,7 @@
         "route": "GET /api/v1/modules/stock/documents/:id",
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:33",
-          "lib/letflow/modules/stock/router.ex:745"
+          "lib/letflow/modules/stock/router.ex:754"
         ],
         "result": "the document reads posted with its entry id"
       }
@@ -162,7 +162,7 @@
         "route": "POST /api/v1/modules/stock/documents",
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:25",
-          "lib/letflow/modules/stock/router.ex:577"
+          "lib/letflow/modules/stock/router.ex:578"
         ],
         "result": "a draft issue document with a number-less draft id (state draft)"
       },
@@ -179,10 +179,10 @@
         "route": "POST /api/v1/modules/stock/documents/:id/issue",
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:33",
-          "lib/letflow/modules/stock/documents/checks.ex:46",
-          "lib/letflow/modules/stock/documents/checks.ex:40",
-          "lib/letflow/modules/stock/documents/checks.ex:97",
-          "lib/letflow/modules/stock/router.ex:610"
+          "lib/letflow/modules/stock/documents/checks.ex:47",
+          "lib/letflow/modules/stock/documents/checks.ex:41",
+          "lib/letflow/modules/stock/documents/checks.ex:98",
+          "lib/letflow/modules/stock/router.ex:611"
         ],
         "result": "the issue checks run (master data, event-time window); the document is fixed (state issued) and the stock_issue instance is started with a Post task addressed to the tenant administrator role label"
       },
@@ -201,7 +201,7 @@
         ],
         "code_refs": [
           "priv/modules/stock/pack.json:118",
-          "lib/letflow/modules/stock/stock.ex:610",
+          "lib/letflow/modules/stock/stock.ex:596",
           "lib/letflow/modules/stock/ledger_policy/declare.ex:59",
           "lib/letflow/modules/stock/posting_rules.ex:16"
         ],
@@ -216,7 +216,7 @@
         "route": "GET /api/v1/modules/stock/documents/:id",
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:33",
-          "lib/letflow/modules/stock/router.ex:745"
+          "lib/letflow/modules/stock/router.ex:754"
         ],
         "result": "the document reads posted with its entry id"
       }
@@ -271,7 +271,7 @@
         "route": "POST /api/v1/modules/stock/documents",
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:25",
-          "lib/letflow/modules/stock/router.ex:577"
+          "lib/letflow/modules/stock/router.ex:578"
         ],
         "result": "a draft write_off document with a number-less draft id (state draft)"
       },
@@ -288,10 +288,10 @@
         "route": "POST /api/v1/modules/stock/documents/:id/issue",
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:33",
-          "lib/letflow/modules/stock/documents/checks.ex:46",
-          "lib/letflow/modules/stock/documents/checks.ex:40",
-          "lib/letflow/modules/stock/documents/checks.ex:97",
-          "lib/letflow/modules/stock/router.ex:610"
+          "lib/letflow/modules/stock/documents/checks.ex:47",
+          "lib/letflow/modules/stock/documents/checks.ex:41",
+          "lib/letflow/modules/stock/documents/checks.ex:98",
+          "lib/letflow/modules/stock/router.ex:611"
         ],
         "result": "the issue checks run (master data, event-time window); the document is fixed (state issued) and the stock_writeoff instance is started with a Post task addressed to the tenant administrator role label"
       },
@@ -309,7 +309,7 @@
         ],
         "code_refs": [
           "priv/modules/stock/pack.json:181",
-          "lib/letflow/modules/stock/stock.ex:610",
+          "lib/letflow/modules/stock/stock.ex:596",
           "lib/letflow/modules/stock/ledger_policy/declare.ex:59"
         ],
         "result": "the administrator claims and completes the Post task (StockApprove); the document is posted and one ledger entry is written"
@@ -323,7 +323,7 @@
         "route": "GET /api/v1/modules/stock/documents/:id",
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:33",
-          "lib/letflow/modules/stock/router.ex:745"
+          "lib/letflow/modules/stock/router.ex:754"
         ],
         "result": "the document reads posted with its entry id"
       }
@@ -378,7 +378,7 @@
         "route": "POST /api/v1/modules/stock/documents",
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:25",
-          "lib/letflow/modules/stock/router.ex:577"
+          "lib/letflow/modules/stock/router.ex:578"
         ],
         "result": "a draft transfer document with a number-less draft id (state draft)"
       },
@@ -395,10 +395,10 @@
         "route": "POST /api/v1/modules/stock/documents/:id/issue",
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:33",
-          "lib/letflow/modules/stock/documents/checks.ex:46",
-          "lib/letflow/modules/stock/documents/checks.ex:40",
-          "lib/letflow/modules/stock/documents/checks.ex:97",
-          "lib/letflow/modules/stock/router.ex:610"
+          "lib/letflow/modules/stock/documents/checks.ex:47",
+          "lib/letflow/modules/stock/documents/checks.ex:41",
+          "lib/letflow/modules/stock/documents/checks.ex:98",
+          "lib/letflow/modules/stock/router.ex:611"
         ],
         "result": "the issue checks run (master data, event-time window); the document is fixed (state issued) and the stock_transfer instance is started with a Post task addressed to the tenant administrator role label"
       },
@@ -416,7 +416,7 @@
         ],
         "code_refs": [
           "priv/modules/stock/pack.json:310",
-          "lib/letflow/modules/stock/stock.ex:610",
+          "lib/letflow/modules/stock/stock.ex:596",
           "lib/letflow/modules/stock/ledger_policy/declare.ex:59"
         ],
         "result": "the administrator claims and completes the Post task (StockApprove); the document is posted and one ledger entry is written"
@@ -430,7 +430,7 @@
         "route": "GET /api/v1/modules/stock/documents/:id",
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:33",
-          "lib/letflow/modules/stock/router.ex:745"
+          "lib/letflow/modules/stock/router.ex:754"
         ],
         "result": "the document reads posted with its entry id"
       }
@@ -485,7 +485,7 @@
         "route": "POST /api/v1/modules/stock/documents",
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:25",
-          "lib/letflow/modules/stock/router.ex:577"
+          "lib/letflow/modules/stock/router.ex:578"
         ],
         "result": "a draft hand_over document with a number-less draft id (state draft)"
       },
@@ -502,10 +502,10 @@
         "route": "POST /api/v1/modules/stock/documents/:id/issue",
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:33",
-          "lib/letflow/modules/stock/documents/checks.ex:46",
-          "lib/letflow/modules/stock/documents/checks.ex:40",
-          "lib/letflow/modules/stock/documents/checks.ex:97",
-          "lib/letflow/modules/stock/router.ex:610"
+          "lib/letflow/modules/stock/documents/checks.ex:47",
+          "lib/letflow/modules/stock/documents/checks.ex:41",
+          "lib/letflow/modules/stock/documents/checks.ex:98",
+          "lib/letflow/modules/stock/router.ex:611"
         ],
         "result": "the issue checks run (master data, event-time window); the document is fixed (state issued) and the stock_handover instance is started with a Post task addressed to the tenant administrator role label"
       },
@@ -523,7 +523,7 @@
         ],
         "code_refs": [
           "priv/modules/stock/pack.json:373",
-          "lib/letflow/modules/stock/stock.ex:610",
+          "lib/letflow/modules/stock/stock.ex:596",
           "lib/letflow/modules/stock/ledger_policy/declare.ex:59"
         ],
         "result": "the administrator claims and completes the Post task (StockApprove); the document is posted and one ledger entry is written"
@@ -537,7 +537,7 @@
         "route": "GET /api/v1/modules/stock/documents/:id",
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:33",
-          "lib/letflow/modules/stock/router.ex:745"
+          "lib/letflow/modules/stock/router.ex:754"
         ],
         "result": "the document reads posted with its entry id"
       }
@@ -591,7 +591,7 @@
         "route": "POST /api/v1/modules/stock/documents",
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:25",
-          "lib/letflow/modules/stock/router.ex:577"
+          "lib/letflow/modules/stock/router.ex:578"
         ],
         "result": "a draft return document with a number-less draft id (state draft)"
       },
@@ -608,10 +608,10 @@
         "route": "POST /api/v1/modules/stock/documents/:id/issue",
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:33",
-          "lib/letflow/modules/stock/documents/checks.ex:46",
-          "lib/letflow/modules/stock/documents/checks.ex:40",
-          "lib/letflow/modules/stock/documents/checks.ex:97",
-          "lib/letflow/modules/stock/router.ex:610"
+          "lib/letflow/modules/stock/documents/checks.ex:47",
+          "lib/letflow/modules/stock/documents/checks.ex:41",
+          "lib/letflow/modules/stock/documents/checks.ex:98",
+          "lib/letflow/modules/stock/router.ex:611"
         ],
         "result": "the issue checks run (master data, event-time window); the document is fixed (state issued) and the stock_return instance is started with a Post task addressed to the tenant administrator role label"
       },
@@ -629,7 +629,7 @@
         ],
         "code_refs": [
           "priv/modules/stock/pack.json:436",
-          "lib/letflow/modules/stock/stock.ex:610",
+          "lib/letflow/modules/stock/stock.ex:596",
           "lib/letflow/modules/stock/ledger_policy/declare.ex:59"
         ],
         "result": "the administrator claims and completes the Post task (StockApprove); the document is posted and one ledger entry is written"
@@ -643,7 +643,7 @@
         "route": "GET /api/v1/modules/stock/documents/:id",
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:33",
-          "lib/letflow/modules/stock/router.ex:745"
+          "lib/letflow/modules/stock/router.ex:754"
         ],
         "result": "the document reads posted with its entry id"
       }
@@ -698,7 +698,7 @@
         "route": "POST /api/v1/modules/stock/documents",
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:25",
-          "lib/letflow/modules/stock/router.ex:577"
+          "lib/letflow/modules/stock/router.ex:578"
         ],
         "result": "a draft opening document with lines (location, responsible, real receipt date, quantity)"
       },
@@ -716,7 +716,7 @@
           "web/src/modules/stock/stockRoutes.tsx:33",
           "lib/letflow/modules/stock/documents/opening_checks.ex:26",
           "lib/letflow/modules/stock/documents/opening_checks.ex:36",
-          "lib/letflow/modules/stock/router.ex:631"
+          "lib/letflow/modules/stock/router.ex:632"
         ],
         "result": "every line's reasons; nothing is written (no number, no entry)"
       },
@@ -734,11 +734,11 @@
         "route": "POST /api/v1/modules/stock/documents/:id/issue",
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:33",
-          "lib/letflow/modules/stock/documents/checks.ex:46",
-          "lib/letflow/modules/stock/documents/checks.ex:209",
-          "lib/letflow/modules/stock/documents/checks.ex:240",
-          "lib/letflow/modules/stock/documents/checks.ex:97",
-          "lib/letflow/modules/stock/router.ex:610"
+          "lib/letflow/modules/stock/documents/checks.ex:47",
+          "lib/letflow/modules/stock/documents/checks.ex:260",
+          "lib/letflow/modules/stock/documents/checks.ex:291",
+          "lib/letflow/modules/stock/documents/checks.ex:98",
+          "lib/letflow/modules/stock/router.ex:611"
         ],
         "result": "the checks run at issue; the document is issued and the stock_opening instance starts with a submit task"
       },
@@ -768,7 +768,7 @@
         ],
         "code_refs": [
           "priv/modules/stock/pack.json:514",
-          "lib/letflow/modules/stock/stock.ex:610",
+          "lib/letflow/modules/stock/stock.ex:596",
           "lib/letflow/modules/stock/ledger_policy/declare.ex:59"
         ],
         "result": "a different person (distinct_from submit) with StockApprove completes approve; the opening is posted at its posting time"
@@ -831,9 +831,9 @@
         "route": "POST /api/v1/modules/stock/quick-counts",
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:66",
-          "lib/letflow/modules/stock/documents/checks.ex:127",
+          "lib/letflow/modules/stock/documents/checks.ex:128",
           "lib/letflow/modules/stock/freeze_guard.ex:61",
-          "lib/letflow/modules/stock/router.ex:676"
+          "lib/letflow/modules/stock/router.ex:677"
         ],
         "result": "book quantity read under the caller's read authority, difference stored, document issued; refusal count_in_progress when an opened count order covers the key"
       },
@@ -863,7 +863,7 @@
         ],
         "code_refs": [
           "priv/modules/stock/pack.json:592",
-          "lib/letflow/modules/stock/stock.ex:610",
+          "lib/letflow/modules/stock/stock.ex:596",
           "lib/letflow/modules/stock/ledger_policy/declare.ex:59"
         ],
         "result": "approve posts cause count_set (one leg = the difference); a key that moved since is refused balance_changed (stock alias quick_count_stale)"
@@ -921,8 +921,8 @@
         ],
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:56",
-          "lib/letflow/modules/stock/router.ex:784",
-          "lib/letflow/modules/stock/router.ex:790"
+          "lib/letflow/modules/stock/router.ex:793",
+          "lib/letflow/modules/stock/router.ex:799"
         ],
         "result": "a draft count order (whole-document replace of header, location_ids, member_employee_ids)"
       },
@@ -938,8 +938,8 @@
         ],
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:56",
-          "lib/letflow/modules/stock/router.ex:796",
-          "lib/letflow/modules/stock/router.ex:830"
+          "lib/letflow/modules/stock/router.ex:805",
+          "lib/letflow/modules/stock/router.ex:839"
         ],
         "result": "the order is issued (count.order document, fixed)"
       },
@@ -961,8 +961,8 @@
           "lib/letflow/modules/stock/freeze_guard.ex:61",
           "lib/letflow/modules/stock/freeze_guard.ex:110",
           "lib/letflow/modules/stock/count_sheet.ex:127",
-          "lib/letflow/modules/stock/router.ex:839",
-          "lib/letflow/modules/stock/router.ex:818"
+          "lib/letflow/modules/stock/router.ex:848",
+          "lib/letflow/modules/stock/router.ex:827"
         ],
         "result": "the count opens at the cut-off; book quantities from the ledger; with the freeze mode the counted pairs refuse other postings (location_frozen)"
       },
@@ -980,10 +980,10 @@
         ],
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:56",
-          "lib/letflow/modules/stock/router.ex:853",
-          "lib/letflow/modules/stock/router.ex:859",
-          "lib/letflow/modules/stock/router.ex:886",
-          "lib/letflow/modules/stock/router.ex:895"
+          "lib/letflow/modules/stock/router.ex:862",
+          "lib/letflow/modules/stock/router.ex:868",
+          "lib/letflow/modules/stock/router.ex:895",
+          "lib/letflow/modules/stock/router.ex:904"
         ],
         "result": "counted quantity per line, surplus lines added, append-only entry log"
       },
@@ -996,7 +996,7 @@
         "route": "POST /api/v1/modules/stock/counts/:id/scan",
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:56",
-          "lib/letflow/modules/stock/router.ex:877"
+          "lib/letflow/modules/stock/router.ex:886"
         ],
         "result": "a scanner code adds one unit to its line (scan_id counted once) or selects a location"
       },
@@ -1014,10 +1014,10 @@
         ],
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:56",
-          "lib/letflow/modules/stock/router.ex:901",
-          "lib/letflow/modules/stock/router.ex:909",
-          "lib/letflow/modules/stock/router.ex:812",
-          "lib/letflow/modules/stock/router.ex:824"
+          "lib/letflow/modules/stock/router.ex:910",
+          "lib/letflow/modules/stock/router.ex:918",
+          "lib/letflow/modules/stock/router.ex:821",
+          "lib/letflow/modules/stock/router.ex:833"
         ],
         "result": "all lines counted; the count sheet document is issued; the order reads counted"
       },
@@ -1030,7 +1030,7 @@
         "route": "POST /api/v1/modules/stock/counts/:id/cancel",
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:56",
-          "lib/letflow/modules/stock/router.ex:804"
+          "lib/letflow/modules/stock/router.ex:813"
         ],
         "result": "an order not yet posted can be cancelled and releases its freeze"
       }
@@ -1090,11 +1090,11 @@
         ],
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:56",
-          "lib/letflow/modules/stock/router.ex:917",
-          "lib/letflow/modules/stock/router.ex:925",
-          "lib/letflow/modules/stock/router.ex:933",
-          "lib/letflow/modules/stock/router.ex:941",
-          "lib/letflow/modules/stock/router.ex:977"
+          "lib/letflow/modules/stock/router.ex:926",
+          "lib/letflow/modules/stock/router.ex:934",
+          "lib/letflow/modules/stock/router.ex:942",
+          "lib/letflow/modules/stock/router.ex:950",
+          "lib/letflow/modules/stock/router.ex:986"
         ],
         "result": "sheet signed, differences document issued, differences signed; the order reads signed"
       },
@@ -1110,8 +1110,8 @@
         ],
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:56",
-          "lib/letflow/modules/stock/router.ex:949",
-          "lib/letflow/modules/stock/router.ex:971"
+          "lib/letflow/modules/stock/router.ex:958",
+          "lib/letflow/modules/stock/router.ex:980"
         ],
         "result": "the posting instance (stock_count_posting) starts"
       },
@@ -1129,7 +1129,7 @@
         ],
         "code_refs": [
           "priv/modules/stock/pack.json:655",
-          "lib/letflow/modules/stock/stock.ex:648",
+          "lib/letflow/modules/stock/stock.ex:634",
           "lib/letflow/modules/stock/ledger_policy/declare.ex:59"
         ],
         "result": "the administrator completes Post: one ledger entry (cause count_difference, delta counted minus book); a freeze order's own posting is exempt from its freeze"
@@ -1143,7 +1143,7 @@
         "route": "POST /api/v1/modules/stock/counts/:id/posting-record",
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:56",
-          "lib/letflow/modules/stock/router.ex:963"
+          "lib/letflow/modules/stock/router.ex:972"
         ],
         "result": "the count order reads posted"
       }
@@ -1189,8 +1189,8 @@
         ],
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:56",
-          "lib/letflow/modules/stock/router.ex:991",
-          "lib/letflow/modules/stock/router.ex:1009"
+          "lib/letflow/modules/stock/router.ex:1000",
+          "lib/letflow/modules/stock/router.ex:1018"
         ],
         "result": "an .xlsx or PDF (lang ru, kk or en; form inv10 or inv18) of the issued document; worksheet only for an ordered or counting order; nothing is written"
       }
@@ -1240,7 +1240,7 @@
         "route": "POST /api/v1/modules/stock/documents/:id/reverse",
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:33",
-          "lib/letflow/modules/stock/router.ex:660"
+          "lib/letflow/modules/stock/router.ex:661"
         ],
         "result": "the reversal instance starts with a Reverse task; the document still reads posted (its view has no pending flag) and a repeat is refused 409 reversal_pending"
       },
@@ -1257,7 +1257,7 @@
         ],
         "code_refs": [
           "priv/modules/stock/pack.json:247",
-          "lib/letflow/modules/stock/stock.ex:633"
+          "lib/letflow/modules/stock/stock.ex:619"
         ],
         "result": "the administrator completes Reverse; the ledger entry is negated; the document reads reversed"
       },
@@ -1270,7 +1270,7 @@
         "route": "POST /api/v1/modules/stock/documents/:id/cancel",
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:33",
-          "lib/letflow/modules/stock/router.ex:701"
+          "lib/letflow/modules/stock/router.ex:710"
         ],
         "result": "an issued, unposted document becomes cancelled"
       },
@@ -1283,7 +1283,7 @@
         "route": "POST /api/v1/modules/stock/counts/:id/reverse",
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:56",
-          "lib/letflow/modules/stock/router.ex:957"
+          "lib/letflow/modules/stock/router.ex:966"
         ],
         "result": "a posted count is reversed through the same stock_reversal process (reason_code and reason_text required)"
       },
@@ -1293,7 +1293,7 @@
         "functions": [],
         "route": "POST /api/v1/modules/stock/documents/:id/withdraw",
         "code_refs": [
-          "lib/letflow/modules/stock/router.ex:716",
+          "lib/letflow/modules/stock/router.ex:725",
           "test/letflow/modules/stock/withdraw_request_test.exs:131"
         ],
         "result": "the AUTHOR of a request that waits at its approval withdraws it (permission StockWithdraw, a reason of at most 500 characters): the process instance and the issued document become cancelled, nothing is posted, one task.withdrawn audit row; anybody else is refused 403 not_request_author, after the approval 409 document_posted (use a reversal). No screen yet"
@@ -1353,7 +1353,7 @@
         "route": "GET /api/v1/modules/stock/stock-workbook",
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:74",
-          "lib/letflow/modules/stock/router.ex:424"
+          "lib/letflow/modules/stock/router.ex:425"
         ],
         "result": "the whole current stock as one .xlsx, no query key, nothing written"
       },
@@ -1366,7 +1366,7 @@
         "route": "POST /api/v1/modules/stock/stock-workbook/check",
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:74",
-          "lib/letflow/modules/stock/router.ex:447"
+          "lib/letflow/modules/stock/router.ex:448"
         ],
         "result": "per-row Russian remarks and the changes a load would make against one org unit; writes no record, entry or number"
       },
@@ -1379,7 +1379,7 @@
         "route": "POST /api/v1/modules/stock/stock-workbook/apply",
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:74",
-          "lib/letflow/modules/stock/router.ex:488"
+          "lib/letflow/modules/stock/router.ex:489"
         ],
         "result": "201 with document_id, number, lines, remarks and approve_task_id; 200 applied false when nothing changes"
       },
@@ -1396,7 +1396,7 @@
         ],
         "code_refs": [
           "priv/modules/stock/pack.json:592",
-          "lib/letflow/modules/stock/stock.ex:610"
+          "lib/letflow/modules/stock/stock.ex:596"
         ],
         "result": "the load's approve task posts the changes (or the system self-approves with the rule OFF)"
       },
@@ -1409,7 +1409,7 @@
         "route": "GET /api/v1/modules/stock/stock-workbook/imports",
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:74",
-          "lib/letflow/modules/stock/router.ex:370"
+          "lib/letflow/modules/stock/router.ex:371"
         ],
         "result": "the last 50 loads, newest first, with state and reversal_pending"
       },
@@ -1422,7 +1422,7 @@
         "route": "POST /api/v1/modules/stock/stock-workbook/imports/:id/cancel",
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:74",
-          "lib/letflow/modules/stock/router.ex:385"
+          "lib/letflow/modules/stock/router.ex:386"
         ],
         "result": "an issued load is cancelled; a posted load starts a reversal (reverse_pending)"
       }
@@ -1464,7 +1464,7 @@
         "route": "GET /api/v1/modules/stock/documents",
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:17",
-          "lib/letflow/modules/stock/router.ex:736"
+          "lib/letflow/modules/stock/router.ex:745"
         ],
         "result": "a page of documents with next_cursor"
       },
@@ -1477,7 +1477,7 @@
         "route": "PUT /api/v1/modules/stock/documents/:id",
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:33",
-          "lib/letflow/modules/stock/router.ex:592"
+          "lib/letflow/modules/stock/router.ex:593"
         ],
         "result": "the whole draft is replaced (every loaded value must be sent back)"
       },
@@ -1490,7 +1490,7 @@
         "route": "DELETE /api/v1/modules/stock/documents/:id",
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:33",
-          "lib/letflow/modules/stock/router.ex:600"
+          "lib/letflow/modules/stock/router.ex:601"
         ],
         "result": "the draft is discarded (204)"
       }
@@ -1545,7 +1545,7 @@
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:41",
           "web/src/modules/stock/stockRoutes.tsx:64",
-          "lib/letflow/modules/stock/router.ex:224"
+          "lib/letflow/modules/stock/router.ex:225"
         ],
         "result": "balances with filters (item, place, org unit, responsible, lot), as_of_date, scope_subtree; format xlsx on request"
       },
@@ -1558,7 +1558,7 @@
         "route": "GET /api/v1/modules/stock/movements",
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:49",
-          "lib/letflow/modules/stock/router.ex:267"
+          "lib/letflow/modules/stock/router.ex:268"
         ],
         "result": "the movement journal with filters and cursor; hidden legs of a scoped reader are masked"
       },
@@ -1572,9 +1572,9 @@
           "GET /api/v1/modules/stock/documents/:id/print"
         ],
         "code_refs": [
-          "lib/letflow/modules/stock/router.ex:301",
-          "lib/letflow/modules/stock/router.ex:338",
-          "lib/letflow/modules/stock/router.ex:767"
+          "lib/letflow/modules/stock/router.ex:302",
+          "lib/letflow/modules/stock/router.ex:339",
+          "lib/letflow/modules/stock/router.ex:776"
         ],
         "result": "PDF or DOCX of the stock card (Z-3), stock sheet (Z-7) and of an issued document (Z-1, Z-2, Z-5, Z-6)"
       },
@@ -1587,8 +1587,8 @@
           "GET /api/v1/modules/stock/approval-access"
         ],
         "code_refs": [
-          "lib/letflow/modules/stock/router.ex:252",
-          "lib/letflow/modules/stock/router.ex:481"
+          "lib/letflow/modules/stock/router.ex:253",
+          "lib/letflow/modules/stock/router.ex:482"
         ],
         "result": "negative_balance allowed or refused; whether the caller holds StockApprove (writes nothing)"
       },
@@ -1598,7 +1598,7 @@
         "functions": [],
         "route": "GET /api/v1/modules/stock/reconcile",
         "code_refs": [
-          "lib/letflow/modules/stock/router.ex:562"
+          "lib/letflow/modules/stock/router.ex:563"
         ],
         "result": "ledger mismatches, gap, chain and audit checks of the stock ledger"
       }
@@ -1737,8 +1737,8 @@
         ],
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:25",
-          "lib/letflow/modules/stock/router.ex:754",
-          "lib/letflow/modules/stock/router.ex:760"
+          "lib/letflow/modules/stock/router.ex:763",
+          "lib/letflow/modules/stock/router.ex:769"
         ],
         "result": "a draft (kind, items, location, quantity, transcript); read only"
       },
@@ -1790,7 +1790,7 @@
         ],
         "route": "POST /api/v1/tasks/:id/complete",
         "code_refs": [
-          "lib/letflow/modules/stock/stock.ex:670",
+          "lib/letflow/modules/stock/stock.ex:656",
           "lib/letflow/modules/stock/ledger_policy/declare.ex:59"
         ],
         "result": "the stock entry (-q per line at from) and the asset entry commit together or not at all"
@@ -1845,7 +1845,7 @@
         ],
         "code_refs": [
           "priv/modules/stock/pack.json:55",
-          "lib/letflow/modules/stock/stock.ex:610",
+          "lib/letflow/modules/stock/stock.ex:596",
           "lib/letflow/engine/write_targets.ex:14",
           "test/letflow/engine/write_targets_test.exs:1"
         ],
@@ -1907,12 +1907,12 @@
         ],
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:33",
-          "lib/letflow/modules/stock/router.ex:745",
-          "lib/letflow/modules/stock/router.ex:641",
-          "lib/letflow/modules/stock/router.ex:660",
-          "lib/letflow/modules/stock/router.ex:701",
-          "lib/letflow/modules/stock/router.ex:824",
-          "lib/letflow/modules/stock/router.ex:385",
+          "lib/letflow/modules/stock/router.ex:754",
+          "lib/letflow/modules/stock/router.ex:642",
+          "lib/letflow/modules/stock/router.ex:661",
+          "lib/letflow/modules/stock/router.ex:710",
+          "lib/letflow/modules/stock/router.ex:833",
+          "lib/letflow/modules/stock/router.ex:386",
           "test/letflow/modules/asset_stock_isolation_test.exs:1"
         ],
         "result": "uniform 404 for every id route; the control call with the owner's token is not 404"
@@ -1961,9 +1961,9 @@
           "GET /api/v1/modules/stock/approval-access"
         ],
         "code_refs": [
-          "lib/letflow/modules/stock/router.ex:562",
-          "lib/letflow/modules/stock/router.ex:488",
-          "lib/letflow/modules/stock/router.ex:481",
+          "lib/letflow/modules/stock/router.ex:563",
+          "lib/letflow/modules/stock/router.ex:489",
+          "lib/letflow/modules/stock/router.ex:482",
           "docs/roles.md:191",
           "priv/permission_matrix/effective.golden:1"
         ],
@@ -1980,10 +1980,10 @@
           "POST /api/v1/modules/stock/counts"
         ],
         "code_refs": [
-          "lib/letflow/modules/stock/router.ex:736",
-          "lib/letflow/modules/stock/router.ex:577",
-          "lib/letflow/modules/stock/router.ex:676",
-          "lib/letflow/modules/stock/router.ex:784",
+          "lib/letflow/modules/stock/router.ex:745",
+          "lib/letflow/modules/stock/router.ex:578",
+          "lib/letflow/modules/stock/router.ex:677",
+          "lib/letflow/modules/stock/router.ex:793",
           "priv/permission_matrix/effective.golden:1"
         ],
         "result": "refused for reads and writes alike: the auditor holds no stock permission"
@@ -2076,8 +2076,8 @@
         ],
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:74",
-          "lib/letflow/modules/stock/router.ex:447",
-          "lib/letflow/modules/stock/router.ex:754",
+          "lib/letflow/modules/stock/router.ex:448",
+          "lib/letflow/modules/stock/router.ex:763",
           "test/letflow/modules/stock/stock_workbook_import_test.exs:1",
           "test/letflow/modules/stock/voice_audio_regression_test.exs:1"
         ],
@@ -2157,7 +2157,7 @@
         "functions": [],
         "route": "POST /api/v1/modules/stock/voice/draft-text",
         "code_refs": [
-          "lib/letflow/modules/stock/router.ex:760",
+          "lib/letflow/modules/stock/router.ex:769",
           "test/letflow/modules/stock/voice_regression_test.exs:1"
         ],
         "result": "a phrase naming an item or place outside the caller's masters yields no such id; field_not_allowed / bad_language 422; nothing stored"
@@ -2206,7 +2206,7 @@
         "code_refs": [
           "priv/modules/stock/pack.json:592",
           "priv/modules/stock/pack.json:514",
-          "lib/letflow/modules/stock/router.ex:481",
+          "lib/letflow/modules/stock/router.ex:482",
           "test/letflow/modules/stock/stock_approve_tasks_test.exs:1",
           "test/letflow/modules/stock/quick_count_self_approval_test.exs:1"
         ],
@@ -2266,8 +2266,8 @@
         ],
         "route": "POST /api/v1/modules/stock/quick-counts",
         "code_refs": [
-          "lib/letflow/modules/stock/router.ex:676",
-          "lib/letflow/modules/stock/documents.ex:305",
+          "lib/letflow/modules/stock/router.ex:677",
+          "lib/letflow/modules/stock/documents.ex:309",
           "lib/letflow/approval_rules.ex:68",
           "test/letflow/modules/stock/quick_count_self_approval_test.exs:1"
         ],
@@ -2317,7 +2317,7 @@
         ],
         "route": "POST /api/v1/modules/stock/documents/:id/reverse",
         "code_refs": [
-          "lib/letflow/modules/stock/router.ex:660"
+          "lib/letflow/modules/stock/router.ex:661"
         ],
         "result": "cleanup: the count is reversed; the administrator completes the Reverse task; the balance returns to its start"
       }
@@ -2824,7 +2824,7 @@
           "POST /api/v1/tasks/:id/complete"
         ],
         "code_refs": [
-          "lib/letflow/modules/stock/router.ex:736"
+          "lib/letflow/modules/stock/router.ex:745"
         ],
         "result": "the issued quick count is found and approved from My Tasks"
       },
@@ -2920,7 +2920,7 @@
           "POST /api/v1/tasks/:id/complete"
         ],
         "code_refs": [
-          "lib/letflow/modules/stock/router.ex:736"
+          "lib/letflow/modules/stock/router.ex:745"
         ],
         "result": "the zero count approved from My Tasks"
       },
@@ -3298,10 +3298,10 @@
           "POST /api/v1/tasks/:id/complete"
         ],
         "code_refs": [
-          "lib/letflow/modules/stock/router.ex:676",
-          "lib/letflow/modules/stock/router.ex:694",
-          "lib/letflow/modules/stock/documents/posting.ex:1011",
-          "lib/letflow/modules/stock/router.ex:481",
+          "lib/letflow/modules/stock/router.ex:677",
+          "lib/letflow/modules/stock/router.ex:703",
+          "lib/letflow/modules/stock/documents/posting.ex:1012",
+          "lib/letflow/modules/stock/router.ex:482",
           "lib/letflow/tasks.ex:804",
           "test/letflow/modules/stock/quick_count_self_approval_test.exs:1"
         ],
@@ -3356,9 +3356,9 @@
           "POST /api/v1/modules/stock/documents/:id/cancel"
         ],
         "code_refs": [
-          "lib/letflow/modules/stock/router.ex:252",
+          "lib/letflow/modules/stock/router.ex:253",
           "lib/letflow/modules/stock/posting_rules.ex:16",
-          "lib/letflow/modules/stock/stock.ex:718",
+          "lib/letflow/modules/stock/stock.ex:704",
           "lib/letflow/ledger/codes.ex:16",
           "test/letflow/modules/stock/negative_balance_test.exs:64"
         ],
@@ -3409,7 +3409,7 @@
           "POST /api/v1/tasks/:id/complete"
         ],
         "code_refs": [
-          "lib/letflow/modules/stock/router.ex:252",
+          "lib/letflow/modules/stock/router.ex:253",
           "lib/letflow/modules/stock/posting_rules.ex:16",
           "test/letflow/modules/stock/negative_balance_test.exs:64"
         ],
@@ -3460,11 +3460,11 @@
           "POST /api/v1/modules/stock/stock-workbook/apply"
         ],
         "code_refs": [
-          "lib/letflow/modules/stock/router.ex:424",
-          "lib/letflow/modules/stock/router.ex:370",
-          "lib/letflow/modules/stock/router.ex:447",
-          "lib/letflow/modules/stock/router.ex:488",
-          "lib/letflow/modules/stock/router.ex:1707",
+          "lib/letflow/modules/stock/router.ex:425",
+          "lib/letflow/modules/stock/router.ex:371",
+          "lib/letflow/modules/stock/router.ex:448",
+          "lib/letflow/modules/stock/router.ex:489",
+          "lib/letflow/modules/stock/router.ex:1716",
           "priv/permission_matrix/effective.golden:650",
           "test/letflow/modules/stock/stock_workbook_apply_test.exs:1"
         ],
@@ -3479,8 +3479,8 @@
           "POST /api/v1/modules/stock/stock-workbook/imports/:id/cancel"
         ],
         "code_refs": [
-          "lib/letflow/modules/stock/router.ex:488",
-          "lib/letflow/modules/stock/router.ex:385",
+          "lib/letflow/modules/stock/router.ex:489",
+          "lib/letflow/modules/stock/router.ex:386",
           "test/letflow/modules/stock/stock_workbook_cancel_test.exs:1"
         ],
         "result": "apply 422 xlsx_unreadable or org_unit_required, nothing loaded; cancel of an unknown or foreign id 404"
@@ -3532,10 +3532,10 @@
           "POST /api/v1/modules/stock/documents/:id/post"
         ],
         "code_refs": [
-          "lib/letflow/modules/stock/router.ex:577",
-          "lib/letflow/modules/stock/router.ex:610",
-          "lib/letflow/modules/stock/router.ex:641",
-          "lib/letflow/modules/stock/router.ex:1166",
+          "lib/letflow/modules/stock/router.ex:578",
+          "lib/letflow/modules/stock/router.ex:611",
+          "lib/letflow/modules/stock/router.ex:642",
+          "lib/letflow/modules/stock/router.ex:1175",
           "lib/letflow/modules/stock/documents/create_idempotency.ex:1",
           "lib/letflow/modules/stock/documents/action_idempotency.ex:1",
           "test/letflow/modules/stock/documents_idempotency_test.exs:100"
@@ -3555,7 +3555,7 @@
         ],
         "code_refs": [
           "lib/letflow/routers/tasks.ex:461",
-          "lib/letflow/modules/stock/documents/posting.ex:592"
+          "lib/letflow/modules/stock/documents/posting.ex:593"
         ],
         "result": "second completion 409; reversal_pending and document_reversed 409; balance moved once"
       }
@@ -3614,8 +3614,8 @@
           "lib/letflow/engine/write_targets.ex:14",
           "lib/letflow/routers/tasks.ex:482",
           "lib/letflow/tasks.ex:804",
-          "lib/letflow/modules/stock/router.ex:660",
-          "lib/letflow/modules/stock/router.ex:701",
+          "lib/letflow/modules/stock/router.ex:661",
+          "lib/letflow/modules/stock/router.ex:710",
           "test/letflow/engine/write_targets_test.exs:1"
         ],
         "result": "422 output_refused for each crafted body; 404 for the storekeeper; the empty completion posts only A"
@@ -3661,7 +3661,7 @@
           "lib/letflow/routers/entities/record_writes.ex:72",
           "lib/letflow/routers/entities/record_writes.ex:239",
           "lib/letflow/entities/record_access.ex:75",
-          "lib/letflow/modules/stock/stock.ex:557",
+          "lib/letflow/modules/stock/stock.ex:539",
           "lib/letflow/api/error.ex:464",
           "test/letflow/routers/entities_managed_by_test.exs:1"
         ],
@@ -3669,5 +3669,60 @@
       }
     ],
     "scenario": "test/uat/processes/SEC-STOCK-12-module-owned-type-generic-route-refused.json"
+  },
+  {
+    "id": "BP-STOCK-46",
+    "area": "stock",
+    "title": "Inspection document of an issued receipt (the damaged quantity per receipt line)",
+    "description": "An inspector records the damaged quantity of one issued receipt, one number per receipt line (0 included). The call saves and issues the inspection document (prefix INS). It is a document form, not yet a process: it posts nothing and starts no instance (the composite stock_receive_inspect is not built).",
+    "actors": [
+      {
+        "role": "TENANT_ADMIN",
+        "permission": "StockInspect"
+      }
+    ],
+    "preconditions": [
+      "module stock installed or upgraded to the build with the stock_inspection document type",
+      "the receipt is issued (posted or not), not reversed or cancelled",
+      "the receipt has no live inspection",
+      "the caller is an interactive, tenant-wide sign-in"
+    ],
+    "inputs": [
+      "receipt_document_id",
+      "damaged_quantity per receipt line",
+      "note"
+    ],
+    "outputs": [
+      "doc_id",
+      "number"
+    ],
+    "refusals": [
+      "receipt_not_found (an unknown id, another tenant's, another kind)",
+      "receipt_not_issued",
+      "receipt_already_inspected",
+      "line_not_in_receipt, lines_incomplete, line_duplicate, damaged_exceeds_received, quantity_invalid",
+      "409 definition_not_active when the tenant has no stock_inspection document type",
+      "a role without StockInspect is refused 403"
+    ],
+    "status": "partial",
+    "tasks": [
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [
+          "Letflow.Modules.Stock.Documents.inspection",
+          "Letflow.Modules.Stock.Documents.Checks.inspection"
+        ],
+        "route": "POST /api/v1/modules/stock/inspections",
+        "code_refs": [
+          "lib/letflow/modules/stock/router.ex:694",
+          "lib/letflow/modules/stock/documents.ex:371",
+          "lib/letflow/modules/stock/documents/inspection_shape.ex:33",
+          "lib/letflow/modules/stock/documents/checks.ex:156"
+        ],
+        "result": "the document is saved and issued with the receipt it names; nothing is posted"
+      }
+    ],
+    "scenario": null
   }
 ]
