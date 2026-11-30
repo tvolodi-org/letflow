@@ -19,7 +19,8 @@ defmodule Letflow.Modules.Stock.StorekeeperTest do
     :StockReverse,
     :StockCountOrder,
     :StockCountRecord,
-    :StockQuickCount
+    :StockQuickCount,
+    :StockWithdraw
   ]
   @core_atoms [
     :HelpRead,
@@ -85,7 +86,7 @@ defmodule Letflow.Modules.Stock.StorekeeperTest do
       |> then(&Letflow.Router.call(&1, Letflow.Router.init([])))
     end
 
-    test "T-3 allow: the six granted atoms are never 403 for STOREKEEPER; T-4 deny: StockReconcile is",
+    test "T-3 allow: the seven granted atoms are never 403 for STOREKEEPER; T-4 deny: StockReconcile is",
          ctx do
       tok = S.token(ctx, :a, ["STOREKEEPER"], sub: "keeper-1")
       routes = Letflow.Modules.Stock.Router.__authz_routes__()
