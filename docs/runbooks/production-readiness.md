@@ -87,7 +87,7 @@ How to read the tables:
 | Switch | Production | QA | Why |
 |---|---|---|---|
 | `LETFLOW_MODULE_UPGRADE_ON_BOOT` | unset (false) | the operator's choice | The module upgrade is an explicit, logged deploy step, not a boot side effect (PM decision, 27 November 2026; go-plan open item). |
-| `LETFLOW_SEED_PLATFORM_DEFINITIONS` | off (unset) | on (`true`) | Seeding production is an owner step. |
+| `LETFLOW_SEED_PLATFORM_DEFINITIONS` | **never set** | not set: the CD deploy runs a forced seed | Production must never seed at boot. Seeding production is an owner step: the explicit forced seed at the go, logged (see "How the platform definitions are seeded"). |
 | `LETFLOW_SEED_REGISTER_TENANT_V4` | off (unset) until the PM's word | off until the same word | The switch-on is the owner's word (T-3302): nothing may reach QA with it on before that. |
 | `LETFLOW_SIGNUP_ENABLED` | off (unset or `false`) | off | Public sign-up is not approved for production. |
 
@@ -198,8 +198,28 @@ are all set, so typed and scanned entry work with none of them.
 | Setting | Required in :prod | When unset (default) | When wrong | Secret | Read at (source) |
 |---|---|---|---|---|---|
 | `LETFLOW_START_PLATFORM_STEP_RUNNER` | no | default false; exactly `true` turns the platform step runner on (T-2703). With it off, an instance that reaches a platform step STARTS and NEVER RUNS: it waits at the node with no error and no DLQ entry (T-2707) | any other word leaves it off, with no message | no | `config/runtime.exs:310` |
-| `LETFLOW_SEED_PLATFORM_DEFINITIONS` | no; production off | default false; exactly `true` seeds the shipped platform definitions (platform.register_tenant) idempotently at boot (T-2739). Production stays off; the QA deploy seeds through the running app and fails when the definition is missing | any other word leaves it off, with no message | no | `config/runtime.exs:296` |
-| `LETFLOW_SEED_REGISTER_TENANT_V4` | no; off until the PM's word | default false; exactly `true` makes the platform seed write v4 of platform.register_tenant (the start form and the menu entry of the process) instead of v3 (T-3302). While it is off the seed writes v3, the menu carries no entry of the process and the process has no start form. The switch-on is the owner's word: nothing may reach QA with it on | any other word leaves it off, with no message | no | `config/runtime.exs:304`, `Letflow.PlatformProcesses.Seed` |
+| `LETFLOW_SEED_PLATFORM_DEFINITIONS` | no; **production must never set it** | default false; exactly `true` runs the platform definition seed at EVERY boot (T-2739): it writes platform.register_tenant, platform.tenant_lifecycle and platform.set_script_policy where the seed's version is missing, and switches it on. QA does not set it either: the CD deploy runs a forced seed (see "How the platform definitions are seeded" below) | any other word leaves it off, with no message | no | `config/runtime.exs:296` |
+| `LETFLOW_SEED_REGISTER_TENANT_V4` | no; off until the PM's word | default false; exactly `true` makes the platform seed write v4 of platform.register_tenant (the start form and the menu entry of the process) instead of v3 (T-3302). While it is off the seed writes v3, the menu carries no entry of the process and the process has no start form. Read at the app's BOOT from the container environment; v4 is written by a forced seed run AFTER that boot. Unsetting it never puts v3 back (see "How the platform definitions are seeded" below). The switch-on is the owner's word: nothing may reach QA with it on | any other word leaves it off, with no message | no | `config/runtime.exs:304`, `Letflow.PlatformProcesses.Seed` |
+
+#### How the platform definitions are seeded
+
+* **QA** is seeded by the CD deploy's FORCED seed (`deploy/redeploy-qa.sh`, step 9b): `BootSeed.run(force: true)`
+  through the running app, then the read-only `BootSeed.check()`, which fails the deploy when
+  platform.register_tenant has no active version. The QA deploy `.env` carries no `LETFLOW_SEED_*` variable. A plain
+  recreate of the app (without the deploy script) seeds nothing.
+* **Production must never set `LETFLOW_SEED_PLATFORM_DEFINITIONS`.** With it on, every boot runs the seed for every
+  platform definition (platform.register_tenant, platform.tenant_lifecycle, platform.set_script_policy), so a restart
+  could write and switch on a definition version without anyone deciding it.
+* **How a production definition is seeded** is an owner step: at the go, one explicit forced seed through the running
+  app, then the check, with the command, its output and the application's `platform definitions seed` log lines kept:
+  `bin/letflow rpc 'IO.inspect(Letflow.PlatformProcesses.BootSeed.run(force: true))'`, then
+  `bin/letflow rpc 'IO.inspect(Letflow.PlatformProcesses.BootSeed.check())'`. The printed result of the first command
+  and the check cover platform.register_tenant only; read the outcome of the two other definitions in the log.
+* **`LETFLOW_SEED_REGISTER_TENANT_V4`** is read at the app's BOOT from the container environment. Setting it writes
+  nothing by itself: the seed that writes v4 is a forced seed run AFTER that boot.
+* **Unsetting it never puts v3 back:** the seed never replaces a newer active version. The way back is the definition
+  rollback, `POST /api/v1/definitions/platform.register_tenant/rollback` with the body `{"target_version": "3"}`,
+  allowed for the platform administrator (it needs a v3 that was active before on that environment).
 
 ### Module upgrade
 
