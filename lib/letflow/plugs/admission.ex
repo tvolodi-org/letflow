@@ -126,6 +126,12 @@ defmodule Letflow.Plugs.Admission do
   matches during the dispatch that follows the gate; `"unmatched"` is the
   answer for a request that matched no route at all.
 
+  Every admission also names its caller kind for the hourly history (T-3478):
+  `:runner` for a `User-Agent` beginning `uat-runner/` (the test runner signs in
+  like a person; any client can send that header, and it changes a counter label
+  only), else by the credential of the sign-in, which the global gate has not
+  seen yet (`:unauthenticated`).
+
   A refusal emits ONE structured line through `Letflow.Admission.Observability`
   (rate limited to one per second, node-wide): the budget in use, the cap, the
   refused request's route class, its tenant as a keyed pseudonym (`none` at the
@@ -203,7 +209,7 @@ defmodule Letflow.Plugs.Admission do
     # the budget. "unmatched" when the chain has not matched a route yet.
     route = Observability.route_class(conn)
 
-    case Admission.try_acquire(pool_selector, @server, class: route) do
+    case Admission.try_acquire(pool_selector, @server, class: route, kind: caller_kind(conn)) do
       {:ok, ref} -> admit(conn, ref, assign_key)
       {:error, :capacity} -> reject(conn, rejection_detail, pool, route, tenant_schema)
     end
@@ -221,6 +227,18 @@ defmodule Letflow.Plugs.Admission do
     {:ok, schema_name} = TenantProvisioning.schema_name_for_tenant(tenant_id)
     {{:tenant, schema_name}, :tenant_admission_ref, @tenant_rejection_detail, schema_name}
   end
+
+  defp caller_kind(conn) do
+    case get_req_header(conn, "user-agent") do
+      ["uat-runner/" <> _ | _] -> :runner
+      _other -> credential_kind(conn.assigns[:auth_context])
+    end
+  end
+
+  defp credential_kind(nil), do: :unauthenticated
+  defp credential_kind(%{credential: :oidc}), do: :person
+  defp credential_kind(%{credential: :api_token}), do: :api_token
+  defp credential_kind(_auth_context), do: :other
 
   # §5: success path -- dual storage (conn.assigns + process dictionary), then
   # Mechanism A's register_before_send/2 cleanup callback.

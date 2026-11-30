@@ -350,7 +350,7 @@ defmodule Letflow.Scheduler.Poller do
   # `Enum.each`.
   @spec with_admission(String.t(), atom(), (-> any())) :: :ok
   defp with_admission(schema_name, op, fun) when is_function(fun, 0) do
-    admission_result = Admission.try_acquire(:global)
+    admission_result = Admission.try_acquire(:global, Admission, kind: :sweep)
 
     :telemetry.execute(
       [:letflow, :scheduler, :admission_decision],
