@@ -1,0 +1,163 @@
+{
+  "id": "BP-QA-PKCE-TEST",
+  "bp_entry": "BP-PLATFORM-06",
+  "title": "Infra template pin test (PKCE S256): one tenant through route 3, its first administrator signs in, the tenant is KEPT",
+  "description": "QA only, on demand, NOT part of any release chain: a test of infra's provisioner template pin (template v1 plus PKCE S256 on the client letflow-web; PM, 30 November 2026). Run only after the PM says the pin is live. It creates exactly ONE tenant through route 3 (POST /admin/v1/tenants on qa.bizdala.com, provisioner credential) with no idp_realm_id, so the registration process makes its realm and first administrator; that administrator signs in with the mailed temporary password through the authorization-code flow with an S256 code challenge (what the web client does) and holds TENANT_ADMIN. The sign-in shows that the web client works on the new realm; it does not show that the realm REQUIRES PKCE (infra reads the realm for that). NO CLEANUP ON PURPOSE (the cleanup list is empty): infra reads the realm of the tenant (read only) and then reaps it with the PM's attestation, and the tenant is retired later by BP-QA-PKCE-RETIRE. Budget: ONE realm. Every run creates one more tenant and realm, so do not run it again after a run that created one. The realm name is written to realms.txt of the run directory (record_realm, derived from the tenant id, so it is recorded as soon as r1 answers, also when a later step is red). The tenant id and the realm name are the outputs of the run (summary.md, 'Outputs'; written only when every step passed). After a red run context.json holds uuid1, the tenant id the run sent. The tenant is of tier demo: it counts against the QA demo cap and is subject to the product's demo expiry. The residue check is off because the kept tenant is the intended leftover. A red realm path (the process failed, for example platform_call_realm_create_failed, a 409, or a PKCE refusal of the sign-in) is a stop: report it, do not retry. Needs UAT_QA_PROVISIONER_CREDENTIAL in .env.uat.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "bpm-default",
+    "actors": {
+      "admin": {
+        "user": "admin-user",
+        "tenant": "bpm-default",
+        "base_url": "https://qa.bizdala.com"
+      }
+    },
+    "inputs": {}
+  },
+  "defaults": {
+    "hostname_suffix": "letflow.qa.bizdala.com",
+    "run_within_s": "240"
+  },
+  "residue_check": false,
+  "outputs": {
+    "tenant_id": "${tenant_id1}",
+    "realm": "${realm1}"
+  },
+  "steps": [
+    {
+      "id": "r1",
+      "actor": "admin",
+      "says": "Route 3: the platform administrator's provisioner credential creates the ONE throwaway tenant of this test (POST /admin/v1/tenants on qa.bizdala.com) with no idp_realm_id, so the registration process makes its realm and first administrator. 201 when the process finished within the wait, else 202; a status 'failed' and the reason of the answer are saved (context.json), and r2 names the failure. A 409 means a conflict or a limit (the demo cap, a daily budget): a stop. The realm name goes to realms.txt of the run. An answer 401 or 403 here is the edge or the provisioner credential, 429 the edge's rate limit (5/s, burst 10), and a 200 HTML page is the web app instead of the route: none of them is a product answer. The step waits 75 s: the route holds the create up to its create wait (30 s on QA) before the 202.",
+      "do": {
+        "api": "POST",
+        "path": "/admin/v1/tenants",
+        "body": {
+          "tenant_id": "${uuid1}",
+          "name": "QA PKCE test ${run_id}",
+          "language": "en",
+          "tier": "demo",
+          "owner_email": "pkce-${uuid1}@uat.letflow.internal",
+          "hostname": "pkce-test-${uuid1}.${hostname_suffix}"
+        }
+      },
+      "timeout_s": 75,
+      "expect": {
+        "status": [
+          201,
+          202
+        ],
+        "json": {
+          "$.tenant_id": "${uuid1}",
+          "$.status": {
+            "regex": "^(active|provisioning|failed)$"
+          }
+        }
+      },
+      "platform_route": true,
+      "bearer_env": "UAT_QA_PROVISIONER_CREDENTIAL",
+      "record_realm": {
+        "tenant_id": "$.tenant_id"
+      },
+      "save": {
+        "tenant_id1": "$.tenant_id",
+        "create_status": "$.status",
+        "create_reason": {
+          "pick": "$.reason",
+          "default": "none"
+        }
+      }
+    },
+    {
+      "id": "r2",
+      "actor": "admin",
+      "says": "The tenant becomes active (GET /admin/v1/tenants/:id, one read every 2 s, bounded). An answer 401 or 403 here is the edge or the provisioner credential, 429 the edge's rate limit (5/s, burst 10), and a 200 HTML page is the web app instead of the route: none of them is a product answer.",
+      "do": {
+        "api": "GET",
+        "path": "/admin/v1/tenants/${tenant_id1}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.status": "active",
+          "$.tier": "demo"
+        }
+      },
+      "platform_route": true,
+      "bearer_env": "UAT_QA_PROVISIONER_CREDENTIAL",
+      "requires": [
+        "tenant_id1"
+      ],
+      "poll": {
+        "within_s": "${run_within_s}",
+        "interval_s": 2
+      }
+    },
+    {
+      "id": "r3",
+      "actor": "admin",
+      "says": "The registry carries the realm of THIS tenant, t- plus the first 20 hex digits of the tenant id: the name infra needs.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants/t-${tenant_id1|hex}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.status": "active",
+          "$.idp_realm_id": "t-${tenant_id1|hex[0:20]}"
+        }
+      },
+      "requires": [
+        "tenant_id1"
+      ],
+      "save": {
+        "realm1": "$.idp_realm_id"
+      }
+    },
+    {
+      "id": "r4",
+      "actor": "anonymous",
+      "requires": [
+        "realm1"
+      ],
+      "says": "The first administrator signs in for the first time on the new realm, as the web client letflow-web does: authorization code with an S256 code challenge, the temporary password from the mail trap, the forced password change, the token kept as new_admin. A refusal here (the first_signin reason names it) is a stop: it is what the template pin test is for.",
+      "do": {
+        "first_signin": {
+          "realm": "${realm1}",
+          "recipient": "pkce-${uuid1}@uat.letflow.internal",
+          "subject": "Your workspace account",
+          "redirect_uri": "https://pkce-test-${uuid1}.${hostname_suffix}/",
+          "as": "new_admin",
+          "within_s": 90
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "r5",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "The token of the new realm is accepted and the first administrator holds TENANT_ADMIN at the first request.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/me/access"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.roles": {
+            "contains": "TENANT_ADMIN"
+          }
+        }
+      },
+      "requires": [
+        "realm1"
+      ]
+    }
+  ],
+  "cleanup": []
+}

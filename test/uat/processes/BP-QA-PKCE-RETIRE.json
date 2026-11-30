@@ -1,0 +1,99 @@
+{
+  "id": "BP-QA-PKCE-RETIRE",
+  "bp_entry": "BP-PLATFORM-06",
+  "title": "Retire the tenant of the PKCE template pin test (deactivate, then purge through the provisioner route)",
+  "description": "QA only, on demand, NOT part of any release chain. Retires the ONE tenant that BP-QA-PKCE-TEST created and kept for infra, after infra has read its realm. The tenant id is the input tenant_id (no default): take it from the Outputs of that run. s1 first reads the registry and checks that this id is a tenant of that test (its name starts with 'QA PKCE test'); only then do the cleanup steps run (requires retire_id), so a wrong id retires nothing. The cleanup is the product's own retire path: DELETE /admin/v1/tenants/:id twice (202 suspended, then 200 deleted once the retention is over, else 202 and the scheduled sweep purges it later). The realm name goes to realms.txt of the run for infra's reaper. The dry run marker (blocked_by) is lifted by the task that sets the tenant id; the nil id in dry_run.inputs only satisfies the static check and is never sent while the marker is there. Needs UAT_QA_PROVISIONER_CREDENTIAL in .env.uat.",
+  "tenant": "${tenant}",
+  "inputs": [
+    "tenant_id"
+  ],
+  "dry_run": {
+    "tenant": "bpm-default",
+    "actors": {
+      "admin": {
+        "user": "admin-user",
+        "tenant": "bpm-default",
+        "base_url": "https://qa.bizdala.com"
+      }
+    },
+    "inputs": {
+      "tenant_id": "00000000-0000-0000-0000-000000000000"
+    },
+    "blocked_by": "runs on demand: a later task sets the tenant id and lifts the marker"
+  },
+  "residue_check": false,
+  "outputs": {},
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "says": "The registry knows the tenant of the given id, and it is a tenant of the PKCE test (by its name). Only then is the id taken over for the retiring steps.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants/t-${tenant_id|hex}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.id": "${tenant_id}",
+          "$.display_name": {
+            "regex": "^QA PKCE test "
+          }
+        }
+      },
+      "save": {
+        "retire_id": "$.id"
+      }
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "z1",
+      "actor": "admin",
+      "platform_route": true,
+      "bearer_env": "UAT_QA_PROVISIONER_CREDENTIAL",
+      "requires": [
+        "retire_id"
+      ],
+      "says": "The first DELETE suspends the tenant and requests its deletion (202). Its realm name goes to realms.txt of the run for infra's reaper. An answer 401 or 403 here is the edge or the provisioner credential, 429 the edge's rate limit (5/s, burst 10), and a 200 HTML page is the web app instead of the route: none of them is a product answer.",
+      "do": {
+        "api": "DELETE",
+        "path": "/admin/v1/tenants/${retire_id}"
+      },
+      "expect": {
+        "status": 202,
+        "json": {
+          "$.status": "suspended"
+        }
+      },
+      "record_realm": {
+        "tenant_id": "$.tenant_id"
+      }
+    },
+    {
+      "id": "z2",
+      "actor": "admin",
+      "platform_route": true,
+      "bearer_env": "UAT_QA_PROVISIONER_CREDENTIAL",
+      "requires": [
+        "retire_id"
+      ],
+      "says": "The second DELETE purges the tenant when its retention is over (200 deleted); otherwise it answers 202 and the scheduled sweep purges it later. No hand delete. An answer 401 or 403 here is the edge or the provisioner credential, 429 the edge's rate limit (5/s, burst 10), and a 200 HTML page is the web app instead of the route: none of them is a product answer.",
+      "do": {
+        "api": "DELETE",
+        "path": "/admin/v1/tenants/${retire_id}"
+      },
+      "expect": {
+        "status": [
+          200,
+          202
+        ],
+        "json": {
+          "$.status": {
+            "regex": "^(deleted|suspended)$"
+          }
+        }
+      }
+    }
+  ]
+}
