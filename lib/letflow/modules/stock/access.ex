@@ -21,7 +21,14 @@ defmodule Letflow.Modules.Stock.Access do
   alias Letflow.Modules.Stock.Documents.Kinds
 
   @type purpose ::
-          :read | :post | :reverse | :withdraw | :quick_count | :workbook_apply | :approve
+          :read
+          | :post
+          | :reverse
+          | :withdraw
+          | :quick_count
+          | :inspection
+          | :workbook_apply
+          | :approve
 
   @doc "The permission each purpose needs (the ledger registration names the same atoms)."
   @spec permission(purpose()) :: atom()
@@ -29,6 +36,7 @@ defmodule Letflow.Modules.Stock.Access do
   def permission(:post), do: :StockPost
   def permission(:reverse), do: :StockReverse
   def permission(:quick_count), do: :StockQuickCount
+  def permission(:inspection), do: :StockInspect
   def permission(:workbook_apply), do: :StockWorkbookApply
   def permission(:approve), do: :StockApprove
   def permission(:withdraw), do: :StockWithdraw
@@ -52,6 +60,10 @@ defmodule Letflow.Modules.Stock.Access do
   # principal or an API token gets the same 404 as a tenant without the module).
   def check(%Plug.Conn{} = conn, :quick_count),
     do: ModuleGuard.check(conn, permission(:quick_count))
+
+  # T-3453: the inspection of a receipt, tenant-wide only like the quick count.
+  def check(%Plug.Conn{} = conn, :inspection),
+    do: ModuleGuard.check(conn, permission(:inspection))
 
   # T-2239: the Excel load is a quick count written from a workbook; same tenant-wide rule, its own permission.
   def check(%Plug.Conn{} = conn, :workbook_apply),

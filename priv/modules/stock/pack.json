@@ -1100,6 +1100,135 @@
     },
     {
       "definition_json": {
+        "description": "T-3453 (owner D-222 option B). The header of an inspection document: what an inspector records about one issued stock receipt. It posts NOTHING (no ledger cause, no process). It is written only by module stock (managed type). document_id is the id of the versioned document of Letflow.Documents (decision 0056) that carries the state, the gap-free number and the issued time. receipt_document_id is the id of the receipt it inspects and receipt_version_no the issued version of that receipt, both set from the stored receipt. org_unit_id is the receipt's issuing org unit (queried; the scope column of decision 0076 R7). After issue nothing of the header changes.",
+        "display_name": "Stock receipt inspection (header)",
+        "fields": [
+          {
+            "name": "document_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "org_unit_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "receipt_document_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "receipt_version_no",
+            "required": true,
+            "type": "integer"
+          },
+          {
+            "name": "note",
+            "type": "string"
+          }
+        ],
+        "indexes": [
+          {
+            "fields": [
+              "document_id"
+            ],
+            "name": "idx_stock_inspection_document_id"
+          },
+          {
+            "fields": [
+              "receipt_document_id"
+            ],
+            "name": "idx_stock_inspection_receipt_document_id"
+          }
+        ],
+        "name": "stock_inspection"
+      },
+      "display_name": "Stock receipt inspection (header)",
+      "entity_definition_id": "b8668ca4-5f65-f3f9-4a3a-a9803dd744c1",
+      "logical_shape_version": "b5500d5559f891ca48bfae621dfca793e80418eaac961f80c5c44d4cf76d08f9",
+      "name": "stock_inspection"
+    },
+    {
+      "definition_json": {
+        "description": "T-3453 (owner D-222 option B). One line of an inspection document: one per line of the inspected receipt, with the receipt's own line_no. header_id is the record_id of the stock_inspection header (not the document id); the foreign_keys entry fk_stock_inspection_line_header_id promotes it to a uuid column with ON DELETE RESTRICT (inert on the soft-delete path). org_unit_id is the header's value copied by the module (queried; the scope column of decision 0076 R7). catalog_item_id, catalog_uom_id, catalog_lot_id and received_quantity are copied by the module from the receipt's issued version; damaged_quantity is the number the inspector wrote (0 to received_quantity). Both quantities are exact decimals (precision 24, scale 9, decimal_strict). Written only by module stock; after issue nothing of a line changes.",
+        "display_name": "Stock receipt inspection (line)",
+        "fields": [
+          {
+            "name": "header_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "org_unit_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "line_no",
+            "required": true,
+            "type": "integer"
+          },
+          {
+            "name": "catalog_item_id",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "catalog_uom_id",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "catalog_lot_id",
+            "type": "string"
+          },
+          {
+            "decimal_precision": 24,
+            "decimal_scale": 9,
+            "decimal_strict": true,
+            "name": "received_quantity",
+            "required": true,
+            "type": "decimal"
+          },
+          {
+            "decimal_precision": 24,
+            "decimal_scale": 9,
+            "decimal_strict": true,
+            "name": "damaged_quantity",
+            "required": true,
+            "type": "decimal"
+          }
+        ],
+        "foreign_keys": [
+          {
+            "field": "header_id",
+            "name": "fk_stock_inspection_line_header_id",
+            "references_entity": "stock_inspection"
+          }
+        ],
+        "indexes": [
+          {
+            "fields": [
+              "header_id"
+            ],
+            "name": "idx_stock_inspection_line_header_id"
+          }
+        ],
+        "name": "stock_inspection_line"
+      },
+      "display_name": "Stock receipt inspection (line)",
+      "entity_definition_id": "c1cfaef9-6e2b-5948-2a62-080d4ef211c4",
+      "logical_shape_version": "c8a53b7040693c65eeae8a74db87659af96d2b0fc4f3cef084493186e8d57074",
+      "name": "stock_inspection_line"
+    },
+    {
+      "definition_json": {
         "description": "GH #3746 / REQ-715, docs/assets/stock-workflow-documents.md. The header of a stock issue document. Same shape as the stock_receipt header without counterparty_id, supplier_document_ref and received_on. document_id is the id of the versioned document of Letflow.Documents (decision 0056) that carries the state, the gap-free number and the issued time. org_unit_id is the issuing org unit (queried; the scope column of decision 0076 R7). event_time is the time of the movement, ISO 8601 with offset, stored in UTC. location_id and responsible_id are record ids of modules locations and org (no foreign key; the module checks them at issue). Written only by module stock; after issue nothing of the header changes.",
         "display_name": "Stock issue (header)",
         "fields": [
