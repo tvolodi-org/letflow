@@ -85,7 +85,9 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
              "stock_opening",
              "stock_opening_line",
              "stock_quick_count",
-             "stock_quick_count_line"
+             "stock_quick_count_line",
+             "stock_inspection",
+             "stock_inspection_line"
            ]
 
     assert Enum.map(m.write_handlers, & &1.name) == [
@@ -105,7 +107,8 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
              :StockQuickCount,
              :StockWorkbookApply,
              :StockApprove,
-             :StockWithdraw
+             :StockWithdraw,
+             :StockInspect
            ]
 
     assert m.role_grants == %{
@@ -144,7 +147,9 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
              "stock_opening" => {:column, "org_unit_id"},
              "stock_opening_line" => {:column, "org_unit_id"},
              "stock_quick_count" => {:column, "org_unit_id"},
-             "stock_quick_count_line" => {:column, "org_unit_id"}
+             "stock_quick_count_line" => {:column, "org_unit_id"},
+             "stock_inspection" => {:column, "org_unit_id"},
+             "stock_inspection_line" => {:column, "org_unit_id"}
            }
 
     assert m.route_policies == [
@@ -173,6 +178,7 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
              {"POST", "/documents/:id/cancel", :StockReverse},
              {"POST", "/documents/:id/withdraw", :StockWithdraw},
              {"POST", "/quick-counts", :StockQuickCount},
+             {"POST", "/inspections", :StockInspect},
              {"POST", "/counts", :StockCountOrder},
              {"PUT", "/counts/:id", :StockCountOrder},
              {"POST", "/counts/:id/issue", :StockCountOrder},
@@ -302,7 +308,8 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
     # REQ-860: old_app_writes.ex (the old app's movement post and reverse, through the document and ledger functions, no Repo) makes 55.
     # REQ-903: documents/legs.ex (pure, no Repo) makes 56.
     # REQ-911: old_app_voice.ex (the old app's voice Draft over VoiceService, no Repo) makes 57.
-    assert length(files) == 57
+    # T-3453: documents/inspection_shape.ex (pure) makes 58.
+    assert length(files) == 58
 
     sources = Enum.map(files, &{&1, File.read!(&1)})
     assert Mix.Tasks.Letflow.CheckBoundaries.rule_8_violations(sources) == []

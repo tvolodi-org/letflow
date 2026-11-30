@@ -100,7 +100,7 @@ defmodule Letflow.Modules.Stock.StorekeeperTest do
                  "#{method} #{path} (#{key}) -> #{conn.status} #{conn.resp_body}"
         else
           # StockReconcile and StockWorkbookApply (the Excel load, an administrator function) are withheld
-          assert key in [:StockReconcile, :StockWorkbookApply, :StockApprove]
+          assert key in [:StockReconcile, :StockWorkbookApply, :StockApprove, :StockInspect]
           assert conn.status == 403, "#{method} #{path} -> #{conn.status}"
         end
       end

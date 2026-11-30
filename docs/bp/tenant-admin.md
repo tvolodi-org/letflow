@@ -732,7 +732,7 @@ The administrator reads the list of steps that carry the four-eyes rule and swit
 2. **PROCESS_DESIGNER or TENANT_ADMIN**: function `Letflow.Engine.ApprovalRuleSetting.off_steps`
    Result: when a definition is saved, the separate-person warning of a role binding is not shown for steps whose switch is OFF (lib/letflow/definitions/role_binding.ex:213, read-only use of the setting)
 3. **STOREKEEPER**: function `Letflow.ApprovalRules.four_eyes_off?`
-   Result: the stock quick count posts at once when the quick-count approve switch is OFF (lib/letflow/modules/stock/documents.ex:306 and old_app_writes.ex:262 ask four_eyes_off?)
+   Result: the stock quick count posts at once when the quick-count approve switch is OFF (lib/letflow/modules/stock/documents.ex:310 and old_app_writes.ex:262 ask four_eyes_off?)
 4. **TENANT_ADMIN**: screen `admin/approval-rules`, call `PUT /api/v1/approval-rules/:definition_name/:node_id`, function `Letflow.ApprovalRules.put`
    Result: the switch is written after body, reason and step-existence checks; a PUT equal to the current value writes nothing
 
