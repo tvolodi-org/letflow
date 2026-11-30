@@ -1,0 +1,677 @@
+{
+  "id": "BP-PLATFORM-04-script-policy-process",
+  "bp_entry": "BP-PLATFORM-04",
+  "title": "Set a tenant's script policy as a definition-driven process: platform.set_script_policy tightens the policy, refuses a bad value, a bad reason and an unknown target, and a loosening change waits for a second holder",
+  "description": "T-3026 (BP-PLATFORM-04 G4; docs/design-bp-platform-04.md section 8). The platform administrator runs the seeded definition platform.set_script_policy (the platform tenant, G2) on the fixed smoke fixture tenant uat-tmp-fixture (never purged, never residue). Proves: the definition that runs is the G3 document (its graph carries the two human tasks of the approval); the catalogue lists tenant.set_script_policy (G1); a TIGHTENING change (the platform kill switch on) needs no approval, the instance COMPLETES, the step log names the node and the function, the step's outputs land in the variables of the instance, the policy of the tenant reads back on, and the platform chain of the audit names the starter of the instance as the operator; a value that is not a boolean is refused at the start (422, nothing started); a reason that is empty is refused by the step (the instance ERRORs with the stable kind platform_call_arg_invalid, nothing written); a target that is not a registered tenant is refused by the step (the instance ERRORs with platform_call_tenant_not_found, nothing written); a company administrator may not start the definition (the answer of an unknown definition, no instance); a LOOSENING change (the kill switch off) waits for the approval of G3: the request task of the starter, then the approval task, and the person who confirmed the request may not approve it (403, the four-eyes rule) so nothing is loosened. The two PUT routes are used only to leave the fixture in a known state before and after the run (the process cannot loosen the policy without the second holder, and no second platform administrator exists on QA); every change under test goes through the process. NOT automated, with the reason: the solo-audit flag ALLOWED (a loosening change, it waits for the approval of G3 like the kill switch), the tenant that DECLARED sod: solo_audited (the fixture declares none, and a tenant's own sod is read through the tenant's own route, which the platform administrator may not call), the second holder that would approve (the platform tenant of QA has one administrator; the four-eyes switch that would let one person do both is a tenant setting of a TENANT_ADMIN, and the platform tenant has none), and the forced failure of the call (a policy row that is missing is a provisioning defect; covered by test/letflow/platform_functions/impl/tenant_set_script_policy_test.exs).",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "bpm-default",
+    "actors": {
+      "admin": {
+        "user": "admin-user",
+        "tenant": "bpm-default",
+        "base_url": "https://qa.bizdala.com"
+      },
+      "qa2-admin": "qoimeks-qa2-admin"
+    },
+    "inputs": {}
+  },
+  "outputs": {},
+  "steps": [
+    {
+      "id": "s0",
+      "actor": "admin",
+      "says": "The seeded definition platform.set_script_policy is the one that runs on QA: it is ACTIVE and its graph carries the two human tasks of the approval (the request of the starter and the approval of the second holder, G3).",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/definitions/active/platform.set_script_policy"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.name": "platform.set_script_policy",
+          "$.status": "ACTIVE",
+          "$.graph.nodes[?id=request].node_type": "HUMAN_TASK",
+          "$.graph.nodes[?id=approve].node_type": "HUMAN_TASK"
+        }
+      }
+    },
+    {
+      "id": "s1",
+      "actor": "admin",
+      "says": "The function registry of the platform lists the catalogue entry tenant.set_script_policy (G1).",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/platform-functions"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items[?name=tenant.set_script_policy]": {
+            "exists": true
+          }
+        }
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "says": "The target of this run is the fixed smoke fixture tenant uat-tmp-fixture (the platform's own fixture: never purged, never residue). It is active and its id is the tenant_id of every start.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants/uat-tmp-fixture"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.slug": "uat-tmp-fixture",
+          "$.status": "active"
+        }
+      },
+      "save": {
+        "fixture_id": "$.id"
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "says": "The fixture is put into its known state before the run: the platform kill switch off (the route is the only way to loosen it without the second holder, so the change under test below really writes).",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/tenants/uat-tmp-fixture/script-policy/kill-switch",
+        "body": {
+          "on": false,
+          "reason": "UAT reset ${run_id}"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.platform.on": false
+        }
+      },
+      "requires": [
+        "fixture_id"
+      ]
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "says": "The process tightens the policy: the platform administrator starts platform.set_script_policy with the kill switch on. A tightening needs no approval.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances",
+        "body": {
+          "definition_name": "platform.set_script_policy",
+          "initial_variables": {
+            "tenant_id": "${fixture_id}",
+            "setting": "kill_switch",
+            "value": true,
+            "reason": "UAT kill switch ${run_id}"
+          }
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "$.instance_id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "inst_tight": "$.instance_id"
+      },
+      "requires": [
+        "fixture_id"
+      ]
+    },
+    {
+      "id": "s5",
+      "actor": "admin",
+      "says": "The instance COMPLETED: the platform call ran and nothing waited for a person.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/instances/${inst_tight}"
+      },
+      "poll": {
+        "within_s": "${run_within_s}",
+        "interval_s": 2
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.status": "COMPLETED"
+        }
+      },
+      "requires": [
+        "inst_tight"
+      ]
+    },
+    {
+      "id": "s6",
+      "actor": "admin",
+      "says": "The step log of the instance names the node and the function of the step that ran.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/instances/${inst_tight}/timeline"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.steps[?node_id=set_policy].result": "completed",
+          "$.steps[?node_id=set_policy].step": "tenant.set_script_policy"
+        }
+      },
+      "requires": [
+        "inst_tight"
+      ]
+    },
+    {
+      "id": "s7",
+      "actor": "admin",
+      "says": "The step wrote its outputs into the variables of the instance (the effective kill switch is on).",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/instances/${inst_tight}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.variables.kill_switch_on": "true"
+        }
+      },
+      "requires": [
+        "inst_tight"
+      ]
+    },
+    {
+      "id": "s8",
+      "actor": "admin",
+      "says": "The policy of the fixture reads back: the platform kill switch is on, the tenant's own latch is untouched, and the answer carries no reason and no user id of the tenant administrator.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants/uat-tmp-fixture/script-policy"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.platform.on": true,
+          "$.kill_switch_on": true,
+          "$.tenant.on": false,
+          "$.tenant.reason": {
+            "absent": true
+          },
+          "$.platform.user_id": {
+            "absent": true
+          }
+        }
+      }
+    },
+    {
+      "id": "s9",
+      "actor": "admin",
+      "says": "The platform chain of the audit names the change and its operator: a platform step has no request, so the operator is the person who started the instance (the read of the engine's own start event, never a variable).",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/audit?resource_type=tenant&resource_id=${fixture_id}&page_size=200"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items[?action=platform.tenant_script_kill_switch.set].actor_id": {
+            "exists": true
+          },
+          "$.items[?action=platform.tenant_script_kill_switch.set].after_state.platform_kill_switch": true,
+          "$.items[?action=platform.tenant_script_kill_switch.set].after_state.reason": "UAT kill switch ${run_id}"
+        }
+      },
+      "requires": [
+        "fixture_id"
+      ]
+    },
+    {
+      "id": "s10",
+      "actor": "admin",
+      "says": "A value that is not a boolean is the caller's mistake: the start is refused (422), no instance is started and nothing is written.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances",
+        "body": {
+          "definition_name": "platform.set_script_policy",
+          "initial_variables": {
+            "tenant_id": "${fixture_id}",
+            "setting": "kill_switch",
+            "value": "yes",
+            "reason": "UAT bad value ${run_id}"
+          }
+        }
+      },
+      "expect_refused": {
+        "status": 422
+      },
+      "requires": [
+        "fixture_id"
+      ]
+    },
+    {
+      "id": "s11",
+      "actor": "admin",
+      "says": "A reason that is empty is refused by the step, not by the start: the instance starts (the reason is a text) and the call refuses it.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances",
+        "body": {
+          "definition_name": "platform.set_script_policy",
+          "initial_variables": {
+            "tenant_id": "${fixture_id}",
+            "setting": "solo_audited",
+            "value": false,
+            "reason": " "
+          }
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "$.instance_id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "inst_reason": "$.instance_id"
+      },
+      "requires": [
+        "fixture_id"
+      ]
+    },
+    {
+      "id": "s12",
+      "actor": "admin",
+      "says": "The instance of the refused reason ends in ERROR.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/instances/${inst_reason}"
+      },
+      "poll": {
+        "within_s": "${run_within_s}",
+        "interval_s": 2
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.status": "ERROR"
+        }
+      },
+      "requires": [
+        "inst_reason"
+      ]
+    },
+    {
+      "id": "s13",
+      "actor": "admin",
+      "says": "The step log names the failure kind of the refused call: a stable code, never the reason text of the caller.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/instances/${inst_reason}/timeline"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.steps[?node_id=set_policy].result": "failed",
+          "$.steps[?node_id=set_policy].last_failure_kind": "platform_call_arg_invalid"
+        }
+      },
+      "requires": [
+        "inst_reason"
+      ]
+    },
+    {
+      "id": "s14",
+      "actor": "admin",
+      "says": "The refused reason changed nothing: the kill switch is still on and the solo-audit flag is still not allowed.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants/uat-tmp-fixture/script-policy"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.platform.on": true,
+          "$.kill_switch_on": true,
+          "$.solo_audited.allowed": false
+        }
+      }
+    },
+    {
+      "id": "s15",
+      "actor": "admin",
+      "says": "A target that is not a registered tenant is refused by the step: the instance starts and the call refuses the target.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances",
+        "body": {
+          "definition_name": "platform.set_script_policy",
+          "initial_variables": {
+            "tenant_id": "${uuid1}",
+            "setting": "kill_switch",
+            "value": true,
+            "reason": "UAT unknown tenant ${run_id}"
+          }
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "$.instance_id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "inst_unknown": "$.instance_id"
+      }
+    },
+    {
+      "id": "s16",
+      "actor": "admin",
+      "says": "The instance of the unknown target ends in ERROR.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/instances/${inst_unknown}"
+      },
+      "poll": {
+        "within_s": "${run_within_s}",
+        "interval_s": 2
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.status": "ERROR"
+        }
+      },
+      "requires": [
+        "inst_unknown"
+      ]
+    },
+    {
+      "id": "s17",
+      "actor": "admin",
+      "says": "The step log names the failure kind of the unknown target: a tenant that does not exist is refused like one the caller may not know.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/instances/${inst_unknown}/timeline"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.steps[?node_id=set_policy].result": "failed",
+          "$.steps[?node_id=set_policy].last_failure_kind": "platform_call_tenant_not_found"
+        }
+      },
+      "requires": [
+        "inst_unknown"
+      ]
+    },
+    {
+      "id": "s18",
+      "actor": "admin",
+      "says": "The unknown target changed nothing: the kill switch of the fixture is still on.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants/uat-tmp-fixture/script-policy"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.platform.on": true,
+          "$.kill_switch_on": true
+        }
+      }
+    },
+    {
+      "id": "s19",
+      "actor": "qa2-admin",
+      "says": "A company administrator may not start the platform definition: the answer is the one of an unknown definition and no instance is started.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances",
+        "body": {
+          "definition_name": "platform.set_script_policy",
+          "initial_variables": {
+            "tenant_id": "${fixture_id}",
+            "setting": "kill_switch",
+            "value": true,
+            "reason": "UAT company ${run_id}"
+          }
+        }
+      },
+      "expect_refused": {
+        "status": 404
+      },
+      "requires": [
+        "fixture_id"
+      ]
+    },
+    {
+      "id": "s20",
+      "actor": "admin",
+      "says": "A LOOSENING change (the kill switch off) waits for the approval of G3: the instance stops at the request task of the starter and the call has not run.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances",
+        "body": {
+          "definition_name": "platform.set_script_policy",
+          "initial_variables": {
+            "tenant_id": "${fixture_id}",
+            "setting": "kill_switch",
+            "value": false,
+            "reason": "UAT loosen ${run_id}"
+          }
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "$.instance_id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "inst_loose": "$.instance_id"
+      },
+      "requires": [
+        "fixture_id"
+      ]
+    },
+    {
+      "id": "s21",
+      "actor": "admin",
+      "says": "The one open task of the instance is the request of the starter; the approval task does not exist yet.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tasks?instance_id=${inst_loose}&status=PENDING"
+      },
+      "poll": {
+        "within_s": "${run_within_s}",
+        "interval_s": 2
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items[?node_id=request].status": "PENDING"
+        }
+      },
+      "save": {
+        "task_request": "$.items[?node_id=request].id"
+      },
+      "requires": [
+        "inst_loose"
+      ]
+    },
+    {
+      "id": "s22",
+      "actor": "admin",
+      "says": "The starter confirms the request; the approval task of the second holder appears.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tasks/${task_request}/complete",
+        "body": {}
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "task_request"
+      ]
+    },
+    {
+      "id": "s23",
+      "actor": "admin",
+      "says": "The approval task is open and waits; the call still has not run.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tasks?instance_id=${inst_loose}&status=PENDING"
+      },
+      "poll": {
+        "within_s": "${run_within_s}",
+        "interval_s": 2
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items[?node_id=approve].status": "PENDING"
+        }
+      },
+      "save": {
+        "task_approve": "$.items[?node_id=approve].id"
+      },
+      "requires": [
+        "inst_loose"
+      ]
+    },
+    {
+      "id": "s24",
+      "actor": "admin",
+      "says": "The person who confirmed the request may not approve it (the four-eyes rule of G3): the completion is refused (403) and the instance waits.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tasks/${task_approve}/complete",
+        "body": {
+          "approved": true
+        }
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "requires": [
+        "task_approve"
+      ]
+    },
+    {
+      "id": "s25",
+      "actor": "admin",
+      "says": "The instance waits for the approval: it is neither completed nor failed.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/instances/${inst_loose}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.status": "ACTIVE"
+        }
+      },
+      "requires": [
+        "inst_loose"
+      ]
+    },
+    {
+      "id": "s26",
+      "actor": "admin",
+      "says": "The loosening change changed nothing: the kill switch is still on.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants/uat-tmp-fixture/script-policy"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.platform.on": true,
+          "$.kill_switch_on": true
+        }
+      }
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "says": "The instance that waits for the approval is cancelled: its open task goes with it, so no instance and no open task of this run is left behind.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances/${inst_loose}/cancel",
+        "body": {}
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.status": "CANCELLED"
+        }
+      },
+      "requires": [
+        "inst_loose"
+      ]
+    },
+    {
+      "id": "c2",
+      "actor": "admin",
+      "says": "The fixture is left in the known state: the platform kill switch off.",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/tenants/uat-tmp-fixture/script-policy/kill-switch",
+        "body": {
+          "on": false,
+          "reason": "UAT cleanup ${run_id}"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.platform.on": false
+        }
+      },
+      "requires": [
+        "fixture_id"
+      ]
+    },
+    {
+      "id": "c3",
+      "actor": "admin",
+      "says": "The solo-audit flag of the fixture is left not allowed.",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/tenants/uat-tmp-fixture/script-policy/solo-audited",
+        "body": {
+          "allowed": false,
+          "reason": "UAT cleanup ${run_id}"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.solo_audited.allowed": false
+        }
+      },
+      "requires": [
+        "fixture_id"
+      ]
+    }
+  ],
+  "defaults": {
+    "run_within_s": "60"
+  }
+}

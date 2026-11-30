@@ -2,6 +2,9 @@
 # A listed id with no file in test/uat/processes fails the smoke; "planned" prints "not run: planned" and never fails.
 # 25 runs first: its cleanup retires the throwaway definitions of the editor audit before 01's C4 reads the draft list.
 BP-PLATFORM-25
+# T-3026: the script policy as a definition-driven process (platform.set_script_policy). It runs on the platform
+# tenant like the others and touches only the fixture tenant uat-tmp-fixture (the kill switch it leaves off again).
+BP-PLATFORM-04-script-policy-process
 BP-PLATFORM-01
 BP-PLATFORM-02 planned
 BP-PLATFORM-24
