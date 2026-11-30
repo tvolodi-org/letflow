@@ -533,6 +533,18 @@ against the baselines the run promised in `safety.json`; a baseline that is gone
 the row `tenant residue check` says that the replay cannot judge the run). Known limit: a document issued but not
 yet posted when the run died is not cancelled by a cleanup that needs `posted_doc_id`; cancel it by hand.
 
+**The next run replays it too (T-3482).** Nobody replayed the cleanup of a run whose step got a 503 (the admission
+gate): the run dir held the cleanup list, but nothing ran it, and the tenant the cleanup was to retire stayed
+active for ever. Every run therefore replays the **pending cleanups of its run-directory root** before its own
+steps: the run directories whose `cleanup.json` holds a list that is not `done`. Only the steps that never
+finished run again (the ones that failed, and the ones the dead run never reached); the steps that passed and the
+ones that were skipped are left alone. A lock file per run directory (`.replay.lock`) keeps two runs from replaying
+the same cleanup at once. The records of the replay go into the run directory they belong to, and the verdict of
+the new run stays its own (the cleanup of another run is not a step of this one): the line
+`pending cleanup <run dir>: the cleanup ran again` (or `... and is STILL UNFINISHED`) says what happened. A run
+directory written before the runner kept the addresses holds `https://***` (the log mask of T-3311): the address of
+the tenant is then derived by the runner's own rule (the base url template), and the line says so.
+
 ### Issues (`--file-issues`)
 
 After the run the runner opens **one GitHub issue per failed process** with `gh issue create` (the label
@@ -779,12 +791,18 @@ active, then purge with the slug as confirmation, T-2972); never SQL.
 
 - Candidates: a slug of `uat-tmp-*` or `uat-<yyyymmdd>-<id>` (or one listed in `test/uat/sweeps/tenant-retention-extra.json`,
   `extra_allow`, empty: an entry is added per tenant only after the PM's word), older than `days` (default 1) by `inserted_at`.
-- Never touched: `uat-tmp-fixture`, `uat-tmp-admin`, `qoimeks-qa2`, `sss-rehearsal2`, `bpm-default`, `owner-*`, the retired
-  tenants, a `tenant_type` other than `test`, the tenant of the acting administrator, any slug off the allow-list.
+- Never touched: `uat-tmp-fixture`, `uat-tmp-admin`, `qoimeks-qa2`, `sss-rehearsal`, `sss-rehearsal2`, `bpm-default`, `owner-*`,
+  the retired tenants, a `tenant_type` other than `test`, the tenant of the acting administrator, any slug off the allow-list,
+  and a tenant the product purged (the purge renames it: `display_name` "purged"): a purge of it again is a purge of nothing.
 - At most `max_per_run` tenants per run (default 20, hard cap 25), oldest first, a lock file per tenant so two runs do not
   take the same one. `dry_run: true` only lists. A host that is not a QA host (or loopback) is refused before any request.
+- Every attempt starts the process with a **fresh request id**: the id is part of the platform call key (the definition's
+  own doc: "fresh per start"), so a fixed id per tenant and action makes the second start meet the first call's key
+  (`platform_call_key_in_use`, a 500) and the tenant is never retired.
 - The product's retention rule decides: a purge that ends in ERROR (not eligible yet) is reported as `LEFT`, not as a
-  failure; the next run tries again. Last line: `tenant retention: N purged, M left, K candidate(s)`.
+  failure; the next run tries again. A start the platform **refuses** is a failure, not a `LEFT`: the step says so. A run
+  that purged nothing while it refused or left **five or more** tenants fails the step, with the counts in the message
+  (a batch of refusals is not a pass). Last line: `tenant retention: N purged, M left, K failed, R refused, S candidate(s)`.
 
 ### The platform residue check of a platform run (G18)
 

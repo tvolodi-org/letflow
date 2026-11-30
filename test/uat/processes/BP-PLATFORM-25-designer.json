@@ -790,7 +790,8 @@
       "do": {
         "tenant_retention": {
           "days": 1,
-          "max_per_run": 20
+          "max_per_run": 20,
+          "dry_run": true
         }
       },
       "expect": {

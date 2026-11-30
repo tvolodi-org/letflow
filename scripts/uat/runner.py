@@ -1091,6 +1091,7 @@ class Runner:
         self._admission_counter_tenants = set()  # the tenants whose leg start was already read
         self._admission_503_seq = 0  # the number of the capacity refusals read so far
         self.entries = []  # cleanup list: {process, cleanup: [steps], ctx, done}
+        self.pending_cleanups = []  # the lines of the pending cleanups this run replayed (T-3482)
         self.issues = {}
         self.replay = False
         self.started_mono = time.monotonic()
@@ -2405,7 +2406,10 @@ class Runner:
     def _tenant_retention(self, role, spec, http_as, record):
         """T-3203: purge the throwaway tenants older than N days through the product's own platform.tenant_lifecycle
         process (see tenant_retention.py for the allow-list, the exclusions, the batch cap and the dry run).
-        -> (200, {"purged": n, "left": m, "candidates": k, "lines": [...]}, text)."""
+        -> (200, {"purged": n, "left": m, "failed": f, "refused": r, "candidates": k, "lines": [...]}, text).
+
+        T-3482: a start the platform refused and a run that purged nothing while it refused or left five or more
+        tenants FAIL the step: a batch of refusals is not a pass."""
         import tenant_retention
 
         spec = substitute(spec, self.ctx)
@@ -2417,8 +2421,12 @@ class Runner:
         except (ValueError, RuntimeError) as err:
             raise RunnerError(f"tenant_retention: {err}") from None
         record.update(method="POST", path="/api/v1/instances", tenant_retention=result["lines"])
-        if result.get("failed"):
-            raise RunnerError("tenant_retention: " + "; ".join(l for l in result["lines"] if l.startswith("FAILED")))
+        if result.get("failed") or result.get("refused"):
+            count = result.get("failed", 0) + result.get("refused", 0)
+            raise RunnerError(f"tenant_retention: {count} tenant(s) refused: "
+                              + "; ".join(l for l in result["lines"] if l.startswith("FAILED")))
+        if result.get("no_progress"):
+            raise RunnerError(f"tenant_retention: {result['no_progress']}")
         return (200, result, json.dumps(result))
 
     def _save_upload_response(self, spec, result):
@@ -2975,16 +2983,17 @@ class Runner:
             if name not in keep:
                 self.ctx.pop(name, None)
 
-    def _cleanup_entry(self, entry, merge=True) -> bool:
+    def _cleanup_entry(self, entry, merge=True, steps=None) -> bool:
         """The cleanup of one process, with the context it left behind. merge: what the cleanup changes
-        reaches the chain context (the end-of-chain cleanup); per_process keeps it out of the chain."""
+        reaches the chain context (the end-of-chain cleanup); per_process keeps it out of the chain. steps: the
+        steps to run (the whole list of the entry by default; a replay runs only the ones that never finished)."""
         live, snapshot = self.ctx, entry["ctx"]
         work = dict(snapshot)
         self.ctx, self.process = work, {"id": entry["process"]}
         ok = True
         try:
             with self._on(entry["process"]):
-                for step in entry["cleanup"]:
+                for step in (entry["cleanup"] if steps is None else steps):
                     ok = self.run_step(step, "cleanup") and ok
         finally:
             if merge:
@@ -3481,6 +3490,9 @@ class Runner:
             self._summary(started_at, sha_start, None, False, True, False)
             print(f"{self.label}: FAIL (preflight; run dir {self.run_dir})", file=self.out, flush=True)
             return 1
+        # T-3482: the cleanup of an earlier run that never finished runs again before this run's own steps:
+        # a tenant the earlier run left behind is the residue of that run, and nobody replays it by hand.
+        self._replay_pending_cleanups()
         # T-3034: the counters of the node at the start of the run's own tenant leg.
         self._admission_counter_start(self.tenant)
         results = {}
@@ -3534,6 +3546,31 @@ class Runner:
         self._summary(started_at, sha_start, sha_end, steps_ok, cleanup_ok, build_moved, residue_ok=residue_ok)
         print(f"{self.label}: {'PASS' if ok else 'FAIL'} (run dir {self.run_dir})", file=self.out, flush=True)
         return 0 if ok else 1
+
+    def _replay_pending_cleanups(self):
+        """The pending cleanups of the run-dir root (T-3482). The lines go to the log of this run; the records of
+        the replay go into the run dir they belong to. The verdict of this run is its own: a cleanup of another
+        run is not a step of this one."""
+        lines = replay_pending_cleanups(self.run_dir.parent, out=self.out, skip=self.run_dir)
+        self.pending_cleanups = lines
+        return lines
+
+    def replay_pending_cleanup(self) -> bool:
+        """The cleanup steps that never finished (an aborted run, a 503) run again. -> ok.
+
+        Only the steps that never finished: the run this cleanup belongs to is judged by its own run dir (G-08),
+        and its residue baseline is stale by now. What this replay owns is the tenant the cleanup left behind."""
+        ok = True
+        for entry in self.entries:
+            if entry.get("done"):
+                continue
+            steps = pending_cleanup_steps(self.run_dir, entry.get("cleanup") or [])
+            if not steps:
+                entry["done"] = True
+                entry["cleaned"] = True
+                continue
+            ok = self._cleanup_entry(entry, merge=False, steps=steps) and ok
+        return ok
 
     def replay_cleanup(self) -> int:
         """Run the cleanup list of an aborted run again (cleanup.json of the run directory).
@@ -4299,6 +4336,148 @@ def changed_files(repo: Path) -> list:
 
 def base_url_for(tenant: str, template=None) -> str:
     return (template or os.environ.get("UAT_BASE_URL_TEMPLATE") or DEFAULT_BASE_URL_TEMPLATE).format(tenant=tenant)
+
+
+# -- the pending cleanup of an earlier run (T-3482) ------------------------------------------------
+
+
+def pending_cleanup_dirs(root: Path, skip=None) -> list:
+    """The run dirs under `root` whose cleanup list is not done: a run that died, or a cleanup step that failed
+    (a 503 of the admission gate). The tenant they left behind is the residue of that run."""
+    out = []
+    for path in sorted(root.glob("*/cleanup.json")):
+        run_dir = path.parent
+        if skip is not None and run_dir == Path(skip):
+            continue
+        try:
+            entries = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(entries, list):
+            continue
+        if any(isinstance(e, dict) and e.get("done") is False for e in entries):
+            out.append(run_dir)
+    return out
+
+
+def pending_cleanup_steps(run_dir: Path, steps: list) -> list:
+    """The cleanup steps that still have to run: the ones that failed, and the ones the run never reached. The
+    steps that passed and the ones that were skipped (a value they need was never created) are left alone: a
+    replay that ran them again would undo a finished cleanup (T-3482)."""
+    seen = {}
+    try:
+        with open(run_dir / "run.jsonl", encoding="utf-8") as fh:
+            for line in fh:
+                try:
+                    record = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(record, dict) and record.get("phase") == "cleanup":
+                    seen[record.get("step")] = record.get("verdict")
+    except OSError:
+        seen = {}
+    return [s for s in steps if isinstance(s, dict) and seen.get(s.get("id")) in (None, "fail", "error")]
+
+
+def take_lock(path: Path, stale_s: int = 1800) -> bool:
+    """Take the lock file of a pending cleanup: one run at a time replays it. A lock older than `stale_s` is a
+    crashed run's and is taken over."""
+    for _ in range(2):
+        try:
+            os.close(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
+            return True
+        except FileExistsError:
+            try:
+                if time.time() - path.stat().st_mtime < stale_s:
+                    return False
+                path.unlink()
+            except FileNotFoundError:
+                pass
+    return False
+
+
+def replay_pending_cleanups(root: Path, out=None, skip=None) -> list:
+    """The cleanup of an earlier run that never finished runs again (T-3482).
+
+    A run that died or a cleanup step that failed (a 503 of the admission gate) leaves a tenant behind, and
+    nobody replays it: the run dir holds the cleanup list, but nothing ran it. Every run therefore replays the
+    pending cleanups of its run-dir root before its own steps, one at a time (a lock file per run dir: two runs
+    must not replay the same cleanup at once). The lines say what was replayed; the records of the replay go
+    into the run dir they belong to, and the verdict of this run stays its own."""
+    lines = []
+    stream = out or sys.stdout
+    for run_dir in pending_cleanup_dirs(root, skip):
+        lock = run_dir / ".replay.lock"
+        if not take_lock(lock):
+            note = f"pending cleanup {run_dir.name}: another run is replaying it"
+            lines.append(note)
+            print(note, file=stream, flush=True)
+            continue
+        try:
+            ok, note = replay_cleanup_of(run_dir, out=stream)
+        finally:
+            try:
+                lock.unlink()
+            except OSError:
+                pass
+        lines.append(note)
+        print(note, file=stream, flush=True)
+    return lines
+
+
+def replay_addresses(meta: dict) -> tuple:
+    """The address of the run a pending cleanup is replayed on, and the addresses of its actors.
+
+    A run dir written before the runner kept the addresses (the log mask of T-3311 masked a three-label host)
+    holds `https://***`: the address of the tenant is then derived by the runner's own rule (the base url
+    template), the same rule every run of the runner uses. -> (base_url, actors, derived?)."""
+    masked = "***"
+    base = str(meta.get("base_url") or "")
+    derived = False
+    if not base or masked in base:
+        tenant = str(meta.get("tenant") or "")
+        base = base_url_for(tenant, None) if tenant else ""
+        derived = bool(base)
+    actors = {}
+    for role, spec in (meta.get("actors") or {}).items():
+        spec = dict(spec) if isinstance(spec, dict) else {}
+        address = str(spec.get("base_url") or "")
+        if not address or masked in address:
+            own = str(spec.get("tenant") or "")
+            spec["base_url"] = base_url_for(own, None) if own else base
+        actors[role] = spec
+    return base, actors, derived
+
+
+def replay_cleanup_of(run_dir: Path, out=None) -> tuple:
+    """The cleanup steps of an unfinished run of `run_dir`, again. -> (ok, line)."""
+    try:
+        meta = json.loads((run_dir / "meta.json").read_text(encoding="utf-8"))
+        entries = json.loads((run_dir / "cleanup.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as err:
+        return False, f"pending cleanup {run_dir.name}: the run dir cannot be read ({err})"
+    if not isinstance(meta, dict):
+        return False, f"pending cleanup {run_dir.name}: the run dir names no base url to replay it on"
+    if not isinstance(entries, list):
+        return False, f"pending cleanup {run_dir.name}: the cleanup list of the run dir is not a list"
+    base, actors, derived = replay_addresses(meta)
+    if not base:
+        return False, f"pending cleanup {run_dir.name}: the run dir names no base url to replay it on"
+    try:
+        r = Runner([{"id": "cleanup", "steps": []}], base_url=base,
+                   tenant=str(meta.get("tenant") or ""), actors=actors, run_dir=run_dir,
+                   health_url=meta.get("health_url"), out=out, label=f"cleanup of {run_dir.name}")
+    except ConfigError as err:
+        return False, f"pending cleanup {run_dir.name}: {err}"
+    r.replay = True  # a replay must not overwrite the context of the run it cleans up
+    r.entries = [e for e in entries if isinstance(e, dict) and "cleanup" in e]
+    try:
+        ok = r.replay_pending_cleanup()
+    except RunnerError as err:
+        return False, f"pending cleanup {run_dir.name}: {err}"
+    return ok, (f"pending cleanup {run_dir.name}: the cleanup ran again"
+                + ("" if ok else " and is STILL UNFINISHED")
+                + (" (the address of the run was masked; the tenant's own address is used)" if derived else ""))
 
 
 def default_run_dir(run_id: str) -> Path:
