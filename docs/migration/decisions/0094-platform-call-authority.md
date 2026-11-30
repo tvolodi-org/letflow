@@ -395,6 +395,54 @@ SUB_PROCESS at all. Inline HTTP and script service tasks stay foreign sources fo
 the taint rule, the entry-path rule (a `module_call` entered from a sub-process is still refused), the signed activator and
 the fence of a module child are unchanged.
 
+## Amendment 2026-11-30: the outputs of a `module_call` (T-3451, gap G1-A)
+
+Dated 30 Nov 2026, PM decision D-228 (the PM decides on its recommendation while the owner's veto stays open, as D-220).
+
+**Old text, kept** (as built, P2b: `docs/design/module-process-conversion.md` section 3.2 and
+`Letflow.Definitions.ModuleCalls`): "A write handler returns only a `Multi`, so a step produces no output value: a declared
+`writes` is refused (`module_call_writes_unsupported`). The `outputs` of section 1.3 (`postable`, `entry_id`) need an
+output channel in the handler contract first." This amendment narrows that refusal.
+
+**Reason.** A composite process needs the identity of what a module step created (the variables of its next child's
+start). The manifest already declares the handler's `outputs` and the manifest hash already covers them.
+
+**What changes.**
+
+1. A handler whose registration declares `outputs` may answer `{:ok, multi, outputs}`. The three-element answer of a
+   handler that declares none stays a contract violation. On the `module_writes` route the values are discarded.
+2. A `module_call` step may declare `"writes": {name: type}`, ONLY for names the entry declares as outputs, each with the
+   type the typed step mapping calls it (`uuid` is `string`). Refused with `:module_call_writes_unsupported` at the
+   switch-on doors and again at run on the pinned graph: any other shape or name, a reserved `_sys` name, a name in the
+   `completer_inputs` or `form_schema` of ANY human task of the graph, and any `writes` on a posting entry
+   (`:ledger_post`).
+   A CORE step (`approval.four_eyes_required`) keeps its older shape: it declares exactly the entry's outputs, each
+   with the entry's own type name (the typed step mapping's spelling of rule 2 applies to module entries only; the one
+   core output is a `boolean`, the same in both). The rule on the names a human task may write applies to it too, with
+   the same refusal at the same two places.
+3. The values merged are the handler's answer cut to the declared names (`Letflow.Engine.ModuleOutputs`): each of the
+   declared type, JSON-native, all together within 65 536 bytes. A reserved key anywhere in the answer, a wrong type or an
+   oversize value refuses the whole command (422 `validation_failed`, audit detail `output_rejected`); nothing is
+   written. A declared name the handler does not return is not written.
+4. They travel the existing path: merged by `VariableMerge.merge/5` before the token leaves the node, and stored as
+   `decoded_body` of `SERVICE_TASK_COMPLETED`, which replay folds verbatim. NO new event type.
+5. Because a gateway and a child's start variables read the values, the call of a step with `writes` is built BEFORE the
+   token moves on, in the same transaction, from the variables as they were when the step was entered, and the apply
+   appends that same build: the handler runs once. A posting entry is excluded because a posting is built after the
+   apply's ledger pre-lock. A step without `writes` runs as before.
+6. An output is engine-owned. A task completion that sets a key any `module_call` step of the pinned graph writes is
+   refused (422 `output_refused`), with no `completer_inputs` exception.
+
+**What does not change.** The input source rule, the taint rule of T-3353 (the output of a read-only step that read a
+person's value stays tainted), the refused read keys, the foreign-source rule, the exclusive step routes, the entry-path
+and approval-path fences, the signed activator, the module-only start, the refusal of a module child, and the whole
+platform-call side. No shipped definition declares a `module_call` with `writes` and no shipped handler returns outputs.
+
+**Residual risk.** An output is whatever the compiled handler answers; it carries no restriction label (decision 0062),
+so a handler that returned a value it read from a restricted field would show it to whoever may read the instance's
+variables. Each handler that starts returning outputs is reviewed for that. Tests:
+`test/letflow/engine/module_call_outputs_test.exs`, `test/letflow/engine/module_outputs_test.exs`.
+
 ## Residual risks, stated plainly
 
 * A stolen `PLATFORM_ADMIN` session can do everything the platform admin can, now also through a definition. The audit actor and the

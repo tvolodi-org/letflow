@@ -250,9 +250,10 @@ without an HTTP or script outcome.
 - A step is entered by the START or by a human task completion, directly or through gateways and other
   `module_call` steps. Any other way in (a timer, an escalating task, an HTTP, script, platform or notify step,
   a sub-process) is refused at activation (`module_call_entry_not_supported`).
-- A write handler returns only a `Multi`, so a step produces no output value: a declared `writes` is refused
-  (`module_call_writes_unsupported`). The `outputs` of section 1.3 (`postable`, `entry_id`) need an output
-  channel in the handler contract first.
+- A handler may answer `{:ok, multi, outputs}` for the `outputs` of section 1.3, and a step declares with
+  `writes` which of them become instance variables (T-3451, decision 0094, amendment of 2026-11-30 on module
+  outputs). Any other `writes`, and any `writes` on a posting entry, is refused
+  (`module_call_writes_unsupported`), so `entry_id` of a posting still has no channel.
 - At most 20 steps run in one command; more refuses the command.
 - A definition with a `module_call` is started by the module's start code only (`module_start: true`), which is
   then the authority of the start. The run-time authority of each step is the catalogue entry, the signed

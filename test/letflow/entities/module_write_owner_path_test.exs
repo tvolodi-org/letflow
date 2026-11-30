@@ -791,6 +791,8 @@ defmodule Letflow.Entities.ModuleWriteOwnerPathTest do
       # REQ-829 adds `read/3` and `active?/3` (the OQ-R4 read facade).
       # REQ-902 adds `read_document_version/3` (the document read of L7 part 2b).
       # T-2431 adds `read_instance_start/1` (the instance's own start variables; stock handlers bind to it).
+      # T-3451 adds `prepare_call/3` (the build of a `module_call` whose outputs the engine merges;
+      # platform only, like `build_call/4`).
       assert public == [
                __declare__: 2,
                __dry_collect__: 2,
@@ -809,6 +811,7 @@ defmodule Letflow.Entities.ModuleWriteOwnerPathTest do
                lock_types: 4,
                next_record_id: 1,
                post: 3,
+               prepare_call: 3,
                prepare_targets: 2,
                read: 3,
                read_document_version: 3,

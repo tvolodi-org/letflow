@@ -19,6 +19,7 @@ export type UiMessageId =
   | 'invalidFile'
   | 'skipLink'
   | 'loadError'
+  | 'serverBusy'
   | 'retry'
   | 'loadingContent'
   | 'back'
@@ -40,6 +41,7 @@ export const uiMessages: Record<EntitiesUiLocale, Record<UiMessageId, string>> =
     invalidFile: 'This file cannot be used.',
     skipLink: 'Skip to main content',
     loadError: 'Something went wrong loading this content.',
+    serverBusy: 'The server is busy, try again',
     retry: 'Retry',
     loadingContent: 'Loading content',
     back: 'Back to the list',
@@ -60,6 +62,7 @@ export const uiMessages: Record<EntitiesUiLocale, Record<UiMessageId, string>> =
     invalidFile: 'Этот файл нельзя использовать.',
     skipLink: 'Перейти к основному содержимому',
     loadError: 'Не удалось загрузить содержимое.',
+    serverBusy: 'Сервер занят, повторите попытку',
     retry: 'Повторить',
     loadingContent: 'Загрузка содержимого',
     back: 'Назад к списку',
@@ -80,6 +83,7 @@ export const uiMessages: Record<EntitiesUiLocale, Record<UiMessageId, string>> =
     invalidFile: 'Бұл файлды қолдануға болмайды.',
     skipLink: 'Негізгі мазмұнға өту',
     loadError: 'Мазмұнды жүктеу кезінде қате шықты.',
+    serverBusy: 'Сервер бос емес, қайталап көріңіз',
     retry: 'Қайталау',
     loadingContent: 'Мазмұн жүктелуде',
     back: 'Тізімге оралу',

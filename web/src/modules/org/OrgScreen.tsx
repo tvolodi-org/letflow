@@ -8,11 +8,13 @@ import type { ReactNode } from 'react'
 import { Plus, X } from 'lucide-react'
 import type { UseQueryResult } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
+import { isServerBusy } from '@/api/busyRetry'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { DetailHeader } from '@/components/ui/DetailHeader'
 import { EmptyState } from '@/components/ui/EmptyState'
+import { FetchError } from '@/components/ui/FetchError'
 import { FormActions } from '@/components/ui/FormSection'
 import { ListDetail } from '@/components/ui/listDetail'
 import { PageHeader } from '@/components/ui/PageHeader'
@@ -55,6 +57,9 @@ function MasterBody(props: { queries: UseQueryResult<unknown>[]; children: React
   const intl = useIntl()
   const failed = props.queries.find((q) => q.isError)
   if (failed) {
+    if (isServerBusy(failed.error)) {
+      return <FetchError busy onRetry={() => props.queries.forEach((q) => void q.refetch())} />
+    }
     return (
       <Banner
         tone="danger"

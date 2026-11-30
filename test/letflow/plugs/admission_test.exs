@@ -139,6 +139,36 @@ defmodule Letflow.Plugs.AdmissionTest do
     end
   end
 
+  # T-3465 (problem report SR-7): the same shape through the real plug and the real
+  # singleton, on the QA settings (pool 20, headroom 2).
+  describe "T-3465: nine requests of one company at once through the tenant gate" do
+    test "four tracked tenants: four pass, five are answered 503 with retry-after 1" do
+      AdmissionTestHelpers.restart_admission!(pool_size: 20, reserved_headroom: 2)
+
+      for _ <- 1..3 do
+        {:ok, ref} = Admission.try_acquire({:tenant, new_schema()})
+        :ok = Admission.release(ref)
+      end
+
+      conns = nine_requests_at_once(new_schema())
+      {refused, passed} = Enum.split_with(conns, & &1.halted)
+
+      assert {length(passed), length(refused)} == {4, 5}
+
+      for conn <- refused do
+        assert conn.status == 503
+        assert get_resp_header(conn, "retry-after") == ["1"]
+        assert Jason.decode!(conn.resp_body)["detail"] == "tenant at capacity, retry shortly"
+      end
+    end
+
+    test "the same company tracked alone: all nine pass" do
+      AdmissionTestHelpers.restart_admission!(pool_size: 20, reserved_headroom: 2)
+
+      refute Enum.any?(nine_requests_at_once(new_schema()), & &1.halted)
+    end
+  end
+
   describe "Mechanism A: register_before_send/2 releases on normal completion" do
     test "a successful global admission releases its slot once send_resp/3 runs" do
       AdmissionTestHelpers.restart_admission!(pool_size: 1, reserved_headroom: 0)
@@ -223,6 +253,37 @@ defmodule Letflow.Plugs.AdmissionTest do
       # T-2890: an unhandled exception now also answers the typed 500 (INV-8)
       assert result.status == 500
     end
+  end
+
+  defp new_schema, do: "tenant_" <> String.replace(Ecto.UUID.generate(), "-", "")
+
+  # Nine request processes that all stay alive (so all admitted ones are still
+  # running) until each of them has its answer from the gate.
+  defp nine_requests_at_once(schema) do
+    parent = self()
+    auth_context = %{tenant_id: tenant_id_for(schema), user_id: "u", roles: []}
+    opts = AdmissionPlug.init(pool: :tenant)
+
+    requests =
+      for _ <- 1..9 do
+        spawn_link(fn ->
+          conn = conn(:get, "/whatever") |> assign(:auth_context, auth_context)
+          send(parent, {:answer, self(), AdmissionPlug.call(conn, opts)})
+
+          receive do
+            :done -> :ok
+          end
+        end)
+      end
+
+    conns =
+      for request <- requests do
+        assert_receive {:answer, ^request, conn}, 1_000
+        conn
+      end
+
+    Enum.each(requests, &send(&1, :done))
+    conns
   end
 
   # Reverses Letflow.TenantProvisioning.schema_name_for_tenant/1's own pure

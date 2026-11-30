@@ -3,12 +3,15 @@
  *  Changes for BPM Platform:
  *  - RFC 9457 Problem Details error parsing
  *  - Retry-After header surfaced on 429
+ *  - T-3465: a GET answered 503 + Retry-After is retried; at most 3 requests in flight (requestGate)
  *  - VITE_API_BASE_URL via env
  */
 
 import type { ApiError } from '@/types/api'
 import { renewSession } from '@/auth/sessionRenewal'
 import { noteRequestError, recordRequest } from '@/lib/problemReport/capture'
+import { sendRetryingBusy } from './busyRetry'
+import { acquireSlot, isBackgroundRead } from './requestGate'
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? ''
 
@@ -174,6 +177,7 @@ async function throwOnErrorResponse(response: Response): Promise<void> {
       message: (body['title'] as string) ?? (body['message'] as string) ?? response.statusText,
       code: errorCode,
       details,
+      ...(response.status === 503 && response.headers?.get?.('Retry-After') != null ? { serverBusy: true } : {}),
     })
   }
 }
@@ -196,6 +200,18 @@ export function _resetSessionExpiredDedupe(): void {
   _lastExpiredEventAt = 0
 }
 
+/** One `fetch`, holding a request slot until the response headers arrive (see requestGate). */
+async function gatedFetch(path: string, method: string, send: () => Promise<Response>): Promise<Response> {
+  const slot = acquireSlot(isBackgroundRead(method, path))
+  // No await when the slot is free: the request then leaves in the caller's own tick.
+  const release = typeof slot === 'function' ? slot : await slot
+  try {
+    return await send()
+  } finally {
+    release()
+  }
+}
+
 /**
  * Sends a request with the session token. A 401 does not log the user out at once:
  * the session is renewed (single-flight) and the request replayed ONCE. Only a terminal
@@ -216,6 +232,11 @@ async function authedFetch(
 ): Promise<Response> {
   const sent = explicit ? null : getToken()
   const method = init.method ?? 'GET'
+  // Headers are built at send time: a request that waited (queue, busy retry) carries the current token.
+  const send = (): Promise<Response> =>
+    sendRetryingBusy(method, () =>
+      gatedFetch(url.slice(BASE_URL.length), method, () =>
+        window.fetch(url, { ...init, headers: buildRequestHeaders(extraHeaders) })))
   // T-1950: the final response (or a network failure) goes into the problem-report ring; capture never throws.
   const done = (r: Response): Response => {
     recordRequest(r, method, url, r.status, r?.headers?.get?.('x-trace-id') ?? null)
@@ -223,7 +244,7 @@ async function authedFetch(
   }
   let response: Response
   try {
-    response = await window.fetch(url, { ...init, headers: buildRequestHeaders(extraHeaders) })
+    response = await send()
   } catch (err) {
     recordRequest(null, method, url, 0, null)
     throw err
@@ -242,7 +263,7 @@ async function authedFetch(
   if (!getToken()) return done(response)
   let replay: Response
   try {
-    replay = await window.fetch(url, { ...init, headers: buildRequestHeaders(extraHeaders) })
+    replay = await send()
   } catch (err) {
     recordRequest(null, method, url, 0, null)
     throw err
@@ -294,7 +315,8 @@ export const client = {
    *  session-expired event, and never throws on an HTTP status: the caller gets the status and
    *  the parsed JSON body (null when the body is not JSON). Network failures reject. */
   async getPublic(path: string): Promise<{ status: number; body: unknown }> {
-    const response = await window.fetch(`${BASE_URL}${path}`, { headers: { Accept: 'application/json' } })
+    const response = await sendRetryingBusy('GET', () =>
+      window.fetch(`${BASE_URL}${path}`, { headers: { Accept: 'application/json' } }))
     let body: unknown = null
     try {
       body = await response.json()

@@ -34,6 +34,9 @@ defmodule Letflow.Entities.EntityPortImpl do
   @impl Letflow.Engine.EntityPort
   defdelegate interpret_failure(step, reason), to: StepWrites
 
+  @impl Letflow.Engine.EntityPort
+  defdelegate build_module_call(module_lines, ctx), to: StepWrites
+
   # GH #2704: MANDATORY for the production adapter (the port declares it optional only for test
   # doubles); `Letflow.Engine.EntityPort.verify_adapter!/0` checks it at boot.
   @impl Letflow.Engine.EntityPort

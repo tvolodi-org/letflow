@@ -889,7 +889,44 @@ defmodule Letflow.Entities.HandlerWrites do
         do: installed_recheck(module_id, prefix),
         else: owner_recheck(module_id, prefix, stamp_hash, owner_module_id)
     end)
-    |> Multi.merge(fn changes -> invoke(attrs, line, variables, k0, changes) end)
+    |> Multi.merge(fn changes ->
+      # T-3451: a call `prepare_call/3` already built is appended as built: the handler runs
+      # once, so the records it writes are the ones its outputs name.
+      case Map.get(attrs, :prebuilt) do
+        %Multi{} = built -> built
+        _not_built -> invoke(attrs, line, variables, k0, changes)
+      end
+    end)
+  end
+
+  @doc """
+  T-3451 (decision 0094, amendment of 2026-11-30 on module outputs): builds the handler call of a
+  `module_call` step BEFORE its apply, because its outputs decide where the instance goes next.
+  The same recheck, resolution, arguments, context and shape checks as `build_call/4`; nothing
+  is written. `{:ok, built, outputs}` (the Multi to pass back as `attrs.prebuilt`, and the
+  handler's raw output map, `%{}` for a `{:ok, multi}` answer) or `{:error, failed_step, reason}`
+  with the step name `build_call/4` would have failed with.
+
+  The caller must be inside the step's transaction. It builds without a ledger pre-lock, so a
+  posting handler's posting would be refused at run: the engine builds no posting call this way.
+  """
+  @spec prepare_call(call_attrs(), map(), %{optional(String.t()) => term()}) ::
+          {:ok, Multi.t(), map()} | {:error, term(), term()}
+  def prepare_call(%{line_index: line_index, prefix: prefix} = attrs, line, variables)
+      when is_integer(line_index) and line_index >= 0 and is_binary(prefix) and is_map(line) and
+             is_map(variables) do
+    k0 = StepSource.call_key(line_index)
+
+    case installed_recheck(Map.get(line, "module"), prefix) do
+      {:ok, :verified} ->
+        case build_checked(attrs, line, variables, k0, %{}) do
+          {:ok, built, outputs} -> {:ok, built, outputs}
+          {:error, reason} -> {:error, {:line, k0, :build}, reason}
+        end
+
+      {:error, reason} ->
+        {:error, {:line, k0, :owner_recheck}, reason}
+    end
   end
 
   # The install row and both hashes, re-read with NO lock at execution time (TOCTOU defence).
@@ -953,19 +990,31 @@ defmodule Letflow.Entities.HandlerWrites do
              Map.get(attrs, :variable_labels, %{})
            ),
          ctx = build_context(attrs, handler),
-         {{:ok, %Multi{}}, token} <-
+         {answer, token} <-
            run_handler(handler, ctx, args, plan, %{
              dry: [],
              consent: Map.get(attrs, :ledger_consent) == true,
              prelock: nil
-           }) do
+           }),
+         true <- built_answer?(answer) do
       {:ok, Enum.reverse(token.dry)}
     else
       _other -> :skip
     end
   end
 
+  defp built_answer?({:ok, %Multi{}}), do: true
+  defp built_answer?({:ok, %Multi{}, _outputs}), do: true
+  defp built_answer?(_other), do: false
+
   defp invoke(attrs, line, variables, k0, changes) do
+    case build_checked(attrs, line, variables, k0, changes) do
+      {:ok, built, _outputs} -> built
+      {:error, reason} -> Multi.error(Multi.new(), {:line, k0, :build}, reason)
+    end
+  end
+
+  defp build_checked(attrs, line, variables, k0, changes) do
     with {:ok, handler} <- resolve(line),
          {:ok, args} <-
            resolve_args(
@@ -975,15 +1024,13 @@ defmodule Letflow.Entities.HandlerWrites do
              Map.get(attrs, :variable_labels, %{})
            ),
          ctx = build_context(attrs, handler),
-         {:ok, built, produced} <-
+         {:ok, built, produced, outputs} <-
            call_handler(handler, ctx, args, plan_of(changes), %{
              consent: Map.get(attrs, :ledger_consent) == true,
              prelock: Map.get(attrs, :ledger_prelock)
            }),
          :ok <- check_built(built, produced, k0) do
-      built
-    else
-      {:error, reason} -> Multi.error(Multi.new(), {:line, k0, :build}, reason)
+      {:ok, built, outputs}
     end
   end
 
@@ -1101,7 +1148,12 @@ defmodule Letflow.Entities.HandlerWrites do
   defp call_handler(handler, ctx, args, plan, extra) do
     case safe_call(handler, ctx, args, plan, extra) do
       {{:ok, %Multi{} = built}, produced} ->
-        {:ok, built, produced}
+        {:ok, built, produced, %{}}
+
+      # T-3451: only a registration that declares outputs may return them.
+      {{:ok, %Multi{} = built, outputs}, produced}
+      when is_map(outputs) and not is_struct(outputs) and handler.outputs != [] ->
+        {:ok, built, produced, outputs}
 
       {{:error, :invalid_arguments}, _produced} ->
         {:error, :handler_invalid_arguments}

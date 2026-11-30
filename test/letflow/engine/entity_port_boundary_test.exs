@@ -18,7 +18,7 @@ defmodule Letflow.Engine.EntityPortBoundaryTest do
   @root Path.expand("../../..", __DIR__)
   @dispatcher "lib/letflow/engine/script_task_dispatcher.ex"
   # Derived, not listed: every port callback but the read `prefetch` is a write-side name, so a new
-  # callback is covered at once (T-F8-9 pins the current six and forces a decision on a change).
+  # callback is covered at once (T-F8-9 pins the current seven and forces a decision on a change).
   @write_names for {name, _arity} <- EntityPort.behaviour_info(:callbacks),
                    name != :prefetch,
                    do: name
@@ -77,7 +77,8 @@ defmodule Letflow.Engine.EntityPortBoundaryTest do
     # prefetch, prepare, validate_lines, multi, interpret_failure + (GH #2590 R4b)
     # authorize_module_writes + (GH #2704) the OPTIONAL pre-lock lock_types/4, which the
     # production adapter must still export (EntityPort.verify_adapter!/0)
-    assert length(callbacks) == 7
+    # + (T-3451) the optional build_module_call/2
+    assert length(callbacks) == 8
 
     for {name, arity} <- callbacks do
       assert function_exported?(Letflow.Entities.EntityPortImpl, name, arity), "#{name}/#{arity}"
@@ -238,6 +239,7 @@ defmodule Letflow.Engine.EntityPortBoundaryTest do
       assert Enum.sort(@write_names) ==
                [
                  :authorize_module_writes,
+                 :build_module_call,
                  :interpret_failure,
                  :lock_types,
                  :multi,

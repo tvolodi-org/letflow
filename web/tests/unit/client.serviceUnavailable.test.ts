@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-/** T-3204: the 503 the API answers during a database outage is a retryable error, never a sign-out. */
+/** T-3204: the 503 the API answers during a database outage is a retryable error, never a sign-out.
+ *  T-3465: such a GET is sent three times (Retry-After, capped) before it rejects. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { client, setToken, clearToken, getToken, _resetSessionExpiredDedupe } from '@/api/client'
 import { registerRenewer } from '@/auth/sessionRenewal'
@@ -30,8 +31,10 @@ beforeEach(() => {
   })
   off = registerRenewer(renew as unknown as () => Promise<RenewOutcome>)
   setToken('old')
+  vi.useFakeTimers()
 })
 afterEach(() => {
+  vi.useRealTimers()
   off()
   clearToken()
   window.removeEventListener('auth:session-expired', onExpired)
@@ -42,8 +45,13 @@ describe('client 503 during an outage', () => {
   it('rejects with status 503: no renewal, no event, the token is kept, a later try succeeds', async () => {
     fetchMock
       .mockResolvedValueOnce(unavailable())
+      .mockResolvedValueOnce(unavailable())
+      .mockResolvedValueOnce(unavailable())
       .mockResolvedValueOnce(new Response('{"ok":1}', { status: 200 }))
-    await expect(client.get('/api/x')).rejects.toMatchObject({ status: 503 })
+    const failed = expect(client.get('/api/x')).rejects.toMatchObject({ status: 503 })
+    await vi.advanceTimersByTimeAsync(11_000)
+    await failed
+    expect(fetchMock).toHaveBeenCalledTimes(3)
     expect(renew).not.toHaveBeenCalled()
     expect(events).toHaveLength(0)
     expect(getToken()).toBe('old')
@@ -51,8 +59,11 @@ describe('client 503 during an outage', () => {
   })
 
   it('a 503 on the replay after a renewed 401 raises no session-expired event', async () => {
-    fetchMock.mockResolvedValueOnce(new Response('{}', { status: 401 })).mockResolvedValueOnce(unavailable())
-    await expect(client.get('/api/x')).rejects.toMatchObject({ status: 503 })
+    fetchMock.mockResolvedValueOnce(new Response('{}', { status: 401 })).mockImplementation(async () => unavailable())
+    const failed = expect(client.get('/api/x')).rejects.toMatchObject({ status: 503 })
+    await vi.advanceTimersByTimeAsync(11_000)
+    await failed
+    expect(fetchMock).toHaveBeenCalledTimes(4)
     expect(renew).toHaveBeenCalledTimes(1)
     expect(events).toHaveLength(0)
     expect(getToken()).toBe('new')

@@ -7,7 +7,9 @@ defmodule Letflow.Modules.FixtureLedgerPost.Handlers do
   `legs` with `k`/`quantity`/`unit_ref`, plus test hooks), one `HandlerWrites.post/3` (REQ-685);
   `"twice"` posts the command a second time in the same call, `"before"` makes that many extra
   `create/3` calls first (write-slot budget tests). `plain` only writes the bookkeeping row.
-  Contract: `(multi, ctx, args) :: {:ok, multi} | {:error, :invalid_arguments | :not_permitted}`.
+  Contract: `(multi, ctx, args) :: {:ok, multi} | {:error, :invalid_arguments | :not_permitted}`;
+  `plain` declares outputs and also returns them (T-3451); a note starting `emit:` makes it answer
+  an output map a test needs refused or cut.
   The platform scans (`handler_writes_callers_test.exs`, H4) cover this file.
   """
 
@@ -40,8 +42,31 @@ defmodule Letflow.Modules.FixtureLedgerPost.Handlers do
     do: note_and_post(multi, ctx, args, "fixture_ledger_post:gamma")
 
   @spec plain(Ecto.Multi.t(), Letflow.Entities.HandlerContext.t(), map()) ::
-          {:ok, Ecto.Multi.t()} | {:error, :invalid_arguments | :not_permitted}
-  def plain(multi, ctx, args), do: note(multi, ctx, args)
+          {:ok, Ecto.Multi.t(), map()} | {:error, :invalid_arguments | :not_permitted}
+  def plain(multi, ctx, %{"note" => text} = args) when is_binary(text) do
+    with {:ok, record_id} <- next_id(ctx),
+         {:ok, multi} <- note(multi, ctx, args) do
+      {:ok, multi, plain_outputs(text, record_id)}
+    end
+  end
+
+  def plain(_multi, _ctx, _args), do: {:error, :invalid_arguments}
+
+  defp next_id(ctx) do
+    case HandlerWrites.next_record_id(ctx) do
+      {:ok, record_id} -> {:ok, record_id}
+      {:error, _refused} -> {:error, :not_permitted}
+    end
+  end
+
+  defp plain_outputs("emit:reserved", id), do: %{"note_id" => id, "_sys.forged" => "x"}
+  defp plain_outputs("emit:undeclared", id), do: %{"note_id" => id, "other" => "x"}
+  defp plain_outputs("emit:bad_type", _id), do: %{"note_id" => 7}
+
+  defp plain_outputs("emit:too_big", id),
+    do: %{"note_id" => id, "note_text" => String.duplicate("x", 70_000)}
+
+  defp plain_outputs(text, id), do: %{"note_id" => id, "note_text" => "seen " <> text}
 
   @spec make_note(Ecto.Multi.t(), Letflow.Entities.HandlerContext.t(), map()) ::
           {:ok, Ecto.Multi.t()} | {:error, :invalid_arguments | :not_permitted}

@@ -157,7 +157,9 @@ defmodule Letflow.Engine.EntityPort do
           optional(:owner) => owner_stamp() | nil,
           # T-3192: a `module_call` step: no owner stamp, authorised by the engine.
           optional(:entry_authority) => boolean(),
-          optional(:entity_write_count) => non_neg_integer()
+          optional(:entity_write_count) => non_neg_integer(),
+          # T-3451: the Multi `build_module_call/2` returned for the step's one call.
+          optional(:prebuilt) => Ecto.Multi.t() | nil
         }
 
   @typedoc "One applied line: ids and sequences only (INV-2)."
@@ -271,7 +273,19 @@ defmodule Letflow.Engine.EntityPort do
               lock_ctx :: %{required(:prefix) => String.t()}
             ) :: Ecto.Multi.t()
 
-  @optional_callbacks lock_types: 4
+  @doc """
+  T-3451 (decision 0094, amendment of 2026-11-30 on module outputs): builds the ONE handler call
+  of a `module_call` step before its apply, so the handler's outputs can be merged before the
+  token moves on. Reads only, inside the caller's transaction. `{:ok, prebuilt, outputs}` (the
+  Multi `multi/3` takes as `ctx.prebuilt`, and the handler's raw output map) or
+  `{:error, failed_step, reason}`, a pair `interpret_failure/2` understands.
+
+  Optional so that test doubles keep compiling; `build_module_call/2` below refuses without it.
+  """
+  @callback build_module_call([module_write_line()], multi_ctx()) ::
+              {:ok, Ecto.Multi.t(), map()} | {:error, term(), term()}
+
+  @optional_callbacks lock_types: 4, build_module_call: 2
 
   @doc """
   Maps a failed `{:line, i, step}` Multi step (and its reason) to a `failure()`. The engine
@@ -327,6 +341,20 @@ defmodule Letflow.Engine.EntityPort do
       raise "config :letflow, :entity_port (#{inspect(adapter)}) does not export lock_types/4: " <>
               "the service apply's entity-type pre-lock (GH #2704, decision 0061 rule 4) would be skipped."
     end
+  end
+
+  @doc """
+  The call build through the configured implementation (`impl/0`). An implementation without it
+  refuses the call (fail closed): no output is ever assumed.
+  """
+  @spec build_module_call([module_write_line()], multi_ctx()) ::
+          {:ok, Ecto.Multi.t(), map()} | {:error, term(), term()}
+  def build_module_call(module_lines, ctx) do
+    adapter = impl()
+
+    if function_exported?(adapter, :build_module_call, 2),
+      do: adapter.build_module_call(module_lines, ctx),
+      else: {:error, {:line, 0, :build}, :handler_shape}
   end
 
   defp exports_lock_types?(module),

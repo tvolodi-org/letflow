@@ -530,6 +530,7 @@ defmodule Letflow.Engine do
   alias Letflow.Engine.IdempotentReplay
   alias Letflow.Engine.InstanceState
   alias Letflow.Engine.ApprovalStep
+  alias Letflow.Engine.ModuleOutputs
   alias Letflow.Engine.ModuleStep
   alias Letflow.Engine.NodeEntries
   alias Letflow.Engine.PinResolver
@@ -4425,13 +4426,21 @@ defmodule Letflow.Engine do
            definition: definition,
            graph: graph
          },
-         {:ok, outputs, parts} <- module_call_parts(authority, step, caller, prefix) do
+         seed_state =
+           build_instance_state(
+             projection,
+             tokens,
+             load_pending_task_tokens(repo, instance_id, prefix)
+           ),
+         {:ok, outputs, parts} <-
+           module_call_parts(authority, step, seed_state, caller, prefix) do
       completion =
         Map.merge(
           %{
             event_type: "SERVICE_TASK_COMPLETED",
-            # A write handler returns no output value (`decoded_body` is empty); a core read
-            # returns the values its step declares, merged here and again by replay.
+            # `decoded_body` is what the step declares it writes: a write handler's outputs,
+            # cut to those names (T-3451), or a core read's values. Merged here and again by
+            # replay; empty for a step that declares nothing.
             event_payload: %{
               dispatch_id: dispatch_id,
               node_id: token.node_id,
@@ -4447,13 +4456,6 @@ defmodule Letflow.Engine do
             on_no_matching_edge: &Function.identity/1
           },
           parts
-        )
-
-      seed_state =
-        build_instance_state(
-          projection,
-          tokens,
-          load_pending_task_tokens(repo, instance_id, prefix)
         )
 
       ref = %{
@@ -4488,7 +4490,7 @@ defmodule Letflow.Engine do
   # What ONE step adds to the service apply. A write handler: its line, under the entry
   # authority, after the approval evidence of a posting (T-3048, the run-time twin of the
   # activation fence).
-  defp module_call_parts(%{kind: :module} = authority, step, caller, prefix) do
+  defp module_call_parts(%{kind: :module} = authority, step, seed_state, caller, prefix) do
     case ApprovalStep.evidence(authority.entry, step.graph, step.instance_id, prefix) do
       :ok ->
         plan = %{
@@ -4509,7 +4511,8 @@ defmodule Letflow.Engine do
           guard_budget_ms: 10_000
         }
 
-        {:ok, %{}, %{entity_plan: plan}}
+        with {:ok, outputs, plan} <- module_call_outputs(authority, plan, seed_state, prefix),
+             do: {:ok, outputs, %{entity_plan: plan}}
 
       {:error, detail} ->
         module_call_not_permitted(detail)
@@ -4517,7 +4520,7 @@ defmodule Letflow.Engine do
   end
 
   # T-3048: the core approval calls (`Letflow.Engine.ApprovalStep`).
-  defp module_call_parts(%{kind: :core} = authority, step, caller, prefix) do
+  defp module_call_parts(%{kind: :core} = authority, step, _seed_state, caller, prefix) do
     context = %{
       instance_id: step.instance_id,
       graph: step.graph,
@@ -4557,6 +4560,46 @@ defmodule Letflow.Engine do
             module_call_not_permitted(detail)
         end
     end
+  end
+
+  # T-3451 (decision 0094, amendment of 2026-11-30 on module outputs): a step that declares
+  # `writes` needs the handler's values BEFORE the token moves on (a gateway and a child's start
+  # variables read them), so its call is built here, once, from the variables as they were when
+  # the step was entered; the apply appends that same Multi. A step that declares nothing runs
+  # as before.
+  defp module_call_outputs(%{writes: []}, plan, _seed_state, _prefix), do: {:ok, %{}, plan}
+
+  defp module_call_outputs(authority, plan, %InstanceState{} = seed_state, prefix) do
+    ctx =
+      service_entity_ctx(
+        plan,
+        plan.instance_id,
+        seed_state.variables,
+        seed_state.variable_labels,
+        prefix
+      )
+
+    with {:ok, prebuilt, answer} <- build_module_call(plan.module_writes, ctx),
+         {:ok, outputs} <- ModuleOutputs.cut(authority.entry, answer, authority.writes) do
+      {:ok, outputs, Map.put(plan, :prebuilt, prebuilt)}
+    else
+      {:error, :output_rejected} ->
+        {:error, module_call_failure({:service_refused, 0, :validation_failed, :output_rejected})}
+
+      {:error, failed_step, reason} ->
+        {:error, module_call_failure({:entity_write_step_failed, failed_step, reason})}
+
+      {:error, reason} ->
+        {:error, module_call_failure(reason)}
+    end
+  end
+
+  # A database error of a read the build makes is classified as one of the apply is.
+  defp build_module_call(lines, ctx) do
+    EntityPort.build_module_call(lines, ctx)
+  rescue
+    exception in [DBConnection.ConnectionError, Postgrex.Error] ->
+      {:error, {:transaction_failed, exception}}
   end
 
   defp module_call_not_permitted(detail) do
@@ -8210,37 +8253,14 @@ defmodule Letflow.Engine do
          dispatch,
          prefix
        ) do
-    variables = advanced_state.variables
-
-    ctx = %{
-      prefix: prefix,
-      origin: {:dispatch, plan.dispatch_id},
-      instance_id: dispatch.instance_id,
-      node_id: plan.node_id,
-      definition_id: plan.definition_id,
-      definition_version: plan.definition_version,
-      # No human completes: the event actor is the platform sentinel (D-C.4, proof test C-1);
-      # the restriction subject is the ACTIVATOR and `source.activator_id` records it.
-      actor_id: EventStore.platform_actor_id(),
-      subject_id: plan.activator_id,
-      activator_id: plan.activator_id,
-      authorized: plan.authorized,
-      variables: fn _changes -> variables end,
-      variable_labels: fn _changes -> advanced_state.variable_labels end,
-      # This Multi exists only when the hop chain advanced: nothing to skip.
-      skip?: fn _changes -> false end,
-      guard_budget_ms: plan.guard_budget_ms,
-      # GH #2590 R5: the handler calls of the node, with the stamp's opaque strings (the engine
-      # names no module); `HandlerWrites` re-resolves everything from them.
-      module_writes: plan.module_writes,
-      owner: plan.owner,
-      entity_write_count: length(plan.lines),
-      # REQ-688: from the verified `activated_by` only; the handler call sees them through the
-      # per-call token, never through the context it can read.
-      credential: plan.credential,
-      ledger_consent_nodes: plan.ledger_consent_nodes,
-      entry_authority: Map.get(plan, :entry_authority, false)
-    }
+    ctx =
+      service_entity_ctx(
+        plan,
+        dispatch.instance_id,
+        advanced_state.variables,
+        advanced_state.variable_labels,
+        prefix
+      )
 
     multi
     |> then(&EntityPort.impl().multi(&1, plan.lines, ctx))
@@ -8255,6 +8275,40 @@ defmodule Letflow.Engine do
   end
 
   defp maybe_service_entity_writes(multi, _no_plan, _state, _dispatch, _prefix), do: multi
+
+  defp service_entity_ctx(plan, instance_id, variables, variable_labels, prefix) do
+    %{
+      prefix: prefix,
+      origin: {:dispatch, plan.dispatch_id},
+      instance_id: instance_id,
+      node_id: plan.node_id,
+      definition_id: plan.definition_id,
+      definition_version: plan.definition_version,
+      # No human completes: the event actor is the platform sentinel (D-C.4, proof test C-1);
+      # the restriction subject is the ACTIVATOR and `source.activator_id` records it.
+      actor_id: EventStore.platform_actor_id(),
+      subject_id: plan.activator_id,
+      activator_id: plan.activator_id,
+      authorized: plan.authorized,
+      variables: fn _changes -> variables end,
+      variable_labels: fn _changes -> variable_labels end,
+      # This Multi exists only when the hop chain advanced: nothing to skip.
+      skip?: fn _changes -> false end,
+      guard_budget_ms: plan.guard_budget_ms,
+      # GH #2590 R5: the handler calls of the node, with the stamp's opaque strings (the engine
+      # names no module); `HandlerWrites` re-resolves everything from them.
+      module_writes: plan.module_writes,
+      owner: plan.owner,
+      entity_write_count: length(plan.lines),
+      # REQ-688: from the verified `activated_by` only; the handler call sees them through the
+      # per-call token, never through the context it can read.
+      credential: plan.credential,
+      ledger_consent_nodes: plan.ledger_consent_nodes,
+      entry_authority: Map.get(plan, :entry_authority, false),
+      # T-3451: the call of a `module_call` step with `writes`, already built.
+      prebuilt: Map.get(plan, :prebuilt)
+    }
+  end
 
   # GH #2704 (C-E): the pre-lock group of the entity-type rows of a planned completion; a
   # completion without `:entity_plan` adds no step at all.

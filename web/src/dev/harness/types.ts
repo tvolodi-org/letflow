@@ -13,6 +13,7 @@ export type HarnessState = (typeof HARNESS_STATES)[number]
 export interface FixtureReply {
   status: number
   body: unknown
+  headers?: Record<string, string>
 }
 
 /** One fake API endpoint. `match` gets the pathname (no query string) and the method. */

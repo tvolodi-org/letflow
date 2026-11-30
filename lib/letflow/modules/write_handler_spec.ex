@@ -46,7 +46,8 @@ defmodule Letflow.Modules.WriteHandlerSpec do
       WITHOUT it stays on the old owner-stamp path (`module_writes`) and is no catalogue entry.
       The atom must be one the module declares in its own `:permissions`;
     * `outputs` -- the typed names the call returns, as `[%{name: String.t(), type: atom()}]`
-      (default `[]`);
+      (default `[]`); only a handler that declares some may answer `{:ok, multi, outputs}`
+      (T-3451);
     * `idempotency_inputs` -- the argument names that make a repeat the same call, as
       `[String.t()]` (default `[]`). Every one must be a REQUIRED argument of the handler, and a
       write-like handler must declare at least one;

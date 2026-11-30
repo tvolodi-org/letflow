@@ -11,7 +11,8 @@ defmodule Letflow.Engine.WriteTargets do
 
   ## Rule
 
-  `refused_keys/3`: of the keys of a task completion's output, every key that ANY node of the
+  `refused_keys/3`: of the keys of a task completion's output, every key a `module_call` step
+  declares it WRITES (T-3451: engine-owned, with no exception), and every key that ANY node of the
   instance's PINNED graph reads as a `module_writes` `var` argument is refused, and so is every
   key a `platform_call` step (T-2588) or a NOTIFICATION step (T-2592) reads: the recipient's
   variable and the variables of a notification's values are decided by the person who started
@@ -172,7 +173,10 @@ defmodule Letflow.Engine.WriteTargets do
 
   def refused_keys(%Graph{nodes: nodes} = graph, node_id, output_variables, prefix)
       when is_list(nodes) and is_map(output_variables) do
-    read = write_read_keys(graph, prefix)
+    # T-3451: what a `module_call` step writes is engine-owned, so no completion may set it
+    # either (activation refuses a graph whose `completer_inputs` names such a key).
+    outputs = MapSet.new(ModuleCalls.output_keys(nodes))
+    read = graph |> write_read_keys(prefix) |> MapSet.union(outputs)
 
     if MapSet.size(read) == 0 do
       []
@@ -182,7 +186,9 @@ defmodule Letflow.Engine.WriteTargets do
       output_variables
       |> Map.keys()
       |> Enum.filter(&is_binary/1)
-      |> Enum.filter(&(MapSet.member?(read, &1) and &1 not in allowed))
+      |> Enum.filter(
+        &(MapSet.member?(read, &1) and (&1 not in allowed or MapSet.member?(outputs, &1)))
+      )
       |> Enum.sort()
     end
   end
