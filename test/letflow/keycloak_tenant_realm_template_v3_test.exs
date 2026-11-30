@@ -34,6 +34,18 @@ defmodule Letflow.KeycloakTenantRealmTemplateV3Test do
     assert stripped == load(@v2)
   end
 
+  test "V3-web the web client requires PKCE S256" do
+    web = client(load(@template), "letflow-web")
+
+    # The SPA signs in with the authorization code flow and sends
+    # code_challenge + code_challenge_method=S256 (pinned by
+    # web/src/auth/__tests__/OidcManager.pkce.test.ts). A tenant realm whose
+    # web client does not accept S256 refuses that login. The shape of the web
+    # client is pinned by the V3-same test above; this pins the one attribute
+    # that must not be lost.
+    assert web["attributes"]["pkce.code.challenge.method"] == "S256"
+  end
+
   test "V3-mobile the mobile client matches the seed except for the PWA placeholders" do
     mobile = client(load(@template), "letflow-mobile")
     seed = client(load(@seed), "letflow-mobile")
