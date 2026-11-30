@@ -93,6 +93,16 @@ defmodule Letflow.Definitions.Graph do
   optional `interface` attribute — see that module's moduledoc for the full
   SPC-02 contract and the explicit SPC-01-out-of-scope statement.
 
+  ## SUB_PROCESS route check (CHK-18s, T-3463)
+
+  CHK-18s (`check_sub_process_routes/1`, T-3463) delegates to
+  `Letflow.Definitions.SubProcessRoutes`: a SUB_PROCESS node carries no ROUTE
+  attribute (`endpoint`, `service_id`, `script_key`), because a child is reached
+  by its `definition_name` and routes nothing. Defence in depth beside the
+  notify / platform_call / module_call node-type fences — see that module's
+  moduledoc. The same rule is asked again at the four switch-on doors
+  (`Letflow.Definitions.check_sub_process_routes/2`).
+
   ## HUMAN_TASK form_schema x-ui logic check (CHK-20, REQ-291)
 
   CHK-20 (`check_form_schema_expressions/1`, REQ-291) delegates to
@@ -185,6 +195,7 @@ defmodule Letflow.Definitions.Graph do
 
   alias Letflow.Api.Authorization
   alias Letflow.Definitions.NotifyCalls
+  alias Letflow.Definitions.SubProcessRoutes
   alias Letflow.Engine.Expr
 
   @type node_type ::
@@ -490,6 +501,8 @@ defmodule Letflow.Definitions.Graph do
   Runs the 4 per-node-type attribute checks (CHK-09..CHK-12, PD-05) plus
   CHK-18 (`check_sub_process_interface/1`, REQ-032 — SUB_PROCESS's optional
   `interface` attribute, delegated to `Letflow.Definitions.SubProcessInterface`)
+  plus CHK-18s (`check_sub_process_routes/1`, T-3463 — a SUB_PROCESS node carries
+  no route attribute, delegated to `Letflow.Definitions.SubProcessRoutes`)
   plus CHK-20 (`check_form_schema_expressions/1`, REQ-291 — HUMAN_TASK's
   optional `form_schema` attribute's `x-ui` logic keys, delegated to
   `Letflow.Definitions.FormSchemaExpressions`)
@@ -532,6 +545,7 @@ defmodule Letflow.Definitions.Graph do
         &check_service_task_timeout/1,
         &check_timer_duration/1,
         &check_sub_process_interface/1,
+        &check_sub_process_routes/1,
         &check_form_schema_expressions/1,
         &check_human_task_escalation/1,
         &check_human_task_reminder/1,
@@ -1475,6 +1489,28 @@ defmodule Letflow.Definitions.Graph do
     |> Enum.filter(&(&1.node_type == :SUB_PROCESS))
     |> Enum.flat_map(fn node ->
       Letflow.Definitions.SubProcessInterface.validate_node_interface(node.id, node.attributes)
+    end)
+  end
+
+  # CHK-18s (T-3463): a SUB_PROCESS node carries NO route attribute. A child is reached by
+  # its `definition_name` and has no dispatch of its own, so `endpoint`, `service_id` and
+  # `script_key` -- the routes of a SERVICE_TASK -- would route nothing on it. The rule is
+  # DEFENCE IN DEPTH beside the notify / platform_call / module_call node-type fences
+  # (`Letflow.Definitions.SubProcessRoutes` owns it, and the four switch-on doors ask the
+  # same rule). Messages name the node id only, never an attribute value.
+  @spec check_sub_process_routes(t()) :: [Violation.t()]
+  defp check_sub_process_routes(%__MODULE__{nodes: nodes}) do
+    nodes
+    |> Enum.filter(&(&1.node_type == :SUB_PROCESS))
+    |> Enum.flat_map(fn node ->
+      for violation <- SubProcessRoutes.violations(node) do
+        %Violation{
+          code: violation.code,
+          message:
+            "Node '#{node.id}' (SUB_PROCESS) carries an 'endpoint', 'service_id' or " <>
+              "'script_key' attribute (#{violation.code})"
+        }
+      end
     end)
   end
 
