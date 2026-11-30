@@ -157,9 +157,6 @@ defmodule Letflow.Engine.ExecutionError do
   # historical names; the landing of its WAITING PARENT (D-204 P7) carries the level of the
   # propagation chain in its name, so the landings of a whole chain -- which all live in ONE
   # Multi, because an Ecto.Multi rejects a duplicate step name -- never collide.
-  #
-  # The atoms are created here, at compile time: a name built at run time would create atoms at
-  # run time.
   @error_step_names %{
     projection_lock: :execution_error_projection_lock,
     eligibility: :execution_error_eligibility,
@@ -178,22 +175,119 @@ defmodule Letflow.Engine.ExecutionError do
   # corrupt tree.
   @max_parent_propagation_depth 10
 
-  @step_names_by_level (for level <- 1..@max_parent_propagation_depth, into: %{} do
-                          suffix = "_#{level}"
-
-                          {level,
-                           %{
-                             projection_lock: :"parent_execution_error_projection_lock#{suffix}",
-                             eligibility: :"parent_execution_error_eligibility#{suffix}",
-                             lock_ancestors: :"parent_execution_error_lock_ancestors#{suffix}",
-                             cancel_timers: :"parent_execution_error_cancel_timers#{suffix}",
-                             event: :"parent_execution_error_event#{suffix}",
-                             dlq_landing: :"parent_execution_error_dlq_landing#{suffix}",
-                             projection_update:
-                               :"parent_execution_error_projection_update#{suffix}",
-                             parent_lookup: :"parent_execution_error_parent_lookup#{suffix}"
-                           }}
-                        end)
+  # The step names of the landings of the chain, one map per level.
+  #
+  # They are written out, and not computed, on purpose. A name built from the level
+  # (`:"parent_execution_error_event_#{level}"`) creates an atom from a computed value, and the
+  # G-12 SAST scan refuses that (`unsafe_atom`): an atom is never released, so a name built from
+  # a value that is not a literal is a denial of service in waiting. The set of names here is
+  # closed -- ten levels, eight steps each, all of them written below -- so it is written out.
+  #
+  # Every name of every level is different from every other name: the landings of a whole chain
+  # share ONE Multi (the chain is one transaction), and an Ecto.Multi rejects a duplicate step
+  # name.
+  @step_names_by_level %{
+    1 => %{
+      projection_lock: :parent_execution_error_projection_lock_1,
+      eligibility: :parent_execution_error_eligibility_1,
+      lock_ancestors: :parent_execution_error_lock_ancestors_1,
+      cancel_timers: :parent_execution_error_cancel_timers_1,
+      event: :parent_execution_error_event_1,
+      dlq_landing: :parent_execution_error_dlq_landing_1,
+      projection_update: :parent_execution_error_projection_update_1,
+      parent_lookup: :parent_execution_error_parent_lookup_1
+    },
+    2 => %{
+      projection_lock: :parent_execution_error_projection_lock_2,
+      eligibility: :parent_execution_error_eligibility_2,
+      lock_ancestors: :parent_execution_error_lock_ancestors_2,
+      cancel_timers: :parent_execution_error_cancel_timers_2,
+      event: :parent_execution_error_event_2,
+      dlq_landing: :parent_execution_error_dlq_landing_2,
+      projection_update: :parent_execution_error_projection_update_2,
+      parent_lookup: :parent_execution_error_parent_lookup_2
+    },
+    3 => %{
+      projection_lock: :parent_execution_error_projection_lock_3,
+      eligibility: :parent_execution_error_eligibility_3,
+      lock_ancestors: :parent_execution_error_lock_ancestors_3,
+      cancel_timers: :parent_execution_error_cancel_timers_3,
+      event: :parent_execution_error_event_3,
+      dlq_landing: :parent_execution_error_dlq_landing_3,
+      projection_update: :parent_execution_error_projection_update_3,
+      parent_lookup: :parent_execution_error_parent_lookup_3
+    },
+    4 => %{
+      projection_lock: :parent_execution_error_projection_lock_4,
+      eligibility: :parent_execution_error_eligibility_4,
+      lock_ancestors: :parent_execution_error_lock_ancestors_4,
+      cancel_timers: :parent_execution_error_cancel_timers_4,
+      event: :parent_execution_error_event_4,
+      dlq_landing: :parent_execution_error_dlq_landing_4,
+      projection_update: :parent_execution_error_projection_update_4,
+      parent_lookup: :parent_execution_error_parent_lookup_4
+    },
+    5 => %{
+      projection_lock: :parent_execution_error_projection_lock_5,
+      eligibility: :parent_execution_error_eligibility_5,
+      lock_ancestors: :parent_execution_error_lock_ancestors_5,
+      cancel_timers: :parent_execution_error_cancel_timers_5,
+      event: :parent_execution_error_event_5,
+      dlq_landing: :parent_execution_error_dlq_landing_5,
+      projection_update: :parent_execution_error_projection_update_5,
+      parent_lookup: :parent_execution_error_parent_lookup_5
+    },
+    6 => %{
+      projection_lock: :parent_execution_error_projection_lock_6,
+      eligibility: :parent_execution_error_eligibility_6,
+      lock_ancestors: :parent_execution_error_lock_ancestors_6,
+      cancel_timers: :parent_execution_error_cancel_timers_6,
+      event: :parent_execution_error_event_6,
+      dlq_landing: :parent_execution_error_dlq_landing_6,
+      projection_update: :parent_execution_error_projection_update_6,
+      parent_lookup: :parent_execution_error_parent_lookup_6
+    },
+    7 => %{
+      projection_lock: :parent_execution_error_projection_lock_7,
+      eligibility: :parent_execution_error_eligibility_7,
+      lock_ancestors: :parent_execution_error_lock_ancestors_7,
+      cancel_timers: :parent_execution_error_cancel_timers_7,
+      event: :parent_execution_error_event_7,
+      dlq_landing: :parent_execution_error_dlq_landing_7,
+      projection_update: :parent_execution_error_projection_update_7,
+      parent_lookup: :parent_execution_error_parent_lookup_7
+    },
+    8 => %{
+      projection_lock: :parent_execution_error_projection_lock_8,
+      eligibility: :parent_execution_error_eligibility_8,
+      lock_ancestors: :parent_execution_error_lock_ancestors_8,
+      cancel_timers: :parent_execution_error_cancel_timers_8,
+      event: :parent_execution_error_event_8,
+      dlq_landing: :parent_execution_error_dlq_landing_8,
+      projection_update: :parent_execution_error_projection_update_8,
+      parent_lookup: :parent_execution_error_parent_lookup_8
+    },
+    9 => %{
+      projection_lock: :parent_execution_error_projection_lock_9,
+      eligibility: :parent_execution_error_eligibility_9,
+      lock_ancestors: :parent_execution_error_lock_ancestors_9,
+      cancel_timers: :parent_execution_error_cancel_timers_9,
+      event: :parent_execution_error_event_9,
+      dlq_landing: :parent_execution_error_dlq_landing_9,
+      projection_update: :parent_execution_error_projection_update_9,
+      parent_lookup: :parent_execution_error_parent_lookup_9
+    },
+    10 => %{
+      projection_lock: :parent_execution_error_projection_lock_10,
+      eligibility: :parent_execution_error_eligibility_10,
+      lock_ancestors: :parent_execution_error_lock_ancestors_10,
+      cancel_timers: :parent_execution_error_cancel_timers_10,
+      event: :parent_execution_error_event_10,
+      dlq_landing: :parent_execution_error_dlq_landing_10,
+      projection_update: :parent_execution_error_projection_update_10,
+      parent_lookup: :parent_execution_error_parent_lookup_10
+    }
+  }
 
   @doc """
   Appends the EE-10 `ERROR`-transition steps onto `multi` — the shared,

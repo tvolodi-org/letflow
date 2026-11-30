@@ -25,6 +25,7 @@ defmodule Letflow.Engine.SubProcessHardeningTest do
   alias Letflow.Definitions.Activator
   alias Letflow.EntityWritesFixture
   alias Letflow.Engine
+  alias Letflow.Engine.ExecutionError
   alias Letflow.Engine.SubProcess
   alias Letflow.Engine.Task, as: EngineTask
   alias Letflow.EventStore.Event
@@ -369,6 +370,39 @@ defmodule Letflow.Engine.SubProcessHardeningTest do
   # ---------------------------------------------------------------------------------
   # 9.3(c) -- the parent's behaviour when the child fails or is cancelled
   # ---------------------------------------------------------------------------------
+
+  describe "the step names of the propagation chain" do
+    test "every level of the chain has its own eight names, and no two levels share one" do
+      # The landings of a whole chain share ONE Multi, and an Ecto.Multi rejects a duplicate step
+      # name: a name that two levels share breaks the chain at run time. The names are written
+      # out (an atom built from the level would create an atom from a computed value, which the
+      # G-12 SAST scan refuses), so this test is the guard on that table.
+      names =
+        Enum.flat_map(1..10, fn level ->
+          step_names = ExecutionError.step_names_for_level(level)
+
+          assert Enum.sort(Map.keys(step_names)) == [
+                   :cancel_timers,
+                   :dlq_landing,
+                   :eligibility,
+                   :event,
+                   :lock_ancestors,
+                   :parent_lookup,
+                   :projection_lock,
+                   :projection_update
+                 ]
+
+          Map.values(step_names)
+        end)
+
+      assert length(names) == 80
+      assert length(Enum.uniq(names)) == 80
+
+      # The bound of the chain: the propagation stops at the tenth level, and a level beyond it
+      # has no names at all.
+      assert_raise KeyError, fn -> ExecutionError.step_names_for_level(11) end
+    end
+  end
 
   describe "a child that lands in ERROR moves its waiting parent to ERROR" do
     test "the parent is in ERROR with the child's failure as its reason" do

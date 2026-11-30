@@ -86,7 +86,10 @@ defmodule Letflow.Engine.ModuleOnlyTransitiveTest do
 
   # START -> HUMAN_TASK `ht` -> SUB_PROCESS (`child_name`) -> END: the human task comes FIRST,
   # so what the completer writes is what the child inherits when it starts.
-  defp human_graph(child_name, ht_attributes, interface \\ nil) do
+  #
+  # The interface is always given: the only caller of this helper builds the module child of the
+  # fence of D-204 P7, and a module child without an interface is refused.
+  defp human_graph(child_name, ht_attributes, interface) do
     %{
       "nodes" => [
         %{"id" => "start", "node_type" => "START"},
