@@ -1,0 +1,409 @@
+{
+  "id": "BP-PLATFORM-G16-ROLLBACK",
+  "bp_entry": "BP-PLATFORM-30",
+  "title": "Roll the register-tenant process back to version 3 and forward to version 4 again",
+  "description": "The G16 rollback of the platform-seeded definition platform.register_tenant, as the platform administrator of the platform tenant. Needs version 4 active (the QA switch LETFLOW_SEED_REGISTER_TENANT_V4) and version 3 deprecated. One call rolls back to version 3: the menu entry is gone, an instance waiting at the version 4 start form is untouched, the version 4 row cannot be activated, a company user cannot move the pointer. The same route with target version 4 brings version 4 and the entry back. No form is completed: the run makes no tenant and no realm. The cleanup leaves version 4 active and cancels the instance. Source: the scenario text of T-3405 (docs/g16-rollback-platform-seeded.md of the team repository).",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "bpm-default",
+    "actors": {
+      "admin": {
+        "user": "admin-user",
+        "tenant": "bpm-default",
+        "base_url": "https://qa.bizdala.com"
+      },
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "outputs": {},
+  "steps": [
+    {
+      "id": "R1",
+      "actor": "admin",
+      "says": "The switch is on: the active registration definition of the platform tenant is version 4.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/definitions/active/platform.register_tenant"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.name": "platform.register_tenant",
+          "$.status": "ACTIVE",
+          "$.version": "4"
+        }
+      },
+      "save": {
+        "definition_id_v4": "$.id"
+      }
+    },
+    {
+      "id": "R2",
+      "actor": "admin",
+      "says": "The menu carries the entry of the registration process and the administrator may start it. The entry is read by its name.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/definitions/startable"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items[?name=platform.register_tenant]": {
+            "exists": true
+          },
+          "$.items[?name=platform.register_tenant].may_start": true
+        }
+      }
+    },
+    {
+      "id": "R3",
+      "actor": "admin",
+      "says": "A start through the menu route with no values: an instance that will wait at the start form. Nobody completes it, so no tenant and no realm are made.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances",
+        "body": {
+          "definition_name": "platform.register_tenant",
+          "initial_variables": {}
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "$.status": "ACTIVE"
+        }
+      },
+      "save": {
+        "instance_id": "$.instance_id"
+      },
+      "requires": [
+        "definition_id_v4"
+      ]
+    },
+    {
+      "id": "R4",
+      "actor": "admin",
+      "says": "The instance waits at its start form (the task tenant_data).",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tasks?instance_id=${instance_id}&status=PENDING"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items[0].node_id": "tenant_data"
+        }
+      },
+      "requires": [
+        "instance_id"
+      ],
+      "positional_ok": "the list is filtered by this step's own query to the pending tasks of this run's instance; the first row is the one asked for"
+    },
+    {
+      "id": "R5",
+      "actor": "admin",
+      "says": "The rollback to version 3 in ONE call.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/definitions/platform.register_tenant/rollback",
+        "body": {
+          "target_version": "3"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.version": "3",
+          "$.rolled_back_from_version": "4"
+        }
+      },
+      "save": {
+        "rolled_back": "$.version"
+      },
+      "requires": [
+        "definition_id_v4"
+      ]
+    },
+    {
+      "id": "R6",
+      "actor": "admin",
+      "says": "The active version is the seeded version 3 again.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/definitions/active/platform.register_tenant"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.status": "ACTIVE",
+          "$.version": "3"
+        }
+      },
+      "requires": [
+        "rolled_back"
+      ]
+    },
+    {
+      "id": "R7",
+      "actor": "admin",
+      "says": "The version 4 row stays, deprecated.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/definitions/${definition_id_v4}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.status": "DEPRECATED",
+          "$.version": "4"
+        }
+      },
+      "requires": [
+        "rolled_back"
+      ]
+    },
+    {
+      "id": "R8",
+      "actor": "admin",
+      "says": "The menu entry is gone with the version that declares it. The entry is looked for by its name; the list is complete (not truncated).",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/definitions/startable"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items[?name=platform.register_tenant]": {
+            "absent": true
+          },
+          "$.truncated": false
+        }
+      },
+      "requires": [
+        "rolled_back"
+      ]
+    },
+    {
+      "id": "R9",
+      "actor": "admin",
+      "says": "The instance that waits at the start form is untouched: it runs on its own copy of the version 4 graph.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tasks?instance_id=${instance_id}&status=PENDING"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items[0].node_id": "tenant_data"
+        }
+      },
+      "requires": [
+        "instance_id"
+      ],
+      "positional_ok": "the list is filtered by this step's own query to the pending tasks of this run's instance; the first row is the one asked for"
+    },
+    {
+      "id": "R10",
+      "actor": "admin",
+      "says": "A deprecated version cannot be switched on by activate: only the rollback route moves the pointer.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/definitions/${definition_id_v4}/activate",
+        "body": {}
+      },
+      "expect": {
+        "status": 409,
+        "json": {
+          "$.detail": "only a DRAFT definition can be activated"
+        }
+      },
+      "requires": [
+        "rolled_back"
+      ]
+    },
+    {
+      "id": "R11",
+      "actor": "storekeeper",
+      "says": "Refusal: a company user cannot move the version of the platform definition.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/definitions/platform.register_tenant/rollback",
+        "body": {
+          "target_version": "4"
+        }
+      },
+      "expect_refused": {
+        "status": [
+          403,
+          404
+        ]
+      },
+      "requires": [
+        "rolled_back"
+      ]
+    },
+    {
+      "id": "R12",
+      "actor": "admin",
+      "says": "The same route with target version 4 brings version 4 back.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/definitions/platform.register_tenant/rollback",
+        "body": {
+          "target_version": "4"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.version": "4",
+          "$.rolled_back_from_version": "3"
+        }
+      },
+      "save": {
+        "restored": "$.version"
+      },
+      "requires": [
+        "rolled_back"
+      ]
+    },
+    {
+      "id": "R12a",
+      "actor": "admin",
+      "says": "The active version is the same version 4 row the run found.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/definitions/active/platform.register_tenant"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.id": "${definition_id_v4}",
+          "$.status": "ACTIVE",
+          "$.version": "4"
+        }
+      },
+      "requires": [
+        "restored"
+      ]
+    },
+    {
+      "id": "R12b",
+      "actor": "admin",
+      "says": "The menu entry is back.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/definitions/startable"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items[?name=platform.register_tenant]": {
+            "exists": true
+          },
+          "$.items[?name=platform.register_tenant].may_start": true
+        }
+      },
+      "requires": [
+        "restored"
+      ]
+    },
+    {
+      "id": "R13",
+      "actor": "admin",
+      "says": "The waiting instance of this run is cancelled.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances/${instance_id}/cancel",
+        "body": {}
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.status": "CANCELLED"
+        }
+      },
+      "save": {
+        "cancelled": "$.status"
+      },
+      "requires": [
+        "instance_id"
+      ]
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "says": "If the run stopped before R12: roll forward to version 4. A 422 means version 4 is already the active one; c2 proves it either way.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/definitions/platform.register_tenant/rollback",
+        "body": {
+          "target_version": "4"
+        }
+      },
+      "expect": {
+        "status": [
+          200,
+          422
+        ]
+      },
+      "requires": [
+        "definition_id_v4"
+      ],
+      "skip_if": [
+        "restored"
+      ]
+    },
+    {
+      "id": "c2",
+      "actor": "admin",
+      "says": "The run leaves version 4 active.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/definitions/active/platform.register_tenant"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.id": "${definition_id_v4}",
+          "$.version": "4"
+        }
+      },
+      "requires": [
+        "definition_id_v4"
+      ]
+    },
+    {
+      "id": "c3",
+      "actor": "admin",
+      "says": "If the run stopped before R13: cancel the waiting instance.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances/${instance_id}/cancel",
+        "body": {}
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "instance_id"
+      ],
+      "skip_if": [
+        "cancelled"
+      ]
+    }
+  ],
+  "platform_residue": {
+    "definitions": [
+      "platform.register_tenant"
+    ],
+    "instances": [
+      "${instance_id}"
+    ]
+  },
+  "residue_check": false
+}

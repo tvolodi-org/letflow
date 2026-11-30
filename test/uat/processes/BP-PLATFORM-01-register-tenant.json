@@ -2,7 +2,7 @@
   "id": "BP-PLATFORM-01-register-tenant",
   "bp_entry": "BP-PLATFORM-01",
   "title": "Register a tenant as a configurable process: start, run, step log, mail, retry, designer edit, rollback, refusals",
-  "description": "The pilot scenario of the tenant registration (T-2744 step A, T-2608 steps B..H). Step A reads the shipped definition (read-only). B..G run in the platform tenant as the platform administrator and create throwaway tenants uat-tmp-<uuid> only: B starts a registration from the route (202) and checks that the engine ARMED the first step (B2) and that the platform step RAN (B3; the two steps name the two causes of an instance that sits in started: nothing armed, or the step runner off on the host); C the instance COMPLETES, the step log lists every node of the walk by its node id (the v3 definition: a realm gateway and the provision_realm step before bind_realm), the tenant is active and its realm, made by the process, is bound (C3r: t- plus the first 20 hex digits of the tenant id); D the registration mail and the first-credential mail are in Mailpit, the new administrator signs in for the first time (forced password change), holds TENANT_ADMIN, installs the stock module with its dependencies (an operator registration installs none) and makes ONE stock call: the tenant is runnable (T-3155, D-195); E a forced failure (a direct start of the definition with provision_realm false, so it makes no realm: an administrator address whose domain is not on the email allow-list: the notify step is refused, platform_call_notify_refused) ends in ERROR, the timeline names the step, the DLQ entry is retried (second attempt shown); F a new draft through the designer API adds the file step, a path-like file name is refused at activation, the draft is activated, a start runs the file step, the first instance stays on version 1; G one call rolls back, a start has no file step; H a company user is refused on the start, the activation and the reads. The scenario adds the catcher domain to the platform tenant's outbound allow-list as the explicit step B0 (the notify step is refused at dispatch without it) and the cleanup removes it, deactivates and then purges (T-3210, POST /api/v1/tenants/<slug>/purge) every throwaway tenant and rolls the definition back if a step failed before G1; the platform residue block watches the definition and the instances. A4 is the one browser check of the designer page: the Playwright spec web/tests/e2e/pilot-register-tenant-qa.e2e.spec.ts against the real designer page https://qa.bizdala.com/definitions/<id>, with the id of A1 supplied as QA_DESIGNER_URL and a signed-in platform administrator's saved browser state as QA_STORAGE_STATE. T-2827: the steps that need a registration to reach the engine on QA (B1 C1-C3 D1 E F6-F10 G3-G6 H4 H5) run with LETFLOW_PROVISIONER_CREATE_VIA_PROCESS=true set on QA by infra (2026-11-25 18:39Z); the new tenant's administrator is the runner actor new_admin. T-3302: the steps that need v4 or the menu route (A2, A5, B1, B1t, B1f, B1v, D2, G5) are parked with an owner text that names the switch LETFLOW_SEED_REGISTER_TENANT_V4 (default OFF): the seed writes v3 while the switch is off, so the menu carries no entry of the process and the process has no start form; those steps are not run and are never a failure, and the PM removes their markers when a host may carry v4. A6 is the browser check of the menu entry and stays parked for the frontend. REALMS: exactly ONE realm per run of this file (B1, the proof registration); E1 and G3 start the definition directly with provision_realm false and F6 runs the F draft, which has no provision step. The engine's smoke plays the file once per QA build, plus one rerun, until infra's reaper removes the realms; the cleanup writes to realms.txt of the run directory (never a secret) the realm name of the proof tenant (derived from its id) and of every other tenant of the run whose registry answer shows a made realm (c4, c5, c6; the E1, F6 and G3 graphs make none, so they add no line). The temporary and the new password are never stored. The QA build id, verdict line and residue result come from the engine's post-deploy run of this file, not from a step. Inputs: none. Defaults: hostname_suffix, stuck_after_s (default 60), run_within_s (default 120). Actors: admin = the platform administrator (an actor object of the platform tenant), storekeeper = a user of a company tenant. Graph nodes, graph edges, step-log rows and catalogue entries are read by name, never by position (T-3105, T-3294).",
+  "description": "The pilot scenario of the tenant registration (T-2744 step A, T-2608 steps B..H). Step A reads the shipped definition (read-only). B..G run in the platform tenant as the platform administrator and create throwaway tenants uat-tmp-<uuid> only: B starts a registration through the menu route (201), completes its start form and checks that the engine ARMED the first step (B2) and that the platform step RAN (B3; the two steps name the two causes of an instance that sits in started: nothing armed, or the step runner off on the host); C the instance COMPLETES, the step log lists every node of the walk by its node id (the v4 definition: the form gate and the form task, then a realm gateway and the provision_realm step before bind_realm), the tenant is active and its realm, made by the process, is bound (C3r: t- plus the first 20 hex digits of the tenant id); D the registration mail and the first-credential mail are in Mailpit, the new administrator signs in for the first time (forced password change), holds TENANT_ADMIN, installs the stock module with its dependencies (an operator registration installs none) and makes ONE stock call: the tenant is runnable (T-3155, D-195); E a forced failure (a direct start of the definition with provision_realm false, so it makes no realm: an administrator address whose domain is not on the email allow-list: the notify step is refused, platform_call_notify_refused) ends in ERROR, the timeline names the step, the DLQ entry is retried (second attempt shown); F a new draft through the designer API adds the file step, a path-like file name is refused at activation, the draft is activated, a start runs the file step, the first instance stays on the version it started on; G one call rolls back, a start has no file step; H a company user is refused on the start, the activation and the reads. The scenario adds the catcher domain to the platform tenant's outbound allow-list as the explicit step B0 (the notify step is refused at dispatch without it) and the cleanup removes it, deactivates and then purges (T-3210, POST /api/v1/tenants/<slug>/purge) every throwaway tenant and rolls the definition back if a step failed before G1; the platform residue block watches the definition and the instances. A4 is the one browser check of the designer page: the Playwright spec web/tests/e2e/pilot-register-tenant-qa.e2e.spec.ts against the real designer page https://qa.bizdala.com/definitions/<id>, with the id of A1 supplied as QA_DESIGNER_URL and a signed-in platform administrator's saved browser state as QA_STORAGE_STATE. T-2827: the steps that need a registration to reach the engine on QA (B1 C1-C3 D1 E F6-F10 G3-G6 H4 H5) run with LETFLOW_PROVISIONER_CREATE_VIA_PROCESS=true set on QA by infra (2026-11-25 18:39Z); the new tenant's administrator is the runner actor new_admin. T-3411: the switch LETFLOW_SEED_REGISTER_TENANT_V4 is ON on QA, so the steps that need v4 or the menu route (A2, A5, B1, B1t, B1f, B1v, D2, G5) run; only the browser click A6 stays parked for the frontend. A QA that loses the switch and carries v3 fails these steps. REALMS: exactly ONE realm per run of this file (B1, the proof registration); E1 and G3 start the definition directly with provision_realm false and F6 runs the F draft, which has no provision step. The engine's smoke plays the file once per QA build, plus one rerun, until infra's reaper removes the realms; the cleanup writes to realms.txt of the run directory (never a secret) the realm name of the proof tenant (derived from its id) and of every other tenant of the run whose registry answer shows a made realm (c4, c5, c6; the E1, F6 and G3 graphs make none, so they add no line). The temporary and the new password are never stored. The QA build id, verdict line and residue result come from the engine's post-deploy run of this file, not from a step. Inputs: none. Defaults: hostname_suffix, stuck_after_s (default 60), run_within_s (default 240). Actors: admin = the platform administrator (an actor object of the platform tenant), storekeeper = a user of a company tenant. Graph nodes, graph edges, step-log rows and catalogue entries are read by name, never by position (T-3105, T-3294).",
   "tenant": "${tenant}",
   "inputs": [],
   "dry_run": {
@@ -115,8 +115,7 @@
       },
       "requires": [
         "definition_id"
-      ],
-      "blocked_by": "OWNER: PM: this step needs the register-tenant definition v4 (the start form and the menu entry of the process). The seed writes v4 only with LETFLOW_SEED_REGISTER_TENANT_V4=true, OFF by default (T-3302; the switch-on is the PM's word): while the switch is off the seed writes v3, the step is not run and is never a failure, and the PM removes this marker when the switch goes on."
+      ]
     },
     {
       "id": "A3a",
@@ -203,8 +202,7 @@
           "$.items[?name=platform.register_tenant].label.ru": "Регистрация организации",
           "$.items[?name=platform.register_tenant].label.kk": "Ұйымды тіркеу"
         }
-      },
-      "blocked_by": "OWNER: PM: this step needs the register-tenant definition v4 (the start form and the menu entry of the process). The seed writes v4 only with LETFLOW_SEED_REGISTER_TENANT_V4=true, OFF by default (T-3302; the switch-on is the PM's word): while the switch is off the seed writes v3, the step is not run and is never a failure, and the PM removes this marker when the switch goes on."
+      }
     },
     {
       "id": "A6",
@@ -313,8 +311,7 @@
       },
       "save": {
         "instance_id1": "$.instance_id"
-      },
-      "blocked_by": "OWNER: PM: this step needs the register-tenant definition v4 (the start form and the menu entry of the process). The seed writes v4 only with LETFLOW_SEED_REGISTER_TENANT_V4=true, OFF by default (T-3302; the switch-on is the PM's word): while the switch is off the seed writes v3, the step is not run and is never a failure, and the PM removes this marker when the switch goes on."
+      }
     },
     {
       "id": "B1t",
@@ -339,8 +336,7 @@
       },
       "requires": [
         "instance_id1"
-      ],
-      "blocked_by": "OWNER: PM: this step needs the register-tenant definition v4 (the start form and the menu entry of the process). The seed writes v4 only with LETFLOW_SEED_REGISTER_TENANT_V4=true, OFF by default (T-3302; the switch-on is the PM's word): while the switch is off the seed writes v3, the step is not run and is never a failure, and the PM removes this marker when the switch goes on."
+      ]
     },
     {
       "id": "B1f",
@@ -361,8 +357,7 @@
       },
       "requires": [
         "task_id1"
-      ],
-      "blocked_by": "OWNER: PM: this step needs the register-tenant definition v4 (the start form and the menu entry of the process). The seed writes v4 only with LETFLOW_SEED_REGISTER_TENANT_V4=true, OFF by default (T-3302; the switch-on is the PM's word): while the switch is off the seed writes v3, the step is not run and is never a failure, and the PM removes this marker when the switch goes on."
+      ]
     },
     {
       "id": "B1v",
@@ -383,8 +378,7 @@
       },
       "requires": [
         "instance_id1"
-      ],
-      "blocked_by": "OWNER: PM: this step needs the register-tenant definition v4 (the start form and the menu entry of the process). The seed writes v4 only with LETFLOW_SEED_REGISTER_TENANT_V4=true, OFF by default (T-3302; the switch-on is the PM's word): while the switch is off the seed writes v3, the step is not run and is never a failure, and the PM removes this marker when the switch goes on."
+      ]
     },
     {
       "id": "B2",
@@ -627,8 +621,7 @@
       },
       "expect": {
         "status": 200
-      },
-      "blocked_by": "OWNER: PM: this step needs the register-tenant definition v4 (the start form and the menu entry of the process). The seed writes v4 only with LETFLOW_SEED_REGISTER_TENANT_V4=true, OFF by default (T-3302; the switch-on is the PM's word): while the switch is off the seed writes v3, the step is not run and is never a failure, and the PM removes this marker when the switch goes on."
+      }
     },
     {
       "id": "D3",
@@ -1557,7 +1550,7 @@
     {
       "id": "F10",
       "actor": "admin",
-      "says": "F. The first instance stays on version 1: its definition id is still the one step A read.",
+      "says": "F. The first instance stays on the version step A found: its definition id is still the one step A read.",
       "do": {
         "api": "GET",
         "path": "/api/v1/instances/${instance_id1}"
@@ -1663,7 +1656,7 @@
     {
       "id": "G5",
       "actor": "admin",
-      "says": "G. The step log has no file step any more: it is the seeded v3 log again (definition_v3.ex, the version A1 read), each row by its node id, without a provision_realm row (the gateway took the default edge): the platform steps, both gateways, notify (admin_email is sent, so notify_admin is true) and the end.",
+      "says": "G. The step log has no file step any more: it is the seeded v4 log again (definition_v4.ex, the version A1 read), each row by its node id, without a tenant_data row (G3 gives the values, so the form gate goes straight on) and without a provision_realm row (the realm gateway took the default edge): the platform steps, the three gateways, notify (admin_email is sent, so notify_admin is true) and the end.",
       "do": {
         "api": "GET",
         "path": "/api/v1/instances/${instance_id4}/timeline"
@@ -1710,13 +1703,12 @@
           },
           "$.steps[?node_id=end].node_id": "end"
         }
-      },
-      "blocked_by": "OWNER: PM: this step needs the register-tenant definition v4 (the start form and the menu entry of the process). The seed writes v4 only with LETFLOW_SEED_REGISTER_TENANT_V4=true, OFF by default (T-3302; the switch-on is the PM's word): while the switch is off the seed writes v3, the step is not run and is never a failure, and the PM removes this marker when the switch goes on."
+      }
     },
     {
       "id": "G6",
       "actor": "admin",
-      "says": "G. The mail step of version 1 still works.",
+      "says": "G. The mail step of the rolled-back version still works.",
       "do": {
         "wait_mail": {
           "recipient": "reg-${uuid4}@uat.letflow.internal",
