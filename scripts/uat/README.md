@@ -531,7 +531,9 @@ logs in again, replays the lists not yet `done` newest first, and writes `summar
 run itself (the preflight of every tenant, the build that must not move, the residue check) and judges the run
 against the baselines the run promised in `safety.json`; a baseline that is gone fails the replay closed (exit 1,
 the row `tenant residue check` says that the replay cannot judge the run). Known limit: a document issued but not
-yet posted when the run died is not cancelled by a cleanup that needs `posted_doc_id`; cancel it by hand.
+yet posted when the run died is not cancelled by a cleanup that needs `posted_doc_id`; cancel it by hand. The
+command refuses a run directory whose run is still running (exit 2, the marker `.run.lock` is fresh): the cleanup
+of a running run is not replayed.
 
 **The next run replays it too (T-3482).** Nobody replayed the cleanup of a run whose step got a 503 (the admission
 gate): the run dir held the cleanup list, but nothing ran it, and the tenant the cleanup was to retire stayed
@@ -539,11 +541,26 @@ active for ever. Every run therefore replays the **pending cleanups of its run-d
 steps: the run directories whose `cleanup.json` holds a list that is not `done`. Only the steps that never
 finished run again (the ones that failed, and the ones the dead run never reached); the steps that passed and the
 ones that were skipped are left alone. A lock file per run directory (`.replay.lock`) keeps two runs from replaying
-the same cleanup at once. The records of the replay go into the run directory they belong to, and the verdict of
-the new run stays its own (the cleanup of another run is not a step of this one): the line
-`pending cleanup <run dir>: the cleanup ran again` (or `... and is STILL UNFINISHED`) says what happened. A run
-directory written before the runner kept the addresses holds `https://***` (the log mask of T-3311): the address of
-the tenant is then derived by the runner's own rule (the base url template), and the line says so.
+the same cleanup at once. The verdict of the new run stays its own (the cleanup of another run is not a step of
+this one): the line `pending cleanup <run dir>: the cleanup ran again` (or `... and is STILL UNFINISHED`) says what
+happened. A run directory written before the runner kept the addresses holds `https://***` (the log mask of
+T-3311): the address of the tenant is then derived by the runner's own rule (the base url template), and the line
+says so.
+
+**A run that is still running is not a dead run (T-3482).** A run marks its own run directory while it runs
+(`.run.lock`), and the marker goes away when the run ends. The pending cleanups of a run that is **in flight** are
+left alone: its resources are still coming, and another run that replayed its cleanup would run that run's steps
+against a tenant the run itself is still using. The line `pending cleanup <run dir>: the run is alive or died
+recently (its marker is Ns old): its cleanup is not replayed` says that the run dir was seen and left alone. The
+marker of a **crashed** run (a kill, a crash) stays behind and goes stale after half an hour; the cleanup of that
+run is replayed then. `runner.py cleanup <run dir>` refuses a run dir whose marker is fresh (exit 2): if that run is
+really dead, remove the `.run.lock` file and run the command again.
+
+**The records of a replay never change the verdict of another run (T-3482).** The engine judges a run by every
+fail/error record of its `run.jsonl`, and a replay of a run that is not the one being replayed must not write into
+it: the records of the replay go into `replay.jsonl` beside it (the steps a replay already did are read from there
+too, so a step that passed is not run again). `runner.py cleanup <run dir>` is the operator's own request for one
+named run and judges that run (section 3), so its records go into that run's `run.jsonl`.
 
 ### Issues (`--file-issues`)
 
@@ -620,12 +637,14 @@ merge conflict of `docs/bp/master.json` and nothing said so); with `--strict` a 
   no shared access value.
 * `cleanup.json`, `meta.json`: what `runner.py cleanup` replays (section 3). `safety.json`: what the run promises
   its cleanup replay (the baselines the replay has to find and the platform watch it has to keep). `issues.json`:
-  the issues filed.
+  the issues filed. `replay.jsonl`: the records of a cleanup replay of this run dir by ANOTHER run (the engine
+  never judges that log, so a replay cannot change the verdict of this run). `.run.lock`: the marker of a run
+  that is in flight (it is gone when the run ends).
 
 Nothing secret is written: tokens and shared access values are kept in memory, never put in the log, and every one
 the runner has seen is replaced by `***` in every file before it is written.
 
-The **log mask** applies to the log and the reports only (`run.jsonl`, the screen, `summary*.md`, issue texts):
+The **log mask** applies to the log and the reports only (`run.jsonl`, `replay.jsonl`, the screen, `summary*.md`, issue texts):
 secret-looking fields (password, passwd, secret, token, api key, authorization, credential and access), every
 Authorization or Bearer value and every JWT-shaped string are masked, and e-mail addresses and phone-number-shaped
 strings are masked character by character so their shape remains visible without retaining the address or number.
@@ -799,10 +818,12 @@ active, then purge with the slug as confirmation, T-2972); never SQL.
 - Every attempt starts the process with a **fresh request id**: the id is part of the platform call key (the definition's
   own doc: "fresh per start"), so a fixed id per tenant and action makes the second start meet the first call's key
   (`platform_call_key_in_use`, a 500) and the tenant is never retired.
-- The product's retention rule decides: a purge that ends in ERROR (not eligible yet) is reported as `LEFT`, not as a
-  failure; the next run tries again. A start the platform **refuses** is a failure, not a `LEFT`: the step says so. A run
-  that purged nothing while it refused or left **five or more** tenants fails the step, with the counts in the message
-  (a batch of refusals is not a pass). Last line: `tenant retention: N purged, M left, K failed, R refused, S candidate(s)`.
+- The product's retention rule decides: a purge that ends in ERROR (not eligible yet) is a **FAILED** outcome that
+  **stops the batch** (the retention setting is not applied on this host, so the rest of the batch would be refused
+  too); the next run starts the batch again. A start the platform **refuses** is a failure, not a `LEFT`: the step
+  says so, and the batch goes on to the next tenant. A run that purged nothing while it refused or left **five or
+  more** tenants fails the step, with the counts in the message (a batch of refusals is not a pass). Last line:
+  `tenant retention: N purged, M left, K failed, R refused, S candidate(s)`.
 
 ### The platform residue check of a platform run (G18)
 

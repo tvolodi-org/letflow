@@ -786,7 +786,7 @@
     {
       "id": "c11",
       "actor": "admin",
-      "says": "Retention of the throwaway tenants (T-3203): every tenant of the registry that matches the runner's own naming (uat-tmp-*, uat-<date>-<id>), is older than 1 day and is not an owner, fixture or retired tenant is retired through the product's own platform.tenant_lifecycle process (suspend if active, then purge with the slug as confirmation), at most 20 per run, oldest first, a lock per tenant. A tenant the product's retention rule does not release yet is LEFT, not a failure. Never SQL.",
+      "says": "Retention of the throwaway tenants (T-3203): every tenant of the registry that matches the runner's own naming (uat-tmp-*, uat-<date>-<id>), is older than 1 day and is not an owner, fixture or retired tenant is a candidate. Until the PM's word this step only LISTS the candidates (dry_run): the live purge of the stale runner tenants goes through this mechanism after that word, not at merge. When the purge runs, it goes through the product's own platform.tenant_lifecycle process (suspend if active, then purge with the slug as confirmation), at most 20 per run, oldest first, a lock per tenant. A tenant the product's retention rule does not release yet (a purge that ends in ERROR) is a FAILURE that stops the batch, and a start the platform refuses is a failure too. Never SQL.",
       "do": {
         "tenant_retention": {
           "days": 1,

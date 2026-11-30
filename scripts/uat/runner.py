@@ -4,6 +4,8 @@
 Runs a process file (JSON, see scripts/uat/README.md) against a Letflow tenant over HTTP:
 no model, standard library only. One JSON line per step goes to <run dir>/run.jsonl, the
 values saved by the steps go to <run dir>/context.json and a table to <run dir>/summary.md.
+A run marks its own run dir while it runs (<run dir>/.run.lock) and the records of a cleanup
+replay of ANOTHER run go to <run dir>/replay.jsonl, never into the log the engine judges (T-3482).
 
 Tokens come ONLY from the caller's environment: for each actor the runner calls
 `bash "$TEAM_ROOT/project/scripts/uat_creds.sh" token <user>` and keeps the answer in memory.
@@ -1094,6 +1096,9 @@ class Runner:
         self.pending_cleanups = []  # the lines of the pending cleanups this run replayed (T-3482)
         self.issues = {}
         self.replay = False
+        self.log_name = "run.jsonl"  # the log of the run; a replay of another run writes `replay.jsonl` (T-3482)
+        self.live_marker = None  # the marker of a run in flight (T-3482)
+        self.live_held = False
         self.started_mono = time.monotonic()
         ctx = dict(inputs or {})
         ctx.update({"tenant": tenant, "TENANT": tenant, "run_id": self.run_id, "now_utc": now_utc()})
@@ -1138,13 +1143,53 @@ class Runner:
         record.setdefault("process", self.process["id"])
         record = redact(record)
         line = self.scrub(json.dumps(record, ensure_ascii=False, sort_keys=False))
-        with open(self.run_dir / "run.jsonl", "a", encoding="utf-8") as fh:
+        with open(self.run_dir / self.log_name, "a", encoding="utf-8") as fh:
             fh.write(line + "\n")
         self.records.append(json.loads(line))
+        if not self.replay:
+            self._touch_live()  # the run works: its marker stays fresh
         step = record.get("step") or "-"
         tail = f" - {record['error']}" if record.get("error") else ""
         print(self.scrub(f"{record.get('phase', ''):9} {step:12} {record['verdict']:7} {record.get('ms', 0)} ms{tail}"),
               file=self.out, flush=True)
+
+    # -- the live marker of a run (T-3482) ------------------------------------------------------
+
+    def _mark_live(self):
+        """Mark this run dir as a run IN FLIGHT (T-3482). The owner of a run holds the marker for the whole run:
+        another run must not replay the cleanup of a run that is still running (the resources of that run are
+        still coming). A crashed run's marker goes stale and is taken over."""
+        self.live_marker = self.run_dir / LIVE_MARKER
+        try:
+            self.live_held = take_lock(self.live_marker)
+        except OSError as err:  # a run dir that cannot hold a marker still runs: it is only unprotected
+            self.live_held = False
+            print(f"runner.py: {self.live_marker} cannot be taken ({err}): the cleanup of this run is not "
+                  f"protected against a replay", file=self.out, flush=True)
+            return
+        if not self.live_held:
+            print(f"runner.py: {self.live_marker} is held by another run: the cleanup of this run is not protected "
+                  f"against a replay", file=self.out, flush=True)
+
+    def _touch_live(self):
+        """The marker of a run that works stays fresh: a long run is not a dead run."""
+        if not self.live_held or self.live_marker is None:
+            return
+        try:
+            os.utime(self.live_marker, None)
+        except OSError:
+            pass
+
+    def _unmark_live(self):
+        """The run is over: the marker goes away, so the cleanup of this run can be replayed."""
+        if not self.live_held or self.live_marker is None:
+            return
+        try:
+            self.live_marker.unlink()
+        except OSError:
+            pass
+        self.live_held = False
+        self.live_marker = None
 
     def _atomic_write(self, name, data, sort_keys=False):
         """Write a state file of the run (JSON). These files are read back (the cleanup replay, --input-file), so
@@ -3481,10 +3526,19 @@ class Runner:
     # -- the run ------------------------------------------------------------------------------
 
     def run(self, check_stable=True) -> int:
+        """The run. The run dir is marked while the run runs (T-3482): a run in flight is not a dead run, and
+        its cleanup is not replayed by another run."""
         self.run_dir.mkdir(parents=True, exist_ok=True)
-        started_at = now_utc()
-        self.save_context()
-        self.save_meta(started_at)
+        self._mark_live()
+        try:
+            started_at = now_utc()
+            self.save_context()
+            self.save_meta(started_at)
+            return self._run_body(check_stable, started_at)
+        finally:
+            self._unmark_live()
+
+    def _run_body(self, check_stable, started_at) -> int:
         pre_ok, sha_start = self.preflight(check_stable)
         if not pre_ok:
             self._summary(started_at, sha_start, None, False, True, False)
@@ -3568,6 +3622,7 @@ class Runner:
             if not steps:
                 entry["done"] = True
                 entry["cleaned"] = True
+                self.save_context()  # the run dir leaves the pending list (T-3482)
                 continue
             ok = self._cleanup_entry(entry, merge=False, steps=steps) and ok
         return ok
@@ -4340,10 +4395,30 @@ def base_url_for(tenant: str, template=None) -> str:
 
 # -- the pending cleanup of an earlier run (T-3482) ------------------------------------------------
 
+LIVE_MARKER = ".run.lock"  # the owner of a run holds it while the run runs
+REPLAY_LOCK = ".replay.lock"  # one run at a time replays the cleanup of a run dir
+LOCK_STALE_S = 1800  # a lock older than this is a crashed run's and is taken over
 
-def pending_cleanup_dirs(root: Path, skip=None) -> list:
-    """The run dirs under `root` whose cleanup list is not done: a run that died, or a cleanup step that failed
-    (a 503 of the admission gate). The tenant they left behind is the residue of that run."""
+
+def live_marker_age_s(run_dir: Path):
+    """The age of the live marker of a run dir in seconds, or None when the run dir has no marker (no run of it
+    is in flight)."""
+    try:
+        return max(0.0, time.time() - (Path(run_dir) / LIVE_MARKER).stat().st_mtime)
+    except OSError:
+        return None
+
+
+def run_is_live(run_dir: Path, stale_s: int = LOCK_STALE_S) -> bool:
+    """Is a run in flight in this run dir (T-3482)? The owner of the run holds the marker while it runs and
+    refreshes it while it works; a crashed run's marker goes stale and does not count."""
+    age = live_marker_age_s(run_dir)
+    return age is not None and age < stale_s
+
+
+def cleanup_dirs(root: Path, skip=None) -> list:
+    """The run dirs under `root` that hold a cleanup list that is not done: a run that died, or a cleanup step
+    that failed (a 503 of the admission gate). The tenant they left behind is the residue of that run."""
     out = []
     for path in sorted(root.glob("*/cleanup.json")):
         run_dir = path.parent
@@ -4360,26 +4435,39 @@ def pending_cleanup_dirs(root: Path, skip=None) -> list:
     return out
 
 
+def pending_cleanup_dirs(root: Path, skip=None) -> list:
+    """The run dirs under `root` whose cleanup list is not done AND whose run is not in flight (T-3482): the
+    cleanup of a run that is still running belongs to the run that is running it."""
+    return [d for d in cleanup_dirs(root, skip) if not run_is_live(d)]
+
+
+def live_cleanup_dirs(root: Path, skip=None) -> list:
+    """The run dirs under `root` whose run is in flight (T-3482): their cleanup is not replayed."""
+    return [d for d in cleanup_dirs(root, skip) if run_is_live(d)]
+
+
 def pending_cleanup_steps(run_dir: Path, steps: list) -> list:
     """The cleanup steps that still have to run: the ones that failed, and the ones the run never reached. The
     steps that passed and the ones that were skipped (a value they need was never created) are left alone: a
-    replay that ran them again would undo a finished cleanup (T-3482)."""
+    replay that ran them again would undo a finished cleanup (T-3482). The log of the run and the log of a
+    replay of it are read: a step a replay already did is done."""
     seen = {}
-    try:
-        with open(run_dir / "run.jsonl", encoding="utf-8") as fh:
-            for line in fh:
-                try:
-                    record = json.loads(line)
-                except ValueError:
-                    continue
-                if isinstance(record, dict) and record.get("phase") == "cleanup":
-                    seen[record.get("step")] = record.get("verdict")
-    except OSError:
-        seen = {}
+    for name in ("run.jsonl", "replay.jsonl"):
+        try:
+            with open(Path(run_dir) / name, encoding="utf-8") as fh:
+                for line in fh:
+                    try:
+                        record = json.loads(line)
+                    except ValueError:
+                        continue
+                    if isinstance(record, dict) and record.get("phase") == "cleanup":
+                        seen[record.get("step")] = record.get("verdict")
+        except OSError:
+            pass
     return [s for s in steps if isinstance(s, dict) and seen.get(s.get("id")) in (None, "fail", "error")]
 
 
-def take_lock(path: Path, stale_s: int = 1800) -> bool:
+def take_lock(path: Path, stale_s: int = LOCK_STALE_S) -> bool:
     """Take the lock file of a pending cleanup: one run at a time replays it. A lock older than `stale_s` is a
     crashed run's and is taken over."""
     for _ in range(2):
@@ -4403,11 +4491,19 @@ def replay_pending_cleanups(root: Path, out=None, skip=None) -> list:
     nobody replays it: the run dir holds the cleanup list, but nothing ran it. Every run therefore replays the
     pending cleanups of its run-dir root before its own steps, one at a time (a lock file per run dir: two runs
     must not replay the same cleanup at once). The lines say what was replayed; the records of the replay go
-    into the run dir they belong to, and the verdict of this run stays its own."""
+    into `replay.jsonl` of the run dir they belong to (never into its `run.jsonl`, the log the engine judges),
+    and the verdict of this run stays its own.
+
+    A run that is IN FLIGHT is left alone: its cleanup belongs to the run that is running it (T-3482)."""
     lines = []
     stream = out or sys.stdout
+    for run_dir in live_cleanup_dirs(root, skip):
+        note = (f"pending cleanup {run_dir.name}: the run is alive or died recently (its marker is "
+                f"{int(live_marker_age_s(run_dir) or 0)}s old): its cleanup is not replayed")
+        lines.append(note)
+        print(note, file=stream, flush=True)
     for run_dir in pending_cleanup_dirs(root, skip):
-        lock = run_dir / ".replay.lock"
+        lock = run_dir / REPLAY_LOCK
         if not take_lock(lock):
             note = f"pending cleanup {run_dir.name}: another run is replaying it"
             lines.append(note)
@@ -4450,7 +4546,11 @@ def replay_addresses(meta: dict) -> tuple:
 
 
 def replay_cleanup_of(run_dir: Path, out=None) -> tuple:
-    """The cleanup steps of an unfinished run of `run_dir`, again. -> (ok, line)."""
+    """The cleanup steps of an unfinished run of `run_dir`, again. -> (ok, line).
+
+    The records of the replay go into `replay.jsonl` of the run dir (T-3482), never into its `run.jsonl`: the
+    engine judges a run by every fail/error record of that log, and a replay of another run must not change the
+    verdict of a run that is not the one being replayed."""
     try:
         meta = json.loads((run_dir / "meta.json").read_text(encoding="utf-8"))
         entries = json.loads((run_dir / "cleanup.json").read_text(encoding="utf-8"))
@@ -4470,6 +4570,7 @@ def replay_cleanup_of(run_dir: Path, out=None) -> tuple:
     except ConfigError as err:
         return False, f"pending cleanup {run_dir.name}: {err}"
     r.replay = True  # a replay must not overwrite the context of the run it cleans up
+    r.log_name = "replay.jsonl"  # and it must not write into the log the engine judges
     r.entries = [e for e in entries if isinstance(e, dict) and "cleanup" in e]
     try:
         ok = r.replay_pending_cleanup()
@@ -4821,23 +4922,40 @@ def main_run(args) -> int:
 
 def main_cleanup(args) -> int:
     run_dir = Path(args.run_dir)
-    try:
-        meta = json.loads((run_dir / "meta.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError) as err:
-        print(f"runner.py: cannot read {run_dir}/meta.json: {err}", file=sys.stderr)
+    if run_is_live(run_dir):
+        # the run that owns this dir is running (or died recently): its cleanup belongs to it (T-3482)
+        age = int(live_marker_age_s(run_dir) or 0)
+        print(f"runner.py: {run_dir} is alive or died recently (its marker is {age}s old): refused, the cleanup "
+              f"of a running run is not replayed. If that run is dead, remove {run_dir / LIVE_MARKER} and run "
+              f"this again", file=sys.stderr)
+        return 2
+    lock = run_dir / REPLAY_LOCK
+    if not take_lock(lock):
+        print(f"runner.py: another run is replaying the cleanup of {run_dir}", file=sys.stderr)
         return 2
     try:
-        actors = dict(meta.get("actors") or {})
-        actors.update(parse_actors(args.actors))
-        refuse_retired(load_retired_checked(), meta.get("tenant"), actors,
-                       [args.base_url or meta.get("base_url"), args.old_base_url or meta.get("old_base_url")])
-    except ConfigError as err:
-        print(f"runner.py: {err}", file=sys.stderr)
-        return 2
-    runner = Runner([{"id": "cleanup", "steps": []}], base_url=args.base_url or meta["base_url"], tenant=meta.get("tenant", ""),
-                    actors=actors, run_dir=run_dir, health_url=args.health_url or meta.get("health_url"),
-                    poll_interval=args.poll_interval, old_base_url=args.old_base_url or meta.get("old_base_url"))
-    return runner.replay_cleanup()
+        try:
+            meta = json.loads((run_dir / "meta.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError) as err:
+            print(f"runner.py: cannot read {run_dir}/meta.json: {err}", file=sys.stderr)
+            return 2
+        try:
+            actors = dict(meta.get("actors") or {})
+            actors.update(parse_actors(args.actors))
+            refuse_retired(load_retired_checked(), meta.get("tenant"), actors,
+                           [args.base_url or meta.get("base_url"), args.old_base_url or meta.get("old_base_url")])
+        except ConfigError as err:
+            print(f"runner.py: {err}", file=sys.stderr)
+            return 2
+        runner = Runner([{"id": "cleanup", "steps": []}], base_url=args.base_url or meta["base_url"], tenant=meta.get("tenant", ""),
+                        actors=actors, run_dir=run_dir, health_url=args.health_url or meta.get("health_url"),
+                        poll_interval=args.poll_interval, old_base_url=args.old_base_url or meta.get("old_base_url"))
+        return runner.replay_cleanup()
+    finally:
+        try:
+            lock.unlink()
+        except OSError:
+            pass
 
 
 def main(argv=None) -> int:
