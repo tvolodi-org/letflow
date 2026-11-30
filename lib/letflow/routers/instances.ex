@@ -773,6 +773,12 @@ defmodule Letflow.Routers.Instances do
   defp render_create(conn, {:error, {:platform_call_unresolved, _node, :idempotency_key_reuse}}),
     do: Response.send_problem(conn, Error.idempotency_key_reuse())
 
+  # T-3024 (INV-8): a start variable a platform_call step reads that is missing or of the wrong
+  # type is the caller's mistake; nothing was started.
+  defp render_create(conn, {:error, {:platform_call_unresolved, _node, reason}})
+       when reason in [:platform_call_arg_missing, :platform_call_arg_invalid],
+       do: Response.unprocessable(conn, "request body failed validation")
+
   # T-2515 + G-13 (T-2633, security probe): a parent whose SUB_PROCESS node names a child
   # definition that cannot be started gets the SAME refusal a DIRECT start of that definition
   # gets -- the 404 of an unknown definition (the module-only child of T-2515, a name that
