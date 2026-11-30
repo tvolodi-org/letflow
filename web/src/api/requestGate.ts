@@ -24,12 +24,16 @@ type Release = () => void
 let inFlight = 0
 const first: Array<() => void> = []
 const background: Array<() => void> = []
+const queueTimers = new Set<ReturnType<typeof setTimeout>>()
+/** Bumped by the test reset: a release from before it counts for nothing. */
+let generation = 0
 
 function take(): Release {
   inFlight += 1
+  const takenIn = generation
   let released = false
   return () => {
-    if (released) return
+    if (released || takenIn !== generation) return
     released = true
     inFlight -= 1
     pump()
@@ -48,6 +52,7 @@ function enqueue(queue: Array<() => void>): Promise<Release> {
   return new Promise((resolve) => {
     const grant = () => {
       clearTimeout(timer)
+      queueTimers.delete(timer)
       resolve(take())
     }
     const timer = setTimeout(() => {
@@ -55,6 +60,7 @@ function enqueue(queue: Array<() => void>): Promise<Release> {
       if (at >= 0) queue.splice(at, 1)
       grant()
     }, MAX_QUEUE_MS)
+    queueTimers.add(timer)
     queue.push(grant)
   })
 }
@@ -69,8 +75,11 @@ export function acquireSlot(isBackground: boolean): Release | Promise<Release> {
   return slot
 }
 
-/** Test hook: forget every slot and queued request. */
+/** Test hook (run after every case by tests/support/vitest.setup.ts): forget every slot and queued request. */
 export function _resetRequestGate(): void {
+  generation += 1
+  queueTimers.forEach((timer) => clearTimeout(timer))
+  queueTimers.clear()
   inFlight = 0
   first.length = 0
   background.length = 0
