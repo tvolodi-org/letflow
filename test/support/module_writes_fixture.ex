@@ -310,7 +310,20 @@ defmodule Letflow.ModuleWritesFixture do
         %{
           "id" => "sub",
           "node_type" => "SUB_PROCESS",
-          "attributes" => %{"definition_name" => "fxl_svc_child"}
+          # D-204 P7 (the design record 9.2(b)): a MODULE child is reached through a node
+          # that declares an `interface` -- without one the whole parent variable map is
+          # copied into the child. The child reads "label" (its `module_writes` argument), so
+          # that is the declared input; it is optional, because the parent's start variables
+          # here do not carry it.
+          "attributes" => %{
+            "definition_name" => "fxl_svc_child",
+            "interface" => %{
+              "inputs" => [
+                %{"name" => "label", "json_schema" => %{"type" => "string"}, "required" => false}
+              ],
+              "outputs" => []
+            }
+          }
         },
         %{"id" => "after", "node_type" => "HUMAN_TASK", "attributes" => %{"role" => "REVIEWER"}},
         %{"id" => "end", "node_type" => "END"}
