@@ -76,8 +76,9 @@ defmodule Letflow.Definitions.ModuleCalls do
   `Letflow.Engine.ModuleStep`). Two limits of that are refused at activation, so no version can be
   switched on that the engine could not run as written:
 
-    * `:module_call_writes_unsupported` -- a write handler returns only a `Multi`, so a call
-      produces no output value; a step that declares `writes` would leave the variables unset;
+    * `:module_call_writes_unsupported` -- `writes` may name only outputs of the entry, each
+      with its type (T-3451; `Letflow.Engine.ModuleOutputs`), none a reserved key or a name a
+      human task of the graph may write, and a posting entry declares none;
     * `:module_call_entry_not_supported` -- the step must be entered by the START or by a human
       task completion, directly or through gateways and other `module_call` steps. A step behind a
       timer, an asynchronous service or script step, a sub-process or an escalating human task
@@ -91,6 +92,8 @@ defmodule Letflow.Definitions.ModuleCalls do
   alias Letflow.Definitions.Graph
   alias Letflow.Definitions.PlatformCalls
   alias Letflow.Definitions.SubProcessInterface
+  alias Letflow.Engine.ModuleOutputs
+  alias Letflow.Engine.VariableMerge
   alias Letflow.Engine.WriteTargets
   alias Letflow.PlatformFunctions.ApprovalFamily
   alias Letflow.PlatformFunctions.Catalog
@@ -463,7 +466,7 @@ defmodule Letflow.Definitions.ModuleCalls do
     case tenant_violations(entry, prefix) do
       [] ->
         source_violations(entry, call, nodes) ++
-          argument_violations(entry, call) ++ write_violations(entry, call)
+          argument_violations(entry, call) ++ write_violations(entry, call, nodes)
 
       refused ->
         refused
@@ -471,7 +474,7 @@ defmodule Letflow.Definitions.ModuleCalls do
   end
 
   # A core call's values come from the engine: it declares exactly the entry's outputs.
-  defp write_violations(%Entry{family: :core, outputs: [_ | _] = outputs}, call) do
+  defp write_violations(%Entry{family: :core, outputs: [_ | _] = outputs}, call, _nodes) do
     declared = Map.new(outputs, &{&1.name, Atom.to_string(&1.type)})
 
     if Map.get(call, "writes") == declared,
@@ -479,11 +482,68 @@ defmodule Letflow.Definitions.ModuleCalls do
       else: [v(:module_call_writes_unsupported)]
   end
 
-  # A write handler returns no output value, so a declared write could never happen.
-  defp write_violations(_entry, call) do
-    if Map.get(call, "writes") in [nil, [], %{}],
-      do: [],
-      else: [v(:module_call_writes_unsupported)]
+  # T-3451: a module call may declare it writes outputs of its entry, and nothing else: each
+  # declared name is an output of the entry with the type the mapping calls it, is not reserved,
+  # and is a name no human task of the graph may write (an output is engine-owned, never a
+  # person's value). A posting entry declares none: its call is built inside the apply, after
+  # the ledger pre-lock, so no value exists before the token moves on.
+  defp write_violations(entry, call, nodes) do
+    case Map.get(call, "writes") do
+      none when none in [nil, [], %{}] ->
+        []
+
+      declared when is_map(declared) and not is_struct(declared) ->
+        completer_writable = completer_writable(nodes)
+
+        allowed? =
+          not posting?(entry) and
+            Enum.all?(declared, fn {name, type} ->
+              is_binary(type) and ModuleOutputs.declared_type(entry, name) == type and
+                not VariableMerge.reserved_key?(name) and
+                not MapSet.member?(completer_writable, name)
+            end)
+
+        if allowed?, do: [], else: [v(:module_call_writes_unsupported)]
+
+      _not_a_mapping ->
+        [v(:module_call_writes_unsupported)]
+    end
+  end
+
+  @doc """
+  The `writes` rules of one `module_call` step alone (T-3451): the run time checks them again on
+  the PINNED graph, as `source_violations/2` does for what the call reads.
+  """
+  @spec output_violations(Graph.Node.t(), [Graph.Node.t()]) :: [violation()]
+  def output_violations(%Graph.Node{attributes: %{} = attributes}, nodes) do
+    call = Map.get(attributes, @attribute)
+
+    case entry(call) do
+      {:ok, entry} -> write_violations(entry, call, nodes)
+      {:error, :not_found} -> [v(:module_call_function_unknown)]
+    end
+  end
+
+  def output_violations(_node, _nodes), do: [v(:module_call_malformed)]
+
+  @doc """
+  The variable names the declared steps WRITE (T-3451). The engine refuses these keys in a task
+  completion body: an output is engine-owned.
+  """
+  @spec output_keys([Graph.Node.t()]) :: [String.t()]
+  def output_keys(nodes) when is_list(nodes) do
+    nodes
+    |> declared_nodes()
+    |> Enum.flat_map(fn {_node, call} -> PlatformCalls.declared_write_names(call) end)
+    |> Enum.uniq()
+    |> Enum.sort()
+  end
+
+  defp completer_writable(nodes) do
+    nodes
+    |> Enum.filter(&(&1.node_type == :HUMAN_TASK))
+    |> Enum.flat_map(&WriteTargets.completer_inputs/1)
+    |> MapSet.new()
   end
 
   # A core entry has no module to install.
@@ -511,12 +571,7 @@ defmodule Letflow.Definitions.ModuleCalls do
   # form is no source here either (its own list above says so).
   defp source_violations(entry, call, nodes) do
     if Entry.write_like?(entry) do
-      completer_writable =
-        nodes
-        |> Enum.filter(&(&1.node_type == :HUMAN_TASK))
-        |> Enum.flat_map(&WriteTargets.completer_inputs/1)
-        |> MapSet.new()
-
+      completer_writable = completer_writable(nodes)
       tainted = PlatformCalls.person_tainted_vars(nodes, nil)
 
       cond do

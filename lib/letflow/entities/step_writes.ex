@@ -588,6 +588,20 @@ defmodule Letflow.Entities.StepWrites do
     end
   end
 
+  @doc """
+  T-3451 (the entity-port callback `build_module_call/2`): the ONE handler call of a
+  `module_call` step, built before its apply, with the call attributes `multi/3` would give it.
+  Reads only; the returned Multi goes back to `multi/3` as `ctx.prebuilt`.
+  """
+  @spec build_module_call([EntityPort.module_write_line()], EntityPort.multi_ctx()) ::
+          {:ok, Multi.t(), map()} | {:error, term(), term()}
+  def build_module_call([line], ctx) do
+    base = ctx |> handler_base(variable_labels(ctx, %{})) |> Map.put(:line_index, 0)
+    HandlerWrites.prepare_call(base, line, ctx.variables.(%{}))
+  end
+
+  def build_module_call(_lines, _ctx), do: {:error, {:line, 0, :build}, :line_malformed}
+
   # Decision 0062: the labels of the variables the lines read. A ctx without the closure (a test
   # double) carries none.
   defp variable_labels(%{variable_labels: fun}, changes) when is_function(fun, 1),
@@ -733,7 +747,12 @@ defmodule Letflow.Entities.StepWrites do
   defp append_handler_calls(multi, _lines, [], _ctx, _variables, _labels, _guard), do: multi
 
   defp append_handler_calls(multi, lines, module_lines, ctx, variables, labels, guard) do
-    base = ctx |> handler_base(labels) |> Map.put(:ledger_prelock, Map.get(ctx, :ledger_prelock))
+    base =
+      ctx
+      |> handler_base(labels)
+      |> Map.put(:ledger_prelock, Map.get(ctx, :ledger_prelock))
+      # T-3451: a `module_call` step's one call, already built by `build_module_call/2`.
+      |> Map.put(:prebuilt, Map.get(ctx, :prebuilt))
 
     module_lines
     |> Enum.with_index(length(lines))
