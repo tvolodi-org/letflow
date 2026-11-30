@@ -416,6 +416,10 @@ start). The manifest already declares the handler's `outputs` and the manifest h
    switch-on doors and again at run on the pinned graph: any other shape or name, a reserved `_sys` name, a name in the
    `completer_inputs` or `form_schema` of ANY human task of the graph, and any `writes` on a posting entry
    (`:ledger_post`).
+   A CORE step (`approval.four_eyes_required`) keeps its older shape: it declares exactly the entry's outputs, each
+   with the entry's own type name (the typed step mapping's spelling of rule 2 applies to module entries only; the one
+   core output is a `boolean`, the same in both). The rule on the names a human task may write applies to it too, with
+   the same refusal at the same two places.
 3. The values merged are the handler's answer cut to the declared names (`Letflow.Engine.ModuleOutputs`): each of the
    declared type, JSON-native, all together within 65 536 bytes. A reserved key anywhere in the answer, a wrong type or an
    oversize value refuses the whole command (422 `validation_failed`, audit detail `output_rejected`); nothing is

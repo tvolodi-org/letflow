@@ -67,8 +67,9 @@ defmodule Letflow.Definitions.ModuleCalls do
 
   A core entry has no permission of its own and no module to install. Its `node_id` must be a
   `const`, and its `writes` must declare exactly the entry's outputs with their types
-  (`%{"four_eyes" => "boolean"}`), else `:module_call_arg_source_invalid` /
-  `:module_call_writes_unsupported`: the engine returns those values itself.
+  (`%{"four_eyes" => "boolean"}`), under no name a human task of the graph may write (T-3451),
+  else `:module_call_arg_source_invalid` / `:module_call_writes_unsupported`: the engine
+  returns those values itself.
 
   ## What the run time can do (T-3192, P2b)
 
@@ -473,13 +474,16 @@ defmodule Letflow.Definitions.ModuleCalls do
     end
   end
 
-  # A core call's values come from the engine: it declares exactly the entry's outputs.
-  defp write_violations(%Entry{family: :core, outputs: [_ | _] = outputs}, call, _nodes) do
+  # A core call's values come from the engine: it declares exactly the entry's outputs, and
+  # (T-3451) none under a name a human task of the graph may write.
+  defp write_violations(%Entry{family: :core, outputs: [_ | _] = outputs}, call, nodes) do
     declared = Map.new(outputs, &{&1.name, Atom.to_string(&1.type)})
+    completer_writable = completer_writable(nodes)
 
-    if Map.get(call, "writes") == declared,
-      do: [],
-      else: [v(:module_call_writes_unsupported)]
+    if Map.get(call, "writes") == declared and
+         not Enum.any?(outputs, &MapSet.member?(completer_writable, &1.name)),
+       do: [],
+       else: [v(:module_call_writes_unsupported)]
   end
 
   # T-3451: a module call may declare it writes outputs of its entry, and nothing else: each
