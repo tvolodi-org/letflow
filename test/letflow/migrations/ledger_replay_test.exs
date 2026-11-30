@@ -28,9 +28,38 @@ defmodule Letflow.LedgerReplayTest do
     "priv/repo/migrations/20261031100001_create_ledger_tables.exs",
     "priv/repo/migrations/20261031200001_create_ledger_triggers.exs"
   ]
-  # A SQL write statement, in any letter case: the fence of the T-3441 exception of T-SEC-3
-  # (the operator's restore check reads the ledger tables, so it names them; it may not write).
-  @write_statement ~r/\b(INSERT\s+INTO|UPDATE\s+\S+\s+SET|DELETE\s+FROM|MERGE\s+INTO|TRUNCATE|ALTER\s+TABLE|DROP\s+(TABLE|SCHEMA|INDEX|VIEW)|CREATE\s+(TABLE|SCHEMA|INDEX|VIEW|TRIGGER|FUNCTION)|GRANT\s+\w|REVOKE\s+\w)/i
+  # T-3441: the operator's restore check is the ONE file outside the ledger that names the ledger
+  # tables (it READS them: the ledger lines of scripts/backup/manifest.sql). Its fence is a positive
+  # allowlist over the parsed source, not a list of write forms: everything the file may do is listed
+  # here and everything else is refused (REQ-620 criterion 12 keeps ONE writer of the four tables).
+  @ledger_pattern ~r/ledger_(entry|leg|counter|balance)/
+  @reader "lib/letflow/release/restore_check.ex"
+  # SHA-256 of the two SQL statements the reader may hold, byte for byte. A change of a statement
+  # is a decision about the fence: re-read it for a write, then update its digest here.
+  @reader_sql %{
+    manifest_sql: "ad335867f1e30b8890716d814fdfff83b8119a5a64ba138438e6cf7504e83516",
+    table_count_sql: "29864edc88e338ac1802e1fc5f38cfea4e8cbc272383fe6ba2d8f00309cfe6e4"
+  }
+  @reader_attributes [:moduledoc, :doc, :spec, :type] ++ [:manifest_sql, :table_count_sql]
+  @reader_aliases [
+    [:Letflow, :Repo],
+    [:Letflow, :TenantProvisioning],
+    [:Letflow, :TenantProvisioning, :Registration]
+  ]
+  # {module, function} pairs; :any only for the pure standard modules
+  @reader_calls [
+    {[:Repo], :get_by},
+    {[:Repo], :query!},
+    {[:TenantProvisioning], :tenant_migration_version},
+    {[:Map], :any},
+    {[:Enum], :any},
+    {[:String], :any},
+    {Kernel, :to_string},
+    {Access, :get}
+  ]
+  # local forms that reach a module or a function the walk above cannot see
+  @reader_forbidden_locals ~w(apply spawn spawn_link spawn_monitor send import require use quote
+                              unquote defdelegate defmacro defmacrop)a
 
   # -- helpers ---------------------------------------------------------------------------------------
 
@@ -317,8 +346,74 @@ defmodule Letflow.LedgerReplayTest do
   end
 
   test "T-SEC-3 no module under lib/ names a ledger table" do
-    pattern = ~r/ledger_(entry|leg|counter|balance)/
+    files = for file <- Path.wildcard("lib/**/*.ex"), do: {file, File.read!(file)}
 
+    assert List.keymember?(files, @reader, 0)
+    violations = ledger_tripwire(files)
+
+    assert violations == [],
+           "REQ-620 criterion 12: no lib module but lib/letflow/ledger.ex and lib/letflow/ledger/*.ex " <>
+             "may name a ledger table, and the read exception of T-3441 (#{@reader}) may only do " <>
+             "what its fence lists. Found: #{inspect(violations)}"
+  end
+
+  # The negative fixtures of T-SEC-3, driven through the same entry point as the real tree.
+  test "T-SEC-3 a file outside the ledger that names a ledger table is refused" do
+    rogue = {"lib/letflow/rogue.ex", ~s|defmodule Rogue do\n  @t "ledger_leg"\nend\n|}
+
+    assert ledger_tripwire([rogue]) == [{"lib/letflow/rogue.ex", :names_ledger_table}]
+  end
+
+  test "T-SEC-3 the fence of the read exception refuses every way to write" do
+    source = File.read!(@reader)
+    assert ledger_tripwire([{@reader, source}]) == []
+
+    # each fixture is the real reader with one member added before its closing `end`
+    members = [
+      "def w(x), do: Repo.insert(x)",
+      "def w(x), do: Repo.insert_or_update(x)",
+      "def w(x), do: Repo.insert_or_update!(x)",
+      "def w(x), do: Repo.update_all(x, [])",
+      "def w(x), do: Repo.delete!(x)",
+      "def w(x), do: Letflow.Repo.insert!(x)",
+      "def w(x), do: Ecto.Multi.insert(Ecto.Multi.new(), :a, x)",
+      "def w(x), do: Ecto.Adapters.SQL.query!(Repo, x, [])",
+      "def w(x), do: Repo.query!(x, [])",
+      ~s|def w, do: Repo.query!("COPY ledger_leg FROM STDIN", [])|,
+      ~s|def w, do: Repo.query!("SELECT * INTO copy_of_legs FROM ledger_leg", [])|,
+      "def w, do: Repo.query(@manifest_sql, [])",
+      "def w(x), do: apply(Repo, :insert, [x])",
+      "def w(x), do: :erlang.apply(Repo, :insert, [x])",
+      "def w, do: Repo",
+      "def w(xs), do: Enum.map(xs, &Repo.delete/1)",
+      "def w(m, x), do: m.insert(x)",
+      "def w(x), do: TenantProvisioning.replay_migrations(x)",
+      "defdelegate insert(x), to: Letflow.Repo",
+      "import Ecto.Query",
+      "alias Letflow.Repo, as: Map",
+      "alias Ecto.Multi, as: Enum",
+      "@after_compile __MODULE__",
+      ~s|@table_count_sql "CREATE OR REPLACE FUNCTION f() RETURNS int AS 'SELECT 1' LANGUAGE sql"|,
+      ~s|@manifest_sql "CREATE UNIQUE INDEX i ON ledger_leg (seq)"|
+    ]
+
+    for member <- members do
+      fixture = String.replace(source, ~r/\nend\s*\z/, "\n  #{member}\nend\n")
+      assert fixture != source, member
+      assert [{@reader, _} | _] = ledger_tripwire([{@reader, fixture}]), "not refused: #{member}"
+    end
+
+    # a statement edited in place, with no new definition
+    edited = String.replace(source, "SELECT count(*) FROM pg_class c", "DELETE FROM pg_class c")
+    assert edited != source
+
+    assert ledger_tripwire([{@reader, edited}]) == [{@reader, {:sql_changed, :table_count_sql}}]
+  end
+
+  # -- the T-SEC-3 tripwire --------------------------------------------------------------------------
+
+  # `files` is a list of {path, source}; the answer is the list of {path, violation}.
+  defp ledger_tripwire(files) do
     # REQ-621 criterion 10: the single writer (Letflow.Ledger and its directory) must name the
     # tables; every other file under lib/ stays scanned
     # REQ-711: the DDL of the partitions (ledger/storage/ddl.ex) names the two tables whose keys it adds
@@ -326,34 +421,104 @@ defmodule Letflow.LedgerReplayTest do
       ["lib/letflow/ledger.ex" | Path.wildcard("lib/letflow/ledger/*.ex")] ++
         Path.wildcard("lib/letflow/ledger/storage/*.ex")
 
-    # T-3441: the operator's restore check READS the ledger tables. The manifest's ledger
-    # lines (scripts/backup/manifest.sql) count ledger_entry, ledger_leg and ledger_balance
-    # and digest the legs against the balances of the one schema it checks, so the file names
-    # them. It is the ONE file outside the ledger that names them, and the exception is
-    # FENCED below: the file holds no write, so it can never become the second writer the
-    # rule forbids (REQ-620 criterion 12 is about functions that WRITE the four tables).
-    reader = ["lib/letflow/release/restore_check.ex"]
+    Enum.flat_map(files, fn {path, source} ->
+      cond do
+        path in writer -> []
+        path == @reader -> Enum.map(reader_violations(source), &{path, &1})
+        source =~ @ledger_pattern -> [{path, :names_ledger_table}]
+        true -> []
+      end
+    end)
+  end
 
-    hits =
-      for file <- Path.wildcard("lib/**/*.ex") -- (writer ++ reader),
-          File.read!(file) =~ pattern,
-          do: file
+  defp reader_violations(source) do
+    {_ast, found} =
+      source |> Code.string_to_quoted!() |> Macro.prewalk([], &reader_node/2)
 
-    assert hits == [],
-           "REQ-620 criterion 12: no lib module but lib/letflow/ledger.ex and lib/letflow/ledger/*.ex " <>
-             "(and the fenced read exception of T-3441) may name a ledger table, found in #{inspect(hits)}"
+    {statements, other} = Enum.split_with(found, &match?({:sql, _, _}, &1))
 
-    # the fence of the T-3441 exception: the exempted file holds no write. It calls no write
-    # function of the Repo and holds no write statement. The prose of the module may say what
-    # it likes; a SQL write in it is refused.
-    for file <- reader do
-      source = File.read!(file)
+    sql_violations =
+      for {name, digest} <- @reader_sql,
+          for({:sql, ^name, value} <- statements, do: sha256(value)) != [digest],
+          do: {:sql_changed, name}
 
-      refute source =~
-               ~r/Repo\.(insert|insert!|update|update!|delete|delete!|update_all|delete_all|insert_all|copy)\b/,
-             "#{file} writes through the Repo"
+    Enum.reverse(other) ++ Enum.sort(sql_violations)
+  end
 
-      refute source =~ @write_statement, "#{file} holds a write statement"
+  defp sha256(value) when is_binary(value),
+    do: :sha256 |> :crypto.hash(value) |> Base.encode16(case: :lower)
+
+  defp sha256(_not_a_literal), do: :not_a_literal
+
+  # A visited node that was checked as a whole is replaced by :checked (or by the parts that still
+  # need a look), so that an alias left over in the walk is a module used as a VALUE.
+  defp reader_node({:defmodule, meta, [{:__aliases__, _, _}, body]}, found),
+    do: {{:checked, meta, [body]}, found}
+
+  defp reader_node({:alias, _, [{:__aliases__, _, parts}]} = node, found) do
+    if parts in @reader_aliases,
+      do: {:checked, found},
+      else: {:checked, [{:alias, Macro.to_string(node)} | found]}
+  end
+
+  defp reader_node({:alias, _, _} = node, found),
+    do: {:checked, [{:alias, Macro.to_string(node)} | found]}
+
+  # a definition of a statement (`@name value`); a read of it (`@name`) has no argument list
+  defp reader_node({:@, _, [{name, _, [value]}]}, found)
+       when name in [:manifest_sql, :table_count_sql],
+       do: {:checked, [{:sql, name, value} | found]}
+
+  defp reader_node({:@, _, [{name, _, _}]} = node, found) do
+    if name in @reader_attributes,
+      do: {node, found},
+      else: {:checked, [{:attribute, name} | found]}
+  end
+
+  # `%Registration{}` and every other remote call
+  defp reader_node({{:., _, [target, fun]}, meta, args} = node, found) when is_atom(fun) do
+    module =
+      case target do
+        {:__aliases__, _, parts} -> parts
+        atom when is_atom(atom) -> atom
+        _ -> :dynamic
+      end
+
+    field_access? =
+      match?({name, _, context} when is_atom(name) and is_atom(context), target) and
+        args == [] and meta[:no_parens] == true
+
+    cond do
+      field_access? ->
+        {:checked, found}
+
+      {module, fun} == {[:Repo], :query!} ->
+        case args do
+          [{:@, _, [{name, _, context}]}, params]
+          when name in [:manifest_sql, :table_count_sql] and is_atom(context) ->
+            {{:checked, meta, [params]}, found}
+
+          _ ->
+            {{:checked, meta, args}, [{:query_of_other_sql, Macro.to_string(node)} | found]}
+        end
+
+      {module, fun} in @reader_calls or {module, :any} in @reader_calls ->
+        {{:checked, meta, args}, found}
+
+      true ->
+        {{:checked, meta, args}, [{:call, Macro.to_string(node)} | found]}
     end
   end
+
+  defp reader_node({local, _, args} = node, found)
+       when local in @reader_forbidden_locals and is_list(args),
+       do: {node, [{:local, local} | found]}
+
+  # the registry schema is the one module the reader may pass as a value
+  defp reader_node({:__aliases__, _, [:Registration]}, found), do: {:checked, found}
+
+  defp reader_node({:__aliases__, _, parts}, found),
+    do: {:checked, [{:module_as_value, parts} | found]}
+
+  defp reader_node(node, found), do: {node, found}
 end

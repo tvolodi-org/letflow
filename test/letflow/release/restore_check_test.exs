@@ -114,6 +114,18 @@ defmodule Letflow.Release.RestoreCheckTest do
       assert Repo.query!("SELECT count(*) FROM public.tenants").rows == before
     end
 
+    test "a failed registry read is a token, never an exception" do
+      # a NUL byte makes PostgreSQL itself refuse the registry read, the FIRST query of the check
+      name = "tenant_" <> <<0>>
+
+      assert {:error, :schema_unreadable} = RestoreCheck.run(name)
+
+      {result, out} = with_io(fn -> Release.restore_check(name, opts()) end)
+
+      assert {:error, :schema_unreadable} = result
+      assert out == "ERROR schema_unreadable\n"
+    end
+
     test "a manifest that does not match names the differing keys" do
       %{schema_name: schema} = TenantFixture.provisioned_tenant!(slug_prefix: "t3441-diff")
 

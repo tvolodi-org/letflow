@@ -135,6 +135,19 @@ defmodule Letflow.Release.MigrateTenantTest do
       refute out =~ "TENANT_MIGRATION"
     end
 
+    test "a failed registry read is a token, never an exception" do
+      # a NUL byte makes PostgreSQL itself refuse the registry read, the FIRST query of the replay
+      name = "tenant_" <> <<0>>
+
+      assert {:error, :schema_unreadable} =
+               TenantProvisioning.replay_migrations_for_schema(name)
+
+      {result, out} = with_io(fn -> Release.migrate_tenant(name, opts()) end)
+
+      assert {:error, :schema_unreadable} = result
+      assert out == "ERROR schema_unreadable\n"
+    end
+
     test "the replay inside a transaction of the calling process cannot see the table it creates",
          %{tenant_a: tenant_a, schema_a: schema_a} do
       # The trap `docs/anti-patterns.md` records: the migrator runs each migration in its

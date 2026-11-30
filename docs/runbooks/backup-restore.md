@@ -250,6 +250,10 @@ schema. The replay runs under the same advisory lock key the product's own provi
 restore tool that takes the same key — it waits for a swap in flight instead of running against
 a half-swapped schema. A second run applies nothing.
 
+A failure prints `ERROR <token>` and exits 1, never an exception text: `not_in_registry`,
+`schema_unreadable` (the registry or the schema could not be read), and for `migrate_tenant`
+`migration_failed:<module>` or `event_type_seed_failed:<reason>`.
+
 ### Per-schema dump: how it fails, sizes, locks
 
 * `backup.sh dump` reads the schema list from `public.tenant_schemas` (the registry), never from a

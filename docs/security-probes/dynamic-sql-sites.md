@@ -174,8 +174,8 @@ All fourteen were introduced by `b10d9dce5` REQ-376 (#1717), pilot: no.
 
 | site | introduced by | pilot | why non-literal | how safe | decision |
 |---|---|---|---|---|---|
-| `lib/letflow/release/restore_check.ex:194` | T-3441 (this change) | no | the manifest statement is held in the module attribute `@manifest_sql` | (M) the attribute's value is the fixed statement of `scripts/backup/manifest.sql` with psql's `:'only'` replaced by a bind parameter; (F) the identifiers inside the statement are quoted by Postgres `format('%I')` from the schema names of the registry; (B) the schema itself is bound as `$1` | LISTED |
-| `lib/letflow/release/restore_check.ex:199` | T-3441 (this change) | no | the table-count statement is held in the module attribute `@table_count_sql` | (M) the attribute's value is a fixed statement over `pg_class`; (B) the schema name is bound as `$1` | LISTED |
+| `lib/letflow/release/restore_check.ex:198` | T-3441 (this change) | no | the manifest statement is held in the module attribute `@manifest_sql` | (M) the attribute's value is the fixed statement of `scripts/backup/manifest.sql` with psql's `:'only'` replaced by a bind parameter; (F) the identifiers inside the statement are quoted by Postgres `format('%I')` from the schema names of the registry; (B) the schema itself is bound as `$1` | LISTED |
+| `lib/letflow/release/restore_check.ex:203` | T-3441 (this change) | no | the table-count statement is held in the module attribute `@table_count_sql` | (M) the attribute's value is a fixed statement over `pg_class`; (B) the schema name is bound as `$1` | LISTED |
 
 ### lib/letflow/sandbox_pool.ex (2 sites)
 

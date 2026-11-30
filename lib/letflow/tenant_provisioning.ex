@@ -482,19 +482,30 @@ defmodule Letflow.TenantProvisioning do
            }}
           | {:error,
              :not_in_registry
+             | :schema_unreadable
              | {:migration_failed, Exception.t()}
              | {:event_type_seed_failed, term()}}
   def replay_migrations_for_schema(schema_name) when is_binary(schema_name) do
-    case Repo.get_by(Registration, schema_name: schema_name) do
-      nil ->
+    case read_registration(schema_name) do
+      {:ok, nil} ->
         {:error, :not_in_registry}
 
-      %Registration{tenant_id: tenant_id, schema_name: name} ->
+      {:ok, %Registration{tenant_id: tenant_id, schema_name: name}} ->
         replay_for_tenant(tenant_id, name)
+
+      {:error, reason} ->
+        {:error, reason}
     end
   end
 
   def replay_migrations_for_schema(_schema_name), do: {:error, :not_in_registry}
+
+  # The registry read of the operator's replay: a failure is a token, never an exception.
+  defp read_registration(schema_name) do
+    {:ok, Repo.get_by(Registration, schema_name: schema_name)}
+  rescue
+    _exception -> {:error, :schema_unreadable}
+  end
 
   defp replay_for_tenant(tenant_id, schema_name) do
     try do

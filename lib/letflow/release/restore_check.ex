@@ -40,8 +40,11 @@ defmodule Letflow.Release.RestoreCheck do
   second writer appears beside the one writer. The rule is about writers, and this module
   only reads: its two statements are a SELECT of counts and digests. The exception is
   carried by the rule's own tripwire (`test/letflow/migrations/ledger_replay_test.exs`,
-  T-SEC-3) and it is FENCED there: the exempted file calls no write function of the Repo and
-  holds no write statement, so the exception can never grow into a writer.
+  T-SEC-3) and it is FENCED there by an allowlist over this file's parsed source: the only
+  Repo calls are `get_by` and `query!`, `query!` takes only the two statement attributes,
+  each statement is pinned by its digest, and the other modules this file may call, alias or
+  pass as a value are listed there. Anything else fails the tripwire, so a new call or a
+  changed statement here is a decision about the fence.
 
   ## Scoping (INV-1, INV-6, INV-7)
 
@@ -152,6 +155,9 @@ defmodule Letflow.Release.RestoreCheck do
       nil -> {:error, :not_in_registry}
       registration -> check(registration, opts)
     end
+  rescue
+    # every query of the check, the registry read first: a token, never the exception
+    _exception -> {:error, :schema_unreadable}
   end
 
   @doc """
@@ -186,8 +192,6 @@ defmodule Letflow.Release.RestoreCheck do
     }
 
     {:ok, summary}
-  rescue
-    _exception -> {:error, :schema_unreadable}
   end
 
   defp manifest_lines(schema_name) do
