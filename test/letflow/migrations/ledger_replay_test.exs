@@ -28,6 +28,9 @@ defmodule Letflow.LedgerReplayTest do
     "priv/repo/migrations/20261031100001_create_ledger_tables.exs",
     "priv/repo/migrations/20261031200001_create_ledger_triggers.exs"
   ]
+  # A SQL write statement, in any letter case: the fence of the T-3441 exception of T-SEC-3
+  # (the operator's restore check reads the ledger tables, so it names them; it may not write).
+  @write_statement ~r/\b(INSERT\s+INTO|UPDATE\s+\S+\s+SET|DELETE\s+FROM|MERGE\s+INTO|TRUNCATE|ALTER\s+TABLE|DROP\s+(TABLE|SCHEMA|INDEX|VIEW)|CREATE\s+(TABLE|SCHEMA|INDEX|VIEW|TRIGGER|FUNCTION)|GRANT\s+\w|REVOKE\s+\w)/i
 
   # -- helpers ---------------------------------------------------------------------------------------
 
@@ -323,11 +326,34 @@ defmodule Letflow.LedgerReplayTest do
       ["lib/letflow/ledger.ex" | Path.wildcard("lib/letflow/ledger/*.ex")] ++
         Path.wildcard("lib/letflow/ledger/storage/*.ex")
 
+    # T-3441: the operator's restore check READS the ledger tables. The manifest's ledger
+    # lines (scripts/backup/manifest.sql) count ledger_entry, ledger_leg and ledger_balance
+    # and digest the legs against the balances of the one schema it checks, so the file names
+    # them. It is the ONE file outside the ledger that names them, and the exception is
+    # FENCED below: the file holds no write, so it can never become the second writer the
+    # rule forbids (REQ-620 criterion 12 is about functions that WRITE the four tables).
+    reader = ["lib/letflow/release/restore_check.ex"]
+
     hits =
-      for file <- Path.wildcard("lib/**/*.ex") -- writer, File.read!(file) =~ pattern, do: file
+      for file <- Path.wildcard("lib/**/*.ex") -- (writer ++ reader),
+          File.read!(file) =~ pattern,
+          do: file
 
     assert hits == [],
            "REQ-620 criterion 12: no lib module but lib/letflow/ledger.ex and lib/letflow/ledger/*.ex " <>
-             "may name a ledger table, found in #{inspect(hits)}"
+             "(and the fenced read exception of T-3441) may name a ledger table, found in #{inspect(hits)}"
+
+    # the fence of the T-3441 exception: the exempted file holds no write. It calls no write
+    # function of the Repo and holds no write statement. The prose of the module may say what
+    # it likes; a SQL write in it is refused.
+    for file <- reader do
+      source = File.read!(file)
+
+      refute source =~
+               ~r/Repo\.(insert|insert!|update|update!|delete|delete!|update_all|delete_all|insert_all|copy)\b/,
+             "#{file} writes through the Repo"
+
+      refute source =~ @write_statement, "#{file} holds a write statement"
+    end
   end
 end

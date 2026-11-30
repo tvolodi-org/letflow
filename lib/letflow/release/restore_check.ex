@@ -29,6 +29,20 @@ defmodule Letflow.Release.RestoreCheck do
   trailing newline is trimmed -- and then compares the lines the two print for one
   schema.
 
+  ## Why this file names the ledger tables
+
+  The manifest's ledger lines (the replay digest of `scripts/backup/manifest.sql`) read the
+  ledger tables of the schema: they count `ledger_entry`, `ledger_leg` and `ledger_balance`
+  and digest the legs against the balances. So this file names them, and it is the ONE file
+  outside `lib/letflow/ledger/` that does.
+
+  REQ-620 criterion 12 keeps the ledger tables named by the ledger's own files, so that no
+  second writer appears beside the one writer. The rule is about writers, and this module
+  only reads: its two statements are a SELECT of counts and digests. The exception is
+  carried by the rule's own tripwire (`test/letflow/migrations/ledger_replay_test.exs`,
+  T-SEC-3) and it is FENCED there: the exempted file calls no write function of the Repo and
+  holds no write statement, so the exception can never grow into a writer.
+
   ## Scoping (INV-1, INV-6, INV-7)
 
   The operator names the schema, but the name is used only after the registry
