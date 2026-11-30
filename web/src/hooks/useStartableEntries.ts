@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { definitionsApi } from '@/api/definitions'
 import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
 import { P, useAccess } from '@/auth/access'
+import { hasRegisterTenantEntry } from '@/components/layout/startableNav'
 
 export function useStartableEntries() {
   const definitionKeys = useTenantScopedQueryKeys().definitions
@@ -13,4 +14,11 @@ export function useStartableEntries() {
     queryFn: () => definitionsApi.startable(),
     enabled: mayStart,
   })
+}
+
+/** T-3403 — does the server's menu carry the register-tenant entry (the definition v4 writes it)? False while the
+ *  list is loading and after a failed read: the caller then keeps the old page and the old nav item (fail safe). */
+export function useHasRegisterTenantEntry(): boolean {
+  const { data } = useStartableEntries()
+  return hasRegisterTenantEntry(data?.items)
 }

@@ -36,6 +36,7 @@ import MetricsPage from '@/pages/admin/MetricsPage'
 import DlqPage from '@/pages/dlq/DlqPage'
 import WebhooksPage from '@/pages/dlq/WebhooksPage'
 import RegisterTenantPage from '@/pages/admin/onboarding/RegisterTenantPage'
+import RegisterTenantRoute from '@/pages/admin/onboarding/RegisterTenantRoute'
 import OnboardingProgressPage from '@/pages/admin/onboarding/OnboardingProgressPage'
 import OnboardingResultPage from '@/pages/admin/onboarding/OnboardingResultPage'
 import TenantsPage from '@/pages/admin/tenants/TenantsPage'
@@ -174,7 +175,10 @@ export const appRoutes: RouteObject[] = [
       { path: 'admin/health', element: platformPage(P.TenantsManage, <HealthDashboardPage />) },
       { path: 'admin/metrics', element: <MetricsPage /> },
       { path: 'admin/onboarding', element: platformPage(P.TenantsManage, <RegisterTenantPage />) },
-      { path: 'admin/onboarding/new', element: platformPage(P.TenantsManage, <RegisterTenantPage />) },
+      // T-3403: the old register-tenant URL. When the server's menu carries the server-driven entry of
+      // `platform.register_tenant`, the URL goes to that entry (the process starts, its first task opens); with the
+      // entry absent the old page stays exactly as it is.
+      { path: 'admin/onboarding/new', element: platformPage(P.TenantsManage, <RegisterTenantRoute />) },
       { path: 'admin/onboarding/:onboardingId/progress', element: <OnboardingProgressPage /> },
       { path: 'admin/onboarding/:onboardingId/result', element: <OnboardingResultPage /> },
       { path: 'admin/tenants', element: platformPage(P.TenantsManage, <TenantsPage />) },
