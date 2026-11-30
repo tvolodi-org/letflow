@@ -83,18 +83,6 @@ defmodule Letflow.Definitions.ModuleCallChildRouteAttributesTest do
     Map.merge(tenant, %{schema: tenant.schema_name, user: user})
   end
 
-  # An activator the way `Letflow.Definitions.Activator.from_auth_context/2` builds it, holding
-  # the entry's permission (no role of the fixture module grants `:FxlpPost`).
-  defp activator(user),
-    do: %{
-      user_id: user.id,
-      roles: ["TENANT_ADMIN"],
-      entities_records_write?: false,
-      permissions: [],
-      catalogue_permissions: ["FxlpPost"],
-      credential: "none"
-    }
-
   defp call, do: %{"function" => @function, "args" => %{"note" => %{"var" => "note"}}}
 
   # The write-like step beside the child.
