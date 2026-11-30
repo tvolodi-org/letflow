@@ -73,10 +73,19 @@ defmodule Letflow.PlatformFunctions.CatalogTest do
   # D-204 (the module-process conversion, section 1.2): the MODULE FAMILY of
   # the catalogue. Its entries are DERIVED from a module's own write handlers,
   # never written by hand, and they carry the module's own id as their family.
-  # The one converted handler of the test-only fixture module is the worked
-  # example; a production build has none yet, so the catalogue of a build
+  # The converted handlers of the test-only fixture module are the worked
+  # examples; a production build has none yet, so the catalogue of a build
   # without a converted module is the catalogue it was before.
-  @module_entries ["fixture_ledger_post.plain", "fixture_ledger_post.post_alpha"]
+  #
+  # T-3455 (the 0094 amendment of 2026-11-30): `record_task_output` is the
+  # THIRD converted handler of the fixture module: it reads the SAVED
+  # completion values of an earlier human task of its own instance, so the
+  # definition's args carry no person value.
+  @module_entries [
+    "fixture_ledger_post.plain",
+    "fixture_ledger_post.post_alpha",
+    "fixture_ledger_post.record_task_output"
+  ]
 
   @entry_map_keys [
     "family",
