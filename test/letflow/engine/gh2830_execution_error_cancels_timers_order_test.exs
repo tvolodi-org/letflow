@@ -182,10 +182,10 @@ defmodule Letflow.Engine.Gh2830ExecutionErrorCancelsTimersOrderTest do
 
   defp params(q), do: q |> Map.get(:params, []) |> Enum.map(&Letflow.LockOrderHelpers.normalize/1)
 
-  describe "E5: a child landing cancels the child's timers only" do
+  describe "E5: a child landing cancels the child's timers" do
     setup :tenant
 
-    test "the child's pending timer is cancelled, the parent's pending timer is untouched", %{
+    test "the child's pending timer is cancelled, and so is the parent's (D-204 P7)", %{
       base: base
     } do
       {parent_id, child_id} = pair!(base, plain_child())
@@ -197,7 +197,12 @@ defmodule Letflow.Engine.Gh2830ExecutionErrorCancelsTimersOrderTest do
       child = reload(base, child_timer)
       assert child.status == "cancelled"
       assert child.cancel_reason == "instance_error"
-      assert reload(base, parent_timer).status == "pending"
+
+      # D-204 P7 (the design record 9.3(c)): a child's failure moves its waiting parent to
+      # ERROR as well, and an ERROR landing cancels the timers of the instance it lands on --
+      # so the PARENT's timer is cancelled too. Before P7 the parent's timer stayed pending
+      # (and the parent stayed active, waiting for ever).
+      assert reload(base, parent_timer).status == "cancelled"
 
       assert Repo.one!(
                from(p in InstanceProjection,
@@ -205,7 +210,7 @@ defmodule Letflow.Engine.Gh2830ExecutionErrorCancelsTimersOrderTest do
                  select: p.status
                ),
                prefix: base.schema
-             ) == :active
+             ) == :error
     end
   end
 

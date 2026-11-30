@@ -11614,8 +11614,13 @@ defmodule Letflow.Engine do
       # UPDATE of the child's projection row (the :event step's last_event_seq bump). That is
       # what makes the second UPDATE's FK check safe: the check then queues KEY SHARE on the
       # parent token and projection, which this transaction already holds. A cancel never
-      # completes the child: KEY SHARE, immediate parent only. No-op for a non-waiting child.
-      lock_parent_group(repo, instance_id, :continuing, prefix)
+      # completes the child: KEY SHARE on the parent's token, immediate parent only. No-op for a
+      # non-waiting child.
+      #
+      # D-204 P7: the cancel of a child now moves its waiting parent to ERROR, so the parent's
+      # PROJECTION row is locked FOR UPDATE here (the token stays KEY SHARE) -- see
+      # lock_parent_group/4's own `:cancelling` clause.
+      lock_parent_group(repo, instance_id, :cancelling, prefix)
     end)
     |> Multi.run(:open_tasks_recheck, fn repo, _changes ->
       # GH #2706 (decision 0061, "Amended (GH #2706, PR-1)"): the class-1 read above ran before
@@ -11667,7 +11672,43 @@ defmodule Letflow.Engine do
     |> Multi.merge(fn changes ->
       record_instance_cancel_audit(changes, instance_id, actor_id, actor_kind, prefix)
     end)
+    |> maybe_propagate_cancel_to_parent(instance_id, actor_id, idempotency_key, prefix)
     |> Repo.transaction()
+  end
+
+  # D-204 P7 (the design record 9.3(c)): "a child cancel or ERROR moves the parent to ERROR with
+  # a code, so the DLQ and retry of the pilot apply". A cancelled child never completes, so
+  # without this the parent would wait for ever.
+  #
+  # The parent's landing is tolerant (`on_ineligible: :skip`): a parent that was cancelled
+  # already, or that has already failed, must not roll back the child's own cancellation.
+  defp maybe_propagate_cancel_to_parent(
+         %Multi{} = multi,
+         instance_id,
+         actor_id,
+         idempotency_key,
+         prefix
+       ) do
+    multi
+    |> Multi.run(:cancel_parent_failure_lookup, fn repo, _changes ->
+      {:ok, SubProcess.find_waiting_parent_context(repo, instance_id, prefix)}
+    end)
+    |> Multi.merge(fn changes ->
+      case Map.fetch!(changes, :cancel_parent_failure_lookup) do
+        nil ->
+          Multi.new()
+
+        parent ->
+          Multi.new()
+          |> ExecutionError.append_multi(
+            ExecutionError.parent_cancel_args(parent, instance_id, actor_id, idempotency_key),
+            prefix: prefix,
+            step_names: ExecutionError.step_names_for_level(1),
+            on_ineligible: :skip,
+            parent_depth: 1
+          )
+      end
+    end)
   end
 
   defp cancel_replay_check(repo, instance_id, actor_id, idempotency_key, prefix) do
@@ -11805,7 +11846,7 @@ defmodule Letflow.Engine do
   @spec lock_parent_group(
           Ecto.Repo.t() | module(),
           Ecto.UUID.t(),
-          :completing | :continuing,
+          :completing | :continuing | :cancelling,
           String.t() | nil
         ) :: {:ok, [TokenRecord.t()]} | {:error, term()}
   defp lock_parent_group(repo, instance_id, :completing, prefix),
@@ -11813,6 +11854,17 @@ defmodule Letflow.Engine do
 
   defp lock_parent_group(repo, instance_id, :continuing, prefix) do
     with {:ok, token} <- SubProcess.lock_waiting_parent(repo, instance_id, prefix, :key_share) do
+      {:ok, List.wrap(token)}
+    end
+  end
+
+  # D-204 P7: a cancel of a CHILD moves its waiting parent to ERROR (the design record 9.3(c)),
+  # so the cancel UPDATES the parent's own projection row. That row is therefore locked FOR
+  # UPDATE from the start, not upgraded later: an upgrade (KEY SHARE held, FOR UPDATE asked for)
+  # waits behind a concurrent parent cancel's own FOR UPDATE request for the same row, which is
+  # a deadlock. The parent's TOKEN stays FOR KEY SHARE: a cancel never completes the child.
+  defp lock_parent_group(repo, instance_id, :cancelling, prefix) do
+    with {:ok, token} <- SubProcess.lock_waiting_parent(repo, instance_id, prefix, :parent_update) do
       {:ok, List.wrap(token)}
     end
   end
