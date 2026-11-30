@@ -2,11 +2,14 @@
   "id": "BP-QA-PKCE-RETIRE",
   "bp_entry": "BP-PLATFORM-06",
   "title": "Retire the tenant of the PKCE template pin test (deactivate, then purge through the provisioner route)",
-  "description": "QA only, on demand, NOT part of any release chain. Retires the ONE tenant that BP-QA-PKCE-TEST created and kept for infra, after infra has read its realm. The tenant id is the input tenant_id (no default): take it from the Outputs of that run. s1 first reads the registry and checks that this id is a tenant of that test (its name starts with 'QA PKCE test'); only then do the cleanup steps run (requires retire_id), so a wrong id retires nothing. The cleanup is the product's own retire path: DELETE /admin/v1/tenants/:id twice (202 suspended, then 200 deleted once the retention is over, else 202 and the scheduled sweep purges it later). The realm name goes to realms.txt of the run for infra's reaper. The dry run marker (blocked_by) is lifted by the task that sets the tenant id; the nil id in dry_run.inputs only satisfies the static check and is never sent while the marker is there. Needs UAT_QA_PROVISIONER_CREDENTIAL in .env.uat.",
+  "description": "QA only, on demand, NOT part of any release chain. Retires the ONE tenant that BP-QA-PKCE-TEST created and kept for infra, after infra has read its realm. This file may retire ONE tenant only: 765e7f6a-3529-43b7-be16-65d2382d69e7, realm t-765e7f6a352943b7be16 (the default of the input tenant_id). The guard step g1 reads the registry and refuses (fails) unless the id, the slug and the realm are exactly those of that tenant; the registry is read because GET /admin/v1/tenants/:id answers neither slug nor realm. s1 then reads the registry and checks that this id is a tenant of that test (its name starts with 'QA PKCE test'); only then do the cleanup steps run (requires retire_id), so a wrong id retires nothing. The cleanup is the product's own retire path: DELETE /admin/v1/tenants/:id twice (202 suspended, then 200 deleted once the retention is over, else 202 and the scheduled sweep purges it later). The realm name goes to realms.txt of the run for infra's reaper. Needs UAT_QA_PROVISIONER_CREDENTIAL in .env.uat.",
   "tenant": "${tenant}",
   "inputs": [
     "tenant_id"
   ],
+  "defaults": {
+    "tenant_id": "765e7f6a-3529-43b7-be16-65d2382d69e7"
+  },
   "dry_run": {
     "tenant": "bpm-default",
     "actors": {
@@ -17,13 +20,29 @@
       }
     },
     "inputs": {
-      "tenant_id": "00000000-0000-0000-0000-000000000000"
-    },
-    "blocked_by": "runs on demand: a later task sets the tenant id and lifts the marker"
+      "tenant_id": "765e7f6a-3529-43b7-be16-65d2382d69e7"
+    }
   },
   "residue_check": false,
   "outputs": {},
   "steps": [
+    {
+      "id": "g1",
+      "actor": "admin",
+      "says": "GUARD: the tenant of the given id is the ONE tenant this file may retire: its id, its slug and its realm read from the registry are exactly those of the PKCE test tenant (realm t-765e7f6a352943b7be16). Any other answer refuses the run: no later step runs and nothing is retired.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants/t-${tenant_id|hex}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.id": "765e7f6a-3529-43b7-be16-65d2382d69e7",
+          "$.slug": "t-765e7f6a352943b7be1665d2382d69e7",
+          "$.idp_realm_id": "t-765e7f6a352943b7be16"
+        }
+      }
+    },
     {
       "id": "s1",
       "actor": "admin",
