@@ -147,7 +147,8 @@ defmodule Letflow.Modules.Stock.IssueWriteoffTest do
              :StockCountRecord,
              :StockQuickCount,
              :StockWorkbookApply,
-             :StockApprove
+             :StockApprove,
+             :StockWithdraw
            ]
   end
 

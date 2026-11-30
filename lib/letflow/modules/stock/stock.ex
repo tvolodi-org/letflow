@@ -338,6 +338,12 @@ defmodule Letflow.Modules.Stock do
   whether the caller holds it. No widening: nothing is granted by the upgrade. The new node attribute is in the
   `1.0.0` process definitions of the pack, which are installed with the module; a tenant that installed stock earlier
   keeps its pinned definitions (addressing only) until its stock processes are re-created from the pack.
+
+  `StockWithdraw` (0.25.0, T-3459, stage 1 of owner decision D-224): "may withdraw one's OWN pending posting
+  request" (`POST /documents/:id/withdraw`, `Letflow.Modules.Stock.Documents.Posting.withdraw/5`). Held by
+  TENANT_ADMIN, PLATFORM_ADMIN and STOREKEEPER, who prepares the requests (the signed widening in
+  `grants_widening`, D-224). The permission opens the route only: it refuses everybody who did not start the
+  request, an administrator included.
   """
 
   @behaviour Letflow.Modules.Module
@@ -450,7 +456,7 @@ defmodule Letflow.Modules.Stock do
   @impl true
   defmanifest(
     id: "stock",
-    version: "0.24.0",
+    version: "0.25.0",
     # REQ-770: a step-less module that declares a window upgrades from any version in it (no data steps).
     min_upgradable_from: "0.10.0",
     depends_on: ["catalog_items", "codes", "locations", "org"],
@@ -464,7 +470,8 @@ defmodule Letflow.Modules.Stock do
       :StockCountRecord,
       :StockQuickCount,
       :StockWorkbookApply,
-      :StockApprove
+      :StockApprove,
+      :StockWithdraw
     ],
     role_grants: %{
       STOREKEEPER: [
@@ -473,11 +480,16 @@ defmodule Letflow.Modules.Stock do
         :StockReverse,
         :StockCountOrder,
         :StockCountRecord,
-        :StockQuickCount
+        :StockQuickCount,
+        :StockWithdraw
       ]
     },
-    # T-2239 / D-161 (decision 0055 D7 amendment): the one signed widening of a baseline role in this version.
-    grants_widening: [{:STOREKEEPER, :StockQuickCount, "0.22.0", "D-161"}],
+    # Decision 0055 D7 amendment: the signed widenings of a baseline role, T-2239 / D-161 and, in this
+    # version, T-3459 / D-224 (the storekeeper, who prepares the requests, withdraws their own).
+    grants_widening: [
+      {:STOREKEEPER, :StockQuickCount, "0.22.0", "D-161"},
+      {:STOREKEEPER, :StockWithdraw, "0.25.0", "D-224"}
+    ],
     required_roles: [],
     settings_schema: %{
       "type" => "object",
@@ -510,6 +522,7 @@ defmodule Letflow.Modules.Stock do
       {"POST", "/documents/:id/post", :StockPost},
       {"POST", "/documents/:id/reverse", :StockReverse},
       {"POST", "/documents/:id/cancel", :StockReverse},
+      {"POST", "/documents/:id/withdraw", :StockWithdraw},
       {"POST", "/quick-counts", :StockQuickCount},
       {"POST", "/counts", :StockCountOrder},
       {"PUT", "/counts/:id", :StockCountOrder},

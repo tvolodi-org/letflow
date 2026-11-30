@@ -3085,7 +3085,7 @@
         ],
         "code_refs": [
           "lib/letflow/routers/identity.ex:223",
-          "lib/letflow/modules/stock/router.ex:717",
+          "lib/letflow/modules/stock/router.ex:745",
           "lib/letflow/api/error.ex:199"
         ],
         "result": "404 Not Found, detail 'the requested resource was not found' (one body for every miss, INV-5) for A's ids and for an id that does not exist"
@@ -3446,7 +3446,7 @@
         "functions": [],
         "route": "GET /api/v1/modules/stock/approval-access",
         "code_refs": [
-          "lib/letflow/modules/stock/router.ex:475"
+          "lib/letflow/modules/stock/router.ex:481"
         ],
         "result": "403 Forbidden, detail 'insufficient permissions' (one body for every refusal)"
       },
@@ -3456,8 +3456,8 @@
         "functions": [],
         "route": "GET /api/v1/modules/stock/approval-access",
         "code_refs": [
-          "lib/letflow/modules/stock/router.ex:475",
-          "lib/letflow/modules/stock/stock.ex:467",
+          "lib/letflow/modules/stock/router.ex:481",
+          "lib/letflow/modules/stock/stock.ex:473",
           "lib/letflow/api/authorization.ex:2137"
         ],
         "result": "200 can_approve true"
