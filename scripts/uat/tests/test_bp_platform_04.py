@@ -46,5 +46,24 @@ class Residue(unittest.TestCase):
         self.assertEqual(INSTANCES, ["${%s}" % name for name in saved])
 
 
+class Cleanup(unittest.TestCase):
+    """T-3483: the scenario needs a fresh tenant per play (the platform call keys on tenant, setting and value for
+    good), so it must purge the tenant it made, not only deactivate it."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.cleanup = json.loads(FILE.read_text(encoding="utf-8"))["cleanup"]
+
+    def test_the_tenant_of_the_run_is_deactivated_and_then_purged_as_the_last_two_steps(self):
+        calls = [(s["do"]["api"], s["do"]["path"]) for s in self.cleanup[-2:]]
+        self.assertEqual([("POST", "/api/v1/tenants/${slug}/deactivate"),
+                          ("POST", "/api/v1/tenants/${slug}/purge")], calls)
+
+    def test_a_refused_purge_fails_the_cleanup_and_names_only_the_slug_of_the_run(self):
+        purge = self.cleanup[-1]
+        self.assertEqual({"status": 200}, purge["expect"])
+        self.assertEqual(["slug"], purge["requires"])
+
+
 if __name__ == "__main__":
     unittest.main()

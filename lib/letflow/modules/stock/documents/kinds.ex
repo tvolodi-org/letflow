@@ -36,6 +36,13 @@ defmodule Letflow.Modules.Stock.Documents.Kinds do
   `reason_code`, `reason_text`); the workbook-load keys `source`, `file_name`, `sheet`, `rows_read`,
   `remarks_count` and the per-line reason are stored in the version content under `workbook_ext`
   (`Letflow.Modules.Stock.Documents.workbook_apply/6`).
+
+  T-3453 (owner D-222 option B): `inspection` (header `stock_inspection`, line `stock_inspection_line`,
+  prefix `INS`) records the damaged quantity of one issued receipt, one number per receipt line. It posts
+  NOTHING: `cause` is `nil` (`causes/1` is `[]`, so the posting handler refuses it). It starts no process
+  yet: `definition` and `completion_node` are `nil` until the composite process is wired (T-3096). Like
+  the quick count it has its own shape (`Letflow.Modules.Stock.Documents.InspectionShape`) and route
+  (`POST /inspections`, `Letflow.Modules.Stock.Documents.inspection/3`); `parse/3` answers `unknown_kind`.
   """
 
   alias Letflow.Modules.Stock.Documents.OpeningShape
@@ -50,6 +57,7 @@ defmodule Letflow.Modules.Stock.Documents.Kinds do
 
   @opening_keys ~w(org_unit_id note external_ref_system external_ref_id)
   @quick_count_keys ~w(org_unit_id reason_code reason_text)
+  @inspection_keys ~w(org_unit_id receipt_document_id receipt_version_no note)
 
   @table [
     %{
@@ -163,6 +171,20 @@ defmodule Letflow.Modules.Stock.Documents.Kinds do
       id_keys: ~w(org_unit_id),
       two_sided?: false,
       completion_node: "approve"
+    },
+    %{
+      kind: "inspection",
+      type_key: "stock_inspection",
+      line_type: "stock_inspection_line",
+      definition: nil,
+      cause: nil,
+      prefix: "INS",
+      device_id: nil,
+      header_keys: @inspection_keys,
+      required: ~w(org_unit_id receipt_document_id receipt_version_no),
+      id_keys: ~w(org_unit_id receipt_document_id),
+      two_sided?: false,
+      completion_node: nil
     }
   ]
 
@@ -170,15 +192,15 @@ defmodule Letflow.Modules.Stock.Documents.Kinds do
           kind: String.t(),
           type_key: String.t(),
           line_type: String.t(),
-          definition: String.t(),
-          cause: String.t(),
+          definition: String.t() | nil,
+          cause: String.t() | nil,
           prefix: String.t(),
           device_id: String.t(),
           header_keys: [String.t()],
           required: [String.t()],
           id_keys: [String.t()],
           two_sided?: boolean(),
-          completion_node: String.t()
+          completion_node: String.t() | nil
         }
   @type side :: %{org_unit: term(), location: term(), responsible: term()}
 
@@ -194,9 +216,9 @@ defmodule Letflow.Modules.Stock.Documents.Kinds do
   @spec type_keys() :: [String.t()]
   def type_keys, do: Enum.map(@table, & &1.type_key)
 
-  @doc "The process definition names of all kinds."
+  @doc "The process definition names of the kinds that have one."
   @spec definition_names() :: [String.t()]
-  def definition_names, do: Enum.map(@table, & &1.definition)
+  def definition_names, do: for(%{definition: name} <- @table, name != nil, do: name)
 
   @withdrawable ~w(issue write_off transfer hand_over return quick_count)
 
@@ -211,20 +233,23 @@ defmodule Letflow.Modules.Stock.Documents.Kinds do
   @spec get(term()) :: spec() | nil
   def get(kind), do: Enum.find(@table, &(&1.kind == kind))
 
+  # The kinds that are created by a route of their own only.
+  @own_route_kinds ~w(quick_count inspection)
+
   @doc """
   Parses a save or replace body; `mode` is `:create` or `{:replace, kind}`. `opening` goes to
   `Letflow.Modules.Stock.Documents.OpeningShape` (REQ-725), every other kind to
   `Letflow.Modules.Stock.Documents.Shape` (which answers `unknown_kind` for a kind it does not know).
-  `quick_count` (REQ-854) is refused `unknown_kind` in both modes.
+  `quick_count` (REQ-854) and `inspection` (T-3453) are refused `unknown_kind` in both modes.
   """
   @spec parse(term(), :create | {:replace, String.t()}, boolean()) ::
           {:ok, map()} | {:error, {String.t(), map()}}
   def parse(body, mode, allow_negative? \\ false)
 
-  def parse(%{"kind" => "quick_count"}, :create, _allow_negative?),
+  def parse(%{"kind" => kind}, :create, _allow_negative?) when kind in @own_route_kinds,
     do: {:error, {"unknown_kind", %{}}}
 
-  def parse(_body, {:replace, "quick_count"}, _allow_negative?),
+  def parse(_body, {:replace, kind}, _allow_negative?) when kind in @own_route_kinds,
     do: {:error, {"unknown_kind", %{}}}
 
   def parse(%{"kind" => "opening"} = body, :create, allow_negative?),
@@ -237,10 +262,12 @@ defmodule Letflow.Modules.Stock.Documents.Kinds do
 
   @doc """
   The ledger causes a document of `spec` can be posted under (REQ-836): an opening is `opening` or,
-  when all its lines are negative, `opening_negative`; every other kind has its one cause.
+  when all its lines are negative, `opening_negative`; a kind that posts nothing (`cause: nil`, the
+  inspection) has none; every other kind has its one cause.
   """
   @spec causes(spec()) :: [String.t()]
   def causes(%{kind: "opening"}), do: ["opening", "opening_negative"]
+  def causes(%{cause: nil}), do: []
   def causes(%{cause: cause}), do: [cause]
 
   @doc "The spec whose header record type / document type is `type_key`, or `nil`."
@@ -275,7 +302,8 @@ defmodule Letflow.Modules.Stock.Documents.Kinds do
   receipt, `to` is `nil` for an issue and a write-off. A missing field is `nil` in the side.
   """
   @spec sides(spec(), map()) :: {side() | nil, side() | nil}
-  def sides(%{kind: kind}, _header) when kind in ["opening", "quick_count"], do: {nil, nil}
+  def sides(%{kind: kind}, _header) when kind in ["opening", "quick_count", "inspection"],
+    do: {nil, nil}
 
   def sides(%{kind: "receipt"}, header) do
     {nil, side(header, "org_unit_id", "location_id", "responsible_id")}

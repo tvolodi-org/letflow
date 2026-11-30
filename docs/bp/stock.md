@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `stock` has 45 process(es): 45 implemented. Executed by: 45 direct, 0 definition.
+The area `stock` has 46 process(es): 45 implemented, 1 partial. Executed by: 46 direct, 0 definition.
 
 ## The processes of the area
 
@@ -56,6 +56,7 @@ The area `stock` has 45 process(es): 45 implemented. Executed by: 45 direct, 0 d
 | BP-STOCK-43 | Retry and replay never act twice (security) | A repeated create with the same client key answers the same document, a changed body with the key is 409 idempotency_key_reuse; a repeate... | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-STOCK-44 | A completer cannot redirect a post or reversal task to another document or entry (security) | The storekeeper (no StockApprove) cannot claim or complete a post task (404). | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-STOCK-45 | The generic record routes refuse a stock-owned type (security) | On a company with the stock module installed, a write of a stock-owned record type (stock_receipt, stock_issue) through the generic recor... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
+| BP-STOCK-46 | Inspection document of an issued receipt (the damaged quantity per receipt line) | An inspector records the damaged quantity of one issued receipt, one number per receipt line (0 included). | TENANT_ADMIN | partial | direct | no | no | see report |
 
 ## BP-STOCK-01 -- Receive goods
 
@@ -1681,10 +1682,43 @@ On a company with the stock module installed, a write of a stock-owned record ty
 - security: yes
 - automation: scripted
 
+## BP-STOCK-46 -- Inspection document of an issued receipt (the damaged quantity per receipt line)
+
+An inspector records the damaged quantity of one issued receipt, one number per receipt line (0 included). The call saves and issues the inspection document (prefix INS). It is a document form, not yet a process: it posts nothing and starts no instance (the composite stock_receive_inspect is not built).
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- StockInspect
+
+**Steps.**
+
+1. **TENANT_ADMIN**: call `POST /api/v1/modules/stock/inspections`, function `Letflow.Modules.Stock.Documents.inspection`, `Letflow.Modules.Stock.Documents.Checks.inspection`
+   Result: the document is saved and issued with the receipt it names; nothing is posted
+
+**Refusals.**
+
+- receipt_not_found (an unknown id, another tenant's, another kind)
+- receipt_not_issued
+- receipt_already_inspected
+- line_not_in_receipt, lines_incomplete, line_duplicate, damaged_exceeds_received, quantity_invalid
+- 409 definition_not_active when the tenant has no stock_inspection document type
+- a role without StockInspect is refused 403
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `partial`
+- UAT: planned -- no runner scenario yet.
+- security: no
+
 ## Orphans (docs/bp/orphans-stock.md)
 
 The orphan file of the area lists no orphan row (the file itself explains why: `docs/bp/orphans-stock.md`).
 
 ## Gaps of the area
 
-- 13 process(es) have no runner scenario: BP-STOCK-03, BP-STOCK-05, BP-STOCK-06, BP-STOCK-07, BP-STOCK-11, BP-STOCK-14, BP-STOCK-15, BP-STOCK-17, BP-STOCK-18, BP-STOCK-22, BP-STOCK-23, BP-STOCK-24, BP-STOCK-25
+- 14 process(es) have no runner scenario: BP-STOCK-03, BP-STOCK-05, BP-STOCK-06, BP-STOCK-07, BP-STOCK-11, BP-STOCK-14, BP-STOCK-15, BP-STOCK-17, BP-STOCK-18, BP-STOCK-22, BP-STOCK-23, BP-STOCK-24, BP-STOCK-25, BP-STOCK-46
+- 1 process(es) are not implemented: BP-STOCK-46

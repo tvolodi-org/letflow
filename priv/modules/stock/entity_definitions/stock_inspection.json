@@ -1,0 +1,16 @@
+{
+  "name": "stock_inspection",
+  "display_name": "Stock receipt inspection (header)",
+  "description": "T-3453 (owner D-222 option B). The header of an inspection document: what an inspector records about one issued stock receipt. It posts NOTHING (no ledger cause, no process). It is written only by module stock (managed type). document_id is the id of the versioned document of Letflow.Documents (decision 0056) that carries the state, the gap-free number and the issued time. receipt_document_id is the id of the receipt it inspects and receipt_version_no the issued version of that receipt, both set from the stored receipt. org_unit_id is the receipt's issuing org unit (queried; the scope column of decision 0076 R7). After issue nothing of the header changes.",
+  "fields": [
+    {"name": "document_id", "type": "string", "required": true, "queried": true},
+    {"name": "org_unit_id", "type": "string", "required": true, "queried": true},
+    {"name": "receipt_document_id", "type": "string", "required": true, "queried": true},
+    {"name": "receipt_version_no", "type": "integer", "required": true},
+    {"name": "note", "type": "string"}
+  ],
+  "indexes": [
+    {"name": "idx_stock_inspection_document_id", "fields": ["document_id"]},
+    {"name": "idx_stock_inspection_receipt_document_id", "fields": ["receipt_document_id"]}
+  ]
+}

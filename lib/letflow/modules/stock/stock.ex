@@ -344,6 +344,12 @@ defmodule Letflow.Modules.Stock do
   TENANT_ADMIN, PLATFORM_ADMIN and STOREKEEPER, who prepares the requests (the signed widening in
   `grants_widening`, D-224). The permission opens the route only: it refuses everybody who did not start the
   request, an administrator included.
+
+  `StockInspect` (T-3453, owner D-222 option B): "may record the inspection of an issued receipt"
+  (`POST /inspections`, `Letflow.Modules.Stock.Documents.inspection/3`). Held by TENANT_ADMIN and
+  PLATFORM_ADMIN only: giving it to STOREKEEPER is a widening that needs a signed owner decision. The
+  document type `stock_inspection` and its two entity types were added without a version bump (the
+  manifest hash moved): an installed tenant takes them by the module upgrade of the same version.
   """
 
   @behaviour Letflow.Modules.Module
@@ -352,35 +358,6 @@ defmodule Letflow.Modules.Stock do
 
   alias Letflow.Documents
   alias Letflow.Modules.EntityActivation
-
-  # Must stay equal to `manages_entity_types` in the manifest below (defmanifest takes literals).
-  # The receipt pair first, then `count_order` (the two count children carry a foreign key onto it).
-  @types [
-    "stock_receipt",
-    "stock_receipt_line",
-    "stock_issue",
-    "stock_issue_line",
-    "stock_writeoff",
-    "stock_writeoff_line",
-    "stock_transfer",
-    "stock_transfer_line",
-    "stock_handover",
-    "stock_handover_line",
-    "stock_return",
-    "stock_return_line",
-    "count_order",
-    "count_order_scope",
-    "count_commission_member",
-    "count_sheet_line",
-    "count_entry",
-    "count_signature",
-    "count_freeze_location",
-    "stock_posting_mark",
-    "stock_opening",
-    "stock_opening_line",
-    "stock_quick_count",
-    "stock_quick_count_line"
-  ]
 
   # Same shape as the procurement registration; assumptions, owner may change at GATE B.
   @receipt_type %{
@@ -446,12 +423,15 @@ defmodule Letflow.Modules.Stock do
   # REQ-854: the quick count (prefix QCT, year numbering, pad 6; assumption, owner may change).
   @quick_count_type %{@opening_type | key: "stock_quick_count", number_prefix: "QCT"}
 
+  # T-3453: the receipt inspection (prefix INS, year numbering, pad 6; assumption, owner may change).
+  @inspection_type %{@opening_type | key: "stock_inspection", number_prefix: "INS"}
+
   @document_types [
                     @receipt_type,
                     @opening_type,
                     @quick_count_type | @one_side_document_types ++ @two_side_document_types
                   ] ++
-                    @count_document_types
+                    @count_document_types ++ [@inspection_type]
 
   @impl true
   defmanifest(
@@ -471,7 +451,8 @@ defmodule Letflow.Modules.Stock do
       :StockQuickCount,
       :StockWorkbookApply,
       :StockApprove,
-      :StockWithdraw
+      :StockWithdraw,
+      :StockInspect
     ],
     role_grants: %{
       STOREKEEPER: [
@@ -524,6 +505,7 @@ defmodule Letflow.Modules.Stock do
       {"POST", "/documents/:id/cancel", :StockReverse},
       {"POST", "/documents/:id/withdraw", :StockWithdraw},
       {"POST", "/quick-counts", :StockQuickCount},
+      {"POST", "/inspections", :StockInspect},
       {"POST", "/counts", :StockCountOrder},
       {"PUT", "/counts/:id", :StockCountOrder},
       {"POST", "/counts/:id/issue", :StockCountOrder},
@@ -578,7 +560,9 @@ defmodule Letflow.Modules.Stock do
       "stock_opening",
       "stock_opening_line",
       "stock_quick_count",
-      "stock_quick_count_line"
+      "stock_quick_count_line",
+      "stock_inspection",
+      "stock_inspection_line"
     ],
     scope_declarations: %{
       "stock_receipt" => {:column, "org_unit_id"},
@@ -604,7 +588,9 @@ defmodule Letflow.Modules.Stock do
       "stock_opening" => {:column, "org_unit_id"},
       "stock_opening_line" => {:column, "org_unit_id"},
       "stock_quick_count" => {:column, "org_unit_id"},
-      "stock_quick_count_line" => {:column, "org_unit_id"}
+      "stock_quick_count_line" => {:column, "org_unit_id"},
+      "stock_inspection" => {:column, "org_unit_id"},
+      "stock_inspection_line" => {:column, "org_unit_id"}
     },
     write_handlers: [
       %Letflow.Modules.WriteHandlerSpec{
@@ -753,7 +739,11 @@ defmodule Letflow.Modules.Stock do
 
   @impl true
   def on_install(prefix, _settings, ctx) do
-    with :ok <- EntityActivation.activate_and_promote(prefix, ctx, @types) do
+    # The manifest's list, so the types activated are always the ones the pack of this manifest holds
+    # (T-3453: a test plays an earlier build by swapping the manifest).
+    types = manifest().manages_entity_types
+
+    with :ok <- EntityActivation.activate_and_promote(prefix, ctx, types) do
       ensure_seeds(prefix, ctx)
     end
   end

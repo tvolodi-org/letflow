@@ -677,8 +677,9 @@ defmodule Letflow.Modules.Stock.MasterPostingTest do
       assert m.version == "0.25.0"
 
       # REQ-904 changed no declaration; re-pinned at 0.25.0 (T-3459: the StockWithdraw permission and route)
+      # T-3453: the two inspection entity types and their scope declarations, same version
       assert Catalog.manifest_hash("stock") ==
-               {:ok, "c54f838c595e750f8e1ccc33a9f642bad06705f198f0b4138851859ca06b70f5"}
+               {:ok, "4ef42c6426b681822fa4011f700e90867624924b07b03a839d8d4538e6dec3ad"}
     end
   end
 
