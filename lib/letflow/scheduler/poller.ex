@@ -617,6 +617,7 @@ defmodule Letflow.Scheduler.Poller do
   defp tenant_schemas do
     Registration
     |> where([r], not is_nil(r.migrations_applied_at))
+    |> where([r], is_nil(r.paused_at))
     |> select([r], r.schema_name)
     |> Repo.all()
   end

@@ -17,6 +17,12 @@ defmodule Letflow.TenantProvisioning.Registration do
   success, and both set (time, fixed reason code) after a failure. They are not
   in `changeset/2`'s cast list; only `Letflow.TenantProvisioning` writes them.
 
+  T-3439: `paused_at` set means the tenant is quiet -- every background reader of this
+  registry (timers, task dispatchers, record triggers, notification sends, retention fanout)
+  skips the row. Set by `Letflow.Identity.deactivate_tenant/1` and the operator's
+  `Letflow.Release.pause_tenant/1`, cleared by reactivate and `resume_tenant/1`. Not in
+  `changeset/2`'s cast list; only `Letflow.TenantProvisioning` writes it.
+
   No `belongs_to :tenant` association is declared on `tenant_id`, matching
   this codebase's existing convention of a plain `field :tenant_id, Ecto.UUID`
   even where a DB-level foreign key exists (see
@@ -33,6 +39,7 @@ defmodule Letflow.TenantProvisioning.Registration do
     field(:migrations_applied_at, :naive_datetime)
     field(:migration_replay_failed_at, :naive_datetime)
     field(:migration_replay_failure_code, :string)
+    field(:paused_at, :naive_datetime)
 
     timestamps(inserted_at: :provisioned_at, updated_at: false)
   end
