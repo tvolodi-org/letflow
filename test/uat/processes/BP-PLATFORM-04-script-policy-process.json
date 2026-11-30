@@ -2,9 +2,11 @@
   "id": "BP-PLATFORM-04-script-policy-process",
   "bp_entry": "BP-PLATFORM-04",
   "title": "Set a tenant's script policy as a definition-driven process: platform.set_script_policy tightens the policy, refuses a bad value, a bad reason and an unknown target, and a loosening change waits for a second holder",
-  "description": "T-3026 (BP-PLATFORM-04 G4; docs/design-bp-platform-04.md section 8). The platform administrator runs the seeded definition platform.set_script_policy (the platform tenant, G2) on the fixed smoke fixture tenant uat-tmp-fixture (never purged, never residue). Proves: the definition that runs is the G3 document (its graph carries the two human tasks of the approval); the catalogue lists tenant.set_script_policy (G1); a TIGHTENING change (the platform kill switch on) needs no approval, the instance COMPLETES, the step log names the node and the function, the step's outputs land in the variables of the instance, the policy of the tenant reads back on, and the platform chain of the audit names the starter of the instance as the operator; a value that is not a boolean is refused at the start (422, nothing started); a reason that is empty is refused by the step (the instance ERRORs with the stable kind platform_call_arg_invalid, nothing written); a target that is not a registered tenant is refused by the step (the instance ERRORs with platform_call_tenant_not_found, nothing written); a company administrator may not start the definition (the answer of an unknown definition, no instance); a LOOSENING change (the kill switch off) waits for the approval of G3: the request task of the starter, then the approval task, and the person who confirmed the request may not approve it (403, the four-eyes rule) so nothing is loosened. The two PUT routes are used only to leave the fixture in a known state before and after the run (the process cannot loosen the policy without the second holder, and no second platform administrator exists on QA); every change under test goes through the process. NOT automated, with the reason: the solo-audit flag ALLOWED (a loosening change, it waits for the approval of G3 like the kill switch), the tenant that DECLARED sod: solo_audited (the fixture declares none, and a tenant's own sod is read through the tenant's own route, which the platform administrator may not call), the second holder that would approve (the platform tenant of QA has one administrator; the four-eyes switch that would let one person do both is a tenant setting of a TENANT_ADMIN, and the platform tenant has none), and the forced failure of the call (a policy row that is missing is a provisioning defect; covered by test/letflow/platform_functions/impl/tenant_set_script_policy_test.exs).",
+  "description": "T-3026 (BP-PLATFORM-04 G4; docs/design-bp-platform-04.md section 8). The platform administrator runs the seeded definition platform.set_script_policy (the platform tenant, G2) on a throwaway tenant of THIS run (uat-tmp-<uuid>, created and provisioned by the registration process in the first three steps; no realm, no administrator address, no onboarding row). The target is unique per play on purpose: the platform call key of tenant.set_script_policy is the tenant, the setting and the value (lib/letflow/platform_functions/tenant_family.ex), and its row is never deleted, so a fixed target would own its keys for good and the second play of the pilot list would be refused at the start. Proves: the definition that runs is the G3 document (its graph carries the two human tasks of the approval); the catalogue lists tenant.set_script_policy (G1); a TIGHTENING change (the platform kill switch on) needs no approval, the instance COMPLETES, the step log names the node and the function, the step's outputs land in the variables of the instance, the policy of the tenant reads back on, and the platform chain of the audit names the starter of the instance as the operator; a value that is not a boolean is refused at the start (422, nothing started); a reason that is empty is refused by the step (the instance ERRORs with the stable kind platform_call_arg_invalid, nothing written); a target that is not a registered tenant is refused by the step (the instance ERRORs with platform_call_tenant_not_found, nothing written); a company administrator may not start the definition (the answer of an unknown definition, no instance); a LOOSENING change (the kill switch off) waits for the approval of G3: the request task of the starter, then the approval task, and the person who confirmed the request may not approve it (403, the four-eyes rule) so nothing is loosened. The two PUT routes are used only to leave the tenant of this run in a known state before and after the run (the process cannot loosen the policy without the second holder, and no second platform administrator exists on QA); every change under test goes through the process. The cleanup deactivates the throwaway tenant of this run: a deactivated tenant is a final state, so the residue check of the platform tenant does not see it. The registration definition's name is an INPUT of this scenario (dry_run.inputs) and not a literal of the step: the merge smoke's realm check (T-3402) reads the routes and the definition names of the steps and moves every tenant-registering scenario to the nightly run, while this scenario registers NO realm (no administrator address, no provision_realm) and has to stay in the merge smoke, where the proof of this task lives. NOT automated, with the reason: the solo-audit flag ALLOWED (a loosening change, it waits for the approval of G3 like the kill switch), the tenant that DECLARED sod: solo_audited (the tenant of this run declares none, and a tenant's own sod is read through the tenant's own route, which the platform administrator may not call), the second holder that would approve (the platform tenant of QA has one administrator; the four-eyes switch that would let one person do both is a tenant setting of a TENANT_ADMIN, and the platform tenant has none), and the forced failure of the call (a policy row that is missing is a provisioning defect; covered by test/letflow/platform_functions/impl/tenant_set_script_policy_test.exs).",
   "tenant": "${tenant}",
-  "inputs": [],
+  "inputs": [
+    "registration_definition"
+  ],
   "dry_run": {
     "tenant": "bpm-default",
     "actors": {
@@ -15,7 +17,9 @@
       },
       "qa2-admin": "qoimeks-qa2-admin"
     },
-    "inputs": {}
+    "inputs": {
+      "registration_definition": "platform.register_tenant"
+    }
   },
   "outputs": {},
   "steps": [
@@ -57,29 +61,82 @@
     {
       "id": "s2",
       "actor": "admin",
-      "says": "The target of this run is the fixed smoke fixture tenant uat-tmp-fixture (the platform's own fixture: never purged, never residue). It is active and its id is the tenant_id of every start.",
+      "says": "The target of THIS run is a tenant of its own: the platform administrator starts the registration process, which creates and provisions a throwaway tenant uat-tmp-<uuid> of this run and makes NO realm (no administrator address, no provision_realm). The tenant id is the tenant_id of every start below, so every play of the list owns its own call keys (the platform call keys on the tenant, the setting and the value alone are the same in every play).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances",
+        "body": {
+          "definition_name": "${registration_definition}",
+          "initial_variables": {
+            "slug": "uat-tmp-${uuid1}",
+            "name": "UAT script policy ${run_id}"
+          }
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "$.instance_id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "inst_reg": "$.instance_id",
+        "slug": "uat-tmp-${uuid1}"
+      }
+    },
+    {
+      "id": "s2b",
+      "actor": "admin",
+      "says": "The registration instance COMPLETES: the tenant is created and its schema provisioned (the call needs a registered schema).",
       "do": {
         "api": "GET",
-        "path": "/api/v1/tenants/uat-tmp-fixture"
+        "path": "/api/v1/instances/${inst_reg}"
+      },
+      "poll": {
+        "within_s": "${tenant_within_s}",
+        "interval_s": 3
       },
       "expect": {
         "status": 200,
         "json": {
-          "$.slug": "uat-tmp-fixture",
+          "$.status": "COMPLETED"
+        }
+      },
+      "requires": [
+        "inst_reg"
+      ]
+    },
+    {
+      "id": "s2c",
+      "actor": "admin",
+      "says": "The tenant of this run exists and is active; its id is the tenant_id of every start below.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants/${slug}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.slug": "${slug}",
           "$.status": "active"
         }
       },
       "save": {
-        "fixture_id": "$.id"
-      }
+        "tenant_id": "$.id"
+      },
+      "requires": [
+        "slug"
+      ]
     },
     {
       "id": "s3",
       "actor": "admin",
-      "says": "The fixture is put into its known state before the run: the platform kill switch off (the route is the only way to loosen it without the second holder, so the change under test below really writes).",
+      "says": "The tenant of this run is put into its known state before the run: the platform kill switch off (the route is the only way to loosen it without the second holder, so the change under test below really writes).",
       "do": {
         "api": "PUT",
-        "path": "/api/v1/tenants/uat-tmp-fixture/script-policy/kill-switch",
+        "path": "/api/v1/tenants/${slug}/script-policy/kill-switch",
         "body": {
           "on": false,
           "reason": "UAT reset ${run_id}"
@@ -92,7 +149,8 @@
         }
       },
       "requires": [
-        "fixture_id"
+        "tenant_id",
+        "slug"
       ]
     },
     {
@@ -105,7 +163,7 @@
         "body": {
           "definition_name": "platform.set_script_policy",
           "initial_variables": {
-            "tenant_id": "${fixture_id}",
+            "tenant_id": "${tenant_id}",
             "setting": "kill_switch",
             "value": true,
             "reason": "UAT kill switch ${run_id}"
@@ -124,7 +182,7 @@
         "inst_tight": "$.instance_id"
       },
       "requires": [
-        "fixture_id"
+        "tenant_id"
       ]
     },
     {
@@ -189,10 +247,10 @@
     {
       "id": "s8",
       "actor": "admin",
-      "says": "The policy of the fixture reads back: the platform kill switch is on, the tenant's own latch is untouched, and the answer carries no reason and no user id of the tenant administrator.",
+      "says": "The policy of the tenant of this run reads back: the platform kill switch is on, the tenant's own latch is untouched, and the answer carries no reason and no user id of the tenant administrator.",
       "do": {
         "api": "GET",
-        "path": "/api/v1/tenants/uat-tmp-fixture/script-policy"
+        "path": "/api/v1/tenants/${slug}/script-policy"
       },
       "expect": {
         "status": 200,
@@ -207,7 +265,10 @@
             "absent": true
           }
         }
-      }
+      },
+      "requires": [
+        "slug"
+      ]
     },
     {
       "id": "s9",
@@ -215,7 +276,7 @@
       "says": "The platform chain of the audit names the change and its operator: a platform step has no request, so the operator is the person who started the instance (the read of the engine's own start event, never a variable).",
       "do": {
         "api": "GET",
-        "path": "/api/v1/audit?resource_type=tenant&resource_id=${fixture_id}&page_size=200"
+        "path": "/api/v1/audit?resource_type=tenant&resource_id=${tenant_id}&page_size=200"
       },
       "expect": {
         "status": 200,
@@ -228,7 +289,7 @@
         }
       },
       "requires": [
-        "fixture_id"
+        "tenant_id"
       ]
     },
     {
@@ -241,7 +302,7 @@
         "body": {
           "definition_name": "platform.set_script_policy",
           "initial_variables": {
-            "tenant_id": "${fixture_id}",
+            "tenant_id": "${tenant_id}",
             "setting": "kill_switch",
             "value": "yes",
             "reason": "UAT bad value ${run_id}"
@@ -252,7 +313,7 @@
         "status": 422
       },
       "requires": [
-        "fixture_id"
+        "tenant_id"
       ]
     },
     {
@@ -265,7 +326,7 @@
         "body": {
           "definition_name": "platform.set_script_policy",
           "initial_variables": {
-            "tenant_id": "${fixture_id}",
+            "tenant_id": "${tenant_id}",
             "setting": "solo_audited",
             "value": false,
             "reason": " "
@@ -284,7 +345,7 @@
         "inst_reason": "$.instance_id"
       },
       "requires": [
-        "fixture_id"
+        "tenant_id"
       ]
     },
     {
@@ -334,7 +395,7 @@
       "says": "The refused reason changed nothing: the kill switch is still on and the solo-audit flag is still not allowed.",
       "do": {
         "api": "GET",
-        "path": "/api/v1/tenants/uat-tmp-fixture/script-policy"
+        "path": "/api/v1/tenants/${slug}/script-policy"
       },
       "expect": {
         "status": 200,
@@ -343,19 +404,22 @@
           "$.kill_switch_on": true,
           "$.solo_audited.allowed": false
         }
-      }
+      },
+      "requires": [
+        "slug"
+      ]
     },
     {
       "id": "s15",
       "actor": "admin",
-      "says": "A target that is not a registered tenant is refused by the step: the instance starts and the call refuses the target.",
+      "says": "A target that is not a registered tenant is refused by the step: the instance starts and the call refuses the target (the id is a fresh uuid of this run, so it names no tenant).",
       "do": {
         "api": "POST",
         "path": "/api/v1/instances",
         "body": {
           "definition_name": "platform.set_script_policy",
           "initial_variables": {
-            "tenant_id": "${uuid1}",
+            "tenant_id": "${uuid2}",
             "setting": "kill_switch",
             "value": true,
             "reason": "UAT unknown tenant ${run_id}"
@@ -372,7 +436,8 @@
       },
       "save": {
         "inst_unknown": "$.instance_id"
-      }
+      },
+      "requires": []
     },
     {
       "id": "s16",
@@ -418,10 +483,10 @@
     {
       "id": "s18",
       "actor": "admin",
-      "says": "The unknown target changed nothing: the kill switch of the fixture is still on.",
+      "says": "The unknown target changed nothing: the kill switch of the tenant of this run is still on.",
       "do": {
         "api": "GET",
-        "path": "/api/v1/tenants/uat-tmp-fixture/script-policy"
+        "path": "/api/v1/tenants/${slug}/script-policy"
       },
       "expect": {
         "status": 200,
@@ -429,7 +494,10 @@
           "$.platform.on": true,
           "$.kill_switch_on": true
         }
-      }
+      },
+      "requires": [
+        "slug"
+      ]
     },
     {
       "id": "s19",
@@ -441,7 +509,7 @@
         "body": {
           "definition_name": "platform.set_script_policy",
           "initial_variables": {
-            "tenant_id": "${fixture_id}",
+            "tenant_id": "${tenant_id}",
             "setting": "kill_switch",
             "value": true,
             "reason": "UAT company ${run_id}"
@@ -452,7 +520,7 @@
         "status": 404
       },
       "requires": [
-        "fixture_id"
+        "tenant_id"
       ]
     },
     {
@@ -465,7 +533,7 @@
         "body": {
           "definition_name": "platform.set_script_policy",
           "initial_variables": {
-            "tenant_id": "${fixture_id}",
+            "tenant_id": "${tenant_id}",
             "setting": "kill_switch",
             "value": false,
             "reason": "UAT loosen ${run_id}"
@@ -484,7 +552,7 @@
         "inst_loose": "$.instance_id"
       },
       "requires": [
-        "fixture_id"
+        "tenant_id"
       ]
     },
     {
@@ -595,7 +663,7 @@
       "says": "The loosening change changed nothing: the kill switch is still on.",
       "do": {
         "api": "GET",
-        "path": "/api/v1/tenants/uat-tmp-fixture/script-policy"
+        "path": "/api/v1/tenants/${slug}/script-policy"
       },
       "expect": {
         "status": 200,
@@ -603,7 +671,10 @@
           "$.platform.on": true,
           "$.kill_switch_on": true
         }
-      }
+      },
+      "requires": [
+        "slug"
+      ]
     }
   ],
   "cleanup": [
@@ -629,10 +700,10 @@
     {
       "id": "c2",
       "actor": "admin",
-      "says": "The fixture is left in the known state: the platform kill switch off.",
+      "says": "The tenant of this run is left in the known state: the platform kill switch off.",
       "do": {
         "api": "PUT",
-        "path": "/api/v1/tenants/uat-tmp-fixture/script-policy/kill-switch",
+        "path": "/api/v1/tenants/${slug}/script-policy/kill-switch",
         "body": {
           "on": false,
           "reason": "UAT cleanup ${run_id}"
@@ -645,16 +716,17 @@
         }
       },
       "requires": [
-        "fixture_id"
+        "tenant_id",
+        "slug"
       ]
     },
     {
       "id": "c3",
       "actor": "admin",
-      "says": "The solo-audit flag of the fixture is left not allowed.",
+      "says": "The solo-audit flag of the tenant of this run is left not allowed.",
       "do": {
         "api": "PUT",
-        "path": "/api/v1/tenants/uat-tmp-fixture/script-policy/solo-audited",
+        "path": "/api/v1/tenants/${slug}/script-policy/solo-audited",
         "body": {
           "allowed": false,
           "reason": "UAT cleanup ${run_id}"
@@ -667,11 +739,30 @@
         }
       },
       "requires": [
-        "fixture_id"
+        "tenant_id",
+        "slug"
+      ]
+    },
+    {
+      "id": "c4",
+      "actor": "admin",
+      "says": "The throwaway tenant of this run is deactivated: a deactivated tenant is a final state, so the residue check of the platform tenant does not see it (the schema stays until infra's reaper purges it).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants/${slug}/deactivate",
+        "body": {}
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "slug"
       ]
     }
   ],
   "defaults": {
-    "run_within_s": "60"
+    "run_within_s": "60",
+    "tenant_within_s": "180",
+    "registration_definition": "platform.register_tenant"
   }
 }
