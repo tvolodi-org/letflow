@@ -54,6 +54,8 @@ export function QueryStateBoundary({
       return <>{children}</>
     case 'fetch-failure':
       return <FetchError onRetry={onRetry ?? noop} />
+    case 'server-busy':
+      return <FetchError busy onRetry={onRetry ?? noop} />
     case 'permission-denied':
       return <PermissionDenied />
     case 'stale-version':
