@@ -25,13 +25,19 @@ def tree(listing, files=()):
 
 
 class ReadList(unittest.TestCase):
-    def test_the_shipped_list_names_25_01_02_24_designer_34_and_every_listed_file_exists(self):
+    def test_the_shipped_list_names_25_04_process_01_02_24_designer_34_and_every_listed_file_exists(self):
         got = pilot_list.read_list(ROOT)
-        self.assertEqual(["BP-PLATFORM-25", "BP-PLATFORM-01", "BP-PLATFORM-02", "BP-PLATFORM-24", "BP-DESIGNER-34"], [g[0] for g in got])
+        self.assertEqual(
+            ["BP-PLATFORM-25", "BP-PLATFORM-04-script-policy-process", "BP-PLATFORM-01", "BP-PLATFORM-02",
+             "BP-PLATFORM-24", "BP-DESIGNER-34"],
+            [g[0] for g in got],
+        )
         self.assertIsNotNone(got[0][1])
-        self.assertIsNone(got[2][1])
-        self.assertIsNotNone(got[3][1])
+        self.assertIsNotNone(got[1][1])
+        self.assertIsNotNone(got[2][1])
+        self.assertIsNone(got[3][1])
         self.assertIsNotNone(got[4][1])
+        self.assertIsNotNone(got[5][1])
 
     def test_planned_has_no_file_and_does_not_need_one(self):
         d = tree("# c\nBP-X-01 planned\n")
@@ -50,6 +56,13 @@ class ReadList(unittest.TestCase):
     def test_file_found_by_id_prefix(self):
         d = tree("BP-X-01\n", ["BP-X-01-name.json"])
         self.assertEqual("BP-X-01-name.json", pilot_list.read_list(d)[0][1].name)
+
+    def test_the_file_the_id_names_wins_over_a_file_of_the_same_prefix(self):
+        # T-3026: the list may name a scenario by its own id (the name of its file). The smoke's
+        # reader (`ls "<id>-*.json" "<id>.json"`) and the nightly's resolve_id take the exact file
+        # first; this reader must take the same one, or the three readers of the list drift.
+        d = tree("BP-X-01\n", ["BP-X-01.json", "BP-X-01-name.json"])
+        self.assertEqual("BP-X-01.json", pilot_list.read_list(d)[0][1].name)
 
 
 class Verdict(unittest.TestCase):

@@ -17,7 +17,14 @@ class ListError(Exception):
 
 
 def read_list(root):
-    """-> [(id, Path | None)]; None means planned. A missing list or a missing file raises ListError."""
+    """-> [(id, Path | None)]; None means planned. A missing list or a missing file raises ListError.
+
+    The file of a listed id: the file the id names (`<id>.json`) when there is one, else the first
+    file whose name starts with `<id>-` (T-3026). The nightly run's reader
+    (`project/scripts/uat_nightly.py` resolve_id) takes the same two forms in the same order and the
+    smoke's own reader (`project/scripts/uat_smoke.sh`: `ls "<id>-*.json" "<id>.json"`) accepts
+    both: the three readers of this list must not drift.
+    """
     root = Path(root)
     f = root / LIST
     if not f.is_file():
@@ -35,6 +42,9 @@ def read_list(root):
             out.append((sid, None))
             continue
         found = sorted((root / PROCESSES).glob(sid + "-*.json"))
+        exact = root / PROCESSES / (sid + ".json")
+        if exact.is_file():
+            found = [exact]
         if not found:
             raise ListError(f"scenario file of {sid} missing in {PROCESSES}")
         out.append((sid, found[0]))
