@@ -171,6 +171,11 @@ defmodule Letflow.Admission do
   never parses it, never renders it into a route and never reads a request
   path.
 
+  ## Hourly history (T-3478)
+
+  `history/1` reads the hourly peaks and refusals per company and caller kind
+  (`Letflow.Admission.History`); the kind is the label `opts[:kind]`.
+
   ## Stale in-flight requests (T-3034)
 
   An admission that is held longer than the age bound (config
@@ -215,6 +220,8 @@ defmodule Letflow.Admission do
   """
 
   use GenServer
+
+  alias Letflow.Admission.History
 
   @typedoc "Which budget an admission is checked and consumed against."
   @type pool_selector :: :global | {:tenant, tenant_schema :: String.t()}
@@ -286,7 +293,7 @@ defmodule Letflow.Admission do
   `Application.get_env(:letflow, :admission, [])[:stale_sweep_interval_ms]`
   (default #{@default_stale_sweep_interval_ms}) and
   `Application.get_env(:letflow, :admission, [])[:tenant_floor]`
-  (default #{@default_tenant_floor}).
+  (default #{@default_tenant_floor}). Only a test overrides `:clock` (Unix seconds).
   """
   @spec start_link(opts :: keyword()) :: GenServer.on_start()
   def start_link(opts \\ []) do
@@ -328,6 +335,7 @@ defmodule Letflow.Admission do
         pool_size: pool_size,
         reserved_headroom: reserved_headroom,
         monitor_callers: Keyword.get(opts, :monitor_callers, false),
+        clock: Keyword.get(opts, :clock, fn -> System.os_time(:second) end),
         max_in_flight_age_ms: max_in_flight_age_ms,
         stale_sweep_interval_ms: stale_sweep_interval_ms
       },
@@ -358,12 +366,14 @@ defmodule Letflow.Admission do
   def try_acquire(pool, server \\ __MODULE__, opts \\ [])
 
   def try_acquire(:global, server, opts) do
-    GenServer.call(server, {:try_acquire, :global, class_of(opts)})
+    GenServer.call(server, {:try_acquire, :global, labels_of(opts)})
   end
 
   def try_acquire({:tenant, schema} = pool, server, opts) when is_binary(schema) do
-    GenServer.call(server, {:try_acquire, pool, class_of(opts)})
+    GenServer.call(server, {:try_acquire, pool, labels_of(opts)})
   end
+
+  defp labels_of(opts), do: {class_of(opts), History.kind(Keyword.get(opts, :kind))}
 
   defp class_of(opts) do
     case Keyword.get(opts, :class) do
@@ -475,6 +485,15 @@ defmodule Letflow.Admission do
     GenServer.call(server, :counters, 1_000)
   end
 
+  @doc """
+  The hourly history (T-3478), read-only. Like `counters/1` it carries RAW tenant
+  schema names, which the caller that renders them hashes.
+  """
+  @spec history(server :: GenServer.server()) :: [History.row()]
+  def history(server \\ __MODULE__) do
+    GenServer.call(server, :history, 1_000)
+  end
+
   # GenServer callbacks
 
   # State shape (design doc §2.2; reserved_headroom added per
@@ -498,8 +517,8 @@ defmodule Letflow.Admission do
   #     stale_sweep_interval_ms: pos_integer()             # the sweep period (T-3034)
   #   }
   #
-  # `meta` is `%{class: String.t(), at: integer, stale_logged?: boolean}` — the
-  # opaque route class the caller attached to the admission, the monotonic
+  # `meta` is `%{class: String.t(), kind: atom, at: integer, stale_logged?: boolean}` — the
+  # opaque route class the caller attached to the admission, its caller kind, the monotonic
   # millisecond stamp of the acquisition, and whether the stale sweep has
   # already logged this admission (so it is logged EXACTLY once).
   @impl true
@@ -530,7 +549,9 @@ defmodule Letflow.Admission do
       # (T-3034) so a dead request process cannot leak a global slot.
       monitor_callers: Map.get(args, :monitor_callers, false),
       monitors: %{},
-      ref_monitors: %{}
+      ref_monitors: %{},
+      clock: Map.fetch!(args, :clock),
+      history: %{}
     }
 
     # The stale in-flight sweep (T-3034): a self-message, so the process keeps
@@ -544,7 +565,7 @@ defmodule Letflow.Admission do
   end
 
   @impl true
-  def handle_call({:try_acquire, :global, class}, from, state) do
+  def handle_call({:try_acquire, :global, {class, kind}}, from, state) do
     if state.global_in_use < state.global_cap do
       id = make_ref()
       ref = %Ref{id: id, pool: :global}
@@ -552,16 +573,17 @@ defmodule Letflow.Admission do
       new_state = %{
         state
         | global_in_use: state.global_in_use + 1,
-          refs: Map.put(state.refs, id, {:global, nil, new_meta(class)})
+          refs: Map.put(state.refs, id, {:global, nil, new_meta(class, kind)})
       }
 
-      {:reply, {:ok, ref}, maybe_monitor(new_state, from, id)}
+      {:reply, {:ok, ref}, new_state |> count_granted(id) |> maybe_monitor(from, id)}
     else
+      state = count_refused(state, :global, kind)
       {:reply, {:error, :capacity}, count_rejection(state, :global)}
     end
   end
 
-  def handle_call({:try_acquire, {:tenant, schema} = pool, class}, from, state) do
+  def handle_call({:try_acquire, {:tenant, schema} = pool, {class, kind}}, from, state) do
     # Lazy tenant-entry creation happens BEFORE the admission decision, and
     # regardless of whether that decision ultimately succeeds -- an attempt
     # itself, not only a successful one, is what makes a tenant active
@@ -578,11 +600,12 @@ defmodule Letflow.Admission do
         state
         | global_in_use: state.global_in_use + 1,
           tenants: Map.update!(state.tenants, schema, &%{&1 | in_use: &1.in_use + 1}),
-          refs: Map.put(state.refs, id, {pool, tenant_entry.generation, new_meta(class)})
+          refs: Map.put(state.refs, id, {pool, tenant_entry.generation, new_meta(class, kind)})
       }
 
-      {:reply, {:ok, ref}, maybe_monitor(new_state, from, id)}
+      {:reply, {:ok, ref}, new_state |> count_granted(id) |> maybe_monitor(from, id)}
     else
+      state = count_refused(state, pool, kind)
       {:reply, {:error, :capacity}, count_rejection(state, :tenant)}
     end
   end
@@ -601,6 +624,10 @@ defmodule Letflow.Admission do
 
   def handle_call(:counters, _from, state) do
     {:reply, build_counters(state), state}
+  end
+
+  def handle_call(:history, _from, state) do
+    {:reply, History.rows(state.history, current_hour(state)), state}
   end
 
   def handle_call({:release, %Ref{id: id}}, _from, state) do
@@ -727,13 +754,34 @@ defmodule Letflow.Admission do
       (is_integer(entry.seen_at) and now - entry.seen_at < state.active_window_ms)
   end
 
+  # --- the hourly history (T-3478) --------------------------------------------------------
+
+  defp count_granted(state, id) do
+    {pool, _generation, meta} = Map.fetch!(state.refs, id)
+    held = for {pool, _, meta} <- Map.values(state.refs), do: holder(pool, meta.kind)
+    granted = holder(pool, meta.kind)
+    history = History.granted(state.history, current_hour(state), granted, held)
+    %{state | history: history}
+  end
+
+  defp count_refused(state, pool, kind) do
+    history = History.refused(state.history, current_hour(state), holder(pool, kind))
+    %{state | history: history}
+  end
+
+  defp holder({:tenant, schema}, kind), do: {schema, kind}
+  defp holder(:global, kind), do: {nil, kind}
+
+  defp current_hour(state), do: div(state.clock.(), 3600)
+
   # --- observability (T-3034) -------------------------------------------------------------
 
-  # The metadata of one admission: the opaque route class the caller attached,
+  # The metadata of one admission: the opaque route class and the caller kind,
   # the monotonic millisecond stamp of the acquisition, and whether the stale
   # sweep already logged this admission.
-  defp new_meta(class) do
-    %{class: class, at: System.monotonic_time(:millisecond), stale_logged?: false}
+  defp new_meta(class, kind) do
+    now = System.monotonic_time(:millisecond)
+    %{class: class, kind: kind, at: now, stale_logged?: false}
   end
 
   defp count_rejection(state, kind) do
