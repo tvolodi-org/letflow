@@ -674,10 +674,11 @@ defmodule Letflow.Modules.Stock.MasterPostingTest do
   describe "MI-MAN REQ-904 criterion 5: the manifest is unchanged" do
     test "MI-MAN-1 the stock manifest hash and version equal the pinned values" do
       m = Stock.manifest()
-      assert m.version == "0.24.0"
-      # the hash on origin/main at implement time (1b05e0a03); REQ-904 changes no declaration
+      assert m.version == "0.25.0"
+
+      # REQ-904 changed no declaration; re-pinned at 0.25.0 (T-3459: the StockWithdraw permission and route)
       assert Catalog.manifest_hash("stock") ==
-               {:ok, "6ab71e9063c9dd8be544e9c6d32bde9c05e47ea8e0f3da56c4650f9ea438bf59"}
+               {:ok, "c54f838c595e750f8e1ccc33a9f642bad06705f198f0b4138851859ca06b70f5"}
     end
   end
 

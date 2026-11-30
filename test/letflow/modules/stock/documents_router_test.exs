@@ -545,6 +545,7 @@ defmodule Letflow.Modules.Stock.DocumentsRouterTest do
         {:post, "/documents/#{id}/post", nil},
         {:post, "/documents/#{id}/reverse", %{"reason_code" => "wrong_document"}},
         {:post, "/documents/#{id}/cancel", %{"reason" => "x"}},
+        {:post, "/documents/#{id}/withdraw", %{"reason" => "x"}},
         {:get, "/documents", nil},
         {:get, "/documents/#{id}", nil}
       ]
@@ -577,6 +578,7 @@ defmodule Letflow.Modules.Stock.DocumentsRouterTest do
             {:post, "/documents/#{id}/post", nil},
             {:post, "/documents/#{id}/reverse", %{"reason_code" => "wrong_document"}},
             {:post, "/documents/#{id}/cancel", %{"reason" => "x"}},
+            {:post, "/documents/#{id}/withdraw", %{"reason" => "x"}},
             {:get, "/documents", nil},
             {:get, "/documents/#{id}", nil}
           ] do
@@ -603,7 +605,8 @@ defmodule Letflow.Modules.Stock.DocumentsRouterTest do
             {:post, "/issue", nil},
             {:post, "/post", nil},
             {:post, "/reverse", %{"reason_code" => "wrong_document"}},
-            {:post, "/cancel", %{"reason" => "x"}}
+            {:post, "/cancel", %{"reason" => "x"}},
+            {:post, "/withdraw", %{"reason" => "x"}}
           ] do
         conn = D.request(method, "/documents/#{id}" <> suffix, ctx.tok_b, body)
         assert conn.status == 404, "#{method} #{id}#{suffix}"
@@ -626,6 +629,9 @@ defmodule Letflow.Modules.Stock.DocumentsRouterTest do
       |> status!(404)
 
       D.request(:post, "/documents/#{doc["id"]}/cancel", ctx.tok_b, %{"reason" => "x"})
+      |> status!(404)
+
+      D.request(:post, "/documents/#{doc["id"]}/withdraw", ctx.tok_b, %{"reason" => "x"})
       |> status!(404)
 
       assert D.request(:get, "/documents/#{doc["id"]}", ctx.tok_a) |> status!(200) == before

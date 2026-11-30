@@ -81,7 +81,8 @@ defmodule Letflow.Modules.Stock.ScopedDocumentsRouterTest do
       {:post, "/documents/#{id}/check", nil},
       {:post, "/documents/#{id}/post", nil},
       {:post, "/documents/#{id}/reverse", %{"reason_code" => "other", "reason_text" => "x"}},
-      {:post, "/documents/#{id}/cancel", %{"reason_code" => "other", "reason_text" => "x"}}
+      {:post, "/documents/#{id}/cancel", %{"reason_code" => "other", "reason_text" => "x"}},
+      {:post, "/documents/#{id}/withdraw", %{"reason" => "x"}}
     ]
   end
 
@@ -90,6 +91,18 @@ defmodule Letflow.Modules.Stock.ScopedDocumentsRouterTest do
       setup ctx do
         :ok = SO.store_mode!(ctx.a, unquote(mode))
         :ok
+      end
+
+      test "SW-10 (T-3459) a scoped author withdraws their own request in a unit of the grant",
+           ctx do
+        doc = D.request(:post, "/documents", ctx.sk, D.body(ctx.ma)) |> P.status!(201)
+        D.request(:post, "/documents/#{doc["id"]}/issue", ctx.sk) |> P.status!(200)
+
+        withdrawn =
+          D.request(:post, "/documents/#{doc["id"]}/withdraw", ctx.sk, %{"reason" => "wrong"})
+          |> P.status!(200)
+
+        assert withdrawn["state"] == "cancelled"
       end
 
       test "SW-1..8 a unit of the grant: the routes answer as for a tenant-wide caller", ctx do

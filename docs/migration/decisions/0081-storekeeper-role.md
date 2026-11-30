@@ -27,6 +27,13 @@ four-eyes stays with another person. The Excel load of a balances workbook (`POS
 it now has its own `StockWorkbookApply`, held by TENANT_ADMIN and PLATFORM_ADMIN only, so the storekeeper counts without loading Excel.
 The widening passes the matrix check through the narrow signed exception recorded in 0055 D7 (amendment, D-161), not by weakening D3.
 
+### Note (T-3459, owner decision D-224 stage 1): the storekeeper withdraws their own pending request
+
+Stock 0.25.0 adds `StockWithdraw` to the STOREKEEPER `role_grants`, through the same signed exception (0055 D7). It opens
+`POST /documents/:id/withdraw`, which serves only the person who started the pending posting request: the instance and the
+issued document are cancelled before anybody approved it. It grants no approval, no reversal and no act on another person's
+request. The administrator override (stage 2) is not built.
+
 ## D3: the permission-matrix tool
 
 A role absent from the baseline golden cannot be "widened". Its rows are reported as `{:added_new_role, role, perm}` core changes, which

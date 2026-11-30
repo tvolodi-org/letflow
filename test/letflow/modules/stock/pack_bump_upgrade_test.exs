@@ -47,7 +47,7 @@ defmodule Letflow.Modules.Stock.PackBumpUpgradeTest do
   alias Letflow.StockPostingFixture, as: P
 
   @released "0.24.0"
-  @tested_target "0.24.0"
+  @tested_target "0.25.0"
   @test_only "0.24.1"
   @released_pack Path.expand("../../../fixtures/previous_packs/stock_0_24_0.json", __DIR__)
 

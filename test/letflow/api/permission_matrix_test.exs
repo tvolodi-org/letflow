@@ -447,7 +447,7 @@ defmodule Letflow.Api.PermissionMatrixTest do
       golden = File.read!("priv/permission_matrix/effective.golden")
 
       for atom <-
-            ~w(StockPost StockReverse StockRead StockReconcile StockCountOrder StockCountRecord StockQuickCount StockWorkbookApply StockApprove) do
+            ~w(StockPost StockReverse StockRead StockReconcile StockCountOrder StockCountRecord StockQuickCount StockWorkbookApply StockApprove StockWithdraw) do
         rows = golden |> String.split("\n") |> Enum.filter(&String.contains?(&1, " #{atom} "))
         allowed = for row <- rows, String.contains?(row, " true "), do: hd(String.split(row, " "))
 
@@ -802,7 +802,7 @@ defmodule Letflow.Api.PermissionMatrixTest do
              }
     end
 
-    test "SW10: the shipped manifests declare exactly the two D-161 pairs and nothing else" do
+    test "SW10: the shipped manifests declare exactly the signed D-161 and D-224 pairs and nothing else" do
       declared =
         for manifest <- Catalog.all_manifests(),
             entry <- Map.get(manifest, :grants_widening, []),
@@ -810,7 +810,8 @@ defmodule Letflow.Api.PermissionMatrixTest do
 
       assert Enum.sort(declared) == [
                {"codes", {:STOREKEEPER, :CodesRead, "0.7.0", "D-161"}},
-               {"stock", {:STOREKEEPER, :StockQuickCount, "0.22.0", "D-161"}}
+               {"stock", {:STOREKEEPER, :StockQuickCount, "0.22.0", "D-161"}},
+               {"stock", {:STOREKEEPER, :StockWithdraw, "0.25.0", "D-224"}}
              ]
     end
   end

@@ -57,7 +57,7 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
     m = Stock.manifest()
     assert Catalog.validate(m) == :ok
     assert m.id == "stock"
-    assert m.version == "0.24.0"
+    assert m.version == "0.25.0"
     assert m.depends_on == ["catalog_items", "codes", "locations", "org"]
     assert m.pack == "modules/stock/pack.json"
 
@@ -104,7 +104,8 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
              :StockCountRecord,
              :StockQuickCount,
              :StockWorkbookApply,
-             :StockApprove
+             :StockApprove,
+             :StockWithdraw
            ]
 
     assert m.role_grants == %{
@@ -114,7 +115,8 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
                :StockReverse,
                :StockCountOrder,
                :StockCountRecord,
-               :StockQuickCount
+               :StockQuickCount,
+               :StockWithdraw
              ]
            }
 
@@ -169,6 +171,7 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
              {"POST", "/documents/:id/post", :StockPost},
              {"POST", "/documents/:id/reverse", :StockReverse},
              {"POST", "/documents/:id/cancel", :StockReverse},
+             {"POST", "/documents/:id/withdraw", :StockWithdraw},
              {"POST", "/quick-counts", :StockQuickCount},
              {"POST", "/counts", :StockCountOrder},
              {"PUT", "/counts/:id", :StockCountOrder},

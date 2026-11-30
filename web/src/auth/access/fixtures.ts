@@ -276,6 +276,7 @@ const storekeeper: AccessInfo = {
     'StockQuickCount',
     'StockRead',
     'StockReverse',
+    'StockWithdraw',
     'TasksComplete',
     'TasksRead',
   ],
