@@ -60,6 +60,21 @@ defmodule Letflow.Engine.WriteTargets do
   """
   @spec write_read_keys(Graph.t() | term()) :: MapSet.t(String.t())
   def write_read_keys(%Graph{nodes: nodes}) when is_list(nodes) do
+    write_read_keys_of_nodes(nodes)
+  end
+
+  def write_read_keys(_other), do: MapSet.new()
+
+  @doc """
+  The same set as `write_read_keys/1`, but for a list of nodes only.
+
+  D-204 P7 (the foreign-source rule of the design record 9.2(b)): the rule is about the steps
+  that run AFTER a SUB_PROCESS node, so the caller reads the keys of those nodes alone -- a
+  whole-graph set would also carry the keys of the steps BEFORE the node, which the child's
+  output can never reach.
+  """
+  @spec write_read_keys_of_nodes([Graph.Node.t()]) :: MapSet.t(String.t())
+  def write_read_keys_of_nodes(nodes) when is_list(nodes) do
     nodes
     |> Enum.flat_map(&node_read_keys/1)
     |> Kernel.++(PlatformCalls.read_keys(nodes))
@@ -67,8 +82,6 @@ defmodule Letflow.Engine.WriteTargets do
     |> Kernel.++(NotifyCalls.read_keys(nodes))
     |> MapSet.new()
   end
-
-  def write_read_keys(_other), do: MapSet.new()
 
   @doc """
   `write_read_keys/1` of the graph plus those of every SUB_PROCESS child it starts, transitively

@@ -869,6 +869,14 @@ defmodule Letflow.EngineSubProcessTest do
 
   # ---------------------------------------------------------------------------------
   # AC7 -- cancelling a parent does not cancel its running child (EE-08)
+  #
+  # D-204 P7 changed the OTHER direction (a child's failure or cancellation moves its waiting
+  # parent to ERROR, see test/letflow/engine/sub_process_hardening_test.exs). This direction is
+  # unchanged: a cancelled parent does not go child-ward. The cascade of the design record 9.3(c)
+  # ("a parent cancel cancels its open children") is NOT part of this change: it changes the
+  # concurrency semantics that decision 0061's lock-order family pins (the forced-overlap tests
+  # of GH #2708/#2709 assert that a parent cancel does not touch the child), so it needs its own
+  # round in that family.
   # ---------------------------------------------------------------------------------
 
   describe "AC7 -- cancelling a parent instance does not cancel its running child" do

@@ -67,6 +67,53 @@ defmodule Letflow.Engine.SubProcess do
   same, already-named OQ-3 gap the design doc flags (unbounded
   cross-definition recursion depth is explicitly out of this requirement's
   scope). This is a real, honestly-flagged limitation, not a silent gap.
+
+  ## D-204 P7 — the run-time bound of the recursion (design record 9.3(f))
+
+  OQ-3's gap is closed here. A chain of SUB_PROCESS children is bounded in two
+  ways, both refused at the CHILD's activation, before anything is written:
+
+    * the DEPTH cap (`@max_sub_process_depth`): the child would extend the
+      chain of parent instances beyond the cap. The chain is read from the
+      `instance_projections.parent_instance_id` links, so the bound is on the
+      run-time tree, not on the definition graph;
+    * the CYCLE refusal: the child's own graph reaches a definition that is
+      already on the path from the child to the root (`A -> B -> A`). The walk
+      follows the SUB_PROCESS nodes and remembers the definitions on the path.
+
+  Both refusals carry their own `details.code` (`SUB_PROCESS_DEPTH_EXCEEDED`,
+  `SUB_PROCESS_CYCLE_DETECTED`), so the parent's own error record says which
+  bound was hit.
+
+  ## D-204 P7 — the fence of a MODULE child (design record 9.3)
+
+  A MODULE child is a child whose definition writes module data (`module_writes`)
+  or calls a module function (`module_call`). Three requirements, all checked
+  before the child is written:
+
+    1. the parent is a module parent of the SAME module. This is the T-2444
+       rule (`refuse_module_only_child/4`), UNCHANGED: a tenant parent is
+       refused, and so is a parent of another module (owner question Q13 is
+       open, so the cross-module case stays refused);
+    2. the parent's activator holds every entry permission of the child — the
+       permission rule of 9.2(d). The activator is the user the parent's own
+       signed `activated_by` document names; the entry permissions are the
+       catalogue permissions the child's `module_call` steps call. The rule is
+       ADDED to requirement 1, never a substitute for it: with requirement 1
+       gone, a tenant parent would satisfy requirement 2 vacuously (a child
+       with `module_writes` and no `module_call` declares no entry permission),
+       which is exactly the weakening the task forbids;
+    3. the SUB_PROCESS node declares an `interface`, and the child's declared
+       outputs do not feed a write-like input of a LATER parent step — the
+       foreign-source rule of 9.2(b). Without the interface the whole parent
+       variable map is copied into the child, so a value the parent holds would
+       reach the child's write targets.
+
+  `refuse_platform_call_child/1` is NOT lifted: decision 0094's amendment says
+  "P7 may not lift `refuse_platform_call_child/1` without [the permission rule]",
+  and the lifting also needs the owner's answer to Q13 (may a parent of one
+  module start a child of another module?). Requirement 2 is built here, so
+  the lifting is a one-line change once Q13 is answered.
   """
 
   import Ecto.Query
@@ -81,6 +128,7 @@ defmodule Letflow.Engine.SubProcess do
   alias Letflow.Engine.ExecutionError
   alias Letflow.Engine.IdempotentReplay
   alias Letflow.Engine.InstanceState
+  alias Letflow.Engine.ModuleStep
   alias Letflow.Engine.NodeEntries
   alias Letflow.Engine.PinResolver
   alias Letflow.Engine.Task
@@ -109,12 +157,27 @@ defmodule Letflow.Engine.SubProcess do
           | {:definition_not_found, term()}
           | {:definition_needs_reactivation, definition_name :: String.t()}
           | {:pin_resolution_failed, term()}
+          # D-204 P7 (design record 9.3): the run-time bound of the recursion and the fence
+          # of a module child. Each carries its own `details.code`.
+          | {:depth_exceeded, depth :: non_neg_integer()}
+          | {:cycle_detected, definition_name :: String.t()}
+          | {:module_child_needs_interface, node_id :: String.t()}
+          | {:module_child_foreign_source, keys :: [String.t()]}
+          | {:child_authority_missing, permissions :: [atom()]}
 
   @typedoc "The two completion-time (output-filter) SPC-01 failure modes."
   @type completion_failure ::
           {:missing_required_output, entry_name :: String.t()}
           | {:output_schema_violation, entry_name :: String.t(),
              failures :: [ValidationFailure.t()]}
+
+  # ---------------------------------------------------------------------
+  # D-204 P7 (design record 9.3(f)): the run-time bound of a cross-definition
+  # recursion. Ten levels of SUB_PROCESS children is far past any real process
+  # tree (a module conversion nests one child), and it keeps the error
+  # propagation of 9.3(c) -- which walks the same chain -- finite.
+  # ---------------------------------------------------------------------
+  @max_sub_process_depth 10
 
   # ---------------------------------------------------------------------
   # ISS-0071 -- derived idempotency-key suffixes (see
@@ -268,7 +331,7 @@ defmodule Letflow.Engine.SubProcess do
       instance_id: instance_id,
       error_type: :subprocess_interface_violation,
       affected: {:field, field_name},
-      reason: "sub-process interface violation at node '#{node_id}': #{code}",
+      reason: "sub-process failure at node '#{node_id}': #{code}",
       variables: variables,
       details: %{code: code, failures: failures},
       actor_id: actor_id,
@@ -300,6 +363,26 @@ defmodule Letflow.Engine.SubProcess do
   # could not be resolved; the child is not started.
   defp failure_detail({:pin_resolution_failed, _reason}),
     do: {"SUB_PROCESS_PIN_UNRESOLVED", "definition_name", []}
+
+  # D-204 P7: the child would extend the chain of parent instances beyond the cap.
+  defp failure_detail({:depth_exceeded, _depth}),
+    do: {"SUB_PROCESS_DEPTH_EXCEEDED", "definition_name", []}
+
+  # D-204 P7: the child's own graph reaches a definition that is already on the path.
+  defp failure_detail({:cycle_detected, _name}),
+    do: {"SUB_PROCESS_CYCLE_DETECTED", "definition_name", []}
+
+  # D-204 P7: a module child must be reached through a node that declares an `interface`.
+  defp failure_detail({:module_child_needs_interface, _node_id}),
+    do: {"SUB_PROCESS_MODULE_CHILD_NEEDS_INTERFACE", "interface", []}
+
+  # D-204 P7: the child's outputs would feed a write-like input of a later parent step.
+  defp failure_detail({:module_child_foreign_source, _keys}),
+    do: {"SUB_PROCESS_MODULE_CHILD_FOREIGN_SOURCE", "interface", []}
+
+  # D-204 P7: the parent's activator holds none of the child's entry permissions.
+  defp failure_detail({:child_authority_missing, _permissions}),
+    do: {"SUB_PROCESS_CHILD_AUTHORITY_MISSING", "definition_name", []}
 
   # ISS-0071: shared derivation for the three sub_process idempotency-key
   # suffixes above, so the three call sites can't drift out of sync with
@@ -354,7 +437,15 @@ defmodule Letflow.Engine.SubProcess do
     with {:ok, definition} <- resolve_child_definition(node, prefix),
          {:ok, graph} <- Letflow.Engine.build_graph(definition.graph),
          :ok <- refuse_module_only_child(graph, definition, parent_instance_id, prefix),
+         # D-204 P7: the fence of a module child (design record 9.3) runs BEFORE the
+         # module_call refusal below, so the permission rule of 9.2(d) is enforced on a
+         # module_call child too and its own code says which bound was hit. The
+         # module_call child stays refused either way: lifting that refusal needs the
+         # owner's answer to Q13 (decision 0094's amendment).
+         :ok <- refuse_module_child_fence(node, graph, definition, parent_instance_id, prefix),
          :ok <- refuse_platform_call_child(graph),
+         # D-204 P7: the run-time bound of the recursion (design record 9.3(f)).
+         :ok <- refuse_recursion(definition, parent_instance_id, prefix),
          {parsed_interface, _violations} <-
            SubProcessInterface.parse_interface(
              node.id,
@@ -449,11 +540,314 @@ defmodule Letflow.Engine.SubProcess do
   defp refuse_platform_call_child(graph) do
     # T-3045 (D-204 P2a): a child that carries a `module_call` is refused the same way, for the
     # same reason (no caller is propagated to the child's activation). P7 hardens module children.
+    #
+    # D-204 P7: the permission rule of 9.2(d) is built (see refuse_module_child_fence/5), but
+    # this refusal STAYS: decision 0094's amendment ("P7 may not lift refuse_platform_call_child/1
+    # without [the rule]") also needs the owner's answer to Q13 -- may a parent of one module
+    # start a child of another module? -- and the run-time surface of a module_call inside a child
+    # (its own signed activator, its own entry permission) is a separate slice.
     if PlatformCalls.declares_call?(graph) or ModuleCalls.declares_call?(graph) do
       {:error, {:definition_not_found, :platform_call_child_start}}
     else
       :ok
     end
+  end
+
+  # ---------------------------------------------------------------------
+  # D-204 P7 -- the fence of a MODULE child (design record 9.3).
+  # ---------------------------------------------------------------------
+
+  # A MODULE child is a child whose definition writes module data (`module_writes`) or calls a
+  # module function (`module_call`). The three requirements of the fence, in order:
+  #
+  #   1. the parent is a module parent of the SAME module -- enforced by
+  #      `refuse_module_only_child/4` above and NOT repeated here (that rule is unchanged);
+  #   2. the parent's activator holds every entry permission of the child (9.2(d));
+  #   3. the node declares an `interface`, and the child's outputs do not feed a write-like
+  #      input of a later parent step (9.2(b)).
+  defp refuse_module_child_fence(node, graph, definition, parent_instance_id, prefix) do
+    if module_child?(graph) do
+      with :ok <- refuse_module_child_without_interface(node),
+           :ok <-
+             refuse_foreign_source_output(node, graph, definition, parent_instance_id, prefix),
+           :ok <- refuse_child_without_parent_authority(graph, parent_instance_id, prefix) do
+        :ok
+      end
+    else
+      :ok
+    end
+  end
+
+  defp module_child?(graph),
+    do: WriteTargets.module_writes?(graph) or ModuleCalls.declares_call?(graph)
+
+  # The interface requirement (9.2(b)): a module child is reached through a SUB_PROCESS node
+  # that declares an `interface`. Without one the whole parent variable map is copied into the
+  # child (`build_child_initial_variables/2`), so a value the parent holds would reach the
+  # child's write targets -- the SF-03 hole the interface closes.
+  defp refuse_module_child_without_interface(node) do
+    case parsed_interface_of(node) do
+      nil -> {:error, {:module_child_needs_interface, node.id}}
+      _parsed -> :ok
+    end
+  end
+
+  # The foreign-source rule of 9.2(b): the child's declared outputs merge into the parent's
+  # variables, so a later parent step that reads a write-like input from the variables would
+  # read the CHILD's value. The exception of the design record ("unless it is the `:step` output
+  # of a catalogue call in the child") is the child's own `module_call`: a value the child's
+  # catalogue call produced is engine-owned, not a value the parent carried in.
+  defp refuse_foreign_source_output(
+         node,
+         child_graph,
+         _child_definition,
+         parent_instance_id,
+         prefix
+       ) do
+    with {:ok, outputs} <- declared_output_names(node),
+         {:ok, parent_graph} <- parent_graph(parent_instance_id, prefix) do
+      case module_child_foreign_source_keys(parent_graph, node.id, outputs, child_graph) do
+        [] -> :ok
+        keys -> {:error, {:module_child_foreign_source, keys}}
+      end
+    else
+      # No declared outputs (the interface requirement refuses that case already), or a parent
+      # whose graph cannot be read: nothing to refuse here.
+      {:error, _reason} -> :ok
+    end
+  end
+
+  # The permission rule of 9.2(d): the parent's activator holds every entry permission of the
+  # child. The activator is the user the parent's own signed `activated_by` document names; the
+  # entry permissions are the catalogue permissions the child's `module_call` steps call.
+  #
+  # A child with no `module_call` step declares no entry permission, so the rule holds for it
+  # without reading the activator.
+  @doc """
+  The keys of the child's declared outputs that would feed a write-like input of a LATER parent
+  step -- the foreign-source rule of the design record 9.2(b). Empty when the rule holds.
+
+  D-204 P7: public (`@doc false`) so the rule can be tested on its own, without a module
+  fixture: the rule is a property of two graphs and a list of names, not of the database.
+
+  The exception of the design record ("unless it is the `:step` output of a catalogue call in
+  the child") is the child's own `module_call`: a value the child's catalogue call produced is
+  engine-owned, not a value the parent carried in.
+  """
+  @spec module_child_foreign_source_keys(Graph.t(), String.t(), [String.t()], Graph.t()) ::
+          [String.t()]
+  def module_child_foreign_source_keys(parent_graph, node_id, output_names, child_graph) do
+    offending =
+      MapSet.intersection(
+        MapSet.new(output_names),
+        WriteTargets.write_read_keys_of_nodes(nodes_after(parent_graph, node_id))
+      )
+
+    if MapSet.size(offending) == 0 or ModuleCalls.declares_call?(child_graph) do
+      []
+    else
+      Enum.sort(offending)
+    end
+  end
+
+  @doc """
+  True when a SUB_PROCESS node does NOT declare an `interface` -- the interface requirement of
+  the design record 9.2(b) for a module child.
+
+  D-204 P7: public (`@doc false`) so the requirement can be tested on its own: without an
+  interface the whole parent variable map is copied into the child, so a value the parent holds
+  would reach the child's write targets.
+  """
+  @spec module_child_interface_missing?(Graph.Node.t()) :: boolean()
+  def module_child_interface_missing?(node), do: is_nil(parsed_interface_of(node))
+
+  defp refuse_child_without_parent_authority(child_graph, parent_instance_id, prefix) do
+    case ModuleCalls.required_permissions(child_graph.nodes) do
+      [] ->
+        :ok
+
+      permissions ->
+        with {:ok, parent} <- parent_definition(parent_instance_id, prefix),
+             {:ok, activator_id} <- parent_activator_id(parent),
+             true <-
+               Enum.all?(
+                 permissions,
+                 &ModuleStep.holds_permission?(activator_id, &1, prefix)
+               ) do
+          :ok
+        else
+          _refused -> {:error, {:child_authority_missing, permissions}}
+        end
+    end
+  end
+
+  # The user the parent's own signed `activated_by` document names: the person who switched the
+  # parent's version on. A parent with no document, or a document that names no user, has no
+  # activator -- and the rule cannot hold for it.
+  #
+  # The document is a plain map with STRING keys (the `activated_by` column is a map), so it is
+  # read with `Map.get/2` -- `get_in/2` with a string key would go through `Access` and ask the
+  # schema for a `fetch/2` it does not implement.
+  defp parent_activator_id(parent) do
+    case parent |> Map.get(:activated_by) |> Map.get("user_id") do
+      user_id when is_binary(user_id) ->
+        case Ecto.UUID.cast(user_id) do
+          {:ok, activator_id} -> {:ok, activator_id}
+          :error -> {:error, :activator_unknown}
+        end
+
+      _other ->
+        {:error, :activator_unknown}
+    end
+  end
+
+  # The parent's own definition row: the snapshot of the parent instance names it.
+  defp parent_definition(parent_instance_id, prefix) do
+    with {:ok, snapshot} <- SnapshotStore.get_by_instance_id(parent_instance_id, prefix: prefix),
+         {:ok, parent} <- Definitions.get_by_id(snapshot.definition_id, prefix: prefix) do
+      {:ok, parent}
+    else
+      _unknown -> {:error, :parent_unknown}
+    end
+  end
+
+  # The parent's own graph: the steps that run after the SUB_PROCESS node are read from it.
+  defp parent_graph(parent_instance_id, prefix) do
+    with {:ok, parent} <- parent_definition(parent_instance_id, prefix) do
+      case Letflow.Engine.build_graph(parent.graph) do
+        {:ok, graph} -> {:ok, graph}
+        _not_a_graph -> {:error, :parent_graph_invalid}
+      end
+    end
+  end
+
+  # The nodes of `graph` that are reachable from `node_id`: the steps that run AFTER the
+  # SUB_PROCESS node.
+  defp nodes_after(%Graph{nodes: nodes, edges: edges}, node_id) do
+    reachable = reachable_from(edges, node_id, MapSet.new())
+    Enum.filter(nodes, &MapSet.member?(reachable, &1.id))
+  end
+
+  defp reachable_from(edges, node_id, seen) do
+    if MapSet.member?(seen, node_id) do
+      seen
+    else
+      edges
+      |> Enum.filter(&(&1.source == node_id))
+      |> Enum.map(& &1.target)
+      |> Enum.reduce(MapSet.put(seen, node_id), fn target, acc ->
+        reachable_from(edges, target, acc)
+      end)
+    end
+  end
+
+  defp parsed_interface_of(node) do
+    {parsed, _violations} =
+      SubProcessInterface.parse_interface(
+        node.id,
+        get_in(node.attributes || %{}, ["interface"])
+      )
+
+    parsed
+  end
+
+  defp declared_output_names(node) do
+    case parsed_interface_of(node) do
+      %{outputs: outputs} -> {:ok, Enum.map(outputs, & &1.name)}
+      nil -> {:error, :no_interface}
+    end
+  end
+
+  # ---------------------------------------------------------------------
+  # D-204 P7 -- the run-time bound of the recursion (design record 9.3(f)).
+  # ---------------------------------------------------------------------
+
+  # The two refusals: the DEPTH cap and the CYCLE refusal. Both run before the child is
+  # written, so a refused child leaves nothing behind.
+  defp refuse_recursion(definition, parent_instance_id, prefix) do
+    depth = length(ancestor_instances(parent_instance_id, prefix)) + 1
+
+    cond do
+      depth > @max_sub_process_depth ->
+        {:error, {:depth_exceeded, depth}}
+
+      child_graph_cycle?(definition, prefix) ->
+        {:error, {:cycle_detected, Map.get(definition, :name)}}
+
+      true ->
+        :ok
+    end
+  end
+
+  # The chain of ancestor instances of the parent, nearest first: the parent's own row, then
+  # its parent, and so on to the root. A parent whose row does not exist yet (create/2's own
+  # top-level start, whose row is written by a later Multi step) has no chain, so its child is
+  # at depth 1.
+  #
+  # The walk is bounded by the depth cap: a corrupt chain (a row whose parent link points at
+  # itself) must not loop.
+  defp ancestor_instances(parent_instance_id, prefix) do
+    ancestor_instances(parent_instance_id, prefix, @max_sub_process_depth + 1, [])
+  end
+
+  defp ancestor_instances(nil, _prefix, _budget, acc), do: Enum.reverse(acc)
+
+  defp ancestor_instances(_instance_id, _prefix, 0, acc), do: Enum.reverse(acc)
+
+  defp ancestor_instances(instance_id, prefix, budget, acc) do
+    case Repo.get(InstanceProjection, instance_id, prefix: prefix) do
+      nil ->
+        Enum.reverse(acc)
+
+      %InstanceProjection{} = projection ->
+        ancestor_instances(
+          projection.parent_instance_id,
+          prefix,
+          budget - 1,
+          [projection | acc]
+        )
+    end
+  end
+
+  # True when the graph of `definition` reaches one of its own definitions again: the walk
+  # follows the SUB_PROCESS nodes and remembers the definitions on the path, so a definition
+  # that appears twice on one path (`A -> B -> A`) is a cycle.
+  #
+  # The walk is bounded by the depth cap for the same reason the instance walk is: a graph
+  # whose child chain is longer than the cap is refused by the depth rule anyway.
+  defp child_graph_cycle?(definition, prefix) do
+    case Letflow.Engine.build_graph(definition.graph) do
+      {:ok, graph} ->
+        child_graph_cycle?(graph, prefix, [definition.id], @max_sub_process_depth)
+
+      _not_a_graph ->
+        false
+    end
+  end
+
+  defp child_graph_cycle?(_graph, _prefix, _path, 0), do: false
+
+  defp child_graph_cycle?(graph, prefix, path, budget) do
+    Enum.any?(graph.nodes, fn node ->
+      node.node_type == :SUB_PROCESS and
+        case resolve_child_definition(node, prefix) do
+          {:ok, child} ->
+            if child.id in path do
+              true
+            else
+              case Letflow.Engine.build_graph(child.graph) do
+                {:ok, child_graph} ->
+                  child_graph_cycle?(child_graph, prefix, [child.id | path], budget - 1)
+
+                _not_a_graph ->
+                  false
+              end
+            end
+
+          {:error, _reason} ->
+            false
+        end
+    end)
   end
 
   @doc """
@@ -972,6 +1366,68 @@ defmodule Letflow.Engine.SubProcess do
     lock_waiting_parent(repo, child_instance_id, prefix)
   end
 
+  @doc """
+  The context of the instance that WAITS for `child_instance_id`: its instance id, its
+  variables and its labels, or `nil` when nobody waits for that child.
+
+  D-204 P7 (the design record 9.3(c): "a child cancel or ERROR moves the parent to ERROR with
+  a code"): the waiting parent is found through the waiting token, the same way the group lock
+  finds it, so an instance nobody waits for propagates to nobody.
+
+  The parent's variables and labels are read WITHOUT a lock: the landing that uses them locks
+  the parent's own row for update and reads the row again. A waiting parent's variables do not
+  change while it waits (only a completion merges into them), so the read is the parent's own
+  variables in every case that reaches this function.
+  """
+  @spec find_waiting_parent_context(Ecto.Repo.t(), Ecto.UUID.t(), String.t() | nil) ::
+          %{instance_id: Ecto.UUID.t(), node_id: String.t(), variables: map(), labels: map()}
+          | nil
+  def find_waiting_parent_context(repo, child_instance_id, prefix) do
+    waiting =
+      where(
+        TokenRecord,
+        [t],
+        t.waiting_child_instance_id == ^child_instance_id and t.status == :waiting
+      )
+
+    case repo.one(select(waiting, [t], {t.instance_id, t.node_id}), prefix: prefix) do
+      nil ->
+        nil
+
+      {parent_instance_id, parent_node_id} ->
+        case Repo.get(InstanceProjection, parent_instance_id, prefix: prefix) do
+          nil ->
+            nil
+
+          %InstanceProjection{} = projection ->
+            %{
+              instance_id: projection.instance_id,
+              node_id: parent_node_id,
+              variables: projection.variables,
+              labels: projection.variable_labels
+            }
+        end
+    end
+  end
+
+  @doc """
+  The idempotency key of the PARENT's failure landing, derived from the child's own key.
+
+  D-204 P7: the `event_idempotency.idempotency_key` index is schema-wide unique, so the
+  parent's landing needs a key of its own. The key is derived (not random), so a replay of the
+  same command reuses it and the landing stays idempotent.
+  """
+  @spec derive_parent_failure_key(String.t(), Ecto.UUID.t()) :: String.t()
+  def derive_parent_failure_key(idempotency_key, parent_instance_id) do
+    # The event store's idempotency key is bounded (255 characters, `Letflow.EventStore`), and
+    # the chain of derivations grows by one suffix per level -- ten levels of propagation would
+    # not fit. The base is therefore digested: the key has the SAME length at every level of the
+    # chain, and two parents of one chain never share a key (the parent's own id is in it).
+    digest = :crypto.hash(:sha256, idempotency_key) |> Base.encode16(case: :lower)
+
+    "sub_process_parent_failure::" <> parent_instance_id <> "::" <> digest
+  end
+
   # GH #2695: the parent side of the sub-process cascade locks the parent
   # projection FIRST, then the waiting token -- the order cancel_instance,
   # complete_task, Scheduler.fire_timer and ExecutionError already use.
@@ -986,15 +1442,22 @@ defmodule Letflow.Engine.SubProcess do
   # (FOR KEY SHARE: a CONTINUING child, which only has to be queued ahead of a parent cancel's
   # FOR UPDATE in the same P-then-T order; key-share is compatible between siblings, so
   # continuing siblings do not serialise on the parent).
+  #
+  # D-204 P7 adds `:parent_update`: the parent PROJECTION is locked FOR UPDATE and the parent's
+  # TOKEN stays FOR KEY SHARE. The landing of a waiting parent (the design record 9.3(c): "a
+  # child cancel or ERROR moves the parent to ERROR with a code") UPDATES the parent's own
+  # projection row, so that row has to be locked FOR UPDATE -- and it has to be locked that way
+  # from the start, not upgraded later: an upgrade (KEY SHARE held, FOR UPDATE asked for) waits
+  # behind a concurrent parent cancel's own FOR UPDATE request, which is a deadlock.
   @doc false
   @spec lock_waiting_parent(
           Ecto.Repo.t(),
           Ecto.UUID.t(),
           String.t() | nil,
-          :update | :key_share
+          :update | :key_share | :parent_update
         ) :: {:ok, TokenRecord.t() | nil}
   def lock_waiting_parent(repo, child_instance_id, prefix, mode \\ :update)
-      when mode in [:update, :key_share] do
+      when mode in [:update, :key_share, :parent_update] do
     waiting =
       where(
         TokenRecord,
@@ -1012,10 +1475,18 @@ defmodule Letflow.Engine.SubProcess do
           |> where([p], p.instance_id == ^parent_instance_id)
           |> select([p], p.instance_id)
 
-        _ = projection |> lock_rows(mode) |> repo.one(prefix: prefix)
-        {:ok, waiting |> lock_rows(mode) |> repo.one(prefix: prefix)}
+        _ = projection |> lock_rows(projection_mode(mode)) |> repo.one(prefix: prefix)
+        {:ok, waiting |> lock_rows(token_mode(mode)) |> repo.one(prefix: prefix)}
     end
   end
+
+  defp projection_mode(:update), do: :update
+  defp projection_mode(:key_share), do: :key_share
+  defp projection_mode(:parent_update), do: :update
+
+  defp token_mode(:update), do: :update
+  defp token_mode(:key_share), do: :key_share
+  defp token_mode(:parent_update), do: :key_share
 
   defp lock_rows(query, :update), do: lock(query, "FOR UPDATE")
   defp lock_rows(query, :key_share), do: lock(query, "FOR KEY SHARE")

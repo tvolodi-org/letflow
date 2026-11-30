@@ -48,15 +48,32 @@ defmodule Letflow.Engine.ModuleOnlyTransitiveTest do
     Map.merge(base, %{child: child})
   end
 
+  # D-204 P7 (the design record 9.2(b)): a MODULE child is reached through a node that
+  # declares an `interface` -- without one the whole parent variable map is copied into the
+  # child. The module child of this fixture reads "label" (its `module_writes` argument), so
+  # that is the declared input; it is optional, because the parent's start variables of these
+  # tests do not carry it.
+  @module_child_interface %{
+    "inputs" => [
+      %{"name" => "label", "json_schema" => %{"type" => "string"}, "required" => false}
+    ],
+    "outputs" => []
+  }
+
+  defp sub_attributes(child_name, nil), do: %{"definition_name" => child_name}
+
+  defp sub_attributes(child_name, interface),
+    do: %{"definition_name" => child_name, "interface" => interface}
+
   # START -> SUB_PROCESS (`child_name`) -> END.
-  defp sub_graph(child_name) do
+  defp sub_graph(child_name, interface \\ nil) do
     %{
       "nodes" => [
         %{"id" => "start", "node_type" => "START"},
         %{
           "id" => "sub",
           "node_type" => "SUB_PROCESS",
-          "attributes" => %{"definition_name" => child_name}
+          "attributes" => sub_attributes(child_name, interface)
         },
         %{"id" => "end", "node_type" => "END"}
       ],
@@ -69,7 +86,10 @@ defmodule Letflow.Engine.ModuleOnlyTransitiveTest do
 
   # START -> HUMAN_TASK `ht` -> SUB_PROCESS (`child_name`) -> END: the human task comes FIRST,
   # so what the completer writes is what the child inherits when it starts.
-  defp human_graph(child_name, ht_attributes) do
+  #
+  # The interface is always given: the only caller of this helper builds the module child of the
+  # fence of D-204 P7, and a module child without an interface is refused.
+  defp human_graph(child_name, ht_attributes, interface) do
     %{
       "nodes" => [
         %{"id" => "start", "node_type" => "START"},
@@ -77,7 +97,7 @@ defmodule Letflow.Engine.ModuleOnlyTransitiveTest do
         %{
           "id" => "sub",
           "node_type" => "SUB_PROCESS",
-          "attributes" => %{"definition_name" => child_name}
+          "attributes" => sub_attributes(child_name, interface)
         },
         %{"id" => "end", "node_type" => "END"}
       ],
@@ -111,7 +131,8 @@ defmodule Letflow.Engine.ModuleOnlyTransitiveTest do
 
   test "GSUB-1a a public start of a parent whose SUB_PROCESS child is module-only is refused; the module start passes",
        ctx do
-    parent = Mw.stamped_parent!(ctx, ctx.child, sub_graph("fxl_svc_child"))
+    parent =
+      Mw.stamped_parent!(ctx, ctx.child, sub_graph("fxl_svc_child", @module_child_interface))
 
     assert {:error, :definition_not_found} =
              Engine.create(start_attrs(parent, "mot-1a-public"), prefix: ctx.schema)
@@ -139,8 +160,10 @@ defmodule Letflow.Engine.ModuleOnlyTransitiveTest do
   end
 
   test "GSUB-1c the module-only child is found through a GRANDchild", ctx do
-    middle = Mw.stamped_parent!(ctx, ctx.child, sub_graph("fxl_svc_child"))
-    parent = Mw.stamped_parent!(ctx, ctx.child, sub_graph(middle.name))
+    middle =
+      Mw.stamped_parent!(ctx, ctx.child, sub_graph("fxl_svc_child", @module_child_interface))
+
+    parent = Mw.stamped_parent!(ctx, ctx.child, sub_graph(middle.name, @module_child_interface))
 
     assert {:error, :definition_not_found} =
              Engine.create(start_attrs(parent, "mot-1c-public"), prefix: ctx.schema)
@@ -158,7 +181,8 @@ defmodule Letflow.Engine.ModuleOnlyTransitiveTest do
 
   test "GSUB-1d the public start of such a parent is the 404 of an unknown definition at the route",
        ctx do
-    parent = Mw.stamped_parent!(ctx, ctx.child, sub_graph("fxl_svc_child"))
+    parent =
+      Mw.stamped_parent!(ctx, ctx.child, sub_graph("fxl_svc_child", @module_child_interface))
 
     conn =
       conn("POST", "/")
@@ -190,10 +214,14 @@ defmodule Letflow.Engine.ModuleOnlyTransitiveTest do
       Mw.stamped_parent!(
         ctx,
         ctx.child,
-        human_graph("fxl_svc_child", %{
-          "role" => "REVIEWER",
-          "completer_inputs" => ["damaged_qty"]
-        })
+        human_graph(
+          "fxl_svc_child",
+          %{
+            "role" => "REVIEWER",
+            "completer_inputs" => ["damaged_qty"]
+          },
+          @module_child_interface
+        )
       )
 
     {:ok, %{instance_id: instance_id}} =
