@@ -30,6 +30,29 @@ defmodule Letflow.PlatformProcesses.ScriptPolicyDefinitionTest do
   alias Letflow.Support.ScriptPolicyFixture, as: SP
   alias Letflow.Support.TokenMintFixture
 
+  # Version "1" of the document (T-3024): the platform step alone.
+  defmodule V1 do
+    alias Letflow.PlatformProcesses.ScriptPolicyDefinition, as: Current
+
+    def name, do: Current.name()
+    def version, do: "1"
+    def variable_schemas, do: Current.variable_schemas()
+
+    def graph do
+      graph = Current.graph()
+
+      %{
+        "nodes" => Enum.filter(graph["nodes"], &(&1["id"] in ["start", "set_policy", "end"])),
+        "edges" => [
+          %{"id" => "e1", "source" => "start", "target" => "set_policy"},
+          %{"id" => "e2", "source" => "set_policy", "target" => "end"}
+        ]
+      }
+    end
+
+    def attrs, do: %{Current.attrs() | version: version(), graph: graph()}
+  end
+
   @name "platform.set_script_policy"
   @kill_platform "platform.tenant_script_kill_switch.set"
 
@@ -120,14 +143,29 @@ defmodule Letflow.PlatformProcesses.ScriptPolicyDefinitionTest do
   defp policy(tenant), do: Repo.get!(ScriptPolicy, 1, prefix: tenant.schema_name)
 
   describe "the document" do
-    test "G2-1 one platform step between start and end, typed start variables, TenantsManage" do
+    test "G2-1 one platform step, the loosening approval before it, typed variables, TenantsManage" do
       graph = Definition.graph()
-      assert Enum.map(graph["nodes"], & &1["id"]) == ["start", "set_policy", "end"]
-      # no node a person completes: the target comes from the start event only
-      assert Enum.map(graph["nodes"], & &1["node_type"]) == ["START", "SERVICE_TASK", "END"]
+
+      assert Enum.map(graph["nodes"], &{&1["id"], &1["node_type"]}) == [
+               {"start", "START"},
+               {"loosen_gate", "EXCLUSIVE_GATEWAY"},
+               {"request", "HUMAN_TASK"},
+               {"approve", "HUMAN_TASK"},
+               {"approval_gate", "EXCLUSIVE_GATEWAY"},
+               {"set_policy", "SERVICE_TASK"},
+               {"end", "END"}
+             ]
+
+      # the approver is not the person who confirmed the request, and answers one value only
+      approve = Enum.find(graph["nodes"], &(&1["id"] == "approve"))
+      assert approve["attributes"]["distinct_from"] == ["request"]
+      assert approve["attributes"]["completer_inputs"] == ["approved"]
+      assert Map.keys(approve["attributes"]["form_schema"]["properties"]) == ["approved"]
 
       call =
-        graph["nodes"] |> Enum.at(1) |> get_in(["attributes", "platform_call"])
+        graph["nodes"]
+        |> Enum.find(&(&1["id"] == "set_policy"))
+        |> get_in(["attributes", "platform_call"])
 
       assert call["function"] == "tenant.set_script_policy"
 
@@ -153,7 +191,7 @@ defmodule Letflow.PlatformProcesses.ScriptPolicyDefinitionTest do
       assert Definition.start_permission() == "TenantsManage"
 
       assert Enum.map(Definition.variable_schemas(), & &1.variable_key) ==
-               ~w(tenant_id setting value reason kill_switch_on solo_audited_allowed)
+               ~w(tenant_id setting value reason approved kill_switch_on solo_audited_allowed)
     end
   end
 
@@ -171,6 +209,25 @@ defmodule Letflow.PlatformProcesses.ScriptPolicyDefinitionTest do
                  activator_user_id: ctx.admin.id,
                  definition: Definition
                )
+    end
+
+    test "G3-0 the seed writes version 2 over the version 1 an environment holds", ctx do
+      assert {:ok, %{outcome: :created, version: "1"}} =
+               Seed.seed(
+                 prefix: ctx.p.schema_name,
+                 activator_user_id: ctx.admin.id,
+                 definition: V1
+               )
+
+      assert {:ok, %{outcome: :created, version: "2"}} =
+               Seed.seed(
+                 prefix: ctx.p.schema_name,
+                 activator_user_id: ctx.admin.id,
+                 definition: Definition
+               )
+
+      assert {:ok, %{version: "2"}} =
+               Definitions.get_active_by_name(@name, prefix: ctx.p.schema_name)
     end
 
     test "G2-3 an activator without TenantsManage is refused and nothing is written", ctx do
@@ -377,11 +434,11 @@ defmodule Letflow.PlatformProcesses.ScriptPolicyDefinitionTest do
           }
         }
 
-        edges = [
-          %{"id" => "e1", "source" => "start", "target" => "ask"},
-          %{"id" => "e1b", "source" => "ask", "target" => "set_policy"},
-          %{"id" => "e2", "source" => "set_policy", "target" => "end"}
-        ]
+        edges =
+          [
+            %{"id" => "e0", "source" => "start", "target" => "ask"},
+            %{"id" => "e1", "source" => "ask", "target" => "loosen_gate"}
+          ] ++ Enum.reject(graph["edges"], &(&1["id"] == "e1"))
 
         graph = %{graph | "nodes" => graph["nodes"] ++ [task], "edges" => edges}
         attrs = %{Definition.attrs() | graph: graph}
@@ -438,7 +495,10 @@ defmodule Letflow.PlatformProcesses.ScriptPolicyDefinitionTest do
       ]
 
       graph = Definition.graph()
-      graph = %{graph | "nodes" => graph["nodes"] ++ [gate, form], "edges" => edges}
+
+      # the step alone, so the start form is the only human task
+      kept = Enum.filter(graph["nodes"], &(&1["id"] in ["start", "set_policy", "end"]))
+      graph = %{graph | "nodes" => kept ++ [gate, form], "edges" => edges}
 
       {:ok, parsed} = Letflow.Definitions.Graph.from_map(graph)
       # the premise: the graph's own shape does make `form` a start form
