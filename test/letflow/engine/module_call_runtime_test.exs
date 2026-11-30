@@ -260,6 +260,65 @@ defmodule Letflow.Engine.ModuleCallRuntimeTest do
     end
   end
 
+  # Decision 0094, amendment 2026-11-30 (T-3449): the whole run of a parent whose child merges
+  # nothing -- activation, the dispatch guard on the pinned graph, the child, and the merge.
+  describe "RT-1b a write-like step beside a SUB_PROCESS whose interface declares no outputs" do
+    test "the step runs, the child completes and merges nothing into the parent" do
+      ctx = tenant!("t3449-run")
+      child_name = Fx.unique("t3449-child")
+
+      {:ok, child_draft} =
+        Definitions.create(
+          %{
+            name: child_name,
+            version: "1.0",
+            graph: chain([human("inner")]),
+            created_by: ctx.completer.id
+          },
+          prefix: ctx.schema
+        )
+
+      {:ok, _} = Definitions.activate(child_draft.id, prefix: ctx.schema)
+
+      child = %{
+        "id" => "sub",
+        "node_type" => "SUB_PROCESS",
+        "attributes" => %{
+          "definition_name" => child_name,
+          "interface" => %{"inputs" => [], "outputs" => []}
+        }
+      }
+
+      definition = activate!(ctx, chain([human("approve"), call_node("post", "a"), child]))
+
+      assert {:ok, %{instance_id: id}} = start(ctx, definition, %{"a" => "parent-value"})
+      assert {:ok, %{instance_status: :active}} = complete(ctx, id)
+      assert notes(ctx) == ["parent-value"]
+
+      child_instance =
+        InstanceProjection
+        |> where([p], p.parent_instance_id == ^id)
+        |> Repo.one!(prefix: ctx.schema)
+
+      task = Fx.pending_task!(ctx.schema, child_instance.instance_id)
+
+      assert {:ok, %{instance_status: :completed}} =
+               Engine.complete_task(
+                 task.id,
+                 %{
+                   output_variables: %{"a" => "child-value"},
+                   actor_id: ctx.completer.id,
+                   idempotency_key: Fx.unique("t3449-inner")
+                 },
+                 prefix: ctx.schema,
+                 credential: :oidc
+               )
+
+      assert projection(ctx, id).status == :completed
+      assert projection(ctx, id).variables == %{"a" => "parent-value"}
+    end
+  end
+
   describe "RT-2 failure and retry: all or nothing" do
     test "a refused step rolls the whole completion back and the task stays pending" do
       ctx = tenant!("t3192-refuse")

@@ -461,7 +461,9 @@ reserved engine keys (`build_child_initial_variables/2`, `sub_process.ex:133-161
 (`build_parent_merge_variables/2`, `:163-191`). The design REQUIRES an interface on every module child. A child
 output must never feed a write-like input of a later parent step unless it is the `:step` output of a catalogue
 call in the child. This is the module analogue of the pilot's foreign-source rule, which refuses a SUB_PROCESS
-beside a write-like platform call (`guard.ex:25-28`; `definition_v2.ex:17-19`).
+beside a write-like platform call (`guard.ex:25-28`; `definition_v2.ex:17-19`). Since 2026-11-30 (T-3449,
+decision 0094 amendment) a `module_call` parent may carry a SUB_PROCESS whose interface declares `"outputs": []`; a
+platform call may not.
 
 **(c) Failure, cancel and compensation.** A failed input filter or child resolution writes no child and puts
 the PARENT in ERROR (`to_error_args/6`, `sub_process.ex:249-291`, codes `SUB_PROCESS_MISSING_REQUIRED_INPUT`,

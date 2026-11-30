@@ -363,6 +363,38 @@ approval again when it runs (`docs/design/module-process-conversion.md` section 
 Tests: `test/letflow/engine/module_call_authority_test.exs` (AUTH-1..AUTH-4),
 `test/letflow/engine/module_call_runtime_test.exs`, `test/letflow/definitions/module_calls_test.exs`.
 
+## Amendment 2026-11-30: a `module_call` beside a SUB_PROCESS that merges nothing (T-3449, gap G2-A)
+
+Dated 30 Nov 2026, PM decision D-228 (the PM decides on its recommendation while the owner's veto stays open, as D-220).
+
+**Old text, kept.** Decision (b): "No write-like input may come from a FOREIGN SOURCE either: a graph that carries a
+write-like catalogue call carries no inline HTTP service task, no script-bound one and no sub-process, because such a node
+merges its own output into the same instance variables and could overwrite the value the call reads." The module-family
+amendment of 2026-11-29 applies the same rule to a `module_call` (`:module_call_foreign_source_refused`). Both texts above
+are unchanged; this amendment narrows the second one only.
+
+**Reason.** The rule is about a node that merges its output into the instance variables. A SUB_PROCESS node whose
+`interface` declares no outputs merges nothing back (`Letflow.Engine.SubProcess.build_parent_merge_variables/2`), so it
+cannot overwrite anything: the argument the notification step's exemption already makes. Without the narrowing a composite
+process (a write-like step beside its child processes) cannot be switched on.
+
+**What changes.** In the `module_call` fence only, a SUB_PROCESS node is not a foreign source when ALL of these hold:
+
+1. the node has an `interface` attribute that is a JSON object;
+2. that object declares `"outputs": []` explicitly;
+3. the interface parses with no violation (`Letflow.Definitions.SubProcessInterface.parse_interface/2`).
+
+Anything else FAILS SAFE and stays refused: no interface (the child then merges EVERYTHING), an omitted, malformed or
+non-empty `outputs`, a malformed `inputs`. The rule is one function (`Letflow.Definitions.ModuleCalls`), asked at the four
+switch-on doors and again by the run-time guard on the pinned graph (`Letflow.Engine.ModuleStep.authorize/4`). The
+interface is an attribute of the PARENT's node, inside the signed graph, and the same attribute the completion merge
+reads, so the child's own definition (and a later version of it) does not enter the decision.
+
+**What does not change.** The platform-call rule of decision (b): a write-like `platform_call` still sits beside no
+SUB_PROCESS at all. Inline HTTP and script service tasks stay foreign sources for both families. The input source rule,
+the taint rule, the entry-path rule (a `module_call` entered from a sub-process is still refused), the signed activator and
+the fence of a module child are unchanged.
+
 ## Residual risks, stated plainly
 
 * A stolen `PLATFORM_ADMIN` session can do everything the platform admin can, now also through a definition. The audit actor and the

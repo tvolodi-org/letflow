@@ -172,6 +172,25 @@ tenant. A one-tenant drill does not write `VERIFIED` (the set is not verified as
 Everything written to that tenant after the dump is lost. Dropping the schema is the point of no return:
 keep the scratch copy and a dump of the live tenant until the tenant confirms.
 
+### Pause one tenant
+
+A paused tenant runs no background work: no timer fires, no queued service or script task is
+dispatched, no record trigger runs, no notification step is sent and the history retention skips
+its schema. The other tenants are not affected.
+
+    bin/letflow eval 'Letflow.Release.pause_tenant("tenant_<id>")'
+    bin/letflow eval 'Letflow.Release.resume_tenant("tenant_<id>")'
+
+* Deactivating a tenant (also the provisioner's suspend and expire) pauses it; reactivating clears
+  the pause, also one set by `pause_tenant`. Do not reactivate a tenant during a restore.
+* `pause_tenant` does not change the tenant's status, so its HTTP requests are still served.
+  Suspend the tenant as well when no request may reach it.
+* The pause holds from the next tick of each background loop. Work already running is not
+  interrupted: wait for it to end before you replace a schema. A manual notification step retry by
+  a request does not read the pause.
+* Both refuse a schema that is not in the registry and the platform tenant; `resume_tenant` also
+  refuses an inactive tenant.
+
 ### Per-schema dump: how it fails, sizes, locks
 
 * `backup.sh dump` reads the schema list from `public.tenant_schemas` (the registry), never from a

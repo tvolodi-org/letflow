@@ -1,0 +1,623 @@
+{
+  "id": "BP-PLATFORM-12-handle-problem-report",
+  "bp_entry": "BP-PLATFORM-12",
+  "title": "The platform owner handles a problem report as a tracked process: the tracking instance of the report, the owner's own task, the closing check that refuses an open report, the retry after the decision, and the refusals of a company user",
+  "description": "T-3029 (BP-PLATFORM-12 G4; the design record docs/design-bp-platform-12.md sections 8 and 10). The platform administrator handles ONE problem report as a tracked, retryable unit of work: the seeded definition platform.handle_problem_report (G2) is started for the report through the owner's own binding (G3, POST /api/v1/platform-problem-reports/:id/tracking), the read step problem_report.read (G1) reads the report, the owner's own human task `handle` opens, the closing check problem_report.require_closed (G1) refuses a report that is still open (the instance goes to ERROR with the stable kind platform_call_report_not_closed and a DLQ entry of the type platform_step), the owner decides the report through the inbox route (POST /api/v1/platform-problem-reports/:id/decision), and the retry of the failed step through the DLQ (POST /api/v1/dlq/:id/retry) runs the closing check again: the report is closed now, the step passes and the instance leaves the ERROR (the step log keeps the ONE visit of the node and grows its attempt count: a retry re-runs the same dispatch row and opens no second visit, so the log carries no 'completed' row for that node). Proves: the definition that runs is the G2 document (its graph carries the four nodes); the tracking start of the owner answers 202 with the instance, and a SECOND click on the same report answers the FIRST instance (the idempotency of the report id: no second instance); a company user may not track a report at all (the platform routes answer the fixed 403) and a company administrator who starts the platform definition directly gets the answer of an UNKNOWN definition (404, nothing written); the instance waits for the owner's own task (ACTIVE, the task PENDING) and the platform administrator completes that task; the closing check refuses the open report and the refusal lands in the step log with the code platform_call_report_not_closed and in a DLQ entry of the platform tenant; the decision of the owner closes the report (answered); the retry of the DLQ entry resolves it and the instance leaves the ERROR; a second retry of the same entry is refused (the entry is terminal, nothing changes); the reporter reads the own status (answered); a report id of the owner's own list (class review) is refused by the read step with platform_call_report_class_invalid and an unknown id with platform_call_report_not_found; a company user is refused the inbox with the fixed 403 (the unknown sub-path of the inbox answers the same; the runner cannot call it, the static check of the process files refuses a path that matches no route, so that half is proven by the product's own test). NOT RUN yet: the file carries dry_run.blocked_by, so the runner refuses it and the smoke says 'not run: scenario skeleton'. The blocker waits for the go (the end of the release-candidate freeze) and for the PM's word; the task that lifts it (G5) takes the first live run and re-derives every expectation from that run's own answers (T-2833: the answers of a run, not of the docs). NOT automated, with the reason: the report of the run stays in the platform inbox (a report is never deleted; its text carries the run id, so the owner recognises it as the run's own), and the receipt of the notify step goes to the owner's own address, whose domain the platform tenant's mail allow-list must carry (the seed opens the CHANNEL only, the destination stays a human decision): if QA's allow-list does not carry that domain, the notify step is refused (notify_destination_not_allowed) and the instance ends in ERROR instead of COMPLETED. The live run (G5) settles that fact and the expectation is written from it. The check of the business documents and open tasks is off (residue_check false) and the platform check watches the instances of the run instead (platform_residue): the platform tenant has no stock module, so the plain actor of another tenant would otherwise make the runner read its documents list there and fail on the 404 (T-3434).",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "defaults": {
+    "run_within_s": "60",
+    "dlq_within_s": "60"
+  },
+  "dry_run": {
+    "tenant": "bpm-default",
+    "actors": {
+      "admin": {
+        "user": "admin-user",
+        "tenant": "bpm-default",
+        "base_url": "https://qa.bizdala.com"
+      },
+      "qa2-admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {},
+    "blocked_by": "qa-go-after-the-rc-freeze"
+  },
+  "residue_check": false,
+  "platform_residue": {
+    "instances": [
+      "${inst_track}",
+      "${inst_review}",
+      "${inst_unknown}"
+    ]
+  },
+  "steps": [
+    {
+      "id": "s0",
+      "actor": "admin",
+      "says": "The definition that runs on QA is the seeded one of G2: platform.handle_problem_report is ACTIVE and its graph carries the four nodes of the design record (the read step, the owner's own human task, the closing check and the notify step).",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/definitions/active/platform.handle_problem_report"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.name": "platform.handle_problem_report",
+          "$.status": "ACTIVE",
+          "$.graph.nodes[?id=read_report].node_type": "SERVICE_TASK",
+          "$.graph.nodes[?id=read_report].attributes.platform_call.function": "problem_report.read",
+          "$.graph.nodes[?id=handle].node_type": "HUMAN_TASK",
+          "$.graph.nodes[?id=confirm_closed].node_type": "SERVICE_TASK",
+          "$.graph.nodes[?id=confirm_closed].attributes.platform_call.function": "problem_report.require_closed",
+          "$.graph.nodes[?id=notify].node_type": "SERVICE_TASK"
+        }
+      }
+    },
+    {
+      "id": "s1",
+      "actor": "qa2-admin",
+      "says": "The reporter (a company user of the smoke tenant qoimeks-qa2) sends a problem report: 201 with the id and the number of the report. The text carries the run id, so the owner of the platform recognises the row as this run's own (a report is never deleted). The bell of the report goes to the REPORTER, which is the test account of this run, not to a person.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/me/problem-reports",
+        "body": {
+          "consent": true,
+          "text": "UAT ${run_id}: the report of the tracking process of BP-PLATFORM-12 (G4)."
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "$.id": {
+            "exists": true
+          },
+          "$.number": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "report_id": "$.id"
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "says": "The owner reads the inbox: the report of this run is in the open list (the list is asserted by the id of the report, never by its position).",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/platform-problem-reports?status=open"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.reports[?id=${report_id}].status": "received",
+          "$.reports[?id=${report_id}].class": "problem"
+        }
+      },
+      "requires": [
+        "report_id"
+      ]
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "says": "The owner starts the tracking of THIS report (the button of the inbox, G3): 202 with the instance of the process and its state. The instance is the one the read step and the owner's task run on.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/platform-problem-reports/${report_id}/tracking",
+        "body": {}
+      },
+      "expect": {
+        "status": 202,
+        "json": {
+          "$.instance_id": {
+            "exists": true
+          },
+          "$.status": "ACTIVE"
+        }
+      },
+      "save": {
+        "inst_track": "$.instance_id"
+      },
+      "requires": [
+        "report_id"
+      ]
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "says": "A SECOND click of the owner on the same report is a replay of the first start: the same instance answers, the answer says so, and no second instance is started (the idempotency key of the start is the report id).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/platform-problem-reports/${report_id}/tracking",
+        "body": {}
+      },
+      "expect": {
+        "status": 202,
+        "json": {
+          "$.instance_id": "${inst_track}",
+          "$.replayed": true
+        }
+      },
+      "requires": [
+        "report_id",
+        "inst_track"
+      ]
+    },
+    {
+      "id": "s5",
+      "actor": "storekeeper",
+      "says": "A company user without the platform atom may not track a report: the fixed 403 of the platform routes, before anything is written. This is the DEVIATION from the table of the design record (section 8), which expected the unknown-definition answer here: the product answers the 403 FIRST, because the tracking route is gated by the platform atom :ProblemReportsManage and the handler never looks at the definition. The unknown-definition answer is proved by s6 (a company administrator, who may start instances, still gets the 404 of a definition that lives in the platform tenant).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/platform-problem-reports/${report_id}/tracking",
+        "body": {}
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      },
+      "requires": [
+        "report_id"
+      ]
+    },
+    {
+      "id": "s6",
+      "actor": "qa2-admin",
+      "says": "A company administrator who may start instances but is not the platform administrator starts the platform definition DIRECTLY: the answer of an UNKNOWN definition (404, INV-5) and no instance is started (the definition lives in the platform tenant and its start permission is the platform-scope atom the owner inbox asks).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances",
+        "body": {
+          "definition_name": "platform.handle_problem_report",
+          "initial_variables": {
+            "report_id": "${report_id}",
+            "notify_email": "uat-owner@uat.letflow.internal"
+          }
+        }
+      },
+      "expect_refused": {
+        "status": 404
+      },
+      "requires": [
+        "report_id"
+      ]
+    },
+    {
+      "id": "s7",
+      "actor": "admin",
+      "says": "The instance waits for a person: the read of the instance says ACTIVE (the instance reads speak in UPPERCASE: ACTIVE, COMPLETED, ERROR).",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/instances/${inst_track}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.status": "ACTIVE"
+        }
+      },
+      "requires": [
+        "inst_track"
+      ]
+    },
+    {
+      "id": "s7b",
+      "actor": "admin",
+      "says": "The one open task of the instance is the owner's own task `handle` (the human task of the graph, addressed to the role PLATFORM_ADMIN; no permission can be named on it, because the only atom that fits is platform scope). The id of the task is remembered for the completion.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tasks?instance_id=${inst_track}&status=PENDING"
+      },
+      "poll": {
+        "within_s": "${run_within_s}",
+        "interval_s": 2
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items[?node_id=handle].status": "PENDING"
+        }
+      },
+      "save": {
+        "task_handle": "$.items[?node_id=handle].id"
+      },
+      "requires": [
+        "inst_track"
+      ]
+    },
+    {
+      "id": "s8",
+      "actor": "admin",
+      "says": "The owner completes the task BEFORE deciding the report. The form carries one free-text field; no platform step reads it (the completer decides nothing: the two calls read the report id of the start only).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tasks/${task_handle}/complete",
+        "body": {
+          "comment": "UAT handle ${run_id}"
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "task_handle"
+      ]
+    },
+    {
+      "id": "s8b",
+      "actor": "admin",
+      "says": "The closing check runs and REFUSES the report that is still open: the instance goes to ERROR (the read of the instance answers in UPPERCASE).",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/instances/${inst_track}"
+      },
+      "poll": {
+        "within_s": "${run_within_s}",
+        "interval_s": 2
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.status": "ERROR"
+        }
+      },
+      "requires": [
+        "inst_track"
+      ]
+    },
+    {
+      "id": "s8c",
+      "actor": "admin",
+      "says": "The step log names the node and the function of the failed step, and the kind of the refusal (a code of the closed vocabulary of the dispatcher, never a text).",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/instances/${inst_track}/timeline"
+      },
+      "poll": {
+        "within_s": "${run_within_s}",
+        "interval_s": 2
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.steps[?node_id=read_report].result": "completed",
+          "$.steps[?node_id=confirm_closed].result": "failed",
+          "$.steps[?node_id=confirm_closed].step": "problem_report.require_closed",
+          "$.steps[?node_id=confirm_closed].last_failure_kind": "platform_call_report_not_closed"
+        }
+      },
+      "requires": [
+        "inst_track"
+      ]
+    },
+    {
+      "id": "s8d",
+      "actor": "admin",
+      "says": "The failed step left a DLQ entry of the platform tenant (the type of a platform step, the node it names), and that entry is what the retry acts on.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/dlq?instance_id=${inst_track}"
+      },
+      "poll": {
+        "within_s": "${dlq_within_s}",
+        "interval_s": 2
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items[?entry_type=platform_step&reference_id=confirm_closed].id": {
+            "exists": true
+          },
+          "$.items[?entry_type=platform_step&reference_id=confirm_closed].status": "pending"
+        }
+      },
+      "save": {
+        "dlq_id": "$.items[?entry_type=platform_step&reference_id=confirm_closed].id"
+      },
+      "requires": [
+        "inst_track"
+      ]
+    },
+    {
+      "id": "s9",
+      "actor": "admin",
+      "says": "The owner DECIDES the report in the inbox, the way the owner does it every day (the decision is the write; the process only wraps it): 200 and the report is closed (answered).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/platform-problem-reports/${report_id}/decision",
+        "body": {
+          "action": "answer",
+          "text": "UAT answer ${run_id}"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.status": "answered"
+        }
+      },
+      "requires": [
+        "report_id"
+      ]
+    },
+    {
+      "id": "s10",
+      "actor": "admin",
+      "says": "The retry of the failed step through the DLQ (the operator's act: only the platform administrator of the platform tenant may retry a step entry): the step runs again and the entry is resolved.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/dlq/${dlq_id}/retry",
+        "body": {}
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.status": "resolved",
+          "$.retry_count": 1
+        }
+      },
+      "requires": [
+        "dlq_id"
+      ]
+    },
+    {
+      "id": "s10b",
+      "actor": "admin",
+      "says": "The retried step runs again: the report is closed now, so the closing check accepts it. The step log shows the SECOND attempt of the node (the retry re-runs the SAME dispatch row, so the log holds one visit of the node and its attempt count grows) and the failure kind of the previous attempt is GONE (the retry changeset clears it and the successful run writes no new one: the kind describes the CURRENT attempt). The visit itself stays 'failed': a retry does not open a second visit of the node, so the log carries NO 'completed' row for it. The proof that the check PASSED is s10 (the DLQ entry is resolved) and s10c (the instance leaves the ERROR).",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/instances/${inst_track}/timeline"
+      },
+      "poll": {
+        "within_s": "${run_within_s}",
+        "interval_s": 2
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.steps[?node_id=confirm_closed].attempts": {
+            "regex": "^[2-9]$"
+          },
+          "$.steps[?node_id=confirm_closed].last_failure_kind": {
+            "absent": true
+          }
+        }
+      },
+      "requires": [
+        "inst_track"
+      ]
+    },
+    {
+      "id": "s10c",
+      "actor": "admin",
+      "says": "The instance leaves the ERROR and finishes: the read of the instance says COMPLETED. The notify step (the receipt of the handled report to the owner) runs after the closing check; the platform tenant's mail allow-list must carry the domain of the owner's own address for that step to pass (the seed opens the CHANNEL only) - the live run settles this fact and writes the expectation from it.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/instances/${inst_track}"
+      },
+      "poll": {
+        "within_s": "${run_within_s}",
+        "interval_s": 2
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.status": "COMPLETED"
+        }
+      },
+      "requires": [
+        "inst_track"
+      ]
+    },
+    {
+      "id": "s11",
+      "actor": "admin",
+      "says": "A second retry of the same entry changes nothing: the entry is terminal (409), the step is not run again and the instance stays as it is.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/dlq/${dlq_id}/retry",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 409
+      },
+      "requires": [
+        "dlq_id"
+      ]
+    },
+    {
+      "id": "s11b",
+      "actor": "admin",
+      "says": "Nothing changed: the instance is still the finished one of the retry.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/instances/${inst_track}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.status": "COMPLETED"
+        }
+      },
+      "requires": [
+        "inst_track"
+      ]
+    },
+    {
+      "id": "s12",
+      "actor": "qa2-admin",
+      "says": "The reporter reads the own reports: the report of this run is answered (the bell of the reporter exists; the answer carries only the report's own facts).",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/me/problem-reports"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.reports[?id=${report_id}].status": "answered"
+        }
+      },
+      "requires": [
+        "report_id"
+      ]
+    },
+    {
+      "id": "s13a",
+      "actor": "admin",
+      "says": "The owner's own list (class review) is read: the step asserts that the list is THERE (`present`), not that it holds a row, and the first row of it is remembered if there is one (the owner's own list is empty on a fresh environment; the steps that need that id are then skipped, not failed).",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/platform-problem-reports?class=review"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.reports": {
+            "present": true
+          }
+        }
+      },
+      "save": {
+        "review_id": {
+          "pick": "$.reports[0].id",
+          "optional": true
+        }
+      }
+    },
+    {
+      "id": "s13b",
+      "actor": "admin",
+      "says": "The owner starts the tracking of an item of the OWNER'S OWN LIST: the start answers 202 (the id is a well-formed uuid), and the READ step refuses it (the owner's list is a different thing from a report a company sent).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/platform-problem-reports/${review_id}/tracking",
+        "body": {}
+      },
+      "expect": {
+        "status": 202,
+        "json": {
+          "$.instance_id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "inst_review": "$.instance_id"
+      },
+      "requires": [
+        "review_id"
+      ]
+    },
+    {
+      "id": "s13c",
+      "actor": "admin",
+      "says": "The refusal of the read step is in the step log with its own code (platform_call_report_class_invalid): the instance is in ERROR, nothing is written and no task opens.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/instances/${inst_review}/timeline"
+      },
+      "poll": {
+        "within_s": "${run_within_s}",
+        "interval_s": 2
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.steps[?node_id=read_report].result": "failed",
+          "$.steps[?node_id=read_report].last_failure_kind": "platform_call_report_class_invalid"
+        }
+      },
+      "requires": [
+        "inst_review"
+      ]
+    },
+    {
+      "id": "s14a",
+      "actor": "admin",
+      "says": "The owner starts the tracking of an id that names no report (a fresh uuid of this run): the start answers 202 and the READ step refuses it.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/platform-problem-reports/${uuid1}/tracking",
+        "body": {}
+      },
+      "expect": {
+        "status": 202,
+        "json": {
+          "$.instance_id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "inst_unknown": "$.instance_id"
+      }
+    },
+    {
+      "id": "s14b",
+      "actor": "admin",
+      "says": "The refusal of the read step is in the step log with its own code (platform_call_report_not_found): an unknown, a malformed and a purged id answer the same.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/instances/${inst_unknown}/timeline"
+      },
+      "poll": {
+        "within_s": "${run_within_s}",
+        "interval_s": 2
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.steps[?node_id=read_report].result": "failed",
+          "$.steps[?node_id=read_report].last_failure_kind": "platform_call_report_not_found"
+        }
+      },
+      "requires": [
+        "inst_unknown"
+      ]
+    },
+    {
+      "id": "s15",
+      "actor": "storekeeper",
+      "says": "A company user is refused the inbox with the fixed 403. The unknown sub-path of the inbox answers the same fixed 403, but the runner cannot call it: the static check of the process files refuses a path that matches no route of the router files (the router answers it through authz_unmatched(:platform_prefix)). That half is proven by the product's own test (test/letflow/routers/platform_problem_reports_test.exs, 'P1 P2 P3 owner-only permission refuses tenant administrators and foreign platform admins': GET /unknown/path/more answers 403).",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/platform-problem-reports"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    }
+  ],
+  "outputs": {},
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "says": "The tracking instance of this run is closed: a run that failed before the retry leaves it open (ACTIVE with the owner's task waiting), and the cancel takes that task with it, so no open instance and no open task of this run is left behind. A run that finished leaves a COMPLETED instance, and the cancel of a finished instance is refused (409): nothing changes either way.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances/${inst_track}/cancel",
+        "body": {}
+      },
+      "expect": {
+        "status": [
+          200,
+          409
+        ]
+      },
+      "requires": [
+        "inst_track"
+      ]
+    }
+  ]
+}
