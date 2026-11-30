@@ -10,10 +10,12 @@ defmodule Letflow.PlatformFunctions.Impl.TenantSetScriptPolicyTest do
 
   alias Letflow.Definitions
   alias Letflow.Engine
+  alias Letflow.Engine.Task
   alias Letflow.PlatformFunctions.Impl.TenantSetScriptPolicy, as: Body
   alias Letflow.PlatformFunctions.{Catalog, Registry}
   alias Letflow.Scripts.Policy
   alias Letflow.Scripts.ScriptPolicy
+  alias Letflow.Support.PlatformCallFixture, as: Fx
   alias Letflow.Support.PlatformTenantFixture, as: Fixture
   alias Letflow.Support.ScriptPolicyFixture, as: SP
 
@@ -44,15 +46,15 @@ defmodule Letflow.PlatformFunctions.Impl.TenantSetScriptPolicyTest do
             "nodes" => [
               %{"id" => "start", "node_type" => "START"},
               %{
-                "id" => "task",
+                "id" => "approve",
                 "node_type" => "HUMAN_TASK",
                 "attributes" => %{"role" => "approver"}
               },
               %{"id" => "end", "node_type" => "END"}
             ],
             "edges" => [
-              %{"id" => "e1", "source" => "start", "target" => "task"},
-              %{"id" => "e2", "source" => "task", "target" => "end"}
+              %{"id" => "e1", "source" => "start", "target" => "approve"},
+              %{"id" => "e2", "source" => "approve", "target" => "end"}
             ]
           },
           created_by: Ecto.UUID.generate()
@@ -74,6 +76,30 @@ defmodule Letflow.PlatformFunctions.Impl.TenantSetScriptPolicyTest do
       )
 
     result.instance_id
+  end
+
+  # The second-holder approval a loosening call needs (T-3025, G3): another platform
+  # administrator completes the instance's `approve` task with `approved: true`.
+  defp approve!(ctx) do
+    schema = ctx.p.schema_name
+    approver = Fx.user!(schema, "t3025-approver")
+    Fx.platform_admin!(schema, approver)
+
+    task =
+      Repo.get_by!(Task, [instance_id: ctx.instance_id, status: :pending], prefix: schema)
+
+    {:ok, _} =
+      Engine.complete_task(
+        task.id,
+        %{
+          output_variables: %{"approved" => true},
+          actor_id: approver.id,
+          idempotency_key: "t3025-approve-#{task.id}"
+        },
+        prefix: schema
+      )
+
+    :ok
   end
 
   defp call(ctx, target, overrides \\ %{}, instance_id \\ nil) do
@@ -140,6 +166,8 @@ defmodule Letflow.PlatformFunctions.Impl.TenantSetScriptPolicyTest do
     end
 
     test "G1-4 solo_audited allowed and forbidden, same audit split", ctx do
+      approve!(ctx)
+
       assert {:ok, %{"solo_audited_allowed" => "true"}} =
                call(ctx, ctx.a, %{"setting" => "solo_audited"})
 

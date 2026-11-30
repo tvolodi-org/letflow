@@ -17,6 +17,12 @@ defmodule Letflow.PlatformFunctions.Impl.TenantSetScriptPolicy do
   operator with `credential: :platform_process`, a class only the two platform setters accept. An
   instance with no recorded starter is refused `platform_call_permission_required`.
 
+  ## A loosening change needs an approval (G3, T-3025)
+
+  Switching the kill switch off, or allowing solo-audited, runs only when the instance holds the
+  approval of `Letflow.PlatformProcesses.ScriptPolicyApproval.evidence/3`; else
+  `platform_call_permission_required` and nothing is written. Tightening needs none.
+
   ## What is refused
 
   A tenant id that is not a UUID, not a registered tenant, or the platform tenant itself (PM answer
@@ -30,6 +36,7 @@ defmodule Letflow.PlatformFunctions.Impl.TenantSetScriptPolicy do
 
   alias Letflow.EventStore
   alias Letflow.PlatformFunctions.Impl.SystemCaller
+  alias Letflow.PlatformProcesses.ScriptPolicyApproval
   alias Letflow.PlatformTenant
   alias Letflow.Scripts.Policy
   alias Letflow.Scripts.ScriptPolicy
@@ -51,7 +58,9 @@ defmodule Letflow.PlatformFunctions.Impl.TenantSetScriptPolicy do
          :ok <- not_platform(tenant_id),
          {:ok, prefix} <- tenant_schema(tenant_id),
          {:ok, platform_prefix} <- platform_prefix(),
-         {:ok, starter} <- starter(Map.get(dispatch, :instance_id), platform_prefix) do
+         {:ok, starter} <- starter(Map.get(dispatch, :instance_id), platform_prefix),
+         :ok <-
+           approved(setting, value, Map.get(dispatch, :instance_id), starter, platform_prefix) do
       operator = %{
         user_id: starter,
         credential: :platform_process,
@@ -123,6 +132,17 @@ defmodule Letflow.PlatformFunctions.Impl.TenantSetScriptPolicy do
     case SystemCaller.platform_prefix() do
       {:ok, prefix} -> {:ok, prefix}
       :error -> {:error, :platform_call_script_policy_failed}
+    end
+  end
+
+  defp approved(setting, value, instance_id, starter, platform_prefix) do
+    if ScriptPolicyApproval.loosening?(setting, value) do
+      case ScriptPolicyApproval.evidence(instance_id, starter, platform_prefix) do
+        :ok -> :ok
+        {:error, :approval_missing} -> {:error, :platform_call_permission_required}
+      end
+    else
+      :ok
     end
   end
 
