@@ -339,7 +339,7 @@ defmodule Letflow.TenantProvisioning do
 
           case insert_or_fetch_registration(tenant_id, schema_name) do
             {:ok, %Registration{} = registration} ->
-              registration
+              pause_if_inactive(registration)
 
             {:error, :tenant_not_found} ->
               Repo.rollback(:tenant_not_found)
@@ -348,6 +348,106 @@ defmodule Letflow.TenantProvisioning do
               Repo.rollback(changeset)
           end
         end)
+    end
+  end
+
+  # T-3439: a tenant deactivated before its registry row existed is registered paused. The
+  # share lock on the tenant row serialises this read with `Identity.set_tenant_status/2`.
+  defp pause_if_inactive(%Registration{tenant_id: tenant_id} = registration) do
+    status =
+      Repo.one(
+        from(t in Letflow.Identity.Tenant,
+          where: t.id == ^tenant_id,
+          select: t.status,
+          lock: "FOR SHARE"
+        )
+      )
+
+    if status == :inactive do
+      :ok = pause_registration(tenant_id)
+      Repo.get_by!(Registration, tenant_id: tenant_id)
+    else
+      registration
+    end
+  end
+
+  @doc """
+  T-3439: pauses the tenant's registry row, so every background reader of `tenant_schemas` skips
+  it. Idempotent: a paused row keeps the moment it was first paused. A tenant with no registry
+  row is `:ok`.
+  """
+  @spec pause_registration(tenant_id :: Ecto.UUID.t()) :: :ok
+  def pause_registration(tenant_id) do
+    now = NaiveDateTime.utc_now() |> NaiveDateTime.truncate(:second)
+
+    from(r in Registration, where: r.tenant_id == ^tenant_id and is_nil(r.paused_at))
+    |> Repo.update_all(set: [paused_at: now])
+
+    :ok
+  end
+
+  @doc "T-3439: clears the pause of the tenant's registry row. Idempotent."
+  @spec resume_registration(tenant_id :: Ecto.UUID.t()) :: :ok
+  def resume_registration(tenant_id) do
+    from(r in Registration, where: r.tenant_id == ^tenant_id)
+    |> Repo.update_all(set: [paused_at: nil])
+
+    :ok
+  end
+
+  @doc """
+  T-3439: the operator pause of ONE tenant, named by its schema
+  (`Letflow.Release.pause_tenant/1`). A name that is not in the registry is refused, and so is
+  the platform tenant, which is never paused. The tenant's `status` is not changed.
+  """
+  @spec pause_schema(schema_name :: term()) ::
+          {:ok, Registration.t()} | {:error, :not_in_registry | :platform_tenant_protected}
+  def pause_schema(schema_name) do
+    with {:ok, %Registration{tenant_id: tenant_id}} <- pausable_registration(schema_name) do
+      :ok = pause_registration(tenant_id)
+      {:ok, Repo.get_by!(Registration, tenant_id: tenant_id)}
+    end
+  end
+
+  @doc """
+  T-3439: lifts the pause of ONE tenant (`Letflow.Release.resume_tenant/1`). Refuses what
+  `pause_schema/1` refuses, and an inactive tenant: a deactivated tenant stays quiet until it is
+  reactivated.
+  """
+  @spec resume_schema(schema_name :: term()) ::
+          {:ok, Registration.t()}
+          | {:error, :not_in_registry | :platform_tenant_protected | :tenant_inactive}
+  def resume_schema(schema_name) do
+    with {:ok, %Registration{tenant_id: tenant_id}} <- pausable_registration(schema_name) do
+      Repo.transaction(fn ->
+        # The share lock keeps a concurrent deactivate from committing between the check and
+        # the write.
+        status =
+          Repo.one(
+            from(t in Letflow.Identity.Tenant,
+              where: t.id == ^tenant_id,
+              select: t.status,
+              lock: "FOR SHARE"
+            )
+          )
+
+        if status == :inactive, do: Repo.rollback(:tenant_inactive)
+
+        :ok = resume_registration(tenant_id)
+        Repo.get_by!(Registration, tenant_id: tenant_id)
+      end)
+    end
+  end
+
+  # The shape check runs first, so nothing but a schema name reaches the query.
+  defp pausable_registration(schema_name) do
+    with {:ok, _tenant_id} <- tenant_id_for_schema_name(schema_name),
+         %Registration{} = registration <- Repo.get_by(Registration, schema_name: schema_name) do
+      if Letflow.PlatformTenant.platform_tenant?(registration.tenant_id),
+        do: {:error, :platform_tenant_protected},
+        else: {:ok, registration}
+    else
+      _not_found -> {:error, :not_in_registry}
     end
   end
 

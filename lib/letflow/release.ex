@@ -34,6 +34,11 @@ defmodule Letflow.Release do
   See `docs/runbooks/release-backfills.md`. `Letflow.Release.IdempotencySquats` and the other
   `Letflow.Release.*` modules are separate operator entry points.
 
+  T-3439 adds the operator pause of ONE tenant (`pause_tenant/1`, `resume_tenant/1`): its
+  background work stops (timers, task dispatchers, record triggers, notification sends,
+  retention fanout) while its `status` is unchanged, for example during a one-tenant restore.
+  See `docs/runbooks/backup-restore.md`, "Pause one tenant".
+
   T-0934 adds the built-in role group check and heal (`check_platform_role_groups/1`,
   `backfill_platform_roles/1`); see the runbook's "Platform role groups" section.
 
@@ -342,6 +347,48 @@ defmodule Letflow.Release do
     result = Letflow.Release.RestoreSmoke.run(Keyword.take(opts, [:registrations]))
     IO.puts(Letflow.Release.RestoreSmoke.format_line(result))
     halt_or_return(result, opts)
+  end
+
+  @doc """
+  T-3439 -- pauses the background work of ONE tenant, named by its schema (`tenant_<id>`):
+  sets `tenant_schemas.paused_at`, which every background reader of the registry honours from
+  its next tick. Work already running in a tick is not interrupted, and HTTP requests are not
+  refused (deactivate the tenant for that). Refuses a name that is not in the registry and the
+  platform tenant. Prints one `TENANT_PAUSE` line, or `ERROR <reason>` and halts non-zero.
+  Idempotent. Options (tests): `:halt`, `:start` (both default `true`).
+  """
+  @spec pause_tenant(term(), keyword()) :: {:ok, map()} | {:error, atom()}
+  def pause_tenant(schema_name, opts \\ []) do
+    maybe_start(opts)
+    report_pause(TenantProvisioning.pause_schema(schema_name), opts)
+  end
+
+  @doc """
+  T-3439 -- lifts the pause of ONE tenant (see `pause_tenant/2`). Also refuses an inactive
+  tenant (`tenant_inactive`): reactivate it instead, which clears the pause.
+  """
+  @spec resume_tenant(term(), keyword()) :: {:ok, map()} | {:error, atom()}
+  def resume_tenant(schema_name, opts \\ []) do
+    maybe_start(opts)
+    report_pause(TenantProvisioning.resume_schema(schema_name), opts)
+  end
+
+  # The name is printed only once the registry has confirmed it: a refused argument is not
+  # echoed.
+  defp report_pause({:ok, registration}, _opts) do
+    paused_at = registration.paused_at
+
+    IO.puts(
+      "TENANT_PAUSE schema=#{registration.schema_name} paused=#{not is_nil(paused_at)} " <>
+        "paused_at=#{if paused_at, do: NaiveDateTime.to_iso8601(paused_at), else: "none"}"
+    )
+
+    {:ok, Map.take(registration, [:tenant_id, :schema_name, :paused_at])}
+  end
+
+  defp report_pause({:error, reason} = error, opts) do
+    IO.puts("ERROR #{reason}")
+    halt_or_return(error, opts)
   end
 
   @doc """

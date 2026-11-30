@@ -9,6 +9,9 @@ defmodule Letflow.TenantLifecycle do
        stops diluting every remaining tenant's fair-share cap;
     2. stops the tenant's realm key provider (GH 3252) so cached JWKS stop verifying.
 
+  The tenant's background work is stopped before this runs, by the database: deactivation pauses
+  the registry row (T-3439, `tenant_schemas.paused_at`).
+
   Both are node-local; the QA deployment is one node. The function never raises on a tenant without
   a realm.
   """
