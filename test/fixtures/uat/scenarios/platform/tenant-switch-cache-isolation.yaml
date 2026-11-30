@@ -26,6 +26,11 @@ description: >
   behind, and that a task always shows the form it was created against.
 
 pipeline_test: web/tests/e2e/pipelines/tenant-cache.pipeline.e2e.spec.ts
+# NOTE (T-3410, 2026-11-30): the company switch is now a full-page sign-in redirect
+# to the target company's realm (no silent, iframe-based switch; PM decision
+# 2026-11-27). Where step 2 says "without reloading the browser or signing out",
+# read: without signing out; the page is loaded again and the target realm may ask
+# for the sign-in. The expected outcomes (nothing carries over) are unchanged.
 # NOTE (refreshed 2026-10-12; replaces the ISS-0526/ISS-0527 wording that said
 # this spec file does not exist): the pipeline_test named above exists on main
 # (checked 2026-10-12). Whether this scenario can run is decided per run by the

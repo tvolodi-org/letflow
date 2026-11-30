@@ -20,9 +20,7 @@
  *   display_label when set and falling back to tenant_display_name.
  * TC-REQ384-19: selecting an option calls switchTenant(slug) with the
  *   selected membership's tenant_slug.
- * TC-REQ384-20: on 'interaction_required', shows the explicit sign-in
- *   affordance instead of silently failing; clicking it drives
- *   getOrCreateManagerForTenant + manager.signinRedirect (§5.2 fallback).
+ * TC-REQ384-20 (T-3410): a redirect in flight shows no sign-in step and no error.
  * TC-REQ384-21: on 'error', shows a retry affordance rather than a raw
  *   error/blob.
  *
@@ -37,12 +35,9 @@
  * TC-ISS0783-02: a second onSelect invocation while pending does not
  *   increase switchTenant's call count past 1 (§5b, the in-function guard
  *   independent of DOM disabled).
- * TC-ISS0783-03/04/05: after the deferred promise settles, `pending` resets
- *   and trigger/options (+retry, where applicable) re-enable, for each of
- *   the three outcomes -- 'ok', 'error', 'interaction_required' (§5c).
- * TC-ISS0783-06: the sign-in button in the interaction-required branch is
- *   never disabled, confirming the design's reasoned exclusion (§5c third
- *   bullet, §3).
+ * TC-ISS0783-03/04: after the deferred promise settles, `pending` resets and
+ *   trigger/options (+retry, where applicable) re-enable, for both outcomes --
+ *   'ok' (the page is shown again) and 'error' (§5c).
  */
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, cleanup, screen, fireEvent, waitFor } from '@testing-library/react'
@@ -52,8 +47,6 @@ expect.extend(jestDomMatchers)
 
 const mockUseAuth = vi.fn()
 const mockUseMemberships = vi.fn()
-const mockGetOrCreateManagerForTenant = vi.fn()
-const mockBuildRedirectArgs = vi.fn().mockReturnValue(undefined)
 
 vi.mock('../AuthContext', () => ({
   useAuth: (...args: unknown[]) => mockUseAuth(...args),
@@ -63,15 +56,8 @@ vi.mock('@/hooks/useMemberships', () => ({
   useMemberships: (...args: unknown[]) => mockUseMemberships(...args),
 }))
 
-vi.mock('../tenantOidcRegistry', () => ({
-  getOrCreateManagerForTenant: (...args: unknown[]) => mockGetOrCreateManagerForTenant(...args),
-}))
-
-vi.mock('../oidcRedirectArgs', () => ({
-  buildRedirectArgs: (...args: unknown[]) => mockBuildRedirectArgs(...args),
-}))
-
 import { TenantSwitcher } from '../TenantSwitcher'
+import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 
 const HOME = { tenant_id: 'tid-a', tenant_slug: 'tenant-a', tenant_display_name: 'Tenant A', display_label: null }
 const OTHER = { tenant_id: 'tid-b', tenant_slug: 'tenant-b', tenant_display_name: 'Tenant B', display_label: 'Beta Co' }
@@ -139,10 +125,8 @@ describe('TenantSwitcher — REQ-384 §6.1 (AC1 render-gate + outcome wiring)', 
     await waitFor(() => expect(switchTenant).toHaveBeenCalledWith('tenant-b'))
   })
 
-  it('TC-REQ384-20: interaction_required shows an explicit sign-in affordance; clicking it drives the per-tenant manager\'s signinRedirect', async () => {
-    const switchTenant = vi.fn().mockResolvedValue('interaction_required')
-    const manager = { signinRedirect: vi.fn() }
-    mockGetOrCreateManagerForTenant.mockResolvedValue(manager)
+  it('TC-REQ384-20 (T-3410): while the redirect is in flight there is no extra sign-in step and no error', async () => {
+    const switchTenant = vi.fn().mockReturnValue(new Promise(() => {}))
     mockUseAuth.mockReturnValue({ session: mockSession(), switchTenant })
     mockUseMemberships.mockReturnValue({ data: [HOME, OTHER] })
 
@@ -150,16 +134,9 @@ describe('TenantSwitcher — REQ-384 §6.1 (AC1 render-gate + outcome wiring)', 
     fireEvent.click(screen.getByTestId('tenant-switcher-trigger'))
     fireEvent.click(screen.getByTestId('tenant-switcher-option-tenant-b'))
 
-    await waitFor(() =>
-      expect(screen.getByTestId('tenant-switcher-interaction-required')).toBeInTheDocument(),
-    )
-    // No raw error dumped -- a plain-language, user-initiated affordance.
+    await waitFor(() => expect(screen.getByTestId('tenant-switcher-trigger')).toBeDisabled())
+    expect(screen.queryByTestId('tenant-switcher-sign-in')).toBeNull()
     expect(screen.queryByTestId('tenant-switcher-error')).toBeNull()
-
-    fireEvent.click(screen.getByTestId('tenant-switcher-sign-in'))
-
-    await waitFor(() => expect(mockGetOrCreateManagerForTenant).toHaveBeenCalledWith('tenant-b'))
-    await waitFor(() => expect(manager.signinRedirect).toHaveBeenCalled())
   })
 
   it('TC-REQ384-21: error outcome shows a retry affordance, not a raw error blob', async () => {
@@ -273,7 +250,7 @@ describe('TenantSwitcher — ISS-0783 (re-entrancy guard while switchTenant is p
     await waitFor(() => expect(screen.getByTestId('tenant-switcher-trigger')).not.toBeDisabled())
   })
 
-  it("TC-ISS0783-03: resets and re-enables after settling with 'ok' (success)", async () => {
+  it("TC-ISS0783-03: resets and re-enables after settling with 'ok' (page shown again)", async () => {
     const held = deferred<import('../AuthContext').SwitchTenantOutcome>()
     const switchTenant = vi.fn().mockReturnValue(held.promise)
     mockUseAuth.mockReturnValue({ session: mockSession(), switchTenant })
@@ -289,7 +266,6 @@ describe('TenantSwitcher — ISS-0783 (re-entrancy guard while switchTenant is p
 
     await waitFor(() => expect(screen.getByTestId('tenant-switcher-trigger')).not.toBeDisabled())
     expect(screen.queryByTestId('tenant-switcher-error')).toBeNull()
-    expect(screen.queryByTestId('tenant-switcher-interaction-required')).toBeNull()
   })
 
   it("TC-ISS0783-04: resets and re-enables (incl. retry) after settling with 'error'", async () => {
@@ -309,26 +285,23 @@ describe('TenantSwitcher — ISS-0783 (re-entrancy guard while switchTenant is p
     expect(screen.getByTestId('tenant-switcher-trigger')).not.toBeDisabled()
     expect(screen.getByTestId('tenant-switcher-retry')).not.toBeDisabled()
   })
+})
 
-  it("TC-ISS0783-05/06: resets after settling with 'interaction_required'; sign-in button stays enabled", async () => {
-    const held = deferred<import('../AuthContext').SwitchTenantOutcome>()
-    const switchTenant = vi.fn().mockReturnValue(held.promise)
-    mockUseAuth.mockReturnValue({ session: mockSession(), switchTenant })
+describe('TenantSwitcher: interface language (T-3410)', () => {
+  it.each([
+    ['ru', 'Сменить организацию', 'Не удалось сменить организацию.'],
+    ['kk', 'Ұйымды ауыстыру', 'Ұйымды ауыстыру мүмкін болмады.'],
+  ] as const)('shows the trigger and the failure in %s', async (locale, trigger, failed) => {
+    useUiLocaleStore.getState().setLocaleTransient(locale)
+    mockUseAuth.mockReturnValue({ session: mockSession(), switchTenant: vi.fn().mockResolvedValue('error') })
     mockUseMemberships.mockReturnValue({ data: [HOME, OTHER] })
 
     render(<TenantSwitcher />)
+    expect(screen.getByTestId('tenant-switcher-trigger')).toHaveTextContent(trigger)
     fireEvent.click(screen.getByTestId('tenant-switcher-trigger'))
     fireEvent.click(screen.getByTestId('tenant-switcher-option-tenant-b'))
-    await waitFor(() => expect(switchTenant).toHaveBeenCalledTimes(1))
 
-    held.resolve('interaction_required')
-
-    await waitFor(() =>
-      expect(screen.getByTestId('tenant-switcher-interaction-required')).toBeInTheDocument(),
-    )
-    expect(screen.getByTestId('tenant-switcher-trigger')).not.toBeDisabled()
-    // §3's reasoned exclusion: sign-in never calls switchTenant, so it must
-    // never be gated by `pending`, even immediately after the branch renders.
-    expect(screen.getByTestId('tenant-switcher-sign-in')).not.toBeDisabled()
+    await waitFor(() => expect(screen.getByTestId('tenant-switcher-error')).toHaveTextContent(failed))
+    useUiLocaleStore.getState().setLocaleTransient('en')
   })
 })

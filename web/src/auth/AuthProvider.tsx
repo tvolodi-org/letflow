@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
 import { clearToken, setToken, tryRestoreE2eSession } from '@/api/client'
 import { decodeTokenPayload, resolveDisplayName, resolveTenantSlug } from './tokenUtils'
 import type { UserSession } from '@/types/api'
@@ -12,8 +11,7 @@ import { ErrorResponse } from 'oidc-client-ts'
 import type { UserManager } from 'oidc-client-ts'
 import { registerRenewer, renewSession } from './sessionRenewal'
 import type { RenewOutcome } from './sessionRenewal'
-import { attemptSilentSwitch, getOrCreateManagerForTenant } from './tenantOidcRegistry'
-import { tenantRoot } from '@/api/queryKeys'
+import { redirectToTenant } from './tenantOidcRegistry'
 import { tenantsApi } from '@/api/tenants'
 import { meApi } from '@/api/me'
 import { canManageTenants } from './access/access'
@@ -21,14 +19,12 @@ import { resetTenantConfigCache, resolveRealmFromUrl } from './tenantConfig'
 import { fetchTenantTypeForSlug } from './tenantType'
 import { resolveOwnTenantDisplayName } from './tenantDisplayName'
 import { isEmailFirstLoginEnabled } from './emailFirstFlag'
-import { buildRedirectArgs } from './oidcRedirectArgs'
+import { buildRedirectArgs, returnPathWithoutRealm } from './oidcRedirectArgs'
 
 /** sessionStorage key of the one-shot "your session expired" flag (read by SessionNotice). */
 const SESSION_NOTICE_KEY = 'bpm_session_notice'
 
-/** Shared by `login()` (authorization-code-flow callback) and
- *  `switchTenant()` (§5.3 — silent-auth outcome) — both produce the SAME
- *  `UserSession` shape from a raw access token, just sourced differently. */
+/** Builds the `UserSession` that `login()` installs from a raw access token. */
 export async function buildSessionFromToken(token: string): Promise<UserSession> {
   const payload = decodeTokenPayload(token)
   if (payload === null) {
@@ -97,7 +93,6 @@ const RETRY_GRACE_MS = 5 * 60_000
 const WAKE_RENEW_WITHIN_S = 90
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const qc = useQueryClient()
   const [session, setSessionState] = useState<UserSession | null>(() => {
     // E2E support: restore session from sessionStorage if present (written by test runner)
     const e2e = tryRestoreE2eSession()
@@ -117,8 +112,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const isLoading = false
   const [switchingToTenantSlug, setSwitchingToTenantSlug] = useState<string | null>(null)
 
-  // React to session-expired events dispatched by the API client.
-  // Redirect to Keycloak login via OIDC.
+  /** The one attached renewal handler (see attachRenewal below). */
+  const renewalRef = useRef<{ manager: UserManager; off: () => void } | null>(null)
+
+  // React to session-expired events (API client 401 path, or a renewal that cannot
+  // succeed any more). Sign out locally and redirect to the login, keeping the path.
   useEffect(() => {
     const handle = (e: Event) => {
       // A real expiry (refresh refused / replay still 401) leaves a one-shot,
@@ -131,6 +129,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           /* storage unavailable: no notice */
         }
       }
+      // A signed-out page renews nothing: a late answer must not put a token back.
+      renewalRef.current?.off()
+      renewalRef.current = null
       clearToken()
       setSessionState(null)
       // REQ-438 (design req434 D4): with the email-first flag on and NO realm
@@ -142,7 +143,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // the behaviour is unchanged: re-login into that same realm.
       if (isEmailFirstLoginEnabled() && resolveRealmFromUrl() === null) return
       void getOidcManager().then(m => {
-        void m.signinRedirect(buildRedirectArgs())
+        void m.signinRedirect(buildRedirectArgs(window.location.pathname + window.location.search))
       })
     }
     window.addEventListener('auth:session-expired', handle)
@@ -151,18 +152,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Renew the access token before it expires. oidc-client-ts raises
   // accessTokenExpiring (60 s before expiry) for the user the callback stored in
-  // the manager that issued the session's token; we renew in that handler:
-  // refresh token first (signinSilent uses it when the user has one), hidden
-  // iframe as fallback. We deliberately do not call startSilentRenew(): its own
-  // service also renews on that event, which would send two refresh requests per
-  // expiry. A terminal failure is left to the API client: its 401 path renews once
-  // more, then raises 'auth:session-expired', the only redirect path.
-  //
-  // Tenant isolation: exactly one manager is "active" (the one that issued the
-  // current session's token). attachRenewal moves the handler to a new manager on
-  // a tenant switch, and a handler of a manager that is no longer active never
-  // writes its token into the API client or the session.
-  const renewalRef = useRef<{ manager: UserManager; off: () => void } | null>(null)
+  // the manager that issued the session's token; we renew in that handler with the
+  // refresh token only (T-3410: never a hidden iframe). We deliberately do not use
+  // the library's automatic renew service: it also renews on that event, which would
+  // send two refresh requests per expiry. When renewal cannot succeed (no refresh
+  // token, a terminal answer, or retries exhausted on an expired token) the user is
+  // sent to the login through 'auth:session-expired', the only redirect path.
   const attachRenewal = useCallback((manager: UserManager) => {
     if (renewalRef.current?.manager === manager) return
     renewalRef.current?.off()
@@ -180,7 +175,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // wake-up triggers and the API client's 401 path share one in-flight refresh.
     const renewOnce = async (): Promise<RenewOutcome> => {
       const stored = await manager.getUser()
-      if (!stored) return { kind: 'terminal' }
+      // Without a refresh token there is nothing to renew with.
+      if (!stored?.refresh_token) return { kind: 'terminal' }
       try {
         const token = (await manager.signinSilent())?.access_token
         if (!token || !isActive()) return { kind: 'transient' }
@@ -193,17 +189,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return { kind: 'transient' }
         }
         warn('terminal', err)
-      }
-      // Terminal refresh error: last try through the hidden frame (needs no refresh token).
-      try {
-        stored.refresh_token = undefined
-        await manager.storeUser(stored)
-        const token = (await manager.signinSilent())?.access_token
-        if (!token || !isActive()) return { kind: 'terminal' }
-        applyUser(token)
-        return { kind: 'ok', token }
-      } catch (err) {
-        warn('frame', err)
         return { kind: 'terminal' }
       }
     }
@@ -211,27 +196,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     // oidc-client-ts re-arms its expiring timer on every manager.getUser() (1 s when the
     // token is already inside the 60 s window), so the event can fire every second while
-    // a renewal is failing. One retry cycle at a time owns the backoff; after a terminal
-    // answer we stop reacting until a renewal succeeds (the next 401 takes the client path).
+    // a renewal is failing. One retry cycle at a time owns the backoff.
     let retryTimer: ReturnType<typeof setTimeout> | null = null
     let cycleActive = false
-    let gaveUp = false
+    // Fail safe: never leave a half-signed-in screen behind.
+    const sendToLogin = () => {
+      window.dispatchEvent(new CustomEvent('auth:session-expired', { detail: { reason: 'refresh_failed' } }))
+    }
     const renewWithRetry = async (attempt: number): Promise<void> => {
       const outcome = await renewSession()
-      if (outcome.kind === 'ok') {
+      // Not active: signed out meanwhile (logout, or the API client's 401 path).
+      if (outcome.kind === 'ok' || !isActive()) {
         cycleActive = false
-        gaveUp = false
         return
       }
-      if (outcome.kind === 'terminal' || !isActive()) {
+      if (outcome.kind === 'terminal') {
         cycleActive = false
-        gaveUp = outcome.kind === 'terminal'
+        sendToLogin()
         return
       }
       const user = await manager.getUser()
       const expiresAtMs = (user?.expires_at ?? 0) * 1000
-      if (Date.now() > expiresAtMs + RETRY_GRACE_MS) {
+      // Give up only after the whole backoff ladder, so one failure right after a
+      // wake-up (network not back yet) does not navigate away.
+      if (attempt >= RETRY_BACKOFF_MS.length && Date.now() > expiresAtMs + RETRY_GRACE_MS) {
         cycleActive = false
+        // Offline there is no login to go to: the 'online' wake-up starts a new cycle.
+        if (navigator.onLine) sendToLogin()
         return
       }
       retryTimer = setTimeout(
@@ -240,7 +231,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       )
     }
     const startCycle = (force: boolean) => {
-      if (gaveUp || (cycleActive && !force)) return
+      if (cycleActive && !force) return
       if (retryTimer) clearTimeout(retryTimer)
       retryTimer = null
       cycleActive = true
@@ -316,64 +307,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   /**
-   * REQ-384 §5.3 — in-app tenant switch, no full-page OIDC re-authentication.
-   * The step ORDER below is the mechanism behind AC3 (§7.3): the outgoing
-   * tenant's cache subtree is removed BEFORE `setSessionState` runs, so no
-   * component can re-render against the new `session.tenant_id` while a
-   * tenant-A-keyed cache entry still exists — closing the placeholder-vs-
-   * stale-row race §7.3 names explicitly.
+   * Tenant switch (T-3410): a full-page sign-in redirect to the target tenant's
+   * realm that comes back to the current path. Nothing of the current tenant (token,
+   * query cache, component state) survives the page load. If the redirect cannot
+   * start, the current session stays as it is.
    *
-   * `switchingToTenantSlug` (and the `AuthenticatedShellRoot` unmount/remount
-   * of `AppShell` — and therefore `TenantSwitcher` — it drives) is set ONLY
-   * once a silent switch is actually confirmed ('silent_ok'), never merely
-   * while attempting one. Setting it for the whole attempt (as this used to)
-   * unmounted `TenantSwitcher` the instant a user clicked an option and
-   * remounted a FRESH instance once the attempt settled — so on
-   * 'interaction_required'/'error', the calling `TenantSwitcher` instance's
-   * own `onSelect` (§6.1) was setting local state (`interactionRequiredSlug`/
-   * `errorSlug`) on an already-unmounted component: a silent no-op, so
-   * neither affordance ever rendered even though `switchTenant` itself had
-   * resolved correctly (confirmed live: attemptSilentSwitch resolves
-   * 'interaction_required' in well under a second, but the UI never showed
-   * it). This also matches AC1's own boundary more precisely than the old
-   * code did: interaction_required means NO switch happened at all — tenant
-   * A's own screen (sidebar included) must stay exactly as it was, not swap
-   * to a transition placeholder for an attempt that didn't pan out.
+   * `switchingToTenantSlug` is set only once the redirect is about to start, so a
+   * config failure keeps `TenantSwitcher` mounted and able to show its error.
    */
   const switchTenant = useCallback(async (targetSlug: string): Promise<SwitchTenantOutcome> => {
     try {
-      const result = await attemptSilentSwitch(targetSlug)
-
-      if (result.outcome === 'interaction_required') return 'interaction_required'
-      if (result.outcome === 'error') return 'error'
-
-      setSwitchingToTenantSlug(targetSlug)
-      try {
-        const newToken = result.user.access_token
-        const newSession = await buildSessionFromToken(newToken)
-
-        // Step 1 (§7.3.1): cancel in-flight tenant-A fetches so a slow response
-        // can't land after the switch and repopulate a tenant-A-keyed entry,
-        // then REMOVE (not invalidate) the outgoing tenant's whole subtree in
-        // one prefix-matched call.
-        const outgoingTenantId = session?.tenant_id
-        if (outgoingTenantId) {
-          await qc.cancelQueries({ queryKey: tenantRoot(outgoingTenantId) })
-          qc.removeQueries({ queryKey: tenantRoot(outgoingTenantId) })
-        }
-
-        setToken(newToken)
-        setSessionState(newSession)
-        // The new token belongs to the target tenant's manager: renew that one.
-        attachRenewal(await getOrCreateManagerForTenant(targetSlug))
-        return 'ok'
-      } finally {
-        setSwitchingToTenantSlug(null)
-      }
+      await redirectToTenant(targetSlug, returnPathWithoutRealm(), () =>
+        setSwitchingToTenantSlug(targetSlug),
+      )
+      return 'ok'
     } catch {
       return 'error'
+    } finally {
+      setSwitchingToTenantSlug(null)
     }
-  }, [qc, session?.tenant_id, attachRenewal])
+  }, [])
 
   const value: AuthContextValue = useMemo(
     () => ({

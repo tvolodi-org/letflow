@@ -1,25 +1,28 @@
 /** REQ-384 §6.1 — in-app tenant switcher, rendered inside AppShell's sidebar.
  *
  *  Render-gated on `memberships.length > 1`: a single-membership user sees
- *  no control at all (AC1). Selecting a membership calls `switchTenant`
- *  (§5.3) and shows a transition state for its duration; on
- *  `'interaction_required'`, renders an explicit, user-initiated sign-in
- *  affordance (§5.2's fallback); on `'error'`, a plain-language retry
- *  message — the current tenant's session is left untouched either way,
- *  since `switchTenant`'s cache-clear only runs after a successful silent
- *  switch.
+ *  no control at all (AC1). Selecting a membership calls `switchTenant`, which
+ *  redirects the whole page to the target tenant's realm (T-3410); on `'error'`
+ *  (the redirect did not start) it renders a plain-language retry message and the
+ *  current tenant's session is left untouched.
  */
 import { useState } from 'react'
 import { useAuth } from './AuthContext'
 import { useMemberships } from '@/hooks/useMemberships'
-import { getOrCreateManagerForTenant } from './tenantOidcRegistry'
-import { buildRedirectArgs } from './oidcRedirectArgs'
+import { useUiLocale } from '@/i18n/uiLocaleStore'
+import type { UiLocale } from '@/i18n/uiLocaleStore'
+
+const MESSAGES: Record<UiLocale, { trigger: string; failed: string; retry: string }> = {
+  en: { trigger: 'Switch tenant', failed: 'Could not switch tenant.', retry: 'Retry' },
+  ru: { trigger: 'Сменить организацию', failed: 'Не удалось сменить организацию.', retry: 'Повторить' },
+  kk: { trigger: 'Ұйымды ауыстыру', failed: 'Ұйымды ауыстыру мүмкін болмады.', retry: 'Қайталау' },
+}
 
 export function TenantSwitcher(): JSX.Element | null {
   const { session, switchTenant } = useAuth()
+  const m = MESSAGES[useUiLocale()]
   const { data: memberships } = useMemberships()
   const [open, setOpen] = useState(false)
-  const [interactionRequiredSlug, setInteractionRequiredSlug] = useState<string | null>(null)
   const [errorSlug, setErrorSlug] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
 
@@ -30,21 +33,14 @@ export function TenantSwitcher(): JSX.Element | null {
   const onSelect = async (targetSlug: string) => {
     if (pending) return
     setPending(true)
-    setInteractionRequiredSlug(null)
     setErrorSlug(null)
     setOpen(false)
     try {
       const outcome = await switchTenant(targetSlug)
-      if (outcome === 'interaction_required') setInteractionRequiredSlug(targetSlug)
-      else if (outcome === 'error') setErrorSlug(targetSlug)
+      if (outcome === 'error') setErrorSlug(targetSlug)
     } finally {
       setPending(false)
     }
-  }
-
-  const onSignInToTenant = async (targetSlug: string) => {
-    const manager = await getOrCreateManagerForTenant(targetSlug)
-    void manager.signinRedirect(buildRedirectArgs())
   }
 
   return (
@@ -68,7 +64,7 @@ export function TenantSwitcher(): JSX.Element | null {
         aria-haspopup="listbox"
         aria-expanded={open}
       >
-        Switch tenant
+        {m.trigger}
       </button>
 
       {open && (
@@ -88,11 +84,11 @@ export function TenantSwitcher(): JSX.Element | null {
             zIndex: 40,
           }}
         >
-          {otherMemberships.map((m) => (
-            <li key={m.tenant_id}>
+          {otherMemberships.map((o) => (
+            <li key={o.tenant_id}>
               <button
-                data-testid={`tenant-switcher-option-${m.tenant_slug}`}
-                onClick={() => void onSelect(m.tenant_slug)}
+                data-testid={`tenant-switcher-option-${o.tenant_slug}`}
+                onClick={() => void onSelect(o.tenant_slug)}
                 disabled={pending}
                 style={{
                   width: '100%',
@@ -106,29 +102,16 @@ export function TenantSwitcher(): JSX.Element | null {
                   opacity: pending ? 0.6 : 1,
                 }}
               >
-                {m.display_label ?? m.tenant_display_name}
+                {o.display_label ?? o.tenant_display_name}
               </button>
             </li>
           ))}
         </ul>
       )}
 
-      {interactionRequiredSlug && (
-        <div data-testid="tenant-switcher-interaction-required" style={{ marginTop: '.4rem', fontSize: '.75rem' }}>
-          <span style={{ color: 'var(--text-secondary)' }}>Sign-in needed to switch. </span>
-          <button
-            data-testid="tenant-switcher-sign-in"
-            onClick={() => void onSignInToTenant(interactionRequiredSlug)}
-            style={{ background: 'none', border: 'none', color: 'var(--interactive-primary)', cursor: 'pointer', padding: 0 }}
-          >
-            Sign in to {interactionRequiredSlug}
-          </button>
-        </div>
-      )}
-
       {errorSlug && (
-        <div data-testid="tenant-switcher-error" style={{ marginTop: '.4rem', fontSize: '.75rem', color: 'var(--color-error-dark)' }}>
-          Could not switch tenant.{' '}
+        <div data-testid="tenant-switcher-error" style={{ marginTop: '.4rem', fontSize: '.75rem', color: 'var(--on-night)' }}>
+          {m.failed}{' '}
           <button
             data-testid="tenant-switcher-retry"
             onClick={() => void onSelect(errorSlug)}
@@ -136,14 +119,14 @@ export function TenantSwitcher(): JSX.Element | null {
             style={{
               background: 'none',
               border: 'none',
-              color: 'var(--interactive-primary)',
+              color: 'var(--on-night)',
               cursor: pending ? 'default' : 'pointer',
               padding: 0,
               textDecoration: 'underline',
               opacity: pending ? 0.6 : 1,
             }}
           >
-            Retry
+            {m.retry}
           </button>
         </div>
       )}

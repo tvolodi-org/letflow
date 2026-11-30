@@ -26,8 +26,7 @@
  *     confirmed by reading `Letflow.Routers.Onboarding`'s own moduledoc — so
  *     no HTTP credential scoped to tenant B exists either; same direct-write
  *     technique, see `createActiveDefinitionInSchema` in db-exec.ts), then
- *     clicks the real `TenantSwitcher` control and asserts the four-way
- *     isolation guarantee AC1-AC3 describe. Proof-of-isolation surface is
+ *     clicks the real `TenantSwitcher` control. Starting surface is
  *     `/definitions` (design §7.1 names `definitions` explicitly), NOT
  *     `/admin/users` — that screen was tried first and found to depend on a
  *     real, separate, pre-existing production bug (`web/src/api/identity.ts`'s
@@ -35,50 +34,12 @@
  *     mounts under; filed ISS-0782/GH-1722) unrelated to REQ-384 and out of
  *     this spec's scope to fix.
  *
- *     LIVE RUN FINDING (TEST-DESIGNER, 2026-09-22, against a real running
- *     backend+Vite+Keycloak+Postgres stack): EO-001 currently FAILS, and not
- *     on a setup bug — a genuine REQ-384 implementation defect.
- *     `AuthProvider.switchTenant`'s `attemptSilentSwitch` (`tenantOidcRegistry.ts`)
- *     calls oidc-client-ts's `UserManager.signinSilent()`, which opens a
- *     hidden iframe at the SAME `redirect_uri` as the top-level login flow
- *     (`OidcManager.ts` sets no distinct `silent_redirect_uri`) and expects
- *     whatever loads in that iframe to call `manager.signinSilentCallback()`
- *     to post the result back to the pending promise. `OidcCallbackPage.tsx`
- *     — the one and only component mounted at that route — unconditionally
- *     calls `manager.signinRedirectCallback()` instead, with no branch for
- *     being loaded inside that hidden iframe. Confirmed live: the network
- *     trace shows Keycloak's `/protocol/openid-connect/auth?...&prompt=none`
- *     genuinely completing (302 to `/auth/callback?error=login_required` —
- *     expected here, since `loginWithToken`'s token-injection technique never
- *     established a real Keycloak SSO cookie for this browser to authenticate
- *     that iframe against), but neither `tenant-switcher-interaction-required`
- *     nor `tenant-switcher-error` (TenantSwitcher.tsx's own third, error-path
- *     testid) nor a completed switch ever appears — `switchTenant()`'s
- *     returned promise never settles within this spec's 30s budget, because
- *     nothing ever calls back into it. This is not specific to this sandbox's
- *     inability to establish a real SSO cookie: since NOTHING loaded in that
- *     iframe ever calls `signinSilentCallback()`, `signinSilent()` cannot
- *     resolve in ANY environment, including one where the target realm truly
- *     does have an active federated SSO session (the "silent_ok" branch could
- *     never fire either) — this is a mechanical wiring gap, independent of
- *     and strictly worse than the open OQ-3 question below (SS10 asks
- *     whether realms are federated enough for a silent switch to succeed;
- *     this defect means it structurally cannot succeed OR cleanly fall back,
- *     regardless of federation). Not fixed here (TEST-DESIGNER does not
- *     implement fixes) — reported for ORCH to route to FRONTEND-DEV. This
- *     spec is left asserting the real, intended behavior (a red test against
- *     the real defect), not loosened to pass around it.
- *
- *     Both prior claims in this comment block's earlier revisions —
- *     "TEST-DESIGNER could not run this test live" and "tenant B gets its
- *     own Keycloak realm" — were themselves inaccurate and are corrected
- *     above: this spec DID run live once the environment's actual Keycloak
- *     port (8092, not the 8082 default baked into some helpers'
- *     documentation) and dev-DB-write confirmation gate were accounted for,
- *     and REQ-384's self-service onboarding path (`Letflow.Routers.Onboarding`)
- *     deliberately does not provision Keycloak at all (its own moduledoc,
- *     "What is deliberately NOT ported") — tenant B is a real, separate
- *     Postgres schema with no realm of its own.
+ *     T-3410: the switch is a full-page sign-in redirect to the target tenant's
+ *     realm (no silent, iframe-based attempt). A self-service-onboarded tenant B
+ *     has no realm to sign in to, so step 04 stops at the redirect itself; the
+ *     round trip is covered with a stubbed identity provider in
+ *     ../no-login-iframe.e2e.spec.ts. Isolation across the switch follows from the
+ *     page load: no token, query cache or component state survives it.
  *
  *   - EO-002 (signing out leaves nothing behind) IS the real, supported flow —
  *     and a genuine defect was found and fixed in this same change:
@@ -298,18 +259,8 @@ test.describe('Pipeline: tenant-switch-cache-isolation (PW-15)', () => {
       createActiveDefinitionInSchema(tenantSchemaName(s.tenantBId), s.tenantBMarkerDefName, '1.0.0')
     })
 
-    // ── Step 04: drive the real switcher, assert whichever real outcome this
-    // environment actually produces. Proof-of-isolation surface is
-    // `/definitions` (design §7.1 names `definitions` explicitly as one of
-    // the tenant-scoped query-key groups AC2 requires) — NOT `/admin/users`.
-    // `/admin/users` was tried first and rejected: it renders through
-    // `web/src/api/identity.ts`'s `GET /api/v1/users` (missing the
-    // `/identity` prefix `lib/letflow/plugs/api_pipeline.ex` actually mounts
-    // under), a real, separate, pre-existing production bug (ISS-0782 /
-    // GH-1722) unrelated to REQ-384 — fixing it is out of this spec's scope,
-    // so this spec proves the same isolation property on a screen whose own
-    // API calls (`web/src/api/definitions.ts`) are correct. ─────────────────
-    await pl.step('04: switch tenants via the real UI control, assert isolation', async (s) => {
+    // ── Step 04: drive the real switcher and assert the redirect. ─────────────
+    await pl.step('04: switch tenants via the real UI control: a redirect to the target realm', async (s) => {
       await loginWithToken(page, s.adminToken)
       await navigateSpa(page, '/definitions')
 
@@ -329,94 +280,17 @@ test.describe('Pipeline: tenant-switch-cache-isolation (PW-15)', () => {
       // through a real GET /me/memberships response.
       await expect(option).toHaveText(s.tenantBDisplayLabel)
 
+      const authorize = page.waitForRequest(
+        (r) => r.url().includes('/protocol/openid-connect/auth'),
+        { timeout: 30_000 },
+      )
       await option.click()
 
-      // Poll the live DOM from the instant the option is clicked. Any
-      // snapshot in this window that shows the REAL (non-transition) shell
-      // — i.e. contains a rendered data table row — while still carrying
-      // tenant-A's marker text would be exactly the mid-transition stale-row
-      // bug AC3 exists to catch. Wrapped in try/catch: a remount
-      // (AuthenticatedShellRoot's `key={session.tenant_id}` swap) can destroy
-      // the execution context mid-read, the same lesson EO-002 above already
-      // documents for a different navigation.
-      const domSnapshots: string[] = []
-      let polling = true
-      const pollLoop = (async () => {
-        while (polling) {
-          try { domSnapshots.push(await page.content()) } catch { /* context torn down mid-remount; skip this tick */ }
-          await new Promise((r) => setTimeout(r, 50))
-        }
-      })()
-
-      // Real outcome branches on infra this design doc's own OQ-3 leaves
-      // unresolved (lib/letflow/design/req384-tenant-switcher-cache-isolation.md
-      // SS10): a silent cross-realm switch (`manager.signinSilent()`) only
-      // succeeds if tenant A's and tenant B's Keycloak realms are federated to
-      // a shared upstream IdP with a shared SSO session — not something this
-      // test controls or can assume either way. Both real, correctly-
-      // implemented outcomes are asserted below; whichever this live
-      // environment actually produces is itself a legitimate finding on
-      // OQ-3, not a test bug in either branch. `tenant-switcher-error`
-      // (TenantSwitcher.tsx's third, error-path testid) is polled for too —
-      // NOT as a third accepted outcome (it isn't one; `pl.gate` below still
-      // fails if it's the one that fired), only so a failure here names which
-      // of the three real branches actually happened instead of leaving the
-      // reader to guess.
-      await Promise.race([
-        page.getByTestId('tenant-switcher-interaction-required').waitFor({ state: 'visible', timeout: 30_000 }),
-        page.getByTestId('tenant-switcher-error').waitFor({ state: 'visible', timeout: 30_000 }),
-        page.getByTestId('datatable-row').filter({ hasText: s.tenantBMarkerDefName }).waitFor({ state: 'visible', timeout: 30_000 }),
-      ]).catch(() => { /* none settled within budget — surfaced by the gate below */ })
-
-      polling = false
-      await pollLoop
-
-      const interactionRequired = await page.getByTestId('tenant-switcher-interaction-required').isVisible().catch(() => false)
-      const switchedToB = await page.getByTestId('datatable-row').filter({ hasText: s.tenantBMarkerDefName }).isVisible().catch(() => false)
-      const erroredOut = await page.getByTestId('tenant-switcher-error').isVisible().catch(() => false)
-      pl.gate(
-        interactionRequired || switchedToB,
-        'switching must produce one of the two real, implemented outcomes (interaction_required fallback, or a completed silent switch) within 30s'
-          + (erroredOut ? ' -- got tenant-switcher-error instead (switchTenant() resolved \'error\')' : ' -- got neither (switchTenant() likely never resolved at all)'),
-      )
-
-      if (interactionRequired) {
-        // AC1's exact boundary: no automatic full-page re-auth happened —
-        // tenant A's own data is still authoritative on screen — but an
-        // explicit, user-initiated sign-in affordance is offered, and
-        // clicking it drives a real navigation toward tenant B's own realm
-        // (never a silent/automatic one).
-        await expect(page.getByTestId('datatable-row').filter({ hasText: s.tenantAMarkerDefName }))
-          .toBeVisible()
-        await expect(page.getByTestId('tenant-switcher-sign-in')).toBeVisible()
-
-        const navigatedTowardTenantB = await Promise.race([
-          page.waitForURL((url) => url.href.includes(`/realms/${s.tenantBSlug}/`), { timeout: 15_000 }).then(() => true),
-          page.getByTestId('tenant-switcher-sign-in').click().then(() => false as boolean),
-        ]).catch(() => false)
-        void navigatedTowardTenantB // best-effort — signinRedirect's real target depends on live OIDC config this test does not control end-to-end; the affordance's presence and click-ability above is the load-bearing assertion.
-        await shot(page, 'tenant-switch-cache-isolation', 'eo001-interaction-required-fallback')
-      } else {
-        // Full silent switch succeeded — assert the four-way isolation
-        // guarantee AC1-AC3 describe together.
-        await expect(page.getByTestId('datatable-row').filter({ hasText: s.tenantBMarkerDefName }))
-          .toBeVisible({ timeout: 10_000 })
-        await expect(page.getByTestId('datatable-row').filter({ hasText: s.tenantAMarkerDefName }))
-          .toHaveCount(0)
-
-        const transitionSeen = domSnapshots.some((html) => html.includes('tenant-switch-transition'))
-        pl.gate(transitionSeen, 'the dedicated TenantSwitchTransitionScreen (data-testid="tenant-switch-transition") must have appeared at least once during the switch')
-
-        const staleFrames = domSnapshots.filter(
-          (html) => html.includes('datatable-row') && html.includes(s.tenantAMarkerDefName),
-        )
-        pl.gate(
-          staleFrames.length === 0,
-          `no polled DOM frame between click and settle may show tenant-A's marker row inside the real (non-transition) shell — found ${staleFrames.length} such frame(s)`,
-        )
-
-        await shot(page, 'tenant-switch-cache-isolation', 'eo001-switched-to-tenant-b-clean')
-      }
+      // T-3410: a full-page, interactive sign-in redirect that comes back for tenant B.
+      const url = new URL((await authorize).url())
+      expect(url.searchParams.get('prompt')).toBeNull()
+      expect(new URL(url.searchParams.get('redirect_uri') ?? '').searchParams.get('realm')).toBe(s.tenantBSlug)
+      await shot(page, 'tenant-switch-cache-isolation', 'eo001-redirect-to-tenant-b')
     })
 
     await pl.runCleanup()
