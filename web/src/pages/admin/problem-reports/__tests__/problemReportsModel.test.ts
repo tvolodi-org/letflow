@@ -8,6 +8,7 @@ const detail = (over: Partial<InboxDetail> = {}): InboxDetail => ({
   received_at: '2026-11-15T09:00:00Z', decided_at: null, decided_by_user_id: 'decider-uuid',
   reporter: { tenant_id: 'tenant-uuid', tenant_name: 'Acme', user_id: 'user-uuid', name: 'Aida', roles: ['role-a', 'role-b'], permissions: ['A', 'B'] },
   text: 'It broke', server_version: '1.4.0', trace_id: 'tr-1', reply_text: null, dev_summary: null,
+  tracking: null,
   context: {
     route: '/admin/assets', ui_language: 'ru',
     browser: { user_agent: 'UA/1', viewport: '1440x900', language: 'ru-RU' },

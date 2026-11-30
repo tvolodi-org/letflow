@@ -7,7 +7,7 @@
  *  Tabs gives each its own tab. */
 import React, { useState } from 'react'
 import { useIntl, type IntlShape } from 'react-intl'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
@@ -20,7 +20,7 @@ import { StatusPill } from '@/components/ui/StatusPill'
 import { ListDetail, DetailTabs, type DetailTab } from '@/components/ui/listDetail'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { useDocumentLayout } from '@/hooks/useDocumentLayout'
-import { useDecideReport, useInboxList, useInboxReport, useReportImage } from '@/hooks/useProblemReportsInbox'
+import { useDecideReport, useInboxList, useInboxReport, useReportImage, useStartTracking } from '@/hooks/useProblemReportsInbox'
 import { useToast } from '@/hooks/useToast'
 import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
 import { formatDateTime } from '@/i18n/format'
@@ -29,7 +29,7 @@ import type { ApiError } from '@/types/api'
 import { DecisionDialog } from './DecisionDialog'
 import { ProblemReportsIntlProvider } from './ProblemReportsIntlProvider'
 import { ActionsTable, FactsList, RequestsTable } from './ReportFacts'
-import { ACTIONS, CAPS, STATUS_LOOK, UNKNOWN_LOOK, checkDecisionText, decisionErrorKind, isOpen, normalizeFilter, reportFacts } from './problemReportsModel'
+import { ACTIONS, CAPS, STATUS_LOOK, TRACKING_LOOK, UNKNOWN_LOOK, checkDecisionText, decisionErrorKind, isOpen, normalizeFilter, reportFacts, trackingState } from './problemReportsModel'
 
 const t = (intl: IntlShape, id: string, values?: Record<string, string | number>) => intl.formatMessage({ id: `problemReports.${id}` }, values)
 
@@ -64,6 +64,52 @@ function ReportPill({ status }: { status: string }) {
 
 function Dash({ value }: { value: string | null | undefined }) {
   return <>{value && value !== '' ? value : '—'}</>
+}
+
+/** BP-PLATFORM-12 G3: the tracking of one report. Nothing tracked yet: the action that starts the
+ *  tracked instance. Tracked: the state of the instance and of its open task, and the way into it.
+ *  The click of the cell never selects the row: the action is not a selection. */
+function TrackingCell({ row, onTrack, busy }: { row: InboxSummary; onTrack: (id: string) => void; busy: boolean }) {
+  const intl = useIntl()
+  const navigate = useNavigate()
+  const state = trackingState(row.tracking)
+  const tracking = row.tracking
+
+  return (
+    <div className="lf-pr__track" onClick={(e) => e.stopPropagation()}>
+      {state && tracking ? (
+        <>
+          <div>
+            <StatusPill tone={TRACKING_LOOK[state].tone} glyph={TRACKING_LOOK[state].glyph} data-testid={`pr-tracking-state-${row.id}`}>
+              {t(intl, `track.state.${state}`)}
+            </StatusPill>
+          </div>
+          <div>
+            <Button
+              variant="secondary"
+              size="sm"
+              data-testid={`pr-open-${row.id}`}
+              onClick={() => navigate(`/instances/${tracking.instance_id}`)}
+            >
+              {t(intl, 'track.open')}
+            </Button>
+          </div>
+        </>
+      ) : (
+        <div>
+          <Button
+            variant="secondary"
+            size="sm"
+            data-testid={`pr-track-${row.id}`}
+            loading={busy}
+            onClick={() => onTrack(row.id)}
+          >
+            {t(intl, 'track.action')}
+          </Button>
+        </div>
+      )}
+    </div>
+  )
 }
 
 interface DetailProps {
@@ -237,6 +283,7 @@ function ProblemReportsBody() {
   const filter = normalizeFilter(params.get('status'))
   const list = useInboxList(filter)
   const decide = useDecideReport()
+  const startTracking = useStartTracking()
 
   const [action, setAction] = useState<DecisionAction | null>(null)
   const [text, setText] = useState('')
@@ -298,11 +345,25 @@ function ProblemReportsBody() {
     )
   }
 
+  const track = (id: string) =>
+    startTracking.mutate(
+      { id },
+      {
+        onSuccess: (result) => toast.success(t(intl, result.replayed ? 'toast.trackedAlready' : 'toast.tracked')),
+        onError: () => toast.error(t(intl, 'err.trackFailed')),
+      },
+    )
+
   const columns: DataTableColumn<InboxSummary>[] = [
     { id: 'number', header: t(intl, 'col.number'), mono: true, render: (r) => r.number },
     { id: 'status', header: t(intl, 'col.status'), hideStackLabel: true, render: (r) => <ReportPill status={r.status} /> },
     { id: 'company', header: t(intl, 'col.company'), render: (r) => <Dash value={r.reporter?.tenant_name} /> },
     { id: 'text', header: t(intl, 'col.text'), render: (r) => <span className="lf-pr__preview">{r.text_preview}</span> },
+    {
+      id: 'tracking',
+      header: t(intl, 'col.tracking'),
+      render: (r) => <TrackingCell row={r} onTrack={track} busy={startTracking.isPending} />,
+    },
   ]
 
   const listError = list.isError ? t(intl, (list.error as ApiError | null)?.status === 503 ? 'unavailable' : 'loadError') : undefined
@@ -313,7 +374,7 @@ function ProblemReportsBody() {
       <ListDetail
         screen="platform.problem-reports"
         listLabel={t(intl, 'list.pane')}
-        listDefault={40}
+        listDefault={56}
         escapeCloses={action === null}
         tools={
           <Select

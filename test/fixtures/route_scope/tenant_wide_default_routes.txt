@@ -259,6 +259,7 @@ POST /platform-module-rollouts/:id/resume ModuleRolloutsManage
 POST /platform-problem-reports/:id/comments ProblemReportsManage
 POST /platform-problem-reports/:id/decision ProblemReportsManage
 POST /platform-problem-reports/:id/state ProblemReportsManage
+POST /platform-problem-reports/:id/tracking ProblemReportsManage
 POST /promotions PromotionsManage
 POST /promotions/:id/apply PromotionsManage
 POST /promotions/:id/approve PromotionsManage

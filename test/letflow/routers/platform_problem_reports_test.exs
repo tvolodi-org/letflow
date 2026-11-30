@@ -49,7 +49,7 @@ defmodule Letflow.Routers.PlatformProblemReportsTest do
     assert summary["id"] == two["id"]
 
     assert Enum.sort(Map.keys(summary)) ==
-             ~w(class decided_at id last_action number received_at reporter status text_preview)
+             ~w(class decided_at id last_action number received_at reporter status text_preview tracking)
 
     before = json(conn)["next_before"]
     page = json(request(ctx.p, ctx.owner, :get, @path <> "?before=#{before}&limit=1"))
@@ -60,7 +60,7 @@ defmodule Letflow.Routers.PlatformProblemReportsTest do
     assert detail["reporter"]["tenant_name"] == ctx.a.tenant.display_name
 
     assert Enum.sort(Map.keys(detail)) ==
-             ~w(class context decided_at decided_by_user_id dev_summary id images last_action number received_at reply_text reporter server_version status text trace_id)
+             ~w(class context decided_at decided_by_user_id dev_summary id images last_action number received_at reply_text reporter server_version status text trace_id tracking)
 
     assert Enum.sort(Map.keys(detail["reporter"])) ==
              ~w(name permissions roles tenant_id tenant_name user_id)
@@ -110,6 +110,24 @@ defmodule Letflow.Routers.PlatformProblemReportsTest do
     assert conn.status == 200, conn.resp_body
     assert json(conn)["status"] == "answered"
     assert request(ctx.p, ctx.owner, :post, path, body).status == 409
+  end
+
+  # T-3028 (BP-PLATFORM-12 G3): the tracking start of a platform tenant that holds no
+  # tracking definition answers the canonical 404 and never a 5xx (INV-8; the G-01
+  # probe's M7 rule). Nothing is written.
+  test "T3028-G3-1 the tracking start answers not found when the tracking definition is absent",
+       ctx do
+    report = report!(ctx.a, ctx.caller)
+    path = @path <> "/" <> report["id"] <> "/tracking"
+
+    conn = request(ctx.p, ctx.owner, :post, path, %{})
+
+    assert conn.status == 404, conn.resp_body
+    assert json(conn)["status"] == 404
+
+    assert Repo.all(from(p in Letflow.EventStore.InstanceProjection, select: p.instance_id),
+             prefix: ctx.p.schema_name
+           ) == []
   end
 
   @tag timeout: 30_000

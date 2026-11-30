@@ -12,7 +12,7 @@ defmodule Letflow.Routers.PlatformProblemReports do
   use Letflow.Api.AuthorizedRouter
 
   alias Letflow.Api.Response
-  alias Letflow.ProblemReports.{Inbox, Review}
+  alias Letflow.ProblemReports.{Inbox, Review, Tracking}
 
   authz_get "/", :ProblemReportsManage do
     conn = fetch_query_params(conn)
@@ -53,6 +53,20 @@ defmodule Letflow.Routers.PlatformProblemReports do
     )
   end
 
+  # BP-PLATFORM-12 G3 (T-3028): the owner starts the tracking instance of a report ("Track
+  # this report"). The start is idempotent per report -- the engine's own replay answers
+  # the FIRST instance -- so a second click never starts a second one.
+  authz_post "/:id/tracking", :ProblemReportsManage do
+    respond(
+      conn,
+      Tracking.start(conn.params["id"],
+        actor_id: conn.assigns.auth_context.user_id,
+        auth_context: conn.assigns.auth_context
+      ),
+      202
+    )
+  end
+
   authz_get "/:id/images/:image_id", :ProblemReportsManage do
     case Review.image(conn.params["id"], conn.params["image_id"]) do
       {:ok, %{content_type: type, bytes: bytes}} ->
@@ -86,6 +100,39 @@ defmodule Letflow.Routers.PlatformProblemReports do
 
       {:error, :invalid_query} ->
         Response.bad_request(conn, "Invalid report filter or page.")
+
+      # BP-PLATFORM-12 G3: the tracking start answers 409 when the same report was
+      # started with other values (the engine refuses the key reuse).
+      {:error, :idempotency_key_reuse} ->
+        Response.conflict(conn, "this report is already tracked")
+
+      # The states of the tracking DEFINITION answer the generic start route's own
+      # answers (`Letflow.Routers.Instances`): 404 for a definition that is not there
+      # (the same canonical answer as an unknown report id -- INV-5, the route's own
+      # permission is already proven here) and 409 for one that is not ACTIVE (or
+      # needs reactivation). A click of the owner is a CLIENT action: it never
+      # answers 5xx (INV-8, the G-01 probe's M7 rule). The platform tenant that is
+      # not configured at all is an environment fault and keeps its 503.
+      {:error, :definition_not_found} ->
+        Response.not_found(conn)
+
+      {:error, :definition_not_active} ->
+        Response.conflict(conn, "only an ACTIVE definition can be started")
+
+      {:error, :definition_needs_reactivation} ->
+        Response.definition_needs_reactivation(conn)
+
+      {:error, :platform_tenant_not_configured} ->
+        Response.service_unavailable(conn, "the problem report tracking is not available")
+
+      {:error, :missing_notify_email} ->
+        Response.unprocessable(
+          conn,
+          "Your account has no e-mail address for the receipt of the tracking."
+        )
+
+      {:error, :missing_actor_id} ->
+        Response.not_found(conn)
 
       {:error, :report_closed} ->
         Response.conflict(conn, "report_closed")

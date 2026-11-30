@@ -2,7 +2,7 @@
  *  server cursor `next_before`; a decision stores the answer (the updated detail) and refreshes the lists. */
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { platformProblemReportsApi } from '@/api/platformProblemReports'
-import type { DecisionAction, InboxDetail, InboxFilter, InboxList } from '@/api/platformProblemReports'
+import type { DecisionAction, InboxDetail, InboxFilter, InboxList, TrackingStart } from '@/api/platformProblemReports'
 import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
 import { client } from '@/api/client'
 import type { ApiError } from '@/types/api'
@@ -35,6 +35,21 @@ export function useDecideReport() {
     onSuccess: (detail, vars) => {
       qc.setQueryData(keys.detail(vars.id), detail)
       void qc.invalidateQueries({ queryKey: keys.lists() })
+    },
+  })
+}
+
+/** T-3028 (BP-PLATFORM-12 G3): starts the tracking instance of a report. The server answers
+ *  the FIRST instance of that report when the owner clicks a second time, so the screen only
+ *  refreshes the lists: the row then carries the instance and the state of its task. */
+export function useStartTracking() {
+  const qc = useQueryClient()
+  const keys = useTenantScopedQueryKeys().problemReportsInbox
+  return useMutation<TrackingStart, ApiError, { id: string }>({
+    mutationFn: ({ id }) => platformProblemReportsApi.startTracking(id),
+    onSuccess: (_result, vars) => {
+      void qc.invalidateQueries({ queryKey: keys.lists() })
+      void qc.invalidateQueries({ queryKey: keys.detail(vars.id) })
     },
   })
 }

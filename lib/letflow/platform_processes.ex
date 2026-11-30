@@ -121,6 +121,78 @@ defmodule Letflow.PlatformProcesses do
   defp put_present(map, key, value), do: Map.put(map, key, value)
 
   @doc """
+  The key of the problem-report tracking definition, in the platform tenant (T-3028,
+  BP-PLATFORM-12 G3; the design record `docs/design-bp-platform-12.md` section 2).
+  """
+  @spec handle_problem_report_definition_name() :: String.t()
+  def handle_problem_report_definition_name, do: "platform.handle_problem_report"
+
+  @doc """
+  The idempotency key of the tracking start: the REPORT id alone (T-3028).
+
+  The same report with the SAME values is a replay of the first start (a second click on
+  "Track this report" answers the first instance, never a second one); the same report with
+  other values is a key reuse, which the engine refuses and the route answers 409.
+  """
+  @spec handle_problem_report_start_key(String.t()) :: String.t()
+  def handle_problem_report_start_key(report_id) when is_binary(report_id) do
+    "problem-report-tracking:" <> report_id
+  end
+
+  @doc """
+  Starts the active version of the tracking definition in the PLATFORM tenant (T-3028).
+
+  The form carries the report the owner is about to handle (`report_id`), the address the
+  receipt goes to (`notify_email`) and the join key of the instance (`correlation_key`).
+  The start goes through `Letflow.Engine.create/2`, so the definition's own start
+  permission (`ProblemReportsManage`, the platform-scope atom the owner inbox routes
+  already ask) is checked here: a caller outside the platform tenant, or one in it without
+  the atom, gets the answer for an UNKNOWN definition (INV-5) and nothing is written.
+
+  `opts` carries the caller's identity and the start's own key:
+
+    * `:actor_id` -- the person who starts it (the audit actor);
+    * `:idempotency_key` -- the key of this start (the report's, so a second click is a
+      replay of the first start);
+    * `:auth_context` -- the server-side request context, which the start permission is
+      evaluated against.
+
+  A missing `:actor_id` or `:idempotency_key` is a TYPED error, never a raise (INV-8): this
+  seam is called by a route.
+  """
+  @spec start_handle_problem_report(map(), keyword()) ::
+          {:ok, Engine.create_result()} | {:error, term()}
+  def start_handle_problem_report(form, opts) when is_map(form) and is_list(opts) do
+    with {:ok, actor_id} <- fetch_opt(opts, :actor_id),
+         {:ok, idempotency_key} <- fetch_opt(opts, :idempotency_key),
+         {:ok, platform_prefix} <- PlatformTenant.platform_prefix() do
+      attrs = %{
+        definition_name: handle_problem_report_definition_name(),
+        initial_variables: %{
+          "report_id" => Map.get(form, :report_id),
+          "notify_email" => Map.get(form, :notify_email)
+        },
+        actor_id: actor_id,
+        idempotency_key: idempotency_key
+      }
+
+      attrs =
+        case Map.get(form, :correlation_key) do
+          key when is_binary(key) and key != "" -> Map.put(attrs, :correlation_key, key)
+          _other -> attrs
+        end
+
+      Engine.create(attrs,
+        prefix: platform_prefix,
+        auth_context: Keyword.get(opts, :auth_context)
+      )
+    else
+      {:error, reason} -> {:error, reason}
+      :error -> {:error, :platform_tenant_not_configured}
+    end
+  end
+
+  @doc """
   Starts the active version of the registration definition in the PLATFORM
   tenant.
 

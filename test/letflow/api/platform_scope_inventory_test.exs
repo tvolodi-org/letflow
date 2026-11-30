@@ -570,6 +570,7 @@ defmodule Letflow.Api.PlatformScopeInventoryTest do
     {"POST", "/platform-problem-reports/:id/comments"},
     {"POST", "/platform-problem-reports/:id/state"},
     {"GET", "/platform-problem-reports/:id/images/:image_id"},
+    {"POST", "/platform-problem-reports/:id/tracking"},
     {"POST", "/tenants"},
     {"GET", "/tenants"},
     {"GET", "/tenants/:slug"},
@@ -616,13 +617,13 @@ defmodule Letflow.Api.PlatformScopeInventoryTest do
   ]
 
   describe "G3: platform pinning" do
-    test "the routes whose permission is platform scope are exactly the 43 snapshot rows" do
+    test "the routes whose permission is platform scope are exactly the 44 snapshot rows" do
       actual =
         for {_router, method, path, key} <- all_routes(),
             Authorization.permission_scope(Authorization.required_permission(key)) == :platform,
             do: {method, path}
 
-      assert length(@platform_routes) == 43
+      assert length(@platform_routes) == 44
       assert Enum.sort(actual) == Enum.sort(@platform_routes)
     end
 

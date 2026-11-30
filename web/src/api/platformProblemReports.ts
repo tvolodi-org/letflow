@@ -8,6 +8,25 @@ export type InboxStatus = 'received' | 'in_work' | 'answered' | 'fixed' | 'not_d
 export type InboxFilter = 'open' | 'closed' | 'all'
 export type DecisionAction = 'answer' | 'ask' | 'reject' | 'develop' | 'fixed'
 
+export interface TrackingTask {
+  node_id: string
+  status: string
+}
+
+/** The tracking instance of a report (BP-PLATFORM-12 G3). `null` when nobody tracked it. */
+export interface Tracking {
+  instance_id: string
+  status: string
+  task: TrackingTask | null
+}
+
+/** The answer of the start of the tracking: the instance (the first one, on a replay). */
+export interface TrackingStart {
+  instance_id: string
+  status: string
+  replayed?: boolean
+}
+
 export interface InboxSummary {
   id: string
   number: string
@@ -18,6 +37,7 @@ export interface InboxSummary {
   decided_at: string | null
   reporter: { tenant_name: string | null; name: string | null }
   text_preview: string
+  tracking: Tracking | null
 }
 
 export interface InboxList {
@@ -48,6 +68,7 @@ export interface InboxDetail {
   trace_id: string | null
   reply_text: string | null
   dev_summary: string | null
+  tracking: Tracking | null
   images?: { id: string; content_type: string; position: number }[]
 }
 
@@ -62,4 +83,7 @@ export const platformProblemReportsApi = {
   get: (id: string) => client.get<InboxDetail>(`${BASE}/${encodeURIComponent(id)}`),
   decide: (id: string, body: { action: DecisionAction; text?: string }) =>
     client.post<InboxDetail>(`${BASE}/${encodeURIComponent(id)}/decision`, body),
+  /** Starts the tracking instance of a report (BP-PLATFORM-12 G3). The server answers the
+   *  FIRST instance of that report on a second click, never a second one. */
+  startTracking: (id: string) => client.post<TrackingStart>(`${BASE}/${encodeURIComponent(id)}/tracking`, {}),
 }
