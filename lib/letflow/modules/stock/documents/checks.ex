@@ -28,6 +28,7 @@ defmodule Letflow.Modules.Stock.Documents.Checks do
   alias Letflow.Modules.Org
   alias Letflow.Modules.Stock
   alias Letflow.Modules.Stock.Documents.Kinds
+  alias Letflow.Modules.Stock.Documents.QuickCountShape
   alias Letflow.Repo
 
   @future_seconds 300
@@ -140,6 +141,56 @@ defmodule Letflow.Modules.Stock.Documents.Checks do
         {:cont, :ok} -> :ok
         {:halt, error} -> error
       end
+    end
+  end
+
+  @doc """
+  T-3453: the lines of an inspection against the issued receipt it names. `received` are the lines of
+  the receipt's issued content, `given` the parsed lines of `InspectionShape` (string keys). Every given
+  line names a receipt line (`line_not_in_receipt`), every receipt line has its number, 0 included
+  (`lines_incomplete`), and no damaged quantity is above the received one (`damaged_exceeds_received`);
+  each refusal carries the `line_no`. Pure. `{:ok, lines}` are the lines to store, in receipt order,
+  with the item, unit, lot and received quantity copied from the receipt.
+  """
+  @spec inspection([map()], [map()]) :: {:ok, [map()]} | refusal()
+  def inspection(received, given) do
+    damaged = Map.new(given, &{&1["line_no"], &1["damaged_quantity"]})
+    numbers = MapSet.new(received, & &1["line_no"])
+
+    case Enum.find(given, &(not MapSet.member?(numbers, &1["line_no"]))) do
+      nil ->
+        received
+        |> Enum.sort_by(& &1["line_no"])
+        |> Enum.reduce_while({:ok, []}, &inspected_line(&1, damaged, &2))
+        |> case do
+          {:ok, lines} -> {:ok, Enum.reverse(lines)}
+          error -> error
+        end
+
+      %{"line_no" => no} ->
+        {:error, {"line_not_in_receipt", %{"line_no" => no}}}
+    end
+  end
+
+  defp inspected_line(%{"line_no" => no} = received, damaged, {:ok, acc}) do
+    quantity = Decimal.new(received["quantity"])
+
+    case Map.fetch(damaged, no) do
+      :error ->
+        {:halt, {:error, {"lines_incomplete", %{"line_no" => no}}}}
+
+      {:ok, text} ->
+        if Decimal.compare(Decimal.new(text), quantity) == :gt do
+          {:halt, {:error, {"damaged_exceeds_received", %{"line_no" => no}}}}
+        else
+          line =
+            received
+            |> Map.take(~w(line_no catalog_item_id catalog_uom_id catalog_lot_id))
+            |> Map.put("received_quantity", QuickCountShape.decimal_text(quantity))
+            |> Map.put("damaged_quantity", text)
+
+          {:cont, {:ok, [line | acc]}}
+        end
     end
   end
 

@@ -64,7 +64,8 @@ defmodule Letflow.Modules.Stock.CountsRegistrationTest do
                :StockQuickCount,
                :StockWorkbookApply,
                :StockApprove,
-               :StockWithdraw
+               :StockWithdraw,
+               :StockInspect
              ]
 
     assert m.role_grants == %{
@@ -211,7 +212,7 @@ defmodule Letflow.Modules.Stock.CountsRegistrationTest do
     end
 
     # the receipt, the opening (REQ-725), issue and write-off (REQ-715), the three two-sided kinds
-    # the quick count (REQ-854) and the four count types
-    assert length(Repo.all(DocumentType, prefix: s)) == 12
+    # the quick count (REQ-854), the four count types and the inspection (T-3453)
+    assert length(Repo.all(DocumentType, prefix: s)) == 13
   end
 end

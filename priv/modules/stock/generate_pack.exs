@@ -19,6 +19,8 @@ entity_types = ~w(
   stock_opening_line
   stock_quick_count
   stock_quick_count_line
+  stock_inspection
+  stock_inspection_line
   stock_issue
   stock_issue_line
   stock_writeoff

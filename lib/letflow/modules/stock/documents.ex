@@ -55,6 +55,9 @@ defmodule Letflow.Modules.Stock.Documents do
   item at one place to the counted quantity) in one call; see its doc. `save/3` and `replace/4` refuse that kind
   `unknown_kind` (`Kinds.parse/2`).
 
+  T-3453: `inspection/3` creates AND issues an `inspection` document (the damaged quantity of one issued
+  receipt, per receipt line) in one call; it posts nothing and starts no process.
+
   Errors: `{:error, :not_found}`, `{:error, :document_not_draft}`, `{:error, :busy}`,
   `{:error, :internal}` or `{:error, {reason, extras}}` (a 422, `reason` a string, `extras` a map with
   the fixed keys `"field"` and `"line_no"`).
@@ -81,6 +84,7 @@ defmodule Letflow.Modules.Stock.Documents do
   alias Letflow.Modules.Stock.Documents.ActionIdempotency
   alias Letflow.Modules.Stock.Documents.Checks
   alias Letflow.Modules.Stock.Documents.CreateIdempotency
+  alias Letflow.Modules.Stock.Documents.InspectionShape
   alias Letflow.Modules.Stock.Documents.Kinds
   alias Letflow.Modules.Stock.Documents.OpeningChecks
   alias Letflow.Modules.Stock.Documents.Posting
@@ -351,6 +355,113 @@ defmodule Letflow.Modules.Stock.Documents do
 
   defp authorized_read(nil), do: {:error, :not_found}
   defp authorized_read(_authorized), do: :ok
+
+  @doc """
+  T-3453 (owner D-222 option B): creates AND issues the inspection document of one receipt. `body` is
+  the map `InspectionShape` parses. Order of refusals: the shape (422), the document type present
+  (`{:error, :definition_not_active}` on a pack installed before it), then in ONE transaction under the
+  row lock of the receipt's document: `receipt_not_found` (an unknown id, another tenant's id and a
+  document of another kind are this one answer), `receipt_not_issued` (a draft, cancelled or reversed
+  receipt; a posted one is still issued), `receipt_already_inspected` (one live inspection per receipt,
+  so a receipt line has one damaged number; cancel it to write another) and the line checks
+  (`Checks.inspection/2` against the receipt's issued content). A refusal stores nothing and takes no
+  number. Nothing is posted and no instance is started: the composite process is not wired yet.
+  """
+  @spec inspection(String.t(), term(), String.t()) :: {:ok, map()} | {:error, term()}
+  def inspection(prefix, body, actor) when is_binary(prefix) do
+    spec = Kinds.get("inspection")
+
+    with {:ok, parsed} <- InspectionShape.parse(body),
+         :ok <- activate(prefix, spec, nil),
+         {:ok, id} <- inspection_tx(prefix, spec, parsed, actor) do
+      fetch(prefix, id)
+    end
+  end
+
+  defp inspection_tx(prefix, spec, parsed, actor) do
+    receipt_id = parsed.receipt_document_id
+
+    tx(prefix, fn ->
+      receipt = lock_receipt!(prefix, receipt_id)
+
+      if inspected?(prefix, spec, receipt_id),
+        do: Repo.rollback({"receipt_already_inspected", %{}})
+
+      lines =
+        case Checks.inspection(receipt.content["lines"], parsed.lines) do
+          {:ok, lines} -> lines
+          {:error, refusal} -> Repo.rollback(refusal)
+        end
+
+      header = %{
+        "org_unit_id" => receipt.org_unit_id,
+        "receipt_document_id" => receipt_id,
+        "receipt_version_no" => receipt.version_no
+      }
+
+      header = if parsed.note, do: Map.put(header, "note", parsed.note), else: header
+      # an absent lot of the receipt line stays absent
+      lines = Enum.map(lines, &Map.reject(&1, fn {_key, value} -> is_nil(value) end))
+      doc = %{kind: spec.kind, header: header, lines: lines}
+
+      draft_attrs = %{
+        type_key: spec.type_key,
+        issuing_org_unit_id: receipt.org_unit_id,
+        content: content(doc)
+      }
+
+      document_id =
+        case Documents.create_draft(prefix, draft_attrs, actor) do
+          {:ok, %{document: document}} -> document.id
+          {:error, reason} -> Repo.rollback(draft_error(reason))
+        end
+
+      write_new(prefix, spec, document_id, doc, actor)
+
+      case issue_once(prefix, document_id, actor) do
+        {:ok, _issued} -> document_id
+        {:error, reason} -> Repo.rollback(reason)
+      end
+    end)
+  end
+
+  # The `documents` row lock is the one cancel and the other writers take, so the state read below
+  # cannot change before this transaction ends, and two inspections of one receipt serialise.
+  defp lock_receipt!(prefix, id) do
+    type_key = Kinds.get("receipt").type_key
+
+    query =
+      from(d in Document, where: d.id == ^id and d.type_key == ^type_key, lock: "FOR UPDATE")
+
+    with %Document{} <- Repo.one(query, prefix: prefix),
+         {:ok, view} <- fetch(prefix, id) do
+      issued = if view.state in ["issued", "posted"], do: Posting.issued(prefix, id)
+
+      case issued do
+        %{content: content, version_no: version_no} ->
+          %{content: content, version_no: version_no, org_unit_id: view.org_unit_id}
+
+        nil ->
+          Repo.rollback({"receipt_not_issued", %{}})
+      end
+    else
+      _none -> Repo.rollback({"receipt_not_found", %{}})
+    end
+  end
+
+  # Is there an inspection of the receipt whose document is still issued (not cancelled)?
+  defp inspected?(prefix, spec, receipt_id) do
+    query =
+      from(r in Latest,
+        join: v in DocumentVersion,
+        on: fragment("?->>'document_id' = ?::text", r.field_values, v.document_id),
+        where:
+          r.entity_type == ^spec.type_key and not r.deleted and v.status == :issued and
+            fragment("?->>'receipt_document_id' = ?", r.field_values, ^receipt_id)
+      )
+
+    Repo.exists?(query, prefix: prefix)
+  end
 
   @doc """
   REQ-885 / GH #4606: load a checked Qoimeks-layout balances workbook as a stock_quick_count
@@ -1090,12 +1201,19 @@ defmodule Letflow.Modules.Stock.Documents do
     # A pre-quick-count install upgraded in place has the process definition but no document type.
     # Refuse before activating anything: the documented repair is a module reinstall (QA only).
     if Repo.get(DocumentType, spec.type_key, prefix: prefix) do
-      case Posting.ensure_active(prefix, spec.definition, activator) do
-        :ok -> :ok
-        :error -> {:error, :definition_not_active}
-      end
+      activate_definition(prefix, spec.definition, activator)
     else
       {:error, :definition_not_active}
+    end
+  end
+
+  # A kind without a process (the inspection) has nothing to activate.
+  defp activate_definition(_prefix, nil, _activator), do: :ok
+
+  defp activate_definition(prefix, name, activator) do
+    case Posting.ensure_active(prefix, name, activator) do
+      :ok -> :ok
+      :error -> {:error, :definition_not_active}
     end
   end
 
@@ -1454,6 +1572,18 @@ defmodule Letflow.Modules.Stock.Documents do
       line_value: fv["line_value"],
       external_ref_system: fv["external_ref_system"],
       external_ref_id: fv["external_ref_id"]
+    }
+  end
+
+  defp line_view("inspection", {record_id, fv}) do
+    %{
+      line_id: record_id,
+      line_no: fv["line_no"],
+      catalog_item_id: fv["catalog_item_id"],
+      catalog_uom_id: fv["catalog_uom_id"],
+      catalog_lot_id: fv["catalog_lot_id"],
+      received_quantity: fv["received_quantity"],
+      damaged_quantity: fv["damaged_quantity"]
     }
   end
 

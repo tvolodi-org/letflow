@@ -553,6 +553,7 @@ defmodule Letflow.Modules.Stock.Documents.Posting do
     pending = pending(prefix, view.id)
 
     cond do
+      Kinds.get(view.kind).definition == nil -> {:error, :document_not_postable}
       view.state == "draft" -> {:error, :document_not_issued}
       view.state == "cancelled" -> {:error, :document_cancelled}
       view.state in ["posted", "reversed", "confirmed"] -> {:error, :document_posted}
