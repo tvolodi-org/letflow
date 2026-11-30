@@ -140,15 +140,19 @@ defmodule Letflow.Plugs.AdmissionTest do
   end
 
   # T-3465 (problem report SR-7): the same shape through the real plug and the real
-  # singleton, on the QA settings (pool 20, headroom 2).
+  # singleton, on the QA settings (pool 20, headroom 2). Since T-3472 idle companies
+  # take nothing away; a refusal needs the global budget to run out.
   describe "T-3465: nine requests of one company at once through the tenant gate" do
-    test "four tracked tenants: four pass, five are answered 503 with retry-after 1" do
+    test "four tracked tenants, three of them idle: all nine pass (T-3472)" do
       AdmissionTestHelpers.restart_admission!(pool_size: 20, reserved_headroom: 2)
+      track_idle_tenants(3)
 
-      for _ <- 1..3 do
-        {:ok, ref} = Admission.try_acquire({:tenant, new_schema()})
-        :ok = Admission.release(ref)
-      end
+      refute Enum.any?(nine_requests_at_once(new_schema()), & &1.halted)
+    end
+
+    test "only four global units free: four pass, five are answered 503 with retry-after 1" do
+      AdmissionTestHelpers.restart_admission!(pool_size: 20, reserved_headroom: 2)
+      for _ <- 1..14, do: {:ok, _ref} = Admission.try_acquire(:global)
 
       conns = nine_requests_at_once(new_schema())
       {refused, passed} = Enum.split_with(conns, & &1.halted)
@@ -256,6 +260,14 @@ defmodule Letflow.Plugs.AdmissionTest do
   end
 
   defp new_schema, do: "tenant_" <> String.replace(Ecto.UUID.generate(), "-", "")
+
+  # Companies that are tracked by the singleton and hold nothing.
+  defp track_idle_tenants(count) do
+    for _ <- 1..count do
+      {:ok, ref} = Admission.try_acquire({:tenant, new_schema()})
+      :ok = Admission.release(ref)
+    end
+  end
 
   # Nine request processes that all stay alive (so all admitted ones are still
   # running) until each of them has its answer from the gate.
