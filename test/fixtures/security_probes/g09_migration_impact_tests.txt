@@ -53,6 +53,7 @@ test/letflow/migrations/purge_requests_migration_test.exs
 test/letflow/migrations/raise_ledger_leg_cap_test.exs
 test/letflow/migrations/tasks_scope_node_id_migration_test.exs
 test/letflow/migrations/tenant_module_upgrades_migration_test.exs
+test/letflow/release/migrate_tenant_test.exs
 test/letflow/routers/req077_promotion_pipeline_test.exs
 test/letflow/scripts/policy_test.exs
 test/letflow/support/tenant_fixture_test.exs
