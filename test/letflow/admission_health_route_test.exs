@@ -4,7 +4,7 @@ defmodule Letflow.AdmissionHealthRouteTest do
 
   The counters are what an operator reads when the node answers 503s: the
   budget that is actually applied (`pool_size`, `reserved_headroom`, `cap`),
-  the units in use, the fair-share divisor (`tracked_tenants`) and the
+  the units in use, the tenants (tracked, active, floor) and the
   refusals since the process started, split by kind.
 
   The section is AGGREGATE ONLY: it carries no tenant identifier and no route
@@ -41,6 +41,8 @@ defmodule Letflow.AdmissionHealthRouteTest do
     admission = body["admission"]
     assert admission["available"] == true
     assert admission["tracked_tenants"] >= 0
+    assert admission["active_tenants"] >= 0
+    assert admission["tenant_floor"] == 2
     assert admission["in_use"] >= 0
     assert admission["cap"] >= 1
     assert admission["reserved_headroom"] >= 0
@@ -70,8 +72,9 @@ defmodule Letflow.AdmissionHealthRouteTest do
     {_status, body} = health()
     admission = body["admission"]
 
-    # the tenant IS tracked (the divisor moves), but nothing about it is named
+    # the tenant IS counted, but nothing about it is named
     assert admission["tracked_tenants"] >= 1
+    assert admission["active_tenants"] >= 1
     refute Map.has_key?(admission, "tenants")
     refute Map.has_key?(admission, "oldest")
     refute inspect(body) =~ "tenant_secret_name"
