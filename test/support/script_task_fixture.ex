@@ -512,6 +512,14 @@ defmodule Letflow.Support.ScriptTaskFixture do
   def hold_all_slots!(schema) do
     test_pid = self()
 
+    # T-3472: an idle tenant another test left behind keeps its floor for a few seconds, and
+    # the slot it frees on expiry would admit `schema` again. Forget those, so "all slots"
+    # is the whole cap for as long as the holders live.
+    for {other, %{in_use: 0}} <- :sys.get_state(Letflow.Engine.Lua.ScriptAdmission).tenants,
+        other != schema do
+      Letflow.Admission.forget_tenant(other, Letflow.Engine.Lua.ScriptAdmission)
+    end
+
     Stream.repeatedly(fn ->
       holder =
         spawn(fn ->
