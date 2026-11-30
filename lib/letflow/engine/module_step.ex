@@ -45,6 +45,7 @@ defmodule Letflow.Engine.ModuleStep do
   alias Letflow.Definitions.ActivatedBy
   alias Letflow.Definitions.Graph
   alias Letflow.Definitions.ModuleCalls
+  alias Letflow.Definitions.PlatformCalls
   alias Letflow.Identity
   alias Letflow.PlatformFunctions.Entry
   alias Letflow.PlatformFunctions.ModuleTenantRule
@@ -66,6 +67,7 @@ defmodule Letflow.Engine.ModuleStep do
           args: map(),
           function: String.t(),
           line: map() | nil,
+          writes: [String.t()],
           activator_id: Ecto.UUID.t(),
           credential: :oidc | nil,
           ledger_consent_nodes: [String.t()]
@@ -129,6 +131,8 @@ defmodule Letflow.Engine.ModuleStep do
          args: Map.get(call, "args", %{}),
          function: entry.name,
          line: line(call, entry),
+         # T-3451: the variables the step declares it writes (the entry's outputs, checked above).
+         writes: PlatformCalls.declared_write_names(call),
          activator_id: activator_id,
          credential: credential(activated_by),
          ledger_consent_nodes: consent_nodes(activated_by)
@@ -143,9 +147,11 @@ defmodule Letflow.Engine.ModuleStep do
     end
   end
 
-  # The activation rules about WHO may write what the call reads, again on the pinned snapshot.
+  # The activation rules about WHO may write what the call reads, and what it may write
+  # (T-3451), again on the pinned snapshot.
   defp check_sources(node, nodes) do
-    case ModuleCalls.source_violations(node, nodes) do
+    case ModuleCalls.source_violations(node, nodes) ++
+           ModuleCalls.output_violations(node, nodes) do
       [] -> :ok
       _violations -> refused(:source_refused)
     end

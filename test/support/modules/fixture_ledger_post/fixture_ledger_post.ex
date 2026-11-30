@@ -81,7 +81,8 @@ defmodule Letflow.Modules.FixtureLedgerPost do
         # T-3048: a catalogue entry that writes a record and posts NO ledger: it needs no
         # approval before it, so a step a start enters can still be tested.
         permission: :FxlpPost,
-        outputs: [],
+        # T-3451: the outputs a `module_call` step may declare it writes.
+        outputs: [%{name: "note_id", type: :uuid}, %{name: "note_text", type: :string}],
         idempotency_inputs: ["note"],
         side_effect_classes: [:write_module_record]
       },

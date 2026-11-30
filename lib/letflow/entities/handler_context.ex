@@ -12,7 +12,10 @@ defmodule Letflow.Entities.HandlerContext do
   ## The handler contract (pinned by tests)
 
   A handler is `fun(multi, ctx, args)` returning `{:ok, multi}` or
-  `{:error, :invalid_arguments | :not_permitted}`, registered in its module's manifest, resolved
+  `{:error, :invalid_arguments | :not_permitted}` (T-3451: a registration that declares `outputs`
+  may also return `{:ok, multi, outputs}`, a map by output name that a `module_call` step's
+  `writes` picks from, `Letflow.Engine.ModuleOutputs`; the `module_writes` route discards it),
+  registered in its module's manifest, resolved
   only by the Catalog and called only by the platform inside the step transaction. The context
   it receives is bound to that one call: `create/3` refuses a copy that differs in any field.
 
