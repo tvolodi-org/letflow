@@ -53,6 +53,7 @@ defmodule Letflow.Api.RouteScopeResolverTest do
     "POST /modules/stock/documents/:id/issue StockPost",
     "POST /modules/stock/documents/:id/post StockPost",
     "POST /modules/stock/documents/:id/reverse StockReverse",
+    "POST /modules/stock/documents/:id/withdraw StockWithdraw",
     "PUT /modules/stock/documents/:id StockPost"
   ]
 

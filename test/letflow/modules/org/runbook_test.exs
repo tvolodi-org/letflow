@@ -113,7 +113,7 @@ defmodule Letflow.Modules.Org.RunbookTest do
       {"lib/letflow/entities/records.ex", 1306, "reject_reserved_attributes"},
       {"lib/letflow/entities/records.ex", 366, "step_key_prefix"},
       {"lib/letflow/routers/entities.ex", 567, "entity_type_managed"},
-      {"lib/letflow/entities/step_writes.ex", 823, "command_multi"},
+      {"lib/letflow/entities/step_writes.ex", 842, "command_multi"},
       {"lib/letflow/entities/handler_writes.ex", 570, "command_multi"}
     ]
 

@@ -132,7 +132,7 @@ defmodule Letflow.Api.RouteScope do
     "POST /tasks/:id/reassign TasksReassign",
     "POST /documents/:document_id/hold DocumentHold",
     "POST /documents/:document_id/hold/release DocumentHold",
-    # REQ-831: the eight stock document write routes (resolver Letflow.Modules.Stock.Access.document_scope/1)
+    # REQ-831 and T-3459: the stock document write routes (resolver Letflow.Modules.Stock.Access.document_scope/1)
     "DELETE /modules/stock/documents/:id StockPost",
     "POST /modules/stock/documents StockPost",
     "POST /modules/stock/documents/:id/cancel StockReverse",
@@ -140,6 +140,7 @@ defmodule Letflow.Api.RouteScope do
     "POST /modules/stock/documents/:id/issue StockPost",
     "POST /modules/stock/documents/:id/post StockPost",
     "POST /modules/stock/documents/:id/reverse StockReverse",
+    "POST /modules/stock/documents/:id/withdraw StockWithdraw",
     "PUT /modules/stock/documents/:id StockPost"
   ]
 

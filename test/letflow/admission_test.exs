@@ -234,6 +234,58 @@ defmodule Letflow.AdmissionTest do
     end
   end
 
+  # T-3465 (problem report SR-7): QA runs a pool of 20 with a headroom of 2 (global
+  # cap 18). With four companies tracked one company's share is max(div(18, 4), 1) = 4,
+  # so a page that sends nine reads at once gets five of them refused.
+  describe "T-3465: nine requests of one company at once on the QA settings" do
+    # Nine callers, each holding its admission until told to stop, as nine requests
+    # that are all still running would.
+    defp nine_at_once(name, schema) do
+      parent = self()
+
+      callers =
+        for _ <- 1..9 do
+          spawn_link(fn ->
+            send(parent, {:answer, self(), Admission.try_acquire({:tenant, schema}, name)})
+
+            receive do
+              :done -> :ok
+            end
+          end)
+        end
+
+      answers =
+        for caller <- callers do
+          assert_receive {:answer, ^caller, answer}
+          answer
+        end
+
+      Enum.each(callers, &send(&1, :done))
+      Enum.frequencies_by(answers, &elem(&1, 0))
+    end
+
+    test "four tracked tenants -> share 4: four are admitted, five are refused as capacity" do
+      {_pid, name} = start_admission(pool_size: 20, reserved_headroom: 2)
+      assert Admission.global_cap(name) == 18
+
+      # three other companies, each tracked and holding nothing
+      for other <- ["t2", "t3", "t4"] do
+        {:ok, ref} = Admission.try_acquire({:tenant, other}, name)
+        :ok = Admission.release(ref, name)
+      end
+
+      assert nine_at_once(name, "t1") == %{ok: 4, error: 5}
+      # the refusals are the tenant's share, not the node: 14 global units are still free
+      assert {:ok, _ref} = Admission.try_acquire(:global, name)
+    end
+
+    test "the same company tracked alone -> share 18: all nine are admitted" do
+      {_pid, name} = start_admission(pool_size: 20, reserved_headroom: 2)
+
+      assert nine_at_once(name, "t1") == %{ok: 9}
+    end
+  end
+
   # ISS-0421 §3a/§7: `global_cap/1` is a new read-only accessor added so
   # `Letflow.Scheduler.Poller`'s six Admission-gated sweeps can derive their
   # `Task.async_stream/3` `max_concurrency:` bound live, instead of a
