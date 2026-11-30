@@ -30,17 +30,13 @@ export function buildOidcSettings(authority: string, clientId: string): UserMana
     // or localStorage. InMemoryWebStorage is the in-memory Storage backend;
     // WebStorageStateStore wraps it to satisfy the StateStore interface.
     userStore: new WebStorageStateStore({ store: new InMemoryWebStorage() }),
+    // No login iframe (T-3410): renewal uses the refresh token only. The empty
+    // silent_redirect_uri (the library defaults it to redirect_uri) makes
+    // signinSilent() without a refresh token throw instead of opening a hidden frame.
+    silent_redirect_uri: '',
     automaticSilentRenew: false,
   }
 }
-
-const _defaultSettings: UserManagerSettings = buildOidcSettings(
-  (import.meta.env.VITE_OIDC_AUTHORITY as string) ?? 'http://localhost:8082/realms/bpm-default',
-  (import.meta.env.VITE_OIDC_CLIENT_ID as string) ?? 'letflow-web',
-)
-
-/** Backward-compat sync export using default (env-var) config. */
-export const oidcManager = new UserManager(_defaultSettings)
 
 /** Lazy-resolved manager using dynamic tenant config from /api/tenant-config.
  *
@@ -74,9 +70,4 @@ export function getOidcManager(): Promise<UserManager> {
 /** Drops the shared manager (sign-out: the next sign-in builds a fresh one). */
 export function resetOidcManager(): void {
   _managerPromise = null
-}
-
-/** Start the automatic silent renew loop. Call once after a successful OIDC login. */
-export function startOidcSilentRenew(): void {
-  oidcManager.startSilentRenew()
 }

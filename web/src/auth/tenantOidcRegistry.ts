@@ -1,7 +1,7 @@
 /** REQ-384 §5.2 — per-tenant OIDC manager registry.
  *
- *  Holds at most one live `UserManager` instance per tenant the switcher has
- *  resolved this session, keyed by tenant slug — not a single mutable
+ *  Holds at most one live `UserManager` instance per tenant the app has
+ *  resolved this page load, keyed by tenant slug — not a single mutable
  *  singleton like `OidcManager.ts`'s own `_resolvedManager`. Retained
  *  separately from that file: a user's *first* sign-in and a
  *  single-membership user (no switcher renders) keep using
@@ -10,13 +10,16 @@
 import { UserManager } from 'oidc-client-ts'
 import type { UserManagerSettings } from 'oidc-client-ts'
 import { buildOidcSettings } from './OidcManager'
-import { fetchTenantConfigForSlug } from './tenantConfig'
+import { buildRedirectArgs } from './oidcRedirectArgs'
+import { fetchTenantConfigForSlug, isTenantConfigCachedForSlug } from './tenantConfig'
 
 const _managersBySlug = new Map<string, UserManager>()
 
-/** Returns the cached `UserManager` for `slug`, building and caching one
- *  (from `fetchTenantConfigForSlug`'s own per-slug-keyed config cache — never
- *  `tenantConfig.ts`'s single-value `_cachedConfig`) if none exists yet. */
+/** Returns the cached `UserManager` for `slug`, building one (from
+ *  `fetchTenantConfigForSlug`'s own per-slug-keyed config cache — never
+ *  `tenantConfig.ts`'s single-value `_cachedConfig`) if none exists yet. A
+ *  manager built from the default-realm fallback (failed config read) is not
+ *  cached, so the next call reads the config again. */
 export async function getOrCreateManagerForTenant(slug: string): Promise<UserManager> {
   const cached = _managersBySlug.get(slug)
   if (cached) return cached
@@ -24,38 +27,27 @@ export async function getOrCreateManagerForTenant(slug: string): Promise<UserMan
   const config = await fetchTenantConfigForSlug(slug)
   const settings: UserManagerSettings = buildOidcSettings(config.oidc_authority, config.client_id)
   const manager = new UserManager(settings)
-  _managersBySlug.set(slug, manager)
+  if (isTenantConfigCachedForSlug(slug)) _managersBySlug.set(slug, manager)
   return manager
 }
 
-export type SilentSwitchOutcome =
-  | { outcome: 'silent_ok'; user: import('oidc-client-ts').User }
-  | { outcome: 'interaction_required' }
-  | { outcome: 'error'; reason: unknown }
-
-/** oidc-client-ts's own thrown error shape for a realm with no active
- *  browser session reachable from the silent iframe (OQ-3: only true if
- *  tenant realms share SSO via a federated upstream IdP). */
-function isInteractionRequiredError(error: unknown): boolean {
-  if (typeof error !== 'object' || error === null) return false
-  const err = error as { error?: unknown }
-  return err.error === 'login_required' || err.error === 'interaction_required'
-}
-
-/** Attempts a silent (iframe-based, no top-level navigation) auth switch to
- *  `targetSlug` — the concrete mechanism satisfying AC1's "without a
- *  full-page OIDC re-authentication." Falls back to `'interaction_required'`
- *  when the target realm has no active session reachable silently; the
- *  caller (§6.1's `TenantSwitcher`) then offers an explicit, user-initiated
- *  sign-in affordance rather than retrying silently. */
-export async function attemptSilentSwitch(targetSlug: string): Promise<SilentSwitchOutcome> {
-  try {
-    const manager = await getOrCreateManagerForTenant(targetSlug)
-    const user = await manager.signinSilent()
-    if (!user) return { outcome: 'interaction_required' }
-    return { outcome: 'silent_ok', user }
-  } catch (error) {
-    if (isInteractionRequiredError(error)) return { outcome: 'interaction_required' }
-    return { outcome: 'error', reason: error }
+/**
+ * The tenant switch (T-3410): a full-page sign-in redirect to `targetSlug`'s realm
+ * that comes back to `returnPath`. Never an iframe. Throws, without navigating,
+ * when the target's config cannot be read (the default realm is not a substitute)
+ * or the redirect cannot start. `onRedirectStart` runs just before the browser
+ * leaves; the returned promise settles only if this page is shown again (the back
+ * button from the identity provider).
+ */
+export async function redirectToTenant(
+  targetSlug: string,
+  returnPath: string,
+  onRedirectStart: () => void,
+): Promise<void> {
+  const manager = await getOrCreateManagerForTenant(targetSlug)
+  if (!isTenantConfigCachedForSlug(targetSlug)) {
+    throw new Error('tenant configuration unavailable')
   }
+  onRedirectStart()
+  await manager.signinRedirect(buildRedirectArgs(returnPath, { realmSlug: targetSlug }))
 }

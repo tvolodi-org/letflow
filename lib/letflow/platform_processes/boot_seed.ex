@@ -4,8 +4,9 @@ defmodule Letflow.PlatformProcesses.BootSeed do
   operator (T-2739, gap G9b of the "Register a tenant" pilot).
 
   No new way to create anything: this only seeds the SHIPPED platform definitions
-  (`platform.register_tenant`, then `platform.tenant_lifecycle` and
-  `platform.set_script_policy`) through the same idempotent seed the mix task uses.
+  (`platform.register_tenant`, then `platform.tenant_lifecycle`,
+  `platform.set_script_policy` and `platform.handle_problem_report`) through the same
+  idempotent seed the mix task uses.
 
   Two callers:
 
@@ -37,7 +38,8 @@ defmodule Letflow.PlatformProcesses.BootSeed do
   @key "platform.register_tenant"
   @other_definitions [
     Letflow.PlatformProcesses.TenantLifecycleDefinition,
-    Letflow.PlatformProcesses.ScriptPolicyDefinition
+    Letflow.PlatformProcesses.ScriptPolicyDefinition,
+    Letflow.PlatformProcesses.ProblemReportDefinition
   ]
 
   @doc "True only when the setting is exactly `true`."

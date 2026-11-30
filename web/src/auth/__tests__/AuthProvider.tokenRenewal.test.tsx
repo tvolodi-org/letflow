@@ -5,7 +5,7 @@
  * stores the user in) and a fake clock; only the token endpoint (fetch) is faked.
  *
  * TR-01: with a 300 s token a refresh_token request is made before 300 s.
- * TR-02: a renewal that fails does not redirect; the next 401 event does.
+ * TR-02: a refused renewal raises 'auth:session-expired' (the redirect to the login).
  */
 
 import * as jestDomMatchers from "@testing-library/jest-dom/matchers";
@@ -15,8 +15,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { User, UserManager } from "oidc-client-ts";
 expect.extend(jestDomMatchers);
 
-const { mockSetToken, holder, registry } = vi.hoisted(() => ({
-  registry: { next: null as null | { manager: unknown; user: unknown } },
+const { mockSetToken, holder } = vi.hoisted(() => ({
   mockSetToken: vi.fn(),
   holder: { manager: null as unknown },
 }));
@@ -32,13 +31,6 @@ vi.mock("../OidcManager", async (importOriginal) => {
   return { ...actual, getOidcManager: vi.fn(async () => holder.manager) };
 });
 
-vi.mock("../tenantOidcRegistry", () => ({
-  attemptSilentSwitch: vi.fn(async () => ({
-    outcome: "silent_ok",
-    user: registry.next?.user,
-  })),
-  getOrCreateManagerForTenant: vi.fn(async () => registry.next?.manager),
-}));
 vi.mock("@/api/me", () => ({
   meApi: {
     getAccessWithToken: vi.fn(async () => ({
@@ -87,6 +79,8 @@ async function setup(
   const fetchMock = vi.fn(fetchImpl);
   vi.stubGlobal("fetch", fetchMock);
   const manager = new UserManager(buildOidcSettings(AUTHORITY, "letflow-web"));
+  // The redirect itself is a browser navigation, which jsdom does not implement.
+  vi.spyOn(manager, "signinRedirect").mockResolvedValue(undefined);
   holder.manager = manager;
   // what signinRedirectCallback leaves behind: user in the store, timers loaded
   const user = new User({
@@ -150,9 +144,13 @@ describe("AuthProvider token renewal", () => {
     window.removeEventListener("auth:session-expired", onExpired);
   });
 
-  it("TR-02: a failed renewal does not redirect by itself", async () => {
+  it("TR-02: a refused refresh sends the user to the login (session-expired), once", async () => {
     const { fetchMock } = await setup(
-      async () => new Response('{"error":"invalid_grant"}', { status: 400 }),
+      async () =>
+        new Response('{"error":"invalid_grant"}', {
+          status: 400,
+          headers: { "Content-Type": "application/json" },
+        }),
     );
     const onExpired = vi.fn();
     window.addEventListener("auth:session-expired", onExpired);
@@ -164,7 +162,7 @@ describe("AuthProvider token renewal", () => {
     expect(
       fetchMock.mock.calls.some(([u]) => String(u).endsWith("/token")),
     ).toBe(true);
-    expect(onExpired).not.toHaveBeenCalled();
+    expect(onExpired).toHaveBeenCalledTimes(1);
     window.removeEventListener("auth:session-expired", onExpired);
   });
 });
@@ -206,8 +204,9 @@ describe("AuthProvider token renewal: failures and long sessions (T-1400)", () =
     await act(async () => {
       await vi.advanceTimersByTimeAsync(299_000);
     });
-    // refresh grant + at most the one frame fallback attempt, then nothing more
+    // the one refresh grant, then nothing more
     const before = tokenCallsOf(fetchMock).length;
+    expect(before).toBe(1);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(120_000);
     });
@@ -243,46 +242,5 @@ describe("AuthProvider token renewal: failures and long sessions (T-1400)", () =
 
     expect(tokenCallsOf(fetchMock)).toHaveLength(1);
     expect(mockSetToken).toHaveBeenCalledWith("a2");
-  });
-});
-
-describe("AuthProvider token renewal after a tenant switch", () => {
-  it("TR-03: after switchTenant only the new tenant's manager is renewed and applied", async () => {
-    const TOKEN_B =
-      "eyJhbGciOiJub25lIn0." +
-      "eyJyb2xlcyI6WyJUX0FETUlOIl0sInRlbmFudF9pZCI6InRlbmFudC1iIiwic3ViIjoidTEifQ." +
-      "sig";
-    const AUTH_B = "http://idp.test/realms/b";
-    const { fetchMock, getCtx } = await setup(async (url) =>
-      tokenResponse(String(url).startsWith(AUTH_B) ? "b2" : "a2"),
-    );
-    const managerB = new UserManager(buildOidcSettings(AUTH_B, "letflow-web"));
-    const userB = new User({
-      access_token: TOKEN_B,
-      token_type: "Bearer",
-      refresh_token: "rb1",
-      expires_at: NOW_S + 300,
-      profile: {} as never,
-    });
-    await managerB.storeUser(userB);
-    managerB.events.load(userB);
-    registry.next = { manager: managerB, user: userB };
-
-    const outcome = await act(async () => getCtx()!.switchTenant("tenant-b"));
-    expect(outcome).toBe("ok");
-    mockSetToken.mockClear();
-
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(299_000);
-    });
-
-    const tokenCalls = fetchMock.mock.calls.filter(([u]) =>
-      String(u).endsWith("/token"),
-    );
-    expect(tokenCalls.map(([u]) => String(u).startsWith(AUTH_B))).toEqual([
-      true,
-    ]);
-    expect(mockSetToken).toHaveBeenCalledWith("b2");
-    expect(mockSetToken).not.toHaveBeenCalledWith("a2");
   });
 });
