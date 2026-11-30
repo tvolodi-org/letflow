@@ -30,8 +30,10 @@ defmodule Letflow.PlatformProcesses.DefinitionV4 do
   start the process is decided by the start checks of `Letflow.Engine.create/2`, never by this
   attribute.
 
-  SEEDED: `Letflow.PlatformProcesses.Seed` writes this document when the host's switch says so
-  (T-3302, `LETFLOW_SEED_REGISTER_TENANT_V4`, off by default: the seed writes v3 while it is off).
+  NO LONGER SEEDED (T-3448): `Letflow.PlatformProcesses.DefinitionV5` (this document with
+  descriptions) is what `Letflow.PlatformProcesses.Seed` writes with the host's switch
+  `LETFLOW_SEED_REGISTER_TENANT_V4` on. This document stays as shipped: it is v5's base, and an
+  environment that holds its row keeps it, deprecated, after v5 is switched on.
   """
 
   alias Letflow.PlatformProcesses.DefinitionV2

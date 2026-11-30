@@ -1,5 +1,5 @@
-/** NodeDetails — T-1520. The selected step: type, label, id, the known attribute keys only (plain text), outgoing
- *  conditions and its state. Closes on Escape and with its close button (rule 2a). */
+/** NodeDetails — T-1520. The selected step: type, label, id, its description and declared start inputs (T-3448), the
+ *  known attribute keys only (plain text), outgoing conditions and its state. Closes on Escape and with its close button (rule 2a). */
 import { useEffect } from 'react'
 import { useIntl } from 'react-intl'
 import { X } from 'lucide-react'
@@ -129,6 +129,11 @@ export function NodeDetails({ node, nodes, edges, state, diff, onClose }: NodeDe
         <h3 className="lf-pd__details-title">{node.label ?? stepCaption(node.nodeType, node.attributes) ?? t.typeName(node.nodeType)}</h3>
         <Button variant="ghost" size="sm" iconOnly icon={<X className="lf-icon" />} label={m('details.close')} onClick={onClose} />
       </div>
+      {s.description && (
+        <p className="lf-pd__desc" data-testid="details-description">
+          {s.description}
+        </p>
+      )}
       <dl className="lf-pd__dl">
         {rows.map(([k, v], i) => (
           <div key={i} className="lf-pd__dl-row">
@@ -137,6 +142,20 @@ export function NodeDetails({ node, nodes, edges, state, diff, onClose }: NodeDe
           </div>
         ))}
       </dl>
+      {s.startInputs && s.startInputs.length > 0 && (
+        <section className="lf-pd__inputs" data-testid="details-start-inputs">
+          <h4 className="lf-pd__inputs-title">{m('details.startInputs')}</h4>
+          <ul className="lf-pd__plain-list">
+            {s.startInputs.map((i) => (
+              <li key={i.name} data-testid={`start-input-${i.name}`}>
+                <span className="lf-pd__mono">{i.name}</span>
+                {i.type && <> · {i.type}</>} · {m(i.required ? 'details.required' : 'details.optional')}
+                {i.source && <div className="lf-pd__inputs-source">{i.source}</div>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </aside>
   )
 }

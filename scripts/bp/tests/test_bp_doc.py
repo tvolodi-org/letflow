@@ -118,6 +118,37 @@ class Render(ToolCase):
         self.assertIn("BP-DEMO-03", text)
 
 
+class Definition(ToolCase):
+    """T-3448: a process that runs as a definition shows it node by node, with the start inputs."""
+
+    def test_the_definition_is_rendered_with_its_nodes_and_start_inputs(self):
+        entries = self.map_of()
+        entries[0]["definition"] = {
+            "key": "demo.process",
+            "version": "2",
+            "description": "Does the demo.",
+            "nodes": [{"id": "gate", "type": "EXCLUSIVE_GATEWAY", "description": "Tests a | b."}],
+            "start_inputs": [
+                {"name": "slug", "type": "string", "required": True, "source": "the API door"},
+                {"name": "name", "type": "string", "required": False, "source": "the form"},
+            ],
+        }
+        self.write_map(entries)
+        text = self.render()
+        self.assertIn("**The definition `demo.process`, version 2.** Does the demo.", text)
+        self.assertIn("| `gate` | EXCLUSIVE_GATEWAY | Tests a \\| b. |", text)
+        self.assertIn("**Start inputs** (declared at the Start node).", text)
+        self.assertIn("| `slug` | string | yes | the API door |", text)
+        self.assertIn("| `name` | string | no | the form |", text)
+
+    def test_the_committed_platform_page_shows_the_registration_definition(self):
+        text = (ROOT / "docs/bp/platform.md").read_text(encoding="utf-8")
+        self.assertIn("**The definition `platform.register_tenant`, version 5.**", text)
+        for node in ("start", "form_gate", "tenant_data", "validate", "end"):
+            self.assertIn(f"| `{node}` | ", text)
+        self.assertIn("| `slug` | string | yes | ", text)
+
+
 class Check(ToolCase):
     def test_the_check_passes_when_the_document_equals_the_render(self):
         self.run_tool("all")

@@ -40,15 +40,51 @@ The area `platform` has 30 process(es): 22 implemented, 8 partial. Executed by: 
 | BP-PLATFORM-27 | SECURITY: the platform registration process cannot be started from a company (start routes refused) | The tenant registration (platform.register_tenant, platform.validate_registration) is started by the platform route POST /api/v1/tenants... | TENANT_ADMIN, STOREKEEPER | implemented | direct | yes | yes | see report |
 | BP-PLATFORM-28 | SECURITY: a company cannot save a process with a platform step (crafted write refused) | The platform processes write engine-owned data through platform steps (a SERVICE_TASK with a platform_call, run by the engine's dispatche... | TENANT_ADMIN, STOREKEEPER | implemented | direct | yes | yes | see report |
 | BP-PLATFORM-29 | SECURITY: idempotency and replay of the tenant registration (the same slug never creates a second tenant) | POST /api/v1/tenants starts the registration process with the slug as the start key: the same registration twice is a replay of the first... | PLATFORM_ADMIN (platform tenant only) | implemented | direct | yes | yes | see report |
-| BP-PLATFORM-30 | Roll the tenant registration process back to its previous version and forward again | The platform operator rolls the platform-seeded definition platform.register_tenant back from version 4 to version 3 in one call: the men... | PLATFORM_ADMIN (platform tenant only) | implemented | direct | yes | no | see report |
+| BP-PLATFORM-30 | Roll the tenant registration process back to its previous version and forward again | The platform operator rolls the platform-seeded definition platform.register_tenant back from version 5 to version 3 in one call: the men... | PLATFORM_ADMIN (platform tenant only) | implemented | direct | yes | no | see report |
 
 ## BP-PLATFORM-01 -- Register a tenant (company) through the registration process and look it up
 
-The platform operator starts the registration process of the platform tenant from the menu entry, fills its start form (the first task of the instance) and the process creates the tenant, its schema, its realm and its first administrator; the operator then lists all tenants, opens one and edits its settings. Only the operator of the platform tenant may do this; no tenant carve-out for its own record. The menu entry and the start form come with the register-tenant definition v4, which the platform seed writes only when LETFLOW_SEED_REGISTER_TENANT_V4=true (off by default, T-3302).
+The platform operator starts the registration process of the platform tenant from the menu entry, fills its start form (the first task of the instance) and the process creates the tenant, its schema, its realm and its first administrator; the operator then lists all tenants, opens one and edits its settings. Only the operator of the platform tenant may do this; no tenant carve-out for its own record. The menu entry and the start form come with the register-tenant definition v4 and its successor v5 (v4 with descriptions), which the platform seed writes only when LETFLOW_SEED_REGISTER_TENANT_V4=true (off by default, T-3302).
 
 **Actors and their permissions.**
 
 - `PLATFORM_ADMIN (platform tenant only)` -- TenantsManage
+
+**The definition `platform.register_tenant`, version 5.** Registers a new tenant (organisation): creates it and its database schema, records it, sets up its sign-in realm and first administrator, installs the default modules and sends the notice. It starts from the menu entry, where a form asks for the data, or from the API doors, which send the data with the start request.
+
+| node | type | what it does |
+|---|---|---|
+| `start` | START | The process starts here with the start inputs listed below. The API doors (the operator route, the tenant provisioner, the self-service sign-up) send them in the start request; a menu click sends none, and an absent variable reads as null. |
+| `form_gate` | EXCLUSIVE_GATEWAY | Tests variables.slug != null: a start that brought a slug (an API door) goes straight to validation. A start without a slug (the menu entry) goes to the tenant data form first, which is shown only in this case. |
+| `tenant_data` | HUMAN_TASK | The person who started the process (or a holder of PLATFORM_ADMIN) fills in the tenant data; slug and name are required. On completion the server derives notify_admin and provision_realm from the values. |
+| `validate` | SERVICE_TASK | Checks, without writing anything, that the slug and the name are acceptable and that the slug is not reserved or taken by another tenant. |
+| `create` | SERVICE_TASK | Creates the tenant in the tenant registry and returns its id (tenant_id). |
+| `provision` | SERVICE_TASK | Creates the tenant's database schema, runs its migrations and activates the tenant; returns the schema name (schema_name). |
+| `record_lifecycle` | SERVICE_TASK | Writes the lifecycle record of a tenant that came from the provisioner or the sign-up; for an operator-made tenant it does nothing. |
+| `record_onboarding` | SERVICE_TASK | Records the tenant's hostname in its onboarding record; without a hostname it does nothing. |
+| `realm_gate` | EXCLUSIVE_GATEWAY | Tests variables.provision_realm == true: if no realm was given and there is an administrator to invite, the process makes the realm; otherwise it goes straight to binding. |
+| `provision_realm` | SERVICE_TASK | Asks the tenant provisioner to make the sign-in realm and the first administrator, mails the invitation once and returns the realm id (realm_id). |
+| `bind_realm` | SERVICE_TASK | Binds the sign-in realm to the tenant; without a realm id it does nothing. |
+| `grant_first_admins` | SERVICE_TASK | Stores the pending administrator grant for admin_email, which takes effect at that person's first sign-in; without an address it does nothing. |
+| `install_default_modules` | SERVICE_TASK | Installs the platform's default modules (and what they depend on) into the new tenant. |
+| `notify_gate` | EXCLUSIVE_GATEWAY | Tests variables.notify_admin == true: the notice step runs only when it is true, otherwise the process ends at once. |
+| `notify` | SERVICE_TASK | Sends the tenant_registered notice to the administrator's e-mail address. |
+| `end` | END | The registration is complete and the instance ends. |
+
+**Start inputs** (declared at the Start node).
+
+| variable | type | required | comes from |
+|---|---|---|---|
+| `slug` | string | yes | API door (start request; the provisioner and the sign-up make it from the tenant id) or the start form |
+| `name` | string | yes | API door (start request) or the start form |
+| `hostname` | string | no | API door (start request) or the start form |
+| `realm_id` | string | no | API door (start request) or the start form; otherwise written by the provision_realm step |
+| `admin_email` | string | no | API door (start request) or the start form |
+| `tenant_type` | string | no | API door (operator route) or the start form |
+| `language` | string | no | API door (provisioner or sign-up) or the start form; absent means English |
+| `requested_tenant_id` | string | no | API door only (provisioner or sign-up) |
+| `notify_admin` | boolean | no | derived by the server: set by the API door, or from the start form (true when an administrator address is given) |
+| `provision_realm` | boolean | no | derived by the server: set by the API door, or from the start form (true when there is an administrator address and no realm) |
 
 **Steps.**
 
@@ -1166,7 +1202,7 @@ POST /api/v1/tenants starts the registration process with the slug as the start 
 
 ## BP-PLATFORM-30 -- Roll the tenant registration process back to its previous version and forward again
 
-The platform operator rolls the platform-seeded definition platform.register_tenant back from version 4 to version 3 in one call: the menu entry of the process is gone (only version 4 declares it), an instance waiting at the version 4 start form keeps its task, and the version 4 row stays deprecated. The same route with target version 4 brings version 4 and the menu entry back. The seed does not move the pointer: only the rollback route does (rollback guardrail G16).
+The platform operator rolls the platform-seeded definition platform.register_tenant back from version 5 to version 3 in one call: the menu entry of the process is gone (version 3 does not declare it), an instance waiting at the version 5 start form keeps its task, and the version 5 row stays deprecated. The same route with target version 5 brings version 5 and the menu entry back. The seed does not move the pointer: only the rollback route does (rollback guardrail G16).
 
 **Actors and their permissions.**
 
@@ -1179,7 +1215,7 @@ The platform operator rolls the platform-seeded definition platform.register_ten
 2. **PLATFORM_ADMIN**: call `GET /api/v1/definitions/startable`, `GET /api/v1/definitions/active/:name`, function `Letflow.Definitions.Startable.list`
    Result: the menu list holds the entry of the process only while a version that declares it is active
 3. **PLATFORM_ADMIN**: call `POST /api/v1/definitions/:id/activate`, function `Letflow.Definitions.activate`
-   Result: 409 only a DRAFT definition can be activated for the deprecated version 4 row
+   Result: 409 only a DRAFT definition can be activated for the deprecated version 5 row
 
 **Refusals.**
 
@@ -1199,7 +1235,7 @@ The platform operator rolls the platform-seeded definition platform.register_ten
 **Status.**
 
 - implementation: `implemented`
-- UAT: automated (BP-PLATFORM-G16-ROLLBACK): version 4 to 3 and back, the menu entry gone and back, the waiting instance untouched; no tenant and no realm is made; the cleanup leaves version 4 active
+- UAT: automated (BP-PLATFORM-G16-ROLLBACK): version 5 to 3 and back, the menu entry gone and back, the waiting instance untouched; no tenant and no realm is made; the cleanup leaves version 5 active
 - security: no
 
 ## Orphans (docs/bp/orphans-platform.md)

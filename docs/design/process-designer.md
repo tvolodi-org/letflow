@@ -28,6 +28,8 @@ PARALLEL_GATEWAY, TIMER, SUB_PROCESS. What the picture does with each piece:
 | node | `node_type`, `label` (null shows the type name) | SHOWN: shape and text |
 | node | `id` | SUMMARISED: details panel, mono |
 | node | `position` (editor only) | IGNORED: the layout is computed |
+| node | `description` | SHOWN: the first text of the details panel, as the definition wrote it |
+| START | `start_inputs` (`{name, type, required, source}` per variable a start may carry) | SHOWN: a "Start inputs" list in the details panel |
 | HUMAN_TASK | `role`, `assignee_type`, `assignee_ref` | SHOWN: sub-line (role, else assignee_ref); listed in details |
 | HUMAN_TASK | `form_schema` | SUMMARISED: "Form: N fields", keys and titles (at most 12); schema bodies and `x-ui` expressions are never rendered |
 | HUMAN_TASK | `validation_script_key` | SUMMARISED: key only |

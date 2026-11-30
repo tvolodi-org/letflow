@@ -4,9 +4,9 @@ defmodule Letflow.PlatformProcesses.Seed do
   "Register a tenant" pilot; the spike is `project/pilot-register-tenant-design.md`
   of the team repository, section 3).
 
-  It writes ONE version of ONE key -- `platform.register_tenant` (v3 or v4, the
+  It writes ONE version of ONE key -- `platform.register_tenant` (v3 or v5, the
   host's switch, see below) -- into the PLATFORM tenant, as an ordinary,
-  unstamped, editable definition (the `DefinitionV3`/`DefinitionV4` modules hold
+  unstamped, editable definition (the `DefinitionV3`/`DefinitionV5` modules hold
   the documents), and it never overwrites a version an administrator already
   made.
 
@@ -18,8 +18,11 @@ defmodule Letflow.PlatformProcesses.Seed do
     * `LETFLOW_SEED_REGISTER_TENANT_V4` off (the default): `Letflow.PlatformProcesses.DefinitionV3`
       (version "3"), the document of the platform before T-3302 -- no start form and no menu entry of
       the process;
-    * on: `Letflow.PlatformProcesses.DefinitionV4` (version "4"): v3's graph with the start form (the
-      `form_gate` and the `tenant_data` task) and the menu entry of the process.
+    * on: the NEWEST shipped document, `Letflow.PlatformProcesses.DefinitionV5` (version "5",
+      T-3448): v4 (v3's graph with the start form -- the `form_gate` and the `tenant_data` task --
+      and the menu entry of the process) with a description on every node and the declared start
+      inputs on the START node. The switch keeps its name (`..._V4`); an environment that holds the
+      v4 the seed wrote gets v5 at its next seed, and v4 is deprecated.
 
   The switch-off state is the behaviour before T-3302, row for row: the same document, the same
   answers, the same writes. The switch is read when the seed runs, so a host that changes it changes
@@ -32,9 +35,9 @@ defmodule Letflow.PlatformProcesses.Seed do
   (`BootSeed`, `LETFLOW_SEED_PLATFORM_DEFINITIONS=true`) or the deploy's `BootSeed.run(force: true)`
   runs this same function.
 
-  A host that ran the seed with the switch ON keeps its v4 when the switch goes OFF: the seed never
-  replaces a NEWER active version with an older one (see `write/3`). The switch is therefore turned
-  ON for an environment that already holds v4, never off.
+  A host that ran the seed with the switch ON keeps its v5 (or v4) when the switch goes OFF: the
+  seed never replaces a NEWER active version with an older one (see `write/3`). The switch is
+  therefore turned ON for an environment that already holds such a version, never off.
 
   ## The answers
 
@@ -141,7 +144,7 @@ defmodule Letflow.PlatformProcesses.Seed do
   alias Letflow.Identity
   alias Letflow.OutboundDestinations
   alias Letflow.PlatformProcesses.DefinitionV3
-  alias Letflow.PlatformProcesses.DefinitionV4
+  alias Letflow.PlatformProcesses.DefinitionV5
   alias Letflow.PlatformTenant
 
   @typedoc "What the seed did."
@@ -185,7 +188,8 @@ defmodule Letflow.PlatformProcesses.Seed do
   # process, `Letflow.PlatformProcesses.TenantLifecycleDefinition`, is seeded the same way).
   #
   # T-3302: WHICH registration document that is, is the host's switch and not a fact of this code:
-  # v3 while the switch is off (the default), v4 when it is on (the start form and the menu entry).
+  # v3 while the switch is off (the default), the newest (v5) when it is on (the start form, the menu
+  # entry and the descriptions).
   defp defn(opts) do
     case Keyword.get(opts, :definition) do
       nil -> default_definition()
@@ -195,7 +199,7 @@ defmodule Letflow.PlatformProcesses.Seed do
 
   defp default_definition do
     if Application.get_env(:letflow, :seed_register_tenant_v4, false) == true do
-      DefinitionV4
+      DefinitionV5
     else
       DefinitionV3
     end

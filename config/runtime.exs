@@ -297,8 +297,8 @@ config :letflow,
 
 # T-3302: WHICH document the platform seed writes. Default OFF: the seed writes v3 of
 # platform.register_tenant (the document of the platform before T-3302), the menu carries no entry of the
-# process and the process has no start form. ON: the seed writes v4 (the start form and the menu entry of
-# the process) and switches it on. Exactly the string "true" turns it on; the switch-on is the owner's word.
+# process and the process has no start form. ON: the seed writes v5 (the start form, the menu entry of
+# the process and the descriptions) and switches it on. Exactly the string "true" turns it on; the switch-on is the owner's word.
 config :letflow,
        :seed_register_tenant_v4,
        System.get_env("LETFLOW_SEED_REGISTER_TENANT_V4") == "true"

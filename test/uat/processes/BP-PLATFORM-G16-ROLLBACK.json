@@ -1,8 +1,8 @@
 {
   "id": "BP-PLATFORM-G16-ROLLBACK",
   "bp_entry": "BP-PLATFORM-30",
-  "title": "Roll the register-tenant process back to version 3 and forward to version 4 again",
-  "description": "The G16 rollback of the platform-seeded definition platform.register_tenant, as the platform administrator of the platform tenant. Needs version 4 active (the QA switch LETFLOW_SEED_REGISTER_TENANT_V4) and version 3 deprecated. One call rolls back to version 3: the menu entry is gone, an instance waiting at the version 4 start form is untouched, the version 4 row cannot be activated, a company user cannot move the pointer. The same route with target version 4 brings version 4 and the entry back. No form is completed: the run makes no tenant and no realm. The cleanup leaves version 4 active and cancels the instance. Source: the scenario text of T-3405 (docs/g16-rollback-platform-seeded.md of the team repository).",
+  "title": "Roll the register-tenant process back to version 3 and forward to version 5 again",
+  "description": "The G16 rollback of the platform-seeded definition platform.register_tenant, as the platform administrator of the platform tenant. Needs version 5 active (the QA switch LETFLOW_SEED_REGISTER_TENANT_V4) and version 3 deprecated. One call rolls back to version 3: the menu entry is gone, an instance waiting at the version 5 start form is untouched, the version 5 row cannot be activated, a company user cannot move the pointer. The same route with target version 5 brings version 5 and the entry back. No form is completed: the run makes no tenant and no realm. The cleanup leaves version 5 active and cancels the instance. Source: the scenario text of T-3405 (docs/g16-rollback-platform-seeded.md of the team repository).",
   "tenant": "${tenant}",
   "inputs": [],
   "dry_run": {
@@ -22,7 +22,7 @@
     {
       "id": "R1",
       "actor": "admin",
-      "says": "The switch is on: the active registration definition of the platform tenant is version 4.",
+      "says": "The switch is on: the active registration definition of the platform tenant is version 5.",
       "do": {
         "api": "GET",
         "path": "/api/v1/definitions/active/platform.register_tenant"
@@ -32,11 +32,11 @@
         "json": {
           "$.name": "platform.register_tenant",
           "$.status": "ACTIVE",
-          "$.version": "4"
+          "$.version": "5"
         }
       },
       "save": {
-        "definition_id_v4": "$.id"
+        "definition_id_v5": "$.id"
       }
     },
     {
@@ -79,7 +79,7 @@
         "instance_id": "$.instance_id"
       },
       "requires": [
-        "definition_id_v4"
+        "definition_id_v5"
       ]
     },
     {
@@ -116,14 +116,14 @@
         "status": 200,
         "json": {
           "$.version": "3",
-          "$.rolled_back_from_version": "4"
+          "$.rolled_back_from_version": "5"
         }
       },
       "save": {
         "rolled_back": "$.version"
       },
       "requires": [
-        "definition_id_v4"
+        "definition_id_v5"
       ]
     },
     {
@@ -148,16 +148,16 @@
     {
       "id": "R7",
       "actor": "admin",
-      "says": "The version 4 row stays, deprecated.",
+      "says": "The version 5 row stays, deprecated.",
       "do": {
         "api": "GET",
-        "path": "/api/v1/definitions/${definition_id_v4}"
+        "path": "/api/v1/definitions/${definition_id_v5}"
       },
       "expect": {
         "status": 200,
         "json": {
           "$.status": "DEPRECATED",
-          "$.version": "4"
+          "$.version": "5"
         }
       },
       "requires": [
@@ -188,7 +188,7 @@
     {
       "id": "R9",
       "actor": "admin",
-      "says": "The instance that waits at the start form is untouched: it runs on its own copy of the version 4 graph.",
+      "says": "The instance that waits at the start form is untouched: it runs on its own copy of the version 5 graph.",
       "do": {
         "api": "GET",
         "path": "/api/v1/tasks?instance_id=${instance_id}&status=PENDING"
@@ -210,7 +210,7 @@
       "says": "A deprecated version cannot be switched on by activate: only the rollback route moves the pointer.",
       "do": {
         "api": "POST",
-        "path": "/api/v1/definitions/${definition_id_v4}/activate",
+        "path": "/api/v1/definitions/${definition_id_v5}/activate",
         "body": {}
       },
       "expect": {
@@ -231,7 +231,7 @@
         "api": "POST",
         "path": "/api/v1/definitions/platform.register_tenant/rollback",
         "body": {
-          "target_version": "4"
+          "target_version": "5"
         }
       },
       "expect_refused": {
@@ -247,18 +247,18 @@
     {
       "id": "R12",
       "actor": "admin",
-      "says": "The same route with target version 4 brings version 4 back.",
+      "says": "The same route with target version 5 brings version 5 back.",
       "do": {
         "api": "POST",
         "path": "/api/v1/definitions/platform.register_tenant/rollback",
         "body": {
-          "target_version": "4"
+          "target_version": "5"
         }
       },
       "expect": {
         "status": 200,
         "json": {
-          "$.version": "4",
+          "$.version": "5",
           "$.rolled_back_from_version": "3"
         }
       },
@@ -272,7 +272,7 @@
     {
       "id": "R12a",
       "actor": "admin",
-      "says": "The active version is the same version 4 row the run found.",
+      "says": "The active version is the same version 5 row the run found.",
       "do": {
         "api": "GET",
         "path": "/api/v1/definitions/active/platform.register_tenant"
@@ -280,9 +280,9 @@
       "expect": {
         "status": 200,
         "json": {
-          "$.id": "${definition_id_v4}",
+          "$.id": "${definition_id_v5}",
           "$.status": "ACTIVE",
-          "$.version": "4"
+          "$.version": "5"
         }
       },
       "requires": [
@@ -337,12 +337,12 @@
     {
       "id": "c1",
       "actor": "admin",
-      "says": "If the run stopped before R12: roll forward to version 4. A 422 means version 4 is already the active one; c2 proves it either way.",
+      "says": "If the run stopped before R12: roll forward to version 5. A 422 means version 5 is already the active one; c2 proves it either way.",
       "do": {
         "api": "POST",
         "path": "/api/v1/definitions/platform.register_tenant/rollback",
         "body": {
-          "target_version": "4"
+          "target_version": "5"
         }
       },
       "expect": {
@@ -352,7 +352,7 @@
         ]
       },
       "requires": [
-        "definition_id_v4"
+        "definition_id_v5"
       ],
       "skip_if": [
         "restored"
@@ -361,7 +361,7 @@
     {
       "id": "c2",
       "actor": "admin",
-      "says": "The run leaves version 4 active.",
+      "says": "The run leaves version 5 active.",
       "do": {
         "api": "GET",
         "path": "/api/v1/definitions/active/platform.register_tenant"
@@ -369,12 +369,12 @@
       "expect": {
         "status": 200,
         "json": {
-          "$.id": "${definition_id_v4}",
-          "$.version": "4"
+          "$.id": "${definition_id_v5}",
+          "$.version": "5"
         }
       },
       "requires": [
-        "definition_id_v4"
+        "definition_id_v5"
       ]
     },
     {
