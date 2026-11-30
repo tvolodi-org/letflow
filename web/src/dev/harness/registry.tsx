@@ -71,6 +71,7 @@ import { responsibleProposalScreens } from './fixtures/responsibleProposal'
 import { stockScreens } from './fixtures/stock'
 import { fourEyesTaskScreens } from './fixtures/fourEyesTask'
 import { stockBalanceHistoryScreens } from './fixtures/stockBalanceHistory'
+import { stockBusyScreens } from './fixtures/stockBusy'
 import { stockBalancesLayoutScreens } from './fixtures/stockBalancesLayout'
 import { stockBalancesShellScreens } from './fixtures/stockBalancesShell'
 import { stockJournalScreens } from './fixtures/stockJournal'
@@ -473,5 +474,6 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...registerTenantEntryScreens,
     ...tenantSwitchScreens,
     ...nodeDescriptionScreens,
+    ...stockBusyScreens,
   ].map(s => [s.name, s]),
 )

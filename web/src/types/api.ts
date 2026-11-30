@@ -8,6 +8,8 @@ export interface ApiError {
   message: string
   code: string
   details?: Record<string, unknown>
+  /** T-3465: a 503 with `Retry-After`, the server is busy (a GET was already retried). */
+  serverBusy?: boolean
 }
 
 /** Cursor-paginated list response (API-13).
