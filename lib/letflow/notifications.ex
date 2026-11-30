@@ -43,6 +43,12 @@ defmodule Letflow.Notifications do
   made an unwritable log row an uncounted send -- a send that had already left
   the platform and never tripped the ceiling.
 
+  ## Restore mode (T-3440)
+  `deliver/7` sends nothing and writes no row while the tenant's outbound sends are held
+  (`Letflow.Release.hold_outbound/1`). A user mail has no durable queue, so one that falls due
+  during a hold is not sent later; a producer that reads this log to see whether it already sent
+  (the asset reminder) tries again on its next run. The bell entry is not affected.
+
   ## E-mail copy of the bell (T-1571)
   The assignment mail is the e-mail copy of the bell entry and is gated: the tenant setting
   `notifications.email_copy` must be `true` (absent = off, no log row); the user must not have
@@ -230,6 +236,21 @@ defmodule Letflow.Notifications do
   @doc false
   @spec deliver(String.t(), term(), term(), function(), String.t(), String.t(), keyword()) :: :ok
   def deliver(template_key, user_id, trigger_ref, values_fun, prefix, tenant_id, opts \\ []) do
+    if TenantProvisioning.outbound_held?(prefix) do
+      # T-3440, restore mode: nothing is sent and no row is written.
+      Logger.info("notifications: delivery held")
+    else
+      send_to_user(template_key, user_id, trigger_ref, values_fun, prefix, tenant_id, opts)
+    end
+
+    :ok
+  rescue
+    _exception -> warn_write_failed()
+  catch
+    _kind, _reason -> warn_write_failed()
+  end
+
+  defp send_to_user(template_key, user_id, trigger_ref, values_fun, prefix, tenant_id, opts) do
     retries = Keyword.get(opts, :retries, 0)
     tenant = safe(fn -> Repo.get(Tenant, tenant_id) end)
     locale = locale_of(tenant)
@@ -248,10 +269,6 @@ defmodule Letflow.Notifications do
       },
       prefix
     )
-  rescue
-    _exception -> warn_write_failed()
-  catch
-    _kind, _reason -> warn_write_failed()
   end
 
   @doc """

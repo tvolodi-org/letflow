@@ -105,6 +105,7 @@ The file is a JSON list. One entry per business process, written in the user's w
 | `actors` | list of `{role, permission}` | at least one; the role by name, the permission atom that grants the work |
 | `preconditions`, `inputs`, `outputs`, `refusals` | list of text | may be empty; `refusals` = what the process refuses and with which answer |
 | `tasks` | list | see below; at least one unless the status is `planned` |
+| `definition` | object | optional, for a process that runs as a definition: `key`, `version`, `module`, `description`, `nodes` (`{id, type, description}`) and `start_inputs` (`{name, type, required, source}`); rendered on the page, and pinned to the definition module by that module's test |
 | `scenario` | text or `null` | repo-relative path of the runner script (`test/uat/processes/<id>.json`); must exist when not null |
 | `status` | `implemented` \| `partial` \| `planned` | `implemented` only when code **and** a test exist; `planned` needs the extra field `requirement` (a REQ id) |
 | `executed_by` | text | optional: `direct` (a hard-coded route or function) `n/a` (a proof experiment, not a process the engine runs; counted apart) or `definition:<process_key>` (the process runs as a BPM definition of the engine, e.g. `definition:platform.register_tenant`); a missing field means `direct` (D-175) |

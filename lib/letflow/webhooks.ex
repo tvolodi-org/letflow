@@ -262,6 +262,12 @@ defmodule Letflow.Webhooks do
   succeeded — a caller distinguishes "delivered" from "exhausted, landed in
   DLQ" by reading the returned `Delivery.t()`'s own `status`/`attempt_count`
   fields, not the `{:ok, _} | {:error, _}` tag (design §3.1 step 4.g).
+
+  T-3440, restore mode: while the tenant's outbound sends are held
+  (`Letflow.Release.hold_outbound/1`) no request leaves and the call returns
+  `{:error, :outbound_held}` -- no attempt row, no failure count, no DLQ entry for the refused
+  attempt. This module keeps no queue: the caller keeps its event and calls again after the
+  release.
   """
   @spec deliver(Subscription.t(), event_type :: String.t(), payload :: map()) ::
           {:ok, Delivery.t()} | {:error, term()}
@@ -384,7 +390,33 @@ defmodule Letflow.Webhooks do
     end
   end
 
+  # T-3440, restore mode: asked before EVERY attempt, so a hold that lands during a backoff
+  # stops the next request.
   defp attempt_loop(
+         subscription,
+         event_type,
+         payload,
+         delivery_id,
+         prefix,
+         signing_key,
+         attempt_count
+       ) do
+    if TenantProvisioning.outbound_held?(prefix) do
+      {:error, :outbound_held}
+    else
+      attempt(
+        subscription,
+        event_type,
+        payload,
+        delivery_id,
+        prefix,
+        signing_key,
+        attempt_count
+      )
+    end
+  end
+
+  defp attempt(
          subscription,
          event_type,
          payload,

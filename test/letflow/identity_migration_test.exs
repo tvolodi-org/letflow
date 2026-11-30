@@ -242,7 +242,8 @@ defmodule Letflow.IdentityMigrationTest do
   # columns were appended after provisioned_at with GH #2727 (same order and
   # types as that migration), so this stays the exact structural mirror of
   # public.tenant_schemas that the `SELECT *` restore depends on; a named table
-  # constraint adds no column. T-3439 appended `paused_at` the same way.
+  # constraint adds no column. T-3439 appended `paused_at` the same way, T-3440
+  # `outbound_held_at`.
   #
   # Because this is CREATE TABLE IF NOT EXISTS, it is a no-op on every database
   # where the table already exists -- those converge via
@@ -261,6 +262,7 @@ defmodule Letflow.IdentityMigrationTest do
       migration_replay_failed_at timestamp(0),
       migration_replay_failure_code varchar(255),
       paused_at timestamp(0),
+      outbound_held_at timestamp(0),
       CONSTRAINT iss060_tenant_schemas_guard_backup_tenant_id_fkey
         FOREIGN KEY (tenant_id) REFERENCES public.tenants (id)
     )
@@ -273,7 +275,8 @@ defmodule Letflow.IdentityMigrationTest do
     for column <- [
           "migration_replay_failed_at timestamp(0)",
           "migration_replay_failure_code varchar(255)",
-          "paused_at timestamp(0)"
+          "paused_at timestamp(0)",
+          "outbound_held_at timestamp(0)"
         ] do
       [name | _] = String.split(column, " ")
 

@@ -20,7 +20,7 @@ defmodule Letflow.PlatformProcesses.BootSeed do
       `bin/letflow rpc 'Letflow.PlatformProcesses.BootSeed.check()'`.
 
   WHICH document of the registration the seed writes is the host's other switch (T-3302:
-  `LETFLOW_SEED_REGISTER_TENANT_V4`, default OFF -- v3 while it is off, v4 when it is on); the boot
+  `LETFLOW_SEED_REGISTER_TENANT_V4`, default OFF -- v3 while it is off, v5 when it is on); the boot
   seed runs the same seed either way.
 
   Idempotent: a second run answers `:already_present` or `:newer_version_kept`

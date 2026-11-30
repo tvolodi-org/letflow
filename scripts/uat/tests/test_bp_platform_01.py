@@ -83,7 +83,7 @@ def definition():
                 node_id, "EXCLUSIVE_GATEWAY")
             nodes.append({"id": node_id, "node_type": kind})
     edges = [{"id": f"{s}-{t}", "source": s, "target": t, **CONDITIONS.get((s, t), {})} for s, t in EDGES]
-    return {"id": "d1", "name": "platform.register_tenant", "version": "4", "status": "ACTIVE",
+    return {"id": "d1", "name": "platform.register_tenant", "version": "5", "status": "ACTIVE",
             "graph": {"nodes": nodes, "edges": edges}}
 
 
