@@ -141,6 +141,7 @@ defmodule Letflow.Routers.Tasks do
   alias Letflow.ApprovalRules
   alias Letflow.Engine
   alias Letflow.Entities.HiddenLabels
+  alias Letflow.PlatformProcesses.ScriptPolicyApproval
   alias Letflow.Tasks
 
   # REQ-518 PR 2d (AC 20, design 7.1 T1-T7): the two list routes are `:filter` (the handler passes
@@ -412,6 +413,14 @@ defmodule Letflow.Routers.Tasks do
              id,
              actor_id,
              Keyword.put(opts, :authorization, task_authorization(conn))
+           ),
+         # T-3025: a task of a process whose write needs an interactive sign-in is not completed
+         # with any other credential; the answer is the one of a missing task.
+         :ok <-
+           ScriptPolicyApproval.check_completion(
+             id,
+             Keyword.fetch!(opts, :prefix),
+             Map.get(conn.assigns.auth_context, :credential)
            ),
          {:ok, hidden} <- hidden_labels(conn) do
       output_variables = conn.body_params
