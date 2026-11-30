@@ -155,10 +155,13 @@ defmodule Letflow.SecurityProbe.G02WriterStartInventoryTest do
 
   # run/3 has two default arguments, so its one capture is present in all three generated arities.
   # The two identical engine.ex rows are distinct initial-start and continuation call sites; the two
-  # prepare_child_activation rows are the distinct child-activation call sites. The platform row is
-  # the one start of a platform definition: it carries the caller's auth_context, so the engine's
-  # own start-permission gate judges it. The second row is the system start
+  # prepare_child_activation rows are the distinct child-activation call sites. The first platform
+  # row is the start of a platform definition by a person: it carries the caller's auth_context, so
+  # the engine's own start-permission gate judges it. The second row is the system start
   # (`start_register_tenant_system/3`): no caller auth_context, the narrow SystemStart authority.
+  # The third row is the third platform start, the problem-report tracking of the owner inbox
+  # (T-3028, BP-PLATFORM-12 G3, `start_handle_problem_report/2`): a root instance of the platform
+  # tenant that carries the caller's auth_context, so the same start-permission gate judges it.
   @expected_starts [
     {"lib/letflow/engine.ex", "Letflow.Engine.SubProcess", :append_start_multi, :call},
     {"lib/letflow/engine.ex", "Letflow.Engine.SubProcess", :append_start_multi, :call},
@@ -167,6 +170,7 @@ defmodule Letflow.SecurityProbe.G02WriterStartInventoryTest do
     {"lib/letflow/modules/assets/documents/posting.ex", "Letflow.Engine", :create, :call},
     {"lib/letflow/modules/maintenance/orders.ex", "Letflow.Engine", :create, :call},
     {"lib/letflow/modules/stock/documents/posting.ex", "Letflow.Engine", :create, :call},
+    {"lib/letflow/platform_processes.ex", "Letflow.Engine", :create, :call},
     {"lib/letflow/platform_processes.ex", "Letflow.Engine", :create, :call},
     {"lib/letflow/platform_processes.ex", "Letflow.Engine", :create, :call},
     {"lib/letflow/routers/instances.ex", "Letflow.Engine", :create, :call},

@@ -15,6 +15,7 @@ defmodule Letflow.ProblemReports.TrackingTest do
 
   import Ecto.Query, only: [from: 2]
 
+  alias Letflow.Definitions.ProcessDefinition
   alias Letflow.Engine.PlatformStepRunner
   alias Letflow.EventStore.InstanceProjection
   alias Letflow.Identity.Tenant
@@ -188,6 +189,38 @@ defmodule Letflow.ProblemReports.TrackingTest do
       conn = post_tracking(ctx.p, session!(ctx.p, "PLATFORM_ADMIN"), String.duplicate("a", 4_096))
 
       assert conn.status == 404, conn.resp_body
+
+      assert Repo.all(from(p in InstanceProjection, select: p.instance_id),
+               prefix: ctx.p.schema_name
+             ) == []
+    end
+
+    test "T3-8 a definition that needs reactivation answers conflict and starts nothing", ctx do
+      report = report!(ctx)
+
+      definition =
+        Repo.get_by!(ProcessDefinition, [name: "platform.handle_problem_report"],
+          prefix: ctx.p.schema_name
+        )
+
+      {1, nil} =
+        Repo.update_all(
+          from(d in ProcessDefinition, where: d.id == ^definition.id),
+          [
+            set: [
+              needs_reactivation_at: DateTime.utc_now(),
+              needs_reactivation_reason: "the activator lost the authority"
+            ]
+          ],
+          prefix: ctx.p.schema_name
+        )
+
+      conn = post_tracking(ctx.p, session!(ctx.p, "PLATFORM_ADMIN"), report.id)
+
+      # The generic start route's own answer for a definition that needs reactivation
+      # (`Letflow.Routers.Instances`): a 409, never a 5xx (INV-8, the G-01 probe's M7 rule).
+      assert conn.status == 409, conn.resp_body
+      assert Jason.decode!(conn.resp_body)["error"] == "definition_needs_reactivation"
 
       assert Repo.all(from(p in InstanceProjection, select: p.instance_id),
                prefix: ctx.p.schema_name

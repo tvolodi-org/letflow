@@ -102,18 +102,27 @@ defmodule Letflow.Routers.PlatformProblemReports do
         Response.bad_request(conn, "Invalid report filter or page.")
 
       # BP-PLATFORM-12 G3: the tracking start answers 409 when the same report was
-      # started with other values (the engine refuses the key reuse) and 503 when the
-      # definition of the tracking process is not active yet.
+      # started with other values (the engine refuses the key reuse).
       {:error, :idempotency_key_reuse} ->
         Response.conflict(conn, "this report is already tracked")
 
-      {:error, reason}
-      when reason in [
-             :definition_not_found,
-             :definition_not_active,
-             :definition_needs_reactivation,
-             :platform_tenant_not_configured
-           ] ->
+      # The states of the tracking DEFINITION answer the generic start route's own
+      # answers (`Letflow.Routers.Instances`): 404 for a definition that is not there
+      # (the same canonical answer as an unknown report id -- INV-5, the route's own
+      # permission is already proven here) and 409 for one that is not ACTIVE (or
+      # needs reactivation). A click of the owner is a CLIENT action: it never
+      # answers 5xx (INV-8, the G-01 probe's M7 rule). The platform tenant that is
+      # not configured at all is an environment fault and keeps its 503.
+      {:error, :definition_not_found} ->
+        Response.not_found(conn)
+
+      {:error, :definition_not_active} ->
+        Response.conflict(conn, "only an ACTIVE definition can be started")
+
+      {:error, :definition_needs_reactivation} ->
+        Response.definition_needs_reactivation(conn)
+
+      {:error, :platform_tenant_not_configured} ->
         Response.service_unavailable(conn, "the problem report tracking is not available")
 
       {:error, :missing_notify_email} ->

@@ -112,6 +112,24 @@ defmodule Letflow.Routers.PlatformProblemReportsTest do
     assert request(ctx.p, ctx.owner, :post, path, body).status == 409
   end
 
+  # T-3028 (BP-PLATFORM-12 G3): the tracking start of a platform tenant that holds no
+  # tracking definition answers the canonical 404 and never a 5xx (INV-8; the G-01
+  # probe's M7 rule). Nothing is written.
+  test "T3028-G3-1 the tracking start answers not found when the tracking definition is absent",
+       ctx do
+    report = report!(ctx.a, ctx.caller)
+    path = @path <> "/" <> report["id"] <> "/tracking"
+
+    conn = request(ctx.p, ctx.owner, :post, path, %{})
+
+    assert conn.status == 404, conn.resp_body
+    assert json(conn)["status"] == 404
+
+    assert Repo.all(from(p in Letflow.EventStore.InstanceProjection, select: p.instance_id),
+             prefix: ctx.p.schema_name
+           ) == []
+  end
+
   @tag timeout: 30_000
   test "P1 P2 P3 owner-only permission refuses tenant administrators and foreign platform admins",
        ctx do
