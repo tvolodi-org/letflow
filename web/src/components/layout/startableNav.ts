@@ -23,6 +23,22 @@ export function navLinkState(to: string): typeof START_REQUEST | undefined {
   return to.startsWith('/start/') ? START_REQUEST : undefined
 }
 
+/** T-3403 (START-5b): the process whose server-driven menu entry replaces the static "Register Tenant" nav item.
+ *  The definition v4 of `platform.register_tenant` carries the `entry` attribute; the server lists it in
+ *  `GET /definitions/startable` when the caller may start it, and the menu shows it instead of the static item. */
+export const REGISTER_TENANT_PROCESS = 'platform.register_tenant'
+
+/** The static nav item the server-driven entry replaces (T-3403). */
+export const REGISTER_TENANT_NAV_ITEM = '/admin/onboarding/new'
+
+/** Does the server's menu carry the register-tenant entry (T-3403)? A list that could not be read (undefined)
+ *  or one that does not carry it answers false: the caller then keeps the old page and the old nav item
+ *  (fail safe -- the switch that seeds the entry is off by default). */
+export function hasRegisterTenantEntry(rows: unknown): boolean {
+  if (!Array.isArray(rows)) return false
+  return rows.some((row) => (row as { name?: unknown } | null | undefined)?.name === REGISTER_TENANT_PROCESS)
+}
+
 function menuGroup(key: string, isPlatformTenant: boolean): NavGroup {
   if (key === 'platform') return isPlatformTenant ? 'platform' : 'work'
   return key === 'tenant_admin' || key === 'tenant-admin' ? 'tenantAdmin' : 'work'

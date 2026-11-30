@@ -2,8 +2,14 @@
  * ONB-UI-01 — Register Tenant entry point
  *
  * Tests:
- *   1. PLATFORM_ADMIN sees "Register Tenant" in the sidebar nav.
+ *   1. PLATFORM_ADMIN sees the register-tenant entry in the sidebar nav.
  *   2. A non-PLATFORM_ADMIN user (TASK_WORKER) does NOT see it — absent from DOM.
+ *
+ * T-3403: the entry is the static nav item "/admin/onboarding/new" while the server's menu carries no
+ * server-driven entry for `platform.register_tenant` (the seed switch LETFLOW_SEED_REGISTER_TENANT_V4 is
+ * off by default: v3 is seeded, v4 — the one that carries the entry — is not). With v4 seeded the server
+ * drives the entry and it REPLACES the static item: the menu shows "/start/platform.register_tenant" and
+ * the static item is gone. The spec accepts both, because the web follows the server, not a build flag.
  *
  * No mocks. No MSW. Real Keycloak tokens via getKeycloakToken().
  * Verdict: "screen shows X after Y" — screenshots taken after each action.
@@ -24,7 +30,7 @@ const API_BASE_URL       = process.env.BPM_TEST_URL     ?? 'http://127.0.0.1:400
 
 test.describe('ONB-UI-01 — Register Tenant entry point', () => {
 
-  test('PLATFORM_ADMIN sees "Register Tenant" nav entry in the sidebar', async ({ page, request }) => {
+  test('PLATFORM_ADMIN sees the register-tenant entry in the sidebar and it leads to the registration', async ({ page, request }) => {
     await assertServiceReadiness(request, API_BASE_URL)
 
     const token = await getKeycloakToken(request)
@@ -36,15 +42,25 @@ test.describe('ONB-UI-01 — Register Tenant entry point', () => {
 
     await page.screenshot({ path: 'scratch/onb-ui-01-platform-admin-nav.png', fullPage: true })
 
-    // Screen must show "Register Tenant" as a navigable link or button
-    const registerTenantEntry = page
-      .getByRole('link', { name: /register tenant/i })
-      .or(page.getByRole('button', { name: /register tenant/i }))
+    // The entry is the static item, or the server-driven one that replaces it (T-3403).
+    const staticEntry = page.locator('a[href="/admin/onboarding/new"]')
+    const serverEntry = page.locator('a[href="/start/platform.register_tenant"]')
+    await expect(staticEntry.or(serverEntry).first()).toBeVisible({ timeout: 10_000 })
 
-    await expect(registerTenantEntry.first()).toBeVisible({ timeout: 10_000 })
+    const serverDriven = (await serverEntry.count()) > 0
+    // The server-driven entry replaces the static item: they never show together.
+    if (serverDriven) await expect(staticEntry).toHaveCount(0)
+
+    if (serverDriven) {
+      // The entry starts the process and its first task opens (T-3300).
+      await serverEntry.first().click()
+      await page.waitForURL(/\/tasks\?task=|\/instances\//, { timeout: 20_000 })
+      await page.screenshot({ path: 'scratch/onb-ui-01-register-tenant-task.png', fullPage: true })
+      return
+    }
 
     // Clicking it must navigate to /admin/onboarding/new
-    await registerTenantEntry.first().click()
+    await staticEntry.first().click()
     await page.waitForURL(/\/admin\/onboarding\/new/, { timeout: 10_000 })
 
     await page.screenshot({ path: 'scratch/onb-ui-01-register-tenant-page.png', fullPage: true })
