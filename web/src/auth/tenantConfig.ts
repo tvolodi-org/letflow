@@ -139,6 +139,12 @@ export async function fetchTenantConfigForSlug(slug: string): Promise<TenantConf
   }
 }
 
+/** True once `fetchTenantConfigForSlug` has a real answer for `slug` (a failed read
+ *  returns the default-realm fallback and caches nothing). */
+export function isTenantConfigCachedForSlug(slug: string): boolean {
+  return _configBySlug.has(slug)
+}
+
 /**
  * Clears every trace of "which company this browser tab is talking to" —
  * both the in-memory `TenantConfig` cache and the `bpm_realm_slug`
@@ -152,10 +158,8 @@ export async function fetchTenantConfigForSlug(slug: string): Promise<TenantConf
  * on the same tab: the next OIDC login would resolve tenant-config (branding,
  * `oidc_authority`) for the PREVIOUS tenant's realm rather than the new
  * hostname/URL, in violation of "signing out leaves nothing behind." Call this
- * from `AuthProvider.logout()` — never from a mid-session tenant switch, since
- * no such in-app switcher exists (tenant identity is fixed for the life of an
- * OIDC session; changing company requires a fresh sign-in, which is exactly
- * the sign-out path this function guards).
+ * from `AuthProvider.logout()`, not from a tenant switch: the switch is a
+ * full-page sign-in whose redirect_uri names the target realm (T-3410).
  *
  * Also strips a `?realm=` query parameter from the CURRENT address bar (via
  * `history.replaceState`, no navigation) — found necessary while writing this
