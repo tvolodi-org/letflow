@@ -7,6 +7,13 @@ import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import { stockMessages } from '../stockMessages'
 import { DOC_KINDS } from '../documents/documentsModel'
 import { DOCS, LIST, fakeMasters, queryBodies, refusal, renderStock, withAtom, withPost } from './stockTestKit'
+import type { AccessState } from '@/auth/access/types'
+
+/** T-3454: a caller that may create every kind (the inspection needs `StockInspect`, not `StockPost`). */
+const withEveryKind: AccessState = {
+  status: 'ready',
+  info: { roles: [], platform_tenant: false, permissions: ['StockRead', 'StockPost', 'StockInspect'] },
+}
 
 expect.extend(jestDomMatchers)
 
@@ -129,7 +136,7 @@ describe('C2-d names', () => {
 describe('NM-S1 header New menu', () => {
   it('lists every kind in the header, none in the list pane, and the chosen kind opens its form', async () => {
     clientMock.get.mockResolvedValue({ next_cursor: null, rows: [ROW] })
-    renderStock(LIST, withPost)
+    renderStock(LIST, withEveryKind)
     await screen.findAllByTestId('document-row')
     expect(within(screen.getByTestId('document-list')).queryByRole('button', { name: /New document/ })).toBeNull()
     fireEvent.click(within(screen.getByTestId('page-header-actions')).getByTestId('document-new'))

@@ -20,9 +20,9 @@ import { useFocusFirstInvalid } from '@/components/ui/doc/useFocusFirstInvalid'
 import { formatQuantity } from '@/lib/formatQuantity'
 import { stockQueryKeys } from '../register/stockQueryKeys'
 import { useNames } from '../register/stockNames'
-import { STOCK_POST } from '../stockPermissions'
+import { STOCK_INSPECT } from '../stockPermissions'
 import { documentsApi, type StockDocument } from '../documents/documents.api'
-import { DOC_KINDS, documentErrorInfo, documentErrorMessageId, type DocKind } from '../documents/documentsModel'
+import { creatableKinds, documentErrorInfo, documentErrorMessageId, type DocKind } from '../documents/documentsModel'
 import { inspectionsApi } from './inspection.api'
 import {
   buildInspectionBody,
@@ -63,11 +63,11 @@ export function InspectionForm({ title, onDone, onCancel, onBack, onKindChange }
   const [banner, setBanner] = useState<string | null>(null)
   const [attempted, setAttempted] = useState(false)
 
-  // The picker lists the issued receipts; only an issued receipt can be inspected.
+  // The picker lists the issued receipts; only an issued or a posted receipt can be inspected.
   // useQueries with one entry, like the stock pickers and the document pane: the form draws its own loading and
   // error states (the empty picker, the loading lines, the error banner), so these reads are auxiliary lookups.
   const [receipts] = useQueries({ queries: [{
-    queryKey: stockQueryKeys.documents(tenantId, 'inspection:issued-receipts'),
+    queryKey: stockQueryKeys.documents(tenantId, 'inspection:receipts'),
     queryFn: () => inspectionsApi.issuedReceipts(),
     retry: false,
   }] })
@@ -111,7 +111,8 @@ export function InspectionForm({ title, onDone, onCancel, onBack, onKindChange }
     },
   })
 
-  if (!can(STOCK_POST)) return <PermissionDenied />
+  // The route of the inspection asks for `StockInspect` (the storekeeper holds `StockPost` but not it).
+  if (!can(STOCK_INSPECT)) return <PermissionDenied />
 
   const patch = (p: Partial<InspectionFormState>) => setForm((f) => ({ ...f, ...p }))
   const setDamaged = (lineNo: number, value: string) =>
@@ -173,7 +174,7 @@ export function InspectionForm({ title, onDone, onCancel, onBack, onKindChange }
                 label={t('stock.doc.col.kind')}
                 value="inspection"
                 onChange={(k) => onKindChange(k as DocKind)}
-                options={DOC_KINDS.map((k) => ({ value: k, label: t(`stock.doc.kind.${k}`) }))}
+                options={creatableKinds(can).map((k) => ({ value: k, label: t(`stock.doc.kind.${k}`) }))}
               />
             </DocEdit>
           )}

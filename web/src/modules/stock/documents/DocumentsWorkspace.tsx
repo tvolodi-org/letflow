@@ -27,7 +27,7 @@ import { RegisterError } from '../register/RegisterShell'
 import { usePdfDownload } from '@/hooks/usePdfDownload'
 import { stockQueryKeys } from '../register/stockQueryKeys'
 import { useNames } from '../register/stockNames'
-import { STOCK_POST } from '../stockPermissions'
+import { STOCK_INSPECT, STOCK_POST } from '../stockPermissions'
 import { parseFilename } from '@/lib/parseFilename'
 import { movementsLinkFor, type NameIds } from '../register/stockRegisterModel'
 import { documentsApi, type StockDocument } from './documents.api'
@@ -40,6 +40,7 @@ import { useLayoutMessages } from '@/components/ui/layout/layoutMessages'
 import {
   DOC_KINDS,
   DISPLAY_STATES,
+  creatableKinds,
   documentPrintable,
   formatEventTime,
   isInspection,
@@ -291,13 +292,11 @@ function DocumentView({ id, onBack }: { id: string; onBack: () => void }) {
   )
 }
 
-function DocumentCreate({ onBack }: { onBack: () => void }) {
+function DocumentCreate({ kind, onBack }: { kind: DocKind; onBack: () => void }) {
   const intl = useIntl()
   const t = (id: string) => intl.formatMessage({ id })
   const navigate = useNavigate()
-  const [search, setSearch] = useSearchParams()
-  const raw = search.get('kind') ?? ''
-  const kind: DocKind = (DOC_KINDS as readonly string[]).includes(raw) ? (raw as DocKind) : 'receipt'
+  const [, setSearch] = useSearchParams()
   const onKindChange = (k: DocKind) => setSearch({ kind: k }, { replace: true })
   const onDone = (saved: StockDocument) => navigate(`${DOCUMENTS_PATH}/${encodeURIComponent(saved.id)}`)
   const onCancel = () => navigate(DOCUMENTS_PATH)
@@ -337,6 +336,12 @@ export function DocumentsWorkspace({ mode }: { mode: WorkspaceMode }) {
   const { can } = useAccess()
   const back = () => navigate(DOCUMENTS_PATH)
   const docState = mode === 'create' ? 'new' : mode === 'view' ? 'existing' : 'none'
+  // T-3454: the kind of the create route comes from the query (`?kind=`); the inspection has its own route and
+  // its own atom (`StockInspect`), the standard kinds the atom of the document route (`StockPost`).
+  const [search] = useSearchParams()
+  const rawKind = search.get('kind') ?? ''
+  const createKind: DocKind = (DOC_KINDS as readonly string[]).includes(rawKind) ? (rawKind as DocKind) : 'receipt'
+  const canCreate = createKind === 'inspection' ? can(STOCK_INSPECT) : can(STOCK_POST)
   const store = useLayoutPrefs()
   const lm = useLayoutMessages()
   return (
@@ -351,11 +356,11 @@ export function DocumentsWorkspace({ mode }: { mode: WorkspaceMode }) {
           <Button variant="ghost" onClick={() => store.resetScreen(DOCUMENTS_LAYOUT_SCREEN)} data-testid="reset-layout">
             {lm.resetLayout}
           </Button>
-          {can(STOCK_POST) && (
+          {(can(STOCK_POST) || can(STOCK_INSPECT)) && (
             <NewMenu
               label={t('stock.doc.new')}
               data-testid="document-new"
-              items={DOC_KINDS.map((k) => ({ id: k, label: t(`stock.doc.kind.${k}`), onSelect: () => navigate(`${DOCUMENTS_PATH}/new?kind=${k}`) }))}
+              items={creatableKinds(can).map((k) => ({ id: k, label: t(`stock.doc.kind.${k}`), onSelect: () => navigate(`${DOCUMENTS_PATH}/new?kind=${k}`) }))}
             />
           )}
           </>
@@ -365,7 +370,7 @@ export function DocumentsWorkspace({ mode }: { mode: WorkspaceMode }) {
         <DocumentList selectedId={mode === 'view' ? id : undefined} />
         {mode === 'list' && <DocBlank title={t('stock.doc.blank.title')} text={t('stock.doc.blank.text')} />}
         {mode === 'view' && id && <DocumentView key={id} id={id} onBack={back} />}
-        {mode === 'create' && (can(STOCK_POST) ? <DocumentCreate onBack={back} /> : <section className="lf-card lf-doc__blank"><PermissionDenied /></section>)}
+        {mode === 'create' && (canCreate ? <DocumentCreate kind={createKind} onBack={back} /> : <section className="lf-card lf-doc__blank"><PermissionDenied /></section>)}
       </DocLayout>
     </>
   )

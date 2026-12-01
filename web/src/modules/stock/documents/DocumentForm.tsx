@@ -31,9 +31,9 @@ import { LinesEditor } from './LinesEditor'
 import { sameLines } from './openingImport'
 import { SideGroup } from './SideGroup'
 import {
-  DOC_KINDS,
   WRITE_OFF_REASONS,
   buildBody,
+  creatableKinds,
   emptyForm,
   formFromDocument,
   isOpening,
@@ -210,7 +210,7 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
                 label={t('stock.doc.col.kind')}
                 value={form.kind}
                 onChange={(k) => onKindChange(k as DocKind)}
-                options={DOC_KINDS.map((k) => ({ value: k, label: t(`stock.doc.kind.${k}`) }))}
+                options={creatableKinds(can).map((k) => ({ value: k, label: t(`stock.doc.kind.${k}`) }))}
               />
             </E>
           )}

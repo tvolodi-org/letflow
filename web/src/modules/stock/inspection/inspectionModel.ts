@@ -51,21 +51,22 @@ export function inspectionLines(receipt: { lines: DocumentLine[] } | undefined, 
     }))
 }
 
-/** Compare two decimal texts exactly (BigInt over a common scale): -1, 0 or 1. A text that is not a decimal
+/** Compare two decimal texts exactly: -1, 0 or 1. The integer parts are compared as numbers and the fraction
+ *  parts as equal-length digit strings, so no rounding can decide the comparison. A text that is not a decimal
  *  compares as 0 (the shape check refuses it before the comparison matters). */
 export function compareDecimals(a: string, b: string): number {
-  const parse = (text: string): { int: bigint; frac: string } | null => {
+  const parse = (text: string): [bigint, string] | null => {
     const m = /^(\d+)(?:\.(\d+))?$/.exec(text.trim())
-    if (!m) return null
-    return { int: BigInt(m[1]), frac: m[2] ?? '' }
+    return m ? [BigInt(m[1]), m[2] ?? ''] : null
   }
   const x = parse(a)
   const y = parse(b)
   if (!x || !y) return 0
-  const scale = Math.max(x.frac.length, y.frac.length)
-  const xi = x.int * 10n ** BigInt(scale) + BigInt(x.frac.padEnd(scale, '0') || '0')
-  const yi = y.int * 10n ** BigInt(scale) + BigInt(y.frac.padEnd(scale, '0') || '0')
-  return xi < yi ? -1 : xi > yi ? 1 : 0
+  if (x[0] !== y[0]) return x[0] < y[0] ? -1 : 1
+  const scale = Math.max(x[1].length, y[1].length)
+  const xf = x[1].padEnd(scale, '0')
+  const yf = y[1].padEnd(scale, '0')
+  return xf === yf ? 0 : xf < yf ? -1 : 1
 }
 
 /** The checks of the form. Keys: `receiptId`, `note`, `lines`, `lines.<i>.damagedQuantity`; values are message ids. */

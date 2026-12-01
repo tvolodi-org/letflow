@@ -5,7 +5,7 @@
  *  Assumptions (owner may change at GATE B): buttons by permission atom and state; the tenant time zone is the
  *  constant of the register screens; a line's unit is the item's base unit; cancel needs a typed reason. */
 import { STOCK_TIME_ZONE } from '../register/stockRegisterModel'
-import { STOCK_POST, STOCK_REVERSE } from '../stockPermissions'
+import { STOCK_INSPECT, STOCK_POST, STOCK_REVERSE } from '../stockPermissions'
 import type { DocumentLine, StockDocument } from './documents.api'
 import { formatDateTimeInZone } from '@/i18n/format'
 import { roundDecimalText } from '@/lib/formatQuantity'
@@ -21,6 +21,10 @@ export const isOpening = (kind: string): boolean => kind === 'opening'
  *  (`POST /inspections`), so it has its own body (`buildInspectionBody`) and its own form (the receipt picker and
  *  one damaged quantity per receipt line); the standard document body is never sent for it. */
 export const isInspection = (kind: string): boolean => kind === 'inspection'
+/** T-3454: the kinds the caller may create: the standard ones with `StockPost`, the inspection with `StockInspect`
+ *  (the atom of `POST /inspections`; a storekeeper holds `StockPost` but not `StockInspect`). */
+export const creatableKinds = (can: (atom: string) => boolean): DocKind[] =>
+  DOC_KINDS.filter((k) => (k === 'inspection' ? can(STOCK_INSPECT) : can(STOCK_POST)))
 export const DOC_STATES = ['draft', 'issued', 'posted', 'reversed', 'cancelled'] as const
 /** States a document may be shown in: DOC_STATES plus `confirmed` (GH 4873), the state of a quick count whose
  *  counted quantity equals the book. It is derived by the server, is not a list filter value and is never posted. */
@@ -182,9 +186,10 @@ export function actionsFor(state: string, can: (atom: string) => boolean, kind: 
   const rev = can(STOCK_REVERSE)
   const editable = (DOC_KINDS as readonly string[]).includes(kind)
   // T-3454: an inspection posts nothing and starts no process. It is saved and issued in one call, so there is
-  // nothing to issue, post, cancel or reverse on it (the post route refuses it `document_not_postable`).
+  // nothing to issue, post or reverse on it (the post route refuses it `document_not_postable`). It can be
+  // cancelled (`StockReverse`, the cancel route): the cancellation frees the receipt for a new inspection.
   if (isInspection(kind)) {
-    return { edit: false, discard: false, issue: false, retry: false, cancel: false, reverse: false, waiting: false }
+    return { edit: false, discard: false, issue: false, retry: false, cancel: state === 'issued' && rev, reverse: false, waiting: false }
   }
   return {
     edit: state === 'draft' && post && editable,
