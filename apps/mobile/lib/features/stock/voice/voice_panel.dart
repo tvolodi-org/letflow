@@ -13,11 +13,14 @@ import '../../../api/api_client.dart' show PostCapableHttpGateway;
 import '../../../i18n/i18n.dart';
 import '../../../renderers/renderer_state.dart';
 import '../../../renderers/renderer_state_view.dart';
+import '../documents/document_pickers.dart';
 import 'voice_api.dart';
 import 'voice_controller.dart';
 import 'voice_language.dart';
 import 'voice_models.dart';
 import 'voice_source.dart';
+
+const String kVoiceExamplePlace = 'RA12';
 
 class VoicePanel extends ConsumerStatefulWidget {
   const VoicePanel({
@@ -38,6 +41,7 @@ class VoicePanel extends ConsumerStatefulWidget {
 class _VoicePanelState extends ConsumerState<VoicePanel> {
   late final VoiceController _c;
   final TextEditingController _typed = TextEditingController();
+  String _examplePlace = kVoiceExamplePlace;
 
   @override
   void initState() {
@@ -49,6 +53,18 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
       maxRecording: widget.maxRecording,
       initialLang: appVoiceLang(ref.read(voiceUiLocaleProvider)),
     )..addListener(_onChange);
+    unawaited(_loadExamplePlace());
+  }
+
+  Future<void> _loadExamplePlace() async {
+    try {
+      final all = await PickerLoader(widget.gateway).load('location_node');
+      final codes = all.map((p) => p.fields['code']).whereType<String>();
+      final code = codes.where((c) => c.isNotEmpty).firstOrNull;
+      if (code != null && mounted) setState(() => _examplePlace = code);
+    } on Object {
+      // Any failed read keeps the fixed example.
+    }
   }
 
   void _onChange() {
@@ -125,6 +141,17 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
                   c.busy ? tr('stock.voice.sending') : tr('stock.voice.button'),
                 ),
               ),
+            // BA: Kazakh-literate check needed for the two kk texts below.
+            Text(
+              key: const Key('stock-voice-example'),
+              tr('stock.voice.example').replaceAll('{place}', _examplePlace),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            Text(
+              key: const Key('stock-voice-fills'),
+              tr('stock.voice.fills'),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
             Text(
               key: const Key('stock-voice-hint'),
               tr('stock.voice.mic.hint'),
