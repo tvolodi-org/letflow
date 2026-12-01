@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:letflow/api/api_error.dart';
 import 'package:letflow/features/codes/scan_source.dart';
 import 'package:letflow/features/stock/documents/document_kinds.dart';
 import 'package:letflow/features/stock/documents/documents_providers.dart';
@@ -33,7 +34,10 @@ Future<void> _browserBack(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> _openNewDocument(WidgetTester tester, DocKind kind) async {
+Future<FakeWriteGateway> _openNewDocument(
+  WidgetTester tester,
+  DocKind kind,
+) async {
   tester.view.physicalSize = const Size(390, 3000);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -85,6 +89,7 @@ Future<void> _openNewDocument(WidgetTester tester, DocKind kind) async {
   await tester.pumpAndSettle();
   await _tap(tester, 'stock-doc-new');
   await _tap(tester, 'stock-doc-new-${kind.wire}');
+  return gateway;
 }
 
 Future<void> _tap(WidgetTester tester, String key) async {
@@ -93,6 +98,8 @@ Future<void> _tap(WidgetTester tester, String key) async {
 }
 
 final _form = find.byKey(const Key('stock-doc-form-screen'));
+final _list = find.byKey(const Key('stock-doc-list-screen'));
+final _question = find.byKey(const Key('stock-doc-leave'));
 
 /// Every control that opens a sheet and the record it offers (null: scan).
 Map<String, String?> _pickers(DocKind kind) => {
@@ -153,7 +160,83 @@ void main() {
           ? await _browserBack(tester)
           : await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('stock-doc-list-screen')), findsOneWidget);
+      await _tap(tester, 'stock-doc-leave-discard');
+      expect(_list, findsOneWidget);
     });
   }
+
+  // T-3572: a form with unsaved changes asks before it is left.
+  final ways = <String, Future<void> Function(WidgetTester)>{
+    'browser back': _browserBack,
+    'system back and gesture': (t) => t.binding.handlePopRoute(),
+    'app bar arrow': (t) => t.tap(find.byType(BackButton), warnIfMissed: false),
+  };
+  for (final MapEntry(key: name, value: leave) in ways.entries) {
+    testWidgets('leave guard: $name', (tester) async {
+      Future<void> out() async {
+        await leave(tester);
+        await tester.pumpAndSettle();
+      }
+
+      // Only the proposed defaults: nothing to lose.
+      await _openNewDocument(tester, DocKind.receipt);
+      await out();
+      expect(_list, findsOneWidget);
+
+      await _tap(tester, 'stock-doc-new');
+      await _tap(tester, 'stock-doc-new-receipt');
+      final state = tester.state(_form);
+      await tester.enterText(
+        find.byKey(const Key('stock-doc-field-note')),
+        'typed note',
+      );
+      await tester.pump();
+      // Stay, by its button and by each way out while the question is open.
+      for (final stay in [() => _tap(tester, 'stock-doc-leave-stay'), out]) {
+        await out();
+        expect(_question, findsOneWidget);
+        expect(find.text(tr('stock.doc.leave.incomplete')), findsOneWidget);
+        final save = find.byKey(const Key('stock-doc-leave-save'));
+        expect(tester.widget<TextButton>(save).enabled, isFalse);
+        // The app bar arrow is behind the dialog's barrier: a tap there is Stay.
+        await stay();
+        expect(_question, findsNothing);
+        expect(tester.state(_form), same(state));
+        expect(find.text('typed note'), findsOneWidget);
+      }
+      await out();
+      await _tap(tester, 'stock-doc-leave-discard');
+      expect(_list, findsOneWidget);
+    });
+  }
+
+  testWidgets('leave guard: Save draft stores it, then leaves', (tester) async {
+    final gateway = await _openNewDocument(tester, DocKind.receipt);
+    const docs = '/api/v1/modules/stock/documents';
+    gateway.on('POST', docs, [
+      const NetworkUnavailableError(),
+      (Object? d) => {...(d as Map), 'id': 'd1', 'state': 'draft'},
+    ]);
+    for (final (field, entity) in [
+      ('field-location_id', 'location_node'),
+      ('field-responsible_id', 'org_employee'),
+      ('line-0-item', 'catalog_item'),
+      ('line-0-uom', 'catalog_uom'),
+    ]) {
+      await _tap(tester, 'stock-doc-$field');
+      await _tap(tester, 'stock-doc-option-$entity-1');
+    }
+    await tester.enterText(
+      find.byKey(const Key('stock-doc-line-0-quantity')),
+      '7',
+    );
+    await tester.pump();
+    // A failed save stays on the form; the next one stores it and leaves.
+    for (final page in [_form, _list]) {
+      await _browserBack(tester);
+      await _tap(tester, 'stock-doc-leave-save');
+      expect(page, findsOneWidget);
+    }
+    expect(gateway.callsTo('POST', docs), hasLength(2));
+  });
 }
