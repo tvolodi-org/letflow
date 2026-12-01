@@ -1,26 +1,28 @@
 // @vitest-environment jsdom
-/** T-3533 (BP-STOCK-01) — defaults of a new stock document: the only org unit, the linked employee, the receive date. */
+/** T-3533, T-3577 (BP-STOCK-17) — defaults of a new stock document: org unit, location, responsible, receive date. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import type { AccessState } from '@/auth/access/types'
-import { LIST, MASTERS, fakeDocument, fakeMasters, rec, renderStock, stockDoc, withPost } from './stockTestKit'
+import { DOCS, LIST, MASTERS, fakeDocument, fakeMasters, rec, renderStock, stockDoc, withPost } from './stockTestKit'
 
 expect.extend(jestDomMatchers)
 vi.mock('@/auth/AuthContext', () => ({
   useAuth: () => ({ session: { token: 'tok', tenant_id: 'tid-stock-defaults' }, isAuthenticated: true }),
 }))
-const clientMock = vi.hoisted(() => ({ post: vi.fn(), patch: vi.fn(), get: vi.fn(), put: vi.fn(), delete: vi.fn() }))
+const clientMock = vi.hoisted(() => ({ post: vi.fn(), patch: vi.fn(), get: vi.fn(), put: vi.fn(), delete: vi.fn(), postWithHeaders: vi.fn() }))
 vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), client: clientMock }))
 const NEW = `${LIST}/new`
 const TWO_UNITS = { ...MASTERS, org_unit: [rec('u1', { name: 'Main store' }), rec('u2', { name: 'Branch store' })] }
 const asUser: AccessState = { status: 'ready', info: { roles: [], platform_tenant: false, permissions: ['StockRead', 'StockPost'], user_id: 'user-9' } }
+const KEY = 'letflow.stockDoc.last.tid-stock-defaults.user-9'
 
 beforeEach(() => {
   for (const m of Object.values(clientMock)) m.mockReset()
   // 20:30 UTC on 30 Nov is already 01:30 on 1 Dec in the tenant zone (Asia/Almaty).
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2026-11-30T20:30:00Z'))
+  localStorage.clear()
   fakeMasters(clientMock)
   clientMock.get.mockResolvedValue({ rows: [], next_cursor: null })
 })
@@ -38,7 +40,7 @@ const settled = async () => {
   await form().findAllByRole('option', { name: 'Aigul B.' })
 }
 
-describe('T-3533 the only org unit is preselected', () => {
+describe('T-3533/T-3577 the org unit is proposed', () => {
   it.each(['receipt', 'issue', 'write_off', 'opening'])('%s: one unit is selected and can be changed', async (kind) => {
     renderStock(`${NEW}?kind=${kind}`, withPost)
     await waitFor(() => expect(input('Org unit').value).toBe('u1'))
@@ -51,26 +53,17 @@ describe('T-3533 the only org unit is preselected', () => {
     expect(input('Org unit', side('to')).value).toBe('u1')
   })
 
-  it('two units: nothing is selected', async () => {
+  it('two units and no last used value: the first one', async () => {
     fakeMasters(clientMock, TWO_UNITS)
-    renderStock(`${NEW}?kind=receipt`, withPost)
-    await settled()
-    expect(input('Org unit').value).toBe('')
+    renderStock(`${NEW}?kind=receipt`, asUser)
+    await waitFor(() => expect(input('Org unit').value).toBe('u1'))
   })
 
-  it('a truncated list with one unit: nothing is selected', async () => {
-    const masters = clientMock.post.getMockImplementation()!
-    let n = 0
-    clientMock.post.mockImplementation(async (p: string, b: Record<string, unknown>) => {
-      const res = (await masters(p, b)) as { items: unknown[]; next_cursor: string | null }
-      if (b['entity_type'] !== 'org_unit') return res
-      n += 1
-      return { items: n === 1 ? res.items : [], next_cursor: `more${n}` }
-    })
-    renderStock(`${NEW}?kind=receipt`, withPost)
-    await screen.findAllByTestId('list-truncated')
-    await form().findByRole('option', { name: 'Main store' })
-    expect(input('Org unit').value).toBe('')
+  it.each([['u2', 'u2'], ['gone', 'u1']])('last used value %s: %s is proposed', async (last, expected) => {
+    localStorage.setItem(KEY, JSON.stringify({ orgUnitId: last }))
+    fakeMasters(clientMock, TWO_UNITS)
+    renderStock(`${NEW}?kind=receipt`, asUser)
+    await waitFor(() => expect(input('Org unit').value).toBe(expected))
   })
 
   it('the user clears it: it is not selected again', async () => {
@@ -79,6 +72,7 @@ describe('T-3533 the only org unit is preselected', () => {
     fireEvent.change(input('Org unit'), { target: { value: '' } })
     fireEvent.change(input(/^Note/), { target: { value: 'later render' } })
     expect(input('Org unit').value).toBe('')
+    expect(form().getByText('Choose the org unit.')).toBeInTheDocument()
   })
 
   it('a saved draft keeps its own org unit', async () => {
@@ -97,6 +91,54 @@ describe('T-3533 Responsible is proposed on every one-side kind with the field',
     renderStock(`${NEW}?kind=${kind}`, asUser)
     await ready('Marat K.')
     await waitFor(() => expect(input('Responsible').value).toBe('e2'))
+  })
+})
+
+describe('T-3577 remembered values and messages', () => {
+  const TWO = { ...TWO_UNITS, location_node: [rec('l1', { name: 'Shelf A' }), rec('l2', { name: 'Shelf B' })], org_employee: [rec('e1', { full_name: 'Aigul B.' }), rec('e2', { full_name: 'Marat K.' })] }
+  const LAST = { orgUnitId: 'u2', locationId: 'l2', responsibleId: 'e2' }
+
+  it('a saved document is remembered for this user', async () => {
+    fakeMasters(clientMock, TWO)
+    fakeDocument(clientMock, stockDoc({ org_unit_id: 'u2', location_id: 'l2', responsible_id: 'e2' }))
+    clientMock.put.mockResolvedValue(stockDoc())
+    renderStock(`${LIST}/d1`, asUser)
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+    await ready('Branch store')
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
+    await waitFor(() => expect(JSON.parse(localStorage.getItem(KEY) ?? '{}')).toEqual(LAST))
+    expect(clientMock.put.mock.calls[0][0]).toBe(`${DOCS}/d1`)
+  })
+
+  it.each(['receipt', 'hand_over'])('%s: the remembered place and responsible are proposed', async (kind) => {
+    localStorage.setItem(KEY, JSON.stringify(LAST))
+    fakeMasters(clientMock, TWO)
+    renderStock(`${NEW}?kind=${kind}`, asUser)
+    const scope = () => (kind === 'receipt' ? form() : side('from'))
+    await waitFor(() => expect(input('Location', scope()).value).toBe('l2'))
+    await waitFor(() => expect(input('Responsible', scope()).value).toBe('e2'))
+    if (kind === 'hand_over') expect(input('Location', side('to')).value).toBe('l2')
+    fireEvent.change(input('Location', scope()), { target: { value: '' } })
+    expect(input('Location', scope()).value).toBe('')
+    expect(scope().getByText('Choose the location.')).toBeInTheDocument()
+  })
+
+  it('no linked employee, no location used, no org unit: each field says why it is empty', async () => {
+    fakeMasters(clientMock, { ...MASTERS, org_unit: [] })
+    renderStock(`${NEW}?kind=receipt`, asUser)
+    expect(await screen.findByText('Your account is not linked to an employee: choose one.')).toBeInTheDocument()
+    expect(await screen.findByText('There is no active org unit to choose.')).toBeInTheDocument()
+    expect(await screen.findByText('Choose the location.')).toBeInTheDocument()
+  })
+
+  it.each([[new Error('server is down'), 'server is down'], [{ status: 500, message: '' }, '500']])('a list that cannot be read shows the error (%#)', async (failure, text) => {
+    const masters = clientMock.post.getMockImplementation()!
+    clientMock.post.mockImplementation(async (p: string, b: Record<string, unknown>) => {
+      if (b['entity_type'] === 'org_unit') throw failure
+      return masters(p, b)
+    })
+    renderStock(`${NEW}?kind=receipt`, asUser)
+    expect(await screen.findByText(`The list could not be read: ${text}`)).toBeInTheDocument()
   })
 })
 

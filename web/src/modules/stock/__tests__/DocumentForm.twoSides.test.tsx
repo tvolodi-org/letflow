@@ -153,7 +153,7 @@ describe('T1 create per kind', () => {
     renderStock(`${NEW}?kind=transfer`, withPost)
     await ready()
     pick('from', 'Org unit', 'u2')
-    expect(within(group('to')).getByLabelText('Org unit')).toHaveValue('')
+    expect(within(group('to')).getByLabelText('Org unit')).toHaveValue('u1') // T-3577: the default, not the copy
   })
   it('edit of a return keeps the document org unit fixed on the To side and sends the whole header', async () => {
     const doc = stockDoc({
@@ -212,8 +212,8 @@ describe('T2 equal sides', () => {
     await ready()
     await fillLine()
     save()
-    expect(within(group('from')).getAllByText('This field is required.').length).toBe(3)
-    expect(within(group('to')).getAllByText('This field is required.').length).toBe(3)
+    expect(within(group('from')).getAllByText('This field is required.').length).toBe(2)
+    expect(within(group('to')).getAllByText('This field is required.').length).toBe(2)
     expect(created()).toHaveLength(0)
   })
 })
