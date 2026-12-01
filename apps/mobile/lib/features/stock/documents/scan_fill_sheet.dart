@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../i18n/i18n.dart';
 import '../../../renderers/renderer_state.dart';
 import '../../../renderers/renderer_state_view.dart';
+import '../../../shared/sheet_back_guard.dart';
 import '../../codes/camera_status_view.dart';
 import '../../codes/codes_resolve.dart';
 import '../../codes/scan_controller.dart';
@@ -17,8 +18,8 @@ import '../../codes/scan_source.dart';
 import 'documents_providers.dart';
 
 Future<CodeResolution?> showScanFill(BuildContext context) {
-  return showModalBottomSheet<CodeResolution>(
-    context: context,
+  return showBackClosableSheet<CodeResolution>(
+    context,
     isScrollControlled: true,
     builder: (_) => const _ScanFillBody(),
   );

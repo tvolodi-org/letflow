@@ -28,6 +28,7 @@ import 'package:letflow/definitions/pinned_form_cache.dart';
 import 'package:letflow/definitions/tenant_home_screen.dart';
 import 'package:letflow/features/codes/scan_screen.dart';
 import 'package:letflow/features/codes/scan_source.dart';
+import 'package:letflow/shared/sheet_back_guard.dart';
 
 import '../features/codes/fakes.dart';
 import '../support/fake_app_auth_adapter.dart';
@@ -156,6 +157,7 @@ void main() {
 
       await tester.tap(find.byKey(const Key('tenant-home-codes-entry')));
       await _settle(tester); // navigate to /codes/scan
+      expect(find.byType(SheetBackScope), findsOneWidget);
 
       // On unmodified code the route did not exist: GoRouter showed
       // "Page Not Found" and this expectation would fail.
