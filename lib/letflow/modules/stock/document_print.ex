@@ -55,6 +55,11 @@ defmodule Letflow.Modules.Stock.DocumentPrint do
     reason_damaged: %{en: "Damaged", ru: "Повреждено", kk: "Зақымдалған"},
     reason_used_up: %{en: "Used up", ru: "Израсходовано", kk: "Пайдаланылған"},
     reason_other: %{en: "Other", ru: "Другое", kk: "Басқа"},
+    reason_damaged_on_receipt: %{
+      en: "Damaged on receipt",
+      ru: "Повреждено при приёмке",
+      kk: "Қабылдау кезінде зақымдалған"
+    },
     title_transfer: %{
       en: "Act of transfer",
       ru: "Акт перемещения",
@@ -214,6 +219,7 @@ defmodule Letflow.Modules.Stock.DocumentPrint do
         "lost" -> l.(:reason_lost)
         "damaged" -> l.(:reason_damaged)
         "used_up" -> l.(:reason_used_up)
+        "damaged_on_receipt" -> l.(:reason_damaged_on_receipt)
         "other" -> l.(:reason_other)
         _ -> ""
       end

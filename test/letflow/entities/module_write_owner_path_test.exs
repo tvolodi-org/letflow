@@ -795,6 +795,7 @@ defmodule Letflow.Entities.ModuleWriteOwnerPathTest do
       # platform only, like `build_call/4`).
       # T-3455 adds `completed_task_output/2` (the saved completion values of an earlier human task
       # of the own instance).
+      # T-3095 adds `create_and_issue_document/3` (a NEW document of the handler's own module, issued).
       assert public == [
                __declare__: 2,
                __dry_collect__: 2,
@@ -809,6 +810,7 @@ defmodule Letflow.Entities.ModuleWriteOwnerPathTest do
                build_call: 4,
                completed_task_output: 2,
                create: 3,
+               create_and_issue_document: 3,
                dry_postings: 4,
                lock_types: 3,
                lock_types: 4,

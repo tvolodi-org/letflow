@@ -1227,6 +1227,22 @@ defmodule Letflow.Entities.StepWrites do
     end
   end
 
+  # T-3095: `HandlerWrites.create_and_issue_document/3`'s step. A busy number sequence is
+  # contention (retry), an org unit the document rules refuse is a refusal of the value, anything
+  # else is an internal failure.
+  defp interpret_line(i, _name, :issue_document, reason) do
+    case reason do
+      :busy ->
+        {:refused, i, :entity_write_contention, :step}
+
+      unit when unit in [:org_unit_not_found, :org_unit_required, :no_legal_entity] ->
+        {:refused, i, :validation_failed, :step}
+
+      _other ->
+        {:failed, i, :issue_document}
+    end
+  end
+
   # `HandlerWrites`' per-write policy step (managed-by assertion F-7, scope ceiling INV-6).
   defp interpret_line(i, _name, :policy, reason) do
     case reason do

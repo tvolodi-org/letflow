@@ -1391,7 +1391,8 @@
               "lost",
               "damaged",
               "used_up",
-              "other"
+              "other",
+              "damaged_on_receipt"
             ],
             "name": "reason_code",
             "required": true,
@@ -1414,7 +1415,7 @@
       },
       "display_name": "Stock write-off (header)",
       "entity_definition_id": "2b3e0f57-1325-e841-afe9-e906778368f2",
-      "logical_shape_version": "5938117bf3f557980b086ee4c354a12b5ec6af4abf1468aa23ba4d1c9cad6084",
+      "logical_shape_version": "9d360d67740cc8dee054211092ceb233281f6af9e9d319e4b4ce26e8ffe26dac",
       "name": "stock_writeoff"
     },
     {

@@ -89,6 +89,7 @@ defmodule Letflow.Modules.Stock.Documents.Posting do
   alias Letflow.Modules.Stock.Documents.Legs
   alias Letflow.Modules.Stock.Documents.OpeningPosting
   alias Letflow.Modules.Stock.Documents.QuickCountPosting
+  alias Letflow.Modules.Stock.Documents.Shape
   alias Letflow.Repo
   alias Letflow.SharedStockAccess
 
@@ -438,8 +439,40 @@ defmodule Letflow.Modules.Stock.Documents.Posting do
 
   defp post_command(spec, view, %{content: content, number: number, period: period} = issued) do
     header = Map.get(content, "header", %{})
-    lines = Map.get(content, "lines", [])
     line_ids = Map.new(view.lines, &{&1.line_no, &1.line_id})
+
+    if spec.kind == "write_off" and header["reason_code"] == Shape.damaged_on_receipt(),
+      do: damaged_write_off_command(view.id, issued.version_id, content, line_ids),
+      else: offline_command(spec, view.id, issued.version_id, content, line_ids, {period, number})
+  end
+
+  @doc false
+  # T-3095: the posting command of the system's damaged-on-receipt write-off, pure. The one builder
+  # for `Letflow.Modules.Stock.Handlers.prepare_writeoff/3` (which has no number yet) and the retry
+  # route: an ONLINE posting, with no device id, client sequence or client event time.
+  @spec damaged_write_off_command(String.t(), String.t(), map(), map()) ::
+          {:ok, map()} | {:error, :line_record_missing}
+  def damaged_write_off_command(document_id, version_id, content, line_ids) do
+    spec = Kinds.get("write_off")
+    header = Map.get(content, "header", %{})
+    lines = Map.get(content, "lines", [])
+
+    with {:ok, built} <- build_lines(lines, Kinds.sides(spec, header), line_ids) do
+      {:ok,
+       %{
+         "cause" => spec.cause,
+         "document_type" => spec.type_key,
+         "document_id" => document_id,
+         "client_op_id" => version_id,
+         "lines" => built
+       }
+       |> with_reason(spec, header)}
+    end
+  end
+
+  defp offline_command(spec, document_id, version_id, content, line_ids, {period, number}) do
+    header = Map.get(content, "header", %{})
+    lines = Map.get(content, "lines", [])
 
     with {:ok, seq} <- client_seq(period, number),
          {:ok, built} <- build_lines(lines, Kinds.sides(spec, header), line_ids) do
@@ -447,8 +480,8 @@ defmodule Letflow.Modules.Stock.Documents.Posting do
        %{
          "cause" => spec.cause,
          "document_type" => spec.type_key,
-         "document_id" => view.id,
-         "client_op_id" => issued.version_id,
+         "document_id" => document_id,
+         "client_op_id" => version_id,
          "device_id" => spec.device_id,
          "client_seq" => seq,
          "client_event_time" => Map.get(header, "event_time"),
