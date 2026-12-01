@@ -1504,6 +1504,11 @@ class Runner:
                     record.update(verdict="skipped", error=reason)
                     return self._finish(record, started, True)
             do = step["do"]
+            if self.replay and "tenant_retention" in do:
+                # T-3496: a retention step is never replayed. Beside the run's own batch a replayed one would
+                # purge a second batch in one run; the next run's own step does the work.
+                record.update(verdict="skipped", error="a retention step is never replayed")
+                return self._finish(record, started, True)
             calls = self._execute(step, do, record)
             self._note_started_instances(step, calls)
             status, body, response = calls[0]
