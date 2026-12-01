@@ -204,10 +204,7 @@ phone records AAC-LC into an `.m4a` file, sends it with a language hint (`ru` or
 `kk`: the choice remembered on the device, else the app language when it is one
 of the two, else the first such device language, else `ru`) to
 `POST /api/v1/modules/stock/voice/draft`, and shows the answered draft for the
-user to check. Apply fills the draft; Edit copies the recognized phrase into the
-typed field to correct and send again. Say again records a replacement and Cancel
-discards the proposal. Existing form values are kept; voice never supplies the
-org unit, responsible person or date. A typed phrase goes to `.../voice/draft-text`. Voice
+user to check. A typed phrase goes to `.../voice/draft-text`. Voice
 never saves, counts, issues or posts by itself. When a voice part is down the
 screen says which one, and typing and scanning keep working.
 
