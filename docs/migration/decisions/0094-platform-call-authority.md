@@ -443,6 +443,64 @@ so a handler that returned a value it read from a restricted field would show it
 variables. Each handler that starts returning outputs is reviewed for that. Tests:
 `test/letflow/engine/module_call_outputs_test.exs`, `test/letflow/engine/module_outputs_test.exs`.
 
+## Amendment 2026-11-30: a `module_call` handler reads the COMPLETED TASK's output (T-3455, gap G1-A part 2)
+
+Dated 30 Nov 2026, PM decision D-228 (the PM decides on its recommendation while the owner's veto stays open, as D-220).
+
+**Old text, kept.** Decision (b), carried over to the module family: "a write-like input of a catalogue call reads only start
+variables or earlier platform-step outputs, never a human task's completer" (the T-2430 rule by input source class). Every
+module entry's input is source class `:start` (`Letflow.PlatformFunctions.ModuleFamily`), so the activation refuses a
+`module_call` step whose argument names a variable a human task of the graph may write (`:module_call_input_source_refused`,
+`Letflow.Definitions.ModuleCalls`; probe A of T-3023). Both texts are unchanged: this amendment adds a READ, not an input.
+
+**Reason.** The maintenance step "record done" takes the text "work done" that a person types in the completer's form. Under
+the rule above the step cannot take that text as an argument, so the module function had no way to reach it: the value of a
+person was unreachable from a `module_call` step (GAP 1 of the pilot's conversion). Option (a) -- the PM's recommendation, now
+decided -- is that the HANDLER reads the value from the SAVED record of the completed task (engine-owned data), so a person's
+value reaches a write only through saved data (D-222). Option (b), one declared `:person` input that never chooses the target,
+was not taken; the rule stays.
+
+**What changes.**
+
+1. A new platform read: `Letflow.Entities.HandlerWrites.completed_task_output/2`, the handler-facing facade of
+   `Letflow.Engine.CompletedTaskOutput.read/3`. It answers the SAVED completion values of a named HUMAN_TASK of the
+   CONTEXT'S OWN instance, cut to that task's DECLARED FORM KEYS (the `properties` of the form schema the task was activated
+   with): `{:ok, map}`, `{:error, :not_found}` (no task of this instance answers to that node id), `{:error, :not_completed}`
+   (the task is not completed), `{:error, :invalid_write_command}` (a context the platform did not build) and `{:error,
+   :dry_build}` (the ledger pre-step).
+2. The bound: the instance is the context's own (never an argument of the handler's call) and the tenant is the context's
+   schema, so another instance's and another tenant's task are out of reach (INV-1, INV-5). The task must be COMPLETED, and a
+   value whose variable name carries a restriction label (decision 0062) is not returned: the platform cannot know the
+   restriction set of the handler's own target, so it hands over no labelled value (the rule the arguments of a call follow).
+3. The step names the task it reads: the node id is an ARGUMENT of the call, so the DEFINITION names it (a `const` in the signed
+   graph). The definition's args still carry NO person value: a `var` that names a value a human task may write is still
+   refused (`:module_call_input_source_refused`), and the taint rule of 2026-11-29 (T-3353) is unchanged.
+4. The read is a read: no lock, no write, no ledger table, the value is a fact and never authority. The handler bounds the
+   value itself (length, type), as the decision says.
+
+**What does not change.** The input source rule of decision (b) and of the module-family amendment, the taint rule (T-3353),
+the foreign-source rule, the exclusive step routes, the entry-path and approval-path fences, the signed activator, the
+module-only start, the refusal of a module child, the `module_writes` route (a handler on the human task itself keeps taking
+the completer's own output variables as its arguments), and the whole platform-call side.
+
+**Residual risk.** The read may name ANY completed human task of the instance, not only the one the step follows: the
+platform does not check the position of the node in the graph. What it returns is the instance's own tenant data, so the
+reach stays inside the tenant; a module that must read one particular task checks the answer itself. A value a handler READS
+is DATA, never authority: the target of a write stays bound to the engine-owned data of the instance, so the conversion slice
+that uses this read (the maintenance pack) states the rule for its own handlers -- a value read from a completed task may be
+written into a field, never used as the identifier of a record to write. The read runs synchronously, in the process that
+runs the handler, so its queries use that process's open transaction connection: the read is part of the enclosing
+transaction and sees the writes that transaction made before it (the completion of the task the step follows among them). It
+takes no row lock, so a fact it returns may be stale by the time the transaction commits. The label cut fails OPEN when the
+instance has no projection row (no labels, so nothing is filtered): the schema forbids that state -- a `tasks` row carries an
+`instance_id` that references `instance_projections` (`on_delete: :restrict`), so a completed task always has its projection
+row -- and a value a human typed carries no labels (decision 0062 R9), so no restricted value reaches a handler that way.
+
+**Tests.** `test/letflow/engine/module_call_completed_task_output_test.exs` (A1 a handler reads the saved output of an earlier
+task of its own instance; A2 the read reaches the own instance and the own tenant only; A3 a task that is not completed answers
+nothing; A4 the rules of 0094 (b) are unchanged), and the handler-purity scan of the new call in
+`test/letflow/entities/handler_writes_callers_test.exs`.
+
 ## Residual risks, stated plainly
 
 * A stolen `PLATFORM_ADMIN` session can do everything the platform admin can, now also through a definition. The audit actor and the
