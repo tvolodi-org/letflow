@@ -518,7 +518,8 @@ defmodule Letflow.Documents do
   # handler platform (`Letflow.Entities.HandlerWrites.create_and_issue_document/3`). Nothing but
   # this pair of writes: no process is started. A type that is unknown or owned by another module
   # is `{:error, :type_not_found}`. `issue/2` narrows the transaction's lock and statement
-  # timeouts; the values the caller had are put back, so its later steps are not changed.
+  # timeouts and leaves them narrowed: the caller wraps the call in
+  # `Letflow.Entities.StepWrites.keeping_timeouts/1` to keep its own values for its later steps.
   @spec create_issued_for_module(String.t(), String.t(), map(), String.t()) ::
           {:ok, %{document: %Document{}, version: %DocumentVersion{}}} | error()
   def create_issued_for_module(
@@ -529,24 +530,12 @@ defmodule Letflow.Documents do
       )
       when is_binary(prefix) and is_binary(module_id) and is_binary(type_key) do
     transact(fn ->
-      %{rows: [[lock_timeout, statement_timeout]]} =
-        SQL.query!(
-          Repo,
-          "SELECT current_setting('lock_timeout'), current_setting('statement_timeout')"
-        )
-
       draft = Map.take(attrs, [:type_key, :issuing_org_unit_id, :content])
 
       with {:ok, %DocumentType{owner_module: ^module_id}} <- fetch_type(prefix, type_key),
            {:ok, _draft} <-
              insert_new_document(prefix, draft, actor_id, {document_id, version_id}),
            {:ok, issued} <- issue(prefix, %{document_id: document_id, actor_id: actor_id}) do
-        SQL.query!(
-          Repo,
-          "SELECT set_config('lock_timeout', $1, true), set_config('statement_timeout', $2, true)",
-          [lock_timeout, statement_timeout]
-        )
-
         issued
       else
         {:ok, %DocumentType{}} -> Repo.rollback(:type_not_found)

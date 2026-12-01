@@ -322,7 +322,9 @@ defmodule Letflow.Entities.HandlerWrites do
 
       written =
         Multi.run(multi, {:line, key, :issue_document}, fn _repo, _changes ->
-          Documents.create_issued_for_module(prefix, module_id, attrs, actor_id)
+          StepWrites.keeping_timeouts(fn ->
+            Documents.create_issued_for_module(prefix, module_id, attrs, actor_id)
+          end)
         end)
 
       record_produced(token, Multi.to_list(written) -- Multi.to_list(multi))

@@ -16,6 +16,7 @@ defmodule Letflow.Entities.HandlerWritesDocumentIssueTest do
   alias Letflow.Entities.HandlerContext
   alias Letflow.Entities.HandlerWrites
   alias Letflow.Entities.Record.Latest
+  alias Letflow.Entities.StepWrites
   alias Letflow.LedgerPostFixture, as: PFx
   alias Letflow.ScopeNodePaths
 
@@ -134,17 +135,26 @@ defmodule Letflow.Entities.HandlerWritesDocumentIssueTest do
         }
 
         assert {:ok, %{document: %{number: 1}}} =
-                 Documents.create_issued_for_module(
-                   ctx.schema,
-                   "fixture_ledger_post",
-                   attrs,
-                   ctx.actor
-                 )
+                 StepWrites.keeping_timeouts(fn ->
+                   Documents.create_issued_for_module(
+                     ctx.schema,
+                     "fixture_ledger_post",
+                     attrs,
+                     ctx.actor
+                   )
+                 end)
 
         {before, settings.()}
       end)
 
     assert after_issue == before
+  end
+
+  test "DI-6 HandlerWrites issues a document only through StepWrites.keeping_timeouts/1" do
+    source = File.read!("lib/letflow/entities/handler_writes.ex")
+
+    assert source =~
+             ~r/StepWrites\.keeping_timeouts\(fn ->\s+Documents\.create_issued_for_module\(/
   end
 
   test "DI-5 Documents.create_issued_for_module/4 is called only from HandlerWrites under lib/" do

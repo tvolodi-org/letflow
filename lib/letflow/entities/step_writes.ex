@@ -1082,6 +1082,24 @@ defmodule Letflow.Entities.StepWrites do
   # interpret_failure/2 (design D-B.8)
   # ---------------------------------------------------------------------
 
+  @doc false
+  # T-3095: runs `fun` inside the caller's open transaction and, when it answers `{:ok, _}`, puts
+  # the transaction's lock and statement timeouts back to the values they had before the call
+  # (parameterized `set_config(.., true)`, as in `run_prepare/3`). An error answer is returned
+  # as it is: its transaction rolls back.
+  @spec keeping_timeouts((-> {:ok, term()} | {:error, term()})) ::
+          {:ok, term()} | {:error, term()}
+  def keeping_timeouts(fun) when is_function(fun, 0) do
+    %{rows: [[previous_lock, previous_statement]]} =
+      Repo.query!("SELECT current_setting('lock_timeout'), current_setting('statement_timeout')")
+
+    with {:ok, _value} = ok <- fun.() do
+      Repo.query!("SELECT set_config('lock_timeout', $1, true)", [previous_lock])
+      Repo.query!("SELECT set_config('statement_timeout', $1, true)", [previous_statement])
+      ok
+    end
+  end
+
   @doc """
   Maps a failed Multi step of this module's lines to the engine's outcome. Only `{:line, i,
   step}` names are line failures; anything else is `:not_a_line_failure`. The `detail` atom
