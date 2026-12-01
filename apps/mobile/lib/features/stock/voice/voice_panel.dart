@@ -16,12 +16,34 @@ import '../../../bootstrap/navigation_bootstrap.dart'
 import '../../../i18n/i18n.dart';
 import '../../../renderers/renderer_state.dart';
 import '../../../renderers/renderer_state_view.dart';
-import '../documents/document_pickers.dart';
 import 'voice_api.dart';
 import 'voice_controller.dart';
 import 'voice_language.dart';
 import 'voice_models.dart';
 import 'voice_source.dart';
+
+/// A whole phrase per form, in the phrase language: the words of the demo
+/// catalogue. The Kazakh phrases are a MACHINE DRAFT: no native speaker has
+/// checked them (for the BA).
+const _examples = {
+  'ru': {
+    'receipt': 'приход шайба восемь двадцать штук на б ноль два',
+    'issue': 'расход шайба восемь двадцать штук б ноль два',
+    'transfer':
+        'переместил гайка м восемь десять штук с а ноль один на б ноль два',
+    'count': 'по факту шайба восемь тридцать штук',
+  },
+  'kk': {
+    'receipt': 'кіріс шайба сегіз жиырма дана б нөл екі',
+    'issue': 'шығыс шайба сегіз жиырма дана б нөл екі',
+    'transfer':
+        'ауыстырдым гайка м сегіз он дана а нөл бір орнынан б нөл екі орнына',
+    'count': 'санадым шайба сегіз отыз дана',
+  },
+};
+
+String _kindName(String kind) =>
+    tr(kind == 'count' ? 'stock.voice.kind.count' : 'stock.doc.kind.$kind');
 
 const _statusIcons = {
   VoiceStatus.ready: Icons.mic,
@@ -54,8 +76,6 @@ class VoicePanel extends ConsumerStatefulWidget {
 class _VoicePanelState extends ConsumerState<VoicePanel> {
   late final VoiceController _c;
   final TextEditingController _typed = TextEditingController();
-  String _examplePlace = 'RA12'; // until a tenant place loads
-
   @override
   void initState() {
     super.initState();
@@ -72,18 +92,6 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
         ref.read(tenantTokenStoreProvider),
       ).then(_c.restoreLang),
     );
-    unawaited(_loadExamplePlace());
-  }
-
-  Future<void> _loadExamplePlace() async {
-    try {
-      final all = await PickerLoader(widget.gateway).load('location_node');
-      final codes = all.map((p) => p.fields['code']).whereType<String>();
-      final code = codes.where((c) => c.isNotEmpty).firstOrNull;
-      if (code != null && mounted) setState(() => _examplePlace = code);
-    } on Object {
-      // Any failed read keeps the fixed example.
-    }
   }
 
   Widget _langChip(String lang) => ChoiceChip(
@@ -139,7 +147,9 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
                     )
                   : Text(
                       key: const Key('stock-voice-message'),
-                      tr(_c.messageKey),
+                      tr(_c.messageKey)
+                          .replaceAll('{said}', _kindName(_c.saidKind ?? ''))
+                          .replaceAll('{form}', _kindName(widget.kind)),
                       style: theme.textTheme.titleMedium,
                     ),
             ),
@@ -174,6 +184,15 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _statusLine(),
+            if (transcript != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  key: const Key('stock-voice-transcript'),
+                  '${tr('stock.voice.transcript')}: '
+                  '${transcript.trim().isEmpty ? tr('stock.voice.heardNothing') : transcript}',
+                ),
+              ),
             if (c.recording)
               Wrap(
                 spacing: 8,
@@ -216,7 +235,8 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
               ],
             ),
             // Every Kazakh text here is a machine draft (see app_kk.arb).
-            if ((ref.read(voiceUiLocaleProvider) ?? resolveUiLocale()) == 'kk')
+            if (c.lang == 'kk' ||
+                (ref.read(voiceUiLocaleProvider) ?? resolveUiLocale()) == 'kk')
               Text(
                 key: const Key('stock-voice-kk-draft'),
                 tr('stock.voice.kkDraft'),
@@ -225,13 +245,15 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
                 ).textTheme.labelSmall?.copyWith(fontStyle: FontStyle.italic),
               ),
             Text(
-              key: const Key('stock-voice-example'),
-              tr('stock.voice.example').replaceAll('{place}', _examplePlace),
+              key: const Key('stock-voice-fills'),
+              tr('stock.voice.fills'),
               style: Theme.of(context).textTheme.bodySmall,
             ),
             Text(
-              key: const Key('stock-voice-fills'),
-              tr('stock.voice.fills'),
+              key: const Key('stock-voice-example'),
+              tr(
+                'stock.voice.example',
+              ).replaceAll('{phrase}', _examples[c.lang]![widget.kind]!),
               style: Theme.of(context).textTheme.bodySmall,
             ),
             Text(
@@ -256,11 +278,6 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
                 child: Text(tr('stock.voice.text.send')),
               ),
             ),
-            if (transcript != null && transcript.isNotEmpty)
-              Text(
-                key: const Key('stock-voice-transcript'),
-                '${tr('stock.voice.transcript')}: $transcript',
-              ),
           ],
         ),
       ),

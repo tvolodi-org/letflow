@@ -247,7 +247,7 @@ class DocFormController extends ChangeNotifier {
   Future<void> applyVoiceDraft(VoiceDraft d) async {
     voiceChoices = null;
     if (d.kind != draft.kind.wire) {
-      showMessage(tr('stock.voice.kindMismatch'));
+      _notify(); // the voice panel says why nothing is filled
       return;
     }
     message = null;
