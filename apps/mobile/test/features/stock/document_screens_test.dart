@@ -243,7 +243,13 @@ void main() {
         ]);
         await _pump(tester, '$kStockDocumentsPath/new/${kind.wire}');
         final spec = documentKindSpecs[kind]!;
-        final expected = {'kind', 'event_time', 'lines'};
+        final expected = {
+          'kind',
+          'event_time',
+          'lines',
+          // T-3532: a new receipt starts with today as the receive date.
+          if (kind == DocKind.receipt) 'received_on',
+        };
         expect(_button(tester, 'stock-doc-save').onPressed, isNull);
         for (final f in spec.fields) {
           if (f.input == FieldInput.pick) {
