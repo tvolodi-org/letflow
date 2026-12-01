@@ -232,13 +232,10 @@ void _status(String state, String text) {
   );
 }
 
-ChoiceChip _chip(WidgetTester tester, String lang) =>
-    tester.widget<ChoiceChip>(find.byKey(Key('stock-voice-lang-$lang')));
+SegmentedButton<String> _langs(WidgetTester tester) =>
+    tester.widget(find.byKey(const Key('stock-voice-lang')));
 
-String _selected(WidgetTester tester) => [
-  for (final l in ['ru', 'kk'])
-    if (_chip(tester, l).selected) l,
-].join(',');
+String _selected(WidgetTester tester) => _langs(tester).selected.join(',');
 
 // -- document form ----------------------------------------------------------------
 
@@ -736,19 +733,19 @@ void main() {
       expect(await readVoiceLangPref(store), 'kk');
     });
 
-    testWidgets('L2: the chips are off while listening and sending', (
+    testWidgets('L2: the language control is off while listening and sending', (
       tester,
     ) async {
       _ru(tester);
       final held = HeldGateway();
       await _panel(tester, MemoryKv(), held);
       await _tap(tester, 'stock-voice-button');
-      expect(_chip(tester, 'kk').onSelected, isNull);
+      expect(_langs(tester).onSelectionChanged, isNull);
       await _stopHeld(tester);
-      expect(_chip(tester, 'kk').onSelected, isNull);
+      expect(_langs(tester).onSelectionChanged, isNull);
       held.release(_draft());
       await tester.pumpAndSettle();
-      expect(_chip(tester, 'kk').onSelected, isNotNull);
+      expect(_langs(tester).onSelectionChanged, isNotNull);
     });
 
     testWidgets('L3: an empty typed field disables Send phrase', (
@@ -782,7 +779,7 @@ void main() {
       await tester.pump();
       _status('starting', 'Waiting for the microphone');
       expect(_btn(tester, 'stock-voice-button').onPressed, isNull);
-      expect(_chip(tester, 'ru').onSelected, isNull);
+      expect(_langs(tester).onSelectionChanged, isNull);
       mic.gate.complete();
       await tester.pump();
       _status('listening', 'Recording');
