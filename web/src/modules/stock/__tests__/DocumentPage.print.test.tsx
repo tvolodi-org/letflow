@@ -140,7 +140,8 @@ describe('D5 model and catalogs', () => {
 // D6: one state policy for the act and every document form.
 it.each(DOC_KINDS.flatMap(kind => DOC_STATES.map(state => [kind, state])))('D6 %s %s print policy', (kind, state) => {
   const active = ['issued', 'posted', 'reversed'].includes(state)
-  expect(documentPrintable({ kind, state })).toBe(kind !== 'opening' && active)
+  // T-3454: the inspection has no printed form (like the opening balance).
+  expect(documentPrintable({ kind, state })).toBe(kind !== 'opening' && kind !== 'inspection' && active)
   const form = ({ receipt: 'z1', issue: 'z2', transfer: 'z5', hand_over: 'z5', return: 'z5', write_off: 'z6' } as Record<string, string>)[kind]
   expect(formsForDocument({ kind, state })).toEqual(active && form ? [form] : [])
 })

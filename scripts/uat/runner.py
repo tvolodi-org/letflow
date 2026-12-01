@@ -2459,7 +2459,11 @@ class Runner:
         -> (200, {"purged": n, "left": m, "failed": f, "refused": r, "candidates": k, "lines": [...]}, text).
 
         T-3482: a start the platform refused and a run that purged nothing while it refused or left five or more
-        tenants FAIL the step: a batch of refusals is not a pass."""
+        tenants FAIL the step: a batch of refusals is not a pass.
+
+        T-3502: the hour budget of the host lives under the runner state directory (the parent of the run
+        directory), so every run of the machine shares it: a run that finds the budget used purges nothing, says
+        `hour budget used: N of M` and does NOT fail the step (it is no refused and no left tenant)."""
         import tenant_retention
 
         spec = substitute(spec, self.ctx)
@@ -2467,7 +2471,8 @@ class Runner:
             result = tenant_retention.execute(
                 lambda method, path, body=None: self.request(role, method, path, body, http_as=http_as), spec,
                 self.actor_spec(role).get("tenant") or self.tenant, self.actor_base(role), load_retired_checked(),
-                out=lambda text: print(self.scrub(text), file=self.out, flush=True))
+                out=lambda text: print(self.scrub(text), file=self.out, flush=True),
+                state_root=Path(self.run_dir).parent)
         except (ValueError, RuntimeError) as err:
             raise RunnerError(f"tenant_retention: {err}") from None
         record.update(method="POST", path="/api/v1/instances", tenant_retention=result["lines"])

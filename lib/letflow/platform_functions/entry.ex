@@ -25,7 +25,10 @@ defmodule Letflow.PlatformFunctions.Entry do
       (`:TenantsManage` for the tenant family); `nil` for a `:core` entry only, which has no
       permission of its own;
     * `side_effects` -- plain words plus a class, shown in the designer;
-    * `idempotency_key` -- the input names that make a repeat the same call;
+    * `idempotency_key` -- the input names that make a repeat the same call. It may also carry
+      `instance_scope/0`, which is no input name: the instance is then part of the call, so a
+      repeat inside one instance is the same call and a new start is a new call (for a function
+      that sets a state which may be set again later and writes nothing when the state holds);
     * `platform_tenant_only` -- true for the platform family: the call may run
       only in the platform tenant (INV-10).
 
@@ -167,6 +170,15 @@ defmodule Letflow.PlatformFunctions.Entry do
           idempotency_key: [String.t()],
           platform_tenant_only: boolean()
         }
+
+  @instance_scope "$instance"
+
+  @doc """
+  The member of `idempotency_key` that puts the instance into the call key. It can be no input's
+  name (an input name is a variable name).
+  """
+  @spec instance_scope() :: String.t()
+  def instance_scope, do: @instance_scope
 
   @doc """
   The inputs of `entry` a human completer may NOT write: every input whose
