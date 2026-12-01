@@ -1183,6 +1183,12 @@ defmodule Letflow.Routers.SolutionPacks do
   defp render_override_activate_error(conn, {:notify_calls_invalid, violations}),
     do: Response.notify_calls_invalid(conn, violations)
 
+  # T-3463: the activated graph carries a route attribute (`endpoint`, `service_id`,
+  # `script_key`) on a SUB_PROCESS node, which it must not carry -- a child is reached
+  # by its `definition_name` and routes nothing.
+  defp render_override_activate_error(conn, {:sub_process_routes_invalid, violations}),
+    do: Response.sub_process_routes_invalid(conn, violations)
+
   defp render_override_activate_error(conn, {:step_mappings_invalid, violations}),
     do: Response.step_mappings_invalid(conn, violations)
 

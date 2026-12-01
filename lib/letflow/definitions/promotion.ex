@@ -143,6 +143,8 @@ defmodule Letflow.Definitions.Promotion do
              [Letflow.Definitions.ReservedReferences.reserved_reference()]}
           | {:entity_writes_invalid, [Letflow.Definitions.entity_writes_violation()]}
           | :entity_write_activator_not_in_target_tenant
+          # T-3463: a SUB_PROCESS node carries no route attribute.
+          | {:sub_process_routes_invalid, [Letflow.Definitions.sub_process_route_violation()]}
           | Ecto.Changeset.t()
           | term()
 
@@ -432,6 +434,10 @@ defmodule Letflow.Definitions.Promotion do
                    Letflow.Definitions.check_platform_calls(new_row, target_prefix, activator),
                  :ok <-
                    Letflow.Definitions.check_module_calls(new_row, target_prefix, activator),
+                 # T-3463: the SUB_PROCESS ROUTE fence -- a child carries no route
+                 # attribute (`endpoint`, `service_id`, `script_key`). The same rule the
+                 # other three switch-on doors apply.
+                 :ok <- Letflow.Definitions.check_sub_process_routes(new_row, target_prefix),
                  :ok <- Letflow.Definitions.check_step_mappings(new_row, target_prefix),
                  :ok <- Letflow.Definitions.check_start_permission(new_row, target_prefix),
                  :ok <- Letflow.Definitions.check_notify_calls(new_row, target_prefix),

@@ -107,6 +107,7 @@ defmodule Letflow.Entities.HandlerWrites do
   alias Ecto.Multi
   alias Letflow.Definitions.ModuleWrites
   alias Letflow.Documents
+  alias Letflow.Engine.CompletedTaskOutput
   alias Letflow.Engine.VariableMerge
   alias Letflow.Entities.EntityDefinition
   alias Letflow.Entities.EntityTypeInstance
@@ -1303,4 +1304,37 @@ defmodule Letflow.Entities.HandlerWrites do
   end
 
   def read_instance_start(_ctx), do: {:error, :invalid_write_command}
+
+  @doc """
+  T-3455 (decision 0094, amendment of 2026-11-30 on the module family, part A): the SAVED
+  completion values of a named earlier HUMAN_TASK of THIS instance, cut to that task's declared
+  form keys. Answers `{:ok, map}` (the values the task's completion saved, under the form keys the
+  task declares), `{:error, :not_found}` (no task of this instance answers to that node id: another
+  instance's task and another tenant's task are out of reach, the instance and the tenant are the
+  context's own), `{:error, :not_completed}` (the task is not completed yet), `{:error,
+  :invalid_write_command}` (an absent or forged context, the per-call token check of `create/3`) or
+  `{:error, :dry_build}` (the ledger pre-step has no database access).
+
+  Why this source (the amendment of 2026-11-30, GAP 1 of the pilot's conversion): a `module_call`
+  step may not take a value a person typed (decision 0094 (b)), so the person's value reaches the
+  write only through SAVED data: the handler reads the completed task's own record instead of the
+  definition's args carrying the value. The read is engine-owned data of the instance, it takes no
+  lock and writes nothing, and the value it returns is a fact, never authority.
+  """
+  @spec completed_task_output(HandlerContext.t(), String.t()) ::
+          {:ok, map()}
+          | {:error, :not_found | :not_completed | :invalid_write_command | :dry_build}
+  def completed_task_output(%HandlerContext{} = ctx, node_id) when is_binary(node_id) do
+    with {:ok, token} <- fetch_token(ctx),
+         true <- valid_context?(ctx),
+         :not_dry <- dry_mode(token) do
+      CompletedTaskOutput.read(ctx.instance_id, node_id, ctx.prefix)
+    else
+      :dry -> {:error, :dry_build}
+      false -> {:error, :invalid_write_command}
+      {:error, _reason} = error -> error
+    end
+  end
+
+  def completed_task_output(_ctx, _node_id), do: {:error, :invalid_write_command}
 end

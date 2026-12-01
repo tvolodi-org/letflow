@@ -31,6 +31,14 @@ defmodule Letflow.Entities.HandlerContext do
   `handler_refused`, the completion rolls back and the task stays pending. On a
   `{:dispatch, _}` origin this form is classified as `:handler_invalid_arguments`.
 
+  T-3455 (decision 0094, amendment of 2026-11-30 on the module family, part A): a handler may read
+  the SAVED completion values of a named earlier HUMAN_TASK of its OWN instance
+  (`Letflow.Entities.HandlerWrites.completed_task_output/2`), cut to that task's declared form keys.
+  It is the only way a person's value reaches a write on the `module_call` route: the definition's
+  args carry NO person value (decision 0094 (b) stays), and what the handler reads is engine-owned
+  data of the instance it runs in -- another instance's or another tenant's task is out of reach, and
+  a task that is not completed yet answers nothing.
+
     1. The handler BUILDS Multi steps by calling `HandlerWrites.create/3` and does nothing
        else: it reads no table, holds no `repo`, never calls `Repo.transaction` or
        `Repo.rollback`, never rescues a database error, never starts a process or performs

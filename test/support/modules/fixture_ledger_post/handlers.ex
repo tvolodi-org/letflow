@@ -176,6 +176,35 @@ defmodule Letflow.Modules.FixtureLedgerPost.Handlers do
 
   def post_reading_doc(_multi, _ctx, _args), do: {:error, :invalid_arguments}
 
+  # T-3455: reads the SAVED completion values of a named earlier HUMAN_TASK of this instance
+  # (`HandlerWrites.completed_task_output/2`) and writes the answer into a note. The node id is an
+  # argument, so the DEFINITION names the task it wants read; the platform cuts the answer to that
+  # task's declared form keys and the handler bounds the values itself.
+  @spec record_task_output(Ecto.Multi.t(), Letflow.Entities.HandlerContext.t(), map()) ::
+          {:ok, Ecto.Multi.t()} | {:error, :invalid_arguments | :not_permitted}
+  def record_task_output(multi, ctx, %{"task_node" => node_id}) when is_binary(node_id) do
+    case HandlerWrites.completed_task_output(ctx, node_id) do
+      {:ok, values} ->
+        if bounded?(values) do
+          note(multi, ctx, %{"note" => Jason.encode!(values)})
+        else
+          {:error, :invalid_arguments}
+        end
+
+      {:error, _reason} ->
+        {:error, :invalid_arguments}
+    end
+  end
+
+  def record_task_output(_multi, _ctx, _args), do: {:error, :invalid_arguments}
+
+  # The handler's own bound (the platform cuts the map, the handler decides what a value may be).
+  defp bounded?(values) do
+    Enum.all?(values, fn {_key, value} ->
+      is_binary(value) and byte_size(value) <= 4_000
+    end)
+  end
+
   defp note_and_post(multi, ctx, args, ledger_id) do
     with {:ok, multi} <- extra_notes(multi, ctx, Map.get(args, "before", 0)),
          {:ok, multi} <- note(multi, ctx, args, Map.get(args, "skip_note") == true) do

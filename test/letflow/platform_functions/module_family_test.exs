@@ -125,11 +125,13 @@ defmodule Letflow.PlatformFunctions.ModuleFamilyTest do
     test "D-204-P1 a handler WITHOUT a permission is no entry (it stays on the owner-stamp path)" do
       {:ok, entries} = ModuleFamily.module_entries(FixtureLedgerPost)
 
-      # T-3048: `plain` opted in too (a write that posts no ledger); every other handler of the
-      # fixture declares no permission.
+      # T-3048: `plain` opted in too (a write that posts no ledger); T-3455: `record_task_output`
+      # opted in too (the handler that reads the SAVED completion values of an earlier human task
+      # of its own instance); every other handler of the fixture declares no permission.
       assert Enum.map(entries, & &1.name) == [
                "fixture_ledger_post.post_alpha",
-               "fixture_ledger_post.plain"
+               "fixture_ledger_post.plain",
+               "fixture_ledger_post.record_task_output"
              ]
 
       refute ModuleFamily.catalogue_handler?(%WriteHandlerSpec{

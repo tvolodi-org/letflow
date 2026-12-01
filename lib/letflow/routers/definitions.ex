@@ -1255,6 +1255,10 @@ defmodule Letflow.Routers.Definitions do
   defp render_reactivate(conn, {:error, {:notify_calls_invalid, violations}}),
     do: Response.notify_calls_invalid(conn, violations)
 
+  # T-3463: a SUB_PROCESS node carries a route attribute it must not carry.
+  defp render_reactivate(conn, {:error, {:sub_process_routes_invalid, violations}}),
+    do: Response.sub_process_routes_invalid(conn, violations)
+
   # T-2597 (pilot gap G14): a destination is not on the tenant's allow-list.
   defp render_reactivate(conn, {:error, {:outbound_destinations_invalid, violations}}),
     do: Response.outbound_destinations_invalid(conn, violations)
@@ -1362,6 +1366,10 @@ defmodule Letflow.Routers.Definitions do
 
   defp render_activate(conn, {:error, {:notify_calls_invalid, violations}}),
     do: Response.notify_calls_invalid(conn, violations)
+
+  # T-3463: a SUB_PROCESS node carries a route attribute it must not carry.
+  defp render_activate(conn, {:error, {:sub_process_routes_invalid, violations}}),
+    do: Response.sub_process_routes_invalid(conn, violations)
 
   # T-2597 (pilot gap G14): a destination is not on the tenant's allow-list.
   defp render_activate(conn, {:error, {:outbound_destinations_invalid, violations}}),
@@ -1691,6 +1699,10 @@ defmodule Letflow.Routers.Definitions do
 
   defp render_rollback(conn, {:error, {:notify_calls_invalid, violations}}),
     do: Response.notify_calls_invalid(conn, violations)
+
+  # T-3463: a SUB_PROCESS node carries a route attribute it must not carry.
+  defp render_rollback(conn, {:error, {:sub_process_routes_invalid, violations}}),
+    do: Response.sub_process_routes_invalid(conn, violations)
 
   # T-2597 (pilot gap G14): a destination is not on the tenant's allow-list.
   defp render_rollback(conn, {:error, {:outbound_destinations_invalid, violations}}),

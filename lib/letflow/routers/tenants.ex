@@ -890,6 +890,12 @@ defmodule Letflow.Routers.Tenants do
   defp render_promote(conn, {:error, {:start_permission_invalid, violation}}),
     do: Response.start_permission_invalid(conn, violation)
 
+  # T-3463: the promoted graph carries a route attribute (`endpoint`, `service_id`,
+  # `script_key`) on a SUB_PROCESS node, which it must not carry -- a child is reached
+  # by its `definition_name` and routes nothing.
+  defp render_promote(conn, {:error, {:sub_process_routes_invalid, violations}}),
+    do: Response.sub_process_routes_invalid(conn, violations)
+
   defp render_promote(conn, {:error, {:definition_entry_invalid, violations}}),
     do: Response.definition_entry_invalid(conn, violations)
 

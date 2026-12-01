@@ -254,6 +254,12 @@ without an HTTP or script outcome.
   `writes` which of them become instance variables (T-3451, decision 0094, amendment of 2026-11-30 on module
   outputs). Any other `writes`, and any `writes` on a posting entry, is refused
   (`module_call_writes_unsupported`), so `entry_id` of a posting still has no channel.
+- A handler may read the SAVED completion values of a named earlier HUMAN_TASK of its own instance
+  (`HandlerWrites.completed_task_output/2`, T-3455, decision 0094, amendment of 2026-11-30 on the module
+  family, part A). The step names the task with a `const` argument, the platform cuts the answer to that
+  task's declared form keys, and the handler bounds the value itself. The definition's args still carry NO
+  person value: this is how the "record done" step of the maintenance process reaches the text the
+  technician typed (the rule of 0094 (b) is unchanged).
 - At most 20 steps run in one command; more refuses the command.
 - A definition with a `module_call` is started by the module's start code only (`module_start: true`), which is
   then the authority of the start. The run-time authority of each step is the catalogue entry, the signed

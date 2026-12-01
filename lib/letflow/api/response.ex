@@ -545,6 +545,25 @@ defmodule Letflow.Api.Response do
       })
 
   @doc """
+  HTTP 422 -- a SUB_PROCESS node carries a route attribute (`endpoint`, `service_id` or
+  `script_key`) it must not carry (T-3463): a child is reached by its `definition_name`
+  and routes nothing, so the attribute is refused as defence in depth.
+
+  The same body shape as `notify_calls_invalid/2`: the node, the index and a stable
+  code. No value, no URL and no script key ever appear.
+  """
+  @spec sub_process_routes_invalid(Plug.Conn.t(), [map()]) :: Plug.Conn.t()
+  def sub_process_routes_invalid(conn, violations) when is_list(violations),
+    do:
+      send_json(conn, 422, %{
+        "error" => "sub_process_routes_invalid",
+        "violations" =>
+          Enum.map(violations, fn %{node_id: node_id, index: index, code: code} ->
+            %{"node_id" => node_id, "index" => index, "code" => Atom.to_string(code)}
+          end)
+      })
+
+  @doc """
   HTTP 422 -- an outbound destination (channel, recipient domain, HTTP host) of the graph
   is not on the tenant's allow-list (T-2597, pilot gap G14). The same body shape as
   `notify_calls_invalid/2`: the node, the index and a stable code; never a value.
