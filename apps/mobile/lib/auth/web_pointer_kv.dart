@@ -1,5 +1,5 @@
-/// Persistent (browser) store for the single non-secret last-active-tenant
-/// pointer (PWA M2, D-112). It refuses every other key at runtime, so it
+/// Persistent (browser) store for the non-secret last-active-tenant pointer
+/// (PWA M2, D-112) and the language choices. It refuses every other key, so it
 /// cannot hold credentials even by mistake; a source-scan guard
 /// (`test/guards/`, storage boundary) keeps this file
 /// free of anything credential-related.
@@ -14,17 +14,26 @@ const String kWebPointerKey = 'letflow.last_active_tenant';
 /// display preference, not a credential.
 const String kUiLocalePrefKey = 'letflow.ui_locale';
 
+/// The third key: the language of spoken phrases (`ru` or `kk`).
+const String kVoiceLangPrefKey = 'letflow.voice_lang';
+
+const Set<String> _allowedKeys = {
+  kWebPointerKey,
+  kUiLocalePrefKey,
+  kVoiceLangPrefKey,
+};
+
 class WebPointerKv implements KvStore {
   WebPointerKv(this._storage);
 
   final StringStorage _storage;
 
   String _check(String key) {
-    if (key != kWebPointerKey && key != kUiLocalePrefKey) {
+    if (!_allowedKeys.contains(key)) {
       throw ArgumentError.value(
         key,
         'key',
-        'only the tenant pointer and the language choice are allowed',
+        'only the tenant pointer and the language choices are allowed',
       );
     }
     return key;

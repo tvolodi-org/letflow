@@ -1,5 +1,9 @@
 // REQ-747 (D3c): voice on the count screen and the stock document forms,
 // against a fake gateway and a fake voice source. No microphone, no network.
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +11,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:letflow/api/api_client.dart';
 import 'package:letflow/api/api_error.dart';
+import 'package:letflow/auth/auth.dart';
+import 'package:letflow/auth/kv_store.dart';
+import 'package:letflow/auth/web_pointer_kv.dart';
+import 'package:letflow/bootstrap/navigation_bootstrap.dart'
+    show tenantTokenStoreProvider;
 import 'package:letflow/features/codes/scan_source.dart';
 import 'package:letflow/features/stock/count_detail_screen.dart';
 import 'package:letflow/features/stock/documents/document_kinds.dart';
@@ -15,6 +24,7 @@ import 'package:letflow/features/stock/documents/documents_providers.dart'
 import 'package:letflow/features/stock/stock.dart';
 import 'package:letflow/features/stock/stock_providers.dart' as counts;
 import 'package:letflow/features/stock/voice/voice_api.dart';
+import 'package:letflow/features/stock/voice/voice_language.dart';
 import 'package:letflow/features/stock/voice/voice_panel.dart';
 import 'package:letflow/features/stock/voice/voice_source.dart';
 import 'package:letflow/i18n/i18n.dart';
@@ -130,9 +140,63 @@ Future<void> _speak(WidgetTester tester) async {
 
 Future<void> _type(WidgetTester tester, String text) async {
   await tester.enterText(find.byKey(const Key('stock-voice-text')), text);
+  await tester.pump();
   await tester.tap(find.byKey(const Key('stock-voice-text-send')));
   await tester.pumpAndSettle();
 }
+
+// -- panel alone: language default and memory -------------------------------------
+
+class _BrokenKv implements KvStore {
+  @override
+  Future<String?> read(String key) async => throw StateError('read');
+  @override
+  Future<void> write(String key, String value) async =>
+      throw StateError('write');
+  @override
+  Future<void> delete(String key) async {}
+}
+
+/// Answers a read only when [done] is completed (a late read).
+class _SlowKv extends MemoryKv {
+  final done = Completer<String?>();
+  @override
+  Future<String?> read(String key) => done.future;
+}
+
+Future<void> _panel(
+  WidgetTester tester,
+  KvStore prefs, [
+  HeldGateway? g,
+]) async {
+  _big(tester);
+  await tester.pumpWidget(
+    ProviderScope(
+      key: UniqueKey(),
+      overrides: [
+        voiceSourceProvider.overrideWithValue(voice),
+        voiceUiLocaleProvider.overrideWithValue(_ui),
+        tenantTokenStoreProvider.overrideWithValue(
+          TenantTokenStore.withBackends(tokens: MemoryKv(), pointer: prefs),
+        ),
+      ],
+      child: MaterialApp(
+        home: Scaffold(
+          body: VoicePanel(gateway: g ?? gw, onDraft: (_) {}),
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+ChoiceChip _chip(WidgetTester tester, String lang) =>
+    tester.widget<ChoiceChip>(find.byKey(Key('stock-voice-lang-$lang')));
+
+String _selected(WidgetTester tester) => [
+  for (final l in ['ru', 'kk'])
+    if (_chip(tester, l).selected) l,
+].join(',');
 
 // -- document form ----------------------------------------------------------------
 
@@ -207,6 +271,16 @@ Future<void> _pickHeader(
       await _pick(tester, 'stock-doc-field-${f.key}', '${f.entity}-1');
     }
   }
+}
+
+class _MapStorage implements StringStorage {
+  final m = <String, String>{};
+  @override
+  String? getItem(String key) => m[key];
+  @override
+  void setItem(String key, String value) => m[key] = value;
+  @override
+  void removeItem(String key) => m.remove(key);
 }
 
 FilledButton _btn(WidgetTester tester, String key) =>
@@ -304,7 +378,6 @@ void main() {
     ) async {
       _ru(tester);
       await _count(tester, voiceAnswer: (_) => _draft());
-      expect(find.byKey(const Key('stock-voice-lang-ru')), findsNothing);
       await _speak(tester);
       final call = cg.where('POST', '/voice/draft').single;
       final form = call.data as FormData;
@@ -327,16 +400,15 @@ void main() {
       expect(voice.starts, 0);
     });
 
-    testWidgets('R4: English asks for ru or kk first; nothing before that', (
+    testWidgets('R4: English app: the mic works at once, in Russian', (
       tester,
     ) async {
+      _ui = 'en';
       await _count(tester, voiceAnswer: (_) => _draft());
-      expect(find.byKey(const Key('stock-voice-button')), findsNothing);
-      await _type(tester, 'two bolts');
-      expect(cg.where('POST', '/voice/'), isEmpty);
-      expect(voice.starts, 0);
-      await tester.tap(find.byKey(const Key('stock-voice-lang-kk')));
-      await tester.pumpAndSettle();
+      await _speak(tester);
+      final form = cg.where('POST', '/voice/draft').single.data as FormData;
+      expect(form.fields.map((e) => '${e.key}=${e.value}'), ['lang=ru']);
+      await _tap(tester, 'stock-voice-lang-kk');
       await _type(tester, 'two bolts');
       expect(
         (cg.where('POST', '/voice/draft-text').single.data as Map)['lang'],
@@ -380,6 +452,128 @@ void main() {
             .onPressed,
         isNotNull,
       );
+    });
+  });
+
+  group('language', () {
+    test('L1: app ru/kk, else first ru/kk device language, else ru', () {
+      expect(defaultVoiceLang('kk', ['ru-RU']), 'kk');
+      expect(defaultVoiceLang('ru', ['kk-KZ']), 'ru');
+      expect(defaultVoiceLang('en', ['en-US', 'kk-KZ', 'ru-RU']), 'kk');
+      expect(defaultVoiceLang('en', ['RU']), 'ru');
+      expect(defaultVoiceLang('en', ['en-US', 'de-DE']), 'ru');
+      expect(defaultVoiceLang('en', const []), 'ru');
+    });
+
+    testWidgets('L1: English, nothing stored: Speak shows, ru selected', (
+      tester,
+    ) async {
+      _ui = 'en';
+      await _panel(tester, MemoryKv());
+      expect(find.byKey(const Key('stock-voice-button')), findsOneWidget);
+      expect(_selected(tester), 'ru');
+    });
+
+    testWidgets('L2: a tapped chip is stored and used by a new panel', (
+      tester,
+    ) async {
+      _ru(tester);
+      final prefs = MemoryKv();
+      await _panel(tester, prefs);
+      expect(await prefs.read('letflow.voice_lang'), isNull);
+      await _tap(tester, 'stock-voice-lang-kk');
+      expect(await prefs.read('letflow.voice_lang'), 'kk');
+      await _panel(tester, prefs);
+      expect(_selected(tester), 'kk');
+    });
+
+    testWidgets('L2: a failing or foreign stored value changes nothing', (
+      tester,
+    ) async {
+      _kk(tester);
+      await _panel(tester, MemoryKv()..write('letflow.voice_lang', 'de'));
+      expect(_selected(tester), 'kk');
+      await _panel(tester, _BrokenKv());
+      expect(_selected(tester), 'kk');
+      await _tap(tester, 'stock-voice-lang-ru');
+      expect(_selected(tester), 'ru');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('L2: a late read never overrides a tapped chip', (
+      tester,
+    ) async {
+      _ru(tester);
+      final prefs = _SlowKv();
+      await _panel(tester, prefs);
+      await _tap(tester, 'stock-voice-lang-ru');
+      prefs.done.complete('kk');
+      await tester.pumpAndSettle();
+      expect(_selected(tester), 'ru');
+    });
+
+    test('L2: the browser store accepts the voice language key', () async {
+      final store = TenantTokenStore.withBackends(
+        tokens: MemoryKv(),
+        pointer: WebPointerKv(_MapStorage()),
+      );
+      await writeVoiceLangPref(store, 'kk');
+      expect(await readVoiceLangPref(store), 'kk');
+    });
+
+    testWidgets('L2: the chips are off while listening and sending', (
+      tester,
+    ) async {
+      _ru(tester);
+      final held = HeldGateway();
+      await _panel(tester, MemoryKv(), held);
+      await _tap(tester, 'stock-voice-button');
+      expect(_chip(tester, 'kk').onSelected, isNull);
+      await _tap(tester, 'stock-voice-stop');
+      expect(_chip(tester, 'kk').onSelected, isNull);
+      held.release(_draft());
+      await tester.pumpAndSettle();
+      expect(_chip(tester, 'kk').onSelected, isNotNull);
+    });
+
+    testWidgets('L3: an empty typed field disables Send phrase', (
+      tester,
+    ) async {
+      _ru(tester);
+      await _panel(tester, MemoryKv());
+      TextButton send() => tester.widget<TextButton>(
+        find.byKey(const Key('stock-voice-text-send')),
+      );
+      expect(send().onPressed, isNull);
+      await tester.enterText(find.byKey(const Key('stock-voice-text')), 'x');
+      await tester.pump();
+      expect(send().onPressed, isNotNull);
+      await tester.enterText(find.byKey(const Key('stock-voice-text')), '');
+      await tester.pump();
+      expect(send().onPressed, isNull);
+    });
+  });
+
+  group('Kazakh draft marker', () {
+    for (final (ui, shown) in [('kk', true), ('ru', false), ('en', false)]) {
+      testWidgets('D1: app $ui, draft marker shown: $shown', (tester) async {
+        _ui = ui;
+        await _panel(tester, MemoryKv());
+        expect(
+          find.byKey(const Key('stock-voice-kk-draft')),
+          shown ? findsOneWidget : findsNothing,
+        );
+      });
+    }
+
+    test('D2: the .arb files mark the Kazakh voice texts as a draft', () {
+      Map<String, dynamic> arb(String l) =>
+          jsonDecode(File('lib/i18n/l10n/app_$l.arb').readAsStringSync())
+              as Map<String, dynamic>;
+      expect(arb('kk')['@@x-voice-draft'], contains('MACHINE DRAFT'));
+      for (final l in ['en', 'ru', 'kk']) {
+        expect(arb(l)['stock.voice.kkDraft'], isNotEmpty, reason: l);
+      }
     });
   });
 

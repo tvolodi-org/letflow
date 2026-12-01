@@ -19,7 +19,7 @@ defmodule Letflow.Scripts.BackupScriptsTest do
 
   @root Path.expand("../..", __DIR__)
   @dir Path.join(@root, "scripts/backup")
-  @scripts ~w(backup.sh prune.sh restore_test.sh wal_archive.sh lib.sh)
+  @scripts ~w(backup.sh prune.sh restore_test.sh restore_guards.sh restore_preflight.sh wal_archive.sh lib.sh)
   @fixture_sql """
   create table tenants(id int);
   create table tenant_schemas(schema_name text);
@@ -935,7 +935,7 @@ defmodule Letflow.Scripts.BackupScriptsTest do
     test "D2 README exit-code table equals the script headers" do
       readme = File.read!(Path.join(@dir, "README.md"))
 
-      for script <- ~w(backup.sh prune.sh restore_test.sh wal_archive.sh) do
+      for script <- ~w(backup.sh prune.sh restore_test.sh restore_preflight.sh wal_archive.sh) do
         src = File.read!(Path.join(@dir, script))
 
         [_, header] =
