@@ -484,12 +484,14 @@ module-only start, the refusal of a module child, the `module_writes` route (a h
 the completer's own output variables as its arguments), and the whole platform-call side.
 
 **Residual risk.** The read may name ANY completed human task of the instance, not only the one the step follows: the
-platform does not check the position of the node in the graph. What it returns is the instance's own tenant data, so the reach
-stays inside the tenant; a module that must read one particular task checks the answer itself. A value a handler READS is DATA,
-never authority: the target of a write stays bound to the engine-owned data of the instance, so the conversion slice that uses
-this read (the maintenance pack) states the rule for its own handlers -- a value read from a completed task may be written into
-a field, never used as the identifier of a record to write. The read runs through the global `Repo`, so it sees the COMMITTED
-state of the tenant's schema and may be older than the transaction that runs the handler. The label cut fails OPEN when the
+platform does not check the position of the node in the graph. What it returns is the instance's own tenant data, so the
+reach stays inside the tenant; a module that must read one particular task checks the answer itself. A value a handler READS
+is DATA, never authority: the target of a write stays bound to the engine-owned data of the instance, so the conversion slice
+that uses this read (the maintenance pack) states the rule for its own handlers -- a value read from a completed task may be
+written into a field, never used as the identifier of a record to write. The read runs synchronously, in the process that
+runs the handler, so its queries use that process's open transaction connection: the read is part of the enclosing
+transaction and sees the writes that transaction made before it (the completion of the task the step follows among them). It
+takes no row lock, so a fact it returns may be stale by the time the transaction commits. The label cut fails OPEN when the
 instance has no projection row (no labels, so nothing is filtered): the schema forbids that state -- a `tasks` row carries an
 `instance_id` that references `instance_projections` (`on_delete: :restrict`), so a completed task always has its projection
 row -- and a value a human typed carries no labels (decision 0062 R9), so no restricted value reaches a handler that way.
