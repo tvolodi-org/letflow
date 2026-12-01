@@ -196,6 +196,39 @@ class PendingCleanup(unittest.TestCase):
         self.assertIn("STILL UNFINISHED", out.getvalue())
         self.assertEqual([r for r in self.records(run_dir) if r.get("verdict") in ("fail", "error")], [])
 
+    def with_a_failed_retention_step(self):
+        """A run dir whose retention step failed (T-3496): it is the one cleanup step that has not passed."""
+        run_dir = self.earlier_run()
+        entries = json.loads((run_dir / "cleanup.json").read_text())
+        entries[0]["cleanup"] = [{"id": "c11", "actor": "admin", "do": {"tenant_retention": {"max_per_run": 5}},
+                                  "expect": {"status": 200}}]
+        (run_dir / "cleanup.json").write_text(json.dumps(entries))
+        (run_dir / "run.jsonl").write_text(json.dumps({"phase": "cleanup", "step": "c11", "verdict": "error"}) + "\n")
+        return run_dir
+
+    def assert_retention_skipped(self, run_dir, log):
+        last = [r for r in self.records(run_dir, log) if r.get("step") == "c11"][-1]
+        self.assertEqual((last["verdict"], last["error"]), ("skipped", "a retention step is never replayed"))
+        self.assertTrue(json.loads((run_dir / "cleanup.json").read_text())[0]["done"])
+
+    def test_the_next_run_never_replays_a_retention_step(self):
+        run_dir = self.with_a_failed_retention_step()
+        with mock.patch("tenant_retention.execute", return_value={"lines": []}) as execute:
+            code, _runner_obj, out = self.next_run()
+        self.assertEqual(code, 0, out.getvalue())
+        execute.assert_not_called()
+        self.assert_retention_skipped(run_dir, "replay.jsonl")
+
+    def test_the_cleanup_command_never_replays_a_retention_step(self):
+        run_dir = self.with_a_failed_retention_step()
+        r = runner.Runner([{"id": "cleanup", "steps": []}], base_url=self.base, tenant="bpm-default",
+                          actors={"admin": {"user": "admin-user", "tenant": "bpm-default"}}, run_dir=run_dir,
+                          out=io.StringIO(), poll_interval=0.01)
+        with mock.patch("tenant_retention.execute", return_value={"lines": []}) as execute:
+            r.replay_cleanup()
+        execute.assert_not_called()
+        self.assert_retention_skipped(run_dir, "run.jsonl")
+
     def test_a_run_that_is_in_flight_is_not_replayed(self):
         """A run that is running now is not a dead run: its cleanup belongs to the run that is running it."""
         run_dir = self.earlier_run()
