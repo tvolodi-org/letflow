@@ -17,6 +17,9 @@ import 'voice_language.dart';
 import 'voice_models.dart';
 import 'voice_source.dart';
 
+/// The kinds a phrase can name (the server answers `unknown` otherwise).
+const _kinds = {'receipt', 'issue', 'transfer', 'count'};
+
 /// The status line's state; [starting] waits for the browser or phone.
 enum VoiceStatus {
   ready,
@@ -52,7 +55,12 @@ class VoiceController extends ChangeNotifier {
   bool _chosen = false;
   String messageKey = 'stock.voice.status.ready';
   RendererState<Object?>? failure;
+
+  /// The words of the last answer (empty: none), kept until the next start.
   String? transcript;
+
+  /// The kind heard when it is not the kind of the screen.
+  String? saidKind;
   String? _lastText;
   Timer? _cap;
   bool _disposed = false;
@@ -173,15 +181,25 @@ class VoiceController extends ChangeNotifier {
     }
     onDraft(draft);
     // A count needs an item; a document form also takes a place alone.
-    final place = kind == 'count' ? null : draft.location ?? draft.toLocation;
-    final used =
-        draft.kind == kind && (draft.items.isNotEmpty || place != null);
-    if (!used) {
-      _show(VoiceStatus.nothing, 'stock.voice.status.nothing');
-    } else if (draft.items.isNotEmpty && draft.quantity == null) {
-      _show(VoiceStatus.understood, 'stock.voice.status.noQuantity');
+    final place = switch (kind) {
+      'count' => null,
+      'transfer' => draft.location ?? draft.toLocation,
+      _ => draft.location,
+    };
+    if (draft.kind != kind && _kinds.contains(draft.kind)) {
+      saidKind = draft.kind;
+      _show(VoiceStatus.nothing, 'stock.voice.status.otherKind');
+    } else if (draft.kind == kind && draft.items.isNotEmpty) {
+      _show(
+        VoiceStatus.understood,
+        draft.quantity == null
+            ? 'stock.voice.status.noQuantity'
+            : 'stock.voice.status.understood',
+      );
+    } else if (draft.kind == kind && place != null) {
+      _show(VoiceStatus.nothing, 'stock.voice.status.onlyPlace');
     } else {
-      _show(VoiceStatus.understood, 'stock.voice.status.understood');
+      _show(VoiceStatus.nothing, 'stock.voice.status.nothing');
     }
   }
 
