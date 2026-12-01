@@ -9,6 +9,7 @@ import 'bootstrap/keep_signed_in_screens.dart';
 import 'i18n/i18n.dart' show setUserUiLocale, userUiLocale;
 import 'bootstrap/navigation_bootstrap.dart';
 import 'definitions/tenant_home_screen.dart' show TenantHomeScreen;
+import 'shared/sheet_back_guard.dart';
 
 /// The one sanctioned "app/router" file (REQ-419 design §3). Defines the
 /// top-level app widget and the [GoRouter] instance, gated on
@@ -153,7 +154,9 @@ class _LetflowAppState extends ConsumerState<LetflowApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp.router(title: 'Letflow', routerConfig: _router);
+    return SheetBackScope(
+      child: MaterialApp.router(title: 'Letflow', routerConfig: _router),
+    );
   }
 }
 

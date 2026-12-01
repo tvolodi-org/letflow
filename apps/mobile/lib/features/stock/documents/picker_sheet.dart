@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../i18n/i18n.dart';
+import '../../../shared/sheet_back_guard.dart';
 import 'document_form_controller.dart';
 import 'document_pickers.dart';
 
@@ -12,8 +13,8 @@ Future<PickerOption?> showEntityPicker(
   String entity, {
   String? itemId,
 }) {
-  return showModalBottomSheet<PickerOption>(
-    context: context,
+  return showBackClosableSheet<PickerOption>(
+    context,
     isScrollControlled: true,
     builder: (_) =>
         _PickerBody(loader: () => controller.options(entity, itemId: itemId)),
@@ -25,8 +26,8 @@ Future<PickerOption?> showFixedPicker(
   BuildContext context,
   List<PickerOption> options,
 ) {
-  return showModalBottomSheet<PickerOption>(
-    context: context,
+  return showBackClosableSheet<PickerOption>(
+    context,
     builder: (_) => _PickerBody(loader: () async => options),
   );
 }
