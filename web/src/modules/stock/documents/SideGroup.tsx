@@ -16,16 +16,18 @@ export interface SideGroupProps {
   employees: SelectOption[]
   /** Edit mode: this side's org unit is the document's org unit and cannot change. */
   orgUnitFixed?: boolean
+  /** T-3577: why a field is empty (or why its list could not be read). */
+  hints?: Partial<Record<keyof SideForm, string>>
 }
 
-export function SideGroup({ side, value, onChange, errors, orgUnits, locations, employees, orgUnitFixed }: SideGroupProps) {
+export function SideGroup({ side, value, onChange, errors, orgUnits, locations, employees, orgUnitFixed, hints = {} }: SideGroupProps) {
   const intl = useIntl()
   const t = (id: string) => intl.formatMessage({ id })
   const err = (field: string) => (errors[`side.${side}.${field}`] ? t(errors[`side.${side}.${field}`]) : undefined)
   const group = errors[`side.${side}`]
   const label = t(`stock.doc.side.${side}`)
   return (
-    <fieldset data-testid={`side-${side}`} aria-label={label} className="lf-doc__group">
+    <fieldset data-testid={`side-${side}`} aria-label={label} className="lf-doc__group lf-doc__group--side">
       <legend>{label}</legend>
       {group && <p role="alert">{t(group)}</p>}
       <div className="lf-doc__fields">
@@ -37,7 +39,7 @@ export function SideGroup({ side, value, onChange, errors, orgUnits, locations, 
         placeholder={t('stock.doc.pick')}
         error={err('orgUnitId')}
         disabled={orgUnitFixed}
-        hint={orgUnitFixed ? t('stock.doc.orgUnitFixed') : undefined}
+        hint={hints.orgUnitId ?? (orgUnitFixed ? t('stock.doc.orgUnitFixed') : undefined)}
       />
       <Select
         label={t('stock.col.location')}
@@ -46,6 +48,7 @@ export function SideGroup({ side, value, onChange, errors, orgUnits, locations, 
         options={locations}
         placeholder={t('stock.doc.pick')}
         error={err('locationId')}
+        hint={hints.locationId}
       />
       <Select
         label={t('stock.col.responsible')}
@@ -54,6 +57,7 @@ export function SideGroup({ side, value, onChange, errors, orgUnits, locations, 
         options={employees}
         placeholder={t('stock.doc.pick')}
         error={err('responsibleId')}
+        hint={hints.responsibleId}
       />
       </div>
     </fieldset>

@@ -111,6 +111,7 @@ class _DocumentFormScreenState extends ConsumerState<DocumentFormScreen> {
       pickers: _pickers,
       draft: draft,
       queue: ref.read(offlineQueueProvider),
+      choices: ref.read(lastChoicesProvider),
       replacesQueuedId: widget.queuedId,
       negativeCheck: NegativeBalanceCheck(NegativeBalanceApi(_gateway)),
     )..addListener(_onChange);
@@ -314,6 +315,12 @@ class _FormBody extends ConsumerWidget {
                   : null,
               child: Text(tr('stock.doc.discard')),
             ),
+          if (c.hasChoices)
+            TextButton(
+              key: const Key('stock-doc-forget'),
+              onPressed: () => unawaited(c.forgetChoices()),
+              child: Text(tr('stock.doc.default.forget')),
+            ),
         ],
       ],
     );
@@ -408,7 +415,11 @@ class _FormBody extends ConsumerWidget {
                         }
                       : null,
                   child: InputDecorator(
-                    decoration: InputDecoration(labelText: labelText),
+                    decoration: InputDecoration(
+                      labelText: labelText,
+                      helperText: c.defaultHint(f),
+                      helperMaxLines: 3,
+                    ),
                     child: Text(
                       value.isEmpty ? tr('stock.doc.pick') : c.labelOf(value),
                     ),
