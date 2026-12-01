@@ -247,6 +247,7 @@ class _FormBody extends ConsumerWidget {
         if (_hasVoice(c)) ...[
           VoicePanel(
             gateway: ref.read(stockGatewayProvider),
+            kind: c.draft.kind.wire,
             onDraft: (d) => unawaited(c.applyVoiceDraft(d)),
           ),
           if (c.voiceChoices != null) _voiceChoices(c),

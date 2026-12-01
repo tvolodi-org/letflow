@@ -228,6 +228,7 @@ class _CountDetailScreenState extends ConsumerState<CountDetailScreen> {
     return [
       VoicePanel(
         gateway: _gateway,
+        kind: 'count',
         onDraft: (d) => unawaited(c.applyVoiceDraft(d)),
       ),
       if (notice != null)

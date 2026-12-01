@@ -438,11 +438,8 @@ class CountDetailController extends ChangeNotifier {
     voiceProposal = null;
     voiceChoices = null;
     voiceNoticeKey = null;
-    if (d.kind != 'count') {
-      voiceNoticeKey = 'stock.voice.kindMismatch';
-    } else if (d.items.isEmpty) {
-      voiceNoticeKey = 'stock.voice.noItem';
-    } else {
+    // Another kind or no item: the voice panel says it.
+    if (d.kind == 'count' && d.items.isNotEmpty) {
       _voicePlace = d.location?.id ?? placeId;
       _voiceQuantity = d.quantity;
       if (d.items.length > 1) {
