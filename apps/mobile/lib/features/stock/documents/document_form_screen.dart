@@ -62,7 +62,18 @@ class _DocumentFormScreenState extends ConsumerState<DocumentFormScreen> {
     _pickers = PickerLoader(gateway);
     final kind = widget.kind;
     if (kind != null) {
-      _attach(DocDraft(kind: kind, eventTime: isoWithOffset(DateTime.now())));
+      final now = DateTime.now();
+      _attach(
+        DocDraft(
+          kind: kind,
+          eventTime: isoWithOffset(now),
+          header: {
+            if (kind == DocKind.receipt)
+              'received_on': receivedOnDefault(now, now.timeZoneOffset),
+          },
+        ),
+      );
+      unawaited(_controller!.proposeDefaults());
     } else if (widget.queuedId != null) {
       unawaited(_openQueued());
     } else if (widget.id != null) {
