@@ -244,7 +244,8 @@ export const emptyLine = (): LineForm => ({ itemId: '', uomId: '', lotId: '', qu
 export function emptyForm(kind: DocKind, eventTime: string = nowZonedLocal()): FormState {
   return {
     kind, eventTime, from: emptySide(), to: emptySide(), orgUnitId: '', locationId: '', responsibleId: '', counterpartyId: '', note: '',
-    supplierRef: '', receivedOn: '', reasonCode: '', reasonText: '', externalRefSystem: '', externalRefId: '', lines: [emptyLine()],
+    // T-3533: a new receipt proposes the day of its event time (today) as the receive date.
+    supplierRef: '', receivedOn: kind === 'receipt' ? eventTime.slice(0, 10) : '', reasonCode: '', reasonText: '', externalRefSystem: '', externalRefId: '', lines: [emptyLine()],
   }
 }
 
