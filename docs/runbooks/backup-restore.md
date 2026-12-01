@@ -278,6 +278,26 @@ rename, `aside_schemas=0` means the aside name does not follow that pattern: do 
 exits 1. Other tokens: `not_in_registry`, `platform_tenant_protected`, `termination_failed`. Rows
 a transaction committed aside before this call stay there.
 
+### The guards of the live restore of one tenant (variant A)
+
+`scripts/backup/restore_guards.sh` holds the checks that decide whether a live restore may happen
+at all (the six checks of the drill `restore_test.sh --tenant`, plus the host policy); the
+operator's pre-check `scripts/backup/restore_preflight.sh` runs them read-only:
+
+    scripts/backup/restore_preflight.sh --tenant tenant_<id> [--set DIR] [--expect-quiesced]
+
+They refuse: the platform tenant, a purged tenant, a name that is not in the registry, a set that
+carries no dump of that tenant, a dump of another tenant, a damaged dump, a set without the server
+version, a set of another server version, a tenant that stays unpaused (`--expect-quiesced`), and
+a host that is not a known rehearsal host without the owner's word.
+
+Environment: `BACKUP_ENV`, `BACKUP_ROOT`, `BACKUP_DATABASES`, `LETFLOW_DATABASE` and `PG_EXEC` as
+above; `RESTORE_TARGET` (`live` or `container`); `RESTORE_HOST` (REQUIRED, the exact host that
+holds the live database); `RESTORE_NONPROD_HOSTS` (the exact names of the non-production hosts: QA, demo, the operator's own scratch container — every OTHER host is a production host and needs the owner's word, whatever `RESTORE_TARGET` says);
+`RESTORE_ENV_NAME` and `RESTORE_PRODUCTION_CONFIRMATION` (the owner's word for a production host);
+`RESTORE_MAX_AGE_HOURS`; `RESTORE_GPG_HOME` (an encrypted set). `LETFLOW_PLATFORM_TENANT_ID` is
+the platform tenant's id, the pin the app reads: the platform tenant is never restored.
+
 ### Per-schema dump: how it fails, sizes, locks
 
 * `backup.sh dump` reads the schema list from `public.tenant_schemas` (the registry), never from a

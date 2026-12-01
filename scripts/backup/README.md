@@ -13,6 +13,7 @@ only PostgreSQL client tools (reached through `PG_EXEC` when Postgres runs in a 
 | `wal_archive.sh %p %f` | the `archive_command` helper (WAL mode only) |
 | `prune.sh [--dry-run]` | retention from `retention.conf` |
 | `restore_test.sh [--set DIR] [--tenant SCHEMA]` | restore the latest dump set into a throwaway database and check it; one report line. `--tenant` restores public + that ONE tenant schema only and reconciles the registry rows |
+| `restore_preflight.sh --tenant SCHEMA [--set DIR]` | the read-only pre-check of the live restore of ONE tenant schema: the guards of `restore_guards.sh` (the host policy, the set and its age, the checksums, the server version, the registry row, the schema inside the dump). One report line |
 | `manifest.sql` | the read-only count/digest query used by both backup and restore test |
 | `retention.conf` | retention policy (`KEY=number` lines, parsed, never sourced) |
 
@@ -59,6 +60,13 @@ unit's `EnvironmentFile=`. Every name below is new; the reason is in the second 
 | `RELEASE_BIN` | — | path of `bin/letflow`; runs `eval "Letflow.Release.restore_smoke()"` against the scratch database |
 | `RESTORE_SMOKE_CMD` | — | replaces the release smoke (gets `DATABASE_URL`, `RESTORE_DB_NAME`) |
 | `RESTORE_SMOKE` / `RESTORE_ALLOW_NO_SMOKE` | `run` / `0` | `skip` is accepted only together with `RESTORE_ALLOW_NO_SMOKE=1` |
+| `RESTORE_TARGET` | `live` | the live restore: `live` (the database of a named environment) or `container` (a throwaway container, a rehearsal) |
+| `RESTORE_HOST` | — | the live restore: REQUIRED. The exact name of the host that holds the live database; it is in the report line |
+| `RESTORE_NONPROD_HOSTS` | — | the live restore: space-separated exact names of the NON-PRODUCTION hosts (QA, demo, the operator's own scratch container). EVERY other host is a production host and needs the owner's word — `RESTORE_TARGET` never relaxes this |
+| `RESTORE_ENV_NAME` | — | the live restore: the explicit name of the environment of a production restore (the owner's word) |
+| `RESTORE_PRODUCTION_CONFIRMATION` | — | the live restore: the owner's confirmation file. It must exist, name the tenant and not be world-writable |
+| `RESTORE_MAX_AGE_HOURS` | `30` | the live restore: refuses (exit 3) a set older than this |
+| `LETFLOW_PLATFORM_TENANT_ID` | — | the live restore: the platform tenant's id (the pin the app reads). The platform tenant is never restored |
 
 ## Exit codes
 
@@ -67,6 +75,7 @@ unit's `EnvironmentFile=`. Every name below is new; the reason is in the second 
 | `backup.sh` | `0 2 3 4 5 6` | 0 ok; 2 bad input / missing tool; 3 dump failed or another run holds the lock; 4 base backup refused or failed; 5 encryption failed; 6 prune failed (the backup is kept) |
 | `prune.sh` | `0 2 6` | 0 ok; 2 bad input; 6 a deletion failed or was refused |
 | `restore_test.sh` | `0 1 2 3 4 5 6` | 0 pass; 1 content check failed; 2 bad input / tool / version mismatch; 3 no fresh backup; 4 checksum mismatch; 5 restore failed; 6 smoke failed or not configured |
+| `restore_preflight.sh` | `0 1 2 3 4` | 0 the set can restore that tenant; 1 a content check failed (the registry, the pause); 2 bad input / server version mismatch / a refusal (the platform tenant, a purged tenant, a host without the owner's word); 3 no usable backup set; 4 checksum mismatch |
 | `wal_archive.sh` | `0 1 2` | 0 ok; 1 copy failed or a different file has that name; 2 bad input |
 
 ## Status file (what infra polls)
