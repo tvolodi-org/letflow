@@ -26,10 +26,13 @@ defmodule Letflow.Routers.PlatformStatus do
   were held or the cap was not what the deployment believed.
 
   The answer is the same counters the public `GET /health` carries (the budget
-  that is actually applied, the units in use, the fair-share divisor, the
+  that is actually applied, the units in use, the tracked and active tenants
+  and the per-tenant floor, the
   refusals since the process started) PLUS the per-tenant in-flight rows: the
   top five tenants by in-flight admissions, each with its route CLASS (the
   route pattern, never the request path) and the age of its oldest admission.
+  `history` (T-3478) adds the hourly split of `Letflow.Admission.History`.
+
   The tenant schema names are hashed (`Letflow.Admission.Observability`), so
   the rows are comparable with each other and with the refusal lines without
   naming a tenant.

@@ -8,9 +8,16 @@ defmodule Letflow.Modules.Stock.Documents.KindsTest do
 
   alias Letflow.Modules.Stock.Documents.Kinds
 
-  test "K-1: every kind has a completion_node; opening posts on approve, all others on post" do
+  test "K-1: every kind that posts has a completion_node (opening and quick count on approve, the others on post)" do
     for spec <- Kinds.all() do
-      expected = if spec.kind in ["opening", "quick_count"], do: "approve", else: "post"
+      expected =
+        case spec.kind do
+          kind when kind in ["opening", "quick_count"] -> "approve"
+          # T-3453: the inspection posts nothing, so no task completes a posting
+          "inspection" -> nil
+          _other -> "post"
+        end
+
       assert Map.get(spec, :completion_node) == expected, "kind #{spec.kind}"
     end
   end

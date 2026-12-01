@@ -4,7 +4,7 @@
 BP-PLATFORM-25
 # T-3026: the script policy as a definition-driven process (platform.set_script_policy). It runs on the platform
 # tenant like the others and touches only the throwaway tenant it registers for itself (uat-tmp-<uuid> of the run,
-# deactivated again in its cleanup).
+# deactivated and purged in its cleanup).
 BP-PLATFORM-04-script-policy-process
 BP-PLATFORM-01
 BP-PLATFORM-02 planned

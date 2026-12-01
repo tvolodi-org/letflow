@@ -1,0 +1,21 @@
+{
+  "name": "stock_inspection_line",
+  "display_name": "Stock receipt inspection (line)",
+  "description": "T-3453 (owner D-222 option B). One line of an inspection document: one per line of the inspected receipt, with the receipt's own line_no. header_id is the record_id of the stock_inspection header (not the document id); the foreign_keys entry fk_stock_inspection_line_header_id promotes it to a uuid column with ON DELETE RESTRICT (inert on the soft-delete path). org_unit_id is the header's value copied by the module (queried; the scope column of decision 0076 R7). catalog_item_id, catalog_uom_id, catalog_lot_id and received_quantity are copied by the module from the receipt's issued version; damaged_quantity is the number the inspector wrote (0 to received_quantity). Both quantities are exact decimals (precision 24, scale 9, decimal_strict). Written only by module stock; after issue nothing of a line changes.",
+  "fields": [
+    {"name": "header_id", "type": "string", "required": true, "queried": true},
+    {"name": "org_unit_id", "type": "string", "required": true, "queried": true},
+    {"name": "line_no", "type": "integer", "required": true},
+    {"name": "catalog_item_id", "type": "string", "required": true},
+    {"name": "catalog_uom_id", "type": "string", "required": true},
+    {"name": "catalog_lot_id", "type": "string"},
+    {"name": "received_quantity", "type": "decimal", "required": true, "decimal_precision": 24, "decimal_scale": 9, "decimal_strict": true},
+    {"name": "damaged_quantity", "type": "decimal", "required": true, "decimal_precision": 24, "decimal_scale": 9, "decimal_strict": true}
+  ],
+  "foreign_keys": [
+    {"name": "fk_stock_inspection_line_header_id", "field": "header_id", "references_entity": "stock_inspection"}
+  ],
+  "indexes": [
+    {"name": "idx_stock_inspection_line_header_id", "fields": ["header_id"]}
+  ]
+}

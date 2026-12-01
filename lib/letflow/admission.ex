@@ -33,9 +33,9 @@ defmodule Letflow.Admission do
 
   A `{:tenant, schema}` call is handled as ONE `handle_call/3` clause that
   first EVALUATES both admission conditions as a pure, read-only computation
-  against the current state — `global_in_use < global_cap` AND
-  `tenant.in_use < per_tenant_cap` — without mutating any counter or `refs`
-  yet. Only if BOTH conditions hold does the same clause then mutate BOTH
+  against the current state — `global_in_use < global_cap` AND the tenant
+  condition of the next section — without mutating any admission counter or
+  `refs` yet. Only if BOTH conditions hold does the same clause then mutate BOTH
   counters and insert the new ref, before returning `{:ok, ref}`. If either
   condition is false, the clause returns `{:error, :capacity}` immediately
   with ZERO mutation of any counter or of `refs`. There is no rollback step
@@ -43,48 +43,71 @@ defmodule Letflow.Admission do
   undone. The same order applies identically to `:global` calls, minus the
   per-tenant half of the condition.
 
-  ## Per-tenant cap: computed, not stored
+  ## Per-tenant limit: work-conserving, with a floor per active tenant (T-3472)
 
-  `state.tenants` stores only each tenant's own `in_use` count — never a
-  cached per-tenant cap. On every `{:tenant, _}` admission decision, that
-  tenant's cap is derived fresh: `max(div(global_cap, map_size(tenants)), 1)`
-  (integer division, floored at 1). Deriving it fresh on every call is what
-  makes the cap track the live tracked-tenant count with no second code path
-  that could let a cached value drift.
+  There is no fixed per-tenant share. With free global budget, a tenant is
+  admitted when
 
-  **Invariant: recomputed caps gate only FUTURE decisions, never
-  retroactively revoke an already-held admission.** The divisor
-  (`map_size(tenants)`) can grow between two admissions held by the SAME
-  tenant, shrinking that tenant's computed share below its current `in_use`.
-  Nothing in this module walks `refs` after a recomputation to force-release
-  entries, raises on a holder's own eventual `release/2`, or sends a
-  forced-release message. A tenant sitting over its newly-shrunk share
-  simply cannot successfully call `try_acquire/2` again until enough of its
-  own `release/2` calls bring `in_use` back under the new cap — every ref it
-  already holds remains valid and freely releasable for its full natural
-  lifetime.
+      tenant.in_use < guaranteed_floor
+      or global_in_use + reserved_for_others < global_cap
+
+  where `guaranteed_floor` is
+  `max(min(tenant_floor, div(global_cap, active tenants)), 1)` and
+  `reserved_for_others` is the sum of `guaranteed_floor - in_use` over every
+  OTHER **active** tenant that is below it. Read the second line as
+  "a tenant may use the global cap minus what the others hold, minus the floors
+  still owed to the others": everything in use counts, including `:global`
+  admissions that belong to no tenant.
+
+    * `tenant_floor` is config `:letflow, :admission, :tenant_floor` (env
+      `LETFLOW_ADMISSION_TENANT_FLOOR`, default 2). It is the most a tenant is
+      guaranteed: with many active tenants each is guaranteed only an equal
+      integer part of the cap, so the floors never promise more than the cap
+      (cap 28, floor 4: 4 for up to 7 active tenants, 2 for 10). The one
+      exception is more active tenants than the cap, where the floor stays 1.
+    * **Active** means `in_use > 0`, or the tenant asked for a unit (admitted OR
+      refused) within the last 10 seconds (`@active_window_ms`). Counting a
+      refused attempt is what gets a quiet tenant its floor when it arrives while
+      another tenant holds the whole cap: the next freed units are kept for it.
+      A tenant merely tracked since boot reserves nothing.
+
+  **The noisy-neighbour bound that remains:** one tenant can hold the whole cap
+  minus the guaranteed floors of the other ACTIVE tenants, for as long as its
+  requests run. A tenant that has been quiet longer than the window has no
+  reservation until it asks again. With more active tenants than the cap, the
+  global cap still wins. The earlier equal split
+  (`div(global_cap, tracked_tenants)`) refused one tenant's ordinary page load
+  while the node was idle.
+
+  `state.tenants` stores each tenant's `in_use` count and the time of its last
+  attempt, never a computed limit.
+
+  **Invariant: the limit gates only FUTURE decisions, never retroactively
+  revokes an already-held admission.** Another tenant becoming active can leave a
+  holder over what it could acquire now. Nothing in this module walks `refs` to
+  force-release entries, raises on a holder's own eventual `release/2`, or sends
+  a forced-release message. Such a tenant simply cannot successfully call
+  `try_acquire/2` again until units free up — every ref it already holds remains
+  valid and freely releasable for its full natural lifetime.
 
   ## Lazy tenant-entry creation; deactivation-triggered eviction (ISS-0437)
 
   A `{:tenant, schema}` entry is created in `state.tenants` (with
   `in_use: 0`) the first time `try_acquire/2` is called for a schema not
   already tracked, BEFORE the admission decision is evaluated — so that
-  tenant is immediately counted in the fair-share divisor for its own first
-  attempt. This happens regardless of whether the ensuing admission
-  succeeds or is rejected.
+  tenant counts as active from its own first attempt. This happens regardless
+  of whether the ensuing admission succeeds or is rejected.
 
   Entries are evicted exactly once, on tenant deactivation, via
   `Letflow.Routers.Tenants`'s call to `forget_tenant/2` after
   `Identity.deactivate_tenant/1` succeeds (see
   `lib/letflow/design/iss0437-admission-tenant-eviction.md` §3) — this
-  closes the correctness/fairness gap ISS-0437 reported (a deactivated
-  tenant's entry permanently diluting every remaining active tenant's
-  fair-share cap), WITHOUT reintroducing the oscillation risk this same
-  section otherwise warns against for a merely-*idle*-but-still-active
-  tenant: deactivation is a distinct, deliberate, rare administrative act,
-  not an idle/burst cycle, so an entry for a tenant that is
-  idle-but-active (no deactivation) is still never evicted, exactly as
-  before. A stale `Ref` acquired before eviction is tolerated at release
+  closes the gap ISS-0437 reported (a deactivated tenant's entry weighing on
+  every remaining tenant's budget; today: its reserved floor), WITHOUT
+  evicting a merely-*idle*-but-still-active tenant: deactivation is a
+  distinct, deliberate, rare administrative act, not an idle/burst cycle, so
+  an entry for a tenant that is idle-but-active (no deactivation) is still
+  never evicted, exactly as before. A stale `Ref` acquired before eviction is tolerated at release
   time via a per-schema generation counter (`state.tenant_generations`,
   see `release_tenant/3` below) that survives eviction and distinguishes a
   reactivated tenant's fresh epoch from a prior, discarded one. Beyond the
@@ -135,8 +158,9 @@ defmodule Letflow.Admission do
       are visible from the running node instead of only from the config.
     * `rejections` — the number of refusals since this process started, split
       by kind (`:global` / `:tenant`).
-    * `tracked_tenants` — `map_size(state.tenants)`, the fair-share divisor,
-      so a per-tenant cap that shrank to 1 can be explained.
+    * `tracked_tenants` — `map_size(state.tenants)` — and, since T-3472,
+      `active_tenants` (the ones whose floor is protected now) and
+      `tenant_floor`, so a tenant refusal can be explained.
     * the per-tenant in-flight rows with the CLASS of each in-flight
       admission and its age — the "who is holding the slots" answer.
 
@@ -146,6 +170,11 @@ defmodule Letflow.Admission do
   the route pattern of the request) and this module stores it verbatim. It
   never parses it, never renders it into a route and never reads a request
   path.
+
+  ## Hourly history (T-3478)
+
+  `history/1` reads the hourly peaks and refusals per company and caller kind
+  (`Letflow.Admission.History`); the kind is the label `opts[:kind]`.
 
   ## Stale in-flight requests (T-3034)
 
@@ -192,12 +221,17 @@ defmodule Letflow.Admission do
 
   use GenServer
 
+  alias Letflow.Admission.History
+
   @typedoc "Which budget an admission is checked and consumed against."
   @type pool_selector :: :global | {:tenant, tenant_schema :: String.t()}
 
   @default_reserved_headroom 2
   @default_max_in_flight_age_ms 120_000
   @default_stale_sweep_interval_ms 1_000
+  @default_tenant_floor 2
+  # How long after its last attempt an idle tenant still counts as active (T-3472).
+  @active_window_ms 10_000
   @top_tenants 5
 
   defmodule Ref do
@@ -226,6 +260,8 @@ defmodule Letflow.Admission do
   """
   @type counters :: %{
           tracked_tenants: non_neg_integer(),
+          active_tenants: non_neg_integer(),
+          tenant_floor: pos_integer(),
           in_use: non_neg_integer(),
           cap: pos_integer(),
           reserved_headroom: pos_integer(),
@@ -246,14 +282,18 @@ defmodule Letflow.Admission do
   isolation (mirrors `Letflow.SandboxPool.start_link/1`'s
   `Keyword.get_lazy/3` idiom), and `:max_in_flight_age_ms` /
   `:stale_sweep_interval_ms` (the stale in-flight sweep of T-3034; see
-  "Stale in-flight requests"). Absent overrides fall back to
+  "Stale in-flight requests"), `:tenant_floor` and `:active_window_ms` (the
+  per-tenant limit of T-3472; the window is a constant that only a test
+  overrides). Absent overrides fall back to
   `Application.fetch_env!(:letflow, Letflow.Repo)[:pool_size]`,
   `Application.get_env(:letflow, :admission, [])[:reserved_headroom]`
   (default #{@default_reserved_headroom}),
   `Application.get_env(:letflow, :admission, [])[:max_in_flight_age_ms]`
-  (default #{@default_max_in_flight_age_ms}) and
+  (default #{@default_max_in_flight_age_ms}),
   `Application.get_env(:letflow, :admission, [])[:stale_sweep_interval_ms]`
-  (default #{@default_stale_sweep_interval_ms}).
+  (default #{@default_stale_sweep_interval_ms}) and
+  `Application.get_env(:letflow, :admission, [])[:tenant_floor]`
+  (default #{@default_tenant_floor}). Only a test overrides `:clock` (Unix seconds).
   """
   @spec start_link(opts :: keyword()) :: GenServer.on_start()
   def start_link(opts \\ []) do
@@ -282,12 +322,20 @@ defmodule Letflow.Admission do
           @default_stale_sweep_interval_ms
       end)
 
+    tenant_floor =
+      Keyword.get_lazy(opts, :tenant_floor, fn ->
+        Application.get_env(:letflow, :admission, [])[:tenant_floor] || @default_tenant_floor
+      end)
+
     GenServer.start_link(
       __MODULE__,
       %{
+        tenant_floor: tenant_floor,
+        active_window_ms: Keyword.get(opts, :active_window_ms, @active_window_ms),
         pool_size: pool_size,
         reserved_headroom: reserved_headroom,
         monitor_callers: Keyword.get(opts, :monitor_callers, false),
+        clock: Keyword.get(opts, :clock, fn -> System.os_time(:second) end),
         max_in_flight_age_ms: max_in_flight_age_ms,
         stale_sweep_interval_ms: stale_sweep_interval_ms
       },
@@ -298,8 +346,9 @@ defmodule Letflow.Admission do
   @doc """
   Attempts to acquire one admission unit against `pool`. `:global` consumes
   only the global budget; `{:tenant, schema}` consumes BOTH the global
-  budget and that tenant's own fair-share budget, atomically (see
-  moduledoc's "Atomicity algorithm"). Returns `{:error, :capacity}` with no
+  budget and that tenant's own count, atomically, under the work-conserving
+  per-tenant limit (see moduledoc's "Per-tenant limit" and "Atomicity
+  algorithm"). Returns `{:error, :capacity}` with no
   side effect at all if either applicable condition fails.
 
   `server` defaults to `__MODULE__`, matching
@@ -317,12 +366,14 @@ defmodule Letflow.Admission do
   def try_acquire(pool, server \\ __MODULE__, opts \\ [])
 
   def try_acquire(:global, server, opts) do
-    GenServer.call(server, {:try_acquire, :global, class_of(opts)})
+    GenServer.call(server, {:try_acquire, :global, labels_of(opts)})
   end
 
   def try_acquire({:tenant, schema} = pool, server, opts) when is_binary(schema) do
-    GenServer.call(server, {:try_acquire, pool, class_of(opts)})
+    GenServer.call(server, {:try_acquire, pool, labels_of(opts)})
   end
+
+  defp labels_of(opts), do: {class_of(opts), History.kind(Keyword.get(opts, :kind))}
 
   defp class_of(opts) do
     case Keyword.get(opts, :class) do
@@ -414,8 +465,8 @@ defmodule Letflow.Admission do
   @doc """
   The read-only observability snapshot of this instance (T-3034): the budget
   that is actually applied, the refusals since this process started (split by
-  kind), the fair-share divisor, and the per-tenant in-flight rows with the
-  route class and the age of each in-flight admission.
+  kind), the tracked and active tenants, the floor, and the per-tenant
+  in-flight rows with the route class and the age of each in-flight admission.
 
   The `tenants` rows carry the RAW tenant schema name and the `oldest` row
   carries the raw schema name too: the caller that renders them hashes the
@@ -434,6 +485,15 @@ defmodule Letflow.Admission do
     GenServer.call(server, :counters, 1_000)
   end
 
+  @doc """
+  The hourly history (T-3478), read-only. Like `counters/1` it carries RAW tenant
+  schema names, which the caller that renders them hashes.
+  """
+  @spec history(server :: GenServer.server()) :: [History.row()]
+  def history(server \\ __MODULE__) do
+    GenServer.call(server, :history, 1_000)
+  end
+
   # GenServer callbacks
 
   # State shape (design doc §2.2; reserved_headroom added per
@@ -445,7 +505,9 @@ defmodule Letflow.Admission do
   #   %{
   #     global_cap:         pos_integer(),               # fixed at init/1, from config
   #     global_in_use:      non_neg_integer(),
-  #     tenants:            %{optional(String.t()) => %{in_use: non_neg_integer(), generation: non_neg_integer()}},
+  #     tenants:            %{optional(String.t()) => %{in_use: non_neg_integer(), generation: non_neg_integer(), seen_at: integer | nil}},
+  #     tenant_floor:       pos_integer(),               # guaranteed in-flight units of an active tenant (T-3472)
+  #     active_window_ms:   non_neg_integer(),           # how long after its last attempt an idle tenant stays active
   #     refs:               %{optional(reference()) => {pool_selector(), non_neg_integer() | nil, meta}},
   #     reserved_headroom:  pos_integer(),                 # fixed at init/1, same source as global_cap
   #     pool_size:          pos_integer(),                 # fixed at init/1, the value global_cap was derived from
@@ -455,8 +517,8 @@ defmodule Letflow.Admission do
   #     stale_sweep_interval_ms: pos_integer()             # the sweep period (T-3034)
   #   }
   #
-  # `meta` is `%{class: String.t(), at: integer, stale_logged?: boolean}` — the
-  # opaque route class the caller attached to the admission, the monotonic
+  # `meta` is `%{class: String.t(), kind: atom, at: integer, stale_logged?: boolean}` — the
+  # opaque route class the caller attached to the admission, its caller kind, the monotonic
   # millisecond stamp of the acquisition, and whether the stale sweep has
   # already logged this admission (so it is logged EXACTLY once).
   @impl true
@@ -472,6 +534,8 @@ defmodule Letflow.Admission do
       global_in_use: 0,
       tenants: %{},
       refs: %{},
+      tenant_floor: Map.get(args, :tenant_floor, @default_tenant_floor),
+      active_window_ms: Map.get(args, :active_window_ms, @active_window_ms),
       reserved_headroom: reserved_headroom,
       pool_size: pool_size,
       tenant_generations: %{},
@@ -485,7 +549,9 @@ defmodule Letflow.Admission do
       # (T-3034) so a dead request process cannot leak a global slot.
       monitor_callers: Map.get(args, :monitor_callers, false),
       monitors: %{},
-      ref_monitors: %{}
+      ref_monitors: %{},
+      clock: Map.fetch!(args, :clock),
+      history: %{}
     }
 
     # The stale in-flight sweep (T-3034): a self-message, so the process keeps
@@ -499,7 +565,7 @@ defmodule Letflow.Admission do
   end
 
   @impl true
-  def handle_call({:try_acquire, :global, class}, from, state) do
+  def handle_call({:try_acquire, :global, {class, kind}}, from, state) do
     if state.global_in_use < state.global_cap do
       id = make_ref()
       ref = %Ref{id: id, pool: :global}
@@ -507,27 +573,26 @@ defmodule Letflow.Admission do
       new_state = %{
         state
         | global_in_use: state.global_in_use + 1,
-          refs: Map.put(state.refs, id, {:global, nil, new_meta(class)})
+          refs: Map.put(state.refs, id, {:global, nil, new_meta(class, kind)})
       }
 
-      {:reply, {:ok, ref}, maybe_monitor(new_state, from, id)}
+      {:reply, {:ok, ref}, new_state |> count_granted(id) |> maybe_monitor(from, id)}
     else
+      state = count_refused(state, :global, kind)
       {:reply, {:error, :capacity}, count_rejection(state, :global)}
     end
   end
 
-  def handle_call({:try_acquire, {:tenant, schema} = pool, class}, from, state) do
+  def handle_call({:try_acquire, {:tenant, schema} = pool, {class, kind}}, from, state) do
     # Lazy tenant-entry creation happens BEFORE the admission decision, and
     # regardless of whether that decision ultimately succeeds -- an attempt
-    # itself, not only a successful one, is what counts a tenant into the
-    # fair-share divisor (moduledoc's "Lazy tenant-entry creation").
-    state = ensure_tenant_tracked(state, schema)
-
+    # itself, not only a successful one, is what makes a tenant active
+    # (moduledoc's "Per-tenant limit").
+    now = System.monotonic_time(:millisecond)
+    state = state |> ensure_tenant_tracked(schema) |> mark_seen(schema, now)
     tenant_entry = state.tenants[schema]
-    tenant_in_use = tenant_entry.in_use
-    per_tenant_cap = per_tenant_cap(state)
 
-    if state.global_in_use < state.global_cap and tenant_in_use < per_tenant_cap do
+    if state.global_in_use < state.global_cap and tenant_admissible?(state, schema, now) do
       id = make_ref()
       ref = %Ref{id: id, pool: pool}
 
@@ -535,11 +600,12 @@ defmodule Letflow.Admission do
         state
         | global_in_use: state.global_in_use + 1,
           tenants: Map.update!(state.tenants, schema, &%{&1 | in_use: &1.in_use + 1}),
-          refs: Map.put(state.refs, id, {pool, tenant_entry.generation, new_meta(class)})
+          refs: Map.put(state.refs, id, {pool, tenant_entry.generation, new_meta(class, kind)})
       }
 
-      {:reply, {:ok, ref}, maybe_monitor(new_state, from, id)}
+      {:reply, {:ok, ref}, new_state |> count_granted(id) |> maybe_monitor(from, id)}
     else
+      state = count_refused(state, pool, kind)
       {:reply, {:error, :capacity}, count_rejection(state, :tenant)}
     end
   end
@@ -558,6 +624,10 @@ defmodule Letflow.Admission do
 
   def handle_call(:counters, _from, state) do
     {:reply, build_counters(state), state}
+  end
+
+  def handle_call(:history, _from, state) do
+    {:reply, History.rows(state.history, current_hour(state)), state}
   end
 
   def handle_call({:release, %Ref{id: id}}, _from, state) do
@@ -648,18 +718,70 @@ defmodule Letflow.Admission do
 
       %{
         state
-        | tenants: Map.put(state.tenants, schema, %{in_use: 0, generation: generation})
+        | tenants:
+            Map.put(state.tenants, schema, %{in_use: 0, generation: generation, seen_at: nil})
       }
     end
   end
 
+  # --- the per-tenant limit (T-3472) -----------------------------------------------------
+
+  defp mark_seen(state, schema, now) do
+    %{state | tenants: Map.update!(state.tenants, schema, &%{&1 | seen_at: now})}
+  end
+
+  # The caller has already checked the global cap. Below its floor a tenant is always
+  # admitted; above it only while the free units still cover the floors owed to others.
+  # The asking tenant counts as active whatever the window: it is asking now.
+  defp tenant_admissible?(state, schema, now) do
+    others =
+      for {other, entry} <- state.tenants, other != schema, active?(state, entry, now), do: entry
+
+    floor = guaranteed_floor(state, length(others) + 1)
+    reserved = Enum.reduce(others, 0, &(&2 + max(floor - &1.in_use, 0)))
+
+    state.tenants[schema].in_use < floor or state.global_in_use + reserved < state.global_cap
+  end
+
+  # The setting, lowered to an equal integer part of the cap so that the floors of the
+  # active tenants never add up to more than the cap; never below 1.
+  defp guaranteed_floor(state, active_count) do
+    state.tenant_floor |> min(div(state.global_cap, active_count)) |> max(1)
+  end
+
+  defp active?(state, entry, now) do
+    entry.in_use > 0 or
+      (is_integer(entry.seen_at) and now - entry.seen_at < state.active_window_ms)
+  end
+
+  # --- the hourly history (T-3478) --------------------------------------------------------
+
+  defp count_granted(state, id) do
+    {pool, _generation, meta} = Map.fetch!(state.refs, id)
+    held = for {pool, _, meta} <- Map.values(state.refs), do: holder(pool, meta.kind)
+    granted = holder(pool, meta.kind)
+    history = History.granted(state.history, current_hour(state), granted, held)
+    %{state | history: history}
+  end
+
+  defp count_refused(state, pool, kind) do
+    history = History.refused(state.history, current_hour(state), holder(pool, kind))
+    %{state | history: history}
+  end
+
+  defp holder({:tenant, schema}, kind), do: {schema, kind}
+  defp holder(:global, kind), do: {nil, kind}
+
+  defp current_hour(state), do: div(state.clock.(), 3600)
+
   # --- observability (T-3034) -------------------------------------------------------------
 
-  # The metadata of one admission: the opaque route class the caller attached,
+  # The metadata of one admission: the opaque route class and the caller kind,
   # the monotonic millisecond stamp of the acquisition, and whether the stale
   # sweep already logged this admission.
-  defp new_meta(class) do
-    %{class: class, at: System.monotonic_time(:millisecond), stale_logged?: false}
+  defp new_meta(class, kind) do
+    now = System.monotonic_time(:millisecond)
+    %{class: class, kind: kind, at: now, stale_logged?: false}
   end
 
   defp count_rejection(state, kind) do
@@ -709,6 +831,8 @@ defmodule Letflow.Admission do
 
     %{
       tracked_tenants: map_size(state.tenants),
+      active_tenants: Enum.count(state.tenants, fn {_, entry} -> active?(state, entry, now) end),
+      tenant_floor: state.tenant_floor,
       in_use: state.global_in_use,
       cap: state.global_cap,
       reserved_headroom: state.reserved_headroom,
@@ -771,10 +895,6 @@ defmodule Letflow.Admission do
     _error -> :ok
   catch
     _kind, _reason -> :ok
-  end
-
-  defp per_tenant_cap(%{global_cap: global_cap, tenants: tenants}) do
-    max(div(global_cap, map_size(tenants)), 1)
   end
 
   defp release_tenant(tenants, :global, _captured_generation), do: tenants

@@ -4,21 +4,41 @@ Every throwaway tenant costs tables and catalog memory on the QA database (35,97
 the QA crash of 28 Nov). A scenario's cleanup only knows its own tenant, so older ones pile up. This module is the
 `tenant_retention` step kind of the runner (a cleanup step of a platform scenario, as the platform administrator):
 
-    "do": {"tenant_retention": {"days": 1, "max_per_run": 20, "dry_run": false}}
+    "do": {"tenant_retention": {"days": 1, "max_per_run": 5, "dry_run": false, "active_first": true}}
 
 It lists the tenant registry (GET /api/v1/tenants), keeps the CANDIDATES (a slug on the allow-list, not on any
-exclusion, older than `days` by `inserted_at`), and for at most `max_per_run` of them, oldest first, starts the seeded
+exclusion, older than `days` by `inserted_at`), and for at most `max_per_run` of them starts the seeded
 process platform.tenant_lifecycle (T-2972: platform-admin started, destructive, audited): `suspend` when the tenant
 is still active, then `purge` with the slug as confirmation. Never SQL. The product's own retention rule
-(LETFLOW_PROVISIONER_RETENTION_DAYS) decides the purge: an ERROR instance ("not eligible yet") is reported as LEFT,
-not as a failed run (the next run tries again). `dry_run` lists the candidates and starts nothing.
+(LETFLOW_PROVISIONER_RETENTION_DAYS) decides the purge: an ERROR instance ("not eligible yet") is reported as a
+FAILED outcome (the setting is not applied on this host, so the rest of the batch would be refused too) and the
+batch stops there. `dry_run` lists the candidates and starts nothing.
 
-Allow-list (a tenant matching none is never touched): `uat-tmp-<anything>` and `uat-<8 digit date>-<id>`, plus the
+Order (T-3496): oldest first; `active_first` (default false) takes the ACTIVE candidates before all others.
+
+Allow-list (a tenant matching none is never touched): `uat-tmp-<uuid>` exactly (36 characters, T-3496), plus the
 slugs of test/uat/sweeps/tenant-retention-extra.json (empty: a reviewed per-tenant entry, added only after the PM's
-word). Exclusions (each has a test): the fixed fixture tenant `uat-tmp-fixture` and `uat-tmp-admin`, the fixture
-tenants of the config (qoimeks-qa2, sss-rehearsal2, bpm-default), `owner-*`, every retired tenant of
+word). Any other `uat-tmp-*` name is no candidate: the run reports it as "skipped: not a uuid name". Exclusions
+(each has a test): the fixed fixture tenant `uat-tmp-fixture` and `uat-tmp-admin`, the fixture
+tenants of the config (qoimeks-qa2, sss-rehearsal, sss-rehearsal2, bpm-default), `owner-*`, every retired tenant of
 test/uat/retired-tenants.json, a tenant whose registry row says `tenant_type` other than `test`, the tenant of the
 acting administrator, and every run that is not on a QA host (or loopback for the tests).
+
+## The rules that keep the retention from sticking (T-3482)
+
+The retention ran 45 times on QA and purged nothing: 900 refusals, a green step. Four rules, each with a test:
+
+* **A purged tenant is no candidate.** The purge renames the tenant (`display_name` "purged",
+  `lib/letflow/tenant_purge.ex`); a purge of it again only fills the batch of the run with a tenant that is
+  already gone, and the younger tenants are never reached.
+* **Every attempt starts the process with a fresh request id.** The id is part of the platform call key (the
+  definition's own doc: "fresh per start"), so a fixed id per tenant and action makes the second start meet the
+  first call's key: the engine answers `platform_call_key_in_use`, the router has no mapping for it (a 500), and
+  the tenant is never retired.
+* **A start the platform refuses is a failure, not a "left".** A refusal is not a tenant the next run may try: it
+  is the run that could not do its work, and the step says so.
+* **A run that purged nothing while it refused or left five or more tenants fails the step**, with the counts in
+  the message. A batch of 20 refusals is not a pass.
 """
 
 from __future__ import annotations
@@ -38,21 +58,22 @@ HARD_MAX_PER_RUN = 25
 RETENTION_SETTING = "LETFLOW_PROVISIONER_RETENTION_DAYS"
 POLL_S = 60  # one lifecycle instance is polled for at most this long
 LOCK_STALE_S = 1800
-ALLOW_RES = (re.compile(r"uat-tmp-[a-z0-9][a-z0-9-]*"), re.compile(r"uat-\d{8}-[a-z0-9][a-z0-9-]*"))
-EXCLUDED_SLUGS = ("uat-tmp-fixture", "uat-tmp-admin", "qoimeks-qa2", "sss-rehearsal2", "bpm-default",
+NO_PROGRESS_THRESHOLD = 5  # five or more refused/left tenants and nothing purged: the step fails (T-3482)
+ALLOW_RE = re.compile(r"uat-tmp-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")  # uat-tmp-<uuid> only (T-3496)
+NOT_UUID = "not a uuid name"
+EXCLUDED_SLUGS = ("uat-tmp-fixture", "uat-tmp-admin", "qoimeks-qa2", "sss-rehearsal", "sss-rehearsal2", "bpm-default",
                   "qoimeks-qa", "qoimeks-client1-qa")
 EXCLUDED_PREFIXES = ("owner-",)
 QA_HOSTS = (re.compile(r"^https://qa\.bizdala\.com/?$"), re.compile(r"^https://[a-z0-9-]+\.letflow\.qa\.bizdala\.com/?$"),
             re.compile(r"^http://(127\.0\.0\.1|localhost)(:\d+)?/?$"))
 EXTRA_FILE = Path(__file__).resolve().parents[2] / "test" / "uat" / "sweeps" / "tenant-retention-extra.json"
-SPEC_KEYS = {"days", "max_per_run", "dry_run"}
-NAMESPACE = uuid.UUID("5c1c6f0e-3203-4b7e-9d1a-7a1f6f3b2203")
+SPEC_KEYS = {"days", "max_per_run", "dry_run", "active_first"}
 
 
 def spec_problem(spec):
     """-> an error text, or None. Shared by the config check and the step."""
     if not isinstance(spec, dict) or set(spec) - SPEC_KEYS:
-        return "tenant_retention is {days?, max_per_run?, dry_run?}"
+        return "tenant_retention is {days?, max_per_run?, dry_run?, active_first?}"
     days, cap, dry = spec.get("days", DEFAULT_DAYS), spec.get("max_per_run", DEFAULT_MAX_PER_RUN), spec.get("dry_run", False)
     if isinstance(days, bool) or not isinstance(days, int) or not 1 <= days <= 365:
         return "tenant_retention days is a whole number of 1 to 365"
@@ -60,6 +81,8 @@ def spec_problem(spec):
         return f"tenant_retention max_per_run is a whole number of 1 to {HARD_MAX_PER_RUN}"
     if not isinstance(dry, bool):
         return "tenant_retention dry_run is true or false"
+    if not isinstance(spec.get("active_first", False), bool):
+        return "tenant_retention active_first is true or false"
     return None
 
 
@@ -92,6 +115,16 @@ def parse_ts(text):
     return ts if ts.tzinfo else ts.replace(tzinfo=timezone.utc)
 
 
+def purged_row(row):
+    """Is this registry row a tenant the product purged? The purge renames the tenant (`display_name` "purged",
+    `lib/letflow/tenant_purge.ex`), and the slug stays: a purge of it again is a purge of nothing (T-3482)."""
+    for key in ("display_name", "name"):
+        value = row.get(key)
+        if isinstance(value, str) and value.strip().lower() == "purged":
+            return True
+    return False
+
+
 def exclusion(row, retired, own_tenant, extra):
     """-> why this registry row is never touched, or None when it may be (it is a candidate before the age test)."""
     slug = row.get("slug")
@@ -105,15 +138,18 @@ def exclusion(row, retired, own_tenant, extra):
         return "retired tenant"
     if slug == own_tenant:
         return "the tenant of the acting administrator"
-    if not (any(r.fullmatch(slug) for r in ALLOW_RES) or slug in extra):
-        return "not on the allow-list"
     if row.get("tenant_type") not in (None, "test"):
         return f"tenant_type {row.get('tenant_type')}"
+    if purged_row(row):
+        return "purged tenant"
+    if not (ALLOW_RE.fullmatch(slug) or slug in extra):
+        return NOT_UUID if slug.startswith("uat-tmp-") else "not on the allow-list"
     return None
 
 
-def candidates(rows, now, days, retired, own_tenant, extra=()):
-    """-> ([(slug, status, inserted_at)] oldest first, kept: {slug: reason})."""
+def candidates(rows, now, days, retired, own_tenant, extra=(), active_first=False):
+    """-> ([(slug, status, inserted_at)] in the order taken, kept: {slug: reason}). `active_first` (T-3496) is a
+    sort key of its own before the age: ACTIVE candidates first, each group oldest first."""
     cutoff = now - timedelta(days=days)
     out, kept = [], {}
     for row in rows:
@@ -130,7 +166,7 @@ def candidates(rows, now, days, retired, own_tenant, extra=()):
             kept[row["slug"]] = "younger than the retention"
         else:
             out.append((row["slug"], str(row.get("status") or ""), ts))
-    out.sort(key=lambda c: (c[2], c[0]))
+    out.sort(key=lambda c: (active_first and c[1] != "active", c[2], c[0]))
     return out, kept
 
 
@@ -182,10 +218,14 @@ def list_registry(request):
 
 def run_action(request, slug, action, sleep=time.sleep, poll_s=POLL_S):
     """Start platform.tenant_lifecycle for one tenant and wait for its end. -> (state, detail).
-    The request id is fixed per tenant and action, so a second start of the same call is one call of the product."""
+
+    The request id is FRESH for every attempt (T-3482): it is part of the platform call key of the process (the
+    definition's own doc: "fresh per start"), so a fixed id per tenant and action makes the second start of the
+    same call meet the first call's key (the engine answers `platform_call_key_in_use`, the router has no mapping
+    for it: a 500) and the tenant is never retired."""
     body = {"definition_name": "platform.tenant_lifecycle",
             "initial_variables": {"slug": slug, "action": action, "confirm": slug,
-                                  "request_id": str(uuid.uuid5(NAMESPACE, f"{slug}:{action}"))}}
+                                  "request_id": str(uuid.uuid4())}}
     status, answer, _ = request("POST", "/api/v1/instances", body)
     if status not in (200, 201) or not isinstance(answer, dict) or not answer.get("instance_id"):
         return "refused", f"start answered {status}"
@@ -204,19 +244,25 @@ def run_action(request, slug, action, sleep=time.sleep, poll_s=POLL_S):
 
 
 def retire(request, slug, status, sleep=time.sleep, poll_s=POLL_S):
-    """-> (outcome, line): outcome is 'purged', 'left' or 'failed'. An ACTIVE tenant is deactivated (the lifecycle
-    action `suspend`: status inactive, platform-admin, audited) FIRST; purge is never started on a tenant that is
-    not known to be inactive. A purge the product refuses as not eligible (409: the retention days have not run out,
-    so LETFLOW_PROVISIONER_RETENTION_DAYS is not applied on this host) is a loud FAILED outcome, tried once."""
+    """-> (outcome, line): outcome is 'purged', 'left', 'failed' or 'refused'. An ACTIVE tenant is deactivated (the
+    lifecycle action `suspend`: status inactive, platform-admin, audited) FIRST; purge is never started on a tenant
+    that is not known to be inactive. A purge the product refuses as not eligible (409: the retention days have not
+    run out, so LETFLOW_PROVISIONER_RETENTION_DAYS is not applied on this host) is a loud FAILED outcome, tried once.
+    A start the platform REFUSES is a 'refused' outcome (T-3482): the run could not do its work, and the step says
+    so instead of counting it as a tenant the next run may try."""
     if status not in ("active", "inactive"):
         return "left", f"{slug}: LEFT, status {status or 'unknown'} is neither active nor inactive"
     if status == "active":
         state, detail = run_action(request, slug, "suspend", sleep, poll_s)
+        if state == "refused":
+            return "refused", f"FAILED {slug}: the platform refused to start the deactivate (suspend): {detail}"
         if state != "COMPLETED":
             return "left", f"{slug}: LEFT, deactivate (suspend) ended {state} ({detail}); purge not started"
     state, detail = run_action(request, slug, "purge", sleep, poll_s)
     if state == "COMPLETED":
         return "purged", f"{slug}: purged through tenant.purge (instance {detail})"
+    if state == "refused":
+        return "refused", f"FAILED {slug}: the platform refused to start the purge: {detail}"
     if state == "ERROR":
         return "failed", (f"FAILED {slug}: purge refused as not eligible (409 not_eligible, instance {detail}): "
                           f"the retention days have not run out; check that {RETENTION_SETTING} is applied on this host")
@@ -225,8 +271,14 @@ def retire(request, slug, status, sleep=time.sleep, poll_s=POLL_S):
 
 def execute(request, spec, own_tenant, base_url, retired, now=None, lock_root=None, extra=None, sleep=time.sleep,
             poll_s=POLL_S, out=print):
-    """The step. -> {"purged": n, "left": m, "candidates": k, "dry_run": bool, "lines": [...]}. Raises ValueError for
-    a refused spec or host (before any request)."""
+    """The step. -> {"purged": n, "left": m, "failed": f, "refused": r, "candidates": k, "dry_run": bool,
+    "no_progress": str, "active_left": a, "lines": [...]}. `active_left` counts the ACTIVE
+    candidates of this run that it did not purge. Raises ValueError for a refused spec or host (before any request).
+
+    A refused start is a 'refused' outcome and does NOT stop the batch (the counts matter); a purge the product
+    refuses as not eligible is a 'failed' outcome and stops it (the setting is not applied, so the rest would be
+    refused too). A run that purged nothing while it refused or left five or more tenants says so in
+    `no_progress`: the step fails on it (T-3482)."""
     problem = spec_problem(spec) or host_problem(base_url)
     if problem:
         raise ValueError(problem)
@@ -235,14 +287,17 @@ def execute(request, spec, own_tenant, base_url, retired, now=None, lock_root=No
     dry = spec.get("dry_run", False)
     extra = load_extra() if extra is None else extra
     now = now or datetime.now(timezone.utc)
-    found, _kept = candidates(list_registry(request), now, days, retired, own_tenant, extra)
-    lines, purged, left, failed = [], 0, 0, 0
+    found, kept = candidates(list_registry(request), now, days, retired, own_tenant, extra,
+                              active_first=spec.get("active_first", False))
+    lines, purged, left, failed, refused, active_purged = [], 0, 0, 0, 0, 0
 
     def say(text):
         lines.append(text)
         out(text)
 
     say(f"tenant retention: {len(found)} candidate(s) older than {days} day(s)" + (" (dry run: nothing is purged)" if dry else ""))
+    for slug in sorted(s for s, why in kept.items() if why == NOT_UUID):
+        say(f"{slug}: skipped: {NOT_UUID}")
     for slug, status, ts in found:
         if dry:
             say(f"{slug}: candidate, {status or 'unknown status'}, created {ts.strftime('%Y-%m-%dT%H:%MZ')}")
@@ -263,11 +318,22 @@ def execute(request, spec, own_tenant, base_url, retired, now=None, lock_root=No
                 lock.release()
             say(line)
             purged += outcome == "purged"
+            active_purged += outcome == "purged" and status == "active"
             left += outcome == "left"
             failed += outcome == "failed"
+            refused += outcome == "refused"
             if outcome == "failed":
                 say(f"retention stopped after the first not-eligible purge: the setting {RETENTION_SETTING} is not "
                     "applied, so the rest would be refused too (no retry)")
                 break
-    say(f"tenant retention: {purged} purged, {left} left, {failed} failed, {len(found)} candidate(s)")
-    return {"purged": purged, "left": left, "failed": failed, "candidates": len(found), "dry_run": dry, "lines": lines}
+    active_left = sum(status == "active" for _slug, status, _ts in found) - active_purged
+    say(f"tenant retention: {active_left} active candidate(s) left")
+    say(f"tenant retention: {purged} purged, {left} left, {failed} failed, {refused} refused, {len(found)} candidate(s)")
+    stuck = failed + left + refused
+    no_progress = ""
+    if not dry and purged == 0 and stuck >= NO_PROGRESS_THRESHOLD:
+        no_progress = (f"no progress: 0 purged and {stuck} refused/left tenant(s) (the threshold is "
+                       f"{NO_PROGRESS_THRESHOLD}): the retention is stuck")
+        say(f"FAILED retention: {no_progress}")
+    return {"purged": purged, "left": left, "failed": failed, "refused": refused, "candidates": len(found),
+            "dry_run": dry, "no_progress": no_progress, "active_left": active_left, "lines": lines}

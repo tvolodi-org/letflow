@@ -6,8 +6,8 @@ import { DOC_KINDS, buildBody, emptyForm, type DocKind, type FormState } from '.
 
 const KINDS_EX = path.resolve(__dirname, '../../../../../lib/letflow/modules/stock/documents/kinds.ex')
 
-// Server kinds with no web form yet.
-const WEB_PENDING_KINDS: readonly string[] = []
+// Server kinds with no web form yet. `inspection` (T-3453) is saved and issued on its own route; its form is a later task.
+const WEB_PENDING_KINDS: readonly string[] = ['inspection']
 // Server kinds implemented via their own dedicated route rather than the standard document form (DOC_KINDS).
 const OWN_ROUTE_KINDS: readonly string[] = ['quick_count']
 
