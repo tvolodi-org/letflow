@@ -1,7 +1,7 @@
 /// The voice block shared by the count screen and the stock document forms
 /// (REQ-747): a status line, a microphone button, the phrase language chips (the
 /// choice is remembered on the device) and a typed-phrase field. It only
-/// reports the answered draft to [onDraft]; it saves nothing.
+/// reports the reviewed draft to [onDraft] on Apply; it saves nothing.
 library;
 
 import 'dart:async';
@@ -76,6 +76,8 @@ class VoicePanel extends ConsumerStatefulWidget {
 class _VoicePanelState extends ConsumerState<VoicePanel> {
   late final VoiceController _c;
   final TextEditingController _typed = TextEditingController();
+  final FocusNode _textFocus = FocusNode();
+
   @override
   void initState() {
     super.initState();
@@ -160,6 +162,9 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
   }
 
   void _onChange() {
+    if (_typed.text.isEmpty && _c.transcript != null) {
+      _typed.text = _c.transcript!;
+    }
     if (mounted) setState(() {});
   }
 
@@ -169,6 +174,7 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
       ..removeListener(_onChange)
       ..dispose();
     _typed.dispose();
+    _textFocus.dispose();
     super.dispose();
   }
 
@@ -192,6 +198,38 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
                   '${tr('stock.voice.transcript')}: '
                   '${transcript.trim().isEmpty ? tr('stock.voice.heardNothing') : transcript}',
                 ),
+              ),
+            if (c.pendingDraft != null)
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final (action, callback) in <(String, VoidCallback)>[
+                    ('apply', c.applyDraft),
+                    (
+                      'edit',
+                      () {
+                        _typed.text = transcript ?? '';
+                        _typed.selection = TextSelection.collapsed(
+                          offset: _typed.text.length,
+                        );
+                        c.discardDraft();
+                        FocusScope.of(context).requestFocus(_textFocus);
+                      },
+                    ),
+                    ('again', () => unawaited(c.startRecording())),
+                    ('discard', c.discardDraft),
+                  ])
+                    FilledButton(
+                      key: Key('stock-voice-$action'),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 48),
+                        visualDensity: VisualDensity.standard,
+                      ),
+                      onPressed: c.busy ? null : callback,
+                      child: Text(tr('stock.voice.$action')),
+                    ),
+                ],
               ),
             if (c.recording)
               Wrap(
@@ -264,6 +302,7 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
             TextField(
               key: const Key('stock-voice-text'),
               controller: _typed,
+              focusNode: _textFocus,
               decoration: InputDecoration(
                 hintText: tr('stock.voice.text.hint'),
               ),

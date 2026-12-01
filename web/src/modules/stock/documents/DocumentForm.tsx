@@ -21,7 +21,7 @@ import { DateField, DateTimeField } from '@/components/ui/DateField'
 import { PermissionDenied } from '@/components/ui/PermissionDenied'
 import { Select } from '@/components/ui/Select'
 import { linkedEmployeeId } from '@/lib/references'
-import { usePickerOptions, anyPickerTruncated } from '../register/stockPickers'
+import { usePickerOptions, usePickerState, anyPickerTruncated, listed, loadLast, saveLast } from '../register/stockPickers'
 import { TruncatedNotice } from '@/components/ui/TruncatedNotice'
 import { MAX_ROWS } from '@/lib/entities/fetchAllRecords'
 import { stockQueryKeys } from '../register/stockQueryKeys'
@@ -76,49 +76,71 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
   const [attempted, setAttempted] = useState(false)
   const { tabsLayout, setTab } = useDocTabs()
   const focusInvalid = useFocusFirstInvalid()
-  const orgUnits = usePickerOptions('org_unit')
-  const locations = usePickerOptions('location_node')
-  const employees = usePickerOptions('org_employee')
+  const orgList = usePickerState('org_unit')
+  const locationList = usePickerState('location_node')
+  const employeeList = usePickerState('org_employee')
+  const orgUnits = orgList.options
+  const locations = locationList.options
+  const employees = employeeList.options
   const counterparties = usePickerOptions('catalog_counterparty', [], form.kind === 'receipt')
+  // T-3577: the values this user saved last are proposed again while they are still in the active list.
+  const userKey = `${tenantId}.${userId}`
+  const last = loadLast(userKey)
   // T-1528: the signed-in user's linked employee is proposed as the responsible (the From side of two-side kinds, never
   // the To side), once, until the user touches the field. Opening kinds have no responsible field.
   const respTouched = useRef(doc !== undefined)
   /** REQ-848: idempotency key for create. Same body after a network error reuses the key; a changed body gets a new one. */
   const createAttempt = useRef<{ fingerprint: string; key: string } | null>(null)
   const linked = linkedEmployeeId(userId, employees)
+  const respDefault = linked ?? listed(employees, last.responsibleId)
   const twoKind = isTwoSide(form.kind)
   const respValue = twoKind ? form.from.responsibleId : form.responsibleId
   useEffect(() => {
-    if (respTouched.current || linked === null || isOpening(form.kind) || respValue !== '') return
-    setForm((f) => (isTwoSide(f.kind) ? { ...f, from: { ...f.from, responsibleId: linked } } : { ...f, responsibleId: linked }))
-  }, [linked, form.kind, respValue])
-  // T-3533: a company with exactly one active org unit (the whole list) gets it proposed, on both sides of a two-side
-  // kind, once and never over a choice of the user. A saved draft is left as it is.
+    if (respTouched.current || respDefault === null || isOpening(form.kind) || respValue !== '') return
+    setForm((f) => (isTwoSide(f.kind) ? { ...f, from: { ...f.from, responsibleId: respDefault } } : { ...f, responsibleId: respDefault }))
+  }, [respDefault, form.kind, respValue])
+  // T-3577 (replaces the "exactly one" rule of T-3533): the org unit is the last used one, else the first active one, on
+  // both sides of a two-side kind, once and never over a choice of the user. A saved draft is left as it is.
   const orgTouched = useRef(doc !== undefined)
-  const onlyOrgUnit = orgUnits.length === 1 && !anyPickerTruncated(orgUnits) ? orgUnits[0].value : null
+  const orgDefault = listed(orgUnits, last.orgUnitId) ?? orgUnits[0]?.value ?? null
   useEffect(() => {
-    if (orgTouched.current || onlyOrgUnit === null) return
+    if (orgTouched.current || orgDefault === null) return
     orgTouched.current = true
-    const fill = <T extends { orgUnitId: string }>(v: T): T => (v.orgUnitId === '' ? { ...v, orgUnitId: onlyOrgUnit } : v)
+    const fill = <T extends { orgUnitId: string }>(v: T): T => (v.orgUnitId === '' ? { ...v, orgUnitId: orgDefault } : v)
     setForm((f) => (isTwoSide(f.kind) ? { ...f, from: fill(f.from), to: fill(f.to) } : fill(f)))
-  }, [onlyOrgUnit])
+  }, [orgDefault])
+  // The last used location: the From side only (a proposed To would make a transfer's sides equal); a hand over starts
+  // its To side as the From one, as it does for a user's choice.
+  const locTouched = useRef(doc !== undefined)
+  const toTouched = useRef(doc !== undefined)
+  const locDefault = listed(locations, last.locationId)
+  useEffect(() => {
+    if (locTouched.current || locDefault === null || isOpening(form.kind)) return
+    locTouched.current = true
+    const fill = <T extends { locationId: string }>(v: T): T => (v.locationId === '' ? { ...v, locationId: locDefault } : v)
+    setForm((f) => {
+      if (!isTwoSide(f.kind)) return fill(f)
+      return { ...f, from: fill(f.from), to: f.kind === 'hand_over' && !toTouched.current ? fill(f.to) : f.to }
+    })
+  }, [locDefault, form.kind])
   // T-3533: the proposed receive date follows the event day until the user touches it (a back-dated event must not be
   // refused for a date the user never chose: received_on_after_event).
   const receivedTouched = useRef(doc !== undefined)
   const patch = (p: Partial<FormState>) => {
     if (p.responsibleId !== undefined) respTouched.current = true
     if (p.orgUnitId !== undefined) orgTouched.current = true
+    if (p.locationId !== undefined) locTouched.current = true
     if (p.receivedOn !== undefined) receivedTouched.current = true
     const eventDay = p.eventTime?.slice(0, 10)
     setForm((f) => ({ ...f, ...p, ...(eventDay && f.kind === 'receipt' && !receivedTouched.current ? { receivedOn: eventDay } : {}) }))
   }
   // Hand over (REQ-723, owner may change at GATE B): the To org unit and location start as the From ones until To is touched.
-  const toTouched = useRef(doc !== undefined)
   const patchSide = (side: 'from' | 'to', p: Partial<SideForm>) =>
     setForm((f) => {
       if (side === 'from' && p.responsibleId !== undefined) respTouched.current = true
       if (side === 'to') toTouched.current = true
       if (p.orgUnitId !== undefined) orgTouched.current = true
+      if (side === 'from' && p.locationId !== undefined) locTouched.current = true
       const next = { ...f, [side]: { ...f[side], ...p } }
       if (side === 'from' && f.kind === 'hand_over' && !toTouched.current) {
         const copy: Partial<SideForm> = {}
@@ -140,6 +162,7 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
     },
     onSuccess: async (saved) => {
       createAttempt.current = null
+      saveLast(userKey, twoKind ? form.from : form)
       await qc.invalidateQueries({ queryKey: stockQueryKeys.documentsAll(tenantId) })
       if (doc) await qc.invalidateQueries({ queryKey: stockQueryKeys.document(tenantId, doc.id) })
       onDone(saved)
@@ -197,6 +220,17 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
       }
     : undefined
 
+  // Why a field of a new document is empty (never a silent one); a list that cannot be read is said on a draft too.
+  const hintOf = (list: typeof orgList, value: string, reason: string) =>
+    list.error !== null
+      ? intl.formatMessage({ id: 'stock.doc.default.listError' }, { error: list.error })
+      : edit || list.loading || value !== '' ? undefined : t(`stock.doc.default.${reason}`)
+  const fromValues = two ? form.from : form
+  const hints = {
+    orgUnitId: hintOf(orgList, fromValues.orgUnitId, orgUnits.length === 0 ? 'noOrgUnit' : 'orgUnit'),
+    locationId: hintOf(locationList, fromValues.locationId, 'location'),
+    responsibleId: hintOf(employeeList, fromValues.responsibleId, linked === null && !anyPickerTruncated(employees) ? 'notLinked' : 'responsible'),
+  }
   const E = DocEdit
   const voiceUrl = pwaUrl()
   return (
@@ -260,6 +294,7 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
               locations={locations}
               employees={employees}
               orgUnitFixed={edit && side === orgFixedSide}
+              hints={side === 'from' ? hints : undefined}
             />
           ))}
           {!two && (<>
@@ -272,7 +307,7 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
               placeholder={t('stock.doc.pick')}
               error={err('orgUnitId')}
               disabled={edit}
-              hint={edit ? t('stock.doc.orgUnitFixed') : undefined}
+              hint={hints.orgUnitId ?? (edit ? t('stock.doc.orgUnitFixed') : undefined)}
             />
           </E>
           {!opening && (<>
@@ -284,6 +319,7 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
               options={locations}
               placeholder={t('stock.doc.pick')}
               error={err('locationId')}
+              hint={hints.locationId}
             />
           </E>
           <E full>
@@ -294,6 +330,7 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
               options={employees}
               placeholder={t('stock.doc.pick')}
               error={err('responsibleId')}
+              hint={hints.responsibleId}
             />
           </E>
           </>)}
