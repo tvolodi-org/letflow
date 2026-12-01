@@ -218,7 +218,13 @@ class DocFormController extends ChangeNotifier {
 
   /// Sets the item of [line] and presets its base unit (a read; a failing
   /// read leaves the unit to be picked by hand).
-  Future<bool> _fillItem(int line, String id, {String? quantity}) async {
+  Future<bool> _fillItem(
+    int line,
+    String id, {
+    String? quantity,
+    bool preserve = false,
+  }) async {
+    final original = line < draft.lines.length ? draft.lines[line] : null;
     PickerOption? item;
     try {
       item = await pickers.loadOne('catalog_item', id);
@@ -226,6 +232,10 @@ class DocFormController extends ChangeNotifier {
       // The id is still valid; the unit is picked by hand.
     }
     if (line >= draft.lines.length) return false;
+    if (preserve && !identical(draft.lines[line], original)) {
+      draft = draft.copyWith(lines: [...draft.lines, const DocLine()]);
+      line = draft.lines.length - 1;
+    }
     if (item != null) labels[id] = item.label;
     final base = item?.fields['base_uom_id'];
     setLine(
@@ -252,7 +262,7 @@ class DocFormController extends ChangeNotifier {
     }
     message = null;
     void place(String key, VoicePlace? p) {
-      if (p == null) return;
+      if (p == null || draft.value(key).isNotEmpty) return;
       labels[p.id] = p.label;
       draft = draft.withField(key, p.id);
     }
@@ -295,14 +305,20 @@ class DocFormController extends ChangeNotifier {
   Future<void> _fillVoiceLine(VoiceItem item, String? quantity) async {
     final first = draft.lines.isEmpty ? null : draft.lines.first;
     final firstEmpty =
-        first != null && first.item.isEmpty && first.quantity.isEmpty;
+        first != null &&
+        first.item.isEmpty &&
+        first.quantity.isEmpty &&
+        first.uom.isEmpty &&
+        first.lot.isEmpty &&
+        first.unitPrice.isEmpty &&
+        first.lineValue.isEmpty;
     var index = 0;
     if (!firstEmpty) {
       draft = draft.copyWith(lines: [...draft.lines, const DocLine()]);
       index = draft.lines.length - 1;
     }
     labels[item.id] = item.label;
-    await _fillItem(index, item.id, quantity: quantity ?? '');
+    await _fillItem(index, item.id, quantity: quantity ?? '', preserve: true);
     voiceEpoch++;
     _notify();
     unawaited(refreshNegative());
