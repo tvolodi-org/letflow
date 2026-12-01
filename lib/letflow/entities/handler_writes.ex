@@ -6,7 +6,8 @@ defmodule Letflow.Entities.HandlerWrites do
   R4b wires it into a HUMAN_TASK completion (`Letflow.Engine` -> `EntityPort` -> `StepWrites`
   -> here): `authorize_module_writes/2` before the transaction, `prepare_targets/2` for the
   synthetic instances, `lock_types/3` and `build_call/4` inside it. R5 reaches the same functions
-  from a SERVICE_TASK apply (origin `{:dispatch, id}`, platform sentinel as `actor_id`, the
+  from a SERVICE_TASK apply (origin `{:dispatch, id}`, platform sentinel as `actor_id` -- or the
+  completing person on a `module_call` step that follows a human task, T-3457 -- and the
   activator as `subject_id`); `create/3` additionally byte-caps a service-origin write's values.
   REQ-688: a ledger posting (`post/3`) on that origin runs only after the apply's lock-only
   `:pre_ledger_lock` step, for a node whose signed `activated_by` lists it in

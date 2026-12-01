@@ -425,6 +425,22 @@ defmodule Letflow.Engine.ModuleCallApprovalTest do
       assert length(self_rows(ctx)) == 1
     end
 
+    # T-3457: the activator is `ctx.completer`; the person who submits is somebody else.
+    test "OFF: the record and the posting name the person, not the activator" do
+      ctx = tenant!("t3457-self")
+      {_definition, id} = instance!(ctx, standard(), false)
+
+      assert {:ok, %{instance_status: :completed}} = complete(ctx, id, ctx.other)
+
+      assert [row] = self_rows(ctx)
+      assert row.actor_id == ctx.other.id
+
+      %{rows: rows} =
+        Repo.query!(~s(SELECT actor_id::text, subject_id::text FROM "#{ctx.schema}".ledger_entry))
+
+      assert rows == [[ctx.other.id, ctx.completer.id]]
+    end
+
     test "ON: the instance waits, the submitter is refused, another person posts" do
       ctx = tenant!("t3048-on")
       {_definition, id} = instance!(ctx, standard(), true)

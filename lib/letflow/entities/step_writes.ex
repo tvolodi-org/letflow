@@ -36,7 +36,9 @@ defmodule Letflow.Entities.StepWrites do
   `ctx.origin` is `{:task, id}` (HUMAN) or `{:dispatch, id}` (a
   SERVICE_TASK apply). The dispatch origin differs in two ways only: `source.dispatch_id` and
   the `sys:step:<dispatch_id>:<i>` key (through `StepSource`), the write-side restriction subject
-  is `ctx.subject_id` (the activator; the event actor is the platform sentinel).
+  is `ctx.subject_id` (the activator; the event actor is the platform sentinel, except on a
+  `module_call` step that follows a human task, where it is the person who completed it: T-3457,
+  attribution only).
   Value sizes are not an origin matter: the entity-side cap in `Records` (`Letflow.Entities.Record.SizeCap`, GH #2689) applies to every writer; a refusal is `:validation_failed` with no field name (detail `:value_too_large`).
   `ctx.guard_budget_ms` can only tighten the 10 s guard: the engine passes `min(10 s, remaining deadline - 8 s)`, where 8 s is the pre-guard bound of an attempt (`prepare/2` <= 4 s plus the dispatch/CAS-row and projection lock waits <= 4 s; the guard clock starts after both, at `:entity_writes_started`).
 
@@ -780,7 +782,8 @@ defmodule Letflow.Entities.StepWrites do
       definition_version: ctx.definition_version,
       actor_id: ctx.actor_id,
       # GH #2590 R5 (T-10): the field-restriction subject. The completer on the human origin; the
-      # ACTIVATOR on the service origin, where the event actor is the platform sentinel.
+      # ACTIVATOR on the service origin, whatever the event actor is (the platform sentinel, or the
+      # completing person of a `module_call` step, T-3457).
       subject_id: subject_id(ctx),
       # REQ-685: the credential kind of the completing request (nil when the caller gave none).
       credential: Map.get(ctx, :credential),

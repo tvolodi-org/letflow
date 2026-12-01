@@ -501,6 +501,47 @@ task of its own instance; A2 the read reaches the own instance and the own tenan
 nothing; A4 the rules of 0094 (b) are unchanged), and the handler-purity scan of the new call in
 `test/letflow/entities/handler_writes_callers_test.exs`.
 
+## Amendment B, 2026-11-30: the actor of the module-call handler context (T-3457, D-228)
+
+Dated, narrow amendment on the PM's decision of 30 November 2026 (D-228); the owner's veto stays open, as in D-220. It changes
+attribution only.
+
+**Old behaviour, kept here as history.** The context of a service-origin handler call carried the platform sentinel
+(`EventStore.platform_actor_id()`) as `actor_id`, and a `module_call` step is applied as a service step. So a person's task
+completion that entered the step ran the handler with `ctx.actor_id` = the sentinel, while the step's audit rows and its
+`SERVICE_TASK_COMPLETED` event already named that person.
+
+**Reason.** A handler stores "done by" and "closed by" from `ctx.actor_id` (the maintenance handlers). On the `module_call`
+route those fields held `00000000-0000-0000-0000-000000000002` instead of the person who did the work (inbox #691 of T-3023,
+gap 2; probe B).
+
+**Decision.** For a `module_call` step that FOLLOWS A HUMAN TASK of the same instance, `actor_id` of the handler context is the
+person who completed the task whose completion led to the step. The engine reads that person from `completed_by` of the task
+row it saved in the same transaction: never from a request body, a variable or an argument, and never from another instance.
+Every `module_call` step of the chain that one completion enters carries the same person, a step built before the apply (one
+with `writes`) and the ledger dry build included. A step with NO human task before it -- one the START entered -- keeps the
+platform sentinel, although its audit rows go on naming the caller of the start.
+
+**What follows from the same field.** The writes the handler makes name the same person: the entity events of its records, the
+actor of a ledger entry it posts, and the actor stored with a record-trigger outbox row those writes enqueue.
+
+**Authority stays with the activator.** The actor is a fact, never a grant. `subject_id` and `activator_id` stay the signed
+activator; the signature, the activator's current permission, the tenant rule, the type access and field restrictions (asked of
+`subject_id`), the ledger authority (asked of `subject_id`), the input-source rules and the approval fences are unchanged. A
+completer without the entry permission is not given it by being the actor, and a completer who holds it lends nothing to an
+activator who lost it.
+
+**What does not change.** The HTTP and script service-task routes keep the sentinel; `module_writes` on a human task keeps its
+completer context; the step's instance events and audit rows are as before; `approval.record_self_approval` already named the
+completing person. No stored row is rewritten.
+
+**Tests.** `test/letflow/engine/module_call_runtime_test.exs`: B1 the completer (not the activator) in the handler context,
+ordinary, prebuilt and consecutive calls, and on the record events; B2 the sentinel for a step the start entered; B3 two
+instances each name their own completer, forged output variables ignored; B4 a completer without the permission is the actor
+and gains nothing; B5 a completer with the permission does not replace an activator who lost it.
+`test/letflow/engine/module_call_approval_test.exs`: the self-approval audit row and the ledger entry name the person who
+submitted, the ledger subject stays the activator.
+
 ## Residual risks, stated plainly
 
 * A stolen `PLATFORM_ADMIN` session can do everything the platform admin can, now also through a definition. The audit actor and the

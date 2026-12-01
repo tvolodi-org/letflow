@@ -43,6 +43,16 @@ defmodule Letflow.Modules.FixtureLedgerPost.Handlers do
 
   @spec plain(Ecto.Multi.t(), Letflow.Entities.HandlerContext.t(), map()) ::
           {:ok, Ecto.Multi.t(), map()} | {:error, :invalid_arguments | :not_permitted}
+  def plain(multi, ctx, %{"note" => "context:actor"} = args) do
+    identities = %{
+      "actor_id" => ctx.actor_id,
+      "subject_id" => ctx.subject_id,
+      "activator_id" => ctx.activator_id
+    }
+
+    plain(multi, ctx, Map.put(args, "note", Jason.encode!(identities)))
+  end
+
   def plain(multi, ctx, %{"note" => text} = args) when is_binary(text) do
     with {:ok, record_id} <- next_id(ctx),
          {:ok, multi} <- note(multi, ctx, args) do

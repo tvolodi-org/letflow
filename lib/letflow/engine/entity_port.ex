@@ -128,7 +128,8 @@ defmodule Letflow.Engine.EntityPort do
   returns the merged instance variables after the engine's merge, `skip?` is true when the
   merge or transition ended in an execution error (nothing is written then). `now_fun` is a
   monotonic-millisecond test seam for the 10 s wall-clock guard. PR C2: `actor_id` is the event actor
-  (the completer; the platform sentinel on the service origin), `subject_id` the write-side
+  (the completer; on the service origin the platform sentinel, or the completing person of a
+  `module_call` step that follows a human task, T-3457), `subject_id` the write-side
   field-restriction subject (defaults to `actor_id`; the activator on the service origin).
   """
   @type multi_ctx :: %{
