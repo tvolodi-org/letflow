@@ -27,7 +27,7 @@ import { RegisterError } from '../register/RegisterShell'
 import { usePdfDownload } from '@/hooks/usePdfDownload'
 import { stockQueryKeys } from '../register/stockQueryKeys'
 import { useNames } from '../register/stockNames'
-import { STOCK_INSPECT, STOCK_POST } from '../stockPermissions'
+import { STOCK_POST } from '../stockPermissions'
 import { parseFilename } from '@/lib/parseFilename'
 import { movementsLinkFor, type NameIds } from '../register/stockRegisterModel'
 import { documentsApi, type StockDocument } from './documents.api'
@@ -51,7 +51,6 @@ import {
   sidesOf,
   type DocKind,
 } from './documentsModel'
-import { InspectionForm } from '../inspection/InspectionForm'
 import { documentStateTone as stateTone } from '@/lib/documentStateTone'
 
 const NO_ERRORS: Record<string, string> = {}
@@ -300,20 +299,6 @@ function DocumentCreate({ kind, onBack }: { kind: DocKind; onBack: () => void })
   const onKindChange = (k: DocKind) => setSearch({ kind: k }, { replace: true })
   const onDone = (saved: StockDocument) => navigate(`${DOCUMENTS_PATH}/${encodeURIComponent(saved.id)}`)
   const onCancel = () => navigate(DOCUMENTS_PATH)
-  // T-3454: the inspection has its own form (a receipt picker and one damaged quantity per receipt line) and its
-  // own route: it is saved and issued in one call, so there is no draft to save.
-  if (kind === 'inspection') {
-    return (
-      <InspectionForm
-        key={kind}
-        title={t('stock.doc.newTitle')}
-        onBack={onBack}
-        onKindChange={onKindChange}
-        onDone={onDone}
-        onCancel={onCancel}
-      />
-    )
-  }
   // key: a kind change starts a fresh form (its fields differ).
   return (
     <DocumentForm
@@ -340,8 +325,8 @@ export function DocumentsWorkspace({ mode }: { mode: WorkspaceMode }) {
   // its own atom (`StockInspect`), the standard kinds the atom of the document route (`StockPost`).
   const [search] = useSearchParams()
   const rawKind = search.get('kind') ?? ''
-  const createKind: DocKind = (DOC_KINDS as readonly string[]).includes(rawKind) ? (rawKind as DocKind) : 'receipt'
-  const canCreate = createKind === 'inspection' ? can(STOCK_INSPECT) : can(STOCK_POST)
+  const createKind: DocKind = creatableKinds(can).includes(rawKind as DocKind) ? (rawKind as DocKind) : 'receipt'
+  const canCreate = can(STOCK_POST)
   const store = useLayoutPrefs()
   const lm = useLayoutMessages()
   return (
@@ -356,7 +341,7 @@ export function DocumentsWorkspace({ mode }: { mode: WorkspaceMode }) {
           <Button variant="ghost" onClick={() => store.resetScreen(DOCUMENTS_LAYOUT_SCREEN)} data-testid="reset-layout">
             {lm.resetLayout}
           </Button>
-          {(can(STOCK_POST) || can(STOCK_INSPECT)) && (
+          {can(STOCK_POST) && (
             <NewMenu
               label={t('stock.doc.new')}
               data-testid="document-new"

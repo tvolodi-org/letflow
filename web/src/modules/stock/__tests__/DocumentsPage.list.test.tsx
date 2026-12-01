@@ -5,15 +5,7 @@ import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import { stockMessages } from '../stockMessages'
-import { DOC_KINDS } from '../documents/documentsModel'
 import { DOCS, LIST, fakeMasters, queryBodies, refusal, renderStock, withAtom, withPost } from './stockTestKit'
-import type { AccessState } from '@/auth/access/types'
-
-/** T-3454: a caller that may create every kind (the inspection needs `StockInspect`, not `StockPost`). */
-const withEveryKind: AccessState = {
-  status: 'ready',
-  info: { roles: [], platform_tenant: false, permissions: ['StockRead', 'StockPost', 'StockInspect'] },
-}
 
 expect.extend(jestDomMatchers)
 
@@ -134,14 +126,14 @@ describe('C2-d names', () => {
 })
 
 describe('NM-S1 header New menu', () => {
-  it('lists every kind in the header, none in the list pane, and the chosen kind opens its form', async () => {
+  it('lists the seven kinds in the header, none in the list pane, and the chosen kind opens its form', async () => {
     clientMock.get.mockResolvedValue({ next_cursor: null, rows: [ROW] })
-    renderStock(LIST, withEveryKind)
+    renderStock(LIST, withPost)
     await screen.findAllByTestId('document-row')
     expect(within(screen.getByTestId('document-list')).queryByRole('button', { name: /New document/ })).toBeNull()
     fireEvent.click(within(screen.getByTestId('page-header-actions')).getByTestId('document-new'))
     const items = within(screen.getByRole('menu', { name: 'New document' })).getAllByRole('menuitem')
-    expect(items).toHaveLength(DOC_KINDS.length)
+    expect(items).toHaveLength(7)
     fireEvent.click(screen.getByRole('menuitem', { name: 'Transfer' }))
     const form = await screen.findByTestId('document-form')
     await waitFor(() => expect(within(form).getByLabelText('Kind')).toHaveValue('transfer'))

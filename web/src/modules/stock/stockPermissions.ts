@@ -11,6 +11,3 @@ export const STOCK_COUNT_RECORD = 'StockCountRecord'
 export const STOCK_QUICK_COUNT = 'StockQuickCount'
 /** The Excel load of a balances workbook (REQ-885): administrators only, not the storekeeper (T-2239). */
 export const STOCK_WORKBOOK_APPLY = 'StockWorkbookApply'
-/** The inspection of an issued receipt (T-3454): the atom of `POST /inspections` (administrators only, not the
- *  storekeeper). */
-export const STOCK_INSPECT = 'StockInspect'
