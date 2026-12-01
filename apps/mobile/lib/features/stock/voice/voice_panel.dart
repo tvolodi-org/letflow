@@ -1,6 +1,6 @@
 /// The voice block shared by the count screen and the stock document forms
-/// (REQ-747): a status line, a microphone button, the phrase language chips (the
-/// choice is remembered on the device) and a typed-phrase field. It only
+/// (REQ-747): a status line, a microphone button, the phrase language control
+/// (the choice is remembered on the device) and a typed-phrase field. It only
 /// reports the reviewed draft to [onDraft] on Apply; it saves nothing.
 library;
 
@@ -96,14 +96,31 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
     );
   }
 
-  Widget _langChip(String lang) => ChoiceChip(
-    key: Key('stock-voice-lang-$lang'),
-    label: Text(tr('stock.voice.lang.$lang')),
-    visualDensity: VisualDensity.compact,
-    selected: _c.lang == lang,
-    onSelected: _c.busy
+  /// The phrase language as one row that never wraps. A tap on the selected
+  /// segment (an empty selection) still counts as the user's choice.
+  Widget _langControl() => SegmentedButton<String>(
+    key: const Key('stock-voice-lang'),
+    showSelectedIcon: false,
+    emptySelectionAllowed: true,
+    style: const ButtonStyle(visualDensity: VisualDensity.compact),
+    segments: [
+      for (final lang in const ['ru', 'kk'])
+        ButtonSegment<String>(
+          value: lang,
+          label: Text(
+            tr('stock.voice.lang.$lang'),
+            key: Key('stock-voice-lang-$lang'),
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+    ],
+    selected: {_c.lang},
+    onSelectionChanged: _c.busy
         ? null
-        : (_) {
+        : (picked) {
+            final lang = picked.isEmpty ? _c.lang : picked.single;
             _c.chooseLang(lang);
             unawaited(
               writeVoiceLangPref(ref.read(tenantTokenStoreProvider), lang),
@@ -260,18 +277,13 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
                   ),
                 ),
               ),
-            Wrap(
-              spacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(
-                  tr('stock.voice.lang.title'),
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-                _langChip('ru'),
-                _langChip('kk'),
-              ],
+            const SizedBox(height: 8),
+            Text(
+              tr('stock.voice.lang.title'),
+              style: Theme.of(context).textTheme.bodySmall,
             ),
+            _langControl(),
+            const SizedBox(height: 4),
             // Every Kazakh text here is a machine draft (see app_kk.arb).
             if (c.lang == 'kk' ||
                 (ref.read(voiceUiLocaleProvider) ?? resolveUiLocale()) == 'kk')
