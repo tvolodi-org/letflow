@@ -2862,7 +2862,7 @@ defmodule Letflow.Engine do
       |> append_module_calls(
         prepared_service_task_dispatches,
         instance_id,
-        %{actor_id: Map.get(attrs, :actor_id), credential: nil},
+        %{actor_id: Map.get(attrs, :actor_id), completed_by: nil, credential: nil},
         0,
         prefix
       )
@@ -4323,12 +4323,12 @@ defmodule Letflow.Engine do
       %{
         task: task,
         transition: {:advanced, _state, _children, _timers, prepared_dispatches, _node_entries}
-      } ->
+      } = changes ->
         append_module_calls(
           Multi.new(),
           prepared_dispatches,
           task.instance_id,
-          %{actor_id: actor_id, credential: credential},
+          %{actor_id: actor_id, completed_by: saved_completer(changes), credential: credential},
           0,
           prefix
         )
@@ -4338,13 +4338,20 @@ defmodule Letflow.Engine do
     end)
   end
 
+  # T-3457 (decision 0094 amendment B): who the SAVED completion names, read from the row
+  # `:task_complete` wrote in this transaction (the instance's own task, never the request body).
+  defp saved_completer(%{task_complete: %Task{completed_by: completed_by}}), do: completed_by
+  defp saved_completer(_changes), do: nil
+
   # Only the apply of a `module_call` step may enter the next one in the same transaction.
   defp module_call_ctx(%{module_call_depth: _depth}, ctx), do: Map.put(ctx, :module_calls, :run)
   defp module_call_ctx(_completion, ctx), do: ctx
 
   # Appends the `:module_calls` step when `prepared_dispatches` holds a module step; its value is
   # the instance projection after the last of them. `caller` is who ran the command that entered
-  # the steps: `%{actor_id, credential}` (T-3048: a start carries no credential).
+  # the steps: `%{actor_id, completed_by, credential}` (T-3048: a start carries no credential).
+  # T-3457: `completed_by` is the person of the human task the steps follow, nil at a start; it
+  # is the handler context's actor (attribution only).
   defp append_module_calls(multi, prepared_dispatches, instance_id, caller, depth, prefix) do
     case for(%{kind: :module, node_id: node_id} <- prepared_dispatches, do: node_id) do
       [] ->
@@ -4450,6 +4457,7 @@ defmodule Letflow.Engine do
             idempotency_key: "module_call:" <> dispatch_id,
             actor_id: caller.actor_id,
             module_call_depth: depth,
+            module_call_completed_by: caller.completed_by,
             module_call_credential: caller.credential,
             refuse_no_matching_edge: true,
             on_advanced: &Function.identity/1,
@@ -4499,6 +4507,7 @@ defmodule Letflow.Engine do
           owner: nil,
           entry_authority: true,
           audit_actor_id: caller.actor_id,
+          handler_actor_id: caller.completed_by,
           node_id: step.node_id,
           instance_id: step.instance_id,
           dispatch_id: step.dispatch_id,
@@ -7675,6 +7684,7 @@ defmodule Letflow.Engine do
                 dispatch.instance_id,
                 %{
                   actor_id: Map.get(completion, :actor_id),
+                  completed_by: Map.get(completion, :module_call_completed_by),
                   credential: Map.get(completion, :module_call_credential)
                 },
                 Map.get(completion, :module_call_depth, 0),
@@ -8284,9 +8294,9 @@ defmodule Letflow.Engine do
       node_id: plan.node_id,
       definition_id: plan.definition_id,
       definition_version: plan.definition_version,
-      # No human completes: the event actor is the platform sentinel (D-C.4, proof test C-1);
-      # the restriction subject is the ACTIVATOR and `source.activator_id` records it.
-      actor_id: EventStore.platform_actor_id(),
+      # The event actor of `handler_actor_id/1`; the restriction subject is the ACTIVATOR and
+      # `source.activator_id` records it.
+      actor_id: handler_actor_id(plan),
       subject_id: plan.activator_id,
       activator_id: plan.activator_id,
       authorized: plan.authorized,
@@ -8310,6 +8320,13 @@ defmodule Letflow.Engine do
     }
   end
 
+  # Attribution only, never authority (the authority is the activator's, `subject_id`). No human
+  # completes a service step: the actor is the platform sentinel (D-C.4, proof test C-1), and so
+  # is it for a `module_call` step the START entered. T-3457 (decision 0094 amendment B): a
+  # `module_call` step that follows a human task carries the person who completed that task.
+  defp handler_actor_id(plan),
+    do: Map.get(plan, :handler_actor_id) || EventStore.platform_actor_id()
+
   # GH #2704 (C-E): the pre-lock group of the entity-type rows of a planned completion; a
   # completion without `:entity_plan` adds no step at all.
   # REQ-688: the lock context also carries the service facts the ledger pre-step needs for its
@@ -8324,7 +8341,7 @@ defmodule Letflow.Engine do
         node_id: plan.node_id,
         definition_id: plan.definition_id,
         definition_version: plan.definition_version,
-        actor_id: EventStore.platform_actor_id(),
+        actor_id: handler_actor_id(plan),
         subject_id: plan.activator_id,
         activator_id: plan.activator_id,
         credential: plan.credential,

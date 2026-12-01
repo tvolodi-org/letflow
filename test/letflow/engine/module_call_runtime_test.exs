@@ -117,6 +117,41 @@ defmodule Letflow.Engine.ModuleCallRuntimeTest do
     PFx.complete(%{ctx | task: task})
   end
 
+  defp person!(ctx, roles),
+    do: Letflow.Support.TokenMintFixture.role_holder!(ctx.schema, roles)
+
+  defp complete_as(ctx, instance_id, user, output \\ %{}) do
+    task = Fx.pending_task!(ctx.schema, instance_id)
+
+    Engine.complete_task(
+      task.id,
+      %{
+        output_variables: output,
+        actor_id: user.id,
+        idempotency_key: Fx.unique("t3457-complete")
+      },
+      prefix: ctx.schema,
+      credential: :oidc
+    )
+  end
+
+  # The distinct actors of the entity events of the `fxlp_note` writes (of one instance's
+  # records when its id is given).
+  defp record_event_actors(ctx, instance_id \\ nil) do
+    filter =
+      if instance_id,
+        do: "AND e.metadata->>'source.instance_id' = '#{instance_id}'",
+        else: ""
+
+    %{rows: rows} =
+      Repo.query!(
+        ~s(SELECT DISTINCT e.actor_id::text FROM "#{ctx.schema}"."events" e ) <>
+          ~s(WHERE e.payload->>'entity_type' = 'fxlp_note' #{filter})
+      )
+
+    List.flatten(rows)
+  end
+
   defp projection(ctx, instance_id),
     do: Repo.get_by!(InstanceProjection, [instance_id: instance_id], prefix: ctx.schema)
 
@@ -159,6 +194,113 @@ defmodule Letflow.Engine.ModuleCallRuntimeTest do
   # ── the runs ─────────────────────────────────────────────────────────────────────────────
 
   describe "RT-1 the step runs in the entering transaction" do
+    for prebuilt? <- [false, true] do
+      @prebuilt prebuilt?
+      test "B1 handler context names the completing person, prebuilt=#{prebuilt?}" do
+        ctx = tenant!("t3457-actor")
+        other = person!(ctx, ["TENANT_ADMIN"])
+
+        node = plain_node("record", "n")
+
+        node =
+          if @prebuilt do
+            put_in(node, ["attributes", "module_call", "writes"], %{"note_id" => "string"})
+          else
+            node
+          end
+
+        definition = activate!(ctx, chain([human("work"), node, plain_node("next", "n")]))
+        assert {:ok, %{instance_id: id}} = start(ctx, definition, %{"n" => "context:actor"})
+        assert {:ok, %{instance_status: :completed}} = complete(%{ctx | completer: other}, id)
+
+        assert length(notes(ctx)) == 2
+
+        for note <- notes(ctx) do
+          assert Jason.decode!(note) == %{
+                   "actor_id" => other.id,
+                   "subject_id" => ctx.completer.id,
+                   "activator_id" => ctx.completer.id
+                 }
+        end
+
+        # The entity events of the writes name the same person.
+        assert record_event_actors(ctx) == [other.id]
+      end
+    end
+
+    test "B2 a step with no human task before it keeps the platform sentinel" do
+      ctx = tenant!("t3457-start")
+      definition = activate!(ctx, chain([plain_node("record", "n"), human("later")]))
+      assert {:ok, _} = start(ctx, definition, %{"n" => "context:actor"})
+
+      sentinel = Letflow.EventStore.platform_actor_id()
+      assert [note] = notes(ctx)
+
+      assert Jason.decode!(note) == %{
+               "actor_id" => sentinel,
+               "subject_id" => ctx.completer.id,
+               "activator_id" => ctx.completer.id
+             }
+
+      assert record_event_actors(ctx) == [sentinel]
+    end
+
+    test "B3 each instance names its own completer, whatever the output variables say" do
+      ctx = tenant!("t3457-own")
+      alice = person!(ctx, ["TENANT_ADMIN"])
+      bob = person!(ctx, ["TENANT_ADMIN"])
+      definition = activate!(ctx, chain([human("work"), plain_node("record", "n")]))
+
+      assert {:ok, %{instance_id: first}} =
+               start(ctx, definition, %{"n" => "context:actor"})
+
+      assert {:ok, %{instance_id: second}} =
+               start(ctx, definition, %{"n" => "context:actor"})
+
+      for {id, person, forged} <- [{first, alice, bob}, {second, bob, alice}] do
+        output = %{"actor_id" => forged.id, "completed_by" => forged.id}
+        assert {:ok, %{instance_status: :completed}} = complete_as(ctx, id, person, output)
+      end
+
+      assert notes(ctx) |> Enum.map(&Jason.decode!(&1)["actor_id"]) |> Enum.sort() ==
+               Enum.sort([alice.id, bob.id])
+
+      for {id, person} <- [{first, alice}, {second, bob}] do
+        assert record_event_actors(ctx, id) == [person.id]
+      end
+    end
+
+    test "B4 the actor is no authority: the step runs on the activator's permission alone" do
+      ctx = tenant!("t3457-noperm")
+      outsider = person!(ctx, ["REVIEWER"])
+      refute Letflow.Engine.ModuleStep.holds_permission?(outsider.id, :FxlpPost, ctx.schema)
+
+      work = update_in(human("work"), ["attributes"], &Map.delete(&1, "required_permission"))
+      definition = activate!(ctx, chain([work, plain_node("record", "n")]))
+
+      assert {:ok, %{instance_id: id}} = start(ctx, definition, %{"n" => "context:actor"})
+      assert {:ok, %{instance_status: :completed}} = complete_as(ctx, id, outsider)
+
+      assert [note] = notes(ctx)
+      assert Jason.decode!(note)["actor_id"] == outsider.id
+      assert Jason.decode!(note)["subject_id"] == ctx.completer.id
+      refute Letflow.Engine.ModuleStep.holds_permission?(outsider.id, :FxlpPost, ctx.schema)
+    end
+
+    test "B5 a completer who holds the permission does not lend it to an activator who lost it" do
+      ctx = tenant!("t3457-lost")
+      holder = person!(ctx, ["TENANT_ADMIN"])
+      assert Letflow.Engine.ModuleStep.holds_permission?(holder.id, :FxlpPost, ctx.schema)
+
+      definition = activate!(ctx, chain([human("work"), plain_node("record", "n")]))
+      assert {:ok, %{instance_id: id}} = start(ctx, definition, %{"n" => "context:actor"})
+      PFx.revoke_roles!(ctx)
+
+      assert {:error, :entity_write_needs_reactivation} = complete_as(ctx, id, holder)
+      assert notes(ctx) == []
+      assert refusal_details(ctx) == ["activator_lost_permission"]
+    end
+
     test "a start runs the step it enters and stops at the next human task" do
       ctx = tenant!("t3192-start")
       definition = activate!(ctx, chain([plain_node("first", "a"), human("approve")]))

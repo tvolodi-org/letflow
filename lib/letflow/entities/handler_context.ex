@@ -60,6 +60,11 @@ defmodule Letflow.Entities.HandlerContext do
   `origin` is `{:task, task_id}` on the HUMAN path (`{:dispatch, id}` is reserved for the
   service-task path); `subject_id` is the user whose field restrictions apply (the completer,
   equal to `actor_id` on the HUMAN path).
+
+  `actor_id` says WHO did it and is never authority. On the service origin it is the platform
+  sentinel, except on a `module_call` step that follows a human task (T-3457, decision 0094
+  amendment B): there it is the person who completed that task, read from the saved task row,
+  while `subject_id` and `activator_id` stay the signed activator.
   """
 
   @enforce_keys [
