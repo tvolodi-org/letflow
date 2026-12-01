@@ -621,6 +621,11 @@ defmodule Letflow.TenantProvisioning do
     end
   end
 
+  @doc "T-3442: the registry row of a schema an operator may act on (`pause_schema/1`'s refusals)."
+  @spec operator_registration(schema_name :: term()) ::
+          {:ok, Registration.t()} | {:error, :not_in_registry | :platform_tenant_protected}
+  def operator_registration(schema_name), do: pausable_registration(schema_name)
+
   @doc """
   Re-applies `migration_source` (defaults to `tenant_scoped_migrations/0`)
   against a tenant's already-provisioned schema, via `Ecto.Migrator.run/4`'s
