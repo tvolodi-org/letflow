@@ -73,16 +73,23 @@ defmodule Letflow.Admission.Observability do
   end
 
   @doc """
-  The global counters PLUS the per-tenant in-flight rows and the oldest
-  in-flight admission, with the tenant schema names hashed.
+  The global counters PLUS the per-tenant in-flight rows, the oldest
+  in-flight admission and the hourly history (T-3478: peak in flight and
+  refusals per company and caller kind; `nil` when it cannot be read), with the
+  tenant schema names hashed.
 
   This map shows tenant data and belongs on a platform-scope route only.
   """
   @spec counters_with_tenants() :: map()
   def counters_with_tenants do
     case snapshot() do
-      nil -> @unavailable
-      snapshot -> Map.merge(global_map(snapshot), tenant_map(snapshot))
+      nil ->
+        @unavailable
+
+      snapshot ->
+        global_map(snapshot)
+        |> Map.merge(tenant_map(snapshot))
+        |> Map.put("history", history_rows())
     end
   end
 
@@ -278,6 +285,25 @@ defmodule Letflow.Admission.Observability do
         end
     }
   end
+
+  defp history_rows do
+    Enum.map(Letflow.Admission.history(), fn row ->
+      %{
+        "hour" => (row.hour * 3600) |> DateTime.from_unix!() |> DateTime.to_iso8601(),
+        "company" => company_label(row.company),
+        "kind" => Atom.to_string(row.kind),
+        "peak" => row.peak,
+        "refused" => row.refused
+      }
+    end)
+  rescue
+    _error -> nil
+  catch
+    _kind, _reason -> nil
+  end
+
+  defp company_label(:all), do: "all"
+  defp company_label(schema), do: hash_tenant(schema)
 
   # --- the rejection line --------------------------------------------------------------------
 

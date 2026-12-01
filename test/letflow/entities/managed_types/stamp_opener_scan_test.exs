@@ -102,6 +102,10 @@ defmodule Letflow.Entities.ManagedTypes.StampOpenerScanTest do
     "lib/letflow/ordering/metrics.ex",
     # (I+B) the tenant prefix is quoted; the timeout and the correlation id are bound.
     "lib/letflow/ordering/sweeper.ex",
+    # (M+F+B) T-3441: the manifest statement is a module-attribute constant; the schema comes
+    # from the registry and is bound, and the identifiers inside the statement are quoted by
+    # Postgres `format('%I')` from the registry's own names.
+    "lib/letflow/release/restore_check.ex",
     # (I) the pool's own minted sandbox schema name, quoted.
     "lib/letflow/sandbox_pool.ex",
     # (I+B) the pool-minted sandbox schema and the allow-listed fixture table are quoted; the row JSON is bound.
