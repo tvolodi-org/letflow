@@ -822,7 +822,9 @@ active, then purge with the slug as confirmation, T-2972); never SQL.
   whatever the number of runs: a rerun inside one smoke step purges 0 and says `hour budget used: N of M`. That is
   **not a failure** (no refused and no left tenant): the step stays green and the next run does the work. The state is
   per host (two QA hosts never share it) and a dry run spends nothing; only a purged tenant counts, a failed purge spends
-  nothing.
+  nothing. The total of the hour is the `max_per_run` of the step, so for the shipped step of BP-PLATFORM-25 it is **20**:
+  two runs in a row purge 20 tenants in the hour in all (20 + 0 when the first run has enough candidates, 12 + 8 when
+  the work is split over the two runs).
 - `active_first: true` (default false, T-3496) takes every ACTIVE candidate first, each group oldest first.
 - **A replay never runs a retention step** (T-3496): the pending cleanup of an earlier run and `runner.py cleanup`
   record it as `skipped`; the next run's own step does the work, so one run purges at most one batch.

@@ -462,7 +462,10 @@ class RetentionStep(unittest.TestCase):
 class HourBudget(unittest.TestCase):
     """T-3502: the hour budget of a host. `max_per_run` caps one run; the state file (under the runner state
     directory, one file per day, written atomically) caps the purges of ALL the runs of the last 60 minutes. The
-    T-3496 smoke played BP-PLATFORM-25 twice (03:22Z and 03:31Z) and purged 5 + 5: the budget stops that."""
+    T-3496 smoke played BP-PLATFORM-25 twice (03:22Z and 03:31Z) and purged 5 + 5: the budget stops that.
+
+    The total of the hour is the `max_per_run` of the step (20 for the shipped step of BP-PLATFORM-25): the guard
+    only has to stop a double claim from doubling."""
 
     QA = "https://qa.bizdala.com"
     OTHER_QA = "https://other.letflow.qa.bizdala.com"
@@ -478,8 +481,8 @@ class HourBudget(unittest.TestCase):
                           state_root=self.state)
 
     @staticmethod
-    def tenants(count=8):
-        return [row(T(f"t{i}"), 9 + i, status="inactive") for i in range(count)]
+    def tenants(count=8, start=0):
+        return [row(T(f"t{i}"), 9 + i, status="inactive") for i in range(start, start + count)]
 
     def test_two_runs_in_a_row_purge_five_and_then_nothing(self):
         fake = FakePlatform(self.tenants())
@@ -565,6 +568,31 @@ class HourBudget(unittest.TestCase):
         self.assertEqual((second["purged"], second["hour_budget_used"]), (0, 20))
         self.assertTrue(second["hour_budget_refused"])
         self.assertIn("hour budget used: 20 of 20", self.out)
+
+    def test_two_runs_in_a_row_with_the_cap_twenty_purge_twenty_in_the_hour_in_all(self):
+        """T-3502 (PM 1 Dec 09:4x): the release criterion of the operator. Two runs in a row with the cap of the
+        shipped step (20) purge no more than 20 tenants in the hour IN ALL: 12 + 8 when the work is split over the
+        two runs (the second run takes what is left of the hour) and 20 + 0 when the first run has enough
+        candidates. A third run inside the same hour purges nothing."""
+        doc = json.loads((HERE.parents[2] / "test" / "uat" / "processes" / "BP-PLATFORM-25-designer.json").read_text())
+        spec = next(s for s in doc["cleanup"] if s["id"] == "c11")["do"]["tenant_retention"]
+        self.assertEqual(spec["max_per_run"], 20)  # the cap of the shipped step
+        # the first run finds 12 candidates only: it purges 12 and leaves room in the hour
+        fake = FakePlatform(self.tenants(12))
+        first = self.go(fake, spec)
+        self.assertEqual((first["purged"], first["hour_budget_used"]), (12, 12))
+        # 8 more throwaway tenants appear: the second run takes what is left of the hour (20 - 12)
+        for t in self.tenants(8, start=12):
+            fake.tenants[t["slug"]] = t
+        second = self.go(fake, spec)
+        self.assertEqual((second["purged"], second["hour_budget_used"]), (8, 20))
+        self.assertFalse(second["hour_budget_refused"])
+        # the hour is full: a third run purges nothing and says so (not a failure)
+        third = self.go(fake, spec)
+        self.assertEqual((third["purged"], third["hour_budget_used"]), (0, 20))
+        self.assertTrue(third["hour_budget_refused"])
+        self.assertIn("hour budget used: 20 of 20", self.out)
+        self.assertEqual((third["left"], third["failed"], third["refused"]), (0, 0, 0))
 
 
 if __name__ == "__main__":

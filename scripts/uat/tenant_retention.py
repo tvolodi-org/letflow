@@ -50,6 +50,10 @@ the number of runs. A run that finds the budget used says `hour budget used: N o
 failure: it is no refused and no left tenant, and the step stays green. The state is per host (two QA hosts never
 share it) and per day (the entries that leave the window are dropped). A dry run spends nothing, and a purge that
 FAILED spends nothing either: only a purged tenant counts.
+
+The total of the hour is the `max_per_run` of the step, so for the shipped step of BP-PLATFORM-25 it is 20: two runs
+in a row purge 20 tenants in the hour in all (20 + 0 when the first run has enough candidates, 12 + 8 when the work
+is split over the two runs).
 """
 
 from __future__ import annotations
