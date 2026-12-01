@@ -805,7 +805,7 @@ the registry and retires the candidates through the product's own `platform.tena
 active, then purge with the slug as confirmation, T-2972); never SQL.
 
 ```json
-"do": {"tenant_retention": {"days": 1, "max_per_run": 5, "dry_run": false, "active_first": true}}
+"do": {"tenant_retention": {"days": 1, "max_per_run": 20, "dry_run": false, "active_first": true}}
 ```
 
 - Candidates: a slug of exactly `uat-tmp-<uuid>` (36-character uuid, T-3496), or one listed in `test/uat/sweeps/tenant-retention-extra.json`
@@ -816,6 +816,15 @@ active, then purge with the slug as confirmation, T-2972); never SQL.
   and a tenant the product purged (the purge renames it: `display_name` "purged"): a purge of it again is a purge of nothing.
 - At most `max_per_run` tenants per run (default 20, hard cap 25), oldest first, a lock file per tenant so two runs do not
   take the same one. `dry_run: true` only lists. A host that is not a QA host (or loopback) is refused before any request.
+- **The hour budget of the host** (T-3502): `max_per_run` caps one run, the state of the last 60 minutes caps the host.
+  The retention keeps a small state file per day (under the runner state directory, the parent of the run directory, written
+  atomically) with the tenants it purged for that host, and it purges no more than `max_per_run` of them in that hour,
+  whatever the number of runs: a rerun inside one smoke step purges 0 and says `hour budget used: N of M`. That is
+  **not a failure** (no refused and no left tenant): the step stays green and the next run does the work. The state is
+  per host (two QA hosts never share it) and a dry run spends nothing; only a purged tenant counts, a failed purge spends
+  nothing. The total of the hour is the `max_per_run` of the step, so for the shipped step of BP-PLATFORM-25 it is **20**:
+  two runs in a row purge 20 tenants in the hour in all (20 + 0 when the first run has enough candidates, 12 + 8 when
+  the work is split over the two runs).
 - `active_first: true` (default false, T-3496) takes every ACTIVE candidate first, each group oldest first.
 - **A replay never runs a retention step** (T-3496): the pending cleanup of an earlier run and `runner.py cleanup`
   record it as `skipped`; the next run's own step does the work, so one run purges at most one batch.
