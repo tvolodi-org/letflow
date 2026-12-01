@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { useQueries, useQuery } from '@tanstack/react-query'
+import { useQueries } from '@tanstack/react-query'
 import { OfficialFormMenu } from '../forms/OfficialFormMenu'
 import { formsForDocument, isDocumentForm, DOCUMENT_FORM_SUFFIX } from '../forms/officialForms'
 import { useAuth } from '@/auth/AuthContext'
@@ -103,12 +103,14 @@ function DocumentView({ id, onBack }: { id: string; onBack: () => void }) {
   const doc = query.data
   const name = useNames(doc ? [nameIds(doc)] : [])
   // T-3454: the inspected receipt of an inspection, read to show its number (the header carries its id only).
-  const receipt = useQuery({
+  // useQueries with one entry, like the pane above and like the pickers: a silent field lookup, not a screen
+  // state (the pane draws its own loading and error states).
+  const [receipt] = useQueries({ queries: [{
     queryKey: stockQueryKeys.document(tenantId, doc?.receipt_document_id ?? ''),
     queryFn: () => documentsApi.get(doc!.receipt_document_id!),
     enabled: Boolean(doc?.receipt_document_id),
     retry: false,
-  })
+  }] })
   const dash = t('stock.common.dash')
   const when = (iso: string | null | undefined) => formatEventTime(iso, intl.locale, dash)
   const known = (list: readonly string[], prefix: string, v: string) => (list.includes(v) ? t(`${prefix}.${v}`) : v)

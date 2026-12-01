@@ -7,7 +7,7 @@
  *  its refusals are shown next to the line they name, else in a banner. */
 import { useMemo, useState } from 'react'
 import { useIntl } from 'react-intl'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '@/auth/AuthContext'
 import { useAccess } from '@/auth/access/useAccess'
 import { Banner } from '@/components/ui/Banner'
@@ -64,17 +64,19 @@ export function InspectionForm({ title, onDone, onCancel, onBack, onKindChange }
   const [attempted, setAttempted] = useState(false)
 
   // The picker lists the issued receipts; only an issued receipt can be inspected.
-  const receipts = useQuery({
+  // useQueries with one entry, like the stock pickers and the document pane: the form draws its own loading and
+  // error states (the empty picker, the loading lines, the error banner), so these reads are auxiliary lookups.
+  const [receipts] = useQueries({ queries: [{
     queryKey: stockQueryKeys.documents(tenantId, 'inspection:issued-receipts'),
     queryFn: () => inspectionsApi.issuedReceipts(),
     retry: false,
-  })
-  const receipt = useQuery({
+  }] })
+  const [receipt] = useQueries({ queries: [{
     queryKey: stockQueryKeys.document(tenantId, form.receiptId),
     queryFn: () => documentsApi.get(form.receiptId),
     enabled: form.receiptId !== '',
     retry: false,
-  })
+  }] })
   const lines = useMemo(() => inspectionLines(receipt.data, form.damaged), [receipt.data, form.damaged])
   const names = useNames(
     receipt.data
