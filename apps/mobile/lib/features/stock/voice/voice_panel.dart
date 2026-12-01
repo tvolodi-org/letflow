@@ -1,6 +1,6 @@
 /// The voice block shared by the count screen and the stock document forms
-/// (REQ-747): a microphone button, the phrase language chips (the choice is
-/// remembered on the device), a typed-phrase field and the messages. It only
+/// (REQ-747): a status line, a microphone button, the phrase language chips (the
+/// choice is remembered on the device) and a typed-phrase field. It only
 /// reports the answered draft to [onDraft]; it saves nothing.
 library;
 
@@ -16,22 +16,56 @@ import '../../../bootstrap/navigation_bootstrap.dart'
 import '../../../i18n/i18n.dart';
 import '../../../renderers/renderer_state.dart';
 import '../../../renderers/renderer_state_view.dart';
-import '../documents/document_pickers.dart';
 import 'voice_api.dart';
 import 'voice_controller.dart';
 import 'voice_language.dart';
 import 'voice_models.dart';
 import 'voice_source.dart';
 
+/// A whole phrase per form, in the phrase language: the words of the demo
+/// catalogue. The Kazakh phrases are a MACHINE DRAFT: no native speaker has
+/// checked them (for the BA).
+const _examples = {
+  'ru': {
+    'receipt': 'приход шайба восемь двадцать штук на б ноль два',
+    'issue': 'расход шайба восемь двадцать штук б ноль два',
+    'transfer':
+        'переместил гайка м восемь десять штук с а ноль один на б ноль два',
+    'count': 'по факту шайба восемь тридцать штук',
+  },
+  'kk': {
+    'receipt': 'кіріс шайба сегіз жиырма дана б нөл екі',
+    'issue': 'шығыс шайба сегіз жиырма дана б нөл екі',
+    'transfer':
+        'ауыстырдым гайка м сегіз он дана а нөл бір орнынан б нөл екі орнына',
+    'count': 'санадым шайба сегіз отыз дана',
+  },
+};
+
+String _kindName(String kind) =>
+    tr(kind == 'count' ? 'stock.voice.kind.count' : 'stock.doc.kind.$kind');
+
+const _statusIcons = {
+  VoiceStatus.ready: Icons.mic,
+  VoiceStatus.notAllowed: Icons.mic_off,
+  VoiceStatus.starting: Icons.mic_none,
+  VoiceStatus.listening: Icons.fiber_manual_record,
+  VoiceStatus.understood: Icons.check_circle,
+  VoiceStatus.nothing: Icons.help_outline,
+  VoiceStatus.problem: Icons.warning_amber,
+};
+
 class VoicePanel extends ConsumerStatefulWidget {
   const VoicePanel({
     super.key,
     required this.gateway,
+    required this.kind,
     required this.onDraft,
     this.maxRecording = const Duration(seconds: 60),
   });
 
   final PostCapableHttpGateway gateway;
+  final String kind;
   final void Function(VoiceDraft) onDraft;
   final Duration maxRecording;
 
@@ -42,14 +76,13 @@ class VoicePanel extends ConsumerStatefulWidget {
 class _VoicePanelState extends ConsumerState<VoicePanel> {
   late final VoiceController _c;
   final TextEditingController _typed = TextEditingController();
-  String _examplePlace = 'RA12'; // until a tenant place loads
-
   @override
   void initState() {
     super.initState();
     _c = VoiceController(
       source: ref.read(voiceSourceProvider),
       api: StockVoiceApi(widget.gateway),
+      kind: widget.kind,
       onDraft: (d) => widget.onDraft(d),
       maxRecording: widget.maxRecording,
       lang: defaultVoiceLang(ref.read(voiceUiLocaleProvider)),
@@ -59,18 +92,6 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
         ref.read(tenantTokenStoreProvider),
       ).then(_c.restoreLang),
     );
-    unawaited(_loadExamplePlace());
-  }
-
-  Future<void> _loadExamplePlace() async {
-    try {
-      final all = await PickerLoader(widget.gateway).load('location_node');
-      final codes = all.map((p) => p.fields['code']).whereType<String>();
-      final code = codes.where((c) => c.isNotEmpty).firstOrNull;
-      if (code != null && mounted) setState(() => _examplePlace = code);
-    } on Object {
-      // Any failed read keeps the fixed example.
-    }
   }
 
   Widget _langChip(String lang) => ChoiceChip(
@@ -78,7 +99,7 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
     label: Text(tr('stock.voice.lang.$lang')),
     visualDensity: VisualDensity.compact,
     selected: _c.lang == lang,
-    onSelected: _c.busy || _c.recording
+    onSelected: _c.busy
         ? null
         : (_) {
             _c.chooseLang(lang);
@@ -87,6 +108,56 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
             );
           },
   );
+
+  /// A word and an icon, read aloud on change; a renderer state replaces text.
+  Widget _statusLine() {
+    final failure = _c.failure;
+    final status = _c.status;
+    final theme = Theme.of(context);
+    final iconKey = Key('stock-voice-icon-${status.name}');
+    return Semantics(
+      key: const Key('stock-voice-status'),
+      container: true,
+      liveRegion: true,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Row(
+          children: [
+            if (status == VoiceStatus.sending)
+              SizedBox.square(
+                key: iconKey,
+                dimension: 24,
+                child: const CircularProgressIndicator(),
+              )
+            else
+              Icon(
+                _statusIcons[status],
+                key: iconKey,
+                color: status == VoiceStatus.notAllowed
+                    ? theme.colorScheme.error
+                    : null,
+              ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: failure != null && failure is! RendererContent<Object?>
+                  ? RendererStateView<Object?>(
+                      state: failure,
+                      onRetryBackpressure: _c.retry,
+                      contentBuilder: (context, _) => const SizedBox.shrink(),
+                    )
+                  : Text(
+                      key: const Key('stock-voice-message'),
+                      tr(_c.messageKey)
+                          .replaceAll('{said}', _kindName(_c.saidKind ?? ''))
+                          .replaceAll('{form}', _kindName(widget.kind)),
+                      style: theme.textTheme.titleMedium,
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   void _onChange() {
     if (mounted) setState(() {});
@@ -104,8 +175,6 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
   @override
   Widget build(BuildContext context) {
     final c = _c;
-    final failure = c.failure;
-    final message = c.messageKey;
     final transcript = c.transcript;
     return Card(
       key: const Key('stock-voice-panel'),
@@ -114,11 +183,17 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (c.recording) ...[
-              Text(
-                key: const Key('stock-voice-recording'),
-                tr('stock.voice.recording'),
+            _statusLine(),
+            if (transcript != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  key: const Key('stock-voice-transcript'),
+                  '${tr('stock.voice.transcript')}: '
+                  '${transcript.trim().isEmpty ? tr('stock.voice.heardNothing') : transcript}',
+                ),
               ),
+            if (c.recording)
               Wrap(
                 spacing: 8,
                 children: [
@@ -133,14 +208,18 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
                     child: Text(tr('stock.voice.cancel')),
                   ),
                 ],
-              ),
-            ] else
+              )
+            else
               FilledButton.icon(
                 key: const Key('stock-voice-button'),
                 onPressed: c.busy ? null : () => unawaited(c.startRecording()),
                 icon: const Icon(Icons.mic),
                 label: Text(
-                  c.busy ? tr('stock.voice.sending') : tr('stock.voice.button'),
+                  tr(
+                    c.status == VoiceStatus.notAllowed
+                        ? 'stock.voice.status.tryAgain'
+                        : 'stock.voice.button',
+                  ),
                 ),
               ),
             Wrap(
@@ -156,7 +235,8 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
               ],
             ),
             // Every Kazakh text here is a machine draft (see app_kk.arb).
-            if ((ref.read(voiceUiLocaleProvider) ?? resolveUiLocale()) == 'kk')
+            if (c.lang == 'kk' ||
+                (ref.read(voiceUiLocaleProvider) ?? resolveUiLocale()) == 'kk')
               Text(
                 key: const Key('stock-voice-kk-draft'),
                 tr('stock.voice.kkDraft'),
@@ -165,13 +245,15 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
                 ).textTheme.labelSmall?.copyWith(fontStyle: FontStyle.italic),
               ),
             Text(
-              key: const Key('stock-voice-example'),
-              tr('stock.voice.example').replaceAll('{place}', _examplePlace),
+              key: const Key('stock-voice-fills'),
+              tr('stock.voice.fills'),
               style: Theme.of(context).textTheme.bodySmall,
             ),
             Text(
-              key: const Key('stock-voice-fills'),
-              tr('stock.voice.fills'),
+              key: const Key('stock-voice-example'),
+              tr(
+                'stock.voice.example',
+              ).replaceAll('{phrase}', _examples[c.lang]![widget.kind]!),
               style: Theme.of(context).textTheme.bodySmall,
             ),
             Text(
@@ -190,28 +272,12 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
               valueListenable: _typed,
               builder: (context, typed, _) => TextButton(
                 key: const Key('stock-voice-text-send'),
-                onPressed: c.busy || c.recording || typed.text.isEmpty
+                onPressed: c.busy || typed.text.isEmpty
                     ? null
                     : () => unawaited(c.sendText(_typed.text)),
                 child: Text(tr('stock.voice.text.send')),
               ),
             ),
-            if (message != null)
-              Text(key: const Key('stock-voice-message'), tr(message)),
-            if (failure != null && failure is! RendererContent<Object?>)
-              SizedBox(
-                height: 80,
-                child: RendererStateView<Object?>(
-                  state: failure,
-                  onRetryBackpressure: c.retry,
-                  contentBuilder: (context, _) => const SizedBox.shrink(),
-                ),
-              ),
-            if (transcript != null && transcript.isNotEmpty)
-              Text(
-                key: const Key('stock-voice-transcript'),
-                '${tr('stock.voice.transcript')}: $transcript',
-              ),
           ],
         ),
       ),

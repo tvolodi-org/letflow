@@ -138,6 +138,12 @@ Future<void> _speak(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+/// Stops while the answer is held: the sending spinner never settles.
+Future<void> _stopHeld(WidgetTester tester) async {
+  await tester.tap(find.byKey(const Key('stock-voice-stop')));
+  await tester.pump();
+}
+
 Future<void> _type(WidgetTester tester, String text) async {
   await tester.enterText(find.byKey(const Key('stock-voice-text')), text);
   await tester.pump();
@@ -168,6 +174,7 @@ Future<void> _panel(
   WidgetTester tester,
   KvStore prefs, [
   HeldGateway? g,
+  String kind = 'count',
 ]) async {
   _big(tester);
   await tester.pumpWidget(
@@ -182,12 +189,34 @@ Future<void> _panel(
       ],
       child: MaterialApp(
         home: Scaffold(
-          body: VoicePanel(gateway: g ?? gw, onDraft: (_) {}),
+          body: VoicePanel(gateway: g ?? gw, kind: kind, onDraft: (_) {}),
         ),
       ),
     ),
   );
   await tester.pumpAndSettle();
+}
+
+/// A microphone whose start is answered only when [gate] completes.
+class _SlowStart extends FakeVoiceSource {
+  final gate = Completer<void>();
+  @override
+  Future<VoiceStart> start() async {
+    await gate.future;
+    return super.start();
+  }
+}
+
+/// The status line shows this state: its icon and its text.
+void _status(String state, String text) {
+  expect(find.byKey(Key('stock-voice-icon-$state')), findsOneWidget);
+  expect(
+    find.descendant(
+      of: find.byKey(const Key('stock-voice-status')),
+      matching: find.textContaining(text),
+    ),
+    findsOneWidget,
+  );
 }
 
 ChoiceChip _chip(WidgetTester tester, String lang) =>
@@ -326,49 +355,101 @@ void main() {
     });
   });
 
-  testWidgets('example hint: three languages, a readable place', (t) async {
-    Future<String> shown(Object answer) async {
-      gw.on('POST', _query, [answer]);
-      await t.pumpWidget(
-        ProviderScope(
-          key: UniqueKey(),
-          overrides: [voiceSourceProvider.overrideWithValue(voice)],
-          child: MaterialApp(
-            home: Scaffold(
-              body: VoicePanel(gateway: gw, onDraft: (_) {}),
-            ),
-          ),
-        ),
-      );
-      await t.pumpAndSettle();
-      final key = find.byKey(const Key('stock-voice-example'));
-      return t.widget<Text>(key).data!;
+  testWidgets('H3: the example is in the phrase language, by form', (t) async {
+    String shown() =>
+        t.widget<Text>(find.byKey(const Key('stock-voice-example'))).data!;
+    _ui = 'ru';
+    for (final (kind, ru, kk) in [
+      ('receipt', 'приход шайба', 'кіріс шайба'),
+      ('issue', 'расход шайба', 'шығыс шайба'),
+      ('transfer', 'с а ноль один на б', 'ауыстырдым гайка'),
+      ('count', 'по факту', 'санадым'),
+    ]) {
+      await _panel(t, MemoryKv(), null, kind);
+      expect(shown(), contains(ru));
+      expect(find.byKey(const Key('stock-voice-kk-draft')), findsNothing);
+      await _tap(t, 'stock-voice-lang-kk');
+      expect(shown(), contains(kk));
+      // A Kazakh example is marked as a draft in any app language.
+      expect(find.byKey(const Key('stock-voice-kk-draft')), findsOneWidget);
+    }
+    for (final (lang, part) in [
+      ('en', 'not filled by voice'),
+      ('ru', 'голосом не заполняются'),
+      ('kk', 'дауыс толтырмайды'),
+    ]) {
+      expect(tr('stock.voice.fills', uiLocale: lang), contains(part));
+    }
+  });
+
+  group('I heard and empty answers', () {
+    Future<HeldGateway> answer(
+      WidgetTester tester,
+      String kind,
+      Map<String, dynamic> body,
+    ) async {
+      final g = HeldGateway();
+      await _panel(tester, MemoryKv(), g, kind);
+      await _tap(tester, 'stock-voice-button');
+      await _stopHeld(tester);
+      g.release(body);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('stock-voice-example')), findsOneWidget);
+      return g;
     }
 
-    final fixed = await shown(const NetworkUnavailableError());
-    expect(fixed, contains('RA12'));
-    expect(find.byKey(const Key('stock-voice-fills')), findsOneWidget);
-    final loaded = await shown({
-      'items': [
-        {
-          'record_id': 'p1',
-          'field_values': {'code': 'WH-07'},
-        },
-      ],
+    String heard(WidgetTester tester) => tester
+        .widget<Text>(find.byKey(const Key('stock-voice-transcript')))
+        .data!;
+
+    testWidgets('H1: the words stay until the next start', (tester) async {
+      await answer(tester, 'count', _draft());
+      expect(heard(tester), 'I heard: seven and a half bolts');
+      await _tap(tester, 'stock-voice-button');
+      expect(find.byKey(const Key('stock-voice-transcript')), findsNothing);
     });
-    expect(loaded, contains('WH-07'));
-    expect((gw.calls.last.data as Map)['entity_type'], 'location_node');
-    for (final (lang, kind, qty) in [
-      ('en', 'Receipt, bolt M8', 'five'),
-      ('ru', 'Приход, болт М8', 'пять'),
-      ('kk', 'Кіріс, М8 болты', 'бес'),
+
+    testWidgets('H1: an empty transcript says nothing was heard', (
+      tester,
+    ) async {
+      await answer(tester, 'count', {
+        ..._draft(kind: 'unknown', items: [], quantity: null),
+        'transcript': '  ',
+      });
+      expect(heard(tester), 'I heard: nothing');
+      _status('nothing', 'Nothing filled');
+    });
+
+    for (final (form, said, text) in [
+      ('receipt', 'issue', 'You said: Issue. This form is: Receipt.'),
+      ('receipt', 'count', 'You said: Count. This form is: Receipt.'),
+      ('count', 'transfer', 'You said: Transfer. This form is: Count.'),
+      ('receipt', 'unknown', 'Nothing filled'),
     ]) {
-      final text = tr('stock.voice.example', uiLocale: lang);
-      expect(text, allOf(contains(kind), contains(qty), contains('{place}')));
-      expect(
-        tr('stock.voice.fills', uiLocale: lang),
-        isNot(contains('.voice.')),
-      );
+      testWidgets('H1: a $said answer on a $form form', (tester) async {
+        await answer(tester, form, _draft(kind: said));
+        expect(heard(tester), contains('seven'));
+        _status('nothing', text);
+      });
+    }
+
+    for (final (form, to) in [('receipt', false), ('transfer', true)]) {
+      testWidgets('H2: a $form draft with only a place says so', (
+        tester,
+      ) async {
+        await answer(
+          tester,
+          form,
+          _draft(
+            kind: form,
+            items: [],
+            quantity: null,
+            withLocation: !to,
+            withTo: to,
+          ),
+        );
+        _status('nothing', 'Only the place was filled. Say the item');
+      });
     }
   });
 
@@ -430,12 +511,13 @@ void main() {
           ],
           child: MaterialApp(
             home: Scaffold(
-              body: VoicePanel(gateway: held, onDraft: (_) {}),
+              body: VoicePanel(gateway: held, kind: 'count', onDraft: (_) {}),
             ),
           ),
         ),
       );
-      await _speak(tester);
+      await _tap(tester, 'stock-voice-button');
+      await _stopHeld(tester);
       // The request is held: the button is disabled and shows "sending".
       final button = tester.widget<ButtonStyleButton>(
         find.byKey(const Key('stock-voice-button')),
@@ -529,7 +611,7 @@ void main() {
       await _panel(tester, MemoryKv(), held);
       await _tap(tester, 'stock-voice-button');
       expect(_chip(tester, 'kk').onSelected, isNull);
-      await _tap(tester, 'stock-voice-stop');
+      await _stopHeld(tester);
       expect(_chip(tester, 'kk').onSelected, isNull);
       held.release(_draft());
       await tester.pumpAndSettle();
@@ -551,6 +633,61 @@ void main() {
       await tester.enterText(find.byKey(const Key('stock-voice-text')), '');
       await tester.pump();
       expect(send().onPressed, isNull);
+    });
+  });
+
+  group('status line', () {
+    testWidgets('S1: ready, waiting, listening, sending, understood', (
+      tester,
+    ) async {
+      final mic = _SlowStart();
+      voice = mic;
+      final g = HeldGateway();
+      await _panel(tester, MemoryKv(), g);
+      _status('ready', 'Ready. Press Speak');
+      await tester.tap(find.byKey(const Key('stock-voice-button')));
+      await tester.pump();
+      _status('starting', 'Waiting for the microphone');
+      expect(_btn(tester, 'stock-voice-button').onPressed, isNull);
+      expect(_chip(tester, 'ru').onSelected, isNull);
+      mic.gate.complete();
+      await tester.pump();
+      _status('listening', 'Recording');
+      await _stopHeld(tester);
+      _status('sending', 'Sending');
+      await tester.pump(const Duration(seconds: 10));
+      _status('sending', 'Still working');
+      g.release(_draft());
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 10)); // no late notice
+      _status('understood', 'Understood');
+    });
+
+    for (final (name, body, state, text) in [
+      ('no quantity', _draft(quantity: null), 'understood', 'Item found'),
+      ('no item', _draft(items: []), 'nothing', 'Nothing filled'),
+      ('another kind', _draft(kind: 'receipt'), 'nothing', 'Nothing filled'),
+    ]) {
+      testWidgets('S2: an answer with $name', (tester) async {
+        final g = HeldGateway();
+        await _panel(tester, MemoryKv(), g);
+        await _tap(tester, 'stock-voice-button');
+        await _stopHeld(tester);
+        g.release(body);
+        await tester.pumpAndSettle();
+        _status(state, text);
+      });
+    }
+
+    testWidgets('S3: a refused and a missing microphone', (tester) async {
+      voice = FakeVoiceSource(startResult: const VoicePermissionDenied());
+      await _panel(tester, MemoryKv());
+      await _tap(tester, 'stock-voice-button');
+      _status('notAllowed', 'not allowed');
+      expect(find.text('Try again'), findsOneWidget);
+      voice.startResult = const VoiceUnavailable();
+      await _tap(tester, 'stock-voice-button');
+      _status('problem', 'cannot be used');
     });
   });
 
@@ -648,8 +785,20 @@ void main() {
       _ru(tester);
       await _count(tester, voiceAnswer: (_) => _draft(kind: 'receipt'));
       await _speak(tester);
-      expect(find.byKey(const Key('stock-voice-notice')), findsOneWidget);
+      // The panel says it; the screen adds no second line.
+      expect(find.byKey(const Key('stock-voice-notice')), findsNothing);
       expect(find.byKey(const Key('stock-voice-proposal')), findsNothing);
+      expect(_msg(tester), contains('You said: Receipt.'));
+    });
+
+    testWidgets('C4b: no item on the count is said by the panel only', (
+      tester,
+    ) async {
+      _ru(tester);
+      await _count(tester, voiceAnswer: (_) => _draft(items: []));
+      await _speak(tester);
+      expect(find.byKey(const Key('stock-voice-notice')), findsNothing);
+      expect(_msg(tester), contains('Nothing filled'));
     });
 
     testWidgets('C5: several items ask the user to choose', (tester) async {
@@ -772,7 +921,8 @@ void main() {
       await _form(tester, 'receipt');
       await _speak(tester);
       expect(find.textContaining('L1 Shelf'), findsNothing);
-      expect(find.byKey(const Key('stock-doc-error')), findsOneWidget);
+      expect(find.byKey(const Key('stock-doc-error')), findsNothing);
+      expect(_msg(tester), contains('You said: Issue.'));
     });
   });
 
