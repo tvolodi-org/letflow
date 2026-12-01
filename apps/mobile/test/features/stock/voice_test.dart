@@ -19,6 +19,11 @@ import 'package:letflow/bootstrap/navigation_bootstrap.dart'
 import 'package:letflow/features/codes/scan_source.dart';
 import 'package:letflow/features/stock/count_detail_screen.dart';
 import 'package:letflow/features/stock/documents/document_kinds.dart';
+import 'package:letflow/features/stock/documents/document_form_controller.dart';
+import 'package:letflow/features/stock/documents/document_draft.dart';
+import 'package:letflow/features/stock/documents/document_pickers.dart';
+import 'package:letflow/features/stock/documents/documents_api.dart';
+import 'package:letflow/features/stock/voice/voice_models.dart';
 import 'package:letflow/features/stock/documents/documents_providers.dart'
     as docs;
 import 'package:letflow/features/stock/stock.dart';
@@ -136,6 +141,13 @@ Future<void> _speak(WidgetTester tester) async {
   await tester.pumpAndSettle();
   await tester.tap(find.byKey(const Key('stock-voice-stop')));
   await tester.pumpAndSettle();
+  await _apply(tester);
+}
+
+Future<void> _apply(WidgetTester tester) async {
+  if (find.byKey(const Key('stock-voice-apply')).evaluate().isNotEmpty) {
+    await _tap(tester, 'stock-voice-apply');
+  }
 }
 
 /// Stops while the answer is held: the sending spinner never settles.
@@ -149,6 +161,7 @@ Future<void> _type(WidgetTester tester, String text) async {
   await tester.pump();
   await tester.tap(find.byKey(const Key('stock-voice-text-send')));
   await tester.pumpAndSettle();
+  await _apply(tester);
 }
 
 // -- panel alone: language default and memory -------------------------------------
@@ -454,6 +467,126 @@ void main() {
   });
 
   group('requests', () {
+    testWidgets('A1: recognized audio waits for enabled review actions', (
+      t,
+    ) async {
+      var applied = 0;
+      _big(t, const Size(390, 1000));
+      gw.on('POST', '/api/v1/modules/stock/voice/draft', [_draft()]);
+      await t.pumpWidget(
+        ProviderScope(
+          overrides: [voiceSourceProvider.overrideWithValue(voice)],
+          child: MaterialApp(
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: VoicePanel(
+                  gateway: gw,
+                  kind: 'count',
+                  onDraft: (_) => applied++,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      await _tap(t, 'stock-voice-button');
+      await _tap(t, 'stock-voice-stop');
+      for (final action in ['apply', 'edit', 'again', 'discard']) {
+        expect(
+          t
+              .widget<ButtonStyleButton>(find.byKey(Key('stock-voice-$action')))
+              .onPressed,
+          isNotNull,
+        );
+        expect(
+          t.getSize(find.byKey(Key('stock-voice-$action'))).height,
+          greaterThanOrEqualTo(48),
+        );
+      }
+      expect(applied, 0);
+      expect(
+        t
+            .widget<TextButton>(find.byKey(const Key('stock-voice-text-send')))
+            .onPressed,
+        isNotNull,
+      );
+      await _tap(t, 'stock-voice-edit');
+      expect(
+        t
+            .widget<TextField>(find.byKey(const Key('stock-voice-text')))
+            .controller!
+            .text,
+        'seven and a half bolts',
+      );
+      gw.on('POST', '/api/v1/modules/stock/voice/draft-text', [_draft()]);
+      await _type(t, 'eight bolts');
+      expect(applied, 1);
+      await _tap(t, 'stock-voice-button');
+      await _tap(t, 'stock-voice-stop');
+      await _tap(t, 'stock-voice-discard');
+      expect(find.byKey(const Key('stock-voice-transcript')), findsNothing);
+      expect(applied, 1);
+      await _tap(t, 'stock-voice-button');
+      await _tap(t, 'stock-voice-stop');
+      await _tap(t, 'stock-voice-again');
+      expect(voice.starts, 4);
+      expect(find.byKey(const Key('stock-voice-transcript')), findsNothing);
+      await _tap(t, 'stock-voice-cancel');
+    });
+
+    test(
+      'A2: applying preserves all typed fields and never supplies parties or date',
+      () async {
+        gw.on('POST', _query, [_queryAnswer]);
+        for (final kind in [DocKind.receipt, DocKind.issue, DocKind.transfer]) {
+          final header = {
+            'location_id': 'manual',
+            'from_location_id': 'from',
+            'to_location_id': 'to',
+            'org_unit_id': 'org',
+            'responsible_id': 'person',
+            'received_on': '2026-01-02',
+          };
+          final c = DocFormController(
+            api: StockDocumentsApi(gw),
+            pickers: PickerLoader(gw),
+            draft: DocDraft(
+              kind: kind,
+              eventTime: '2026-01-02T00:00:00Z',
+              header: header,
+              lines: const [DocLine(uom: 'typed-unit', lot: 'typed-lot')],
+            ),
+          );
+          addTearDown(c.dispose);
+          final d = VoiceDraft.fromJson(_draft(kind: kind.wire, withTo: true));
+          await c.applyVoiceDraft(d);
+          expect(c.draft.header, header);
+          expect(c.draft.lines.first.uom, 'typed-unit');
+          expect(c.draft.lines.first.lot, 'typed-lot');
+          expect(c.draft.lines.last.item, _item);
+          expect(c.draft.eventTime, '2026-01-02T00:00:00Z');
+          c.draft = DocDraft(kind: kind, eventTime: 'unchanged');
+          await c.applyVoiceDraft(d);
+          expect(c.draft.value('org_unit_id'), isEmpty);
+          expect(c.draft.value('responsible_id'), isEmpty);
+          expect(c.draft.value('received_on'), isEmpty);
+          expect(c.draft.eventTime, 'unchanged');
+          c.draft = DocDraft(kind: kind, eventTime: 'unchanged');
+          gw.on('POST', _query, [
+            (Object? data) {
+              c.setLine(0, const DocLine(lot: 'typed-during-lookup'));
+              return _queryAnswer(data);
+            },
+          ]);
+          await c.applyVoiceDraft(d);
+          expect(c.draft.lines.first.lot, 'typed-during-lookup');
+          gw.on('POST', _query, [_queryAnswer]);
+        }
+        expect(_writes(), isEmpty);
+      },
+    );
+
     testWidgets('R1/R3/R4: audio goes out once with part, lang; button off', (
       tester,
     ) async {
@@ -710,6 +843,9 @@ void main() {
       expect(arb('kk')['@@x-voice-draft'], contains('MACHINE DRAFT'));
       for (final l in ['en', 'ru', 'kk']) {
         expect(arb(l)['stock.voice.kkDraft'], isNotEmpty, reason: l);
+        for (final action in ['apply', 'edit', 'again', 'discard']) {
+          expect(arb(l)['stock.voice.$action'], isNotEmpty, reason: l);
+        }
       }
     });
   });

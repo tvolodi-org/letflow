@@ -1,5 +1,5 @@
 /// Records or takes a typed phrase, sends it to the voice route and hands the
-/// answered draft to the screen (REQ-747). Independent of the count and form
+/// answered draft to the screen on Apply (REQ-747). Independent of the count and form
 /// controllers: a voice failure never blocks typing or scanning. It never
 /// saves, counts or posts; audio, transcript and draft live in memory only.
 library;
@@ -61,6 +61,7 @@ class VoiceController extends ChangeNotifier {
 
   /// The kind heard when it is not the kind of the screen.
   String? saidKind;
+  VoiceDraft? pendingDraft;
   String? _lastText;
   Timer? _cap;
   bool _disposed = false;
@@ -145,6 +146,21 @@ class VoiceController extends ChangeNotifier {
   void _clear() {
     failure = null;
     transcript = null;
+    pendingDraft = null;
+  }
+
+  void applyDraft() {
+    final draft = pendingDraft;
+    if (busy || draft == null) return;
+    pendingDraft = null;
+    _notify();
+    onDraft(draft);
+  }
+
+  void discardDraft() {
+    if (busy) return;
+    _clear();
+    _show(VoiceStatus.ready, 'stock.voice.status.ready');
   }
 
   Future<void> _send(Future<VoiceDraft> Function() call) async {
@@ -179,7 +195,7 @@ class VoiceController extends ChangeNotifier {
       _show(VoiceStatus.problem, 'stock.voice.modelOff');
       return;
     }
-    onDraft(draft);
+    pendingDraft = draft;
     // A count needs an item; a document form also takes a place alone.
     final place = switch (kind) {
       'count' => null,
