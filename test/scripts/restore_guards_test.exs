@@ -25,6 +25,14 @@ defmodule Letflow.Scripts.RestoreGuardsTest do
   @cases [
     {"the platform tenant", 2, "platform_tenant_protected", :none,
      [env: [{"LETFLOW_PLATFORM_TENANT_ID", F.tid()}]]},
+    {"the platform tenant, pin in upper case", 2, "platform_tenant_protected", :none,
+     [env: [{"LETFLOW_PLATFORM_TENANT_ID", String.upcase(F.tid())}]]},
+    {"no platform pin", 2, "platform_pin_invalid", :none,
+     [env: [{"LETFLOW_PLATFORM_TENANT_ID", nil}]]},
+    {"a malformed platform pin", 2, "platform_pin_invalid", :none,
+     [env: [{"LETFLOW_PLATFORM_TENANT_ID", "platform"}]]},
+    {"--tenant without a value", 2, nil, :none, [args: ["--tenant"]]},
+    {"--set without a value", 2, nil, :none, [args: ["--set"]]},
     {"a purged tenant", 2, "tenant_purged", :purged, []},
     {"a name that is not in the registry", 1, "registry_row_missing", :no_registry, []},
     {"a set without the dump of the tenant", 3, "tenant_not_in_set", :none,
@@ -53,7 +61,6 @@ defmodule Letflow.Scripts.RestoreGuardsTest do
     assert failures == [], "the guards that did not refuse as expected: #{inspect(failures)}"
   end
 
-  # pre-check.
   defp check(c, tmp, code, detail, mutation, opts) do
     db = F.scratch!(c)
     root = Path.join(tmp, "bk_#{System.unique_integer([:positive])}")
@@ -117,7 +124,6 @@ defmodule Letflow.Scripts.RestoreGuardsTest do
   defp mutate_set(:other_version, _c, _db, dir), do: set_pg_version(dir, "15")
   defp mutate_set(_other, _c, _db, _dir), do: :ok
 
-  # checksum): the set is complete and every checksum matches, but the dump carries another schema.
   defp point_at_public(dir) do
     path = Path.join(dir, "manifest.tsv")
     [head | rows] = path |> File.read!() |> String.split("\n")
@@ -130,7 +136,6 @@ defmodule Letflow.Scripts.RestoreGuardsTest do
     File.write!(path, Enum.join([head | rows], "\n"))
   end
 
-  # a damaged dump: one byte is flipped, the sha256 of the set no longer matches
   defp damage_dump(dir) do
     file = Path.join(dir, "#{@tenant}.dump")
     bin = File.read!(file)
@@ -139,13 +144,11 @@ defmodule Letflow.Scripts.RestoreGuardsTest do
     File.write!(file, <<a::binary, bxor(b, 1), rest::binary>>)
   end
 
-  # a set without the version metadata
   defp drop_pg_version(dir) do
     path = Path.join(dir, "manifest.txt")
     File.write!(path, path |> File.read!() |> String.replace(~r/^pg_version=.*\n/m, ""))
   end
 
-  # a set of another server version: manifest.txt and the rows of manifest.tsv
   defp set_pg_version(dir, ver) do
     txt = Path.join(dir, "manifest.txt")
 
@@ -155,11 +158,7 @@ defmodule Letflow.Scripts.RestoreGuardsTest do
     )
 
     tsv = Path.join(dir, "manifest.tsv")
-    rows = tsv |> File.read!() |> String.split("\n") |> Enum.join("\n")
-
-    File.write!(
-      tsv,
-      String.replace(rows, ~r/^(\S+\t\S+\t\d+\t\S+\t\S+\t\S+\t)\d+(\t)/, "\\1#{ver}\\2")
-    )
+    row = ~r/^(\S+\t\S+\t\d+\t\S+\t\S+\t\S+\t)\d+(\t)/
+    File.write!(tsv, String.replace(File.read!(tsv), row, "\\1#{ver}\\2"))
   end
 end

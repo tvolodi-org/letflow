@@ -295,8 +295,8 @@ Environment: `BACKUP_ENV`, `BACKUP_ROOT`, `BACKUP_DATABASES`, `LETFLOW_DATABASE`
 above; `RESTORE_TARGET` (`live` or `container`); `RESTORE_HOST` (REQUIRED, the exact host that
 holds the live database); `RESTORE_NONPROD_HOSTS` (the exact names of the non-production hosts: QA, demo, the operator's own scratch container — every OTHER host is a production host and needs the owner's word, whatever `RESTORE_TARGET` says);
 `RESTORE_ENV_NAME` and `RESTORE_PRODUCTION_CONFIRMATION` (the owner's word for a production host);
-`RESTORE_MAX_AGE_HOURS`; `RESTORE_GPG_HOME` (an encrypted set). `LETFLOW_PLATFORM_TENANT_ID` is
-the platform tenant's id, the pin the app reads: the platform tenant is never restored.
+`RESTORE_MAX_AGE_HOURS`; `RESTORE_GPG_HOME` (an encrypted set). `LETFLOW_PLATFORM_TENANT_ID`
+(REQUIRED, the pin the app reads): the platform tenant is never restored; no valid uuid, refused.
 
 ### Per-schema dump: how it fails, sizes, locks
 

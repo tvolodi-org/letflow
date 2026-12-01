@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # T-3443 -- the pre-check of the live restore of ONE tenant schema (variant A): the guards of
-# scripts/backup/restore_guards.sh, run read-only against the live database and the set. The
-# restore itself (restore_one_tenant.sh) runs the same guards again before it touches the schema.
+# scripts/backup/restore_guards.sh, run read-only; restore_one_tenant.sh runs them again.
 # One report line on stdout; everything else goes to stderr. See scripts/backup/README.md.
 #
 #   restore_preflight.sh --tenant SCHEMA [--set DIR] [--expect-quiesced]

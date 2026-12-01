@@ -8,15 +8,12 @@ defmodule Letflow.RestoreFixture do
 
   @dir Path.expand("../../scripts/backup", __DIR__)
   @tenant "tenant_a"
-  @tid "11111111-2222-3333-4444-555555555555"
-  # a value that must never leave the database: the restore's own errors carry row values
-  @canary "canary-9f3a@example.invalid"
+  @tid "aaaaaaaa-bbbb-cccc-dddd-555555555555"
   @docker_run ~w|run -d --rm --cpus=1 --memory=1g --pids-limit=512 -e POSTGRES_PASSWORD=rot_scratch_only postgres:16|
-  @ready ~s|for i in $(seq 60); do docker exec "$1" pg_isready -q && exit 0; sleep 1; done; exit 1|
+  @ready ~s|for i in $(seq 60); do docker exec "$1" pg_isready -q -h 127.0.0.1 && exit 0; sleep 1; done; exit 1|
 
   def tenant, do: @tenant
   def tid, do: @tid
-  def canary, do: @canary
 
   def script(name), do: Path.join(@dir, name)
 
@@ -29,7 +26,7 @@ defmodule Letflow.RestoreFixture do
   insert into tenant_schemas values ('#{@tid}', '#{@tenant}', null, null);
   create schema #{@tenant};
   create table #{@tenant}.events(id int, email text);
-  insert into #{@tenant}.events values (1, '#{@canary}'), (2, '#{@canary}');
+  insert into #{@tenant}.events values (1, 'a@example.invalid'), (2, 'b@example.invalid');
   """
 
   def start! do
@@ -60,7 +57,8 @@ defmodule Letflow.RestoreFixture do
       {"PG_EXEC", "docker exec -i -e PGUSER=postgres #{cid}"},
       {"RESTORE_TARGET", "container"},
       {"RESTORE_HOST", "rot-scratch-container"},
-      {"RESTORE_NONPROD_HOSTS", "rot-scratch-container"}
+      {"RESTORE_NONPROD_HOSTS", "rot-scratch-container"},
+      {"LETFLOW_PLATFORM_TENANT_ID", "99999999-9999-9999-9999-999999999999"}
     ]
   end
 
@@ -90,7 +88,7 @@ defmodule Letflow.RestoreFixture do
   end
 
   def run(script, env, args, extra \\ []) do
-    System.cmd("bash", ["-c", ~s(exec "$@" 2>/dev/null), "_", script | args],
+    System.cmd("bash", ["-c", ~s(exec timeout 30 "$@" 2>/dev/null), "_", script | args],
       env: env_of(env, extra),
       stderr_to_stdout: false
     )

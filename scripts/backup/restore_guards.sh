@@ -13,10 +13,12 @@ TID=""
 restore_guards_parse_args() {
   while [[ $# -gt 0 ]]; do
     case "$1" in
-      --set) SET_DIR="${2:-}"; shift 2 || true ;;
-      --tenant) TENANT="${2:-}"; shift 2 || true ;;
-      --expect-quiesced) EXPECT_QUIESCED=1; shift || true ;;
-      *) log "usage: --tenant SCHEMA [--set DIR]"; exit 2 ;;
+      --set | --tenant)
+        [[ -n "${2:-}" && "$2" != --* ]] || { log "$1 needs a value"; exit 2; }
+        if [[ "$1" == --set ]]; then SET_DIR="$2"; else TENANT="$2"; fi
+        shift 2 ;;
+      --expect-quiesced) EXPECT_QUIESCED=1; shift ;;
+      *) log "usage: --tenant SCHEMA [--set DIR] [--expect-quiesced]"; exit 2 ;;
     esac
   done
 }
@@ -53,7 +55,7 @@ restore_guard_environment() {
     perm="$(stat -c %a "$CONF")"
     (( (8#$perm & 002) == 0 )) ||
       die 2 "production_confirmation_missing" "the owner's confirmation file is world-writable"
-    grep -q -F -- "$TENANT" "$CONF" ||
+    grep -q -w -F -- "$TENANT" "$CONF" ||
       die 2 "production_confirmation_missing" "the owner's confirmation does not name the tenant"
   fi
 }
@@ -115,7 +117,11 @@ restore_guard_registry() {
   TID="$(restore_q "SELECT tenant_id::text FROM public.tenant_schemas WHERE schema_name = :'t'")"
   [[ "$TID" =~ ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ ]] ||
     die 1 "registry_row_missing" "the registry row of the tenant has no tenant id"
-  [[ "${LETFLOW_PLATFORM_TENANT_ID:-}" != "$TID" ]] ||
+  # fail closed: the pin is the only mark of the platform tenant, and the app reads it in any case
+  pin="${LETFLOW_PLATFORM_TENANT_ID:-}"
+  [[ "$pin" =~ ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ ]] ||
+    die 2 "platform_pin_invalid" "LETFLOW_PLATFORM_TENANT_ID must be the platform tenant's uuid"
+  [[ "${pin,,}" != "${TID,,}" ]] ||
     die 2 "platform_tenant_protected" "the platform tenant is never restored"
   if [[ "$(restore_q "SELECT to_regclass('public.tenant_lifecycles') IS NOT NULL")" == t ]]; then
     [[ "$(restore_q "SELECT count(*) FROM public.tenant_lifecycles WHERE tenant_id = :'tid'::uuid AND purged_at IS NOT NULL")" == 0 ]] ||
@@ -140,7 +146,6 @@ restore_guard_dump_schema() {
     die 3 "tenant_mismatch" "the dump carries another schema than the tenant"
 }
 
-# restore_guard_paused: the tenant's background work is stopped.
 restore_guard_paused() {
   STEP="pause"
   [[ "$(restore_q "SELECT paused_at IS NOT NULL FROM public.tenant_schemas WHERE schema_name = :'t'")" == t ]] ||
@@ -153,7 +158,6 @@ restore_guard_outbound_held() {
     die 1 "outbound_not_held" "the outgoing mail and webhooks of the tenant are not held"
 }
 
-# restore_guard_all: the guards of a restore, in the order of the procedure.
 restore_guard_all() {
   restore_guard_environment
   restore_guard_set

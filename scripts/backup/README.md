@@ -66,7 +66,7 @@ unit's `EnvironmentFile=`. Every name below is new; the reason is in the second 
 | `RESTORE_ENV_NAME` | — | the live restore: the explicit name of the environment of a production restore (the owner's word) |
 | `RESTORE_PRODUCTION_CONFIRMATION` | — | the live restore: the owner's confirmation file. It must exist, name the tenant and not be world-writable |
 | `RESTORE_MAX_AGE_HOURS` | `30` | the live restore: refuses (exit 3) a set older than this |
-| `LETFLOW_PLATFORM_TENANT_ID` | — | the live restore: the platform tenant's id (the pin the app reads). The platform tenant is never restored |
+| `LETFLOW_PLATFORM_TENANT_ID` | — | the live restore: REQUIRED. The platform tenant's uuid (the pin the app reads, any case). The platform tenant is never restored; unset or malformed is refused |
 
 ## Exit codes
 
