@@ -1,6 +1,6 @@
 /// The voice block shared by the count screen and the stock document forms
-/// (REQ-747): a microphone button, a typed-phrase field, the language choice
-/// when the app language is not Russian or Kazakh, and the messages. It only
+/// (REQ-747): a microphone button, the phrase language chips (the choice is
+/// remembered on the device), a typed-phrase field and the messages. It only
 /// reports the answered draft to [onDraft]; it saves nothing.
 library;
 
@@ -10,6 +10,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../api/api_client.dart' show PostCapableHttpGateway;
+import '../../../auth/auth.dart' show readVoiceLangPref, writeVoiceLangPref;
+import '../../../bootstrap/navigation_bootstrap.dart'
+    show tenantTokenStoreProvider;
 import '../../../i18n/i18n.dart';
 import '../../../renderers/renderer_state.dart';
 import '../../../renderers/renderer_state_view.dart';
@@ -49,8 +52,13 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
       api: StockVoiceApi(widget.gateway),
       onDraft: (d) => widget.onDraft(d),
       maxRecording: widget.maxRecording,
-      initialLang: appVoiceLang(ref.read(voiceUiLocaleProvider)),
+      lang: defaultVoiceLang(ref.read(voiceUiLocaleProvider)),
     )..addListener(_onChange);
+    unawaited(
+      readVoiceLangPref(
+        ref.read(tenantTokenStoreProvider),
+      ).then(_c.restoreLang),
+    );
     unawaited(_loadExamplePlace());
   }
 
@@ -64,6 +72,21 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
       // Any failed read keeps the fixed example.
     }
   }
+
+  Widget _langChip(String lang) => ChoiceChip(
+    key: Key('stock-voice-lang-$lang'),
+    label: Text(tr('stock.voice.lang.$lang')),
+    visualDensity: VisualDensity.compact,
+    selected: _c.lang == lang,
+    onSelected: _c.busy || _c.recording
+        ? null
+        : (_) {
+            _c.chooseLang(lang);
+            unawaited(
+              writeVoiceLangPref(ref.read(tenantTokenStoreProvider), lang),
+            );
+          },
+  );
 
   void _onChange() {
     if (mounted) setState(() {});
@@ -91,26 +114,7 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (c.lang == null) ...[
-              Text(tr('stock.voice.lang.title')),
-              Wrap(
-                spacing: 8,
-                children: [
-                  ChoiceChip(
-                    key: const Key('stock-voice-lang-ru'),
-                    label: Text(tr('stock.voice.lang.ru')),
-                    selected: false,
-                    onSelected: (_) => c.chooseLang('ru'),
-                  ),
-                  ChoiceChip(
-                    key: const Key('stock-voice-lang-kk'),
-                    label: Text(tr('stock.voice.lang.kk')),
-                    selected: false,
-                    onSelected: (_) => c.chooseLang('kk'),
-                  ),
-                ],
-              ),
-            ] else if (c.recording) ...[
+            if (c.recording) ...[
               Text(
                 key: const Key('stock-voice-recording'),
                 tr('stock.voice.recording'),
@@ -139,7 +143,20 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
                   c.busy ? tr('stock.voice.sending') : tr('stock.voice.button'),
                 ),
               ),
-            // BA: Kazakh-literate check needed for the two kk texts below.
+            // BA: no native speaker has checked the Kazakh texts of this panel
+            // (the language title and names, the example and what voice fills).
+            Wrap(
+              spacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  tr('stock.voice.lang.title'),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                _langChip('ru'),
+                _langChip('kk'),
+              ],
+            ),
             Text(
               key: const Key('stock-voice-example'),
               tr('stock.voice.example').replaceAll('{place}', _examplePlace),
@@ -162,12 +179,15 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
                 hintText: tr('stock.voice.text.hint'),
               ),
             ),
-            TextButton(
-              key: const Key('stock-voice-text-send'),
-              onPressed: c.busy || c.recording
-                  ? null
-                  : () => unawaited(c.sendText(_typed.text)),
-              child: Text(tr('stock.voice.text.send')),
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: _typed,
+              builder: (context, typed, _) => TextButton(
+                key: const Key('stock-voice-text-send'),
+                onPressed: c.busy || c.recording || typed.text.isEmpty
+                    ? null
+                    : () => unawaited(c.sendText(_typed.text)),
+                child: Text(tr('stock.voice.text.send')),
+              ),
             ),
             if (message != null)
               Text(key: const Key('stock-voice-message'), tr(message)),

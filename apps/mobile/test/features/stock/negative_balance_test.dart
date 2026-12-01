@@ -297,6 +297,7 @@ void main() {
         find.byKey(const Key('stock-voice-text')),
         'issue seven bolts',
       );
+      await tester.pump(); // Send phrase is off while the field is empty.
       await tester.tap(find.byKey(const Key('stock-voice-text-send')));
       await tester.pumpAndSettle();
     }
