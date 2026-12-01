@@ -196,6 +196,16 @@ defmodule Letflow.PlatformFunctions.CatalogTest do
       end
     end
 
+    test "only the script policy call is scoped to its instance, unpublished (T-3504)" do
+      scope = Entry.instance_scope()
+
+      scoped =
+        for e <- Catalog.list(platform_tenant?: true), scope in e.idempotency_key, do: e
+
+      assert [%Entry{name: "tenant.set_script_policy"} = entry] = scoped
+      assert Catalog.entry_map(entry)["idempotency_inputs"] == ["tenant_id", "setting", "value"]
+    end
+
     test "catalogue validation still allows a person input on a read-only entry" do
       assert Entry.validate_catalogue!([entry_with_source(:person, :read)]) == :ok
     end
