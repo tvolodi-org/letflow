@@ -348,7 +348,7 @@ P7 may not lift `refuse_platform_call_child/1` without it.
 * The module's system activator (`Letflow.Modules.ProcessActivator`) holds no entry permission, so it cannot switch on
   a definition with a `module_call`, and a module-owned definition activated by a person who later loses the permission
   stays refused until the permission is restored. The first conversion that ships a `module_call` in a pack must settle
-  this activator path.
+  this activator path. (Settled narrowly by amendment C, 2026-12-01.)
 * A lost permission is found at the next run, not when the role changes (the role writers reconcile
   `EntitiesRecordsWrite` only).
 
@@ -541,6 +541,33 @@ instances each name their own completer, forged output variables ignored; B4 a c
 and gains nothing; B5 a completer with the permission does not replace an activator who lost it.
 `test/letflow/engine/module_call_approval_test.exs`: the self-approval audit row and the ledger entry name the person who
 submitted, the ledger subject stays the activator.
+
+## Amendment C, 2026-12-01: the system activator signs a module's own unmodified shipped definition (T-3555, D-228)
+
+Dated, narrow amendment on the PM's decision of 1 December 2026 (option (a) of inbox #721); the owner's veto stays open, as
+in D-220. **Old text:** the residual risk of the module-family amendment above (the system activator "cannot switch on a
+definition with a `module_call`"). **Reason:** nobody could switch such a shipped definition on automatically.
+
+**What changes** (`Letflow.PlatformFunctions.ShippedModuleAuthority`, asked at activation and at every run):
+
+1. The system activator's signature may cover a `module_call` only when the definition ROW carries the whole owner stamp and
+   the stamp's body hash EQUALS `graph_hash` of the row's graph: the module's own, unmodified shipped definition.
+2. Only for entry permissions of THAT module, declared by it; never a core (platform) permission or another module's. One
+   entry the row does not cover means no permission at all; a claim of the authority map is replaced.
+3. `Letflow.Engine.ModuleStep` accepts the signature only for such a row, with the system user still as created and without a
+   role; it never judges that user by roles. A core call under this signature needs the shipped row too.
+
+A tenant or promoted copy, a graph changed under its old stamp, a stamp copied onto another graph or naming another module,
+and a re-versioned or rolled-back row that does not match its stamp are refused. The module must still be installed.
+
+**Unchanged:** the activator holds NO role; the signature and what it covers; the source, output, taint, entry-path and
+approval-path rules; the module-only start; a person's activation; the platform-call family.
+
+**Residual risks.** A LEDGER POSTING stays refused (`Letflow.Ledger.Authority` asks the subject's own roles and credential).
+A `module_call` CHILD of a parent signed this way stays refused (the SUB_PROCESS fence asks by role). The call's writes are
+judged by the type and field restrictions of a user with no role. The stamp columns are outside the signature's MAC; the row
+condition trusts them as the `module_writes` route does (written by a module install only, then guarded by a trigger).
+Tests: `test/letflow/engine/module_call_system_activator_test.exs`.
 
 ## Residual risks, stated plainly
 

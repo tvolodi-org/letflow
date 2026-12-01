@@ -139,6 +139,7 @@ defmodule Letflow.Definitions do
   alias Letflow.Definitions.OwnerStamp
   alias Letflow.Definitions.PackUpdateOverrides
   alias Letflow.Definitions.ModuleCalls
+  alias Letflow.PlatformFunctions.ShippedModuleAuthority
   alias Letflow.Definitions.PlatformCalls
   alias Letflow.Definitions.ProcessDefinition
   alias Letflow.Definitions.PromotionArtifact
@@ -3128,9 +3129,13 @@ defmodule Letflow.Definitions do
           :ok
           | {:error, :graph_structure_invalid}
           | {:error, {:platform_calls_invalid, [platform_call_violation()]}}
-  def check_module_calls(%{graph: graph_map}, prefix, activator) when is_binary(prefix) do
+  def check_module_calls(%{graph: graph_map} = definition, prefix, activator)
+      when is_binary(prefix) do
     case Graph.from_map(graph_map) do
       {:ok, %Graph{nodes: nodes} = graph} ->
+        # T-3555: what the system activator holds depends on the ROW being switched on.
+        activator = ShippedModuleAuthority.for_row(activator, definition)
+
         node_violations =
           for node <- nodes,
               violation <- ModuleCalls.violations(node, nodes, prefix, activator),
@@ -3528,7 +3533,9 @@ defmodule Letflow.Definitions do
     end
   end
 
-  defp build_activated_by(%{graph: graph_map}, activator, %DateTime{} = now) do
+  defp build_activated_by(%{graph: graph_map} = row, activator, %DateTime{} = now) do
+    activator = ShippedModuleAuthority.for_row(activator, row)
+
     case {entity_write_nodes(graph_map), activator} do
       {{:ok, declared, nodes}, %{user_id: _} = activator} ->
         module_declared = ModuleWrites.declared_nodes(nodes)

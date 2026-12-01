@@ -30,7 +30,8 @@ defmodule Letflow.Engine.ModuleStep do
     * the definition is not flagged for reactivation and its `activated_by` document verifies;
     * the document records the entry's name and permission, and the node's ledger consent comes
       from it (never from the snapshot);
-    * the activator is still an active user who holds the entry's permission now;
+    * the activator is still an active user who holds the entry's permission now (the module
+      system activator: `Letflow.PlatformFunctions.ShippedModuleAuthority` instead, T-3555);
     * the module is installed in this tenant with the compiled manifest
       (`Letflow.PlatformFunctions.ModuleTenantRule`).
 
@@ -49,6 +50,7 @@ defmodule Letflow.Engine.ModuleStep do
   alias Letflow.Identity
   alias Letflow.PlatformFunctions.Entry
   alias Letflow.PlatformFunctions.ModuleTenantRule
+  alias Letflow.PlatformFunctions.ShippedModuleAuthority
   alias Letflow.PlatformTenant
 
   @typedoc "The public error of a refused step: the shapes a refused `module_writes` completion has."
@@ -122,7 +124,7 @@ defmodule Letflow.Engine.ModuleStep do
          :ok <- check_sources(node, nodes),
          {:ok, activated_by} <- check_document(definition, prefix),
          {:ok, activator_id} <- check_recorded(activated_by, entry),
-         :ok <- check_activator(activator_id, entry, prefix),
+         :ok <- check_activator(activator_id, entry, definition, prefix),
          :ok <- check_tenant(entry, prefix) do
       {:ok,
        %{
@@ -188,7 +190,22 @@ defmodule Letflow.Engine.ModuleStep do
   defp recorded_permission?(entry, permissions),
     do: Atom.to_string(entry.permission) in permissions
 
-  defp check_activator(activator_id, entry, prefix) do
+  # T-3555: the system activator holds no role, so it is NEVER judged by roles: only the narrow
+  # shipped-row rule accepts its signature.
+  defp check_activator(activator_id, entry, definition, prefix) do
+    cond do
+      not ShippedModuleAuthority.system_activator?(activator_id) ->
+        check_person(activator_id, entry, prefix)
+
+      ShippedModuleAuthority.accepts?(definition, entry, prefix) ->
+        :ok
+
+      true ->
+        reactivation(:activator_lost_permission)
+    end
+  end
+
+  defp check_person(activator_id, entry, prefix) do
     case Identity.get_user(activator_id, prefix: prefix) do
       {:ok, %{status: :active}} -> check_permission(activator_id, entry, prefix)
       _inactive_or_absent -> reactivation(:activator)
