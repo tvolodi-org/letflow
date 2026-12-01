@@ -366,7 +366,8 @@ defmodule Letflow.PlatformFunctions.TenantFamily do
   # BP-PLATFORM-04 G1 (T-3020): a tenant's script policy (kill switch, solo-audited flag) as a
   # platform step. The starter names the tenant (`:start`, like `tenant.create`'s slug); the body
   # resolves it against the registry and refuses an unknown id and the platform tenant itself. The
-  # key is the target and the value: a retry of the same step writes nothing (the Policy no-op rule).
+  # key is the instance, the target and the value: a retry of the same step is the same call, and a
+  # set of the value the tenant already has writes nothing (the Policy no-op rule).
   # Side effect class: the closed list has no policy class, and the write is a tenant-registry
   # write (the policy row of a registered tenant), so it uses `:write_tenant_registry`.
   defp set_script_policy do
@@ -392,7 +393,8 @@ defmodule Letflow.PlatformFunctions.TenantFamily do
           class: :write_tenant_registry
         }
       ],
-      idempotency_key: ["tenant_id", "setting", "value"],
+      # T-3504: a policy is switched on, off and on again, so each start is its own call.
+      idempotency_key: [Entry.instance_scope(), "tenant_id", "setting", "value"],
       platform_tenant_only: true
     }
   end

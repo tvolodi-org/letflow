@@ -198,7 +198,10 @@ definition declares is refused (`platform_call_node_missing`,
   entry's declared key inputs (the slug for a registration). It carries a DIGEST of those inputs,
   never the raw value: the key inputs are tenant-controlled (a start variable), and a digest
   cannot overflow the key column (`varchar(255)` under a unique index) whatever a caller passes.
-  It is unique per tenant schema.
+  It is unique per tenant schema. A key that declares `Entry.instance_scope/0`
+  (`tenant.set_script_policy`) carries the instance in the digest as well: a repeat inside one
+  instance is the same call, a new start with the same values is a call of its own (a policy is
+  switched on, off and on again).
 * `input_fingerprint` -- the fingerprint of the whole argument set.
 * `tenant_id` -- the tenant the row belongs to, DERIVED from the schema the row is written into
   (never taken from the caller): the row physically sits in that tenant's schema, so that is the

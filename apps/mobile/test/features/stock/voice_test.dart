@@ -17,6 +17,7 @@ import 'package:letflow/features/stock/stock_providers.dart' as counts;
 import 'package:letflow/features/stock/voice/voice_api.dart';
 import 'package:letflow/features/stock/voice/voice_panel.dart';
 import 'package:letflow/features/stock/voice/voice_source.dart';
+import 'package:letflow/i18n/i18n.dart';
 import 'package:letflow/renderers/renderer_state_view.dart';
 
 import '../../support/fake_put_capable_http_gateway.dart' as put;
@@ -251,6 +252,52 @@ void main() {
     });
   });
 
+  testWidgets('example hint: three languages, a readable place', (t) async {
+    Future<String> shown(Object answer) async {
+      gw.on('POST', _query, [answer]);
+      await t.pumpWidget(
+        ProviderScope(
+          key: UniqueKey(),
+          overrides: [voiceSourceProvider.overrideWithValue(voice)],
+          child: MaterialApp(
+            home: Scaffold(
+              body: VoicePanel(gateway: gw, onDraft: (_) {}),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      final key = find.byKey(const Key('stock-voice-example'));
+      return t.widget<Text>(key).data!;
+    }
+
+    final fixed = await shown(const NetworkUnavailableError());
+    expect(fixed, contains('RA12'));
+    expect(find.byKey(const Key('stock-voice-fills')), findsOneWidget);
+    final loaded = await shown({
+      'items': [
+        {
+          'record_id': 'p1',
+          'field_values': {'code': 'WH-07'},
+        },
+      ],
+    });
+    expect(loaded, contains('WH-07'));
+    expect((gw.calls.last.data as Map)['entity_type'], 'location_node');
+    for (final (lang, kind, qty) in [
+      ('en', 'Receipt, bolt M8', 'five'),
+      ('ru', 'Приход, болт М8', 'пять'),
+      ('kk', 'Кіріс, М8 болты', 'бес'),
+    ]) {
+      final text = tr('stock.voice.example', uiLocale: lang);
+      expect(text, allOf(contains(kind), contains(qty), contains('{place}')));
+      expect(
+        tr('stock.voice.fills', uiLocale: lang),
+        isNot(contains('.voice.')),
+      );
+    }
+  });
+
   group('requests', () {
     testWidgets('R1/R3/R4: audio goes out once with part, lang; button off', (
       tester,
@@ -322,7 +369,7 @@ void main() {
         find.byKey(const Key('stock-voice-button')),
       );
       expect(button.onPressed, isNull);
-      expect(held.paths, [kVoiceDraftPath]);
+      expect(held.paths.where((p) => p != _query), [kVoiceDraftPath]);
       held.release(_draft());
       await tester.pumpAndSettle();
       expect(
