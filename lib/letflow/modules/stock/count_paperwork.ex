@@ -34,6 +34,10 @@ defmodule Letflow.Modules.Stock.CountPaperwork do
 
   @type lang :: :ru | :kk | :en | nil
 
+  # Kazakh is a machine draft.
+  @unknown_unit %{ru: "неизвестная единица", kk: "белгісіз өлшем бірлігі", en: "unknown unit"}
+  @record_id ~r/\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/i
+
   # xlsx-only keys (the others are read from `CountPrint.labels/0`, see `@shared`).
   @own %{
     "document" => %{en: "Document", ru: "Документ", kk: "Құжат"},
@@ -205,10 +209,21 @@ defmodule Letflow.Modules.Stock.CountPaperwork do
 
   def unit_text(_), do: ""
 
-  # The unit of measure shows its name; the raw reference only when the master record is not found.
+  @doc "The words printed for a unit whose record cannot be read (`nil`, the old layout, is `:en`)."
+  def unknown_unit(lang), do: Map.fetch!(@unknown_unit, lang || :en)
+
+  @doc "True when `ref` has the shape of a record id: such a value is never shown."
+  def record_id?(ref), do: is_binary(ref) and Regex.match?(@record_id, ref)
+
+  @doc "A reference that has no master record: a plain code stays, a record id is `\"\"`."
+  def plain_ref(ref), do: if(record_id?(ref), do: "", else: text(ref))
+
   @doc false
-  def unit_cell(nil, ref), do: text(ref)
-  def unit_cell(unit, ref), do: with("" <- unit_text(unit), do: text(ref))
+  def unit_cell(unit, ref, lang) do
+    with "" <- unit_text(unit) do
+      if record_id?(ref), do: unknown_unit(lang), else: text(ref)
+    end
+  end
 
   @doc false
   def time(value, names, key), do: time(value, names, key, nil)
@@ -353,7 +368,7 @@ defmodule Letflow.Modules.Stock.CountPaperwork do
           text(Map.get(lots, line["catalog_lot_id"])),
           text(emp[:full_name]),
           text(emp[:code]),
-          unit_cell(Map.get(units, line["unit_ref"]), line["unit_ref"]),
+          unit_cell(Map.get(units, line["unit_ref"]), line["unit_ref"], lang),
           text(line["book_quantity"]),
           text(line["counted_quantity"])
         ] ++

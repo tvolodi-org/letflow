@@ -110,6 +110,9 @@ defmodule Letflow.Modules.Stock.DocumentPrintTest do
     PdfProbe.items(pdf)
   end
 
+  defp shown(:en), do: {"2026-11-04 10:00", "0.000000001"}
+  defp shown(_), do: {"04-11-2026 10:00", "0,000000001"}
+
   describe "P1 the three kinds in three languages" do
     for kind <- ["transfer", "hand_over", "return"], lang <- [:ru, :kk, :en] do
       test "#{kind} #{lang}: title, number, times, both sides, quantity" do
@@ -120,13 +123,13 @@ defmodule Letflow.Modules.Stock.DocumentPrintTest do
         assert title in text
         assert Enum.any?(text, &String.ends_with?(&1, "TR-2026-000007"))
         # T-1555: localized time plus the zone offset (was ISO)
-        local = if lang == :en, do: "2026-11-04 10:00", else: "04-11-2026 10:00"
+        {local, quantity} = shown(lang)
         assert Enum.count(text, &String.ends_with?(&1, local <> " (UTC+05:00)")) == 2
         assert "UA Alpha" in text and "UB Beta" in text
         assert "LA ShelfA" in text and "LB ShelfB" in text
         assert "Anna Alpha E-1" in text and "Boris Beta E-2" in text
-        assert if(lang == :en, do: "0.000000001", else: "0,000000001") in text
-        assert "I1 Widget" in text and "pcs" in text
+        assert quantity in text
+        assert "I1 Widget" in text and "pcs — Pieces" in text
       end
     end
   end
@@ -165,7 +168,7 @@ defmodule Letflow.Modules.Stock.DocumentPrintTest do
         text = items(kind, lang)
         assert DocumentPrint.labels()[:"title_#{kind}"][lang] in text
         assert Enum.any?(text, &String.ends_with?(&1, "TR-2026-000007"))
-        local = if lang == :en, do: "2026-11-04 10:00", else: "04-11-2026 10:00"
+        {local, _} = shown(lang)
         assert Enum.count(text, &String.ends_with?(&1, local <> " (UTC+05:00)")) == 2
         assert "UA Alpha" in text and "LA ShelfA" in text and "Anna Alpha E-1" in text
       end
@@ -251,7 +254,7 @@ defmodule Letflow.Modules.Stock.DocumentPrintTest do
                DocumentPrint.build(issued("transfer"), names(%{employees: %{@emp_a => emp}}), :en)
     end
 
-    test "missing names print empty, never raise" do
+    test "missing names never raise" do
       assert {:ok, "%PDF-" <> _} =
                DocumentPrint.build(issued("hand_over"), %{timezone: "Asia/Almaty"}, :en)
 

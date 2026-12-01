@@ -532,6 +532,19 @@ defmodule Letflow.Modules.Stock.StockWorkbookTest do
       assert units == ["kg_a", "kg_b"]
     end
 
+    test "T-3579: a unit id with no record is written as words, never the id", ctx do
+      l = loc!(ctx.s, "AU1", ctx.u)
+      item = item!(ctx.s, "NO-UOM", uom!(ctx.s, "pc-u").record_id)
+      gone = Ecto.UUID.generate()
+      to = %{to: side(ctx.u, l["record_id"])}
+      post!(ctx.s, "receipt", %{lines: [line(item.record_id, "1", to, %{unit: gone})]})
+
+      [_header | data] = Map.fetch!(build_sheets(ctx.auth), "Остатки #{today_str()}")
+      row = Enum.find(cell_texts(data), fn [art | _] -> art == "NO-UOM" end)
+      assert Enum.at(row, 8) == "неизвестная единица"
+      assert Letflow.Modules.Stock.StockCardSource.unit_name(ctx.s, gone) == ""
+    end
+
     test "a retired catalog_item holding a non-zero balance has its rows", ctx do
       s = ctx.s
       l = loc!(s, "AD1", ctx.u)

@@ -190,7 +190,7 @@ defmodule Letflow.Modules.Stock.StockCardSource do
          name when is_binary(name) and name != "" <- r["name"] || r["code"] do
       name
     else
-      _ -> ref
+      _ -> CountPaperwork.plain_ref(ref)
     end
   end
 
@@ -219,7 +219,9 @@ defmodule Letflow.Modules.Stock.StockCardSource do
     }
   end
 
-  defp unit_label(refs, prefix), do: refs |> Enum.map_join(", ", &unit_name(prefix, &1))
+  defp unit_label(refs, prefix) do
+    refs |> Enum.map(&unit_name(prefix, &1)) |> Enum.reject(&(&1 == "")) |> Enum.join(", ")
+  end
 
   defp record({:ok, %{} = r}), do: r
   defp record(_), do: %{}

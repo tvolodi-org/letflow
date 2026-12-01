@@ -117,9 +117,11 @@ defmodule Letflow.Modules.Stock.FormCount do
     }
   end
 
-  # The unit's name (its code when it has none); the raw reference only when the record is not found.
-  defp unit_name(%{} = unit, ref), do: text(unit[:name] || unit[:code] || ref)
-  defp unit_name(_, ref), do: text(ref)
+  # The unit's name (its code when it has none), else a plain code; blank for an unresolved id.
+  defp unit_name(%{} = unit, ref),
+    do: text(unit[:name] || unit[:code] || CountPaperwork.plain_ref(ref))
+
+  defp unit_name(_, ref), do: CountPaperwork.plain_ref(ref)
 
   @doc "The order's number label and date for the order fields."
   @spec order(map()) :: {String.t(), String.t()}
