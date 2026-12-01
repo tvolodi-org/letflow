@@ -91,9 +91,25 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
     if (respTouched.current || linked === null || isOpening(form.kind) || respValue !== '') return
     setForm((f) => (isTwoSide(f.kind) ? { ...f, from: { ...f.from, responsibleId: linked } } : { ...f, responsibleId: linked }))
   }, [linked, form.kind, respValue])
+  // T-3533: a company with exactly one active org unit (the whole list) gets it proposed, on both sides of a two-side
+  // kind, once and never over a choice of the user. A saved draft is left as it is.
+  const orgTouched = useRef(doc !== undefined)
+  const onlyOrgUnit = orgUnits.length === 1 && !anyPickerTruncated(orgUnits) ? orgUnits[0].value : null
+  useEffect(() => {
+    if (orgTouched.current || onlyOrgUnit === null) return
+    orgTouched.current = true
+    const fill = <T extends { orgUnitId: string }>(v: T): T => (v.orgUnitId === '' ? { ...v, orgUnitId: onlyOrgUnit } : v)
+    setForm((f) => (isTwoSide(f.kind) ? { ...f, from: fill(f.from), to: fill(f.to) } : fill(f)))
+  }, [onlyOrgUnit])
+  // T-3533: the proposed receive date follows the event day until the user touches it (a back-dated event must not be
+  // refused for a date the user never chose: received_on_after_event).
+  const receivedTouched = useRef(doc !== undefined)
   const patch = (p: Partial<FormState>) => {
     if (p.responsibleId !== undefined) respTouched.current = true
-    setForm((f) => ({ ...f, ...p }))
+    if (p.orgUnitId !== undefined) orgTouched.current = true
+    if (p.receivedOn !== undefined) receivedTouched.current = true
+    const eventDay = p.eventTime?.slice(0, 10)
+    setForm((f) => ({ ...f, ...p, ...(eventDay && f.kind === 'receipt' && !receivedTouched.current ? { receivedOn: eventDay } : {}) }))
   }
   // Hand over (REQ-723, owner may change at GATE B): the To org unit and location start as the From ones until To is touched.
   const toTouched = useRef(doc !== undefined)
@@ -101,6 +117,7 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
     setForm((f) => {
       if (side === 'from' && p.responsibleId !== undefined) respTouched.current = true
       if (side === 'to') toTouched.current = true
+      if (p.orgUnitId !== undefined) orgTouched.current = true
       const next = { ...f, [side]: { ...f[side], ...p } }
       if (side === 'from' && f.kind === 'hand_over' && !toTouched.current) {
         const copy: Partial<SideForm> = {}
