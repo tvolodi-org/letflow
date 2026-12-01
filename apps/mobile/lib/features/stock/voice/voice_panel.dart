@@ -283,6 +283,7 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
               style: Theme.of(context).textTheme.bodySmall,
             ),
             _langControl(),
+            const SizedBox(height: 4),
             // Every Kazakh text here is a machine draft (see app_kk.arb).
             if (c.lang == 'kk' ||
                 (ref.read(voiceUiLocaleProvider) ?? resolveUiLocale()) == 'kk')
