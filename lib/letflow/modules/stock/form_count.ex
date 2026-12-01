@@ -117,11 +117,9 @@ defmodule Letflow.Modules.Stock.FormCount do
     }
   end
 
-  # The unit's name (its code when it has none), else a plain code; blank for an unresolved id.
-  defp unit_name(%{} = unit, ref),
-    do: text(unit[:name] || unit[:code] || CountPaperwork.plain_ref(ref))
-
-  defp unit_name(_, ref), do: CountPaperwork.plain_ref(ref)
+  # Code and name ("шт штука"); the unknown-unit words (Russian: the form's language) for an
+  # unresolved id, never the id (T-3579).
+  defp unit_name(unit, ref), do: CountPaperwork.unit_cell(unit, ref, :ru)
 
   @doc "The order's number label and date for the order fields."
   @spec order(map()) :: {String.t(), String.t()}

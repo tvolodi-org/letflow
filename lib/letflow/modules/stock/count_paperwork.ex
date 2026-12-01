@@ -215,9 +215,6 @@ defmodule Letflow.Modules.Stock.CountPaperwork do
   @doc "True when `ref` has the shape of a record id: such a value is never shown."
   def record_id?(ref), do: is_binary(ref) and Regex.match?(@record_id, ref)
 
-  @doc "A reference that has no master record: a plain code stays, a record id is `\"\"`."
-  def plain_ref(ref), do: if(record_id?(ref), do: "", else: text(ref))
-
   @doc false
   def unit_cell(unit, ref, lang) do
     with "" <- unit_text(unit) do

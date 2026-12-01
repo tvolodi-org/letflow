@@ -542,7 +542,9 @@ defmodule Letflow.Modules.Stock.StockWorkbookTest do
       [_header | data] = Map.fetch!(build_sheets(ctx.auth), "Остатки #{today_str()}")
       row = Enum.find(cell_texts(data), fn [art | _] -> art == "NO-UOM" end)
       assert Enum.at(row, 8) == "неизвестная единица"
-      assert Letflow.Modules.Stock.StockCardSource.unit_name(ctx.s, gone) == ""
+
+      assert Letflow.Modules.Stock.StockCardSource.unit_name(ctx.s, gone) ==
+               "неизвестная единица"
     end
 
     test "a retired catalog_item holding a non-zero balance has its rows", ctx do

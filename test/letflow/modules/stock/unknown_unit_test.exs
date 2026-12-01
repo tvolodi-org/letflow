@@ -70,9 +70,9 @@ defmodule Letflow.Modules.Stock.UnknownUnitTest do
     end
   end
 
-  test "official form and stock card unit: blank for an unknown id, a plain code stays" do
+  test "official form and stock card unit: unknown words for an unknown id, a plain code stays" do
     d = FormCountInv10.data(issued(%{"lines" => count_lines()}), count_names())
-    assert Enum.map(d["lines"], & &1["unit"]) == ["штука", ""]
+    assert Enum.map(d["lines"], & &1["unit"]) == ["шт штука", "неизвестная единица"]
     refute inspect(d, limit: :infinity) =~ @uuid
     assert StockCardSource.unit_name("unused_prefix", "kg") == "kg"
   end

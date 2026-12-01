@@ -185,12 +185,10 @@ defmodule Letflow.Modules.Stock.StockCardSource do
   @doc false
   # Also used by `StockSheetSource` (T-1925).
   def unit_name(prefix, ref) when is_binary(ref) do
-    with true <- Regex.match?(@uuid, ref),
-         {:ok, r} <- CatalogItems.lookup(prefix, ref),
-         name when is_binary(name) and name != "" <- r["name"] || r["code"] do
-      name
-    else
-      _ -> CountPaperwork.plain_ref(ref)
+    case if(Regex.match?(@uuid, ref), do: CatalogItems.lookup(prefix, ref), else: :plain) do
+      {:ok, r} -> CountPaperwork.unit_cell(%{code: r["code"], name: r["name"]}, ref, :ru)
+      :plain -> ref
+      _ -> CountPaperwork.unknown_unit(:ru)
     end
   end
 
@@ -220,7 +218,7 @@ defmodule Letflow.Modules.Stock.StockCardSource do
   end
 
   defp unit_label(refs, prefix) do
-    refs |> Enum.map(&unit_name(prefix, &1)) |> Enum.reject(&(&1 == "")) |> Enum.join(", ")
+    Enum.map_join(refs, ", ", &unit_name(prefix, &1))
   end
 
   defp record({:ok, %{} = r}), do: r
