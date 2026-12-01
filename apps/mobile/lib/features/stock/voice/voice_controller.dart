@@ -17,12 +17,23 @@ import 'voice_language.dart';
 import 'voice_models.dart';
 import 'voice_source.dart';
 
-enum VoicePhase { idle, recording, sending }
+/// The status line's state; [starting] waits for the browser or phone.
+enum VoiceStatus {
+  ready,
+  notAllowed,
+  starting,
+  listening,
+  sending,
+  understood,
+  nothing,
+  problem,
+}
 
 class VoiceController extends ChangeNotifier {
   VoiceController({
     required this.source,
     required this.api,
+    required this.kind,
     required this.onDraft,
     this.maxRecording = const Duration(seconds: 60),
     required this.lang,
@@ -30,23 +41,28 @@ class VoiceController extends ChangeNotifier {
 
   final VoiceSource source;
   final StockVoiceApi api;
+  final String kind; // of the screen: `count`, `receipt`, ...
   final void Function(VoiceDraft) onDraft;
   final Duration maxRecording;
 
-  VoicePhase phase = VoicePhase.idle;
+  VoiceStatus status = VoiceStatus.ready;
 
   /// `ru` or `kk`.
   String lang;
   bool _chosen = false;
-  String? messageKey;
+  String messageKey = 'stock.voice.status.ready';
   RendererState<Object?>? failure;
   String? transcript;
   String? _lastText;
   Timer? _cap;
   bool _disposed = false;
 
-  bool get busy => phase == VoicePhase.sending;
-  bool get recording => phase == VoicePhase.recording;
+  bool get recording => status == VoiceStatus.listening;
+
+  bool get busy =>
+      recording ||
+      status == VoiceStatus.starting ||
+      status == VoiceStatus.sending;
 
   void chooseLang(String l) {
     if (!isVoiceLang(l)) return;
@@ -64,8 +80,9 @@ class VoiceController extends ChangeNotifier {
   }
 
   Future<void> startRecording() async {
-    if (phase != VoicePhase.idle) return;
+    if (busy) return;
     _clear();
+    _show(VoiceStatus.starting, 'stock.voice.status.waiting');
     final started = await source.start();
     if (_disposed) {
       unawaited(source.cancel());
@@ -73,49 +90,41 @@ class VoiceController extends ChangeNotifier {
     }
     switch (started) {
       case VoiceStarted():
-        phase = VoicePhase.recording;
         _cap = Timer(maxRecording, () => unawaited(stopAndSend()));
+        _show(VoiceStatus.listening, 'stock.voice.recording');
       case VoicePermissionDenied():
-        messageKey = 'stock.voice.mic.denied';
+        _show(VoiceStatus.notAllowed, 'stock.voice.mic.denied');
       case VoiceUnavailable():
-        messageKey = 'stock.voice.mic.unavailable';
+        _show(VoiceStatus.problem, 'stock.voice.mic.unavailable');
     }
-    _notify();
   }
 
   Future<void> stopAndSend() async {
-    if (phase != VoicePhase.recording) return;
+    if (!recording) return;
     _cap?.cancel();
     final l = lang;
     final bytes = await source.stop();
     if (_disposed) return;
     if (bytes == null) {
-      phase = VoicePhase.idle;
-      messageKey = 'stock.voice.mic.unavailable';
-      _notify();
+      _show(VoiceStatus.problem, 'stock.voice.mic.unavailable');
       return;
     }
-    phase = VoicePhase.sending;
-    _notify();
     await _send(() => api.draftAudio(bytes, l));
   }
 
   Future<void> cancelRecording() async {
-    if (phase != VoicePhase.recording) return;
+    if (!recording) return;
     _cap?.cancel();
-    phase = VoicePhase.idle;
-    _notify();
+    _show(VoiceStatus.ready, 'stock.voice.status.ready');
     await source.cancel();
   }
 
   /// [text] is sent unchanged; only the empty string is refused here.
   Future<void> sendText(String text) async {
     final l = lang;
-    if (text.isEmpty || phase != VoicePhase.idle) return;
+    if (text.isEmpty || busy) return;
     _lastText = text;
     _clear();
-    phase = VoicePhase.sending;
-    _notify();
     await _send(() => api.draftText(text, l));
   }
 
@@ -126,12 +135,16 @@ class VoiceController extends ChangeNotifier {
   }
 
   void _clear() {
-    messageKey = null;
     failure = null;
     transcript = null;
   }
 
   Future<void> _send(Future<VoiceDraft> Function() call) async {
+    _show(VoiceStatus.sending, 'stock.voice.sending');
+    _cap = Timer(
+      const Duration(seconds: 10),
+      () => _show(VoiceStatus.sending, 'stock.voice.status.stillWorking'),
+    );
     VoiceDraft? draft;
     try {
       draft = await call();
@@ -148,15 +161,33 @@ class VoiceController extends ChangeNotifier {
       failure = const RendererFetchFailure();
     }
     if (_disposed) return;
-    phase = VoicePhase.idle;
-    if (draft != null) {
-      transcript = draft.transcript;
-      if (draft.modelOff) {
-        messageKey = 'stock.voice.modelOff';
-      } else {
-        onDraft(draft);
-      }
+    _cap?.cancel();
+    if (draft == null) {
+      _show(VoiceStatus.problem, messageKey);
+      return;
     }
+    transcript = draft.transcript;
+    if (draft.modelOff) {
+      _show(VoiceStatus.problem, 'stock.voice.modelOff');
+      return;
+    }
+    onDraft(draft);
+    // A count needs an item; a document form also takes a place alone.
+    final place = kind == 'count' ? null : draft.location ?? draft.toLocation;
+    final used =
+        draft.kind == kind && (draft.items.isNotEmpty || place != null);
+    if (!used) {
+      _show(VoiceStatus.nothing, 'stock.voice.status.nothing');
+    } else if (draft.items.isNotEmpty && draft.quantity == null) {
+      _show(VoiceStatus.understood, 'stock.voice.status.noQuantity');
+    } else {
+      _show(VoiceStatus.understood, 'stock.voice.status.understood');
+    }
+  }
+
+  void _show(VoiceStatus next, String key) {
+    status = next;
+    messageKey = key;
     _notify();
   }
 
@@ -168,7 +199,7 @@ class VoiceController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _cap?.cancel();
-    if (phase == VoicePhase.recording) unawaited(source.cancel());
+    if (recording) unawaited(source.cancel());
     super.dispose();
   }
 }

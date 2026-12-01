@@ -138,6 +138,12 @@ Future<void> _speak(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+/// Stops while the answer is held: the sending spinner never settles.
+Future<void> _stopHeld(WidgetTester tester) async {
+  await tester.tap(find.byKey(const Key('stock-voice-stop')));
+  await tester.pump();
+}
+
 Future<void> _type(WidgetTester tester, String text) async {
   await tester.enterText(find.byKey(const Key('stock-voice-text')), text);
   await tester.pump();
@@ -182,12 +188,34 @@ Future<void> _panel(
       ],
       child: MaterialApp(
         home: Scaffold(
-          body: VoicePanel(gateway: g ?? gw, onDraft: (_) {}),
+          body: VoicePanel(gateway: g ?? gw, kind: 'count', onDraft: (_) {}),
         ),
       ),
     ),
   );
   await tester.pumpAndSettle();
+}
+
+/// A microphone whose start is answered only when [gate] completes.
+class _SlowStart extends FakeVoiceSource {
+  final gate = Completer<void>();
+  @override
+  Future<VoiceStart> start() async {
+    await gate.future;
+    return super.start();
+  }
+}
+
+/// The status line shows this state: its icon and its text.
+void _status(String state, String text) {
+  expect(find.byKey(Key('stock-voice-icon-$state')), findsOneWidget);
+  expect(
+    find.descendant(
+      of: find.byKey(const Key('stock-voice-status')),
+      matching: find.textContaining(text),
+    ),
+    findsOneWidget,
+  );
 }
 
 ChoiceChip _chip(WidgetTester tester, String lang) =>
@@ -335,7 +363,7 @@ void main() {
           overrides: [voiceSourceProvider.overrideWithValue(voice)],
           child: MaterialApp(
             home: Scaffold(
-              body: VoicePanel(gateway: gw, onDraft: (_) {}),
+              body: VoicePanel(gateway: gw, kind: 'count', onDraft: (_) {}),
             ),
           ),
         ),
@@ -430,12 +458,13 @@ void main() {
           ],
           child: MaterialApp(
             home: Scaffold(
-              body: VoicePanel(gateway: held, onDraft: (_) {}),
+              body: VoicePanel(gateway: held, kind: 'count', onDraft: (_) {}),
             ),
           ),
         ),
       );
-      await _speak(tester);
+      await _tap(tester, 'stock-voice-button');
+      await _stopHeld(tester);
       // The request is held: the button is disabled and shows "sending".
       final button = tester.widget<ButtonStyleButton>(
         find.byKey(const Key('stock-voice-button')),
@@ -529,7 +558,7 @@ void main() {
       await _panel(tester, MemoryKv(), held);
       await _tap(tester, 'stock-voice-button');
       expect(_chip(tester, 'kk').onSelected, isNull);
-      await _tap(tester, 'stock-voice-stop');
+      await _stopHeld(tester);
       expect(_chip(tester, 'kk').onSelected, isNull);
       held.release(_draft());
       await tester.pumpAndSettle();
@@ -551,6 +580,61 @@ void main() {
       await tester.enterText(find.byKey(const Key('stock-voice-text')), '');
       await tester.pump();
       expect(send().onPressed, isNull);
+    });
+  });
+
+  group('status line', () {
+    testWidgets('S1: ready, waiting, listening, sending, understood', (
+      tester,
+    ) async {
+      final mic = _SlowStart();
+      voice = mic;
+      final g = HeldGateway();
+      await _panel(tester, MemoryKv(), g);
+      _status('ready', 'Ready. Press Speak');
+      await tester.tap(find.byKey(const Key('stock-voice-button')));
+      await tester.pump();
+      _status('starting', 'Waiting for the microphone');
+      expect(_btn(tester, 'stock-voice-button').onPressed, isNull);
+      expect(_chip(tester, 'ru').onSelected, isNull);
+      mic.gate.complete();
+      await tester.pump();
+      _status('listening', 'Recording');
+      await _stopHeld(tester);
+      _status('sending', 'Sending');
+      await tester.pump(const Duration(seconds: 10));
+      _status('sending', 'Still working');
+      g.release(_draft());
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 10)); // no late notice
+      _status('understood', 'Understood');
+    });
+
+    for (final (name, body, state, text) in [
+      ('no quantity', _draft(quantity: null), 'understood', 'Item found'),
+      ('no item', _draft(items: []), 'nothing', 'Nothing filled'),
+      ('another kind', _draft(kind: 'receipt'), 'nothing', 'Nothing filled'),
+    ]) {
+      testWidgets('S2: an answer with $name', (tester) async {
+        final g = HeldGateway();
+        await _panel(tester, MemoryKv(), g);
+        await _tap(tester, 'stock-voice-button');
+        await _stopHeld(tester);
+        g.release(body);
+        await tester.pumpAndSettle();
+        _status(state, text);
+      });
+    }
+
+    testWidgets('S3: a refused and a missing microphone', (tester) async {
+      voice = FakeVoiceSource(startResult: const VoicePermissionDenied());
+      await _panel(tester, MemoryKv());
+      await _tap(tester, 'stock-voice-button');
+      _status('notAllowed', 'not allowed');
+      expect(find.text('Try again'), findsOneWidget);
+      voice.startResult = const VoiceUnavailable();
+      await _tap(tester, 'stock-voice-button');
+      _status('problem', 'cannot be used');
     });
   });
 
