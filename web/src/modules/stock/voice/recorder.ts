@@ -4,6 +4,7 @@
 
 /** In the order of preference: Opus in WebM (Chrome, Edge, Firefox), AAC in MP4 (Safari). The server refuses Ogg. */
 const AUDIO_TYPES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4']
+const STOP_WAIT_MS = 5000
 
 /** `dismissed`: the question was closed without an answer, so it can be asked again (not a refusal). */
 export type MicProblem = 'insecure' | 'unsupported' | 'denied' | 'dismissed' | 'unavailable'
@@ -43,32 +44,42 @@ async function micProblem(error: unknown): Promise<MicProblem> {
   return (await queryMicPermission()) === 'prompt' ? 'dismissed' : 'denied'
 }
 
-/** Asks for the microphone and starts to record: call it after a tap only. `signal` gives up a start that is still
- *  waiting for the user's answer (the form closed); a running recording is ended with `cancel()`. */
+/** Asks for the microphone and starts to record: call it after a tap only, one start at a time. Aborting `signal`
+ *  (the form closed) cancels a running recording; a waiting start rejects only once the question is answered. */
 export async function startRecording(signal?: AbortSignal): Promise<Recording> {
   if (!navigator.mediaDevices?.getUserMedia) {
     throw new MicError(window.isSecureContext === false ? 'insecure' : 'unsupported')
   }
   const mimeType = chooseAudioType()
   if (!mimeType) throw new MicError('unsupported')
+  signal?.throwIfAborted()
   let stream: MediaStream
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: true })
   } catch (error) {
-    throw new MicError(await micProblem(error))
+    const problem = await micProblem(error)
+    signal?.throwIfAborted()
+    throw new MicError(problem)
   }
   const release = () => stream.getTracks().forEach((track) => track.stop())
   try {
     signal?.throwIfAborted()
     const recorder = new MediaRecorder(stream, { mimeType })
     const chunks: Blob[] = []
+    const drop = () => {
+      recorder.ondataavailable = null
+      chunks.length = 0
+    }
+    let fail: (error: MicError) => void
     const audio = new Promise<Blob>((resolve, reject) => {
+      fail = reject
       recorder.ondataavailable = (event) => chunks.push(event.data)
       recorder.onstop = () => {
         release()
         resolve(new Blob(chunks, { type: mimeType }))
       }
       recorder.onerror = () => {
+        drop()
         release()
         reject(new MicError('unavailable'))
       }
@@ -76,19 +87,25 @@ export async function startRecording(signal?: AbortSignal): Promise<Recording> {
     audio.catch(() => {}) // a failure before stop() is delivered by stop()
     recorder.start()
     const end = () => {
-      if (recorder.state !== 'inactive') recorder.stop()
-      release()
+      signal?.removeEventListener('abort', cancel)
+      try {
+        if (recorder.state !== 'inactive') recorder.stop()
+      } finally {
+        release()
+      }
     }
+    const cancel = () => { drop(); end() }
+    signal?.addEventListener('abort', cancel, { once: true })
     return {
       stop: () => {
         end()
-        return audio
+        const lost = setTimeout(() => {
+          drop()
+          fail(new MicError('unavailable'))
+        }, STOP_WAIT_MS)
+        return audio.finally(() => clearTimeout(lost))
       },
-      cancel: () => {
-        recorder.ondataavailable = null
-        chunks.length = 0
-        end()
-      },
+      cancel,
     }
   } catch (error) {
     release()

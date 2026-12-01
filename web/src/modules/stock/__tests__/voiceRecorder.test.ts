@@ -16,8 +16,10 @@ class FakeRecorder {
   onerror?: () => void
   constructor(_stream: unknown, readonly options: { mimeType: string }) { FakeRecorder.last = this }
   start() { this.state = 'recording' }
+  static silent = false // a browser that loses the stop event
   stop() {
     this.state = 'inactive'
+    if (FakeRecorder.silent) return
     this.ondataavailable?.({ data: new Blob(['abc']) })
     this.onstop?.()
   }
@@ -30,7 +32,7 @@ function browser({ types = ['audio/webm'], getUserMedia = vi.fn().mockResolvedVa
   return getUserMedia
 }
 
-afterEach(() => { vi.unstubAllGlobals(); stopTrack.mockClear() })
+afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); stopTrack.mockClear(); FakeRecorder.silent = false })
 
 describe('web voice recorder', () => {
   it.each([
@@ -54,7 +56,7 @@ describe('web voice recorder', () => {
     expect(stopTrack).toHaveBeenCalled()
   })
 
-  it('stops the track on cancel, on a recorder error and when aborted while the question is open', async () => {
+  it('stops the track on cancel and on a recorder error; an aborted start does not ask', async () => {
     browser()
     ;(await startRecording()).cancel()
     expect(stopTrack).toHaveBeenCalled()
@@ -63,9 +65,46 @@ describe('web voice recorder', () => {
     FakeRecorder.last.onerror?.()
     expect(stopTrack).toHaveBeenCalled()
     await expect(failing.stop()).rejects.toMatchObject({ problem: 'unavailable' })
-    stopTrack.mockClear()
+    const getUserMedia = browser()
     await expect(startRecording(AbortSignal.abort())).rejects.toMatchObject({ name: 'AbortError' })
+    expect(getUserMedia).not.toHaveBeenCalled()
+  })
+
+  it.each(['allowed', 'refused'])('aborted while the question is open, then %s: AbortError, no open track', async (answer) => {
+    const form = new AbortController()
+    const question = vi.fn(async () => {
+      form.abort() // the form closes before the answer
+      if (answer === 'refused') throw new DOMException('x', 'NotAllowedError')
+      return stream
+    })
+    browser({ getUserMedia: question })
+    const start = startRecording(form.signal)
+    await expect(start).rejects.toMatchObject({ name: 'AbortError' })
+    expect(stopTrack).toHaveBeenCalledTimes(answer === 'allowed' ? 1 : 0)
+  })
+
+  it('an abort after the start stops the recorder and the track', async () => {
+    browser()
+    const form = new AbortController()
+    await startRecording(form.signal)
+    form.abort()
+    expect(FakeRecorder.last.state).toBe('inactive')
     expect(stopTrack).toHaveBeenCalled()
+  })
+
+  it('stops the track when the recorder cannot start, and when the stop event never comes', async () => {
+    browser()
+    vi.spyOn(FakeRecorder.prototype, 'start').mockImplementationOnce(() => { throw new Error('x') })
+    await expect(startRecording()).rejects.toMatchObject({ problem: 'unavailable' })
+    expect(stopTrack).toHaveBeenCalled()
+    stopTrack.mockClear()
+    vi.useFakeTimers()
+    FakeRecorder.silent = true
+    const recording = await startRecording()
+    const lost = expect(recording.stop()).rejects.toMatchObject({ problem: 'unavailable' })
+    expect(stopTrack).toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(5000)
+    await lost
   })
 
   it.each([
