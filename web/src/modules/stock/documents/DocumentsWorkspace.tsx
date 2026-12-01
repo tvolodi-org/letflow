@@ -40,8 +40,10 @@ import { useLayoutMessages } from '@/components/ui/layout/layoutMessages'
 import {
   DOC_KINDS,
   DISPLAY_STATES,
+  creatableKinds,
   documentPrintable,
   formatEventTime,
+  isInspection,
   isOpening,
   isTwoSide,
   printErrorMessageId,
@@ -100,6 +102,15 @@ function DocumentView({ id, onBack }: { id: string; onBack: () => void }) {
   }] })
   const doc = query.data
   const name = useNames(doc ? [nameIds(doc)] : [])
+  // T-3454: the inspected receipt of an inspection, read to show its number (the header carries its id only).
+  // useQueries with one entry, like the pane above and like the pickers: a silent field lookup, not a screen
+  // state (the pane draws its own loading and error states).
+  const [receipt] = useQueries({ queries: [{
+    queryKey: stockQueryKeys.document(tenantId, doc?.receipt_document_id ?? ''),
+    queryFn: () => documentsApi.get(doc!.receipt_document_id!),
+    enabled: Boolean(doc?.receipt_document_id),
+    retry: false,
+  }] })
   const dash = t('stock.common.dash')
   const when = (iso: string | null | undefined) => formatEventTime(iso, intl.locale, dash)
   const known = (list: readonly string[], prefix: string, v: string) => (list.includes(v) ? t(`${prefix}.${v}`) : v)
@@ -143,6 +154,7 @@ function DocumentView({ id, onBack }: { id: string; onBack: () => void }) {
   const isReceipt = doc.kind === 'receipt'
   const two = isTwoSide(doc.kind)
   const opening = isOpening(doc.kind)
+  const inspection = isInspection(doc.kind)
   const sides = sidesOf(doc)
 
   if (editing) {
@@ -221,7 +233,7 @@ function DocumentView({ id, onBack }: { id: string; onBack: () => void }) {
             {t('stock.doc.mismatch.body')}
           </Banner>
         )}
-        {doc.state === 'issued' && (
+        {doc.state === 'issued' && !inspection && (
           <Banner tone="info" action={<Link to="/tasks">{t('stock.doc.waiting.link')}</Link>}>
             {t(opening ? 'stock.doc.waiting.opening' : 'stock.doc.waiting.text')}
           </Banner>
@@ -231,10 +243,12 @@ function DocumentView({ id, onBack }: { id: string; onBack: () => void }) {
       <DocCard area="header" title={t('stock.doc.header')}>
         <DocFields data-testid="document-header">
           {row(t('stock.doc.col.number'), doc.number, true)}
-          {!opening && row(t('stock.col.time'), when(doc.event_time), true)}
+          {!opening && !inspection && row(t('stock.col.time'), when(doc.event_time), true)}
           {!two && row(t('stock.col.orgUnit'), name('org_unit', doc.org_unit_id))}
-          {!two && !opening && row(t('stock.col.location'), name('location_node', doc.location_id))}
-          {!two && !opening && row(t('stock.col.responsible'), name('org_employee', doc.responsible_id))}
+          {!two && !opening && !inspection && row(t('stock.col.location'), name('location_node', doc.location_id))}
+          {!two && !opening && !inspection && row(t('stock.col.responsible'), name('org_employee', doc.responsible_id))}
+          {inspection && row(t('stock.doc.inspection.receiptOf'), receipt.data?.number ?? null, true)}
+          {inspection && row(t('stock.doc.inspection.receiptVersion'), doc.receipt_version_no != null ? String(doc.receipt_version_no) : null, true, false)}
           {isReceipt && row(t('stock.doc.field.counterparty'), name('catalog_counterparty', doc.counterparty_id), false, false)}
           {isReceipt && row(t('stock.doc.field.supplierRef'), doc.supplier_document_ref, true, false)}
           {isReceipt && row(t('stock.doc.field.receivedOn'), doc.received_on, true, false)}
@@ -277,13 +291,14 @@ function DocumentView({ id, onBack }: { id: string; onBack: () => void }) {
   )
 }
 
-function DocumentCreate({ onBack }: { onBack: () => void }) {
+function DocumentCreate({ kind, onBack }: { kind: DocKind; onBack: () => void }) {
   const intl = useIntl()
   const t = (id: string) => intl.formatMessage({ id })
   const navigate = useNavigate()
-  const [search, setSearch] = useSearchParams()
-  const raw = search.get('kind') ?? ''
-  const kind: DocKind = (DOC_KINDS as readonly string[]).includes(raw) ? (raw as DocKind) : 'receipt'
+  const [, setSearch] = useSearchParams()
+  const onKindChange = (k: DocKind) => setSearch({ kind: k }, { replace: true })
+  const onDone = (saved: StockDocument) => navigate(`${DOCUMENTS_PATH}/${encodeURIComponent(saved.id)}`)
+  const onCancel = () => navigate(DOCUMENTS_PATH)
   // key: a kind change starts a fresh form (its fields differ).
   return (
     <DocumentForm
@@ -291,9 +306,9 @@ function DocumentCreate({ onBack }: { onBack: () => void }) {
       kind={kind}
       title={t('stock.doc.newTitle')}
       onBack={onBack}
-      onKindChange={(k) => setSearch({ kind: k }, { replace: true })}
-      onDone={(saved) => navigate(`${DOCUMENTS_PATH}/${encodeURIComponent(saved.id)}`)}
-      onCancel={() => navigate(DOCUMENTS_PATH)}
+      onKindChange={onKindChange}
+      onDone={onDone}
+      onCancel={onCancel}
     />
   )
 }
@@ -306,6 +321,12 @@ export function DocumentsWorkspace({ mode }: { mode: WorkspaceMode }) {
   const { can } = useAccess()
   const back = () => navigate(DOCUMENTS_PATH)
   const docState = mode === 'create' ? 'new' : mode === 'view' ? 'existing' : 'none'
+  // T-3454: the kind of the create route comes from the query (`?kind=`); the inspection has its own route and
+  // its own atom (`StockInspect`), the standard kinds the atom of the document route (`StockPost`).
+  const [search] = useSearchParams()
+  const rawKind = search.get('kind') ?? ''
+  const createKind: DocKind = creatableKinds(can).includes(rawKind as DocKind) ? (rawKind as DocKind) : 'receipt'
+  const canCreate = can(STOCK_POST)
   const store = useLayoutPrefs()
   const lm = useLayoutMessages()
   return (
@@ -324,7 +345,7 @@ export function DocumentsWorkspace({ mode }: { mode: WorkspaceMode }) {
             <NewMenu
               label={t('stock.doc.new')}
               data-testid="document-new"
-              items={DOC_KINDS.map((k) => ({ id: k, label: t(`stock.doc.kind.${k}`), onSelect: () => navigate(`${DOCUMENTS_PATH}/new?kind=${k}`) }))}
+              items={creatableKinds(can).map((k) => ({ id: k, label: t(`stock.doc.kind.${k}`), onSelect: () => navigate(`${DOCUMENTS_PATH}/new?kind=${k}`) }))}
             />
           )}
           </>
@@ -334,7 +355,7 @@ export function DocumentsWorkspace({ mode }: { mode: WorkspaceMode }) {
         <DocumentList selectedId={mode === 'view' ? id : undefined} />
         {mode === 'list' && <DocBlank title={t('stock.doc.blank.title')} text={t('stock.doc.blank.text')} />}
         {mode === 'view' && id && <DocumentView key={id} id={id} onBack={back} />}
-        {mode === 'create' && (can(STOCK_POST) ? <DocumentCreate onBack={back} /> : <section className="lf-card lf-doc__blank"><PermissionDenied /></section>)}
+        {mode === 'create' && (canCreate ? <DocumentCreate kind={createKind} onBack={back} /> : <section className="lf-card lf-doc__blank"><PermissionDenied /></section>)}
       </DocLayout>
     </>
   )

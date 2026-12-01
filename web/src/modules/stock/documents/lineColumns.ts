@@ -26,6 +26,16 @@ export function lineColumns(kind: DocKind | 'quick_count', t: (id: string) => st
       { key: 'difference', label: t('stock.doc.field.difference'), num: true, cls: 'qty', colId: 'diff' },
     ]
   }
+  if (kind === 'inspection') {
+    // T-3454: the lines of an inspection are the lines of the receipt it names: the quantity received and the
+    // damaged one. Both are read-only in the view (the numbers were written on the form).
+    return [
+      cols[0]!,
+      cols[1]!,
+      { key: 'receivedQuantity', label: t('stock.doc.inspection.receivedQuantity'), num: true, cls: 'qty', colId: 'received' },
+      { key: 'damagedQuantity', label: t('stock.doc.inspection.damagedQuantity'), num: true, cls: 'qty', colId: 'damaged' },
+    ]
+  }
   if (kind === 'opening') {
     // The released CSS gives item and lot 29% + 22% of a fixed-layout table and has no width rule for the opening
     // columns, which would collapse to zero. Without a rule the five text columns share the free width equally.
@@ -58,6 +68,8 @@ const WEIGHT: Record<string, { w: number; min: number }> = {
   diff: { w: 16, min: 72 },
   price: { w: 13, min: 80 },
   value: { w: 14, min: 80 },
+  received: { w: 22, min: 84 },
+  damaged: { w: 22, min: 84 },
 }
 
 export function lineColumnSpecs(kind: DocKind | 'quick_count'): ColSpec[] {
@@ -66,6 +78,11 @@ export function lineColumnSpecs(kind: DocKind | 'quick_count'): ColSpec[] {
     // Item and lot are narrower here than on the other documents, so five columns fit the detail panel.
     const narrow: Record<string, { w: number; min: number }> = { item: { w: 24, min: 96 }, lot: { w: 12, min: 56 } }
     return ['item', 'lot', 'book', 'counted', 'diff'].map((id) => ({ id, ...(narrow[id] ?? WEIGHT[id]!) }))
+  }
+  if (kind === 'inspection') {
+    // T-3454: four columns, the same narrow item and lot as the quick count.
+    const narrow: Record<string, { w: number; min: number }> = { item: { w: 24, min: 96 }, lot: { w: 12, min: 56 } }
+    return ['item', 'lot', 'received', 'damaged'].map((id) => ({ id, ...(narrow[id] ?? WEIGHT[id]!) }))
   }
   const ids = ['item', 'lot', 'qty', ...(kind === 'receipt' ? ['price', 'value'] : [])]
   return ids.map((id) => ({ id, ...WEIGHT[id]! }))

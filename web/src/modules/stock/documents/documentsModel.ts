@@ -10,13 +10,21 @@ import type { DocumentLine, StockDocument } from './documents.api'
 import { formatDateTimeInZone } from '@/i18n/format'
 import { roundDecimalText } from '@/lib/formatQuantity'
 
-export const DOC_KINDS = ['receipt', 'issue', 'write_off', 'transfer', 'hand_over', 'return', 'opening'] as const
+export const DOC_KINDS = ['receipt', 'issue', 'write_off', 'transfer', 'hand_over', 'return', 'opening', 'inspection'] as const
 export type DocKind = (typeof DOC_KINDS)[number]
 /** REQ-723: kinds with a from side and a to side. */
 export const TWO_SIDE_KINDS = ['transfer', 'hand_over', 'return'] as const
 export const isTwoSide = (kind: string): boolean => (TWO_SIDE_KINDS as readonly string[]).includes(kind)
 /** REQ-725: the opening balance kind (no event time, location and responsible per line, real receipt date per line). */
 export const isOpening = (kind: string): boolean => kind === 'opening'
+/** T-3454 (owner D-222 option B): the inspection of one issued receipt. It is saved and issued by its own route
+ *  (`POST /inspections`), so it has its own body (`buildInspectionBody`) and its own form (the receipt picker and
+ *  one damaged quantity per receipt line); the standard document body is never sent for it. */
+export const isInspection = (kind: string): boolean => kind === 'inspection'
+/** T-3454: the kinds the caller may create. The standard kinds need `StockPost`. The inspection is created by its
+ *  own form (`POST /inspections`, its own atom `StockInspect`), so it is not one of these. */
+export const creatableKinds = (can: (atom: string) => boolean): DocKind[] =>
+  DOC_KINDS.filter((k) => k !== 'inspection' && can(STOCK_POST))
 export const DOC_STATES = ['draft', 'issued', 'posted', 'reversed', 'cancelled'] as const
 /** States a document may be shown in: DOC_STATES plus `confirmed` (GH 4873), the state of a quick count whose
  *  counted quantity equals the book. It is derived by the server, is not a list filter value and is never posted. */
@@ -42,7 +50,12 @@ export const DOC_REASONS = [
 export const DOC_EXTRA_REASONS = ['field_invalid', 'event_time_invalid', 'definition_not_active', 'posting_inconsistent', 'idempotency_key_reuse'] as const
 /** REQ-721/723: the two sides of a transfer, hand over or return are the same on every field (client check, also a server answer). */
 export const DOC_SIDE_REASONS = ['sides_equal'] as const
-const ALL_REASONS: readonly string[] = [...DOC_REASONS, ...DOC_EXTRA_REASONS, ...DOC_SIDE_REASONS]
+/** T-3454: the refusals of the inspection route (the shape reasons are the shared ones above). */
+export const INSPECTION_REASONS = [
+  'receipt_not_found', 'receipt_not_issued', 'receipt_already_inspected', 'line_not_in_receipt',
+  'lines_incomplete', 'damaged_exceeds_received', 'line_duplicate',
+] as const
+const ALL_REASONS: readonly string[] = [...DOC_REASONS, ...DOC_EXTRA_REASONS, ...DOC_SIDE_REASONS, ...INSPECTION_REASONS]
 
 // ---- refusals ----------------------------------------------------------------------------------------------
 
@@ -172,6 +185,12 @@ export function actionsFor(state: string, can: (atom: string) => boolean, kind: 
   const post = can(STOCK_POST)
   const rev = can(STOCK_REVERSE)
   const editable = (DOC_KINDS as readonly string[]).includes(kind)
+  // T-3454: an inspection posts nothing and starts no process. It is saved and issued in one call, so there is
+  // nothing to issue, post or reverse on it (the post route refuses it `document_not_postable`). It can be
+  // cancelled (`StockReverse`, the cancel route): the cancellation frees the receipt for a new inspection.
+  if (isInspection(kind)) {
+    return { edit: false, discard: false, issue: false, retry: false, cancel: state === 'issued' && rev, reverse: false, waiting: false }
+  }
   return {
     edit: state === 'draft' && post && editable,
     discard: state === 'draft' && post,
@@ -211,6 +230,9 @@ export interface LineForm {
   bookQuantity?: string
   countedQuantity?: string
   difference?: string
+  /** Inspection only (T-3454), read-only: the quantity the receipt was issued with and the damaged one. */
+  receivedQuantity?: string
+  damagedQuantity?: string
 }
 export interface SideForm {
   orgUnitId: string
@@ -264,6 +286,7 @@ export function lineFromDocument(l: DocumentLine): LineForm {
     locationId: s(l.location_id), responsibleId: s(l.responsible_id), receivedOn: s(l.received_on),
     externalRefSystem: s(l.external_ref_system), externalRefId: s(l.external_ref_id),
     bookQuantity: editDecimal(l.book_quantity), countedQuantity: editDecimal(l.counted_quantity), difference: editDecimal(l.difference),
+    receivedQuantity: editDecimal(l.received_quantity), damagedQuantity: editDecimal(l.damaged_quantity),
   }
 }
 
@@ -300,6 +323,7 @@ export function formFromDocument(doc: StockDocument): FormState {
 
 /** Header fields shown per kind (the form and the tests read the same table). */
 export function headerFields(kind: DocKind): string[] {
+  if (isInspection(kind)) return ['receiptId', 'note']
   if (isOpening(kind)) return ['orgUnitId', 'note', 'externalRefSystem', 'externalRefId']
   if (isTwoSide(kind)) {
     return ['eventTime', 'note', ...['from', 'to'].flatMap((x) => ['orgUnitId', 'locationId', 'responsibleId'].map((k) => `${x}.${k}`))]
@@ -319,6 +343,9 @@ export interface FormCheck {
  *  per line while the user types. */
 export function validateLine(kind: DocKind, l: LineForm): Record<string, string> {
   const errors: Record<string, string> = {}
+  // T-3454: the lines of an inspection come from the receipt and are never edited; their check is the
+  // damaged quantity against the received one (`validateInspection`).
+  if (isInspection(kind)) return errors
   const opening = isOpening(kind)
   if (l.itemId === '') errors['itemId'] = 'stock.doc.error.field_required'
   else if (l.uomId === '') errors['itemId'] = 'stock.doc.error.unit_not_valid'
@@ -389,6 +416,9 @@ export function validateForm(f: FormState): FormCheck {
 /** The exact body of a create (POST) and of an edit (PUT): `kind`, the whole header, the whole line list; an empty
  *  optional value is left out; nothing the server sets (line_id, line_no, header_id, number, state). */
 export function buildBody(f: FormState): Record<string, unknown> {
+  // T-3454: the inspection is saved and issued by its own route with its own body (`buildInspectionBody`).
+  // The standard document body is never sent for it; the kind alone would be refused `unknown_kind`.
+  if (isInspection(f.kind)) return { kind: f.kind }
   const two = isTwoSide(f.kind)
   const opening = isOpening(f.kind)
   const body: Record<string, unknown> = { kind: f.kind }
