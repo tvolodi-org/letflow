@@ -43,6 +43,13 @@ defmodule Letflow.Release do
   outgoing mail and webhooks wait until an operator releases them. See the same runbook,
   "Hold a tenant's outgoing mail and webhooks".
 
+  T-3441 adds the two operator steps of a one-tenant restore: `restore_check/1` checks ONE
+  restored schema against a backup manifest (the same `key=value` lines
+  `scripts/backup/manifest.sql` prints, plus the table count and the tenant's own
+  migration version), and `migrate_tenant/1` replays the tenant-scoped migrations for
+  ONE restored schema and reports its version before and after. Neither is an HTTP route.
+  See `docs/runbooks/backup-restore.md`, "Restore one tenant".
+
   T-0934 adds the built-in role group check and heal (`check_platform_role_groups/1`,
   `backfill_platform_roles/1`); see the runbook's "Platform role groups" section.
 
@@ -436,6 +443,63 @@ defmodule Letflow.Release do
   end
 
   @doc """
+  T-3441 (P2) -- the operator's check of ONE restored tenant schema against a backup
+  manifest: prints the `key=value` lines `scripts/backup/manifest.sql` prints for that
+  schema, the table count of the schema and the migration version the tenant's OWN
+  `schema_migrations` table records. A schema name outside the registry is refused and
+  never reaches SQL. Options (tests): `:manifest` (the expected manifest lines or a
+  map), `:halt` (default `true`), `:start` (default `true`).
+  See `Letflow.Release.RestoreCheck` and `docs/runbooks/backup-restore.md`.
+  """
+  @spec restore_check(term(), keyword()) :: {:ok, map()} | {:error, atom()}
+  def restore_check(schema_name, opts \\ []) do
+    maybe_start(opts)
+
+    case Letflow.Release.RestoreCheck.run(schema_name, Keyword.take(opts, [:manifest])) do
+      {:ok, summary} ->
+        Enum.each(Letflow.Release.RestoreCheck.format_lines(summary), &IO.puts/1)
+
+        if summary.mismatches == [] do
+          {:ok, summary}
+        else
+          IO.puts("ERROR manifest_differs keys=#{Enum.join(summary.mismatches, ",")}")
+          halt_or_return({:error, :manifest_differs}, opts)
+        end
+
+      {:error, reason} ->
+        IO.puts("ERROR #{error_token(reason)}")
+        halt_or_return({:error, reason}, opts)
+    end
+  end
+
+  @doc """
+  T-3441 (P3) -- replays the tenant-scoped migrations for ONE restored tenant schema
+  (named by its schema) and reports that tenant's own migration version before and
+  after. No other tenant's schema is touched. Options (tests): `:halt` (default
+  `true`), `:start` (default `true`).
+  See `Letflow.TenantProvisioning.replay_migrations_for_schema/1`.
+  """
+  @spec migrate_tenant(term(), keyword()) :: {:ok, map()} | {:error, term()}
+  def migrate_tenant(schema_name, opts \\ []) do
+    maybe_start(opts)
+
+    case TenantProvisioning.replay_migrations_for_schema(schema_name) do
+      {:ok, summary} ->
+        IO.puts(
+          "TENANT_MIGRATION schema=#{summary.schema_name} " <>
+            "version_before=#{summary.version_before} version_after=#{summary.version_after} " <>
+            "applied=#{length(summary.applied)}"
+        )
+
+        {:ok, summary}
+
+      {:error, reason} ->
+        IO.puts("ERROR #{error_token(reason)}")
+        halt_or_return({:error, reason}, opts)
+    end
+  end
+
+  @doc """
   T-2220 -- read-only first-use report of one onboarded tenant (tenant, realm, host, modules,
   stock definitions/types/tables, roles, organisation links and settings); prints stable text,
   or one JSON object with `format: :json`, and halts non-zero on a RED check.
@@ -467,6 +531,21 @@ defmodule Letflow.Release do
   # A raised exception can carry server text (a Postgrex detail); print its module only.
   defp reason_label({:transaction_failed, %mod{}}), do: "transaction_failed:#{inspect(mod)}"
   defp reason_label(reason), do: inspect(reason)
+
+  # The token of a failure of the one-tenant restore tools (T-3441): an atom as itself,
+  # a tagged exception as its module only -- never an exception string (INV-4). The
+  # family prints "ERROR <token>", like `report_pause/2` and `report_hold/2` do.
+  defp error_token(reason) when is_atom(reason), do: Atom.to_string(reason)
+  defp error_token({:migration_failed, %mod{}}), do: "migration_failed:#{inspect(mod)}"
+
+  defp error_token({:event_type_seed_failed, reason}) when is_atom(reason),
+    do: "event_type_seed_failed:#{reason}"
+
+  defp error_token({:event_type_seed_failed, _reason}), do: "event_type_seed_failed:reason"
+  # A struct carries server text (a Postgrex detail): its module would do, but a bare
+  # token says less about a shape this function does not know.
+  defp error_token(%_{}), do: "unknown_reason"
+  defp error_token(reason), do: inspect(reason)
 
   defp empty_summary(failed), do: %{processed: 0, created: 0, already_present: 0, failed: failed}
 

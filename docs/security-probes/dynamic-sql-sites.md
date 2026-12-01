@@ -25,6 +25,19 @@ answers whether that commit is a pilot task. **No site below was introduced by a
 blamed commits of the 67 sites and the `PILOT` commits of the history do not intersect). The one
 pilot-introduced site was `lib/letflow/instances/step_log.ex` (PILOT G6) — FIXED, see the last section.
 
+### T-3441 (2026-11-30): the two sites of the operator's restore check
+
+T-3441 added `lib/letflow/release/restore_check.ex` (the operator's check of ONE restored tenant
+schema against the backup manifest) and its two sites below, and its entry in
+`@dynamic_sql_files`. On the tree of that task the scan's own helpers (the enumeration script
+above, run against the tree of this change) find **23 files** and **71 sites**, and
+`dynamic_sql_violations/1` is `[]`.
+
+Two of those 71 sites are not in the table below and are not T-3441's: `origin/main` grew them
+after the T-2693 snapshot — `lib/letflow/engine.ex` passes its two timeout constants to six
+query calls instead of four. This table is refreshed for the sites of this change only; that
+drift of `origin/main` is a pre-existing gap, reported in the task that found it.
+
 ### Legend
 
 - **why non-literal** — why the SQL text is not a compile-time string literal.
@@ -157,6 +170,13 @@ All fourteen were introduced by `b10d9dce5` REQ-376 (#1717), pilot: no.
 | `lib/letflow/ordering/sweeper.ex:54` | `0c9cfb158` REQ-199 (#761) | no | the gap query is assembled with the tenant prefix | (I)+(B) the prefix is the provisioned tenant schema of the sweep and is quoted; the gap timeout is bound as $1 | LISTED |
 | `lib/letflow/ordering/sweeper.ex:91` | `0c9cfb158` REQ-199 (#761) | no | the DEAD update is assembled with the tenant prefix | (I)+(B) the prefix is quoted; the correlation id is bound as $1 | LISTED |
 
+### lib/letflow/release/restore_check.ex (2 sites)
+
+| site | introduced by | pilot | why non-literal | how safe | decision |
+|---|---|---|---|---|---|
+| `lib/letflow/release/restore_check.ex:198` | T-3441 (this change) | no | the manifest statement is held in the module attribute `@manifest_sql` | (M) the attribute's value is the fixed statement of `scripts/backup/manifest.sql` with psql's `:'only'` replaced by a bind parameter; (F) the identifiers inside the statement are quoted by Postgres `format('%I')` from the schema names of the registry; (B) the schema itself is bound as `$1` | LISTED |
+| `lib/letflow/release/restore_check.ex:203` | T-3441 (this change) | no | the table-count statement is held in the module attribute `@table_count_sql` | (M) the attribute's value is a fixed statement over `pg_class`; (B) the schema name is bound as `$1` | LISTED |
+
 ### lib/letflow/sandbox_pool.ex (2 sites)
 
 | site | introduced by | pilot | why non-literal | how safe | decision |
@@ -248,6 +268,7 @@ where the list itself lives. The scan logic, its threshold and the list are unch
 | `lib/letflow/module_upgrade/rollback.ex` | module-attribute constants only: the two `SET LOCAL` timeouts (M) |
 | `lib/letflow/ordering/metrics.ex` | the tenant prefix is quoted, the table names are literals (I) |
 | `lib/letflow/ordering/sweeper.ex` | the tenant prefix is quoted, the timeout and the correlation id are bound (I+B) |
+| `lib/letflow/release/restore_check.ex` | the statement text is a module-attribute constant; the schema comes from the registry and is bound, and the identifiers inside the statement are quoted by Postgres `format('%I')` (M+F+B) |
 | `lib/letflow/sandbox_pool.ex` | the pool's own minted sandbox schema name, quoted (I) |
 | `lib/letflow/sandbox_pool/fixture_loader.ex` | the pool-minted sandbox schema and the allow-listed fixture table, quoted; the row JSON is bound (I+B) |
 | `lib/letflow/scope_node_paths.ex` | the tenant schema accepted by `tenant_id_for_schema_name/1`, quoted; the table is a literal (I) |
