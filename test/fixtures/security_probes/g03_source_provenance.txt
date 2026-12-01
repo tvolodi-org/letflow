@@ -168,6 +168,12 @@ write_target | fixture_ledger_post.post_alpha:note | write_target=refused write_
 write_target | fixture_ledger_post.post_alpha:posting | write_target=refused write_target_exception=allowed
 write_target | fixture_ledger_post.post_alpha:skip_note | write_target=refused write_target_exception=allowed
 write_target | fixture_ledger_post.post_alpha:twice | write_target=refused write_target_exception=allowed
+#
+# T-3455 (the 0094 amendment of 2026-11-30): the THIRD converted handler of
+# the fixture module is in the block too. Its `task_node` input is a `:start`
+# class input like every other one (the definition names the task it wants
+# read), so it is refused in a completion body like every other trusted input.
+write_target | fixture_ledger_post.record_task_output:task_node | write_target=refused write_target_exception=allowed
 write_target | platform.validate_registration:display_name | write_target=refused write_target_exception=allowed
 write_target | platform.validate_registration:email | write_target=refused write_target_exception=allowed
 write_target | platform.validate_registration:slug | write_target=refused write_target_exception=allowed

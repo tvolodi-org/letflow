@@ -152,6 +152,16 @@ defmodule Letflow.Modules.FixtureLedgerPost do
         posts_ledger: "alpha",
         reads_documents: true
       },
+      # T-3455: reads the SAVED completion values of a named earlier human task of this instance.
+      %Letflow.Modules.WriteHandlerSpec{
+        name: "record_task_output",
+        function: {Letflow.Modules.FixtureLedgerPost.Handlers, :record_task_output},
+        targets: ["fxlp_note"],
+        args: %{"task_node" => %{required: true}},
+        permission: :FxlpPost,
+        idempotency_inputs: ["task_node"],
+        side_effect_classes: [:write_module_record]
+      },
       # REQ-901: handlers that refuse with a typed code (kept last: tests take the first handler).
       %Letflow.Modules.WriteHandlerSpec{
         name: "refuse_alpha",

@@ -254,6 +254,30 @@ A failure prints `ERROR <token>` and exits 1, never an exception text: `not_in_r
 `schema_unreadable` (the registry or the schema could not be read), and for `migrate_tenant`
 `migration_failed:<module>` or `event_type_seed_failed:<reason>`.
 
+### Swap and cached plans
+
+Probe `test/letflow/release/cached_plans_test.exs` (PostgreSQL 16): between transactions a held
+session's next write lands in the new schema (drop or rename aside). In an open transaction a
+`DROP` waits for it; a rename does NOT, and it can write ASIDE. No pool restart is needed. A rename
+aside requires both steps, and stays forbidden while the probe is not green:
+
+1. In the swap transaction, with a `lock_timeout`, lock every table of the live schema BEFORE the
+   rename (the swap waits for an open transaction or gives up; each table takes a lock slot, see
+   `max_locks_per_transaction` below). One line, run as it stands:
+
+        DO $$ DECLARE t text; BEGIN FOR t IN SELECT format('%I.%I', schemaname, tablename) FROM pg_tables WHERE schemaname = 'tenant_<id>' ORDER BY 1 LOOP EXECUTE 'LOCK TABLE ' || t || ' IN ACCESS EXCLUSIVE MODE'; END LOOP; END $$;
+
+2. After the commit and before the resume, end the app's sessions that still hold an aside table
+   (`aside_<date>_tenant_<id>`, `failed_<time>_tenant_<id>`); no other tenant's session is touched:
+
+        bin/letflow eval 'Letflow.Release.drop_cached_plans("tenant_<id>")'
+
+It prints `TENANT_PLANS schema=tenant_<id> aside_schemas=1 terminated=0 remaining=0`. After a
+rename, `aside_schemas=0` means the aside name does not follow that pattern: do not resume.
+`remaining` above 0 (a session of another database role) prints `ERROR stale_sessions_remain` and
+exits 1. Other tokens: `not_in_registry`, `platform_tenant_protected`, `termination_failed`. Rows
+a transaction committed aside before this call stay there.
+
 ### Per-schema dump: how it fails, sizes, locks
 
 * `backup.sh dump` reads the schema list from `public.tenant_schemas` (the registry), never from a

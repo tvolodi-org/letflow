@@ -500,6 +500,36 @@ defmodule Letflow.Release do
   end
 
   @doc """
+  T-3442 (P4) -- after the schema swap of ONE tenant's restore: ends the app's sessions that
+  still hold its ASIDE tables. Prints `TENANT_PLANS`, and `ERROR <reason>` with a non-zero
+  halt. Options (tests): `:halt`, `:start`. See `Letflow.Release.CachedPlans`.
+  """
+  @spec drop_cached_plans(term(), keyword()) :: {:ok, map()} | {:error, atom()}
+  def drop_cached_plans(schema_name, opts \\ []) do
+    maybe_start(opts)
+
+    case Letflow.Release.CachedPlans.run(schema_name) do
+      {:ok, summary} ->
+        IO.puts(plans_line(summary))
+        {:ok, summary}
+
+      {:error, {:stale_sessions_remain = reason, summary}} ->
+        IO.puts(plans_line(summary))
+        IO.puts("ERROR #{reason}")
+        halt_or_return({:error, reason}, opts)
+
+      {:error, reason} ->
+        IO.puts("ERROR #{error_token(reason)}")
+        halt_or_return({:error, reason}, opts)
+    end
+  end
+
+  defp plans_line(summary) do
+    "TENANT_PLANS schema=#{summary.schema_name} aside_schemas=#{summary.aside_schemas} " <>
+      "terminated=#{summary.terminated} remaining=#{summary.remaining}"
+  end
+
+  @doc """
   T-2220 -- read-only first-use report of one onboarded tenant (tenant, realm, host, modules,
   stock definitions/types/tables, roles, organisation links and settings); prints stable text,
   or one JSON object with `format: :json`, and halts non-zero on a RED check.
