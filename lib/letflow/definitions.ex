@@ -3129,12 +3129,10 @@ defmodule Letflow.Definitions do
           :ok
           | {:error, :graph_structure_invalid}
           | {:error, {:platform_calls_invalid, [platform_call_violation()]}}
-  def check_module_calls(%{graph: graph_map} = definition, prefix, activator)
-      when is_binary(prefix) do
+  def check_module_calls(%{graph: graph_map} = row, prefix, activator) when is_binary(prefix) do
     case Graph.from_map(graph_map) do
       {:ok, %Graph{nodes: nodes} = graph} ->
-        # T-3555: what the system activator holds depends on the ROW being switched on.
-        activator = ShippedModuleAuthority.for_row(activator, definition)
+        activator = ShippedModuleAuthority.for_row(activator, row)
 
         node_violations =
           for node <- nodes,

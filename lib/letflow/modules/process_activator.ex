@@ -11,8 +11,6 @@ defmodule Letflow.Modules.ProcessActivator do
   `prefix` only (INV-1) and its first creation writes one `stock.process_activator_created` audit
   entry (the action name predates the extraction and is kept so existing tenants audit alike).
 
-  `Letflow.PlatformFunctions.ShippedModuleAuthority` (T-3555) is the one narrow `module_call` path.
-
   The authority it returns is NOT a general permission: the callers (`Letflow.Modules.EnsureSeeds`,
   `Letflow.Modules.Stock.Documents.Posting`) hand it to `Letflow.Definitions.activate/2` only after
   their own closed checks (module-owned stamp, unmodified graph, no tenant-created version of the
@@ -29,8 +27,7 @@ defmodule Letflow.Modules.ProcessActivator do
   @username "__stock_process_activator__"
   @no_password "__NO_PASSWORD_SET__"
 
-  @doc false
-  @spec id() :: Ecto.UUID.t()
+  @doc "The fixed id of the system user, the same in every tenant."
   def id, do: @id
 
   @doc "True when the system user of `prefix` is as created, with no role. Reads only."

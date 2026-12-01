@@ -48,6 +48,7 @@ defmodule Letflow.Engine.ModuleStep do
   alias Letflow.Definitions.ModuleCalls
   alias Letflow.Definitions.PlatformCalls
   alias Letflow.Identity
+  alias Letflow.Modules.ProcessActivator
   alias Letflow.PlatformFunctions.Entry
   alias Letflow.PlatformFunctions.ModuleTenantRule
   alias Letflow.PlatformFunctions.ShippedModuleAuthority
@@ -190,20 +191,15 @@ defmodule Letflow.Engine.ModuleStep do
   defp recorded_permission?(entry, permissions),
     do: Atom.to_string(entry.permission) in permissions
 
-  # T-3555: the system activator holds no role, so it is NEVER judged by roles: only the narrow
-  # shipped-row rule accepts its signature.
+  # T-3555: the system activator is NEVER judged by roles, only by the shipped-row rule.
   defp check_activator(activator_id, entry, definition, prefix) do
-    cond do
-      not ShippedModuleAuthority.system_activator?(activator_id) ->
-        check_person(activator_id, entry, prefix)
-
-      ShippedModuleAuthority.accepts?(definition, entry, prefix) ->
-        :ok
-
-      true ->
-        reactivation(:activator_lost_permission)
-    end
+    if activator_id == ProcessActivator.id(),
+      do: check_system(ShippedModuleAuthority.accepts?(definition, entry, prefix)),
+      else: check_person(activator_id, entry, prefix)
   end
+
+  defp check_system(true), do: :ok
+  defp check_system(false), do: reactivation(:activator_lost_permission)
 
   defp check_person(activator_id, entry, prefix) do
     case Identity.get_user(activator_id, prefix: prefix) do

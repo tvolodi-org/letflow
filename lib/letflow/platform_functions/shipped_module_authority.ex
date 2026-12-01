@@ -1,34 +1,20 @@
 defmodule Letflow.PlatformFunctions.ShippedModuleAuthority do
   @moduledoc """
-  The ONE narrow path by which the module SYSTEM activator (`Letflow.Modules.ProcessActivator`,
-  no role) may sign a `module_call` (T-3555, decision 0094 amendment C). All must hold: the
-  definition ROW carries the whole owner stamp and its body hash is the `graph_hash/1` of the
-  row's graph (the module's unmodified shipped definition); the entry is of THAT module, with a
-  permission the module itself declares, never a core one (a core call needs the shipped row
-  only). Activation asks `for_row/2`, every run asks `accepts?/3`. A person is untouched.
+  How the module SYSTEM activator (no role) may sign a `module_call` (decision 0094 amendment
+  C): every call, a core one too, needs an unmodified shipped row (whole owner stamp, body hash =
+  `graph_hash/1`), and a module call that module's own declared permission. A person is untouched.
   """
 
   alias Letflow.Api.Authorization
-  alias Letflow.Definitions.Graph
-  alias Letflow.Definitions.ModuleCalls
-  alias Letflow.Definitions.OwnerStamp
-  alias Letflow.Modules.Catalog
-  alias Letflow.Modules.ProcessActivator
+  alias Letflow.Definitions.{Graph, ModuleCalls, OwnerStamp}
+  alias Letflow.Modules.{Catalog, ProcessActivator}
   alias Letflow.PlatformFunctions.Entry
 
-  @doc "True when `user_id` is the id of the module system activator."
-  @spec system_activator?(term()) :: boolean()
-  def system_activator?(user_id), do: user_id == ProcessActivator.id()
-
-  @doc """
-  The authority as it counts for `row`. The system activator's `catalogue_permissions` are
-  REPLACED by those of the row's module entries when the row covers EVERY one, else by none.
-  Any other activator is returned unchanged.
-  """
+  @doc "Replaces the system activator's permissions by what `row` covers, or marks it refused."
   @spec for_row(term(), map()) :: term()
   def for_row(%{user_id: user_id} = activator, row) do
-    if system_activator?(user_id),
-      do: Map.put(activator, :catalogue_permissions, signable_permissions(row)),
+    if user_id == ProcessActivator.id(),
+      do: Map.merge(activator, signable(row)),
       else: activator
   end
 
@@ -39,50 +25,33 @@ defmodule Letflow.PlatformFunctions.ShippedModuleAuthority do
   def accepts?(row, %Entry{} = entry, prefix),
     do: ProcessActivator.intact?(prefix) and covers?(row, entry)
 
-  defp signable_permissions(%{graph: graph_map} = row) do
+  defp signable(%{graph: graph_map} = row) do
     with {:ok, %Graph{nodes: nodes}} <- Graph.from_map(graph_map),
-         entries = permission_entries(nodes),
+         calls = ModuleCalls.declared_nodes(nodes),
+         entries = for({_, call} <- calls, {:ok, e} <- [ModuleCalls.entry(call)], do: e),
          true <- Enum.all?(entries, &covers?(row, &1)) do
-      entries |> Enum.map(&Atom.to_string(&1.permission)) |> Enum.uniq() |> Enum.sort()
+      held = for %{permission: p} <- entries, p != nil, uniq: true, do: Atom.to_string(p)
+      %{catalogue_permissions: Enum.sort(held)}
     else
-      _not_covered -> []
+      _not_covered -> %{catalogue_permissions: [], module_calls_refused: true}
     end
   end
 
-  defp permission_entries(nodes) do
-    for {_node, call} <- ModuleCalls.declared_nodes(nodes),
-        {:ok, %Entry{permission: permission} = entry} <- [ModuleCalls.entry(call)],
-        permission != nil,
-        do: entry
-  end
-
-  defp covers?(row, %Entry{} = entry) do
-    case shipped_by(row) do
-      {:ok, module_id} ->
-        Entry.core?(entry) or
-          (Entry.module_id(entry) == module_id and
-             own_permission?(module_id, entry.permission))
-
-      :none ->
-        false
-    end
-  end
-
-  defp shipped_by(%{graph: graph_map} = row) when is_map(graph_map) do
-    with {:ok, %{module_id: module_id, body_hash: body_hash}} <- OwnerStamp.from_row(row),
-         true <- OwnerStamp.graph_hash(graph_map) == body_hash do
-      {:ok, module_id}
+  defp covers?(%{graph: graph_map} = row, %Entry{} = entry) when is_map(graph_map) do
+    with {:ok, %{module_id: id, body_hash: hash}} <- OwnerStamp.from_row(row),
+         true <- OwnerStamp.graph_hash(graph_map) == hash do
+      Entry.core?(entry) or (Entry.module_id(entry) == id and own?(id, entry.permission))
     else
-      _not_shipped -> :none
+      _not_shipped -> false
     end
   end
 
-  defp shipped_by(_row), do: :none
+  defp covers?(_row, _entry), do: false
 
-  defp own_permission?(module_id, permission) do
+  defp own?(module_id, permission) do
     case Catalog.fetch(module_id) do
-      {:ok, entry_module} ->
-        permission in entry_module.manifest().permissions and
+      {:ok, module} ->
+        permission in module.manifest().permissions and
           permission not in Authorization.core_permissions()
 
       {:error, :not_found} ->
