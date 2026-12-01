@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { pwaUrl } from '@/config/pwaUrl'
 import { useAuth } from '@/auth/AuthContext'
 import { useAccess } from '@/auth/access/useAccess'
 import { useFocusFirstInvalid } from '@/components/ui/doc/useFocusFirstInvalid'
@@ -180,6 +181,7 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
     : undefined
 
   const E = DocEdit
+  const voiceUrl = pwaUrl()
   return (
     <>
       <DocBar
@@ -198,6 +200,11 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
           </>
         }
       >
+        {voiceUrl && (
+          <p className="lf-hint" data-testid="voice-input-hint">
+            {t('stock.doc.voiceHint')} <a href={voiceUrl} target="_blank" rel="noopener noreferrer">{t('stock.doc.voiceHint.open')}</a>
+          </p>
+        )}
         {banner && <Banner tone="danger">{banner}</Banner>}
         {anyPickerTruncated(orgUnits, locations, employees, counterparties) && <TruncatedNotice messageId="stock.pickers.truncated" count={MAX_ROWS} />}
       </DocBar>
