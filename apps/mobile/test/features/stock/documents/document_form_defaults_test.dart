@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:letflow/api/api_error.dart';
+import 'package:letflow/auth/kv_store.dart';
 import 'package:letflow/features/stock/documents/document_draft.dart';
 import 'package:letflow/features/stock/documents/document_form_controller.dart';
 import 'package:letflow/features/stock/documents/document_kinds.dart';
@@ -23,6 +24,7 @@ const _query = '/api/v1/entities/query';
 const _me = '/api/v1/me/access';
 
 late FakeWriteGateway gw;
+late MemoryKv kv;
 
 Map<String, dynamic> _record(String id, [String? userId]) => {
   'record_id': id,
@@ -49,6 +51,7 @@ void _script({int units = 1, Object me = const {'user_id': 'u-1'}}) {
 DocFormController _controller(DocKind kind) => DocFormController(
   api: StockDocumentsApi(gw),
   pickers: PickerLoader(gw),
+  choices: kv,
   draft: DocDraft(kind: kind, eventTime: '2026-12-01T10:00:00+05:00'),
 );
 
@@ -59,7 +62,10 @@ Future<void> _pump(WidgetTester tester, String start) async {
   final router = GoRouter(initialLocation: start, routes: stockRoutes());
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [stockGatewayProvider.overrideWithValue(gw)],
+      overrides: [
+        stockGatewayProvider.overrideWithValue(gw),
+        lastChoicesProvider.overrideWithValue(kv),
+      ],
       child: MaterialApp.router(routerConfig: router),
     ),
   );
@@ -74,7 +80,10 @@ Finder _shown(String key, String text) => find.descendant(
 
 void main() {
   setUpAll(loadTestMessageCatalogue);
-  setUp(() => gw = FakeWriteGateway());
+  setUp(() {
+    gw = FakeWriteGateway();
+    kv = MemoryKv();
+  });
 
   testWidgets('F1: a new receipt has unit, responsible and today filled', (
     tester,
@@ -155,12 +164,57 @@ void main() {
     expect(gw.callsTo('GET', _me), isEmpty);
   });
 
-  test('C1: two units leave the unit empty', () async {
+  test('C1: of two units the first, then the one chosen last', () async {
     _script(units: 2);
+    final first = _controller(DocKind.issue);
+    await first.proposeDefaults();
+    expect(first.draft.value('org_unit_id'), 'unit-1');
+    first.setField('org_unit_id', 'unit-2');
+    first.setField('location_id', 'location_node-1');
+    first.setField('responsible_id', 'emp-1');
+    await pumpEventQueue();
+    final next = _controller(DocKind.issue);
+    await next.proposeDefaults();
+    expect(next.draft.value('org_unit_id'), 'unit-2');
+    expect(next.draft.value('location_id'), 'location_node-1');
+    expect(next.draft.value('responsible_id'), 'emp-me'); // linked wins
+    _script(units: 2, me: const {'user_id': 'u-2'});
+    final other = _controller(DocKind.issue);
+    await other.proposeDefaults();
+    expect(other.draft.value('org_unit_id'), 'unit-1');
+    expect(other.draft.value('location_id'), '');
+  });
+
+  testWidgets('M1: no employee link is said; a choice is remembered and can '
+      'be forgotten', (tester) async {
+    _script(me: const {'user_id': 'nobody'});
+    await _pump(tester, '$kStockDocumentsPath/new/receipt');
+    expect(find.text(tr('stock.doc.default.notLinked')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('stock-doc-field-responsible_id')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('stock-doc-option-emp-1')));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox());
+    await _pump(tester, '$kStockDocumentsPath/new/receipt');
+    expect(_shown('responsible_id', 'emp-1'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('stock-doc-forget')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('stock-doc-forget')), findsNothing);
+    expect(await kv.read('letflow.stock_choices.nobody'), '{}');
+  });
+
+  test('M2: no unit, an unread account and an unread list are said', () async {
+    _script(units: 0, me: const NetworkUnavailableError());
     final c = _controller(DocKind.issue);
     await c.proposeDefaults();
-    expect(c.draft.value('org_unit_id'), '');
-    expect(c.draft.value('responsible_id'), 'emp-me');
+    final [unit, _, person, ...] = c.draft.spec.fields;
+    expect(c.defaultHint(unit), tr('stock.doc.default.noOrgUnit'));
+    expect(c.defaultHint(person), contains(tr('session.noConnection')));
+    gw.on('POST', _query, [const ForbiddenError()]);
+    final next = _controller(DocKind.issue);
+    await next.proposeDefaults();
+    final refused = tr('renderer.state.permissionDenied');
+    expect(next.defaultHint(unit), contains(refused));
   });
 
   test(
@@ -231,6 +285,20 @@ void main() {
         'responsible_id': 'emp-me',
       });
     }
+    // Speech replaces a proposed place, not a chosen one.
+    await kv.write('letflow.stock_choices.u-1', '{"location_id":"proposed"}');
+    gw.on('POST', _query, [
+      {
+        'items': [_record('proposed')],
+      },
+    ]);
+    final c = _controller(DocKind.receipt);
+    await c.proposeDefaults();
+    await c.applyVoiceDraft(voice);
+    expect(c.draft.value('location_id'), 'place-9');
+    c.setField('location_id', 'by-hand');
+    await c.applyVoiceDraft(voice);
+    expect(c.draft.value('location_id'), 'by-hand');
   });
 
   test('R1: the receive date is never after the server event day', () {
