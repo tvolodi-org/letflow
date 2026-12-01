@@ -148,6 +148,7 @@ defmodule Letflow.Definitions do
   alias Letflow.Definitions.SemanticValidation
   alias Letflow.Definitions.StartPermission
   alias Letflow.Definitions.StepMapping
+  alias Letflow.Definitions.SubProcessRoutes
   alias Letflow.Definitions.TestCases
   alias Letflow.Definitions.ValidationWarnings
   alias Letflow.PlatformTenant
@@ -243,6 +244,16 @@ defmodule Letflow.Definitions do
         }
 
   @type notify_call_violation :: %{
+          node_id: String.t(),
+          index: non_neg_integer(),
+          code: atom()
+        }
+
+  @typedoc """
+  One violation of the SUB_PROCESS ROUTE fence (T-3463): the node it belongs to, the
+  index inside the node (0 for a node-level refusal) and a stable code.
+  """
+  @type sub_process_route_violation :: %{
           node_id: String.t(),
           index: non_neg_integer(),
           code: atom()
@@ -790,6 +801,8 @@ defmodule Letflow.Definitions do
               [Letflow.Definitions.ReservedReferences.reserved_reference()]}}
           | {:error, {:entity_writes_invalid, [entity_writes_violation()]}}
           | {:error, {:platform_calls_invalid, [platform_call_violation()]}}
+          # T-3463: a SUB_PROCESS node carries no route attribute.
+          | {:error, {:sub_process_routes_invalid, [sub_process_route_violation()]}}
           # T-2604 (pilot gap G16): a declared test case of the version failed, or the
           # declaration is malformed.
           | {:error, {:definition_test_cases_failed, [map()]}}
@@ -826,6 +839,8 @@ defmodule Letflow.Definitions do
           | {:error, :graph_structure_invalid}
           | {:error, {:entity_writes_invalid, [entity_writes_violation()]}}
           | {:error, {:platform_calls_invalid, [platform_call_violation()]}}
+          # T-3463: a SUB_PROCESS node carries no route attribute.
+          | {:error, {:sub_process_routes_invalid, [sub_process_route_violation()]}}
           # T-2604 (pilot gap G16): a declared test case of the version failed, or the
           # declaration is malformed.
           | {:error, {:definition_test_cases_failed, [map()]}}
@@ -863,6 +878,7 @@ defmodule Letflow.Definitions do
         with :ok <- check_entity_writes(definition, prefix, activator),
              :ok <- check_platform_calls(definition, prefix, activator),
              :ok <- check_module_calls(definition, prefix, activator),
+             :ok <- check_sub_process_routes(definition, prefix),
              :ok <- check_start_permission(definition, prefix),
              :ok <- check_step_mappings(definition, prefix),
              :ok <- check_notify_calls(definition, prefix),
@@ -2947,6 +2963,7 @@ defmodule Letflow.Definitions do
          :ok <- check_entity_writes(definition, prefix, activator),
          :ok <- check_platform_calls(definition, prefix, activator),
          :ok <- check_module_calls(definition, prefix, activator),
+         :ok <- check_sub_process_routes(definition, prefix),
          :ok <- check_start_permission(definition, prefix),
          :ok <- check_step_mappings(definition, prefix),
          :ok <- check_notify_calls(definition, prefix),
@@ -3164,6 +3181,43 @@ defmodule Letflow.Definitions do
           :ok
         else
           {:error, {:notify_calls_invalid, violations}}
+        end
+
+      :error ->
+        {:error, :graph_structure_invalid}
+    end
+  end
+
+  # T-3463: the ACTIVATION fence for a SUB_PROCESS node that carries a ROUTE attribute
+  # (`endpoint`, `service_id`, `script_key`). A child is reached by its `definition_name`
+  # and has no dispatch of its own, so such an attribute routes NOTHING: the rule is
+  # DEFENCE IN DEPTH beside the notify / platform_call / module_call node-type fences, and
+  # it is asked where those are asked.
+  #
+  # The rules live in `Letflow.Definitions.SubProcessRoutes` (ONE source, shared with the
+  # save-time graph check, CHK-18s). The save-time twin refuses the DRAFT; this fence
+  # refuses a version stored before the rule existed, at each of the four switch-on doors.
+  #
+  # Shared by the four switch-on doors (activate/2, reactivate/2, version rollback,
+  # promotion apply), right after the module-call fence, so a refused graph takes no
+  # script-row lock.
+  @doc false
+  @spec check_sub_process_routes(ProcessDefinition.t() | map(), String.t()) ::
+          :ok
+          | {:error, :graph_structure_invalid}
+          | {:error, {:sub_process_routes_invalid, [sub_process_route_violation()]}}
+  def check_sub_process_routes(%{graph: graph_map}, _prefix) when is_map(graph_map) do
+    case Graph.from_map(graph_map) do
+      {:ok, %Graph{nodes: nodes}} ->
+        violations =
+          for node <- nodes,
+              violation <- SubProcessRoutes.violations(node),
+              do: %{node_id: node.id, index: violation.index, code: violation.code}
+
+        if violations == [] do
+          :ok
+        else
+          {:error, {:sub_process_routes_invalid, violations}}
         end
 
       :error ->
@@ -3919,6 +3973,10 @@ defmodule Letflow.Definitions do
   defp interpret_activate_result({:error, {:notify_calls_invalid, _violations}} = error),
     do: error
 
+  # T-3463: the SUB_PROCESS route fence's refusal, a pure pass-through.
+  defp interpret_activate_result({:error, {:sub_process_routes_invalid, _violations}} = error),
+    do: error
+
   # T-2591 (pilot gap G3): the declared start permission refusal, a pure pass-through.
   defp interpret_activate_result({:error, {:start_permission_invalid, _violation}} = error),
     do: error
@@ -4147,6 +4205,7 @@ defmodule Letflow.Definitions do
                  :ok <- check_entity_writes(target_row, prefix, activator),
                  :ok <- check_platform_calls(target_row, prefix, activator),
                  :ok <- check_module_calls(target_row, prefix, activator),
+                 :ok <- check_sub_process_routes(target_row, prefix),
                  :ok <- check_start_permission(target_row, prefix),
                  :ok <- check_step_mappings(target_row, prefix),
                  :ok <- check_notify_calls(target_row, prefix),

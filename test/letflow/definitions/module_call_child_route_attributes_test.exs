@@ -9,19 +9,17 @@ defmodule Letflow.Definitions.ModuleCallChildRouteAttributesTest do
   not read. This file pins what the fence does with a child that ALSO carries `notify`,
   `platform_call`, `endpoint` or `script_key`, and what the OTHER fences do with it.
 
-  The independent read of T-3450 named this the unproven point of the merge. The CURRENT
-  behaviour is pinned here, NOT changed:
+  The independent read of T-3450 named this the unproven point of the merge. The behaviour
+  pinned here:
 
     * the MODULE fence refuses NONE of the four shapes -- it reads the interface alone;
     * the NOTIFY fence refuses the `notify` shape (a notification is a SERVICE_TASK);
     * the PLATFORM fence refuses the `platform_call` shape (a catalogue call is a SERVICE_TASK);
-    * the OUTBOUND fence refuses the `endpoint` shape only while the tenant's own allow-list
-      does not carry the host;
-    * NO fence refuses the `script_key` shape -- the script fence reads SERVICE_TASK and
-      HUMAN_TASK nodes only, and the graph checks of the routes read SERVICE_TASK nodes only.
-
-  The last shape is the finding this task reports: a decision (the fence) is needed, a fix task
-  decides.
+    * the SUB_PROCESS ROUTE fence (T-3463, added after this file was written) refuses the
+      `endpoint` and the `script_key` shape at SAVE -- a child is reached by its
+      `definition_name` and carries no route of its own;
+    * the OUTBOUND fence therefore no longer sees the `endpoint` shape: the route fence
+      refuses the draft before the tenant's own allow-list is read.
 
   The second half is the FAIL SAFE of the interface parse: a child whose interface declares no
   outputs but whose `inputs` carry duplicate names or a malformed `json_schema` is NOT trusted
@@ -37,7 +35,6 @@ defmodule Letflow.Definitions.ModuleCallChildRouteAttributesTest do
   alias Letflow.Definitions
   alias Letflow.Definitions.Graph
   alias Letflow.Definitions.ModuleCalls
-  alias Letflow.Definitions.ProcessDefinition
   alias Letflow.Definitions.SolutionPackArtefactBase
   alias Letflow.Definitions.SolutionPackInstall
   alias Letflow.Identity.User
@@ -85,18 +82,6 @@ defmodule Letflow.Definitions.ModuleCallChildRouteAttributesTest do
 
     Map.merge(tenant, %{schema: tenant.schema_name, user: user})
   end
-
-  # An activator the way `Letflow.Definitions.Activator.from_auth_context/2` builds it, holding
-  # the entry's permission (no role of the fixture module grants `:FxlpPost`).
-  defp activator(user),
-    do: %{
-      user_id: user.id,
-      roles: ["TENANT_ADMIN"],
-      entities_records_write?: false,
-      permissions: [],
-      catalogue_permissions: ["FxlpPost"],
-      credential: "none"
-    }
 
   defp call, do: %{"function" => @function, "args" => %{"note" => %{"var" => "note"}}}
 
@@ -189,16 +174,6 @@ defmodule Letflow.Definitions.ModuleCallChildRouteAttributesTest do
           extra
         )
     }
-
-  defp draft!(ctx, graph_map, name) do
-    {:ok, definition} =
-      Definitions.create(
-        %{name: name, version: "1", graph: graph_map, created_by: ctx.user.id},
-        prefix: ctx.schema
-      )
-
-    definition
-  end
 
   # ── the module fence ──────────────────────────────────────────────────────────────────────
 
@@ -307,31 +282,48 @@ defmodule Letflow.Definitions.ModuleCallChildRouteAttributesTest do
       assert Enum.map(violations, & &1.node_id) == ["sub"]
     end
 
-    test "G2A-17 the outbound fence refuses the child that carries an endpoint", %{ctx: ctx} do
+    test "G2A-17 the SUB_PROCESS route fence refuses the child that carries an endpoint", %{
+      ctx: ctx
+    } do
       [endpoint] = Enum.filter(routes(), &match?({"endpoint", _}, &1))
       {_label, extra} = endpoint
 
-      draft = draft!(ctx, graph(child_node(extra)), unique("t3460-endpoint"))
+      # T-3463: a child is reached by its `definition_name` and routes nothing, so the DRAFT
+      # never reaches the table -- the refusal comes before the tenant's own allow-list.
+      assert {:error, {:graph_validation_failed, violations}} =
+               Definitions.create(
+                 %{
+                   name: unique("t3460-endpoint"),
+                   version: "1",
+                   graph: graph(child_node(extra)),
+                   created_by: ctx.user.id
+                 },
+                 prefix: ctx.schema
+               )
 
-      # The tenant's own allow-list is closed: the endpoint is refused.
-      assert {:error, {:outbound_destinations_invalid, violations}} =
-               Definitions.activate(draft.id, prefix: ctx.schema, activator: activator(ctx.user))
-
-      assert Enum.map(violations, & &1.code) == [:outbound_channel_not_allowed]
+      assert Enum.map(violations, & &1.code) == [:sub_process_route_not_supported]
     end
 
-    test "G2A-18 NO fence refuses the child that carries a script_key", %{ctx: ctx} do
+    test "G2A-18 the SUB_PROCESS route fence refuses the child that carries a script_key", %{
+      ctx: ctx
+    } do
       [script] = Enum.filter(routes(), &match?({"script_key", _}, &1))
       {_label, extra} = script
 
-      draft = draft!(ctx, graph(child_node(extra)), unique("t3460-script"))
+      # T-3463: the same refusal for the third route -- the child declares no outputs, so the
+      # module fence trusts it, but it may not carry a route of its own.
+      assert {:error, {:graph_validation_failed, violations}} =
+               Definitions.create(
+                 %{
+                   name: unique("t3460-script"),
+                   version: "1",
+                   graph: graph(child_node(extra)),
+                   created_by: ctx.user.id
+                 },
+                 prefix: ctx.schema
+               )
 
-      # The child declares no outputs, so the module fence trusts it, and NO other fence reads
-      # a route attribute of a SUB_PROCESS node. The version is switched on.
-      assert {:ok, _activated} =
-               Definitions.activate(draft.id, prefix: ctx.schema, activator: activator(ctx.user))
-
-      assert Repo.get!(ProcessDefinition, draft.id, prefix: ctx.schema).status == :active
+      assert Enum.map(violations, & &1.code) == [:sub_process_route_not_supported]
     end
   end
 end

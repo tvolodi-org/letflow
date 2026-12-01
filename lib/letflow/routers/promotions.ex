@@ -917,6 +917,14 @@ defmodule Letflow.Routers.Promotions do
        ),
        do: Response.outbound_destinations_invalid(conn, violations)
 
+  # T-3463: the promoted graph carries a route attribute on a SUB_PROCESS node, which it
+  # must not carry (a child is reached by its `definition_name` and routes nothing).
+  defp render_apply(
+         conn,
+         {:error, {:promotion_failed, {:sub_process_routes_invalid, violations}}}
+       ),
+       do: Response.sub_process_routes_invalid(conn, violations)
+
   # T-2594 (pilot gap G13): the promoted graph's TYPED STEP MAPPING was refused in the
   # TARGET tenant (a declared read or write the target definition does not declare).
   defp render_apply(
