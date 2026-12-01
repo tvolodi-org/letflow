@@ -4,7 +4,7 @@ Every throwaway tenant costs tables and catalog memory on the QA database (35,97
 the QA crash of 28 Nov). A scenario's cleanup only knows its own tenant, so older ones pile up. This module is the
 `tenant_retention` step kind of the runner (a cleanup step of a platform scenario, as the platform administrator):
 
-    "do": {"tenant_retention": {"days": 1, "max_per_run": 5, "dry_run": false, "active_first": true}}
+    "do": {"tenant_retention": {"days": 1, "max_per_run": 20, "dry_run": false, "active_first": true}}
 
 It lists the tenant registry (GET /api/v1/tenants), keeps the CANDIDATES (a slug on the allow-list, not on any
 exclusion, older than `days` by `inserted_at`), and for at most `max_per_run` of them starts the seeded
@@ -39,10 +39,26 @@ The retention ran 45 times on QA and purged nothing: 900 refusals, a green step.
   is the run that could not do its work, and the step says so.
 * **A run that purged nothing while it refused or left five or more tenants fails the step**, with the counts in
   the message. A batch of 20 refusals is not a pass.
+
+## The hour budget of a host (T-3502)
+
+`max_per_run` caps ONE run. It did not cap the HOST: the T-3496 smoke played BP-PLATFORM-25 twice (03:22Z and
+03:31Z) and purged 5 + 5 tenants of QA, ten tenants in nine minutes. The retention keeps a small state file per
+day (under the runner state directory, written atomically: a temporary file and a replace) with the tenants it
+purged for the host in the last 60 minutes, and it purges no more than `max_per_run` of them in that hour, whatever
+the number of runs. A run that finds the budget used says `hour budget used: N of M`, purges nothing and is NOT a
+failure: it is no refused and no left tenant, and the step stays green. The state is per host (two QA hosts never
+share it) and per day (the entries that leave the window are dropped). A dry run spends nothing, and a purge that
+FAILED spends nothing either: only a purged tenant counts.
+
+The total of the hour is the `max_per_run` of the step, so for the shipped step of BP-PLATFORM-25 it is 20: two runs
+in a row purge 20 tenants in the hour in all (20 + 0 when the first run has enough candidates, 12 + 8 when the work
+is split over the two runs).
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -51,6 +67,7 @@ import time
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import urlsplit
 
 DEFAULT_DAYS = 1
 DEFAULT_MAX_PER_RUN = 20
@@ -59,6 +76,9 @@ RETENTION_SETTING = "LETFLOW_PROVISIONER_RETENTION_DAYS"
 POLL_S = 60  # one lifecycle instance is polled for at most this long
 LOCK_STALE_S = 1800
 NO_PROGRESS_THRESHOLD = 5  # five or more refused/left tenants and nothing purged: the step fails (T-3482)
+BUDGET_WINDOW_MIN = 60  # the hour budget of a host (T-3502)
+BUDGET_DIR = "tenant-retention"
+DEFAULT_STATE_ROOT = Path(tempfile.gettempdir()) / "letflow-uat"  # without a runner state directory (T-3502)
 ALLOW_RE = re.compile(r"uat-tmp-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")  # uat-tmp-<uuid> only (T-3496)
 NOT_UUID = "not a uuid name"
 EXCLUDED_SLUGS = ("uat-tmp-fixture", "uat-tmp-admin", "qoimeks-qa2", "sss-rehearsal", "sss-rehearsal2", "bpm-default",
@@ -203,6 +223,93 @@ class Lock:
                 pass
 
 
+def host_key(base_url):
+    """The key of the host in the hour budget state (T-3502): two QA hosts never share a file. The key is the
+    NETLOC (the host and its port), so the same host with and without a trailing slash is one host."""
+    netloc = urlsplit(base_url or "").netloc.lower()
+    safe = re.sub(r"[^a-z0-9]+", "-", netloc).strip("-")[:40] or "host"
+    return f"{safe}-{hashlib.sha256(netloc.encode('utf-8')).hexdigest()[:8]}"
+
+
+def budget_folder(state_root, base_url):
+    """The folder of the hour budget state of one host: <state root>/tenant-retention/<host key>."""
+    return Path(state_root) / BUDGET_DIR / host_key(base_url)
+
+
+def _purge_entry(entry):
+    """-> (timestamp, count) of one state entry, or (None, 0) when the entry is not readable."""
+    if not isinstance(entry, dict):
+        return None, 0
+    ts = parse_ts(entry.get("at"))
+    count = entry.get("count")
+    if ts is None or isinstance(count, bool) or not isinstance(count, int) or count < 0:
+        return None, 0
+    return ts, count
+
+
+def _state_files(folder, now):
+    """The state files the window can reach: the day of the run and the day before it."""
+    return [folder / f"{day.isoformat()}.json" for day in (now.date(), now.date() - timedelta(days=1))]
+
+
+def read_budget(state_root, base_url, now):
+    """-> the tenants the retention purged for this host in the last 60 minutes (T-3502)."""
+    folder = budget_folder(state_root, base_url)
+    since = now - timedelta(minutes=BUDGET_WINDOW_MIN)
+    total = 0
+    for path in _state_files(folder, now):
+        if not path.is_file():
+            continue
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        for entry in doc.get("purges") or []:
+            ts, count = _purge_entry(entry)
+            if ts is not None and since <= ts <= now:
+                total += count
+    return total
+
+
+def _atomic_write(path, doc):
+    """Write the file whole: a temporary file beside it and a replace, so a reader never sees half a state."""
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.{uuid.uuid4().hex[:8]}.tmp")
+    try:
+        tmp.write_text(json.dumps(doc, sort_keys=True) + "\n", encoding="utf-8")
+        os.replace(tmp, path)
+    finally:
+        try:
+            tmp.unlink()
+        except FileNotFoundError:
+            pass
+
+
+def write_budget(state_root, base_url, now, purged):
+    """Record the tenants this run purged (T-3502). The state file is written atomically (a temporary file and a
+    replace), so a run that dies in the middle leaves the last state whole. The entries that left the window are
+    dropped, and a day that can no longer hold one is removed."""
+    if purged <= 0:
+        return
+    folder = budget_folder(state_root, base_url)
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"{now.date().isoformat()}.json"
+    entries = []
+    if path.is_file():
+        try:
+            entries = json.loads(path.read_text(encoding="utf-8")).get("purges") or []
+        except (OSError, ValueError):
+            entries = []
+    since = now - timedelta(minutes=BUDGET_WINDOW_MIN)
+    kept = [{"at": ts.isoformat(), "count": count} for ts, count in (_purge_entry(e) for e in entries)
+            if ts is not None and since <= ts <= now]
+    kept.append({"at": now.isoformat(), "count": purged})
+    _atomic_write(path, {"day": now.date().isoformat(), "purges": kept})
+    yesterday = (now.date() - timedelta(days=1)).isoformat()
+    for old in folder.glob("*.json"):
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", old.stem) and old.stem < yesterday:
+            old.unlink(missing_ok=True)
+
+
 def list_registry(request):
     rows, cursor = [], None
     for _ in range(50):
@@ -270,15 +377,18 @@ def retire(request, slug, status, sleep=time.sleep, poll_s=POLL_S):
 
 
 def execute(request, spec, own_tenant, base_url, retired, now=None, lock_root=None, extra=None, sleep=time.sleep,
-            poll_s=POLL_S, out=print):
+            poll_s=POLL_S, out=print, state_root=None):
     """The step. -> {"purged": n, "left": m, "failed": f, "refused": r, "candidates": k, "dry_run": bool,
-    "no_progress": str, "active_left": a, "lines": [...]}. `active_left` counts the ACTIVE
+    "no_progress": str, "active_left": a, "hour_budget_used": u, "hour_budget_cap": c,
+    "hour_budget_refused": bool, "lines": [...]}. `active_left` counts the ACTIVE
     candidates of this run that it did not purge. Raises ValueError for a refused spec or host (before any request).
 
     A refused start is a 'refused' outcome and does NOT stop the batch (the counts matter); a purge the product
     refuses as not eligible is a 'failed' outcome and stops it (the setting is not applied, so the rest would be
     refused too). A run that purged nothing while it refused or left five or more tenants says so in
-    `no_progress`: the step fails on it (T-3482)."""
+    `no_progress`: the step fails on it (T-3482). The hour budget of the host (T-3502) caps the purges of all the
+    runs of the last 60 minutes: a run that finds it used purges nothing, says `hour budget used: N of M` and is
+    NOT a failure (no 'failed', no 'left')."""
     problem = spec_problem(spec) or host_problem(base_url)
     if problem:
         raise ValueError(problem)
@@ -287,9 +397,13 @@ def execute(request, spec, own_tenant, base_url, retired, now=None, lock_root=No
     dry = spec.get("dry_run", False)
     extra = load_extra() if extra is None else extra
     now = now or datetime.now(timezone.utc)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=timezone.utc)
+    state_root = Path(state_root) if state_root else DEFAULT_STATE_ROOT
     found, kept = candidates(list_registry(request), now, days, retired, own_tenant, extra,
                               active_first=spec.get("active_first", False))
     lines, purged, left, failed, refused, active_purged = [], 0, 0, 0, 0, 0
+    used, budget_refused = read_budget(state_root, base_url, now), False
 
     def say(text):
         lines.append(text)
@@ -302,10 +416,24 @@ def execute(request, spec, own_tenant, base_url, retired, now=None, lock_root=No
         if dry:
             say(f"{slug}: candidate, {status or 'unknown status'}, created {ts.strftime('%Y-%m-%dT%H:%MZ')}")
     if not dry:
+        allowance = cap - used
+        if allowance <= 0:
+            # T-3502: the hour budget of the host is used: nothing is purged, and the step is NOT red.
+            budget_refused = True
+            say(f"hour budget used: {used} of {cap}")
+            say(f"tenant retention: nothing is purged in this run (the budget of {cap} tenant(s) per hour for this "
+                "host is used; the next run does the work)")
+            stop = ""
+        else:
+            stop = (f"retention stopped at {cap} tenant(s) per run: the rest stays for the next run"
+                    if allowance == cap else
+                    f"retention stopped at the hour budget: {used + allowance} of {cap} tenant(s) purged in the last "
+                    "hour: the rest stays for the next run")
         taken = 0
         for slug, status, _ts in found:
-            if taken >= cap:
-                say(f"retention stopped at {cap} tenant(s) per run: the rest stays for the next run")
+            if taken >= allowance:
+                if stop:
+                    say(stop)
                 break
             lock = Lock(slug, lock_root)
             if not lock.acquire():
@@ -326,6 +454,7 @@ def execute(request, spec, own_tenant, base_url, retired, now=None, lock_root=No
                 say(f"retention stopped after the first not-eligible purge: the setting {RETENTION_SETTING} is not "
                     "applied, so the rest would be refused too (no retry)")
                 break
+        write_budget(state_root, base_url, now, purged)
     active_left = sum(status == "active" for _slug, status, _ts in found) - active_purged
     say(f"tenant retention: {active_left} active candidate(s) left")
     say(f"tenant retention: {purged} purged, {left} left, {failed} failed, {refused} refused, {len(found)} candidate(s)")
@@ -336,4 +465,5 @@ def execute(request, spec, own_tenant, base_url, retired, now=None, lock_root=No
                        f"{NO_PROGRESS_THRESHOLD}): the retention is stuck")
         say(f"FAILED retention: {no_progress}")
     return {"purged": purged, "left": left, "failed": failed, "refused": refused, "candidates": len(found),
-            "dry_run": dry, "no_progress": no_progress, "active_left": active_left, "lines": lines}
+            "dry_run": dry, "no_progress": no_progress, "active_left": active_left, "hour_budget_used": used + purged,
+            "hour_budget_cap": cap, "hour_budget_refused": budget_refused, "lines": lines}
