@@ -793,6 +793,8 @@ defmodule Letflow.Entities.ModuleWriteOwnerPathTest do
       # T-2431 adds `read_instance_start/1` (the instance's own start variables; stock handlers bind to it).
       # T-3451 adds `prepare_call/3` (the build of a `module_call` whose outputs the engine merges;
       # platform only, like `build_call/4`).
+      # T-3455 adds `completed_task_output/2` (the saved completion values of an earlier human task
+      # of the own instance).
       assert public == [
                __declare__: 2,
                __dry_collect__: 2,
@@ -805,6 +807,7 @@ defmodule Letflow.Entities.ModuleWriteOwnerPathTest do
                active?: 3,
                authorize_module_writes: 2,
                build_call: 4,
+               completed_task_output: 2,
                create: 3,
                dry_postings: 4,
                lock_types: 3,
