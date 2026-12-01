@@ -25,8 +25,8 @@ class VoiceController extends ChangeNotifier {
     required this.api,
     required this.onDraft,
     this.maxRecording = const Duration(seconds: 60),
-    String? initialLang,
-  }) : lang = initialLang ?? appVoiceLang();
+    required this.lang,
+  });
 
   final VoiceSource source;
   final StockVoiceApi api;
@@ -35,8 +35,9 @@ class VoiceController extends ChangeNotifier {
 
   VoicePhase phase = VoicePhase.idle;
 
-  /// `ru` or `kk`; null until the user chooses (English app language).
-  String? lang;
+  /// `ru` or `kk`.
+  String lang;
+  bool _chosen = false;
   String? messageKey;
   RendererState<Object?>? failure;
   String? transcript;
@@ -48,13 +49,22 @@ class VoiceController extends ChangeNotifier {
   bool get recording => phase == VoicePhase.recording;
 
   void chooseLang(String l) {
-    if (l != 'ru' && l != 'kk') return;
+    if (!isVoiceLang(l)) return;
     lang = l;
+    _chosen = true;
+    _notify();
+  }
+
+  /// The choice remembered on the device; a late answer never overrides a
+  /// language the user already tapped.
+  void restoreLang(String? saved) {
+    if (_chosen || saved == null || !isVoiceLang(saved)) return;
+    lang = saved;
     _notify();
   }
 
   Future<void> startRecording() async {
-    if (phase != VoicePhase.idle || lang == null) return;
+    if (phase != VoicePhase.idle) return;
     _clear();
     final started = await source.start();
     if (_disposed) {
@@ -79,7 +89,7 @@ class VoiceController extends ChangeNotifier {
     final l = lang;
     final bytes = await source.stop();
     if (_disposed) return;
-    if (bytes == null || l == null) {
+    if (bytes == null) {
       phase = VoicePhase.idle;
       messageKey = 'stock.voice.mic.unavailable';
       _notify();
@@ -101,7 +111,7 @@ class VoiceController extends ChangeNotifier {
   /// [text] is sent unchanged; only the empty string is refused here.
   Future<void> sendText(String text) async {
     final l = lang;
-    if (text.isEmpty || l == null || phase != VoicePhase.idle) return;
+    if (text.isEmpty || phase != VoicePhase.idle) return;
     _lastText = text;
     _clear();
     phase = VoicePhase.sending;

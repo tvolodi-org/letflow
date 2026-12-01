@@ -221,6 +221,7 @@
   "stock.voice.transcript": "Heard",
   "stock.voice.example": "For example: “Receipt, bolt M8, five pieces, to place {place}”",
   "stock.voice.fills": "Voice fills the kind, the items, the quantity and the place; the department, the responsible person and the date are filled in the form.",
+  "stock.voice.kkDraft": "Draft Kazakh text: not checked by a native speaker.",
   "stock.voice.mic.hint": "The phone asks to use the microphone the first time. Typing and scanning work without it.",
   "stock.voice.mic.denied": "The microphone is not allowed. Allow it in the phone settings (in a browser: allow the microphone for this site in the Safari or site settings), or type the phrase.",
   "stock.voice.mic.unavailable": "The microphone cannot be used now (a browser needs HTTPS and a microphone). Type the phrase, or type and scan as usual.",
