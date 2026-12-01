@@ -6,7 +6,8 @@ T-3482 adds the rules that keep the retention from sticking: a purged tenant is 
 the process with a fresh request id, a refused start is a failure (not a "left"), and a run that purged nothing
 while it refused or left five or more tenants fails the step with the counts in the message.
 
-T-3496: `active_first` (ACTIVE first, then oldest first), a real step of 5 per run, only uat-tmp-<uuid> names.
+T-3496: `active_first` (ACTIVE first, then oldest first), only uat-tmp-<uuid> names. T-3502: the shipped step
+purges 20 per run.
 
 Run: python3 -B -m unittest -v scripts/uat/tests/test_tenant_retention.py   (from the repository root)
 """
@@ -212,12 +213,12 @@ class Retention(unittest.TestCase):
         self.assertIn("tenant_retention", runner.DO_KINDS)
         self.assertEqual((tr.DEFAULT_DAYS, tr.DEFAULT_MAX_PER_RUN), (1, 20))
 
-    def test_the_shipped_step_purges_five_active_first(self):
-        """T-3496 (PM go of 1 Dec): the shipped step purges for real, 5 per run, ACTIVE tenants first."""
+    def test_the_shipped_step_purges_twenty_active_first(self):
+        """T-3502 (PM go of 1 Dec): the shipped step purges for real, 20 per run, ACTIVE tenants first."""
         doc = json.loads((HERE.parents[2] / "test" / "uat" / "processes" / "BP-PLATFORM-25-designer.json").read_text())
         step = next(s for s in doc["cleanup"] if s["id"] == "c11")
         self.assertEqual(step["do"]["tenant_retention"],
-                         {"days": 1, "max_per_run": 5, "dry_run": False, "active_first": True})
+                         {"days": 1, "max_per_run": 20, "dry_run": False, "active_first": True})
 
     def test_a_batch_of_20_is_allowed_and_26_is_not(self):
         self.assertIsNone(tr.spec_problem({"max_per_run": 25}))
@@ -349,6 +350,20 @@ class ActiveFirst(unittest.TestCase):
         touched = {slug for slug, _ in fake.started}
         self.assertFalse(touched & set(self.PROTECTED), touched)
         self.assertTrue(set(self.PROTECTED) <= set(fake.tenants))
+
+    def test_the_shipped_step_takes_the_eleven_active_candidates_first_then_nine_inactive(self):
+        """T-3502 (PM go of 1 Dec): the shipped step purges 20 per run, the ACTIVE candidates first. Run 1 of 1 Dec
+        purged 5 of 342 candidates (11 ACTIVE left); the next run takes those 11 ACTIVE ones and 9 inactive ones."""
+        doc = json.loads((HERE.parents[2] / "test" / "uat" / "processes" / "BP-PLATFORM-25-designer.json").read_text())
+        spec = next(s for s in doc["cleanup"] if s["id"] == "c11")["do"]["tenant_retention"]
+        active = [row(T(f"act{i}"), 2 + i * 0.01) for i in range(11)]
+        inactive = [row(T(f"ina{i}"), 10 + i * 0.01, status="inactive") for i in range(326)]
+        fake = FakePlatform(inactive + active)
+        result = self.go(fake, spec)
+        want = [T(f"act{i}") for i in range(10, -1, -1)] + [T(f"ina{i}") for i in range(325, 316, -1)]
+        self.assertEqual(self.purged_slugs(fake), want)
+        self.assertEqual((result["purged"], result["left"], result["failed"], result["refused"]), (20, 0, 0, 0))
+        self.assertEqual((result["candidates"], result["active_left"]), (337, 0))
 
     def test_without_the_key_the_order_is_oldest_first_as_before(self):
         for spec in ({"max_per_run": 5}, {"max_per_run": 5, "active_first": False}):

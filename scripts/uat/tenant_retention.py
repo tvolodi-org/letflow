@@ -4,7 +4,7 @@ Every throwaway tenant costs tables and catalog memory on the QA database (35,97
 the QA crash of 28 Nov). A scenario's cleanup only knows its own tenant, so older ones pile up. This module is the
 `tenant_retention` step kind of the runner (a cleanup step of a platform scenario, as the platform administrator):
 
-    "do": {"tenant_retention": {"days": 1, "max_per_run": 5, "dry_run": false, "active_first": true}}
+    "do": {"tenant_retention": {"days": 1, "max_per_run": 20, "dry_run": false, "active_first": true}}
 
 It lists the tenant registry (GET /api/v1/tenants), keeps the CANDIDATES (a slug on the allow-list, not on any
 exclusion, older than `days` by `inserted_at`), and for at most `max_per_run` of them starts the seeded

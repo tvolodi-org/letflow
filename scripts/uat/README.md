@@ -805,7 +805,7 @@ the registry and retires the candidates through the product's own `platform.tena
 active, then purge with the slug as confirmation, T-2972); never SQL.
 
 ```json
-"do": {"tenant_retention": {"days": 1, "max_per_run": 5, "dry_run": false, "active_first": true}}
+"do": {"tenant_retention": {"days": 1, "max_per_run": 20, "dry_run": false, "active_first": true}}
 ```
 
 - Candidates: a slug of exactly `uat-tmp-<uuid>` (36-character uuid, T-3496), or one listed in `test/uat/sweeps/tenant-retention-extra.json`
