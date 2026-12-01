@@ -131,6 +131,11 @@ void main() {
       final body = g.where('POST', '/surplus-lines').single.data as Map;
       expect(body['catalog_item_id'], _item);
       expect(body['unit_ref'], _unit);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('stock-line-2')),
+        100,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.byKey(const Key('stock-line-2')), findsOneWidget);
     },
   );

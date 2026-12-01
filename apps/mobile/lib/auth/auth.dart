@@ -256,6 +256,28 @@ Future<void> writeUiLocalePref(
   } catch (_) {}
 }
 
+/// Key of the voice phrase language (`ru` or `kk`), per device, same store.
+const String _voiceLangPrefKey = 'letflow.voice_lang';
+
+/// Reads the voice phrase language picked on this device, or `null`.
+Future<String?> readVoiceLangPref(TenantTokenStore tokenStore) async {
+  try {
+    return await tokenStore._pointer.read(_voiceLangPrefKey);
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Remembers the voice phrase language. Never throws.
+Future<void> writeVoiceLangPref(
+  TenantTokenStore tokenStore,
+  String lang,
+) async {
+  try {
+    await tokenStore._pointer.write(_voiceLangPrefKey, lang);
+  } catch (_) {}
+}
+
 @immutable
 class LastActiveTenantPointer {
   const LastActiveTenantPointer({required this.realmUrl, required this.slug});
