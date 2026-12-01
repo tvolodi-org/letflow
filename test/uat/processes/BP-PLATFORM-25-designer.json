@@ -786,12 +786,13 @@
     {
       "id": "c11",
       "actor": "admin",
-      "says": "Retention of the throwaway tenants (T-3203): every tenant of the registry that matches the runner's own naming (uat-tmp-*, uat-<date>-<id>), is older than 1 day and is not an owner, fixture or retired tenant is a candidate. Until the PM's word this step only LISTS the candidates (dry_run): the live purge of the stale runner tenants goes through this mechanism after that word, not at merge. When the purge runs, it goes through the product's own platform.tenant_lifecycle process (suspend if active, then purge with the slug as confirmation), at most 20 per run, oldest first, a lock per tenant. A tenant the product's retention rule does not release yet (a purge that ends in ERROR) is a FAILURE that stops the batch, and a start the platform refuses is a failure too. Never SQL.",
+      "says": "Retention of the throwaway tenants (T-3203): every tenant of the registry that is named exactly uat-tmp-<uuid>, is older than 1 day and is not an owner, fixture or retired tenant is a candidate. This step purges for real (the PM's go of 1 Dec) through the product's own platform.tenant_lifecycle process (suspend if active, then purge with the slug as confirmation): at most 5 per run, the ACTIVE candidates first (active_first), then the inactive ones, each group oldest first, a lock per tenant. A tenant the product's retention rule does not release yet (a purge that ends in ERROR) is a FAILURE that stops the batch, and a start the platform refuses is a failure too. A replay of a cleanup never runs this step. Never SQL.",
       "do": {
         "tenant_retention": {
           "days": 1,
-          "max_per_run": 20,
-          "dry_run": true
+          "max_per_run": 5,
+          "dry_run": false,
+          "active_first": true
         }
       },
       "expect": {

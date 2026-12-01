@@ -805,16 +805,20 @@ the registry and retires the candidates through the product's own `platform.tena
 active, then purge with the slug as confirmation, T-2972); never SQL.
 
 ```json
-"do": {"tenant_retention": {"days": 1, "max_per_run": 20, "dry_run": false}}
+"do": {"tenant_retention": {"days": 1, "max_per_run": 5, "dry_run": false, "active_first": true}}
 ```
 
-- Candidates: a slug of `uat-tmp-*` or `uat-<yyyymmdd>-<id>` (or one listed in `test/uat/sweeps/tenant-retention-extra.json`,
-  `extra_allow`, empty: an entry is added per tenant only after the PM's word), older than `days` (default 1) by `inserted_at`.
+- Candidates: a slug of exactly `uat-tmp-<uuid>` (36-character uuid, T-3496), or one listed in `test/uat/sweeps/tenant-retention-extra.json`
+  (`extra_allow`, empty: an entry is added per tenant only after the PM's word), older than `days` (default 1) by `inserted_at`.
+  Any other `uat-tmp-*` name is no candidate and is reported as `<slug>: skipped: not a uuid name`.
 - Never touched: `uat-tmp-fixture`, `uat-tmp-admin`, `qoimeks-qa2`, `sss-rehearsal`, `sss-rehearsal2`, `bpm-default`, `owner-*`,
   the retired tenants, a `tenant_type` other than `test`, the tenant of the acting administrator, any slug off the allow-list,
   and a tenant the product purged (the purge renames it: `display_name` "purged"): a purge of it again is a purge of nothing.
 - At most `max_per_run` tenants per run (default 20, hard cap 25), oldest first, a lock file per tenant so two runs do not
   take the same one. `dry_run: true` only lists. A host that is not a QA host (or loopback) is refused before any request.
+- `active_first: true` (default false, T-3496) takes every ACTIVE candidate first, each group oldest first.
+- **A replay never runs a retention step** (T-3496): the pending cleanup of an earlier run and `runner.py cleanup`
+  record it as `skipped`; the next run's own step does the work, so one run purges at most one batch.
 - Every attempt starts the process with a **fresh request id**: the id is part of the platform call key (the definition's
   own doc: "fresh per start"), so a fixed id per tenant and action makes the second start meet the first call's key
   (`platform_call_key_in_use`, a 500) and the tenant is never retired.
@@ -822,8 +826,10 @@ active, then purge with the slug as confirmation, T-2972); never SQL.
   **stops the batch** (the retention setting is not applied on this host, so the rest of the batch would be refused
   too); the next run starts the batch again. A start the platform **refuses** is a failure, not a `LEFT`: the step
   says so, and the batch goes on to the next tenant. A run that purged nothing while it refused or left **five or
-  more** tenants fails the step, with the counts in the message (a batch of refusals is not a pass). Last line:
-  `tenant retention: N purged, M left, K failed, R refused, S candidate(s)`.
+  more** tenants fails the step, with the counts in the message (a batch of refusals is not a pass).
+  Last two lines:
+  `tenant retention: A active candidate(s) left` (the active candidates this run did not purge) and
+  `tenant retention: N purged, M left, K failed, R refused, S candidate(s)` (S: the candidates before the purge).
 
 ### The platform residue check of a platform run (G18)
 
