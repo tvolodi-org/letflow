@@ -1,4 +1,6 @@
-/** stockPickers — GH 3767 / REQ-724. Options of a filter picker: active records of a master type (all pages up to the shared cap). */
+/** stockPickers — GH 3767 / REQ-724. Options of a filter picker: active records of a master type (all pages up to the shared cap).
+ *  T-3577 (owner D-233): also the org unit, location and responsible a user last saved on a stock document, kept in this
+ *  browser (one key per tenant and user) and proposed again; without storage nothing is remembered. */
 import { useQueries } from '@tanstack/react-query'
 import { useAuth } from '@/auth/AuthContext'
 import { loadPickerOptions, anyPickerTruncated, type PickerOption } from '@/lib/entities/pickerOptions'
@@ -10,6 +12,11 @@ export type { PickerOption }
 export { anyPickerTruncated }
 
 export function usePickerOptions(type: MasterType, extra: EntityQueryFilterClause[] = [], enabled = true): PickerOption[] {
+  return usePickerState(type, extra, enabled).options
+}
+
+/** The options, and for a form that must say why a field is empty: still loading, or the text of a failed read. */
+export function usePickerState(type: MasterType, extra: EntityQueryFilterClause[] = [], enabled = true): { options: PickerOption[]; loading: boolean; error: string | null } {
   const { session } = useAuth()
   const tenantId = session?.tenant_id ?? ''
   const scope = JSON.stringify(extra)
@@ -23,5 +30,35 @@ export function usePickerOptions(type: MasterType, extra: EntityQueryFilterClaus
     enabled,
     retry: false,
   }] })
-  return q.data ?? []
+  // The message of a refusal can be empty (no problem body, no status text): the status then says what happened.
+  const failure = q.error as { message?: string; status?: number } | null
+  const error = failure ? String(failure.message || failure.status) : null
+  return { options: q.data ?? [], loading: q.isPending, error }
 }
+
+export type LastChoice = Partial<Record<'orgUnitId' | 'locationId' | 'responsibleId', string>>
+
+const key = (userKey: string) => `letflow.stockDoc.last.${userKey}`
+
+export function loadLast(userKey: string): LastChoice {
+  try {
+    return (JSON.parse(window.localStorage.getItem(key(userKey)) ?? '{}') as LastChoice | null) ?? {}
+  } catch {
+    return {}
+  }
+}
+
+/** An empty value (a field the kind does not have) keeps what was remembered before. */
+export function saveLast(userKey: string, choice: LastChoice): void {
+  const { orgUnitId, locationId, responsibleId } = choice
+  const filled = Object.entries({ orgUnitId, locationId, responsibleId }).filter(([, v]) => v)
+  try {
+    window.localStorage.setItem(key(userKey), JSON.stringify({ ...loadLast(userKey), ...Object.fromEntries(filled) }))
+  } catch {
+    // storage unavailable (private mode)
+  }
+}
+
+/** The id when it is still in the list, else null. */
+export const listed = (options: readonly { value: string }[], id: string | undefined): string | null =>
+  options.some((o) => o.value === id) ? (id as string) : null
