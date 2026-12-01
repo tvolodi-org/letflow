@@ -127,7 +127,8 @@ defmodule Letflow.PlatformFunctions.Impl.TenantSetScriptPolicyTest do
       assert {:ok, entry} = Catalog.fetch("tenant.set_script_policy")
       assert entry.platform_tenant_only
       assert entry.permission == :TenantsManage
-      assert entry.idempotency_key == ["tenant_id", "setting", "value"]
+      # T-3504: the instance too, so the same value can be set again by a later start
+      assert entry.idempotency_key == ["$instance", "tenant_id", "setting", "value"]
 
       assert Enum.map(entry.inputs, &{&1.name, &1.type}) == [
                {"tenant_id", :uuid},
@@ -138,6 +139,38 @@ defmodule Letflow.PlatformFunctions.Impl.TenantSetScriptPolicyTest do
 
       assert Enum.all?(entry.inputs, &(&1.source_class == :start))
       assert {:ok, {Body, :run, 1}} = Registry.fetch("tenant.set_script_policy")
+    end
+  end
+
+  describe "the call key (T-3504)" do
+    test "G1-1b one instance repeats the same call, another instance makes its own", ctx do
+      schema = ctx.p.schema_name
+
+      arm = fn instance_id ->
+        Letflow.PlatformFunctions.Dispatcher.arm(
+          prefix: schema,
+          instance_id: instance_id,
+          definition_id: Ecto.UUID.generate(),
+          node_id: "set_policy",
+          function: "tenant.set_script_policy",
+          inputs: %{
+            "tenant_id" => ctx.a.tenant_id,
+            "setting" => "kill_switch",
+            "value" => true,
+            "reason" => "t3504 reason"
+          }
+        )
+      end
+
+      first = Ecto.UUID.generate()
+      assert {:ok, %{status: :armed, dispatch: row}} = arm.(first)
+      assert {:ok, %{dispatch: again}} = arm.(first)
+      assert again.id == row.id
+
+      assert {:ok, %{status: :armed, dispatch: other}} = arm.(Ecto.UUID.generate())
+      refute other.id == row.id
+      refute other.call_key == row.call_key
+      assert byte_size(other.call_key) <= 255
     end
   end
 

@@ -116,6 +116,44 @@ class DocFormController extends ChangeNotifier {
     }
   }
 
+  /// Proposes the signed-in user's linked employee as the responsible (the
+  /// From side only, as the web does) and the org unit when the list has
+  /// exactly one. For a new draft, called once; a filled field is never
+  /// overwritten, and any failed read means no proposal.
+  Future<void> proposeDefaults() =>
+      Future.wait([_proposeOrgUnit(), _proposeResponsible()]);
+
+  Future<void> _proposeOrgUnit() async {
+    try {
+      final units = await options('org_unit');
+      if (units.length != 1) return;
+      for (final f in draft.spec.fields) {
+        if (f.entity == 'org_unit') _propose(f.key, units.single.id);
+      }
+    } on Object {
+      // The person picks the unit.
+    }
+  }
+
+  Future<void> _proposeResponsible() async {
+    try {
+      final userId = (await api.currentUserId())?.toLowerCase();
+      if (userId == null) return;
+      for (final e in await options('org_employee')) {
+        if (e.fields['user_id'].toString().toLowerCase() != userId) continue;
+        final from = draft.isTwoSide ? 'from_' : '';
+        _propose('${from}responsible_id', e.id);
+        return;
+      }
+    } on Object {
+      // The person picks the responsible.
+    }
+  }
+
+  void _propose(String key, String id) {
+    if (!_disposed && draft.value(key).isEmpty) setField(key, id);
+  }
+
   void setField(String key, String value) {
     draft = draft.withField(key, value);
     _changed();
