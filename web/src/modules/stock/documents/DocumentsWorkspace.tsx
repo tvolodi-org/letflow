@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { useQueries } from '@tanstack/react-query'
+import { useQueries, useQuery } from '@tanstack/react-query'
 import { OfficialFormMenu } from '../forms/OfficialFormMenu'
 import { formsForDocument, isDocumentForm, DOCUMENT_FORM_SUFFIX } from '../forms/officialForms'
 import { useAuth } from '@/auth/AuthContext'
@@ -42,6 +42,7 @@ import {
   DISPLAY_STATES,
   documentPrintable,
   formatEventTime,
+  isInspection,
   isOpening,
   isTwoSide,
   printErrorMessageId,
@@ -49,6 +50,7 @@ import {
   sidesOf,
   type DocKind,
 } from './documentsModel'
+import { InspectionForm } from '../inspection/InspectionForm'
 import { documentStateTone as stateTone } from '@/lib/documentStateTone'
 
 const NO_ERRORS: Record<string, string> = {}
@@ -100,6 +102,13 @@ function DocumentView({ id, onBack }: { id: string; onBack: () => void }) {
   }] })
   const doc = query.data
   const name = useNames(doc ? [nameIds(doc)] : [])
+  // T-3454: the inspected receipt of an inspection, read to show its number (the header carries its id only).
+  const receipt = useQuery({
+    queryKey: stockQueryKeys.document(tenantId, doc?.receipt_document_id ?? ''),
+    queryFn: () => documentsApi.get(doc!.receipt_document_id!),
+    enabled: Boolean(doc?.receipt_document_id),
+    retry: false,
+  })
   const dash = t('stock.common.dash')
   const when = (iso: string | null | undefined) => formatEventTime(iso, intl.locale, dash)
   const known = (list: readonly string[], prefix: string, v: string) => (list.includes(v) ? t(`${prefix}.${v}`) : v)
@@ -143,6 +152,7 @@ function DocumentView({ id, onBack }: { id: string; onBack: () => void }) {
   const isReceipt = doc.kind === 'receipt'
   const two = isTwoSide(doc.kind)
   const opening = isOpening(doc.kind)
+  const inspection = isInspection(doc.kind)
   const sides = sidesOf(doc)
 
   if (editing) {
@@ -221,7 +231,7 @@ function DocumentView({ id, onBack }: { id: string; onBack: () => void }) {
             {t('stock.doc.mismatch.body')}
           </Banner>
         )}
-        {doc.state === 'issued' && (
+        {doc.state === 'issued' && !inspection && (
           <Banner tone="info" action={<Link to="/tasks">{t('stock.doc.waiting.link')}</Link>}>
             {t(opening ? 'stock.doc.waiting.opening' : 'stock.doc.waiting.text')}
           </Banner>
@@ -231,10 +241,12 @@ function DocumentView({ id, onBack }: { id: string; onBack: () => void }) {
       <DocCard area="header" title={t('stock.doc.header')}>
         <DocFields data-testid="document-header">
           {row(t('stock.doc.col.number'), doc.number, true)}
-          {!opening && row(t('stock.col.time'), when(doc.event_time), true)}
+          {!opening && !inspection && row(t('stock.col.time'), when(doc.event_time), true)}
           {!two && row(t('stock.col.orgUnit'), name('org_unit', doc.org_unit_id))}
-          {!two && !opening && row(t('stock.col.location'), name('location_node', doc.location_id))}
-          {!two && !opening && row(t('stock.col.responsible'), name('org_employee', doc.responsible_id))}
+          {!two && !opening && !inspection && row(t('stock.col.location'), name('location_node', doc.location_id))}
+          {!two && !opening && !inspection && row(t('stock.col.responsible'), name('org_employee', doc.responsible_id))}
+          {inspection && row(t('stock.doc.inspection.receiptOf'), receipt.data?.number ?? null, true)}
+          {inspection && row(t('stock.doc.inspection.receiptVersion'), doc.receipt_version_no != null ? String(doc.receipt_version_no) : null, true, false)}
           {isReceipt && row(t('stock.doc.field.counterparty'), name('catalog_counterparty', doc.counterparty_id), false, false)}
           {isReceipt && row(t('stock.doc.field.supplierRef'), doc.supplier_document_ref, true, false)}
           {isReceipt && row(t('stock.doc.field.receivedOn'), doc.received_on, true, false)}
@@ -284,6 +296,23 @@ function DocumentCreate({ onBack }: { onBack: () => void }) {
   const [search, setSearch] = useSearchParams()
   const raw = search.get('kind') ?? ''
   const kind: DocKind = (DOC_KINDS as readonly string[]).includes(raw) ? (raw as DocKind) : 'receipt'
+  const onKindChange = (k: DocKind) => setSearch({ kind: k }, { replace: true })
+  const onDone = (saved: StockDocument) => navigate(`${DOCUMENTS_PATH}/${encodeURIComponent(saved.id)}`)
+  const onCancel = () => navigate(DOCUMENTS_PATH)
+  // T-3454: the inspection has its own form (a receipt picker and one damaged quantity per receipt line) and its
+  // own route: it is saved and issued in one call, so there is no draft to save.
+  if (kind === 'inspection') {
+    return (
+      <InspectionForm
+        key={kind}
+        title={t('stock.doc.newTitle')}
+        onBack={onBack}
+        onKindChange={onKindChange}
+        onDone={onDone}
+        onCancel={onCancel}
+      />
+    )
+  }
   // key: a kind change starts a fresh form (its fields differ).
   return (
     <DocumentForm
@@ -291,9 +320,9 @@ function DocumentCreate({ onBack }: { onBack: () => void }) {
       kind={kind}
       title={t('stock.doc.newTitle')}
       onBack={onBack}
-      onKindChange={(k) => setSearch({ kind: k }, { replace: true })}
-      onDone={(saved) => navigate(`${DOCUMENTS_PATH}/${encodeURIComponent(saved.id)}`)}
-      onCancel={() => navigate(DOCUMENTS_PATH)}
+      onKindChange={onKindChange}
+      onDone={onDone}
+      onCancel={onCancel}
     />
   )
 }

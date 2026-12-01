@@ -192,6 +192,54 @@ test('G2b S2b receipt order Z-1 from the receipt screen', async () => {
   expect(text).toContain('Форма З-1')
 })
 
+/**
+ * T-3454: the inspection of one issued receipt (a kind of the stock document screen). Its own receipt: the
+ * inspection names an ISSUED receipt and the receipt of G2 is posted by now. The inspection is saved and issued
+ * by one call, so the view of the new document opens right after the save.
+ */
+test('G2c S2c inspection of an issued receipt', async () => {
+  test.setTimeout(150_000)
+  await setPrefs(page, { lang: 'en' })
+  await openRoute(page, '/admin/stock/documents/new')
+  const form = page.getByTestId('document-form')
+  await expect(form).toBeVisible()
+  await choose(form.getByLabel('Kind'), 'Receipt')
+  await choose(form.getByLabel('Org unit'), 'Warehouse')
+  await choose(form.getByLabel('Location'), 'Central')
+  await choose(form.getByLabel('Responsible'))
+  await form.getByLabel('Note').fill(`inspection ${ENV.runTag}`)
+  await addStockLine(page, async (row) => {
+    await row.getByLabel('Item').fill('Laptop')
+    await page.getByRole('option', { name: /Laptop/ }).first().click()
+    await row.getByLabel('Quantity').fill('5')
+  })
+  await saveDocument(page)
+  await issueDocument(page)
+  // A draft has no number: it is allocated at Issue (the G2 S2 pattern).
+  const receiptNumber = await headerNumber(page)
+
+  // The New menu of the document screen offers the inspection; its form is its own.
+  await openRoute(page, '/admin/stock/documents')
+  await page.getByTestId('document-new').click()
+  await page.getByRole('menuitem', { name: 'Inspection' }).click()
+  const inspection = page.getByTestId('inspection-form')
+  await expect(inspection).toBeVisible()
+  // The picker offers the issued receipts.
+  await choose(inspection.getByLabel('Inspected receipt'), receiptNumber)
+  // One damaged quantity per receipt line; the received one is shown, the inspector writes the damaged one.
+  const damaged = page.getByTestId('inspection-damaged-1')
+  await expect(damaged).toBeVisible()
+  await damaged.fill('1')
+  await page.getByTestId('inspection-save').click()
+  // Saved and issued in one call: the read-only view of the new inspection opens.
+  await expect(page.getByTestId('document-header')).toContainText(receiptNumber, { timeout: 30_000 })
+  await expect(page.locator('.lf-doc__id')).toContainText(/Issued/i, { timeout: 30_000 })
+  // The lines of the inspection are the lines of the receipt: the received and the damaged quantity.
+  await expect(page.getByTestId('lines-card')).toContainText('Received')
+  await expect(page.getByTestId('lines-card')).toContainText('Damaged')
+  await assertNoUuid(page, 'Inspection')
+})
+
 test('G3 S3 opening approve and G3b separation of duties', async ({ browser }) => {
   test.skip(ENV.admin2 === '' || ENV.admin2Pw === '', 'E2E_ADMIN2_USER / E2E_ADMIN2_PASSWORD are not set (a second approver is needed)')
   // Two sessions, a claim/complete and a posting wait: the 30 s default ran out on the last wait in CI (run 43654970990).
