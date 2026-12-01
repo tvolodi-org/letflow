@@ -63,7 +63,9 @@ defmodule Letflow.PlatformFunctions.Dispatcher do
 
   Every call has a KEY, composed by this module from the catalogue entry's
   declared key inputs (the slug for a registration, the tenant id for the
-  tenant family). The key is unique per tenant schema, so:
+  tenant family) and, where the entry declares `Entry.instance_scope/0`
+  (`tenant.set_script_policy`, T-3504), the instance. The key is unique per
+  tenant schema, so:
 
     * the same key with the SAME arguments is the SAME call: the first result
       is returned and the function is not run a second time;
@@ -522,7 +524,7 @@ defmodule Letflow.PlatformFunctions.Dispatcher do
          {:ok, entry} <- fetch_entry(function),
          :ok <- check_inputs(entry, inputs),
          {:ok, _mfa} <- fetch_implementation(function) do
-      call_key = call_key(entry, inputs, visit)
+      call_key = call_key(entry, inputs, instance_id, visit)
       fingerprint = fingerprint(inputs)
 
       upsert(prefix, %{
@@ -974,10 +976,16 @@ defmodule Letflow.PlatformFunctions.Dispatcher do
   # `visit` is the count of earlier visits of the same node by the same instance (a loop back to a
   # completed platform_call node): visit 0 keeps the plain key, a later visit is a new call of its
   # own, so the first visit's replayed result never parks the instance.
-  defp call_key(%Entry{name: name, idempotency_key: key_inputs}, inputs, visit) do
+  #
+  # `Entry.instance_scope/0` among the key inputs puts the instance id into the digest, so another
+  # instance with the same values is a call of its own.
+  defp call_key(%Entry{name: name, idempotency_key: key_inputs}, inputs, instance_id, visit) do
+    scope = Entry.instance_scope()
+
     composition =
-      Enum.map_join(key_inputs, "|", fn key ->
-        "#{key}=#{Map.get(inputs, key)}"
+      Enum.map_join(key_inputs, "|", fn
+        ^scope -> "#{scope}=#{instance_id}"
+        key -> "#{key}=#{Map.get(inputs, key)}"
       end)
 
     base = "#{name}|#{sha256_hex(composition)}"

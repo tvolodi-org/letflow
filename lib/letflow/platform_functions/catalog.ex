@@ -177,7 +177,8 @@ defmodule Letflow.PlatformFunctions.Catalog do
       "version" => entry.version,
       "permission" => to_string(entry.permission),
       "platform_tenant_only" => entry.platform_tenant_only,
-      "idempotency_inputs" => entry.idempotency_key,
+      # input names only: the instance scope marker of a key is not one
+      "idempotency_inputs" => List.delete(entry.idempotency_key, Entry.instance_scope()),
       "inputs" =>
         Enum.map(entry.inputs, fn input ->
           %{

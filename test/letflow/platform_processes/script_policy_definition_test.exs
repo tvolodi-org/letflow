@@ -414,6 +414,44 @@ defmodule Letflow.PlatformProcesses.ScriptPolicyDefinitionTest do
     end
   end
 
+  # T-3504: the call key of `tenant.set_script_policy` is scoped to the instance, so the same
+  # change of the same tenant can be asked for again by a new start (on, off, on again).
+  describe "the same change asked for again" do
+    test "G2-16 a second start with the same target, setting and value runs as its own call",
+         ctx do
+      seed!(ctx)
+      bearer = session!(ctx.p, "PLATFORM_ADMIN")
+
+      first = post_start(ctx.p, bearer, variables(ctx.a), @name)
+      assert first.status == 201, first.resp_body
+      PlatformStepRunner.run_due(ctx.p.schema_name)
+      assert policy(ctx.a).platform_kill_switch
+
+      # somebody switches it off again (the PUT route's write, here directly)
+      Repo.update_all(ScriptPolicy, [set: [platform_kill_switch: false]],
+        prefix: ctx.a.schema_name
+      )
+
+      # the same reason too: the whole argument set is equal to the first start's
+      second = post_start(ctx.p, bearer, variables(ctx.a), @name)
+      assert second.status == 201, second.resp_body
+      second_id = Jason.decode!(second.resp_body)["instance_id"]
+      PlatformStepRunner.run_due(ctx.p.schema_name)
+
+      assert Repo.get_by!(InstanceProjection, [instance_id: second_id], prefix: ctx.p.schema_name).status ==
+               :completed
+
+      assert policy(ctx.a).platform_kill_switch
+      assert length(SP.entries(ctx.p.schema_name, @kill_platform)) == 2
+
+      # another reason for the same target and value is not a key reuse either
+      third =
+        post_start(ctx.p, bearer, variables(ctx.a, %{"reason" => "t3504 other"}), @name)
+
+      assert third.status == 201, third.resp_body
+    end
+  end
+
   describe "a completer cannot change the target" do
     # A later version that puts a human task before the step and lets it write one of the call's
     # arguments is refused at activation, for each argument.
