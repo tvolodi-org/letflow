@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/Button'
 import { useUiMessages } from '@/components/ui/uiMessages'
 import { Field } from '@/components/ui/Field'
 import { Checkbox } from '@/components/ui/Checkbox'
+import { Dialog } from '@/components/ui/Dialog'
 import { useSubmitProblemReport } from '@/hooks/useSubmitProblemReport'
 import { snapshot } from '@/lib/problemReport/capture'
 import { buildReportBody } from '@/lib/problemReport/payload'
@@ -38,10 +39,13 @@ export function ReportProblemDialog({
   crash,
   onClose,
   preloadImages,
+  screenshot,
 }: {
   crash: Error | null
   onClose: () => void
   preloadImages?: boolean
+  /** The picture of the page taken at the click (T-3565); the first of the report's images until removed. */
+  screenshot?: ReportImage | null
 }) {
   const m = useReportProblemMessages()
   const ui = useUiMessages()
@@ -59,7 +63,7 @@ export function ReportProblemDialog({
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const [images, setImages] = useState<ReportImage[]>(() => {
-    if (!preloadImages) return []
+    if (!preloadImages) return screenshot ? [screenshot] : []
     // 1×1 solid-colour PNGs (red, blue) so the fixture always shows visible thumbnails
     const redPng =
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGO4Y2QEAAMuAUHwMaabAAAAAElFTkSuQmCC'
@@ -71,6 +75,8 @@ export function ReportProblemDialog({
     ]
   })
   const [imageError, setImageError] = useState<string | null>(null)
+  const [shotOpen, setShotOpen] = useState(false)
+  const shot = images.find((img) => img === screenshot)
 
   const body = buildReportBody(text, snap, { uiLanguage: uiLocale, crash, images })
   const errorCount = body.context.requests.filter((r) => r.status === undefined || r.status === 0 || r.status >= 400).length
@@ -148,6 +154,7 @@ export function ReportProblemDialog({
   }
 
   return createPortal(
+    <>
     <aside
       ref={panelRef}
       className="lf-report__panel"
@@ -238,6 +245,14 @@ export function ReportProblemDialog({
             ))}
           </div>
         )}
+        {shot && (
+          <>
+            <button type="button" className="lf-btn lf-btn--secondary lf-btn--sm" data-testid="report-shot-open" onClick={() => setShotOpen(true)}>
+              {m.shotOpen}
+            </button>
+            <p className="lf-muted" data-testid="report-shot-note">{m.shotNote}</p>
+          </>
+        )}
         {imageError && <p className="lf-error" data-testid="report-image-error">{imageError}</p>}
         <input
           ref={fileInputRef}
@@ -296,7 +311,7 @@ export function ReportProblemDialog({
         <li>{m.addVersion}</li>
       </ul>
 
-      <Checkbox data-testid="report-consent" label={m.consent} checked={consent} onChange={setConsent} />
+      <Checkbox data-testid="report-consent" label={shot ? `${m.consent} ${m.shotNote}` : m.consent} checked={consent} onChange={setConsent} />
       </div>
       <div className="lf-report__panel-foot">
         <Button variant="ghost" data-testid="report-dialog-cancel" onClick={onClose} disabled={busy}>{m.cancel}</Button>
@@ -304,7 +319,23 @@ export function ReportProblemDialog({
       </div>
       </>
       )}
-    </aside>,
+    </aside>
+    {/* Outside the aside, so Escape closes the large picture and not the panel. */}
+    <Dialog
+      open={shot != null && shotOpen}
+      size="l"
+      testId="report-shot"
+      title={m.shotOpen}
+      subtitle={m.shotNote}
+      confirmText={m.imageRemove}
+      confirmVariant="danger"
+      cancelText={ui.close}
+      onConfirm={() => removeImage(images.indexOf(shot!))}
+      onCancel={() => setShotOpen(false)}
+    >
+      <img src={shot?.preview} alt={m.shotOpen} width="100%" data-testid="report-shot-large" />
+    </Dialog>
+    </>,
     document.body,
   )
 }
