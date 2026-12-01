@@ -249,6 +249,15 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
                 ],
               ),
             if (c.recording)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: LinearProgressIndicator(
+                  key: const Key('stock-voice-level'),
+                  value: c.level,
+                  minHeight: 12,
+                ),
+              ),
+            if (c.recording)
               Wrap(
                 spacing: 8,
                 children: [

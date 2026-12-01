@@ -23,10 +23,15 @@ import 'package:web/web.dart' as web;
 import 'mic_access.dart';
 import 'start_confirmed.dart';
 import 'voice_codec.dart';
+import 'voice_level.dart';
 import 'web_recorder_port.dart';
 
-class WebRecorderPortImpl implements WebRecorderPort {
+class WebRecorderPortImpl implements WebRecorderPort, LevelSource {
   final AudioRecorder _recorder = AudioRecorder();
+
+  @override
+  Stream<double> levels() =>
+      _recorder.onAmplitudeChanged(kLevelInterval).map((a) => a.current);
 
   static AudioEncoder _encoder(VoiceCodec codec) => switch (codec) {
     VoiceCodec.opus => AudioEncoder.opus,
