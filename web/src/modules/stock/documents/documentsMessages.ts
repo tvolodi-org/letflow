@@ -5,6 +5,8 @@ import { MAX_LINES } from './documentsModel'
 
 export const docEn: Record<string, string> = {
   'stock.doc.title': 'Stock documents',
+  'stock.doc.voiceHint': 'Voice input is in the mobile app:',
+  'stock.doc.voiceHint.open': 'open',
   'stock.doc.lede': 'Receipts, issues and write offs of stock: draft, issue, post, reverse.',
   'stock.doc.viewLede': 'One stock document with its lines and posting facts.',
   'stock.doc.new': 'New document',
@@ -202,6 +204,8 @@ export const docEn: Record<string, string> = {
 
 export const docRu: Record<string, string> = {
   'stock.doc.title': 'Складские документы',
+  'stock.doc.voiceHint': 'Голосовой ввод есть в мобильном приложении:',
+  'stock.doc.voiceHint.open': 'открыть',
   'stock.doc.lede': 'Приход, расход и списание товара: черновик, выпуск, проведение, сторно.',
   'stock.doc.viewLede': 'Один складской документ со строками и данными проведения.',
   'stock.doc.new': 'Новый документ',
@@ -398,6 +402,8 @@ export const docRu: Record<string, string> = {
 
 export const docKk: Record<string, string> = {
   'stock.doc.title': 'Қойма құжаттары',
+  'stock.doc.voiceHint': 'Дауыспен енгізу мобильді қосымшада бар:',
+  'stock.doc.voiceHint.open': 'ашу',
   'stock.doc.lede': 'Тауардың кірісі, шығысы және есептен шығаруы: жоба, шығару, өткізу, қайта жазу.',
   'stock.doc.viewLede': 'Жолдары мен өткізу деректері бар бір қойма құжаты.',
   'stock.doc.new': 'Жаңа құжат',
