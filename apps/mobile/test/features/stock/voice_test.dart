@@ -1,6 +1,8 @@
 // REQ-747 (D3c): voice on the count screen and the stock document forms,
 // against a fake gateway and a fake voice source. No microphone, no network.
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -549,6 +551,29 @@ void main() {
       await tester.enterText(find.byKey(const Key('stock-voice-text')), '');
       await tester.pump();
       expect(send().onPressed, isNull);
+    });
+  });
+
+  group('Kazakh draft marker', () {
+    for (final (ui, shown) in [('kk', true), ('ru', false), ('en', false)]) {
+      testWidgets('D1: app $ui, draft marker shown: $shown', (tester) async {
+        _ui = ui;
+        await _panel(tester, MemoryKv());
+        expect(
+          find.byKey(const Key('stock-voice-kk-draft')),
+          shown ? findsOneWidget : findsNothing,
+        );
+      });
+    }
+
+    test('D2: the .arb files mark the Kazakh voice texts as a draft', () {
+      Map<String, dynamic> arb(String l) =>
+          jsonDecode(File('lib/i18n/l10n/app_$l.arb').readAsStringSync())
+              as Map<String, dynamic>;
+      expect(arb('kk')['@@x-voice-draft'], contains('MACHINE DRAFT'));
+      for (final l in ['en', 'ru', 'kk']) {
+        expect(arb(l)['stock.voice.kkDraft'], isNotEmpty, reason: l);
+      }
     });
   });
 

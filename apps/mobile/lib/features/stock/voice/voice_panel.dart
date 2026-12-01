@@ -143,8 +143,6 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
                   c.busy ? tr('stock.voice.sending') : tr('stock.voice.button'),
                 ),
               ),
-            // BA: no native speaker has checked the Kazakh texts of this panel
-            // (the language title and names, the example and what voice fills).
             Wrap(
               spacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
@@ -157,6 +155,15 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
                 _langChip('kk'),
               ],
             ),
+            // Every Kazakh text here is a machine draft (see app_kk.arb).
+            if ((ref.read(voiceUiLocaleProvider) ?? resolveUiLocale()) == 'kk')
+              Text(
+                key: const Key('stock-voice-kk-draft'),
+                tr('stock.voice.kkDraft'),
+                style: Theme.of(
+                  context,
+                ).textTheme.labelSmall?.copyWith(fontStyle: FontStyle.italic),
+              ),
             Text(
               key: const Key('stock-voice-example'),
               tr('stock.voice.example').replaceAll('{place}', _examplePlace),
