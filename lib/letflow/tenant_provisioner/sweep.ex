@@ -7,7 +7,7 @@ defmodule Letflow.TenantProvisioner.Sweep do
   `Letflow.TenantProvisioner.Config.sweep_interval_minutes/0`
   (`LETFLOW_PROVISIONER_SWEEP_INTERVAL_MINUTES`, default 60).
 
-  `run/1` does two tenant steps, each tenant in its own `try`, then two isolated maintenance steps:
+  `run/1` does two tenant steps, each tenant in its own `try`, then three isolated maintenance steps:
 
   1. **Expire**: a `demo` tenant whose lifecycle is `active` or `suspended` and whose `expires_at` has
      passed goes through `Letflow.TenantProvisioner.transition/2` with `:expire`, the function the expire
@@ -23,6 +23,8 @@ defmodule Letflow.TenantProvisioner.Sweep do
   4. **Screenshots** (T-2043): `Letflow.ProblemReports.expire_screenshots/1` deletes expired
      service-backed screenshots and legacy image rows in the platform schema. It is isolated like the
      sign-up step, logs non-zero counts and never changes the returned tenant counters.
+  5. **Aside copies** (T-3444): `Letflow.TenantPurge.Aside.sweep/1` removes the aside copy a
+     restore kept once its drop-after date is past; isolated in the same way.
 
   Never selected: an active tenant (unless its `expires_at` has passed, then only step 1), a suspended
   tenant with neither `deletion_requested_at` nor `expires_at`, a production tenant, a purged one.
@@ -31,6 +33,7 @@ defmodule Letflow.TenantProvisioner.Sweep do
 
   * INV-1/6: the sweep builds no schema name or prefix; it passes only ids read from the global
     `tenant_lifecycles` table to the two functions that derive everything from the locked row.
+    The aside step reads the names of the copies from the database catalog.
   * INV-8: a tenant that fails (a raise, `:purge_failed`, `:internal`) is logged by tenant id, step and
     exception class only, and the sweep goes on. Not-found and conflict results (another caller got there
     first) are counted as skipped and not logged.
@@ -50,6 +53,7 @@ defmodule Letflow.TenantProvisioner.Sweep do
   alias Letflow.TenantProvisioner.Config
   alias Letflow.TenantProvisioner.Lifecycle
   alias Letflow.TenantPurge
+  alias Letflow.TenantPurge.Aside
 
   @type counters :: %{
           expired: non_neg_integer(),
@@ -92,9 +96,9 @@ defmodule Letflow.TenantProvisioner.Sweep do
   defp schedule(interval_ms), do: Process.send_after(self(), :tick, interval_ms)
 
   @doc """
-  One sweep. `opts`: `now:` (the clock, default the real one); `expire:`, `purge:`, `signup:` and
-  `screenshots:` (replacements of the four operations, seams for failure tests only; the `GenServer`
-  always calls `run/0`).
+  One sweep. `opts`: `now:` (the clock, default the real one); `expire:`, `purge:`, `signup:`,
+  `screenshots:` and `aside:` (replacements of the five operations, seams for failure tests only;
+  the `GenServer` always calls `run/0`).
   """
   @spec run(keyword()) :: counters()
   def run(opts \\ []) do
@@ -129,7 +133,19 @@ defmodule Letflow.TenantProvisioner.Sweep do
 
     signup_step(now, Keyword.get(opts, :signup, &SignupSweep.run/1))
     screenshots_step(now, Keyword.get(opts, :screenshots, &ProblemReports.expire_screenshots/1))
+    aside_step(now, Keyword.get(opts, :aside, &Aside.sweep/1))
     counters
+  end
+
+  # Isolated like the two steps above (INV-8); `sweep/1` logs each copy itself.
+  defp aside_step(now, aside) do
+    aside.(now: now)
+  rescue
+    exception ->
+      Logger.error("aside copy sweep failed (reason=#{inspect(exception.__struct__)})")
+  catch
+    kind, _reason ->
+      Logger.error("aside copy sweep failed (reason=#{inspect(kind)})")
   end
 
   # Last and isolated (INV-8): a sign-up fault never skips Expire/Purge; class only in the log.
