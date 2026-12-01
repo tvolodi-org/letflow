@@ -4,11 +4,13 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
 import '../../../api/api_error.dart';
 import '../../../api/client_key.dart';
+import '../../../auth/kv_store.dart';
 import '../../../i18n/i18n.dart';
 import '../../../offline/install_state.dart' show requestPersistentStorage;
 import '../../../offline/offline_queue.dart';
@@ -30,7 +32,19 @@ class DocFormController extends ChangeNotifier {
     this.queue,
     this.replacesQueuedId,
     this.negativeCheck,
+    this.choices,
   });
+
+  final KvStore? choices; // the values chosen last, per user
+  String? _choiceKey;
+  Map<String, String> _last = {};
+  bool get hasChoices => _last.isNotEmpty;
+
+  final Set<String> _proposed = {}; // proposals, not the person's choices
+  static const _defaulted = {'org_unit', 'location_node', 'org_employee'};
+  final Map<String, String> _listErrors = {};
+  bool _notLinked = false;
+  bool _defaultsDone = false;
 
   /// Edit and resend: the refused queue entry this draft replaces. It is
   /// removed only after the server accepted the draft or the new local copy
@@ -108,53 +122,123 @@ class DocFormController extends ChangeNotifier {
       for (final o in loaded) {
         labels[o.id] = o.label;
       }
+      _listErrors.remove(entity);
       _notify();
       return loaded;
-    } on ApiError {
-      // A picker failure leaves its list empty; the form stays usable.
+    } on Object catch (error) {
+      final text = _readError(error);
+      if (_listErrors[entity] != text) {
+        _listErrors[entity] = text;
+        _notify();
+      }
       return const [];
     }
   }
 
-  /// Proposes the signed-in user's linked employee as the responsible (the
-  /// From side only, as the web does) and the org unit when the list has
-  /// exactly one. For a new draft, called once; a filled field is never
-  /// overwritten, and any failed read means no proposal.
-  Future<void> proposeDefaults() =>
-      Future.wait([_proposeOrgUnit(), _proposeResponsible()]);
+  String _readError(Object error) => tr(switch (error) {
+    NetworkUnavailableError() => 'session.noConnection',
+    ForbiddenError() => 'renderer.state.permissionDenied',
+    _ => 'renderer.state.fetchFailure',
+  });
 
-  Future<void> _proposeOrgUnit() async {
+  /// For a new draft, once; never over a filled field. Org unit: last chosen,
+  /// else first. Responsible (not To): the linked employee, else last chosen.
+  Future<void> proposeDefaults() async {
+    String? userId;
     try {
-      final units = await options('org_unit');
-      if (units.length != 1) return;
-      for (final f in draft.spec.fields) {
-        if (f.entity == 'org_unit') _propose(f.key, units.single.id);
-      }
-    } on Object {
-      // The person picks the unit.
+      userId = (await api.currentUserId())?.toLowerCase();
+    } on Object catch (error) {
+      _listErrors['me'] = _readError(error);
+    }
+    if (userId != null) await _loadChoices(userId);
+    await Future.wait([for (final e in _defaulted) _proposeFor(e, userId)]);
+    _defaultsDone = true;
+    _notify();
+  }
+
+  Future<void> _proposeFor(String entity, String? userId) async {
+    final fields = draft.spec.fields.where((f) => f.entity == entity);
+    if (fields.isEmpty) return;
+    final list = await options(entity);
+    String? linked;
+    if (entity == 'org_employee' && userId != null) {
+      linked = list
+          .where((o) => '${o.fields['user_id']}'.toLowerCase() == userId)
+          .firstOrNull
+          ?.id;
+      // A full page may have cut the user's own record off.
+      _notLinked = linked == null && list.length < 200;
+    }
+    for (final f in fields.toList()) {
+      var id = list.any((o) => o.id == _last[f.key]) ? _last[f.key] : null;
+      if (entity == 'org_unit') id ??= list.firstOrNull?.id;
+      if (f.side != Side.to) id = linked ?? id;
+      if (id != null) _propose(f.key, id);
     }
   }
 
-  Future<void> _proposeResponsible() async {
-    try {
-      final userId = (await api.currentUserId())?.toLowerCase();
-      if (userId == null) return;
-      for (final e in await options('org_employee')) {
-        if (e.fields['user_id'].toString().toLowerCase() != userId) continue;
-        final from = draft.isTwoSide ? 'from_' : '';
-        _propose('${from}responsible_id', e.id);
-        return;
-      }
-    } on Object {
-      // The person picks the responsible.
+  /// Why a defaulted field of a new document is empty; null: nothing to say.
+  String? defaultHint(HeaderField f) {
+    final entity = f.entity;
+    if (!_defaultsDone || !_defaulted.contains(entity)) return null;
+    if (draft.value(f.key).isNotEmpty) return null;
+    final me = entity == 'org_employee' ? _listErrors['me'] : null;
+    final error = _listErrors[entity] ?? me;
+    if (error != null) {
+      return tr('stock.doc.default.listError').replaceAll('{error}', error);
     }
+    return tr(switch (entity) {
+      'org_unit' => 'stock.doc.default.noOrgUnit',
+      'location_node' => 'stock.doc.default.location',
+      _ when _notLinked && f.side != Side.to => 'stock.doc.default.notLinked',
+      _ => 'stock.doc.default.responsible',
+    });
+  }
+
+  Future<void> _loadChoices(String userId) async {
+    final key = 'letflow.stock_choices.$userId';
+    try {
+      final stored = jsonDecode(await choices?.read(key) ?? '{}') as Map;
+      _last = {...stored.cast<String, String>(), ..._last};
+    } on Object {
+      // Unreadable: nothing remembered.
+    }
+    _choiceKey = key;
+    await _storeChoices(); // also choices made during the read (they win)
+  }
+
+  Future<void> _storeChoices() async {
+    final key = _choiceKey;
+    if (key == null) return;
+    // Not stored: the form works without it.
+    await choices?.write(key, jsonEncode(_last)).catchError((Object _) {});
+  }
+
+  Future<void> forgetChoices() async {
+    _last = {};
+    _notify();
+    await _storeChoices();
   }
 
   void _propose(String key, String id) {
-    if (!_disposed && draft.value(key).isEmpty) setField(key, id);
+    if (_disposed || draft.value(key).isNotEmpty) return;
+    _proposed.add(key);
+    _set(key, id);
   }
 
   void setField(String key, String value) {
+    _proposed.remove(key);
+    if (value.isNotEmpty &&
+        draft.spec.fields.any(
+          (f) => f.key == key && _defaulted.contains(f.entity),
+        )) {
+      _last[key] = value;
+      unawaited(_storeChoices());
+    }
+    _set(key, value);
+  }
+
+  void _set(String key, String value) {
     draft = draft.withField(key, value);
     _changed();
   }
@@ -262,7 +346,8 @@ class DocFormController extends ChangeNotifier {
     }
     message = null;
     void place(String key, VoicePlace? p) {
-      if (p == null || draft.value(key).isNotEmpty) return;
+      if (p == null) return;
+      if (draft.value(key).isNotEmpty && !_proposed.remove(key)) return;
       labels[p.id] = p.label;
       draft = draft.withField(key, p.id);
     }
