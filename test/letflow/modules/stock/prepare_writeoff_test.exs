@@ -13,18 +13,22 @@ defmodule Letflow.Modules.Stock.PrepareWriteoffTest do
 
   import Ecto.Query, only: [from: 2]
 
+  alias Letflow.Audit.Entry
   alias Letflow.Definitions
   alias Letflow.Definitions.Activator
   alias Letflow.Definitions.ProcessDefinition
   alias Letflow.Documents.Document
+  alias Letflow.Documents.DocumentVersion
   alias Letflow.Engine
   alias Letflow.EntityWritesFixture, as: Fx
   alias Letflow.EventStore.InstanceProjection
   alias Letflow.Modules.Stock.Documents.Posting
+  alias Letflow.Modules.Stock.Documents.ReceiptDamage
   alias Letflow.Modules.Stock.FormZ6
   alias Letflow.Repo
   alias Letflow.StockDocsFixture, as: D
   alias Letflow.StockPostingFixture, as: P
+  alias Letflow.Support.TokenMintFixture
 
   @moduletag timeout: 240_000
 
@@ -114,6 +118,17 @@ defmodule Letflow.Modules.Stock.PrepareWriteoffTest do
     {receipt, inspection}
   end
 
+  # An issued receipt with `n` lines of the plain item.
+  defp receipt!(ctx, n) do
+    line = %{
+      "catalog_item_id" => ctx.ma.item,
+      "catalog_uom_id" => ctx.ma.uom,
+      "quantity" => "2"
+    }
+
+    P.issue!(ctx, Map.put(D.body(ctx.ma), "lines", List.duplicate(line, n)))
+  end
+
   defp start_vars(receipt, inspection) do
     %{
       "document_id" => receipt["id"],
@@ -183,10 +198,28 @@ defmodule Letflow.Modules.Stock.PrepareWriteoffTest do
     {receipt, inspection} = inspected!(ctx, "1.5", "0")
     id = start!(ctx, start_vars(receipt, inspection))
 
-    assert {:ok, %{instance_status: :active}} = P.complete(ctx, inspect_task(ctx, id))
+    inspector = TokenMintFixture.role_holder!(ctx.schema, ["TENANT_ADMIN"])
+    refute inspector.id == ctx.holder.id
+
+    assert {:ok, %{instance_status: :active}} =
+             P.complete(ctx, inspect_task(ctx, id), user: inspector)
 
     assert [%Document{number: number} = document] = write_offs(ctx)
     assert is_integer(number)
+
+    # who did it: the person who completed `inspect`, not the activator or the platform
+    version = Repo.get_by!(DocumentVersion, [document_id: document.id], prefix: ctx.schema)
+    assert version.issued_by == inspector.id
+
+    audit =
+      from(a in Entry,
+        where: a.resource_id == ^document.id and like(a.action, "document.%"),
+        select: {a.action, a.actor_id}
+      )
+      |> Repo.all(prefix: ctx.schema)
+
+    assert {"document.issued", inspector.id} in audit
+    assert Enum.all?(audit, fn {_action, actor} -> actor == inspector.id end)
 
     view = P.get!(ctx, document.id)
     assert %{"kind" => "write_off", "state" => "issued", "posted_at" => nil} = view
@@ -247,26 +280,62 @@ defmodule Letflow.Modules.Stock.PrepareWriteoffTest do
     assert P.counts(ctx, document.id) == %{entries: %{"write_off" => 1}, marks: 1}
   end
 
-  test "PW-2 the retry route builds the same posting command and posts it", ctx do
+  test "PW-2 the retry route refuses the prepared write-off: it posts only after its approval",
+       ctx do
     {receipt, inspection} = inspected!(ctx, "2", "1")
     id = start!(ctx, start_vars(receipt, inspection))
     assert {:ok, _} = P.complete(ctx, inspect_task(ctx, id))
     assert [document] = write_offs(ctx)
-    output = variables(ctx, id)["posting"]
-    assert length(output["lines"]) == 2
-
+    assert length(variables(ctx, id)["posting"]["lines"]) == 2
     P.post_and_complete!(ctx, receipt["id"])
-    P.req(ctx, :post, document.id, "post") |> P.status!(200)
 
-    task = P.pending_task(ctx, document.id, "post")
-    retried = variables(ctx, task.instance_id)["posting"]
-    assert Map.delete(retried, "lines") == Map.delete(output, "lines")
+    # the composite is still before its approval; the inspector (or anyone with StockPost) cannot
+    # post around it through a plain `stock_writeoff` instance, with or without a request key
+    answer = P.req(ctx, :post, document.id, "post") |> P.status!(409)
+    assert (answer["reason"] || answer["extensions"]["reason"]) == "document_not_postable"
 
-    assert Enum.sort_by(retried["lines"], & &1["line_id"]) ==
-             Enum.sort_by(output["lines"], & &1["line_id"])
+    assert posting_instances(ctx) == 0
+    assert P.pending_task(ctx, document.id, "post") == nil
+    assert P.counts(ctx, document.id) == %{entries: %{}, marks: 0}
+    assert %{"state" => "issued"} = P.get!(ctx, document.id)
+    assert inspect_task(ctx, id).node_id == "hold"
+  end
 
-    assert {:ok, _} = P.complete(ctx, task)
-    assert %{"state" => "posted", "posting_check" => "ok"} = P.get!(ctx, document.id)
+  test "PW-7 47 damaged lines make one write-off; an inspection with 48 is refused when saved",
+       ctx do
+    limit = ReceiptDamage.max_damaged_lines()
+    assert limit == 47
+    receipt = receipt!(ctx, limit + 1)
+
+    lines = fn damaged ->
+      for no <- 1..(limit + 1),
+          do: %{"line_no" => no, "damaged_quantity" => if(no <= damaged, do: "1", else: "0")}
+    end
+
+    inspect_body = fn damaged ->
+      %{"receipt_document_id" => receipt["id"], "lines" => lines.(damaged)}
+    end
+
+    answer =
+      D.request(:post, "/inspections", ctx.tok_a, inspect_body.(limit + 1)) |> P.status!(422)
+
+    assert (answer["reason"] || answer["extensions"]["reason"]) == "field_invalid"
+    assert (answer["line_no"] || answer["extensions"]["line_no"]) == limit + 1
+
+    assert Repo.all(from(d in Document, where: d.type_key == "stock_inspection"),
+             prefix: ctx.schema
+           ) == []
+
+    inspection =
+      D.request(:post, "/inspections", ctx.tok_a, inspect_body.(limit)) |> P.status!(201)
+
+    id = start!(ctx, start_vars(receipt, inspection))
+    assert {:ok, %{instance_status: :active}} = P.complete(ctx, inspect_task(ctx, id))
+
+    assert [document] = write_offs(ctx)
+    assert length(P.get!(ctx, document.id)["lines"]) == limit
+    assert length(variables(ctx, id)["posting"]["lines"]) == limit
+    assert write_off_records(ctx) == limit + 1
   end
 
   test "PW-3 with no damaged quantity nothing is written and no output is set", ctx do

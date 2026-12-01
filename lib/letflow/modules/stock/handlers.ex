@@ -116,7 +116,8 @@ defmodule Letflow.Modules.Stock.Handlers do
   (`document_id`, `document_type`, `version_no`, `org_unit_id`, `mark`, `posting`) as outputs. It
   posts nothing and starts no process: the composite's child posts the document once, after the
   approval. Every refusal is `:invalid_arguments`, with nothing written. One call writes at most
-  47 damaged lines (the platform's 49 writes per call: the document, the header and the lines).
+  47 damaged lines (the platform's 49 writes per call: the document, the header and the lines); an
+  inspection with more is refused when it is saved (`ReceiptDamage.max_damaged_lines/0`).
   """
 
   alias Letflow.Entities.HandlerWrites

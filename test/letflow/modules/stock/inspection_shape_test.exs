@@ -65,4 +65,22 @@ defmodule Letflow.Modules.Stock.InspectionShapeTest do
     # an invalid byte beyond the cap is never reached
     assert reason(body(%{"note" => String.duplicate("a", 600) <> <<255>>})) == "field_invalid"
   end
+
+  test "IS-5 at most 47 lines may be damaged (what one write-off can hold, T-3095)" do
+    numbered = fn damaged ->
+      for no <- 1..60,
+          do:
+            line(%{"line_no" => no, "damaged_quantity" => if(no in damaged, do: "1", else: "0")})
+    end
+
+    assert {:ok, %{lines: lines}} = InspectionShape.parse(body(%{"lines" => numbered.(1..47)}))
+    assert length(lines) == 60
+
+    assert {:error, {"field_invalid", %{"field" => "damaged_quantity", "line_no" => 48}}} =
+             InspectionShape.parse(body(%{"lines" => numbered.(1..48)}))
+
+    # the limit counts damaged lines, not line numbers
+    assert {:error, {"field_invalid", %{"line_no" => 60}}} =
+             InspectionShape.parse(body(%{"lines" => numbered.(13..60)}))
+  end
 end

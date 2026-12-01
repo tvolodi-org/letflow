@@ -450,7 +450,10 @@ create AND issue one NEW document, in the transaction of its call, through
 The first user is `stock.prepare_writeoff` (stock 0.26.0). Its write-off carries the system-only reason
 `damaged_on_receipt` and posts online (no device id, client sequence or client event time): the document
 number is not known when the posting command is built, and its approval may come later than the ledger's
-lateness window.
+lateness window. The post retry route refuses it (`document_not_postable`): only the process that prepared
+it posts it, after its approval. Because it takes one write per damaged line, an inspection with more than
+47 damaged lines is refused when it is saved; a larger write-off needs a bulk record write in the platform,
+which is not decided.
 
 ## Waived for a one-site customer (owner/PM 2026-11-19)
 

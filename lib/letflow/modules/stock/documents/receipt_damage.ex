@@ -19,9 +19,18 @@ defmodule Letflow.Modules.Stock.Documents.ReceiptDamage do
 
   alias Letflow.Modules.Stock.Documents.Shape
 
+  # One handler call has 49 writes: the document, its header and one record per damaged line.
+  @max_damaged_lines 47
   # byte bound before the decimal parse (INV-8)
   @quantity_max_bytes 25
   @identity ~w(catalog_item_id catalog_uom_id catalog_lot_id)
+
+  @doc """
+  The most damaged lines one write-off can hold: what is left of the platform's 49 writes per
+  handler call after the document and its header. `InspectionShape` refuses an inspection with more.
+  """
+  @spec max_damaged_lines() :: pos_integer()
+  def max_damaged_lines, do: @max_damaged_lines
 
   @spec plan(map(), map(), String.t()) ::
           {:ok, :nothing | %{header: map(), lines: [map()]}} | :error
