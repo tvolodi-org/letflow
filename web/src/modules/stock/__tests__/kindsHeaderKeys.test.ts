@@ -6,10 +6,13 @@ import { DOC_KINDS, buildBody, emptyForm, type DocKind, type FormState } from '.
 
 const KINDS_EX = path.resolve(__dirname, '../../../../../lib/letflow/modules/stock/documents/kinds.ex')
 
-// Server kinds with no web form yet. `inspection` (T-3453) is saved and issued on its own route; its form is a later task.
-const WEB_PENDING_KINDS: readonly string[] = ['inspection']
+// Server kinds with no web form yet (none today: every server kind has a web form).
+const WEB_PENDING_KINDS: readonly string[] = []
 // Server kinds implemented via their own dedicated route rather than the standard document form (DOC_KINDS).
 const OWN_ROUTE_KINDS: readonly string[] = ['quick_count']
+// T-3454: the inspection is in DOC_KINDS (it is a kind of the document screen) but it is saved and issued by its
+// own route, so its body is built by `buildInspectionBody` and not by the standard `buildBody`.
+const OWN_BODY_KINDS: readonly string[] = ['inspection']
 
 /** Resolve a `~w(...)` word list, or a module attribute naming one, the way kinds.ex builds them. */
 function serverKinds(): Map<string, string[]> {
@@ -47,7 +50,7 @@ describe('T-1514 stock document kinds: server Kinds vs web model', () => {
   })
   it('the header keys of every kind equal the keys buildBody sends (everything filled)', () => {
     const server = serverKinds()
-    for (const kind of DOC_KINDS) {
+    for (const kind of DOC_KINDS.filter((k) => !OWN_BODY_KINDS.includes(k))) {
       expect([...(server.get(kind) ?? [])].sort(), kind).toEqual(webHeaderKeys(kind))
     }
   })

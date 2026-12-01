@@ -30,6 +30,9 @@ export interface DocumentLine {
   book_quantity?: string | null
   counted_quantity?: string | null
   difference?: string | null
+  /** Inspection (T-3454): the quantity the receipt was issued with and the damaged one. */
+  received_quantity?: string | null
+  damaged_quantity?: string | null
   unit_price?: string | null
   line_value?: string | null
   /** Opening balance (REQ-725). */
@@ -63,6 +66,9 @@ export interface StockDocument {
   received_on?: string | null
   reason_code?: string | null
   reason_text?: string | null
+  /** Inspection (T-3454): the receipt the inspection names and the issued version of it. */
+  receipt_document_id?: string | null
+  receipt_version_no?: number | null
   /** Opening balance: the external reference an xlsx import names the draft by. */
   external_ref_system?: string | null
   external_ref_id?: string | null

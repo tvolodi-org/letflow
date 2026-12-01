@@ -166,6 +166,9 @@ export function LinesEditor(props: {
       bookQuantity: { cell: () => null, view: (l) => (!l.bookQuantity ? dash : <QuantityView line={{ ...l, quantity: l.bookQuantity }} />) },
       countedQuantity: { cell: () => null, view: (l) => (!l.countedQuantity ? dash : formatQuantity(l.countedQuantity, intl.locale)) },
       difference: { cell: () => null, view: (l) => (!l.difference ? dash : formatQuantity(l.difference, intl.locale)) },
+      // T-3454: the inspection lines carry the received and the damaged quantity (both read-only in the view).
+      receivedQuantity: { cell: () => null, view: (l) => (!l.receivedQuantity ? dash : formatQuantity(l.receivedQuantity, intl.locale)) },
+      damagedQuantity: { cell: () => null, view: (l) => (!l.damagedQuantity ? dash : formatQuantity(l.damagedQuantity, intl.locale)) },
       unitPrice: { savedHidden: true, cell: num('unitPrice', intl.formatMessage({ id: 'stock.doc.field.unitPrice' })), view: (l) => formatMoney(l.unitPrice, intl.locale) || dash, paste: numPaste('unitPrice') },
       lineValue: { savedHidden: true, cell: num('lineValue', intl.formatMessage({ id: 'stock.doc.field.lineValue' })), view: (l) => formatMoney(l.lineValue, intl.locale) || dash },
       location: {
