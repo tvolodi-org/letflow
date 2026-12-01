@@ -816,6 +816,13 @@ active, then purge with the slug as confirmation, T-2972); never SQL.
   and a tenant the product purged (the purge renames it: `display_name` "purged"): a purge of it again is a purge of nothing.
 - At most `max_per_run` tenants per run (default 20, hard cap 25), oldest first, a lock file per tenant so two runs do not
   take the same one. `dry_run: true` only lists. A host that is not a QA host (or loopback) is refused before any request.
+- **The hour budget of the host** (T-3502): `max_per_run` caps one run, the state of the last 60 minutes caps the host.
+  The retention keeps a small state file per day (under the runner state directory, the parent of the run directory, written
+  atomically) with the tenants it purged for that host, and it purges no more than `max_per_run` of them in that hour,
+  whatever the number of runs: a rerun inside one smoke step purges 0 and says `hour budget used: N of M`. That is
+  **not a failure** (no refused and no left tenant): the step stays green and the next run does the work. The state is
+  per host (two QA hosts never share it) and a dry run spends nothing; only a purged tenant counts, a failed purge spends
+  nothing.
 - `active_first: true` (default false, T-3496) takes every ACTIVE candidate first, each group oldest first.
 - **A replay never runs a retention step** (T-3496): the pending cleanup of an earlier run and `runner.py cleanup`
   record it as `skipped`; the next run's own step does the work, so one run purges at most one batch.

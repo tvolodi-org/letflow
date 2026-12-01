@@ -7,7 +7,7 @@ the process with a fresh request id, a refused start is a failure (not a "left")
 while it refused or left five or more tenants fails the step with the counts in the message.
 
 T-3496: `active_first` (ACTIVE first, then oldest first), only uat-tmp-<uuid> names. T-3502: the shipped step
-purges 20 per run.
+purges 20 per run, and the hour budget of the host caps the purges of all the runs of the last 60 minutes.
 
 Run: python3 -B -m unittest -v scripts/uat/tests/test_tenant_retention.py   (from the repository root)
 """
@@ -79,11 +79,13 @@ def row(slug, age, status="active", **extra):
 class Retention(unittest.TestCase):
     def setUp(self):
         self.locks = tempfile.mkdtemp()
+        self.state = tempfile.mkdtemp()
         self.out = []
 
     def go(self, fake, spec=None, retired=None, own="bpm-default", extra=()):
         return tr.execute(fake, spec if spec is not None else {}, own, BASE, retired or {"qoimeks-qa": ""}, now=NOW,
-                          lock_root=self.locks, extra=list(extra), sleep=lambda s: None, out=self.out.append)
+                          lock_root=self.locks, extra=list(extra), sleep=lambda s: None, out=self.out.append,
+                          state_root=self.state)
 
     def test_young_tenant_is_kept(self):
         fake = FakePlatform([row(T("young"), 0.5)])
@@ -199,11 +201,12 @@ class Retention(unittest.TestCase):
     def test_host_guard_and_spec_are_refused_before_any_request(self):
         fake = FakePlatform([row(T("old"), 9)])
         with self.assertRaises(ValueError):
-            tr.execute(fake, {}, "bpm-default", "https://letflow.example.com", {}, now=NOW, extra=[])
+            tr.execute(fake, {}, "bpm-default", "https://letflow.example.com", {}, now=NOW, extra=[],
+                        state_root=self.state)
         with self.assertRaises(ValueError):
-            tr.execute(fake, {"days": 0}, "bpm-default", BASE, {}, now=NOW, extra=[])
+            tr.execute(fake, {"days": 0}, "bpm-default", BASE, {}, now=NOW, extra=[], state_root=self.state)
         with self.assertRaises(ValueError):
-            tr.execute(fake, {"max_per_run": 99}, "bpm-default", BASE, {}, now=NOW, extra=[])
+            tr.execute(fake, {"max_per_run": 99}, "bpm-default", BASE, {}, now=NOW, extra=[], state_root=self.state)
         self.assertEqual(fake.started, [])
 
     def test_shipped_scenario_step_is_valid(self):
@@ -231,11 +234,13 @@ class RetentionStuckRules(unittest.TestCase):
 
     def setUp(self):
         self.locks = tempfile.mkdtemp()
+        self.state = tempfile.mkdtemp()
         self.out = []
 
     def go(self, fake, spec=None):
         return tr.execute(fake, spec if spec is not None else {}, "bpm-default", BASE, {"qoimeks-qa": ""}, now=NOW,
-                          lock_root=self.locks, extra=[], sleep=lambda s: None, out=self.out.append)
+                          lock_root=self.locks, extra=[], sleep=lambda s: None, out=self.out.append,
+                          state_root=self.state)
 
     @staticmethod
     def refusing(fake, status=500):
@@ -311,11 +316,12 @@ class ActiveFirst(unittest.TestCase):
 
     def setUp(self):
         self.locks = tempfile.mkdtemp()
+        self.state = tempfile.mkdtemp()
         self.out = []
 
-    def go(self, fake, spec):
-        return tr.execute(fake, spec, "bpm-default", BASE, {"qoimeks-qa": ""}, now=NOW, lock_root=self.locks,
-                          extra=[], sleep=lambda s: None, out=self.out.append)
+    def go(self, fake, spec, now=NOW):
+        return tr.execute(fake, spec, "bpm-default", BASE, {"qoimeks-qa": ""}, now=now, lock_root=self.locks,
+                          extra=[], sleep=lambda s: None, out=self.out.append, state_root=self.state)
 
     @staticmethod
     def population():
@@ -341,7 +347,8 @@ class ActiveFirst(unittest.TestCase):
         for run, want in enumerate(expected):
             with self.subTest(run=run + 1):
                 before = len(fake.started)
-                result = self.go(fake, spec)
+                # the runs are an hour apart: the hour budget of the host (T-3502) is free again for each of them
+                result = self.go(fake, spec, now=NOW + timedelta(minutes=61 * run))
                 self.assertEqual(self.purged_slugs(fake, before), want)
                 self.assertEqual((result["purged"], result["left"], result["failed"], result["refused"]), (5, 0, 0, 0))
                 self.assertEqual((result["candidates"], result["active_left"]), (total, left_active[run]))
@@ -366,10 +373,10 @@ class ActiveFirst(unittest.TestCase):
         self.assertEqual((result["candidates"], result["active_left"]), (337, 0))
 
     def test_without_the_key_the_order_is_oldest_first_as_before(self):
-        for spec in ({"max_per_run": 5}, {"max_per_run": 5, "active_first": False}):
+        for index, spec in enumerate(({"max_per_run": 5}, {"max_per_run": 5, "active_first": False})):
             with self.subTest(spec=spec):
                 fake = self.population()
-                self.go(fake, spec)
+                self.go(fake, spec, now=NOW + timedelta(minutes=61 * index))
                 self.assertEqual(self.purged_slugs(fake), [T(f"ina{i}") for i in range(325, 320, -1)])
 
     def test_the_order_is_explicit_in_the_candidate_list(self):
@@ -397,7 +404,7 @@ class ActiveFirst(unittest.TestCase):
     def test_a_reviewed_extra_name_needs_no_uuid(self):
         fake = FakePlatform([row("uat-tmp-reviewed", 9, status="inactive")])
         tr.execute(fake, {}, "bpm-default", BASE, {}, now=NOW, lock_root=self.locks, extra=["uat-tmp-reviewed"],
-                   sleep=lambda s: None, out=self.out.append)
+                   sleep=lambda s: None, out=self.out.append, state_root=self.state)
         self.assertEqual(fake.started, [("uat-tmp-reviewed", "purge")])
 
     def test_the_key_is_checked(self):
@@ -414,9 +421,11 @@ class RetentionStep(unittest.TestCase):
         self.out = io.StringIO()
 
     def runner(self, fake):
+        # the run dir under a directory of its own: the hour budget of the host lives under the parent of the run
+        # dir (T-3502), so every test of this file has a state of its own
         r = runner.Runner([{"id": "p", "steps": []}], base_url=BASE, tenant="bpm-default",
                           actors={"admin": {"user": "admin-user", "tenant": "bpm-default"}},
-                          run_dir=tempfile.mkdtemp(), out=self.out)
+                          run_dir=Path(tempfile.mkdtemp()) / "run", out=self.out)
         r.request = lambda role, method, path, body=None, http_as=None: fake(method, path, body)
         return r
 
@@ -437,6 +446,125 @@ class RetentionStep(unittest.TestCase):
         fake = FakePlatform([row(T("old"), 9, status="inactive")])
         status, result, _ = self.runner(fake)._tenant_retention("admin", {"days": 1}, None, {})
         self.assertEqual((status, result["purged"]), (200, 1))
+
+    def test_a_run_with_the_hour_budget_used_passes_the_step(self):
+        """T-3502: the hour budget of the host is not a failure of the step: the run purges nothing and is green."""
+        fake = FakePlatform([row(T("old"), 9, status="inactive")])
+        r = self.runner(fake)
+        status, result, _ = r._tenant_retention("admin", {"days": 1, "max_per_run": 1}, None, {})
+        self.assertEqual((status, result["purged"]), (200, 1))
+        status, result, _ = r._tenant_retention("admin", {"days": 1, "max_per_run": 1}, None, {})
+        self.assertEqual((status, result["purged"]), (200, 0))
+        self.assertTrue(result["hour_budget_refused"])
+        self.assertEqual((result["left"], result["failed"], result["refused"]), (0, 0, 0))
+
+
+class HourBudget(unittest.TestCase):
+    """T-3502: the hour budget of a host. `max_per_run` caps one run; the state file (under the runner state
+    directory, one file per day, written atomically) caps the purges of ALL the runs of the last 60 minutes. The
+    T-3496 smoke played BP-PLATFORM-25 twice (03:22Z and 03:31Z) and purged 5 + 5: the budget stops that."""
+
+    QA = "https://qa.bizdala.com"
+    OTHER_QA = "https://other.letflow.qa.bizdala.com"
+
+    def setUp(self):
+        self.locks = tempfile.mkdtemp()
+        self.state = tempfile.mkdtemp()
+        self.out = []
+
+    def go(self, fake, spec=None, now=NOW, base=BASE):
+        return tr.execute(fake, spec if spec is not None else {}, "bpm-default", base, {"qoimeks-qa": ""}, now=now,
+                          lock_root=self.locks, extra=[], sleep=lambda s: None, out=self.out.append,
+                          state_root=self.state)
+
+    @staticmethod
+    def tenants(count=8):
+        return [row(T(f"t{i}"), 9 + i, status="inactive") for i in range(count)]
+
+    def test_two_runs_in_a_row_purge_five_and_then_nothing(self):
+        fake = FakePlatform(self.tenants())
+        first = self.go(fake, {"max_per_run": 5})
+        self.assertEqual((first["purged"], first["hour_budget_refused"]), (5, False))
+        second = self.go(fake, {"max_per_run": 5})
+        self.assertEqual(second["purged"], 0)
+        self.assertTrue(second["hour_budget_refused"])
+        self.assertIn("hour budget used: 5 of 5", self.out)
+        # a refused run is NOT a failure and NOT a left tenant
+        self.assertEqual((second["left"], second["failed"], second["refused"]), (0, 0, 0))
+        self.assertEqual(second["no_progress"], "")
+
+    def test_the_budget_is_used_again_after_sixty_minutes(self):
+        fake = FakePlatform(self.tenants())
+        self.go(fake, {"max_per_run": 5})
+        later = self.go(fake, {"max_per_run": 5}, now=NOW + timedelta(minutes=61))
+        self.assertEqual(later["purged"], 3)  # the three tenants the first run did not reach
+        self.assertFalse(later["hour_budget_refused"])
+
+    def test_the_budget_is_still_used_one_minute_before_the_hour_is_over(self):
+        fake = FakePlatform(self.tenants())
+        self.go(fake, {"max_per_run": 5})
+        later = self.go(fake, {"max_per_run": 5}, now=NOW + timedelta(minutes=59))
+        self.assertEqual(later["purged"], 0)
+        self.assertTrue(later["hour_budget_refused"])
+
+    def test_a_dry_run_never_spends_the_budget(self):
+        fake = FakePlatform(self.tenants())
+        dry = self.go(fake, {"max_per_run": 5, "dry_run": True})
+        self.assertEqual((dry["purged"], dry["hour_budget_used"], dry["hour_budget_refused"]), (0, 0, False))
+        real = self.go(fake, {"max_per_run": 5})
+        self.assertEqual(real["purged"], 5)  # the dry run spent nothing
+
+    def test_a_failed_purge_spends_only_what_it_purged(self):
+        fake = FakePlatform([row(T("ok"), 10, status="inactive"), row(T("bad"), 9, status="inactive")],
+                            not_eligible=[T("bad")])
+        first = self.go(fake, {"max_per_run": 5})
+        self.assertEqual((first["purged"], first["failed"]), (1, 1))
+        self.assertEqual(first["hour_budget_used"], 1)
+        second = self.go(fake, {"max_per_run": 5})
+        self.assertEqual((second["purged"], second["failed"]), (0, 1))
+        self.assertEqual(second["hour_budget_used"], 1)  # the failure spent nothing
+
+    def test_the_budget_crosses_midnight(self):
+        """T-3502: the state is a file per day, and a window that crosses midnight is whole."""
+        fake = FakePlatform(self.tenants())
+        before = NOW.replace(hour=23, minute=50)
+        self.go(fake, {"max_per_run": 5}, now=before)
+        second = self.go(fake, {"max_per_run": 5}, now=before + timedelta(minutes=20))
+        self.assertEqual(second["purged"], 0)
+        self.assertTrue(second["hour_budget_refused"])
+
+    def test_the_state_is_not_shared_across_qa_hosts(self):
+        first = self.go(FakePlatform(self.tenants()), {"max_per_run": 5}, base=self.QA)
+        other = self.go(FakePlatform(self.tenants()), {"max_per_run": 5}, base=self.OTHER_QA)
+        self.assertEqual((first["purged"], other["purged"]), (5, 5))
+        self.assertFalse(other["hour_budget_refused"])
+
+    def test_the_same_host_with_a_trailing_slash_shares_the_budget(self):
+        first = self.go(FakePlatform(self.tenants()), {"max_per_run": 5}, base=self.QA)
+        same = self.go(FakePlatform(self.tenants()), {"max_per_run": 5}, base=self.QA + "/")
+        self.assertEqual(first["purged"], 5)
+        self.assertEqual(same["purged"], 0)
+        self.assertTrue(same["hour_budget_refused"])
+
+    def test_the_state_is_a_day_file_under_the_state_directory(self):
+        self.go(FakePlatform(self.tenants()), {"max_per_run": 5})
+        files = sorted(Path(self.state).rglob("*.json"))
+        self.assertEqual(len(files), 1)
+        self.assertIn(tr.BUDGET_DIR, files[0].parts)
+        self.assertRegex(files[0].stem, r"^\d{4}-\d{2}-\d{2}$")
+        self.assertEqual([p.name for p in Path(self.state).rglob("*.tmp")], [])  # no temporary file is left
+
+    def test_the_shipped_step_keeps_its_twenty_per_run(self):
+        """T-3502: the shipped step purges 20 per run, and the hour budget is the same 20 for the host."""
+        doc = json.loads((HERE.parents[2] / "test" / "uat" / "processes" / "BP-PLATFORM-25-designer.json").read_text())
+        spec = next(s for s in doc["cleanup"] if s["id"] == "c11")["do"]["tenant_retention"]
+        fake = FakePlatform(self.tenants(25))
+        first = self.go(fake, spec)
+        self.assertEqual((first["purged"], first["hour_budget_cap"]), (20, 20))
+        second = self.go(fake, spec)
+        self.assertEqual((second["purged"], second["hour_budget_used"]), (0, 20))
+        self.assertTrue(second["hour_budget_refused"])
+        self.assertIn("hour budget used: 20 of 20", self.out)
 
 
 if __name__ == "__main__":
