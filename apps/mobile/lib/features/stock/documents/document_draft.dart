@@ -42,6 +42,17 @@ String isoWithOffset(DateTime time) {
       '${two(time.second)}$sign${two(minutes ~/ 60)}:${two(minutes % 60)}';
 }
 
+/// Today for the "Received on" field of a new receipt: the device's date,
+/// but never after the date in the stock module's zone (`Asia/Almaty`, UTC+5;
+/// `documents/checks.ex`), since the server refuses such a receive date.
+String receivedOnDefault(DateTime now, Duration deviceOffset) {
+  String day(Duration offset) =>
+      now.toUtc().add(offset).toIso8601String().substring(0, 10);
+  final device = day(deviceOffset);
+  final stock = day(const Duration(hours: 5));
+  return device.compareTo(stock) < 0 ? device : stock;
+}
+
 class DocLine {
   const DocLine({
     this.item = '',

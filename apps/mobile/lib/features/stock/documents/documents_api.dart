@@ -6,6 +6,7 @@ library;
 import '../../../api/api_client.dart';
 import 'document_draft.dart';
 import 'document_kinds.dart';
+import 'negative_balance.dart' show kMeAccessPath;
 
 const String kStockDocumentsApi = '/api/v1/modules/stock/documents';
 
@@ -36,6 +37,14 @@ class StockDocumentsApi {
   StockDocumentsApi(this._client);
 
   final WriteCapableHttpGateway _client;
+
+  /// The caller's tenant user id (`GET /me/access`), which an employee
+  /// record links to; null when the answer carries none.
+  Future<String?> currentUserId() async {
+    final body = (await _client.get(kMeAccessPath)).data;
+    final id = body is Map ? body['user_id'] : null;
+    return id is String && id.isNotEmpty ? id : null;
+  }
 
   Future<DocPage> list({DocKind? kind, String? cursor}) async {
     final response = await _client.get(
