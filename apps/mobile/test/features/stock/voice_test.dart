@@ -272,7 +272,7 @@ void main() {
     }
 
     final fixed = await shown(const NetworkUnavailableError());
-    expect(fixed, contains(kVoiceExamplePlace));
+    expect(fixed, contains('RA12'));
     expect(find.byKey(const Key('stock-voice-fills')), findsOneWidget);
     final loaded = await shown({
       'items': [

@@ -20,8 +20,6 @@ import 'voice_language.dart';
 import 'voice_models.dart';
 import 'voice_source.dart';
 
-const String kVoiceExamplePlace = 'RA12';
-
 class VoicePanel extends ConsumerStatefulWidget {
   const VoicePanel({
     super.key,
@@ -41,7 +39,7 @@ class VoicePanel extends ConsumerStatefulWidget {
 class _VoicePanelState extends ConsumerState<VoicePanel> {
   late final VoiceController _c;
   final TextEditingController _typed = TextEditingController();
-  String _examplePlace = kVoiceExamplePlace;
+  String _examplePlace = 'RA12'; // until a tenant place loads
 
   @override
   void initState() {
