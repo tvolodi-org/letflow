@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `stock` has 46 process(es): 45 implemented, 1 partial. Executed by: 46 direct, 0 definition.
+The area `stock` has 54 process(es): 50 implemented, 2 partial, 2 planned. Executed by: 54 direct, 0 definition.
 
 ## The processes of the area
 
@@ -57,6 +57,14 @@ The area `stock` has 46 process(es): 45 implemented, 1 partial. Executed by: 46 
 | BP-STOCK-44 | A completer cannot redirect a post or reversal task to another document or entry (security) | The storekeeper (no StockApprove) cannot claim or complete a post task (404). | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-STOCK-45 | The generic record routes refuse a stock-owned type (security) | On a company with the stock module installed, a write of a stock-owned record type (stock_receipt, stock_issue) through the generic recor... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-STOCK-46 | Inspection document of an issued receipt (the damaged quantity per receipt line) | An inspector records the damaged quantity of one issued receipt, one number per receipt line (0 included). | TENANT_ADMIN | partial | direct | no | no | see report |
+| BP-STOCK-47 | Voice fill of a stock document form (mobile voice panel) | Built (merged): in the open new-document form of kind receipt, issue or transfer the storekeeper says one phrase; the panel shows 'I hear... | STOREKEEPER | implemented | direct | no | no | see report |
+| BP-STOCK-48 | Add a line by voice ('добавь позицию ...') | Partial: the help page and the examples promise 'добавь позицию гайка м восемь десять штук' (registered command 'line'). | STOREKEEPER | partial | direct | no | no | see report |
+| BP-STOCK-49 | Save, post (spoken 'Подтверждаю') and discard ('отмена') a document by voice | Planned, NOT built: the registry of implemented commands holds only 'fill' and 'line' (voice_commands.dart:15-18; its header says save, p... | STOREKEEPER | planned | direct | no | no | see report |
+| BP-STOCK-50 | Voice help page and training mode | Built (#5333): a help button on the stock home screen opens a sheet with the steps, the registered commands and per-kind example phrases... | STOREKEEPER | implemented | direct | no | no | see report |
+| BP-STOCK-51 | Voice pause setting and input mode | Built (#5316, #5322, #5334): the phrase ends after a pause of 0.5 to 4 s in 0.5 s steps, default 1.5 s, remembered; a value off the grid... | STOREKEEPER | implemented | direct | no | no | see report |
+| BP-STOCK-52 | Microphone permission fix texts per platform | Built (#5335, #5308): when the microphone is blocked the status line shows the fix steps of the platform: desktop Chrome/Edge, iPhone Saf... | STOREKEEPER | implemented | direct | no | no | see report |
+| BP-STOCK-53 | Units and ids shown by code and name, never a raw UUID (sweep) | Built (#5321 mobile, #5327 web and server): a line's unit and every id of the stock document view, lines, print and export show their sho... | STOREKEEPER | implemented | direct | no | no | see report |
+| BP-STOCK-54 | Voice on the web document form and the home-screen voice entry | Partial/planned: the web form shows only a hint with a link to the mobile app (#5303, DocumentForm.tsx:254-256); the web recorder (record... | STOREKEEPER | planned | direct | no | no | see report |
 
 ## BP-STOCK-01 -- Receive goods
 
@@ -1714,11 +1722,227 @@ An inspector records the damaged quantity of one issued receipt, one number per 
 - UAT: planned -- no runner scenario yet.
 - security: no
 
+## BP-STOCK-47 -- Voice fill of a stock document form (mobile voice panel)
+
+Built (merged): in the open new-document form of kind receipt, issue or transfer the storekeeper says one phrase; the panel shows 'I heard: ...', the server draft is applied to the kind-specific fields (item, quantity, place) after the person presses Apply (or Edit, Say again, Cancel); every send ends in one visible status line (filled, not understood with the reason, or the error). Built from parts 1-3, #5310, #5330.
+
+**Actors and their permissions.**
+
+- `STOREKEEPER` -- StockPost
+
+**Steps.**
+
+1. **STOREKEEPER**: screen `mobile: stock document form -> document_form_screen.dart (VoicePanel)`, call `POST /api/v1/modules/stock/voice/draft`, `POST /api/v1/modules/stock/voice/draft-text`
+   Result: the form fields are filled from the draft; Undo restores them
+
+**Refusals.**
+
+- not understood: the status line names the reason; speech off 503 and provider failure 502/504 are shown as one visible line, never silent
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `implemented`
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+## BP-STOCK-48 -- Add a line by voice ('добавь позицию ...')
+
+Partial: the help page and the examples promise 'добавь позицию гайка м восемь десять штук' (registered command 'line'). The panel sends the phrase through the same draft route as the fill; no code in the mobile app or in lib/letflow/modules/stock parses the words 'добавь позицию' (grep -i 'добавь|позици' over lib/letflow/modules/stock and apps/mobile/lib dart: only the arb help texts, plus the manual 'Add line' button, document_form_controller.dart:339). Whether the server draft adds a further line is NOT shown by the code read; no scenario may claim it. A dedicated command (T-3629) is queued, not built.
+
+**Actors and their permissions.**
+
+- `STOREKEEPER` -- StockPost
+
+**Steps.**
+
+1. **STOREKEEPER**: screen `mobile: stock document form -> document_form_screen.dart (VoicePanel)`, call `POST /api/v1/modules/stock/voice/draft-text`
+   Result: a line is added from the draft items; no dedicated add-line command exists in code
+
+**Refusals.**
+
+- a dedicated add-line command is not built
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `partial`
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+## BP-STOCK-49 -- Save, post (spoken 'Подтверждаю') and discard ('отмена') a document by voice
+
+Planned, NOT built: the registry of implemented commands holds only 'fill' and 'line' (voice_commands.dart:15-18; its header says save, post with confirmation and cancel are added there when they exist). Queued: save by voice 'сохрани' (T-3627), post with the spoken confirmation 'Подтверждаю' (T-3580..T-3583), discard 'отмена'. Today the person saves and posts with the normal buttons; posting still starts the My Tasks posting task (see BP-STOCK-01).
+
+**Actors and their permissions.**
+
+- `STOREKEEPER` -- StockPost
+
+**Steps.**
+
+1. **STOREKEEPER**: screen `mobile: stock document form -> document_form_screen.dart (VoicePanel)`
+   Result: nothing by voice today: the commands are not registered
+
+**Refusals.**
+
+- posting must be confirmed by the spoken word; the posting task of My Tasks stays with the administrator
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry on main yet: queued tasks T-3627 (save), T-3580..T-3583 (post with confirmation), cancel; design D-231/D-232/D-234/D-235)
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+## BP-STOCK-50 -- Voice help page and training mode
+
+Built (#5333): a help button on the stock home screen opens a sheet with the steps, the registered commands and per-kind example phrases (ru first); the panel has a training switch: the phrase is parsed and shown, nothing is applied, saved or undoable, and a pending item choice is dropped.
+
+**Actors and their permissions.**
+
+- `STOREKEEPER` -- StockPost
+
+**Steps.**
+
+1. **STOREKEEPER**: screen `mobile: stock home -> stock_home_screen.dart (VoiceHelpButton)`, `voice panel training switch`
+   Result: help listed; in training nothing reaches the draft
+
+**Refusals.**
+
+- training never applies or stores (voice_controller.dart:337, :354)
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `implemented`
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+## BP-STOCK-51 -- Voice pause setting and input mode
+
+Built (#5316, #5322, #5334): the phrase ends after a pause of 0.5 to 4 s in 0.5 s steps, default 1.5 s, remembered; a value off the grid is ignored. Input mode: tap-tap (toggle) or hold (push to talk).
+
+**Actors and their permissions.**
+
+- `STOREKEEPER` -- StockPost
+
+**Steps.**
+
+1. **STOREKEEPER**: screen `mobile: stock document form -> document_form_screen.dart (VoicePanel)`
+   Result: pause and mode chosen and restored
+
+**Refusals.**
+
+- a pause outside 0.5-4 s or not a 0.5 s step is ignored (voice_controller.dart:151)
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `implemented`
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+## BP-STOCK-52 -- Microphone permission fix texts per platform
+
+Built (#5335, #5308): when the microphone is blocked the status line shows the fix steps of the platform: desktop Chrome/Edge, iPhone Safari, Android; plus the 'unavailable' text (needs HTTPS) and the first-use hint.
+
+**Actors and their permissions.**
+
+- `STOREKEEPER` -- StockPost
+
+**Steps.**
+
+1. **STOREKEEPER**: screen `mobile: stock document form -> document_form_screen.dart (VoicePanel)`
+   Result: platform specific fix text shown
+
+**Refusals.**
+
+- none specific
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `implemented`
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+## BP-STOCK-53 -- Units and ids shown by code and name, never a raw UUID (sweep)
+
+Built (#5321 mobile, #5327 web and server): a line's unit and every id of the stock document view, lines, print and export show their short code and name ('шт — штука'), never a raw UUID. UI-only rule: no new route; walk it on the document screens of the web and the mobile app.
+
+**Actors and their permissions.**
+
+- `STOREKEEPER` -- StockPost
+
+**Steps.**
+
+1. **STOREKEEPER**: screen `web: stock document view`, `mobile: stock document form`
+   Result: labels shown, no UUID
+
+**Refusals.**
+
+- none specific
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `implemented`
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+## BP-STOCK-54 -- Voice on the web document form and the home-screen voice entry
+
+Partial/planned: the web form shows only a hint with a link to the mobile app (#5303, DocumentForm.tsx:254-256); the web recorder (recorder.ts) and the draft-to-form function (applyVoiceDraft.ts) are built but no web voice panel is mounted (grep VoicePanel in web/src: none; T-3669..T-3671 queued). The server route 'voice/transcribe' is NOT built: only the matcher voice_match.ex merged (router.ex has only /voice/draft and /voice/draft-text). The home-screen voice entry is design T-3633, not built.
+
+**Actors and their permissions.**
+
+- `STOREKEEPER` -- StockPost
+
+**Steps.**
+
+1. **STOREKEEPER**: screen `web: DocumentNewPage -> DocumentForm.tsx`
+   Result: only the hint and the helper functions exist
+
+**Refusals.**
+
+- none specific
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry on main yet: queued tasks T-3669..T-3671 (web voice panel), T-3633 (home-screen entry design); the transcribe route is the remainder of T-3567)
+- UAT: planned -- no runner scenario yet.
+- security: no
+
 ## Orphans (docs/bp/orphans-stock.md)
 
 The orphan file of the area lists no orphan row (the file itself explains why: `docs/bp/orphans-stock.md`).
 
 ## Gaps of the area
 
-- 14 process(es) have no runner scenario: BP-STOCK-03, BP-STOCK-05, BP-STOCK-06, BP-STOCK-07, BP-STOCK-11, BP-STOCK-14, BP-STOCK-15, BP-STOCK-17, BP-STOCK-18, BP-STOCK-22, BP-STOCK-23, BP-STOCK-24, BP-STOCK-25, BP-STOCK-46
-- 1 process(es) are not implemented: BP-STOCK-46
+- 22 process(es) have no runner scenario: BP-STOCK-03, BP-STOCK-05, BP-STOCK-06, BP-STOCK-07, BP-STOCK-11, BP-STOCK-14, BP-STOCK-15, BP-STOCK-17, BP-STOCK-18, BP-STOCK-22, BP-STOCK-23, BP-STOCK-24, BP-STOCK-25, BP-STOCK-46, BP-STOCK-47, BP-STOCK-48, BP-STOCK-49, BP-STOCK-50, BP-STOCK-51, BP-STOCK-52, BP-STOCK-53, BP-STOCK-54
+- 4 process(es) are not implemented: BP-STOCK-46, BP-STOCK-48, BP-STOCK-49, BP-STOCK-54
