@@ -103,11 +103,14 @@ class PickerLoader {
       final code = pick('code');
       final name = pick('name');
       // Users know places and items by CODE: show it first ('RA12  Name').
+      // Never the raw id: an unnamed record has an empty label.
       final label = fixed != null
-          ? (pick(fixed) ?? name ?? code ?? id)
-          : (codeNameLabel(code, name).isEmpty
-                ? id
-                : codeNameLabel(code, name));
+          ? (pick(fixed) ?? name ?? code ?? '')
+          : entity == 'catalog_uom'
+          ? (code != null && name != null && name != code
+                ? '$code — $name'
+                : codeNameLabel(code, name))
+          : codeNameLabel(code, name);
       out.add(PickerOption(id, label, fv));
     }
     return out;
