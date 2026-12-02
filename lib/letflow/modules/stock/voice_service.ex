@@ -17,6 +17,7 @@ defmodule Letflow.Modules.Stock.VoiceService do
   alias Letflow.Modules.Locations
   alias Letflow.Modules.Stock.VoiceCommand
   alias Letflow.Modules.Stock.VoiceDraft
+  alias Letflow.Modules.Stock.VoiceLines
   alias Letflow.Modules.Stock.VoicePrompt
   alias Letflow.Voice.Settings
 
@@ -146,14 +147,25 @@ defmodule Letflow.Modules.Stock.VoiceService do
   end
 
   # T-3580: the exact post command is recognised BEFORE the model (no model call, no list read).
+  # T-3629: «Добавь позицию ...» is answered by the matcher alone (no model call): one new line.
   defp run(prefix, transcript, form_kind) do
-    if VoiceCommand.classify(transcript) == :post do
-      {:ok, transcript |> model_off() |> Map.delete(:notice) |> Map.put(:command, "post")}
-    else
-      case Settings.model() do
-        {:ok, model} -> with_model(prefix, model, transcript, form_kind)
-        _ -> {:ok, model_off(transcript)}
-      end
+    cond do
+      VoiceCommand.classify(transcript) == :post ->
+        {:ok, transcript |> model_off() |> Map.delete(:notice) |> Map.put(:command, "post")}
+
+      VoiceLines.add_line?(transcript) ->
+        with {:ok, items} <- items(prefix),
+             do: {:ok, VoiceLines.draft(transcript, items, form_kind)}
+
+      true ->
+        run_model(prefix, transcript, form_kind)
+    end
+  end
+
+  defp run_model(prefix, transcript, form_kind) do
+    case Settings.model() do
+      {:ok, model} -> with_model(prefix, model, transcript, form_kind)
+      _ -> {:ok, model_off(transcript)}
     end
   end
 

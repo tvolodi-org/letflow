@@ -3728,5 +3728,370 @@
       }
     ],
     "scenario": null
+  },
+  {
+    "id": "BP-STOCK-47",
+    "area": "stock",
+    "title": "Voice fill of a stock document form (mobile voice panel)",
+    "description": "Built (merged): in the open new-document form of kind receipt, issue or transfer the storekeeper says one phrase; the panel shows 'I heard: ...', the server draft is applied to the kind-specific fields (item, quantity, place) after the person presses Apply (or Edit, Say again, Cancel); every send ends in one visible status line (filled, not understood with the reason, or the error). Built from parts 1-3, #5310, #5330.",
+    "actors": [
+      {
+        "role": "STOREKEEPER",
+        "permission": "StockPost"
+      }
+    ],
+    "preconditions": [
+      "voice offered only on an editable draft of receipt, issue or transfer (document_form_screen.dart:340-346)",
+      "microphone permission and speech/model providers configured (else the fix texts or llm_off notice)"
+    ],
+    "inputs": [
+      "spoken phrase (ru, kk, en)",
+      "lang"
+    ],
+    "outputs": [
+      "fields of the open form filled; nothing stored until the person creates the document"
+    ],
+    "refusals": [
+      "not understood: the status line names the reason; speech off 503 and provider failure 502/504 are shown as one visible line, never silent"
+    ],
+    "status": "implemented",
+    "tasks": [
+      {
+        "actor": "STOREKEEPER",
+        "forms": [
+          "mobile: stock document form -> document_form_screen.dart (VoicePanel)"
+        ],
+        "functions": [],
+        "route": [
+          "POST /api/v1/modules/stock/voice/draft",
+          "POST /api/v1/modules/stock/voice/draft-text"
+        ],
+        "code_refs": [
+          "apps/mobile/lib/features/stock/voice/voice_controller.dart:278",
+          "apps/mobile/lib/features/stock/voice/voice_controller.dart:300",
+          "apps/mobile/lib/features/stock/voice/voice_controller.dart:386",
+          "apps/mobile/lib/features/stock/documents/document_form_screen.dart:253",
+          "apps/mobile/lib/features/stock/documents/document_form_controller.dart:476",
+          "lib/letflow/modules/stock/router.ex:764",
+          "lib/letflow/modules/stock/router.ex:770"
+        ],
+        "result": "the form fields are filled from the draft; Undo restores them"
+      }
+    ],
+    "scenario": null
+  },
+  {
+    "id": "BP-STOCK-48",
+    "area": "stock",
+    "title": "Add a line by voice ('добавь позицию ...')",
+    "description": "Partial: the help page and the examples promise 'добавь позицию гайка м восемь десять штук' (registered command 'line'). The panel sends the phrase through the same draft route as the fill; no code in the mobile app or in lib/letflow/modules/stock parses the words 'добавь позицию' (grep -i 'добавь|позици' over lib/letflow/modules/stock and apps/mobile/lib dart: only the arb help texts, plus the manual 'Add line' button, document_form_controller.dart:339). Whether the server draft adds a further line is NOT shown by the code read; no scenario may claim it. A dedicated command (T-3629) is queued, not built.",
+    "actors": [
+      {
+        "role": "STOREKEEPER",
+        "permission": "StockPost"
+      }
+    ],
+    "preconditions": [
+      "as BP-STOCK-47"
+    ],
+    "inputs": [
+      "spoken phrase 'добавь позицию <item> <quantity>'"
+    ],
+    "outputs": [
+      "a further line in the form (only if the draft carries more items)"
+    ],
+    "refusals": [
+      "a dedicated add-line command is not built"
+    ],
+    "status": "partial",
+    "tasks": [
+      {
+        "actor": "STOREKEEPER",
+        "forms": [
+          "mobile: stock document form -> document_form_screen.dart (VoicePanel)"
+        ],
+        "functions": [],
+        "route": "POST /api/v1/modules/stock/voice/draft-text",
+        "code_refs": [
+          "apps/mobile/lib/features/stock/voice/voice_commands.dart:15",
+          "apps/mobile/lib/features/stock/voice/voice_commands.dart:16",
+          "apps/mobile/lib/features/stock/documents/document_form_controller.dart:339",
+          "apps/mobile/lib/features/stock/documents/document_form_screen.dart:304"
+        ],
+        "result": "a line is added from the draft items; no dedicated add-line command exists in code"
+      }
+    ],
+    "scenario": null
+  },
+  {
+    "id": "BP-STOCK-49",
+    "area": "stock",
+    "title": "Save, post (spoken 'Подтверждаю') and discard ('отмена') a document by voice",
+    "description": "Planned, NOT built: the registry of implemented commands holds only 'fill' and 'line' (voice_commands.dart:15-18; its header says save, post with confirmation and cancel are added there when they exist). Queued: save by voice 'сохрани' (T-3627), post with the spoken confirmation 'Подтверждаю' (T-3580..T-3583), discard 'отмена'. Today the person saves and posts with the normal buttons; posting still starts the My Tasks posting task (see BP-STOCK-01).",
+    "actors": [
+      {
+        "role": "STOREKEEPER",
+        "permission": "StockPost"
+      }
+    ],
+    "preconditions": [
+      "the queued tasks above merged"
+    ],
+    "inputs": [
+      "spoken command"
+    ],
+    "outputs": [
+      "a saved, posted or discarded document"
+    ],
+    "refusals": [
+      "posting must be confirmed by the spoken word; the posting task of My Tasks stays with the administrator"
+    ],
+    "status": "planned",
+    "tasks": [
+      {
+        "actor": "STOREKEEPER",
+        "forms": [
+          "mobile: stock document form -> document_form_screen.dart (VoicePanel)"
+        ],
+        "functions": [],
+        "route": [],
+        "code_refs": [
+          "apps/mobile/lib/features/stock/voice/voice_commands.dart:15",
+          "apps/mobile/lib/features/stock/voice/voice_commands.dart:18"
+        ],
+        "result": "nothing by voice today: the commands are not registered"
+      }
+    ],
+    "scenario": null,
+    "requirement": "no REQ entry on main yet: queued tasks T-3627 (save), T-3580..T-3583 (post with confirmation), cancel; design D-231/D-232/D-234/D-235"
+  },
+  {
+    "id": "BP-STOCK-50",
+    "area": "stock",
+    "title": "Voice help page and training mode",
+    "description": "Built (#5333): a help button on the stock home screen opens a sheet with the steps, the registered commands and per-kind example phrases (ru first); the panel has a training switch: the phrase is parsed and shown, nothing is applied, saved or undoable, and a pending item choice is dropped.",
+    "actors": [
+      {
+        "role": "STOREKEEPER",
+        "permission": "StockPost"
+      }
+    ],
+    "preconditions": [
+      "stock home screen"
+    ],
+    "inputs": [
+      "tap on help",
+      "training switch"
+    ],
+    "outputs": [
+      "help sheet; parsed preview without any change"
+    ],
+    "refusals": [
+      "training never applies or stores (voice_controller.dart:337, :354)"
+    ],
+    "status": "implemented",
+    "tasks": [
+      {
+        "actor": "STOREKEEPER",
+        "forms": [
+          "mobile: stock home -> stock_home_screen.dart (VoiceHelpButton)",
+          "voice panel training switch"
+        ],
+        "functions": [],
+        "route": [],
+        "code_refs": [
+          "apps/mobile/lib/features/stock/stock_home_screen.dart:18",
+          "apps/mobile/lib/features/stock/voice/voice_help.dart:20",
+          "apps/mobile/lib/features/stock/voice/voice_help.dart:38",
+          "apps/mobile/lib/features/stock/voice/voice_controller.dart:101",
+          "apps/mobile/lib/features/stock/voice/voice_controller.dart:106",
+          "apps/mobile/lib/features/stock/voice/voice_controller.dart:316",
+          "apps/mobile/lib/i18n/l10n/app_ru.arb:290"
+        ],
+        "result": "help listed; in training nothing reaches the draft"
+      }
+    ],
+    "scenario": null
+  },
+  {
+    "id": "BP-STOCK-51",
+    "area": "stock",
+    "title": "Voice pause setting and input mode",
+    "description": "Built (#5316, #5322, #5334): the phrase ends after a pause of 0.5 to 4 s in 0.5 s steps, default 1.5 s, remembered; a value off the grid is ignored. Input mode: tap-tap (toggle) or hold (push to talk).",
+    "actors": [
+      {
+        "role": "STOREKEEPER",
+        "permission": "StockPost"
+      }
+    ],
+    "preconditions": [
+      "voice panel visible"
+    ],
+    "inputs": [
+      "pause ms",
+      "mode"
+    ],
+    "outputs": [
+      "remembered setting"
+    ],
+    "refusals": [
+      "a pause outside 0.5-4 s or not a 0.5 s step is ignored (voice_controller.dart:151)"
+    ],
+    "status": "implemented",
+    "tasks": [
+      {
+        "actor": "STOREKEEPER",
+        "forms": [
+          "mobile: stock document form -> document_form_screen.dart (VoicePanel)"
+        ],
+        "functions": [],
+        "route": [],
+        "code_refs": [
+          "apps/mobile/lib/features/stock/voice/voice_controller.dart:146",
+          "apps/mobile/lib/features/stock/voice/voice_controller.dart:150",
+          "apps/mobile/lib/features/stock/voice/voice_controller.dart:157",
+          "apps/mobile/lib/features/stock/voice/voice_controller.dart:166",
+          "apps/mobile/lib/i18n/l10n/app_ru.arb:232"
+        ],
+        "result": "pause and mode chosen and restored"
+      }
+    ],
+    "scenario": null
+  },
+  {
+    "id": "BP-STOCK-52",
+    "area": "stock",
+    "title": "Microphone permission fix texts per platform",
+    "description": "Built (#5335, #5308): when the microphone is blocked the status line shows the fix steps of the platform: desktop Chrome/Edge, iPhone Safari, Android; plus the 'unavailable' text (needs HTTPS) and the first-use hint.",
+    "actors": [
+      {
+        "role": "STOREKEEPER",
+        "permission": "StockPost"
+      }
+    ],
+    "preconditions": [
+      "microphone blocked or unavailable"
+    ],
+    "inputs": [
+      "platform"
+    ],
+    "outputs": [
+      "a fix text"
+    ],
+    "refusals": [
+      "none specific"
+    ],
+    "status": "implemented",
+    "tasks": [
+      {
+        "actor": "STOREKEEPER",
+        "forms": [
+          "mobile: stock document form -> document_form_screen.dart (VoicePanel)"
+        ],
+        "functions": [],
+        "route": [],
+        "code_refs": [
+          "apps/mobile/lib/features/stock/voice/voice_controller.dart:226",
+          "apps/mobile/lib/features/stock/voice/voice_controller.dart:227",
+          "apps/mobile/lib/features/stock/voice/voice_controller.dart:228",
+          "apps/mobile/lib/i18n/l10n/app_ru.arb:305",
+          "apps/mobile/lib/i18n/l10n/app_ru.arb:306",
+          "apps/mobile/lib/i18n/l10n/app_ru.arb:307",
+          "apps/mobile/lib/i18n/l10n/app_ru.arb:308"
+        ],
+        "result": "platform specific fix text shown"
+      }
+    ],
+    "scenario": null
+  },
+  {
+    "id": "BP-STOCK-53",
+    "area": "stock",
+    "title": "Units and ids shown by code and name, never a raw UUID (sweep)",
+    "description": "Built (#5321 mobile, #5327 server): a line's unit and every id of the stock document print and export (server) and of the document form (mobile app) show their short code and name ('шт — штука'), never a raw UUID. The web document screen is not cited here: no web file was confirmed to build the label. UI-only rule: no new route.",
+    "actors": [
+      {
+        "role": "STOREKEEPER",
+        "permission": "StockPost"
+      }
+    ],
+    "preconditions": [
+      "a stock document with lines exists"
+    ],
+    "inputs": [
+      "document id"
+    ],
+    "outputs": [
+      "readable unit and id labels in view, print and export"
+    ],
+    "refusals": [
+      "none specific"
+    ],
+    "status": "implemented",
+    "tasks": [
+      {
+        "actor": "STOREKEEPER",
+        "forms": [
+          "web: stock document view",
+          "mobile: stock document form"
+        ],
+        "functions": [],
+        "route": [],
+        "code_refs": [
+          "lib/letflow/modules/stock/document_print.ex:361",
+          "lib/letflow/modules/stock/document_print.ex:326",
+          "lib/letflow/modules/stock/router.ex:1363",
+          "apps/mobile/lib/features/stock/documents/document_pickers.dart:33",
+          "apps/mobile/lib/features/stock/documents/document_pickers.dart:35"
+        ],
+        "result": "labels shown, no UUID"
+      }
+    ],
+    "scenario": null
+  },
+  {
+    "id": "BP-STOCK-54",
+    "area": "stock",
+    "title": "Voice on the web document form and the home-screen voice entry",
+    "description": "Partial/planned: the web form shows only a hint with a link to the mobile app (#5303, DocumentForm.tsx:254-256); the web recorder (recorder.ts) and the draft-to-form function (applyVoiceDraft.ts) are built but no web voice panel is mounted (grep VoicePanel in web/src: none; T-3669..T-3671 queued). The server route 'voice/transcribe' is NOT built: only the matcher voice_match.ex merged (router.ex has only /voice/draft and /voice/draft-text). The home-screen voice entry is design T-3633, not built.",
+    "actors": [
+      {
+        "role": "STOREKEEPER",
+        "permission": "StockPost"
+      }
+    ],
+    "preconditions": [
+      "T-3669..T-3671, T-3633 and the transcribe route merged"
+    ],
+    "inputs": [
+      "audio",
+      "phrase"
+    ],
+    "outputs": [
+      "voice fill on the web, a home-screen entry"
+    ],
+    "refusals": [
+      "none specific"
+    ],
+    "status": "planned",
+    "tasks": [
+      {
+        "actor": "STOREKEEPER",
+        "forms": [
+          "web: DocumentNewPage -> DocumentForm.tsx"
+        ],
+        "functions": [],
+        "route": [],
+        "code_refs": [
+          "web/src/modules/stock/documents/DocumentForm.tsx:254",
+          "web/src/modules/stock/voice/recorder.ts:26",
+          "web/src/modules/stock/voice/applyVoiceDraft.ts:1",
+          "lib/letflow/modules/stock/voice_match.ex:1"
+        ],
+        "result": "only the hint and the helper functions exist"
+      }
+    ],
+    "scenario": null,
+    "requirement": "no REQ entry on main yet: queued tasks T-3669..T-3671 (web voice panel), T-3633 (home-screen entry design); the transcribe route is the remainder of T-3567"
   }
 ]

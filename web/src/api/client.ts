@@ -396,10 +396,11 @@ export const client = {
       suppressSessionExpiredEvent: true,
     })
   },
-  post<T>(path: string, body?: unknown): Promise<T> {
+  post<T>(path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
     return request<T>(path, {
       method: 'POST',
       body: body instanceof FormData ? body : JSON.stringify(body),
+      ...(signal ? { signal } : {}),
     })
   },
   /** POST of raw bytes with a caller-chosen content type (REQ-675 xlsx import). Same headers and
