@@ -164,11 +164,12 @@ void main() {
     expect(gw.callsTo('GET', _me), isEmpty);
   });
 
-  test('C1: of two units the first, then the one chosen last', () async {
+  test('C1: of two units none is guessed, then the one chosen last', () async {
     _script(units: 2);
     final first = _controller(DocKind.issue);
     await first.proposeDefaults();
-    expect(first.draft.value('org_unit_id'), 'unit-1');
+    expect(first.draft.value('org_unit_id'), '');
+    expect(first.defaultHint(first.draft.spec.fields.first), isNull);
     first.setField('org_unit_id', 'unit-2');
     first.setField('location_id', 'location_node-1');
     first.setField('responsible_id', 'emp-1');
@@ -181,7 +182,7 @@ void main() {
     _script(units: 2, me: const {'user_id': 'u-2'});
     final other = _controller(DocKind.issue);
     await other.proposeDefaults();
-    expect(other.draft.value('org_unit_id'), 'unit-1');
+    expect(other.draft.value('org_unit_id'), '');
     expect(other.draft.value('location_id'), '');
   });
 
