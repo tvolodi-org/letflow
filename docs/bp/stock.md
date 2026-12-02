@@ -663,7 +663,7 @@ The storekeeper speaks (or types) a phrase; the system turns it into a server-ch
 
 **Steps.**
 
-1. **STOREKEEPER**: screen `admin/stock/documents/new -> DocumentNewPage`, call `POST /api/v1/modules/stock/voice/draft`, `POST /api/v1/modules/stock/voice/draft-text`
+1. **STOREKEEPER**: screen `admin/stock/documents/new -> DocumentNewPage`, call `POST /api/v1/modules/stock/voice/draft`, `POST /api/v1/modules/stock/voice/draft-text`, `POST /api/v1/modules/stock/voice/transcribe`
    Result: a draft (kind, items, location, quantity, transcript); read only
 2. **SHARED_ACCESS**: call `POST /qoimeks/:tenant_slug/voice`
    Result: the same draft on the old address (only the /api form is served)
