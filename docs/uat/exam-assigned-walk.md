@@ -5,7 +5,7 @@ main 2 Dec 2026: `lib/letflow/modules/exam/router.ex` has no assignment route; `
 (`lib/letflow/modules/exam/authoring.ex:131`) is called only by the mix seed task (`docs/bp/orphans-exam.md`).
 The runner files `test/uat/processes/BP-EXAM-03..06-*.json` play only the paths that need no assignment (refusals, empty lists).
 Nothing here was run; the runner or a person plays it later. Tenant: bilimbaga (the tenant with the exam module).
-Actors: admin = actor-bilimbaga-admin (TENANT_ADMIN), candidate = actor-candidate-user (CANDIDATE) from `test/fixtures/uat/actors.yaml`.
+Actors: admin = actor-bilimbaga-admin (TENANT_ADMIN), candidate = actor-bilimbaga-candidate (CANDIDATE; credential alias actor-candidate-user) from `test/fixtures/uat/actors.yaml`.
 
 ## Why a person (or a seed) is needed
 
@@ -16,7 +16,7 @@ certificate have no undo, so the walk below needs a disposable exam and ideally 
 
 ## Walk (READY = playable once the seed has been run; steps 1-2 are the operator's)
 
-1. Operator: as admin, build a published exam with one single-choice question and one short-text question, a certificate
+1. Operator: as admin, build an active exam with one single-choice question and one short-text question, a certificate
    enabled, pass mark 50 % (BP-EXAM-01/02 scenarios give the authoring calls). READY (routes merged).
 2. Operator: assign the exam to the candidate with the seed task. WAITING FOR the assignment route task.
 3. BP-EXAM-03. Candidate: open the exam list; expect the exam. Start it; expect 201 with questions and no answer key.

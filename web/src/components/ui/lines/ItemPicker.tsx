@@ -1,6 +1,6 @@
 /** ItemPicker — a text input that finds a catalog item by code or name (cell of the grid and field of the form).
  *  Exact code / `CODE – Title` / barcode / unique title resolves without the list; unknown text stays in the input and
- *  is reported by the validation of the line. The list (`lf-ref-pop`) opens below the input; arrows, Enter, Escape. */
+ *  is reported by the validation of the line. The list (`lf-ref-pop`) opens on the roomier side; arrows, Enter, Escape. */
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { LeCatalog, LeItem } from './types'
@@ -40,6 +40,14 @@ export function ItemPicker({ id, value, catalog, label: aria, invalid, described
   }, [shown])
 
   const results = open ? catalog.suggest(text) : []
+  const above = rect !== null && rect.top > window.innerHeight - rect.bottom
+  const popupWidth = Math.min(Math.max(rect?.width ?? 0, 280), window.innerWidth)
+  useEffect(() => {
+    if (!open) return
+    const move = () => setRect(inputRef.current?.getBoundingClientRect() ?? null)
+    window.addEventListener('scroll', move, true); window.addEventListener('resize', move)
+    return () => { window.removeEventListener('scroll', move, true); window.removeEventListener('resize', move) }
+  }, [open])
 
   const pick = (i: LeItem) => {
     editing.current = false
@@ -113,7 +121,11 @@ export function ItemPicker({ id, value, catalog, label: aria, invalid, described
             className="lf-ref-pop lf-le__pop"
             id={listId}
             role="listbox"
-            style={{ top: rect.bottom + 2, left: rect.left, width: Math.max(rect.width, 280) }}
+            style={{
+              ...(above ? { bottom: window.innerHeight - rect.top + 2 } : { top: rect.bottom + 2 }),
+              left: Math.max(0, Math.min(rect.left, window.innerWidth - popupWidth)), width: popupWidth,
+              maxHeight: `min(calc(var(--row-h) * 6), ${Math.max(0, (above ? rect.top : window.innerHeight - rect.bottom) - 2)}px)`,
+            }}
             onMouseDown={(e) => e.preventDefault()}
           >
             <div className="lf-ref-pop__list">
