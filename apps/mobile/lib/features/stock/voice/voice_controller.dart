@@ -96,6 +96,12 @@ class VoiceController extends ChangeNotifier {
 
   void setTraining(bool on) {
     training = on;
+    if (on) {
+      // Section 11: training must not reach the live draft, so a pending Undo
+      // of an earlier real fill is dropped.
+      undoAvailable = false;
+      _undoTimer?.cancel();
+    }
     _notify();
   }
 

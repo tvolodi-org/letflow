@@ -183,6 +183,42 @@ void main() {
     expect(undone, 0);
   });
 
+  testWidgets('H4c: a normal fill, then training: Undo is gone', (
+    tester,
+  ) async {
+    var undone = 0;
+    await _pump(
+      tester,
+      VoicePanel(
+        gateway: FakeWriteGateway()
+          ..on('POST', '/api/v1/modules/stock/voice/draft-text', [
+            {
+              'kind': 'receipt',
+              'items': [
+                {'id': 'i1', 'code': 'B-1', 'name': 'Bolt', 'base_unit': 'pcs'},
+              ],
+              'quantity': '5',
+              'location': {'id': 'l-1', 'code': 'L1', 'name': 'Shelf'},
+              'dropped': <String>[],
+            },
+          ]),
+        kind: 'receipt',
+        onDraft: (_) {},
+        tryApply: (_) async => null,
+        onUndo: () => undone++,
+      ),
+    );
+    await tester.enterText(find.byKey(const Key('stock-voice-text')), 'x');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('stock-voice-text-send')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('stock-voice-undo')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('stock-voice-training')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('stock-voice-undo')), findsNothing);
+    expect(undone, 0);
+  });
+
   testWidgets('H5: a Kazakh UI marks the help as a machine draft', (
     tester,
   ) async {
