@@ -1102,6 +1102,10 @@ The administrator uses the help topic of a screen, the print-template overrides,
 - UAT: planned -- no runner scenario yet.
 - security: no
 
+**Gaps.**
+
+- Refreshed 2026-12-02 (T-3691) against origin/main: status stays partial. not re-verifiable here without running the screens; status stays partial. Details: see gaps in docs/bp/tenant-admin.json.
+
 ## BP-TENANT-ADMIN-32 -- Work my tasks in My Tasks
 
 A person opens their task inbox and claims and completes tasks addressed to them, their group or their role. A task that needs StockApprove cannot be claimed by a role without it (the storekeeper). Runner script: both actors open the inbox (200) and a task id that does not exist is refused 404 on claim and complete; claiming and completing a real posting task is played by BP-01 to BP-05 (wait_task uses the same routes).
@@ -1178,6 +1182,10 @@ For every route of this area a caller of each role (TENANT_ADMIN, TENANT_AUDITOR
 - security: yes
 - automation: runner
 
+**Gaps.**
+
+- Refreshed 2026-12-02 (T-3691) against origin/main: status stays partial. the root-route limit still stands (scripts/uat/check_processes.py:190-203 Routes.match unchanged: a route with no literal tail matches only behind its mount); status stays partial. Details: see gaps in docs/bp/tenant-admin.json.
+
 ## BP-TENANT-ADMIN-34 -- SECURITY: Cross-tenant read and write refused: a token of company A against company B's ids
 
 With a token of company A every id of company B (user, group, token, scope grant) is tried on read, change and delete routes: the answer is the same plain 404 as for an id that does not exist, and company B's data is unchanged. Runner scripts: SEC-ID-02 (BP-TENANT-ADMIN-43) plays the reads and the token revoke; SEC-ID-08 plays the user change, user status change, group delete and group member removal of another company's token: every answer equals the answer for an id that does not exist.
@@ -1216,6 +1224,10 @@ With a token of company A every id of company B (user, group, token, scope grant
 - UAT: scripted -- the runner scenario above runs this process.
 - security: yes
 - automation: runner
+
+**Gaps.**
+
+- Refreshed 2026-12-02 (T-3691) against origin/main: status stays partial. the root-route limit still stands (scripts/uat/check_processes.py:190-203 Routes.match unchanged: a route with no literal tail matches only behind its mount); status stays partial. Details: see gaps in docs/bp/tenant-admin.json.
 
 ## BP-TENANT-ADMIN-35 -- SECURITY: Privilege escalation and last-administrator guards
 
@@ -1258,6 +1270,10 @@ Attempts to raise one's own power are refused: minting a token with a role the m
 - security: yes
 - automation: planned
 
+**Gaps.**
+
+- Refreshed 2026-12-02 (T-3691) against origin/main: status stays partial. status stays partial; no row is implemented because no process file plays the missing cases. Details: see gaps in docs/bp/tenant-admin.json.
+
 ## BP-TENANT-ADMIN-36 -- SECURITY: Scope enforcement flip refused for tokens, scoped admins and a wrong transition
 
 A token, a scoped administrator and a platform admin without TENANT_ADMIN each try the flip; and off to on is tried directly.
@@ -1295,6 +1311,10 @@ A token, a scoped administrator and a platform admin without TENANT_ADMIN each t
 - security: yes
 - automation: planned
 
+**Gaps.**
+
+- Refreshed 2026-12-02 (T-3691) against origin/main: status stays partial. the root-route limit still stands (scripts/uat/check_processes.py:190-203 Routes.match unchanged: a route with no literal tail matches only behind its mount); status stays partial. Details: see gaps in docs/bp/tenant-admin.json.
+
 ## BP-TENANT-ADMIN-37 -- SECURITY: Token and host lookup: wrong, expired, other-realm credential and unknown host
 
 A request without a credential, with a wrong or expired token, or with a token of another company, and a request to an unknown or inactive host, are refused with identical answers and nothing is changed.
@@ -1331,6 +1351,10 @@ A request without a credential, with a wrong or expired token, or with a token o
 - UAT: planned -- no runner scenario yet.
 - security: yes
 - automation: planned
+
+**Gaps.**
+
+- Refreshed 2026-12-02 (T-3691) against origin/main: status stays partial. status stays partial; no row is implemented because no process file plays the missing cases. Details: see gaps in docs/bp/tenant-admin.json.
 
 ## BP-TENANT-ADMIN-38 -- SECURITY: Uploads: logo, users xlsx and configuration bundle (type, size, content)
 
@@ -1371,6 +1395,10 @@ Files of a wrong type, over the size limit, with a wrong signature, or malformed
 - UAT: planned -- no runner scenario yet.
 - security: yes
 - automation: planned
+
+**Gaps.**
+
+- Refreshed 2026-12-02 (T-3691) against origin/main: status stays partial. status stays partial; no row is implemented because no process file plays the missing cases. Details: see gaps in docs/bp/tenant-admin.json.
 
 ## BP-TENANT-ADMIN-39 -- SECURITY: Old-address shared access: revoked, wrong value, wrong role
 
@@ -1448,6 +1476,10 @@ Self-approval is tried with the switch ON, with an API token and a service princ
 - security: yes
 - automation: planned
 
+**Gaps.**
+
+- Refreshed 2026-12-02 (T-3691) against origin/main: status stays partial. status stays partial; no row is implemented because no process file plays the missing cases. Details: see gaps in docs/bp/tenant-admin.json.
+
 ## BP-TENANT-ADMIN-41 -- SECURITY: Crafted request bodies: unknown keys, tenant ids and write targets
 
 Bodies with unknown keys, a foreign tenant_id or crafted fields are refused or ignored; refusals write nothing and echo no submitted value.
@@ -1487,6 +1519,10 @@ Bodies with unknown keys, a foreign tenant_id or crafted fields are refused or i
 - UAT: planned -- no runner scenario yet.
 - security: yes
 - automation: planned
+
+**Gaps.**
+
+- Refreshed 2026-12-02 (T-3691) against origin/main: status stays partial. the root-route limit still stands (scripts/uat/check_processes.py:190-203 Routes.match unchanged: a route with no literal tail matches only behind its mount); status stays partial. Details: see gaps in docs/bp/tenant-admin.json.
 
 ## BP-TENANT-ADMIN-42 -- SECURITY: Login lookup by host and company code: unknown host, bare host and unknown code answer the default
 
@@ -1616,6 +1652,7 @@ Runner script of part of BP-TENANT-ADMIN-33. The tenant administrator reads appr
 
 **Gaps.**
 
+- Refreshed 2026-12-02 (T-3691) against origin/main: status stays partial. the root-route limit still stands (scripts/uat/check_processes.py:190-203 Routes.match unchanged: a route with no literal tail matches only behind its mount); status stays partial. Details: see gaps in docs/bp/tenant-admin.json.
 - refines BP-TENANT-ADMIN-33
 
 ## BP-TENANT-ADMIN-45 -- SECURITY: Shared stock access value lifecycle: create, use, rotate, revoke, refused after revoke, never in the status
@@ -1745,6 +1782,10 @@ Decision 0093: the stock approve, post and reverse tasks require StockApprove, c
 - UAT: scripted -- the runner scenario above runs this process.
 - security: yes
 - automation: runner
+
+**Gaps.**
+
+- Refreshed 2026-12-02 (T-3691) against origin/main: status stays partial. status stays partial; no row is implemented because no process file plays the missing cases. Details: see gaps in docs/bp/tenant-admin.json.
 
 ## BP-TENANT-ADMIN-48 -- Scroll a long list past a day: the My Tasks inbox
 
