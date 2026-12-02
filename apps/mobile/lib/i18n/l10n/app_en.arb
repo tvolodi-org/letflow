@@ -264,6 +264,7 @@
   "stock.voice.field.place": "place",
   "stock.voice.field.item": "item",
   "stock.voice.field.quantity": "quantity",
+  "stock.voice.status.choosePlace": "Which place? Tap one.",
   "stock.voice.status.onlyPlace": "Only the place was filled. Say the item and the quantity.",
   "stock.voice.status.otherKind": "You said: {said}. This form is: {form}. Nothing filled.",
   "stock.voice.status.tryAgain": "Try again",

@@ -395,6 +395,24 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
                 onPressed: c.undo,
                 child: Text(tr('stock.voice.undo')),
               ),
+            if (c.placeChoices.isNotEmpty)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final p in c.placeChoices)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: FilledButton(
+                        key: Key('stock-voice-place-${p.id}'),
+                        style: FilledButton.styleFrom(minimumSize: _big),
+                        onPressed: c.busy
+                            ? null
+                            : () => unawaited(c.pickPlace(p)),
+                        child: Text(p.label),
+                      ),
+                    ),
+                ],
+              ),
             if (c.pendingDraft != null)
               Wrap(
                 spacing: 8,

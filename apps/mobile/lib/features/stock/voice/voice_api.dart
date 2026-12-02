@@ -11,6 +11,7 @@ import 'voice_models.dart';
 
 const String kVoiceDraftPath = '$kStockBase/voice/draft';
 const String kVoiceDraftTextPath = '$kStockBase/voice/draft-text';
+const String kVoiceTranscribePath = '$kStockBase/voice/transcribe';
 
 class StockVoiceApi {
   StockVoiceApi(this._client);
@@ -45,5 +46,35 @@ class StockVoiceApi {
       data: {'text': text, 'lang': lang, 'kind': ?kind},
     );
     return VoiceDraft.fromJson(response.data);
+  }
+
+  /// T-3567 `POST /voice/transcribe` with `target` location: the likely
+  /// places when the words match NO one code or name (`match` none); empty
+  /// when the server found one place, or none. Never picks one itself.
+  Future<List<VoicePlace>> placeCandidates(Uint8List bytes, String lang) async {
+    final format = audioUploadFormat(bytes);
+    final response = await _client.post(
+      kVoiceTranscribePath,
+      data: buildFileUploadFormData(
+        bytes: bytes,
+        fileName: format.fileName,
+        contentType: format.contentType,
+        partName: 'audio',
+        fields: {'lang': lang, 'target': 'location'},
+      ),
+    );
+    final body = response.data;
+    if (body is! Map || body['match'] != 'none') return const [];
+    final list = body['candidates'];
+    if (list is! List) return const [];
+    return [
+      for (final raw in list)
+        if (raw is Map && raw['id'] is String)
+          VoicePlace(
+            id: raw['id'] as String,
+            code: raw['code'] is String ? raw['code'] as String : '',
+            name: raw['name'] is String ? raw['name'] as String : '',
+          ),
+    ];
   }
 }

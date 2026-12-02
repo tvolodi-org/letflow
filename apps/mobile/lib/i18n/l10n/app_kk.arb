@@ -265,6 +265,7 @@
   "stock.voice.field.place": "орын",
   "stock.voice.field.item": "тауар",
   "stock.voice.field.quantity": "саны",
+  "stock.voice.status.choosePlace": "Қай орын? Қажеттісін басыңыз.",
   "stock.voice.status.onlyPlace": "Тек орын толтырылды. Тауар мен санын айтыңыз.",
   "stock.voice.status.otherKind": "Сіз айттыңыз: {said}. Бұл нысан: {form}. Ештеңе толтырылмады.",
   "stock.voice.status.tryAgain": "Қайталау",
