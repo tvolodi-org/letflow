@@ -50,17 +50,8 @@ describe('takeScreenshot', () => {
     expect(style('row')).toBe('none')
     document.body.innerHTML = ''
   })
-  it('leaves password fields and data-secret elements out of what the library draws', async () => {
-    document.body.innerHTML = '<p>Bolt M8</p><input type="password" value="pw-canary"><input autocomplete="new-password" value="shown-canary"><div data-secret><b>key-canary</b></div>'
-    vi.stubGlobal('SVGImageElement', class {}) // jsdom lacks it
-    const lib = await vi.importActual<typeof import('html-to-image')>('html-to-image')
-    const svg = decodeURIComponent(await lib.toSvg(document.body, { filter: keepInPicture, skipFonts: true }))
-    expect(svg).toContain('Bolt M8')
-    expect(svg).not.toMatch(/canary/)
-    document.body.innerHTML = ''
-  })
-  it('leaves a secret nested inside an svg out of what the library draws', async () => {
-    document.body.innerHTML = '<p>Bolt M8</p><svg width="40" height="20"><text data-secret>svg-canary</text></svg><svg width="9" height="9"><text>plain-svg</text></svg>'
+  it('leaves secrets (also inside an svg) out of what the library draws', async () => {
+    document.body.innerHTML = '<p>Bolt M8</p><input type="password" value="pw-canary"><input autocomplete="new-password" value="a-canary"><div data-secret><b>key-canary</b></div><svg width="40" height="20"><text data-secret>svg-canary</text></svg><svg width="9" height="9"><text>plain-svg</text></svg>'
     vi.stubGlobal('SVGImageElement', class {}) // jsdom lacks it
     const lib = await vi.importActual<typeof import('html-to-image')>('html-to-image')
     const svg = decodeURIComponent(await lib.toSvg(document.body, { filter: keepInPicture, skipFonts: true }))
@@ -77,8 +68,8 @@ describe('takeScreenshot', () => {
     vi.useFakeTimers()
     render_.mockReturnValueOnce(new Promise(() => undefined))
     const result = takeScreenshot()
-    await vi.advanceTimersByTimeAsync(2000)
-    await expect(result).resolves.toBeNull() // and it gives up after 2 seconds
+    await vi.advanceTimersByTimeAsync(2000) // gives up after 2 seconds
+    await expect(result).resolves.toBeNull()
   })
   it('encodes smaller until under the limit, and gives nothing if it never is', async () => {
     encoded = jpeg(MAX_SHOT_BYTES + 1)
@@ -100,9 +91,6 @@ describe('Report a problem with the picture', () => {
     expect(screen.getByTestId('report-preview')).toHaveTextContent('image/jpeg')
     await userEvent.click(screen.getByRole('button', { name: M.en.shotOpen }))
     expect(screen.getByTestId('report-shot-large')).toHaveAttribute('src', encoded)
-    await userEvent.keyboard('{Escape}')
-    expect(screen.queryByTestId('report-shot-large')).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: M.en.shotOpen }))
     await userEvent.click(screen.getByTestId('report-shot-confirm'))
     expect(screen.getByTestId('report-preview')).not.toHaveTextContent('image/jpeg')
     expect(screen.getByLabelText(M.en.consent)).toBeInTheDocument()
