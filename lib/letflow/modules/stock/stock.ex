@@ -541,6 +541,7 @@ defmodule Letflow.Modules.Stock do
       {"POST", "/counts/:id/posting-record", :StockCountRecord},
       {"GET", "/counts/:id/posting-document", :StockRead},
       {"POST", "/voice/draft", :StockPost},
+      {"POST", "/voice/transcribe", :StockPost},
       {"POST", "/voice/draft-text", :StockPost}
     ],
     manages_entity_types: [
