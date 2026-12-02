@@ -428,7 +428,7 @@ class _FormBody extends ConsumerWidget {
                     child: Text(
                       value.isEmpty
                           ? tr('stock.doc.pick')
-                          : c.labelOf(value, f.entity ?? ''),
+                          : c.labelOf(value, f.entity!),
                     ),
                   ),
                 ),
