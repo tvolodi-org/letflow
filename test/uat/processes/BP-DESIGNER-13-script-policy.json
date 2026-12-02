@@ -1,0 +1,93 @@
+{
+  "id": "BP-DESIGNER-13-script-policy",
+  "bp_entry": "BP-DESIGNER-13",
+  "title": "The administrator reads the script policy, the scripts waiting for review and the readable types; the storekeeper is refused",
+  "description": "Read only. The administrator reads the policy (200, the answer carries kill_switch_on), the pending-review list and the readable-masters list (200). The storekeeper is refused 403 on the read and on the kill-switch and separation-of-duties changes (guard before the body is read, empty bodies). NOT played: switching the kill switch or the separation of duties (a tenant-wide setting that stops every script run of the shared QA tenant; a flip with restore is a manual walk on a disposable tenant). Checks: Scope qoimeks-qa2 exists; actors admin (TENANT_ADMIN) and storekeeper (STOREKEEPER) are in the roster; routes read from lib/letflow/routers; nothing is run here (design only, D-194): READY to be played by the runner.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/script-policy"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "kill_switch_on": {
+            "present": true
+          }
+        }
+      },
+      "id": "s1"
+    },
+    {
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/script-policy/pending-review"
+      },
+      "expect": {
+        "status": 200
+      },
+      "id": "s2"
+    },
+    {
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/script-policy/readable-masters"
+      },
+      "expect": {
+        "status": 200
+      },
+      "id": "s3"
+    },
+    {
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/script-policy"
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "id": "s4"
+    },
+    {
+      "actor": "storekeeper",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/script-policy/kill-switch",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "id": "s5"
+    },
+    {
+      "actor": "storekeeper",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/script-policy/sod",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "id": "s6"
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}
