@@ -76,7 +76,7 @@ defmodule Letflow.Modules.Stock.FormCountTest do
 
       %{"lines" => [r1, r2, r3, r4, r5]} = FormCountInv18.data(diff_issued(lines), names())
 
-      assert %{"no" => "1", "name" => "Болт", "nom" => "B-1", "unit" => "шт"} = r1
+      assert %{"no" => "1", "name" => "Болт", "nom" => "B-1", "unit" => "PCS шт"} = r1
       assert {r1["surplus_qty"], r1["shortage_qty"]} == {"2.500000000", ""}
       assert {r2["surplus_qty"], r2["shortage_qty"]} == {"", "3.000000000"}
       assert {r3["surplus_qty"], r3["shortage_qty"]} == {"", ""}
@@ -183,7 +183,7 @@ defmodule Letflow.Modules.Stock.FormCountTest do
       assert d["cut_off"] == "04.11.2026"
       assert [r1, r2] = d["lines"]
       assert r1["qty_fact"] == "8.000000000" and r1["qty_book"] == "10.000000000"
-      assert r2["name"] == "Гайка" and r2["unit"] == "шт"
+      assert r2["name"] == "Гайка" and r2["unit"] == "PCS шт"
       for k <- ~w(price sum_fact sum_book acct), do: refute(Map.has_key?(r1, k))
       assert d["total_nos"] == "2" and d["total_qty"] == "12.500000000"
       for k <- ~w(stock_kind account started ended total_sum), do: refute(Map.has_key?(d, k))

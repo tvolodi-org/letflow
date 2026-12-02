@@ -39,7 +39,7 @@ defmodule Letflow.Modules.Stock.StockSheetSource do
 
   @type sheet :: %{header: map(), rows: [map()]}
 
-  @spec read(map(), String.t(), Date.t(), Date.t()) ::
+  @spec read(map(), String.t(), Date.t(), Date.t(), :ru | :kk | :en) ::
           {:ok, sheet()}
           | {:error,
              :not_found
@@ -47,7 +47,7 @@ defmodule Letflow.Modules.Stock.StockSheetSource do
              | :period_in_future
              | :invalid_timezone
              | :invalid_filter}
-  def read(authorized, location, %Date{} = from, %Date{} = to) do
+  def read(authorized, location, %Date{} = from, %Date{} = to, lang \\ :ru) do
     zone = CountPaperworkSource.zone(authorized.tenant_id)
 
     page_fun = fn cursor ->
@@ -66,7 +66,7 @@ defmodule Letflow.Modules.Stock.StockSheetSource do
       {:ok,
        %{
          header: header(authorized, location, groups, from, to, today),
-         rows: rows(authorized.prefix, groups)
+         rows: rows(authorized.prefix, groups, lang)
        }}
     else
       [] -> {:error, :not_found}
@@ -183,7 +183,7 @@ defmodule Letflow.Modules.Stock.StockSheetSource do
 
   # -- names ------------------------------------------------------------------------------------
 
-  defp rows(prefix, groups) do
+  defp rows(prefix, groups, lang) do
     groups
     |> Enum.map(fn g ->
       item = record(CatalogItems.lookup(prefix, g.sku))
@@ -191,7 +191,7 @@ defmodule Letflow.Modules.Stock.StockSheetSource do
       %{
         name: item["name"],
         nom: item["code"],
-        unit: StockCardSource.unit_name(prefix, g.unit_ref),
+        unit: StockCardSource.unit_name(prefix, g.unit_ref, lang),
         opening: g.opening,
         income: g.income,
         expense: g.expense,
