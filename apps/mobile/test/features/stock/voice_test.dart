@@ -876,7 +876,7 @@ void main() {
       voice = FakeVoiceSource(startResult: const VoicePermissionDenied());
       await _panel(tester, MemoryKv());
       await _tap(tester, 'stock-voice-button');
-      _status('notAllowed', 'not allowed');
+      _status('notAllowed', 'Microphone is blocked');
       expect(find.text('Try again'), findsOneWidget);
       voice.startResult = const VoiceUnavailable();
       await _tap(tester, 'stock-voice-button');
@@ -1446,7 +1446,7 @@ void main() {
       await _count(tester, voiceAnswer: (_) => _draft());
       await tester.tap(find.byKey(const Key('stock-voice-button')));
       await tester.pumpAndSettle();
-      expect(_msg(tester), contains('microphone'));
+      expect(_msg(tester), contains('Microphone is blocked'));
       expect(find.byKey(const Key('stock-voice-stop')), findsNothing);
       await _type(tester, 'bolts');
       expect(cg.where('POST', '/voice/draft-text'), hasLength(1));
