@@ -89,6 +89,16 @@ class VoiceController extends ChangeNotifier {
 
   /// `toggle` (tap, tap or the pause) or `hold` (push to talk).
   String mode = 'toggle';
+
+  /// Training (design section 11): nothing is applied or saved; the panel only
+  /// says what it understood.
+  bool training = false;
+
+  void setTraining(bool on) {
+    training = on;
+    _notify();
+  }
+
   bool _held = false;
   bool _tapStart = false;
   bool _modeChosen = false;
@@ -251,6 +261,17 @@ class VoiceController extends ChangeNotifier {
     if (busy || draft == null) return;
     pendingDraft = null;
     _notify();
+    if (training) {
+      filledFields = [
+        if (draft.location != null || draft.toLocation != null)
+          tr('stock.voice.field.place'),
+        if (draft.items.isNotEmpty) tr('stock.voice.field.item'),
+        if (draft.quantity != null) tr('stock.voice.field.quantity'),
+      ].join(', ');
+      saidKind = draft.kind;
+      _show(VoiceStatus.understood, 'stock.voice.status.trained');
+      return;
+    }
     if (tryApply == null) {
       onDraft(draft);
       return;

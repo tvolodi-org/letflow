@@ -24,6 +24,7 @@ import '../../../renderers/renderer_state.dart';
 import '../../../renderers/renderer_state_view.dart';
 import 'voice_api.dart';
 import 'voice_controller.dart';
+import 'voice_help.dart';
 import 'voice_language.dart';
 import 'voice_models.dart';
 import 'voice_source.dart';
@@ -302,6 +303,21 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Row(
+              children: [
+                Expanded(
+                  child: SwitchListTile(
+                    key: const Key('stock-voice-training'),
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(tr('stock.voice.training')),
+                    value: c.training,
+                    onChanged: (v) => c.setTraining(v),
+                  ),
+                ),
+                VoiceHelpButton(lang: c.lang),
+              ],
+            ),
             _statusLine(),
             if (transcript != null)
               Padding(

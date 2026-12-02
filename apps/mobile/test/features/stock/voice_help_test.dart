@@ -1,0 +1,131 @@
+// Part 9: the help panel and the training mode. Kazakh: machine draft (BA).
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:letflow/auth/auth.dart';
+import 'package:letflow/auth/kv_store.dart';
+import 'package:letflow/auth/web_pointer_kv.dart';
+import 'package:letflow/bootstrap/navigation_bootstrap.dart'
+    show tenantTokenStoreProvider;
+import 'package:letflow/features/stock/stock_home_screen.dart';
+import 'package:letflow/features/stock/voice/voice_commands.dart';
+import 'package:letflow/features/stock/voice/voice_help.dart';
+import 'package:letflow/features/stock/voice/voice_models.dart';
+import 'package:letflow/features/stock/voice/voice_panel.dart';
+import 'package:letflow/features/stock/voice/voice_source.dart';
+import 'package:letflow/i18n/i18n.dart';
+
+import '../../support/fake_write_gateway.dart';
+import '../../support/keep_signed_in_harness.dart' show MapStorage;
+import '../../support/load_test_catalogue.dart';
+import 'fakes_voice.dart';
+
+Future<List<VoiceDraft>> _pump(WidgetTester tester, Widget body) async {
+  tester.view.physicalSize = const Size(390, 2400);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        voiceSourceProvider.overrideWithValue(FakeVoiceSource()),
+        voiceUiLocaleProvider.overrideWithValue('ru'),
+        tenantTokenStoreProvider.overrideWithValue(
+          TenantTokenStore.withBackends(
+            tokens: MemoryKv(),
+            pointer: WebPointerKv(MapStorage()),
+          ),
+        ),
+      ],
+      child: MaterialApp(
+        home: Scaffold(body: SingleChildScrollView(child: body)),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return [];
+}
+
+void main() {
+  setUpAll(loadTestMessageCatalogue);
+
+  testWidgets('H1: the ? button opens the help: steps, commands, examples', (
+    tester,
+  ) async {
+    await _pump(tester, const Center(child: VoiceHelpButton()));
+    await tester.tap(find.byKey(const Key('stock-voice-help-button')));
+    await tester.pumpAndSettle();
+    expect(find.text(tr('stock.voice.help.title')), findsWidgets);
+    expect(
+      find.textContaining(tr('stock.voice.help.cmd.fill').substring(0, 8)),
+      findsOneWidget,
+    );
+    expect(find.textContaining('RA12'), findsWidgets);
+    expect(find.byKey(const Key('stock-voice-help-never')), findsOneWidget);
+    expect(find.byKey(const Key('stock-voice-help-kk-draft')), findsNothing);
+  });
+
+  testWidgets('H2: the help lists exactly the registered commands', (
+    tester,
+  ) async {
+    await _pump(tester, const Center(child: VoiceHelpButton()));
+    await tester.tap(find.byKey(const Key('stock-voice-help-button')));
+    await tester.pumpAndSettle();
+    for (final c in implementedVoiceCommands) {
+      expect(find.byKey(Key('stock-voice-help-cmd-${c.id}')), findsOneWidget);
+    }
+    expect(find.textContaining('скоро'), findsNothing);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w.key.toString().contains('stock-voice-help-cmd-'),
+      ),
+      findsNWidgets(implementedVoiceCommands.length),
+    );
+  });
+
+  testWidgets('H3: the PWA home screen has the ? button', (tester) async {
+    await _pump(tester, const SizedBox(height: 600, child: StockHomeScreen()));
+    expect(find.byKey(const Key('stock-voice-help-button')), findsOneWidget);
+  });
+
+  testWidgets('H4: training shows what was understood and applies nothing', (
+    tester,
+  ) async {
+    final applied = <VoiceDraft>[];
+    await _pump(
+      tester,
+      VoicePanel(
+        gateway: FakeWriteGateway()
+          ..on('POST', '/api/v1/modules/stock/voice/draft-text', [
+            {
+              'kind': 'receipt',
+              'items': [
+                {'id': 'i1', 'code': 'B-1', 'name': 'Bolt', 'base_unit': 'pcs'},
+              ],
+              'quantity': '5',
+              'location': {'id': 'l-1', 'code': 'L1', 'name': 'Shelf'},
+              'dropped': <String>[],
+            },
+          ]),
+        kind: 'receipt',
+        onDraft: applied.add,
+      ),
+    );
+    await tester.tap(find.byKey(const Key('stock-voice-training')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('stock-voice-text')), 'x');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('stock-voice-text-send')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('stock-voice-apply')));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining(tr('stock.voice.status.trained').substring(0, 8)),
+      findsWidgets,
+    );
+    expect(
+      find.textContaining(tr('stock.voice.field.quantity')),
+      findsOneWidget,
+    );
+    expect(applied, isEmpty);
+  });
+}
