@@ -1,0 +1,76 @@
+{
+  "id": "BP-DESIGNER-14-start-menu",
+  "bp_entry": "BP-DESIGNER-14",
+  "title": "The administrator reads the startable menu and the instance board; the storekeeper may not start, cancel or list instances",
+  "description": "Read and refuse. The administrator reads GET definitions/startable and the instance list (200). The storekeeper (no InstancesRead/Start) is refused 403 on the list and on starting an instance with an empty body. NOT played: start, cancel, advance-timer of a real instance (WAITING FOR an own activated definition whose instance the cleanup can cancel; verified body of POST instances is not read here). Checks: Scope qoimeks-qa2 exists; actors admin (TENANT_ADMIN) and storekeeper (STOREKEEPER) are in the roster; routes read from lib/letflow/routers; nothing is run here (design only, D-194): READY to be played by the runner.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/definitions/startable"
+      },
+      "expect": {
+        "status": 200
+      },
+      "id": "s1"
+    },
+    {
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/instances"
+      },
+      "expect": {
+        "status": 200
+      },
+      "id": "s2"
+    },
+    {
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/instances"
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "id": "s3"
+    },
+    {
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "id": "s4"
+    },
+    {
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances/00000000-0000-0000-0000-000000000000/cancel"
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "id": "s5"
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}

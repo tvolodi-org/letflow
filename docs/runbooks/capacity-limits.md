@@ -11,6 +11,11 @@ Two counting semaphores live in one `GenServer`, `Letflow.Admission` (`lib/letfl
 A slot is held for the whole HTTP request and released when the response is sent (or the request
 process dies). There is no wait queue: a request that finds no slot is refused at once.
 
+Pool queue time (T-3664): the time queries wait for a database pool connection is exported on
+`/metrics` as the counter `letflow_db_pool_queue_time_microseconds_total` (sum of Ecto's `:queue_time`,
+fed by `Letflow.Metrics.Registry` from the `[:letflow, :repo, :query]` event; a rising rate means the
+pool, not the admission gate, is the bottleneck).
+
 | Limit | Value | Counts | Refusal |
 |---|---|---|---|
 | Global cap | `POOL_SIZE - RESERVED_HEADROOM` (defaults 30 - 2 = **28**) | requests in flight, all tenants together | 503 `server at capacity, retry shortly` (`Letflow.Plugs.Admission`, mount `pool: :global`) |

@@ -34,7 +34,10 @@ defmodule Letflow.Metrics.Exposition do
      "Total number of HTTP responses with status >= 500, labelled by route_template."},
     # REQ-497 PR 1b (design 4.3): shadow-mode scope would-denies.
     {:scope_shadow_would_deny_total, :counter, "letflow_scope_shadow_would_deny_total",
-     "Total number of shadow-mode org-scope would-deny decisions, labelled by reason."}
+     "Total number of shadow-mode org-scope would-deny decisions, labelled by reason."},
+    {:db_pool_queue_time_microseconds_total, :counter,
+     "letflow_db_pool_queue_time_microseconds_total",
+     "Total microseconds queries waited for a database pool connection, platform-wide."}
   ]
 
   @spec render(GenServer.server()) :: String.t()
