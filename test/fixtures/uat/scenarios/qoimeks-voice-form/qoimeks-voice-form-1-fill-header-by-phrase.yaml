@@ -1,0 +1,165 @@
+# T-3679 (BA, 2 Dec 2026): UAT scenario for the voice flows of the stock form. DESIGN ONLY (D-194): this task writes the scenarios; the runner plays them later, nothing is run on QA by this task.
+# STATUS of this scenario: READY. The flow it checks is merged on the trunk: the typed phrase route (lib/letflow/modules/stock/router.ex:770, POST /api/v1/modules/stock/voice/draft-text) and the voice panel of the phone PWA (apps/mobile/lib/features/stock/voice/voice_panel.dart, apps/mobile/lib/features/stock/voice/voice_controller.dart).
+# MAP of the trunk: docs/bp/stock.json, the entry BP-STOCK-47 (Voice fill of a stock document form (mobile voice panel)) is marked implemented: the panel of the phone fills the form from the draft; the map of the trunk agrees.
+# Sources read on the trunk: lib/letflow/modules/stock/router.ex:764-773 (the two voice routes), lib/letflow/modules/stock/voice_service.ex (the typed draft), lib/letflow/modules/stock/voice_draft.ex (the server check of the draft), apps/mobile/lib/features/stock/voice/voice_controller.dart (the states of the panel), apps/mobile/lib/features/stock/documents/document_form_controller.dart (what the draft fills), apps/mobile/lib/i18n/l10n/app_ru.arb (the visible lines, ru first), docs/runbooks/stock-voice.md (the routes and the refusals).
+# Group checks (T-3679; apply to the whole group qoimeks-voice-form; the same six lines are in every file of the group):
+# 1. Scope: every scenario of this group has scope qoimeks-qa2, an existing synthetic tenant and realm; the group directory name is not the scope; the run title is UAT qoimeks-voice-form.
+# 2. Actors: actor-qoimeks-qa2-storekeeper (STOREKEEPER of qoimeks-qa2, the person who enters a document by voice in real life; it holds StockPost and StockRead in the stock module role grants, lib/letflow/modules/stock/stock.ex:464) and actor-qoimeks-qa2-admin (TENANT_ADMIN, the person who completes the posting task). Their live logins are NOT verified by this writing step (no QA credentials in the writer session): a missing login makes the steps BLOCKED-by-environment.
+# 3. Host and screens: the typed phrase route of the stock module (POST /api/v1/modules/stock/voice/draft-text) and the stock document routes (GET /api/v1/modules/stock/documents, GET /api/v1/modules/stock/balances, POST /api/v1/modules/stock/documents); the voice panel of the phone PWA on an editable receipt, issue or transfer form (apps/mobile/lib/features/stock/voice/voice_panel.dart). The panel is NOT driven by the runner (a headless browser has no microphone): the panel lines are a manual walk on a phone, listed in this header.
+# 4. Data: the Client 1 style data of the seed (the item whose name is КРАСКА-0364 and whose code is 0364; the places RA12 and LA3). The item and the places are read from the tenant's own lists at the start of the run, never hard-coded; the counts of documents, count records and balances rows are read at the start of the run and compared at the end. A missing item or place makes the scenario BLOCKED-by-environment.
+# 5. Executable: HTTP steps with the runner's own client (a JSON body with the fields text and lang, the language ru) and the manual phone walk of the panel; no step depends on pipeline_test.
+# 6. Dry run: uat.sh preflight with the title UAT qoimeks-voice-form was not run by the writer (no QA credentials in the writer session); every file of the group was parsed with yaml.safe_load and the static check was run on the group.
+# MANUAL WALK ON A PHONE (the runner cannot open the panel; a person walks these steps on the phone PWA https://pwa.letflow.qa.bizdala.com/ with the storekeeper's account):
+#   W1. Open the stock home, start a new Приход (receipt). The panel is at the top of the form: the status line, the language chips Русский and Казахский, the pause stepper, the typed phrase field, the button Сказать.
+#   W2. Tap the field «Или введите фразу», type «приход краска-0364 15 штук на RA12», tap «Отправить фразу».
+#   W3. Read the status line: it must read «Заполнено: место, товар, количество.» (the catalogue text stock.voice.status.filled, ru).
+#   W4. Read the form: the place is RA12, the line holds the item and the quantity 15, and the button «Сохранить» is NOT pressed. Close the form with the back arrow: the leave guard asks «Отменить изменения?» and nothing was saved.
+---
+id: qoimeks-voice-form-1-fill-header-by-phrase
+scope: qoimeks-qa2
+title: >-
+  The storekeeper fills the header of a new receipt by a typed phrase: the place, the item and the quantity are filled, nothing is saved
+version: "1.0"
+tags:
+- qoimeks
+- voice
+- api
+- ru
+- fill
+- ready
+
+description: >-
+  The storekeeper types one whole phrase into the typed field of the voice panel on a new receipt form and sends it.
+  The typed phrase route answers with a draft that names the kind of the document, the item, the quantity and the place;
+  the panel shows one line that says what was filled, and the form carries those values. The phrase fills the form
+  only: nothing is written to the stock until the storekeeper presses «Сохранить». A phrase in a language the voice
+  does not take and a request without a credential are refused, and the refusal changes nothing.
+actors:
+  storekeeper: actor-qoimeks-qa2-storekeeper
+preconditions:
+- description: >-
+    The stock module answers the storekeeper on the voice route and on the document routes.
+  check: system_seeded
+  detail: >-
+    A 404 for the stock module is BLOCKED. The storekeeper holds StockPost and StockRead
+    (lib/letflow/modules/stock/stock.ex:464).
+- description: >-
+    The item whose code is 0364 and the places RA12 and LA3 are active in this tenant.
+  check: custom
+  detail: >-
+    Read the tenant's own item and place lists at the start of the run. A missing item or place is
+    BLOCKED-by-environment; do not create it.
+- description: >-
+    The language-model step of the voice route is on.
+  check: custom
+  detail: >-
+    A typed answer with the notice llm_off means the model is off: report BLOCKED-by-environment,
+    do not change the settings and do not retry.
+steps:
+- step: 1
+  actor: storekeeper
+  action: >-
+    The storekeeper reads the stock documents list (GET /api/v1/modules/stock/documents) and the balances
+    (GET /api/v1/modules/stock/balances), following all pages, and notes the counts as D0 and B0; the counts are
+    read at the start of the run, never hard-coded.
+  via: api
+- step: 2
+  actor: storekeeper
+  action: >-
+    The storekeeper sends the typed phrase route the text «приход краска-0364 15 штук на RA12» with the language ru.
+    The answer is noted as V1.
+  via: api
+- step: 3
+  actor: storekeeper
+  action: >-
+    The storekeeper sends the typed phrase route the same text with the language en. The whole request is refused.
+    The answer is noted as R1.
+  expect_refusal: true
+  via: api
+- step: 4
+  actor: storekeeper
+  action: >-
+    The storekeeper's own client, with the credential left out, sends the typed phrase route the text
+    «приход краска-0364 15 штук на RA12» with the language ru. The whole request is refused. The answer is
+    noted as R2.
+  expect_refusal: true
+  via: api
+- step: 5
+  actor: storekeeper
+  action: >-
+    The storekeeper reads the stock documents list and the balances again and notes the counts as D1 and B1.
+  via: api
+expected_outcomes:
+- id: EO-001
+  description: The typed phrase is answered with a draft that names the kind of the document, the item, the quantity and the place.
+  verification:
+    method: api_response
+    detail: >-
+      V1 answers 200 with the keys kind, items, location, to_location, quantity, transcript and dropped. The kind is
+      receipt, the item list holds exactly one item whose code is 0364, the quantity is the text 15 and the location
+      holds the code RA12. The transcript equals the sent phrase character for character. A phrase the language model
+      understood in another way (another item, another quantity or another place) is reported as a miss of this phrase
+      and judged by the business analyst, not as a defect of the product.
+    evidence: V1 body.
+  on_fail:
+    severity: MAJOR
+    business_impact: >-
+      The storekeeper cannot enter a receipt by voice: the phrase is not understood or the answer does not name what
+      was said, and the whole voice input function is blocked for the warehouse staff.
+    suggested_action: route_to_elixir_dev
+- id: EO-002
+  description: The panel of the phone shows one line that says what was filled, and the form carries the values.
+  verification:
+    method: screen_text
+    detail: >-
+      On the manual phone walk W3 the status line of the panel reads «Заполнено: место, товар, количество.»
+      (the catalogue text stock.voice.status.filled, ru first). On W4 the form shows the place RA12 and the line with
+      the item and the quantity 15. The runner does not drive the panel (a headless browser has no microphone and the
+      Flutter panel is not part of the driven screens): the person on the phone writes the line down.
+    evidence: The line written down on the phone walk, with the place and the quantity of the form.
+  on_fail:
+    severity: MAJOR
+    business_impact: >-
+      The storekeeper does not see what the voice understood and cannot check it, so the voice entry is not trusted and
+      is not used in the warehouse.
+    suggested_action: route_to_mobile_dev
+- id: EO-003
+  description: The phrase fills the form but stores nothing.
+  verification:
+    method: api_response
+    detail: >-
+      D1 equals D0 and B1 equals B0. The route only answers with a draft and writes no document, no count record and no
+      balance; the document appears in the list only after the storekeeper presses «Сохранить».
+    evidence: D0, D1, B0, B1.
+  on_fail:
+    severity: BLOCKER
+    business_impact: >-
+      A spoken phrase changes the stock without the storekeeper's confirmation, so a misheard phrase moves the goods.
+    suggested_action: route_to_elixir_dev
+- id: EO-004
+  description: A phrase in a language the voice does not take is refused.
+  verification:
+    method: api_response
+    detail: >-
+      R1 answers 422 with the reason bad_language (lib/letflow/modules/stock/voice_service.ex:84). Nothing is stored
+      and no provider is called.
+    evidence: R1 body.
+  on_fail:
+    severity: MAJOR
+    business_impact: >-
+      The voice accepts a language it cannot understand and answers with an empty draft, so the storekeeper is told
+      the phrase was understood when nothing was.
+    suggested_action: route_to_elixir_dev
+- id: EO-005
+  description: A caller without a credential is refused and the phrase is not echoed.
+  verification:
+    method: api_response
+    detail: >-
+      R2 answers 401. The authentication step runs before the voice code, so no provider is called and the phrase is
+      not echoed in the answer.
+    evidence: R2 body and the call count.
+  on_fail:
+    severity: BLOCKER
+    business_impact: >-
+      An unauthenticated caller reaches a paid speech or model provider and the tenant's catalogue.
+    suggested_action: route_to_elixir_dev

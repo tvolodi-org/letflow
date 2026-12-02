@@ -1,0 +1,129 @@
+# T-3679 (BA, 2 Dec 2026): UAT scenario for the voice flows of the stock form. DESIGN ONLY (D-194): this task writes the scenarios; the runner plays them later, nothing is run on QA by this task.
+# STATUS of this scenario: READY. The pause setting is merged on the trunk (T-3660, PR #5334).
+# MAP of the trunk: docs/bp/stock.json, the entry BP-STOCK-51 (Voice pause setting and input mode) is marked implemented: the pause setting and the mode are on the trunk.
+# Sources read on the trunk: apps/mobile/lib/features/stock/voice/voice_controller.dart (the bounds 0.5 s to 4 s in steps of 0.5 s, the default of 1.5 s, and the restoring of the remembered choice), apps/mobile/lib/features/stock/voice/voice_panel.dart (the stepper with the minus and the plus and the value), apps/mobile/lib/features/stock/voice/voice_level.dart (the detector that ends the phrase after the pause), apps/mobile/lib/i18n/l10n/app_ru.arb (the visible lines, ru first).
+# Group checks (T-3679; the same six lines are in every file of the group qoimeks-voice-form):
+# 1. Scope: every scenario of this group has scope qoimeks-qa2, an existing tenant and realm; the group directory name is not the scope; the run title is UAT qoimeks-voice-form.
+# 2. Actors: actor-qoimeks-qa2-storekeeper (STOREKEEPER of qoimeks-qa2, the person who enters a document by voice; it holds StockPost and StockRead, lib/letflow/modules/stock/stock.ex:464). The live login is NOT verified by this writing step: a missing login makes the steps BLOCKED-by-environment.
+# 3. Host and screens: the typed phrase route (POST /api/v1/modules/stock/voice/draft-text) and the voice panel of the phone PWA, where the pause stepper sits. The panel is NOT driven by the runner: the panel lines are a manual walk on a phone.
+# 4. Data: the Client 1 style data of the seed (the item whose code is 0364; the place RA12), read from the tenant's own lists at the start of the run; no count of the seed is written in this file. A missing item or place is BLOCKED-by-environment.
+# 5. Executable: HTTP steps with the runner's own client and the manual phone walk of the panel; no step depends on pipeline_test.
+# 6. Dry run: uat.sh preflight with the title UAT qoimeks-voice-form was not run by the writer (no QA credentials); every file of the group was parsed with yaml.safe_load and the static check was run on the group.
+# MANUAL WALK ON A PHONE (a person walks these steps on the phone PWA https://pwa.letflow.qa.bizdala.com/ with the storekeeper's account):
+#   W1. Open a new Приход (receipt) and read the pause stepper: the title is «Пауза, после которой фраза считается законченной» and the value is 1.5 с.
+#   W2. Tap the plus: the value becomes 2.0 с; tap it again: 2.5 с.
+#   W3. Tap the minus until the value is 0.5 с; the minus is then not usable and the value stays 0.5 с.
+#   W4. Leave the form and open a new one: the value is still the one the storekeeper chose.
+#   W5. Speak one phrase and stop talking: the recording ends by itself after the pause.
+---
+id: qoimeks-voice-form-7-pause-setting
+scope: qoimeks-qa2
+title: >-
+  The storekeeper sets the pause that ends the phrase: it goes from 0.5 s to 4 s in steps of 0.5 s, the default is 1.5 s, the choice is remembered and it does not change what the voice understands
+version: "1.0"
+tags:
+- qoimeks
+- voice
+- api
+- ru
+- pause
+- ready
+
+description: >-
+  The storekeeper speaks with a radio and needs the recording to end sooner or later than the default. The pause is the
+  silence that ends the phrase: it goes from 0.5 s to 4 s in steps of 0.5 s, the default is 1.5 s, the choice is kept on
+  the device and the value cannot go below 0.5 s or above 4 s. The pause is a setting of the phone only: the same phrase
+  is understood the same way whatever the pause is. The pause setting is merged on the trunk (T-3660).
+actors:
+  storekeeper: actor-qoimeks-qa2-storekeeper
+preconditions:
+- description: >-
+    The stock module answers the storekeeper on the voice route, and the panel of the phone shows the pause stepper.
+  check: system_seeded
+  detail: A 404 for the stock module is BLOCKED; a panel without the stepper is a product gap and is reported.
+steps:
+- step: 1
+  actor: storekeeper
+  action: >-
+    The storekeeper sends the typed phrase route the text «приход краска-0364 15 штук на RA12» with the language ru. The
+    answer is noted as V1.
+  via: api
+- step: 2
+  actor: storekeeper
+  action: >-
+    The storekeeper sends the typed phrase route the same text with the language en. The whole request is refused. The
+    answer is noted as R1.
+  expect_refusal: true
+  via: api
+- step: 3
+  actor: storekeeper
+  action: >-
+    The storekeeper sends the typed phrase route the same text with the language ru once more, after the pause of the
+    phone has been changed by hand. The answer is noted as V2.
+  via: api
+expected_outcomes:
+- id: EO-001
+  description: The pause shows its default and moves in steps of half a second.
+  verification:
+    method: screen_text
+    detail: >-
+      On the phone walk W1 the stepper shows the title «Пауза, после которой фраза считается законченной» and the value
+      1.5 с; on W2 the plus gives 2.0 с and then 2.5 с. The person on the phone writes the values down; the runner does
+      not drive the panel.
+    evidence: The values written down on the phone walk.
+  on_fail:
+    severity: MINOR
+    business_impact: >-
+      The storekeeper cannot adapt the recording to a noisy warehouse and every phrase is cut short or runs on.
+    suggested_action: route_to_mobile_dev
+- id: EO-002
+  description: The value cannot go below half a second or above four seconds.
+  verification:
+    method: screen_text
+    detail: >-
+      On the phone walk W3 the value stops at 0.5 с and the minus is not usable there; the same holds at the upper bound
+      of 4 с, where the plus is not usable.
+    evidence: The values written down on the phone walk.
+  on_fail:
+    severity: MINOR
+    business_impact: >-
+      A pause outside the designed range makes the recording stop on every noise of the warehouse.
+    suggested_action: route_to_mobile_dev
+- id: EO-003
+  description: The choice is kept on the device.
+  verification:
+    method: screen_text
+    detail: >-
+      On the phone walk W4 the value is the one the storekeeper chose when the form is opened again, without any
+      further action.
+    evidence: The value written down on the phone walk.
+  on_fail:
+    severity: MINOR
+    business_impact: >-
+      The storekeeper sets the pause again at every document, which costs time at the counter.
+    suggested_action: route_to_mobile_dev
+- id: EO-004
+  description: The pause is a setting of the phone and does not change what the voice understands.
+  verification:
+    method: api_response
+    detail: >-
+      V2 carries the same kind, the same item, the same quantity and the same place as V1: the answer of the route does
+      not depend on the pause. The pause ends the recording on the phone, nothing else.
+    evidence: V1 and V2 bodies.
+  on_fail:
+    severity: MINOR
+    business_impact: >-
+      The same phrase is understood differently from one minute to the next, so the storekeeper cannot trust the voice.
+    suggested_action: route_to_elixir_dev
+- id: EO-005
+  description: A phrase in a language the voice does not take is refused.
+  verification:
+    method: api_response
+    detail: >-
+      R1 answers 422 with the reason bad_language and nothing is stored.
+    evidence: R1 body.
+  on_fail:
+    severity: MAJOR
+    business_impact: >-
+      The voice accepts a language it cannot understand and tells the storekeeper that it understood.
+    suggested_action: route_to_elixir_dev

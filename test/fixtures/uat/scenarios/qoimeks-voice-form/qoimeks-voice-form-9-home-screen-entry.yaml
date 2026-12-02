@@ -1,0 +1,132 @@
+# T-3679 (BA, 2 Dec 2026): UAT scenario for the voice flows of the stock form. DESIGN ONLY (D-194): this task writes the scenarios; the runner plays them later, nothing is run on QA by this task.
+# STATUS of this scenario: WAITING FOR T-3633 (docs(voice) design: the home-screen voice entry of the PWA, the discard command and keeping the unsaved form; a lab task that writes one page and builds nothing) and for the build task that follows that design. Neither is on the trunk. The expectations below are what the design asks for; they are NOT the current behaviour and the runner must not play this file before the build is merged.
+# MAP of the trunk: docs/bp/stock.json, the entry BP-STOCK-54 (Voice on the web document form and the home-screen voice entry) is marked planned: the stock home has no such entry yet.
+# What is on the trunk today: the stock home of the phone shows the question button of the help sheet and the entries of the counts and of the documents (apps/mobile/lib/features/stock/stock_home_screen.dart:18); there is no entry that opens a new document with the voice panel ready.
+# Sources read on the trunk: apps/mobile/lib/features/stock/stock_home_screen.dart (the entries of the stock home), apps/mobile/lib/features/stock/documents/document_form_screen.dart (the panel on an editable form and the kind of the open form), apps/mobile/lib/features/stock/voice/voice_api.dart (the kind of the open form is sent with the phrase), lib/letflow/modules/stock/voice_service.ex (the kind of the open form is read), lib/letflow/modules/stock/voice_draft.ex (the kind of the open form is taken when the phrase names no kind), apps/mobile/lib/i18n/l10n/app_ru.arb (the visible lines, ru first).
+# Group checks (T-3679; the same six lines are in every file of the group qoimeks-voice-form):
+# 1. Scope: every scenario of this group has scope qoimeks-qa2, an existing tenant and realm; the group directory name is not the scope; the run title is UAT qoimeks-voice-form.
+# 2. Actors: actor-qoimeks-qa2-storekeeper (STOREKEEPER of qoimeks-qa2, the person who enters a document by voice; it holds StockPost and StockRead, lib/letflow/modules/stock/stock.ex:464). The live login is NOT verified by this writing step: a missing login makes the steps BLOCKED-by-environment.
+# 3. Host and screens: the typed phrase route (POST /api/v1/modules/stock/voice/draft-text) and the stock document routes (GET /api/v1/modules/stock/documents); the stock home of the phone PWA and the voice panel of an editable receipt form. The panel is NOT driven by the runner: the panel lines are a manual walk on a phone.
+# 4. Data: the Client 1 style data of the seed (the item whose code is 0364; the place RA12), read from the tenant's own lists at the start of the run; the counts of documents and balances rows are read at the start of the run and compared at the end. A missing item or place is BLOCKED-by-environment.
+# 5. Executable: HTTP steps with the runner's own client and the manual phone walk of the panel; no step depends on pipeline_test.
+# 6. Dry run: uat.sh preflight with the title UAT qoimeks-voice-form was not run by the writer (no QA credentials); every file of the group was parsed with yaml.safe_load and the static check was run on the group.
+# MANUAL WALK ON A PHONE (a person walks these steps on the phone PWA https://pwa.letflow.qa.bizdala.com/ with the storekeeper's account):
+#   W1. Open the stock home and look for the entry that starts a new document with the voice ready (the design names it «новое поступление»).
+#   W2. Tap the entry: a new Приход (receipt) opens with the voice panel ready, and the panel knows the kind of the form.
+#   W3. Type a phrase that names NO kind of document («краска-0364 15 штук на RA12») and send it: the form must be filled, because the open form tells the voice which kind it is.
+#   W4. Leave the form half filled and come back to it later: the unsaved form must still be there.
+---
+id: qoimeks-voice-form-9-home-screen-entry
+scope: qoimeks-qa2
+title: The storekeeper starts a new receipt from the home screen of the phone with the voice panel ready, and a phrase that names no kind of document still fills the form
+version: "1.0"
+tags:
+- qoimeks
+- voice
+- api
+- ru
+- home
+- waiting-for-T-3633
+
+description: >-
+  The storekeeper comes to the phone to enter a receipt and does not want to walk through the menu. The design T-3633
+  (queued, one page and no build) gives the stock home an entry that opens a new document with the voice panel ready, and
+  it keeps the unsaved form when the storekeeper comes back. The panel of an open form tells the voice which kind of
+  document it is, so a phrase that names no kind at all still fills the form. The expectations below are what the design
+  asks for, not the behaviour of the trunk today.
+actors:
+  storekeeper: actor-qoimeks-qa2-storekeeper
+preconditions:
+- description: >-
+    The stock module answers the storekeeper on the voice route and on the document routes, and the build of the design
+    T-3633 is merged (the stock home has the entry and the unsaved form is kept).
+  check: system_seeded
+  detail: >-
+    Before the build is merged the stock home has no such entry: report the scenario as waiting for the task, do not
+    change the product.
+- description: >-
+    The item whose code is 0364 and the place RA12 are active in this tenant.
+  check: custom
+  detail: Read the tenant's own lists at the start of the run; a missing item or place is BLOCKED-by-environment.
+steps:
+- step: 1
+  actor: storekeeper
+  action: >-
+    The storekeeper sends the typed phrase route the text «краска-0364 15 штук на RA12» with the language ru and no kind
+    of document. The answer is noted as V1.
+  via: api
+- step: 2
+  actor: storekeeper
+  action: >-
+    The storekeeper sends the typed phrase route the same text with the language ru and the kind of the open form,
+    receipt. The answer is noted as V2.
+  via: api
+- step: 3
+  actor: storekeeper
+  action: >-
+    The storekeeper sends the typed phrase route the same text with the language en. The whole request is refused. The
+    answer is noted as R1.
+  expect_refusal: true
+  via: api
+- step: 4
+  actor: storekeeper
+  action: >-
+    The storekeeper reads the stock documents list (GET /api/v1/modules/stock/documents), following all pages, and notes
+    the count as D0; the count is read at the start of the run, never hard-coded.
+  via: api
+expected_outcomes:
+- id: EO-001
+  description: The stock home offers an entry that opens a new document with the voice panel ready.
+  verification:
+    method: screen_text
+    detail: >-
+      On the phone walk W1 and W2 the stock home shows the entry of the design («новое поступление») and tapping it
+      opens a new Приход (receipt) whose panel is ready, with the language chips and the microphone usable at once. The
+      person on the phone writes the entry down; the runner does not drive the panel.
+    evidence: The entry written down on the phone walk.
+  on_fail:
+    severity: MINOR
+    business_impact: >-
+      The storekeeper walks through the menu for every document instead of one tap, which is the time the voice was
+      supposed to save.
+    suggested_action: route_to_mobile_dev
+- id: EO-002
+  description: A phrase that names no kind of document fills the form of the open document.
+  verification:
+    method: api_response
+    detail: >-
+      V2 answers 200 with the kind receipt, even though the phrase names no kind, because the app sends the kind of the
+      open form with the phrase (lib/letflow/modules/stock/voice_service.ex:44) and the server takes it as the kind of
+      the draft (lib/letflow/modules/stock/voice_draft.ex:69). V1, sent without the kind, answers with the kind unknown
+      and no items.
+    evidence: V1 and V2 bodies.
+  on_fail:
+    severity: MAJOR
+    business_impact: >-
+      The storekeeper must say the kind of the document in every phrase, so the voice is slower than typing the header.
+    suggested_action: route_to_elixir_dev
+- id: EO-003
+  description: The unsaved form is kept when the storekeeper comes back.
+  verification:
+    method: screen_text
+    detail: >-
+      On the phone walk W4 the half filled form is still there with the values the storekeeper typed, and nothing was
+      saved.
+    evidence: The line written down on the phone walk and the unchanged documents list.
+  on_fail:
+    severity: MAJOR
+    business_impact: >-
+      The storekeeper loses the half entered receipt every time the phone is put away.
+    suggested_action: route_to_mobile_dev
+- id: EO-004
+  description: A phrase in a language the voice does not take is refused and nothing is stored.
+  verification:
+    method: api_response
+    detail: >-
+      R1 answers 422 with the reason bad_language, and D0 holds only the documents of the tenant before the walk.
+    evidence: R1 body and D0.
+  on_fail:
+    severity: MAJOR
+    business_impact: >-
+      The voice accepts a language it cannot understand and fills a form the storekeeper never asked for.
+    suggested_action: route_to_elixir_dev

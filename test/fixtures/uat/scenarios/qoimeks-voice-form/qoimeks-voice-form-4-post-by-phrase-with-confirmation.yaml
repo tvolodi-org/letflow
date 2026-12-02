@@ -1,0 +1,197 @@
+# T-3679 (BA, 2 Dec 2026): UAT scenario for the voice flows of the stock form. DESIGN ONLY (D-194): this task writes the scenarios; the runner plays them later, nothing is run on QA by this task.
+# STATUS of this scenario: WAITING FOR T-3580 (the server half of POST BY VOICE), T-3581 (the action goes through the same checks as the buttons), T-3582 (the dialogue and the buttons in the app) and T-3583 (the summary read aloud and the rehearsal). None of them is merged on the trunk. The expectations below are what those tasks must deliver; they are NOT the current behaviour and the runner must not play this file before they are merged.
+# MAP of the trunk: docs/bp/stock.json, the entry BP-STOCK-49 (Save, post (spoken 'Подтверждаю') and discard ('отмена') a document by voice) is marked planned: the registry of the commands holds no post command yet.
+# What is on the trunk today: the typed phrase route answers with a draft and has no command field (lib/letflow/modules/stock/voice_service.ex:129, lib/letflow/modules/stock/voice_draft.ex:22); there is no route for the intent or for the confirmation (lib/letflow/modules/stock/router.ex:764-773). The storekeeper holds no StockApprove (lib/letflow/modules/stock/stock.ex:464), so the posting task of an issued document is the work of the tenant administrator.
+# Sources read on the trunk: lib/letflow/modules/stock/router.ex (the voice routes and the document routes), lib/letflow/modules/stock/stock.ex:452-478 (the permissions and the role grants), lib/letflow/routers/tasks.ex:164 (the completion of a task), lib/letflow/routers/approval_rules.ex:32 (the four-eyes switch), priv/modules/stock/pack.json (the definition stock_receipt with the node post, required_permission StockApprove, role TENANT_ADMIN), apps/mobile/lib/i18n/l10n/app_ru.arb (the visible lines, ru first).
+# Group checks (T-3679; the same six lines are in every file of the group qoimeks-voice-form):
+# 1. Scope: every scenario of this group has scope qoimeks-qa2, an existing tenant and realm; the group directory name is not the scope; the run title is UAT qoimeks-voice-form.
+# 2. Actors: actor-qoimeks-qa2-storekeeper (STOREKEEPER of qoimeks-qa2, the person who enters a document by voice; it holds StockPost and StockRead, lib/letflow/modules/stock/stock.ex:464) and actor-qoimeks-qa2-admin (TENANT_ADMIN, the person who holds StockApprove and who completes the posting task in My Tasks). The live logins are NOT verified by this writing step: a missing login makes the steps BLOCKED-by-environment.
+# 3. Host and screens: the typed phrase route (POST /api/v1/modules/stock/voice/draft-text), the stock document routes (GET /api/v1/modules/stock/documents, POST /api/v1/modules/stock/documents/:id/issue, POST /api/v1/modules/stock/documents/:id/post, POST /api/v1/modules/stock/documents/:id/cancel, GET /api/v1/modules/stock/balances), the task routes (GET /api/v1/tasks/inbox, POST /api/v1/tasks/:id/complete) and the four-eyes switch (GET /api/v1/approval-rules); the two routes of the queued tasks are named without the /api/v1 prefix so that the static check does not treat them as existing routes. The panel is NOT driven by the runner: the panel lines are a manual walk on a phone.
+# 4. Data: the Client 1 style data of the seed (the item whose code is 0364; the place RA12), read from the tenant's own lists at the start of the run; the counts of documents, tasks and balances rows are read at the start of the run and compared at the end. A missing item or place is BLOCKED-by-environment.
+# 5. Executable: HTTP steps with the runner's own client and the manual phone walk of the panel; no step depends on pipeline_test.
+# 6. Dry run: uat.sh preflight with the title UAT qoimeks-voice-form was not run by the writer (no QA credentials); every file of the group was parsed with yaml.safe_load and the static check was run on the group.
+# MANUAL WALK ON A PHONE (a person walks these steps on the phone PWA https://pwa.letflow.qa.bizdala.com/):
+#   W1. The storekeeper opens a saved Приход (receipt) with the place RA12 and one line with the item 0364 and the quantity 1, and types «проведи документ» in the typed phrase field.
+#   W2. The app asks the question and shows the summary of the document; the person reads the summary aloud.
+#   W3. The person says «Подтверждаю». The document must be sent for approval and NOT posted, because the storekeeper holds no right to approve.
+#   W4. The administrator repeats W1 to W3 with a document of their own: after «Подтверждаю» the document is posted, and the screen says that it is posted only if the server reads it back as posted.
+#   W5. The administrator opens My Tasks: the posting task of the document of W4 is the administrator's own task; the administrator completes it there, and the balances change by exactly the line of the walk.
+#   W6. The cleanup of the walk: the administrator reverses the document of W4 (the stock route of the reversal), and the balances return to the counts read at the start.
+---
+id: qoimeks-voice-form-4-post-by-phrase-with-confirmation
+scope: qoimeks-qa2
+title: >-
+  The storekeeper posts a document by the command «проведи документ» and the spoken word «Подтверждаю»: without the right to approve the document is only sent for approval, and a document of another person is refused
+version: "1.0"
+tags:
+- qoimeks
+- voice
+- api
+- ru
+- post
+- confirmation
+- four-eyes
+- waiting-for-T-3580
+
+description: >-
+  The storekeeper wants to post a receipt without touching the screen. The tasks T-3580 to T-3583 (queued, not merged)
+  are to make the whole phrase «проведи документ» a command: the server asks the question, reads the stored document back
+  and holds a one-time token, and only the exact spoken word «Подтверждаю» continues; anything else cancels. The command
+  never deletes, cancels, reverses or withdraws a document and never approves another person's work. The storekeeper
+  holds no right to approve, so for the storekeeper the document is sent for approval and NOT posted. The administrator
+  (who holds that right) posts their own document, completes their own posting task in My Tasks, and the stock changes by
+  exactly that line; the walk ends with a reversal so that the balances return to the counts read at the start. The
+  expectations below are what those tasks must deliver, not the behaviour of the trunk today.
+actors:
+  storekeeper: actor-qoimeks-qa2-storekeeper
+  admin: actor-qoimeks-qa2-admin
+preconditions:
+- description: >-
+    The stock module answers on the voice route and on the document routes, the tasks T-3580 to T-3583 are merged, and the
+    definition of the stock receipt is ACTIVE in this tenant.
+  check: system_seeded
+  detail: >-
+    Before the tasks are merged there is no command field and no route for the intent or for the confirmation: report the
+    scenario as waiting for the task, do not change the product.
+- description: >-
+    The four-eyes switch of the approve step of the quick count is ON in this tenant.
+  check: custom
+  detail: >-
+    Read the switch on GET /api/v1/approval-rules at the start and record it. This scenario never switches a rule; if the
+    rule cannot be read, report BLOCKED-by-environment.
+- description: >-
+    The item whose code is 0364 and the place RA12 are active in this tenant.
+  check: custom
+  detail: Read the tenant's own lists at the start of the run; a missing item or place is BLOCKED-by-environment.
+steps:
+- step: 1
+  actor: storekeeper
+  action: >-
+    The storekeeper reads the stock documents list (GET /api/v1/modules/stock/documents) and the balances
+    (GET /api/v1/modules/stock/balances), following all pages, and notes the counts as D0 and B0; the counts are read at
+    the start of the run, never hard-coded.
+  via: api
+- step: 2
+  actor: storekeeper
+  action: >-
+    The storekeeper sends the typed phrase route the text «проведи документ» with the language ru. The answer is noted
+    as V1.
+  via: api
+- step: 3
+  actor: storekeeper
+  action: >-
+    The storekeeper sends the typed phrase route the text «проведи документ уборку» with the language ru: a phrase that
+    only CONTAINS the command word. The answer is noted as V2.
+  via: api
+- step: 4
+  actor: storekeeper
+  action: >-
+    The storekeeper sends the typed phrase route the text «проведи документ» with the language en. The whole request is
+    refused. The answer is noted as R1.
+  expect_refusal: true
+  via: api
+- step: 5
+  actor: storekeeper
+  action: >-
+    The storekeeper reads the stock documents list and the balances again and notes the counts as D1 and B1; the walk
+    compares only what this walk did.
+  via: api
+- step: 6
+  actor: admin
+  action: >-
+    The administrator reads the task inbox (GET /api/v1/tasks/inbox) and notes the tasks of the walk as T0; the posting
+    task of a document the storekeeper issued is addressed to the tenant administrator and the storekeeper cannot see
+    it.
+  via: api
+- step: 7
+  actor: admin
+  action: >-
+    The administrator reads the stock documents list and the balances again and notes the counts as D2 and B2, after the
+    walk of the administrator on the phone.
+  via: api
+expected_outcomes:
+- id: EO-001
+  description: The command is recognised before the model and only as the whole phrase.
+  verification:
+    method: api_response
+    detail: >-
+      V1 answers 200 and the answer carries the command post with the kind unknown, so a client of today sees an
+      unfilled draft. V2 carries no command: a phrase that only contains the command word is an ordinary phrase, because
+      a note that says «проведи документ» must never post anything.
+    evidence: V1 and V2 bodies.
+  on_fail:
+    severity: MAJOR
+    business_impact: >-
+      A word inside a note posts a document, so goods move without the storekeeper meaning it.
+    suggested_action: route_to_elixir_dev
+- id: EO-002
+  description: Without the right to approve, the document is sent for approval and is NOT posted.
+  verification:
+    method: api_response
+    detail: >-
+      On the phone walk W3 the screen says that the document was sent for approval and not posted, and the document of the
+      walk is issued while its posting task waits in the inbox of the administrator. B1 equals B0: the balances do not
+      move, because the posting task is not completed.
+    evidence: B0, B1, the state of the document and the task list of step 6.
+  on_fail:
+    severity: BLOCKER
+    business_impact: >-
+      A person without the right to approve posts a document by voice, so the control that the same right gives over the
+      buttons is gone in the voice path.
+    suggested_action: route_to_elixir_dev
+- id: EO-003
+  description: Only the exact spoken confirmation continues; anything else cancels and nothing is done.
+  verification:
+    method: screen_text
+    detail: >-
+      On the phone walk W2 the app shows the summary of the stored document before the confirmation window; after
+      «Подтверждаю» the action happens, and after any other word the screen says that it was cancelled and that it
+      heard something else. Nothing is posted and no task is completed on a cancel.
+    evidence: The summary and the cancel line written down on the phone walk.
+  on_fail:
+    severity: BLOCKER
+    business_impact: >-
+      A word that was not the confirmation posts the document, so the confirmation means nothing.
+    suggested_action: route_to_mobile_dev
+- id: EO-004
+  description: A document of another person and a step that needs a second person are never approved by voice.
+  verification:
+    method: api_response
+    detail: >-
+      The document that another person started is refused with the reason that the document waits for approval and that
+      the voice cannot approve it; the quick count with the four-eyes switch ON is sent for approval and never approved
+      by voice. Neither answer completes a task of another person.
+    evidence: The two answers and the unchanged task list of step 6.
+  on_fail:
+    severity: BLOCKER
+    business_impact: >-
+      One person approves their own work through the voice path, so the two-eyes control of the warehouse is gone.
+    suggested_action: route_to_elixir_dev
+- id: EO-005
+  description: A phrase in a language the voice does not take is refused and nothing is posted.
+  verification:
+    method: api_response
+    detail: >-
+      R1 answers 422 with the reason bad_language; D1 equals D0 and B1 equals B0.
+    evidence: R1 body, D0, D1, B0 and B1.
+  on_fail:
+    severity: MAJOR
+    business_impact: >-
+      The voice accepts a language it cannot understand and posts a document the storekeeper never asked for.
+    suggested_action: route_to_elixir_dev
+- id: EO-006
+  description: The administrator posts their own document, completes their own task in My Tasks, and the cleanup returns the stock.
+  verification:
+    method: api_response
+    detail: >-
+      On the walk W4 and W5 the document of the administrator is posted, the posting task is completed by the
+      administrator in My Tasks (POST /api/v1/tasks/:id/complete) and the balances of the item change by exactly the
+      quantity of that line. The cleanup of W6 reverses the document, so B2 of the last read equals B0 of the first read
+      and D2 equals D0 plus the two documents of the walk. No absolute number of a balance row is asserted: only the
+      difference that this walk made.
+    evidence: B0, B2, the document states and the task list.
+  on_fail:
+    severity: MAJOR
+    business_impact: >-
+      The voice posts a document but the stock never moves, so the warehouse and the documents disagree.
+    suggested_action: route_to_elixir_dev

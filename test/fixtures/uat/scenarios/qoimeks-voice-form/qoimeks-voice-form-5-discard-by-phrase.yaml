@@ -1,0 +1,152 @@
+# T-3679 (BA, 2 Dec 2026): UAT scenario for the voice flows of the stock form. DESIGN ONLY (D-194): this task writes the scenarios; the runner plays them later, nothing is run on QA by this task.
+# STATUS of this scenario: WAITING FOR T-3633 (docs(voice) design: the home-screen voice entry of the PWA, the discard command and keeping the unsaved form; a lab task with one page and no build) and for the build task that follows that design. Neither is on the trunk. The expectations below are what the design asks for; they are NOT the current behaviour and the runner must not play this file before the build is merged.
+# MAP of the trunk: docs/bp/stock.json, the entry BP-STOCK-49 (Save, post (spoken 'Подтверждаю') and discard ('отмена') a document by voice) is marked planned: the registry of the commands holds no discard command yet.
+# What is on the trunk today: the panel has a Cancel button that throws away the HEARD PHRASE, not the form (apps/mobile/lib/features/stock/voice/voice_panel.dart:421, the catalogue text stock.voice.discard is «Отмена»); the leave guard of the form asks «Отменить изменения?» with the buttons «Сохранить черновик», «Не сохранять» and «Остаться» (apps/mobile/lib/i18n/l10n/app_ru.arb:142-144, apps/mobile/lib/features/stock/documents/leave_guard.dart); there is no voice command to discard a form (the registry of the commands, apps/mobile/lib/features/stock/voice/voice_commands.dart:15).
+# Sources read on the trunk: apps/mobile/lib/features/stock/voice/voice_commands.dart (the registry of the commands), apps/mobile/lib/features/stock/voice/voice_controller.dart (the states of the panel), apps/mobile/lib/features/stock/documents/leave_guard.dart (the guard of the form), apps/mobile/lib/i18n/l10n/app_ru.arb (the visible lines, ru first), lib/letflow/modules/stock/router.ex:579 (the creation of a document).
+# Group checks (T-3679; the same six lines are in every file of the group qoimeks-voice-form):
+# 1. Scope: every scenario of this group has scope qoimeks-qa2, an existing tenant and realm; the group directory name is not the scope; the run title is UAT qoimeks-voice-form.
+# 2. Actors: actor-qoimeks-qa2-storekeeper (STOREKEEPER of qoimeks-qa2, the person who enters a document by voice; it holds StockPost and StockRead, lib/letflow/modules/stock/stock.ex:464). The live login is NOT verified by this writing step: a missing login makes the steps BLOCKED-by-environment.
+# 3. Host and screens: the typed phrase route (POST /api/v1/modules/stock/voice/draft-text) and the stock document routes (GET /api/v1/modules/stock/documents, POST /api/v1/modules/stock/documents); the voice panel of the phone PWA on an editable receipt form. The panel is NOT driven by the runner: the panel lines are a manual walk on a phone.
+# 4. Data: the Client 1 style data of the seed (the item whose code is 0364; the place RA12), read from the tenant's own lists at the start of the run; the counts of documents and balances rows are read at the start of the run and compared at the end. A missing item or place is BLOCKED-by-environment.
+# 5. Executable: HTTP steps with the runner's own client and the manual phone walk of the panel; no step depends on pipeline_test.
+# 6. Dry run: uat.sh preflight with the title UAT qoimeks-voice-form was not run by the writer (no QA credentials); every file of the group was parsed with yaml.safe_load and the static check was run on the group.
+# MANUAL WALK ON A PHONE (a person walks these steps on the phone PWA https://pwa.letflow.qa.bizdala.com/ with the storekeeper's account):
+#   W1. Open a new Приход (receipt), fill the place RA12 and one line with the item 0364 and the quantity 1 by hand; nothing is saved yet.
+#   W2. Type «отмена» in the typed phrase field and tap «Отправить фразу». The form must be left as it was before the phrase, with the values the storekeeper typed by hand, and nothing may be saved.
+#   W3. Type a phrase that only CONTAINS the word «отмена» (a note that says «отмена до обеда»): nothing may be discarded.
+#   W4. Save the draft by hand (the button «Сохранить»), then type «отмена»: the saved draft must stay; the voice must not delete a saved document.
+#   W5. Leave the form with the back arrow: the guard asks «Отменить изменения?» and the buttons «Сохранить черновик», «Не сохранять» and «Остаться» are there; the walk leaves the form with «Не сохранять» and nothing is saved.
+---
+id: qoimeks-voice-form-5-discard-by-phrase
+scope: qoimeks-qa2
+title: >-
+  The storekeeper throws the half filled receipt away by the word «отмена»: the unsaved form is kept as it was, nothing is stored, and a saved draft is never deleted by voice
+version: "1.0"
+tags:
+- qoimeks
+- voice
+- api
+- ru
+- discard
+- waiting-for-T-3633
+
+description: >-
+  The storekeeper has a half filled receipt on the screen and wants to start again. The design T-3633 (queued, a page
+  and no build) gives the voice the discard command: the whole phrase «отмена» (and «нет») throws the UNSAVED form
+  away, the same way the «Не сохранять» answer of the leave guard does. The command never deletes a document that is
+  already saved, never cancels, reverses or withdraws an issued document and never touches a document of another person.
+  A phrase that only CONTAINS the word «отмена» (a note that says «отмена до обеда») is not the command. The
+  expectations below are what the design asks for, not the behaviour of the trunk today.
+actors:
+  storekeeper: actor-qoimeks-qa2-storekeeper
+preconditions:
+- description: >-
+    The stock module answers the storekeeper on the voice route and on the document routes, and the build of the design
+    T-3633 is merged (the answer of the typed phrase route carries the command discard).
+  check: system_seeded
+  detail: >-
+    Before the build is merged there is no discard command: report the scenario as waiting for the task, do not change the
+    product.
+- description: >-
+    The item whose code is 0364 and the place RA12 are active in this tenant.
+  check: custom
+  detail: Read the tenant's own lists at the start of the run; a missing item or place is BLOCKED-by-environment.
+steps:
+- step: 1
+  actor: storekeeper
+  action: >-
+    The storekeeper reads the stock documents list (GET /api/v1/modules/stock/documents) and the balances
+    (GET /api/v1/modules/stock/balances), following all pages, and notes the counts as D0 and B0; the counts are read at
+    the start of the run, never hard-coded.
+  via: api
+- step: 2
+  actor: storekeeper
+  action: >-
+    The storekeeper sends the typed phrase route the text «отмена» with the language ru. The answer is noted as V1.
+  via: api
+- step: 3
+  actor: storekeeper
+  action: >-
+    The storekeeper sends the typed phrase route the text «отмена до обеда» with the language ru: a phrase that only
+    CONTAINS the word. The answer is noted as V2.
+  via: api
+- step: 4
+  actor: storekeeper
+  action: >-
+    The storekeeper sends the typed phrase route the text «отмена» with the language en. The whole request is refused.
+    The answer is noted as R1.
+  expect_refusal: true
+  via: api
+- step: 5
+  actor: storekeeper
+  action: >-
+    The storekeeper reads the stock documents list and the balances again and notes the counts as D1 and B1.
+  via: api
+expected_outcomes:
+- id: EO-001
+  description: The command is recognised as the whole phrase and nothing is stored.
+  verification:
+    method: api_response
+    detail: >-
+      V1 answers 200 and the answer carries the command discard. On the phone walk W2 the unsaved form is left as it was
+      before the phrase (the values typed by hand are still there), and D1 equals D0 and B1 equals B0: the discard
+      command writes nothing and deletes nothing.
+    evidence: V1 body, D0, D1, B0 and B1.
+  on_fail:
+    severity: MAJOR
+    business_impact: >-
+      The storekeeper cannot start the document again without the screen, and a discarded form may be saved by mistake.
+    suggested_action: route_to_elixir_dev
+- id: EO-002
+  description: A phrase that only contains the word is not the command.
+  verification:
+    method: api_response
+    detail: >-
+      V2 answers 200 and the answer carries no discard command: a note that says «отмена до обеда» must never throw the
+      form away.
+    evidence: V2 body.
+  on_fail:
+    severity: MAJOR
+    business_impact: >-
+      A word inside a note throws away the work the storekeeper has done, and the goods of that document are lost for the
+      day.
+    suggested_action: route_to_elixir_dev
+- id: EO-003
+  description: A saved draft is never deleted by voice.
+  verification:
+    method: api_response
+    detail: >-
+      On the phone walk W4 the draft saved by hand is still in the documents list after the command; the list holds the
+      draft of the walk and the command deletes nothing. The voice has no route that deletes a document.
+    evidence: The documents list after the walk.
+  on_fail:
+    severity: BLOCKER
+    business_impact: >-
+      A spoken word deletes a document of the warehouse without the person touching the screen.
+    suggested_action: route_to_elixir_dev
+- id: EO-004
+  description: The leave guard of the form still asks before anything is lost.
+  verification:
+    method: screen_text
+    detail: >-
+      On the phone walk W5 the guard asks «Отменить изменения?» and offers «Сохранить черновик», «Не сохранять» and
+      «Остаться»; the storekeeper answers «Не сохранять» and nothing is saved. The person on the phone writes the
+      question and the three answers down.
+    evidence: The question and the three answers written down on the phone walk.
+  on_fail:
+    severity: MAJOR
+    business_impact: >-
+      The form is lost without a question, so the storekeeper cannot keep the work they had already done.
+    suggested_action: route_to_mobile_dev
+- id: EO-005
+  description: A phrase in a language the voice does not take is refused and nothing is discarded.
+  verification:
+    method: api_response
+    detail: >-
+      R1 answers 422 with the reason bad_language, and the form of the walk keeps its values.
+    evidence: R1 body.
+  on_fail:
+    severity: MAJOR
+    business_impact: >-
+      The voice accepts a language it cannot understand and throws the form away on a wrong phrase.
+    suggested_action: route_to_elixir_dev

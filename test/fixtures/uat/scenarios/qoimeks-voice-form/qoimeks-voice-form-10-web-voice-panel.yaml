@@ -1,0 +1,163 @@
+# T-3679 (BA, 2 Dec 2026): UAT scenario for the voice flows of the stock form. DESIGN ONLY (D-194): this task writes the scenarios; the runner plays them later, nothing is run on QA by this task.
+# STATUS of this scenario: READY IN PART. The panel of the web form is merged on the trunk: T-3669 (feat(web voice) panel piece 1, PR #5339, commit b8e907d53). The typed phrase field, the line "I heard" and the fill of the form from the draft come with T-3670 (queued), and the hint with an example for the kind of the open form and the small help link with T-3671 (queued); the expectations of this file stop at what the merged panel does.
+# MAP of the trunk: docs/bp/stock.json, the entry BP-STOCK-54 (Voice on the web document form and the home-screen voice entry) is marked planned: the map calls the whole slice planned; the panel itself arrived with the merge of T-3669 (commit b8e907d53) and the typed phrase, the fill of the form and the help link come with T-3670 and T-3671.
+# What the merge delivers: the document bar of the web form carries the voice panel for the kinds receipt, issue and transfer and for a caller who holds the right to post (web/src/modules/stock/documents/DocumentForm.tsx:254); the panel has the status line, the language of the phrase, the buttons Speak, Stop and Cancel and the client with every refusal of the route (web/src/modules/stock/voice/VoicePanel.tsx:19); the hint that linked to the phone app is gone (web/src/modules/stock/documents/documentsMessages.ts:4). This slice never fills and never saves a form: after an answer the panel says «Ответ получен. Заполните документ вручную.» (web/src/modules/stock/voice/voiceStrings.ts:64).
+# Sources read on the trunk: web/src/modules/stock/documents/DocumentForm.tsx (where the panel sits and who sees it), web/src/modules/stock/voice/VoicePanel.tsx (the panel and the status line), web/src/modules/stock/voice/voiceStrings.ts (the visible lines, ru first; the English and the Kazakh texts are a machine draft and say so), web/src/modules/stock/voice/voice.api.ts (the call of the route), lib/letflow/modules/stock/router.ex:770 (the typed phrase route), lib/letflow/modules/stock/voice_service.ex (the draft).
+# Group checks (T-3679; the same six lines are in every file of the group qoimeks-voice-form):
+# 1. Scope: every scenario of this group has scope qoimeks-qa2, an existing tenant and realm; the group directory name is not the scope; the run title is UAT qoimeks-voice-form.
+# 2. Actors: actor-qoimeks-qa2-storekeeper (STOREKEEPER of qoimeks-qa2, the person who enters a document by voice in real life; it holds StockPost and StockRead in the stock module role grants, lib/letflow/modules/stock/stock.ex:464). The live login is NOT verified by this writing step (no QA credentials in the writer session): a missing login makes the steps BLOCKED-by-environment.
+# 3. Host and screens: the typed phrase route of the stock module (POST /api/v1/modules/stock/voice/draft-text) and the stock document routes (GET /api/v1/modules/stock/documents, GET /api/v1/modules/stock/balances); the document form of the web SPA on the tenant host. The browser steps are driven by the runner's own script; the microphone of a browser tab cannot be refused on purpose, so the texts of a refused microphone and the answer of a real recording are a manual walk.
+# 4. Data: the Client 1 style data of the seed (the item whose code is 0364; the place RA12), read from the tenant's own lists at the start of the run; the counts of documents and balances rows are read at the start of the run and compared at the end. A missing item or place makes the scenario BLOCKED-by-environment.
+# 5. Executable: HTTP steps with the runner's own client and browser steps with the runner's own script; no step depends on pipeline_test.
+# 6. Dry run: uat.sh preflight with the title UAT qoimeks-voice-form was not run by the writer (no QA credentials in the writer session); every file of the group was parsed with yaml.safe_load and the static check was run on the group.
+# MANUAL WALK IN A BROWSER (a person walks these steps in a desktop browser on the tenant host, because a browser tab cannot be made to refuse the microphone on purpose and the run has no speech provider):
+#   W1. Open a new receipt in the web form and read the panel in the document bar: the title «Голосовой ввод», the status line «Готово: нажмите «Говорить»», the language «Язык» with «Русский» and «Казахский», and the button «Говорить».
+#   W2. Refuse the microphone when the browser asks for it and read the status line and the button: the line says «Микрофон не разрешён» and offers «Попробовать снова».
+#   W3. Allow the microphone, say one phrase and stop: after the answer the panel says «Ответ получен. Заполните документ вручную.» and the form is NOT filled (the fill of the form comes with T-3670).
+---
+id: qoimeks-voice-form-10-web-voice-panel
+scope: qoimeks-qa2
+title: >-
+  The web form of the receipt carries the voice panel: the status line, the language of the phrase, the buttons Speak,
+  Stop and Cancel and the texts of a refused microphone
+version: "1.0"
+tags:
+- qoimeks
+- voice
+- api
+- ru
+- web
+- ready-in-part
+
+description: >-
+  The storekeeper enters a receipt on a computer in the office and wants to speak instead of typing. The task T-3669
+  (merged, PR #5339) puts a voice panel inside the document bar of the web form: a status line, the language of the
+  phrase, the buttons Speak, Stop and Cancel and the client with every refusal of the voice route; the hint that linked
+  to the phone app is gone. This slice never fills and never saves a form: after an answer the panel says that the
+  document must be filled by hand, and the fill of the form comes with the next slice (T-3670). The expectations below
+  stop at what the merged panel does.
+actors:
+  storekeeper: actor-qoimeks-qa2-storekeeper
+preconditions:
+- description: >-
+    The stock module answers the storekeeper on the voice route and on the document routes, and the storekeeper holds the
+    right to post, which the panel of the web form asks for.
+  check: system_seeded
+  detail: >-
+    A 404 for the stock module is BLOCKED. A form without the panel for the storekeeper is a product gap and is
+    reported (web/src/modules/stock/documents/DocumentForm.tsx:254).
+- description: >-
+    The item whose code is 0364 and the place RA12 are active in this tenant.
+  check: custom
+  detail: Read the tenant's own lists at the start of the run; a missing item or place is BLOCKED-by-environment.
+steps:
+- step: 1
+  actor: storekeeper
+  action: >-
+    The storekeeper reads the stock documents list (GET /api/v1/modules/stock/documents) and the balances
+    (GET /api/v1/modules/stock/balances), following all pages, and notes the counts as D0 and B0; the counts are read at
+    the start of the run, never hard-coded.
+  via: api
+- step: 2
+  actor: storekeeper
+  action: >-
+    The storekeeper sends the typed phrase route the text «приход краска-0364 15 штук на RA12» with the language ru. The
+    answer is noted as V1.
+  via: api
+- step: 3
+  actor: storekeeper
+  action: >-
+    The storekeeper sends the typed phrase route the same text with the language en. The whole request is refused. The
+    answer is noted as R1.
+  expect_refusal: true
+  via: api
+- step: 4
+  actor: storekeeper
+  action: >-
+    The storekeeper reads the stock documents list and the balances again and notes the counts as D1 and B1.
+  via: api
+expected_outcomes:
+- id: EO-001
+  description: The document bar of the new receipt carries the voice panel, and the hint of the phone app is gone.
+  verification:
+    method: gui_screen
+    detail: >-
+      On the browser walk W1 the panel shows the title «Голосовой ввод», the status line «Готово: нажмите «Говорить»»,
+      the language «Язык» with «Русский» and «Казахский», and the button «Говорить». The hint that linked to the phone
+      app is not on the screen any more. The runner's own browser script takes a screenshot of the form.
+    evidence: The screenshot of the form.
+  on_fail:
+    severity: MAJOR
+    business_impact: >-
+      On a computer the storekeeper must type the whole document or take the phone, so the voice is used only in the
+      warehouse.
+    suggested_action: route_to_frontend_dev
+- id: EO-002
+  description: The refused microphone of the browser has its own line and its own fix text.
+  verification:
+    method: screen_text
+    detail: >-
+      On the browser walk W2 the status line reads «Микрофон не разрешён» and the fix text says «Разрешите микрофон для
+      этого сайта в настройках браузера и обновите страницу.» (the catalogue text stock.voice.fix.other, ru first), and
+      the button offers «Попробовать снова». The person on the browser writes the lines down.
+    evidence: The lines written down on the browser walk.
+  on_fail:
+    severity: MAJOR
+    business_impact: >-
+      The storekeeper does not know how to allow the microphone of the browser and stops using the voice on the
+      computer.
+    suggested_action: route_to_frontend_dev
+- id: EO-003
+  description: >-
+    The panel never claims that the document was filled: this slice leaves the form to the person.
+  verification:
+    method: screen_text
+    detail: >-
+      On the browser walk W3 the panel says «Ответ получен. Заполните документ вручную.» after the answer, and the form
+      keeps its empty fields. The fill of the form from the draft comes with T-3670 and is not expected here.
+    evidence: The line written down on the browser walk.
+  on_fail:
+    severity: MAJOR
+    business_impact: >-
+      The storekeeper believes the document was filled by the voice and sends a document with empty lines.
+    suggested_action: route_to_frontend_dev
+- id: EO-004
+  description: The voice route answers the typed phrase the same way for the web client.
+  verification:
+    method: api_response
+    detail: >-
+      V1 answers 200 with the draft that names the kind receipt, the item whose code is 0364, the quantity 15 and the
+      place RA12. The web panel and the phone panel use the same route, so the answer of the web panel carries the same
+      values.
+    evidence: V1 body.
+  on_fail:
+    severity: MAJOR
+    business_impact: >-
+      The voice of the computer and the voice of the phone understand different phrases, so the storekeeper has to
+      learn two vocabularies.
+    suggested_action: route_to_elixir_dev
+- id: EO-005
+  description: Nothing is stored by the voice of the web form.
+  verification:
+    method: api_response
+    detail: >-
+      D1 equals D0 and B1 equals B0: the voice route only answers with a draft, the panel of this slice never saves, and
+      the document appears in the list only after the storekeeper presses Save.
+    evidence: D0, D1, B0 and B1.
+  on_fail:
+    severity: BLOCKER
+    business_impact: >-
+      A spoken phrase changes the stock of the tenant without the storekeeper's confirmation.
+    suggested_action: route_to_elixir_dev
+- id: EO-006
+  description: A phrase in a language the voice does not take is refused.
+  verification:
+    method: api_response
+    detail: >-
+      R1 answers 422 with the reason bad_language and nothing is stored.
+    evidence: R1 body.
+  on_fail:
+    severity: MAJOR
+    business_impact: >-
+      The voice accepts a language it cannot understand and tells the storekeeper that it understood.
+    suggested_action: route_to_elixir_dev
