@@ -977,7 +977,7 @@ void main() {
         } else {
           expect(find.textContaining('L1 Shelf'), findsOneWidget);
         }
-        expect(find.text('Bolt'), findsOneWidget);
+        expect(find.text('B  Bolt'), findsOneWidget);
         expect(find.byKey(const Key('stock-doc-line-0')), findsOneWidget);
         final qty = tester.widget<TextFormField>(
           find.byKey(const Key('stock-doc-line-0-quantity')),
