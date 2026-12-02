@@ -3,7 +3,7 @@ defmodule Letflow.TenantPurge do
   REQ-580 / GH #3292 / REQ-572 / decision 0072 D4 (QA only): the one place that purges a tenant.
 
   A deactivated provisioned tenant whose retention has run out loses its data: the tenant schema is
-  dropped, its registration, login-directory and global-table rows are deleted, the `tenants` row is
+  dropped (with every aside copy a restore left of it, `Letflow.TenantPurge.Aside`), its registration, login-directory and global-table rows are deleted, the `tenants` row is
   kept (id, slug, `idp_realm_id`, status `:inactive`, `display_name` set to `"purged"`) and its
   `tenant_lifecycles` row is marked `deleted` with `purged_at`. Everything runs in one transaction
   under the per-tenant advisory lock of `Letflow.TenantProvisioner`; a failure rolls it all back and
@@ -22,7 +22,8 @@ defmodule Letflow.TenantPurge do
   ## Invariants
 
   * INV-1/6: the schema name is derived from the id of the LOCKED lifecycle row, never from the
-    request. The only interpolation into SQL is that name (`"tenant_" <> 32 hex`, INV-7).
+    request. The only interpolations into SQL are that name (`"tenant_" <> 32 hex`) and the names of
+    its aside copies, each matched whole by `Letflow.TenantPurge.Aside.parse/1` (INV-7).
   * INV-2/5: unknown, platform and unprovisioned tenants are the same atom, so HTTP bodies are equal.
   * INV-8: every raise is rescued at the boundary and logged as exception class plus tenant id only.
   * INV-10: the platform route is PLATFORM-scope; the provisioner route is the write credential.
@@ -59,6 +60,7 @@ defmodule Letflow.TenantPurge do
   alias Letflow.TenantProvisioner.Config
   alias Letflow.TenantProvisioner.Lifecycle
   alias Letflow.TenantProvisioning
+  alias Letflow.TenantPurge.Aside
 
   @type trigger :: :provisioner | :platform_admin | :sweep | :compensation
   @type result ::
@@ -233,6 +235,17 @@ defmodule Letflow.TenantPurge do
     purge_rows(row, tenant, trigger, now, actor_id, platform_prefix)
   end
 
+  @doc false
+  # T-3444: the drop of one aside copy, for the purge above and `Letflow.TenantPurge.Aside.sweep/1`.
+  # It lives here so that every drop of a schema stays in this file. The name must be a whole
+  # aside name (`Aside.parse/1`), so only its characters reach SQL (INV-7); raises otherwise.
+  @spec drop_aside_schema!(String.t()) :: :ok
+  def drop_aside_schema!(name) do
+    {:ok, _parsed} = Aside.parse(name)
+    Repo.query!(~s(DROP SCHEMA IF EXISTS "#{name}" CASCADE))
+    :ok
+  end
+
   defp purge_rows(row, _tenant, trigger, now, actor_id, platform_prefix) do
     # The id of the LOCKED row, never the argument (INV-1/6).
     {:ok, schema} = TenantProvisioning.schema_name_for_tenant(row.tenant_id)
@@ -240,6 +253,8 @@ defmodule Letflow.TenantPurge do
 
     # The one interpolation: schema_name_for_tenant/1 yields "tenant_" <> 32 hex (INV-7).
     Repo.query!(~s(DROP SCHEMA IF EXISTS "#{schema}" CASCADE))
+    # T-3444: the copies a restore kept hold the same data and go in the same transaction.
+    Enum.each(Aside.names_for_tenant(schema), &drop_aside_schema!/1)
 
     Enum.each(@removed_tables, fn {table, column} ->
       table

@@ -82,9 +82,14 @@ class StockDocumentsApi {
   Future<DocDraft> fetch(String id) async =>
       DocDraft.fromServer((await _client.get(_path(id))).data);
 
-  Future<DocDraft> save(DocDraft draft, {String? key}) async => DocDraft.fromServer(
-    (await _client.postWithKey(kStockDocumentsApi, data: draft.toBody(), key: key)).data,
-  );
+  Future<DocDraft> save(DocDraft draft, {String? key}) async =>
+      DocDraft.fromServer(
+        (await _client.postWithKey(
+          kStockDocumentsApi,
+          data: draft.toBody(),
+          key: key,
+        )).data,
+      );
 
   /// Creates a draft from a queued body (offline queue replay).
   Future<void> createFromBody(Map<String, dynamic> body, String key) async {
@@ -100,10 +105,9 @@ class StockDocumentsApi {
     await _client.delete(_path(id));
   }
 
-  Future<DocDraft> issue(String id, {String? key}) async =>
-      DocDraft.fromServer(
-        (await _client.postWithKey('${_path(id)}/issue', key: key)).data,
-      );
+  Future<DocDraft> issue(String id, {String? key}) async => DocDraft.fromServer(
+    (await _client.postWithKey('${_path(id)}/issue', key: key)).data,
+  );
 
   String _path(String id) => '$kStockDocumentsApi/${Uri.encodeComponent(id)}';
 }

@@ -240,6 +240,13 @@
       "expires": "2027-06-30"
     },
     {
+      "id": "sql_interpolation:lib/letflow/tenant_purge.ex:73f7d53b",
+      "package": "lib/letflow/tenant_purge.ex",
+      "reason": "T-3444, drop_aside_schema!/1: the interpolated value is a schema name that Letflow.TenantPurge.Aside.parse/1 matched whole (aside_ or failed_, digits with T and Z, tenant_ and 32 hex; at most 63 bytes) and that the callers read from pg_namespace, never request data. DDL takes no bind parameter. Accepted for the G-12 SAST scan; re-read before the expiry date.",
+      "owner": "team",
+      "expires": "2027-06-30"
+    },
+    {
       "id": "sql_interpolation:priv/repo/migrations/20260926010001_backfill_exam_tenant_modules.exs:b7af03ac",
       "package": "priv/repo/migrations/20260926010001_backfill_exam_tenant_modules.exs",
       "reason": "The interpolated value is the tenant schema name the migration is given by the provisioning code (the server derives it from the tenant id), never request data. Accepted for the G-12 SAST scan; re-read before the expiry date.",

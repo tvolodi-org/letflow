@@ -87,6 +87,7 @@ env|LETFLOW_PUBLIC_BASE_URL|platform|platform|runtime|url|none|yes|none|Public a
 env|LETFLOW_REALM_USERS_ENABLED|signup|platform|runtime|flag|false|no|none|Switch of the realm user provisioning of a signed-up tenant.
 env|LETFLOW_REALM_USERS_PROVISIONER_TOKEN|signup|platform|runtime|secret|none|yes|none|Bearer token the realm provisioner expects, read at the point of use and never stored.
 env|LETFLOW_REALM_USERS_PROVISIONER_URL|signup|platform|runtime|url|none|yes|Letflow.Signup.RealmProvisioner|Address of the realm provisioner the sign-up calls.
+env|LETFLOW_RESTORE_ASIDE_KEEP_DAYS|provisioner|platform|runtime|plain|none|no|none|Days the aside copy of a restored tenant is kept before the sweep removes it.
 env|LETFLOW_RUNTIME_DEMO_RELEASE|operations|platform|runtime|plain|none|no|none|Release the runtime demo module is bound to.
 env|LETFLOW_SECRETS_MASTER_KEY|platform|platform|runtime|secret|none|yes|none|AES-256-GCM key that wraps every tenant secret, required in every environment and never defaulted.
 env|LETFLOW_SEED_PLATFORM_DEFINITIONS|platform|platform|runtime|flag|false|no|none|Switch that seeds the shipped platform definitions at boot, off in production; exactly the string true enables it.
