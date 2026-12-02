@@ -294,6 +294,25 @@ Future<void> writeVoiceModePref(TenantTokenStore tokenStore, String m) async {
   } catch (_) {}
 }
 
+const String _voicePausePrefKey = 'letflow.voice_pause';
+
+/// The pause that ends a phrase, in milliseconds, or `null`.
+Future<int?> readVoicePausePref(TenantTokenStore tokenStore) async {
+  try {
+    return int.tryParse(
+      await tokenStore._pointer.read(_voicePausePrefKey) ?? '',
+    );
+  } catch (_) {
+    return null;
+  }
+}
+
+Future<void> writeVoicePausePref(TenantTokenStore tokenStore, int ms) async {
+  try {
+    await tokenStore._pointer.write(_voicePausePrefKey, '$ms');
+  } catch (_) {}
+}
+
 @immutable
 class LastActiveTenantPointer {
   const LastActiveTenantPointer({required this.realmUrl, required this.slug});
