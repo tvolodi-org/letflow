@@ -49,6 +49,7 @@ defmodule Letflow.Metrics.Registry do
   | 5 | `letflow_http_requests_total` | counter | `method`, `route_template`, `status` | `[:letflow, :http, :request]` | `Letflow.Plugs.HttpMetrics` |
   | 6 | `letflow_http_errors_total` | counter | `route_template` | same event as #5 (registry increments only when `status >= 500`) | `Letflow.Plugs.HttpMetrics` |
   | 7 | `letflow_scope_shadow_would_deny_total` | counter | `reason` (closed 6-value enum) | `[:letflow, :scope, :shadow, :would_deny]` | `Letflow.Api.Scope.Shadow` (REQ-497 PR 1b) |
+  | 8 | `letflow_db_pool_queue_time_microseconds_total` | counter | none | same event as #4 (`:queue_time` measurement) | Ecto/`ecto_sql` |
 
   **Family 1 is deliberately NOT `:telemetry`-driven** (design §5/§6): "how many
   instances are active, platform-wide, right now" is not an event Letflow already
@@ -190,7 +191,18 @@ defmodule Letflow.Metrics.Registry do
     query_type = query_type_from_sql(Map.get(metadata, :query))
     duration = Map.get(measurements, :total_time, 0)
     observe_histogram(:db_query_duration_seconds, %{query_type: query_type}, duration)
+    add_pool_queue_time(Map.get(measurements, :queue_time))
   end
+
+  # Family 8 -- letflow_db_pool_queue_time_microseconds_total: the time queries waited for
+  # a pool connection (Ecto's `:queue_time`, nil when no checkout happened), summed in
+  # microseconds, label-free (capacity-limits runbook, "To add" item 2).
+  defp add_pool_queue_time(native) when is_integer(native) and native > 0 do
+    micros = System.convert_time_unit(native, :native, :microsecond)
+    incr_counter(:db_pool_queue_time_microseconds_total, %{}, micros)
+  end
+
+  defp add_pool_queue_time(_other), do: :ok
 
   # Family 5/6 -- letflow_http_requests_total / letflow_http_errors_total. Label
   # allow-list: method/route_template/status (5), route_template only (6).
