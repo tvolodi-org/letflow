@@ -6,6 +6,7 @@ library;
 
 import 'dart:async';
 
+import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -133,8 +134,23 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
   );
 
   // The empty long-press handler claims the gesture (design section 8).
+  // A move past the touch slop is a scroll: the take is discarded, and the
+  // later release sends nothing (the parent list wins the gesture arena but
+  // the Listener still gets raw events, so it must watch the movement).
+  Offset? _holdDown;
+
   Widget _holdButton() => Listener(
-    onPointerDown: (_) => unawaited(_c.holdStart()),
+    onPointerDown: (e) {
+      _holdDown = e.position;
+      unawaited(_c.holdStart());
+    },
+    onPointerMove: (e) {
+      final d = _holdDown;
+      if (d != null && (e.position - d).distance > kTouchSlop) {
+        _holdDown = null;
+        unawaited(_c.holdCancel());
+      }
+    },
     onPointerUp: (_) => unawaited(_c.holdEnd()),
     onPointerCancel: (_) => unawaited(_c.holdCancel()),
     child: GestureDetector(

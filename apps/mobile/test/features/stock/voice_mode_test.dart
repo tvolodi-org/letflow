@@ -122,6 +122,18 @@ void main() {
     expect(voice.cancels, 2);
   });
 
+  testWidgets('M9: a scroll move then release discards', (tester) async {
+    await _panel(tester, holdPrefs());
+    final g = await tester.startGesture(tester.getCenter(find.byKey(_hold)));
+    await tester.pump(const Duration(milliseconds: 400));
+    await g.moveBy(const Offset(0, -60));
+    await tester.pump();
+    await g.up();
+    await tester.pump();
+    expect(voice.stops, 0);
+    expect(voice.cancels, 1);
+  });
+
   testWidgets('M4: early release sends nothing', (tester) async {
     voice.startGate = Completer<void>();
     await _panel(tester, holdPrefs());
