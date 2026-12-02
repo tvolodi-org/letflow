@@ -19,6 +19,7 @@ import '../../../support/load_test_catalogue.dart';
 const _query = '/api/v1/entities/query';
 const _uuid = 'aaaaaaaa-1111-4222-8333-bbbbbbbbbbbb';
 const _item = 'bbbbbbbb-1111-4222-8333-cccccccccccc';
+const _ou = 'ffffffff-1111-4222-8333-111111111111';
 final _uuidPattern = RegExp(
   r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}',
 );
@@ -103,8 +104,9 @@ void main() {
     expect(one!.label, '');
   });
 
-  testWidgets('a loaded document shows names, no uuid in any text', (
-    tester,
+  Future<void> pumpLoaded(
+    WidgetTester tester,
+    Map<String, Map<String, dynamic>> known,
   ) async {
     tester.view.physicalSize = const Size(390, 3000);
     tester.view.devicePixelRatio = 1;
@@ -114,7 +116,7 @@ void main() {
         'id': 'doc-1',
         'kind': 'receipt',
         'state': 'draft',
-        'org_unit_id': 'ou-ffffffff-1111-4222-8333-111111111111',
+        'org_unit_id': _ou,
         'lines': [
           {
             'line_no': 1,
@@ -125,10 +127,7 @@ void main() {
         ],
       },
     ]);
-    _script({
-      _uuid: {'code': 'шт', 'name': 'штука'},
-      _item: {'code': 'A1', 'name': 'Flour'},
-    });
+    _script(known);
     final router = GoRouter(
       initialLocation: '$kStockDocumentsPath/doc-1',
       routes: stockRoutes(),
@@ -143,12 +142,31 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('шт — штука'), findsOneWidget);
-    expect(find.text('A1  Flour'), findsOneWidget);
-    expect(find.text(tr('stock.doc.unknown.org_unit')), findsOneWidget);
-    final texts = tester.widgetList<Text>(find.byType(Text));
-    for (final t in texts) {
+    for (final t in tester.widgetList<Text>(find.byType(Text))) {
       expect(_uuidPattern.hasMatch(t.data ?? ''), isFalse, reason: t.data);
     }
+  }
+
+  testWidgets('a loaded document shows header and line names', (tester) async {
+    await pumpLoaded(tester, {
+      _uuid: {'code': 'шт', 'name': 'штука'},
+      _item: {'code': 'A1', 'name': 'Flour'},
+      _ou: {'code': 'HQ', 'name': 'Head office'},
+    });
+    expect(find.text('шт — штука'), findsOneWidget);
+    expect(find.text('A1  Flour'), findsOneWidget);
+    expect(find.textContaining('Head office'), findsOneWidget);
+    expect(find.text(tr('stock.doc.unknown.org_unit')), findsNothing);
+  });
+
+  testWidgets('a loaded document with unknown header shows plain text', (
+    tester,
+  ) async {
+    await pumpLoaded(tester, {
+      _uuid: {'code': 'шт', 'name': 'штука'},
+      _item: {'code': 'A1', 'name': 'Flour'},
+    });
+    expect(find.text('шт — штука'), findsOneWidget);
+    expect(find.text(tr('stock.doc.unknown.org_unit')), findsOneWidget);
   });
 }
