@@ -1,0 +1,65 @@
+{
+  "id": "BP-DESIGNER-12-script-rules",
+  "bp_entry": "BP-DESIGNER-12",
+  "title": "The administrator lists business rule scripts; the storekeeper cannot write or publish one",
+  "description": "Read and refuse only. The administrator lists script rules (200). The storekeeper is refused 403 on the list, on creating a version and on publishing (guard before body/id). NOT played: write, dry run, publish, retire (WAITING FOR a verified minimal script body from lib/letflow/scripts and the sandbox runtime on QA; a published script runs for the whole tenant): manual walk: a designer drafts a version, runs the dry run, the administrator publishes then retires it. Checks: Scope qoimeks-qa2 exists; actors admin (TENANT_ADMIN) and storekeeper (STOREKEEPER) are in the roster; routes read from lib/letflow/routers; nothing is run here (design only, D-194): READY to be played by the runner.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/script-rules"
+      },
+      "expect": {
+        "status": 200
+      },
+      "id": "s1"
+    },
+    {
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/script-rules"
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "id": "s2"
+    },
+    {
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/script-rules/uat-none/versions",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "id": "s3"
+    },
+    {
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/script-rules/uat-none/versions/1/publish"
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "id": "s4"
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}

@@ -1,0 +1,66 @@
+{
+  "id": "BP-DESIGNER-06-entity-definitions",
+  "bp_entry": "BP-DESIGNER-06",
+  "title": "The administrator and storekeeper read entity definitions; the storekeeper cannot define one",
+  "description": "Read and refuse. Both actors list entity definitions (200; the storekeeper holds the read right). The storekeeper is refused 403 on creating a definition and on activating one (guard before the body). NOT played: create and activate a definition (WAITING FOR a verified body of the entity definition and a retire path; a definition cannot be removed once active, so it leaves residue) and BP-DESIGNER-33 (managed type name refused: needs the name of a module-owned type and its refusal code read from the router). Checks: Scope qoimeks-qa2 exists; actors admin (TENANT_ADMIN) and storekeeper (STOREKEEPER) are in the roster; routes read from lib/letflow/routers; nothing is run here (design only, D-194): READY to be played by the runner.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/entities/definitions"
+      },
+      "expect": {
+        "status": 200
+      },
+      "id": "s1"
+    },
+    {
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/entities/definitions"
+      },
+      "expect": {
+        "status": 200
+      },
+      "id": "s2"
+    },
+    {
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/definitions",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "id": "s3"
+    },
+    {
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/definitions/uat-none/activate",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "id": "s4"
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}

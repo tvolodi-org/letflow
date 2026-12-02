@@ -208,6 +208,7 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
              {"POST", "/counts/:id/posting-record", :StockCountRecord},
              {"GET", "/counts/:id/posting-document", :StockRead},
              {"POST", "/voice/draft", :StockPost},
+             {"POST", "/voice/transcribe", :StockPost},
              {"POST", "/voice/draft-text", :StockPost},
              {"POST", "/voice/documents/:id/post-intent", :StockPost},
              {"POST", "/voice/documents/:id/post-confirm", :StockPost}

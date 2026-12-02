@@ -17,7 +17,11 @@ defmodule Letflow.Modules.Stock.VoicePost do
   2. `confirm/4` takes the token and either the confirmation word (audio) or `by: "button"`. The row is
      claimed with one conditional UPDATE, so the token works once; a repeated or concurrent request
      returns the stored first outcome. Another user, another document or an unknown token are the same
-     `:not_found` (INV-5). An expired token acts on nothing. Any word but the confirmation word cancels.
+     `:not_found` (INV-5; existence is decided before the permission detail, so an unknown and a
+     forbidden id answer alike). The claim, the content check under the document's row lock, the audit
+     entry `issuing` and the issue are ONE transaction (a failed audit issues nothing); the final outcome
+     and its audit entry are one more. A claim without outcome after 60 s is recovered from the stored
+     document. Intents of one user are serialised by an advisory lock. An expired token acts on nothing. Any word but the confirmation word cancels.
      The action is the SAME code as the buttons: `Documents.issue/4` then completion of the pending
      `post` task through `Letflow.Engine.complete_task/3` with the user's own sign-in credential, so the
      engine's own checks (the four-eyes rule `distinct_from`, the ledger's interactive-sign-in rule) stay.
@@ -52,6 +56,7 @@ defmodule Letflow.Modules.Stock.VoicePost do
   @kinds ~w(receipt issue transfer)
   @max_lines 10
   @max_token_bytes 64
+  @stall_seconds 60
   @place_keys [:location_id, :from_location_id, :to_location_id]
 
   @type ctx :: %{
@@ -95,8 +100,9 @@ defmodule Letflow.Modules.Stock.VoicePost do
   @doc "The post intent of draft `id`. `params` is the parsed multipart form (`audio`, `lang`)."
   @spec intent(String.t(), term(), ctx(), term()) :: {:ok, map()} | {:error, term()}
   def intent(prefix, id, ctx, params) do
-    with :ok <- gate(prefix, ctx),
-         {:ok, id} <- cast(id),
+    with {:ok, id} <- cast(id),
+         {:ok, _} <- fetch(prefix, id, ctx),
+         :ok <- gate(prefix, ctx),
          {:ok, transcript, lang} <- VoiceService.hear(params, ["audio", "lang"]),
          :ok <- require_command(transcript),
          {:ok, view} <- open_draft(prefix, id, ctx),
@@ -279,6 +285,12 @@ defmodule Letflow.Modules.Stock.VoicePost do
 
     result =
       Repo.transaction(fn ->
+        # One open confirmation per user: simultaneous intents of the user queue here, so the
+        # supersession UPDATE of the second sees the INSERT of the first.
+        Repo.query!("SELECT pg_advisory_xact_lock(hashtext($1))", [
+          "stock_voice_confirmation:" <> prefix <> ":" <> ctx.actor_id
+        ])
+
         Repo.update_all(
           from(c in VoiceConfirmation, where: c.user_id == ^ctx.actor_id and is_nil(c.used_at)),
           [set: [used_at: at, outcome: "cancelled", outcome_reason: "superseded"]],
@@ -330,8 +342,9 @@ defmodule Letflow.Modules.Stock.VoicePost do
   """
   @spec confirm(String.t(), term(), ctx(), term()) :: {:ok, map()} | {:error, term()}
   def confirm(prefix, id, ctx, params) do
-    with :ok <- gate(prefix, ctx),
-         {:ok, id} <- cast(id),
+    with {:ok, id} <- cast(id),
+         {:ok, _} <- fetch(prefix, id, ctx),
+         :ok <- gate(prefix, ctx),
          {:ok, token, mode} <- confirm_params(params),
          {:ok, row} <- find(prefix, id, ctx.actor_id, token) do
       resolve(prefix, id, ctx, row, mode, params)
@@ -378,14 +391,14 @@ defmodule Letflow.Modules.Stock.VoicePost do
   end
 
   defp resolve(
-         _prefix,
-         _id,
-         _ctx,
+         prefix,
+         id,
+         ctx,
          %VoiceConfirmation{used_at: %DateTime{}} = row,
          _mode,
          _params
        ),
-       do: stored(row)
+       do: stored(prefix, id, ctx, row)
 
   defp resolve(prefix, id, ctx, row, mode, params) do
     if DateTime.compare(row.expires_at, now()) != :gt do
@@ -422,20 +435,71 @@ defmodule Letflow.Modules.Stock.VoicePost do
   defp cancel(prefix, id, ctx, row, reason) do
     case claim(prefix, row, "voice", nil) do
       {:ok, claimed} -> finish(prefix, id, ctx, claimed, "cancelled", reason, false)
-      :lost -> reread(prefix, row)
+      :lost -> reread(prefix, id, ctx, row)
     end
   end
 
+  # The claim, the content check under the document lock, the required audit entry and the issue are ONE
+  # transaction: a crash or a failed audit rolls all of it back (the token stays usable, nothing issued).
   defp claim_and_act(prefix, id, ctx, row, by, phrase) do
-    case claim(prefix, row, by, phrase) do
-      {:ok, claimed} -> act(prefix, id, ctx, claimed)
-      :lost -> reread(prefix, row)
+    result =
+      Repo.transaction(fn -> locked_issue(prefix, id, ctx, row, by, phrase) end)
+
+    case result do
+      {:ok, claimed} -> post(prefix, id, ctx, claimed)
+      {:error, :lost} -> reread(prefix, id, ctx, row)
+      {:error, {:refused, reason}} -> refuse_after_claim(prefix, id, ctx, row, by, phrase, reason)
+      {:error, _} -> {:error, :internal}
+    end
+  rescue
+    _ -> {:error, :internal}
+  end
+
+  defp locked_issue(prefix, id, ctx, row, by, phrase) do
+    # The same row lock `Letflow.Documents` takes: a concurrent replace or discard waits for us.
+    locked =
+      Repo.one(from(d in Letflow.Documents.Document, where: d.id == ^id, lock: "FOR UPDATE"),
+        prefix: prefix
+      )
+
+    claimed =
+      case claim(prefix, row, by, phrase) do
+        {:ok, claimed} -> claimed
+        :lost -> Repo.rollback(:lost)
+      end
+
+    view =
+      case locked && fetch(prefix, id, ctx) do
+        {:ok, view} -> view
+        _ -> Repo.rollback({:refused, "document_changed"})
+      end
+
+    if content_hash(view) != row.content_hash or view.state != "draft",
+      do: Repo.rollback({:refused, "document_changed"})
+
+    case audit(prefix, id, ctx, claimed, "issuing", nil, true) do
+      :ok -> :ok
+      {:error, _} -> Repo.rollback(:audit_failed)
+    end
+
+    opts = [activator: ctx.activator, authorized: ctx.authorized]
+
+    case Documents.issue(prefix, id, ctx.actor_id, opts) do
+      {:ok, _view} -> claimed
+      {:error, reason} -> Repo.rollback({:refused, reason_code(reason, "issue_refused")})
     end
   end
 
-  defp reread(prefix, row) do
+  defp refuse_after_claim(prefix, id, ctx, row, by, phrase, reason) do
+    case claim(prefix, row, by, phrase) do
+      {:ok, claimed} -> finish(prefix, id, ctx, claimed, "refused", reason, false)
+      :lost -> reread(prefix, id, ctx, row)
+    end
+  end
+
+  defp reread(prefix, id, ctx, row) do
     case Repo.get(VoiceConfirmation, row.id, prefix: prefix) do
-      %VoiceConfirmation{} = current -> stored(current)
+      %VoiceConfirmation{} = current -> stored(prefix, id, ctx, current)
       nil -> {:error, :not_found}
     end
   end
@@ -468,8 +532,31 @@ defmodule Letflow.Modules.Stock.VoicePost do
   end
 
   # A used token answers the stored first outcome; one still in flight is a conflict.
-  defp stored(%VoiceConfirmation{outcome: nil}), do: refuse(409, "confirmation_in_progress")
-  defp stored(row), do: {:ok, body(row, row.outcome, row.outcome_reason)}
+  # A claim with no outcome for longer than the stall bound was interrupted (crash after the claim):
+  # the outcome is derived from the stored document and written once (durable recovery).
+  defp stored(prefix, id, ctx, %VoiceConfirmation{outcome: nil} = row) do
+    if DateTime.diff(now(), row.used_at, :second) > @stall_seconds,
+      do: recover(prefix, id, ctx, row),
+      else: refuse(409, "confirmation_in_progress")
+  end
+
+  defp stored(_prefix, _id, _ctx, row), do: {:ok, body(row, row.outcome, row.outcome_reason)}
+
+  defp recover(prefix, id, ctx, row) do
+    case fetch(prefix, id, ctx) do
+      {:ok, %{posted_at: posted_at}} when not is_nil(posted_at) ->
+        finish(prefix, id, ctx, row, "posted", nil, true)
+
+      {:ok, %{state: "draft"}} ->
+        finish(prefix, id, ctx, row, "refused", "interrupted", false)
+
+      {:ok, _issued} ->
+        finish(prefix, id, ctx, row, "issued_not_posted", "interrupted", true)
+
+      _ ->
+        {:error, :internal}
+    end
+  end
 
   defp body(row, outcome, reason) do
     %{
@@ -480,31 +567,7 @@ defmodule Letflow.Modules.Stock.VoicePost do
     }
   end
 
-  # -- the action: the same functions as the buttons ----------------------------------------------
-
-  defp act(prefix, id, ctx, row) do
-    case fetch(prefix, id, ctx) do
-      {:ok, view} ->
-        if content_hash(view) == row.content_hash and view.state == "draft",
-          do: issue_and_post(prefix, id, ctx, row),
-          else: finish(prefix, id, ctx, row, "refused", "document_changed", false)
-
-      _ ->
-        finish(prefix, id, ctx, row, "refused", "document_changed", false)
-    end
-  end
-
-  defp issue_and_post(prefix, id, ctx, row) do
-    opts = [activator: ctx.activator, authorized: ctx.authorized]
-
-    case Documents.issue(prefix, id, ctx.actor_id, opts) do
-      {:ok, _view} ->
-        post(prefix, id, ctx, row)
-
-      {:error, reason} ->
-        finish(prefix, id, ctx, row, "refused", reason_code(reason, "issue_refused"), false)
-    end
-  end
+  # -- the action: the same functions as the buttons (issue above, under the lock) ----------------
 
   defp post(prefix, id, ctx, row) do
     case Posting.pending_task_id(prefix, id, "post") do
@@ -542,16 +605,29 @@ defmodule Letflow.Modules.Stock.VoicePost do
   defp issued_not_posted(prefix, id, ctx, row, reason),
     do: finish(prefix, id, ctx, row, "issued_not_posted", reason, true)
 
-  # Stores the outcome, writes the audit entry, answers the body.
+  # Stores the outcome and writes the audit entry in one transaction, answers the body. When the audit
+  # cannot be written the outcome stays unset (recovery above) and the caller gets an internal error.
   defp finish(prefix, id, ctx, row, outcome, reason, transcripts?) do
-    Repo.update_all(
-      from(c in VoiceConfirmation, where: c.id == ^row.id),
-      [set: [outcome: outcome, outcome_reason: reason]],
-      prefix: prefix
-    )
+    result =
+      Repo.transaction(fn ->
+        Repo.update_all(
+          from(c in VoiceConfirmation, where: c.id == ^row.id),
+          [set: [outcome: outcome, outcome_reason: reason]],
+          prefix: prefix
+        )
 
-    audit(prefix, id, ctx, row, outcome, reason, transcripts?)
-    {:ok, body(row, outcome, reason)}
+        case audit(prefix, id, ctx, row, outcome, reason, transcripts?) do
+          :ok -> :ok
+          {:error, _} -> Repo.rollback(:audit_failed)
+        end
+      end)
+
+    case result do
+      {:ok, :ok} -> {:ok, body(row, outcome, reason)}
+      _ -> {:error, :internal}
+    end
+  rescue
+    _ -> {:error, :internal}
   end
 
   defp audit(prefix, id, ctx, row, outcome, reason, transcripts?) do
@@ -574,8 +650,12 @@ defmodule Letflow.Modules.Stock.VoicePost do
     }
 
     case Audit.insert_entry(Repo, entry, prefix) do
-      {:ok, _entry} -> :ok
-      {:error, _reason} -> Logger.error("stock_voice_post_audit_failed")
+      {:ok, _entry} ->
+        :ok
+
+      {:error, reason} ->
+        Logger.error("stock_voice_post_audit_failed")
+        {:error, reason}
     end
   end
 

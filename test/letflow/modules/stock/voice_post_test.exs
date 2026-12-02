@@ -354,7 +354,10 @@ defmodule Letflow.Modules.Stock.VoicePostTest do
       t2 = intent(ctx, cancelled["id"]) |> P.status!(200) |> Map.fetch!("token")
       confirm_voice(ctx, t2, cancelled["id"], "да") |> P.status!(200)
 
-      entries = voice_audit(ctx)
+      all = voice_audit(ctx)
+      # one "issuing" entry (written inside the issuing transaction) plus the final one per action
+      assert Enum.count(all, &(&1["outcome"] == "issuing")) == 1
+      entries = Enum.reject(all, &(&1["outcome"] == "issuing"))
       assert length(entries) == 2
 
       assert Enum.any?(
@@ -372,6 +375,88 @@ defmodule Letflow.Modules.Stock.VoicePostTest do
              )
 
       refute Jason.encode!(entries) =~ "ftyp"
+    end
+
+    test "VP-AU-2 the persisted audit rows carry the server-resolved actor and the document; a replay adds none",
+         ctx do
+      on!(ctx)
+      doc = draft!(ctx)
+      token = intent(ctx, doc["id"]) |> P.status!(200) |> Map.fetch!("token")
+      confirm_button(token, doc["id"], ctx.tok_a) |> P.status!(200)
+      confirm_button(token, doc["id"], ctx.tok_a) |> P.status!(200)
+
+      %{rows: rows} =
+        Letflow.Repo.query!(
+          "SELECT actor_id::text, resource_id::text, after_state->>'by' FROM \"#{ctx.schema}\".audit_entries WHERE action = 'stock.document.voice_post'"
+        )
+
+      assert length(rows) == 2
+
+      assert Enum.all?(rows, fn [actor, res, by] ->
+               is_binary(actor) and res == doc["id"] and by == "button"
+             end)
+
+      assert rows |> Enum.map(&hd/1) |> Enum.uniq() |> length() == 1
+    end
+  end
+
+  describe "concurrency and recovery" do
+    test "VP-IN-8 simultaneous intents of one user leave exactly one open confirmation", ctx do
+      on!(ctx)
+      docs = for _ <- 1..4, do: draft!(ctx)
+
+      docs
+      |> Enum.map(fn doc -> Task.async(fn -> intent(ctx, doc["id"]) end) end)
+      |> Task.await_many(30_000)
+      |> Enum.each(&P.status!(&1, 200))
+
+      %{rows: [[open]]} =
+        Letflow.Repo.query!(
+          "SELECT count(*) FROM \"#{ctx.schema}\".stock_voice_confirmation WHERE used_at IS NULL"
+        )
+
+      assert open == 1
+    end
+
+    test "VP-CF-10 a claim interrupted before its outcome is recovered from the stored document",
+         ctx do
+      on!(ctx)
+      doc = draft!(ctx)
+      token = intent(ctx, doc["id"]) |> P.status!(200) |> Map.fetch!("token")
+
+      Letflow.Repo.query!(
+        "UPDATE \"#{ctx.schema}\".stock_voice_confirmation SET used_at = now() - interval '5 minutes', by = 'button', outcome = NULL"
+      )
+
+      assert %{"outcome" => "refused", "reason" => "interrupted"} =
+               confirm_button(token, doc["id"], ctx.tok_a) |> P.status!(200)
+
+      assert %{"outcome" => "refused"} =
+               confirm_button(token, doc["id"], ctx.tok_a) |> P.status!(200)
+    end
+
+    test "VP-CF-11 an in-flight claim answers 409, not a second action", ctx do
+      on!(ctx)
+      doc = draft!(ctx)
+      token = intent(ctx, doc["id"]) |> P.status!(200) |> Map.fetch!("token")
+
+      Letflow.Repo.query!(
+        "UPDATE \"#{ctx.schema}\".stock_voice_confirmation SET used_at = now(), by = 'button', outcome = NULL"
+      )
+
+      assert %{"reason" => "confirmation_in_progress"} =
+               confirm_button(token, doc["id"], ctx.tok_a) |> P.status!(409)
+    end
+
+    test "VP-IN-9 an unknown id answers 404 before the permission detail, like a foreign one",
+         ctx do
+      on!(ctx)
+      a = intent(ctx, Ecto.UUID.generate(), "Проведи документ", ctx.tok_keeper) |> P.status!(404)
+
+      b =
+        confirm_button("x", Ecto.UUID.generate(), ctx.tok_keeper) |> P.status!(404)
+
+      assert is_map(a) and is_map(b)
     end
   end
 end

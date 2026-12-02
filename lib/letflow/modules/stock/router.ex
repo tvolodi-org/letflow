@@ -82,6 +82,7 @@ defmodule Letflow.Modules.Stock.Router do
   | Route | Permission | Ok |
   |---|---|---|
   | `POST /voice/draft` (multipart `audio` m4a or WebM up to 10 MB, `lang` `ru` or `kk`, optional `kind` of the open form) | `StockPost` | 200 `kind, items, location, to_location, quantity, transcript, dropped` |
+  | `POST /voice/transcribe` (T-3657; multipart `audio`, `lang` `ru` or `kk`, `target` `location`, `item`, `org_unit`, `responsible`, `supplier` or `note`; no model call, nothing kept) | `StockPost` | 200 `transcript, match` (`code`, `name`, `none`), `candidates` (at most 5: `id, code, name, score`, only records the caller may list) |
   | `POST /voice/documents/:id/post-intent` (T-3580, POST BY VOICE; multipart `audio`, `lang`; saves nothing; needs the company switch ON and `StockApprove`) | `StockPost` | 200 `action`, `summary` (from the stored draft), `spoken`, one-time `token`, `confirmation_id`, `expires_in` 60; 422 `voice_post_off`, `not_a_post_command`, `document_not_draft`, `too_many_lines`, the issue reasons; 403 `post_not_permitted` |
   | `POST /voice/documents/:id/post-confirm` (T-3580; `token` and audio `audio`+`lang` or JSON `by: "button"`) | `StockPost` | 200 `outcome` (`posted`, `issued_not_posted`, `cancelled`, `refused`), `reason`, `by`; a repeat returns the first outcome; 404 for an unknown, foreign or other user's token; 422 `confirmation_expired` |
   | `POST /voice/draft-text` (JSON `text`, optional `lang`, optional `kind` of the open form) | `StockPost` | 200 the same body |
@@ -767,6 +768,13 @@ defmodule Letflow.Modules.Stock.Router do
   authz_post "/voice/draft", :StockPost do
     with_access(conn, :post, fn conn, access ->
       voice_render(conn, VoiceService.draft_audio(access.prefix, voice_params(conn)))
+    end)
+  end
+
+  authz_post "/voice/transcribe", :StockPost do
+    with_access(conn, :post, fn conn, access ->
+      scope = Map.get(access, :scope, :all)
+      voice_render(conn, VoiceService.transcribe_audio(access.prefix, voice_params(conn), scope))
     end)
   end
 

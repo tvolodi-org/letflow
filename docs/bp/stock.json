@@ -1733,6 +1733,7 @@
         "functions": [],
         "route": [
           "POST /api/v1/modules/stock/voice/draft",
+          "POST /api/v1/modules/stock/voice/transcribe",
           "POST /api/v1/modules/stock/voice/draft-text",
           "POST /api/v1/modules/stock/voice/documents/:id/post-intent",
           "POST /api/v1/modules/stock/voice/documents/:id/post-confirm"
