@@ -272,7 +272,7 @@ class VoiceController extends ChangeNotifier {
       _show(VoiceStatus.problem, 'stock.voice.modelOff');
       return;
     }
-    pendingDraft = draft;
+    pendingDraft = null;
     // A count needs an item; a document form also takes a place alone.
     final place = switch (kind) {
       'count' => null,
@@ -283,6 +283,7 @@ class VoiceController extends ChangeNotifier {
       saidKind = draft.kind;
       _show(VoiceStatus.nothing, 'stock.voice.status.otherKind');
     } else if (draft.kind == kind && draft.items.isNotEmpty) {
+      pendingDraft = draft;
       _show(
         VoiceStatus.understood,
         draft.quantity == null
@@ -290,7 +291,11 @@ class VoiceController extends ChangeNotifier {
             : 'stock.voice.status.understood',
       );
     } else if (draft.kind == kind && place != null) {
+      pendingDraft = draft;
       _show(VoiceStatus.nothing, 'stock.voice.status.onlyPlace');
+    } else if (!_kinds.contains(draft.kind)) {
+      // e.g. «Добавь позицию ...»: no kind word, so nothing can be filled.
+      _show(VoiceStatus.nothing, 'stock.voice.status.noKind');
     } else {
       _show(VoiceStatus.nothing, 'stock.voice.status.nothing');
     }

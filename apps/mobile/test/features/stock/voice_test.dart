@@ -434,7 +434,7 @@ void main() {
       ('receipt', 'issue', 'You said: Issue. This form is: Receipt.'),
       ('receipt', 'count', 'You said: Count. This form is: Receipt.'),
       ('count', 'transfer', 'You said: Transfer. This form is: Count.'),
-      ('receipt', 'unknown', 'Nothing filled'),
+      ('receipt', 'unknown', 'no kind word'),
     ]) {
       testWidgets('H1: a $said answer on a $form form', (tester) async {
         await answer(tester, form, _draft(kind: said));
@@ -557,6 +557,10 @@ void main() {
           );
           addTearDown(c.dispose);
           final d = VoiceDraft.fromJson(_draft(kind: kind.wire, withTo: true));
+          final wrong = VoiceDraft.fromJson(_draft(kind: 'unknown'));
+          await c.applyVoiceDraft(wrong);
+          expect(c.message, contains('no kind word'));
+          c.message = null;
           await c.applyVoiceDraft(d);
           expect(c.draft.header, header);
           expect(c.draft.lines.first.uom, 'typed-unit');
@@ -795,7 +799,7 @@ void main() {
 
     for (final (name, body, state, text) in [
       ('no quantity', _draft(quantity: null), 'understood', 'Item found'),
-      ('no item', _draft(items: []), 'nothing', 'Nothing filled'),
+      ('no item', _draft(items: []), 'nothing', 'no item or place named'),
       ('another kind', _draft(kind: 'receipt'), 'nothing', 'Nothing filled'),
     ]) {
       testWidgets('S2: an answer with $name', (tester) async {
@@ -808,6 +812,17 @@ void main() {
         _status(state, text);
       });
     }
+
+    testWidgets('S4: no kind word shows a reason, no Apply', (tester) async {
+      final g = HeldGateway();
+      await _panel(tester, MemoryKv(), g);
+      await _tap(tester, 'stock-voice-button');
+      await _stopHeld(tester);
+      g.release(_draft(kind: 'unknown'));
+      await tester.pumpAndSettle();
+      _status('nothing', 'I did not understand: no kind word');
+      expect(find.byKey(const Key('stock-voice-proposal')), findsNothing);
+    });
 
     testWidgets('S3: a refused and a missing microphone', (tester) async {
       voice = FakeVoiceSource(startResult: const VoicePermissionDenied());
