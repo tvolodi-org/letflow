@@ -1157,6 +1157,20 @@ defmodule Letflow.Modules.Stock.Documents do
     end
   end
 
+  @doc """
+  T-3580: the checks the issue would run on draft `id`, run alone (POST BY VOICE: the intent route
+  reports a refusal before it asks anything). Writes nothing, takes no number and starts no process.
+  `:ok` or the issue's own `{:error, reason}`.
+  """
+  @spec issue_check(String.t(), term()) :: :ok | {:error, term()}
+  def issue_check(prefix, id) when is_binary(prefix) do
+    with {:ok, id} <- cast(id),
+         {:ok, view} <- fetch(prefix, id),
+         :ok <- draft?(view) do
+      issue_checks(prefix, view)
+    end
+  end
+
   # The receipt and the two-sided kinds stop at their first failure (REQ-712/REQ-714/REQ-721). The
   # opening runs every line check (`OpeningChecks`) and stops at the first failing line in line order.
   defp issue_checks(prefix, %{kind: "opening"} = view) do

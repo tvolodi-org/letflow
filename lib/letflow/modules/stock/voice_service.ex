@@ -15,6 +15,7 @@ defmodule Letflow.Modules.Stock.VoiceService do
 
   alias Letflow.Modules.CatalogItems
   alias Letflow.Modules.Locations
+  alias Letflow.Modules.Stock.VoiceCommand
   alias Letflow.Modules.Stock.VoiceDraft
   alias Letflow.Modules.Stock.VoicePrompt
   alias Letflow.Voice.Settings
@@ -35,6 +36,25 @@ defmodule Letflow.Modules.Stock.VoiceService do
          {:ok, settings} <- speech_settings(),
          {:ok, transcript} <- transcribe(settings, audio, content_type, lang) do
       run(prefix, transcript, form_kind)
+    end
+  end
+
+  @doc """
+  T-3580: one transcription for the voice-post routes. `params` is the parsed multipart form;
+  `keys` are the keys the route accepts (`audio` and `lang` are required). `{:ok, transcript, lang}`.
+  Nothing is stored here and no audio is kept.
+  """
+  @spec hear(term(), [String.t()]) :: {:ok, String.t(), String.t()} | {:error, term()}
+  def hear(params, keys) do
+    with :ok <- allowed_keys(params, keys),
+         {:ok, path} <- upload(params),
+         {:ok, lang} <- lang(params, true),
+         :ok <- size(path),
+         {:ok, audio} <- read(path),
+         {:ok, content_type} <- content_type(audio),
+         {:ok, settings} <- speech_settings(),
+         {:ok, transcript} <- transcribe(settings, audio, content_type, lang) do
+      {:ok, transcript, lang}
     end
   end
 
@@ -125,10 +145,15 @@ defmodule Letflow.Modules.Stock.VoiceService do
     end
   end
 
+  # T-3580: the exact post command is recognised BEFORE the model (no model call, no list read).
   defp run(prefix, transcript, form_kind) do
-    case Settings.model() do
-      {:ok, model} -> with_model(prefix, model, transcript, form_kind)
-      _ -> {:ok, model_off(transcript)}
+    if VoiceCommand.classify(transcript) == :post do
+      {:ok, transcript |> model_off() |> Map.delete(:notice) |> Map.put(:command, "post")}
+    else
+      case Settings.model() do
+        {:ok, model} -> with_model(prefix, model, transcript, form_kind)
+        _ -> {:ok, model_off(transcript)}
+      end
     end
   end
 
