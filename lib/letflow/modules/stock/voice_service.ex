@@ -16,6 +16,7 @@ defmodule Letflow.Modules.Stock.VoiceService do
   alias Letflow.Modules.CatalogItems
   alias Letflow.Modules.Locations
   alias Letflow.Modules.Stock.VoiceDraft
+  alias Letflow.Modules.Stock.VoiceMatch
   alias Letflow.Modules.Stock.VoicePrompt
   alias Letflow.Voice.Settings
 
@@ -36,6 +37,63 @@ defmodule Letflow.Modules.Stock.VoiceService do
          {:ok, transcript} <- transcribe(settings, audio, content_type, lang) do
       run(prefix, transcript, form_kind)
     end
+  end
+
+  @doc """
+  T-3656: `POST /voice/transcribe`. Audio in, the transcript and, for each requested `fields` entry
+  (`item`, `location`, `to_location`; comma list, default `location`), `VoiceMatch.match/3` against the
+  caller's own active records. No model call, no draft.
+  """
+  @spec transcribe_audio(String.t(), term()) :: {:ok, map()} | {:error, term()}
+  def transcribe_audio(prefix, params) do
+    with :ok <- allowed_keys(params, ["audio", "lang", "fields"]),
+         {:ok, fields} <- match_fields(params),
+         {:ok, path} <- upload(params),
+         {:ok, lang} <- lang(params, true),
+         :ok <- size(path),
+         {:ok, audio} <- read(path),
+         {:ok, content_type} <- content_type(audio),
+         {:ok, settings} <- speech_settings(),
+         {:ok, transcript} <- transcribe(settings, audio, content_type, lang),
+         {:ok, matches} <- match_all(prefix, fields, transcript) do
+      {:ok, %{"transcript" => transcript, "matches" => matches}}
+    end
+  end
+
+  defp match_fields(%{"fields" => value}) when is_binary(value) and byte_size(value) <= 100 do
+    fields = value |> String.split(",", trim: true) |> Enum.uniq()
+
+    if fields != [] and Enum.all?(fields, &(&1 in ~w(item location to_location))),
+      do: {:ok, fields},
+      else: refuse(422, "field_invalid", %{"field" => "fields"})
+  end
+
+  defp match_fields(%{"fields" => _}), do: refuse(422, "field_invalid", %{"field" => "fields"})
+  defp match_fields(_), do: {:ok, ["location"]}
+
+  defp match_all(prefix, fields, transcript) do
+    Enum.reduce_while(fields, {:ok, %{}}, fn field, {:ok, acc} ->
+      list = if field == "item", do: items(prefix), else: locations(prefix)
+
+      case list do
+        {:ok, records} ->
+          {:cont,
+           {:ok, Map.put(acc, field, stringify(VoiceMatch.match(field, transcript, records)))}}
+
+        _ ->
+          {:halt, {:error, :not_found}}
+      end
+    end)
+  end
+
+  defp stringify(%{match: kind, candidates: candidates}) do
+    %{
+      "match" => kind,
+      "candidates" =>
+        Enum.map(candidates, fn c ->
+          %{"id" => c.id, "code" => c.code, "name" => c.name, "score" => c.score}
+        end)
+    }
   end
 
   @doc "The typed route. `params` is the parsed JSON body."
