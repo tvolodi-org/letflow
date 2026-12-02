@@ -16,9 +16,15 @@ export function isSecretScreen(pathname: string): boolean {
     return true
   }
 }
-/** Blanking: these elements are not copied into the drawn page. `data-secret` marks any other secret. */
+const SECRET = 'input[type="password"], input[autocomplete*="password"], [data-secret]'
+/**
+ * Blanking: these elements are not copied into the drawn page. `data-secret` marks any other secret.
+ * The library clones an <svg> whole and never filters inside it, so an svg that holds a secret is left out entirely.
+ */
 export function keepInPicture(node: Node): boolean {
-  return !(node instanceof Element && node.matches('input[type="password"], input[autocomplete*="password"], [data-secret]'))
+  if (!(node instanceof Element)) return true
+  if (node.matches(SECRET)) return false
+  return !(node.localName === 'svg' && node.querySelector(SECRET))
 }
 /** The library ignores scroll offsets: while drawing, children of scrolled elements get a transform; the result restores. */
 export function shiftScrolled(root: HTMLElement): () => void {

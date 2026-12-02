@@ -59,6 +59,16 @@ describe('takeScreenshot', () => {
     expect(svg).not.toMatch(/canary/)
     document.body.innerHTML = ''
   })
+  it('leaves a secret nested inside an svg out of what the library draws', async () => {
+    document.body.innerHTML = '<p>Bolt M8</p><svg width="40" height="20"><text data-secret>svg-canary</text></svg><svg width="9" height="9"><text>plain-svg</text></svg>'
+    vi.stubGlobal('SVGImageElement', class {}) // jsdom lacks it
+    const lib = await vi.importActual<typeof import('html-to-image')>('html-to-image')
+    const svg = decodeURIComponent(await lib.toSvg(document.body, { filter: keepInPicture, skipFonts: true }))
+    expect(svg).toContain('Bolt M8')
+    expect(svg).toContain('plain-svg')
+    expect(svg).not.toMatch(/canary/)
+    document.body.innerHTML = ''
+  })
   it('attaches nothing when drawing fails, the user moves on meanwhile, or 2 seconds pass', async () => {
     render_.mockRejectedValueOnce(new Error('filter failed'))
     await expect(takeScreenshot()).resolves.toBeNull()
