@@ -100,9 +100,9 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
       ).then(_c.restoreLang),
     );
     unawaited(
-      readVoiceModePref(ref.read(tenantTokenStoreProvider)).then((m) {
-        if (m != null) _c.chooseMode(m);
-      }),
+      readVoiceModePref(
+        ref.read(tenantTokenStoreProvider),
+      ).then(_c.restoreMode),
     );
   }
 
@@ -113,10 +113,13 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
     key: const Key('stock-voice-mode'),
     spacing: 8,
     children: [
-      for (final m in const ['toggle', 'hold'])
+      for (final (m, label) in <(String, String)>[
+        ('toggle', tr('stock.voice.mode.toggle')),
+        ('hold', tr('stock.voice.mode.hold')),
+      ])
         ChoiceChip(
           key: Key('stock-voice-mode-$m'),
-          label: Text(tr('stock.voice.mode.$m')),
+          label: Text(label),
           selected: _c.mode == m,
           onSelected: _c.busy
               ? null
@@ -130,17 +133,25 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
     ],
   );
 
+  // A long press must not open the browser menu or select text (design
+  // section 8): the empty long-press handler claims the gesture, and the
+  // button is a Flutter canvas widget, so there is no text to select.
   Widget _holdButton() => Listener(
     onPointerDown: (_) => unawaited(_c.holdStart()),
     onPointerUp: (_) => unawaited(_c.holdEnd()),
     onPointerCancel: (_) => unawaited(_c.holdCancel()),
-    child: FilledButton.icon(
-      key: const Key('stock-voice-hold'),
-      style: FilledButton.styleFrom(minimumSize: _big),
-      onPressed: _c.busy && !_c.recording ? null : () {},
-      icon: Icon(_c.recording ? Icons.fiber_manual_record : Icons.mic),
-      label: Text(
-        tr(_c.recording ? 'stock.voice.hold.release' : 'stock.voice.hold'),
+    child: GestureDetector(
+      key: const Key('stock-voice-hold-gesture'),
+      onLongPress: () {},
+      onSecondaryTap: () {},
+      child: FilledButton.icon(
+        key: const Key('stock-voice-hold'),
+        style: FilledButton.styleFrom(minimumSize: _big),
+        onPressed: _c.busy && !_c.recording ? null : () {},
+        icon: Icon(_c.recording ? Icons.fiber_manual_record : Icons.mic),
+        label: Text(
+          tr(_c.recording ? 'stock.voice.hold.release' : 'stock.voice.hold'),
+        ),
       ),
     ),
   );
@@ -283,7 +294,10 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
                         FocusScope.of(context).requestFocus(_textFocus);
                       },
                     ),
-                    ('again', () => unawaited(c.startRecording())),
+                    // Hold mode: a bare recording nothing could stop (the
+                    // big button is the only way to record there).
+                    if (c.mode != 'hold')
+                      ('again', () => unawaited(c.startRecording())),
                     ('discard', c.discardDraft),
                   ])
                     FilledButton(

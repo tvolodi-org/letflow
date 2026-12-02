@@ -6,6 +6,10 @@ import 'package:letflow/auth/auth.dart';
 import 'package:letflow/auth/kv_store.dart';
 import 'package:letflow/bootstrap/navigation_bootstrap.dart'
     show tenantTokenStoreProvider;
+import 'dart:async';
+
+import 'package:letflow/features/stock/voice/voice_api.dart';
+import 'package:letflow/features/stock/voice/voice_controller.dart';
 import 'package:letflow/features/stock/voice/voice_panel.dart';
 import 'package:letflow/features/stock/voice/voice_source.dart';
 import 'package:letflow/i18n/i18n.dart';
@@ -107,5 +111,54 @@ void main() {
     await tester.pump();
     expect(voice.stops, 1);
     expect(voice.cancels, 1);
+  });
+
+  testWidgets('M4: a release before the recorder confirmed sends nothing', (
+    tester,
+  ) async {
+    voice.startGate = Completer<void>();
+    await _panel(tester, holdPrefs());
+    final g = await tester.startGesture(tester.getCenter(find.byKey(_hold)));
+    await tester.pump();
+    await g.up();
+    await tester.pump();
+    voice.startGate!.complete();
+    await tester.pumpAndSettle();
+    expect(voice.stops, 0);
+    expect(voice.cancels, 1);
+    expect(find.text(tr('stock.voice.hold.again')), findsOneWidget);
+  });
+
+  testWidgets('M5: the hold button swallows a long press; no again in hold', (
+    tester,
+  ) async {
+    await _panel(tester, holdPrefs());
+    final g = await tester.startGesture(tester.getCenter(find.byKey(_hold)));
+    await tester.pump(const Duration(seconds: 1));
+    await g.up();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('stock-voice-hold-gesture')), findsOneWidget);
+    expect(find.byKey(const Key('stock-voice-again')), findsNothing);
+  });
+
+  test('M6: a late stored mode never overrides a tapped one', () {
+    final c = VoiceController(
+      source: voice,
+      api: StockVoiceApi(FakeWriteGateway()),
+      kind: 'receipt',
+      onDraft: (_) {},
+      lang: 'ru',
+    );
+    c.chooseMode('hold');
+    c.restoreMode('toggle');
+    expect(c.mode, 'hold');
+    final d = VoiceController(
+      source: voice,
+      api: StockVoiceApi(FakeWriteGateway()),
+      kind: 'receipt',
+      onDraft: (_) {},
+      lang: 'ru',
+    )..restoreMode('hold');
+    expect(d.mode, 'hold');
   });
 }

@@ -73,6 +73,7 @@ class VoiceController extends ChangeNotifier {
   String mode = 'toggle';
   bool _held = false;
   bool _tapStart = false;
+  bool _modeChosen = false;
   final Stopwatch _heldFor = Stopwatch();
 
   bool get recording => status == VoiceStatus.listening;
@@ -97,9 +98,19 @@ class VoiceController extends ChangeNotifier {
     _notify();
   }
 
+  /// The user's tap on a mode chip.
   void chooseMode(String m) {
     if (busy || (m != 'toggle' && m != 'hold')) return;
+    _modeChosen = true;
     mode = m;
+    _notify();
+  }
+
+  /// The mode remembered on the device; a late answer never overrides a mode
+  /// the user already tapped.
+  void restoreMode(String? saved) {
+    if (_modeChosen || busy || (saved != 'toggle' && saved != 'hold')) return;
+    mode = saved!;
     _notify();
   }
 
