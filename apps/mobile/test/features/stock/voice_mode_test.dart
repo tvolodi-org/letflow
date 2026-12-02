@@ -54,6 +54,7 @@ Future<void> _panel(WidgetTester tester, MemoryKv prefs) async {
                     {
                       'kind': 'receipt',
                       'items': <Object>[],
+                      'location': {'id': 'l-1', 'code': 'L1', 'name': 'Shelf'},
                       'dropped': <String>[],
                     },
                   ]),
