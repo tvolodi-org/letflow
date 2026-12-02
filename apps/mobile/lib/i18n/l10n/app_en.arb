@@ -253,6 +253,8 @@
   "stock.voice.status.understood": "Understood. Check the result below.",
   "stock.voice.status.noQuantity": "Item found. Say or type the quantity.",
   "stock.voice.status.nothing": "Nothing filled. I did not understand: no item or place named.",
+  "stock.voice.status.lineNotFound": "Nothing added. I did not find that item. Say its code or name, then the quantity.",
+  "stock.voice.status.lineCap": "Nothing added: the document already has 10 lines, the most a voice phrase may fill.",
   "stock.voice.status.noKind": "Nothing filled. I did not understand: no kind word. Say receipt, issue, transfer or count.",
   "stock.voice.status.filled": "Filled: {fields}.",
   "stock.voice.status.choose": "Several items match. Choose one below; the item is not filled yet.",

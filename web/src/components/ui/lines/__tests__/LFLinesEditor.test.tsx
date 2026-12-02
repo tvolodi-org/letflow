@@ -78,6 +78,19 @@ function Host(p: Partial<LFLinesEditorProps<Ln>> & { initial?: Ln[]; start?: LeM
 const rows = () => screen.queryAllByTestId('line-editor-row')
 const rowOf = (i: number) => rows()[i]!
 
+it.each([40, 740])('item options stay inside the viewport for an input at %s', (top) => {
+  const picked = vi.fn()
+  render(<ItemPicker id="edge-item" value="" catalog={catalog} label="Item" onPick={picked} />)
+  vi.spyOn(screen.getByLabelText('Item'), 'getBoundingClientRect').mockReturnValue({ top, bottom: top + 24, left: 20, width: 200 } as DOMRect)
+  fireEvent.change(screen.getByLabelText('Item'), { target: { value: 'Bolt' } })
+  const popup = screen.getByRole('listbox')
+  if (top > 700) { expect(popup.style.bottom).not.toBe(''); expect(popup.style.top).toBe('') }
+  else expect(popup.style.top).toBe('66px')
+  fireEvent.click(screen.getByRole('option', { name: /Bolt/ }))
+  expect(picked).toHaveBeenCalledWith(ITEMS[0])
+  vi.restoreAllMocks()
+})
+
 describe('U4 scan', () => {
   it('a new item adds a line with quantity 1, the same item increments the first match, the field is cleared', () => {
     render(<Host initial={mk(2)} />)
