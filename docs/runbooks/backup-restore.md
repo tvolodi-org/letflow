@@ -278,6 +278,19 @@ rename, `aside_schemas=0` means the aside name does not follow that pattern: do 
 exits 1. Other tokens: `not_in_registry`, `platform_tenant_protected`, `termination_failed`. Rows
 a transaction committed aside before this call stay there.
 
+### Record the restore
+
+After the restore has committed, write its audit line (action `platform.tenant.restored`) into the
+PLATFORM tenant's audit chain. The second argument is your own platform-admin user id (an active
+PLATFORM_ADMIN of the platform tenant). Counts and verdicts only, never a record value:
+
+    bin/letflow eval 'Letflow.Release.record_tenant_restore("tenant_<id>", "<your user id>", %{set_stamp: "<stamp>", manifest_sha256: "<sha256 of the set manifest.tsv>", from: "<time of the dump, ISO-8601>", rows_before: %{"events" => 0}, rows_after: %{"events" => 0}, checks: %{"manifest" => "pass"}})'
+
+Variant B only: add `aside_name: "aside_<YYYYMMDD>_tenant_<id>"`. It prints
+`TENANT_RESTORE_AUDIT schema=tenant_<id> aside=... drop_after=...`, or `ERROR <token>` and exits 1
+(`not_in_registry`, `platform_tenant_protected`, `operator_not_platform_admin`, `invalid_<field>`,
+`audit_failed`). A failed or refused restore writes no line.
+
 ### How long an aside copy is kept
 
 An aside copy (`aside_<date>_tenant_<id>`, `failed_<time>_tenant_<id>`) holds the tenant's data and is
