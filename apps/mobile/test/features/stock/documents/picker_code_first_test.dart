@@ -145,6 +145,31 @@ void main() {
     },
   );
 
+  test('employee search asks by personnel code then full name', () async {
+    final gateway = FakeWriteGateway()
+      ..on('POST', '/api/v1/entities/query', [
+        {
+          'items': [
+            _rec('e1', {'code': 'T-77', 'full_name': 'Ivan Petrov'}),
+          ],
+        },
+        {
+          'items': [
+            _rec('e1', {'code': 'T-77', 'full_name': 'Ivan Petrov'}),
+            _rec('e2', {'code': 'T-90', 'full_name': 'T-77 Sidorov'}),
+          ],
+        },
+      ]);
+    final out = await PickerLoader(gateway).search('org_employee', 't-77');
+    expect(out.map((o) => o.id), ['e1', 'e2']);
+    final sent = gateway
+        .callsTo('POST', '/api/v1/entities/query')
+        .map((c) => ((c.data! as Map)['filters'] as List).last)
+        .toList();
+    expect((sent[0] as Map)['field'], 'code');
+    expect((sent[1] as Map)['field'], 'full_name');
+  });
+
   testWidgets('server search: progress, a record beyond 200, then error', (
     tester,
   ) async {

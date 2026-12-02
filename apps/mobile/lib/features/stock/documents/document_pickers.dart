@@ -85,7 +85,12 @@ class PickerLoader {
   }) async {
     final q = text.trim();
     final fixed = _labelField[entity];
-    final fields = fixed != null ? [fixed] : ['code', 'name'];
+    // An employee is known by the personnel CODE or the full name.
+    final fields = entity == 'org_employee'
+        ? ['code', 'full_name']
+        : fixed != null
+        ? [fixed]
+        : ['code', 'name'];
     final seen = <String>{};
     final out = <PickerOption>[];
     for (final f in fields) {

@@ -7,3 +7,5 @@
 | no match (after server answered) | picker-4-no-match.png | yes |
 | server error with retry | picker-5-error-retry.png | yes |
 Name-match uses the same list as the code match (server queries code then name). Light theme/ru/kk/dark: no new strings or colours; the sheet uses existing tr keys.
+
+Caveat: these are widget-test renders with the test font; text shows as boxes, so Russian wording and label clipping cannot be judged from them. 'match yes' means layout and state only.
