@@ -12,7 +12,7 @@
     ],
     "preconditions": [
       "the release flag `:maintenance_enabled` is on (it is false in config/config.exs and turned on only by config/test.exs: OFF on QA and production today)",
-      "module maintenance (version 0.5.0) is installed for the tenant by a tenant administrator",
+      "module maintenance (version 0.6.0) is installed for the tenant by a tenant administrator",
       "the tenant's assets module has an active asset card with an org unit"
     ],
     "tasks": [
@@ -74,7 +74,7 @@
     ],
     "preconditions": [
       "the release flag `:maintenance_enabled` is on (it is false in config/config.exs and turned on only by config/test.exs: OFF on QA and production today)",
-      "module maintenance (version 0.5.0) is installed for the tenant by a tenant administrator",
+      "module maintenance (version 0.6.0) is installed for the tenant by a tenant administrator",
       "the tenant's assets module has an active asset card with an org unit",
       "a request in status new (BP-MAINTENANCE-01)"
     ],
@@ -160,7 +160,7 @@
     ],
     "preconditions": [
       "the release flag `:maintenance_enabled` is on (it is false in config/config.exs and turned on only by config/test.exs: OFF on QA and production today)",
-      "module maintenance (version 0.5.0) is installed for the tenant by a tenant administrator",
+      "module maintenance (version 0.6.0) is installed for the tenant by a tenant administrator",
       "the tenant's assets module has an active asset card with an org unit"
     ],
     "tasks": [
@@ -245,7 +245,7 @@
     ],
     "preconditions": [
       "the release flag `:maintenance_enabled` is on (it is false in config/config.exs and turned on only by config/test.exs: OFF on QA and production today)",
-      "module maintenance (version 0.5.0) is installed for the tenant by a tenant administrator",
+      "module maintenance (version 0.6.0) is installed for the tenant by a tenant administrator",
       "the tenant's assets module has an active asset card with an org unit",
       "the process definition `maintenance_work_order` is activatable by the caller (the activator rule)"
     ],
@@ -302,7 +302,7 @@
     ],
     "preconditions": [
       "the release flag `:maintenance_enabled` is on (it is false in config/config.exs and turned on only by config/test.exs: OFF on QA and production today)",
-      "module maintenance (version 0.5.0) is installed for the tenant by a tenant administrator",
+      "module maintenance (version 0.6.0) is installed for the tenant by a tenant administrator",
       "the tenant's assets module has an active asset card with an org unit",
       "an order whose work task is pending"
     ],
@@ -354,7 +354,7 @@
     ],
     "preconditions": [
       "the release flag `:maintenance_enabled` is on (it is false in config/config.exs and turned on only by config/test.exs: OFF on QA and production today)",
-      "module maintenance (version 0.5.0) is installed for the tenant by a tenant administrator",
+      "module maintenance (version 0.6.0) is installed for the tenant by a tenant administrator",
       "the tenant's assets module has an active asset card with an org unit",
       "a work order in_work addressed to the technician"
     ],
@@ -365,6 +365,7 @@
         "functions": [
           "maintenance.record_done",
           "maintenance_work_order/maintenance_work",
+          "maintenance_work_order/record_done",
           "Letflow.Modules.Maintenance.Handlers.record_done"
         ],
         "route": [
@@ -416,7 +417,7 @@
     ],
     "preconditions": [
       "the release flag `:maintenance_enabled` is on (it is false in config/config.exs and turned on only by config/test.exs: OFF on QA and production today)",
-      "module maintenance (version 0.5.0) is installed for the tenant by a tenant administrator",
+      "module maintenance (version 0.6.0) is installed for the tenant by a tenant administrator",
       "the tenant's assets module has an active asset card with an org unit",
       "a work order in status done"
     ],
@@ -427,6 +428,7 @@
         "functions": [
           "maintenance.record_closed",
           "maintenance_work_order/maintenance_close",
+          "maintenance_work_order/record_closed",
           "Letflow.Modules.Maintenance.Handlers.record_closed"
         ],
         "route": [
@@ -477,7 +479,7 @@
     ],
     "preconditions": [
       "the release flag `:maintenance_enabled` is on (it is false in config/config.exs and turned on only by config/test.exs: OFF on QA and production today)",
-      "module maintenance (version 0.5.0) is installed for the tenant by a tenant administrator",
+      "module maintenance (version 0.6.0) is installed for the tenant by a tenant administrator",
       "the tenant's assets module has an active asset card with an org unit"
     ],
     "tasks": [
@@ -859,7 +861,7 @@
     ],
     "preconditions": [
       "the release flag `:maintenance_enabled` is on (it is false in config/config.exs and turned on only by config/test.exs: OFF on QA and production today)",
-      "module maintenance (version 0.5.0) is installed for the tenant by a tenant administrator",
+      "module maintenance (version 0.6.0) is installed for the tenant by a tenant administrator",
       "the tenant's assets module has an active asset card with an org unit",
       "two work orders open at once; a third closed"
     ],
@@ -940,7 +942,7 @@
     ],
     "preconditions": [
       "the release flag `:maintenance_enabled` is on (it is false in config/config.exs and turned on only by config/test.exs: OFF on QA and production today)",
-      "module maintenance (version 0.5.0) is installed for the tenant by a tenant administrator",
+      "module maintenance (version 0.6.0) is installed for the tenant by a tenant administrator",
       "the tenant's assets module has an active asset card with an org unit",
       "two tenants, both with maintenance installed, each with a request, a photo and an order"
     ],
@@ -1027,7 +1029,7 @@
     ],
     "preconditions": [
       "the release flag `:maintenance_enabled` is on (it is false in config/config.exs and turned on only by config/test.exs: OFF on QA and production today)",
-      "module maintenance (version 0.5.0) is installed for the tenant by a tenant administrator",
+      "module maintenance (version 0.6.0) is installed for the tenant by a tenant administrator",
       "the tenant's assets module has an active asset card with an org unit"
     ],
     "tasks": [
@@ -1104,7 +1106,7 @@
     ],
     "preconditions": [
       "the release flag `:maintenance_enabled` is on (it is false in config/config.exs and turned on only by config/test.exs: OFF on QA and production today)",
-      "module maintenance (version 0.5.0) is installed for the tenant by a tenant administrator",
+      "module maintenance (version 0.6.0) is installed for the tenant by a tenant administrator",
       "the tenant's assets module has an active asset card with an org unit"
     ],
     "tasks": [
@@ -1187,7 +1189,7 @@
     ],
     "preconditions": [
       "the release flag `:maintenance_enabled` is on (it is false in config/config.exs and turned on only by config/test.exs: OFF on QA and production today)",
-      "module maintenance (version 0.5.0) is installed for the tenant by a tenant administrator",
+      "module maintenance (version 0.6.0) is installed for the tenant by a tenant administrator",
       "the tenant's assets module has an active asset card with an org unit",
       "a request in status new"
     ],
@@ -1243,7 +1245,7 @@
     ],
     "preconditions": [
       "the release flag `:maintenance_enabled` is on (it is false in config/config.exs and turned on only by config/test.exs: OFF on QA and production today)",
-      "module maintenance (version 0.5.0) is installed for the tenant by a tenant administrator",
+      "module maintenance (version 0.6.0) is installed for the tenant by a tenant administrator",
       "the tenant's assets module has an active asset card with an org unit",
       "an order in_work addressed to technician A; a colleague B with TASK_WORKER"
     ],
@@ -1378,7 +1380,7 @@
     ],
     "preconditions": [
       "the release flag `:maintenance_enabled` is on (it is false in config/config.exs and turned on only by config/test.exs: OFF on QA and production today)",
-      "module maintenance (version 0.5.0) is installed for the tenant by a tenant administrator",
+      "module maintenance (version 0.6.0) is installed for the tenant by a tenant administrator",
       "the tenant's assets module has an active asset card with an org unit"
     ],
     "tasks": [
@@ -1423,7 +1425,7 @@
     ],
     "preconditions": [
       "the release flag `:maintenance_enabled` is on (it is false in config/config.exs and turned on only by config/test.exs: OFF on QA and production today)",
-      "module maintenance (version 0.5.0) is installed for the tenant by a tenant administrator",
+      "module maintenance (version 0.6.0) is installed for the tenant by a tenant administrator",
       "the tenant's assets module has an active asset card with an org unit"
     ],
     "tasks": [
@@ -1470,7 +1472,7 @@
     ],
     "preconditions": [
       "the release flag `:maintenance_enabled` is on (it is false in config/config.exs and turned on only by config/test.exs: OFF on QA and production today)",
-      "module maintenance (version 0.5.0) is installed for the tenant by a tenant administrator",
+      "module maintenance (version 0.6.0) is installed for the tenant by a tenant administrator",
       "the tenant's assets module has an active asset card with an org unit"
     ],
     "tasks": [
