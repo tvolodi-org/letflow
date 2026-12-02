@@ -12,6 +12,7 @@ import '../../../api/api_error.dart';
 import '../../../i18n/catalogue.dart';
 import '../../../renderers/renderer_state.dart';
 import '../count_models.dart';
+import '../../../offline/install_state.dart' show InstallPlatform;
 import 'voice_api.dart';
 import 'voice_failure.dart';
 import 'voice_language.dart';
@@ -46,7 +47,12 @@ class VoiceController extends ChangeNotifier {
     this.onUndo,
     this.appliedFields,
     this.needsChoice,
+    this.platform = InstallPlatform.other,
   });
+
+  /// Picks the fix text of a refused microphone (iOS, Android, else the
+  /// desktop Chrome or Edge text).
+  final InstallPlatform platform;
 
   final Future<String?> Function(VoiceDraft)? tryApply;
 
@@ -216,7 +222,11 @@ class VoiceController extends ChangeNotifier {
         _listen();
         _show(VoiceStatus.listening, 'stock.voice.recording');
       case VoicePermissionDenied():
-        _show(VoiceStatus.notAllowed, 'stock.voice.mic.denied');
+        _show(VoiceStatus.notAllowed, switch (platform) {
+          InstallPlatform.ios => 'stock.voice.mic.denied.ios',
+          InstallPlatform.android => 'stock.voice.mic.denied.android',
+          InstallPlatform.other => 'stock.voice.mic.denied.desktop',
+        });
       case VoiceUnavailable():
         _show(VoiceStatus.problem, 'stock.voice.mic.unavailable');
     }
