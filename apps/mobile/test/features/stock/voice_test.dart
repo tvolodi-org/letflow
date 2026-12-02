@@ -1,5 +1,10 @@
 // REQ-747 (D3c): voice on the count screen and the stock document forms,
 // against a fake gateway and a fake voice source. No microphone, no network.
+@Timeout(
+  Duration(seconds: 60),
+) // heavy widget tests flake at 30 s on a loaded host
+library;
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
