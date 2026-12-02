@@ -377,5 +377,13 @@
   "language.label": "Language",
   "language.en": "EN",
   "language.ru": "RU",
-  "language.kk": "KK"
+  "language.kk": "KK",
+  "stock.fieldvoice.say": "Speak",
+  "stock.fieldvoice.stop": "Stop",
+  "stock.fieldvoice.nomic": "The microphone cannot be used now. Type the value.",
+  "stock.fieldvoice.error": "The phrase was not sent. Try again or type the value.",
+  "stock.fieldvoice.empty": "Nothing heard. The field is unchanged.",
+  "stock.fieldvoice.heard": "I heard: {text}. Nothing found, the field is unchanged.",
+  "stock.fieldvoice.choose": "Choose one",
+  "stock.fieldvoice.added": "Text added to the note."
 }
