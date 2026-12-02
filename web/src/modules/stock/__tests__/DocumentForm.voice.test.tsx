@@ -168,6 +168,61 @@ describe('voice panel', () => {
     fireEvent.click(await screen.findByTestId('voice-cancel'))
     expect(signal.aborted).toBe(true)
   })
+  it.each([
+    [413, undefined, 'слишком длинная'],
+    [415, undefined, 'формат, который сервер не принимает'],
+    [502, undefined, 'Сервис распознавания не ответил'],
+    [504, undefined, 'Сервис распознавания не ответил'],
+    [403, undefined, 'недоступен'],
+    [404, undefined, 'недоступен'],
+    [422, 'bad', 'Голосовой ввод не удался'],
+  ])('refusal %s is shown in Russian and the form is unchanged', async (status, code, words) => {
+    voiceAnswer = () => { throw { status, code, message: 'x' } }
+    await open('receipt')
+    typeAndSend('x')
+    expect(await screen.findByTestId('voice-message')).toHaveTextContent(words)
+    expect(screen.queryByTestId('voice-outcome')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Bolt M8/)).not.toBeInTheDocument()
+  })
+  it('a late answer after Cancel is dropped', async () => {
+    let late!: (v: unknown) => void
+    voiceAnswer = () => new Promise((res) => { late = res })
+    await open('receipt')
+    typeAndSend('x')
+    fireEvent.click(await screen.findByTestId('voice-cancel'))
+    late(answer())
+    await new Promise((res) => setTimeout(res, 20))
+    expect(screen.queryByTestId('voice-outcome')).not.toBeInTheDocument()
+    expect(screen.getByTestId('voice-heard')).not.toHaveTextContent('bolt five')
+    expect(screen.queryByText(/Bolt M8/)).not.toBeInTheDocument()
+    expect(screen.getByTestId('voice-status')).toHaveTextContent('Готово')
+  })
+  it('a late answer after a kind change is dropped', async () => {
+    let late!: (v: unknown) => void
+    voiceAnswer = () => new Promise((res) => { late = res })
+    await open('receipt')
+    typeAndSend('x')
+    await waitFor(() => expect(late).toBeDefined())
+    fireEvent.change(screen.getAllByRole('combobox', { name: 'Вид' }).find((s) => (s as HTMLSelectElement).value === 'receipt')!, { target: { value: 'issue' } })
+    late(answer())
+    await new Promise((res) => setTimeout(res, 20))
+    expect(screen.queryByTestId('voice-outcome')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Bolt M8/)).not.toBeInTheDocument()
+  })
+  it('a late answer after the form is closed changes nothing and raises nothing', async () => {
+    let late!: (v: unknown) => void
+    voiceAnswer = () => new Promise((res) => { late = res })
+    await open('receipt')
+    typeAndSend('x')
+    await waitFor(() => expect(late).toBeDefined())
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    cleanup()
+    late(answer())
+    await new Promise((res) => setTimeout(res, 20))
+    expect(screen.queryByTestId('voice-panel')).not.toBeInTheDocument()
+    expect(errors).not.toHaveBeenCalled()
+    errors.mockRestore()
+  })
   it('is not reachable without StockPost', async () => {
     fakeMasters(clientMock)
     clientMock.get.mockResolvedValue({ rows: [], next_cursor: null })
