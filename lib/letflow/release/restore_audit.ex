@@ -80,6 +80,7 @@ defmodule Letflow.Release.RestoreAudit do
          {:ok, later} <- check(details, :rows_after, &entries(&1, fn v -> count?(v) end)),
          {:ok, checks} <-
            check(details, :checks, &entries(&1, fn v -> v in ["pass", "fail"] end)),
+         :ok <- all_passed(checks),
          {:ok, {aside, drop_after}} <- check(details, :aside_name, &aside(&1, schema_name)) do
       {:ok,
        %{
@@ -94,6 +95,14 @@ defmodule Letflow.Release.RestoreAudit do
        }}
     end
   end
+
+  # A restore with a failed check did not succeed: it writes no "restored" line (and no refusal line).
+  defp all_passed(checks),
+    do:
+      if(Enum.all?(checks, fn {_name, v} -> v == "pass" end),
+        do: :ok,
+        else: {:error, :restore_failed}
+      )
 
   defp after_state(_details, _schema_name), do: {:error, :invalid_details}
 

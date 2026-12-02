@@ -288,7 +288,7 @@ PLATFORM_ADMIN of the platform tenant). Counts and verdicts only, never a record
 
 Variant B only: add `aside_name: "aside_<YYYYMMDD>_tenant_<id>"`. It prints
 `TENANT_RESTORE_AUDIT schema=tenant_<id> aside=... drop_after=...`, or `ERROR <token>` and exits 1
-(`not_in_registry`, `platform_tenant_protected`, `operator_not_platform_admin`, `invalid_<field>`,
+(`not_in_registry`, `platform_tenant_protected`, `operator_not_platform_admin`, `invalid_<field>`, `restore_failed` (a check says fail),
 `audit_failed`). A failed or refused restore writes no line.
 
 ### How long an aside copy is kept

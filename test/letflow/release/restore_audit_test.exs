@@ -224,6 +224,21 @@ defmodule Letflow.Release.RestoreAuditTest do
       assert restored_entries(platform, platform.tenant_id) == []
     end
 
+    test "A6 a failed restore writes no restored line; a committed one writes it", %{
+      platform: platform
+    } do
+      v = tenant!()
+      operator = operator!(platform.schema_name, [])
+      failed = details(%{checks: %{"manifest" => "pass", "ledger_replay" => "fail"}})
+
+      assert {{:error, :restore_failed}, "ERROR restore_failed\n"} =
+               record(v.schema_name, operator, failed)
+
+      assert restored_entries(platform, v.tenant_id) == []
+      assert {{:ok, _}, _} = record(v.schema_name, operator, details())
+      assert [_one] = restored_entries(platform, v.tenant_id)
+    end
+
     test "A5 nothing but stamps, digests, counts and check verdicts is accepted", %{
       platform: platform
     } do
