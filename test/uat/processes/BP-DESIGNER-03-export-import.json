@@ -1,0 +1,176 @@
+{
+  "id": "BP-DESIGNER-03-export-import",
+  "bp_entry": "BP-DESIGNER-03",
+  "title": "The administrator exports a definition and an import with an unknown schema version is refused; the storekeeper cannot import",
+  "description": "An own draft is created and exported (200, the file carries the name). An import whose bpm_export_schema_version is unknown is refused 422 and no draft is made (checked by reading the list is not repeated: the refusal precedes the write). The storekeeper is refused 403 on import and the unknown id answers 404 on export. Cleanup removes the draft (204). NOT played: rollback (needs two activated versions of one key and changes the active version; manual walk: activate v1, v2, roll back, read active/<name>). Checks: Scope qoimeks-qa2 exists; actors admin (TENANT_ADMIN) and storekeeper (STOREKEEPER) are in the roster; routes read from lib/letflow/routers; nothing is run here (design only, D-194): READY to be played by the runner.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/definitions",
+        "body": {
+          "name": "uat-export-${run_id}",
+          "version": "1.0.0",
+          "description": "UAT ${run_id}",
+          "graph": {
+            "nodes": [
+              {
+                "id": "start",
+                "node_type": "START"
+              },
+              {
+                "id": "task",
+                "node_type": "HUMAN_TASK",
+                "attributes": {
+                  "role": "approver"
+                }
+              },
+              {
+                "id": "end",
+                "node_type": "END"
+              }
+            ],
+            "edges": [
+              {
+                "id": "e1",
+                "source": "start",
+                "target": "task"
+              },
+              {
+                "id": "e2",
+                "source": "task",
+                "target": "end"
+              }
+            ]
+          }
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "status": "DRAFT"
+        }
+      },
+      "save": {
+        "def_id": "$.id"
+      },
+      "id": "s1"
+    },
+    {
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/definitions/${def_id}/export"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "name": "uat-export-${run_id}"
+        }
+      },
+      "id": "s2"
+    },
+    {
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/definitions/import",
+        "body": {
+          "bpm_export_schema_version": "uat-unknown-999",
+          "name": "uat-import-${run_id}",
+          "version": "1.0.0",
+          "graph": {
+            "nodes": [
+              {
+                "id": "start",
+                "node_type": "START"
+              },
+              {
+                "id": "task",
+                "node_type": "HUMAN_TASK",
+                "attributes": {
+                  "role": "approver"
+                }
+              },
+              {
+                "id": "end",
+                "node_type": "END"
+              }
+            ],
+            "edges": [
+              {
+                "id": "e1",
+                "source": "start",
+                "target": "task"
+              },
+              {
+                "id": "e2",
+                "source": "task",
+                "target": "end"
+              }
+            ]
+          }
+        }
+      },
+      "says": "An unknown export schema version is refused.",
+      "expect_refused": {
+        "status": 422
+      },
+      "id": "s3"
+    },
+    {
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/definitions/00000000-0000-0000-0000-000000000000/export"
+      },
+      "expect_refused": {
+        "status": 404
+      },
+      "id": "s4"
+    },
+    {
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/definitions/import",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "id": "s5"
+    }
+  ],
+  "outputs": {},
+  "cleanup": [
+    {
+      "actor": "admin",
+      "requires": [
+        "def_id"
+      ],
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/definitions/${def_id}"
+      },
+      "expect": {
+        "status": [
+          200,
+          204
+        ]
+      },
+      "id": "c1"
+    }
+  ]
+}
