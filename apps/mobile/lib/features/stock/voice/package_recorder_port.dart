@@ -6,9 +6,14 @@ library;
 import 'package:record/record.dart';
 
 import 'recorder_port.dart';
+import 'voice_level.dart';
 
-class PackageRecorderPort implements RecorderPort {
+class PackageRecorderPort implements RecorderPort, LevelSource {
   final AudioRecorder _recorder = AudioRecorder();
+
+  @override
+  Stream<double> levels() =>
+      _recorder.onAmplitudeChanged(kLevelInterval).map((a) => a.current);
 
   @override
   Future<bool> hasPermission() => _recorder.hasPermission();

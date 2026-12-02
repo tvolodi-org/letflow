@@ -9,10 +9,11 @@ import 'dart:typed_data';
 
 import 'mic_access.dart';
 import 'voice_codec.dart';
+import 'voice_level.dart';
 import 'voice_source.dart';
 import 'web_recorder_port.dart';
 
-class WebVoiceSource implements VoiceSource {
+class WebVoiceSource implements VoiceSource, LevelSource {
   WebVoiceSource(this._port);
 
   final WebRecorderPort _port;
@@ -20,6 +21,12 @@ class WebVoiceSource implements VoiceSource {
 
   /// The encoder of the running or last recording (for tests and logs).
   VoiceCodec? codec;
+
+  @override
+  Stream<double> levels() => switch (_port) {
+    final LevelSource port => port.levels(),
+    _ => const Stream.empty(),
+  };
 
   @override
   Future<VoiceStart> start() async {

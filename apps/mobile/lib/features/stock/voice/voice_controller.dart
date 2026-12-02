@@ -14,6 +14,7 @@ import '../count_models.dart';
 import 'voice_api.dart';
 import 'voice_failure.dart';
 import 'voice_language.dart';
+import 'voice_level.dart';
 import 'voice_models.dart';
 import 'voice_source.dart';
 
@@ -64,6 +65,8 @@ class VoiceController extends ChangeNotifier {
   VoiceDraft? pendingDraft;
   String? _lastText;
   Timer? _cap;
+  StreamSubscription<double>? _levels;
+  double level = 0; // the bar while listening, 0..1
   bool _disposed = false;
 
   bool get recording => status == VoiceStatus.listening;
@@ -100,6 +103,7 @@ class VoiceController extends ChangeNotifier {
     switch (started) {
       case VoiceStarted():
         _cap = Timer(maxRecording, () => unawaited(stopAndSend()));
+        _listen();
         _show(VoiceStatus.listening, 'stock.voice.recording');
       case VoicePermissionDenied():
         _show(VoiceStatus.notAllowed, 'stock.voice.mic.denied');
@@ -108,10 +112,32 @@ class VoiceController extends ChangeNotifier {
     }
   }
 
+  /// Moves the bar and stops after speech and a pause. A recorder without
+  /// levels, or a failing level stream, leaves Stop and the cap.
+  void _listen() {
+    level = 0;
+    final source = this.source;
+    if (source is! LevelSource) return;
+    final detector = LevelDetector();
+    _levels = (source as LevelSource).levels().listen((db) {
+      final pause = detector.add(db);
+      level = detector.fill;
+      pause ? unawaited(stopAndSend()) : _notify();
+    }, onError: (Object _) {});
+  }
+
+  void _unlisten() {
+    _cap?.cancel();
+    unawaited(_levels?.cancel());
+    _levels = null;
+  }
+
   Future<void> stopAndSend() async {
     if (!recording) return;
-    _cap?.cancel();
+    _unlisten();
     final l = lang;
+    // Sending at once: a second Stop, or the pause, cannot stop twice.
+    _show(VoiceStatus.sending, 'stock.voice.sending');
     final bytes = await source.stop();
     if (_disposed) return;
     if (bytes == null) {
@@ -123,7 +149,7 @@ class VoiceController extends ChangeNotifier {
 
   Future<void> cancelRecording() async {
     if (!recording) return;
-    _cap?.cancel();
+    _unlisten();
     _show(VoiceStatus.ready, 'stock.voice.status.ready');
     await source.cancel();
   }
@@ -232,7 +258,7 @@ class VoiceController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    _cap?.cancel();
+    _unlisten();
     if (recording) unawaited(source.cancel());
     super.dispose();
   }
