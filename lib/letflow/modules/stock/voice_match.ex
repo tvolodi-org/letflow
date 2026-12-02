@@ -119,6 +119,32 @@ defmodule Letflow.Modules.Stock.VoiceMatch do
     end
   end
 
+  @doc """
+  T-3629: a quantity SPOKEN as digits ("15", "2,5") or as number words ("пятнадцать", "триста пятьдесят")
+  from already-split lower-case words. One number only ("четыре пятнадцать" is `:error`). Same number
+  words as the code reader above, so the two never disagree.
+  """
+  @spec number([String.t()]) :: {:ok, String.t()} | :error
+  def number([word]) when is_binary(word) do
+    if Regex.match?(~r/\A\d{1,9}([.,]\d{1,3})?\z/, word),
+      do: {:ok, String.replace(word, ",", ".")},
+      else: number_words([word])
+  end
+
+  def number([_ | _] = words), do: number_words(words)
+  def number(_), do: :error
+
+  defp number_words(words) do
+    parts = Enum.map(words, &classify/1)
+
+    with true <- Enum.all?(parts, &match?({:num, _, _}, &1)),
+         [one] <- fold_numbers(parts, []) do
+      {:ok, one}
+    else
+      _ -> :error
+    end
+  end
+
   defp run(transcript, records) do
     words = words(transcript)
     spoken = spoken_code(words)
