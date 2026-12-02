@@ -1,0 +1,76 @@
+{
+  "id": "BP-DESIGNER-21-document-governance",
+  "bp_entry": "BP-DESIGNER-21",
+  "title": "The administrator reads print overrides and official form templates; the storekeeper is refused",
+  "description": "Read and refuse. The administrator lists print overrides and official form templates (200). The storekeeper (no DocumentPrintTemplatesManage, effective.golden) is refused 403 on both lists and on creating an override. NOT played: retention, hold, create/activate/retire of an override or template (they change documents of the shared tenant; WAITING FOR a disposable document type). Checks: Scope qoimeks-qa2 exists; actors admin (TENANT_ADMIN) and storekeeper (STOREKEEPER) are in the roster; routes read from lib/letflow/routers; nothing is run here (design only, D-194): READY to be played by the runner.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/documents/print-overrides"
+      },
+      "expect": {
+        "status": 200
+      },
+      "id": "s1"
+    },
+    {
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/documents/official-form-templates"
+      },
+      "expect": {
+        "status": 200
+      },
+      "id": "s2"
+    },
+    {
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/documents/print-overrides"
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "id": "s3"
+    },
+    {
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/documents/official-form-templates"
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "id": "s4"
+    },
+    {
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/documents/print-overrides",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "id": "s5"
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}
