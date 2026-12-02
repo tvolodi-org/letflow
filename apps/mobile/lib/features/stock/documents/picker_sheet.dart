@@ -32,16 +32,24 @@ Future<PickerOption?> showFixedPicker(
   );
 }
 
-class _PickerBody extends StatelessWidget {
+class _PickerBody extends StatefulWidget {
   const _PickerBody({required this.loader});
 
   final Future<List<PickerOption>> Function() loader;
 
   @override
+  State<_PickerBody> createState() => _PickerBodyState();
+}
+
+class _PickerBodyState extends State<_PickerBody> {
+  late final Future<List<PickerOption>> _future = widget.loader();
+  String _query = '';
+
+  @override
   Widget build(BuildContext context) {
     return SafeArea(
       child: FutureBuilder<List<PickerOption>>(
-        future: loader(),
+        future: _future,
         builder: (context, snapshot) {
           if (!snapshot.hasData) {
             return const SizedBox(
@@ -59,10 +67,30 @@ class _PickerBody extends StatelessWidget {
               ),
             );
           }
+          final shown = filterOptions(options, _query);
           return ListView(
             shrinkWrap: true,
             children: [
-              for (final o in options)
+              Padding(
+                padding: const EdgeInsets.all(8),
+                child: TextField(
+                  key: const Key('stock-doc-picker-search'),
+                  decoration: InputDecoration(
+                    prefixIcon: const Icon(Icons.search),
+                    hintText: tr('stock.doc.pick.search'),
+                  ),
+                  onChanged: (v) => setState(() => _query = v),
+                ),
+              ),
+              if (shown.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Center(
+                    key: const Key('stock-doc-picker-nomatch'),
+                    child: Text(tr('stock.doc.pick.nomatch')),
+                  ),
+                ),
+              for (final o in shown)
                 ListTile(
                   key: Key('stock-doc-option-${o.id}'),
                   title: Text(o.label),
