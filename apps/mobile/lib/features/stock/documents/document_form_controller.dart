@@ -383,6 +383,8 @@ class DocFormController extends ChangeNotifier {
 
   /// Sets the item of [line] and presets its base unit (a read; a failing
   /// read leaves the unit to be picked by hand).
+  int? _filledAt; // the line the last _fillItem really wrote
+
   Future<bool> _fillItem(
     int line,
     String id, {
@@ -402,6 +404,7 @@ class DocFormController extends ChangeNotifier {
       line = draft.lines.length - 1;
     }
     if (item != null) labels[id] = item.label;
+    _filledAt = line;
     final base = item?.fields['base_uom_id'];
     setLine(
       line,
@@ -560,7 +563,20 @@ class DocFormController extends ChangeNotifier {
     }
     labels[item.id] = item.label;
     _undoLine = (index, firstEmpty ? first : null);
-    await _fillItem(index, item.id, quantity: quantity ?? '', preserve: true);
+    _filledAt = null;
+    final ok = await _fillItem(
+      index,
+      item.id,
+      quantity: quantity ?? '',
+      preserve: true,
+    );
+    // The line really filled (a manual edit during the lookup moves it).
+    final at = _filledAt;
+    if (!ok || at == null) {
+      _undoLine = null;
+    } else if (at != index) {
+      _undoLine = (at, null);
+    }
     if (!voiceApplied.contains('item')) voiceApplied.add('item');
     if (quantity != null && !voiceApplied.contains('quantity')) {
       voiceApplied.add('quantity');

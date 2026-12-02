@@ -386,8 +386,12 @@ class VoiceController extends ChangeNotifier {
             : 'stock.voice.status.understood',
       );
     } else if (draft.kind == kind && place != null) {
-      pendingDraft = draft;
-      _show(VoiceStatus.nothing, 'stock.voice.status.onlyPlace');
+      if (tryApply != null) {
+        await _fill(draft); // the form says what it really changed
+      } else {
+        pendingDraft = draft;
+        _show(VoiceStatus.nothing, 'stock.voice.status.onlyPlace');
+      }
     } else if (!_kinds.contains(draft.kind)) {
       // e.g. «Добавь позицию ...»: no kind word, so nothing can be filled.
       _show(VoiceStatus.nothing, 'stock.voice.status.noKind');

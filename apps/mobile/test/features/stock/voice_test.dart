@@ -1251,6 +1251,59 @@ void main() {
       expect(_msg(tester), startsWith('Filled:'));
       expect(find.byKey(const Key('stock-voice-undo')), findsOneWidget);
     });
+
+    testWidgets('D18: a place-only phrase really fills the place', (
+      tester,
+    ) async {
+      _ru(tester);
+      gw.on('POST', textPath, [
+        _draft(kind: 'receipt', items: [], quantity: null),
+      ]);
+      await _form(tester, 'receipt');
+      await _type(tester, owner);
+      _status('understood', 'Filled: place.');
+      expect(find.textContaining('L1  Shelf'), findsWidgets);
+      expect(find.byKey(const Key('stock-voice-undo')), findsOneWidget);
+    });
+
+    testWidgets('D19: choose with a place says the item is not filled', (
+      tester,
+    ) async {
+      _ru(tester);
+      gw.on('POST', textPath, [
+        _draft(kind: 'receipt', items: [_item, _item2], quantity: '15'),
+      ]);
+      await _form(tester, 'receipt');
+      await _type(tester, owner);
+      _status('nothing', 'the item is not filled yet');
+      expect(find.textContaining('L1  Shelf'), findsWidgets);
+      expect(find.text('B  Bolt'), findsNothing);
+    });
+
+    test('D20: Undo keeps a manual edit made during the lookup', () async {
+      final slow = _SlowPickers(gw);
+      final c = DocFormController(
+        api: StockDocumentsApi(gw),
+        pickers: slow,
+        draft: DocDraft(
+          kind: DocKind.receipt,
+          eventTime: '2026-01-02T00:00:00Z',
+          lines: const [DocLine()],
+        ),
+      );
+      final done = c.applyVoiceDraft(
+        VoiceDraft.fromJson(_draft(kind: 'receipt')),
+      );
+      await Future<void>.delayed(Duration.zero);
+      c.setLine(0, const DocLine(item: 'manual', quantity: '3'));
+      slow.gate.complete();
+      await done;
+      expect(c.draft.lines.length, 2);
+      c.undoVoice();
+      expect(c.draft.lines.length, 1);
+      expect(c.draft.lines.single.item, 'manual');
+      expect(c.draft.lines.single.quantity, '3');
+    });
   });
 
   group('failures', () {
@@ -1400,3 +1453,14 @@ void main() {
 
 ServerError server502() =>
     const ServerError(lastStatusCode: 502, source: 'llm');
+
+/// Holds the item lookup until the test lets it go.
+class _SlowPickers extends PickerLoader {
+  _SlowPickers(super.client);
+  final gate = Completer<void>();
+  @override
+  Future<PickerOption?> loadOne(String entity, String id) async {
+    await gate.future;
+    return null;
+  }
+}
