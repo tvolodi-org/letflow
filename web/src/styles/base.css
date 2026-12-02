@@ -472,3 +472,9 @@ samp {
 
 /* T-2752: Edit Tenant status row: the action sits under the status pill. */
 .lf-status-row__action { display: block; margin-top: var(--space-2); }
+
+/* T-3563: voice panel of the stock document form; gloves (D-232): buttons at least 64 px high. */
+.lf-voice-panel { display: flex; flex-direction: column; gap: var(--space-2); }
+.lf-voice-panel__row, .lf-voice-panel__langs { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.lf-voice-panel .lf-btn { min-height: var(--space-16); }
+.lf-voice-panel__status { display: flex; align-items: center; gap: var(--space-2); }
