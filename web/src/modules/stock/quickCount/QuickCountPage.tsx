@@ -409,21 +409,21 @@ function QuickCountInner({ initialForm, initialResult, initialSubmitError, initi
             <dl className="lf-dl" data-testid="result-facts">
               <dt>{t('stock.qc.result.item')}</dt>
               <dd data-testid="result-item">
-                {items.find(i => i.value === result.lines[0]?.catalog_item_id)?.label ?? result.lines[0]?.catalog_item_id ?? '—'}
+                {items.find(i => i.value === result.lines[0]?.catalog_item_id)?.label ?? (result.lines[0]?.catalog_item_id ? t('stock.qc.result.unknown') : '—')}
               </dd>
               <dt>{t('stock.qc.result.location')}</dt>
               <dd data-testid="result-location">
-                {resultLocation ? (locations.find(l => l.value === resultLocation)?.label ?? resultLocation) : '—'}
+                {resultLocation ? (locations.find(l => l.value === resultLocation)?.label ?? t('stock.qc.result.unknown')) : '—'}
               </dd>
               <dt>{t('stock.qc.result.org_unit')}</dt>
               <dd data-testid="result-org-unit">
-                {orgUnits.find(u => u.value === (result.org_unit_id ?? ''))?.label ?? result.org_unit_id ?? '—'}
+                {orgUnits.find(u => u.value === (result.org_unit_id ?? ''))?.label ?? (result.org_unit_id ? t('stock.qc.result.unknown') : '—')}
               </dd>
               {result.lines[0]?.catalog_lot_id && (
                 <>
                   <dt>{t('stock.qc.result.lot')}</dt>
                   <dd data-testid="result-lot">
-                    <span className="mono">{lots.find(l => l.value === result.lines[0].catalog_lot_id)?.label ?? result.lines[0].catalog_lot_id}</span>
+                    <span className="mono">{lots.find(l => l.value === result.lines[0].catalog_lot_id)?.label ?? t('stock.qc.result.unknown')}</span>
                   </dd>
                 </>
               )}

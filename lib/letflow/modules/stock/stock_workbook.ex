@@ -362,7 +362,8 @@ defmodule Letflow.Modules.Stock.StockWorkbook do
   # Resolve a unit_ref to a UOM code.  When the unit_ref is a catalog_uom record_id (UUID),
   # it is looked up to get the catalog code (which may contain non-ASCII characters such as
   # Cyrillic "шт").  An unreadable record id is never written raw: the words "неизвестная
-  # единица" stand in (T-3659).  A plain code token is returned as-is.
+  # единица" stand in (T-3659); the text is fixed to ru because the workbook headers are
+  # Russian (no tenant language reaches this export).  A plain code token is returned as-is.
   defp uom_code_for(prefix, unit_ref) when is_binary(unit_ref) do
     if Regex.match?(@uuid_re, unit_ref) do
       case CatalogItems.lookup(prefix, unit_ref) do

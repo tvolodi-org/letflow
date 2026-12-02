@@ -264,6 +264,24 @@ describe('C2 core flow', () => {
     expect(loc.textContent?.trim()).not.toBe('')
   })
 
+  it('GH 5327: the result panel never shows a raw id for an item, place or org unit that is not in the lists', async () => {
+    setupGetMock({ balance: '10' })
+    const line = { ...quickCountDoc().lines[0], catalog_item_id: 'ghost-item-id' }
+    setupCombinedPostMock({ doc: { location_id: 'ghost-loc-id', org_unit_id: 'ghost-ou-id', lines: [line] } })
+    renderQC()
+    await waitFor(() => expect(screen.getByTestId('quick-count-form')).toBeInTheDocument())
+    await selectFields()
+    await waitFor(() => expect(screen.getByTestId('book-quantity')).toHaveTextContent('10'))
+    fireEvent.change(screen.getByTestId('counted-quantity-input'), { target: { value: '7' } })
+    fireEvent.click(screen.getByTestId('submit-quick-count'))
+    await waitFor(() => expect(screen.getByTestId('quick-count-result')).toBeInTheDocument())
+    const panel = screen.getByTestId('quick-count-result').textContent ?? ''
+    expect(panel).not.toContain('ghost-')
+    for (const id of ['result-item', 'result-location', 'result-org-unit']) {
+      expect(screen.getByTestId(id)).toHaveTextContent('Unknown (name not loaded)')
+    }
+  })
+
   it('books against the slot with no responsible, not another slot of the same key', async () => {
     setupGetMock({
       balance: '10',
