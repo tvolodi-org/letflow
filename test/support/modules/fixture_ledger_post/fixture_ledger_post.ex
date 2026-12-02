@@ -162,6 +162,15 @@ defmodule Letflow.Modules.FixtureLedgerPost do
         idempotency_inputs: ["task_node"],
         side_effect_classes: [:write_module_record]
       },
+      # T-3095: creates and issues one document of the named type. `fxdoc_foreign` is listed so the
+      # run-time owner check of the step can be reached.
+      %Letflow.Modules.WriteHandlerSpec{
+        name: "issue_doc",
+        function: {Letflow.Modules.FixtureLedgerPost.Handlers, :issue_doc},
+        targets: ["fxlp_note"],
+        args: %{"type" => %{required: true}, "unit" => %{required: true}},
+        issues_documents: ["fxdoc_own", "fxdoc_foreign"]
+      },
       # REQ-901: handlers that refuse with a typed code (kept last: tests take the first handler).
       %Letflow.Modules.WriteHandlerSpec{
         name: "refuse_alpha",

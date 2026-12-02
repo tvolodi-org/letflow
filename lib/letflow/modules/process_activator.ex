@@ -27,6 +27,26 @@ defmodule Letflow.Modules.ProcessActivator do
   @username "__stock_process_activator__"
   @no_password "__NO_PASSWORD_SET__"
 
+  @doc "The fixed id of the system user, the same in every tenant."
+  def id, do: @id
+
+  @doc "True when the system user of `prefix` is as created, with no role. Reads only."
+  @spec intact?(String.t()) :: boolean()
+  def intact?(prefix) when is_binary(prefix) do
+    case Repo.get(Identity.User, @id, prefix: prefix) do
+      %Identity.User{
+        status: :active,
+        auth_source: :internal,
+        username: @username,
+        password_hash: @no_password
+      } ->
+        Identity.list_effective_role_names(@id, prefix: prefix) == []
+
+      _absent_or_changed ->
+        false
+    end
+  end
+
   @doc "The authority map for `Definitions.activate/2`, creating the system user in `prefix` if absent."
   @spec system_authority(String.t()) :: {:ok, map()} | {:error, term()}
   def system_authority(prefix) when is_binary(prefix) do
@@ -53,13 +73,7 @@ defmodule Letflow.Modules.ProcessActivator do
       )
 
     with :ok <- audit_created(created, prefix),
-         %Identity.User{
-           status: :active,
-           auth_source: :internal,
-           username: @username,
-           password_hash: @no_password
-         } <- Repo.get(Identity.User, @id, prefix: prefix),
-         [] <- Identity.list_effective_role_names(@id, prefix: prefix) do
+         true <- intact?(prefix) do
       {:ok,
        %{
          user_id: @id,

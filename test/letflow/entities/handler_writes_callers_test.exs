@@ -344,6 +344,8 @@ defmodule Letflow.Entities.HandlerWritesCallersTest do
           fun == :read_instance_start and length(args) == 1 -> []
           # T-3455: the saved completion values of an earlier human task, the eighth handler-facing call.
           fun == :completed_task_output and length(args) == 2 -> []
+          # T-3095: the one document write (a new document, issued), the ninth handler-facing call.
+          fun == :create_and_issue_document and length(args) == 3 -> []
           true -> [{:handler_writes, fun}]
         end
 
@@ -452,7 +454,7 @@ defmodule Letflow.Entities.HandlerWritesCallersTest do
       refute "lib/letflow/modules/stock/documents.ex" in files
 
       for path <- files, path != @rogue do
-        assert purity_violations(File.read!(path)) == [], path
+        assert {path, purity_violations(File.read!(path))} == {path, []}
       end
 
       # the deliberately misbehaving handler module IS flagged (the scan is not vacuous)
@@ -646,6 +648,9 @@ end", {:call, :from}},
         # T-3455: completed_task_output/2 is handler-facing; other arities are not.
         {body.("HandlerWrites.completed_task_output(c, \"n\", 1)"),
          {:handler_writes, :completed_task_output}},
+        # T-3095: create_and_issue_document/3 is handler-facing; other arities are not.
+        {body.("HandlerWrites.create_and_issue_document(c, %{})"),
+         {:handler_writes, :create_and_issue_document}},
         {body.("HandlerWrites.__token__(c)"), {:handler_writes, :__token__}},
         {body.("HandlerWrites.__next_ordinal__(c)"), {:handler_writes, :__next_ordinal__}},
         {body.("HandlerWrites.__record__(c, [])"), {:handler_writes, :__record__}},

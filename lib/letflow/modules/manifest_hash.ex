@@ -126,6 +126,13 @@ defmodule Letflow.Modules.ManifestHash do
         do: Map.put(base, "reads_documents", true),
         else: base
 
+    # T-3095: the document types the handler may create and issue, only when non-empty.
+    base =
+      case Map.get(handler, :issues_documents) do
+        [_ | _] = types -> Map.put(base, "issues_documents", sorted_list(types))
+        _none -> base
+      end
+
     # G2: the update allow-list, again only when present (a handler that updates nothing is unchanged).
     base =
       case Map.get(handler, :updates) do
