@@ -16,9 +16,13 @@ class FakeVoiceSource implements VoiceSource {
   int stops = 0;
   int cancels = 0;
 
+  /// When set, start() answers only after it completes (a permission question).
+  Completer<void>? startGate;
+
   @override
   Future<VoiceStart> start() async {
     starts++;
+    await startGate?.future;
     return startResult;
   }
 

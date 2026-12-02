@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:letflow/features/stock/documents/document_pickers.dart';
@@ -103,5 +105,111 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ListTile), findsNothing);
     expect(find.byKey(const Key('stock-doc-picker-nomatch')), findsOneWidget);
+  });
+
+  test(
+    'server search asks by code then name, code first, no duplicates',
+    () async {
+      final gateway = FakeWriteGateway()
+        ..on('POST', '/api/v1/entities/query', [
+          {
+            'items': [
+              _rec('9', {'code': 'RA201', 'name': 'Far shelf'}),
+            ],
+          },
+          {
+            'items': [
+              _rec('9', {'code': 'RA201', 'name': 'Far shelf'}),
+              _rec('8', {'code': 'Z1', 'name': 'ra201 old'}),
+            ],
+          },
+        ]);
+      final out = await PickerLoader(
+        gateway,
+      ).search('location_node', ' ra201 ');
+      expect(out.map((o) => o.id), ['9', '8']);
+      final sent = gateway
+          .callsTo('POST', '/api/v1/entities/query')
+          .map((c) => (c.data! as Map)['filters'] as List)
+          .toList();
+      expect(sent[0].last, {
+        'field': 'code',
+        'op': 'contains',
+        'value': 'ra201',
+      });
+      expect(sent[1].last, {
+        'field': 'name',
+        'op': 'contains',
+        'value': 'ra201',
+      });
+    },
+  );
+
+  test('employee search asks by personnel code then full name', () async {
+    final gateway = FakeWriteGateway()
+      ..on('POST', '/api/v1/entities/query', [
+        {
+          'items': [
+            _rec('e1', {'code': 'T-77', 'full_name': 'Ivan Petrov'}),
+          ],
+        },
+        {
+          'items': [
+            _rec('e1', {'code': 'T-77', 'full_name': 'Ivan Petrov'}),
+            _rec('e2', {'code': 'T-90', 'full_name': 'T-77 Sidorov'}),
+          ],
+        },
+      ]);
+    final out = await PickerLoader(gateway).search('org_employee', 't-77');
+    expect(out.map((o) => o.id), ['e1', 'e2']);
+    final sent = gateway
+        .callsTo('POST', '/api/v1/entities/query')
+        .map((c) => ((c.data! as Map)['filters'] as List).last)
+        .toList();
+    expect((sent[0] as Map)['field'], 'code');
+    expect((sent[1] as Map)['field'], 'full_name');
+  });
+
+  testWidgets('server search: progress, a record beyond 200, then error', (
+    tester,
+  ) async {
+    final gate = Completer<List<PickerOption>>();
+    var fail = false;
+    const far = PickerOption('9', 'RA201  Far', {'code': 'RA201'});
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SheetBackScope(
+          child: Builder(
+            builder: (context) => TextButton(
+              key: const Key('open'),
+              onPressed: () => showSearchPicker(
+                context,
+                loader: () async => [
+                  const PickerOption('1', 'A1  Near', {'code': 'A1'}),
+                ],
+                searcher: (q) => fail ? throw StateError('down') : gate.future,
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('open')));
+    await tester.pumpAndSettle();
+    const search = Key('stock-doc-picker-search');
+    await tester.enterText(find.byKey(search), 'ra201');
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const Key('stock-doc-picker-searching')), findsOneWidget);
+    expect(find.byKey(const Key('stock-doc-picker-nomatch')), findsNothing);
+    gate.complete([far]);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('stock-doc-option-9')), findsOneWidget);
+    fail = true;
+    await tester.enterText(find.byKey(search), 'ra2012');
+    await tester.pumpAndSettle(const Duration(milliseconds: 400));
+    expect(find.byKey(const Key('stock-doc-picker-error')), findsOneWidget);
+    expect(find.byKey(const Key('stock-doc-picker-nomatch')), findsNothing);
+    expect(find.byKey(const Key('stock-doc-picker-retry')), findsOneWidget);
   });
 }

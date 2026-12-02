@@ -51,6 +51,8 @@ export const reportProblemMessages: Record<Locale, Record<string, string>> = {
     imagesTooLargeTotal: 'Total screenshots exceed the size limit. Use smaller images.',
     imagesConsentNote: '{n} screenshot(s) included.',
     imagesPickButton: 'Add screenshot',
+    shotOpen: 'This is what will be sent',
+    shotNote: 'The picture shows what was on the screen, including names, quantities and prices; passwords and secrets are blanked; screenshots are kept 30 days.',
   },
   ru: {
     button: 'Сообщить о проблеме',
@@ -98,6 +100,8 @@ export const reportProblemMessages: Record<Locale, Record<string, string>> = {
     imagesTooLargeTotal: 'Общий размер скриншотов превышает лимит. Используйте изображения меньшего размера.',
     imagesConsentNote: 'Добавлено снимков экрана: {n}.',
     imagesPickButton: 'Добавить снимок',
+    shotOpen: 'Вот что будет отправлено',
+    shotNote: 'На снимке видно то, что было на экране, включая имена, количества и цены; пароли и секреты скрыты; снимки хранятся 30 дней.',
   },
   kk: {
     button: 'Мәселе туралы хабарлау',
@@ -145,6 +149,8 @@ export const reportProblemMessages: Record<Locale, Record<string, string>> = {
     imagesTooLargeTotal: 'Скриншоттардың жалпы өлшемі шектен асады. Кішірек суреттер пайдаланыңыз.',
     imagesConsentNote: 'Скриншот қосылды: {n}.',
     imagesPickButton: 'Скриншот қосу',
+    shotOpen: 'Жіберілетіні осы',
+    shotNote: 'Суретте экранда болған мәліметтер, соның ішінде атаулар, саны мен бағалар көрінеді; құпиясөздер мен құпия мәліметтер жасырылған; скриншоттар 30 күн сақталады.',
   },
 }
 

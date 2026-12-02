@@ -294,7 +294,8 @@ defmodule Letflow.Modules.Stock.CountPrint do
       "unit" =>
         CountPaperwork.unit_cell(
           Map.get(Map.get(names, :units, %{}), line["unit_ref"]),
-          line["unit_ref"]
+          line["unit_ref"],
+          lang
         ),
       "book_qty" => num.(line["book_quantity"]),
       "counted_qty" => num.(line["counted_quantity"])
