@@ -15,6 +15,8 @@ import '../../../auth/auth.dart'
     show
         readVoiceLangPref,
         readVoiceModePref,
+        readVoicePausePref,
+        writeVoicePausePref,
         writeVoiceLangPref,
         writeVoiceModePref;
 import '../../../bootstrap/navigation_bootstrap.dart'
@@ -22,6 +24,7 @@ import '../../../bootstrap/navigation_bootstrap.dart'
 import '../../../i18n/i18n.dart';
 import '../../../renderers/renderer_state.dart';
 import '../../../renderers/renderer_state_view.dart';
+import '../../../offline/install_state.dart' show currentInstallPlatform;
 import 'voice_api.dart';
 import 'voice_controller.dart';
 import 'voice_help.dart';
@@ -118,6 +121,7 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
       appliedFields: widget.appliedFields,
       needsChoice: widget.needsChoice,
       maxRecording: widget.maxRecording,
+      platform: currentInstallPlatform(),
       lang: defaultVoiceLang(ref.read(voiceUiLocaleProvider)),
     )..addListener(_onChange);
     _c.onTrainingOn = () => widget.onTrainingOn?.call();
@@ -130,6 +134,11 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
       readVoiceModePref(
         ref.read(tenantTokenStoreProvider),
       ).then(_c.restoreMode),
+    );
+    unawaited(
+      readVoicePausePref(
+        ref.read(tenantTokenStoreProvider),
+      ).then(_c.restorePause),
     );
   }
 
@@ -158,6 +167,51 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
         ),
     ],
   );
+
+  void _setPause(int ms) {
+    _c.choosePause(ms);
+    unawaited(writeVoicePausePref(ref.read(tenantTokenStoreProvider), ms));
+  }
+
+  /// The pause that ends the phrase: a stepper, 0.5 to 4 s.
+  Widget _pauseControl() {
+    final ms = _c.pauseMs;
+    final s = (ms / 1000).toStringAsFixed(1);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          tr('stock.voice.pause.title'),
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        Row(
+          key: const Key('stock-voice-pause'),
+          children: [
+            IconButton(
+              key: const Key('stock-voice-pause-less'),
+              tooltip: tr('stock.voice.pause.less'),
+              icon: const Icon(Icons.remove),
+              onPressed: _c.busy || ms <= VoiceController.pauseMinMs
+                  ? null
+                  : () => _setPause(ms - VoiceController.pauseStepMs),
+            ),
+            Text(
+              '$s ${tr('stock.voice.pause.unit')}',
+              key: const Key('stock-voice-pause-value'),
+            ),
+            IconButton(
+              key: const Key('stock-voice-pause-more'),
+              tooltip: tr('stock.voice.pause.more'),
+              icon: const Icon(Icons.add),
+              onPressed: _c.busy || ms >= VoiceController.pauseMaxMs
+                  ? null
+                  : () => _setPause(ms + VoiceController.pauseStepMs),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
 
   // The empty long-press handler claims the gesture (design section 8).
   // A move past the touch slop is a scroll: the take is discarded, and the
@@ -417,6 +471,8 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
               ),
             const SizedBox(height: 8),
             _modeControl(),
+            const SizedBox(height: 8),
+            _pauseControl(),
             const SizedBox(height: 8),
             Text(
               tr('stock.voice.lang.title'),
