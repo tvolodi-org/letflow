@@ -1,0 +1,77 @@
+{
+  "id": "BP-DESIGNER-16-task-inbox",
+  "bp_entry": "BP-DESIGNER-16",
+  "title": "The administrator reads the task inbox and list; an unknown task answers 404; the storekeeper may not assign",
+  "description": "Read and refuse. The administrator reads the inbox and the task list (200); the all-zero task id answers 404. The storekeeper is refused 403 on assigning or reassigning a task. NOT played: claim and complete of a real task (WAITING FOR BP-DESIGNER-14: a started instance with a task; the stock scenarios already play wait_task). Checks: Scope qoimeks-qa2 exists; actors admin (TENANT_ADMIN) and storekeeper (STOREKEEPER) are in the roster; routes read from lib/letflow/routers; nothing is run here (design only, D-194): READY to be played by the runner.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tasks/inbox"
+      },
+      "expect": {
+        "status": 200
+      },
+      "id": "s1"
+    },
+    {
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tasks"
+      },
+      "expect": {
+        "status": 200
+      },
+      "id": "s2"
+    },
+    {
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tasks/00000000-0000-0000-0000-000000000000"
+      },
+      "expect_refused": {
+        "status": 404
+      },
+      "id": "s3"
+    },
+    {
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tasks/00000000-0000-0000-0000-000000000000/assign",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "id": "s4"
+    },
+    {
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tasks/00000000-0000-0000-0000-000000000000/reassign",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "id": "s5"
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}

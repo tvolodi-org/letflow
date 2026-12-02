@@ -1,0 +1,75 @@
+{
+  "id": "BP-DESIGNER-17-dlq",
+  "bp_entry": "BP-DESIGNER-17",
+  "title": "The administrator reads the dead-letter queue; an unknown entry answers 404; the storekeeper is refused",
+  "description": "Read only. The administrator lists the queue (200); the all-zero entry id answers 404 on read; the storekeeper is refused 403 on the list and on retry/discard (guard before the id is read). Not played: retry and discard of a real failed job (needs a failed job that the runner cannot create safely): manual walk: an operator opens a failed job, retries it, then discards another. Checks: Scope qoimeks-qa2 exists; actors admin (TENANT_ADMIN) and storekeeper (STOREKEEPER) are in the roster; routes read from lib/letflow/routers; nothing is run here (design only, D-194): READY to be played by the runner.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/dlq"
+      },
+      "expect": {
+        "status": 200
+      },
+      "id": "s1"
+    },
+    {
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/dlq/00000000-0000-0000-0000-000000000000"
+      },
+      "expect_refused": {
+        "status": 404
+      },
+      "id": "s2"
+    },
+    {
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/dlq"
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "id": "s3"
+    },
+    {
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/dlq/00000000-0000-0000-0000-000000000000/retry"
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "id": "s4"
+    },
+    {
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/dlq/00000000-0000-0000-0000-000000000000/discard"
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "id": "s5"
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}
