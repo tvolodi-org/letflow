@@ -66,6 +66,18 @@ defmodule Letflow.Metrics.RegistryTest do
     assert Map.has_key?(histograms, {:db_query_duration_seconds, %{query_type: "other"}})
   end
 
+  test "handle_repo_query/3 sums the pool queue time in microseconds and ignores a nil one" do
+    key = {:db_pool_queue_time_microseconds_total, %{}}
+    before = Map.get(Registry.snapshot().counters, key, 0)
+    native = System.convert_time_unit(2_500, :microsecond, :native)
+
+    :telemetry.execute([:letflow, :repo, :query], %{total_time: 1, queue_time: native}, %{})
+    :telemetry.execute([:letflow, :repo, :query], %{total_time: 1, queue_time: nil}, %{})
+    :telemetry.execute([:letflow, :repo, :query], %{total_time: 1}, %{})
+
+    assert Map.get(Registry.snapshot().counters, key, 0) - before >= 2_500
+  end
+
   test "handle_http_request/3 increments requests_total always, errors_total only when status >= 500" do
     route = "/registry-test-route-#{System.unique_integer([:positive, :monotonic])}"
 
