@@ -125,9 +125,15 @@ void main() {
   testWidgets('M9: a scroll move then release discards', (tester) async {
     await _panel(tester, holdPrefs());
     final g = await tester.startGesture(tester.getCenter(find.byKey(_hold)));
-    await tester.pump(const Duration(milliseconds: 400));
+    // The controller times the hold with a real Stopwatch: wait real time
+    // past 300 ms so a short-hold cancel cannot stand in for the scroll one.
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 450)),
+    );
     await g.moveBy(const Offset(0, -60));
     await tester.pump();
+    expect(voice.cancels, 1); // cancelled by the move, before the release
+    expect(voice.stops, 0);
     await g.up();
     await tester.pump();
     expect(voice.stops, 0);
