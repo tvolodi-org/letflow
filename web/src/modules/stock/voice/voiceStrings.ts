@@ -110,9 +110,9 @@ export const voiceKk: Record<string, string> = {
   'stock.voice.holdToSpeak': 'Ұстап тұрып сөйлеңіз',
   'stock.voice.hold.hint': 'Сөйлеп тұрғанда батырманы ұстап тұрыңыз',
   'stock.voice.hearNothing': 'Ештеңе естілмейді. Микрофонды тексеріңіз',
-  'stock.voice.mode': 'Режим',
+  'stock.voice.mode': 'Тәртіп',
   'stock.voice.mode.toggle': 'Бас, бас',
   'stock.voice.mode.hold': 'Ұстап тұру',
   'stock.voice.pause': 'Сөйлемді аяқтайтын үзіліс',
-  'stock.voice.sec': 'с',
+  'stock.voice.sec': 'сек',
 }
