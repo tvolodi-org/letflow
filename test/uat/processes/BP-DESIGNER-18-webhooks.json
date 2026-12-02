@@ -1,0 +1,65 @@
+{
+  "id": "BP-DESIGNER-18-webhooks",
+  "bp_entry": "BP-DESIGNER-18",
+  "title": "The administrator reads the webhook subscriptions; the storekeeper is refused",
+  "description": "Read only: the administrator lists subscriptions (200); the storekeeper is refused 403 on the list, on create and on delete. NOT played, WAITING FOR a verified create body and a public https endpoint (a real provider; the unsafe-URL refusal of BP-DESIGNER-30 needs the exact refusal code, not read here): manual walk: create a subscription to a public https test endpoint, trigger an event, read the delivery log, delete the subscription. Checks: Scope qoimeks-qa2 exists; actors admin (TENANT_ADMIN) and storekeeper (STOREKEEPER) are in the roster; routes read from lib/letflow/routers; nothing is run here (design only, D-194): READY to be played by the runner.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/webhooks/subscriptions"
+      },
+      "expect": {
+        "status": 200
+      },
+      "id": "s1"
+    },
+    {
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/webhooks/subscriptions"
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "id": "s2"
+    },
+    {
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/webhooks/subscriptions",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "id": "s3"
+    },
+    {
+      "actor": "storekeeper",
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/webhooks/subscriptions/00000000-0000-0000-0000-000000000000"
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "id": "s4"
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}
