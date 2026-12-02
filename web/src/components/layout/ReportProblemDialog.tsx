@@ -247,9 +247,7 @@ export function ReportProblemDialog({
         )}
         {shot && (
           <>
-            <button type="button" className="lf-btn lf-btn--secondary lf-btn--sm" data-testid="report-shot-open" onClick={() => setShotOpen(true)}>
-              {m.shotOpen}
-            </button>
+            <Button variant="secondary" size="sm" data-testid="report-shot-open" onClick={() => setShotOpen(true)}>{m.shotOpen}</Button>
             <p className="lf-muted" data-testid="report-shot-note">{m.shotNote}</p>
           </>
         )}
@@ -322,14 +320,8 @@ export function ReportProblemDialog({
     </aside>
     {/* Outside the aside, so Escape closes the large picture and not the panel. */}
     <Dialog
-      open={shot != null && shotOpen}
-      size="l"
-      testId="report-shot"
-      title={m.shotOpen}
-      subtitle={m.shotNote}
-      confirmText={m.imageRemove}
-      confirmVariant="danger"
-      cancelText={ui.close}
+      open={shot != null && shotOpen} size="l" testId="report-shot" title={m.shotOpen} subtitle={m.shotNote}
+      confirmText={m.imageRemove} confirmVariant="danger" cancelText={ui.close}
       onConfirm={() => removeImage(images.indexOf(shot!))}
       onCancel={() => setShotOpen(false)}
     >
