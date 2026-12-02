@@ -12,6 +12,34 @@ class PickerOption {
   final Map<String, dynamic> fields;
 }
 
+/// Filters [all] by [query]: records whose CODE matches come first, then
+/// those whose label (name) matches. An empty query keeps the order.
+List<PickerOption> filterOptions(List<PickerOption> all, String query) {
+  final q = query.trim().toLowerCase();
+  if (q.isEmpty) return all;
+  final byCode = <PickerOption>[];
+  final byName = <PickerOption>[];
+  for (final o in all) {
+    final code = o.fields['code'];
+    if (code is String && code.toLowerCase().contains(q)) {
+      byCode.add(o);
+    } else if (o.label.toLowerCase().contains(q)) {
+      byName.add(o);
+    }
+  }
+  return [...byCode, ...byName];
+}
+
+/// The one display rule for a record with a code: 'CODE  Name' (two spaces),
+/// the code alone or the name alone when the other is missing or equal.
+String codeNameLabel(String? code, String? name) {
+  final c = code ?? '';
+  final n = name ?? '';
+  if (c.isEmpty) return n;
+  if (n.isEmpty || n == c) return c;
+  return '$c  $n';
+}
+
 const Map<String, String> _labelField = {
   'org_employee': 'full_name',
   'catalog_lot': 'code',
@@ -71,11 +99,18 @@ class PickerLoader {
         return v is String && v.isNotEmpty ? v : null;
       }
 
-      final label =
-          pick(_labelField[entity] ?? 'name') ??
-          pick('name') ??
-          pick('code') ??
-          id;
+      final fixed = _labelField[entity];
+      final code = pick('code');
+      final name = pick('name');
+      // Users know places and items by CODE: show it first ('RA12  Name').
+      // Never the raw id: an unnamed record has an empty label.
+      final label = fixed != null
+          ? (pick(fixed) ?? name ?? code ?? '')
+          : entity == 'catalog_uom'
+          ? (code != null && name != null && name != code
+                ? '$code — $name'
+                : codeNameLabel(code, name))
+          : codeNameLabel(code, name);
       out.add(PickerOption(id, label, fv));
     }
     return out;
