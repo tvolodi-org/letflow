@@ -110,6 +110,8 @@
   "stock.doc.side.to": "Куда",
   "stock.doc.pick": "Выбрать",
   "stock.doc.pick.empty": "Выбирать не из чего.",
+  "stock.doc.pick.search": "Поиск по коду или названию",
+  "stock.doc.pick.nomatch": "Ничего не найдено.",
   "stock.doc.default.noOrgUnit": "Нет ни одного действующего подразделения.",
   "stock.doc.default.location": "Выберите место хранения.",
   "stock.doc.default.notLinked": "Ваша учётная запись не связана с сотрудником: выберите сотрудника.",

@@ -1,0 +1,107 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:letflow/features/stock/documents/document_pickers.dart';
+import 'package:letflow/features/stock/documents/picker_sheet.dart';
+import 'package:letflow/shared/sheet_back_guard.dart';
+
+import '../../../support/fake_write_gateway.dart';
+import '../../../support/load_test_catalogue.dart';
+
+Map<String, Object> _rec(String id, Map<String, Object> fv) => {
+  'record_id': id,
+  'field_values': fv,
+};
+
+Future<List<PickerOption>> _load(String entity, List<Object> items) {
+  final gateway = FakeWriteGateway()
+    ..on('POST', '/api/v1/entities/query', [
+      {'items': items},
+    ]);
+  return PickerLoader(gateway).load(entity);
+}
+
+void main() {
+  setUpAll(loadTestMessageCatalogue);
+
+  test('location label shows the code first (real loader path)', () async {
+    final out = await _load('location_node', [
+      _rec('1', {'code': 'RA12', 'name': 'Shelf'}),
+    ]);
+    expect(out.single.label, 'RA12  Shelf');
+  });
+
+  test('org unit label shows the code first', () async {
+    final out = await _load('org_unit', [
+      _rec('1', {'code': 'D7', 'name': 'Depot'}),
+    ]);
+    expect(out.single.label, 'D7  Depot');
+  });
+
+  test('code equal to name or missing is shown once', () async {
+    final out = await _load('location_node', [
+      _rec('1', {'code': 'A1', 'name': 'A1'}),
+      _rec('2', {'name': 'Only name'}),
+    ]);
+    expect(out.map((o) => o.label), ['A1', 'Only name']);
+  });
+
+  test('search by code finds the code match before a name match', () {
+    final all = [
+      const PickerOption('1', 'B7  RA12 shelf', {
+        'code': 'B7',
+        'name': 'RA12 shelf',
+      }),
+      const PickerOption('2', 'RA12  Rack', {'code': 'RA12', 'name': 'Rack'}),
+      const PickerOption('3', 'C1  Cold', {'code': 'C1', 'name': 'Cold'}),
+    ];
+    expect(filterOptions(all, 'ra12').map((o) => o.id), ['2', '1']);
+    expect(filterOptions(all, 'cold').map((o) => o.id), ['3']);
+    expect(filterOptions(all, '').length, 3);
+  });
+
+  testWidgets('the sheet search (3 options) matches code first, then none', (
+    tester,
+  ) async {
+    final options = [
+      const PickerOption('1', 'B7  RA12 shelf', {
+        'code': 'B7',
+        'name': 'RA12 shelf',
+      }),
+      const PickerOption('2', 'RA12  Rack', {'code': 'RA12', 'name': 'Rack'}),
+      const PickerOption('3', 'C1  Cold', {'code': 'C1', 'name': 'Cold'}),
+    ];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SheetBackScope(
+          child: Builder(
+            builder: (context) => TextButton(
+              key: const Key('open'),
+              onPressed: () => showFixedPicker(context, options),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('open')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('stock-doc-picker-search')), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const Key('stock-doc-picker-search')),
+      'ra12',
+    );
+    await tester.pumpAndSettle();
+    final tiles = tester.widgetList<ListTile>(find.byType(ListTile)).toList();
+    expect(tiles.length, 2);
+    expect((tiles.first.title! as Text).data, 'RA12  Rack');
+
+    await tester.enterText(
+      find.byKey(const Key('stock-doc-picker-search')),
+      'zzz',
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(ListTile), findsNothing);
+    expect(find.byKey(const Key('stock-doc-picker-nomatch')), findsOneWidget);
+  });
+}
