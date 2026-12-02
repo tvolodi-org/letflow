@@ -17,62 +17,60 @@
     {
       "id": "g1",
       "actor": "admin",
-      "says": "Read at the start from the tenant: org_unit_id (an existing record; nothing is written).",
+      "says": "Read at the start from the tenant: location_id of one active org-unit/location link (nothing is written).",
       "do": {
         "api": "POST",
         "path": "/api/v1/entities/query",
         "body": {
-          "entity_type": "org_unit",
-          "filters": []
+          "entity_type": "location_org_unit_link",
+          "filters": [
+            {
+              "field": "active",
+              "op": "eq",
+              "value": true
+            }
+          ]
         }
       },
       "expect": {
         "status": 200
       },
       "save": {
-        "org_unit_id": "$.items[0].record_id"
+        "location_id": "$.items[0].field_values.location_id"
       },
-      "positional_ok": "any existing record of the tenant will do: the walk needs two different ids, not a particular one; nothing is asserted on the position"
+      "positional_ok": "any active link of the tenant will do: the walk needs a pair the issue check accepts, not a particular one; nothing is asserted on the position"
     },
     {
       "id": "g2",
       "actor": "admin",
-      "says": "Read at the start from the tenant: org_unit2_id (an existing record; nothing is written).",
+      "says": "Read the active links of that SAME location: org_unit_id and org_unit2_id are two different org units both linked to it (the handover checks the place of BOTH sides). Precondition, UAT assumption to be confirmed by the process owner: a location linked to two active org units exists on the tenant; if not, this step is BLOCKED-by-environment.",
       "do": {
         "api": "POST",
         "path": "/api/v1/entities/query",
         "body": {
-          "entity_type": "org_unit",
-          "filters": []
+          "entity_type": "location_org_unit_link",
+          "filters": [
+            {
+              "field": "location_id",
+              "op": "eq",
+              "value": "${location_id}"
+            },
+            {
+              "field": "active",
+              "op": "eq",
+              "value": true
+            }
+          ]
         }
       },
       "expect": {
         "status": 200
       },
       "save": {
-        "org_unit2_id": "$.items[1].record_id"
+        "org_unit_id": "$.items[0].field_values.org_unit_id",
+        "org_unit2_id": "$.items[1].field_values.org_unit_id"
       },
-      "positional_ok": "any existing record of the tenant will do: the walk needs two different ids, not a particular one; nothing is asserted on the position"
-    },
-    {
-      "id": "g3",
-      "actor": "admin",
-      "says": "Read at the start from the tenant: location_id (an existing record; nothing is written).",
-      "do": {
-        "api": "POST",
-        "path": "/api/v1/entities/query",
-        "body": {
-          "entity_type": "location_node",
-          "filters": []
-        }
-      },
-      "expect": {
-        "status": 200
-      },
-      "save": {
-        "location_id": "$.items[0].record_id"
-      },
-      "positional_ok": "any existing record of the tenant will do: the walk needs two different ids, not a particular one; nothing is asserted on the position"
+      "positional_ok": "any active link of the tenant will do: the walk needs a pair the issue check accepts, not a particular one; nothing is asserted on the position"
     },
     {
       "id": "g4",
@@ -124,16 +122,14 @@
           "kind": "fixed",
           "inventory_number": "UAT-${run_id}-k",
           "name": "UAT card k ${run_id}",
-          "idempotency_key": "uat-${run_id}-k",
-          "event_time": "${now_utc}",
-          "lines": null
+          "idempotency_key": "uat-${run_id}-k"
         }
       },
       "expect": {
         "status": 201
       },
       "save": {
-        "card_k": "$.id"
+        "card_k": "$.record_id"
       }
     },
     {

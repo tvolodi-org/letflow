@@ -24,16 +24,14 @@
           "kind": "fixed",
           "inventory_number": "UAT-${run_id}-a",
           "name": "UAT card a ${run_id}",
-          "idempotency_key": "uat-${run_id}-a",
-          "event_time": "${now_utc}",
-          "lines": null
+          "idempotency_key": "uat-${run_id}-a"
         }
       },
       "expect": {
         "status": 201
       },
       "save": {
-        "card_a": "$.id"
+        "card_a": "$.record_id"
       }
     },
     {
@@ -46,9 +44,7 @@
           "kind": "fixed",
           "inventory_number": "UAT-${run_id}-a",
           "name": "UAT card a ${run_id}",
-          "idempotency_key": "uat-${run_id}-a",
-          "event_time": "${now_utc}",
-          "lines": null
+          "idempotency_key": "uat-${run_id}-a"
         }
       },
       "expect": {
@@ -65,9 +61,7 @@
           "kind": "fixed",
           "inventory_number": "UAT-${run_id}-a",
           "name": "Other name",
-          "idempotency_key": "uat-${run_id}-a",
-          "event_time": "${now_utc}",
-          "lines": null
+          "idempotency_key": "uat-${run_id}-a"
         }
       },
       "expect_refused": {
@@ -85,9 +79,7 @@
           "inventory_number": "UAT-${run_id}-b",
           "name": "x",
           "active": false,
-          "idempotency_key": "uat-${run_id}-b",
-          "event_time": "${now_utc}",
-          "lines": null
+          "idempotency_key": "uat-${run_id}-b"
         }
       },
       "expect_refused": {
@@ -151,9 +143,7 @@
           "kind": "fixed",
           "inventory_number": "UAT-${run_id}-sk",
           "name": "x",
-          "idempotency_key": "uat-${run_id}-sk",
-          "event_time": "${now_utc}",
-          "lines": null
+          "idempotency_key": "uat-${run_id}-sk"
         }
       },
       "expect_refused": {
@@ -187,9 +177,7 @@
           "kind": "fixed",
           "inventory_number": "x",
           "name": "x",
-          "idempotency_key": "k",
-          "event_time": "${now_utc}",
-          "lines": null
+          "idempotency_key": "k"
         }
       },
       "expect_refused": {

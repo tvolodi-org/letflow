@@ -17,42 +17,29 @@
     {
       "id": "g1",
       "actor": "admin",
-      "says": "Read at the start from the tenant: org_unit_id (an existing record; nothing is written).",
+      "says": "Read at the start from ONE active org-unit/location link: org_unit_id and location_id come from the same row, so the issue check (the location is linked to the org unit) holds. Precondition, UAT assumption to be confirmed by the process owner: the tenant has at least one active link.",
       "do": {
         "api": "POST",
         "path": "/api/v1/entities/query",
         "body": {
-          "entity_type": "org_unit",
-          "filters": []
+          "entity_type": "location_org_unit_link",
+          "filters": [
+            {
+              "field": "active",
+              "op": "eq",
+              "value": true
+            }
+          ]
         }
       },
       "expect": {
         "status": 200
       },
       "save": {
-        "org_unit_id": "$.items[0].record_id"
+        "org_unit_id": "$.items[0].field_values.org_unit_id",
+        "location_id": "$.items[0].field_values.location_id"
       },
-      "positional_ok": "any existing record of the tenant will do: the walk needs two different ids, not a particular one; nothing is asserted on the position"
-    },
-    {
-      "id": "g2",
-      "actor": "admin",
-      "says": "Read at the start from the tenant: location_id (an existing record; nothing is written).",
-      "do": {
-        "api": "POST",
-        "path": "/api/v1/entities/query",
-        "body": {
-          "entity_type": "location_node",
-          "filters": []
-        }
-      },
-      "expect": {
-        "status": 200
-      },
-      "save": {
-        "location_id": "$.items[0].record_id"
-      },
-      "positional_ok": "any existing record of the tenant will do: the walk needs two different ids, not a particular one; nothing is asserted on the position"
+      "positional_ok": "any active link of the tenant will do: the walk needs a pair the issue check accepts, not a particular one; nothing is asserted on the position"
     },
     {
       "id": "g3",
@@ -104,16 +91,14 @@
           "kind": "fixed",
           "inventory_number": "UAT-${run_id}-c3",
           "name": "UAT card c3 ${run_id}",
-          "idempotency_key": "uat-${run_id}-c3",
-          "event_time": "${now_utc}",
-          "lines": null
+          "idempotency_key": "uat-${run_id}-c3"
         }
       },
       "expect": {
         "status": 201
       },
       "save": {
-        "card_c3": "$.id"
+        "card_c3": "$.record_id"
       }
     },
     {

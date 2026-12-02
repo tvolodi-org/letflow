@@ -24,16 +24,14 @@
           "kind": "fixed",
           "inventory_number": "UAT-${run_id}-ph",
           "name": "UAT card ph ${run_id}",
-          "idempotency_key": "uat-${run_id}-ph",
-          "event_time": "${now_utc}",
-          "lines": null
+          "idempotency_key": "uat-${run_id}-ph"
         }
       },
       "expect": {
         "status": 201
       },
       "save": {
-        "card_ph": "$.id"
+        "card_ph": "$.record_id"
       }
     },
     {

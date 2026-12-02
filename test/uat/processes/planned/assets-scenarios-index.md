@@ -45,7 +45,7 @@ written) and passes `check_processes.py --strict` with 0 problems (checked on a 
 
 ## Open points the first real run must settle (marked `note` inside the steps)
 
-1. The input ids (org unit, location, two employees, a second org unit for hand-over) are read by the first steps (entity query); the tenant needs at least two employees and, for BP-ASSETS-05, two org units, else the step g-read fails (precondition).
+1. The input ids (org unit, location, two employees, a second org unit for hand-over) are read by the first steps (entity query); the org unit and the location come from ONE active `location_org_unit_link` row (the issue step refuses `not_linked` unless the location is linked to the org unit); BP-ASSETS-05 needs one location linked to TWO active org units (the handover checks the place of both sides), else its g2 step is BLOCKED-by-environment; the tenant needs at least two employees. Card bodies carry no event_time and no lines (the card route refuses them) and the card id is read from record_id. BP-ASSETS-10 finds the draft by its id; BP-ASSETS-13 does not assert the reconcile mismatch list (shape on QA unverified).
 2. Exact statuses of: reversal of a draft (409 vs 422), photo delete by a non-admin, storekeeper on `/counts` (guard AssetsCountOrder, no role grant: 403 expected) and the list filter name of `GET /documents`.
 3. `PUT /documents/:id` body: the drafts send the full document (replace semantics, documents_router_test.exs ~85-91).
 4. Four-eyes on the post step and the opening approval need a second administrator: UAT assumption, to be confirmed by the process owner.
