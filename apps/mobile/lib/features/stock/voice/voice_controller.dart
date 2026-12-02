@@ -12,6 +12,7 @@ import '../../../api/api_error.dart';
 import '../../../i18n/catalogue.dart';
 import '../../../renderers/renderer_state.dart';
 import '../count_models.dart';
+import '../../../offline/install_state.dart' show InstallPlatform;
 import 'voice_api.dart';
 import 'voice_failure.dart';
 import 'voice_language.dart';
@@ -46,7 +47,12 @@ class VoiceController extends ChangeNotifier {
     this.onUndo,
     this.appliedFields,
     this.needsChoice,
+    this.platform = InstallPlatform.other,
   });
+
+  /// Picks the fix text of a refused microphone (iOS, Android, else the
+  /// desktop Chrome or Edge text).
+  final InstallPlatform platform;
 
   final Future<String?> Function(VoiceDraft)? tryApply;
 
@@ -89,6 +95,26 @@ class VoiceController extends ChangeNotifier {
 
   /// `toggle` (tap, tap or the pause) or `hold` (push to talk).
   String mode = 'toggle';
+
+  /// Training (design section 11): nothing is applied or saved; the panel only
+  /// says what it understood.
+  bool training = false;
+
+  /// Called when training turns on, so the form drops pending item choices.
+  void Function()? onTrainingOn;
+
+  void setTraining(bool on) {
+    training = on;
+    if (on) {
+      // Section 11: training must not reach the live draft, so a pending Undo
+      // of an earlier real fill is dropped.
+      undoAvailable = false;
+      _undoTimer?.cancel();
+      onTrainingOn?.call();
+    }
+    _notify();
+  }
+
   bool _held = false;
   bool _tapStart = false;
   bool _modeChosen = false;
@@ -113,6 +139,27 @@ class VoiceController extends ChangeNotifier {
   void restoreLang(String? saved) {
     if (_chosen || saved == null || !isVoiceLang(saved)) return;
     lang = saved;
+    _notify();
+  }
+
+  /// The pause that ends the phrase: 0.5 to 4 s in 0.5 s steps, 1.5 s default.
+  static const pauseMinMs = 500, pauseMaxMs = 4000, pauseStepMs = 500;
+  int pauseMs = 1500;
+  bool _pauseChosen = false;
+
+  void choosePause(int ms) {
+    if (ms < pauseMinMs || ms > pauseMaxMs || ms % pauseStepMs != 0) return;
+    _pauseChosen = true;
+    pauseMs = ms;
+    _notify();
+  }
+
+  void restorePause(int? saved) {
+    if (_pauseChosen || saved == null) return;
+    if (saved < pauseMinMs || saved > pauseMaxMs || saved % pauseStepMs != 0) {
+      return;
+    }
+    pauseMs = saved;
     _notify();
   }
 
@@ -175,7 +222,11 @@ class VoiceController extends ChangeNotifier {
         _listen();
         _show(VoiceStatus.listening, 'stock.voice.recording');
       case VoicePermissionDenied():
-        _show(VoiceStatus.notAllowed, 'stock.voice.mic.denied');
+        _show(VoiceStatus.notAllowed, switch (platform) {
+          InstallPlatform.ios => 'stock.voice.mic.denied.ios',
+          InstallPlatform.android => 'stock.voice.mic.denied.android',
+          InstallPlatform.other => 'stock.voice.mic.denied.desktop',
+        });
       case VoiceUnavailable():
         _show(VoiceStatus.problem, 'stock.voice.mic.unavailable');
     }
@@ -187,7 +238,7 @@ class VoiceController extends ChangeNotifier {
     level = 0;
     final source = this.source;
     if (source is! LevelSource) return;
-    final detector = LevelDetector();
+    final detector = LevelDetector(pause: Duration(milliseconds: pauseMs));
     _levels = (source as LevelSource).levels().listen((db) {
       final pause = detector.add(db);
       level = detector.fill;
@@ -251,6 +302,10 @@ class VoiceController extends ChangeNotifier {
     if (busy || draft == null) return;
     pendingDraft = null;
     _notify();
+    if (training) {
+      _trainingPreview(draft);
+      return;
+    }
     if (tryApply == null) {
       onDraft(draft);
       return;
@@ -258,9 +313,30 @@ class VoiceController extends ChangeNotifier {
     await _fill(draft);
   }
 
+  /// Training: shows the parsed values and touches nothing (no apply, no undo).
+  void _trainingPreview(VoiceDraft draft) {
+    String? place(VoicePlace? p) => p?.label;
+    final from = place(draft.location);
+    final to = place(draft.toLocation);
+    filledFields = [
+      if (from != null || to != null)
+        '${tr('stock.voice.field.place')}: ${[?from, ?to].join(' → ')}',
+      if (draft.items.isNotEmpty)
+        '${tr('stock.voice.field.item')}: ${draft.items.map((i) => i.label).join(', ')}',
+      if (draft.quantity != null)
+        '${tr('stock.voice.field.quantity')}: ${draft.quantity}',
+    ].join('; ');
+    pendingDraft = null;
+    saidKind = draft.kind;
+    _show(VoiceStatus.understood, 'stock.voice.status.trained');
+  }
+
   String? get _formKind => tryApply != null ? kind : null;
 
-  void itemChosen() => _markFilled(_filled ?? pendingDraft);
+  void itemChosen() {
+    if (training) return;
+    _markFilled(_filled ?? pendingDraft);
+  }
 
   Future<void> _fill(VoiceDraft draft) async {
     final reason = await tryApply!(draft);
@@ -275,7 +351,7 @@ class VoiceController extends ChangeNotifier {
   }
 
   void _markFilled(VoiceDraft? draft) {
-    if (draft == null || _disposed) return;
+    if (draft == null || _disposed || training) return;
     _filled = draft;
     final applied = appliedFields?.call() ?? ['place', 'item', 'quantity'];
     filledFields = [
@@ -340,6 +416,14 @@ class VoiceController extends ChangeNotifier {
       return;
     }
     pendingDraft = null;
+    if (training &&
+        (draft.items.isNotEmpty ||
+            draft.location != null ||
+            draft.toLocation != null ||
+            draft.quantity != null)) {
+      _trainingPreview(draft);
+      return;
+    }
     if (tryApply != null && draft.kind == 'unknown') {
       draft = VoiceDraft(
         kind: kind,

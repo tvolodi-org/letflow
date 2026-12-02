@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../i18n/i18n.dart';
+import 'voice/voice_help.dart';
 import 'documents/document_form_screen.dart' show kStockDocumentsPath;
 
 /// Home of the `stock` module: entries to the counts and the movement drafts.
@@ -12,7 +13,10 @@ class StockHomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       key: const Key('stock-home-screen'),
-      appBar: AppBar(title: Text(tr('stock.home.title'))),
+      appBar: AppBar(
+        title: Text(tr('stock.home.title')),
+        actions: const [VoiceHelpButton()],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(24),
         children: [

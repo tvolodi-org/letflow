@@ -210,7 +210,12 @@ defmodule Letflow.Modules.Stock.CountPaperwork do
   def unit_text(_), do: ""
 
   @doc "The words printed for a unit whose record cannot be read (`nil`, the old layout, is `:en`)."
-  def unknown_unit(lang), do: Map.fetch!(@unknown_unit, lang || :en)
+  def unknown_unit(lang), do: Map.get(@unknown_unit, unit_lang(lang), @unknown_unit.en)
+
+  defp unit_lang(lang) when lang in [:ru, :kk, :en], do: lang
+  defp unit_lang("ru"), do: :ru
+  defp unit_lang("kk"), do: :kk
+  defp unit_lang(_), do: :en
 
   @doc "True when `ref` has the shape of a record id: such a value is never shown."
   def record_id?(ref), do: is_binary(ref) and Regex.match?(@record_id, ref)
