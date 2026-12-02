@@ -58,6 +58,7 @@ Map<String, dynamic> _draft({
   bool withLocation = true,
   bool withTo = false,
   String? notice,
+  String? lineStatus,
 }) => {
   'kind': kind,
   'items': [
@@ -77,6 +78,11 @@ Map<String, dynamic> _draft({
   'transcript': 'seven and a half bolts',
   'dropped': <String>[],
   'notice': ?notice,
+  if (lineStatus != null) 'lines_version': 1,
+  if (lineStatus != null)
+    'lines': [
+      {'status': lineStatus, 'quantity': quantity},
+    ],
 };
 
 Map<String, dynamic> _line({int no = 1, String item = _item}) => {
@@ -1257,6 +1263,89 @@ void main() {
       expect(c.draft.lines.single.item, 'manual');
       expect(c.draft.lines.single.quantity, '3');
     });
+
+    testWidgets('D21: an add-line phrase fills at once, with no place heard', (
+      tester,
+    ) async {
+      gw.on('POST', textPath, [
+        _draft(
+          kind: 'receipt',
+          withLocation: false,
+          quantity: '15',
+          lineStatus: 'ok',
+        ),
+      ]);
+      await _form(tester, 'receipt');
+      await _type(tester, owner);
+      expect(find.byKey(const Key('stock-voice-apply')), findsNothing);
+      expect(_msg(tester), allOf(startsWith('Filled:'), contains('× 15')));
+      expect(find.byKey(const Key('stock-doc-line-0-quantity')), findsOne);
+    });
+
+    testWidgets('D22: an add-line phrase for an unknown item says so', (
+      tester,
+    ) async {
+      gw.on('POST', textPath, [
+        _draft(
+          kind: 'receipt',
+          items: [],
+          quantity: '15',
+          lineStatus: 'not_found',
+        ),
+      ]);
+      await _form(tester, 'receipt');
+      await _type(tester, owner);
+      _status('nothing', 'I did not find that item');
+      expect(find.byKey(const Key('stock-voice-apply')), findsNothing);
+    });
+
+    test(
+      'D23: the 11th line is refused with the reason, nothing is added',
+      () async {
+        final slow = _SlowPickers(gw)..gate.complete();
+        final c = DocFormController(
+          api: StockDocumentsApi(gw),
+          pickers: slow,
+          draft: DocDraft(
+            kind: DocKind.receipt,
+            eventTime: '2026-01-02T00:00:00Z',
+            lines: [
+              for (var i = 0; i < kVoiceMaxLines; i++)
+                DocLine(item: 'i$i', quantity: '1'),
+            ],
+          ),
+        );
+        final reason = await c.applyVoiceDraft(
+          VoiceDraft.fromJson(_draft(kind: 'receipt', lineStatus: 'ok')),
+        );
+        expect(reason, 'stock.voice.status.lineCap');
+        expect(c.draft.lines.length, kVoiceMaxLines);
+      },
+    );
+
+    test(
+      'D24: an item already on a line gets a NEW line, the old stays',
+      () async {
+        final slow = _SlowPickers(gw)..gate.complete();
+        final c = DocFormController(
+          api: StockDocumentsApi(gw),
+          pickers: slow,
+          draft: DocDraft(
+            kind: DocKind.receipt,
+            eventTime: '2026-01-02T00:00:00Z',
+            lines: const [DocLine(item: _item, quantity: '3')],
+          ),
+        );
+        await c.applyVoiceDraft(
+          VoiceDraft.fromJson(
+            _draft(kind: 'receipt', quantity: '15', lineStatus: 'ok'),
+          ),
+        );
+        expect(c.draft.lines.length, 2);
+        expect(c.draft.lines.first.quantity, '3');
+        expect(c.draft.lines.last.quantity, '15');
+      },
+    );
   });
 
   group('failures', () {

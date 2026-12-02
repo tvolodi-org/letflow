@@ -323,11 +323,15 @@ class VoiceController extends ChangeNotifier {
     if (draft == null || _disposed || training) return;
     _filled = draft;
     final applied = appliedFields?.call() ?? ['place', 'item', 'quantity'];
-    filledFields = [
-      if (applied.contains('place')) tr('stock.voice.field.place'),
-      if (applied.contains('item')) tr('stock.voice.field.item'),
-      if (applied.contains('quantity')) tr('stock.voice.field.quantity'),
-    ].join(', ');
+    if (draft.addsLine && draft.items.length == 1) {
+      // T-3629: the line added, as the person will see it.
+      filledFields = [
+        draft.items.first.label,
+        if (draft.quantity != null) '× ${draft.quantity}',
+      ].join(' ');
+    } else {
+      filledFields = _fieldWords(applied);
+    }
     undoAvailable = true;
     _undoTimer?.cancel();
     _undoTimer = Timer(const Duration(seconds: 10), () {
@@ -335,6 +339,14 @@ class VoiceController extends ChangeNotifier {
       _notify();
     });
     _show(VoiceStatus.understood, 'stock.voice.status.filled');
+  }
+
+  String _fieldWords(List<String> applied) {
+    return [
+      if (applied.contains('place')) tr('stock.voice.field.place'),
+      if (applied.contains('item')) tr('stock.voice.field.item'),
+      if (applied.contains('quantity')) tr('stock.voice.field.quantity'),
+    ].join(', ');
   }
 
   void undo() {
@@ -402,6 +414,7 @@ class VoiceController extends ChangeNotifier {
         quantity: draft.quantity,
         transcript: draft.transcript,
         notice: draft.notice,
+        lineStatus: draft.lineStatus,
       );
     }
     // A count needs an item; a document form also takes a place alone.
@@ -410,7 +423,18 @@ class VoiceController extends ChangeNotifier {
       'transfer' => draft.location ?? draft.toLocation,
       _ => draft.location,
     };
-    if (draft.kind != kind && _kinds.contains(draft.kind)) {
+    if (tryApply != null && draft.addsLine && draft.kind == kind) {
+      // T-3629: «добавь позицию ...» adds ONE line whatever the place says.
+      if (draft.lineStatus == 'not_found') {
+        saidKind = draft.kind;
+        _show(VoiceStatus.nothing, 'stock.voice.status.lineNotFound');
+      } else if (draft.lineStatus == 'no_quantity') {
+        pendingDraft = draft;
+        _show(VoiceStatus.understood, 'stock.voice.status.noQuantity');
+      } else {
+        await _fill(draft);
+      }
+    } else if (draft.kind != kind && _kinds.contains(draft.kind)) {
       pendingDraft = draft; // Apply / Edit / Say again stay
       saidKind = draft.kind;
       _show(VoiceStatus.nothing, 'stock.voice.status.otherKind');

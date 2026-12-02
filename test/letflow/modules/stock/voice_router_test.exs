@@ -593,4 +593,37 @@ defmodule Letflow.Modules.Stock.VoiceRouterTest do
       refute prompt =~ a_item
     end
   end
+
+  describe "add a line (T-3629)" do
+    test "V-LINE-1 «Добавь позицию <code> 15 штук» is answered with one line and no model call",
+         ctx do
+      VoiceDoubles.install!()
+      ic = item_code(ctx.ma, ctx.a.schema_name)
+      phrase = "Добавь позицию #{ic} 15 штук"
+
+      body =
+        text(ctx.tok_a, %{"text" => phrase, "lang" => "ru", "kind" => "receipt"}) |> status!(200)
+
+      assert body["lines_version"] == 1
+
+      assert [%{"status" => "ok", "quantity" => "15", "candidates" => [%{"id" => id}]}] =
+               body["lines"]
+
+      assert id == ctx.ma.item
+      assert [%{"id" => ^id}] = body["items"]
+      assert body["quantity"] == "15" and body["kind"] == "receipt"
+      assert calls() == []
+    end
+
+    test "V-LINE-2 tenant B never finds A's item by an add-line phrase", ctx do
+      VoiceDoubles.install!()
+      ic = item_code(ctx.ma, ctx.a.schema_name)
+
+      body =
+        text(ctx.tok_b, %{"text" => "Добавь позицию #{ic} 15 штук", "lang" => "ru"})
+        |> status!(200)
+
+      assert [%{"status" => "not_found", "candidates" => []}] = body["lines"]
+    end
+  end
 end
