@@ -89,6 +89,26 @@ class VoiceController extends ChangeNotifier {
 
   /// `toggle` (tap, tap or the pause) or `hold` (push to talk).
   String mode = 'toggle';
+
+  /// Training (design section 11): nothing is applied or saved; the panel only
+  /// says what it understood.
+  bool training = false;
+
+  /// Called when training turns on, so the form drops pending item choices.
+  void Function()? onTrainingOn;
+
+  void setTraining(bool on) {
+    training = on;
+    if (on) {
+      // Section 11: training must not reach the live draft, so a pending Undo
+      // of an earlier real fill is dropped.
+      undoAvailable = false;
+      _undoTimer?.cancel();
+      onTrainingOn?.call();
+    }
+    _notify();
+  }
+
   bool _held = false;
   bool _tapStart = false;
   bool _modeChosen = false;
@@ -251,6 +271,10 @@ class VoiceController extends ChangeNotifier {
     if (busy || draft == null) return;
     pendingDraft = null;
     _notify();
+    if (training) {
+      _trainingPreview(draft);
+      return;
+    }
     if (tryApply == null) {
       onDraft(draft);
       return;
@@ -258,9 +282,30 @@ class VoiceController extends ChangeNotifier {
     await _fill(draft);
   }
 
+  /// Training: shows the parsed values and touches nothing (no apply, no undo).
+  void _trainingPreview(VoiceDraft draft) {
+    String? place(VoicePlace? p) => p?.label;
+    final from = place(draft.location);
+    final to = place(draft.toLocation);
+    filledFields = [
+      if (from != null || to != null)
+        '${tr('stock.voice.field.place')}: ${[?from, ?to].join(' → ')}',
+      if (draft.items.isNotEmpty)
+        '${tr('stock.voice.field.item')}: ${draft.items.map((i) => i.label).join(', ')}',
+      if (draft.quantity != null)
+        '${tr('stock.voice.field.quantity')}: ${draft.quantity}',
+    ].join('; ');
+    pendingDraft = null;
+    saidKind = draft.kind;
+    _show(VoiceStatus.understood, 'stock.voice.status.trained');
+  }
+
   String? get _formKind => tryApply != null ? kind : null;
 
-  void itemChosen() => _markFilled(_filled ?? pendingDraft);
+  void itemChosen() {
+    if (training) return;
+    _markFilled(_filled ?? pendingDraft);
+  }
 
   Future<void> _fill(VoiceDraft draft) async {
     final reason = await tryApply!(draft);
@@ -275,7 +320,7 @@ class VoiceController extends ChangeNotifier {
   }
 
   void _markFilled(VoiceDraft? draft) {
-    if (draft == null || _disposed) return;
+    if (draft == null || _disposed || training) return;
     _filled = draft;
     final applied = appliedFields?.call() ?? ['place', 'item', 'quantity'];
     filledFields = [
@@ -340,6 +385,14 @@ class VoiceController extends ChangeNotifier {
       return;
     }
     pendingDraft = null;
+    if (training &&
+        (draft.items.isNotEmpty ||
+            draft.location != null ||
+            draft.toLocation != null ||
+            draft.quantity != null)) {
+      _trainingPreview(draft);
+      return;
+    }
     if (tryApply != null && draft.kind == 'unknown') {
       draft = VoiceDraft(
         kind: kind,

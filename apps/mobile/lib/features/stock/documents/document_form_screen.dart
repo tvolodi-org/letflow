@@ -260,6 +260,7 @@ class _FormBody extends ConsumerWidget {
             appliedFields: () => c.voiceApplied,
             needsChoice: c.voiceNeedsChoice,
             chosenEpoch: c.voiceChosenEpoch,
+            onTrainingOn: c.dismissVoiceChoice,
           ),
           if (c.voiceChoices != null) _voiceChoices(c),
         ],
