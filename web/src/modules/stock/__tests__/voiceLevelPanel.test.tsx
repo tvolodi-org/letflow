@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { IntlProvider } from 'react-intl'
+import { emptyForm } from '../documents/documentsModel'
 import { VoicePanel } from '../voice/VoicePanel'
 import { voiceRu } from '../voice/voiceStrings'
 import { createPauseDetector, frameDb, loadVoiceSettings } from '../voice/voiceLevel'
@@ -15,7 +16,7 @@ vi.mock('../voice/recorder', async (original) => ({ ...await original<object>(),
 vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), client: clientMock }))
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.resetAllMocks(); localStorage.clear() })
 
-const view = () => <IntlProvider locale="ru" messages={voiceRu}><VoicePanel kind="receipt" /></IntlProvider>
+const view = () => <IntlProvider locale="ru" messages={voiceRu}><VoicePanel kind="receipt" form={emptyForm('receipt')} onForm={() => {}} catalog={{ baseUomId: () => undefined }} /></IntlProvider>
 const id = (x: string) => screen.getByTestId(`voice-${x}`)
 function setup() {
   const r = { stop: vi.fn().mockResolvedValue(new Blob(['v'])), cancel: vi.fn() }

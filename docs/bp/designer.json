@@ -191,7 +191,7 @@
       "activating an already ACTIVE version is idempotent (200, nothing changes); activating a deprecated or archived one gets 409",
       "a module-owned version cannot be changed (409)"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-DESIGNER-02-lifecycle.json",
     "status": "implemented"
   },
   {
@@ -260,7 +260,7 @@
     "refusals": [
       "rollback needs DefinitionsRollback (administrator only): 403 for the designer"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-DESIGNER-03-export-import.json",
     "status": "implemented"
   },
   {
@@ -536,7 +536,7 @@
       "a type hidden from the caller gets 403 identical to an absent one",
       "extensions: administrator only"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-DESIGNER-06-entity-definitions.json",
     "status": "implemented"
   },
   {
@@ -1026,7 +1026,7 @@
       "publishing needs ScriptsPublish: designer 403",
       "the audit read needs AuditRead"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-DESIGNER-12-script-rules.json",
     "status": "implemented"
   },
   {
@@ -1108,7 +1108,7 @@
     "refusals": [
       "a role without ScriptsPublish gets 403 on every write"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-DESIGNER-13-script-policy.json",
     "status": "implemented"
   },
   {
@@ -1208,7 +1208,7 @@
       "a role without InstancesStart gets 403",
       "a body field that targets an engine-owned variable is refused 422 output_refused"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-DESIGNER-14-start-menu.json",
     "status": "implemented"
   },
   {
@@ -1369,7 +1369,7 @@
       "a user outside the routing role/group gets 404 or 403",
       "a completion body that sets an engine-owned variable is refused"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-DESIGNER-16-task-inbox.json",
     "status": "implemented"
   },
   {
@@ -1428,7 +1428,7 @@
     "refusals": [
       "a role without DlqOperate gets 403"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-DESIGNER-17-dlq.json",
     "status": "implemented"
   },
   {
@@ -1492,7 +1492,7 @@
       "an unsafe URL is refused",
       "an outbound mapping needs IntegrationMappingsManage"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-DESIGNER-18-webhooks.json",
     "status": "implemented"
   },
   {
@@ -1690,7 +1690,7 @@
     "refusals": [
       "any other role gets 403"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-DESIGNER-21-document-governance.json",
     "status": "implemented"
   },
   {
@@ -2017,7 +2017,7 @@
     "refusals": [
       "401, uniform body"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-DESIGNER-28-no-credential.json",
     "status": "implemented",
     "security_status": "planned: the runner steps always carry an actor token; a no-token step kind is needed",
     "code_refs_note": "auth plug: lib/letflow/plugs/auth_pipeline.ex"

@@ -12,33 +12,33 @@ The area `designer` has 34 process(es): 32 implemented, 2 partial. Executed by: 
 | id | name | in one line | actors | status | executed by | scenario | security | machine-proven |
 |---|---|---|---|---|---|---|---|---|
 | BP-DESIGNER-01 | Draft, check and change a process definition | A process designer writes a new process (a graph of start, task and end nodes) as a draft, checks it, changes it and finds it again. | PROCESS_DESIGNER, PROCESS_OPERATOR | implemented | direct | yes | no | see report |
-| BP-DESIGNER-02 | Activate, retire and archive a process definition | A designer or administrator turns a draft into the active version. | PROCESS_DESIGNER, TENANT_ADMIN | implemented | direct | no | no | see report |
-| BP-DESIGNER-03 | Export, import and roll back a process definition | A definition is exported as a file, imported into the same or another tenant as a new draft, and an administrator can roll the process ba... | PROCESS_DESIGNER, TENANT_ADMIN | implemented | direct | no | no | see report |
+| BP-DESIGNER-02 | Activate, retire and archive a process definition | A designer or administrator turns a draft into the active version. | PROCESS_DESIGNER, TENANT_ADMIN | implemented | direct | yes | no | see report |
+| BP-DESIGNER-03 | Export, import and roll back a process definition | A definition is exported as a file, imported into the same or another tenant as a new draft, and an administrator can roll the process ba... | PROCESS_DESIGNER, TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-DESIGNER-04 | Promote a definition from one tenant to another with review | An administrator plans a promotion of definitions from a source tenant, a second look (review) approves or rejects it, assertions run, an... | TENANT_ADMIN, TENANT_AUDITOR | implemented | direct | no | no | see report |
 | BP-DESIGNER-05 | Install, update and override a solution pack | A pack of definitions, entity types and forms is exported, installed, reviewed for an update (what changes, conflicts with the tenant's o... | TENANT_ADMIN | implemented | direct | no | no | see report |
-| BP-DESIGNER-06 | Define an entity type (a record kind) and activate it | A designer defines a record type with named, typed fields, activates it with a rationale, and reads definitions. | PROCESS_DESIGNER, TENANT_ADMIN | implemented | direct | no | no | see report |
+| BP-DESIGNER-06 | Define an entity type (a record kind) and activate it | A designer defines a record type with named, typed fields, activates it with a rationale, and reads definitions. | PROCESS_DESIGNER, TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-DESIGNER-07 | Create, change, find and attach to records | A user with record write creates, updates and deletes records of an active type; reads them through the query and aggregate routes, the l... | TENANT_ADMIN, PROCESS_DESIGNER | implemented | direct | no | no | see report |
 | BP-DESIGNER-08 | Import and export records, import field restrictions | An administrator exports records of a type to a file (redacted unless unredacted export is allowed), imports records from a file (the sto... | TENANT_ADMIN | implemented | direct | no | no | see report |
 | BP-DESIGNER-09 | Save and share a list view of records | A user opens saved views of a record type; an administrator creates, changes and deletes them. | TENANT_ADMIN, PROCESS_DESIGNER | implemented | direct | no | no | see report |
 | BP-DESIGNER-10 | Derive field values before a record is saved (entity type hook) | A script administrator binds a published script to an entity type to derive values before a record is written, tries it on sample input (... | TENANT_ADMIN, PROCESS_DESIGNER | implemented | direct | no | no | see report |
 | BP-DESIGNER-11 | Run a script after a record event (record trigger) | An administrator binds a published script to the event of an entity type (created, updated...) so that the engine runs it when the event... | TENANT_ADMIN, PROCESS_DESIGNER | implemented | direct | no | no | see report |
-| BP-DESIGNER-12 | Write, test, publish and withdraw a business rule script | A designer writes a versioned script (rule), tests it with its stored test cases and a dry run; an administrator publishes it (the author... | PROCESS_DESIGNER, TENANT_ADMIN | implemented | direct | no | no | see report |
-| BP-DESIGNER-13 | Set the tenant's script policy | An administrator switches all scripts off (kill switch), turns separation of duties on or off for publishing, and flags which entity type... | TENANT_ADMIN, PROCESS_DESIGNER | implemented | direct | no | no | see report |
-| BP-DESIGNER-14 | Start a process and follow it | A user who may start processes starts an instance of an active definition; the board and the detail page show where it is (history, timel... | PROCESS_OPERATOR | implemented | direct | no | no | see report |
+| BP-DESIGNER-12 | Write, test, publish and withdraw a business rule script | A designer writes a versioned script (rule), tests it with its stored test cases and a dry run; an administrator publishes it (the author... | PROCESS_DESIGNER, TENANT_ADMIN | implemented | direct | yes | no | see report |
+| BP-DESIGNER-13 | Set the tenant's script policy | An administrator switches all scripts off (kill switch), turns separation of duties on or off for publishing, and flags which entity type... | TENANT_ADMIN, PROCESS_DESIGNER | implemented | direct | yes | no | see report |
+| BP-DESIGNER-14 | Start a process and follow it | A user who may start processes starts an instance of an active definition; the board and the detail page show where it is (history, timel... | PROCESS_OPERATOR | implemented | direct | yes | no | see report |
 | BP-DESIGNER-15 | Attach files to a running process instance | A user attaches a file to an instance, lists and opens it, shares a time-limited link, removes it; storage use is shown. | PROCESS_OPERATOR, TASK_WORKER | implemented | direct | no | no | see report |
-| BP-DESIGNER-16 | Work the task inbox | A person sees the tasks addressed to them, their groups or roles (an operator or administrator sees all), claims and completes a task; an... | TASK_WORKER, PROCESS_OPERATOR | implemented | direct | no | no | see report |
-| BP-DESIGNER-17 | Retry or discard failed jobs (dead-letter queue) | An operator reads the failed deliveries and retries or discards each. | PROCESS_OPERATOR | implemented | direct | no | no | see report |
-| BP-DESIGNER-18 | Notify another system by webhook | An operator subscribes a URL to events, reads the delivery log, changes and deletes the subscription. | PROCESS_OPERATOR | implemented | direct | no | no | see report |
+| BP-DESIGNER-16 | Work the task inbox | A person sees the tasks addressed to them, their groups or roles (an operator or administrator sees all), claims and completes a task; an... | TASK_WORKER, PROCESS_OPERATOR | implemented | direct | yes | no | see report |
+| BP-DESIGNER-17 | Retry or discard failed jobs (dead-letter queue) | An operator reads the failed deliveries and retries or discards each. | PROCESS_OPERATOR | implemented | direct | yes | no | see report |
+| BP-DESIGNER-18 | Notify another system by webhook | An operator subscribes a URL to events, reads the delivery log, changes and deletes the subscription. | PROCESS_OPERATOR | implemented | direct | yes | no | see report |
 | BP-DESIGNER-19 | Map fields for an integration | An administrator defines how external field names map to the tenant's field names. | TENANT_ADMIN | implemented | direct | no | no | see report |
 | BP-DESIGNER-20 | Run a job on a schedule | An administrator defines a scheduled job, switches it on or off, edits it and reads it. | TENANT_ADMIN | implemented | direct | no | no | see report |
-| BP-DESIGNER-21 | Govern documents: retention, hold and print forms | An administrator sets how long a kind of document is kept, puts a document on hold and releases it, keeps the tenant's own print layout (... | TENANT_ADMIN | implemented | direct | no | no | see report |
+| BP-DESIGNER-21 | Govern documents: retention, hold and print forms | An administrator sets how long a kind of document is kept, puts a document on hold and releases it, keeps the tenant's own print layout (... | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-DESIGNER-22 | Share a record read-only with an outside person (public read) | An administrator issues a handle for one record kind and id; the outside person opens the public address with the handle and sees a fixed... | TENANT_ADMIN | partial | direct | yes | no | see report |
 | BP-DESIGNER-23 | List the services a process may call | A designer looks up the services the tenant may use as service tasks in a process. | PROCESS_DESIGNER | implemented | direct | yes | no | see report |
 | BP-DESIGNER-24 | SECURITY: permission matrix of the designer area, role by role | Each write route of the area is refused with 403 to a role that does not hold its permission (storekeeper, task worker, auditor, operator... | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-DESIGNER-25 | SECURITY: cross-tenant read and write refused, uniform 404 | A token of tenant A used on an id of tenant B (definition, entity definition, record, instance, task, webhook subscription, script versio... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-DESIGNER-26 | SECURITY: unknown, malformed and absent ids answer one uniform 404 | An id that does not exist in the tenant is answered by the same 404 on the read and the write routes of definitions, with no change. | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-DESIGNER-27 | SECURITY: crafted start and completion refused (write targets) | Starting an instance of a definition whose nodes carry module write targets through POST /instances is refused with 404 (the answer for a... | PROCESS_OPERATOR, TASK_WORKER | implemented | direct | yes | yes | see report |
-| BP-DESIGNER-28 | SECURITY: token and host lookup (wrong, expired, other-tenant token; unknown host) | A request with no token, a bad or expired token, or a token of another tenant's issuer is refused 401 with the same body, before any hand... | anyone | implemented | direct | no | yes | see report |
+| BP-DESIGNER-28 | SECURITY: token and host lookup (wrong, expired, other-tenant token; unknown host) | A request with no token, a bad or expired token, or a token of another tenant's issuer is refused 401 with the same body, before any hand... | anyone | implemented | direct | yes | yes | see report |
 | BP-DESIGNER-29 | SECURITY: upload types and limits | An instance attachment whose declared content type is outside the allowlist (415, REQ-389, Letflow.Repository.Attachments.upload/2) or ov... | PROCESS_OPERATOR, TENANT_ADMIN | implemented | direct | no | yes | see report |
 | BP-DESIGNER-30 | SECURITY: outbound URLs, webhook inputs and the public handle | A webhook URL that points at a private or internal address is refused (INV-9); the HMAC secret is shown once; the public read handle give... | PROCESS_OPERATOR, TENANT_ADMIN | implemented | direct | no | yes | see report |
 | BP-DESIGNER-31 | SECURITY: separation of duties for scripts and definitions | With separation of duties on, the author of a script version may not confirm or publish it; activating a definition records the signed ac... | TENANT_ADMIN, PROCESS_DESIGNER | implemented | direct | yes | yes | see report |
@@ -117,12 +117,12 @@ A designer or administrator turns a draft into the active version. Activation ch
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-DESIGNER-02-lifecycle.json` (runner id `BP-DESIGNER-02-lifecycle`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-DESIGNER-03 -- Export, import and roll back a process definition
@@ -149,12 +149,12 @@ A definition is exported as a file, imported into the same or another tenant as 
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-DESIGNER-03-export-import.json` (runner id `BP-DESIGNER-03-export-import`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-DESIGNER-04 -- Promote a definition from one tenant to another with review
@@ -252,12 +252,12 @@ A designer defines a record type with named, typed fields, activates it with a r
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-DESIGNER-06-entity-definitions.json` (runner id `BP-DESIGNER-06-entity-definitions`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-DESIGNER-07 -- Create, change, find and attach to records
@@ -452,12 +452,12 @@ A designer writes a versioned script (rule), tests it with its stored test cases
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-DESIGNER-12-script-rules.json` (runner id `BP-DESIGNER-12-script-rules`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-DESIGNER-13 -- Set the tenant's script policy
@@ -484,12 +484,12 @@ An administrator switches all scripts off (kill switch), turns separation of dut
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-DESIGNER-13-script-policy.json` (runner id `BP-DESIGNER-13-script-policy`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-DESIGNER-14 -- Start a process and follow it
@@ -520,12 +520,12 @@ A user who may start processes starts an instance of an active definition; the b
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-DESIGNER-14-start-menu.json` (runner id `BP-DESIGNER-14-start-menu`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-DESIGNER-15 -- Attach files to a running process instance
@@ -586,12 +586,12 @@ A person sees the tasks addressed to them, their groups or roles (an operator or
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-DESIGNER-16-task-inbox.json` (runner id `BP-DESIGNER-16-task-inbox`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-DESIGNER-17 -- Retry or discard failed jobs (dead-letter queue)
@@ -615,12 +615,12 @@ An operator reads the failed deliveries and retries or discards each.
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-DESIGNER-17-dlq.json` (runner id `BP-DESIGNER-17-dlq`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-DESIGNER-18 -- Notify another system by webhook
@@ -646,12 +646,12 @@ An operator subscribes a URL to events, reads the delivery log, changes and dele
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-DESIGNER-18-webhooks.json` (runner id `BP-DESIGNER-18-webhooks`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-DESIGNER-19 -- Map fields for an integration
@@ -734,12 +734,12 @@ An administrator sets how long a kind of document is kept, puts a document on ho
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-DESIGNER-21-document-governance.json` (runner id `BP-DESIGNER-21-document-governance`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-DESIGNER-22 -- Share a record read-only with an outside person (public read)
@@ -949,12 +949,12 @@ A request with no token, a bad or expired token, or a token of another tenant's 
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-DESIGNER-28-no-credential.json` (runner id `BP-DESIGNER-28-no-credential`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: yes (planned: the runner steps always carry an actor token; a no-token step kind is needed)
 
 **Gaps.**
@@ -1156,5 +1156,5 @@ The orphan file of the area lists no orphan row (the file itself explains why: `
 
 ## Gaps of the area
 
-- 25 process(es) have no runner scenario: BP-DESIGNER-02, BP-DESIGNER-03, BP-DESIGNER-04, BP-DESIGNER-05, BP-DESIGNER-06, BP-DESIGNER-07, BP-DESIGNER-08, BP-DESIGNER-09, BP-DESIGNER-10, BP-DESIGNER-11, BP-DESIGNER-12, BP-DESIGNER-13, BP-DESIGNER-14, BP-DESIGNER-15, BP-DESIGNER-16, BP-DESIGNER-17, BP-DESIGNER-18, BP-DESIGNER-19, BP-DESIGNER-20, BP-DESIGNER-21, BP-DESIGNER-28, BP-DESIGNER-29, BP-DESIGNER-30, BP-DESIGNER-32, BP-DESIGNER-33
+- 14 process(es) have no runner scenario: BP-DESIGNER-04, BP-DESIGNER-05, BP-DESIGNER-07, BP-DESIGNER-08, BP-DESIGNER-09, BP-DESIGNER-10, BP-DESIGNER-11, BP-DESIGNER-15, BP-DESIGNER-19, BP-DESIGNER-20, BP-DESIGNER-29, BP-DESIGNER-30, BP-DESIGNER-32, BP-DESIGNER-33
 - 2 process(es) are not implemented: BP-DESIGNER-22, BP-DESIGNER-34

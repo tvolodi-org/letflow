@@ -37,6 +37,9 @@ export async function postVoiceAudio(audio: Blob, lang: VoiceLang, signal?: Abor
   form.append('lang', lang)
   return parseVoiceDraft(await client.post<unknown>(`${BASE}/draft`, form, signal))
 }
+export async function postVoiceText(phrase: string, lang: VoiceLang, signal?: AbortSignal): Promise<VoiceDraft> {
+  return parseVoiceDraft(await client.post<unknown>(`${BASE}/draft-text`, { text: phrase, lang }, signal))
+}
 /** The message id of a refusal (A3): speech off, audio too large or of another format, a provider that failed. */
 export function voiceErrorId(error: unknown): string {
   const status = (error as { status?: number } | null)?.status
