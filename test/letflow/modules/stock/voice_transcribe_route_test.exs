@@ -31,7 +31,7 @@ defmodule Letflow.Modules.Stock.VoiceTranscribeRouteTest do
     })
   end
 
-  defp call(conn), do: Letflow.Router.call(conn, Letflow.Router.init([]))
+  defp dispatch(conn), do: Letflow.Router.call(conn, Letflow.Router.init([]))
 
   defp post(token, parts) do
     boundary = "----lftr"
@@ -49,7 +49,7 @@ defmodule Letflow.Modules.Stock.VoiceTranscribeRouteTest do
     Plug.Test.conn(:post, S.base() <> "/voice/transcribe", body)
     |> Plug.Conn.put_req_header("content-type", "multipart/form-data; boundary=" <> boundary)
     |> Plug.Conn.put_req_header("authorization", "Bearer " <> token)
-    |> call()
+    |> dispatch()
   end
 
   defp ask(token, target, lang \\ "ru", audio \\ @m4a) do
@@ -177,7 +177,7 @@ defmodule Letflow.Modules.Stock.VoiceTranscribeRouteTest do
 
     conn =
       Plug.Test.conn(:post, S.base() <> "/voice/transcribe", "")
-      |> call()
+      |> dispatch()
 
     assert conn.status in [401, 403]
 
