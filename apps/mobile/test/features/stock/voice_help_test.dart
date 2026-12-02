@@ -219,6 +219,29 @@ void main() {
     expect(undone, 0);
   });
 
+  testWidgets('H4d: training drops pending choices, a late pick stays inert', (
+    tester,
+  ) async {
+    var dropped = 0;
+    Widget panel(int epoch) => VoicePanel(
+      gateway: FakeWriteGateway(),
+      kind: 'receipt',
+      onDraft: (_) {},
+      tryApply: (_) async => null,
+      onUndo: () {},
+      chosenEpoch: epoch,
+      onTrainingOn: () => dropped++,
+    );
+    await _pump(tester, panel(0));
+    await tester.tap(find.byKey(const Key('stock-voice-training')));
+    await tester.pumpAndSettle();
+    expect(dropped, 1);
+    // a pick that still reaches the form bumps the epoch: no Undo appears
+    await _pump(tester, panel(1));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('stock-voice-undo')), findsNothing);
+  });
+
   testWidgets('H5: a Kazakh UI marks the help as a machine draft', (
     tester,
   ) async {

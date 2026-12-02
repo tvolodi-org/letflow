@@ -94,6 +94,9 @@ class VoiceController extends ChangeNotifier {
   /// says what it understood.
   bool training = false;
 
+  /// Called when training turns on, so the form drops pending item choices.
+  void Function()? onTrainingOn;
+
   void setTraining(bool on) {
     training = on;
     if (on) {
@@ -101,6 +104,7 @@ class VoiceController extends ChangeNotifier {
       // of an earlier real fill is dropped.
       undoAvailable = false;
       _undoTimer?.cancel();
+      onTrainingOn?.call();
     }
     _notify();
   }
@@ -298,7 +302,10 @@ class VoiceController extends ChangeNotifier {
 
   String? get _formKind => tryApply != null ? kind : null;
 
-  void itemChosen() => _markFilled(_filled ?? pendingDraft);
+  void itemChosen() {
+    if (training) return;
+    _markFilled(_filled ?? pendingDraft);
+  }
 
   Future<void> _fill(VoiceDraft draft) async {
     final reason = await tryApply!(draft);
@@ -313,7 +320,7 @@ class VoiceController extends ChangeNotifier {
   }
 
   void _markFilled(VoiceDraft? draft) {
-    if (draft == null || _disposed) return;
+    if (draft == null || _disposed || training) return;
     _filled = draft;
     final applied = appliedFields?.call() ?? ['place', 'item', 'quantity'];
     filledFields = [

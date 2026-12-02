@@ -74,6 +74,7 @@ class VoicePanel extends ConsumerStatefulWidget {
     this.appliedFields,
     this.needsChoice,
     this.chosenEpoch = 0,
+    this.onTrainingOn,
   });
 
   final PostCapableHttpGateway gateway;
@@ -86,6 +87,7 @@ class VoicePanel extends ConsumerStatefulWidget {
   final bool Function(VoiceDraft)? needsChoice;
 
   final int chosenEpoch;
+  final void Function()? onTrainingOn;
   final Duration maxRecording;
 
   @override
@@ -118,6 +120,7 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
       maxRecording: widget.maxRecording,
       lang: defaultVoiceLang(ref.read(voiceUiLocaleProvider)),
     )..addListener(_onChange);
+    _c.onTrainingOn = () => widget.onTrainingOn?.call();
     unawaited(
       readVoiceLangPref(
         ref.read(tenantTokenStoreProvider),
