@@ -164,6 +164,13 @@ Future<void> _type(WidgetTester tester, String text) async {
   await _apply(tester);
 }
 
+Future<void> _send(WidgetTester tester, String text) async {
+  await tester.enterText(find.byKey(const Key('stock-voice-text')), text);
+  await tester.pump();
+  await tester.tap(find.byKey(const Key('stock-voice-text-send')));
+  await tester.pumpAndSettle();
+}
+
 // -- panel alone: language default and memory -------------------------------------
 
 class _BrokenKv implements KvStore {
@@ -368,20 +375,32 @@ void main() {
   testWidgets('H3: the example is in the phrase language, by form', (t) async {
     String shown() =>
         t.widget<Text>(find.byKey(const Key('stock-voice-example'))).data!;
-    _ui = 'ru';
-    for (final (kind, ru, kk) in [
-      ('receipt', 'приход шайба', 'кіріс шайба'),
-      ('issue', 'расход шайба', 'шығыс шайба'),
-      ('transfer', 'с а ноль один на б', 'ауыстырдым гайка'),
-      ('count', 'по факту', 'санадым'),
-    ]) {
-      await _panel(t, MemoryKv(), null, kind);
-      expect(shown(), contains(ru));
-      expect(find.byKey(const Key('stock-voice-kk-draft')), findsNothing);
-      await _tap(t, 'stock-voice-lang-kk');
-      expect(shown(), contains(kk));
-      // A Kazakh example is marked as a draft in any app language.
-      expect(find.byKey(const Key('stock-voice-kk-draft')), findsOneWidget);
+    for (final ui in ['ru', 'en']) {
+      _ui = ui;
+      for (final (kind, ru, kk) in [
+        ('receipt', 'место RA12, позиция', 'орын RA12, позиция'),
+        ('issue', 'со места RA12', 'RA12 орнынан'),
+        ('transfer', 'с места RA12 на место RB03', 'RA12 орнынан RB03 орнына'),
+        ('write_off', '2 штуки', '2 дана'),
+        ('count', 'место RA12, позиция', 'орын RA12, позиция'),
+      ]) {
+        await _panel(t, MemoryKv(), null, kind);
+        expect(shown(), contains(ru));
+        // An open form's phrase carries no kind word (the form's kind is sent).
+        expect(
+          shown(),
+          isNot(matches(RegExp('приход|расход|переместил|по факту|списание'))),
+        );
+        expect(find.byKey(const Key('stock-voice-kk-draft')), findsNothing);
+        await _tap(t, 'stock-voice-lang-kk');
+        expect(shown(), contains(kk));
+        expect(
+          shown(),
+          isNot(matches(RegExp('кіріс|шығыс|ауыстырдым|санадым|есептен'))),
+        );
+        // A Kazakh example is marked as a draft in any app language.
+        expect(find.byKey(const Key('stock-voice-kk-draft')), findsOneWidget);
+      }
     }
     for (final (lang, part) in [
       ('en', 'not filled by voice'),
@@ -434,7 +453,7 @@ void main() {
       ('receipt', 'issue', 'You said: Issue. This form is: Receipt.'),
       ('receipt', 'count', 'You said: Count. This form is: Receipt.'),
       ('count', 'transfer', 'You said: Transfer. This form is: Count.'),
-      ('receipt', 'unknown', 'Nothing filled'),
+      ('receipt', 'unknown', 'no kind word'),
     ]) {
       testWidgets('H1: a $said answer on a $form form', (tester) async {
         await answer(tester, form, _draft(kind: said));
@@ -557,6 +576,9 @@ void main() {
           );
           addTearDown(c.dispose);
           final d = VoiceDraft.fromJson(_draft(kind: kind.wire, withTo: true));
+          final wrong = VoiceDraft.fromJson(_draft(kind: 'unknown'));
+          expect(await c.applyVoiceDraft(wrong), 'stock.voice.status.noKind');
+          expect(c.draft.lines.first.item, isEmpty);
           await c.applyVoiceDraft(d);
           expect(c.draft.header, header);
           expect(c.draft.lines.first.uom, 'typed-unit');
@@ -583,6 +605,30 @@ void main() {
         expect(_writes(), isEmpty);
       },
     );
+
+    test('F1: a kept manual place is not listed; a no-op says why', () async {
+      gw.on('POST', _query, [_queryAnswer]);
+      final c = DocFormController(
+        api: StockDocumentsApi(gw),
+        pickers: PickerLoader(gw),
+        draft: DocDraft(
+          kind: DocKind.receipt,
+          eventTime: '2026-01-02T00:00:00Z',
+          header: const {'location_id': 'manual'},
+          lines: const [DocLine()],
+        ),
+      );
+      addTearDown(c.dispose);
+      final d = VoiceDraft.fromJson(_draft(kind: 'receipt'));
+      expect(await c.applyVoiceDraft(d), isNull);
+      expect(c.voiceApplied, isNot(contains('place')));
+      expect(c.voiceApplied, contains('item'));
+      final none = VoiceDraft.fromJson({
+        'kind': 'receipt',
+        'items': <Object?>[],
+      });
+      expect(await c.applyVoiceDraft(none), 'stock.voice.status.noChange');
+    });
 
     testWidgets('R1/R3/R4: audio goes out once with part, lang; button off', (
       tester,
@@ -795,7 +841,7 @@ void main() {
 
     for (final (name, body, state, text) in [
       ('no quantity', _draft(quantity: null), 'understood', 'Item found'),
-      ('no item', _draft(items: []), 'nothing', 'Nothing filled'),
+      ('no item', _draft(items: []), 'nothing', 'no item or place named'),
       ('another kind', _draft(kind: 'receipt'), 'nothing', 'Nothing filled'),
     ]) {
       testWidgets('S2: an answer with $name', (tester) async {
@@ -808,6 +854,17 @@ void main() {
         _status(state, text);
       });
     }
+
+    testWidgets('S4: no kind word shows a reason, no Apply', (tester) async {
+      final g = HeldGateway();
+      await _panel(tester, MemoryKv(), g);
+      await _tap(tester, 'stock-voice-button');
+      await _stopHeld(tester);
+      g.release(_draft(kind: 'unknown'));
+      await tester.pumpAndSettle();
+      _status('nothing', 'I did not understand: no kind word');
+      expect(find.byKey(const Key('stock-voice-proposal')), findsNothing);
+    });
 
     testWidgets('S3: a refused and a missing microphone', (tester) async {
       voice = FakeVoiceSource(startResult: const VoicePermissionDenied());
@@ -1057,6 +1114,149 @@ void main() {
       expect(find.byKey(const Key('stock-doc-error')), findsNothing);
       expect(_msg(tester), contains('You said: Issue.'));
     });
+
+    const owner = 'Добавь позицию краска-0364 15 штук';
+    const textPath = '/api/v1/modules/stock/voice/draft-text';
+
+    testWidgets('D7: the owner phrase without a kind word fills at once', (
+      tester,
+    ) async {
+      _ru(tester);
+      gw.on('POST', textPath, [_draft(kind: 'unknown', quantity: '15')]);
+      await _form(tester, 'receipt');
+      await _type(tester, owner);
+      expect(find.byKey(const Key('stock-voice-apply')), findsNothing);
+      _status('understood', 'Filled: place, item, quantity.');
+      expect(find.text('B  Bolt'), findsOneWidget);
+      final qty = tester.widget<TextFormField>(
+        find.byKey(const Key('stock-doc-line-0-quantity')),
+      );
+      expect(qty.controller?.text ?? qty.initialValue, '15');
+      expect(find.byKey(const Key('stock-voice-undo')), findsOneWidget);
+      expect(_writes(), isEmpty);
+      final sent = gw.calls.firstWhere((c) => c.path == textPath).data;
+      expect((sent as Map)['kind'], 'receipt'); // D13: the form's kind goes out
+      await tester.pump(const Duration(seconds: 11)); // D9: Undo goes
+      expect(find.byKey(const Key('stock-voice-undo')), findsNothing);
+      expect(find.text('B  Bolt'), findsOneWidget);
+    });
+
+    testWidgets('D8: Undo restores the earlier values, choices return', (
+      tester,
+    ) async {
+      _ru(tester);
+      gw.on('POST', textPath, [_draft(kind: 'receipt')]);
+      await _form(tester, 'receipt');
+      await _type(tester, owner);
+      expect(find.text('B  Bolt'), findsOneWidget);
+      await _tap(tester, 'stock-voice-undo');
+      expect(find.text('B  Bolt'), findsNothing);
+      expect(find.textContaining('L1  Shelf'), findsNothing);
+      expect(find.byKey(const Key('stock-voice-undo')), findsNothing);
+      for (final a in ['apply', 'edit', 'again', 'discard']) {
+        expect(find.byKey(Key('stock-voice-$a')), findsOneWidget);
+      }
+      _status('nothing', 'Undone');
+    });
+
+    testWidgets('D10: no item and no place shows the reason, not silence', (
+      tester,
+    ) async {
+      _ru(tester);
+      gw.on('POST', textPath, [
+        _draft(kind: 'unknown', items: [], withLocation: false),
+      ]);
+      await _form(tester, 'receipt');
+      await _type(tester, owner);
+      _status('nothing', 'no item or place named');
+      expect(find.byKey(const Key('stock-voice-undo')), findsNothing);
+    });
+
+    testWidgets('D15: another kind shows the reason AND the choices', (
+      tester,
+    ) async {
+      _ru(tester);
+      gw.on('POST', textPath, [_draft(kind: 'issue')]);
+      await _form(tester, 'receipt');
+      await _send(tester, owner);
+      expect(_msg(tester), contains('You said: Issue.'));
+      for (final a in ['apply', 'edit', 'again']) {
+        expect(find.byKey(Key('stock-voice-$a')), findsOneWidget);
+      }
+      await _tap(tester, 'stock-voice-apply');
+      expect(_msg(tester), contains('You said: Issue.'));
+      expect(find.text('B  Bolt'), findsNothing);
+    });
+
+    testWidgets('D17: two candidates say "choose" first, "filled" after', (
+      tester,
+    ) async {
+      _ru(tester);
+      gw.on('POST', textPath, [
+        _draft(kind: 'receipt', items: [_item, _item2], quantity: '15'),
+      ]);
+      await _form(tester, 'receipt');
+      await _send(tester, owner);
+      await _tap(tester, 'stock-voice-apply');
+      expect(_msg(tester), contains('Several items match'));
+      expect(find.byKey(const Key('stock-voice-undo')), findsNothing);
+      await _tap(tester, 'stock-voice-choice-0');
+      expect(_msg(tester), startsWith('Filled:'));
+      expect(find.byKey(const Key('stock-voice-undo')), findsOneWidget);
+    });
+
+    testWidgets('D18: a place-only phrase really fills the place', (
+      tester,
+    ) async {
+      _ru(tester);
+      gw.on('POST', textPath, [
+        _draft(kind: 'receipt', items: [], quantity: null),
+      ]);
+      await _form(tester, 'receipt');
+      await _type(tester, owner);
+      _status('understood', 'Filled: place.');
+      expect(find.textContaining('L1  Shelf'), findsWidgets);
+      expect(find.byKey(const Key('stock-voice-undo')), findsOneWidget);
+    });
+
+    testWidgets('D19: choose with a place says the item is not filled', (
+      tester,
+    ) async {
+      _ru(tester);
+      gw.on('POST', textPath, [
+        _draft(kind: 'receipt', items: [_item, _item2], quantity: '15'),
+      ]);
+      await _form(tester, 'receipt');
+      await _type(tester, owner);
+      _status('nothing', 'the item is not filled yet');
+      expect(find.textContaining('L1  Shelf'), findsWidgets);
+      expect(find.text('B  Bolt'), findsNothing);
+    });
+
+    test('D20: Undo keeps a manual edit made during the lookup', () async {
+      final slow = _SlowPickers(gw);
+      final c = DocFormController(
+        api: StockDocumentsApi(gw),
+        pickers: slow,
+        draft: DocDraft(
+          kind: DocKind.receipt,
+          eventTime: '2026-01-02T00:00:00Z',
+          lines: const [DocLine()],
+        ),
+      );
+      final done = c.applyVoiceDraft(
+        VoiceDraft.fromJson(_draft(kind: 'receipt')),
+      );
+      await Future<void>.delayed(Duration.zero);
+      c.setLine(0, const DocLine(item: 'manual', quantity: '3'));
+      slow.gate.complete();
+      await done;
+      expect(c.draft.lines.length, 2);
+      c.undoVoice();
+      expect(c.draft.lines.length, 1);
+      expect(c.draft.lines.single.item, 'manual');
+      expect(c.draft.lines.single.quantity, '3');
+    });
   });
 
   group('failures', () {
@@ -1206,3 +1406,14 @@ void main() {
 
 ServerError server502() =>
     const ServerError(lastStatusCode: 502, source: 'llm');
+
+/// Holds the item lookup until the test lets it go.
+class _SlowPickers extends PickerLoader {
+  _SlowPickers(super.client);
+  final gate = Completer<void>();
+  @override
+  Future<PickerOption?> loadOne(String entity, String id) async {
+    await gate.future;
+    return null;
+  }
+}

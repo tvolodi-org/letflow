@@ -379,4 +379,52 @@ defmodule Letflow.Modules.Stock.VoiceDraftTest do
                run([kind: "receipt", item_codes: ["NUT-M8"], quantity: 5], "приход гайка пять")
     end
   end
+
+  describe "the open form's kind (T-3628)" do
+    defp run_in_form(overrides, transcript, form_kind) do
+      assert {:ok, parsed} = VoiceDraft.parse_answer(Jason.encode!(answer(overrides)))
+      VoiceDraft.check(parsed, transcript, @catalog, form_kind)
+    end
+
+    test "VD-F1 a phrase with no kind word is read as the open form's kind" do
+      d =
+        run_in_form(
+          [kind: "unknown", item_codes: ["NUT-M8"], quantity: 15],
+          "добавь позицию",
+          "issue"
+        )
+
+      assert %{kind: "issue", quantity: "15", items: [%{code: "NUT-M8"}]} = d
+    end
+
+    test "VD-F2 a kindless transfer keeps both places when the form is a transfer" do
+      d =
+        run_in_form(
+          [
+            kind: "unknown",
+            item_codes: ["NUT-M8"],
+            quantity: 3,
+            location_words: "а один",
+            location_code: "A-01",
+            to_location_words: "бэ два",
+            to_location_code: "B-02"
+          ],
+          "из а один в бэ два гайка три",
+          "transfer"
+        )
+
+      assert %{kind: "transfer", location: %{code: "A-01"}, to_location: %{code: "B-02"}} = d
+    end
+
+    test "VD-F3 a spoken kind word wins over the form's kind; nil keeps unknown" do
+      assert %{kind: "receipt"} =
+               run_in_form(
+                 [kind: "receipt", item_codes: ["NUT-M8"], quantity: 5],
+                 "приход",
+                 "issue"
+               )
+
+      assert %{kind: "unknown"} = run_in_form([kind: "unknown"], "привет", nil)
+    end
+  end
 end

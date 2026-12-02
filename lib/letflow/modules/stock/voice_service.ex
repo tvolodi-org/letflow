@@ -25,7 +25,8 @@ defmodule Letflow.Modules.Stock.VoiceService do
   @doc "The audio route. `params` is the parsed multipart form."
   @spec draft_audio(String.t(), term()) :: {:ok, map()} | {:error, term()}
   def draft_audio(prefix, params) do
-    with :ok <- allowed_keys(params, ["audio", "lang"]),
+    with :ok <- allowed_keys(params, ["audio", "lang", "kind"]),
+         {:ok, form_kind} <- form_kind(params),
          {:ok, path} <- upload(params),
          {:ok, lang} <- lang(params, true),
          :ok <- size(path),
@@ -33,17 +34,18 @@ defmodule Letflow.Modules.Stock.VoiceService do
          {:ok, content_type} <- content_type(audio),
          {:ok, settings} <- speech_settings(),
          {:ok, transcript} <- transcribe(settings, audio, content_type, lang) do
-      run(prefix, transcript)
+      run(prefix, transcript, form_kind)
     end
   end
 
   @doc "The typed route. `params` is the parsed JSON body."
   @spec draft_text(String.t(), term()) :: {:ok, map()} | {:error, term()}
   def draft_text(prefix, params) do
-    with :ok <- allowed_keys(params, ["text", "lang"]),
+    with :ok <- allowed_keys(params, ["text", "lang", "kind"]),
+         {:ok, form_kind} <- form_kind(params),
          {:ok, text} <- text(params),
          {:ok, _lang} <- lang(params, false) do
-      run(prefix, text)
+      run(prefix, text, form_kind)
     end
   end
 
@@ -71,6 +73,10 @@ defmodule Letflow.Modules.Stock.VoiceService do
 
   defp upload(%{"audio" => %Plug.Upload{path: path}}) when is_binary(path), do: {:ok, path}
   defp upload(_), do: refuse(422, "field_invalid", %{"field" => "audio"})
+
+  defp form_kind(%{"kind" => kind}) when kind in ~w(receipt issue transfer count), do: {:ok, kind}
+  defp form_kind(%{"kind" => _}), do: refuse(422, "field_invalid", %{"field" => "kind"})
+  defp form_kind(_), do: {:ok, nil}
 
   defp lang(%{"lang" => lang}, _required) when lang in @langs, do: {:ok, lang}
   defp lang(%{"lang" => _}, _required), do: refuse(422, "bad_language")
@@ -119,20 +125,26 @@ defmodule Letflow.Modules.Stock.VoiceService do
     end
   end
 
-  defp run(prefix, transcript) do
+  defp run(prefix, transcript, form_kind) do
     case Settings.model() do
-      {:ok, model} -> with_model(prefix, model, transcript)
+      {:ok, model} -> with_model(prefix, model, transcript, form_kind)
       _ -> {:ok, model_off(transcript)}
     end
   end
 
-  defp with_model(prefix, model, transcript) do
+  defp with_model(prefix, model, transcript, form_kind) do
     with {:ok, items} <- items(prefix),
          {:ok, locations} <- locations(prefix),
          prompt = VoicePrompt.build(items, locations),
          {:ok, answer} <- complete(model, prompt, transcript),
          {:ok, parsed} <- parse(answer) do
-      {:ok, VoiceDraft.check(parsed, transcript, %{items: items, locations: locations})}
+      {:ok,
+       VoiceDraft.check(
+         parsed,
+         transcript,
+         %{items: items, locations: locations},
+         form_kind
+       )}
     end
   end
 
