@@ -9,7 +9,7 @@
     {"name": "location_id", "type": "string", "required": true},
     {"name": "responsible_id", "type": "string", "required": true},
     {"name": "note", "type": "string"},
-    {"name": "reason_code", "type": "enum", "required": true, "enum_values": ["lost", "damaged", "used_up", "other"]},
+    {"name": "reason_code", "type": "enum", "required": true, "enum_values": ["lost", "damaged", "used_up", "other", "damaged_on_receipt"]},
     {"name": "reason_text", "type": "string"}
   ],
   "indexes": [

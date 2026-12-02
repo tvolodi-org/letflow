@@ -186,6 +186,22 @@ defmodule Letflow.Modules.FixtureLedgerPost.Handlers do
 
   def post_reading_doc(_multi, _ctx, _args), do: {:error, :invalid_arguments}
 
+  # T-3095: creates and issues one document (`HandlerWrites.create_and_issue_document/3`) and
+  # writes the ids it was told into a note.
+  @spec issue_doc(Ecto.Multi.t(), Letflow.Entities.HandlerContext.t(), map()) ::
+          {:ok, Ecto.Multi.t()} | {:error, :invalid_arguments | :not_permitted}
+  def issue_doc(multi, ctx, %{"type" => type, "unit" => unit}) do
+    command = %{type_key: type, issuing_org_unit_id: unit, content: %{"amount" => 1}}
+
+    case HandlerWrites.create_and_issue_document(multi, ctx, command) do
+      {:ok, multi, ids} -> note(multi, ctx, %{"note" => Jason.encode!(ids)})
+      {:error, :document_type_not_registered} -> {:error, :invalid_arguments}
+      {:error, _other} -> {:error, :not_permitted}
+    end
+  end
+
+  def issue_doc(_multi, _ctx, _args), do: {:error, :invalid_arguments}
+
   # T-3455: reads the SAVED completion values of a named earlier HUMAN_TASK of this instance
   # (`HandlerWrites.completed_task_output/2`) and writes the answer into a note. The node id is an
   # argument, so the DEFINITION names the task it wants read; the platform cuts the answer to that

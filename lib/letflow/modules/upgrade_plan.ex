@@ -441,8 +441,11 @@ defmodule Letflow.Modules.UpgradePlan do
   new definition is `pack_json`: `:unchanged`, or `{class, reason}` with the worst class of the
   differences (A < B < C; ties go to the alphabetically first reason). Pure.
 
-  Deliberately over-strict where the cheap diff cannot tell widening from narrowing (an enum, a
-  min/max or any other key of an existing field): such a change is B, never applied silently.
+  Deliberately over-strict where the cheap diff cannot tell widening from narrowing (a min/max or
+  any other key of an existing field): such a change is B, never applied silently. The one enum
+  change that is A (decision 0055: "widened enum") is values ADDED to a field that has no column
+  of its own (not queried, in no index, constraint or foreign key), with nothing else of the field
+  changed (T-3095): a promoted enum carries a database check, which no step here would widen.
   """
   @spec classify_entity(map(), map()) :: :unchanged | {String.t(), String.t()}
   def classify_entity(tenant_json, pack_json) do
@@ -490,6 +493,9 @@ defmodule Letflow.Modules.UpgradePlan do
           required_relaxed?(old_field, new_field) ->
             {"A", "required_relaxed"}
 
+          enum_widened?(old_field, new_field) and unpromoted?(name, old_json, new_json) ->
+            {"A", "enum_widened"}
+
           Map.get(old_field, "required") != true and Map.get(new_field, "required") == true ->
             {"B", "required_tightened"}
 
@@ -507,6 +513,33 @@ defmodule Letflow.Modules.UpgradePlan do
   defp required_relaxed?(old_field, new_field) do
     Map.get(old_field, "required") == true and Map.get(new_field, "required") != true and
       Map.delete(old_field, "required") == Map.delete(new_field, "required")
+  end
+
+  defp enum_widened?(
+         %{"type" => "enum", "enum_values" => old_values} = old_field,
+         %{"type" => "enum", "enum_values" => new_values} = new_field
+       )
+       when is_list(old_values) and is_list(new_values) do
+    old_values -- new_values == [] and
+      Map.delete(old_field, "enum_values") == Map.delete(new_field, "enum_values") and
+      Map.get(new_field, "queried") != true
+  end
+
+  defp enum_widened?(_old_field, _new_field), do: false
+
+  # No index, constraint or foreign key of either document names the field (any of them may give it
+  # a column).
+  defp unpromoted?(name, old_json, new_json) do
+    Enum.all?([old_json, new_json], fn json ->
+      Enum.all?(~w(indexes constraints foreign_keys), fn key ->
+        json
+        |> Map.get(key)
+        |> List.wrap()
+        |> Enum.all?(fn entry ->
+          name != entry["field"] and name not in List.wrap(entry["fields"])
+        end)
+      end)
+    end)
   end
 
   defp fields_by_name(%{"fields" => fields}) when is_list(fields) do
