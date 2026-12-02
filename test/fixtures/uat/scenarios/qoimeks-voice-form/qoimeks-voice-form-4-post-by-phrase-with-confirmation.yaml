@@ -1,11 +1,11 @@
 # T-3679 (BA, 2 Dec 2026): UAT scenario for the voice flows of the stock form. DESIGN ONLY (D-194): this task writes the scenarios; the runner plays them later, nothing is run on QA by this task.
 # STATUS of this scenario: WAITING FOR T-3580 (the server half of POST BY VOICE), T-3581 (the action goes through the same checks as the buttons), T-3582 (the dialogue and the buttons in the app) and T-3583 (the summary read aloud and the rehearsal). None of them is merged on the trunk. The expectations below are what those tasks must deliver; they are NOT the current behaviour and the runner must not play this file before they are merged.
 # MAP of the trunk: docs/bp/stock.json, the entry BP-STOCK-49 (Save, post (spoken 'Подтверждаю') and discard ('отмена') a document by voice) is marked planned: the registry of the commands holds no post command yet.
-# What is on the trunk today: the typed phrase route answers with a draft and has no command field (lib/letflow/modules/stock/voice_service.ex:129, lib/letflow/modules/stock/voice_draft.ex:22); there is no route for the intent or for the confirmation (lib/letflow/modules/stock/router.ex:764-773). The storekeeper holds no StockApprove (lib/letflow/modules/stock/stock.ex:464), so the posting task of an issued document is the work of the tenant administrator.
+# What is on the trunk today: the typed phrase route answers with a draft and has no command field (lib/letflow/modules/stock/voice_service.ex, draft_text, lib/letflow/modules/stock/voice_draft.ex:22); there is no route for the intent or for the confirmation (lib/letflow/modules/stock/router.ex:764-773). The storekeeper holds no StockApprove (lib/letflow/modules/stock/stock.ex:464), so the posting task of an issued document is the work of the tenant administrator.
 # Sources read on the trunk: lib/letflow/modules/stock/router.ex (the voice routes and the document routes), lib/letflow/modules/stock/stock.ex:452-478 (the permissions and the role grants), lib/letflow/routers/tasks.ex:164 (the completion of a task), lib/letflow/routers/approval_rules.ex:32 (the four-eyes switch), priv/modules/stock/pack.json (the definition stock_receipt with the node post, required_permission StockApprove, role TENANT_ADMIN), apps/mobile/lib/i18n/l10n/app_ru.arb (the visible lines, ru first).
 # Group checks (T-3679; the same six lines are in every file of the group qoimeks-voice-form):
 # 1. Scope: every scenario of this group has scope qoimeks-qa2, an existing tenant and realm; the group directory name is not the scope; the run title is UAT qoimeks-voice-form.
-# 2. Actors: actor-qoimeks-qa2-storekeeper (STOREKEEPER of qoimeks-qa2, the person who enters a document by voice; it holds StockPost and StockRead, lib/letflow/modules/stock/stock.ex:464) and actor-qoimeks-qa2-admin (TENANT_ADMIN, the person who holds StockApprove and who completes the posting task in My Tasks). The live logins are NOT verified by this writing step: a missing login makes the steps BLOCKED-by-environment.
+# 2. Actors: actor-qoimeks-qa2-admin2 (TENANT_ADMIN, a different person, for the refusal of another person's document; roster test/fixtures/uat/actors.yaml, login not verified), actor-qoimeks-qa2-storekeeper (STOREKEEPER of qoimeks-qa2, the person who enters a document by voice; it holds StockPost and StockRead, lib/letflow/modules/stock/stock.ex:464) and actor-qoimeks-qa2-admin (TENANT_ADMIN, the person who holds StockApprove and who completes the posting task in My Tasks). The live logins are NOT verified by this writing step: a missing login makes the steps BLOCKED-by-environment.
 # 3. Host and screens: the typed phrase route (POST /api/v1/modules/stock/voice/draft-text), the stock document routes (GET /api/v1/modules/stock/documents, POST /api/v1/modules/stock/documents/:id/issue, POST /api/v1/modules/stock/documents/:id/post, POST /api/v1/modules/stock/documents/:id/cancel, GET /api/v1/modules/stock/balances), the task routes (GET /api/v1/tasks/inbox, POST /api/v1/tasks/:id/complete) and the four-eyes switch (GET /api/v1/approval-rules); the two routes of the queued tasks are named without the /api/v1 prefix so that the static check does not treat them as existing routes. The panel is NOT driven by the runner: the panel lines are a manual walk on a phone.
 # 4. Data: the Client 1 style data of the seed (the item whose code is 0364; the place RA12), read from the tenant's own lists at the start of the run; the counts of documents, tasks and balances rows are read at the start of the run and compared at the end. A missing item or place is BLOCKED-by-environment.
 # 5. Executable: HTTP steps with the runner's own client and the manual phone walk of the panel; no step depends on pipeline_test.
@@ -16,6 +16,8 @@
 #   W3. The person says «Подтверждаю». The document must be sent for approval and NOT posted, because the storekeeper holds no right to approve.
 #   W4. The administrator repeats W1 to W3 with a document of their own: after «Подтверждаю» the document is posted, and the screen says that it is posted only if the server reads it back as posted.
 #   W5. The administrator opens My Tasks: the posting task of the document of W4 is the administrator's own task; the administrator completes it there, and the balances change by exactly the line of the walk.
+#   W7. The second administrator (actor-qoimeks-qa2-admin2, a different person from the administrator) opens the document the administrator saved in W4 BEFORE its posting task is completed, types «проведи документ», says «Подтверждаю»: the voice must refuse, because the document is another person's and waits for approval; nothing is posted and no task is completed.
+#   W8. The administrator saves a quick count (Инвентаризация) with the four-eyes switch ON and does the phrase «проведи документ» and «Подтверждаю»: the document is sent for approval, never approved by voice; the same administrator cannot complete its approval task.
 #   W6. The cleanup of the walk: the administrator reverses the document of W4 (the stock route of the reversal), and the balances return to the counts read at the start.
 ---
 id: qoimeks-voice-form-4-post-by-phrase-with-confirmation
@@ -45,6 +47,7 @@ description: >-
 actors:
   storekeeper: actor-qoimeks-qa2-storekeeper
   admin: actor-qoimeks-qa2-admin
+  admin2: actor-qoimeks-qa2-admin2
 preconditions:
 - description: >-
     The stock module answers on the voice route and on the document routes, the tasks T-3580 to T-3583 are merged, and the
@@ -109,6 +112,20 @@ steps:
     The administrator reads the stock documents list and the balances again and notes the counts as D2 and B2, after the
     walk of the administrator on the phone.
   via: api
+- step: 8
+  actor: admin2
+  action: >-
+    The second administrator (a different person from the administrator) says «проведи документ» and then «Подтверждаю»
+    on the phone walk W7 for the document the administrator saved and has not yet posted. The whole attempt is refused:
+    the document is another person's. The refusal is written down as R2.
+  expect_refusal: true
+  via: ui
+- step: 9
+  actor: admin
+  action: >-
+    The administrator walks W8: the quick count with the four-eyes switch ON is sent for approval by the voice and is not
+    approved by it; the answer is written down as R3. The administrator reads the task inbox again and compares it with T0.
+  via: ui
 expected_outcomes:
 - id: EO-001
   description: The command is recognised before the model and only as the whole phrase.
@@ -161,7 +178,7 @@ expected_outcomes:
       The document that another person started is refused with the reason that the document waits for approval and that
       the voice cannot approve it; the quick count with the four-eyes switch ON is sent for approval and never approved
       by voice. Neither answer completes a task of another person.
-    evidence: The two answers and the unchanged task list of step 6.
+    evidence: R2 and R3 of steps 8 and 9 (the manual walk W7 and W8; the second administrator is actor-qoimeks-qa2-admin2, test/fixtures/uat/actors.yaml) and the task list of step 6 compared with T0.
   on_fail:
     severity: BLOCKER
     business_impact: >-

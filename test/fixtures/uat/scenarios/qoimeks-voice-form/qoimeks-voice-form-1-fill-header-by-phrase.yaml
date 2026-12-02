@@ -141,7 +141,7 @@ expected_outcomes:
   verification:
     method: api_response
     detail: >-
-      R1 answers 422 with the reason bad_language (lib/letflow/modules/stock/voice_service.ex:84). Nothing is stored
+      R1 answers 422 with the reason bad_language (the bad_language refusal in lib/letflow/modules/stock/voice_service.ex). Nothing is stored
       and no provider is called.
     evidence: R1 body.
   on_fail:

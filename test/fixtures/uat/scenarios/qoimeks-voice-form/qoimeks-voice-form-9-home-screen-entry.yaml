@@ -96,9 +96,10 @@ expected_outcomes:
     method: api_response
     detail: >-
       V2 answers 200 with the kind receipt, even though the phrase names no kind, because the app sends the kind of the
-      open form with the phrase (lib/letflow/modules/stock/voice_service.ex:44) and the server takes it as the kind of
+      open form with the phrase (draft_text in lib/letflow/modules/stock/voice_service.ex) and the server takes it as the kind of
       the draft (lib/letflow/modules/stock/voice_draft.ex:69). V1, sent without the kind, answers with the kind unknown
-      and no items.
+      (VoiceDraft.check reads the item codes independently of the kind, so V1 may still carry the item the model named; that is
+      not a defect, and a different reading of the phrase is a miss of the phrase judged by the business analyst).
     evidence: V1 and V2 bodies.
   on_fail:
     severity: MAJOR
