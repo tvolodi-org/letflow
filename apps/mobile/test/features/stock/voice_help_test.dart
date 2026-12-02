@@ -20,7 +20,11 @@ import '../../support/keep_signed_in_harness.dart' show MapStorage;
 import '../../support/load_test_catalogue.dart';
 import 'fakes_voice.dart';
 
-Future<List<VoiceDraft>> _pump(WidgetTester tester, Widget body) async {
+Future<List<VoiceDraft>> _pump(
+  WidgetTester tester,
+  Widget body, {
+  String ui = 'ru',
+}) async {
   tester.view.physicalSize = const Size(390, 2400);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -28,7 +32,7 @@ Future<List<VoiceDraft>> _pump(WidgetTester tester, Widget body) async {
     ProviderScope(
       overrides: [
         voiceSourceProvider.overrideWithValue(FakeVoiceSource()),
-        voiceUiLocaleProvider.overrideWithValue('ru'),
+        voiceUiLocaleProvider.overrideWithValue(ui),
         tenantTokenStoreProvider.overrideWithValue(
           TenantTokenStore.withBackends(
             tokens: MemoryKv(),
@@ -127,5 +131,25 @@ void main() {
       findsOneWidget,
     );
     expect(applied, isEmpty);
+  });
+
+  testWidgets('H5: a Kazakh UI marks the help as a machine draft', (
+    tester,
+  ) async {
+    await _pump(tester, const Center(child: VoiceHelpButton()), ui: 'kk');
+    await tester.tap(find.byKey(const Key('stock-voice-help-button')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('stock-voice-help-kk-draft')), findsOneWidget);
+  });
+
+  testWidgets('H6: example phrases come from the catalogue per kind', (
+    tester,
+  ) async {
+    await _pump(tester, const Center(child: VoiceHelpButton(lang: 'kk')));
+    await tester.tap(find.byKey(const Key('stock-voice-help-button')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('LA3'), findsWidgets);
+    expect(find.byKey(const Key('stock-voice-help-kk-draft')), findsOneWidget);
+    expect(tr('stock.voice.help.ex.ru.count'), contains('|'));
   });
 }

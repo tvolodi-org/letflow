@@ -4,9 +4,11 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../i18n/i18n.dart';
 import 'voice_commands.dart';
+import 'voice_source.dart';
 
 const _kinds = ['receipt', 'issue', 'transfer', 'write_off', 'count'];
 
@@ -33,14 +35,19 @@ class VoiceHelpButton extends StatelessWidget {
   );
 }
 
-class VoiceHelpSheet extends StatelessWidget {
+class VoiceHelpSheet extends ConsumerWidget {
   const VoiceHelpSheet({super.key, this.lang = 'ru'});
   final String lang;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final text = Theme.of(context).textTheme;
-    final examples = voiceHelpExamples[lang] ?? voiceHelpExamples['ru']!;
+    final phraseLang = lang == 'kk' ? 'kk' : 'ru';
+    // Kazakh text is a machine draft: marked when the sheet is shown in
+    // Kazakh OR the examples are Kazakh phrases.
+    final kk =
+        lang == 'kk' ||
+        (ref.watch(voiceUiLocaleProvider) ?? resolveUiLocale()) == 'kk';
     Widget h(String key) => Padding(
       padding: const EdgeInsets.only(top: 12, bottom: 4),
       child: Text(tr(key), style: text.titleMedium),
@@ -64,14 +71,18 @@ class VoiceHelpSheet extends StatelessWidget {
               ),
             h('stock.voice.help.examples'),
             Text(tr('stock.voice.help.openForm'), style: text.bodySmall),
+            Text(tr('stock.voice.help.exLang'), style: text.bodySmall),
             for (final k in _kinds) ...[
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(_kindLabel(k), style: text.labelLarge),
               ),
-              for (final p in examples[k] ?? const <String>[]) Text('«$p»'),
+              for (final p in tr(
+                'stock.voice.help.ex.$phraseLang.$k',
+              ).split('|'))
+                Text('«$p»'),
             ],
-            if (lang == 'kk')
+            if (kk)
               Text(
                 key: const Key('stock-voice-help-kk-draft'),
                 tr('stock.voice.kkDraft'),
