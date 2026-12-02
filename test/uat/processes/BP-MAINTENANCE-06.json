@@ -16,7 +16,7 @@
     "lib/letflow/modules/maintenance/orders.ex:307",
     "lib/letflow/modules/maintenance/orders.ex:768",
     "test/letflow/modules/maintenance/orders_router_test.exs:221",
-    "lib/letflow/routers/tasks.ex:163",
+    "lib/letflow/routers/tasks.ex:164",
     "lib/letflow/tasks.ex:736",
     "lib/letflow/modules/maintenance/handlers.ex:49",
     "priv/modules/maintenance/pack.json:60",
@@ -474,6 +474,6 @@
     "maintenance_routes": "lib/letflow/modules/maintenance/router.ex:50",
     "module_grants": "lib/letflow/modules/maintenance/maintenance.ex:95",
     "storekeeper_core_tasks": "lib/letflow/api/authorization.ex:2353",
-    "task_route": "lib/letflow/routers/tasks.ex:163"
+    "task_route": "lib/letflow/routers/tasks.ex:164"
   }
 }

@@ -95,7 +95,7 @@ requests for the PM/operator to queue**, not claims that a board dependency exis
   MaintenanceRequestCreate for reporting; MaintenanceOrderManage for reject,
   create-order and assignment; MaintenanceRead for record reads. A storekeeper
   has none of these module atoms. Task claim/complete uses TasksComplete
-  (`lib/letflow/routers/tasks.ex:163` / `:167`). Read operations in refusal
+  (`lib/letflow/routers/tasks.ex:164` / `:167`). Read operations in refusal
   steps likewise use their own route atom, not the task approval rule.
 * Request views: `requests.ex:450`; order views: `orders.ex:768`.
   `test/letflow/modules/maintenance/requests_router_test.exs:154`, `:212`,
@@ -123,7 +123,7 @@ walk's issued records and restores the starting state. It must not repurpose a
 tenant reserved as untouched by another scenario.
 
 The source default is false (`config/config.exs:201`,
-`lib/letflow/modules/maintenance/flag.ex:19`); this is **not** an observation of
+`lib/letflow/modules/maintenance/flag.ex:17`); this is **not** an observation of
 the deployed setting. No deployed setting or scanner state was inspected.
 The task must prove enablement with the authorised business call at acceptance,
 not merely with a health or credential probe.
