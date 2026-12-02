@@ -262,14 +262,7 @@ class VoiceController extends ChangeNotifier {
     pendingDraft = null;
     _notify();
     if (training) {
-      filledFields = [
-        if (draft.location != null || draft.toLocation != null)
-          tr('stock.voice.field.place'),
-        if (draft.items.isNotEmpty) tr('stock.voice.field.item'),
-        if (draft.quantity != null) tr('stock.voice.field.quantity'),
-      ].join(', ');
-      saidKind = draft.kind;
-      _show(VoiceStatus.understood, 'stock.voice.status.trained');
+      _trainingPreview(draft);
       return;
     }
     if (tryApply == null) {
@@ -277,6 +270,24 @@ class VoiceController extends ChangeNotifier {
       return;
     }
     await _fill(draft);
+  }
+
+  /// Training: shows the parsed values and touches nothing (no apply, no undo).
+  void _trainingPreview(VoiceDraft draft) {
+    String? place(VoicePlace? p) => p?.label;
+    final from = place(draft.location);
+    final to = place(draft.toLocation);
+    filledFields = [
+      if (from != null || to != null)
+        '${tr('stock.voice.field.place')}: ${[?from, ?to].join(' → ')}',
+      if (draft.items.isNotEmpty)
+        '${tr('stock.voice.field.item')}: ${draft.items.map((i) => i.label).join(', ')}',
+      if (draft.quantity != null)
+        '${tr('stock.voice.field.quantity')}: ${draft.quantity}',
+    ].join('; ');
+    pendingDraft = null;
+    saidKind = draft.kind;
+    _show(VoiceStatus.understood, 'stock.voice.status.trained');
   }
 
   String? get _formKind => tryApply != null ? kind : null;
@@ -361,6 +372,14 @@ class VoiceController extends ChangeNotifier {
       return;
     }
     pendingDraft = null;
+    if (training &&
+        (draft.items.isNotEmpty ||
+            draft.location != null ||
+            draft.toLocation != null ||
+            draft.quantity != null)) {
+      _trainingPreview(draft);
+      return;
+    }
     if (tryApply != null && draft.kind == 'unknown') {
       draft = VoiceDraft(
         kind: kind,

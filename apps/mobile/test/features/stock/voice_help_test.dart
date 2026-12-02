@@ -120,17 +120,67 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('stock-voice-text-send')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('stock-voice-apply')));
-    await tester.pumpAndSettle();
     expect(
       find.textContaining(tr('stock.voice.status.trained').substring(0, 8)),
       findsWidgets,
     );
-    expect(
-      find.textContaining(tr('stock.voice.field.quantity')),
-      findsOneWidget,
-    );
+    expect(find.textContaining('B-1'), findsWidgets);
+    expect(find.textContaining('L1'), findsWidgets);
     expect(applied, isEmpty);
+  });
+
+  testWidgets('H4b: training with the live form callbacks touches nothing', (
+    tester,
+  ) async {
+    var tried = 0;
+    var undone = 0;
+    await _pump(
+      tester,
+      VoicePanel(
+        gateway: FakeWriteGateway()
+          ..on('POST', '/api/v1/modules/stock/voice/draft-text', [
+            {
+              'kind': 'receipt',
+              'items': [
+                {'id': 'i1', 'code': 'B-1', 'name': 'Bolt', 'base_unit': 'pcs'},
+              ],
+              'quantity': '5',
+              'location': {'id': 'l-1', 'code': 'L1', 'name': 'Shelf'},
+              'dropped': <String>[],
+            },
+            {
+              'kind': 'receipt',
+              'items': <Object>[],
+              'location': {'id': 'l-2', 'code': 'RA12', 'name': 'Rack'},
+              'dropped': <String>[],
+            },
+          ]),
+        kind: 'receipt',
+        onDraft: (_) {},
+        tryApply: (_) async {
+          tried++;
+          return null;
+        },
+        onUndo: () => undone++,
+      ),
+    );
+    await tester.tap(find.byKey(const Key('stock-voice-training')));
+    await tester.pumpAndSettle();
+    for (final said in ['x', 'y']) {
+      await tester.enterText(find.byKey(const Key('stock-voice-text')), said);
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('stock-voice-text-send')));
+      await tester.pumpAndSettle();
+      if (said == 'x') {
+        expect(find.textContaining('B-1'), findsWidgets);
+        expect(find.textContaining('5'), findsWidgets);
+        expect(find.textContaining('L1'), findsWidgets);
+      } else {
+        expect(find.textContaining('RA12'), findsWidgets);
+      }
+    }
+    expect(tried, 0);
+    expect(undone, 0);
   });
 
   testWidgets('H5: a Kazakh UI marks the help as a machine draft', (
