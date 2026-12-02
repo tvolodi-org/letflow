@@ -309,7 +309,8 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
     # REQ-903: documents/legs.ex (pure, no Repo) makes 56.
     # REQ-911: old_app_voice.ex (the old app's voice Draft over VoiceService, no Repo) makes 57.
     # T-3453: documents/inspection_shape.ex (pure) makes 58.
-    assert length(files) == 58
+    # T-3567: voice_match.ex (the voice field matcher, reads through the master read APIs, no Repo) makes 59.
+    assert length(files) == 59
 
     sources = Enum.map(files, &{&1, File.read!(&1)})
     assert Mix.Tasks.Letflow.CheckBoundaries.rule_8_violations(sources) == []
