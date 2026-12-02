@@ -26,7 +26,6 @@ defmodule Letflow.SecurityAdvisoriesTest do
     "/api/v1/modules/maintenance/requests/:id/photos",
     "/api/v1/modules/assets/cards/:id/photos",
     "/api/v1/modules/stock/voice/draft",
-    "/api/v1/modules/stock/voice/transcribe",
     "/api/v1/documents/official-form-templates",
     "/api/v1/platform-problem-reports/:id/comments",
     "/qoimeks/:tenant_slug/api/voice"

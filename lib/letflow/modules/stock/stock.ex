@@ -224,10 +224,6 @@ defmodule Letflow.Modules.Stock do
   into a server-checked draft from the caller's own active items and locations; nothing is stored. No
   migration, no new permission.
 
-  T-3567: a third route, `POST /voice/transcribe` (`StockPost`, multipart `audio`, `lang`, `target`), answers
-  `transcript`, `match` and at most 5 `candidates` from `Letflow.Modules.Stock.VoiceMatch`; no model call,
-  nothing stored.
-
   ## Posting a count (REQ-718 / GH #3763; version 0.11.0)
 
   The cause `count_difference` (sign rule `any`, a reason required), the write handler `post_count`
@@ -538,8 +534,7 @@ defmodule Letflow.Modules.Stock do
       {"POST", "/counts/:id/posting-record", :StockCountRecord},
       {"GET", "/counts/:id/posting-document", :StockRead},
       {"POST", "/voice/draft", :StockPost},
-      {"POST", "/voice/draft-text", :StockPost},
-      {"POST", "/voice/transcribe", :StockPost}
+      {"POST", "/voice/draft-text", :StockPost}
     ],
     manages_entity_types: [
       "stock_receipt",
