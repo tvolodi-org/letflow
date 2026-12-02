@@ -10,9 +10,10 @@ import 'dart:typed_data';
 import 'package:path_provider/path_provider.dart';
 
 import 'recorder_port.dart';
+import 'voice_level.dart';
 import 'voice_source.dart';
 
-class RecordVoiceSource implements VoiceSource {
+class RecordVoiceSource implements VoiceSource, LevelSource {
   RecordVoiceSource(this._port, {Future<Directory> Function()? tempDir})
     : _tempDir = tempDir ?? getTemporaryDirectory;
 
@@ -20,6 +21,12 @@ class RecordVoiceSource implements VoiceSource {
   final Future<Directory> Function() _tempDir;
   String? _path;
   bool _recording = false;
+
+  @override
+  Stream<double> levels() => switch (_port) {
+    final LevelSource port => port.levels(),
+    _ => const Stream.empty(),
+  };
 
   @override
   Future<VoiceStart> start() async {

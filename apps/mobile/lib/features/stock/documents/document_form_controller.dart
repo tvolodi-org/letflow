@@ -33,7 +33,7 @@ class DocFormController extends ChangeNotifier {
     this.replacesQueuedId,
     this.negativeCheck,
     this.choices,
-  });
+  }) : _saved = draft;
 
   final KvStore? choices; // the values chosen last, per user
   String? _choiceKey;
@@ -70,6 +70,15 @@ class DocFormController extends ChangeNotifier {
   final PickerLoader pickers;
 
   DocDraft draft;
+
+  /// The draft as it was loaded, opened with its proposals, or last stored (on
+  /// the server or in the offline queue): leaving it then loses nothing.
+  DocDraft _saved;
+  bool get hasUnsavedChanges =>
+      editable &&
+      !discarded &&
+      jsonEncode(draft.toBody()) != jsonEncode(_saved.toBody());
+
   bool busy = false;
   bool discarded = false;
 
@@ -106,6 +115,9 @@ class DocFormController extends ChangeNotifier {
   }
 
   bool get editable => draft.isDraft;
+
+  bool get canSend =>
+      editable && !busy && draft.problems().isEmpty && !hasPendingVoiceChoice;
 
   /// A saved draft keeps its org unit (the server refuses a change).
   bool isLocked(String key) => draft.id != null && key == 'org_unit_id';
@@ -223,6 +235,7 @@ class DocFormController extends ChangeNotifier {
   void _propose(String key, String id) {
     if (_disposed || draft.value(key).isNotEmpty) return;
     _proposed.add(key);
+    _saved = _saved.withField(key, id);
     _set(key, id);
   }
 
@@ -480,6 +493,7 @@ class DocFormController extends ChangeNotifier {
     } else {
       draft = await api.replace(id, draft);
     }
+    _saved = draft;
     _dirty = false;
     return true;
   }
@@ -495,6 +509,7 @@ class DocFormController extends ChangeNotifier {
     if (result == EnqueueResult.stored) {
       await _dropReplaced(q);
       queuedLocally = true;
+      _saved = draft;
       _dirty = false;
       message = tr('offline.saved');
       unawaited(requestPersistentStorage());

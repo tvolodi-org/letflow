@@ -6,17 +6,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
-final List<VoidCallback> _openSheets = [];
+/// What takes the web's Back before the router: an open sheet or dialog, or a
+/// page with unsaved data. The latest is asked first; false passes Back on.
+final List<bool Function()> _takers = [];
 
-Future<T?> showBackClosableSheet<T>(
-  BuildContext context, {
-  required WidgetBuilder builder,
-  bool isScrollControlled = false,
+/// While registered (until the returned call) and [when] holds, the web's Back
+/// runs [onBack] and leaves the current page where it is.
+VoidCallback takeBrowserBack(
+  BuildContext context,
+  VoidCallback onBack, {
+  bool Function()? when,
 }) {
   final router = GoRouter.maybeOf(context);
-  final navigator = Navigator.of(context);
-  void close() {
-    navigator.pop();
+  bool take() {
+    if (!(when?.call() ?? true)) return false;
+    onBack();
     // The browser has already stepped back: put the current page on top again.
     final here = router?.routeInformationParser.restoreRouteInformation(
       router.routerDelegate.currentConfiguration,
@@ -24,14 +28,24 @@ Future<T?> showBackClosableSheet<T>(
     if (here != null) {
       SystemNavigator.routeInformationUpdated(uri: here.uri, state: here.state);
     }
+    return true;
   }
 
-  _openSheets.add(close);
+  _takers.add(take);
+  return () => _takers.remove(take);
+}
+
+Future<T?> showBackClosableSheet<T>(
+  BuildContext context, {
+  required WidgetBuilder builder,
+  bool isScrollControlled = false,
+}) {
+  final release = takeBrowserBack(context, Navigator.of(context).pop);
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: isScrollControlled,
     builder: builder,
-  ).whenComplete(() => _openSheets.remove(close));
+  ).whenComplete(release);
 }
 
 /// Must wrap the router: observers are asked in mount order, first taker wins.
@@ -60,9 +74,7 @@ class _SheetBackScopeState extends State<SheetBackScope>
 
   @override
   Future<bool> didPushRouteInformation(RouteInformation routeInformation) {
-    if (_openSheets.isEmpty) return Future.value(false);
-    _openSheets.removeLast()();
-    return Future.value(true);
+    return Future.value(_takers.reversed.any((take) => take()));
   }
 
   @override

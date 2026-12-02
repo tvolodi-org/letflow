@@ -21,6 +21,7 @@ import 'document_kinds.dart';
 import 'document_pickers.dart';
 import 'documents_api.dart';
 import 'documents_providers.dart';
+import 'leave_guard.dart';
 import '../../../offline/offline_queue.dart' show QueuedDraft;
 import 'offline_providers.dart';
 import '../voice/voice_panel.dart';
@@ -170,10 +171,13 @@ class _DocumentFormScreenState extends ConsumerState<DocumentFormScreen> {
     final title = c != null
         ? tr(kindTitleKey(c.draft.kind))
         : tr('stock.doc.list.title');
-    return Scaffold(
-      key: const Key('stock-doc-form-screen'),
-      appBar: AppBar(title: Text(title)),
-      body: _body(c),
+    return LeaveGuard(
+      controller: c,
+      child: Scaffold(
+        key: const Key('stock-doc-form-screen'),
+        appBar: AppBar(title: Text(title)),
+        body: _body(c),
+      ),
     );
   }
 
@@ -219,7 +223,7 @@ class _FormBody extends ConsumerWidget {
     final spec = d.spec;
     final enabled = c.editable && !c.busy;
     final problems = d.problems();
-    final canSend = enabled && problems.isEmpty && !c.hasPendingVoiceChoice;
+    final canSend = c.canSend;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
