@@ -278,6 +278,23 @@ Future<void> writeVoiceLangPref(
   } catch (_) {}
 }
 
+/// Key of the voice mode (`toggle` or `hold`), per device, same store.
+const String _voiceModePrefKey = 'letflow.voice_mode';
+
+Future<String?> readVoiceModePref(TenantTokenStore tokenStore) async {
+  try {
+    return await tokenStore._pointer.read(_voiceModePrefKey);
+  } catch (_) {
+    return null;
+  }
+}
+
+Future<void> writeVoiceModePref(TenantTokenStore tokenStore, String m) async {
+  try {
+    await tokenStore._pointer.write(_voiceModePrefKey, m);
+  } catch (_) {}
+}
+
 @immutable
 class LastActiveTenantPointer {
   const LastActiveTenantPointer({required this.realmUrl, required this.slug});

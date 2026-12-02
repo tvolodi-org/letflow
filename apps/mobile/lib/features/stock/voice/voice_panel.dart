@@ -10,7 +10,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../api/api_client.dart' show PostCapableHttpGateway;
-import '../../../auth/auth.dart' show readVoiceLangPref, writeVoiceLangPref;
+import '../../../auth/auth.dart'
+    show
+        readVoiceLangPref,
+        readVoiceModePref,
+        writeVoiceLangPref,
+        writeVoiceModePref;
 import '../../../bootstrap/navigation_bootstrap.dart'
     show tenantTokenStoreProvider;
 import '../../../i18n/i18n.dart';
@@ -94,7 +99,62 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
         ref.read(tenantTokenStoreProvider),
       ).then(_c.restoreLang),
     );
+    unawaited(
+      readVoiceModePref(ref.read(tenantTokenStoreProvider)).then((m) {
+        if (m != null) _c.chooseMode(m);
+      }),
+    );
   }
+
+  /// One target of at least 72 px, full width, for gloves (design section 8).
+  static const _big = Size(double.infinity, 72);
+
+  Widget _modeControl() => SegmentedButton<String>(
+    key: const Key('stock-voice-mode'),
+    showSelectedIcon: false,
+    style: const ButtonStyle(visualDensity: VisualDensity.compact),
+    segments: [
+      for (final m in const ['toggle', 'hold'])
+        ButtonSegment<String>(
+          value: m,
+          label: Text(
+            tr('stock.voice.mode.$m'),
+            key: Key('stock-voice-mode-$m'),
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+    ],
+    selected: {_c.mode},
+    onSelectionChanged: _c.busy
+        ? null
+        : (picked) {
+            _c.chooseMode(picked.single);
+            unawaited(
+              writeVoiceModePref(
+                ref.read(tenantTokenStoreProvider),
+                picked.single,
+              ),
+            );
+          },
+  );
+
+  /// Press and hold: the release sends; a cancelled touch discards.
+  Widget _holdButton() => Listener(
+    onPointerDown: (_) => unawaited(_c.holdStart()),
+    onPointerUp: (_) => unawaited(_c.holdEnd()),
+    onPointerCancel: (_) => unawaited(_c.holdCancel()),
+    child: FilledButton.icon(
+      key: const Key('stock-voice-hold'),
+      style: FilledButton.styleFrom(minimumSize: _big),
+      onPressed: _c.busy && !_c.recording ? null : () {},
+      icon: Icon(_c.recording ? Icons.fiber_manual_record : Icons.mic),
+      label: Text(
+        tr(_c.recording ? 'stock.voice.hold.release' : 'stock.voice.hold'),
+      ),
+    ),
+  );
 
   /// The phrase language as one row that never wraps. A tap on the selected
   /// segment (an empty selection) still counts as the user's choice.
@@ -257,7 +317,9 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
                   minHeight: 12,
                 ),
               ),
-            if (c.recording)
+            if (c.mode == 'hold')
+              _holdButton()
+            else if (c.recording)
               Wrap(
                 spacing: 8,
                 children: [
@@ -276,6 +338,7 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
             else
               FilledButton.icon(
                 key: const Key('stock-voice-button'),
+                style: FilledButton.styleFrom(minimumSize: _big),
                 onPressed: c.busy ? null : () => unawaited(c.startRecording()),
                 icon: const Icon(Icons.mic),
                 label: Text(
@@ -286,6 +349,8 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
                   ),
                 ),
               ),
+            const SizedBox(height: 8),
+            _modeControl(),
             const SizedBox(height: 8),
             Text(
               tr('stock.voice.lang.title'),

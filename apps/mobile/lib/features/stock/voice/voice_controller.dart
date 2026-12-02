@@ -69,6 +69,12 @@ class VoiceController extends ChangeNotifier {
   double level = 0; // the bar while listening, 0..1
   bool _disposed = false;
 
+  /// `toggle` (tap, tap or the pause) or `hold` (push to talk).
+  String mode = 'toggle';
+  bool _held = false;
+  bool _tapStart = false;
+  final Stopwatch _heldFor = Stopwatch();
+
   bool get recording => status == VoiceStatus.listening;
 
   bool get busy =>
@@ -91,8 +97,44 @@ class VoiceController extends ChangeNotifier {
     _notify();
   }
 
+  void chooseMode(String m) {
+    if (busy || (m != 'toggle' && m != 'hold')) return;
+    mode = m;
+    _notify();
+  }
+
+  /// Push to talk: the press starts, the release sends (design section 8).
+  Future<void> holdStart() async {
+    if (busy) return;
+    _held = true;
+    _heldFor
+      ..reset()
+      ..start();
+    await startRecording();
+  }
+
+  /// A release before the recorder confirmed, or under 0.3 s, sends nothing.
+  Future<void> holdEnd() async {
+    final wasHeld = _held;
+    _held = false;
+    if (!wasHeld || !recording) return;
+    if (_heldFor.elapsedMilliseconds < 300) {
+      await cancelRecording();
+      _show(VoiceStatus.ready, 'stock.voice.hold.short');
+      return;
+    }
+    await stopAndSend();
+  }
+
+  /// A cancelled touch (scroll, call) discards the recording.
+  Future<void> holdCancel() async {
+    _held = false;
+    await cancelRecording();
+  }
+
   Future<void> startRecording() async {
     if (busy) return;
+    _tapStart = !_held;
     _clear();
     _show(VoiceStatus.starting, 'stock.voice.status.waiting');
     final started = await source.start();
@@ -101,6 +143,9 @@ class VoiceController extends ChangeNotifier {
       return;
     }
     switch (started) {
+      case VoiceStarted() when mode == 'hold' && !_held && !_tapStart:
+        await source.cancel();
+        _show(VoiceStatus.ready, 'stock.voice.hold.again');
       case VoiceStarted():
         _cap = Timer(maxRecording, () => unawaited(stopAndSend()));
         _listen();
@@ -122,7 +167,7 @@ class VoiceController extends ChangeNotifier {
     _levels = (source as LevelSource).levels().listen((db) {
       final pause = detector.add(db);
       level = detector.fill;
-      pause ? unawaited(stopAndSend()) : _notify();
+      pause && mode == 'toggle' ? unawaited(stopAndSend()) : _notify();
     }, onError: (Object _) {});
   }
 
