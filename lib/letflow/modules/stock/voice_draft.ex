@@ -233,6 +233,10 @@ defmodule Letflow.Modules.Stock.VoiceDraft do
     "дубль-вэ" => "W"
   }
 
+  @doc "The one table of Russian letter names (also read by `VoiceMatch`, T-3567)."
+  @spec letter_names() :: %{String.t() => String.t()}
+  def letter_names, do: @letter_names
+
   defp spoken_letters(transcript) do
     transcript
     |> String.downcase()

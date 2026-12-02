@@ -393,7 +393,7 @@ defmodule Letflow.Modules.Stock.ScopedDocumentsRouterTest do
       Letflow.Support.VoiceDoubles.install!()
 
       for {mode, status} <- [on: 403, off: 404],
-          path <- ["/voice/draft", "/voice/draft-text"] do
+          path <- ["/voice/draft", "/voice/draft-text", "/voice/transcribe"] do
         :ok = SO.store_mode!(ctx.a, mode)
         conn = D.request(:post, path, ctx.sk, %{"text" => "x", "lang" => "ru"})
         assert conn.status == status, "#{mode} #{path}: #{conn.status}"

@@ -15,12 +15,22 @@ defmodule Letflow.Modules.Stock.VoiceService do
 
   alias Letflow.Modules.CatalogItems
   alias Letflow.Modules.Locations
+  alias Letflow.Modules.ReadApi
   alias Letflow.Modules.Stock.VoiceDraft
+  alias Letflow.Modules.Stock.VoiceMatch
   alias Letflow.Modules.Stock.VoicePrompt
   alias Letflow.Voice.Settings
 
   @max_audio_bytes 10_485_760
   @langs ~w(ru kk)
+  # T-3567: the field a phrase fills -> {entity type, name field}. `note` has no records.
+  @targets %{
+    "location" => {"location_node", "name"},
+    "item" => {"catalog_item", "name"},
+    "org_unit" => {"org_unit", "name"},
+    "responsible" => {"org_employee", "full_name"},
+    "supplier" => {"catalog_counterparty", "name"}
+  }
 
   @doc "The audio route. `params` is the parsed multipart form."
   @spec draft_audio(String.t(), term()) :: {:ok, map()} | {:error, term()}
@@ -34,6 +44,48 @@ defmodule Letflow.Modules.Stock.VoiceService do
          {:ok, settings} <- speech_settings(),
          {:ok, transcript} <- transcribe(settings, audio, content_type, lang) do
       run(prefix, transcript)
+    end
+  end
+
+  @doc """
+  T-3567 / SR-8 A10: `POST /voice/transcribe`. Audio in, transcript, match and candidates out. No model
+  call, nothing stored (the audio is read from the upload and dropped). The candidates come from the
+  caller's own tenant lists only (the route is tenant-wide `StockPost`, the same gate as the drafts).
+  """
+  @spec transcribe_audio(String.t(), term()) :: {:ok, map()} | {:error, term()}
+  def transcribe_audio(prefix, params) do
+    with :ok <- allowed_keys(params, ["audio", "lang", "target"]),
+         {:ok, target} <- target(params),
+         {:ok, path} <- upload(params),
+         {:ok, lang} <- lang(params, true),
+         :ok <- size(path),
+         {:ok, audio} <- read(path),
+         {:ok, content_type} <- content_type(audio),
+         {:ok, settings} <- speech_settings(),
+         {:ok, transcript} <- transcribe(settings, audio, content_type, lang),
+         {:ok, records} <- records(prefix, target) do
+      {:ok, Map.put(VoiceMatch.match(target, transcript, records), :transcript, transcript)}
+    end
+  end
+
+  defp target(%{"target" => target}) when is_binary(target) do
+    if target == "note" or Map.has_key?(@targets, target),
+      do: {:ok, target},
+      else: refuse(422, "field_invalid", %{"field" => "target"})
+  end
+
+  defp target(_), do: refuse(422, "field_invalid", %{"field" => "target"})
+
+  defp records(_prefix, "note"), do: {:ok, []}
+
+  defp records(prefix, target) do
+    {type, name_field} = Map.fetch!(@targets, target)
+
+    with {:ok, rows} <- ReadApi.list_active(prefix, type) do
+      {:ok,
+       for r <- rows, is_binary(r["record_id"]) do
+         %{id: r["record_id"], code: r["code"], name: r[name_field]}
+       end}
     end
   end
 
