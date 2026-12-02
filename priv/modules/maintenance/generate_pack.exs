@@ -117,18 +117,20 @@ packed =
 # planner's inbox) and addressed to a user by create or assign; its form has one required text field.
 # maintenance_close is completed by a TENANT_ADMIN. No distinct_from (four-eyes is not in slice 1).
 #
-# REQ-897 (version 1.1.0): each of the two tasks calls one write handler of module maintenance, so
-# the order keeps what was done and who closed it. The order id is the instance variable
-# `maintenance_order_id` (set when the instance starts); `work_done` is the text the technician
-# typed in the task form, which the completion merges into the instance variables before the
-# handler runs. Neither handler posts to a ledger, so no permission is needed to complete a task
-# (only a posting line carries a run-time permission).
+# D-204 (T-3023, version 2.0.0): the definition DRIVES the process. The two writes are `module_call`
+# steps after the two human tasks (the module family entries `maintenance.record_done` and
+# `maintenance.record_closed`), not `module_writes` lines of the tasks. The order id is the start
+# variable `maintenance_order_id`. `record_done` reads the text the technician typed from the SAVED
+# output of the task `maintenance_work` (the definition names the task with a constant; it carries no
+# person value). The handler context names the completing person, so `done_by` and `closed_by` stay
+# the people. Version 1.1.0 (the wrapper) stays in the rows of the tenants that hold it, deprecated by
+# the activation of this one; its open instances finish on their own snapshot.
 order_id_var = %{"var" => "maintenance_order_id"}
 
 work_order_definition = %{
-  "definition_id" => "00501000-0000-0040-0090-000000004804",
+  "definition_id" => "00501000-0000-0040-0090-000000004805",
   "process_key" => "maintenance_work_order",
-  "version" => "1.1.0",
+  "version" => "2.0.0",
   "graph" => %{
     "nodes" => [
       %{"id" => "start", "node_type" => "START"},
@@ -143,46 +145,52 @@ work_order_definition = %{
             "properties" => %{
               "work_done" => %{"type" => "string", "minLength" => 1, "maxLength" => 2000}
             }
-          },
-          "module_writes" => [
-            %{
-              "module" => "maintenance",
-              "handler" => "record_done",
-              "args" => %{
-                "order_id" => order_id_var,
-                "work_done" => %{"var" => "work_done"}
-              }
+          }
+        }
+      },
+      %{
+        "id" => "record_done",
+        "node_type" => "SERVICE_TASK",
+        "attributes" => %{
+          "module_call" => %{
+            "function" => "maintenance.record_done",
+            "args" => %{
+              "order_id" => order_id_var,
+              "task_node" => %{"const" => "maintenance_work"}
             }
-          ]
+          }
         }
       },
       %{
         "id" => "maintenance_close",
         "node_type" => "HUMAN_TASK",
+        "attributes" => %{"role" => "TENANT_ADMIN"}
+      },
+      %{
+        "id" => "record_closed",
+        "node_type" => "SERVICE_TASK",
         "attributes" => %{
-          "role" => "TENANT_ADMIN",
-          "module_writes" => [
-            %{
-              "module" => "maintenance",
-              "handler" => "record_closed",
-              "args" => %{"order_id" => order_id_var}
-            }
-          ]
+          "module_call" => %{
+            "function" => "maintenance.record_closed",
+            "args" => %{"order_id" => order_id_var}
+          }
         }
       },
       %{"id" => "end", "node_type" => "END"}
     ],
     "edges" => [
       %{"id" => "e1", "source" => "start", "target" => "maintenance_work"},
-      %{"id" => "e2", "source" => "maintenance_work", "target" => "maintenance_close"},
-      %{"id" => "e3", "source" => "maintenance_close", "target" => "end"}
+      %{"id" => "e2", "source" => "maintenance_work", "target" => "record_done"},
+      %{"id" => "e3", "source" => "record_done", "target" => "maintenance_close"},
+      %{"id" => "e4", "source" => "maintenance_close", "target" => "record_closed"},
+      %{"id" => "e5", "source" => "record_closed", "target" => "end"}
     ]
   }
 }
 
 document = %{
   "pack_id" => "letflow-maintenance",
-  "version" => "0.5.0",
+  "version" => "0.6.0",
   "bpm_export_schema_version" => Letflow.Definitions.ExportImport.export_schema_version(),
   "exported_at" => "2026-11-20T00:00:00Z",
   "definitions" => [work_order_definition],

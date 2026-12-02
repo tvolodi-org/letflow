@@ -2,7 +2,7 @@
   "bpm_export_schema_version": "bpm/definition/v1",
   "definitions": [
     {
-      "definition_id": "00501000-0000-0040-0090-000000004804",
+      "definition_id": "00501000-0000-0040-0090-000000004805",
       "graph": {
         "edges": [
           {
@@ -13,11 +13,21 @@
           {
             "id": "e2",
             "source": "maintenance_work",
-            "target": "maintenance_close"
+            "target": "record_done"
           },
           {
             "id": "e3",
+            "source": "record_done",
+            "target": "maintenance_close"
+          },
+          {
+            "id": "e4",
             "source": "maintenance_close",
+            "target": "record_closed"
+          },
+          {
+            "id": "e5",
+            "source": "record_closed",
             "target": "end"
           }
         ],
@@ -41,20 +51,6 @@
                 ],
                 "type": "object"
               },
-              "module_writes": [
-                {
-                  "args": {
-                    "order_id": {
-                      "var": "maintenance_order_id"
-                    },
-                    "work_done": {
-                      "var": "work_done"
-                    }
-                  },
-                  "handler": "record_done",
-                  "module": "maintenance"
-                }
-              ],
               "role": "TENANT_ADMIN"
             },
             "id": "maintenance_work",
@@ -62,21 +58,41 @@
           },
           {
             "attributes": {
-              "module_writes": [
-                {
-                  "args": {
-                    "order_id": {
-                      "var": "maintenance_order_id"
-                    }
+              "module_call": {
+                "args": {
+                  "order_id": {
+                    "var": "maintenance_order_id"
                   },
-                  "handler": "record_closed",
-                  "module": "maintenance"
-                }
-              ],
+                  "task_node": {
+                    "const": "maintenance_work"
+                  }
+                },
+                "function": "maintenance.record_done"
+              }
+            },
+            "id": "record_done",
+            "node_type": "SERVICE_TASK"
+          },
+          {
+            "attributes": {
               "role": "TENANT_ADMIN"
             },
             "id": "maintenance_close",
             "node_type": "HUMAN_TASK"
+          },
+          {
+            "attributes": {
+              "module_call": {
+                "args": {
+                  "order_id": {
+                    "var": "maintenance_order_id"
+                  }
+                },
+                "function": "maintenance.record_closed"
+              }
+            },
+            "id": "record_closed",
+            "node_type": "SERVICE_TASK"
           },
           {
             "id": "end",
@@ -85,7 +101,7 @@
         ]
       },
       "process_key": "maintenance_work_order",
-      "version": "1.1.0"
+      "version": "2.0.0"
     }
   ],
   "entity_definitions": [
@@ -272,5 +288,5 @@
   "pack_id": "letflow-maintenance",
   "service_catalog_entries": [],
   "variable_schemas": [],
-  "version": "0.5.0"
+  "version": "0.6.0"
 }

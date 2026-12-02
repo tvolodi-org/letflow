@@ -452,8 +452,16 @@ defmodule Letflow.Modules.Maintenance.OrderLifeTest do
 
     assert done.args == %{
              "order_id" => %{required: true},
-             "work_done" => %{required: true}
+             "work_done" => %{required: false},
+             "task_node" => %{required: false}
            }
+
+    # D-204 (T-3023): both handlers are entries of the module family
+    for spec <- [done, closed] do
+      assert spec.permission == :MaintenanceOrderManage
+      assert spec.side_effect_classes == [:write_module_record]
+      assert spec.idempotency_inputs == ["order_id"]
+    end
 
     assert closed.name == "record_closed"
     assert closed.function == {Letflow.Modules.Maintenance.Handlers, :record_closed}
@@ -464,28 +472,34 @@ defmodule Letflow.Modules.Maintenance.OrderLifeTest do
     pack = "priv/modules/maintenance/pack.json" |> File.read!() |> Jason.decode!()
     assert pack["version"] == Maintenance.manifest().version
 
-    assert [%{"process_key" => "maintenance_work_order", "version" => "1.1.0", "graph" => graph}] =
+    assert [%{"process_key" => "maintenance_work_order", "version" => "2.0.0", "graph" => graph}] =
              pack["definitions"]
 
-    lines =
+    # no task carries a `module_writes` line any more: the two writes are `module_call` steps
+    for node <- graph["nodes"],
+        node["node_type"] == "HUMAN_TASK",
+        do: refute(Map.has_key?(node["attributes"], "module_writes"))
+
+    calls =
       for node <- graph["nodes"],
-          node["node_type"] == "HUMAN_TASK",
-          do: {node["id"], node["attributes"]["module_writes"]}
+          node["node_type"] == "SERVICE_TASK",
+          do: {node["id"], node["attributes"]["module_call"]}
 
-    assert [{"maintenance_work", work_writes}, {"maintenance_close", close_writes}] = lines
-
-    assert [%{"module" => "maintenance", "handler" => "record_done", "args" => work_args}] =
-             work_writes
-
-    assert work_args == %{
-             "order_id" => %{"var" => "maintenance_order_id"},
-             "work_done" => %{"var" => "work_done"}
-           }
-
-    assert [%{"module" => "maintenance", "handler" => "record_closed", "args" => close_args}] =
-             close_writes
-
-    assert close_args == %{"order_id" => %{"var" => "maintenance_order_id"}}
+    assert calls == [
+             {"record_done",
+              %{
+                "function" => "maintenance.record_done",
+                "args" => %{
+                  "order_id" => %{"var" => "maintenance_order_id"},
+                  "task_node" => %{"const" => "maintenance_work"}
+                }
+              }},
+             {"record_closed",
+              %{
+                "function" => "maintenance.record_closed",
+                "args" => %{"order_id" => %{"var" => "maintenance_order_id"}}
+              }}
+           ]
   end
 
   test "D-05: the permission matrix gained no row: the three atoms, the two catch-alls only" do
