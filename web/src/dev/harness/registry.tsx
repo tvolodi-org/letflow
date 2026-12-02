@@ -81,6 +81,7 @@ import { stockDocumentsEditScreens } from './fixtures/stockDocumentsEdit'
 import { stockDocumentsKeyReuseScreens } from './fixtures/stockDocumentsKeyReuse'
 import { linesEditorScreens } from './fixtures/linesEditor'
 import { stockDocumentsLayoutScreens } from './fixtures/stockDocumentsLayout'
+import { stockVoicePanelScreens } from './fixtures/stockVoicePanel'
 import { stockPrintButtonsScreens } from './fixtures/stockPrintButtons'
 import { stockTwoSidesScreens } from './fixtures/stockTwoSides'
 import { stockOpeningScreens } from './fixtures/stockOpening'
@@ -475,5 +476,6 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...tenantSwitchScreens,
     ...nodeDescriptionScreens,
     ...stockBusyScreens,
+    ...stockVoicePanelScreens,
   ].map(s => [s.name, s]),
 )
