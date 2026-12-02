@@ -1,8 +1,5 @@
 defmodule Letflow.Release.RestoreAuditTest do
-  @moduledoc "T-3592 (P6): the audit line of a restore in the PLATFORM tenant's chain. Fixture tenants only."
-
   use Letflow.DataCase, async: false
-
   import ExUnit.CaptureIO
   import Ecto.Query, only: [from: 2]
 
@@ -34,7 +31,6 @@ defmodule Letflow.Release.RestoreAuditTest do
 
   defp insert!(schema, prefix, attrs), do: Repo.insert!(struct(schema, attrs), prefix: prefix)
 
-  # A user of the platform tenant; `admin?: true` binds PLATFORM_ADMIN to them.
   defp operator!(prefix, opts) do
     n = System.unique_integer([:positive])
 
@@ -50,7 +46,6 @@ defmodule Letflow.Release.RestoreAuditTest do
 
     if Keyword.get(opts, :admin?, true) do
       group = insert!(Group, prefix, %{name: "t3444-admins-#{n}", display_name: "admins"})
-
       role = %{name: "PLATFORM_ADMIN", group_id: group.id, kind: :platform_role}
       insert!(TenantRole, prefix, role)
       insert!(GroupMember, prefix, %{group_id: group.id, user_id: user.id})
@@ -173,11 +168,16 @@ defmodule Letflow.Release.RestoreAuditTest do
       other = tenant!()
       operator = operator!(platform.schema_name, [])
       canary = "canary@example.com"
+      big = String.duplicate("a", 100_000)
 
       bad = [
         {:set_stamp, canary},
+        {:set_stamp, big},
+        {:manifest_sha256, big},
+        {:from, big},
+        {:rows_before, big},
+        {:aside_name, big},
         {:rows_after, Map.new(1..65, &{"t#{&1}", &1})},
-        # another tenant's aside copy, and one that does not exist
         {:aside_name, aside!(other.schema_name)},
         {:aside_name, "aside_20261101_#{v.schema_name}"}
       ]
