@@ -530,6 +530,33 @@ defmodule Letflow.Release do
   end
 
   @doc """
+  T-3444 (P6) -- after a restore of ONE tenant committed: writes `platform.tenant.restored` into
+  the PLATFORM tenant's audit chain, with the operator's platform-admin user id as the actor.
+  Prints one `TENANT_RESTORE_AUDIT` line, or `ERROR <reason>` and halts non-zero. Options (tests):
+  `:halt`, `:start`. The fields of `details`: see `Letflow.Release.RestoreAudit`.
+  """
+  @spec record_tenant_restore(term(), term(), term(), keyword()) ::
+          {:ok, map()} | {:error, atom()}
+  def record_tenant_restore(schema_name, operator_id, details, opts \\ []) do
+    maybe_start(opts)
+
+    case Letflow.Release.RestoreAudit.run(schema_name, operator_id, details) do
+      {:ok, summary} ->
+        IO.puts(
+          "TENANT_RESTORE_AUDIT schema=#{summary.schema_name} " <>
+            "aside=#{summary.aside_name || "none"} " <>
+            "drop_after=#{summary.aside_drop_after || "none"}"
+        )
+
+        {:ok, summary}
+
+      {:error, reason} ->
+        IO.puts("ERROR #{error_token(reason)}")
+        halt_or_return({:error, reason}, opts)
+    end
+  end
+
+  @doc """
   T-2220 -- read-only first-use report of one onboarded tenant (tenant, realm, host, modules,
   stock definitions/types/tables, roles, organisation links and settings); prints stable text,
   or one JSON object with `format: :json`, and halts non-zero on a RED check.
