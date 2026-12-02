@@ -429,6 +429,10 @@ class DocFormController extends ChangeNotifier {
           ? 'stock.voice.status.noKind'
           : 'stock.voice.status.otherKind';
     }
+    if (d.addsLine && usedLineCount >= kVoiceMaxLines) {
+      _notify();
+      return 'stock.voice.status.lineCap'; // T-3629: nothing is added
+    }
     _undoPlaces.clear();
     _undoLine = null;
     voiceApplied = [];
@@ -467,6 +471,9 @@ class DocFormController extends ChangeNotifier {
   }
 
   List<String> voiceApplied = [];
+
+  /// The lines that carry an item (the empty first line is not counted).
+  int get usedLineCount => draft.lines.where((l) => l.item.isNotEmpty).length;
 
   final Map<String, (String, bool, String)> _undoPlaces = {};
   (int, DocLine?)? _undoLine;
