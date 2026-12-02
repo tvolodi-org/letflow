@@ -71,15 +71,23 @@ class _PickerBodyState extends State<_PickerBody> {
           return ListView(
             shrinkWrap: true,
             children: [
-              if (options.length > 6)
+              Padding(
+                padding: const EdgeInsets.all(8),
+                child: TextField(
+                  key: const Key('stock-doc-picker-search'),
+                  decoration: InputDecoration(
+                    prefixIcon: const Icon(Icons.search),
+                    hintText: tr('stock.doc.pick.search'),
+                  ),
+                  onChanged: (v) => setState(() => _query = v),
+                ),
+              ),
+              if (shown.isEmpty)
                 Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: TextField(
-                    key: const Key('stock-doc-picker-search'),
-                    decoration: const InputDecoration(
-                      prefixIcon: Icon(Icons.search),
-                    ),
-                    onChanged: (v) => setState(() => _query = v),
+                  padding: const EdgeInsets.all(16),
+                  child: Center(
+                    key: const Key('stock-doc-picker-nomatch'),
+                    child: Text(tr('stock.doc.pick.nomatch')),
                   ),
                 ),
               for (final o in shown)

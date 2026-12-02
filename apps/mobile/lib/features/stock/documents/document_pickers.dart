@@ -30,6 +30,16 @@ List<PickerOption> filterOptions(List<PickerOption> all, String query) {
   return [...byCode, ...byName];
 }
 
+/// The one display rule for a record with a code: 'CODE  Name' (two spaces),
+/// the code alone or the name alone when the other is missing or equal.
+String codeNameLabel(String? code, String? name) {
+  final c = code ?? '';
+  final n = name ?? '';
+  if (c.isEmpty) return n;
+  if (n.isEmpty || n == c) return c;
+  return '$c  $n';
+}
+
 const Map<String, String> _labelField = {
   'org_employee': 'full_name',
   'catalog_lot': 'code',
@@ -95,9 +105,9 @@ class PickerLoader {
       // Users know places and items by CODE: show it first ('RA12  Name').
       final label = fixed != null
           ? (pick(fixed) ?? name ?? code ?? id)
-          : (code != null && name != null && code != name
-                ? '$code  $name'
-                : (code ?? name ?? id));
+          : (codeNameLabel(code, name).isEmpty
+                ? id
+                : codeNameLabel(code, name));
       out.add(PickerOption(id, label, fv));
     }
     return out;

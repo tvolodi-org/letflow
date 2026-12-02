@@ -6,6 +6,7 @@ library;
 import 'package:flutter/foundation.dart';
 
 import '../count_models.dart';
+import '../documents/document_pickers.dart' show codeNameLabel;
 
 @immutable
 class VoiceItem {
@@ -21,7 +22,7 @@ class VoiceItem {
   final String name;
   final String baseUnit;
 
-  String get label => code.isEmpty ? name : '$code - $name';
+  String get label => codeNameLabel(code, name);
 }
 
 @immutable
@@ -32,7 +33,7 @@ class VoicePlace {
   final String code;
   final String name;
 
-  String get label => '$code $name'.trim();
+  String get label => codeNameLabel(code, name);
 }
 
 @immutable

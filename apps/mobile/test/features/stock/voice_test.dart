@@ -972,10 +972,10 @@ void main() {
         await _form(tester, kind.wire);
         await _speak(tester);
         if (kind == DocKind.transfer) {
-          expect(find.textContaining('L1 Shelf'), findsOneWidget);
-          expect(find.textContaining('L2 Rack'), findsOneWidget);
+          expect(find.textContaining('L1  Shelf'), findsOneWidget);
+          expect(find.textContaining('L2  Rack'), findsOneWidget);
         } else {
-          expect(find.textContaining('L1 Shelf'), findsOneWidget);
+          expect(find.textContaining('L1  Shelf'), findsOneWidget);
         }
         expect(find.text('B  Bolt'), findsOneWidget);
         expect(find.byKey(const Key('stock-doc-line-0')), findsOneWidget);
@@ -1053,7 +1053,7 @@ void main() {
       ]);
       await _form(tester, 'receipt');
       await _speak(tester);
-      expect(find.textContaining('L1 Shelf'), findsNothing);
+      expect(find.textContaining('L1  Shelf'), findsNothing);
       expect(find.byKey(const Key('stock-doc-error')), findsNothing);
       expect(_msg(tester), contains('You said: Issue.'));
     });
