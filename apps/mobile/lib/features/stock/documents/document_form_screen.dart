@@ -117,6 +117,7 @@ class _DocumentFormScreenState extends ConsumerState<DocumentFormScreen> {
       negativeCheck: NegativeBalanceCheck(NegativeBalanceApi(_gateway)),
     )..addListener(_onChange);
     unawaited(_controller!.refreshNegative());
+    unawaited(_controller!.resolveNames());
   }
 
   Future<void> _fetch() async {
@@ -425,7 +426,9 @@ class _FormBody extends ConsumerWidget {
                       helperMaxLines: 3,
                     ),
                     child: Text(
-                      value.isEmpty ? tr('stock.doc.pick') : c.labelOf(value),
+                      value.isEmpty
+                          ? tr('stock.doc.pick')
+                          : c.labelOf(value, f.entity!),
                     ),
                   ),
                 ),
@@ -548,7 +551,7 @@ class _LineEditor extends ConsumerWidget {
                       child: Text(
                         line.item.isEmpty
                             ? tr('stock.doc.pick')
-                            : c.labelOf(line.item),
+                            : c.labelOf(line.item, 'catalog_item'),
                       ),
                     ),
                   ),
@@ -585,7 +588,9 @@ class _LineEditor extends ConsumerWidget {
               child: InputDecorator(
                 decoration: InputDecoration(labelText: tr('stock.doc.unit')),
                 child: Text(
-                  line.uom.isEmpty ? tr('stock.doc.pick') : c.labelOf(line.uom),
+                  line.uom.isEmpty
+                      ? tr('stock.doc.pick')
+                      : c.labelOf(line.uom, 'catalog_uom'),
                 ),
               ),
             ),
@@ -611,7 +616,7 @@ class _LineEditor extends ConsumerWidget {
                   child: Text(
                     line.lot.isEmpty
                         ? tr('stock.doc.pick')
-                        : c.labelOf(line.lot),
+                        : c.labelOf(line.lot, 'catalog_lot'),
                   ),
                 ),
               ),

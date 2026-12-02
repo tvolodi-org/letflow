@@ -334,7 +334,10 @@ void main() {
         );
         await _tap(tester, 'stock-doc-option-catalog_lot-1');
         expect(find.text('catalog_lot 1'), findsOneWidget);
-        expect(find.text('uom-1'), findsOneWidget); // preset from base_uom_id
+        expect(
+          find.text('catalog_uom uom-1'),
+          findsOneWidget,
+        ); // preset from base_uom_id
       },
     );
   });
@@ -364,14 +367,14 @@ void main() {
           _scanAnswer('assigned', type: 'location_node', id: 'loc-7'),
         );
         expect(gw.callsTo('POST', _resolve).single.data, {'value': 'AB+12 '});
-        expect(find.text('loc-7'), findsOneWidget);
+        expect(find.text('location_node loc-7'), findsOneWidget);
         expect(find.byKey(const Key('stock-doc-error')), findsNothing);
         await scan(
           tester,
           'stock-doc-scan-location-from',
           _scanAnswer('assigned', type: 'location_node', id: 'loc-8'),
         );
-        expect(find.text('loc-8'), findsOneWidget);
+        expect(find.text('location_node loc-8'), findsOneWidget);
       },
     );
 
@@ -385,7 +388,7 @@ void main() {
         _scanAnswer('assigned', type: 'catalog_item', id: 'item-9'),
       );
       expect(find.text('catalog_item item-9'), findsOneWidget);
-      expect(find.text('uom-9'), findsOneWidget);
+      expect(find.text('catalog_uom uom-9'), findsOneWidget);
     });
 
     testWidgets('D21: a lot code fills the lot and the item from the lot', (

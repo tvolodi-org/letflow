@@ -122,7 +122,66 @@ class DocFormController extends ChangeNotifier {
   /// A saved draft keeps its org unit (the server refuses a change).
   bool isLocked(String key) => draft.id != null && key == 'org_unit_id';
 
-  String labelOf(String id) => id.isEmpty ? '' : labels[id] ?? id;
+  /// The shown name of [id]: its cached code and name, else a plain
+  /// 'unknown unit' and the like ([entity] picks the kind). Never the raw id.
+  String labelOf(String id, String entity) {
+    if (id.isEmpty) return '';
+    final known = labels[id];
+    if (known != null && known.isNotEmpty) return known;
+    return tr('stock.doc.unknown.$entity');
+  }
+
+  final Set<String> _lookedUp = {};
+
+  /// Every (entity, id) the draft shows: header pickers and line fields.
+  Iterable<(String, String)> _shownIds() sync* {
+    for (final f in draft.spec.fields) {
+      final e = f.entity;
+      final v = draft.value(f.key);
+      if (f.input == FieldInput.pick && e != null && v.isNotEmpty) yield (e, v);
+    }
+    for (final l in draft.lines) {
+      if (l.item.isNotEmpty) yield ('catalog_item', l.item);
+      if (l.uom.isNotEmpty) yield ('catalog_uom', l.uom);
+      if (l.lot.isNotEmpty) yield ('catalog_lot', l.lot);
+    }
+  }
+
+  /// Reads the names of the ids the draft carries that no picker has loaded
+  /// (a loaded document, a unit preset from an item's base unit). One lookup
+  /// per id; a failed one leaves the 'unknown' text.
+  Future<void> resolveNames() async {
+    final todo = <(String, String)>[
+      for (final (e, id) in _shownIds())
+        if ((labels[id] ?? '').isEmpty && _lookedUp.add(id)) (e, id),
+    ];
+    if (todo.isEmpty) return;
+    await Future.wait([
+      for (final (e, id) in todo)
+        () async {
+          try {
+            final o = await pickers.loadOne(e, id);
+            if (o != null && o.label.isNotEmpty) labels[id] = o.label;
+          } on Object {
+            // stays unknown
+          }
+        }(),
+    ]);
+    _notify();
+  }
+
+  /// The server search of a picker; an error reaches the sheet (it shows it).
+  Future<List<PickerOption>> searchOptions(
+    String entity,
+    String text, {
+    String? itemId,
+  }) async {
+    final found = await pickers.search(entity, text, itemId: itemId);
+    for (final o in found) {
+      labels[o.id] = o.label;
+    }
+    return found;
+  }
 
   Future<List<PickerOption>> options(String entity, {String? itemId}) async {
     final cacheKey = '$entity|${itemId ?? ''}';
@@ -533,7 +592,8 @@ class DocFormController extends ChangeNotifier {
   String _summary() {
     final lines = draft.lines;
     final shown = [
-      for (final l in lines.take(3)) '${labelOf(l.item)} x${l.quantity}'.trim(),
+      for (final l in lines.take(3))
+        '${labelOf(l.item, 'catalog_item')} x${l.quantity}'.trim(),
     ].join(', ');
     final more = lines.length > 3 ? ' +${lines.length - 3}' : '';
     return tr('offline.summary')
@@ -577,6 +637,7 @@ class DocFormController extends ChangeNotifier {
     _issueKey = null;
     _notify();
     unawaited(refreshNegative());
+    unawaited(resolveNames());
   }
 
   /// Evaluates the warning again for the current draft; a slower earlier
