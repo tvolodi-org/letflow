@@ -408,7 +408,7 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
                         onPressed: c.busy
                             ? null
                             : () => unawaited(c.pickPlace(p)),
-                        child: Text(p.label),
+                        child: Text(p.label, textAlign: TextAlign.center),
                       ),
                     ),
                 ],
