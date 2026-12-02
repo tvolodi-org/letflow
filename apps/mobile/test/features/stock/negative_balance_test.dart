@@ -300,10 +300,7 @@ void main() {
       await tester.pump(); // Send phrase is off while the field is empty.
       await tester.tap(find.byKey(const Key('stock-voice-text-send')));
       await tester.pumpAndSettle();
-      final apply = find.byKey(const Key('stock-voice-apply'));
-      await tester.ensureVisible(apply); // Nothing fills the form until Apply.
-      await tester.tap(apply);
-      await tester.pumpAndSettle();
+      // A clean draft fills the form at once; no Apply button is shown.
     }
 
     testWidgets('N2: a voice draft that fills an issue of 7 warns once', (

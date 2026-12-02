@@ -19,7 +19,11 @@ class StockVoiceApi {
 
   /// The file name and content type follow the bytes (MP4 from a phone or
   /// Safari, WebM from Chrome); the server sniffs the bytes itself.
-  Future<VoiceDraft> draftAudio(Uint8List bytes, String lang) async {
+  Future<VoiceDraft> draftAudio(
+    Uint8List bytes,
+    String lang, {
+    String? kind,
+  }) async {
     final format = audioUploadFormat(bytes);
     final response = await _client.post(
       kVoiceDraftPath,
@@ -28,17 +32,17 @@ class StockVoiceApi {
         fileName: format.fileName,
         contentType: format.contentType,
         partName: 'audio',
-        fields: {'lang': lang},
+        fields: {'lang': lang, 'kind': ?kind},
       ),
     );
     return VoiceDraft.fromJson(response.data);
   }
 
   /// [text] is sent unchanged (no trim, no case change).
-  Future<VoiceDraft> draftText(String text, String lang) async {
+  Future<VoiceDraft> draftText(String text, String lang, {String? kind}) async {
     final response = await _client.post(
       kVoiceDraftTextPath,
-      data: {'text': text, 'lang': lang},
+      data: {'text': text, 'lang': lang, 'kind': ?kind},
     );
     return VoiceDraft.fromJson(response.data);
   }

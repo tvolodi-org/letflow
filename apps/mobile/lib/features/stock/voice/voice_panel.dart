@@ -68,11 +68,23 @@ class VoicePanel extends ConsumerStatefulWidget {
     required this.kind,
     required this.onDraft,
     this.maxRecording = const Duration(seconds: 60),
+    this.tryApply,
+    this.onUndo,
+    this.appliedFields,
+    this.needsChoice,
+    this.chosenEpoch = 0,
   });
 
   final PostCapableHttpGateway gateway;
   final String kind;
   final void Function(VoiceDraft) onDraft;
+
+  final Future<String?> Function(VoiceDraft)? tryApply;
+  final void Function()? onUndo;
+  final List<String> Function()? appliedFields;
+  final bool Function(VoiceDraft)? needsChoice;
+
+  final int chosenEpoch;
   final Duration maxRecording;
 
   @override
@@ -85,6 +97,12 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
   final FocusNode _textFocus = FocusNode();
 
   @override
+  void didUpdateWidget(VoicePanel old) {
+    super.didUpdateWidget(old);
+    if (old.chosenEpoch != widget.chosenEpoch) _c.itemChosen();
+  }
+
+  @override
   void initState() {
     super.initState();
     _c = VoiceController(
@@ -92,6 +110,10 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
       api: StockVoiceApi(widget.gateway),
       kind: widget.kind,
       onDraft: (d) => widget.onDraft(d),
+      tryApply: widget.tryApply,
+      onUndo: widget.onUndo,
+      appliedFields: widget.appliedFields,
+      needsChoice: widget.needsChoice,
       maxRecording: widget.maxRecording,
       lang: defaultVoiceLang(ref.read(voiceUiLocaleProvider)),
     )..addListener(_onChange);
@@ -240,6 +262,7 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
                   : Text(
                       key: const Key('stock-voice-message'),
                       tr(_c.messageKey)
+                          .replaceAll('{fields}', _c.filledFields ?? '')
                           .replaceAll('{said}', _kindName(_c.saidKind ?? ''))
                           .replaceAll('{form}', _kindName(widget.kind)),
                       style: theme.textTheme.titleMedium,
@@ -288,6 +311,16 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
                   '${tr('stock.voice.transcript')}: '
                   '${transcript.trim().isEmpty ? tr('stock.voice.heardNothing') : transcript}',
                 ),
+              ),
+            if (c.undoAvailable)
+              FilledButton(
+                key: const Key('stock-voice-undo'),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 48),
+                  visualDensity: VisualDensity.standard,
+                ),
+                onPressed: c.undo,
+                child: Text(tr('stock.voice.undo')),
               ),
             if (c.pendingDraft != null)
               Wrap(

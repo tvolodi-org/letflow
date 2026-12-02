@@ -51,13 +51,18 @@ defmodule Letflow.Modules.Stock.VoiceDraft do
       (is_nil(m["quantity"]) or is_number(m["quantity"]))
   end
 
-  @spec check(map(), String.t(), map()) :: map()
-  def check(answer, transcript, %{items: items, locations: locations}) do
+  @doc """
+  `form_kind` is the kind of the form the phone has open (or `nil`): when the model heard no kind word
+  (`unknown`), the phrase is read as meant for that form, so its places and item are not dropped.
+  """
+  @spec check(map(), String.t(), map(), String.t() | nil) :: map()
+  def check(answer, transcript, %{items: items, locations: locations}, form_kind \\ nil) do
     transcript = if is_binary(transcript), do: transcript, else: ""
     items = Enum.reject(items, &(Map.get(&1, :active) == false))
     locations = Enum.reject(locations, &(Map.get(&1, :active) == false))
 
     {kind, d1} = check_kind(answer["kind"])
+    kind = if kind == "unknown" and form_kind in @kinds, do: form_kind, else: kind
     {kept_items, d2} = check_items(answer["item_codes"], items, transcript)
 
     # GH #4830: for a kind other than transfer the model sometimes puts the one place it heard into
