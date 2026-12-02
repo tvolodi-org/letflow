@@ -9,6 +9,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../../api/api_error.dart';
+import '../../../i18n/catalogue.dart';
 import '../../../renderers/renderer_state.dart';
 import '../count_models.dart';
 import 'voice_api.dart';
@@ -41,7 +42,19 @@ class VoiceController extends ChangeNotifier {
     required this.onDraft,
     this.maxRecording = const Duration(seconds: 60),
     required this.lang,
+    this.tryApply,
+    this.onUndo,
+    this.appliedFields,
+    this.needsChoice,
   });
+
+  final Future<String?> Function(VoiceDraft)? tryApply;
+
+  final void Function()? onUndo;
+
+  final List<String> Function()? appliedFields;
+
+  final bool Function(VoiceDraft)? needsChoice;
 
   final VoiceSource source;
   final StockVoiceApi api;
@@ -63,6 +76,11 @@ class VoiceController extends ChangeNotifier {
   /// The kind heard when it is not the kind of the screen.
   String? saidKind;
   VoiceDraft? pendingDraft;
+
+  bool undoAvailable = false;
+  String? filledFields;
+  VoiceDraft? _filled;
+  Timer? _undoTimer;
   String? _lastText;
   Timer? _cap;
   StreamSubscription<double>? _levels;
@@ -195,7 +213,7 @@ class VoiceController extends ChangeNotifier {
       _show(VoiceStatus.problem, 'stock.voice.mic.unavailable');
       return;
     }
-    await _send(() => api.draftAudio(bytes, l));
+    await _send(() => api.draftAudio(bytes, l, kind: _formKind));
   }
 
   Future<void> cancelRecording() async {
@@ -211,7 +229,7 @@ class VoiceController extends ChangeNotifier {
     if (text.isEmpty || busy) return;
     _lastText = text;
     _clear();
-    await _send(() => api.draftText(text, l));
+    await _send(() => api.draftText(text, l, kind: _formKind));
   }
 
   /// Re-runs the last typed phrase (an audio retry means recording again).
@@ -224,14 +242,63 @@ class VoiceController extends ChangeNotifier {
     failure = null;
     transcript = null;
     pendingDraft = null;
+    undoAvailable = false;
+    _undoTimer?.cancel();
   }
 
-  void applyDraft() {
+  Future<void> applyDraft() async {
     final draft = pendingDraft;
     if (busy || draft == null) return;
     pendingDraft = null;
     _notify();
-    onDraft(draft);
+    if (tryApply == null) {
+      onDraft(draft);
+      return;
+    }
+    await _fill(draft);
+  }
+
+  String? get _formKind => tryApply != null ? kind : null;
+
+  void itemChosen() => _markFilled(_filled ?? pendingDraft);
+
+  Future<void> _fill(VoiceDraft draft) async {
+    final reason = await tryApply!(draft);
+    if (_disposed) return;
+    if (reason != null) {
+      saidKind = draft.kind;
+      _filled = draft; // Undo of the places already set, after the pick
+      _show(VoiceStatus.nothing, reason);
+      return;
+    }
+    _markFilled(draft);
+  }
+
+  void _markFilled(VoiceDraft? draft) {
+    if (draft == null || _disposed) return;
+    _filled = draft;
+    final applied = appliedFields?.call() ?? ['place', 'item', 'quantity'];
+    filledFields = [
+      if (applied.contains('place')) tr('stock.voice.field.place'),
+      if (applied.contains('item')) tr('stock.voice.field.item'),
+      if (applied.contains('quantity')) tr('stock.voice.field.quantity'),
+    ].join(', ');
+    undoAvailable = true;
+    _undoTimer?.cancel();
+    _undoTimer = Timer(const Duration(seconds: 10), () {
+      undoAvailable = false;
+      _notify();
+    });
+    _show(VoiceStatus.understood, 'stock.voice.status.filled');
+  }
+
+  void undo() {
+    if (!undoAvailable) return;
+    undoAvailable = false;
+    _undoTimer?.cancel();
+    onUndo?.call();
+    pendingDraft = _filled;
+    _show(VoiceStatus.nothing, 'stock.voice.status.undone');
   }
 
   void discardDraft() {
@@ -272,7 +339,18 @@ class VoiceController extends ChangeNotifier {
       _show(VoiceStatus.problem, 'stock.voice.modelOff');
       return;
     }
-    pendingDraft = draft;
+    pendingDraft = null;
+    if (tryApply != null && draft.kind == 'unknown') {
+      draft = VoiceDraft(
+        kind: kind,
+        items: draft.items,
+        location: draft.location,
+        toLocation: draft.toLocation,
+        quantity: draft.quantity,
+        transcript: draft.transcript,
+        notice: draft.notice,
+      );
+    }
     // A count needs an item; a document form also takes a place alone.
     final place = switch (kind) {
       'count' => null,
@@ -280,9 +358,17 @@ class VoiceController extends ChangeNotifier {
       _ => draft.location,
     };
     if (draft.kind != kind && _kinds.contains(draft.kind)) {
+      pendingDraft = draft; // Apply / Edit / Say again stay
       saidKind = draft.kind;
       _show(VoiceStatus.nothing, 'stock.voice.status.otherKind');
+    } else if (tryApply != null &&
+        draft.kind == kind &&
+        draft.items.length == 1 &&
+        draft.quantity != null &&
+        !(needsChoice?.call(draft) ?? false)) {
+      await _fill(draft);
     } else if (draft.kind == kind && draft.items.isNotEmpty) {
+      pendingDraft = draft;
       _show(
         VoiceStatus.understood,
         draft.quantity == null
@@ -290,7 +376,14 @@ class VoiceController extends ChangeNotifier {
             : 'stock.voice.status.understood',
       );
     } else if (draft.kind == kind && place != null) {
-      _show(VoiceStatus.nothing, 'stock.voice.status.onlyPlace');
+      if (tryApply != null) {
+        await _fill(draft); // the form says what it really changed
+      } else {
+        pendingDraft = draft;
+        _show(VoiceStatus.nothing, 'stock.voice.status.onlyPlace');
+      }
+    } else if (!_kinds.contains(draft.kind)) {
+      _show(VoiceStatus.nothing, 'stock.voice.status.noKind');
     } else {
       _show(VoiceStatus.nothing, 'stock.voice.status.nothing');
     }
@@ -309,6 +402,7 @@ class VoiceController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _undoTimer?.cancel();
     _unlisten();
     if (recording) unawaited(source.cancel());
     super.dispose();

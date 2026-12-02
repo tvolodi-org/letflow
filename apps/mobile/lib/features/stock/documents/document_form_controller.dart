@@ -345,6 +345,14 @@ class DocFormController extends ChangeNotifier {
     if (draft.lines.length < 2) return;
     final lines = [...draft.lines]..removeAt(index);
     draft = draft.copyWith(lines: lines);
+    final u = _undoLine;
+    if (u != null) {
+      if (u.$1 == index) {
+        _undoLine = null;
+      } else if (u.$1 > index) {
+        _undoLine = (u.$1 - 1, u.$2);
+      }
+    }
     _changed();
   }
 
@@ -374,6 +382,8 @@ class DocFormController extends ChangeNotifier {
 
   /// Sets the item of [line] and presets its base unit (a read; a failing
   /// read leaves the unit to be picked by hand).
+  int? _filledAt; // the line the last _fillItem really wrote
+
   Future<bool> _fillItem(
     int line,
     String id, {
@@ -393,6 +403,7 @@ class DocFormController extends ChangeNotifier {
       line = draft.lines.length - 1;
     }
     if (item != null) labels[id] = item.label;
+    _filledAt = line;
     final base = item?.fields['base_uom_id'];
     setLine(
       line,
@@ -410,18 +421,26 @@ class DocFormController extends ChangeNotifier {
 
   /// Fills the form from a voice draft for the user to check. Reads only: no
   /// save, issue or post is made here.
-  Future<void> applyVoiceDraft(VoiceDraft d) async {
+  Future<String?> applyVoiceDraft(VoiceDraft d) async {
     voiceChoices = null;
     if (d.kind != draft.kind.wire) {
-      _notify(); // the voice panel says why nothing is filled
-      return;
+      _notify();
+      return d.kind == 'unknown'
+          ? 'stock.voice.status.noKind'
+          : 'stock.voice.status.otherKind';
     }
+    _undoPlaces.clear();
+    _undoLine = null;
+    voiceApplied = [];
     message = null;
     void place(String key, VoicePlace? p) {
       if (p == null) return;
+      final wasProposed = _proposed.contains(key);
       if (draft.value(key).isNotEmpty && !_proposed.remove(key)) return;
+      _undoPlaces[key] = (draft.value(key), wasProposed, p.id);
       labels[p.id] = p.label;
       draft = draft.withField(key, p.id);
+      if (!voiceApplied.contains('place')) voiceApplied.add('place');
     }
 
     if (draft.kind == DocKind.transfer) {
@@ -437,12 +456,64 @@ class DocFormController extends ChangeNotifier {
       voiceChoices = d.items;
       _voiceQuantity = d.quantity;
       _notify();
-      return;
+      return 'stock.voice.status.choose'; // nothing is filled until one is picked
     }
     _notify();
     if (d.items.length == 1) {
       await _fillVoiceLine(d.items.first, d.quantity);
+      return null;
     }
+    return voiceApplied.isEmpty ? 'stock.voice.status.noChange' : null;
+  }
+
+  List<String> voiceApplied = [];
+
+  final Map<String, (String, bool, String)> _undoPlaces = {};
+  (int, DocLine?)? _undoLine;
+
+  int voiceChosenEpoch = 0;
+
+  bool voiceNeedsChoice(VoiceDraft d) {
+    final keys = draft.kind == DocKind.transfer
+        ? ['from_location_id', 'to_location_id']
+        : ['location_id'];
+    final given = draft.kind == DocKind.transfer
+        ? [d.location, d.toLocation]
+        : [d.location];
+    for (var i = 0; i < keys.length; i++) {
+      if (draft.value(keys[i]).isEmpty && given[i] == null) return true;
+    }
+    return false;
+  }
+
+  void undoVoice() {
+    _undoPlaces.forEach((key, u) {
+      if (draft.value(key) == u.$3) {
+        draft = draft.withField(key, u.$1);
+        if (u.$2) {
+          _proposed.add(key);
+        } else {
+          _proposed.remove(key);
+        }
+      }
+    });
+    _undoPlaces.clear();
+    final l = _undoLine;
+    _undoLine = null;
+    if (l != null && l.$1 < draft.lines.length) {
+      final lines = [...draft.lines];
+      if (l.$2 == null) {
+        lines.removeAt(l.$1);
+        if (lines.isEmpty) lines.add(const DocLine());
+      } else {
+        lines[l.$1] = l.$2!;
+      }
+      draft = draft.copyWith(lines: lines);
+    }
+    voiceChoices = null;
+    voiceEpoch++;
+    _notify();
+    unawaited(refreshNegative());
   }
 
   Future<void> chooseVoiceItem(VoiceItem item) async {
@@ -451,6 +522,8 @@ class DocFormController extends ChangeNotifier {
     _voiceQuantity = null;
     _notify();
     await _fillVoiceLine(item, q);
+    voiceChosenEpoch++;
+    _notify();
   }
 
   void dismissVoiceChoice() {
@@ -475,7 +548,24 @@ class DocFormController extends ChangeNotifier {
       index = draft.lines.length - 1;
     }
     labels[item.id] = item.label;
-    await _fillItem(index, item.id, quantity: quantity ?? '', preserve: true);
+    _undoLine = (index, firstEmpty ? first : null);
+    _filledAt = null;
+    final ok = await _fillItem(
+      index,
+      item.id,
+      quantity: quantity ?? '',
+      preserve: true,
+    );
+    final at = _filledAt;
+    if (!ok || at == null) {
+      _undoLine = null;
+    } else if (at != index) {
+      _undoLine = (at, null);
+    }
+    if (!voiceApplied.contains('item')) voiceApplied.add('item');
+    if (quantity != null && !voiceApplied.contains('quantity')) {
+      voiceApplied.add('quantity');
+    }
     voiceEpoch++;
     _notify();
     unawaited(refreshNegative());
