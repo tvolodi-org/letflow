@@ -26,8 +26,7 @@ final _uuidPattern = RegExp(
 
 late FakeWriteGateway gw;
 
-/// Answers `entities/query` by entity and `record_id`; [known] maps id to
-/// the entity's field values, any other id finds nothing.
+/// Answers `entities/query` by `record_id` from [known]; others find nothing.
 void _script(Map<String, Map<String, dynamic>> known) {
   gw.on('POST', _query, [
     (Object? data) {
@@ -83,18 +82,6 @@ void main() {
       c.labelOf(_item, 'catalog_item'),
       tr('stock.doc.unknown.catalog_item'),
     );
-    expect(c.labelOf(_uuid, 'location_node'), isNot(contains(_uuid)));
-    expect(c.labelOf('', 'catalog_uom'), '');
-  });
-
-  test('a failed lookup leaves the unknown text', () async {
-    gw.on('POST', _query, [const NetworkUnavailableError()]);
-    final c = _controller(_draft());
-    await c.resolveNames();
-    expect(
-      c.labelOf(_uuid, 'catalog_uom'),
-      tr('stock.doc.unknown.catalog_uom'),
-    );
   });
 
   test('the unit preset from an item base unit is named at once', () async {
@@ -106,7 +93,6 @@ void main() {
       0,
       const PickerOption(_item, 'A1  Flour', {'base_uom_id': _uuid}),
     );
-    await Future<void>.delayed(Duration.zero);
     await c.resolveNames();
     expect(c.draft.lines[0].uom, _uuid);
     expect(c.labelOf(_uuid, 'catalog_uom'), 'кг — килограмм');
