@@ -1,11 +1,61 @@
 {
   "id": "rc-sss",
   "title": "Release candidate run for SSS (stock: receive, issue, transfer, count, reversal, Excel load, old app, crafted requests, onboarding)",
-  "processes": ["BP-01", "BP-02", "BP-03", "BP-04", "BP-05", "BP-06", {"process": "BP-08", "dry_run": true}, "BP-09", "BP-07"],
-  "fixtures": ["second_place"],
+  "processes": [
+    "BP-01",
+    "BP-02",
+    "BP-03",
+    "BP-04",
+    "BP-05",
+    "BP-06",
+    {
+      "process": "BP-08",
+      "dry_run": true
+    },
+    "BP-09",
+    "BP-07",
+    {
+      "process": "BP-MAINTENANCE-01",
+      "dry_run": true
+    },
+    {
+      "process": "BP-MAINTENANCE-02",
+      "dry_run": true
+    },
+    {
+      "process": "BP-MAINTENANCE-03",
+      "dry_run": true
+    },
+    {
+      "process": "BP-MAINTENANCE-04",
+      "dry_run": true
+    },
+    {
+      "process": "BP-MAINTENANCE-05",
+      "dry_run": true
+    },
+    {
+      "process": "BP-MAINTENANCE-06",
+      "dry_run": true
+    },
+    {
+      "process": "BP-MAINTENANCE-07",
+      "dry_run": true
+    },
+    {
+      "process": "BP-MAINTENANCE-08",
+      "dry_run": true
+    }
+  ],
+  "fixtures": [
+    "second_place"
+  ],
   "pass": {},
   "tenant": "sss-rehearsal2",
-  "actors": {"admin": "sss-rehearsal2-admin", "storekeeper": "sss-rehearsal2-storekeeper"},
+  "actors": {
+    "admin": "sss-rehearsal2-admin",
+    "storekeeper": "sss-rehearsal2-storekeeper"
+  },
   "inputs": {
     "item": "208ee14a-b5c7-4ec2-b905-b0391001fd98",
     "place": "925d46bf-af76-4940-867d-9f4521536767",
@@ -14,7 +64,10 @@
   },
   "dry_run": {
     "tenant": "sss-rehearsal2",
-    "actors": {"admin": "sss-rehearsal2-admin", "storekeeper": "sss-rehearsal2-storekeeper"},
+    "actors": {
+      "admin": "sss-rehearsal2-admin",
+      "storekeeper": "sss-rehearsal2-storekeeper"
+    },
     "inputs": {
       "item": "208ee14a-b5c7-4ec2-b905-b0391001fd98",
       "place": "925d46bf-af76-4940-867d-9f4521536767",

@@ -1,0 +1,479 @@
+{
+  "id": "BP-MAINTENANCE-06",
+  "bp_entry": "BP-MAINTENANCE-06",
+  "title": "Report the completed inspection from the assigned task",
+  "description": "The named storekeeper carries out this UAT inspection through their addressed task, using existing task permission and no maintenance permission. A colleague and another company cannot complete it. The administrator then verifies the work text, person and time.",
+  "status": "planned",
+  "design_readiness": "READY: route and tests merged; WAITING FOR environment/reset prerequisite before execution",
+  "source_revision": "1d45fc4f23d716a296cafd518257d2bbe70ce393",
+  "requirements": [
+    "REQ-896",
+    "REQ-897"
+  ],
+  "source_refs": [
+    "lib/letflow/modules/maintenance/router.ex:125",
+    "lib/letflow/modules/maintenance/orders.ex:87",
+    "lib/letflow/modules/maintenance/orders.ex:307",
+    "lib/letflow/modules/maintenance/orders.ex:768",
+    "test/letflow/modules/maintenance/orders_router_test.exs:221",
+    "lib/letflow/routers/tasks.ex:163",
+    "lib/letflow/tasks.ex:736",
+    "lib/letflow/modules/maintenance/handlers.ex:49",
+    "priv/modules/maintenance/pack.json:60",
+    "lib/letflow/api/authorization.ex:2353",
+    "lib/letflow/routers/me.ex:360"
+  ],
+  "tenant": "${tenant}",
+  "inputs": [],
+  "preconditions": [
+    "Design only. Do not run on QA in T-3696.",
+    "Both named roster tenants must have maintenance enabled and installed, including its dependencies; otherwise a foreign 404 proves nothing about isolation.",
+    "The home tenant must have a synthetic active asset card with a nonempty organisation unit. The first step checks eligibility and reads all identifiers at run time.",
+    "All mapped actors must successfully sign in on their own realm. No login or host availability was verified in this design task.",
+    "Before any create, provide an isolated resettable copy of the roster environment. Rejecting or cancelling settles work but leaves issued records; shared-tenant cleanup cannot restore the starting counts."
+  ],
+  "review_checks": {
+    "Scope": "qoimeks-qa2 home and sss-rehearsal2 foreign are existing roster tenants; their live state is unverified here.",
+    "Actors": "Roster admin TENANT_ADMIN, storekeeper STOREKEEPER, foreign TENANT_ADMIN. Source-defined permissions checked; live sign-ins not attempted.",
+    "Host and screens": "API contracts checked in merged router and route tests; hosts unprobed under the design-only instruction. No GUI claim from these API steps.",
+    "Data": "Synthetic equipment card and org unit required. Client 1 stock generator supplies neither a maintenance request/order fixture nor an asset card; setup/reset prerequisite must land first.",
+    "Executable": "Uses existing runner calls only, reads identifiers dynamically, queries tasks by this order’s own instance and node, never newest pending.",
+    "Dry run": "NOT RUN: PM design-only instruction for T-3696; blocked_by deliberately prevents later automatic execution."
+  },
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper",
+      "sss-rehearsal2-admin": {
+        "user": "sss-rehearsal2-admin",
+        "tenant": "sss-rehearsal2",
+        "base_url": "https://sss-rehearsal2.letflow.qa.bizdala.com"
+      }
+    },
+    "inputs": {},
+    "blocked_by": "T-3696 design only; WAITING FOR a PM-queued CMMS UAT environment task (no task id supplied): enable the QA release flag, install maintenance and dependencies on both roster tenants, provide an active asset card with an org unit, verify actor logins, and supply an isolated fixture/reset procedure for permanent issued records. No QA run or preflight is authorized by this design task. Do not lift this marker here."
+  },
+  "steps": [
+    {
+      "actor": "admin",
+      "description": "Read one active equipment card with an organisation unit; record its identity and name. An empty result is an unmet data precondition.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/query",
+        "body": {
+          "entity_type": "assets_card",
+          "page_size": 1,
+          "filters": [
+            {
+              "field": "deleted",
+              "op": "eq",
+              "value": false
+            },
+            {
+              "field": "active",
+              "op": "eq",
+              "value": true
+            },
+            {
+              "field": "org_unit_id",
+              "op": "is_not_null"
+            },
+            {
+              "field": "org_unit_id",
+              "op": "neq",
+              "value": ""
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items[0].record_id": {
+            "exists": true
+          },
+          "$.items[0].field_values.org_unit_id": {
+            "exists": true
+          },
+          "$.items[0].field_values.active": true
+        }
+      },
+      "save": {
+        "card": "$.items[0].record_id",
+        "inventory": "$.items[0].field_values.inventory_number",
+        "asset_name": "$.items[0].field_values.name"
+      },
+      "positional_ok": "page_size=1 and explicit eligibility filters; any qualifying card can be used, never an unfiltered newest maintenance task",
+      "id": "s1"
+    },
+    {
+      "actor": "admin",
+      "description": "Record the signed-in person’s identity from their own session.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/me/access"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "user_id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "admin_user": "$.user_id"
+      },
+      "id": "s2"
+    },
+    {
+      "actor": "storekeeper",
+      "description": "Record the signed-in person’s identity from their own session.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/me/access"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "user_id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "storekeeper_user": "$.user_id"
+      },
+      "id": "s3"
+    },
+    {
+      "actor": "admin",
+      "description": "Create an order for this run and record its identity and issued number.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/orders",
+        "body": {
+          "asset_card_id": "${card}",
+          "description": "UAT ${run_id} equipment inspection",
+          "urgency": "normal",
+          "idempotency_key": "uat-${run_id}-order",
+          "assignee_user_id": "${storekeeper_user}"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "status": "in_work",
+          "asset.id": "${card}",
+          "number": {
+            "exists": true
+          },
+          "description": "UAT ${run_id} equipment inspection",
+          "urgency": "normal",
+          "work_done": null,
+          "done_by": null,
+          "done_at": null,
+          "closed_by": null,
+          "closed_at": null,
+          "request": null
+        }
+      },
+      "save": {
+        "order": "$.id",
+        "order_number": "$.number"
+      },
+      "id": "s4"
+    },
+    {
+      "actor": "admin",
+      "description": "Read only the order created in this walk and record its own process identity.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/query",
+        "body": {
+          "entity_type": "maintenance_work_order",
+          "page_size": 1,
+          "filters": [
+            {
+              "field": "record_id",
+              "op": "eq",
+              "value": "${order}"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items[0].record_id": "${order}",
+          "$.items[0].field_values.instance_id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "instance": "$.items[0].field_values.instance_id"
+      },
+      "positional_ok": "record_id equality selects this run’s single order",
+      "id": "s5"
+    },
+    {
+      "actor": "admin",
+      "description": "Find the pending task of this order alone; record its identity for My Tasks.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tasks?instance_id=${instance}&status=PENDING&page_size=200"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items[?node_id=maintenance_work].instance_id": "${instance}",
+          "$.items[?node_id=maintenance_work].id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "work_task": "$.items[?node_id=maintenance_work].id"
+      },
+      "poll": {
+        "within_s": 30,
+        "interval_s": 1
+      },
+      "id": "s6"
+    },
+    {
+      "actor": "admin",
+      "description": "A colleague who is not addressed tries to report the work; refuse it.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tasks/${work_task}/complete",
+        "body": {
+          "work_done": "UAT ${run_id} wrong person"
+        }
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "id": "s7"
+    },
+    {
+      "actor": "sss-rehearsal2-admin",
+      "description": "Another company tries to complete this work task and is refused.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tasks/${work_task}/complete",
+        "body": {
+          "work_done": "UAT ${run_id} foreign"
+        }
+      },
+      "expect_refused": {
+        "status": 404
+      },
+      "id": "s8"
+    },
+    {
+      "actor": "admin",
+      "description": "Read the selected record and check the stated result.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/maintenance/orders/${order}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "status": "in_work",
+          "work_done": null,
+          "done_by": null
+        }
+      },
+      "id": "s9"
+    },
+    {
+      "actor": "storekeeper",
+      "description": "A colleague without maintenance read permission tries to open the record and is refused.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/maintenance/orders/${order}"
+      },
+      "id": "s10",
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "actor": "sss-rehearsal2-admin",
+      "description": "In the other company, record the answer for an unknown record.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/maintenance/orders/${uuid1}"
+      },
+      "expect": {
+        "status": 404
+      },
+      "save": {
+        "unknown_title": "$.title",
+        "unknown_detail": "$.detail"
+      },
+      "id": "s11"
+    },
+    {
+      "actor": "sss-rehearsal2-admin",
+      "description": "The other company tries to open this real record; the answer reveals no more than the unknown record.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/maintenance/orders/${order}"
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "title": "${unknown_title}",
+          "detail": "${unknown_detail}"
+        }
+      },
+      "id": "s12"
+    },
+    {
+      "actor": "admin",
+      "description": "Read this run’s record again and verify that the refused attempts changed nothing.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/maintenance/orders/${order}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "status": "in_work",
+          "work_done": null,
+          "done_by": null
+        }
+      },
+      "id": "s13"
+    },
+    {
+      "actor": "storekeeper",
+      "description": "The addressed person takes this order’s work task in My Tasks.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tasks/${work_task}/claim",
+        "body": {}
+      },
+      "expect": {
+        "status": 200
+      },
+      "id": "s14"
+    },
+    {
+      "actor": "storekeeper",
+      "description": "Record what was done and complete the work task.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tasks/${work_task}/complete",
+        "body": {
+          "work_done": "UAT ${run_id} inspection completed"
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "id": "s15"
+    },
+    {
+      "actor": "admin",
+      "description": "Verify that the work, person and time are recorded while closure is still outstanding.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/maintenance/orders/${order}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "status": "done",
+          "work_done": "UAT ${run_id} inspection completed",
+          "done_by": "${storekeeper_user}",
+          "done_at": {
+            "exists": true
+          },
+          "closed_by": null,
+          "closed_at": null,
+          "number": "${order_number}"
+        }
+      },
+      "save": {
+        "done_time": "$.done_at"
+      },
+      "id": "s16"
+    }
+  ],
+  "outputs": {},
+  "cleanup": [
+    {
+      "actor": "admin",
+      "description": "Recover only this run’s process for cleanup, including a failure immediately after creation.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/query",
+        "body": {
+          "entity_type": "maintenance_work_order",
+          "page_size": 1,
+          "filters": [
+            {
+              "field": "record_id",
+              "op": "eq",
+              "value": "${order}"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items[0].record_id": "${order}",
+          "$.items[0].field_values.instance_id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "instance": "$.items[0].field_values.instance_id"
+      },
+      "positional_ok": "record_id equality selects this run’s single order",
+      "requires": [
+        "order"
+      ],
+      "id": "c1"
+    },
+    {
+      "actor": "admin",
+      "description": "Cancel this run’s remaining process; an already completed or cancelled process is terminal.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances/${instance}/cancel",
+        "body": {}
+      },
+      "expect": {
+        "status": [
+          200,
+          409
+        ]
+      },
+      "requires": [
+        "order",
+        "instance"
+      ],
+      "id": "c2"
+    }
+  ],
+  "cleanup_limit": "Terminalisation only. Permanent requests/orders, issued numbers, photos and history remain. Full restoration requires the prerequisite isolated-fixture reset; do not run on the shared roster tenant.",
+  "not_covered": [
+    "This is a STOREKEEPER permission-equivalent task completion, not proof for a TASK_WORKER-only login, which the home roster lacks.",
+    "Forced handler failure and all-or-nothing storage need the integration-test seam; not induced on QA."
+  ],
+  "permission_sources": {
+    "maintenance_routes": "lib/letflow/modules/maintenance/router.ex:50",
+    "module_grants": "lib/letflow/modules/maintenance/maintenance.ex:95",
+    "storekeeper_core_tasks": "lib/letflow/api/authorization.ex:2353",
+    "task_route": "lib/letflow/routers/tasks.ex:163"
+  }
+}
