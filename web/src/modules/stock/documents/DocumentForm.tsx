@@ -233,7 +233,7 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
     responsibleId: hintOf(employeeList, fromValues.responsibleId, linked === null && !anyPickerTruncated(employees) ? 'notLinked' : 'responsible'),
   }
   const E = DocEdit
-  const voiceCatalog = { baseUomId: (id: string) => { const u = items.find((o) => o.value === id)?.fields?.['base_uom_id']; return typeof u === 'string' ? u : undefined } }
+  const voiceCatalog = { hasPlace: (id: string) => locations.some((o) => o.value === id), baseUomId: (id: string) => { const u = items.find((o) => o.value === id)?.fields?.['base_uom_id']; return typeof u === 'string' ? u : undefined } }
   return (
     <>
       <DocBar
@@ -253,6 +253,7 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
         }
       >
         {banner && <Banner tone="danger">{banner}</Banner>}
+        {VOICE_KINDS.includes(form.kind) && <VoicePanel form={form} onForm={setForm} catalog={voiceCatalog} />}
         {anyPickerTruncated(orgUnits, locations, employees, counterparties) && <TruncatedNotice messageId="stock.pickers.truncated" count={MAX_ROWS} />}
       </DocBar>
       <DocumentTabs lineCount={form.lines.length} problems={problemsByPane(errors)} />
@@ -395,8 +396,6 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
         </DocFields>
       </DocCard>
       <LinesEditor kind={form.kind} lines={form.lines} errors={errors} onChange={(lines) => patch({ lines })} showErrors={attempted} importer={importer} negativeBalanceLines={negativeBalanceLines} />
-      {/* Below the lines: a tall panel above the fields pushed the item picker popup out of the viewport (stock print e2e P1). */}
-      {VOICE_KINDS.includes(form.kind) && <VoicePanel form={form} onForm={setForm} catalog={voiceCatalog} />}
     </>
   )
 }

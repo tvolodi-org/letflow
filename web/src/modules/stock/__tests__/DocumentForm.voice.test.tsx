@@ -161,6 +161,47 @@ describe('voice panel', () => {
     await waitFor(() => expect(screen.getByTestId('voice-status')).toHaveTextContent('Проблема'))
   })
 
+  it('Cancel during a pending stop sends nothing', async () => {
+    let release!: (b: Blob) => void
+    const r = { stop: vi.fn(() => new Promise<Blob>((res) => { release = res })), cancel: vi.fn() }
+    rec.start.mockResolvedValue(r)
+    await open('receipt')
+    fireEvent.click(screen.getByTestId('voice-speak'))
+    fireEvent.click(await screen.findByTestId('voice-stop'))
+    fireEvent.click(await screen.findByTestId('voice-cancel'))
+    release(new Blob(['x']))
+    await new Promise((res) => setTimeout(res, 20))
+    expect(clientMock.post.mock.calls.some(([p]) => String(p).includes('/voice/'))).toBe(false)
+    expect(screen.getByTestId('voice-status')).toHaveTextContent('Готово')
+  })
+
+  it('while listening the typed phrase and the language are locked', async () => {
+    rec.start.mockResolvedValue(recording())
+    await open('receipt')
+    fireEvent.change(screen.getByTestId('voice-typed'), { target: { value: 'x' } })
+    fireEvent.click(screen.getByTestId('voice-speak'))
+    await screen.findByTestId('voice-stop')
+    expect(screen.getByTestId('voice-typed-send')).toBeDisabled()
+    expect(screen.getByTestId('voice-lang-kk')).toBeDisabled()
+  })
+
+  it('the example follows the form kind and the phrase language', async () => {
+    await open('issue')
+    expect(screen.getByTestId('voice-hint')).toHaveTextContent('расход шайба')
+    fireEvent.click(screen.getByTestId('voice-lang-kk'))
+    expect(screen.getByTestId('voice-hint')).toHaveTextContent('шығыс шайба')
+    expect(screen.getByTestId('voice-kk-draft')).toBeInTheDocument()
+  })
+
+  it('an item and a place outside the picker lists are named by code, to choose by hand', async () => {
+    voiceAnswer = () => answer({ location: { id: 'l9', code: 'A9', name: 'Shelf' } })
+    await open('receipt')
+    fireEvent.change(screen.getByTestId('voice-typed'), { target: { value: 'x' } })
+    fireEvent.click(screen.getByTestId('voice-typed-send'))
+    expect(await screen.findByTestId('voice-outcome')).toHaveTextContent('B8')
+    expect(screen.getByTestId('voice-place-by-hand')).toHaveTextContent('A9')
+  })
+
   it('picks the fix text per browser', () => {
     expect(fixTextId('Mozilla/5.0 (iPhone; CPU iPhone OS 17) Safari')).toBe('stock.voice.fix.iphone')
     expect(fixTextId('Mozilla/5.0 (Linux; Android 14) Chrome/120')).toBe('stock.voice.fix.android')

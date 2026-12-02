@@ -16,7 +16,7 @@ export interface VoiceDraft {
   notice?: string
 }
 /** What the form knows: the base unit id of an item (the draft carries the unit code, the form needs the id). */
-export interface VoiceCatalog { baseUomId: (itemId: string) => string | undefined }
+export interface VoiceCatalog { baseUomId: (itemId: string) => string | undefined; hasPlace?: (placeId: string) => boolean }
 
 export type VoiceOutcome =
   | { status: 'wrong_kind'; heardKind: string }
@@ -25,12 +25,16 @@ export type VoiceOutcome =
   | { status: 'filled' }
   | { status: 'choose'; items: VoiceItem[]; quantity: string }
   | { status: 'full' }
+  /** A7: an item outside the loaded picker options: its code is named, the user chooses it by hand. */
+  | { status: 'by_hand'; codes: string }
 
 export interface VoiceResult {
   form: FormState
   outcome: VoiceOutcome
   /** The places the draft set, so the form can show a name and never an id. */
   places: VoicePlace[]
+  /** Places outside the loaded options: not set, named by code (A7). */
+  missingPlaces?: VoicePlace[]
 }
 
 const line0Empty = (l: LineForm | undefined): boolean =>
@@ -50,8 +54,10 @@ export function applyVoiceDraft(form: FormState, draft: VoiceDraft, catalog: Voi
   if (draft.kind !== form.kind) return { form, outcome: { status: 'wrong_kind', heardKind: draft.kind }, places: [] }
   let next = form
   const places: VoicePlace[] = []
+  const missingPlaces: VoicePlace[] = []
   const put = (p: VoicePlace | null | undefined, current: string): string => {
     if (!p || current) return current // a typed value stays
+    if (catalog.hasPlace && !catalog.hasPlace(p.id)) { missingPlaces.push(p); return current }
     places.push(p)
     return p.id
   }
@@ -63,11 +69,12 @@ export function applyVoiceDraft(form: FormState, draft: VoiceDraft, catalog: Voi
     next = { ...next, locationId: put(draft.location, form.locationId) }
   }
   const items = draft.items ?? []
-  if (items.length > 1) return { form: next, outcome: { status: 'choose', items, quantity: draft.quantity ?? '' }, places }
+  if (items.length > 1) return { form: next, outcome: { status: 'choose', items, quantity: draft.quantity ?? '' }, places, missingPlaces }
   if (items.length === 1) {
+    if (catalog.baseUomId(items[0].id) === undefined) return { form: next, outcome: { status: 'by_hand', codes: items[0].code }, places, missingPlaces }
     const r = fillVoiceItem(next, items[0], draft.quantity, catalog)
-    return { form: r.form, outcome: { status: r.full ? 'full' : 'filled' }, places }
+    return { form: r.form, outcome: { status: r.full ? 'full' : 'filled' }, places, missingPlaces }
   }
   const touched = draft.location != null || draft.toLocation != null
-  return { form: next, outcome: { status: touched ? 'place_only' : 'nothing' }, places }
+  return { form: next, outcome: { status: touched ? 'place_only' : 'nothing' }, places, missingPlaces }
 }

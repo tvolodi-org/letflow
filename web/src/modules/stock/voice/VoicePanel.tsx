@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/Button'
 import { Field } from '@/components/ui/Field'
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import type { FormState } from '../documents/documentsModel'
-import { applyVoiceDraft, fillVoiceItem, type VoiceCatalog, type VoiceDraft, type VoiceItem, type VoiceOutcome } from './applyVoiceDraft'
+import { applyVoiceDraft, fillVoiceItem, type VoiceCatalog, type VoiceDraft, type VoiceItem, type VoiceOutcome, type VoicePlace } from './applyVoiceDraft'
 import { MicError, queryMicPermission, startRecording, type Recording } from './recorder'
 import { postVoiceAudio, postVoiceText, voiceErrorId, type VoiceLang } from './voice.api'
 
@@ -22,6 +22,12 @@ const GIVE_UP_MS = 130_000
 
 type Status = 'ready' | 'waiting' | 'listening' | 'sending' | 'understood' | 'nothing' | 'problem' | 'blocked'
 const STATUS_ICON = { ready: Mic, waiting: Loader2, listening: Mic, sending: Loader2, understood: Check, nothing: AlertTriangle, problem: AlertTriangle, blocked: MicOff } as const
+
+/** First-use §4: the example follows the form kind and the PHRASE language, not the screen language (kk = machine draft). */
+const EXAMPLES: Record<VoiceLang, Record<string, string>> = {
+  ru: { receipt: 'приход шайба восемь двадцать штук на б ноль два', issue: 'расход шайба восемь двадцать штук б ноль два', transfer: 'переместил гайка м восемь десять штук с а ноль один на б ноль два' },
+  kk: { receipt: 'кіріс шайба сегіз жиырма дана б нөл екі', issue: 'шығыс шайба сегіз жиырма дана б нөл екі', transfer: 'ауыстырдым гайка м сегіз он дана а нөл бір орнынан б нөл екі орнына' },
+}
 
 /** Saved choice, else the screen language if ru/kk, else the first ru/kk of the browser languages, else ru. */
 export function defaultVoiceLang(uiLocale: string): VoiceLang {
@@ -60,6 +66,7 @@ export function VoicePanel({ form, onForm, catalog }: Props) {
   const [outcome, setOutcome] = useState<VoiceOutcome | null>(null)
   const [heard, setHeard] = useState('')
   const [phrase, setPhrase] = useState('')
+  const [missing, setMissing] = useState<VoicePlace[]>([])
   const rec = useRef<Recording | null>(null)
   const seq = useRef(0) // a newer start, a cancel, a kind change or an unmount drops an older answer
   const starting = useRef(false)
@@ -85,6 +92,7 @@ export function VoicePanel({ form, onForm, catalog }: Props) {
     const result = applyVoiceDraft(formRef.current, draft, catalog)
     if (result.form !== formRef.current) onForm(result.form)
     setOutcome(result.outcome)
+    setMissing(result.missingPlaces ?? [])
     setMessageId(draft.notice === 'llm_off' ? 'stock.voice.out.llmOff' : null)
     setStatus(result.outcome.status === 'filled' || result.outcome.status === 'choose' || result.outcome.status === 'place_only' ? 'understood' : 'nothing')
   }
@@ -130,11 +138,13 @@ export function VoicePanel({ form, onForm, catalog }: Props) {
     rec.current = null
     clearTimers()
     setStatus('sending')
+    const mine = ++seq.current // a Cancel or an unmount during r.stop() makes this answer stale
     try {
       const audio = await r.stop()
+      if (seq.current !== mine) return
       await send(() => postVoiceAudio(audio, lang))
     } catch (e) {
-      fail(e instanceof MicError ? 'stock.voice.mic.unavailable' : voiceErrorId(e))
+      if (seq.current === mine) fail(e instanceof MicError ? 'stock.voice.mic.unavailable' : voiceErrorId(e))
     }
   }
 
@@ -147,6 +157,7 @@ export function VoicePanel({ form, onForm, catalog }: Props) {
   }
 
   const chooseItem = (item: VoiceItem, quantity: string) => {
+    if (catalog.baseUomId(item.id) === undefined) { setOutcome({ status: 'by_hand', codes: item.code }); return }
     const r = fillVoiceItem(formRef.current, item, quantity, catalog)
     if (r.full) setOutcome({ status: 'full' })
     else { onForm(r.form); setOutcome({ status: 'filled' }) }
@@ -155,9 +166,11 @@ export function VoicePanel({ form, onForm, catalog }: Props) {
   const Icon = STATUS_ICON[status]
   const label = status === 'sending' && slow ? 'sendingLong' : status
   const busy = status === 'waiting' || status === 'sending'
+  const active = busy || status === 'listening' // language and typed phrase wait for the recording to end
   const outcomeText = outcome && outcome.status !== 'choose'
-    ? intl.formatMessage({ id: `stock.voice.out.${outcome.status === 'wrong_kind' ? 'wrongKind' : outcome.status === 'place_only' ? 'placeOnly' : outcome.status}` }, { kind: outcome.status === 'wrong_kind' ? t(`stock.doc.kind.${outcome.heardKind}`) : '' })
+    ? intl.formatMessage({ id: `stock.voice.out.${outcome.status === 'wrong_kind' ? 'wrongKind' : outcome.status === 'place_only' ? 'placeOnly' : outcome.status === 'by_hand' ? 'byHand' : outcome.status}` }, { kind: outcome.status === 'wrong_kind' ? t(`stock.doc.kind.${outcome.heardKind}`) : '', codes: outcome.status === 'by_hand' ? outcome.codes : '' })
     : null
+  const placeText = missing.length ? intl.formatMessage({ id: 'stock.voice.out.byHand' }, { codes: missing.map((p) => p.code).join(', ') }) : null
 
   return (
     <section className="lf-voice-panel" data-testid="voice-panel" aria-label={t('stock.voice.title')}>
@@ -180,13 +193,14 @@ export function VoicePanel({ form, onForm, catalog }: Props) {
         )}
         <div role="group" aria-label={t('stock.voice.lang')} className="lf-voice-panel__langs">
           {(['ru', 'kk'] as const).map((l) => (
-            <Button key={l} variant="secondary" pressed={lang === l} onClick={() => chooseLang(l)} data-testid={`voice-lang-${l}`}>{t(`stock.voice.lang.${l}`)}</Button>
+            <Button key={l} variant="secondary" pressed={lang === l} disabled={active} onClick={() => chooseLang(l)} data-testid={`voice-lang-${l}`}>{t(`stock.voice.lang.${l}`)}</Button>
           ))}
         </div>
       </div>
       {status === 'blocked' && <div data-testid="voice-fix"><Banner tone="warning">{t(fixTextId())}</Banner></div>}
       {messageId && <div data-testid="voice-message"><Banner tone={status === 'problem' ? 'danger' : 'info'}>{t(messageId)}</Banner></div>}
       {outcomeText && <p data-testid="voice-outcome">{outcomeText}</p>}
+      {placeText && <p data-testid="voice-place-by-hand">{placeText}</p>}
       {outcome?.status === 'choose' && (
         <div role="group" aria-label={t('stock.voice.choose')} data-testid="voice-choose">
           <p>{t('stock.voice.choose')}</p>
@@ -198,12 +212,12 @@ export function VoicePanel({ form, onForm, catalog }: Props) {
       <Field label={t('stock.voice.typed')}>
         <input type="text" value={phrase} onChange={(e) => setPhrase(e.target.value)} data-testid="voice-typed" />
       </Field>
-      <Button variant="secondary" disabled={busy || phrase.trim() === ''} onClick={() => void send(() => postVoiceText(phrase.trim(), lang))} data-testid="voice-typed-send">
+      <Button variant="secondary" disabled={active || phrase.trim() === ''} onClick={() => void send(() => postVoiceText(phrase.trim(), lang))} data-testid="voice-typed-send">
         {t('stock.voice.typed.send')}
       </Button>
       <p data-testid="voice-heard"><strong>{t('stock.voice.heard')}:</strong> {heard || t('stock.voice.heard.none')}</p>
-      <p className="lf-hint" data-testid="voice-hint">{t('stock.voice.hint')} {t('stock.voice.hint.fills')}</p>
-      {intl.locale === 'kk' && <p className="lf-hint" data-testid="voice-kk-draft">{t('stock.voice.kkDraft')}</p>}
+      <p className="lf-hint" data-testid="voice-hint">{t('stock.voice.hint')} <q>{EXAMPLES[lang][form.kind] ?? EXAMPLES[lang].receipt}</q> {t('stock.voice.hint.fills')}</p>
+      {(intl.locale === 'kk' || lang === 'kk') && <p className="lf-hint" data-testid="voice-kk-draft">{t('stock.voice.kkDraft')}</p>}
     </section>
   )
 }
