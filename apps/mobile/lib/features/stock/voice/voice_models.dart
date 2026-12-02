@@ -58,18 +58,6 @@ class VoiceDraft {
 
   bool get modelOff => notice == 'llm_off';
 
-  /// The same answer read as [k]: a phrase without a kind word is meant for
-  /// the open form's kind.
-  VoiceDraft withKind(String k) => VoiceDraft(
-    kind: k,
-    items: items,
-    location: location,
-    toLocation: toLocation,
-    quantity: quantity,
-    transcript: transcript,
-    notice: notice,
-  );
-
   factory VoiceDraft.fromJson(Object? body) {
     if (body is! Map) throw const MalformedStockAnswer();
     final kind = body['kind'];

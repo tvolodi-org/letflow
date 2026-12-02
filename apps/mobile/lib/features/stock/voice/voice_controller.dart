@@ -332,7 +332,15 @@ class VoiceController extends ChangeNotifier {
     pendingDraft = null;
     // A phrase without a kind word is meant for the open form (a document form).
     if (tryApply != null && draft.kind == 'unknown') {
-      draft = draft.withKind(kind);
+      draft = VoiceDraft(
+        kind: kind,
+        items: draft.items,
+        location: draft.location,
+        toLocation: draft.toLocation,
+        quantity: draft.quantity,
+        transcript: draft.transcript,
+        notice: draft.notice,
+      );
     }
     // A count needs an item; a document form also takes a place alone.
     final place = switch (kind) {
