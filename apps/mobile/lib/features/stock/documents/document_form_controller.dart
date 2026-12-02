@@ -420,11 +420,14 @@ class DocFormController extends ChangeNotifier {
           ? 'stock.voice.status.noKind'
           : 'stock.voice.status.otherKind';
     }
-    _voiceUndo = (draft, _dirty, {..._proposed});
+    _undoPlaces.clear();
+    _undoLine = null;
     message = null;
     void place(String key, VoicePlace? p) {
       if (p == null) return;
+      final wasProposed = _proposed.contains(key);
       if (draft.value(key).isNotEmpty && !_proposed.remove(key)) return;
+      _undoPlaces[key] = (draft.value(key), wasProposed, p.id);
       labels[p.id] = p.label;
       draft = draft.withField(key, p.id);
     }
@@ -442,7 +445,7 @@ class DocFormController extends ChangeNotifier {
       voiceChoices = d.items;
       _voiceQuantity = d.quantity;
       _notify();
-      return null;
+      return 'stock.voice.status.choose'; // nothing is filled until one is picked
     }
     _notify();
     if (d.items.length == 1) {
@@ -451,18 +454,56 @@ class DocFormController extends ChangeNotifier {
     return null;
   }
 
-  (DocDraft, bool, Set<String>)? _voiceUndo;
+  /// What the last voice fill changed: per place key (earlier value, was it a
+  /// proposal, the voiced value) and the line it filled (its index, the line
+  /// that stood there, `null` when the line was appended).
+  final Map<String, (String, bool, String)> _undoPlaces = {};
+  (int, DocLine?)? _undoLine;
 
-  /// Puts the values back as they were before the last voice fill.
+  /// How often a voice-chosen item completed a fill: the panel watches it.
+  int voiceChosenEpoch = 0;
+
+  /// Whether the fill still lacks a place the form needs and the phrase did
+  /// not give: then the user must choose (Apply, Edit, Say again).
+  bool voiceNeedsChoice(VoiceDraft d) {
+    final keys = draft.kind == DocKind.transfer
+        ? ['from_location_id', 'to_location_id']
+        : ['location_id'];
+    final given = draft.kind == DocKind.transfer
+        ? [d.location, d.toLocation]
+        : [d.location];
+    for (var i = 0; i < keys.length; i++) {
+      if (draft.value(keys[i]).isEmpty && given[i] == null) return true;
+    }
+    return false;
+  }
+
+  /// Puts back the values the last voice fill set, and only those: edits made
+  /// since to other fields or lines stay.
   void undoVoice() {
-    final u = _voiceUndo;
-    if (u == null) return;
-    _voiceUndo = null;
-    draft = u.$1;
-    _dirty = u.$2;
-    _proposed
-      ..clear()
-      ..addAll(u.$3);
+    _undoPlaces.forEach((key, u) {
+      if (draft.value(key) == u.$3) {
+        draft = draft.withField(key, u.$1);
+        if (u.$2) {
+          _proposed.add(key);
+        } else {
+          _proposed.remove(key);
+        }
+      }
+    });
+    _undoPlaces.clear();
+    final l = _undoLine;
+    _undoLine = null;
+    if (l != null && l.$1 < draft.lines.length) {
+      final lines = [...draft.lines];
+      if (l.$2 == null) {
+        lines.removeAt(l.$1);
+        if (lines.isEmpty) lines.add(const DocLine());
+      } else {
+        lines[l.$1] = l.$2!;
+      }
+      draft = draft.copyWith(lines: lines);
+    }
     voiceChoices = null;
     voiceEpoch++;
     _notify();
@@ -475,6 +516,8 @@ class DocFormController extends ChangeNotifier {
     _voiceQuantity = null;
     _notify();
     await _fillVoiceLine(item, q);
+    voiceChosenEpoch++;
+    _notify();
   }
 
   void dismissVoiceChoice() {
@@ -499,6 +542,7 @@ class DocFormController extends ChangeNotifier {
       index = draft.lines.length - 1;
     }
     labels[item.id] = item.label;
+    _undoLine = (index, firstEmpty ? first : null);
     await _fillItem(index, item.id, quantity: quantity ?? '', preserve: true);
     voiceEpoch++;
     _notify();

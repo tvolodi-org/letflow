@@ -251,6 +251,7 @@
   "stock.voice.status.nothing": "Nothing filled. I did not understand: no item or place named.",
   "stock.voice.status.noKind": "Nothing filled. I did not understand: no kind word. Say receipt, issue, transfer or count.",
   "stock.voice.status.filled": "Filled: {fields}.",
+  "stock.voice.status.choose": "Several items match. Choose one below; nothing is filled yet.",
   "stock.voice.status.undone": "Undone. Apply, edit or say it again.",
   "stock.voice.undo": "Undo",
   "stock.voice.field.place": "place",

@@ -70,6 +70,8 @@ class VoicePanel extends ConsumerStatefulWidget {
     this.maxRecording = const Duration(seconds: 60),
     this.tryApply,
     this.onUndo,
+    this.needsChoice,
+    this.chosenEpoch = 0,
   });
 
   final PostCapableHttpGateway gateway;
@@ -80,6 +82,10 @@ class VoicePanel extends ConsumerStatefulWidget {
   /// can put its values back ([onUndo]); without it a draft waits for Apply.
   final Future<String?> Function(VoiceDraft)? tryApply;
   final void Function()? onUndo;
+  final bool Function(VoiceDraft)? needsChoice;
+
+  /// Changes when the user picked one of several candidate items.
+  final int chosenEpoch;
   final Duration maxRecording;
 
   @override
@@ -92,6 +98,12 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
   final FocusNode _textFocus = FocusNode();
 
   @override
+  void didUpdateWidget(VoicePanel old) {
+    super.didUpdateWidget(old);
+    if (old.chosenEpoch != widget.chosenEpoch) _c.itemChosen();
+  }
+
+  @override
   void initState() {
     super.initState();
     _c = VoiceController(
@@ -101,6 +113,7 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
       onDraft: (d) => widget.onDraft(d),
       tryApply: widget.tryApply,
       onUndo: widget.onUndo,
+      needsChoice: widget.needsChoice,
       maxRecording: widget.maxRecording,
       lang: defaultVoiceLang(ref.read(voiceUiLocaleProvider)),
     )..addListener(_onChange);

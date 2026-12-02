@@ -1184,6 +1184,91 @@ void main() {
       await _type(tester, owner);
       _status('nothing', 'Nothing filled');
     });
+    testWidgets('D13: the request carries the open form kind', (tester) async {
+      _ru(tester);
+      gw.on('POST', textPath, [_draft(kind: 'unknown', quantity: '15')]);
+      await _form(tester, 'issue');
+      await _type(tester, owner);
+      final sent = gw.calls.firstWhere((c) => c.path == textPath).data;
+      expect((sent as Map)['kind'], 'issue');
+    });
+
+    testWidgets('D14: a missing place keeps the choice buttons', (
+      tester,
+    ) async {
+      _ru(tester);
+      gw.on('POST', textPath, [_draft(kind: 'receipt', withLocation: false)]);
+      await _form(tester, 'receipt');
+      await tester.enterText(find.byKey(const Key('stock-voice-text')), owner);
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('stock-voice-text-send')));
+      await tester.pumpAndSettle();
+      _status('understood', 'Understood');
+      expect(find.byKey(const Key('stock-voice-undo')), findsNothing);
+      for (final a in ['apply', 'edit', 'again']) {
+        expect(find.byKey(Key('stock-voice-$a')), findsOneWidget);
+      }
+    });
+
+    testWidgets('D15: another kind shows the reason AND the choices', (
+      tester,
+    ) async {
+      _ru(tester);
+      gw.on('POST', textPath, [_draft(kind: 'issue')]);
+      await _form(tester, 'receipt');
+      await tester.enterText(find.byKey(const Key('stock-voice-text')), owner);
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('stock-voice-text-send')));
+      await tester.pumpAndSettle();
+      expect(_msg(tester), contains('You said: Issue.'));
+      for (final a in ['apply', 'edit', 'again']) {
+        expect(find.byKey(Key('stock-voice-$a')), findsOneWidget);
+      }
+      await _tap(tester, 'stock-voice-apply');
+      expect(_msg(tester), contains('You said: Issue.'));
+      expect(find.text('B  Bolt'), findsNothing);
+    });
+
+    testWidgets('D16: Undo keeps edits made to other lines meanwhile', (
+      tester,
+    ) async {
+      _ru(tester);
+      gw.on('POST', textPath, [_draft(kind: 'receipt')]);
+      await _form(tester, 'receipt');
+      await _type(tester, owner);
+      await _tap(tester, 'stock-doc-add-line');
+      await tester.enterText(
+        find.byKey(const Key('stock-doc-line-1-quantity')),
+        '42',
+      );
+      await tester.pump();
+      await _tap(tester, 'stock-voice-undo');
+      expect(find.text('B  Bolt'), findsNothing);
+      final q = tester.widget<TextFormField>(
+        find.byKey(const Key('stock-doc-line-1-quantity')),
+      );
+      expect(q.controller?.text ?? q.initialValue, '42');
+    });
+
+    testWidgets('D17: two candidates say "choose" first, "filled" after', (
+      tester,
+    ) async {
+      _ru(tester);
+      gw.on('POST', textPath, [
+        _draft(kind: 'receipt', items: [_item, _item2], quantity: '15'),
+      ]);
+      await _form(tester, 'receipt');
+      await tester.enterText(find.byKey(const Key('stock-voice-text')), owner);
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('stock-voice-text-send')));
+      await tester.pumpAndSettle();
+      await _tap(tester, 'stock-voice-apply');
+      expect(_msg(tester), contains('Several items match'));
+      expect(find.byKey(const Key('stock-voice-undo')), findsNothing);
+      await _tap(tester, 'stock-voice-choice-0');
+      expect(_msg(tester), startsWith('Filled:'));
+      expect(find.byKey(const Key('stock-voice-undo')), findsOneWidget);
+    });
   });
 
   group('failures', () {

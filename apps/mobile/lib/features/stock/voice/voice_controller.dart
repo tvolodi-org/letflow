@@ -44,6 +44,7 @@ class VoiceController extends ChangeNotifier {
     required this.lang,
     this.tryApply,
     this.onUndo,
+    this.needsChoice,
   });
 
   /// A form that fills at once: it answers a reason key when it refused the
@@ -52,6 +53,9 @@ class VoiceController extends ChangeNotifier {
 
   /// Puts the form's values back as they were before the last fill.
   final void Function()? onUndo;
+
+  /// True when the form still lacks a place the phrase did not give.
+  final bool Function(VoiceDraft)? needsChoice;
 
   final VoiceSource source;
   final StockVoiceApi api;
@@ -211,7 +215,7 @@ class VoiceController extends ChangeNotifier {
       _show(VoiceStatus.problem, 'stock.voice.mic.unavailable');
       return;
     }
-    await _send(() => api.draftAudio(bytes, l));
+    await _send(() => api.draftAudio(bytes, l, kind: _formKind));
   }
 
   Future<void> cancelRecording() async {
@@ -227,7 +231,7 @@ class VoiceController extends ChangeNotifier {
     if (text.isEmpty || busy) return;
     _lastText = text;
     _clear();
-    await _send(() => api.draftText(text, l));
+    await _send(() => api.draftText(text, l, kind: _formKind));
   }
 
   /// Re-runs the last typed phrase (an audio retry means recording again).
@@ -257,14 +261,25 @@ class VoiceController extends ChangeNotifier {
   }
 
   /// Fills through the form; ends in ONE line: filled (with Undo) or why not.
+  String? get _formKind => tryApply != null ? kind : null;
+
+  /// The form shows the item list after a pick: the line becomes "filled".
+  void itemChosen() => _markFilled(_filled ?? pendingDraft);
+
   Future<void> _fill(VoiceDraft draft) async {
     final reason = await tryApply!(draft);
     if (_disposed) return;
     if (reason != null) {
       saidKind = draft.kind;
+      _filled = draft; // Undo of the places already set, after the pick
       _show(VoiceStatus.nothing, reason);
       return;
     }
+    _markFilled(draft);
+  }
+
+  void _markFilled(VoiceDraft? draft) {
+    if (draft == null || _disposed) return;
     _filled = draft;
     filledFields = [
       if (draft.location != null || draft.toLocation != null)
@@ -349,12 +364,14 @@ class VoiceController extends ChangeNotifier {
       _ => draft.location,
     };
     if (draft.kind != kind && _kinds.contains(draft.kind)) {
+      pendingDraft = draft; // Apply / Edit / Say again stay
       saidKind = draft.kind;
       _show(VoiceStatus.nothing, 'stock.voice.status.otherKind');
     } else if (tryApply != null &&
         draft.kind == kind &&
         draft.items.length == 1 &&
-        draft.quantity != null) {
+        draft.quantity != null &&
+        !(needsChoice?.call(draft) ?? false)) {
       await _fill(draft);
     } else if (draft.kind == kind && draft.items.isNotEmpty) {
       pendingDraft = draft;
