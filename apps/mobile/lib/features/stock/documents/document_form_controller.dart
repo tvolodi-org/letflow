@@ -170,21 +170,17 @@ class DocFormController extends ChangeNotifier {
     _notify();
   }
 
-  /// The server search of a picker; falls back to the loaded list on error.
+  /// The server search of a picker; an error reaches the sheet (it shows it).
   Future<List<PickerOption>> searchOptions(
     String entity,
     String text, {
     String? itemId,
   }) async {
-    try {
-      final found = await pickers.search(entity, text, itemId: itemId);
-      for (final o in found) {
-        labels[o.id] = o.label;
-      }
-      return found;
-    } on Object {
-      return filterOptions(await options(entity, itemId: itemId), text);
+    final found = await pickers.search(entity, text, itemId: itemId);
+    for (final o in found) {
+      labels[o.id] = o.label;
     }
+    return found;
   }
 
   Future<List<PickerOption>> options(String entity, {String? itemId}) async {

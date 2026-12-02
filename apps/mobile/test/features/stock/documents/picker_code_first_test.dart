@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:letflow/features/stock/documents/document_pickers.dart';
@@ -142,4 +144,47 @@ void main() {
       });
     },
   );
+
+  testWidgets('server search: progress, a record beyond 200, then error', (
+    tester,
+  ) async {
+    final gate = Completer<List<PickerOption>>();
+    var fail = false;
+    const far = PickerOption('9', 'RA201  Far', {'code': 'RA201'});
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SheetBackScope(
+          child: Builder(
+            builder: (context) => TextButton(
+              key: const Key('open'),
+              onPressed: () => showSearchPicker(
+                context,
+                loader: () async => [
+                  const PickerOption('1', 'A1  Near', {'code': 'A1'}),
+                ],
+                searcher: (q) => fail ? throw StateError('down') : gate.future,
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('open')));
+    await tester.pumpAndSettle();
+    const search = Key('stock-doc-picker-search');
+    await tester.enterText(find.byKey(search), 'ra201');
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const Key('stock-doc-picker-searching')), findsOneWidget);
+    expect(find.byKey(const Key('stock-doc-picker-nomatch')), findsNothing);
+    gate.complete([far]);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('stock-doc-option-9')), findsOneWidget);
+    fail = true;
+    await tester.enterText(find.byKey(search), 'ra2012');
+    await tester.pumpAndSettle(const Duration(milliseconds: 400));
+    expect(find.byKey(const Key('stock-doc-picker-error')), findsOneWidget);
+    expect(find.byKey(const Key('stock-doc-picker-nomatch')), findsNothing);
+    expect(find.byKey(const Key('stock-doc-picker-retry')), findsOneWidget);
+  });
 }
