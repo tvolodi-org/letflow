@@ -19,7 +19,7 @@ The area `maintenance` has 23 process(es): 19 implemented, 4 partial. Executed b
 | BP-MAINTENANCE-06 | Report the work done (technician completes the work task) | The addressed technician opens the work task from the inbox, types what was done (1 to 2000 characters) and completes it through the core... | TASK_WORKER (the technician, addressed by the work order) | implemented | direct | no | no | see report |
 | BP-MAINTENANCE-07 | Close a work order | After the work is reported, a tenant administrator completes the close task from My Tasks. | TENANT_ADMIN | implemented | direct | no | no | see report |
 | BP-MAINTENANCE-08 | Read and list work orders | A tenant administrator lists the orders (filter by status or asset card, newest first, paging) and opens one; the view shows the status r... | TENANT_ADMIN | implemented | direct | no | no | see report |
-| BP-MAINTENANCE-09 | Web screens for work requests | Report a problem from the new-request form, the request list and the request page (REQ-898, merged in #5099). | TENANT_ADMIN | partial | direct | no | no | see report |
+| BP-MAINTENANCE-09 | Web screens for work requests | Report a problem from the new-request form, the request list and the request page (REQ-898, GH 4802). | TENANT_ADMIN | partial | direct | no | no | see report |
 | BP-MAINTENANCE-10 | Web screens for work orders and My work orders | The order list and the order page with Assign, the new-order form (from a request or direct), and My work orders for the assigned person,... | TENANT_ADMIN, TASK_WORKER (the technician, addressed by the work order) | partial | direct | no | no | see report |
 | BP-MAINTENANCE-11 | My work orders on the phone app and PWA | The assigned person sees their open work orders in the phone app (and its PWA), built on the task inbox, and opens the generic task scree... | TASK_WORKER (the technician, addressed by the work order) | partial | direct | no | no | see report |
 | BP-MAINTENANCE-12 | Problem-report export for the PM handoff (platform) | The operator session polls the read-only export with a hash-configured bearer credential; each new problem report (older than the settle... | PM export credential (bearer, hash-configured; not a user role) | implemented | direct | no | no | see report |
@@ -317,7 +317,7 @@ A tenant administrator lists the orders (filter by status or asset card, newest 
 
 ## BP-MAINTENANCE-09 -- Web screens for work requests
 
-Report a problem from the new-request form, the request list and the request page (REQ-898, merged in #5099). The screens exist in web/src/modules/maintenance (maintenanceRoutes.tsx: admin/maintenance/requests, requests/new, requests/:id) and are guarded by MaintenanceRead and MaintenanceRequestCreate. Why it stays planned (re-checked 2026-11-26 on origin/main): photos on the form, the asset-card entry and the Reject action are not mapped here, the release flag :maintenance_enabled is off on QA so the screens are not reachable there, and the runner has no browser step for a module tenant. The API half is BP-MAINTENANCE-01..03.
+Report a problem from the new-request form, the request list and the request page (REQ-898, GH 4802). DELIVERED on main (re-checked 2026-12-02 on origin/main 1d45fc4f2): the three screens (web/src/modules/maintenance/maintenanceRoutes.tsx:21-23, guards MaintenanceRead and MaintenanceRequestCreate); up to five photos on the form (MaintenanceRequestFormPage.tsx:3-5, MAX_PHOTOS imported at :27) and photo thumbnails on the request page (MaintenancePhotoImage.tsx, MaintenanceRequestDetail.tsx:12); the Reject action with a reason (MaintenanceRequestsPage.tsx:63-65, MaintenanceRequestDetail.tsx:21,58); the asset-card entry 'Report a problem' (web/src/modules/assets/maintenanceCardAction.ts:1-2). Web tests: web/src/modules/maintenance/__tests__/maintenanceRequests.test.tsx, maintenanceRequestForm.test.tsx, maintenanceGuard.test.tsx. The API half is BP-MAINTENANCE-01..03 (photo routes: lib/letflow/modules/maintenance/router.ex:13-15, test/letflow/modules/maintenance/request_photos_router_test.exs). READY: code and component tests. The older note that photos, the card entry and Reject were not mapped is obsolete.
 
 **Actors and their permissions.**
 
@@ -345,11 +345,11 @@ Report a problem from the new-request form, the request list and the request pag
 
 **Gaps.**
 
-- No runner scenario can play this row on QA today (re-checked 2026-11-27): (1) the release flag :maintenance_enabled is false in config/config.exs:191 (true only in config/test.exs:314), so the module answers 404 on QA; (2) the runner has no browser step for a module screen. Steps blocked_by: flag on for a QA tenant, owner PM (release decision); a browser step in the runner, owner runner/UAT tooling task. The API half is played by BP-MAINTENANCE-01..03 once the flag is on. Nothing is blocked in the product code here.
+- No code gap left in the screens; the row stays partial only because it cannot be played on QA (re-checked 2026-12-02 on origin/main 1d45fc4f2): (1) the release flag :maintenance_enabled is false in config/config.exs:201 (true only in config/test.exs:314), so QA answers 404 for the module (release decision, owner PM); (2) the runner has no browser step for a module screen (runner/UAT tooling task). WAITING FOR: the flag turned on for a QA tenant, and a runner browser step. The API half is played by BP-MAINTENANCE-01..03 once the flag is on.
 
 ## BP-MAINTENANCE-10 -- Web screens for work orders and My work orders
 
-The order list and the order page with Assign, the new-order form (from a request or direct), and My work orders for the assigned person, built on the task inbox (REQ-899, merged in #5111). The screens exist in web/src/modules/maintenance (maintenanceRoutes.tsx: admin/maintenance/orders, orders/new, orders/:id, maintenance/my-orders). Stays planned: the release flag :maintenance_enabled is off on QA, REQ-899 is still pending in the register, and the runner has no browser step for a module tenant. The API half is BP-MAINTENANCE-04..08. The phone screens of the technician (REQ-900) are not built.
+The order list and the order page with Assign, the new-order form (from a request or direct), and My work orders for the assigned person, built on the task inbox (REQ-899, GH 4801). DELIVERED on main (re-checked 2026-12-02 on origin/main 1d45fc4f2): the screens exist in web/src/modules/maintenance/maintenanceRoutes.tsx:25-27 (orders, orders/new, orders/:id) and :31 (maintenance/my-orders, guard TasksRead); the order form takes asset_card_id (MaintenanceOrderFormPage.tsx:96,170-182); the list filters by status and asset card (MaintenanceOrdersPage.tsx:77); web tests: __tests__/maintenanceOrders.test.tsx, myMaintenanceOrders.test.tsx. The register entry REQ-899 still carries status: pending (docs/requirements.yaml:58091); its status is flipped by another process, not by this map. The API half is BP-MAINTENANCE-04..08. The phone screens are BP-MAINTENANCE-11.
 
 **Actors and their permissions.**
 
@@ -380,7 +380,7 @@ The order list and the order page with Assign, the new-order form (from a reques
 
 **Gaps.**
 
-- No runner scenario can play this row on QA today (re-checked 2026-11-27): the release flag :maintenance_enabled is false (config/config.exs:191), and the runner has no browser step for the order list, the order page, the new-order form or My work orders. Steps blocked_by: flag on for a QA tenant plus a technician login in the actor roster, owner PM; a browser step in the runner, owner runner/UAT tooling task. The API half is BP-MAINTENANCE-04..08.
+- No code gap left in the screens; the row stays partial only because it cannot be played on QA (re-checked 2026-12-02 on origin/main 1d45fc4f2): the release flag :maintenance_enabled is false in config/config.exs:201 (true only in config/test.exs:314), so QA answers 404 for the module (owner PM); the runner has no browser step for the order list, the order page, the new-order form or My work orders (runner/UAT tooling task). WAITING FOR: the flag on for a QA tenant, and a runner browser step.
 
 ## BP-MAINTENANCE-11 -- My work orders on the phone app and PWA
 
@@ -408,7 +408,7 @@ The assigned person sees their open work orders in the phone app (and its PWA), 
 
 **Gaps.**
 
-- Screen merged (REQ-900, b7df4358d); status is partial because no runner scenario plays it. Remaining blockers: (1) the release flag :maintenance_enabled is false (config/config.exs:191, true only in config/test.exs:314), so QA answers 404 for the module - owner PM; (2) the JSON runner has no phone/PWA step - owner runner/UAT tooling task. The technician completion itself is BP-MAINTENANCE-06.
+- DELIVERED (re-checked 2026-12-02 on origin/main 1d45fc4f2): the screen apps/mobile/lib/features/maintenance/work_orders_screen.dart, the route kMaintenanceOrdersPath = '/maintenance/my-orders' (maintenance_routes.dart:5), the inbox read of /api/v1/tasks/inbox (work_orders_controller.dart:93) and the widget test apps/mobile/test/features/maintenance/work_orders_test.dart exist. The row stays partial because no runner scenario plays it: (1) the release flag :maintenance_enabled is false in config/config.exs:201 (true only in config/test.exs:314), so QA answers 404 for the module (owner PM); (2) the JSON runner has no phone/PWA step (runner/UAT tooling task). WAITING FOR: the flag and a phone step. The technician completion itself is BP-MAINTENANCE-06.
 
 ## BP-MAINTENANCE-12 -- Problem-report export for the PM handoff (platform)
 
@@ -746,7 +746,7 @@ Both mounts sit outside the API pipeline and accept only their own hash-configur
 
 ## BP-MAINTENANCE-21 -- Security: inputs that do not exist in this area (recorded, not applicable)
 
-The operator asked for voice, webhook and old-address inputs. The maintenance module has none: no voice route, no inbound webhook, no shared-access (old address) route, and the module is only on the new API path. The only outward notice is the task_assigned mail and bell, produced by the core task reassign. Recorded here so a later slice that adds one (the phone app, REQ-900) must add its own security process. Why it stays partial (re-checked 2026-11-21): the entry records absent inputs, so it has nothing to walk; its one positive claim (a path outside the twelve routes is refused as unmatched) has no test (grep -n unmatched in test/letflow/modules/maintenance is empty) and the release flag :maintenance_enabled is false in config/config.exs:179 (true only in config/test.exs:310), so a QA dry run could only see 404. Needed first: a QA tenant with the module on, a technician login, and an ExUnit test of the unmatched path.
+The operator asked for voice, webhook and old-address inputs. The maintenance module has none: no voice route, no inbound webhook, no shared-access (old address) route, and the module is only on the new API path. The only outward notice is the task_assigned mail and bell, produced by the core task reassign. Recorded here so a later slice that adds one (the phone app, REQ-900) must add its own security process. Why it stays partial (re-checked 2026-12-02 on origin/main 1d45fc4f2): the entry records absent inputs, so it has nothing to walk; its one positive claim (a path outside the twelve routes is refused as unmatched) is declared at lib/letflow/modules/maintenance/router.ex:179 (authz_unmatched(:ordinary)) but still has no test (grep -rn unmatched test/letflow/modules/maintenance is empty), and the release flag :maintenance_enabled is false in config/config.exs:201 (true only in config/test.exs:314), so QA answers 404 for the module. Needed first: a QA tenant with the module on, a technician login, and an ExUnit test of the unmatched path.
 
 **Actors and their permissions.**
 
@@ -775,7 +775,7 @@ The operator asked for voice, webhook and old-address inputs. The maintenance mo
 
 **Gaps.**
 
-- Nothing to walk today: its one positive claim (a path outside the twelve routes is refused as unmatched) needs an ExUnit test first (grep -rn unmatched test/letflow/modules/maintenance is empty), a QA tenant with the release flag on, and a runner marker for unmatched probes. Not probed to see if it works.
+- Nothing to walk today (re-checked 2026-12-02 on origin/main 1d45fc4f2, unchanged): the unmatched refusal (router.ex:179) has no ExUnit test (grep -rn unmatched test/letflow/modules/maintenance is empty); the release flag :maintenance_enabled is false in config/config.exs:201 (true only in config/test.exs:314), so QA answers 404 for the module; the runner has no unmatched_probe marker (check_path at scripts/uat/check_processes.py:512 refuses unknown routes). WAITING FOR: an ExUnit test, the flag on for a QA tenant, and a runner marker. Not probed to see if it works.
 
 ## BP-MAINTENANCE-22 -- Security: the work order process cannot be started from outside
 

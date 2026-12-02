@@ -20,7 +20,8 @@ defmodule Letflow.Metrics.ExpositionTest do
     "letflow_event_append_duration_seconds",
     "letflow_db_query_duration_seconds",
     "letflow_http_requests_total",
-    "letflow_http_errors_total"
+    "letflow_http_errors_total",
+    "letflow_db_pool_queue_time_microseconds_total"
   ]
 
   test "renders a # HELP and # TYPE line for every one of the six OBS-02 families (plus the staleness gauge)" do
