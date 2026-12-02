@@ -9,6 +9,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../../api/api_error.dart';
+import '../../../i18n/catalogue.dart';
 import '../../../renderers/renderer_state.dart';
 import '../count_models.dart';
 import 'voice_api.dart';
@@ -41,7 +42,16 @@ class VoiceController extends ChangeNotifier {
     required this.onDraft,
     this.maxRecording = const Duration(seconds: 60),
     required this.lang,
+    this.tryApply,
+    this.onUndo,
   });
+
+  /// A form that fills at once: it answers a reason key when it refused the
+  /// draft, `null` when it filled. Without it the draft waits for Apply.
+  final Future<String?> Function(VoiceDraft)? tryApply;
+
+  /// Puts the form's values back as they were before the last fill.
+  final void Function()? onUndo;
 
   final VoiceSource source;
   final StockVoiceApi api;
@@ -63,6 +73,12 @@ class VoiceController extends ChangeNotifier {
   /// The kind heard when it is not the kind of the screen.
   String? saidKind;
   VoiceDraft? pendingDraft;
+
+  /// True for about 10 s after a fill: one tap restores the earlier values.
+  bool undoAvailable = false;
+  String? filledFields;
+  VoiceDraft? _filled;
+  Timer? _undoTimer;
   String? _lastText;
   Timer? _cap;
   StreamSubscription<double>? _levels;
@@ -224,14 +240,55 @@ class VoiceController extends ChangeNotifier {
     failure = null;
     transcript = null;
     pendingDraft = null;
+    undoAvailable = false;
+    _undoTimer?.cancel();
   }
 
-  void applyDraft() {
+  Future<void> applyDraft() async {
     final draft = pendingDraft;
     if (busy || draft == null) return;
     pendingDraft = null;
     _notify();
-    onDraft(draft);
+    if (tryApply == null) {
+      onDraft(draft);
+      return;
+    }
+    await _fill(draft);
+  }
+
+  /// Fills through the form; ends in ONE line: filled (with Undo) or why not.
+  Future<void> _fill(VoiceDraft draft) async {
+    final reason = await tryApply!(draft);
+    if (_disposed) return;
+    if (reason != null) {
+      saidKind = draft.kind;
+      _show(VoiceStatus.nothing, reason);
+      return;
+    }
+    _filled = draft;
+    filledFields = [
+      if (draft.location != null || draft.toLocation != null)
+        tr('stock.voice.field.place'),
+      if (draft.items.isNotEmpty) tr('stock.voice.field.item'),
+      if (draft.quantity != null) tr('stock.voice.field.quantity'),
+    ].join(', ');
+    undoAvailable = true;
+    _undoTimer?.cancel();
+    _undoTimer = Timer(const Duration(seconds: 10), () {
+      undoAvailable = false;
+      _notify();
+    });
+    _show(VoiceStatus.understood, 'stock.voice.status.filled');
+  }
+
+  /// One tap: the form gets its earlier values back; the choices return.
+  void undo() {
+    if (!undoAvailable) return;
+    undoAvailable = false;
+    _undoTimer?.cancel();
+    onUndo?.call();
+    pendingDraft = _filled;
+    _show(VoiceStatus.nothing, 'stock.voice.status.undone');
   }
 
   void discardDraft() {
@@ -273,6 +330,10 @@ class VoiceController extends ChangeNotifier {
       return;
     }
     pendingDraft = null;
+    // A phrase without a kind word is meant for the open form (a document form).
+    if (tryApply != null && draft.kind == 'unknown') {
+      draft = draft.withKind(kind);
+    }
     // A count needs an item; a document form also takes a place alone.
     final place = switch (kind) {
       'count' => null,
@@ -282,6 +343,11 @@ class VoiceController extends ChangeNotifier {
     if (draft.kind != kind && _kinds.contains(draft.kind)) {
       saidKind = draft.kind;
       _show(VoiceStatus.nothing, 'stock.voice.status.otherKind');
+    } else if (tryApply != null &&
+        draft.kind == kind &&
+        draft.items.length == 1 &&
+        draft.quantity != null) {
+      await _fill(draft);
     } else if (draft.kind == kind && draft.items.isNotEmpty) {
       pendingDraft = draft;
       _show(
@@ -314,6 +380,7 @@ class VoiceController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _undoTimer?.cancel();
     _unlisten();
     if (recording) unawaited(source.cancel());
     super.dispose();

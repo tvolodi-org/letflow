@@ -255,6 +255,8 @@ class _FormBody extends ConsumerWidget {
             gateway: ref.read(stockGatewayProvider),
             kind: c.draft.kind.wire,
             onDraft: (d) => unawaited(c.applyVoiceDraft(d)),
+            tryApply: c.applyVoiceDraft,
+            onUndo: c.undoVoice,
           ),
           if (c.voiceChoices != null) _voiceChoices(c),
         ],

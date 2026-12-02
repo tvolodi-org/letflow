@@ -410,13 +410,17 @@ class DocFormController extends ChangeNotifier {
 
   /// Fills the form from a voice draft for the user to check. Reads only: no
   /// save, issue or post is made here.
-  Future<void> applyVoiceDraft(VoiceDraft d) async {
+  /// Answers a message key for the voice panel when nothing was filled (the
+  /// panel shows it as its one line), `null` when the form was filled.
+  Future<String?> applyVoiceDraft(VoiceDraft d) async {
     voiceChoices = null;
     if (d.kind != draft.kind.wire) {
-      message = tr('stock.voice.status.noKind');
       _notify();
-      return;
+      return d.kind == 'unknown'
+          ? 'stock.voice.status.noKind'
+          : 'stock.voice.status.otherKind';
     }
+    _voiceUndo = (draft, _dirty, {..._proposed});
     message = null;
     void place(String key, VoicePlace? p) {
       if (p == null) return;
@@ -438,12 +442,31 @@ class DocFormController extends ChangeNotifier {
       voiceChoices = d.items;
       _voiceQuantity = d.quantity;
       _notify();
-      return;
+      return null;
     }
     _notify();
     if (d.items.length == 1) {
       await _fillVoiceLine(d.items.first, d.quantity);
     }
+    return null;
+  }
+
+  (DocDraft, bool, Set<String>)? _voiceUndo;
+
+  /// Puts the values back as they were before the last voice fill.
+  void undoVoice() {
+    final u = _voiceUndo;
+    if (u == null) return;
+    _voiceUndo = null;
+    draft = u.$1;
+    _dirty = u.$2;
+    _proposed
+      ..clear()
+      ..addAll(u.$3);
+    voiceChoices = null;
+    voiceEpoch++;
+    _notify();
+    unawaited(refreshNegative());
   }
 
   Future<void> chooseVoiceItem(VoiceItem item) async {

@@ -68,11 +68,18 @@ class VoicePanel extends ConsumerStatefulWidget {
     required this.kind,
     required this.onDraft,
     this.maxRecording = const Duration(seconds: 60),
+    this.tryApply,
+    this.onUndo,
   });
 
   final PostCapableHttpGateway gateway;
   final String kind;
   final void Function(VoiceDraft) onDraft;
+
+  /// A form that fills at once (answers a reason key when it refuses) and
+  /// can put its values back ([onUndo]); without it a draft waits for Apply.
+  final Future<String?> Function(VoiceDraft)? tryApply;
+  final void Function()? onUndo;
   final Duration maxRecording;
 
   @override
@@ -92,6 +99,8 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
       api: StockVoiceApi(widget.gateway),
       kind: widget.kind,
       onDraft: (d) => widget.onDraft(d),
+      tryApply: widget.tryApply,
+      onUndo: widget.onUndo,
       maxRecording: widget.maxRecording,
       lang: defaultVoiceLang(ref.read(voiceUiLocaleProvider)),
     )..addListener(_onChange);
@@ -240,6 +249,7 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
                   : Text(
                       key: const Key('stock-voice-message'),
                       tr(_c.messageKey)
+                          .replaceAll('{fields}', _c.filledFields ?? '')
                           .replaceAll('{said}', _kindName(_c.saidKind ?? ''))
                           .replaceAll('{form}', _kindName(widget.kind)),
                       style: theme.textTheme.titleMedium,
@@ -288,6 +298,16 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
                   '${tr('stock.voice.transcript')}: '
                   '${transcript.trim().isEmpty ? tr('stock.voice.heardNothing') : transcript}',
                 ),
+              ),
+            if (c.undoAvailable)
+              FilledButton(
+                key: const Key('stock-voice-undo'),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 48),
+                  visualDensity: VisualDensity.standard,
+                ),
+                onPressed: c.undo,
+                child: Text(tr('stock.voice.undo')),
               ),
             if (c.pendingDraft != null)
               Wrap(
