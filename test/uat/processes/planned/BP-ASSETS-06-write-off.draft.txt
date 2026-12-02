@@ -1,0 +1,332 @@
+{
+  "id": "BP-ASSETS-06-write-off",
+  "bp_entry": "BP-ASSETS-06",
+  "title": "Write off an asset",
+  "description": "DRAFT, NOT RUN (design only, T-3697; kept out of test/uat/processes/*.json on purpose). The storekeeper drafts a write-off, issues it; the administrator posts it; the card leaves the register; the reversal brings it back. The walk first commissions its own throwaway card (the precondition of every other kind), then does the kind of this process, then reverses BOTH documents in the opposite order (cleanup restores the register). Each post and each reversal is a My Tasks step done by the administrator (the storekeeper cannot complete it). Kind value read from kinds.ex:83. Status: WAITING FOR assets-module-on-active-tenant (infra) and SEC-ASSETS-01..04 carrying the same marker. Request bodies are copied from the ExUnit route tests (test/letflow/modules/assets/cards_router_test.exs, documents_fixture.exs body/1); org_unit_id, location_id, employee_id, employee2_id are READ AT THE START of the run from the tenant's own org and location screens (never hard-coded); now_iso is the run clock.",
+  "tenant": "${tenant}",
+  "inputs": [
+    "org_unit_id",
+    "location_id",
+    "employee_id",
+    "employee2_id"
+  ],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "blocked_by": "assets-module-on-active-tenant",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {
+      "org_unit_id": "read at the start from the tenant",
+      "location_id": "read at the start from the tenant",
+      "employee_id": "read at the start from the tenant",
+      "employee2_id": "read at the start from the tenant"
+    }
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/cards",
+        "body": {
+          "inventory_number": "UAT-${run_id}-k",
+          "name": "UAT card k ${run_id}",
+          "kind": "fixed",
+          "idempotency_key": "uat-${run_id}-k"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "card_k": "$.id"
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/documents",
+        "body": {
+          "kind": "commission",
+          "org_unit_id": "${org_unit_id}",
+          "location_id": "${location_id}",
+          "material_responsible_id": "${employee_id}",
+          "actual_user_id": "${employee2_id}",
+          "event_time": "${now_iso}",
+          "note": "UAT ${run_id}",
+          "lines": [
+            {
+              "asset_id": "${card_k}",
+              "quantity": "1"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "doc_in": "$.id"
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/documents/${doc_in}/issue",
+        "body": {}
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "doc_in"
+      ]
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "do": {
+        "wait_task": {
+          "for_document": "${doc_in}",
+          "step": "post",
+          "within_s": 60
+        },
+        "claim": true,
+        "complete": {
+          "body": {}
+        }
+      },
+      "requires": [
+        "doc_in"
+      ]
+    },
+    {
+      "id": "s5",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/documents/${doc_in}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "status": "posted"
+        }
+      },
+      "requires": [
+        "doc_in"
+      ]
+    },
+    {
+      "id": "s6",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/documents",
+        "body": {
+          "kind": "writeoff",
+          "org_unit_id": "${org_unit_id}",
+          "location_id": "${location_id}",
+          "material_responsible_id": "${employee_id}",
+          "actual_user_id": "${employee2_id}",
+          "event_time": "${now_iso}",
+          "note": "UAT ${run_id}",
+          "lines": [
+            {
+              "asset_id": "${card_k}",
+              "quantity": "1"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "doc_k": "$.id"
+      }
+    },
+    {
+      "id": "s7",
+      "actor": "storekeeper",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/modules/assets/documents/${doc_k}",
+        "body": {
+          "kind": "writeoff",
+          "org_unit_id": "${org_unit_id}",
+          "location_id": "${location_id}",
+          "material_responsible_id": "${employee_id}",
+          "actual_user_id": "${employee2_id}",
+          "event_time": "${now_iso}",
+          "note": "UAT corrected ${run_id}",
+          "lines": [
+            {
+              "asset_id": "${card_k}",
+              "quantity": "1"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "doc_k"
+      ]
+    },
+    {
+      "id": "s8",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/documents/${doc_k}/issue",
+        "body": {}
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "doc_k"
+      ]
+    },
+    {
+      "id": "s9",
+      "actor": "admin",
+      "do": {
+        "wait_task": {
+          "for_document": "${doc_k}",
+          "step": "post",
+          "within_s": 60
+        },
+        "claim": true,
+        "complete": {
+          "body": {}
+        }
+      },
+      "requires": [
+        "doc_k"
+      ]
+    },
+    {
+      "id": "s10",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/documents/${doc_k}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "status": "posted"
+        }
+      },
+      "requires": [
+        "doc_k"
+      ]
+    },
+    {
+      "id": "s11",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/approval-access"
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s12",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/documents/${doc_k}/reverse",
+        "body": {}
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "doc_k"
+      ]
+    },
+    {
+      "id": "s13",
+      "actor": "admin",
+      "do": {
+        "wait_task": {
+          "for_document": "${doc_k}",
+          "step": "reverse",
+          "within_s": 60
+        },
+        "claim": true,
+        "complete": {
+          "body": {}
+        }
+      },
+      "requires": [
+        "doc_k"
+      ]
+    },
+    {
+      "id": "s14",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/documents/${doc_in}/reverse",
+        "body": {}
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "doc_in"
+      ]
+    },
+    {
+      "id": "s15",
+      "actor": "admin",
+      "do": {
+        "wait_task": {
+          "for_document": "${doc_in}",
+          "step": "reverse",
+          "within_s": 60
+        },
+        "claim": true,
+        "complete": {
+          "body": {}
+        }
+      },
+      "requires": [
+        "doc_in"
+      ]
+    },
+    {
+      "id": "s16",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/cards/${card_k}/retire",
+        "body": {
+          "idempotency_key": "uat-${run_id}-ret-card_k"
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "card_k"
+      ]
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}

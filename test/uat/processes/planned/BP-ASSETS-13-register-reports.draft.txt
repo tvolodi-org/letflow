@@ -1,0 +1,106 @@
+{
+  "id": "BP-ASSETS-13-register-reports",
+  "bp_entry": "BP-ASSETS-13",
+  "title": "Register reports: balances, movements, reconcile",
+  "description": "DRAFT, NOT RUN (design only, T-3697; kept out of test/uat/processes/*.json on purpose). Read-only. The storekeeper reads balances and movements (200); reconcile is administrator-only: the storekeeper is refused (read the route guard before the run: if the storekeeper is allowed, the step becomes an expect), the administrator gets 200 and the answer has no mismatch ADDED BY THIS WALK (compare with the answer read at the start: record the mismatch count first). No credential gets 401. Nothing is written. Status: WAITING FOR assets-module-on-active-tenant (infra) and SEC-ASSETS-01..04 carrying the same marker. Request bodies are copied from the ExUnit route tests (test/letflow/modules/assets/cards_router_test.exs, documents_fixture.exs body/1); org_unit_id, location_id, employee_id, employee2_id are READ AT THE START of the run from the tenant's own org and location screens (never hard-coded); now_iso is the run clock.",
+  "tenant": "${tenant}",
+  "inputs": [
+    "org_unit_id",
+    "location_id",
+    "employee_id",
+    "employee2_id"
+  ],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "blocked_by": "assets-module-on-active-tenant",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {
+      "org_unit_id": "read at the start from the tenant",
+      "location_id": "read at the start from the tenant",
+      "employee_id": "read at the start from the tenant",
+      "employee2_id": "read at the start from the tenant"
+    }
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/reconcile"
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "mismatch_before": {
+          "pick": "$.mismatches.length",
+          "default": "0",
+          "optional": true
+        }
+      },
+      "note": "the path of the mismatch count is read from the real answer in the first run; keep as a saved baseline"
+    },
+    {
+      "id": "s2",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/balances"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/movements"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/reconcile"
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "note": "CONFIRM against the route guard first"
+    },
+    {
+      "id": "s5",
+      "actor": "anonymous",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/balances"
+      },
+      "expect_refused": {
+        "status": 401
+      }
+    },
+    {
+      "id": "s6",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/reconcile"
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}

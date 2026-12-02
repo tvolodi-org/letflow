@@ -1,0 +1,218 @@
+{
+  "id": "BP-ASSETS-01-card-register-correct-retire",
+  "bp_entry": "BP-ASSETS-01",
+  "title": "Register, correct, lock-check, print and retire an asset card; refusals",
+  "description": "DRAFT, NOT RUN (design only, T-3697; kept out of test/uat/processes/*.json on purpose). The administrator creates a throwaway card (201), a repeat with the same idempotency key answers the same card, the same key with another name is refused 409, a card with a field the route does not allow (active) is refused 422 field_not_allowed. The card is corrected (PATCH 200), its lock is read (not held: no posted document), the official form is requested (print), and it is retired (200); a second retire is read for its own answer. The storekeeper may not create or retire (refused 403, nothing changed); no credential gets 401. Another tenant's administrator gets 404 on this card (the cross-tenant step is in SEC-ASSETS-02, not repeated). Cleanup: a retired card stays as history (there is no delete), so the card carries the run id and the list assertion filters by it. Status: WAITING FOR assets-module-on-active-tenant (infra) and SEC-ASSETS-01..04 carrying the same marker. Request bodies are copied from the ExUnit route tests (test/letflow/modules/assets/cards_router_test.exs, documents_fixture.exs body/1); org_unit_id, location_id, employee_id, employee2_id are READ AT THE START of the run from the tenant's own org and location screens (never hard-coded); now_iso is the run clock.",
+  "tenant": "${tenant}",
+  "inputs": [
+    "org_unit_id",
+    "location_id",
+    "employee_id",
+    "employee2_id"
+  ],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "blocked_by": "assets-module-on-active-tenant",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {
+      "org_unit_id": "read at the start from the tenant",
+      "location_id": "read at the start from the tenant",
+      "employee_id": "read at the start from the tenant",
+      "employee2_id": "read at the start from the tenant"
+    }
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/cards",
+        "body": {
+          "inventory_number": "UAT-${run_id}-a",
+          "name": "UAT card a ${run_id}",
+          "kind": "fixed",
+          "idempotency_key": "uat-${run_id}-a"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "card_a": "$.id"
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/cards",
+        "body": {
+          "inventory_number": "UAT-${run_id}-a",
+          "name": "UAT card a ${run_id}",
+          "kind": "fixed",
+          "idempotency_key": "uat-${run_id}-a"
+        }
+      },
+      "expect": {
+        "status": 201
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/cards",
+        "body": {
+          "inventory_number": "UAT-${run_id}-a",
+          "name": "Other name",
+          "kind": "fixed",
+          "idempotency_key": "uat-${run_id}-a"
+        }
+      },
+      "expect_refused": {
+        "status": 409
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/cards",
+        "body": {
+          "inventory_number": "UAT-${run_id}-b",
+          "name": "x",
+          "kind": "fixed",
+          "active": false,
+          "idempotency_key": "uat-${run_id}-b"
+        }
+      },
+      "expect_refused": {
+        "status": 422
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "admin",
+      "do": {
+        "api": "PATCH",
+        "path": "/api/v1/modules/assets/cards/${card_a}",
+        "body": {
+          "idempotency_key": "uat-${run_id}-p",
+          "name": "UAT card a corrected ${run_id}"
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "card_a"
+      ]
+    },
+    {
+      "id": "s6",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/cards/${card_a}/lock"
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "card_a"
+      ]
+    },
+    {
+      "id": "s7",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/cards/${card_a}/print"
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "card_a"
+      ],
+      "note": "the format and language are the route's own query parameters: read them from the route before the run (card_print route); expect 200 and a non-empty body"
+    },
+    {
+      "id": "s8",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/cards",
+        "body": {
+          "inventory_number": "UAT-${run_id}-sk",
+          "name": "x",
+          "kind": "fixed",
+          "idempotency_key": "uat-${run_id}-sk"
+        }
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s9",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/cards/${card_a}/retire",
+        "body": {
+          "idempotency_key": "uat-${run_id}-skr"
+        }
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "requires": [
+        "card_a"
+      ]
+    },
+    {
+      "id": "s10",
+      "actor": "anonymous",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/cards",
+        "body": {
+          "inventory_number": "x",
+          "name": "x",
+          "kind": "fixed",
+          "idempotency_key": "k"
+        }
+      },
+      "expect_refused": {
+        "status": 401
+      }
+    },
+    {
+      "id": "s11",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/cards/${card_a}/retire",
+        "body": {
+          "idempotency_key": "uat-${run_id}-ret-card_a"
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "card_a"
+      ]
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}

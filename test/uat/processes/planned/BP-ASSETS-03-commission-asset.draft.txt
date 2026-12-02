@@ -1,0 +1,253 @@
+{
+  "id": "BP-ASSETS-03-commission-asset",
+  "bp_entry": "BP-ASSETS-03",
+  "title": "Commission an asset: draft, issue, administrator posts it, register shows it, reversal restores",
+  "description": "DRAFT, NOT RUN (design only, T-3697; kept out of test/uat/processes/*.json on purpose). The storekeeper drafts a commission document for a throwaway card, issues it (this only STARTS the posting task, addressed to the tenant administrator role label); the administrator claims and completes it in My Tasks (wait_task by document); the document reads posted and the register shows the placement. The storekeeper may not complete the task (refused) and has no AssetsApprove (403 on approval-access). The administrator reverses the document (BP-ASSETS-09 path), claims and completes the reversal task, the document reads reversed: this is the cleanup that restores the register; the card is then retired. A tenant that has four-eyes on the post step needs a second administrator: UAT assumption, to be confirmed by the process owner (read the approval rule before the run). Absolute document numbers and balances are never asserted. Status: WAITING FOR assets-module-on-active-tenant (infra) and SEC-ASSETS-01..04 carrying the same marker. Request bodies are copied from the ExUnit route tests (test/letflow/modules/assets/cards_router_test.exs, documents_fixture.exs body/1); org_unit_id, location_id, employee_id, employee2_id are READ AT THE START of the run from the tenant's own org and location screens (never hard-coded); now_iso is the run clock.",
+  "tenant": "${tenant}",
+  "inputs": [
+    "org_unit_id",
+    "location_id",
+    "employee_id",
+    "employee2_id"
+  ],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "blocked_by": "assets-module-on-active-tenant",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {
+      "org_unit_id": "read at the start from the tenant",
+      "location_id": "read at the start from the tenant",
+      "employee_id": "read at the start from the tenant",
+      "employee2_id": "read at the start from the tenant"
+    }
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/cards",
+        "body": {
+          "inventory_number": "UAT-${run_id}-c3",
+          "name": "UAT card c3 ${run_id}",
+          "kind": "fixed",
+          "idempotency_key": "uat-${run_id}-c3"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "card_c3": "$.id"
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/documents",
+        "body": {
+          "kind": "commission",
+          "org_unit_id": "${org_unit_id}",
+          "location_id": "${location_id}",
+          "material_responsible_id": "${employee_id}",
+          "actual_user_id": "${employee2_id}",
+          "event_time": "${now_iso}",
+          "note": "UAT ${run_id}",
+          "lines": [
+            {
+              "asset_id": "${card_c3}",
+              "quantity": "1"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "doc_c3": "$.id"
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/documents/${doc_c3}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "status": "draft"
+        }
+      },
+      "requires": [
+        "doc_c3"
+      ]
+    },
+    {
+      "id": "s4",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/documents/${doc_c3}/issue",
+        "body": {}
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "doc_c3"
+      ]
+    },
+    {
+      "id": "s5",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tasks/00000000-0000-4000-8000-0000000000d1/claim",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "note": "the storekeeper cannot claim the posting task (addressed to the administrator role label): find the task by wait_task for_document, never by 'newest pending'; a runner variant of this refusal needs a per-step actor on wait_task (check runner README) else leave to the manual walk"
+    },
+    {
+      "id": "s6",
+      "actor": "admin",
+      "do": {
+        "wait_task": {
+          "for_document": "${doc_c3}",
+          "step": "post",
+          "within_s": 60
+        },
+        "claim": true,
+        "complete": {
+          "body": {}
+        }
+      },
+      "requires": [
+        "doc_c3"
+      ]
+    },
+    {
+      "id": "s7",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/documents/${doc_c3}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "status": "posted"
+        }
+      },
+      "requires": [
+        "doc_c3"
+      ]
+    },
+    {
+      "id": "s8",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/balances"
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "card_c3"
+      ],
+      "note": "assert the card appears in the register: filter by the card id the route takes; compare only what this walk did"
+    },
+    {
+      "id": "s9",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/approval-access"
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s10",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/documents/${doc_c3}/reverse",
+        "body": {}
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "doc_c3"
+      ]
+    },
+    {
+      "id": "s11",
+      "actor": "admin",
+      "do": {
+        "wait_task": {
+          "for_document": "${doc_c3}",
+          "step": "reverse",
+          "within_s": 60
+        },
+        "claim": true,
+        "complete": {
+          "body": {}
+        }
+      },
+      "requires": [
+        "doc_c3"
+      ]
+    },
+    {
+      "id": "s12",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/documents/${doc_c3}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "status": "reversed"
+        }
+      },
+      "requires": [
+        "doc_c3"
+      ]
+    },
+    {
+      "id": "s13",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/cards/${card_c3}/retire",
+        "body": {
+          "idempotency_key": "uat-${run_id}-ret-card_c3"
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "card_c3"
+      ]
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}

@@ -1,0 +1,174 @@
+{
+  "id": "BP-ASSETS-09-reversal-refusals",
+  "bp_entry": "BP-ASSETS-09",
+  "title": "Reversal: only a posted document, only the administrator, once",
+  "description": "DRAFT, NOT RUN (design only, T-3697; kept out of test/uat/processes/*.json on purpose). On a throwaway card with a DRAFT document: the reversal of a draft is refused (read the answer of the route first: 409/422); the storekeeper is refused 403; an unknown document id is 404 for both roles identically; no credential 401. The successful reversal is part of the commission walk (BP-ASSETS-03) and not repeated. Status: WAITING FOR assets-module-on-active-tenant (infra) and SEC-ASSETS-01..04 carrying the same marker. Request bodies are copied from the ExUnit route tests (test/letflow/modules/assets/cards_router_test.exs, documents_fixture.exs body/1); org_unit_id, location_id, employee_id, employee2_id are READ AT THE START of the run from the tenant's own org and location screens (never hard-coded); now_iso is the run clock.",
+  "tenant": "${tenant}",
+  "inputs": [
+    "org_unit_id",
+    "location_id",
+    "employee_id",
+    "employee2_id"
+  ],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "blocked_by": "assets-module-on-active-tenant",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {
+      "org_unit_id": "read at the start from the tenant",
+      "location_id": "read at the start from the tenant",
+      "employee_id": "read at the start from the tenant",
+      "employee2_id": "read at the start from the tenant"
+    }
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/cards",
+        "body": {
+          "inventory_number": "UAT-${run_id}-r",
+          "name": "UAT card r ${run_id}",
+          "kind": "fixed",
+          "idempotency_key": "uat-${run_id}-r"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "card_r": "$.id"
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/documents",
+        "body": {
+          "kind": "commission",
+          "org_unit_id": "${org_unit_id}",
+          "location_id": "${location_id}",
+          "material_responsible_id": "${employee_id}",
+          "actual_user_id": "${employee2_id}",
+          "event_time": "${now_iso}",
+          "note": "UAT ${run_id}",
+          "lines": [
+            {
+              "asset_id": "${card_r}",
+              "quantity": "1"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "doc_r": "$.id"
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/documents/${doc_r}/reverse",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 409
+      },
+      "requires": [
+        "doc_r"
+      ],
+      "note": "status to be confirmed from the route before the run (draft not posted)"
+    },
+    {
+      "id": "s4",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/documents/${doc_r}/reverse",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "requires": [
+        "doc_r"
+      ]
+    },
+    {
+      "id": "s5",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/documents/00000000-0000-4000-8000-0000000000e1/reverse",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 404
+      }
+    },
+    {
+      "id": "s6",
+      "actor": "anonymous",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/documents/${doc_r}/reverse",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 401
+      },
+      "requires": [
+        "doc_r"
+      ]
+    },
+    {
+      "id": "c-doc_r",
+      "actor": "admin",
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/modules/assets/documents/${doc_r}"
+      },
+      "expect": {
+        "status": [
+          204,
+          404,
+          409
+        ]
+      },
+      "requires": [
+        "doc_r"
+      ],
+      "note": "a draft is discarded; an issued one is reversed by BP-ASSETS-09 steps, see description"
+    },
+    {
+      "id": "s7",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/cards/${card_r}/retire",
+        "body": {
+          "idempotency_key": "uat-${run_id}-ret-card_r"
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "card_r"
+      ]
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}

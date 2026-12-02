@@ -1,0 +1,180 @@
+{
+  "id": "BP-ASSETS-10-draft-find-correct-discard",
+  "bp_entry": "BP-ASSETS-10",
+  "title": "Find, correct and discard a draft asset document",
+  "description": "DRAFT, NOT RUN (design only, T-3697; kept out of test/uat/processes/*.json on purpose). The storekeeper creates a draft, finds it in the list, replaces it (PUT), prints it only after issue (a draft print is read for its answer), discards it (DELETE); an unknown id is 404; no credential 401. Nothing posted, so nothing to reverse; the card is retired. Status: WAITING FOR assets-module-on-active-tenant (infra) and SEC-ASSETS-01..04 carrying the same marker. Request bodies are copied from the ExUnit route tests (test/letflow/modules/assets/cards_router_test.exs, documents_fixture.exs body/1); org_unit_id, location_id, employee_id, employee2_id are READ AT THE START of the run from the tenant's own org and location screens (never hard-coded); now_iso is the run clock.",
+  "tenant": "${tenant}",
+  "inputs": [
+    "org_unit_id",
+    "location_id",
+    "employee_id",
+    "employee2_id"
+  ],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "blocked_by": "assets-module-on-active-tenant",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {
+      "org_unit_id": "read at the start from the tenant",
+      "location_id": "read at the start from the tenant",
+      "employee_id": "read at the start from the tenant",
+      "employee2_id": "read at the start from the tenant"
+    }
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/cards",
+        "body": {
+          "inventory_number": "UAT-${run_id}-d",
+          "name": "UAT card d ${run_id}",
+          "kind": "fixed",
+          "idempotency_key": "uat-${run_id}-d"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "card_d": "$.id"
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/documents",
+        "body": {
+          "kind": "commission",
+          "org_unit_id": "${org_unit_id}",
+          "location_id": "${location_id}",
+          "material_responsible_id": "${employee_id}",
+          "actual_user_id": "${employee2_id}",
+          "event_time": "${now_iso}",
+          "note": "UAT ${run_id}",
+          "lines": [
+            {
+              "asset_id": "${card_d}",
+              "quantity": "1"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "doc_d": "$.id"
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/documents"
+      },
+      "expect": {
+        "status": 200
+      },
+      "note": "assert that the list holds ${doc_d}: use the query filter the route takes (read documents_router_test.exs list case), never the whole tenant"
+    },
+    {
+      "id": "s4",
+      "actor": "storekeeper",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/modules/assets/documents/${doc_d}",
+        "body": {
+          "kind": "commission",
+          "org_unit_id": "${org_unit_id}",
+          "location_id": "${location_id}",
+          "material_responsible_id": "${employee_id}",
+          "actual_user_id": "${employee2_id}",
+          "event_time": "${now_iso}",
+          "note": "UAT replaced ${run_id}",
+          "lines": [
+            {
+              "asset_id": "${card_d}",
+              "quantity": "2"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "doc_d"
+      ]
+    },
+    {
+      "id": "s5",
+      "actor": "storekeeper",
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/modules/assets/documents/${doc_d}"
+      },
+      "expect": {
+        "status": [
+          200,
+          204
+        ]
+      },
+      "requires": [
+        "doc_d"
+      ]
+    },
+    {
+      "id": "s6",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/documents/${doc_d}"
+      },
+      "expect_refused": {
+        "status": 404
+      },
+      "requires": [
+        "doc_d"
+      ]
+    },
+    {
+      "id": "s7",
+      "actor": "anonymous",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/documents"
+      },
+      "expect_refused": {
+        "status": 401
+      }
+    },
+    {
+      "id": "s8",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/cards/${card_d}/retire",
+        "body": {
+          "idempotency_key": "uat-${run_id}-ret-card_d"
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "card_d"
+      ]
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}

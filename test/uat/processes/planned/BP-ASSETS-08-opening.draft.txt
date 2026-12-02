@@ -1,0 +1,213 @@
+{
+  "id": "BP-ASSETS-08-opening",
+  "bp_entry": "BP-ASSETS-08",
+  "title": "Opening of the asset register: check, submit, second person approves",
+  "description": "DRAFT, NOT RUN (design only, T-3697; kept out of test/uat/processes/*.json on purpose). Draft an opening document, run the check (nothing written), issue, the preparer completes the submit task, a SECOND person approves. The approval rule of assets_opening/approve decides whether the preparer may approve own document: the run reads the rule first; if a second administrator is required and the roster has only one, the approve step is BLOCKED-by-environment (say so, do not pass it by rewording). The step name 'submit'/'approve' is read from the seeded definition before the run. Status: WAITING FOR assets-module-on-active-tenant (infra) and SEC-ASSETS-01..04 carrying the same marker. Request bodies are copied from the ExUnit route tests (test/letflow/modules/assets/cards_router_test.exs, documents_fixture.exs body/1); org_unit_id, location_id, employee_id, employee2_id are READ AT THE START of the run from the tenant's own org and location screens (never hard-coded); now_iso is the run clock.",
+  "tenant": "${tenant}",
+  "inputs": [
+    "org_unit_id",
+    "location_id",
+    "employee_id",
+    "employee2_id"
+  ],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "blocked_by": "assets-module-on-active-tenant",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {
+      "org_unit_id": "read at the start from the tenant",
+      "location_id": "read at the start from the tenant",
+      "employee_id": "read at the start from the tenant",
+      "employee2_id": "read at the start from the tenant"
+    }
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/cards",
+        "body": {
+          "inventory_number": "UAT-${run_id}-o",
+          "name": "UAT card o ${run_id}",
+          "kind": "fixed",
+          "idempotency_key": "uat-${run_id}-o"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "card_o": "$.id"
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/documents",
+        "body": {
+          "kind": "opening",
+          "org_unit_id": "${org_unit_id}",
+          "location_id": "${location_id}",
+          "material_responsible_id": "${employee_id}",
+          "actual_user_id": "${employee2_id}",
+          "event_time": "${now_iso}",
+          "note": "UAT ${run_id}",
+          "lines": [
+            {
+              "asset_id": "${card_o}",
+              "quantity": "1"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "doc_o": "$.id"
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/documents/${doc_o}/check",
+        "body": {}
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "doc_o"
+      ]
+    },
+    {
+      "id": "s4",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/documents/${doc_o}/issue",
+        "body": {}
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "doc_o"
+      ]
+    },
+    {
+      "id": "s5",
+      "actor": "storekeeper",
+      "do": {
+        "wait_task": {
+          "for_document": "${doc_o}",
+          "step": "submit",
+          "within_s": 60
+        },
+        "claim": true,
+        "complete": {
+          "body": {}
+        }
+      },
+      "requires": [
+        "doc_o"
+      ]
+    },
+    {
+      "id": "s6",
+      "actor": "admin",
+      "do": {
+        "wait_task": {
+          "for_document": "${doc_o}",
+          "step": "approve",
+          "within_s": 60
+        },
+        "claim": true,
+        "complete": {
+          "body": {}
+        }
+      },
+      "requires": [
+        "doc_o"
+      ]
+    },
+    {
+      "id": "s7",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/documents/${doc_o}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "status": "posted"
+        }
+      },
+      "requires": [
+        "doc_o"
+      ]
+    },
+    {
+      "id": "s8",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/documents/${doc_o}/reverse",
+        "body": {}
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "doc_o"
+      ]
+    },
+    {
+      "id": "s9",
+      "actor": "admin",
+      "do": {
+        "wait_task": {
+          "for_document": "${doc_o}",
+          "step": "reverse",
+          "within_s": 60
+        },
+        "claim": true,
+        "complete": {
+          "body": {}
+        }
+      },
+      "requires": [
+        "doc_o"
+      ]
+    },
+    {
+      "id": "s10",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/cards/${card_o}/retire",
+        "body": {
+          "idempotency_key": "uat-${run_id}-ret-card_o"
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "card_o"
+      ]
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}
