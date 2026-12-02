@@ -377,16 +377,26 @@ void main() {
         t.widget<Text>(find.byKey(const Key('stock-voice-example'))).data!;
     _ui = 'ru';
     for (final (kind, ru, kk) in [
-      ('receipt', 'приход шайба', 'кіріс шайба'),
-      ('issue', 'расход шайба', 'шығыс шайба'),
-      ('transfer', 'с а ноль один на б', 'ауыстырдым гайка'),
-      ('count', 'по факту', 'санадым'),
+      ('receipt', 'место RA12, позиция', 'орын RA12, позиция'),
+      ('issue', 'со места RA12', 'RA12 орнынан'),
+      ('transfer', 'с места RA12 на место RB03', 'RA12 орнынан RB03 орнына'),
+      ('write_off', '2 штуки', '2 дана'),
+      ('count', 'место RA12, позиция', 'орын RA12, позиция'),
     ]) {
       await _panel(t, MemoryKv(), null, kind);
       expect(shown(), contains(ru));
+      // An open form's phrase carries no kind word (the form's kind is sent).
+      expect(
+        shown(),
+        isNot(matches(RegExp('приход|расход|переместил|по факту|списание'))),
+      );
       expect(find.byKey(const Key('stock-voice-kk-draft')), findsNothing);
       await _tap(t, 'stock-voice-lang-kk');
       expect(shown(), contains(kk));
+      expect(
+        shown(),
+        isNot(matches(RegExp('кіріс|шығыс|ауыстырдым|санадым|есептен'))),
+      );
       // A Kazakh example is marked as a draft in any app language.
       expect(find.byKey(const Key('stock-voice-kk-draft')), findsOneWidget);
     }
