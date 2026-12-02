@@ -24,6 +24,7 @@ import '../../../bootstrap/navigation_bootstrap.dart'
 import '../../../i18n/i18n.dart';
 import '../../../renderers/renderer_state.dart';
 import '../../../renderers/renderer_state_view.dart';
+import '../../../offline/install_state.dart' show currentInstallPlatform;
 import 'voice_api.dart';
 import 'voice_controller.dart';
 import 'voice_help.dart';
@@ -120,6 +121,7 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
       appliedFields: widget.appliedFields,
       needsChoice: widget.needsChoice,
       maxRecording: widget.maxRecording,
+      platform: currentInstallPlatform(),
       lang: defaultVoiceLang(ref.read(voiceUiLocaleProvider)),
     )..addListener(_onChange);
     _c.onTrainingOn = () => widget.onTrainingOn?.call();
