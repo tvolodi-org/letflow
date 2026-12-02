@@ -55,7 +55,7 @@ paragraph with `BP-MAINTENANCE-`.
 
 This is fourteen product files: eight runner JSON files, one PNG fixture, this
 note, one manual-walk file, the JSON/Markdown map pair and the existing chain.
-Each new runner is registered in `test/uat/chains/rc-sss.json` with its own
+Each new runner is registered in `test/uat/chains/rc-maintenance.json` with its own
 `dry_run` selection, so the chain uses its home tenant and preserves its blocker.
 The seven remaining “no runner scenario” map entries are deliberate; the manual
 walks are not counted as runner coverage or machine-proven results.

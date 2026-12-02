@@ -304,7 +304,7 @@
     },
     {
       "actor": "sss-rehearsal2-admin",
-      "description": "In the other company, record the answer for an unknown record.",
+      "description": "Read an order id this run never created; the unknown-record answer is the baseline s12 compares against.",
       "do": {
         "api": "GET",
         "path": "/api/v1/modules/maintenance/orders/${uuid1}"

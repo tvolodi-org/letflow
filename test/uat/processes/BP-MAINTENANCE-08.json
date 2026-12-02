@@ -193,7 +193,7 @@
     },
     {
       "actor": "admin",
-      "description": "Read open orders for this equipment; a cursor key may be null on the last page.",
+      "description": "Read open orders for this equipment.",
       "do": {
         "api": "GET",
         "path": "/api/v1/modules/maintenance/orders?asset_card_id=${card}&status=open&limit=200"
@@ -209,7 +209,8 @@
           }
         }
       },
-      "id": "s5"
+      "id": "s5",
+      "says": "The next_cursor key is present on every answer; its value may be null on the last page."
     },
     {
       "actor": "admin",

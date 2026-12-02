@@ -190,7 +190,7 @@
     },
     {
       "actor": "admin",
-      "description": "Attach the synthetic fault picture with this run’s caption.",
+      "description": "Send the same picture again; the answer is the same photo (content replay).",
       "do": {
         "upload": {
           "api": "POST",
@@ -255,7 +255,7 @@
     },
     {
       "actor": "storekeeper",
-      "description": "Attach the synthetic fault picture with this run’s caption.",
+      "description": "Attach a picture without the permission; refused, nothing is stored.",
       "do": {
         "upload": {
           "api": "POST",
@@ -369,7 +369,7 @@
     },
     {
       "actor": "admin",
-      "description": "Attach the synthetic fault picture with this run’s caption.",
+      "description": "Attach a picture after the request left new; refused as not new.",
       "do": {
         "upload": {
           "api": "POST",
