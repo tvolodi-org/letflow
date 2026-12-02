@@ -105,7 +105,6 @@ class VoiceController extends ChangeNotifier {
     _notify();
   }
 
-  /// The stored mode; never overrides one the user already tapped.
   void restoreMode(String? saved) {
     if (_modeChosen || busy || (saved != 'toggle' && saved != 'hold')) return;
     mode = saved!;

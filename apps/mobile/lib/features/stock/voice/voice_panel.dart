@@ -106,7 +106,6 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
     );
   }
 
-  // 72 px, full width: gloves (design section 8).
   static const _big = Size(double.infinity, 72);
 
   Widget _modeControl() => Wrap(
@@ -319,11 +318,11 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
             if (c.mode == 'hold')
               _holdButton()
             else if (c.recording)
-              Wrap(
-                spacing: 8,
+              Column(
                 children: [
                   FilledButton(
                     key: const Key('stock-voice-stop'),
+                    style: FilledButton.styleFrom(minimumSize: _big),
                     onPressed: () => unawaited(c.stopAndSend()),
                     child: Text(tr('stock.voice.stop')),
                   ),
