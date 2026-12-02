@@ -170,6 +170,23 @@ class DocFormController extends ChangeNotifier {
     _notify();
   }
 
+  /// The server search of a picker; falls back to the loaded list on error.
+  Future<List<PickerOption>> searchOptions(
+    String entity,
+    String text, {
+    String? itemId,
+  }) async {
+    try {
+      final found = await pickers.search(entity, text, itemId: itemId);
+      for (final o in found) {
+        labels[o.id] = o.label;
+      }
+      return found;
+    } on Object {
+      return filterOptions(await options(entity, itemId: itemId), text);
+    }
+  }
+
   Future<List<PickerOption>> options(String entity, {String? itemId}) async {
     final cacheKey = '$entity|${itemId ?? ''}';
     final cached = _options[cacheKey];
@@ -200,7 +217,7 @@ class DocFormController extends ChangeNotifier {
   });
 
   /// For a new draft, once; never over a filled field. Org unit: last chosen,
-  /// else the only one (never a guess among several). Responsible (not To): the linked employee, else last chosen.
+  /// else first. Responsible (not To): the linked employee, else last chosen.
   Future<void> proposeDefaults() async {
     String? userId;
     try {
@@ -229,7 +246,7 @@ class DocFormController extends ChangeNotifier {
     }
     for (final f in fields.toList()) {
       var id = list.any((o) => o.id == _last[f.key]) ? _last[f.key] : null;
-      if (entity == 'org_unit' && list.length == 1) id ??= list.first.id;
+      if (entity == 'org_unit') id ??= list.firstOrNull?.id;
       if (f.side != Side.to) id = linked ?? id;
       if (id != null) _propose(f.key, id);
     }
@@ -244,9 +261,6 @@ class DocFormController extends ChangeNotifier {
     final error = _listErrors[entity] ?? me;
     if (error != null) {
       return tr('stock.doc.default.listError').replaceAll('{error}', error);
-    }
-    if (entity == 'org_unit' && (_options['org_unit|']?.length ?? 0) > 1) {
-      return null;
     }
     return tr(switch (entity) {
       'org_unit' => 'stock.doc.default.noOrgUnit',

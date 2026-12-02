@@ -104,4 +104,42 @@ void main() {
     expect(find.byType(ListTile), findsNothing);
     expect(find.byKey(const Key('stock-doc-picker-nomatch')), findsOneWidget);
   });
+
+  test(
+    'server search asks by code then name, code first, no duplicates',
+    () async {
+      final gateway = FakeWriteGateway()
+        ..on('POST', '/api/v1/entities/query', [
+          {
+            'items': [
+              _rec('9', {'code': 'RA201', 'name': 'Far shelf'}),
+            ],
+          },
+          {
+            'items': [
+              _rec('9', {'code': 'RA201', 'name': 'Far shelf'}),
+              _rec('8', {'code': 'Z1', 'name': 'ra201 old'}),
+            ],
+          },
+        ]);
+      final out = await PickerLoader(
+        gateway,
+      ).search('location_node', ' ra201 ');
+      expect(out.map((o) => o.id), ['9', '8']);
+      final sent = gateway
+          .callsTo('POST', '/api/v1/entities/query')
+          .map((c) => (c.data! as Map)['filters'] as List)
+          .toList();
+      expect(sent[0].last, {
+        'field': 'code',
+        'op': 'contains',
+        'value': 'ra201',
+      });
+      expect(sent[1].last, {
+        'field': 'name',
+        'op': 'contains',
+        'value': 'ra201',
+      });
+    },
+  );
 }

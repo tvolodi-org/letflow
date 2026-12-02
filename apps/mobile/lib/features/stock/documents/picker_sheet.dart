@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../i18n/i18n.dart';
@@ -6,7 +8,7 @@ import 'document_form_controller.dart';
 import 'document_pickers.dart';
 
 /// A bottom sheet listing the options of one entity type (first 200 active
-/// records); resolves to the chosen option or null.
+/// records, the search asks the server); resolves to the chosen option or null.
 Future<PickerOption?> showEntityPicker(
   BuildContext context,
   DocFormController controller,
@@ -16,8 +18,10 @@ Future<PickerOption?> showEntityPicker(
   return showBackClosableSheet<PickerOption>(
     context,
     isScrollControlled: true,
-    builder: (_) =>
-        _PickerBody(loader: () => controller.options(entity, itemId: itemId)),
+    builder: (_) => _PickerBody(
+      loader: () => controller.options(entity, itemId: itemId),
+      searcher: (q) => controller.searchOptions(entity, q, itemId: itemId),
+    ),
   );
 }
 
@@ -33,9 +37,12 @@ Future<PickerOption?> showFixedPicker(
 }
 
 class _PickerBody extends StatefulWidget {
-  const _PickerBody({required this.loader});
+  const _PickerBody({required this.loader, this.searcher});
 
   final Future<List<PickerOption>> Function() loader;
+
+  /// Asks the server; null for a fixed list (filtered locally).
+  final Future<List<PickerOption>> Function(String query)? searcher;
 
   @override
   State<_PickerBody> createState() => _PickerBodyState();
@@ -44,6 +51,28 @@ class _PickerBody extends StatefulWidget {
 class _PickerBodyState extends State<_PickerBody> {
   late final Future<List<PickerOption>> _future = widget.loader();
   String _query = '';
+  List<PickerOption>? _remote;
+  Timer? _debounce;
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  void _onQuery(String v) {
+    setState(() => _query = v);
+    _debounce?.cancel();
+    final search = widget.searcher;
+    if (search == null || v.trim().isEmpty) {
+      setState(() => _remote = null);
+      return;
+    }
+    _debounce = Timer(const Duration(milliseconds: 300), () async {
+      final found = await search(v);
+      if (mounted && _query == v) setState(() => _remote = found);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -67,7 +96,7 @@ class _PickerBodyState extends State<_PickerBody> {
               ),
             );
           }
-          final shown = filterOptions(options, _query);
+          final shown = _remote ?? filterOptions(options, _query);
           return ListView(
             shrinkWrap: true,
             children: [
@@ -79,7 +108,7 @@ class _PickerBodyState extends State<_PickerBody> {
                     prefixIcon: const Icon(Icons.search),
                     hintText: tr('stock.doc.pick.search'),
                   ),
-                  onChanged: (v) => setState(() => _query = v),
+                  onChanged: _onQuery,
                 ),
               ),
               if (shown.isEmpty)

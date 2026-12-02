@@ -50,8 +50,15 @@ class PickerLoader {
 
   final PostCapableHttpGateway _client;
 
-  /// [itemId] narrows `catalog_lot` to one item. Throws `ApiError`.
-  Future<List<PickerOption>> load(String entity, {String? itemId}) async {
+  /// [itemId] narrows `catalog_lot` to one item. [search] asks the SERVER
+  /// for records whose [field] contains the text, so a record beyond the
+  /// first 200 is found. Throws `ApiError`.
+  Future<List<PickerOption>> load(
+    String entity, {
+    String? itemId,
+    String? search,
+    String? field,
+  }) async {
     final response = await _client.post(
       '/api/v1/entities/query',
       data: {
@@ -60,11 +67,34 @@ class PickerLoader {
           {'field': 'active', 'op': 'eq', 'value': true},
           {'field': 'deleted', 'op': 'eq', 'value': false},
           if (itemId != null) {'field': 'item_id', 'op': 'eq', 'value': itemId},
+          if (search != null && field != null)
+            {'field': field, 'op': 'contains', 'value': search},
         ],
         'page_size': 200,
       },
     );
     return _parse(entity, response.data);
+  }
+
+  /// Server search by CODE and by NAME (the filters are AND-ed, so two
+  /// queries); code matches first, no duplicates. Throws `ApiError`.
+  Future<List<PickerOption>> search(
+    String entity,
+    String text, {
+    String? itemId,
+  }) async {
+    final q = text.trim();
+    final fixed = _labelField[entity];
+    final fields = fixed != null ? [fixed] : ['code', 'name'];
+    final seen = <String>{};
+    final out = <PickerOption>[];
+    for (final f in fields) {
+      final found = await load(entity, itemId: itemId, search: q, field: f);
+      for (final o in found) {
+        if (seen.add(o.id)) out.add(o);
+      }
+    }
+    return out;
   }
 
   /// One record by id; null when the query finds none.
