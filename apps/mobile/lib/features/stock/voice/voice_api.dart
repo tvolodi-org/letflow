@@ -10,6 +10,7 @@ import 'voice_codec.dart';
 import 'voice_models.dart';
 
 const String kVoiceDraftPath = '$kStockBase/voice/draft';
+const String kVoiceTranscribePath = '$kStockBase/voice/transcribe';
 const String kVoiceDraftTextPath = '$kStockBase/voice/draft-text';
 
 class StockVoiceApi {
@@ -45,5 +46,26 @@ class StockVoiceApi {
       data: {'text': text, 'lang': lang, 'kind': ?kind},
     );
     return VoiceDraft.fromJson(response.data);
+  }
+
+  /// One field's phrase: the transcript and the matching records. Nothing is
+  /// drafted and nothing saved (T-3657). Returns the raw JSON answer.
+  Future<Object?> transcribe(
+    Uint8List bytes,
+    String lang,
+    String target,
+  ) async {
+    final format = audioUploadFormat(bytes);
+    final response = await _client.post(
+      kVoiceTranscribePath,
+      data: buildFileUploadFormData(
+        bytes: bytes,
+        fileName: format.fileName,
+        contentType: format.contentType,
+        partName: 'audio',
+        fields: {'lang': lang, 'target': target},
+      ),
+    );
+    return response.data;
   }
 }
