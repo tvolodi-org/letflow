@@ -136,6 +136,27 @@ class VoiceController extends ChangeNotifier {
     _notify();
   }
 
+  /// The pause that ends the phrase: 0.5 to 4 s in 0.5 s steps, 1.5 s default.
+  static const pauseMinMs = 500, pauseMaxMs = 4000, pauseStepMs = 500;
+  int pauseMs = 1500;
+  bool _pauseChosen = false;
+
+  void choosePause(int ms) {
+    if (ms < pauseMinMs || ms > pauseMaxMs || ms % pauseStepMs != 0) return;
+    _pauseChosen = true;
+    pauseMs = ms;
+    _notify();
+  }
+
+  void restorePause(int? saved) {
+    if (_pauseChosen || saved == null) return;
+    if (saved < pauseMinMs || saved > pauseMaxMs || saved % pauseStepMs != 0) {
+      return;
+    }
+    pauseMs = saved;
+    _notify();
+  }
+
   void chooseMode(String m) {
     if (busy || (m != 'toggle' && m != 'hold')) return;
     _modeChosen = true;
@@ -207,7 +228,7 @@ class VoiceController extends ChangeNotifier {
     level = 0;
     final source = this.source;
     if (source is! LevelSource) return;
-    final detector = LevelDetector();
+    final detector = LevelDetector(pause: Duration(milliseconds: pauseMs));
     _levels = (source as LevelSource).levels().listen((db) {
       final pause = detector.add(db);
       level = detector.fill;
