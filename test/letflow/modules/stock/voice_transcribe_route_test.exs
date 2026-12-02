@@ -9,10 +9,13 @@ defmodule Letflow.Modules.Stock.VoiceTranscribeRouteTest do
 
   use Letflow.DataCase, async: false
 
+  import Ecto.Query, only: [from: 2]
+
   alias Letflow.Modules.CatalogItems
   alias Letflow.Modules.Locations
   alias Letflow.StockDocsFixture, as: D
   alias Letflow.StockFixture, as: S
+  alias Letflow.Support.ScopeOnFixture, as: SO
   alias Letflow.Support.VoiceDoubles
 
   @m4a <<0, 0, 0, 24, "ftypM4A ", 0, 0, 0, 0>>
@@ -185,5 +188,86 @@ defmodule Letflow.Modules.Stock.VoiceTranscribeRouteTest do
     tok = S.token(ctx, :c, ["TENANT_ADMIN"], sub: "ref-admin-tr")
     ask(tok, "item") |> status!(404)
     assert calls() == []
+  end
+
+  # A user of tenant A whose only role row is scoped to the unit of `ctx.ma` (not tenant-wide).
+  defp scoped_token!(ctx, role, sub) do
+    schema = ctx.a.schema_name
+    tok = S.token(ctx, :a, [role], sub: sub)
+    ask(tok, "note")
+
+    user =
+      Letflow.Repo.one!(
+        from(u in Letflow.Identity.User, where: u.username == ^sub),
+        prefix: schema
+      )
+
+    group = Letflow.Support.RoleScopeGrantsFixture.group_of!(schema, role)
+    _ = Letflow.Support.RoleScopeGrantsFixture.raw_delete_rows!(schema, group, role)
+
+    :ok =
+      Letflow.Support.RoleScopeGrantsFixture.raw_user_row!(schema, user.id, role, ctx.ma.unit)
+
+    tok
+  end
+
+  test "TR-8 a scoped caller sees only its own org unit and no employees (INV-2)", ctx do
+    schema = ctx.a.schema_name
+    other_unit = D.unit!(schema)
+    own_code = code_of(schema, "org_unit", ctx.ma.unit)
+    other_code = code_of(schema, "org_unit", other_unit)
+    emp_code = code_of(schema, "responsible", ctx.ma.employee)
+    refute own_code == other_code
+
+    # Tenant-wide first (the scoped grant below replaces the role rows): the filter is what hides
+    # the other unit and the employees from the scoped user.
+    VoiceDoubles.install!(speech: {:ok, other_code})
+    wide = ask(ctx.tok_a, "org_unit") |> status!(200)
+    assert Enum.any?(wide["candidates"], &(&1["id"] == other_unit))
+    VoiceDoubles.install!(speech: {:ok, emp_code})
+    wide_emp = ask(ctx.tok_a, "responsible") |> status!(200)
+    assert Enum.any?(wide_emp["candidates"], &(&1["id"] == ctx.ma.employee))
+
+    # Route level: the route is classified tenant-wide, so a scoped caller is refused 403 at the
+    # gate before any record is read.
+    :ok = SO.store_mode!(ctx.a, :on)
+    tok = scoped_token!(ctx, "STOREKEEPER", "scoped-voice")
+    VoiceDoubles.install!(speech: {:ok, other_code})
+
+    for target <- ["org_unit", "responsible", "item"] do
+      conn = ask(tok, target)
+      assert conn.status in [403, 404], "#{target}: #{conn.status}"
+    end
+
+    # Context level (the INV-2 filter behind the gate): a node scope sees its own unit only and no
+    # employees.
+    path = Path.join(System.tmp_dir!(), "tr8-#{System.unique_integer([:positive])}.m4a")
+    File.write!(path, @m4a)
+    on_exit(fn -> File.rm(path) end)
+    scope = {:nodes, [ctx.ma.unit]}
+
+    call = fn target, code ->
+      VoiceDoubles.install!(speech: {:ok, code})
+
+      params = %{
+        "audio" => %Plug.Upload{path: path, filename: "a.m4a"},
+        "lang" => "ru",
+        "target" => target
+      }
+
+      assert {:ok, body} =
+               Letflow.Modules.Stock.VoiceService.transcribe_audio(schema, params, scope)
+
+      body
+    end
+
+    other = call.("org_unit", other_code)
+    assert other.match == :none or other.match == "none"
+    assert other.candidates == []
+
+    own = call.("org_unit", own_code)
+    assert Enum.map(own.candidates, & &1.id) == [ctx.ma.unit]
+
+    assert call.("responsible", emp_code).candidates == []
   end
 end
