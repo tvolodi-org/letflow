@@ -100,9 +100,18 @@ defmodule Letflow.Release.RestoreAudit do
   defp check(details, key, parser) do
     case parser.(Map.get(details, key)) do
       {:ok, value} -> {:ok, value}
-      :error -> {:error, :"invalid_#{key}"}
+      :error -> {:error, invalid(key)}
     end
   end
+
+  # Literal atoms, never built from the key: the SAST gate (G-12) refuses a computed atom.
+  defp invalid(:set_stamp), do: :invalid_set_stamp
+  defp invalid(:manifest_sha256), do: :invalid_manifest_sha256
+  defp invalid(:from), do: :invalid_from
+  defp invalid(:rows_before), do: :invalid_rows_before
+  defp invalid(:rows_after), do: :invalid_rows_after
+  defp invalid(:checks), do: :invalid_checks
+  defp invalid(:aside_name), do: :invalid_aside_name
 
   defp stamp(value) when is_binary(value) and byte_size(value) == 16 do
     if value =~ ~r/\A[0-9]{8}T[0-9]{6}Z\z/, do: {:ok, value}, else: :error
