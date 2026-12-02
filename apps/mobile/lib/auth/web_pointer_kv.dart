@@ -17,7 +17,7 @@ const String kUiLocalePrefKey = 'letflow.ui_locale';
 /// The third key: the language of spoken phrases (`ru` or `kk`).
 const String kVoiceLangPrefKey = 'letflow.voice_lang';
 
-/// The fourth key: how the microphone button works (`toggle` or `hold`).
+/// The fourth key: the voice mode (`toggle` or `hold`).
 const String kVoiceModePrefKey = 'letflow.voice_mode';
 
 const Set<String> _allowedKeys = {

@@ -278,7 +278,6 @@ Future<void> writeVoiceLangPref(
   } catch (_) {}
 }
 
-/// Key of the voice mode (`toggle` or `hold`), per device, same store.
 const String _voiceModePrefKey = 'letflow.voice_mode';
 
 Future<String?> readVoiceModePref(TenantTokenStore tokenStore) async {

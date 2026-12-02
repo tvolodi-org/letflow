@@ -103,7 +103,6 @@ class VoiceController extends ChangeNotifier {
     _notify();
   }
 
-  /// Push to talk: the press starts, the release sends (design section 8).
   Future<void> holdStart() async {
     if (busy) return;
     _held = true;
@@ -126,7 +125,6 @@ class VoiceController extends ChangeNotifier {
     await stopAndSend();
   }
 
-  /// A cancelled touch (scroll, call) discards the recording.
   Future<void> holdCancel() async {
     _held = false;
     await cancelRecording();

@@ -106,41 +106,30 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
     );
   }
 
-  /// One target of at least 72 px, full width, for gloves (design section 8).
+  // 72 px, full width: gloves (design section 8).
   static const _big = Size(double.infinity, 72);
 
-  Widget _modeControl() => SegmentedButton<String>(
+  Widget _modeControl() => Wrap(
     key: const Key('stock-voice-mode'),
-    showSelectedIcon: false,
-    style: const ButtonStyle(visualDensity: VisualDensity.compact),
-    segments: [
+    spacing: 8,
+    children: [
       for (final m in const ['toggle', 'hold'])
-        ButtonSegment<String>(
-          value: m,
-          label: Text(
-            tr('stock.voice.mode.$m'),
-            key: Key('stock-voice-mode-$m'),
-            maxLines: 1,
-            softWrap: false,
-            overflow: TextOverflow.ellipsis,
-          ),
+        ChoiceChip(
+          key: Key('stock-voice-mode-$m'),
+          label: Text(tr('stock.voice.mode.$m')),
+          selected: _c.mode == m,
+          onSelected: _c.busy
+              ? null
+              : (_) {
+                  _c.chooseMode(m);
+                  unawaited(
+                    writeVoiceModePref(ref.read(tenantTokenStoreProvider), m),
+                  );
+                },
         ),
     ],
-    selected: {_c.mode},
-    onSelectionChanged: _c.busy
-        ? null
-        : (picked) {
-            _c.chooseMode(picked.single);
-            unawaited(
-              writeVoiceModePref(
-                ref.read(tenantTokenStoreProvider),
-                picked.single,
-              ),
-            );
-          },
   );
 
-  /// Press and hold: the release sends; a cancelled touch discards.
   Widget _holdButton() => Listener(
     onPointerDown: (_) => unawaited(_c.holdStart()),
     onPointerUp: (_) => unawaited(_c.holdEnd()),

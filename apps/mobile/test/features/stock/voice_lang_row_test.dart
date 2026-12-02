@@ -101,7 +101,7 @@ void main() {
           );
         }
         // One segmented control, compact also on a wide screen.
-        final control = find.byKey(const Key('stock-voice-lang'));
+        final control = find.byType(SegmentedButton<String>);
         expect(control, findsOneWidget);
         expect(tester.getSize(control).width, lessThanOrEqualTo(320 - 56));
       });
