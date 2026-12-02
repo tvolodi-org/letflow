@@ -1,17 +1,11 @@
 defmodule Letflow.Release.RestoreAudit do
   @moduledoc """
   T-3444 (P6 of the one-tenant restore) -- `Letflow.Release.record_tenant_restore/4`: the audit
-  line of a restore of ONE tenant, written AFTER the restore committed into the PLATFORM tenant's
-  audit chain (`audit_entries` is tenant-scoped, so the restored tenant's own rows came back from
-  the dump). Action `platform.tenant.restored`, resource the tenant, actor the operator.
-
-  The actor is a user id the operator names: it must be an active PLATFORM_ADMIN of the platform
-  tenant (INV-10). There is no HTTP route; the authority is host access to the release.
-
-  No record value can enter the line (INV-4): only a set stamp, a SHA-256, a time, row counts
-  under table names, check verdicts (`pass`/`fail`) and the name of an aside copy that exists and
-  belongs to this tenant. Every text is bounded in bytes before it is parsed. A refusal is an
-  atom and writes nothing.
+  line `platform.tenant.restored` of a restore, written AFTER it committed, into the PLATFORM
+  tenant's audit chain (resource the tenant, actor an active PLATFORM_ADMIN of the platform tenant,
+  INV-10; no HTTP route). No record value can enter the line (INV-4): only a set stamp, a SHA-256,
+  a time, row counts, check verdicts and the name of this tenant's aside copy, each bounded in
+  bytes before it is parsed. A refusal is an atom and writes nothing.
   """
 
   alias Letflow.Audit
@@ -25,18 +19,7 @@ defmodule Letflow.Release.RestoreAudit do
   @max_entries 64
   @max_count 1_000_000_000_000_000
 
-  @type summary :: %{
-          schema_name: String.t(),
-          aside_name: String.t() | nil,
-          aside_drop_after: String.t() | nil
-        }
-
-  @doc """
-  Writes the line. `details` is a map: `set_stamp`, `manifest_sha256`, `from` (ISO-8601, the time
-  of the dump), `rows_before`, `rows_after` (table name => row count), `checks` (check name =>
-  `"pass"` or `"fail"`) and, only when the restore kept an aside copy, `aside_name`.
-  """
-  @spec run(term(), term(), term()) :: {:ok, summary()} | {:error, atom()}
+  @spec run(term(), term(), term()) :: {:ok, map()} | {:error, atom()}
   def run(schema_name, operator_id, details) do
     with {:ok, registration} <- TenantProvisioning.operator_registration(schema_name),
          {:ok, platform_prefix} <- platform_prefix(),
@@ -55,10 +38,7 @@ defmodule Letflow.Release.RestoreAudit do
   end
 
   defp platform_prefix do
-    case PlatformTenant.platform_prefix() do
-      {:ok, prefix} -> {:ok, prefix}
-      :error -> {:error, :platform_tenant_unset}
-    end
+    with :error <- PlatformTenant.platform_prefix(), do: {:error, :platform_tenant_unset}
   end
 
   defp operator(operator_id, prefix) do
@@ -107,10 +87,7 @@ defmodule Letflow.Release.RestoreAudit do
       )
 
   defp check(details, key, parser) do
-    case parser.(Map.get(details, key)) do
-      {:ok, value} -> {:ok, value}
-      :error -> {:error, invalid(key)}
-    end
+    with :error <- parser.(Map.get(details, key)), do: {:error, invalid(key)}
   end
 
   # Literal atoms, never built from the key: the SAST gate (G-12) refuses a computed atom.
@@ -157,7 +134,6 @@ defmodule Letflow.Release.RestoreAudit do
 
   defp count?(value), do: is_integer(value) and value >= 0 and value <= @max_count
 
-  # Variant A keeps no copy. A named copy must exist, be this tenant's and carry a date.
   defp aside(nil, _schema_name), do: {:ok, {nil, nil}}
 
   defp aside(name, schema_name) do
