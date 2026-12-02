@@ -1733,12 +1733,14 @@
         "functions": [],
         "route": [
           "POST /api/v1/modules/stock/voice/draft",
-          "POST /api/v1/modules/stock/voice/draft-text"
+          "POST /api/v1/modules/stock/voice/draft-text",
+          "POST /api/v1/modules/stock/voice/transcribe"
         ],
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:25",
           "lib/letflow/modules/stock/router.ex:763",
-          "lib/letflow/modules/stock/router.ex:769"
+          "lib/letflow/modules/stock/router.ex:769",
+          "lib/letflow/modules/stock/router.ex:771"
         ],
         "result": "a draft (kind, items, location, quantity, transcript); read only"
       },
