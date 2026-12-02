@@ -379,5 +379,13 @@
   "language.label": "Тіл",
   "language.en": "EN",
   "language.ru": "RU",
-  "language.kk": "KK"
+  "language.kk": "KK",
+  "stock.fieldvoice.say": "Айту",
+  "stock.fieldvoice.stop": "Тоқтату",
+  "stock.fieldvoice.nomic": "Микрофон қазір қолжетімсіз. Мәнді қолмен енгізіңіз.",
+  "stock.fieldvoice.error": "Фраза жіберілмеді. Қайталаңыз немесе мәнді қолмен енгізіңіз.",
+  "stock.fieldvoice.empty": "Ештеңе есітілмеді. Өріс өзгермеді.",
+  "stock.fieldvoice.heard": "Мен естідім: {text}. Ештеңе табылмады, өріс өзгермеді.",
+  "stock.fieldvoice.choose": "Нұсқаны таңдаңыз",
+  "stock.fieldvoice.added": "Мәтін ескертпеге қосылды."
 }
