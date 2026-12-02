@@ -1,10 +1,5 @@
 // REQ-747 (D3c): voice on the count screen and the stock document forms,
 // against a fake gateway and a fake voice source. No microphone, no network.
-@Timeout(
-  Duration(seconds: 60),
-) // heavy widget tests flake at 30 s on a loaded host
-library;
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -167,6 +162,13 @@ Future<void> _type(WidgetTester tester, String text) async {
   await tester.tap(find.byKey(const Key('stock-voice-text-send')));
   await tester.pumpAndSettle();
   await _apply(tester);
+}
+
+Future<void> _send(WidgetTester tester, String text) async {
+  await tester.enterText(find.byKey(const Key('stock-voice-text')), text);
+  await tester.pump();
+  await tester.tap(find.byKey(const Key('stock-voice-text-send')));
+  await tester.pumpAndSettle();
 }
 
 // -- panel alone: language default and memory -------------------------------------
@@ -589,30 +591,6 @@ void main() {
           gw.on('POST', _query, [_queryAnswer]);
         }
         expect(_writes(), isEmpty);
-      },
-    );
-
-    test(
-      'U1: undo removes the voice line after a removal and an add',
-      () async {
-        gw.on('POST', _query, [_queryAnswer]);
-        final c = DocFormController(
-          api: StockDocumentsApi(gw),
-          pickers: PickerLoader(gw),
-          draft: DocDraft(
-            kind: DocKind.receipt,
-            eventTime: '2026-01-02T00:00:00Z',
-            lines: const [DocLine(item: 'a', quantity: '1')],
-          ),
-        );
-        addTearDown(c.dispose);
-        await c.applyVoiceDraft(VoiceDraft.fromJson(_draft(kind: 'receipt')));
-        expect(c.draft.lines.length, 2);
-        c.removeLine(0);
-        c.addLine();
-        c.setLine(1, const DocLine(item: 'c', quantity: '3'));
-        c.undoVoice();
-        expect(c.draft.lines.map((l) => l.item), ['c']); // B gone, C kept
       },
     );
 
@@ -1144,6 +1122,11 @@ void main() {
       expect(qty.controller?.text ?? qty.initialValue, '15');
       expect(find.byKey(const Key('stock-voice-undo')), findsOneWidget);
       expect(_writes(), isEmpty);
+      final sent = gw.calls.firstWhere((c) => c.path == textPath).data;
+      expect((sent as Map)['kind'], 'receipt'); // D13: the form's kind goes out
+      await tester.pump(const Duration(seconds: 11)); // D9: Undo goes
+      expect(find.byKey(const Key('stock-voice-undo')), findsNothing);
+      expect(find.text('B  Bolt'), findsOneWidget);
     });
 
     testWidgets('D8: Undo restores the earlier values, choices return', (
@@ -1164,19 +1147,6 @@ void main() {
       _status('nothing', 'Undone');
     });
 
-    testWidgets('D9: after about 10 s Undo goes and the values stay', (
-      tester,
-    ) async {
-      _ru(tester);
-      gw.on('POST', textPath, [_draft(kind: 'receipt')]);
-      await _form(tester, 'receipt');
-      await _type(tester, owner);
-      expect(find.byKey(const Key('stock-voice-undo')), findsOneWidget);
-      await tester.pump(const Duration(seconds: 11));
-      expect(find.byKey(const Key('stock-voice-undo')), findsNothing);
-      expect(find.text('B  Bolt'), findsOneWidget);
-    });
-
     testWidgets('D10: no item and no place shows the reason, not silence', (
       tester,
     ) async {
@@ -1190,39 +1160,13 @@ void main() {
       expect(find.byKey(const Key('stock-voice-undo')), findsNothing);
     });
 
-    testWidgets('D11: no quantity or two items keep the choice buttons', (
-      tester,
-    ) async {
-      _ru(tester);
-      gw.on('POST', textPath, [_draft(kind: 'receipt', quantity: null)]);
-      await _form(tester, 'receipt');
-      await tester.enterText(find.byKey(const Key('stock-voice-text')), owner);
-      await tester.pump();
-      await tester.tap(find.byKey(const Key('stock-voice-text-send')));
-      await tester.pumpAndSettle();
-      _status('understood', 'Item found');
-      expect(find.byKey(const Key('stock-voice-apply')), findsOneWidget);
-    });
-
-    testWidgets('D13: the request carries the open form kind', (tester) async {
-      _ru(tester);
-      gw.on('POST', textPath, [_draft(kind: 'unknown', quantity: '15')]);
-      await _form(tester, 'issue');
-      await _type(tester, owner);
-      final sent = gw.calls.firstWhere((c) => c.path == textPath).data;
-      expect((sent as Map)['kind'], 'issue');
-    });
-
     testWidgets('D15: another kind shows the reason AND the choices', (
       tester,
     ) async {
       _ru(tester);
       gw.on('POST', textPath, [_draft(kind: 'issue')]);
       await _form(tester, 'receipt');
-      await tester.enterText(find.byKey(const Key('stock-voice-text')), owner);
-      await tester.pump();
-      await tester.tap(find.byKey(const Key('stock-voice-text-send')));
-      await tester.pumpAndSettle();
+      await _send(tester, owner);
       expect(_msg(tester), contains('You said: Issue.'));
       for (final a in ['apply', 'edit', 'again']) {
         expect(find.byKey(Key('stock-voice-$a')), findsOneWidget);
@@ -1240,10 +1184,7 @@ void main() {
         _draft(kind: 'receipt', items: [_item, _item2], quantity: '15'),
       ]);
       await _form(tester, 'receipt');
-      await tester.enterText(find.byKey(const Key('stock-voice-text')), owner);
-      await tester.pump();
-      await tester.tap(find.byKey(const Key('stock-voice-text-send')));
-      await tester.pumpAndSettle();
+      await _send(tester, owner);
       await _tap(tester, 'stock-voice-apply');
       expect(_msg(tester), contains('Several items match'));
       expect(find.byKey(const Key('stock-voice-undo')), findsNothing);

@@ -19,9 +19,6 @@ class StockVoiceApi {
 
   /// The file name and content type follow the bytes (MP4 from a phone or
   /// Safari, WebM from Chrome); the server sniffs the bytes itself.
-  ///
-  /// [kind] is the kind of the open document form: the server reads a phrase
-  /// with no kind word as meant for it.
   Future<VoiceDraft> draftAudio(
     Uint8List bytes,
     String lang, {

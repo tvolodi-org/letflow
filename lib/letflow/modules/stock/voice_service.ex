@@ -74,7 +74,6 @@ defmodule Letflow.Modules.Stock.VoiceService do
   defp upload(%{"audio" => %Plug.Upload{path: path}}) when is_binary(path), do: {:ok, path}
   defp upload(_), do: refuse(422, "field_invalid", %{"field" => "audio"})
 
-  # The kind of the form the phone has open (optional): a phrase with no kind word is meant for it.
   defp form_kind(%{"kind" => kind}) when kind in ~w(receipt issue transfer count), do: {:ok, kind}
   defp form_kind(%{"kind" => _}), do: refuse(422, "field_invalid", %{"field" => "kind"})
   defp form_kind(_), do: {:ok, nil}

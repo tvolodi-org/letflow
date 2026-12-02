@@ -79,14 +79,11 @@ class VoicePanel extends ConsumerStatefulWidget {
   final String kind;
   final void Function(VoiceDraft) onDraft;
 
-  /// A form that fills at once (answers a reason key when it refuses) and
-  /// can put its values back ([onUndo]); without it a draft waits for Apply.
   final Future<String?> Function(VoiceDraft)? tryApply;
   final void Function()? onUndo;
   final List<String> Function()? appliedFields;
   final bool Function(VoiceDraft)? needsChoice;
 
-  /// Changes when the user picked one of several candidate items.
   final int chosenEpoch;
   final Duration maxRecording;
 

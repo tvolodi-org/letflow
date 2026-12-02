@@ -48,17 +48,12 @@ class VoiceController extends ChangeNotifier {
     this.needsChoice,
   });
 
-  /// A form that fills at once: it answers a reason key when it refused the
-  /// draft, `null` when it filled. Without it the draft waits for Apply.
   final Future<String?> Function(VoiceDraft)? tryApply;
 
-  /// Puts the form's values back as they were before the last fill.
   final void Function()? onUndo;
 
-  /// The fields the form really changed ('place', 'item', 'quantity').
   final List<String> Function()? appliedFields;
 
-  /// True when the form still lacks a place the phrase did not give.
   final bool Function(VoiceDraft)? needsChoice;
 
   final VoiceSource source;
@@ -82,7 +77,6 @@ class VoiceController extends ChangeNotifier {
   String? saidKind;
   VoiceDraft? pendingDraft;
 
-  /// True for about 10 s after a fill: one tap restores the earlier values.
   bool undoAvailable = false;
   String? filledFields;
   VoiceDraft? _filled;
@@ -264,10 +258,8 @@ class VoiceController extends ChangeNotifier {
     await _fill(draft);
   }
 
-  /// Fills through the form; ends in ONE line: filled (with Undo) or why not.
   String? get _formKind => tryApply != null ? kind : null;
 
-  /// The form shows the item list after a pick: the line becomes "filled".
   void itemChosen() => _markFilled(_filled ?? pendingDraft);
 
   Future<void> _fill(VoiceDraft draft) async {
@@ -300,7 +292,6 @@ class VoiceController extends ChangeNotifier {
     _show(VoiceStatus.understood, 'stock.voice.status.filled');
   }
 
-  /// One tap: the form gets its earlier values back; the choices return.
   void undo() {
     if (!undoAvailable) return;
     undoAvailable = false;
@@ -349,7 +340,6 @@ class VoiceController extends ChangeNotifier {
       return;
     }
     pendingDraft = null;
-    // A phrase without a kind word is meant for the open form (a document form).
     if (tryApply != null && draft.kind == 'unknown') {
       draft = VoiceDraft(
         kind: kind,
@@ -393,7 +383,6 @@ class VoiceController extends ChangeNotifier {
         _show(VoiceStatus.nothing, 'stock.voice.status.onlyPlace');
       }
     } else if (!_kinds.contains(draft.kind)) {
-      // e.g. «Добавь позицию ...»: no kind word, so nothing can be filled.
       _show(VoiceStatus.nothing, 'stock.voice.status.noKind');
     } else {
       _show(VoiceStatus.nothing, 'stock.voice.status.nothing');
