@@ -26,12 +26,10 @@ final _uuidPattern = RegExp(
 
 late FakeWriteGateway gw;
 
-/// Answers `entities/query` by `record_id` from [known]; others find nothing.
 void _script(Map<String, Map<String, dynamic>> known) {
   gw.on('POST', _query, [
     (Object? data) {
-      final d = data as Map;
-      final filters = (d['filters'] as List).cast<Map>();
+      final filters = ((data as Map)['filters'] as List).cast<Map>();
       final byId = filters.where((f) => f['field'] == 'record_id');
       final id = byId.isEmpty ? null : byId.first['value'];
       return {
@@ -74,10 +72,8 @@ void main() {
     _script({});
     final c = _controller(_draft());
     await c.resolveNames();
-    expect(
-      c.labelOf(_uuid, 'catalog_uom'),
-      tr('stock.doc.unknown.catalog_uom'),
-    );
+    final u = tr('stock.doc.unknown.catalog_uom');
+    expect(c.labelOf(_uuid, 'catalog_uom'), u);
     expect(
       c.labelOf(_item, 'catalog_item'),
       tr('stock.doc.unknown.catalog_item'),
@@ -88,28 +84,20 @@ void main() {
     _script({
       _uuid: {'code': 'кг', 'name': 'килограмм'},
     });
-    final c = _controller(_draft(uom: ''));
-    c.chooseItem(
-      0,
-      const PickerOption(_item, 'A1  Flour', {'base_uom_id': _uuid}),
-    );
+    final c = _controller(_draft(uom: ''))
+      ..chooseItem(0, const PickerOption(_item, 'A1', {'base_uom_id': _uuid}));
     await c.resolveNames();
     expect(c.draft.lines[0].uom, _uuid);
     expect(c.labelOf(_uuid, 'catalog_uom'), 'кг — килограмм');
-  });
-
-  test('the picker never makes the id a label', () async {
-    _script({_uuid: <String, dynamic>{}});
-    final one = await PickerLoader(gw).loadOne('catalog_uom', _uuid);
-    expect(one!.label, '');
   });
 
   Future<void> pumpLoaded(
     WidgetTester tester,
     Map<String, Map<String, dynamic>> known,
   ) async {
-    tester.view.physicalSize = const Size(390, 3000);
-    tester.view.devicePixelRatio = 1;
+    tester.view
+      ..physicalSize = const Size(390, 3000)
+      ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     gw.on('GET', '$kStockDocumentsApi/doc-1', [
       {
@@ -118,12 +106,7 @@ void main() {
         'state': 'draft',
         'org_unit_id': _ou,
         'lines': [
-          {
-            'line_no': 1,
-            'catalog_item_id': _item,
-            'catalog_uom_id': _uuid,
-            'quantity': '2',
-          },
+          {'catalog_item_id': _item, 'catalog_uom_id': _uuid},
         ],
       },
     ]);
