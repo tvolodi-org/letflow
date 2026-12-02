@@ -2,7 +2,7 @@
   "id": "BP-MASTER-10",
   "bp_entry": "BP-MASTER-10",
   "title": "Print code labels",
-  "description": "The tenant administrator receives two codes, prints their labels as one PDF (answer 200; the runner checks the status, not the bytes), and is refused an empty list (field_invalid), a repeated id (entry_invalid) and an id that is no live code of the tenant (the plain 404). The storekeeper holds the read permission the route needs, so the permission is not the refusal: an empty list reaches the body check and is refused field_invalid, as in BP-MASTER-11. Printing writes nothing, so the label step has no idempotency key. The PDF look (a Code 128 label each, in the order chosen) is a manual check on the Codes screen and is listed in the manual walk. The cleanup retires the two codes. Needs the module codes installed.",
+  "description": "The tenant administrator receives three codes and prints the label of the first as a PDF (answer 200; the runner checks the status, not the bytes). The first code is a barcode whose value is the run time (20 characters, the most a label takes); a retired code keeps its value, so a fixed value would be refused on the second run. Refused: an empty list (field_invalid), a repeated id (entry_invalid), an id that is no live code of the tenant (the plain 404), a code of kind epc, which cannot be printed as Code 128 (entry_invalid, kind_not_printable), and a barcode value longer than 20 characters (entry_invalid, value_too_long). The storekeeper holds the read permission the route needs, so an empty list reaches the body check and is refused field_invalid, as in BP-MASTER-11. Printing writes nothing, so the label step has no idempotency key. The code values carry the run id or the run time, so no code is reused across files. Not covered here: the cap of 1000 ids. The PDF look (a Code 128 label per code, in the order chosen) is a manual walk, written in test/uat/processes/BP-MASTER-10-manual-walk.md. The cleanup retires the three codes. Needs the module codes installed.",
   "tenant": "${tenant}",
   "inputs": [],
   "steps": [
@@ -15,12 +15,16 @@
         "body": {
           "entries": [
             {
-              "value": "UAT-${run_id}-l1",
+              "value": "${now_utc}",
+              "kind": "barcode"
+            },
+            {
+              "value": "UAT-${run_id}-e1",
               "kind": "epc"
             },
             {
               "value": "UAT-${run_id}-l2",
-              "kind": "epc"
+              "kind": "barcode"
             }
           ],
           "idempotency_key": "uat-${run_id}-s1"
@@ -31,7 +35,8 @@
       },
       "save": {
         "c1": "$[0].code_id",
-        "c2": "$[1].code_id"
+        "c2": "$[1].code_id",
+        "c3": "$[2].code_id"
       }
     },
     {
@@ -42,8 +47,7 @@
         "path": "/api/v1/modules/codes/labels",
         "body": {
           "code_ids": [
-            "${c1}",
-            "${c2}"
+            "${c1}"
           ]
         }
       },
@@ -114,6 +118,40 @@
         "status": 422,
         "code": "field_invalid"
       }
+    },
+    {
+      "id": "s7",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/codes/labels",
+        "body": {
+          "code_ids": [
+            "${c2}"
+          ]
+        }
+      },
+      "expect_refused": {
+        "status": 422,
+        "code": "entry_invalid"
+      }
+    },
+    {
+      "id": "s8",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/codes/labels",
+        "body": {
+          "code_ids": [
+            "${c3}"
+          ]
+        }
+      },
+      "expect_refused": {
+        "status": 422,
+        "code": "entry_invalid"
+      }
     }
   ],
   "outputs": {},
@@ -158,6 +196,27 @@
       },
       "requires": [
         "c2"
+      ]
+    },
+    {
+      "id": "c3",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/codes/${c3}/retire",
+        "body": {
+          "idempotency_key": "uat-${run_id}-c3"
+        }
+      },
+      "expect": {
+        "status": [
+          200,
+          404,
+          422
+        ]
+      },
+      "requires": [
+        "c3"
       ]
     }
   ],
