@@ -62,7 +62,13 @@ defmodule Letflow.Modules.Stock.PostingRegistrationTest do
 
     # REQ-718 added `post_count` (same arguments as `post_document`)
     # REQ-760 added `post_kind_change_out` (same arguments again)
-    assert [post, reverse, count, kind_out] = m.write_handlers
+    # T-3095 added `prepare_writeoff`, which posts nothing (a `module_call` function)
+    assert [post, reverse, count, kind_out, prepare] = m.write_handlers
+    assert {prepare.name, prepare.posts_ledger} == {"prepare_writeoff", nil}
+    assert prepare.targets == ["stock_writeoff", "stock_writeoff_line"]
+    assert prepare.issues_documents == ["stock_writeoff"]
+    assert prepare.permission == :StockPost
+    assert prepare.side_effect_classes == [:write_module_record]
 
     assert {post.name, reverse.name, count.name, kind_out.name} ==
              {"post_document", "reverse_document", "post_count", "post_kind_change_out"}

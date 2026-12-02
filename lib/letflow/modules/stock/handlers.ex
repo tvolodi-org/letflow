@@ -100,11 +100,31 @@ defmodule Letflow.Modules.Stock.Handlers do
   - **Reversal:** `reverse_document` reads nothing (decision 0073 note 9.5); reversing a posting
     whose masters were retired since issue stays accepted. `reverse_document` declares no reads in
     the manifest and this module does not call the checks for it.
+
+  ## `prepare_writeoff` (T-3095, owner decisions D-205 / D-228): the write-off of a damaged receipt
+
+  Called by a `module_call` step (never a `module_writes` line of a task) with the arguments
+  `document_id`, `version_no` (the receipt), `inspection_document_id` and `inspection_version_no`.
+  In order: the four arguments must equal the variables the instance was STARTED with (the same
+  binding as above: a forged or overwritten id is refused); both versions are read with
+  `HandlerWrites.read_document_version/3`; `Letflow.Modules.Stock.Documents.ReceiptDamage` takes
+  the damaged quantities of the SAVED inspection, line by line, against the receipt's own lines.
+  With no damaged line it writes nothing and returns no output. Else it creates and issues ONE
+  `stock_writeoff` document (the receipt's destination as its place, the fixed reason
+  `damaged_on_receipt`) with `HandlerWrites.create_and_issue_document/3`, creates its header and
+  line records, and returns the six names the `stock_writeoff` process starts with
+  (`document_id`, `document_type`, `version_no`, `org_unit_id`, `mark`, `posting`) as outputs. It
+  posts nothing and starts no process: the composite's child posts the document once, after the
+  approval. Every refusal is `:invalid_arguments`, with nothing written. One call writes at most
+  47 damaged lines (the platform's 49 writes per call: the document, the header and the lines); an
+  inspection with more is refused when it is saved (`ReceiptDamage.max_damaged_lines/0`).
   """
 
   alias Letflow.Entities.HandlerWrites
   alias Letflow.Modules.Stock.Documents.Kinds
   alias Letflow.Modules.Stock.Documents.Legs
+  alias Letflow.Modules.Stock.Documents.Posting
+  alias Letflow.Modules.Stock.Documents.ReceiptDamage
 
   @type result ::
           {:ok, Ecto.Multi.t()}
@@ -148,6 +168,133 @@ defmodule Letflow.Modules.Stock.Handlers do
   @spec reverse_document(Ecto.Multi.t(), Letflow.Entities.HandlerContext.t(), map()) :: result()
   def reverse_document(multi, ctx, args),
     do: run(multi, ctx, args, "reversed", ["reason_code"], false)
+
+  @spec prepare_writeoff(Ecto.Multi.t(), Letflow.Entities.HandlerContext.t(), map()) ::
+          {:ok, Ecto.Multi.t(), map()} | {:error, :invalid_arguments | :not_permitted}
+  def prepare_writeoff(
+        multi,
+        ctx,
+        %{
+          "document_id" => receipt_id,
+          "version_no" => receipt_version_no,
+          "inspection_document_id" => inspection_id,
+          "inspection_version_no" => inspection_version_no
+        } = args
+      )
+      when is_binary(receipt_id) and is_integer(receipt_version_no) and is_binary(inspection_id) and
+             is_integer(inspection_version_no) do
+    with :ok <- check_started_with(ctx, args),
+         {:ok, receipt} <- saved_version(ctx, {receipt_id, receipt_version_no}),
+         {:ok, inspection} <- saved_version(ctx, {inspection_id, inspection_version_no}),
+         {:ok, damage} <-
+           ReceiptDamage.plan(receipt, inspection, DateTime.to_iso8601(DateTime.utc_now(:second))) do
+      write_off(multi, ctx, damage)
+    else
+      :dry_build -> {:ok, multi, %{}}
+      :error -> {:error, :invalid_arguments}
+      {:error, _reason} = error -> error
+    end
+  end
+
+  def prepare_writeoff(_multi, _ctx, _args), do: {:error, :invalid_arguments}
+
+  # Every argument must be what the instance was STARTED with (see the moduledoc).
+  defp check_started_with(ctx, args) do
+    case HandlerWrites.read_instance_start(ctx) do
+      {:ok, start} ->
+        if Enum.all?(args, fn {key, value} -> same_value?(Map.get(start, key), value) end),
+          do: :ok,
+          else: {:error, :invalid_arguments}
+
+      {:error, :dry_build} ->
+        :dry_build
+
+      {:error, :invalid_write_command} ->
+        {:error, :not_permitted}
+
+      {:error, _not_found} ->
+        {:error, :invalid_arguments}
+    end
+  end
+
+  defp saved_version(ctx, {document_id, version_no}) do
+    case HandlerWrites.read_document_version(ctx, document_id, version_no) do
+      {:ok, version} -> {:ok, version}
+      {:error, :dry_build} -> :dry_build
+      {:error, :invalid_write_command} -> {:error, :not_permitted}
+      {:error, _not_found_or_not_registered} -> {:error, :invalid_arguments}
+    end
+  end
+
+  defp write_off(multi, _ctx, :nothing), do: {:ok, multi, %{}}
+
+  defp write_off(multi, ctx, %{header: header, lines: lines}) do
+    unit = Map.get(header, "org_unit_id")
+    content = %{"kind" => "write_off", "header" => header, "lines" => lines}
+    command = %{type_key: "stock_writeoff", issuing_org_unit_id: unit, content: content}
+
+    with {:ok, multi, ids} <- issue_document(multi, ctx, command),
+         {:ok, header_id} <- next_id(ctx),
+         values = Map.put(header, "document_id", ids.document_id),
+         {:ok, multi} <- create_record(multi, ctx, {"stock_writeoff", values}),
+         {:ok, multi, line_ids} <- create_lines(multi, ctx, {lines, header_id, unit}),
+         {:ok, posting} <- posting_command({ids, content}, line_ids) do
+      {:ok, multi,
+       %{
+         "document_id" => ids.document_id,
+         "document_type" => "stock_writeoff",
+         "version_no" => ids.version_no,
+         "org_unit_id" => unit,
+         "mark" => "posted",
+         "posting" => posting
+       }}
+    end
+  end
+
+  defp issue_document(multi, ctx, command) do
+    case HandlerWrites.create_and_issue_document(multi, ctx, command) do
+      {:ok, multi, ids} -> {:ok, multi, ids}
+      # more damaged lines than the write slots of one call hold
+      {:error, :too_many_writes} -> {:error, :invalid_arguments}
+      {:error, _contract_error} -> {:error, :not_permitted}
+    end
+  end
+
+  defp next_id(ctx) do
+    case HandlerWrites.next_record_id(ctx) do
+      {:ok, id} -> {:ok, id}
+      {:error, :too_many_writes} -> {:error, :invalid_arguments}
+      {:error, _contract_error} -> {:error, :not_permitted}
+    end
+  end
+
+  defp create_record(multi, ctx, {type, values}) do
+    case HandlerWrites.create(multi, ctx, %{entity_type: type, field_values: values}) do
+      {:ok, multi} -> {:ok, multi}
+      {:error, :too_many_writes} -> {:error, :invalid_arguments}
+      {:error, _contract_error} -> {:error, :not_permitted}
+    end
+  end
+
+  defp create_lines(multi, ctx, {lines, header_id, unit}) do
+    Enum.reduce_while(lines, {:ok, multi, %{}}, fn line, {:ok, multi, ids} ->
+      values = Map.merge(line, %{"header_id" => header_id, "org_unit_id" => unit})
+
+      with {:ok, line_id} <- next_id(ctx),
+           {:ok, multi} <- create_record(multi, ctx, {"stock_writeoff_line", values}) do
+        {:cont, {:ok, multi, Map.put(ids, Map.get(line, "line_no"), line_id)}}
+      else
+        error -> {:halt, error}
+      end
+    end)
+  end
+
+  defp posting_command({ids, content}, line_ids) do
+    case Posting.damaged_write_off_command(ids.document_id, ids.version_id, content, line_ids) do
+      {:ok, posting} -> {:ok, posting}
+      {:error, :line_record_missing} -> {:error, :invalid_arguments}
+    end
+  end
 
   # `posting_var`: the instance variable the `posting` argument is read from at the start request
   # (`stock_posting` for the stock leg of a change of kind, `posting` for every other line).
@@ -247,6 +394,10 @@ defmodule Letflow.Modules.Stock.Handlers do
   # An opening and a quick count carry no client time (the ledger stamps the posting time).
   defp time_bound?(%{kind: kind}, _posting, _header) when kind in ["opening", "quick_count"],
     do: true
+
+  # T-3095: the system's damaged-on-receipt write-off posts online: none of the offline keys.
+  defp time_bound?(%{kind: "write_off"}, posting, %{"reason_code" => "damaged_on_receipt"}),
+    do: Enum.all?(~w(device_id client_seq client_event_time), &(Map.get(posting, &1) == nil))
 
   defp time_bound?(_spec, posting, header),
     do: Map.get(posting, "client_event_time") == Map.get(header, "event_time")

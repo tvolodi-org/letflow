@@ -15,7 +15,7 @@ defmodule Letflow.Modules.Stock.Documents.Shape do
   REQ-715 / GH #3746: a line of an issue or a write-off has no `unit_price` or `line_value`
   (`field_not_allowed`). A write-off needs `reason_code` (`lost`, `damaged`, `used_up`, `other`) and may
   carry `reason_text` (1..500 characters, not blank); `other` needs the text; a wrong value is
-  `reason_invalid`. An issue may carry `reason_text`; a wrong value there is `field_invalid`.
+  `reason_invalid` (so is the system's own reason, `damaged_on_receipt/0`). An issue may carry `reason_text`; a wrong value there is `field_invalid`.
   Assumption, owner may change at GATE B.
 
   Server-set keys (`document_id`, `header_id`, `line_no`, `number`, `state`, anything else) are
@@ -42,6 +42,9 @@ defmodule Letflow.Modules.Stock.Documents.Shape do
   @line_extra %{"receipt" => ~w(unit_price line_value)}
   @ref_max 200
   @write_off_reasons ~w(lost damaged used_up other)
+  # T-3095 (PM Q4): the FIXED reason of the write-off the system prepares from an inspection. Not
+  # one of `@write_off_reasons`, so a request body that names it is `reason_invalid`.
+  @damaged_on_receipt "damaged_on_receipt"
   @reason_text_max 500
   @received_on ~r/\A[0-9]{4}-[0-9]{2}-[0-9]{2}\z/
   @quantity ~r/\A(0|[1-9][0-9]{0,14})(\.[0-9]{1,9})?\z/
@@ -51,6 +54,15 @@ defmodule Letflow.Modules.Stock.Documents.Shape do
   @doc "The closed set of document kinds."
   @spec kinds() :: [String.t()]
   def kinds, do: Kinds.kinds()
+
+  @doc """
+  The write-off reason only the system writes (`Letflow.Modules.Stock.Handlers.prepare_writeoff/3`).
+  No request body can carry it. Such a write-off posts online: its posting has no device id, client
+  sequence or client event time (its number is not known when the posting command is built, and the
+  approval may come days later).
+  """
+  @spec damaged_on_receipt() :: String.t()
+  def damaged_on_receipt, do: @damaged_on_receipt
 
   @doc "The line cap."
   @spec max_lines() :: pos_integer()

@@ -16,8 +16,8 @@ defmodule Letflow.Entities.HandlerWrites do
 
   ## Handler-facing API: `create/3`, `update/3`, `post/3` (and the read facade below)
 
-  A module's handler builds Multi steps by calling `create/3` and, when its manifest entry names a
-  `posts_ledger` registration, `post/3` (REQ-685) and nothing else (the contract is in
+  A module's handler writes with `create/3`, `update/3`, `create_and_issue_document/3` and, when its
+  manifest entry names a `posts_ledger` registration, `post/3` (REQ-685), and nothing else (the contract is in
   `Letflow.Entities.HandlerContext`). `create/3` is the single place where every platform
   check lives (F-2), so "enforced twice" (the writer's target assertion plus the narrowed
   `Owner`) holds for the whole handler-visible API:
@@ -68,6 +68,12 @@ defmodule Letflow.Entities.HandlerWrites do
   `{:error, :dry_build}` in a dry build without a query. No lock, no write, no ledger table; the answer
   may be stale at commit (note 14.6). The query is `Letflow.Documents.read_version_for_module/4`, which
   has no other caller.
+
+  ## Document write: `create_and_issue_document/3` (T-3095)
+
+  The one document write of a handler: a NEW document of a type the manifest entry lists under
+  `issues_documents`, created and issued by one step, with platform-derived ids; no process is
+  started. See its doc.
 
   ## Platform-facing functions (not for handler code; scan H4 forbids them in handler files)
 
@@ -261,6 +267,98 @@ defmodule Letflow.Entities.HandlerWrites do
   end
 
   def next_record_id(_ctx), do: {:error, :invalid_write_command}
+
+  @doc """
+  T-3095 (owner D-205 / D-228): appends ONE step that creates a NEW document of the handler's own
+  module and issues it, in the transaction of the call. `command` is `%{type_key,
+  issuing_org_unit_id, content}` and nothing else. Answers `{:ok, multi, ids}` where `ids` is
+  `%{document_id, version_id, version_no}`: the PLATFORM derives both ids from the step source (the
+  own instance, node and write ordinal), like a record id, and the version number of a new document
+  is 1. So the handler can neither name nor touch an existing document: the only target is the
+  document this call of this instance creates. The number is allocated when the step runs.
+
+  It starts NO process: nothing posts the document; the caller of the instance decides what happens
+  next (the composite's own child posts it).
+
+  Refusals, before any step is added: `{:error, :invalid_write_command}` (absent or forged context,
+  the per-call token check of `create/3`, or a malformed command), `{:error,
+  :document_type_not_registered}` (a type outside the manifest entry's `issues_documents`,
+  re-resolved from the Catalog), `{:error, :too_many_writes}` (it takes one of the 49 write slots)
+  and `{:error, :dry_build}`. The step itself refuses a type that is unknown or owned by another
+  module in the tenant, an unusable org unit and a busy number sequence; the whole command then
+  rolls back.
+  """
+  @spec create_and_issue_document(Multi.t(), HandlerContext.t(), map()) ::
+          {:ok, Multi.t(),
+           %{document_id: Ecto.UUID.t(), version_id: Ecto.UUID.t(), version_no: 1}}
+          | {:error,
+             :invalid_write_command
+             | :document_type_not_registered
+             | :too_many_writes
+             | :dry_build}
+  def create_and_issue_document(%Multi{} = multi, %HandlerContext{} = ctx, command) do
+    with {:ok, token} <- fetch_token(ctx),
+         true <- valid_context?(ctx),
+         :not_dry <- dry_mode(token),
+         {:ok, type_key, unit, content} <- check_document_command(command),
+         :ok <- check_document_issuable(ctx, type_key),
+         {:ok, ordinal} <- next_ordinal(token),
+         {:ok, source} <- source_for(ctx, ordinal) do
+      step_key = StepSource.idempotency_key(source)
+
+      ids = %{
+        document_id: StepSource.record_id_for_key(step_key <> ":document"),
+        version_id: StepSource.record_id_for_key(step_key <> ":document_version"),
+        version_no: 1
+      }
+
+      attrs =
+        ids
+        |> Map.take([:document_id, :version_id])
+        |> Map.merge(%{type_key: type_key, issuing_org_unit_id: unit, content: content})
+
+      %{prefix: prefix, actor_id: actor_id, handler: %{module_id: module_id}} = ctx
+      key = StepSource.call_key(ctx.line_index) + ordinal
+
+      written =
+        Multi.run(multi, {:line, key, :issue_document}, fn _repo, _changes ->
+          StepWrites.keeping_timeouts(fn ->
+            Documents.create_issued_for_module(prefix, module_id, attrs, actor_id)
+          end)
+        end)
+
+      record_produced(token, Multi.to_list(written) -- Multi.to_list(multi))
+      {:ok, written, ids}
+    else
+      :dry -> {:error, :dry_build}
+      false -> {:error, :invalid_write_command}
+      {:error, _reason} = error -> error
+    end
+  end
+
+  def create_and_issue_document(_multi, _ctx, _command), do: {:error, :invalid_write_command}
+
+  defp check_document_command(
+         %{type_key: type_key, issuing_org_unit_id: unit, content: content} = command
+       )
+       when map_size(command) == 3 and is_binary(type_key) and is_binary(unit) and
+              is_map(content) and not is_struct(content),
+       do: {:ok, type_key, unit, content}
+
+  defp check_document_command(_command), do: {:error, :invalid_write_command}
+
+  # Re-resolved from the Catalog on every call, never from the context.
+  defp check_document_issuable(
+         %HandlerContext{handler: %{module_id: module_id, name: name}},
+         type_key
+       ) do
+    with {:ok, %{issues_documents: types}} <- Catalog.write_handler(module_id, name),
+         true <- type_key in types do
+      :ok
+    else
+      _not_registered -> {:error, :document_type_not_registered}
+    end
+  end
 
   @doc """
   REQ-829 (decision 0073 D6, OQ-R4): reads ONE live record of a type the handler's manifest entry lists

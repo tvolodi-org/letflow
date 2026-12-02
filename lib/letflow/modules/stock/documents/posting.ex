@@ -30,6 +30,10 @@ defmodule Letflow.Modules.Stock.Documents.Posting do
   `expected_on_hand` of its line, `Letflow.Modules.Stock.Documents.QuickCountPosting`). A count equal to
   the book starts no instance and posts nothing: `state_fields/3` then derives the state `confirmed`.
 
+  T-3095: the write-off the system prepares from an inspection (reason `damaged_on_receipt`) is
+  issued by the process that prepared it and posts ONLY from that process's own child, after its
+  approval. `post/4` refuses it (`:document_not_postable`).
+
   ## Lazy activation
 
   Install leaves the pack's process definitions as module-stamped drafts. On first use,
@@ -89,6 +93,7 @@ defmodule Letflow.Modules.Stock.Documents.Posting do
   alias Letflow.Modules.Stock.Documents.Legs
   alias Letflow.Modules.Stock.Documents.OpeningPosting
   alias Letflow.Modules.Stock.Documents.QuickCountPosting
+  alias Letflow.Modules.Stock.Documents.Shape
   alias Letflow.Repo
   alias Letflow.SharedStockAccess
 
@@ -458,6 +463,31 @@ defmodule Letflow.Modules.Stock.Documents.Posting do
     end
   end
 
+  @doc false
+  # T-3095: the posting command of the system's damaged-on-receipt write-off, pure, for
+  # `Letflow.Modules.Stock.Handlers.prepare_writeoff/3` (which has no number yet): an ONLINE
+  # posting, with no device id, client sequence or client event time. Only the composite's own
+  # child posts it; the retry route refuses such a document (`postable/2`).
+  @spec damaged_write_off_command(String.t(), String.t(), map(), map()) ::
+          {:ok, map()} | {:error, :line_record_missing}
+  def damaged_write_off_command(document_id, version_id, content, line_ids) do
+    spec = Kinds.get("write_off")
+    header = Map.get(content, "header", %{})
+    lines = Map.get(content, "lines", [])
+
+    with {:ok, built} <- build_lines(lines, Kinds.sides(spec, header), line_ids) do
+      {:ok,
+       %{
+         "cause" => spec.cause,
+         "document_type" => spec.type_key,
+         "document_id" => document_id,
+         "client_op_id" => version_id,
+         "lines" => built
+       }
+       |> with_reason(spec, header)}
+    end
+  end
+
   # A write-off carries its reason code (the ledger cause demands one); other kinds carry none.
   defp with_reason(command, %{kind: "write_off"}, header),
     do: Map.put(command, "reason_code", Map.get(header, "reason_code"))
@@ -557,10 +587,17 @@ defmodule Letflow.Modules.Stock.Documents.Posting do
       view.state == "draft" -> {:error, :document_not_issued}
       view.state == "cancelled" -> {:error, :document_cancelled}
       view.state in ["posted", "reversed", "confirmed"] -> {:error, :document_posted}
+      system_write_off?(view) -> {:error, :document_not_postable}
       pending.post -> {:error, :posting_pending}
       true -> :ok
     end
   end
+
+  # T-3095: the write-off the system prepared from an inspection is posted ONLY by the process that
+  # prepared it, after that process's approval (and its four eyes against the inspection). This
+  # route starts a plain `stock_writeoff` instance, which has neither, so it is refused.
+  defp system_write_off?(view),
+    do: view.kind == "write_off" and view.reason_code == Shape.damaged_on_receipt()
 
   defp active(prefix, name, activator) do
     case ensure_active(prefix, name, activator) do

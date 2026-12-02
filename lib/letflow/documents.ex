@@ -295,7 +295,11 @@ defmodule Letflow.Documents do
   """
   @spec create_draft(String.t(), map(), String.t()) ::
           {:ok, %{document: %Document{}, version: %DocumentVersion{}}} | error()
-  def create_draft(prefix, attrs, actor_id) when is_binary(prefix) and is_map(attrs) do
+  def create_draft(prefix, attrs, actor_id) when is_binary(prefix) and is_map(attrs),
+    do: insert_new_document(prefix, attrs, actor_id, {Ecto.UUID.generate(), Ecto.UUID.generate()})
+
+  # `create_draft/3` with the ids of the document and its version 1 given by the caller.
+  defp insert_new_document(prefix, attrs, actor_id, {document_id, version_id}) do
     with {:ok, tenant_id} <- TenantProvisioning.tenant_id_for_schema_name(prefix),
          :ok <- no_hash(attrs),
          {:ok, actor_id} <- actor(actor_id),
@@ -310,7 +314,7 @@ defmodule Letflow.Documents do
         document =
           Repo.insert!(
             %Document{
-              id: Ecto.UUID.generate(),
+              id: document_id,
               tenant_id: tenant_id,
               type_key: type.key,
               legal_entity_id: entity,
@@ -321,7 +325,7 @@ defmodule Letflow.Documents do
             prefix: prefix
           )
 
-        version = insert_draft!(prefix, tenant_id, document.id, 1, content)
+        version = insert_draft!(prefix, tenant_id, document.id, 1, content, version_id)
 
         audit!(
           prefix,
@@ -507,6 +511,38 @@ defmodule Letflow.Documents do
   # ---------------------------------------------------------------------------------------
   # issue/2
   # ---------------------------------------------------------------------------------------
+
+  @doc false
+  # T-3095: creates a document of one of `module_id`'s own types and issues it, in one transaction
+  # (nested in the caller's), with ids the PLATFORM derived. The only caller is the module write
+  # handler platform (`Letflow.Entities.HandlerWrites.create_and_issue_document/3`). Nothing but
+  # this pair of writes: no process is started. A type that is unknown or owned by another module
+  # is `{:error, :type_not_found}`. `issue/2` narrows the transaction's lock and statement
+  # timeouts and leaves them narrowed: the caller wraps the call in
+  # `Letflow.Entities.StepWrites.keeping_timeouts/1` to keep its own values for its later steps.
+  @spec create_issued_for_module(String.t(), String.t(), map(), String.t()) ::
+          {:ok, %{document: %Document{}, version: %DocumentVersion{}}} | error()
+  def create_issued_for_module(
+        prefix,
+        module_id,
+        %{document_id: document_id, version_id: version_id, type_key: type_key} = attrs,
+        actor_id
+      )
+      when is_binary(prefix) and is_binary(module_id) and is_binary(type_key) do
+    transact(fn ->
+      draft = Map.take(attrs, [:type_key, :issuing_org_unit_id, :content])
+
+      with {:ok, %DocumentType{owner_module: ^module_id}} <- fetch_type(prefix, type_key),
+           {:ok, _draft} <-
+             insert_new_document(prefix, draft, actor_id, {document_id, version_id}),
+           {:ok, issued} <- issue(prefix, %{document_id: document_id, actor_id: actor_id}) do
+        issued
+      else
+        {:ok, %DocumentType{}} -> Repo.rollback(:type_not_found)
+        {:error, reason} -> Repo.rollback(reason)
+      end
+    end)
+  end
 
   @doc """
   Issues the open draft of a document: `%{document_id:, actor_id:}` (REQ-543 part 2a, GH #3163,
@@ -890,10 +926,17 @@ defmodule Letflow.Documents do
     end
   end
 
-  defp insert_draft!(prefix, tenant_id, document_id, version_no, content) do
+  defp insert_draft!(
+         prefix,
+         tenant_id,
+         document_id,
+         version_no,
+         content,
+         version_id \\ Ecto.UUID.generate()
+       ) do
     Repo.insert!(
       %DocumentVersion{
-        id: Ecto.UUID.generate(),
+        id: version_id,
         tenant_id: tenant_id,
         document_id: document_id,
         version_no: version_no,

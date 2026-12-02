@@ -10,12 +10,19 @@ defmodule Letflow.Modules.Stock.Documents.InspectionShape do
   receipt (org unit, version, item, unit, lot, received quantity) is `field_not_allowed`. Whether the
   lines fit the receipt is `Letflow.Modules.Stock.Documents.Checks.inspection/2`.
 
+  At most `Letflow.Modules.Stock.Documents.ReceiptDamage.max_damaged_lines/0` (47) lines may have a
+  damaged quantity above zero (T-3095): the write-off of an inspection is written by one bounded
+  handler call, so an inspection it could not hold is refused when it is saved, not later at the
+  step. The refusal is `field_invalid` on `damaged_quantity`, with the `line_no` of the first line
+  over the limit.
+
   Order of refusals: `field_not_allowed`, `field_required`, `field_invalid` (receipt id, note),
   `lines_count`, then per line `field_invalid` / `field_not_allowed` / `quantity_invalid`, then
-  `line_duplicate`.
+  `line_duplicate`, then the damaged-lines limit.
   """
 
   alias Letflow.Modules.Stock.Documents.QuickCountShape
+  alias Letflow.Modules.Stock.Documents.ReceiptDamage
   alias Letflow.Modules.Stock.Documents.Shape
 
   @required ~w(receipt_document_id lines)
@@ -35,7 +42,8 @@ defmodule Letflow.Modules.Stock.Documents.InspectionShape do
          :ok <- required(body),
          {:ok, receipt_id} <- receipt_id(body["receipt_document_id"]),
          {:ok, note} <- note(Map.fetch(body, "note")),
-         {:ok, lines} <- lines(body["lines"]) do
+         {:ok, lines} <- lines(body["lines"]),
+         :ok <- damaged_limit(lines) do
       {:ok, %{receipt_document_id: receipt_id, note: note, lines: lines}}
     end
   end
@@ -99,6 +107,19 @@ defmodule Letflow.Modules.Stock.Documents.InspectionShape do
       error -> error
     end
   end
+
+  defp damaged_limit(lines) do
+    lines
+    |> Enum.reject(&Decimal.eq?(Decimal.new(&1["damaged_quantity"]), 0))
+    |> Enum.at(ReceiptDamage.max_damaged_lines())
+    |> case do
+      nil -> :ok
+      %{"line_no" => no} -> quantity_over_limit(no)
+    end
+  end
+
+  defp quantity_over_limit(no),
+    do: refuse("field_invalid", %{"field" => "damaged_quantity", "line_no" => no})
 
   defp line(%{"line_no" => no} = line) when is_integer(no) and no > 0 do
     with :ok <- allowed(line, @line_keys, %{"line_no" => no}),
