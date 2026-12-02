@@ -4004,7 +4004,7 @@
     "id": "BP-STOCK-53",
     "area": "stock",
     "title": "Units and ids shown by code and name, never a raw UUID (sweep)",
-    "description": "Built (#5321 mobile, #5327 web and server): a line's unit and every id of the stock document view, lines, print and export show their short code and name ('шт — штука'), never a raw UUID. UI-only rule: no new route; walk it on the document screens of the web and the mobile app.",
+    "description": "Built (#5321 mobile, #5327 server): a line's unit and every id of the stock document print and export (server) and of the document form (mobile app) show their short code and name ('шт — штука'), never a raw UUID. The web document screen is not cited here: no web file was confirmed to build the label. UI-only rule: no new route.",
     "actors": [
       {
         "role": "STOREKEEPER",
@@ -4034,8 +4034,11 @@
         "functions": [],
         "route": [],
         "code_refs": [
-          "web/src/modules/stock/documents/documentsMessages.ts:131",
-          "web/src/modules/stock/register/movementsModel.ts:48"
+          "lib/letflow/modules/stock/document_print.ex:361",
+          "lib/letflow/modules/stock/document_print.ex:326",
+          "lib/letflow/modules/stock/router.ex:1363",
+          "apps/mobile/lib/features/stock/documents/document_pickers.dart:33",
+          "apps/mobile/lib/features/stock/documents/document_pickers.dart:35"
         ],
         "result": "labels shown, no UUID"
       }

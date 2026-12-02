@@ -63,7 +63,7 @@ The area `stock` has 54 process(es): 50 implemented, 2 partial, 2 planned. Execu
 | BP-STOCK-50 | Voice help page and training mode | Built (#5333): a help button on the stock home screen opens a sheet with the steps, the registered commands and per-kind example phrases... | STOREKEEPER | implemented | direct | no | no | see report |
 | BP-STOCK-51 | Voice pause setting and input mode | Built (#5316, #5322, #5334): the phrase ends after a pause of 0.5 to 4 s in 0.5 s steps, default 1.5 s, remembered; a value off the grid... | STOREKEEPER | implemented | direct | no | no | see report |
 | BP-STOCK-52 | Microphone permission fix texts per platform | Built (#5335, #5308): when the microphone is blocked the status line shows the fix steps of the platform: desktop Chrome/Edge, iPhone Saf... | STOREKEEPER | implemented | direct | no | no | see report |
-| BP-STOCK-53 | Units and ids shown by code and name, never a raw UUID (sweep) | Built (#5321 mobile, #5327 web and server): a line's unit and every id of the stock document view, lines, print and export show their sho... | STOREKEEPER | implemented | direct | no | no | see report |
+| BP-STOCK-53 | Units and ids shown by code and name, never a raw UUID (sweep) | Built (#5321 mobile, #5327 server): a line's unit and every id of the stock document print and export (server) and of the document form (... | STOREKEEPER | implemented | direct | no | no | see report |
 | BP-STOCK-54 | Voice on the web document form and the home-screen voice entry | Partial/planned: the web form shows only a hint with a link to the mobile app (#5303, DocumentForm.tsx:254-256); the web recorder (record... | STOREKEEPER | planned | direct | no | no | see report |
 
 ## BP-STOCK-01 -- Receive goods
@@ -1886,7 +1886,7 @@ Built (#5335, #5308): when the microphone is blocked the status line shows the f
 
 ## BP-STOCK-53 -- Units and ids shown by code and name, never a raw UUID (sweep)
 
-Built (#5321 mobile, #5327 web and server): a line's unit and every id of the stock document view, lines, print and export show their short code and name ('шт — штука'), never a raw UUID. UI-only rule: no new route; walk it on the document screens of the web and the mobile app.
+Built (#5321 mobile, #5327 server): a line's unit and every id of the stock document print and export (server) and of the document form (mobile app) show their short code and name ('шт — штука'), never a raw UUID. The web document screen is not cited here: no web file was confirmed to build the label. UI-only rule: no new route.
 
 **Actors and their permissions.**
 
