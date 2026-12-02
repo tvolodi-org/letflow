@@ -11,34 +11,148 @@
       "module": "lib/letflow/platform_processes/definition_v5.ex",
       "description": "Registers a new tenant (organisation): creates it and its database schema, records it, sets up its sign-in realm and first administrator, installs the default modules and sends the notice. It starts from the menu entry, where a form asks for the data, or from the API doors, which send the data with the start request.",
       "nodes": [
-        {"id": "start", "type": "START", "description": "The process starts here with the start inputs listed below. The API doors (the operator route, the tenant provisioner, the self-service sign-up) send them in the start request; a menu click sends none, and an absent variable reads as null."},
-        {"id": "form_gate", "type": "EXCLUSIVE_GATEWAY", "description": "Tests variables.slug != null: a start that brought a slug (an API door) goes straight to validation. A start without a slug (the menu entry) goes to the tenant data form first, which is shown only in this case."},
-        {"id": "tenant_data", "type": "HUMAN_TASK", "description": "The person who started the process (or a holder of PLATFORM_ADMIN) fills in the tenant data; slug and name are required. On completion the server derives notify_admin and provision_realm from the values."},
-        {"id": "validate", "type": "SERVICE_TASK", "description": "Checks, without writing anything, that the slug and the name are acceptable and that the slug is not reserved or taken by another tenant."},
-        {"id": "create", "type": "SERVICE_TASK", "description": "Creates the tenant in the tenant registry and returns its id (tenant_id)."},
-        {"id": "provision", "type": "SERVICE_TASK", "description": "Creates the tenant's database schema, runs its migrations and activates the tenant; returns the schema name (schema_name)."},
-        {"id": "record_lifecycle", "type": "SERVICE_TASK", "description": "Writes the lifecycle record of a tenant that came from the provisioner or the sign-up; for an operator-made tenant it does nothing."},
-        {"id": "record_onboarding", "type": "SERVICE_TASK", "description": "Records the tenant's hostname in its onboarding record; without a hostname it does nothing."},
-        {"id": "realm_gate", "type": "EXCLUSIVE_GATEWAY", "description": "Tests variables.provision_realm == true: if no realm was given and there is an administrator to invite, the process makes the realm; otherwise it goes straight to binding."},
-        {"id": "provision_realm", "type": "SERVICE_TASK", "description": "Asks the tenant provisioner to make the sign-in realm and the first administrator, mails the invitation once and returns the realm id (realm_id)."},
-        {"id": "bind_realm", "type": "SERVICE_TASK", "description": "Binds the sign-in realm to the tenant; without a realm id it does nothing."},
-        {"id": "grant_first_admins", "type": "SERVICE_TASK", "description": "Stores the pending administrator grant for admin_email, which takes effect at that person's first sign-in; without an address it does nothing."},
-        {"id": "install_default_modules", "type": "SERVICE_TASK", "description": "Installs the platform's default modules (and what they depend on) into the new tenant."},
-        {"id": "notify_gate", "type": "EXCLUSIVE_GATEWAY", "description": "Tests variables.notify_admin == true: the notice step runs only when it is true, otherwise the process ends at once."},
-        {"id": "notify", "type": "SERVICE_TASK", "description": "Sends the tenant_registered notice to the administrator's e-mail address."},
-        {"id": "end", "type": "END", "description": "The registration is complete and the instance ends."}
+        {
+          "id": "start",
+          "type": "START",
+          "description": "The process starts here with the start inputs listed below. The API doors (the operator route, the tenant provisioner, the self-service sign-up) send them in the start request; a menu click sends none, and an absent variable reads as null."
+        },
+        {
+          "id": "form_gate",
+          "type": "EXCLUSIVE_GATEWAY",
+          "description": "Tests variables.slug != null: a start that brought a slug (an API door) goes straight to validation. A start without a slug (the menu entry) goes to the tenant data form first, which is shown only in this case."
+        },
+        {
+          "id": "tenant_data",
+          "type": "HUMAN_TASK",
+          "description": "The person who started the process (or a holder of PLATFORM_ADMIN) fills in the tenant data; slug and name are required. On completion the server derives notify_admin and provision_realm from the values."
+        },
+        {
+          "id": "validate",
+          "type": "SERVICE_TASK",
+          "description": "Checks, without writing anything, that the slug and the name are acceptable and that the slug is not reserved or taken by another tenant."
+        },
+        {
+          "id": "create",
+          "type": "SERVICE_TASK",
+          "description": "Creates the tenant in the tenant registry and returns its id (tenant_id)."
+        },
+        {
+          "id": "provision",
+          "type": "SERVICE_TASK",
+          "description": "Creates the tenant's database schema, runs its migrations and activates the tenant; returns the schema name (schema_name)."
+        },
+        {
+          "id": "record_lifecycle",
+          "type": "SERVICE_TASK",
+          "description": "Writes the lifecycle record of a tenant that came from the provisioner or the sign-up; for an operator-made tenant it does nothing."
+        },
+        {
+          "id": "record_onboarding",
+          "type": "SERVICE_TASK",
+          "description": "Records the tenant's hostname in its onboarding record; without a hostname it does nothing."
+        },
+        {
+          "id": "realm_gate",
+          "type": "EXCLUSIVE_GATEWAY",
+          "description": "Tests variables.provision_realm == true: if no realm was given and there is an administrator to invite, the process makes the realm; otherwise it goes straight to binding."
+        },
+        {
+          "id": "provision_realm",
+          "type": "SERVICE_TASK",
+          "description": "Asks the tenant provisioner to make the sign-in realm and the first administrator, mails the invitation once and returns the realm id (realm_id)."
+        },
+        {
+          "id": "bind_realm",
+          "type": "SERVICE_TASK",
+          "description": "Binds the sign-in realm to the tenant; without a realm id it does nothing."
+        },
+        {
+          "id": "grant_first_admins",
+          "type": "SERVICE_TASK",
+          "description": "Stores the pending administrator grant for admin_email, which takes effect at that person's first sign-in; without an address it does nothing."
+        },
+        {
+          "id": "install_default_modules",
+          "type": "SERVICE_TASK",
+          "description": "Installs the platform's default modules (and what they depend on) into the new tenant."
+        },
+        {
+          "id": "notify_gate",
+          "type": "EXCLUSIVE_GATEWAY",
+          "description": "Tests variables.notify_admin == true: the notice step runs only when it is true, otherwise the process ends at once."
+        },
+        {
+          "id": "notify",
+          "type": "SERVICE_TASK",
+          "description": "Sends the tenant_registered notice to the administrator's e-mail address."
+        },
+        {
+          "id": "end",
+          "type": "END",
+          "description": "The registration is complete and the instance ends."
+        }
       ],
       "start_inputs": [
-        {"name": "slug", "type": "string", "required": true, "source": "API door (start request; the provisioner and the sign-up make it from the tenant id) or the start form"},
-        {"name": "name", "type": "string", "required": true, "source": "API door (start request) or the start form"},
-        {"name": "hostname", "type": "string", "required": false, "source": "API door (start request) or the start form"},
-        {"name": "realm_id", "type": "string", "required": false, "source": "API door (start request) or the start form; otherwise written by the provision_realm step"},
-        {"name": "admin_email", "type": "string", "required": false, "source": "API door (start request) or the start form"},
-        {"name": "tenant_type", "type": "string", "required": false, "source": "API door (operator route) or the start form"},
-        {"name": "language", "type": "string", "required": false, "source": "API door (provisioner or sign-up) or the start form; absent means English"},
-        {"name": "requested_tenant_id", "type": "string", "required": false, "source": "API door only (provisioner or sign-up)"},
-        {"name": "notify_admin", "type": "boolean", "required": false, "source": "derived by the server: set by the API door, or from the start form (true when an administrator address is given)"},
-        {"name": "provision_realm", "type": "boolean", "required": false, "source": "derived by the server: set by the API door, or from the start form (true when there is an administrator address and no realm)"}
+        {
+          "name": "slug",
+          "type": "string",
+          "required": true,
+          "source": "API door (start request; the provisioner and the sign-up make it from the tenant id) or the start form"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "required": true,
+          "source": "API door (start request) or the start form"
+        },
+        {
+          "name": "hostname",
+          "type": "string",
+          "required": false,
+          "source": "API door (start request) or the start form"
+        },
+        {
+          "name": "realm_id",
+          "type": "string",
+          "required": false,
+          "source": "API door (start request) or the start form; otherwise written by the provision_realm step"
+        },
+        {
+          "name": "admin_email",
+          "type": "string",
+          "required": false,
+          "source": "API door (start request) or the start form"
+        },
+        {
+          "name": "tenant_type",
+          "type": "string",
+          "required": false,
+          "source": "API door (operator route) or the start form"
+        },
+        {
+          "name": "language",
+          "type": "string",
+          "required": false,
+          "source": "API door (provisioner or sign-up) or the start form; absent means English"
+        },
+        {
+          "name": "requested_tenant_id",
+          "type": "string",
+          "required": false,
+          "source": "API door only (provisioner or sign-up)"
+        },
+        {
+          "name": "notify_admin",
+          "type": "boolean",
+          "required": false,
+          "source": "derived by the server: set by the API door, or from the start form (true when an administrator address is given)"
+        },
+        {
+          "name": "provision_realm",
+          "type": "boolean",
+          "required": false,
+          "source": "derived by the server: set by the API door, or from the start form (true when there is an administrator address and no realm)"
+        }
       ]
     },
     "actors": [
@@ -1049,7 +1163,7 @@
     "scenario": "test/uat/processes/BP-PLATFORM-09-event-retention.json",
     "uat": "READ-ONLY by decision: the runner reads the summary, asks for a retirement id nobody started (404) and checks the refusals that start nothing (company administrator refused the summary, the start and the read with the fixed 403; no sign-in 401). The real start is NOT automated: it retires the oldest eligible month of EVERY tenant and a script cannot undo it (the month is computed by the system, never supplied); the start, the per-tenant outcomes and the 409 no_eligible_month are covered by test/letflow/routers/event_retention_test.exs. Unmatched addresses are not probed (the static check cannot route-match them; covered by the router test)",
     "status": "partial",
-    "gap": "the real start and the follow-up of its outcomes are not run by the runner (irreversible, fleet-wide: documented reason); the EventRetentionPage screen has no web test and no runner step (screen only)"
+    "gap": "the real start and the follow-up of its outcomes are not run by the runner (irreversible, fleet-wide: documented reason); the EventRetentionPage screen has no web test and no runner step (screen only) [T-3692 refresh 2026-12-02 against origin/main: still partial. The screen web/src/pages/admin/event-retention/EventRetentionPage.tsx still has no vitest test (git grep over web/src tests and web/tests: only web/tests/e2e/pipelines/platform-partition-retention-drop.pipeline.e2e.spec.ts names it, a Playwright spec that runs in CI only); the runner file test/uat/processes/BP-PLATFORM-09-event-retention.json stays read-only by decision.]"
   },
   {
     "id": "BP-PLATFORM-10",
@@ -1609,7 +1723,7 @@
     "scenario": "test/uat/processes/BP-PLATFORM-14-promote-definition.json",
     "uat": "the REFUSAL half is automated in its own file: a random or malformed source id 404 for the platform administrator; the identical zero-detail 404 for a company administrator naming the platform fixture (read only, when it exists), a random id or a non-id; no sign-in 401. NOT automated, with the reason: the success path (201 with the promoted definition) activates a new version in the caller's own company and has no undo, and the only own company with a source on QA is the platform company itself; covered by test/letflow/routers/tenants_test.exs and platform_scope_routes_test.exs. BP-PLATFORM-16 keeps the foreign-source refusal inside the whole refusal matrix. PRODUCT DEFECT found by the dry run of 2026-11-26: POST /api/v1/tenants/<well-formed id of no company>/promote/<key> as the platform administrator answers 500 internal-error, not the 404 this entry promises (Promotion.promote_active_definition: schema_name_for_tenant derives a schema name for any UUID, the read of the missing schema raises; probable cause, not confirmed from the server log); step s1 of the file keeps the expected 404 and is blocked_by that defect",
     "status": "partial",
-    "gap": "the platform administrator naming a well-formed source id that no company has gets 500 instead of 404 (defect, step s1 blocked); the success path is not run (no undo)"
+    "gap": "the platform administrator naming a well-formed source id that no company has gets 500 instead of 404 (defect, step s1 blocked); the success path is not run (no undo) [T-3692 refresh 2026-12-02 against origin/main: still partial. The 500 defect is not shown fixed: no commit since 2026-11-26 touches lib/letflow/definitions/promotion.ex, lib/letflow/routers/promotions.ex's source read or lib/letflow/api/tenant_target.ex for it (git log), and step s1 of test/uat/processes/BP-PLATFORM-14-promote-definition.json still carries its blocked_by (line 54). Not verified by running; the marker stays.]"
   },
   {
     "id": "BP-PLATFORM-15",
@@ -1654,7 +1768,7 @@
     "scenario": "test/uat/processes/BP-PLATFORM-15-runtime-demo-ping.json",
     "uat": "automated, read-only, and honest about which half ran: the company administrator's ping answers 200 {runtime_demo, release} when the module is installed and 404 when not (the module exists only in a QA build made with the demo flag; nothing installs it); the storekeeper is refused (403, or 404 when not installed); no sign-in 401",
     "status": "partial",
-    "gap": "the install, the three releases (boot setting LETFLOW_RUNTIME_DEMO_RELEASE, changed by the operator by recreating the container) and the 503 module_version_ahead / module_upgrade_required answers of the version-skew gate need an installed module in a company whose administrator the runner can sign in as and a host change: operator sequence in docs/runbooks/runtime-demo-module.md, covered by test/letflow/modules/runtime_demo/router_test.exs; not run by the runner"
+    "gap": "the install, the three releases (boot setting LETFLOW_RUNTIME_DEMO_RELEASE, changed by the operator by recreating the container) and the 503 module_version_ahead / module_upgrade_required answers of the version-skew gate need an installed module in a company whose administrator the runner can sign in as and a host change: operator sequence in docs/runbooks/runtime-demo-module.md, covered by test/letflow/modules/runtime_demo/router_test.exs; not run by the runner [T-3692 refresh 2026-12-02 against origin/main: still partial. Nothing new on main lets the runner install the module or change the boot release; test/uat/processes/BP-PLATFORM-15-runtime-demo-ping.json has no blocked step and covers only the ping and refusals.]"
   },
   {
     "id": "BP-PLATFORM-16",
@@ -2093,7 +2207,7 @@
     "scenario": "test/uat/processes/SEC-PLATFORM-05-no-token-and-bad-token.json",
     "uat": "automated for no token and a made-up token (SEC-PLATFORM-05); the unknown host is walked by SEC-ID-01; an expired token is covered by auth_pipeline_test.exs",
     "status": "partial",
-    "gap": "unknown host walked by SEC-ID-01 only; /metrics not callable by the runner"
+    "gap": "unknown host walked by SEC-ID-01 only; /metrics not callable by the runner [T-3692 refresh 2026-12-02 against origin/main: still partial. No runner step reads /metrics: git grep metrics in scripts/uat/check_processes.py finds nothing; the unknown host stays with SEC-ID-01.]"
   },
   {
     "id": "BP-PLATFORM-23",
@@ -2159,7 +2273,7 @@
     "scenario": null,
     "uat": "the unknown-handle half is WRITTEN as test/uat/processes/planned/BP-PLATFORM-23-certificate-public-handle.draft.txt (an unknown handle, an unknown kind, a 200-character handle and an empty handle all answer the same standard 404; a signed-in administrator gets the same) but it is NOT run: the static check cannot match /api/public/:kind/:handle (the mount of public_read.ex is read as public-read, the path says public) and would fail the whole check. RUNNER TASK wanted: teach the check that mount; then rename the draft to .json and dry-run it (never run on QA). The success half needs an issued certificate and its one-time handle (BP-EXAM); no runner process issues one and the handle is shown once",
     "status": "partial",
-    "gap": "no runner file yet (the draft above is blocked by the static check); the success half (200 projection, no-store / no-referrer / noindex headers, the per-address rate limit) needs a certificate issued by BP-EXAM, covered by test/letflow/routers/public_read_test.exs; the page /verify/:handle is screen-only"
+    "gap": "no runner file yet (the draft above is blocked by the static check); the success half (200 projection, no-store / no-referrer / noindex headers, the per-address rate limit) needs a certificate issued by BP-EXAM, covered by test/letflow/routers/public_read_test.exs; the page /verify/:handle is screen-only [T-3692 refresh 2026-12-02 against origin/main: still planned/partial. Only test/uat/processes/planned/BP-PLATFORM-23-certificate-public-handle.draft.txt exists; the static check (scripts/uat/check_processes.py check_path, line 512 onward) still accepts only /api/ routes matched in the router files or a platform_route /admin/v1 path, so /api/public/:kind/:handle (lib/letflow/routers/public_read.ex, mounted in lib/letflow/router.ex line 16) cannot be written yet. WAITING FOR a runner task.]"
   },
   {
     "id": "BP-PLATFORM-24",
@@ -2231,7 +2345,7 @@
     "scenario": "test/uat/processes/BP-PLATFORM-24-definition-drives-execution.json",
     "uat": "runner scenario BP-PLATFORM-24 (A..E positive, N negative); a proof experiment (executed_by is n/a: this entry is a proof, not a process the engine runs), not a business process of a tenant",
     "status": "partial",
-    "gap": "the absence of a mail in the trap is proved by the step log (the runner cannot assert an absent mail); throwaway definitions that already ran an instance may not be removable (409) and stay archived or deprecated",
+    "gap": "the absence of a mail in the trap is proved by the step log (the runner cannot assert an absent mail); throwaway definitions that already ran an instance may not be removable (409) and stay archived or deprecated [T-3692 refresh 2026-12-02 against origin/main: still partial. The proof file test/uat/processes/BP-PLATFORM-24-definition-drives-execution.json exists with no blocked step; the two limits (no assertion of an absent mail, removal of definitions that ran 409) are unchanged runner or product facts, not verified as lifted.]",
     "executed_by": "n/a"
   },
   {
@@ -2290,7 +2404,7 @@
     "scenario": "test/uat/processes/BP-PLATFORM-25-designer.json",
     "uat": "runner scenario BP-PLATFORM-25 (A, B, C run; D1..D4 not run, each with an owner); not a business process of a tenant",
     "status": "partial",
-    "gap": "D1..D4 are not run by the runner (owners: infra, the Playwright designer specs, the editor guide vitest); the failing run uses an invalid start slug, not a provisioner failure",
+    "gap": "D1..D4 are not run by the runner (owners: infra, the Playwright designer specs, the editor guide vitest); the failing run uses an invalid start slug, not a provisioner failure [T-3692 refresh 2026-12-02 against origin/main: still partial. D1..D4 remain blocked_by steps in test/uat/processes/BP-PLATFORM-25-designer.json; web/tests/e2e/process-designer-edit.e2e.spec.ts and pilot-register-tenant-designer.e2e.spec.ts exist (Playwright, CI only), so owner of D2/D3 is still the Playwright specs.]",
     "executed_by": "n/a"
   },
   {
@@ -2346,7 +2460,7 @@
     "scenario": "test/uat/processes/BP-PLATFORM-26-no-bypass.json",
     "uat": "runner scenario BP-PLATFORM-26 (routes 1 and 2 run; 3 and 4 blocked_by with an owner); a proof experiment, not a business process of a tenant",
     "status": "partial",
-    "gap": "route 3 needs a provisioner credential the runner does not hold; route 4 needs the mailed verify link; 'no tenant row before the first step is armed' is proved in code only",
+    "gap": "route 3 needs a provisioner credential the runner does not hold; route 4 needs the mailed verify link; 'no tenant row before the first step is armed' is proved in code only [T-3692 refresh 2026-12-02 against origin/main: still partial, but one reason of R3a is out of date: the runner now has platform_route steps for /admin/v1/ paths (scripts/uat/check_processes.py line 516, T-3108) and BP-QOIMEKS-REHEARSAL-03 creates a tenant through POST /admin/v1/tenants (merge #5216), so 'cannot call a path outside /api/' no longer holds. What remains for R3a is the provisioner credential in the run environment and the QA provisioner configuration (not confirmed deployed: WAITING FOR the QA provisioner config, infra), and the R3a blocked_by text in the scenario file should be reworded by the UAT design task of the area (this task changes the map only). R4a unchanged (the runner has no step that follows the mailed link: grep of scripts/uat/runner.py).]",
     "executed_by": "n/a"
   },
   {

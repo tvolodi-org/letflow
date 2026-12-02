@@ -83,6 +83,11 @@ class VoiceController extends ChangeNotifier {
   String? saidKind;
   VoiceDraft? pendingDraft;
 
+  /// Likely places when the words matched no one place (T-3551): the user
+  /// picks one; nothing is chosen silently.
+  List<VoicePlace> placeChoices = const [];
+  VoiceDraft? _lastDraft;
+
   bool undoAvailable = false;
   String? filledFields;
   VoiceDraft? _filled;
@@ -265,6 +270,7 @@ class VoiceController extends ChangeNotifier {
       return;
     }
     await _send(() => api.draftAudio(bytes, l, kind: _formKind));
+    await _offerPlaces(bytes, l);
   }
 
   Future<void> cancelRecording() async {
@@ -293,6 +299,8 @@ class VoiceController extends ChangeNotifier {
     failure = null;
     transcript = null;
     pendingDraft = null;
+    placeChoices = const [];
+    _lastDraft = null;
     undoAvailable = false;
     _undoTimer?.cancel();
   }
@@ -354,11 +362,15 @@ class VoiceController extends ChangeNotifier {
     if (draft == null || _disposed || training) return;
     _filled = draft;
     final applied = appliedFields?.call() ?? ['place', 'item', 'quantity'];
-    filledFields = [
-      if (applied.contains('place')) tr('stock.voice.field.place'),
-      if (applied.contains('item')) tr('stock.voice.field.item'),
-      if (applied.contains('quantity')) tr('stock.voice.field.quantity'),
-    ].join(', ');
+    if (draft.addsLine && draft.items.length == 1) {
+      // T-3629: the line added, as the person will see it.
+      filledFields = [
+        draft.items.first.label,
+        if (draft.quantity != null) '× ${draft.quantity}',
+      ].join(' ');
+    } else {
+      filledFields = _fieldWords(applied);
+    }
     undoAvailable = true;
     _undoTimer?.cancel();
     _undoTimer = Timer(const Duration(seconds: 10), () {
@@ -366,6 +378,14 @@ class VoiceController extends ChangeNotifier {
       _notify();
     });
     _show(VoiceStatus.understood, 'stock.voice.status.filled');
+  }
+
+  String _fieldWords(List<String> applied) {
+    return [
+      if (applied.contains('place')) tr('stock.voice.field.place'),
+      if (applied.contains('item')) tr('stock.voice.field.item'),
+      if (applied.contains('quantity')) tr('stock.voice.field.quantity'),
+    ].join(', ');
   }
 
   void undo() {
@@ -383,7 +403,54 @@ class VoiceController extends ChangeNotifier {
     _show(VoiceStatus.ready, 'stock.voice.status.ready');
   }
 
+  /// The draft named no place on a form that needs one: ask the server for
+  /// the likely places by name. A failure here changes nothing.
+  Future<void> _offerPlaces(Uint8List bytes, String l) async {
+    final d = _lastDraft;
+    if (_disposed ||
+        d == null ||
+        training ||
+        tryApply == null ||
+        kind == 'count' ||
+        d.location != null ||
+        d.addsLine ||
+        undoAvailable ||
+        (d.kind != kind && d.kind != 'unknown') ||
+        !(status == VoiceStatus.nothing || status == VoiceStatus.understood)) {
+      return;
+    }
+    List<VoicePlace> found;
+    try {
+      found = await api.placeCandidates(bytes, l);
+    } on Object {
+      return;
+    }
+    if (_disposed || found.isEmpty) return;
+    placeChoices = found;
+    _show(VoiceStatus.understood, 'stock.voice.status.choosePlace');
+  }
+
+  Future<void> pickPlace(VoicePlace place) async {
+    final d = _lastDraft;
+    if (d == null || busy || tryApply == null) return;
+    placeChoices = const [];
+    pendingDraft = null;
+    await _fill(
+      VoiceDraft(
+        kind: kind,
+        items: d.items,
+        location: place,
+        toLocation: d.toLocation,
+        quantity: d.quantity,
+        transcript: d.transcript,
+        notice: d.notice,
+        lineStatus: d.lineStatus,
+      ),
+    );
+  }
+
   Future<void> _send(Future<VoiceDraft> Function() call) async {
+    _lastDraft = null;
     _show(VoiceStatus.sending, 'stock.voice.sending');
     _cap = Timer(
       const Duration(seconds: 10),
@@ -411,6 +478,7 @@ class VoiceController extends ChangeNotifier {
       return;
     }
     transcript = draft.transcript;
+    _lastDraft = draft;
     if (draft.modelOff) {
       _show(VoiceStatus.problem, 'stock.voice.modelOff');
       return;
@@ -433,6 +501,7 @@ class VoiceController extends ChangeNotifier {
         quantity: draft.quantity,
         transcript: draft.transcript,
         notice: draft.notice,
+        lineStatus: draft.lineStatus,
       );
     }
     // A count needs an item; a document form also takes a place alone.
@@ -441,7 +510,18 @@ class VoiceController extends ChangeNotifier {
       'transfer' => draft.location ?? draft.toLocation,
       _ => draft.location,
     };
-    if (draft.kind != kind && _kinds.contains(draft.kind)) {
+    if (tryApply != null && draft.addsLine && draft.kind == kind) {
+      // T-3629: «добавь позицию ...» adds ONE line whatever the place says.
+      if (draft.lineStatus == 'not_found') {
+        saidKind = draft.kind;
+        _show(VoiceStatus.nothing, 'stock.voice.status.lineNotFound');
+      } else if (draft.lineStatus == 'no_quantity') {
+        pendingDraft = draft;
+        _show(VoiceStatus.understood, 'stock.voice.status.noQuantity');
+      } else {
+        await _fill(draft);
+      }
+    } else if (draft.kind != kind && _kinds.contains(draft.kind)) {
       pendingDraft = draft; // Apply / Edit / Say again stay
       saidKind = draft.kind;
       _show(VoiceStatus.nothing, 'stock.voice.status.otherKind');
