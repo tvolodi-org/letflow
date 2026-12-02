@@ -12,6 +12,7 @@ import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import type { FormState } from '../documents/documentsModel'
 import { applyVoiceDraft, fillVoiceItem, type VoiceCatalog, type VoiceDraft, type VoiceItem, type VoiceOutcome, type VoicePlace } from './applyVoiceDraft'
 import { MicError, queryMicPermission, startRecording, type Recording } from './recorder'
+import { VOICE_EXAMPLES } from './voiceStrings'
 import { postVoiceAudio, postVoiceText, voiceErrorId, type VoiceLang } from './voice.api'
 
 export const VOICE_KINDS = ['receipt', 'issue', 'transfer']
@@ -19,15 +20,11 @@ const LANG_KEY = 'letflow.voice_lang'
 const MAX_RECORD_MS = 60_000
 const SLOW_MS = 10_000
 const GIVE_UP_MS = 130_000
+/** Kinds with a text in the document catalog; the server may also answer 'unknown' or 'count'. */
+const KNOWN_KINDS = ['receipt', 'issue', 'write_off', 'transfer', 'hand_over', 'return', 'opening', 'quick_count', 'inspection']
 
 type Status = 'ready' | 'waiting' | 'listening' | 'sending' | 'understood' | 'nothing' | 'problem' | 'blocked'
 const STATUS_ICON = { ready: Mic, waiting: Loader2, listening: Mic, sending: Loader2, understood: Check, nothing: AlertTriangle, problem: AlertTriangle, blocked: MicOff } as const
-
-/** First-use §4: the example follows the form kind and the PHRASE language, not the screen language (kk = machine draft). */
-const EXAMPLES: Record<VoiceLang, Record<string, string>> = {
-  ru: { receipt: 'приход шайба восемь двадцать штук на б ноль два', issue: 'расход шайба восемь двадцать штук б ноль два', transfer: 'переместил гайка м восемь десять штук с а ноль один на б ноль два' },
-  kk: { receipt: 'кіріс шайба сегіз жиырма дана б нөл екі', issue: 'шығыс шайба сегіз жиырма дана б нөл екі', transfer: 'ауыстырдым гайка м сегіз он дана а нөл бір орнынан б нөл екі орнына' },
-}
 
 /** Saved choice, else the screen language if ru/kk, else the first ru/kk of the browser languages, else ru. */
 export function defaultVoiceLang(uiLocale: string): VoiceLang {
@@ -70,14 +67,16 @@ export function VoicePanel({ form, onForm, catalog }: Props) {
   const rec = useRef<Recording | null>(null)
   const seq = useRef(0) // a newer start, a cancel, a kind change or an unmount drops an older answer
   const starting = useRef(false)
+  const abort = useRef<AbortController | null>(null)
+  const dropRequest = () => { abort.current?.abort(); abort.current = null }
   const formRef = useRef(form)
   formRef.current = form
   const timers = useRef<number[]>([])
   const clearTimers = () => { timers.current.forEach((id) => window.clearTimeout(id)); timers.current = [] }
 
   useEffect(() => { void queryMicPermission().then((s) => { if (s === 'denied') setStatus('blocked') }) }, [])
-  useEffect(() => () => { seq.current += 1; rec.current?.cancel(); clearTimers() }, [])
-  useEffect(() => { seq.current += 1; setOutcome(null) }, [form.kind])
+  useEffect(() => () => { seq.current += 1; rec.current?.cancel(); clearTimers(); abort.current?.abort() }, [])
+  useEffect(() => { seq.current += 1; dropRequest(); setOutcome(null) }, [form.kind])
 
   const chooseLang = (l: VoiceLang) => {
     setLang(l)
@@ -89,21 +88,29 @@ export function VoicePanel({ form, onForm, catalog }: Props) {
     clearTimers()
     setSlow(false)
     setHeard(draft.transcript ?? '')
-    const result = applyVoiceDraft(formRef.current, draft, catalog)
+    if (draft.notice === 'llm_off') { // heard, not analysed: nothing is applied, only this text
+      setOutcome(null); setMissing([]); setMessageId('stock.voice.out.llmOff'); setStatus('problem')
+      return
+    }
+    const otherUnknown = draft.kind !== formRef.current.kind && !KNOWN_KINDS.includes(draft.kind)
+    const result = otherUnknown ? { form: formRef.current, outcome: { status: 'nothing' } as VoiceOutcome, missingPlaces: [] } : applyVoiceDraft(formRef.current, draft, catalog)
     if (result.form !== formRef.current) onForm(result.form)
     setOutcome(result.outcome)
     setMissing(result.missingPlaces ?? [])
-    setMessageId(draft.notice === 'llm_off' ? 'stock.voice.out.llmOff' : null)
-    setStatus(result.outcome.status === 'filled' || result.outcome.status === 'choose' || result.outcome.status === 'place_only' ? 'understood' : 'nothing')
+    setMessageId(null)
+    setStatus(result.outcome.status === 'filled' || result.outcome.status === 'choose' || result.outcome.status === 'place_only' || result.outcome.status === 'by_hand' ? 'understood' : 'nothing')
   }
 
-  const send = async (call: () => Promise<VoiceDraft>) => {
+  const send = async (call: (signal: AbortSignal) => Promise<VoiceDraft>) => {
     const mine = ++seq.current
+    dropRequest()
+    const ctl = new AbortController()
+    abort.current = ctl
     setStatus('sending'); setMessageId(null); setOutcome(null)
     timers.current.push(window.setTimeout(() => setSlow(true), SLOW_MS))
-    timers.current.push(window.setTimeout(() => { if (seq.current === mine) { seq.current += 1; fail('stock.voice.err.provider') } }, GIVE_UP_MS))
+    timers.current.push(window.setTimeout(() => { if (seq.current === mine) { seq.current += 1; ctl.abort(); fail('stock.voice.err.provider') } }, GIVE_UP_MS))
     try {
-      const draft = await call()
+      const draft = await call(ctl.signal)
       if (seq.current === mine) receive(draft)
     } catch (e) {
       if (seq.current === mine) fail(voiceErrorId(e))
@@ -142,7 +149,7 @@ export function VoicePanel({ form, onForm, catalog }: Props) {
     try {
       const audio = await r.stop()
       if (seq.current !== mine) return
-      await send(() => postVoiceAudio(audio, lang))
+      await send((signal) => postVoiceAudio(audio, lang, signal))
     } catch (e) {
       if (seq.current === mine) fail(e instanceof MicError ? 'stock.voice.mic.unavailable' : voiceErrorId(e))
     }
@@ -150,6 +157,7 @@ export function VoicePanel({ form, onForm, catalog }: Props) {
 
   const cancel = () => {
     seq.current += 1
+    dropRequest()
     rec.current?.cancel()
     rec.current = null
     clearTimers()
@@ -212,11 +220,11 @@ export function VoicePanel({ form, onForm, catalog }: Props) {
       <Field label={t('stock.voice.typed')}>
         <input type="text" value={phrase} onChange={(e) => setPhrase(e.target.value)} data-testid="voice-typed" />
       </Field>
-      <Button variant="secondary" disabled={active || phrase.trim() === ''} onClick={() => void send(() => postVoiceText(phrase.trim(), lang))} data-testid="voice-typed-send">
+      <Button variant="secondary" disabled={active || phrase.trim() === ''} onClick={() => void send((signal) => postVoiceText(phrase.trim(), lang, signal))} data-testid="voice-typed-send">
         {t('stock.voice.typed.send')}
       </Button>
       <p data-testid="voice-heard"><strong>{t('stock.voice.heard')}:</strong> {heard || t('stock.voice.heard.none')}</p>
-      <p className="lf-hint" data-testid="voice-hint">{t('stock.voice.hint')} <q>{EXAMPLES[lang][form.kind] ?? EXAMPLES[lang].receipt}</q> {t('stock.voice.hint.fills')}</p>
+      <p className="lf-hint" data-testid="voice-hint">{t('stock.voice.hint')} <q>{VOICE_EXAMPLES[lang][form.kind] ?? VOICE_EXAMPLES[lang].receipt}</q> {t('stock.voice.hint.fills')}</p>
       {(intl.locale === 'kk' || lang === 'kk') && <p className="lf-hint" data-testid="voice-kk-draft">{t('stock.voice.kkDraft')}</p>}
     </section>
   )

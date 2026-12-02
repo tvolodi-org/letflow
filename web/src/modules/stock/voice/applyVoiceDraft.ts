@@ -76,5 +76,5 @@ export function applyVoiceDraft(form: FormState, draft: VoiceDraft, catalog: Voi
     return { form: r.form, outcome: { status: r.full ? 'full' : 'filled' }, places, missingPlaces }
   }
   const touched = draft.location != null || draft.toLocation != null
-  return { form: next, outcome: { status: touched ? 'place_only' : 'nothing' }, places, missingPlaces }
+  return { form: next, outcome: { status: touched && places.length > 0 ? 'place_only' : 'nothing' }, places, missingPlaces }
 }

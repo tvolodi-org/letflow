@@ -44,12 +44,19 @@ export const voiceEn: Record<string, string> = {
   'stock.voice.mic.insecure': 'The microphone works only on a secure (https) page.',
   'stock.voice.mic.unsupported': 'This browser cannot record. Type the phrase.',
   'stock.voice.mic.unavailable': 'The microphone is not available. Check that it is connected and not used by another program.',
-  'stock.voice.fix.desktop': 'Click the lock or sliders icon left of the address (or the crossed-out microphone icon at its right end), set Microphone to Allow, reload. On Windows also: Settings, Privacy & security, Microphone.',
+  'stock.voice.fix.desktop': 'Click the lock or sliders icon left of the address (or the crossed-out microphone or camera icon at its right end), set Microphone to Allow, reload. On Windows also: Settings, Privacy & security, Microphone.',
   'stock.voice.fix.android': 'Tap the icon left of the address, Permissions, Microphone, Allow. Also: Settings, Apps, Chrome, Permissions, Microphone.',
   'stock.voice.fix.iphone': 'Tap the page menu in the address bar, Website Settings, Microphone, Allow. Also: Settings, Apps, Safari, Microphone.',
   'stock.voice.fix.mac': 'Menu Safari, Settings for this website, Microphone, Allow, reload.',
   'stock.voice.fix.firefox': 'Click the crossed-out microphone or the lock left of the address, remove the block, reload.',
   'stock.voice.fix.other': 'Allow the microphone for this site in the browser settings, then reload.',
+}
+
+/** First-use §4: the example follows the form kind and the PHRASE language, not the screen language.
+ *  MACHINE DRAFT for kk: not checked by a native speaker. */
+export const VOICE_EXAMPLES: Record<'ru' | 'kk', Record<string, string>> = {
+  ru: { receipt: 'приход шайба восемь двадцать штук на б ноль два', issue: 'расход шайба восемь двадцать штук б ноль два', transfer: 'переместил гайка м восемь десять штук с а ноль один на б ноль два' },
+  kk: { receipt: 'кіріс шайба сегіз жиырма дана б нөл екі', issue: 'шығыс шайба сегіз жиырма дана б нөл екі', transfer: 'ауыстырдым гайка м сегіз он дана а нөл бір орнынан б нөл екі орнына' },
 }
 
 export const voiceRu: Record<string, string> = {
@@ -94,7 +101,7 @@ export const voiceRu: Record<string, string> = {
   'stock.voice.mic.insecure': 'Микрофон работает только на защищённой странице (https).',
   'stock.voice.mic.unsupported': 'Этот браузер не умеет записывать звук. Напишите фразу.',
   'stock.voice.mic.unavailable': 'Микрофон недоступен. Проверьте, что он подключён и не занят другой программой.',
-  'stock.voice.fix.desktop': 'Нажмите значок замка или настроек слева от адреса (или перечёркнутый микрофон справа), «Микрофон»: «Разрешить», обновите страницу. В Windows также: Параметры, «Конфиденциальность и защита», «Микрофон».',
+  'stock.voice.fix.desktop': 'Нажмите значок замка или настроек слева от адреса (или перечёркнутый микрофон или камеру справа), «Микрофон»: «Разрешить», обновите страницу. В Windows также: Параметры, «Конфиденциальность и защита», «Микрофон».',
   'stock.voice.fix.android': 'Нажмите значок слева от адреса, «Разрешения», «Микрофон», «Разрешить». Также: Настройки, Приложения, Chrome, «Разрешения», «Микрофон».',
   'stock.voice.fix.iphone': 'Нажмите меню страницы в адресной строке, «Настройки веб-сайта», «Микрофон», «Разрешить». Также: Настройки, Приложения, Safari, «Микрофон».',
   'stock.voice.fix.mac': 'Меню Safari, «Настройки для этого веб-сайта», «Микрофон», «Разрешить», обновите страницу.',
@@ -116,7 +123,7 @@ export const voiceKk: Record<string, string> = {
   'stock.voice.status.blocked': 'Микрофонға рұқсат жоқ',
   'stock.voice.speak': 'Сөйлеу',
   'stock.voice.stop': 'Тоқтату және жіберу',
-  'stock.voice.cancel': 'Болдырмау',
+  'stock.voice.cancel': 'Бас тарту',
   'stock.voice.tryAgain': 'Қайта көру',
   'stock.voice.lang': 'Тіл',
   'stock.voice.lang.ru': 'Орысша',

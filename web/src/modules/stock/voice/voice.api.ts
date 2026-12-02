@@ -38,15 +38,15 @@ export function parseVoiceDraft(body: unknown): VoiceDraft {
 }
 
 /** The audio goes as `voice.webm` or `voice.m4a`, chosen from the recorded type (as the PWA does). */
-export async function postVoiceAudio(audio: Blob, lang: VoiceLang): Promise<VoiceDraft> {
+export async function postVoiceAudio(audio: Blob, lang: VoiceLang, signal?: AbortSignal): Promise<VoiceDraft> {
   const form = new FormData()
   form.append('audio', audio, audio.type.includes('mp4') ? 'voice.m4a' : 'voice.webm')
   form.append('lang', lang)
-  return parseVoiceDraft(await client.post<unknown>(`${BASE}/draft`, form))
+  return parseVoiceDraft(await client.post<unknown>(`${BASE}/draft`, form, signal))
 }
 
-export async function postVoiceText(phrase: string, lang: VoiceLang): Promise<VoiceDraft> {
-  return parseVoiceDraft(await client.post<unknown>(`${BASE}/draft-text`, { text: phrase, lang }))
+export async function postVoiceText(phrase: string, lang: VoiceLang, signal?: AbortSignal): Promise<VoiceDraft> {
+  return parseVoiceDraft(await client.post<unknown>(`${BASE}/draft-text`, { text: phrase, lang }, signal))
 }
 
 /** The message id of a refusal (A3): speech off, audio too large or of another format, a provider that failed. */

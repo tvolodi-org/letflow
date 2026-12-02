@@ -6,7 +6,7 @@ import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { useUiLocaleStore, type UiLocale } from '@/i18n/uiLocaleStore'
 import { fixTextId } from '../voice/VoicePanel'
 import { MicError } from '../voice/recorder'
-import { LIST, fakeMasters, renderStock, withPost } from './stockTestKit'
+import { LIST, fakeMasters, renderStock, withAtom, withPost } from './stockTestKit'
 
 expect.extend(jestDomMatchers)
 
@@ -151,6 +151,50 @@ describe('voice panel', () => {
     fireEvent.change(screen.getByTestId('voice-typed'), { target: { value: 'x' } })
     fireEvent.click(screen.getByTestId('voice-typed-send'))
     expect(await screen.findByTestId('voice-outcome')).toHaveTextContent('Ничего не изменено')
+  })
+
+  it.each([
+    ['llm_off', { kind: 'unknown', items: [], notice: 'llm_off' }],
+    ['kind unknown', { kind: 'unknown', items: [] }],
+    ['kind count', { kind: 'count', items: [] }],
+  ])('%s: never shows a raw message id and changes nothing', async (_n, body) => {
+    voiceAnswer = () => ({ transcript: 'x', ...body })
+    await open('receipt')
+    fireEvent.change(screen.getByTestId('voice-typed'), { target: { value: 'x' } })
+    fireEvent.click(screen.getByTestId('voice-typed-send'))
+    await waitFor(() => expect(screen.getByTestId('voice-heard')).toHaveTextContent('x'))
+    expect(screen.getByTestId('voice-panel').textContent).not.toContain('stock.doc.kind.')
+    expect(screen.queryByText(/другой вид документа/)).not.toBeInTheDocument()
+  })
+
+  it('llm_off shows only the model-off text', async () => {
+    voiceAnswer = () => ({ kind: 'unknown', items: [], notice: 'llm_off' })
+    await open('receipt')
+    fireEvent.change(screen.getByTestId('voice-typed'), { target: { value: 'x' } })
+    fireEvent.click(screen.getByTestId('voice-typed-send'))
+    expect(await screen.findByTestId('voice-message')).toHaveTextContent('не разобрана')
+    expect(screen.queryByTestId('voice-outcome')).not.toBeInTheDocument()
+  })
+
+  it('the request carries an abort signal that Cancel fires', async () => {
+    voiceAnswer = () => new Promise(() => {})
+    await open('receipt')
+    fireEvent.change(screen.getByTestId('voice-typed'), { target: { value: 'x' } })
+    fireEvent.click(screen.getByTestId('voice-typed-send'))
+    const call = await waitFor(() => { const c = clientMock.post.mock.calls.find(([p]) => String(p).endsWith('/voice/draft-text')); expect(c).toBeTruthy(); return c! })
+    const signal = call[2] as AbortSignal
+    expect(signal.aborted).toBe(false)
+    fireEvent.click(await screen.findByTestId('voice-cancel'))
+    expect(signal.aborted).toBe(true)
+  })
+
+  it('is not reachable without StockPost', async () => {
+    fakeMasters(clientMock)
+    clientMock.get.mockResolvedValue({ rows: [], next_cursor: null })
+    rec.perm.mockResolvedValue('prompt')
+    renderStock(`${LIST}/new?kind=receipt`, withAtom)
+    await waitFor(() => expect(screen.queryByTestId('document-form')).not.toBeInTheDocument())
+    expect(screen.queryByTestId('voice-panel')).not.toBeInTheDocument()
   })
 
   it('an answer that is not an object is a problem, not a crash', async () => {
