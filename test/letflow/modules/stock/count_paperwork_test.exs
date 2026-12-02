@@ -415,4 +415,14 @@ defmodule Letflow.Modules.Stock.CountPaperworkTest do
       assert Map.fetch!(parts, "xl/styles.xml") =~ "<b val=\"1\"/>"
     end
   end
+
+  describe "unknown_unit/1 language" do
+    test "accepts atom and string languages" do
+      assert CountPaperwork.unknown_unit(:ru) == "неизвестная единица"
+      assert CountPaperwork.unknown_unit("ru") == "неизвестная единица"
+      assert CountPaperwork.unknown_unit("kk") == "белгісіз өлшем бірлігі"
+      assert CountPaperwork.unknown_unit(nil) == "unknown unit"
+      assert CountPaperwork.unknown_unit("xx") == "unknown unit"
+    end
+  end
 end
