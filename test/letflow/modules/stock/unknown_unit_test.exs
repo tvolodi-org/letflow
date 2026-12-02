@@ -77,6 +77,23 @@ defmodule Letflow.Modules.Stock.UnknownUnitTest do
     assert StockCardSource.unit_name("unused_prefix", "kg") == "kg"
   end
 
+  test "official count form: the unknown unit words follow the selected language" do
+    for lang <- [:ru, :kk, :en] do
+      names = Map.put(count_names(), :lang, lang)
+      d = FormCountInv10.data(issued(%{"lines" => count_lines()}), names)
+      assert List.last(d["lines"])["unit"] == @texts[lang]
+      refute inspect(d, limit: :infinity) =~ @uuid
+    end
+  end
+
+  test "stock card and sheet unit: an unresolvable id prints the words of the language, no id" do
+    for lang <- [:ru, :kk, :en] do
+      assert StockCardSource.unit_name("no_such_prefix", @unknown, lang) == @texts[lang]
+    end
+
+    assert StockCardSource.unit_name("no_such_prefix", @unknown) == @texts.ru
+  end
+
   test "document act: every unresolved id prints the unknown text of its kind" do
     header = %{
       "org_unit_id" => @gone,
