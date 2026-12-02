@@ -311,7 +311,8 @@ defmodule Letflow.Modules.Stock.Router do
                authorized,
                filters["sku"],
                filters["location"],
-               non_empty(filters["lot"])
+               non_empty(filters["lot"]),
+               lang
              ),
            {:ok, bin} <-
              FormPrint.build("z3", FormZ3.data(card), lang, format, tenant: authorized.prefix) do
@@ -344,7 +345,7 @@ defmodule Letflow.Modules.Stock.Router do
            {:ok, filters} <- slot_filters(Map.take(params, ["location"])),
            true <- Map.has_key?(filters, "location"),
            {:ok, from, to} <- sheet_period(params),
-           {:ok, sheet} <- StockSheetSource.read(authorized, filters["location"], from, to),
+           {:ok, sheet} <- StockSheetSource.read(authorized, filters["location"], from, to, lang),
            {:ok, bin} <-
              FormPrint.build("z7", FormZ7.data(sheet), lang, format, tenant: authorized.prefix) do
         {type, ext} = form_type(format)
@@ -1480,7 +1481,11 @@ defmodule Letflow.Modules.Stock.Router do
                CountPaperworkSource.read_form(prefix, conn.params["id"], form_kind, ctx),
              :ok <- count_form_size(format, issued),
              {:ok, bin} <-
-               FormPrint.build(query["form"], mapper.data(issued, names), lang, format,
+               FormPrint.build(
+                 query["form"],
+                 mapper.data(issued, Map.put(names, :lang, lang)),
+                 lang,
+                 format,
                  tenant: prefix
                ) do
           {type, ext} = form_type(format)

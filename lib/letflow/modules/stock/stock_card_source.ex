@@ -34,9 +34,9 @@ defmodule Letflow.Modules.Stock.StockCardSource do
 
   @type card :: %{header: map(), rows: [map()]}
 
-  @spec read(map(), String.t(), String.t(), String.t() | nil) ::
+  @spec read(map(), String.t(), String.t(), String.t() | nil, :ru | :kk | :en) ::
           {:ok, card()} | {:error, :not_found | :card_too_long | :invalid_filter}
-  def read(authorized, sku, location, lot) do
+  def read(authorized, sku, location, lot, lang \\ :ru) do
     slots = %{"sku" => sku, "location" => location}
     slots = if is_binary(lot), do: Map.put(slots, "lot", lot), else: slots
 
@@ -48,7 +48,7 @@ defmodule Letflow.Modules.Stock.StockCardSource do
 
     with {:ok, entries} <- collect(page_fun),
          [_ | _] = lines <- fold(entries, sku, location, lot) do
-      {:ok, %{header: header(authorized, sku, lines, lot), rows: rows(authorized, lines)}}
+      {:ok, %{header: header(authorized, sku, lines, lot, lang), rows: rows(authorized, lines)}}
     else
       [] -> {:error, :not_found}
       {:error, _} = error -> error
@@ -184,21 +184,21 @@ defmodule Letflow.Modules.Stock.StockCardSource do
 
   @doc false
   # Also used by `StockSheetSource` (T-1925).
-  def unit_name(prefix, ref) when is_binary(ref) do
-    with true <- Regex.match?(@uuid, ref),
-         {:ok, r} <- CatalogItems.lookup(prefix, ref),
-         name when is_binary(name) and name != "" <- r["name"] || r["code"] do
-      name
-    else
-      _ -> ref
+  def unit_name(prefix, ref, lang \\ :ru)
+
+  def unit_name(prefix, ref, lang) when is_binary(ref) do
+    case if(Regex.match?(@uuid, ref), do: CatalogItems.lookup(prefix, ref), else: :plain) do
+      {:ok, r} -> CountPaperwork.unit_cell(%{code: r["code"], name: r["name"]}, ref, lang)
+      :plain -> ref
+      _ -> CountPaperwork.unknown_unit(lang)
     end
   end
 
-  def unit_name(_prefix, ref), do: to_string(ref)
+  def unit_name(_prefix, ref, _lang), do: to_string(ref)
 
   # -- header -----------------------------------------------------------------------------------
 
-  defp header(authorized, sku, [first | _] = lines, lot) do
+  defp header(authorized, sku, [first | _] = lines, lot, lang) do
     prefix = authorized.prefix
     item = record(CatalogItems.lookup(prefix, sku))
     lot_record = if is_binary(lot), do: record(CatalogItems.lookup(prefix, lot)), else: %{}
@@ -213,13 +213,15 @@ defmodule Letflow.Modules.Stock.StockCardSource do
       struct_unit: unit["name"],
       item_name: item["name"],
       nom: item["code"],
-      unit: lines |> Enum.map(& &1.unit_ref) |> Enum.uniq() |> unit_label(prefix),
+      unit: lines |> Enum.map(& &1.unit_ref) |> Enum.uniq() |> unit_label(prefix, lang),
       mark: lot_record["mark"],
       shelf: lot_record["expiry_date"]
     }
   end
 
-  defp unit_label(refs, prefix), do: refs |> Enum.map_join(", ", &unit_name(prefix, &1))
+  defp unit_label(refs, prefix, lang) do
+    Enum.map_join(refs, ", ", &unit_name(prefix, &1, lang))
+  end
 
   defp record({:ok, %{} = r}), do: r
   defp record(_), do: %{}
