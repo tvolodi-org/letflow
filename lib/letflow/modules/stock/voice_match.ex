@@ -207,7 +207,7 @@ defmodule Letflow.Modules.Stock.VoiceMatch do
       Regex.match?(~r/\A[a-z]+\z/, word) ->
         {:text, String.upcase(word)}
 
-      Regex.match?(~r/\A[а-я]{2,}\z/u, word) and look_alike_only?(word) ->
+      Regex.match?(~r/\A[а-я]+\z/u, word) and look_alike_only?(word) ->
         {:text, latin(word)}
 
       true ->

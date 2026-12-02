@@ -36,6 +36,12 @@ defmodule Letflow.Modules.Stock.VoiceMatchTest do
     assert %{match: "code", candidates: [%{id: "x"}]} = m("ab-01", places)
   end
 
+  test "M-4b a single Cyrillic look-alike is a code, also inside a spaced code" do
+    places = [%{id: "c", code: "C", name: "Полка"}, %{id: "r", code: "RC2", name: "Ряд"}]
+    assert %{match: "code", candidates: [%{id: "c"}]} = m("С", places)
+    assert %{match: "code", candidates: [%{id: "r"}]} = m("R С 2", places)
+  end
+
   test "M-5 two records with one code are both candidates, none is selected" do
     places = [%{id: "a", code: "RI2", name: "A"}, %{id: "b", code: "ri-2", name: "B"}]
     assert %{match: "code", candidates: [%{id: "a"}, %{id: "b"}]} = m("справа и два", places)
