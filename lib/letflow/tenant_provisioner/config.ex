@@ -19,6 +19,7 @@ defmodule Letflow.TenantProvisioner.Config do
   | `LETFLOW_PROVISIONER_DEFAULT_MODULES` | comma-separated module ids installed (with their dependencies) on create; `none` = no install (≤ 20 ids) | org, locations, catalog_items, stock |
   | `LETFLOW_PROVISIONER_CREATE_VIA_PROCESS` | `true` runs a create (route 3 and the sign-up) through the `platform.register_tenant` process; anything else but `false` is invalid (T-2728) | `false`: the old synchronous path |
   | `LETFLOW_PROVISIONER_CREATE_WAIT_SECONDS` | seconds the route holds a process create before it answers 202 (0..55) | 30 |
+  | `LETFLOW_RESTORE_ASIDE_KEEP_DAYS` | days the aside copy of a restored tenant is kept before the sweep removes it (1..3650; QA sets 7, T-3444) | 14 |
   | `LETFLOW_PUBLIC_BASE_URL` | the `server_url` of the create answer (the REQ-441 variable) | create answers 500 |
 
   The write and read hashes must differ (otherwise the write class would silently win).
@@ -43,6 +44,8 @@ defmodule Letflow.TenantProvisioner.Config do
   @default_alarm_threshold 25
   @default_sweep_interval_minutes 60
   @url_var "LETFLOW_PUBLIC_BASE_URL"
+  @aside_var "LETFLOW_RESTORE_ASIDE_KEEP_DAYS"
+  @default_aside_keep_days 14
   @modules_var "LETFLOW_PROVISIONER_DEFAULT_MODULES"
   @via_process_var "LETFLOW_PROVISIONER_CREATE_VIA_PROCESS"
   @wait_var "LETFLOW_PROVISIONER_CREATE_WAIT_SECONDS"
@@ -70,6 +73,7 @@ defmodule Letflow.TenantProvisioner.Config do
          {:ok, modules} <- parse_modules(env),
          {:ok, via_process} <- parse_via_process(env),
          {:ok, wait} <- parse_int(env, @wait_var, 0..55),
+         {:ok, aside_days} <- parse_int(env, @aside_var, 1..3650),
          {:ok, url} <- parse_url(env, config_env) do
       provisioner =
         Enum.reject(
@@ -84,7 +88,8 @@ defmodule Letflow.TenantProvisioner.Config do
             sweep_interval_minutes: interval,
             default_modules: modules,
             create_via_process: via_process,
-            create_wait_seconds: wait
+            create_wait_seconds: wait,
+            restore_aside_keep_days: aside_days
           ],
           fn {_key, value} -> is_nil(value) end
         )
@@ -204,6 +209,11 @@ defmodule Letflow.TenantProvisioner.Config do
         end
     end
   end
+
+  @doc "T-3444: days an aside copy of a restored tenant is kept (default 14, the production value)."
+  @spec restore_aside_keep_days() :: pos_integer()
+  def restore_aside_keep_days,
+    do: setting(:restore_aside_keep_days, @default_aside_keep_days)
 
   @doc "REQ-572 criterion 19: most demo tenants (lifecycle not `deleted`) before a create answers 409 (default 30)."
   @spec demo_cap() :: non_neg_integer()
