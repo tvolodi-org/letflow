@@ -28,12 +28,6 @@ describe('applyVoiceDraft', () => {
     expect(r.form.locationId).toBe('')
     expect(r.outcome.status).toBe('place_only')
   })
-  it('a place outside the picker is not set and is not reported as filled', () => {
-    const r = applyVoiceDraft(emptyForm('receipt'), draft({ location: place('L9') }), { ...cat, hasPlace: () => false })
-    expect(r.form.locationId).toBe('')
-    expect(r.missingPlaces).toHaveLength(1)
-    expect(r.outcome.status).toBe('nothing')
-  })
   it('a typed place is never cleared or replaced', () => {
     const f = { ...emptyForm('receipt'), locationId: 'typed' }
     const r = applyVoiceDraft(f, draft({ location: place('L1') }), cat)

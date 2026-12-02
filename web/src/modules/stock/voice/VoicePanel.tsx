@@ -1,6 +1,5 @@
-/** VoicePanel — T-3563 (docs/sr8-web-form-voice.md A5-A7): voice input of the stock document form. One status line
- *  (word and icon), the language (remembered), Speak / Stop / Cancel, a typed phrase, "I heard", the example hint and
- *  the fix text of a refused microphone. Level bar, auto-stop and modes are part 4. Nothing is saved: a draft only
+/** VoicePanel — T-3563 (docs/sr8-web-form-voice.md A5-A7): voice input of the stock document form: status line,
+ *  remembered language, Speak / Stop / Cancel, typed phrase, "I heard", hint, fix text. Nothing is saved: a draft only
  *  fills the form (applyVoiceDraft). The microphone is asked after a tap only. */
 import { useEffect, useRef, useState } from 'react'
 import { useIntl } from 'react-intl'
@@ -22,7 +21,6 @@ const SLOW_MS = 10_000
 const GIVE_UP_MS = 130_000
 /** Kinds with a text in the document catalog; the server may also answer 'unknown' or 'count'. */
 const KNOWN_KINDS = ['receipt', 'issue', 'write_off', 'transfer', 'hand_over', 'return', 'opening', 'quick_count', 'inspection']
-
 type Status = 'ready' | 'waiting' | 'listening' | 'sending' | 'understood' | 'nothing' | 'problem' | 'blocked'
 const STATUS_ICON = { ready: Mic, waiting: Loader2, listening: Mic, sending: Loader2, understood: Check, nothing: AlertTriangle, problem: AlertTriangle, blocked: MicOff } as const
 
@@ -45,7 +43,6 @@ export function fixTextId(ua = navigator.userAgent): string {
   if (/Macintosh.*Safari/.test(ua)) return 'stock.voice.fix.mac'
   return 'stock.voice.fix.other'
 }
-
 interface Props {
   form: FormState
   onForm: (next: FormState) => void

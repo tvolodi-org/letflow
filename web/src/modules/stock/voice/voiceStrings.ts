@@ -1,7 +1,6 @@
 /** voiceStrings — T-3563: texts of the voice panel (docs/sr8-web-form-voice.md A5, A6), merged into the stock document
  *  catalog. RUSSIAN IS THE FIRST LANGUAGE (D-234); English is the fallback. EVERY KAZAKH STRING IS A MACHINE DRAFT: no
  *  native speaker has checked it (the panel says so on a Kazakh screen: `stock.voice.kkDraft`). */
-
 export const voiceEn: Record<string, string> = {
   'stock.voice.title': 'Voice input',
   'stock.voice.status.ready': 'Ready: press Speak',
@@ -51,14 +50,12 @@ export const voiceEn: Record<string, string> = {
   'stock.voice.fix.firefox': 'Click the crossed-out microphone or the lock left of the address, remove the block, reload.',
   'stock.voice.fix.other': 'Allow the microphone for this site in the browser settings, then reload.',
 }
-
 /** First-use §4: the example follows the form kind and the PHRASE language, not the screen language.
  *  MACHINE DRAFT for kk: not checked by a native speaker. */
 export const VOICE_EXAMPLES: Record<'ru' | 'kk', Record<string, string>> = {
   ru: { receipt: 'приход шайба восемь двадцать штук на б ноль два', issue: 'расход шайба восемь двадцать штук б ноль два', transfer: 'переместил гайка м восемь десять штук с а ноль один на б ноль два' },
   kk: { receipt: 'кіріс шайба сегіз жиырма дана б нөл екі', issue: 'шығыс шайба сегіз жиырма дана б нөл екі', transfer: 'ауыстырдым гайка м сегіз он дана а нөл бір орнынан б нөл екі орнына' },
 }
-
 export const voiceRu: Record<string, string> = {
   'stock.voice.title': 'Голосовой ввод',
   'stock.voice.status.ready': 'Готово: нажмите «Говорить»',
@@ -108,7 +105,6 @@ export const voiceRu: Record<string, string> = {
   'stock.voice.fix.firefox': 'Нажмите перечёркнутый микрофон или замок слева от адреса, снимите блокировку и обновите страницу.',
   'stock.voice.fix.other': 'Разрешите микрофон для этого сайта в настройках браузера и обновите страницу.',
 }
-
 /** MACHINE DRAFT: not checked by a native speaker. */
 export const voiceKk: Record<string, string> = {
   'stock.voice.title': 'Дауыспен енгізу',
