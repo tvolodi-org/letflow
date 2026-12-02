@@ -15,12 +15,15 @@ defmodule Letflow.Modules.Stock.VoiceService do
 
   alias Letflow.Modules.CatalogItems
   alias Letflow.Modules.Locations
+  alias Letflow.Modules.ReadApi
+  alias Letflow.Modules.Stock.VoiceMatch
   alias Letflow.Modules.Stock.VoiceDraft
   alias Letflow.Modules.Stock.VoicePrompt
   alias Letflow.Voice.Settings
 
   @max_audio_bytes 10_485_760
   @langs ~w(ru kk)
+  @targets ~w(location item org_unit responsible supplier note)
 
   @doc "The audio route. `params` is the parsed multipart form."
   @spec draft_audio(String.t(), term()) :: {:ok, map()} | {:error, term()}
@@ -37,6 +40,69 @@ defmodule Letflow.Modules.Stock.VoiceService do
       run(prefix, transcript, form_kind)
     end
   end
+
+  @doc """
+  T-3657 / SR-8 A10: `POST /voice/transcribe`. Same limits and refusals as `draft_audio/2`, no model
+  call, nothing kept. `scope` is the caller's access scope (`:all` or `{:nodes, ids}`): the candidates
+  come only from records that caller may list for `target` (a scoped caller sees only its own org
+  units and no employees; locations, items and suppliers are tenant-wide masters).
+  """
+  @spec transcribe_audio(String.t(), term(), term()) :: {:ok, map()} | {:error, term()}
+  def transcribe_audio(prefix, params, scope \\ :all) do
+    with :ok <- allowed_keys(params, ["audio", "lang", "target"]),
+         {:ok, target} <- target(params),
+         {:ok, path} <- upload(params),
+         {:ok, lang} <- lang(params, true),
+         :ok <- size(path),
+         {:ok, audio} <- read(path),
+         {:ok, content_type} <- content_type(audio),
+         {:ok, settings} <- speech_settings(),
+         {:ok, transcript} <- transcribe(settings, audio, content_type, lang),
+         {:ok, records} <- target_records(prefix, target, scope) do
+      {:ok, Map.put(VoiceMatch.match(target, transcript, records), :transcript, transcript)}
+    end
+  end
+
+  defp target(%{"target" => target}) when target in @targets, do: {:ok, target}
+  defp target(_), do: refuse(422, "field_invalid", %{"field" => "target"})
+
+  defp target_records(_prefix, "note", _scope), do: {:ok, []}
+
+  defp target_records(prefix, "item", _scope) do
+    with {:ok, records} <- CatalogItems.list_active(prefix), do: {:ok, plain(records)}
+  end
+
+  defp target_records(prefix, "location", _scope) do
+    with {:ok, records} <- Locations.list_active(prefix), do: {:ok, plain(records)}
+  end
+
+  defp target_records(prefix, "supplier", _scope), do: listed(prefix, "catalog_counterparty", nil)
+
+  defp target_records(prefix, "org_unit", :all), do: listed(prefix, "org_unit", nil)
+
+  defp target_records(prefix, "org_unit", {:nodes, ids}) when is_list(ids),
+    do: listed(prefix, "org_unit", ids)
+
+  defp target_records(prefix, "responsible", :all) do
+    with {:ok, records} <- ReadApi.list_active(prefix, "org_employee") do
+      {:ok, Enum.map(records, &%{id: &1["record_id"], code: &1["code"], name: &1["full_name"]})}
+    end
+  end
+
+  # A scoped caller or an unknown scope shape lists no employees (fail closed, INV-2).
+  defp target_records(_prefix, _target, _scope), do: {:ok, []}
+
+  defp listed(prefix, type, only_ids) do
+    with {:ok, records} <- ReadApi.list_active(prefix, type) do
+      records =
+        if only_ids, do: Enum.filter(records, &(&1["record_id"] in only_ids)), else: records
+
+      {:ok, plain(records)}
+    end
+  end
+
+  defp plain(records),
+    do: Enum.map(records, &%{id: &1["record_id"], code: &1["code"], name: &1["name"]})
 
   @doc "The typed route. `params` is the parsed JSON body."
   @spec draft_text(String.t(), term()) :: {:ok, map()} | {:error, term()}
