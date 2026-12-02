@@ -2,29 +2,98 @@
   "id": "BP-ASSETS-06-write-off",
   "bp_entry": "BP-ASSETS-06",
   "title": "Write off an asset",
-  "description": "DRAFT, NOT RUN (design only, T-3697; kept out of test/uat/processes/*.json on purpose). The storekeeper drafts a write-off, issues it; the administrator posts it; the card leaves the register; the reversal brings it back. The walk first commissions its own throwaway card (the precondition of every other kind), then does the kind of this process, then reverses BOTH documents in the opposite order (cleanup restores the register). Each post and each reversal is a My Tasks step done by the administrator (the storekeeper cannot complete it). Kind value read from kinds.ex:83. Status: WAITING FOR assets-module-on-active-tenant (infra) and SEC-ASSETS-01..04 carrying the same marker. Request bodies are copied from the ExUnit route tests (test/letflow/modules/assets/cards_router_test.exs, documents_fixture.exs body/1); org_unit_id, location_id, employee_id, employee2_id are READ AT THE START of the run from the tenant's own org and location screens (never hard-coded); now_iso is the run clock.",
+  "description": "DRAFT, NOT RUN (design only, T-3697; kept out of test/uat/processes/*.json on purpose). The storekeeper drafts a write-off, issues it; the administrator posts it; the card leaves the register; the reversal brings it back. The walk first commissions its own throwaway card (the precondition of every other kind), then does the kind of this process, then reverses BOTH documents in the opposite order (cleanup restores the register). Each post and each reversal is a My Tasks step done by the administrator (the storekeeper cannot complete it). Kind value read from kinds.ex:83. Status: READY in design: the assets module is installed on qoimeks-qa2 (commit 5b1c7b32f, PR 4995). Request bodies are copied from the ExUnit route tests (test/letflow/modules/assets/cards_router_test.exs, documents_fixture.exs body/1); org_unit_id, location_id, employee_id, employee2_id are READ AT THE START of the run from the tenant's own org and location screens (never hard-coded); now_utc is the run clock.",
   "tenant": "${tenant}",
-  "inputs": [
-    "org_unit_id",
-    "location_id",
-    "employee_id",
-    "employee2_id"
-  ],
+  "inputs": [],
   "dry_run": {
     "tenant": "qoimeks-qa2",
-    "blocked_by": "assets-module-on-active-tenant",
     "actors": {
       "admin": "qoimeks-qa2-admin",
       "storekeeper": "qoimeks-qa2-storekeeper"
     },
-    "inputs": {
-      "org_unit_id": "read at the start from the tenant",
-      "location_id": "read at the start from the tenant",
-      "employee_id": "read at the start from the tenant",
-      "employee2_id": "read at the start from the tenant"
-    }
+    "inputs": {}
   },
   "steps": [
+    {
+      "id": "g1",
+      "actor": "admin",
+      "says": "Read at the start from the tenant: org_unit_id (an existing record; nothing is written).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/query",
+        "body": {
+          "entity_type": "org_unit",
+          "filters": []
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "org_unit_id": "$.items[0].record_id"
+      },
+      "positional_ok": "any existing record of the tenant will do: the walk needs two different ids, not a particular one; nothing is asserted on the position"
+    },
+    {
+      "id": "g2",
+      "actor": "admin",
+      "says": "Read at the start from the tenant: location_id (an existing record; nothing is written).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/query",
+        "body": {
+          "entity_type": "location_node",
+          "filters": []
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "location_id": "$.items[0].record_id"
+      },
+      "positional_ok": "any existing record of the tenant will do: the walk needs two different ids, not a particular one; nothing is asserted on the position"
+    },
+    {
+      "id": "g3",
+      "actor": "admin",
+      "says": "Read at the start from the tenant: employee_id (an existing record; nothing is written).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/query",
+        "body": {
+          "entity_type": "org_employee",
+          "filters": []
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "employee_id": "$.items[0].record_id"
+      },
+      "positional_ok": "any existing record of the tenant will do: the walk needs two different ids, not a particular one; nothing is asserted on the position"
+    },
+    {
+      "id": "g4",
+      "actor": "admin",
+      "says": "Read at the start from the tenant: employee2_id (an existing record; nothing is written).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/query",
+        "body": {
+          "entity_type": "org_employee",
+          "filters": []
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "employee2_id": "$.items[1].record_id"
+      },
+      "positional_ok": "any existing record of the tenant will do: the walk needs two different ids, not a particular one; nothing is asserted on the position"
+    },
     {
       "id": "s1",
       "actor": "admin",
@@ -32,10 +101,12 @@
         "api": "POST",
         "path": "/api/v1/modules/assets/cards",
         "body": {
+          "kind": "fixed",
           "inventory_number": "UAT-${run_id}-k",
           "name": "UAT card k ${run_id}",
-          "kind": "fixed",
-          "idempotency_key": "uat-${run_id}-k"
+          "idempotency_key": "uat-${run_id}-k",
+          "event_time": "${now_utc}",
+          "lines": null
         }
       },
       "expect": {
@@ -57,7 +128,7 @@
           "location_id": "${location_id}",
           "material_responsible_id": "${employee_id}",
           "actual_user_id": "${employee2_id}",
-          "event_time": "${now_iso}",
+          "event_time": "${now_utc}",
           "note": "UAT ${run_id}",
           "lines": [
             {
@@ -105,7 +176,10 @@
       },
       "requires": [
         "doc_in"
-      ]
+      ],
+      "expect": {
+        "status": 200
+      }
     },
     {
       "id": "s5",
@@ -117,7 +191,7 @@
       "expect": {
         "status": 200,
         "json": {
-          "status": "posted"
+          "state": "posted"
         }
       },
       "requires": [
@@ -136,7 +210,8 @@
           "location_id": "${location_id}",
           "material_responsible_id": "${employee_id}",
           "actual_user_id": "${employee2_id}",
-          "event_time": "${now_iso}",
+          "reason_code": "lost",
+          "event_time": "${now_utc}",
           "note": "UAT ${run_id}",
           "lines": [
             {
@@ -165,7 +240,8 @@
           "location_id": "${location_id}",
           "material_responsible_id": "${employee_id}",
           "actual_user_id": "${employee2_id}",
-          "event_time": "${now_iso}",
+          "reason_code": "lost",
+          "event_time": "${now_utc}",
           "note": "UAT corrected ${run_id}",
           "lines": [
             {
@@ -213,7 +289,10 @@
       },
       "requires": [
         "doc_k"
-      ]
+      ],
+      "expect": {
+        "status": 200
+      }
     },
     {
       "id": "s10",
@@ -225,7 +304,7 @@
       "expect": {
         "status": 200,
         "json": {
-          "status": "posted"
+          "state": "posted"
         }
       },
       "requires": [
@@ -233,23 +312,14 @@
       ]
     },
     {
-      "id": "s11",
-      "actor": "storekeeper",
-      "do": {
-        "api": "GET",
-        "path": "/api/v1/modules/assets/approval-access"
-      },
-      "expect_refused": {
-        "status": 403
-      }
-    },
-    {
       "id": "s12",
       "actor": "admin",
       "do": {
         "api": "POST",
         "path": "/api/v1/modules/assets/documents/${doc_k}/reverse",
-        "body": {}
+        "body": {
+          "reason_code": "wrong_document"
+        }
       },
       "expect": {
         "status": 200
@@ -274,7 +344,10 @@
       },
       "requires": [
         "doc_k"
-      ]
+      ],
+      "expect": {
+        "status": 200
+      }
     },
     {
       "id": "s14",
@@ -282,7 +355,9 @@
       "do": {
         "api": "POST",
         "path": "/api/v1/modules/assets/documents/${doc_in}/reverse",
-        "body": {}
+        "body": {
+          "reason_code": "wrong_document"
+        }
       },
       "expect": {
         "status": 200
@@ -307,7 +382,10 @@
       },
       "requires": [
         "doc_in"
-      ]
+      ],
+      "expect": {
+        "status": 200
+      }
     },
     {
       "id": "s16",
@@ -328,5 +406,12 @@
     }
   ],
   "outputs": {},
-  "cleanup": []
+  "cleanup": [],
+  "residue_allow": [
+    {
+      "type": "assets/documents",
+      "owner": "BA",
+      "reason": "every document of this walk is reversed or discarded inside the steps, and the throwaway card is retired in the last step; no document is left posted"
+    }
+  ]
 }

@@ -2,27 +2,16 @@
   "id": "BP-ASSETS-02-card-photos",
   "bp_entry": "BP-ASSETS-02",
   "title": "Card photos: add, list, caption, main, order, delete",
-  "description": "DRAFT, NOT RUN (design only, T-3697; kept out of test/uat/processes/*.json on purpose). Steps: the administrator creates a throwaway card, uploads a photo (multipart, field per the route), lists the gallery, sets a caption and the main photo, reorders, deletes the photo; a non-admin deleting a photo he did not add is refused 403; the gallery of another tenant's card is 404. NOT PLAYABLE YET: the runner's upload step reads only files of the generated set (generated/client1/...) and a photo needs a small image the generator does not make. The steps below carry the card and the refusals; the photo steps are listed in findings as a RUNNER/GENERATOR task. Manual walk: BP-ASSETS-02 in assets-scenarios-index.md. Status: WAITING FOR a runner photo-upload fixture (task to queue) and assets-module-on-active-tenant. Request bodies are copied from the ExUnit route tests (test/letflow/modules/assets/cards_router_test.exs, documents_fixture.exs body/1); org_unit_id, location_id, employee_id, employee2_id are READ AT THE START of the run from the tenant's own org and location screens (never hard-coded); now_iso is the run clock.",
+  "description": "DRAFT, NOT RUN (design only, T-3697; kept out of test/uat/processes/*.json on purpose). Steps: the administrator creates a throwaway card, uploads a photo (multipart, field per the route), lists the gallery, sets a caption and the main photo, reorders, deletes the photo; a storekeeper deleting an unknown photo id is refused 404; the gallery of another tenant's card is 404. NOT PLAYABLE YET: the upload step takes a relative file name under test/uat/fixtures (scripts/uat/README.md) but no image file is committed there yet. The steps below carry the card and the refusals; the photo steps are listed in findings as a RUNNER/GENERATOR task. Manual walk: BP-ASSETS-02 in assets-scenarios-index.md. Status: card and refusal steps READY in design (module installed, commit 5b1c7b32f); photo steps WAITING FOR a small PNG committed under test/uat/fixtures (task to queue). The gallery answer carries the key photos and the limits (lib/letflow/modules/assets/card_photos.ex list_body). Request bodies are copied from the ExUnit route tests (test/letflow/modules/assets/cards_router_test.exs, documents_fixture.exs body/1); org_unit_id, location_id, employee_id, employee2_id are READ AT THE START of the run from the tenant's own org and location screens (never hard-coded); now_utc is the run clock.",
   "tenant": "${tenant}",
-  "inputs": [
-    "org_unit_id",
-    "location_id",
-    "employee_id",
-    "employee2_id"
-  ],
+  "inputs": [],
   "dry_run": {
     "tenant": "qoimeks-qa2",
-    "blocked_by": "assets-module-on-active-tenant",
     "actors": {
       "admin": "qoimeks-qa2-admin",
       "storekeeper": "qoimeks-qa2-storekeeper"
     },
-    "inputs": {
-      "org_unit_id": "read at the start from the tenant",
-      "location_id": "read at the start from the tenant",
-      "employee_id": "read at the start from the tenant",
-      "employee2_id": "read at the start from the tenant"
-    }
+    "inputs": {}
   },
   "steps": [
     {
@@ -32,10 +21,12 @@
         "api": "POST",
         "path": "/api/v1/modules/assets/cards",
         "body": {
+          "kind": "fixed",
           "inventory_number": "UAT-${run_id}-ph",
           "name": "UAT card ph ${run_id}",
-          "kind": "fixed",
-          "idempotency_key": "uat-${run_id}-ph"
+          "idempotency_key": "uat-${run_id}-ph",
+          "event_time": "${now_utc}",
+          "lines": null
         }
       },
       "expect": {
@@ -55,7 +46,7 @@
       "expect": {
         "status": 200,
         "json": {
-          "items": []
+          "photos": []
         }
       },
       "requires": [
@@ -74,8 +65,7 @@
       },
       "requires": [
         "card_ph"
-      ],
-      "note": "unknown photo id: read the route's answer for a non-admin before the run (403 own-photo rule or 404)"
+      ]
     },
     {
       "id": "s4",

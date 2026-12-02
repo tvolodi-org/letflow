@@ -4,34 +4,35 @@ DESIGN ONLY. Nothing here was run on QA (D-194). The files are `*.draft.txt` on 
 of `test/uat/processes/*.json` (dry-run selection, check_catalog "process file in no chain"). Source of the list:
 `docs/bp/assets.md` "Gaps of the area": 14 processes without a scenario (BP-ASSETS-01..13, 16).
 
-Every draft carries `dry_run.blocked_by: assets-module-on-active-tenant` (the marker of SEC-ASSETS-01..04, scripts/uat/README.md
-"A file whose dry_run block has blocked_by"). They are all **WAITING FOR** that infra task: the assets module installed on
-`qoimeks-qa2`. Nothing is READY yet; what is merged is the code (routes in `lib/letflow/modules/assets/router.ex`, the
-route tests in `test/letflow/modules/assets/`).
+The assets module IS installed on `qoimeks-qa2`: commit 5b1c7b32f (PR #4995, 21 Nov 2026) removed the `blocked_by` marker from
+SEC-ASSETS-01..04 ("assets module installed by infra"), so the drafts carry no marker. (The README line at scripts/uat/README.md
+"A file whose dry_run block has blocked_by" still names that marker as an example; it is stale and is not cited here.) What is
+merged: the code (routes in `lib/letflow/modules/assets/router.ex`) and the route tests in `test/letflow/modules/assets/`.
+Each draft reads the org unit, the location and two employees from the tenant in its first steps (entity query, nothing is
+written) and passes `check_processes.py --strict` with 0 problems (checked on a `.json` copy of each file).
 
 ## Table
 
 | Process | Draft file | Playable by the runner | Status |
 |---|---|---|---|
-| BP-ASSETS-01 card register/correct/retire | BP-ASSETS-01-card-register-correct-retire | yes (API) | WAITING FOR assets-module-on-active-tenant |
-| BP-ASSETS-02 card photos | BP-ASSETS-02-card-photos | card and refusals yes; photo upload NO | WAITING FOR a runner photo fixture (task to queue) |
-| BP-ASSETS-03 commission | BP-ASSETS-03-commission-asset | yes, with My Tasks steps | WAITING FOR the module marker |
-| BP-ASSETS-04 change responsible | BP-ASSETS-04-change-responsible | yes | WAITING FOR the module marker |
-| BP-ASSETS-05 hand over | BP-ASSETS-05-hand-over | yes (needs a second org unit, input) | WAITING FOR the module marker |
-| BP-ASSETS-06 write off | BP-ASSETS-06-write-off | yes | WAITING FOR the module marker |
+| BP-ASSETS-01 card register/correct/retire | BP-ASSETS-01-card-register-correct-retire | yes (API) | READY (design) |
+| BP-ASSETS-02 card photos | BP-ASSETS-02-card-photos | card and refusals yes; photo upload NO | WAITING FOR a small PNG under test/uat/fixtures (task to queue) |
+| BP-ASSETS-03 commission | BP-ASSETS-03-commission-asset | yes, with My Tasks steps | READY (design) |
+| BP-ASSETS-04 change responsible | BP-ASSETS-04-change-responsible | yes | READY (design) |
+| BP-ASSETS-05 hand over | BP-ASSETS-05-hand-over | yes (needs a second org unit, input) | READY (design) |
+| BP-ASSETS-06 write off | BP-ASSETS-06-write-off | yes | READY (design) |
 | BP-ASSETS-07 kind change | BP-ASSETS-07-kind-change (stub) | not yet (needs stock leg) | LEFT FOR A SECOND TASK |
-| BP-ASSETS-08 opening | BP-ASSETS-08-opening | yes if a second approver exists | WAITING FOR the module marker and the approval-rule read |
-| BP-ASSETS-09 reversal | BP-ASSETS-09-reversal-refusals (+ real reversal inside 03..06, 08) | yes | WAITING FOR the module marker |
-| BP-ASSETS-10 drafts | BP-ASSETS-10-draft-find-correct-discard | yes | WAITING FOR the module marker |
+| BP-ASSETS-08 opening | BP-ASSETS-08-opening | yes if a second approver exists | READY (design); needs a second approver (UAT assumption) |
+| BP-ASSETS-09 reversal | BP-ASSETS-09-reversal-refusals (+ real reversal inside 03..06, 08) | yes | READY (design) |
+| BP-ASSETS-10 drafts | BP-ASSETS-10-draft-find-correct-discard | yes | READY (design) |
 | BP-ASSETS-11/12 count | BP-ASSETS-11-12-count-and-decisions (skeleton: gate steps and refusals) | order/sheet yes; signing needs the signer role | WAITING FOR count_enabled and a roster accountant |
-| BP-ASSETS-13 reports | BP-ASSETS-13-register-reports | yes (read only) | WAITING FOR the module marker |
+| BP-ASSETS-13 reports | BP-ASSETS-13-register-reports | yes (read only) | READY (design) |
 | BP-ASSETS-16 photo types/limits | not drafted | NO (upload) | LEFT FOR A SECOND TASK with BP-ASSETS-02 |
 
 ## What each draft does and where it is grounded
 
 - Bodies: card `{inventory_number, name, kind: "fixed", idempotency_key}` from `cards_router_test.exs` (`body/3`, lines ~106-125);
-  document `{kind, org_unit_id, location_id, material_responsible_id, actual_user_id, event_time, note, lines[{asset_id, quantity}]}`
-  from `documents_fixture.exs` `body/2` (line 141). Document kinds are `commission, change, handover, writeoff, kind_change, opening`
+  document bodies per kind from `kinds.ex` (header_keys/required, line_keys): commission has material_responsible_id and actual_user_id; change has from_/to_ pairs; handover adds to_org_unit_id; writeoff needs reason_code (disposed, lost, broken, expired, other; shape.ex:41); opening has only org_unit_id and note in the header and puts location/responsible on the line. event_time is `${now_utc}`; the document answer key is `state` (draft, posted, reversed); a reverse body is `{"reason_code": "wrong_document"}` (posting.ex:60). Document kinds are `commission, change, handover, writeoff, kind_change, opening`
   (`lib/letflow/modules/assets/documents/kinds.ex` lines 28, 45, 64, 83, 100, 116).
 - Permissions (assets.ex:24, 164, 311-314, router.ex:316, 387, 447): reverse, reconcile, count order and card write are
   administrator-only; the storekeeper is refused 403. Posting and reversal tasks are completed by the administrator in My Tasks
@@ -44,7 +45,7 @@ route tests in `test/letflow/modules/assets/`).
 
 ## Open points the first real run must settle (marked `note` inside the steps)
 
-1. The input ids (org unit, location, two employees, a second unit for hand-over) are read at the start from the tenant: no value is hard-coded.
+1. The input ids (org unit, location, two employees, a second org unit for hand-over) are read by the first steps (entity query); the tenant needs at least two employees and, for BP-ASSETS-05, two org units, else the step g-read fails (precondition).
 2. Exact statuses of: reversal of a draft (409 vs 422), photo delete by a non-admin, storekeeper on `/counts` (guard AssetsCountOrder, no role grant: 403 expected) and the list filter name of `GET /documents`.
 3. `PUT /documents/:id` body: the drafts send the full document (replace semantics, documents_router_test.exs ~85-91).
 4. Four-eyes on the post step and the opening approval need a second administrator: UAT assumption, to be confirmed by the process owner.
@@ -62,6 +63,5 @@ route tests in `test/letflow/modules/assets/`).
 
 ## Left for a second task
 
-BP-ASSETS-07 (kind change, needs the stock receipt leg and the catalog), BP-ASSETS-16 and the photo steps of BP-ASSETS-02 (runner
-needs an image fixture in the generated set), and the full request bodies of the count (BP-ASSETS-11/12) once `count_enabled`
+BP-ASSETS-07 (kind change, needs the stock receipt leg and the catalog), BP-ASSETS-16 and the photo steps of BP-ASSETS-02 (a small PNG must be committed under test/uat/fixtures; the upload step takes a relative name there, README), and the full request bodies of the count (BP-ASSETS-11/12) once `count_enabled`
 is on. Also a roster accountant request for the signer.
