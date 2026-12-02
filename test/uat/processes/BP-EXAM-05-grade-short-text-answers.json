@@ -1,0 +1,111 @@
+{
+  "id": "BP-EXAM-05",
+  "bp_entry": "BP-EXAM-05",
+  "title": "Exam: the grading queue reads and refuses cleanly with nothing to grade (slice of Grade short-text answers)",
+  "description": "The examiner (tenant administrator) opens the grading queue (200, this tenant only) and asks for one answer that does not exist or whose session id is not a UUID: 404. A mark with a negative score, a score that is not a number, or a body naming a grader is refused 422 before any lookup (the body is checked first, router.ex handle_grade_answer). The candidate reading an answer of the queue is refused 403. NOT played: a real mark (an answer waiting for the examiner needs a submitted session, so BP-EXAM-03 and BP-EXAM-04 first); a mark has no undo, so that part needs a disposable tenant. PLAYABLE SLICE ONLY. The assigned part of this process cannot be played at API level: no route or screen writes an exam_assignment (lib/letflow/modules/exam/authoring.ex:131 create_assignment, called only by the mix seed task; no assignment route in lib/letflow/modules/exam/router.ex). WAITING FOR the owner's decision and a developer task that builds the assignment route (and a withdraw route for cleanup); the manual walk of the assigned part is docs/uat/exam-assigned-walk.md. Only API calls and refusals; no real person, no hardware.",
+  "tenant": "${tenant}",
+  "residue_check": false,
+  "inputs": [],
+  "defaults": {
+    "missing_id": "00000000-0000-4000-8000-000000000000"
+  },
+  "dry_run": {
+    "tenant": "bilimbaga",
+    "actors": {
+      "candidate": "actor-candidate-user",
+      "admin": "actor-bilimbaga-admin"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/exam/grading-queue"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/exam/grading-queue/${missing_id}/${missing_id}"
+      },
+      "expect_refused": {
+        "status": 404
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/exam/grading-queue/not-a-uuid/${missing_id}"
+      },
+      "expect_refused": {
+        "status": 404
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/grading-queue/${missing_id}/${missing_id}/grade",
+        "body": {
+          "score": -1
+        }
+      },
+      "expect_refused": {
+        "status": 422
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/grading-queue/${missing_id}/${missing_id}/grade",
+        "body": {
+          "score": "ten"
+        }
+      },
+      "expect_refused": {
+        "status": 422
+      }
+    },
+    {
+      "id": "s6",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/grading-queue/${missing_id}/${missing_id}/grade",
+        "body": {
+          "score": 1,
+          "grader_id": "someone-else"
+        }
+      },
+      "expect_refused": {
+        "status": 422
+      }
+    },
+    {
+      "id": "s7",
+      "actor": "candidate",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/exam/grading-queue/${missing_id}/${missing_id}"
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}

@@ -225,9 +225,9 @@
       "a pinned question that is missing or not active: 422 with a constant text; the exam content or snapshot failing: 503 with a constant text",
       "an exam_id that is not a UUID is answered like an exam that is not active (422)"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-EXAM-03-find-and-start-an-exam.json",
     "status": "partial",
-    "gap": "WHY PARTIAL (no runner scenario): a candidate can start an exam only when an exam_assignment record exists for them; the only writer is Authoring.create_assignment (lib/letflow/modules/exam/authoring.ex), called by the mix seed task, with no route and no screen and no runner fixture or step kind that can call it. Checked on main 2026-11-27: no assignment route in lib/letflow/modules/exam/router.ex. Owner: PM/product owner decides the assignment route + screen (BP-EXAM-02 last task, orphans-exam.md); a developer task builds it. After it merges, add the scenario: assign, list available, start, 409 on a second start; cleanup needs a withdraw route for the assignment too."
+    "gap": "WHY PARTIAL (no runner scenario): a candidate can start an exam only when an exam_assignment record exists for them; the only writer is Authoring.create_assignment (lib/letflow/modules/exam/authoring.ex), called by the mix seed task, with no route and no screen and no runner fixture or step kind that can call it. Checked on main 2026-11-27: no assignment route in lib/letflow/modules/exam/router.ex. Owner: PM/product owner decides the assignment route + screen (BP-EXAM-02 last task, orphans-exam.md); a developer task builds it. After it merges, add the scenario: assign, list available, start, 409 on a second start; cleanup needs a withdraw route for the assignment too. PLAYED SLICE (T-3698): the runner file plays only the not-assigned and refusal paths; the assigned part is the manual walk docs/uat/exam-assigned-walk.md until the assignment route exists."
   },
   {
     "id": "BP-EXAM-04",
@@ -323,9 +323,9 @@
       "a signal type other than the three: 400; a signal on a closed session or after the deadline: refused",
       "a body with a candidate id, a score or an action_taken is not read (there is no such parameter)"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-EXAM-04-sit-the-exam-and-submit.json",
     "status": "partial",
-    "gap": "WHY PARTIAL (no runner scenario): a candidate can start an exam only when an exam_assignment record exists for them; the only writer is Authoring.create_assignment (lib/letflow/modules/exam/authoring.ex), called by the mix seed task, with no route and no screen and no runner fixture or step kind that can call it. Checked on main 2026-11-27: no assignment route in lib/letflow/modules/exam/router.ex. Owner: PM/product owner decides the assignment route + screen (BP-EXAM-02 last task, orphans-exam.md); a developer task builds it. Also needs BP-EXAM-03 for an open session. Browser-only signals (tab switch, full screen) are posted to the events route by a script, but the deadline needs a session with a short time limit."
+    "gap": "WHY PARTIAL (no runner scenario): a candidate can start an exam only when an exam_assignment record exists for them; the only writer is Authoring.create_assignment (lib/letflow/modules/exam/authoring.ex), called by the mix seed task, with no route and no screen and no runner fixture or step kind that can call it. Checked on main 2026-11-27: no assignment route in lib/letflow/modules/exam/router.ex. Owner: PM/product owner decides the assignment route + screen (BP-EXAM-02 last task, orphans-exam.md); a developer task builds it. Also needs BP-EXAM-03 for an open session. Browser-only signals (tab switch, full screen) are posted to the events route by a script, but the deadline needs a session with a short time limit. PLAYED SLICE (T-3698): the runner file plays only the not-assigned and refusal paths; the assigned part is the manual walk docs/uat/exam-assigned-walk.md until the assignment route exists."
   },
   {
     "id": "BP-EXAM-05",
@@ -405,9 +405,9 @@
       "a session or question that is missing, malformed, of another tenant, already graded (on the read) or not short text: the same 404",
       "an answer already graded, on the grade route: 409"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-EXAM-05-grade-short-text-answers.json",
     "status": "partial",
-    "gap": "WHY PARTIAL (no runner scenario): a candidate can start an exam only when an exam_assignment record exists for them; the only writer is Authoring.create_assignment (lib/letflow/modules/exam/authoring.ex), called by the mix seed task, with no route and no screen and no runner fixture or step kind that can call it. Checked on main 2026-11-27: no assignment route in lib/letflow/modules/exam/router.ex. Owner: PM/product owner decides the assignment route + screen (BP-EXAM-02 last task, orphans-exam.md); a developer task builds it. Also needs a submitted session with a short-text answer (BP-EXAM-03/04). Graded answers have no undo: a disposable tenant or a re-run-tolerant assertion is needed."
+    "gap": "WHY PARTIAL (no runner scenario): a candidate can start an exam only when an exam_assignment record exists for them; the only writer is Authoring.create_assignment (lib/letflow/modules/exam/authoring.ex), called by the mix seed task, with no route and no screen and no runner fixture or step kind that can call it. Checked on main 2026-11-27: no assignment route in lib/letflow/modules/exam/router.ex. Owner: PM/product owner decides the assignment route + screen (BP-EXAM-02 last task, orphans-exam.md); a developer task builds it. Also needs a submitted session with a short-text answer (BP-EXAM-03/04). Graded answers have no undo: a disposable tenant or a re-run-tolerant assertion is needed. PLAYED SLICE (T-3698): the runner file plays only the not-assigned and refusal paths; the assigned part is the manual walk docs/uat/exam-assigned-walk.md until the assignment route exists."
   },
   {
     "id": "BP-EXAM-06",
@@ -485,9 +485,9 @@
       "a session that is not the caller's, missing or not a UUID: the same 404",
       "grading still pending, session not submitted, exam without certificates, session not passed: 409 with a distinct text each"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-EXAM-06-results-and-certificate.json",
     "status": "partial",
-    "gap": "WHY PARTIAL (no runner scenario): a candidate can start an exam only when an exam_assignment record exists for them; the only writer is Authoring.create_assignment (lib/letflow/modules/exam/authoring.ex), called by the mix seed task, with no route and no screen and no runner fixture or step kind that can call it. Checked on main 2026-11-27: no assignment route in lib/letflow/modules/exam/router.ex. Owner: PM/product owner decides the assignment route + screen (BP-EXAM-02 last task, orphans-exam.md); a developer task builds it. Also needs a passed session; issuing a certificate has no undo route, so the cleanup must be decided with the owner."
+    "gap": "WHY PARTIAL (no runner scenario): a candidate can start an exam only when an exam_assignment record exists for them; the only writer is Authoring.create_assignment (lib/letflow/modules/exam/authoring.ex), called by the mix seed task, with no route and no screen and no runner fixture or step kind that can call it. Checked on main 2026-11-27: no assignment route in lib/letflow/modules/exam/router.ex. Owner: PM/product owner decides the assignment route + screen (BP-EXAM-02 last task, orphans-exam.md); a developer task builds it. Also needs a passed session; issuing a certificate has no undo route, so the cleanup must be decided with the owner. PLAYED SLICE (T-3698): the runner file plays only the not-assigned and refusal paths; the assigned part is the manual walk docs/uat/exam-assigned-walk.md until the assignment route exists."
   },
   {
     "id": "BP-EXAM-07",

@@ -13,10 +13,10 @@ The area `exam` has 12 process(es): 7 implemented, 5 partial. Executed by: 12 di
 |---|---|---|---|---|---|---|---|---|
 | BP-EXAM-01 | Write the question bank | A tenant administrator (the exam author) keeps the question bank: categories (a tree), tags, questions with their answer options, and the... | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-EXAM-02 | Build an exam | A tenant administrator assembles an exam: title, pass mark, number of attempts, time limit, availability window, the policy for a candida... | TENANT_ADMIN | partial | direct | yes | no | see report |
-| BP-EXAM-03 | Find and start an exam | A candidate opens the exam list, sees the exams assigned to them and open now, and starts one. | CANDIDATE | partial | direct | no | no | see report |
-| BP-EXAM-04 | Sit the exam and submit | The candidate answers the questions. Each answer is saved at once (single, multiple, true/false, likert, short text) with the time spent;... | CANDIDATE | partial | direct | no | no | see report |
-| BP-EXAM-05 | Grade short-text answers | An examiner (today a tenant administrator) opens the grading queue, sees the short-text answers waiting for a mark (optionally for one ex... | TENANT_ADMIN | partial | direct | no | no | see report |
-| BP-EXAM-06 | See my results and get the certificate | The candidate opens the list of their finished sessions with score, pass/fail and certificate status, opens one result, and, when the ses... | CANDIDATE | partial | direct | no | no | see report |
+| BP-EXAM-03 | Find and start an exam | A candidate opens the exam list, sees the exams assigned to them and open now, and starts one. | CANDIDATE | partial | direct | yes | no | see report |
+| BP-EXAM-04 | Sit the exam and submit | The candidate answers the questions. Each answer is saved at once (single, multiple, true/false, likert, short text) with the time spent;... | CANDIDATE | partial | direct | yes | no | see report |
+| BP-EXAM-05 | Grade short-text answers | An examiner (today a tenant administrator) opens the grading queue, sees the short-text answers waiting for a mark (optionally for one ex... | TENANT_ADMIN | partial | direct | yes | no | see report |
+| BP-EXAM-06 | See my results and get the certificate | The candidate opens the list of their finished sessions with score, pass/fail and certificate status, opens one result, and, when the ses... | CANDIDATE | partial | direct | yes | no | see report |
 | BP-EXAM-07 | Security: roles and crafted input are refused | The permission matrix of the exam module and the crafted-input refusals, at API level: the candidate cannot write the question bank, read... | CANDIDATE, TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-EXAM-08 | Security: the exam module has no process to start (start and completion refused) | The exam module ships no process definition (priv/modules/exam/pack.json: "definitions": []), so there is no start route, sub-process sta... | TENANT_ADMIN, CANDIDATE | implemented | direct | yes | yes | see report |
 | BP-EXAM-09 | Security: results, certificates and assignments must be written only by the module (partly unproven on bilimbaga) | Seventeen record types belong to the exam module (manages_entity_types). | TENANT_ADMIN, CANDIDATE | implemented | direct | yes | yes | see report |
@@ -119,17 +119,17 @@ A candidate opens the exam list, sees the exams assigned to them and open now, a
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-EXAM-03-find-and-start-an-exam.json` (runner id `BP-EXAM-03`)
 
 **Status.**
 
 - implementation: `partial`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 **Gaps.**
 
-- WHY PARTIAL (no runner scenario): a candidate can start an exam only when an exam_assignment record exists for them; the only writer is Authoring.create_assignment (lib/letflow/modules/exam/authoring.ex), called by the mix seed task, with no route and no screen and no runner fixture or step kind that can call it. Checked on main 2026-11-27: no assignment route in lib/letflow/modules/exam/router.ex. Owner: PM/product owner decides the assignment route + screen (BP-EXAM-02 last task, orphans-exam.md); a developer task builds it. After it merges, add the scenario: assign, list available, start, 409 on a second start; cleanup needs a withdraw route for the assignment too.
+- WHY PARTIAL (no runner scenario): a candidate can start an exam only when an exam_assignment record exists for them; the only writer is Authoring.create_assignment (lib/letflow/modules/exam/authoring.ex), called by the mix seed task, with no route and no screen and no runner fixture or step kind that can call it. Checked on main 2026-11-27: no assignment route in lib/letflow/modules/exam/router.ex. Owner: PM/product owner decides the assignment route + screen (BP-EXAM-02 last task, orphans-exam.md); a developer task builds it. After it merges, add the scenario: assign, list available, start, 409 on a second start; cleanup needs a withdraw route for the assignment too. PLAYED SLICE (T-3698): the runner file plays only the not-assigned and refusal paths; the assigned part is the manual walk docs/uat/exam-assigned-walk.md until the assignment route exists.
 
 ## BP-EXAM-04 -- Sit the exam and submit
 
@@ -159,17 +159,17 @@ The candidate answers the questions. Each answer is saved at once (single, multi
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-EXAM-04-sit-the-exam-and-submit.json` (runner id `BP-EXAM-04`)
 
 **Status.**
 
 - implementation: `partial`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 **Gaps.**
 
-- WHY PARTIAL (no runner scenario): a candidate can start an exam only when an exam_assignment record exists for them; the only writer is Authoring.create_assignment (lib/letflow/modules/exam/authoring.ex), called by the mix seed task, with no route and no screen and no runner fixture or step kind that can call it. Checked on main 2026-11-27: no assignment route in lib/letflow/modules/exam/router.ex. Owner: PM/product owner decides the assignment route + screen (BP-EXAM-02 last task, orphans-exam.md); a developer task builds it. Also needs BP-EXAM-03 for an open session. Browser-only signals (tab switch, full screen) are posted to the events route by a script, but the deadline needs a session with a short time limit.
+- WHY PARTIAL (no runner scenario): a candidate can start an exam only when an exam_assignment record exists for them; the only writer is Authoring.create_assignment (lib/letflow/modules/exam/authoring.ex), called by the mix seed task, with no route and no screen and no runner fixture or step kind that can call it. Checked on main 2026-11-27: no assignment route in lib/letflow/modules/exam/router.ex. Owner: PM/product owner decides the assignment route + screen (BP-EXAM-02 last task, orphans-exam.md); a developer task builds it. Also needs BP-EXAM-03 for an open session. Browser-only signals (tab switch, full screen) are posted to the events route by a script, but the deadline needs a session with a short time limit. PLAYED SLICE (T-3698): the runner file plays only the not-assigned and refusal paths; the assigned part is the manual walk docs/uat/exam-assigned-walk.md until the assignment route exists.
 
 ## BP-EXAM-05 -- Grade short-text answers
 
@@ -197,17 +197,17 @@ An examiner (today a tenant administrator) opens the grading queue, sees the sho
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-EXAM-05-grade-short-text-answers.json` (runner id `BP-EXAM-05`)
 
 **Status.**
 
 - implementation: `partial`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 **Gaps.**
 
-- WHY PARTIAL (no runner scenario): a candidate can start an exam only when an exam_assignment record exists for them; the only writer is Authoring.create_assignment (lib/letflow/modules/exam/authoring.ex), called by the mix seed task, with no route and no screen and no runner fixture or step kind that can call it. Checked on main 2026-11-27: no assignment route in lib/letflow/modules/exam/router.ex. Owner: PM/product owner decides the assignment route + screen (BP-EXAM-02 last task, orphans-exam.md); a developer task builds it. Also needs a submitted session with a short-text answer (BP-EXAM-03/04). Graded answers have no undo: a disposable tenant or a re-run-tolerant assertion is needed.
+- WHY PARTIAL (no runner scenario): a candidate can start an exam only when an exam_assignment record exists for them; the only writer is Authoring.create_assignment (lib/letflow/modules/exam/authoring.ex), called by the mix seed task, with no route and no screen and no runner fixture or step kind that can call it. Checked on main 2026-11-27: no assignment route in lib/letflow/modules/exam/router.ex. Owner: PM/product owner decides the assignment route + screen (BP-EXAM-02 last task, orphans-exam.md); a developer task builds it. Also needs a submitted session with a short-text answer (BP-EXAM-03/04). Graded answers have no undo: a disposable tenant or a re-run-tolerant assertion is needed. PLAYED SLICE (T-3698): the runner file plays only the not-assigned and refusal paths; the assigned part is the manual walk docs/uat/exam-assigned-walk.md until the assignment route exists.
 
 ## BP-EXAM-06 -- See my results and get the certificate
 
@@ -233,17 +233,17 @@ The candidate opens the list of their finished sessions with score, pass/fail an
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-EXAM-06-results-and-certificate.json` (runner id `BP-EXAM-06`)
 
 **Status.**
 
 - implementation: `partial`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 **Gaps.**
 
-- WHY PARTIAL (no runner scenario): a candidate can start an exam only when an exam_assignment record exists for them; the only writer is Authoring.create_assignment (lib/letflow/modules/exam/authoring.ex), called by the mix seed task, with no route and no screen and no runner fixture or step kind that can call it. Checked on main 2026-11-27: no assignment route in lib/letflow/modules/exam/router.ex. Owner: PM/product owner decides the assignment route + screen (BP-EXAM-02 last task, orphans-exam.md); a developer task builds it. Also needs a passed session; issuing a certificate has no undo route, so the cleanup must be decided with the owner.
+- WHY PARTIAL (no runner scenario): a candidate can start an exam only when an exam_assignment record exists for them; the only writer is Authoring.create_assignment (lib/letflow/modules/exam/authoring.ex), called by the mix seed task, with no route and no screen and no runner fixture or step kind that can call it. Checked on main 2026-11-27: no assignment route in lib/letflow/modules/exam/router.ex. Owner: PM/product owner decides the assignment route + screen (BP-EXAM-02 last task, orphans-exam.md); a developer task builds it. Also needs a passed session; issuing a certificate has no undo route, so the cleanup must be decided with the owner. PLAYED SLICE (T-3698): the runner file plays only the not-assigned and refusal paths; the assigned part is the manual walk docs/uat/exam-assigned-walk.md until the assignment route exists.
 
 ## BP-EXAM-07 -- Security: roles and crafted input are refused
 
@@ -487,5 +487,4 @@ The orphan file of the area lists no orphan row (the file itself explains why: `
 
 ## Gaps of the area
 
-- 4 process(es) have no runner scenario: BP-EXAM-03, BP-EXAM-04, BP-EXAM-05, BP-EXAM-06
 - 5 process(es) are not implemented: BP-EXAM-02, BP-EXAM-03, BP-EXAM-04, BP-EXAM-05, BP-EXAM-06
