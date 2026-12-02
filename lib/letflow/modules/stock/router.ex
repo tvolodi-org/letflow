@@ -1485,7 +1485,9 @@ defmodule Letflow.Modules.Stock.Router do
                  query["form"],
                  mapper.data(issued, Map.put(names, :lang, lang)),
                  lang,
-                 format, tenant: prefix) do
+                 format,
+                 tenant: prefix
+               ) do
           {type, ext} = form_type(format)
 
           name =
