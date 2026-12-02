@@ -6,6 +6,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { IntlProvider } from 'react-intl'
 import { VoicePanel, defaultVoiceLang } from '../voice/VoicePanel'
 import { voiceRu } from '../voice/voiceStrings'
+import { emptyForm, type DocKind } from '../documents/documentsModel'
 import { parseVoiceDraft } from '../voice/voice.api'
 import { MicError, type MicProblem } from '../voice/recorder'
 import { useUiLocaleStore, type UiLocale } from '@/i18n/uiLocaleStore'
@@ -55,7 +56,7 @@ describe('voice panel replaces the PWA hint', () => {
 const answer = { kind: 'receipt', items: [], quantity: null, transcript: 'приход' }
 const audio = new Blob(['voice'], { type: 'audio/mp4' })
 const defer = <T,>() => { let resolve!: (v: T) => void; let reject!: (e: unknown) => void; const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no }); return { promise, resolve, reject } }
-const view = (kind = 'receipt') => <IntlProvider locale="ru" messages={voiceRu}><VoicePanel kind={kind} /></IntlProvider>
+const view = (kind = 'receipt') => <IntlProvider locale="ru" messages={voiceRu}><VoicePanel kind={kind} form={emptyForm(kind as DocKind)} onForm={() => {}} catalog={{ baseUomId: () => undefined }} /></IntlProvider>
 const click = (id: string) => fireEvent.click(screen.getByTestId(`voice-${id}`))
 const status = () => screen.getByTestId('voice-status')
 it('the real client forwards the abort signal for audio POST', async () => {
@@ -84,7 +85,7 @@ it('starts only after a tap, locks language through Stop, sends multipart and ne
   const [path, body, signal] = clientMock.post.mock.calls[0]!
   expect(path).toBe('/api/v1/modules/stock/voice/draft'); expect(body.get('lang')).toBe('kk')
   expect(body.get('audio').name).toBe('voice.m4a'); expect(signal).toBeInstanceOf(AbortSignal)
-  expect(clientMock.post).toHaveBeenCalledTimes(1); expect(status()).toHaveTextContent('Заполните документ вручную')
+  expect(clientMock.post).toHaveBeenCalledTimes(1); expect(status()).toHaveTextContent('Ничего не понято')
 })
 it.each([[413, 'слишком длинная'], [415, 'формат'], [502, 'не ответил'], [504, 'не ответил'], [403, 'недоступен'], [404, 'недоступен'], [422, 'не удался'], [503, 'отключён']])('refusal %s has Russian recovery text and writes nothing', async (code, text) => {
   setup(); clientMock.post.mockRejectedValue({ status: code }); render(view()); await listening(); click('stop'); await act(async () => {})
