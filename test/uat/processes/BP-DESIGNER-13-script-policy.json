@@ -28,7 +28,8 @@
           }
         }
       },
-      "id": "s1"
+      "id": "s1",
+      "says": "the field kill_switch_on is present in the script policy"
     },
     {
       "actor": "admin",
