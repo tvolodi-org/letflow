@@ -278,6 +278,14 @@ rename, `aside_schemas=0` means the aside name does not follow that pattern: do 
 exits 1. Other tokens: `not_in_registry`, `platform_tenant_protected`, `termination_failed`. Rows
 a transaction committed aside before this call stay there.
 
+### How long an aside copy is kept
+
+An aside copy (`aside_<date>_tenant_<id>`, `failed_<time>_tenant_<id>`) holds the tenant's data and is
+in no backup. It is removed in two ways: the purge of the tenant drops it, and the hourly provisioner
+sweep drops it after its drop-after date, the date in its name plus
+`LETFLOW_RESTORE_ASIDE_KEEP_DAYS` (default 14, production; set 7 on QA). The removal cannot be
+undone: to keep a copy longer, raise the setting or dump it first. Variant A keeps no copy.
+
 ### The guards of the live restore of one tenant (variant A)
 
 `scripts/backup/restore_guards.sh` holds the checks that decide whether a live restore may happen
