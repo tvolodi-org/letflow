@@ -20,7 +20,11 @@ const String kVoiceLangPrefKey = 'letflow.voice_lang';
 /// The fourth key: the voice mode (`toggle` or `hold`).
 const String kVoiceModePrefKey = 'letflow.voice_mode';
 
+/// The fifth key: the pause that ends a phrase, in milliseconds.
+const String kVoicePausePrefKey = 'letflow.voice_pause';
+
 const Set<String> _allowedKeys = {
+  kVoicePausePrefKey,
   kVoiceModePrefKey,
   kWebPointerKey,
   kUiLocalePrefKey,
