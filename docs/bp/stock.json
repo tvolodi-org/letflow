@@ -3300,7 +3300,7 @@
         "code_refs": [
           "lib/letflow/modules/stock/router.ex:677",
           "lib/letflow/modules/stock/router.ex:703",
-          "lib/letflow/modules/stock/documents/posting.ex:1012",
+          "lib/letflow/modules/stock/documents/posting.ex:1049",
           "lib/letflow/modules/stock/router.ex:482",
           "lib/letflow/tasks.ex:804",
           "test/letflow/modules/stock/quick_count_self_approval_test.exs:1"
@@ -3555,7 +3555,7 @@
         ],
         "code_refs": [
           "lib/letflow/routers/tasks.ex:461",
-          "lib/letflow/modules/stock/documents/posting.ex:593"
+          "lib/letflow/modules/stock/documents/posting.ex:630"
         ],
         "result": "second completion 409; reversal_pending and document_reversed 409; balance moved once"
       }

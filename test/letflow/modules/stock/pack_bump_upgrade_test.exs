@@ -18,7 +18,7 @@ defmodule Letflow.Modules.Stock.PackBumpUpgradeTest do
 
   - compiled stock version == `@released` (no bump on this branch; `H1` then also requires the
     compiled pack to equal the released fixture): a TEST-ONLY bump (module
-    `0.24.1`, pack `0.2.1`, `stock_receipt` `1.0.1` = the released graph plus one step). It is
+    `0.25.1`, pack `0.2.1`, `stock_receipt` `1.0.1` = the released graph plus one step). It is
     never shipped (`Letflow.StockPackBumpFixture`);
   - compiled stock version != `@released`: the REAL compiled build is the target, so a real bump is
     proven from the previous release with no change of the test body. `H1` fails until `@tested_target`
@@ -46,10 +46,10 @@ defmodule Letflow.Modules.Stock.PackBumpUpgradeTest do
   alias Letflow.StockPackBumpFixture, as: Bump
   alias Letflow.StockPostingFixture, as: P
 
-  @released "0.24.0"
-  @tested_target "0.25.0"
-  @test_only "0.24.1"
-  @released_pack Path.expand("../../../fixtures/previous_packs/stock_0_24_0.json", __DIR__)
+  @released "0.25.0"
+  @tested_target "0.26.0"
+  @test_only "0.25.1"
+  @released_pack Path.expand("../../../fixtures/previous_packs/stock_0_25_0.json", __DIR__)
 
   setup do
     released = @released_pack |> File.read!() |> Jason.decode!()

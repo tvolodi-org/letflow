@@ -345,6 +345,13 @@ defmodule Letflow.Modules.Stock do
   `grants_widening`, D-224). The permission opens the route only: it refuses everybody who did not start the
   request, an administrator included.
 
+  `prepare_writeoff` (0.26.0, T-3095, owner decisions D-205 / D-228): the module function a
+  `module_call` step of the receive-with-inspection composite calls
+  (`Letflow.Modules.Stock.Handlers.prepare_writeoff/3`): it creates and issues the write-off of the
+  damaged quantities of the instance's own inspection, under `StockPost`, and posts nothing. New
+  write-off reason `damaged_on_receipt` (system only; an additive enum value of `stock_writeoff`).
+  The manifest hash moves; an installed tenant takes it by the module upgrade (class A).
+
   `StockInspect` (T-3453, owner D-222 option B): "may record the inspection of an issued receipt"
   (`POST /inspections`, `Letflow.Modules.Stock.Documents.inspection/3`). Held by TENANT_ADMIN and
   PLATFORM_ADMIN only: giving it to STOREKEEPER is a widening that needs a signed owner decision. The
@@ -436,7 +443,7 @@ defmodule Letflow.Modules.Stock do
   @impl true
   defmanifest(
     id: "stock",
-    version: "0.25.0",
+    version: "0.26.0",
     # REQ-770: a step-less module that declares a window upgrades from any version in it (no data steps).
     min_upgradable_from: "0.10.0",
     depends_on: ["catalog_items", "codes", "locations", "org"],
@@ -674,6 +681,32 @@ defmodule Letflow.Modules.Stock do
           "org_unit",
           "org_employee"
         ]
+      },
+      %Letflow.Modules.WriteHandlerSpec{
+        name: "prepare_writeoff",
+        function: {Letflow.Modules.Stock.Handlers, :prepare_writeoff},
+        targets: ["stock_writeoff", "stock_writeoff_line"],
+        args: %{
+          "document_id" => %{required: true},
+          "version_no" => %{required: true},
+          "inspection_document_id" => %{required: true},
+          "inspection_version_no" => %{required: true}
+        },
+        reads_documents: true,
+        issues_documents: ["stock_writeoff"],
+        # D-204 1.2: a catalogue entry of the module family (a `module_call` step). It writes records
+        # and a document and posts NO ledger, so it declares no `:ledger_post`.
+        permission: :StockPost,
+        outputs: [
+          %{name: "document_id", type: :uuid},
+          %{name: "document_type", type: :string},
+          %{name: "version_no", type: :integer},
+          %{name: "org_unit_id", type: :uuid},
+          %{name: "mark", type: :string},
+          %{name: "posting", type: :object}
+        ],
+        idempotency_inputs: ["inspection_document_id", "inspection_version_no"],
+        side_effect_classes: [:write_module_record]
       }
     ],
     import_functions: [%{entity_type: "stock_opening_line", function: :import_opening_line}],

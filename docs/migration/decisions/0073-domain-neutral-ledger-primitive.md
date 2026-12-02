@@ -435,6 +435,26 @@ part 2 (REQ-831).
   and it cannot be built on the current read facade (it reads by id; the link record is found by field values). It stays
   checked at issue only.
 
+## Amended by T-3095 (a handler creates and issues one document of its own module, 2026-12-01, owner D-205 / D-228)
+
+Until now a write handler wrote records and ledger postings and only READ documents (REQ-902). It may now also
+create AND issue one NEW document, in the transaction of its call, through
+`Letflow.Entities.HandlerWrites.create_and_issue_document/3`:
+
+* only a type its manifest entry lists under `issues_documents` (covered by the manifest hash when non-empty),
+  and only a type the handler's own module owns in the tenant;
+* the platform derives the document id and version id from the step source (own instance, node and write
+  ordinal), so a handler can neither name nor touch an existing document; it takes one of the 49 write slots;
+* NO process is started: nothing posts the document. The caller of the instance posts it once.
+
+The first user is `stock.prepare_writeoff` (stock 0.26.0). Its write-off carries the system-only reason
+`damaged_on_receipt` and posts online (no device id, client sequence or client event time): the document
+number is not known when the posting command is built, and its approval may come later than the ledger's
+lateness window. The post retry route refuses it (`document_not_postable`): only the process that prepared
+it posts it, after its approval. Because it takes one write per damaged line, an inspection with more than
+47 damaged lines is refused when it is saved; a larger write-off needs a bulk record write in the platform,
+which is not decided.
+
 ## Waived for a one-site customer (owner/PM 2026-11-19)
 
 Two items are WAIVED for the one-site pilot. REQ-901..906 (L7 part 2) specify `expected_document_version`, the binding of a posting to the issued document version and the typed `master_inactive` refusal, and exclude these two:
