@@ -31,8 +31,7 @@ defmodule Letflow.Modules.Stock.StockWorkbook do
 
   Unit of measure in column I: the balance row's `unit_ref` is used as the UOM code when it
   is a human-readable code (e.g. "pcs"); when it is a UUID (a catalog_uom record_id), it is
-  resolved via `CatalogItems.lookup/2` to get the code; an id with no record or code is written as
-  the "unknown unit" words, never the id. Zero-quantity rows use the item's
+  resolved via `CatalogItems.lookup/2` to get the code. Zero-quantity rows use the item's
   `base_uom_id` (resolved the same way).
   """
 
@@ -43,7 +42,6 @@ defmodule Letflow.Modules.Stock.StockWorkbook do
   alias Letflow.Modules.CatalogItems
   alias Letflow.Modules.Codes
   alias Letflow.Modules.Locations
-  alias Letflow.Modules.Stock.CountPaperwork
   alias Letflow.Modules.Stock.CountPaperworkSource
 
   @balance_page 200
@@ -66,6 +64,9 @@ defmodule Letflow.Modules.Stock.StockWorkbook do
   # Place code pattern from Qoimeks importer.go: D zone letter + E rack letter (optional) +
   # F shelf number (digits).  Codes that do not match leave D, E, F empty.
   @place_re ~r/\A([A-Z])([A-Z]?)(\d*)\z/
+
+  # Used to detect UUID unit_refs so they can be resolved to catalog_uom codes.
+  @uuid_re ~r/\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/
 
   @doc """
   Builds the whole-stock workbook for the tenant whose ledger principal is `authorized`.
@@ -361,11 +362,10 @@ defmodule Letflow.Modules.Stock.StockWorkbook do
   # it is looked up to get the catalog code (which may contain non-ASCII characters such as
   # Cyrillic "шт").  When it is already a plain code token, it is returned as-is.
   defp uom_code_for(prefix, unit_ref) when is_binary(unit_ref) do
-    if CountPaperwork.record_id?(unit_ref) do
+    if Regex.match?(@uuid_re, unit_ref) do
       case CatalogItems.lookup(prefix, unit_ref) do
-        {:ok, %{"code" => code}} when is_binary(code) and code != "" -> code
-        # Never the id (T-3579); the workbook is Russian.
-        _ -> CountPaperwork.unknown_unit(:ru)
+        {:ok, uom} -> uom["code"] || unit_ref
+        _ -> unit_ref
       end
     else
       unit_ref
