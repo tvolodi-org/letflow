@@ -8,7 +8,7 @@ import { toCanvas } from 'html-to-image'
 import { ReportProblemButton } from '@/components/layout/ReportProblemButton'
 import { reportProblemMessages as M } from '@/components/layout/reportProblemMessages'
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
-import { keepInPicture, MAX_SHOT_BYTES, takeScreenshot } from '../screenShot'
+import { keepInPicture, MAX_SHOT_BYTES, shiftScrolled, takeScreenshot } from '../screenShot'
 
 expect.extend(jestDomMatchers)
 vi.mock('html-to-image', () => ({ toCanvas: vi.fn() }))
@@ -41,6 +41,26 @@ describe('takeScreenshot', () => {
     window.history.pushState({}, '', `${window.location.origin}${path}`)
     await expect(takeScreenshot()).resolves.toBeNull()
     expect(render_).not.toHaveBeenCalled()
+  })
+
+  it('draws a scrolled pane from the position the user sees, and puts the page back after', async () => {
+    document.body.innerHTML = '<div id="pane"><p id="row" style="transform: none">row</p></div><div id="top"><p id="still">x</p></div>'
+    const pane = document.getElementById('pane') as HTMLElement
+    Object.defineProperty(pane, 'scrollTop', { value: 120, configurable: true })
+    Object.defineProperty(pane, 'scrollLeft', { value: 15, configurable: true })
+    let during = ''
+    let untouched = 'unset'
+    render_.mockImplementationOnce(async () => {
+      during = (document.getElementById('row') as HTMLElement).style.transform
+      untouched = (document.getElementById('still') as HTMLElement).style.transform
+      return document.createElement('canvas')
+    })
+    await takeScreenshot()
+    expect(during).toBe('translate(-15px, -120px)')
+    expect(untouched).toBe('')
+    expect((document.getElementById('row') as HTMLElement).style.transform).toBe('none')
+    shiftScrolled(document.body)()
+    document.body.innerHTML = ''
   })
 
   it('leaves password fields and data-secret elements out of what the library draws', async () => {
