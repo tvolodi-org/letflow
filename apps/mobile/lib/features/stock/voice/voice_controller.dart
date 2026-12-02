@@ -98,7 +98,6 @@ class VoiceController extends ChangeNotifier {
     _notify();
   }
 
-  /// The user's tap on a mode chip.
   void chooseMode(String m) {
     if (busy || (m != 'toggle' && m != 'hold')) return;
     _modeChosen = true;
@@ -106,8 +105,7 @@ class VoiceController extends ChangeNotifier {
     _notify();
   }
 
-  /// The mode remembered on the device; a late answer never overrides a mode
-  /// the user already tapped.
+  /// The stored mode; never overrides one the user already tapped.
   void restoreMode(String? saved) {
     if (_modeChosen || busy || (saved != 'toggle' && saved != 'hold')) return;
     mode = saved!;

@@ -133,9 +133,7 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
     ],
   );
 
-  // A long press must not open the browser menu or select text (design
-  // section 8): the empty long-press handler claims the gesture, and the
-  // button is a Flutter canvas widget, so there is no text to select.
+  // The empty long-press handler claims the gesture (design section 8).
   Widget _holdButton() => Listener(
     onPointerDown: (_) => unawaited(_c.holdStart()),
     onPointerUp: (_) => unawaited(_c.holdEnd()),
@@ -294,8 +292,6 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
                         FocusScope.of(context).requestFocus(_textFocus);
                       },
                     ),
-                    // Hold mode: a bare recording nothing could stop (the
-                    // big button is the only way to record there).
                     if (c.mode != 'hold')
                       ('again', () => unawaited(c.startRecording())),
                     ('discard', c.discardDraft),

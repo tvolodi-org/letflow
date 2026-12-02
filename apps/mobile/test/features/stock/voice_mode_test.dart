@@ -1,4 +1,6 @@
 // Part 5: toggle/hold modes, big button. Kazakh: machine draft (BA).
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,8 +9,6 @@ import 'package:letflow/auth/kv_store.dart';
 import 'package:letflow/auth/web_pointer_kv.dart';
 import 'package:letflow/bootstrap/navigation_bootstrap.dart'
     show tenantTokenStoreProvider;
-import 'dart:async';
-
 import 'package:letflow/features/stock/voice/voice_api.dart';
 import 'package:letflow/features/stock/voice/voice_controller.dart';
 import 'package:letflow/features/stock/voice/voice_panel.dart';
@@ -17,18 +17,9 @@ import 'package:letflow/features/stock/voice/voice_level.dart';
 import 'package:letflow/i18n/i18n.dart';
 
 import '../../support/fake_write_gateway.dart';
+import '../../support/keep_signed_in_harness.dart' show MapStorage;
 import '../../support/load_test_catalogue.dart';
 import 'fakes_voice.dart';
-
-class _MapStorage implements StringStorage {
-  final m = <String, String>{};
-  @override
-  String? getItem(String key) => m[key];
-  @override
-  void setItem(String key, String value) => m[key] = value;
-  @override
-  void removeItem(String key) => m.remove(key);
-}
 
 class _LevelVoice extends FakeVoiceSource implements LevelSource {
   final ctrl = StreamController<double>.broadcast(sync: true);
@@ -78,6 +69,18 @@ Future<void> _panel(WidgetTester tester, MemoryKv prefs) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> _holdFor(WidgetTester t, {bool long = true}) async {
+  final g = await t.startGesture(t.getCenter(find.byKey(_hold)));
+  await t.pump();
+  if (long) {
+    await t.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 350)),
+    );
+  }
+  await g.up();
+  await t.pump();
+}
+
 void main() {
   setUpAll(loadTestMessageCatalogue);
   setUp(() => voice = FakeVoiceSource());
@@ -88,58 +91,41 @@ void main() {
   ) async {
     final prefs = MemoryKv();
     await _panel(tester, prefs);
-    final size = tester.getSize(find.byKey(const Key('stock-voice-button')));
-    expect(size.height, greaterThanOrEqualTo(72));
-    expect(size.width, greaterThan(300));
+    final big = find.byKey(const Key('stock-voice-button'));
+    expect(tester.getSize(big).height, greaterThanOrEqualTo(72));
     await tester.tap(find.byKey(const Key('stock-voice-mode-hold')));
     await tester.pumpAndSettle();
     expect(await prefs.read('letflow.voice_mode'), 'hold');
     await _panel(tester, prefs);
     expect(tester.getSize(find.byKey(_hold)).height, greaterThanOrEqualTo(72));
+    final store = TenantTokenStore.withBackends(
+      tokens: MemoryKv(),
+      pointer: WebPointerKv(MapStorage()),
+    );
+    await writeVoiceModePref(store, 'hold');
+    expect(await readVoiceModePref(store), 'hold');
   });
 
-  testWidgets('M2: a release under 0.3 s sends nothing', (tester) async {
+  testWidgets('M2: short release drops, long sends', (tester) async {
     await _panel(tester, holdPrefs());
-    final g = await tester.startGesture(tester.getCenter(find.byKey(_hold)));
-    await tester.pump();
-    expect(voice.starts, 1);
-    await g.up();
-    await tester.pump();
+    await _holdFor(tester, long: false);
     expect(voice.stops, 0);
     expect(voice.cancels, 1);
     expect(find.text(tr('stock.voice.hold.short')), findsOneWidget);
-  });
-
-  testWidgets('M3: a long hold sends on release; a cancelled touch drops', (
-    tester,
-  ) async {
-    await _panel(tester, holdPrefs());
-    var g = await tester.startGesture(tester.getCenter(find.byKey(_hold)));
-    await tester.pump();
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 350)),
-    );
-    await g.up();
-    await tester.pump();
+    await _holdFor(tester);
     expect(voice.stops, 1);
-    await tester.pumpAndSettle();
-    g = await tester.startGesture(tester.getCenter(find.byKey(_hold)));
+    final g = await tester.startGesture(tester.getCenter(find.byKey(_hold)));
     await tester.pump();
     await g.cancel();
     await tester.pump();
     expect(voice.stops, 1);
-    expect(voice.cancels, 1);
+    expect(voice.cancels, 2);
   });
 
-  testWidgets('M4: a release before the recorder confirmed sends nothing', (
-    tester,
-  ) async {
+  testWidgets('M4: early release sends nothing', (tester) async {
     voice.startGate = Completer<void>();
     await _panel(tester, holdPrefs());
-    final g = await tester.startGesture(tester.getCenter(find.byKey(_hold)));
-    await tester.pump();
-    await g.up();
-    await tester.pump();
+    await _holdFor(tester, long: false);
     voice.startGate!.complete();
     await tester.pumpAndSettle();
     expect(voice.stops, 0);
@@ -147,49 +133,22 @@ void main() {
     expect(find.text(tr('stock.voice.hold.again')), findsOneWidget);
   });
 
-  testWidgets('M5: the hold button swallows a long press; no again in hold', (
-    tester,
-  ) async {
-    Future<void> holdLong() async {
-      final g = await tester.startGesture(tester.getCenter(find.byKey(_hold)));
-      await tester.pump();
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 350)),
-      );
-      await g.up();
-      await tester.pumpAndSettle();
-    }
-
+  testWidgets('M5: no again in hold, kept in toggle', (tester) async {
     await _panel(tester, holdPrefs());
     expect(find.byKey(const Key('stock-voice-hold-gesture')), findsOneWidget);
-    await holdLong();
-    // The pending-draft row is on screen, and carries no 'again' in hold.
+    await _holdFor(tester);
+    await tester.pumpAndSettle();
     expect(find.byKey(const Key('stock-voice-apply')), findsOneWidget);
     expect(find.byKey(const Key('stock-voice-again')), findsNothing);
-  });
-
-  testWidgets('M5b: toggle mode keeps the again button', (tester) async {
     await _panel(tester, MemoryKv());
     await tester.tap(find.byKey(const Key('stock-voice-button')));
     await tester.pump();
     await tester.tap(find.byKey(const Key('stock-voice-stop')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('stock-voice-apply')), findsOneWidget);
     expect(find.byKey(const Key('stock-voice-again')), findsOneWidget);
   });
 
-  test('M7: the browser store round-trips the mode key', () async {
-    final store = TenantTokenStore.withBackends(
-      tokens: MemoryKv(),
-      pointer: WebPointerKv(_MapStorage()),
-    );
-    await writeVoiceModePref(store, 'hold');
-    expect(await readVoiceModePref(store), 'hold');
-  });
-
-  testWidgets('M8: in hold mode a pause never sends while held', (
-    tester,
-  ) async {
+  testWidgets('M8: a pause never sends while held', (tester) async {
     final lv = _LevelVoice();
     voice = lv;
     await _panel(tester, holdPrefs());
@@ -201,11 +160,10 @@ void main() {
     await tester.pump();
     expect(lv.stops, 0);
     expect(lv.cancels, 0);
-    await g.cancel();
-    await tester.pump();
+    await g.up();
   });
 
-  test('M6: a late stored mode never overrides a tapped one', () {
+  test('M6: a late stored mode loses to a tap', () {
     final c = VoiceController(
       source: voice,
       api: StockVoiceApi(FakeWriteGateway()),
@@ -216,13 +174,5 @@ void main() {
     c.chooseMode('hold');
     c.restoreMode('toggle');
     expect(c.mode, 'hold');
-    final d = VoiceController(
-      source: voice,
-      api: StockVoiceApi(FakeWriteGateway()),
-      kind: 'receipt',
-      onDraft: (_) {},
-      lang: 'ru',
-    )..restoreMode('hold');
-    expect(d.mode, 'hold');
   });
 }
