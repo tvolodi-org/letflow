@@ -8,6 +8,9 @@ import 'package:flutter/foundation.dart';
 import '../count_models.dart';
 import '../documents/document_pickers.dart' show codeNameLabel;
 
+/// The line cap of the voice design: a phrase never adds an 11th line.
+const int kVoiceMaxLines = 10;
+
 @immutable
 class VoiceItem {
   const VoiceItem({
@@ -46,6 +49,7 @@ class VoiceDraft {
     this.quantity,
     this.transcript = '',
     this.notice,
+    this.lineStatus,
   });
 
   final String kind;
@@ -55,6 +59,13 @@ class VoiceDraft {
   final String? quantity;
   final String transcript;
   final String? notice;
+
+  /// T-3629 `lines` contract (`lines_version` 1): the status of the ONE line
+  /// a «добавь позицию» phrase asks for (`ok`, `choose`, `no_quantity`,
+  /// `not_found`); null for an answer of the old shape.
+  final String? lineStatus;
+
+  bool get addsLine => lineStatus != null;
 
   bool get modelOff => notice == 'llm_off';
 
@@ -83,7 +94,15 @@ class VoiceDraft {
       quantity: quantity as String?,
       transcript: (transcript as String?) ?? '',
       notice: notice as String?,
+      lineStatus: _lineStatus(body['lines']),
     );
+  }
+
+  static String? _lineStatus(Object? lines) {
+    if (lines is! List || lines.isEmpty) return null;
+    final first = lines.first;
+    final status = first is Map ? first['status'] : null;
+    return status is String ? status : null;
   }
 
   static String _text(Object? v) => v is String ? v : '';
