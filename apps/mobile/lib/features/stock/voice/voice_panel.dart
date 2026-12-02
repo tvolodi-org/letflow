@@ -70,6 +70,7 @@ class VoicePanel extends ConsumerStatefulWidget {
     this.maxRecording = const Duration(seconds: 60),
     this.tryApply,
     this.onUndo,
+    this.appliedFields,
     this.needsChoice,
     this.chosenEpoch = 0,
   });
@@ -82,6 +83,7 @@ class VoicePanel extends ConsumerStatefulWidget {
   /// can put its values back ([onUndo]); without it a draft waits for Apply.
   final Future<String?> Function(VoiceDraft)? tryApply;
   final void Function()? onUndo;
+  final List<String> Function()? appliedFields;
   final bool Function(VoiceDraft)? needsChoice;
 
   /// Changes when the user picked one of several candidate items.
@@ -113,6 +115,7 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
       onDraft: (d) => widget.onDraft(d),
       tryApply: widget.tryApply,
       onUndo: widget.onUndo,
+      appliedFields: widget.appliedFields,
       needsChoice: widget.needsChoice,
       maxRecording: widget.maxRecording,
       lang: defaultVoiceLang(ref.read(voiceUiLocaleProvider)),

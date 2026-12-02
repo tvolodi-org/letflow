@@ -257,6 +257,7 @@ class _FormBody extends ConsumerWidget {
             onDraft: (d) => unawaited(c.applyVoiceDraft(d)),
             tryApply: c.applyVoiceDraft,
             onUndo: c.undoVoice,
+            appliedFields: () => c.voiceApplied,
             needsChoice: c.voiceNeedsChoice,
             chosenEpoch: c.voiceChosenEpoch,
           ),

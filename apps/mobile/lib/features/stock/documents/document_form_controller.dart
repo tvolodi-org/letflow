@@ -345,6 +345,15 @@ class DocFormController extends ChangeNotifier {
     if (draft.lines.length < 2) return;
     final lines = [...draft.lines]..removeAt(index);
     draft = draft.copyWith(lines: lines);
+    // The voice-filled line keeps its identity through removals above it.
+    final u = _undoLine;
+    if (u != null) {
+      if (u.$1 == index) {
+        _undoLine = null;
+      } else if (u.$1 > index) {
+        _undoLine = (u.$1 - 1, u.$2);
+      }
+    }
     _changed();
   }
 
@@ -422,6 +431,7 @@ class DocFormController extends ChangeNotifier {
     }
     _undoPlaces.clear();
     _undoLine = null;
+    voiceApplied = [];
     message = null;
     void place(String key, VoicePlace? p) {
       if (p == null) return;
@@ -430,6 +440,7 @@ class DocFormController extends ChangeNotifier {
       _undoPlaces[key] = (draft.value(key), wasProposed, p.id);
       labels[p.id] = p.label;
       draft = draft.withField(key, p.id);
+      if (!voiceApplied.contains('place')) voiceApplied.add('place');
     }
 
     if (draft.kind == DocKind.transfer) {
@@ -450,9 +461,15 @@ class DocFormController extends ChangeNotifier {
     _notify();
     if (d.items.length == 1) {
       await _fillVoiceLine(d.items.first, d.quantity);
+      return null;
     }
-    return null;
+    // Nothing changed (a place the user set stays, no item): say why.
+    return voiceApplied.isEmpty ? 'stock.voice.status.noChange' : null;
   }
+
+  /// What the last voice fill really changed: 'place', 'item', 'quantity'
+  /// (a place the user had set is kept and is not listed).
+  List<String> voiceApplied = [];
 
   /// What the last voice fill changed: per place key (earlier value, was it a
   /// proposal, the voiced value) and the line it filled (its index, the line
@@ -544,6 +561,10 @@ class DocFormController extends ChangeNotifier {
     labels[item.id] = item.label;
     _undoLine = (index, firstEmpty ? first : null);
     await _fillItem(index, item.id, quantity: quantity ?? '', preserve: true);
+    if (!voiceApplied.contains('item')) voiceApplied.add('item');
+    if (quantity != null && !voiceApplied.contains('quantity')) {
+      voiceApplied.add('quantity');
+    }
     voiceEpoch++;
     _notify();
     unawaited(refreshNegative());

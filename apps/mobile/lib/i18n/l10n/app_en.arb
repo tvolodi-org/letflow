@@ -253,6 +253,7 @@
   "stock.voice.status.filled": "Filled: {fields}.",
   "stock.voice.status.choose": "Several items match. Choose one below; nothing is filled yet.",
   "stock.voice.status.undone": "Undone. Apply, edit or say it again.",
+  "stock.voice.status.noChange": "Nothing changed: the place is already set. Say the item and the quantity.",
   "stock.voice.undo": "Undo",
   "stock.voice.field.place": "place",
   "stock.voice.field.item": "item",

@@ -254,6 +254,7 @@
   "stock.voice.status.filled": "Толтырылды: {fields}.",
   "stock.voice.status.choose": "Бірнеше позиция сәйкес келеді. Төменнен біреуін таңдаңыз: әзірге ештеңе толтырылған жоқ.",
   "stock.voice.status.undone": "Бас тартылды. Қолданыңыз, түзетіңіз немесе қайта айтыңыз.",
+  "stock.voice.status.noChange": "Ештеңе өзгермеді: орын таңдалған. Тауар мен санын айтыңыз.",
   "stock.voice.undo": "Болдырмау",
   "stock.voice.field.place": "орын",
   "stock.voice.field.item": "тауар",

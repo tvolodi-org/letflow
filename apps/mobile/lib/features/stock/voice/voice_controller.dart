@@ -44,6 +44,7 @@ class VoiceController extends ChangeNotifier {
     required this.lang,
     this.tryApply,
     this.onUndo,
+    this.appliedFields,
     this.needsChoice,
   });
 
@@ -53,6 +54,9 @@ class VoiceController extends ChangeNotifier {
 
   /// Puts the form's values back as they were before the last fill.
   final void Function()? onUndo;
+
+  /// The fields the form really changed ('place', 'item', 'quantity').
+  final List<String> Function()? appliedFields;
 
   /// True when the form still lacks a place the phrase did not give.
   final bool Function(VoiceDraft)? needsChoice;
@@ -281,11 +285,11 @@ class VoiceController extends ChangeNotifier {
   void _markFilled(VoiceDraft? draft) {
     if (draft == null || _disposed) return;
     _filled = draft;
+    final applied = appliedFields?.call() ?? ['place', 'item', 'quantity'];
     filledFields = [
-      if (draft.location != null || draft.toLocation != null)
-        tr('stock.voice.field.place'),
-      if (draft.items.isNotEmpty) tr('stock.voice.field.item'),
-      if (draft.quantity != null) tr('stock.voice.field.quantity'),
+      if (applied.contains('place')) tr('stock.voice.field.place'),
+      if (applied.contains('item')) tr('stock.voice.field.item'),
+      if (applied.contains('quantity')) tr('stock.voice.field.quantity'),
     ].join(', ');
     undoAvailable = true;
     _undoTimer?.cancel();

@@ -253,6 +253,7 @@
   "stock.voice.status.filled": "Заполнено: {fields}.",
   "stock.voice.status.choose": "Подходит несколько позиций. Выберите одну ниже: пока ничего не заполнено.",
   "stock.voice.status.undone": "Отменено. Примените, исправьте или скажите ещё раз.",
+  "stock.voice.status.noChange": "Ничего не изменено: место уже выбрано. Назовите товар и количество.",
   "stock.voice.undo": "Отменить",
   "stock.voice.field.place": "место",
   "stock.voice.field.item": "товар",

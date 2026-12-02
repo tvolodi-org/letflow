@@ -592,6 +592,61 @@ void main() {
       },
     );
 
+    test(
+      'U1: undo removes the voice line after a removal and an add',
+      () async {
+        gw.on('POST', _query, [_queryAnswer]);
+        final c = DocFormController(
+          api: StockDocumentsApi(gw),
+          pickers: PickerLoader(gw),
+          draft: DocDraft(
+            kind: DocKind.receipt,
+            eventTime: '2026-01-02T00:00:00Z',
+            lines: const [DocLine(item: 'a', quantity: '1')],
+          ),
+        );
+        addTearDown(c.dispose);
+        await c.applyVoiceDraft(VoiceDraft.fromJson(_draft(kind: 'receipt')));
+        expect(c.draft.lines.length, 2);
+        c.removeLine(0);
+        c.addLine();
+        c.setLine(1, const DocLine(item: 'c', quantity: '3'));
+        c.undoVoice();
+        expect(c.draft.lines.map((l) => l.item), ['c']); // B gone, C kept
+      },
+    );
+
+    test('F1: a kept manual place is not listed; a no-op says why', () async {
+      gw.on('POST', _query, [_queryAnswer]);
+      final c = DocFormController(
+        api: StockDocumentsApi(gw),
+        pickers: PickerLoader(gw),
+        draft: DocDraft(
+          kind: DocKind.receipt,
+          eventTime: '2026-01-02T00:00:00Z',
+          header: const {'location_id': 'manual'},
+          lines: const [DocLine()],
+        ),
+      );
+      addTearDown(c.dispose);
+      final d = VoiceDraft.fromJson(_draft(kind: 'receipt'));
+      expect(await c.applyVoiceDraft(d), isNull);
+      expect(c.voiceApplied, isNot(contains('place')));
+      expect(c.voiceApplied, contains('item'));
+      final placeOnly = VoiceDraft.fromJson(_draft(kind: 'receipt'));
+      c.draft = DocDraft(
+        kind: DocKind.receipt,
+        eventTime: 'x',
+        header: const {'location_id': 'manual'},
+      );
+      final none = VoiceDraft.fromJson({
+        'kind': 'receipt',
+        'items': <Object?>[],
+      });
+      expect(await c.applyVoiceDraft(none), 'stock.voice.status.noChange');
+      expect(placeOnly.kind, 'receipt');
+    });
+
     testWidgets('R1/R3/R4: audio goes out once with part, lang; button off', (
       tester,
     ) async {
