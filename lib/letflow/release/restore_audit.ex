@@ -96,6 +96,8 @@ defmodule Letflow.Release.RestoreAudit do
     end
   end
 
+  defp after_state(_details, _schema_name), do: {:error, :invalid_details}
+
   # A restore with a failed check did not succeed: it writes no "restored" line (and no refusal line).
   defp all_passed(checks),
     do:
@@ -103,8 +105,6 @@ defmodule Letflow.Release.RestoreAudit do
         do: :ok,
         else: {:error, :restore_failed}
       )
-
-  defp after_state(_details, _schema_name), do: {:error, :invalid_details}
 
   defp check(details, key, parser) do
     case parser.(Map.get(details, key)) do
