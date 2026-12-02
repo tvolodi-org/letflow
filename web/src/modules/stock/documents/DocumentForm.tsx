@@ -252,7 +252,6 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
           </>
         }
       >
-        {VOICE_KINDS.includes(form.kind) && <VoicePanel form={form} onForm={setForm} catalog={voiceCatalog} />}
         {banner && <Banner tone="danger">{banner}</Banner>}
         {anyPickerTruncated(orgUnits, locations, employees, counterparties) && <TruncatedNotice messageId="stock.pickers.truncated" count={MAX_ROWS} />}
       </DocBar>
@@ -396,6 +395,8 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
         </DocFields>
       </DocCard>
       <LinesEditor kind={form.kind} lines={form.lines} errors={errors} onChange={(lines) => patch({ lines })} showErrors={attempted} importer={importer} negativeBalanceLines={negativeBalanceLines} />
+      {/* Below the lines: a tall panel above the fields pushed the item picker popup out of the viewport (stock print e2e P1). */}
+      {VOICE_KINDS.includes(form.kind) && <VoicePanel form={form} onForm={setForm} catalog={voiceCatalog} />}
     </>
   )
 }
