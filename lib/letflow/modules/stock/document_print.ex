@@ -14,8 +14,8 @@ defmodule Letflow.Modules.Stock.DocumentPrint do
   to side (received by), each with empty signature and date cells.
 
   Every literal comes from `labels/0`, never from data; all data goes through the projection.
-  Quantities are the stored decimal text, unchanged. A name that no longer resolves prints as
-  empty text, never as a raw id.
+  Quantities are the stored decimal text, unchanged. An id that no longer resolves prints the
+  `unknown_*` words of its kind, never the raw id; an absent id prints as empty text.
 
   Not an official form: the Russian and Kazakh wording is a machine draft for the native check
   (UAT); official wording is decision 0068 D6, not decided here.
@@ -97,7 +97,29 @@ defmodule Letflow.Modules.Stock.DocumentPrint do
     full_name: %{en: "Full name", ru: "ФИО", kk: "Аты-жөні"},
     personnel_code: %{en: "Personnel code", ru: "Табельный номер", kk: "Табель нөмірі"},
     signature: %{en: "Signature", ru: "Подпись", kk: "Қолы"},
-    date: %{en: "Date", ru: "Дата", kk: "Күні"}
+    date: %{en: "Date", ru: "Дата", kk: "Күні"},
+    unknown_item: %{
+      en: "unknown item",
+      ru: "неизвестная номенклатура",
+      kk: "белгісіз номенклатура"
+    },
+    unknown_lot: %{en: "unknown lot", ru: "неизвестная партия", kk: "белгісіз партия"},
+    unknown_org_unit: %{
+      en: "unknown organisation unit",
+      ru: "неизвестное подразделение",
+      kk: "белгісіз бөлімше"
+    },
+    unknown_location: %{en: "unknown location", ru: "неизвестное место", kk: "белгісіз орын"},
+    unknown_employee: %{
+      en: "unknown employee",
+      ru: "неизвестный сотрудник",
+      kk: "белгісіз қызметкер"
+    },
+    unknown_counterparty: %{
+      en: "unknown supplier",
+      ru: "неизвестный поставщик",
+      kk: "белгісіз жеткізуші"
+    }
   }
 
   @doc "All label keys with their texts per language (the test enumerates it)."
@@ -160,9 +182,9 @@ defmodule Letflow.Modules.Stock.DocumentPrint do
             %{"type" => "spacer", "height_mm" => 4},
             table("lines", [
               col("line_no", l.(:line_no), 0.5),
-              col("item", l.(:item), 3),
+              col("item", l.(:item), 2.5),
               col("lot", l.(:lot), 1),
-              col("unit", l.(:unit), 1),
+              col("unit", l.(:unit), 1.5),
               col("quantity", l.(:quantity), 1.5)
             ]),
             %{"type" => "spacer", "height_mm" => 6},
@@ -180,7 +202,7 @@ defmodule Letflow.Modules.Stock.DocumentPrint do
     projection = %{
       "doc" => doc,
       "sides" => side_rows(from, to, names, l),
-      "lines" => line_rows(content, names, lang),
+      "lines" => line_rows(content, names, l, lang),
       "signers" => signer_rows(kind, from, to, names, l)
     }
 
@@ -207,7 +229,8 @@ defmodule Letflow.Modules.Stock.DocumentPrint do
   end
 
   defp extra_fields(kind, header, names, l) do
-    supplier = lookup(names, :counterparties, header["counterparty_id"]) || %{}
+    counterparty_id = header["counterparty_id"]
+    supplier = lookup(names, :counterparties, counterparty_id)
 
     reason =
       case header["reason_code"] do
@@ -222,9 +245,11 @@ defmodule Letflow.Modules.Stock.DocumentPrint do
       "counterparty" =>
         if(kind == "receipt",
           do:
-            [supplier[:name], supplier[:tax_id]]
-            |> Enum.reject(&(&1 in [nil, ""]))
-            |> Enum.join(" "),
+            or_unknown(
+              supplier && joined([supplier[:name], supplier[:tax_id]]),
+              counterparty_id,
+              l.(:unknown_counterparty)
+            ),
           else: ""
         ),
       "supplier_document_ref" =>
@@ -267,9 +292,9 @@ defmodule Letflow.Modules.Stock.DocumentPrint do
 
   defp side_rows(from, to, names, l) do
     for {key, getter} <- [
-          {:org_unit, &unit_cell(&1, :org_units, names)},
-          {:location, &unit_cell(&1, :locations, names)},
-          {:responsible, &person_cell(&1, names)}
+          {:org_unit, &unit_cell(&1, :org_units, names, l.(:unknown_org_unit))},
+          {:location, &unit_cell(&1, :locations, names, l.(:unknown_location))},
+          {:responsible, &person_cell(&1, names, l.(:unknown_employee))}
         ] do
       if is_nil(from) or is_nil(to) do
         %{"what" => l.(key), "side" => getter.(side_value(from || to, key))}
@@ -286,14 +311,23 @@ defmodule Letflow.Modules.Stock.DocumentPrint do
   defp side_value(%{} = side, key), do: Map.get(side, key)
   defp side_value(_, _), do: nil
 
-  defp unit_cell(id, group, names) do
-    names |> lookup(group, id) |> CountPaperwork.unit_text()
+  defp unit_cell(id, group, names, unknown) do
+    names |> lookup(group, id) |> CountPaperwork.unit_text() |> or_unknown(id, unknown)
   end
 
-  defp person_cell(id, names) do
+  defp person_cell(id, names, unknown) do
     emp = lookup(names, :employees, id) || %{}
-    [emp[:full_name], emp[:code]] |> Enum.reject(&(&1 in [nil, ""])) |> Enum.join(" ")
+    [emp[:full_name], emp[:code]] |> joined() |> or_unknown(id, unknown)
   end
+
+  defp joined(parts, by \\ " "),
+    do: parts |> Enum.reject(&(&1 in [nil, ""])) |> Enum.uniq() |> Enum.join(by)
+
+  # No text for an id that is there: the words of its kind, never the id.
+  defp or_unknown(text, id, unknown) when text in [nil, ""] and is_binary(id) and id != "",
+    do: unknown
+
+  defp or_unknown(text, _id, _unknown), do: text || ""
 
   defp lookup(names, group, id) when is_binary(id) do
     names |> Map.get(group, %{}) |> Map.get(id)
@@ -303,30 +337,27 @@ defmodule Letflow.Modules.Stock.DocumentPrint do
 
   # -- lines ----------------------------------------------------------------------------------
 
-  defp line_rows(content, names, lang) do
+  defp line_rows(content, names, l, lang) do
     lines = if is_list(content["lines"]), do: Enum.filter(content["lines"], &is_map/1), else: []
 
     lines
     |> Enum.with_index(1)
     |> Enum.map(fn {line, n} ->
-      lot = lookup(names, :lots, line["catalog_lot_id"])
+      lot_id = line["catalog_lot_id"]
+      lot = CountPaperwork.text(lookup(names, :lots, lot_id))
+      uom = lookup(names, :uoms, line["catalog_uom_id"]) || %{}
 
       %{
         "line_no" => CountPaperwork.text(line["line_no"] || n),
-        "item" => unit_cell(line["catalog_item_id"], :items, names),
-        "lot" => CountPaperwork.text(lot),
-        "unit" => unit_code(names, line["catalog_uom_id"]),
+        "item" => unit_cell(line["catalog_item_id"], :items, names, l.(:unknown_item)),
+        "lot" => or_unknown(lot, lot_id, l.(:unknown_lot)),
+        "unit" =>
+          [uom[:code], uom[:name]]
+          |> joined(" — ")
+          |> or_unknown(line["catalog_uom_id"], CountPaperwork.unknown_unit(lang)),
         "quantity" => CountPaperwork.number(line["quantity"], lang)
       }
     end)
-  end
-
-  # The unit prints its code only (a short column); its name when the code is missing.
-  defp unit_code(names, id) do
-    case lookup(names, :uoms, id) do
-      %{} = uom -> CountPaperwork.text(uom[:code] || uom[:name])
-      _ -> ""
-    end
   end
 
   # -- signers --------------------------------------------------------------------------------
@@ -340,11 +371,15 @@ defmodule Letflow.Modules.Stock.DocumentPrint do
       end
 
     for {role, side} <- parties do
-      emp = lookup(names, :employees, side_value(side, :responsible)) || %{}
+      id = side_value(side, :responsible)
+      emp = lookup(names, :employees, id) || %{}
 
       %{
         "role" => l.(role),
-        "full_name" => CountPaperwork.text(emp[:full_name]),
+        "full_name" =>
+          emp[:full_name]
+          |> CountPaperwork.text()
+          |> or_unknown(id, l.(:unknown_employee)),
         "code" => CountPaperwork.text(emp[:code]),
         "signature" => "",
         "date" => ""

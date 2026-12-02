@@ -320,7 +320,8 @@ defmodule Letflow.Modules.Stock.CountWorksheet do
       "unit" =>
         CountPaperwork.unit_cell(
           Map.get(Map.get(names, :units, %{}), line["unit_ref"]),
-          line["unit_ref"]
+          line["unit_ref"],
+          lang
         ),
       # Two lines tall (Flow splits on the newline): room to write by hand.
       "counted" => "\n",
