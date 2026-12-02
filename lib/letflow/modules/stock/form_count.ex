@@ -113,13 +113,13 @@ defmodule Letflow.Modules.Stock.FormCount do
       "no" => text(line["line_no"]),
       "name" => text(item[:name]),
       "nom" => text(item[:code]),
-      "unit" => unit_name(unit, line["unit_ref"])
+      "unit" => unit_name(unit, line["unit_ref"], Map.get(names, :lang, :ru))
     }
   end
 
-  # The unit's name (its code when it has none); the raw reference only when the record is not found.
-  defp unit_name(%{} = unit, ref), do: text(unit[:name] || unit[:code] || ref)
-  defp unit_name(_, ref), do: text(ref)
+  # Code and name ("шт штука"); the unknown-unit words (`names[:lang]`, default Russian) for an
+  # unresolved id, never the id (T-3579).
+  defp unit_name(unit, ref, lang), do: CountPaperwork.unit_cell(unit, ref, lang)
 
   @doc "The order's number label and date for the order fields."
   @spec order(map()) :: {String.t(), String.t()}
