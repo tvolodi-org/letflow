@@ -29,6 +29,7 @@ defmodule Letflow.Modules.Stock.FormZ6 do
     "lost" => :reason_lost,
     "damaged" => :reason_damaged,
     "used_up" => :reason_used_up,
+    "damaged_on_receipt" => :reason_damaged_on_receipt,
     "other" => :reason_other
   }
 

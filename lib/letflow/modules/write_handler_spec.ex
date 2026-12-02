@@ -73,6 +73,7 @@ defmodule Letflow.Modules.WriteHandlerSpec do
     updates: %{},
     reads: [],
     reads_documents: false,
+    issues_documents: [],
     permission: nil,
     outputs: [],
     idempotency_inputs: [],
@@ -88,6 +89,7 @@ defmodule Letflow.Modules.WriteHandlerSpec do
           updates: %{optional(String.t()) => [String.t()]},
           reads: [String.t()],
           reads_documents: boolean(),
+          issues_documents: [String.t()],
           permission: atom() | nil,
           outputs: [%{name: String.t(), type: atom()}],
           idempotency_inputs: [String.t()],
@@ -100,6 +102,7 @@ defmodule Letflow.Modules.WriteHandlerSpec do
     :updates,
     :reads,
     :reads_documents,
+    :issues_documents,
     :permission,
     :outputs,
     :idempotency_inputs,
@@ -190,6 +193,9 @@ defmodule Letflow.Modules.WriteHandlerSpec do
     do: is_list(reads) and Enum.all?(reads, &is_binary/1) and Enum.uniq(reads) == reads
 
   defp valid_field?(:reads_documents, value), do: is_boolean(value)
+
+  defp valid_field?(:issues_documents, types),
+    do: is_list(types) and Enum.all?(types, &is_binary/1) and Enum.uniq(types) == types
 
   defp valid_field?(:function, {module, fun}), do: is_atom(module) and is_atom(fun)
   defp valid_field?(:function, _other), do: false

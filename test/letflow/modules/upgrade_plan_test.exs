@@ -64,6 +64,39 @@ defmodule Letflow.Modules.UpgradePlanTest do
                UpgradePlan.classify_entity(old, json([field("a", %{"type" => "integer"})]))
     end
 
+    test "T-3095: values added to an unpromoted enum are A (decision 0055), else B" do
+      enum = fn values, extra ->
+        field("e", Map.merge(%{"type" => "enum", "enum_values" => values}, extra))
+      end
+
+      old = json([enum.(["x"], %{})])
+      wider = json([enum.(["x", "y"], %{})])
+
+      assert {"A", "enum_widened"} = UpgradePlan.classify_entity(old, wider)
+      assert {"B", "field_changed"} = UpgradePlan.classify_entity(wider, old)
+
+      for other <- [
+            json([enum.(["y", "z"], %{})]),
+            json([enum.(["x", "y"], %{"required" => true})])
+          ] do
+        assert {"B", _reason} = UpgradePlan.classify_entity(old, other)
+      end
+
+      # a promoted column carries a database check: still B
+      queried_old = json([enum.(["x"], %{"queried" => true})])
+      queried_new = json([enum.(["x", "y"], %{"queried" => true})])
+      assert {"B", "field_changed"} = UpgradePlan.classify_entity(queried_old, queried_new)
+
+      for key <- ~w(indexes constraints foreign_keys),
+          entry <- [%{"name" => "n", "fields" => ["e"]}, %{"name" => "n", "field" => "e"}] do
+        assert {"B", "field_changed"} =
+                 UpgradePlan.classify_entity(
+                   Map.put(old, key, [entry]),
+                   Map.put(wider, key, [entry])
+                 )
+      end
+    end
+
     test "indexes: plain add is A, unique add or any removal is B" do
       base = json([field("a")])
       idx = %{"name" => "i1", "fields" => ["a"]}

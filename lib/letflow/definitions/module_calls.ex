@@ -450,6 +450,10 @@ defmodule Letflow.Definitions.ModuleCalls do
   # effective roles in THIS tenant, so a role dropped outside the platform tenant is not counted.
   defp authority_violations(_entry, nil), do: [v(:module_call_activator_required)]
 
+  # T-3555: the system activator on a row that is not the shipped one signs no call, core too.
+  defp authority_violations(_entry, %{module_calls_refused: true}),
+    do: [v(:module_call_permission_required)]
+
   # A core entry has no permission of its own; the activator still signs the version.
   defp authority_violations(%Entry{permission: nil}, activator) when is_map(activator), do: []
 

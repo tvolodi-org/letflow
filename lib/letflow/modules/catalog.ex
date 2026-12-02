@@ -93,6 +93,7 @@ defmodule Letflow.Modules.Catalog do
       updates: %{},
       reads: [],
       reads_documents: false,
+      issues_documents: [],
       outputs: []
     ]
 
@@ -106,6 +107,7 @@ defmodule Letflow.Modules.Catalog do
             updates: %{optional(String.t()) => [String.t()]},
             reads: [String.t()],
             reads_documents: boolean(),
+            issues_documents: [String.t()],
             outputs: [%{name: String.t(), type: atom()}]
           }
   end
@@ -317,6 +319,7 @@ defmodule Letflow.Modules.Catalog do
          updates: spec.updates,
          reads: spec.reads,
          reads_documents: spec.reads_documents,
+         issues_documents: spec.issues_documents,
          outputs: spec.outputs
        }, spec.function}
     else
