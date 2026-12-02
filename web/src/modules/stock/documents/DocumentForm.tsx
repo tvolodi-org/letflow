@@ -7,7 +7,6 @@ import { useEffect, useRef, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { pwaUrl } from '@/config/pwaUrl'
 import { useAuth } from '@/auth/AuthContext'
 import { useAccess } from '@/auth/access/useAccess'
 import { useFocusFirstInvalid } from '@/components/ui/doc/useFocusFirstInvalid'
@@ -30,6 +29,7 @@ import { documentsApi, type StockDocument } from './documents.api'
 import { useStockNegativeBalance } from './useStockNegativeBalance'
 import { LinesEditor } from './LinesEditor'
 import { sameLines } from './openingImport'
+import { VOICE_KINDS, VoicePanel } from '../voice/VoicePanel'
 import { SideGroup } from './SideGroup'
 import {
   WRITE_OFF_REASONS,
@@ -83,6 +83,7 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
   const locations = locationList.options
   const employees = employeeList.options
   const counterparties = usePickerOptions('catalog_counterparty', [], form.kind === 'receipt')
+  const items = usePickerOptions('catalog_item')
   // T-3577: the values this user saved last are proposed again while they are still in the active list.
   const userKey = `${tenantId}.${userId}`
   const last = loadLast(userKey)
@@ -232,7 +233,7 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
     responsibleId: hintOf(employeeList, fromValues.responsibleId, linked === null && !anyPickerTruncated(employees) ? 'notLinked' : 'responsible'),
   }
   const E = DocEdit
-  const voiceUrl = pwaUrl()
+  const voiceCatalog = { hasPlace: (id: string) => locations.some((o) => o.value === id), baseUomId: (id: string) => { const u = items.find((o) => o.value === id)?.fields?.['base_uom_id']; return typeof u === 'string' ? u : undefined } }
   return (
     <>
       <DocBar
@@ -251,12 +252,8 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
           </>
         }
       >
-        {voiceUrl && (
-          <p className="lf-hint" data-testid="voice-input-hint">
-            {t('stock.doc.voiceHint')} <a href={voiceUrl} target="_blank" rel="noopener noreferrer">{t('stock.doc.voiceHint.open')}</a>
-          </p>
-        )}
         {banner && <Banner tone="danger">{banner}</Banner>}
+        {VOICE_KINDS.includes(form.kind) && <VoicePanel form={form} onForm={setForm} catalog={voiceCatalog} />}
         {anyPickerTruncated(orgUnits, locations, employees, counterparties) && <TruncatedNotice messageId="stock.pickers.truncated" count={MAX_ROWS} />}
       </DocBar>
       <DocumentTabs lineCount={form.lines.length} problems={problemsByPane(errors)} />
