@@ -1,0 +1,250 @@
+{
+  "id": "BP-ASSETS-02",
+  "bp_entry": "BP-ASSETS-02",
+  "title": "Card photos: add, caption, main photo, read and delete",
+  "description": "The administrator registers a card, adds the synthetic picture supplied with the scenario (the same picture sent again gives the same photo, not a second one), changes its caption, makes it the main photo and reads the gallery. The storekeeper reads the gallery but may not add, caption or delete a photo. The administrator deletes the photo and the gallery is empty. Not walked: ordering several photos and the thumbnail (needs a second distinct picture; a data precondition for a later task), and the byte reads of the images (a binary answer). Cleanup: the photo is deleted by the process, the card is retired (a card has no delete route), so one inactive card named for this run remains. Standard followed: ISO 9001 clause 7.5 documented information (evidence attached to the register entry); the installation adapts it by the photo limits of the tenant and by who holds the photo permissions.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "says": "The administrator registers a card to hold the photos.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/cards",
+        "body": {
+          "idempotency_key": "uat-A02-create-${run_id}",
+          "inventory_number": "UAT-A02-${run_id}",
+          "name": "UAT ${run_id} A02 card",
+          "kind": "fixed"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "active": true
+        }
+      },
+      "save": {
+        "card": "$.record_id"
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "says": "The picture is stored with this run's caption.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/modules/assets/cards/${card}/photos",
+          "field": "original",
+          "file": "maintenance-fault.png",
+          "content_type": "image/png",
+          "fields": {
+            "caption": "UAT ${run_id} first picture"
+          }
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "caption": "UAT ${run_id} first picture",
+          "id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "photo": "$.id"
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "says": "The same picture sent again answers the same photo; no second photo is added.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/modules/assets/cards/${card}/photos",
+          "field": "original",
+          "file": "maintenance-fault.png",
+          "content_type": "image/png",
+          "fields": {
+            "caption": "UAT ${run_id} first picture"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "id": "${photo}"
+        }
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "says": "The administrator changes the caption.",
+      "do": {
+        "api": "PATCH",
+        "path": "/api/v1/modules/assets/cards/${card}/photos/${photo}",
+        "body": {
+          "caption": "UAT ${run_id} caption corrected"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "caption": "UAT ${run_id} caption corrected"
+        }
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "admin",
+      "says": "The administrator chooses it as the main photo.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/cards/${card}/photos/${photo}/main",
+        "body": {}
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "is_main": true
+        }
+      }
+    },
+    {
+      "id": "s6",
+      "actor": "storekeeper",
+      "says": "The storekeeper reads the gallery: one photo, which is the main one, and cannot add or delete (the flags say so).",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/cards/${card}/photos"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.photos[0].id": "${photo}",
+          "$.photos[0].is_main": true,
+          "$.can_add": false,
+          "$.can_delete_any": false
+        }
+      }
+    },
+    {
+      "id": "s7",
+      "actor": "storekeeper",
+      "says": "The storekeeper may not add a photo; refused, nothing is stored.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/modules/assets/cards/${card}/photos",
+          "field": "original",
+          "file": "maintenance-fault.png",
+          "content_type": "image/png",
+          "fields": {
+            "caption": "UAT ${run_id} refused"
+          }
+        }
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s8",
+      "actor": "storekeeper",
+      "says": "The storekeeper may not change a caption; refused.",
+      "do": {
+        "api": "PATCH",
+        "path": "/api/v1/modules/assets/cards/${card}/photos/${photo}",
+        "body": {
+          "caption": "UAT ${run_id} by storekeeper"
+        }
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s9",
+      "actor": "storekeeper",
+      "says": "The storekeeper may not delete the photo; refused, the photo stays.",
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/modules/assets/cards/${card}/photos/${photo}"
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s10",
+      "actor": "admin",
+      "says": "The administrator deletes the photo.",
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/modules/assets/cards/${card}/photos/${photo}"
+      },
+      "expect": {
+        "status": 204
+      }
+    },
+    {
+      "id": "s11",
+      "actor": "admin",
+      "says": "The gallery list is readable and holds no photo any more: the key photos is present and empty.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/cards/${card}/photos"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "photos": {
+            "present": true
+          },
+          "$.photos[0]": {
+            "absent": true
+          }
+        }
+      }
+    }
+  ],
+  "outputs": {
+    "card": "${card}"
+  },
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "requires": [
+        "card"
+      ],
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/cards/${card}/retire",
+        "body": {
+          "idempotency_key": "uat-A02-retire-${run_id}"
+        }
+      },
+      "expect": {
+        "status": [
+          200,
+          422
+        ]
+      }
+    }
+  ]
+}

@@ -6,7 +6,9 @@
     "BP-13",
     "BP-14",
     "BP-15",
-    "BP-16"
+    "BP-16",
+    "BP-STOCK-07",
+    {"process": "BP-STOCK-11", "dry_run": true}
   ],
   "fixtures": [
     "second_place"

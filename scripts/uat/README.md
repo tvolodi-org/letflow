@@ -403,7 +403,7 @@ A fixture file is process-like (`steps`, `cleanup`, `inputs`, the same step kind
 
 Shipped: `asset_card` (provides `asset_card_id`; a minimal fixed-asset card without photo), `asset_opening_doc`
 (needs `asset_card`; inputs `org_unit`, `location`, `responsible`; provides `asset_doc_id`; a draft opening document
-with one line, never issued) and `second_place` (inputs `place`, `org_unit`; provides `place_from`, `place_to`; an
+with one line, never issued), `asset_posted_doc` (needs `asset_card`; inputs `org_unit`, `location`, `responsible`; provides `asset_posted_doc_id`; a commission the administrator issues and posts in My Tasks, reversed by its cleanup), `asset_open_count` (inputs `org_unit`, `location`, `chair_employee`, `member_employee`; provides `asset_count_id`; an ISSUED count order, state ordered, cancelled by its cleanup; needs the tenant's count_enabled setting ON; opening it needs a relative-time value the runner lacks) and `second_place` (inputs `place`, `org_unit`; provides `place_from`, `place_to`; an
 active stock location linked to the org unit). `second_place` leaves a found location and link untouched, retires a
 link and location it created, and ignores its retired fixtures on later runs. Run fixtures on QA with real tokens like
 any process.
