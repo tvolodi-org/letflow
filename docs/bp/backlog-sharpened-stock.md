@@ -1,6 +1,6 @@
 # Backlog items of the area stock, sharpened (T-3924)
 
-Docs only. Read on origin/main at the merge of 3 Dec 2026; `file:line` verified by reading. Rule D-251/D-252:
+Docs only. Read on origin/main at the merge of 3 Dec 2026; `file:line` re-opened and re-checked against the merged tree. Rule D-251/D-252:
 the core follows the books; the tenant customizes by setting, template or process definition.
 Sources are cited from memory of the standards and are marked UNVERIFIED where no text was opened here
 (no clause number is given that was not read). The BA page `docs/backlog-candidates-stock.md` (T-3741) and
@@ -33,8 +33,8 @@ VERDICT: READY, with two corrections to the row.
   ISA 501 (attendance at physical inventory counting, UNVERIFIED).
 - Core: the printed documents render from the issued version; the language and the form are request values.
   Tenant: the company docx template (`form_template_outdated` is its refusal), the commission names, `lang`.
-- Place: `lib/letflow/modules/stock/router.ex:1000` (`GET /counts/:id/paperwork/:kind`, kinds order, sheet,
-  differences, worksheet; unknown kind is 404), `:1018` (`/counts/:id/print/:kind`; `form=inv10` on `sheet`,
+- Place: `lib/letflow/modules/stock/router.ex:1009` (`GET /counts/:id/paperwork/:kind`, kinds order, sheet,
+  differences, worksheet; unknown kind is 404), `:1027` (`/counts/:id/print/:kind`; `form=inv10` on `sheet`,
   `form=inv18` on `differences`, `format=pdf|docx`, `lang=ru|kk`); docs table at router.ex:113.
 - Correction 1: the row says "reuse the BP-STOCK-09/10 fixture"; no such process files exist. The only formal
   count fixture on main is `test/uat/processes/BP-10-formal-count-order.json`: reuse that, or the scenario issues
@@ -56,7 +56,7 @@ stale as written: no `BP-ASSETS-07` file is in `test/uat/processes/` on main (`l
 SEC-ASSETS-06), so the stock scenario stands alone.
 - Practice: reclassification of an item as a fixed asset: IAS 16 para. 7 (recognition) and IAS 2 para. 6
   (UNVERIFIED clause numbers); two-sided posting, stock out and asset in, in one transaction.
-- Core: `lib/letflow/modules/stock/stock.ex:656` and `ledger_policy/declare.ex:59`. Tenant: the asset
+- Core: `lib/letflow/modules/stock/stock.ex:675` (handler `post_kind_change_out`, cause described at stock.ex:190-192) and `ledger_policy/declare.ex:59` (the generic `declare/2`, which turns any stock command into a declarative posting; it does not name kind_change_out). Tenant: the asset
   categories and the depreciation rules on the asset side.
 - Start: verify the file against the code and the last dry-run; if the asset-side half is not asserted, that
   half belongs to the (not yet written) BP-ASSETS-07 task, not here. Do not re-write the stock file.
@@ -72,9 +72,9 @@ runner's token step).
 - Place: 22 `lib/letflow/routers/shared_stock_access.ex:102,110` (`GET /balances`, `POST /movements`;
   `plug :authenticate`, rate limit `AuthAttemptLimit` at :74); 24 `shared_stock_access.ex:85,98`
   (`/catalog`, `/voice` where only the `/api` form is served: the non-api form of `/voice` answers 404);
-  23 `lib/letflow/modules/stock/router.ex:448` (`POST /stock-workbook/check`: 2 MiB body 413, `xlsx_unreadable`,
+  23 `lib/letflow/modules/stock/router.ex:450` (`POST /stock-workbook/check`: 2 MiB body 413, `xlsx_unreadable`,
   `header_missing`, `workbook_too_large`) and `:763` (`POST /voice/draft`: 413 `audio_too_large`, 415
-  `audio_format`, router.ex:1167-1168); 25 `router.ex:769` (`/voice/draft-text`).
+  `audio_format`, router.ex:1167-1168); 25 `router.ex:778` (`/voice/draft-text`).
 - Acceptance: (22) no token / wrong token / another tenant slug answer the same body and nothing is written;
   (23) a non-xlsx body 422 `xlsx_unreadable`, an oversize body 413, audio of a wrong type 415; (24) the old
   address without the `/api` form 404 on `/voice`, six calls of the old address each refused or answered as
@@ -92,7 +92,7 @@ VERDICT: READY, with a change of the row: the gate is code, not only QA state.
   GS1 / APICS CPIM receiving practice, UNVERIFIED). The document posts nothing (D-222 option B).
 - Core: the document kind and its shape. Tenant: whether the type exists (`stock_inspection`), the role that
   inspects (`StockInspect`, administrators only, router.ex table line 46-47).
-- Place: `lib/letflow/modules/stock/router.ex:694` (`POST /inspections`), `documents.ex:371`,
+- Place: `lib/letflow/modules/stock/router.ex:696` (`POST /inspections`), `documents.ex:371`,
   `documents/inspection_shape.ex:33`, `documents/checks.ex:156`; 409 `definition_not_active` is returned by the
   document function when the tenant lacks the type (documents.ex:362 area); the row cites router.ex:41, which is
   the docs table, not the check.
@@ -112,14 +112,14 @@ VERDICT: NEEDS A CHANGE OF THE ROW (two points).
 - Practice: type-ahead combobox: WAI-ARIA Authoring Practices 1.2, Combobox pattern (UNVERIFIED section);
   WCAG 2.1 SC 4.1.2 name/role/value and 2.1.1 keyboard (UNVERIFIED wording); Nielsen, Usability Engineering
   (1993) on recognition over recall. Core: the search control. Tenant: which fields the label uses (code, name).
-- Point 1: the screen does not use a shared searchable control. `web/src/components/ui/Select.tsx:21` is a
+- Point 1: the screen does not use a shared searchable control. `web/src/components/ui/Select.tsx:26` is a
   native `<select>` with no search, so "search by name or code" means a new shared component or a datalist
   variant, not an edit of `LinesEditor.tsx` alone. That is a core UI change (a shared `ui/` component moves
   every screen's matrix): flag for the owner, with the three options: (a) a new `SearchSelect` in
   `components/ui/` used only by stock (customization point: label template), (b) a module setting that turns it
   on, (c) change `Select` for all. Recommendation: (a). Size ~450 is low for (a) with the 3-language matrix.
 - Point 2: "item default place used": the field exists on the server (`catalog_item.default_location_id`,
-  `stock_workbook.ex:198`, `old_app_reads.ex:18`) but `grep default_location web/src/modules/stock` finds
+  `stock_workbook.ex:198`, `lib/letflow/modules/stock/old_app_reads.ex:18`) but `grep default_location web/src/modules/stock` finds
   nothing, so the web has no source for it yet; the item must be read through the entity query first.
 - Place: drop-downs at `LinesEditor.tsx:175` (place), `:180` (responsible), `DocumentForm.tsx:266,301,315,327,343,366`.
 - Acceptance: typing a part of a code or a name narrows the list; keyboard selects; empty result shows a
