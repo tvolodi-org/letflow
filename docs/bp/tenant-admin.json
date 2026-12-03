@@ -2288,7 +2288,7 @@
     "id": "BP-TENANT-ADMIN-33",
     "area": "tenant-admin",
     "title": "SECURITY: Permission matrix of tenant administration: each route, who may, who gets 403",
-    "description": "For every route of this area a caller of each role (TENANT_ADMIN, TENANT_AUDITOR, STOREKEEPER, PROCESS_DESIGNER, TASK_WORKER, no role) is tried; only the roles named in roles.md succeed, all others get 403 with an identical body and nothing changes. Runner scripts: SEC-ID-03 (BP-TENANT-ADMIN-44) and SEC-ID-07 play the roles TENANT_ADMIN and STOREKEEPER on the routes whose path the static check can match; the storekeeper is refused every one with 403.",
+    "description": "For every route of this area a caller of each role (TENANT_ADMIN, TENANT_AUDITOR, STOREKEEPER, PROCESS_DESIGNER, TASK_WORKER, no role) is tried; only the roles named in roles.md succeed, all others get 403 with an identical body and nothing changes. Runner scripts: SEC-ID-03 (BP-TENANT-ADMIN-44) and SEC-ID-07 play the roles TENANT_ADMIN and STOREKEEPER on the routes whose path the static check can match; the storekeeper is refused every one with 403. Runner script SEC-ID-09 (test/uat/processes/SEC-ID-09-root-routes-per-role.json) plays the root routes of company settings, role grants, scoped role grants, scope enforcement and solutions: the administrator reads, the storekeeper is refused every read and change.",
     "actors": [
       {
         "role": "each role",
@@ -2389,9 +2389,9 @@
       "test/letflow/routers/tenant_auditor_routes_test.exs"
     ],
     "gaps": [
-      "Routes at the root of their prefix (PATCH /tenant/settings, PUT /tenant/scope-enforcement, role grants and scoped role grants) are not in a script: the runner's static check cannot match a route mounted at the root of a two-part prefix (/tenant/settings, /tenant/scope-enforcement, /tenant/solutions, /tenant/role-grants, /tenant/role-scope-grants), see scripts/uat/check_processes.py Routes.match (a route that is only '/' or only a wildcard gets no literal tail).",
       "TENANT_AUDITOR, PROCESS_DESIGNER and TASK_WORKER have no login in the actor roster (test/fixtures/uat/actors.yaml), so only TENANT_ADMIN and STOREKEEPER are played; the other roles are covered by test/letflow/api/permission_matrix_test.exs and authorization_enforcement_test.exs.",
-      "Refreshed 2026-12-02 against origin/main (T-3691): the root-route limit still stands (scripts/uat/check_processes.py:190-203 Routes.match unchanged: a route with no literal tail matches only behind its mount); status stays partial."
+      "Refreshed 2026-12-02 against origin/main (T-3691): the root-route limit still stands (scripts/uat/check_processes.py:190-203 Routes.match unchanged: a route with no literal tail matches only behind its mount); status stays partial.",
+      "Designed 2026-12-03 (T-3810): the root routes are in SEC-ID-09; not yet walked on QA (design only). TENANT_AUDITOR, PROCESS_DESIGNER and TASK_WORKER still have no login in the roster."
     ],
     "note": "Refreshed 2026-12-02 (T-3691) against origin/main: status stays partial. the root-route limit still stands (scripts/uat/check_processes.py:190-203 Routes.match unchanged: a route with no literal tail matches only behind its mount); status stays partial. Details: see gaps in docs/bp/tenant-admin.json."
   },
@@ -2399,7 +2399,7 @@
     "id": "BP-TENANT-ADMIN-34",
     "area": "tenant-admin",
     "title": "SECURITY: Cross-tenant read and write refused: a token of company A against company B's ids",
-    "description": "With a token of company A every id of company B (user, group, token, scope grant) is tried on read, change and delete routes: the answer is the same plain 404 as for an id that does not exist, and company B's data is unchanged. Runner scripts: SEC-ID-02 (BP-TENANT-ADMIN-43) plays the reads and the token revoke; SEC-ID-08 plays the user change, user status change, group delete and group member removal of another company's token: every answer equals the answer for an id that does not exist.",
+    "description": "With a token of company A every id of company B (user, group, token, scope grant) is tried on read, change and delete routes: the answer is the same plain 404 as for an id that does not exist, and company B's data is unchanged. Runner scripts: SEC-ID-02 (BP-TENANT-ADMIN-43) plays the reads and the token revoke; SEC-ID-08 plays the user change, user status change, group delete and group member removal of another company's token: every answer equals the answer for an id that does not exist. Runner script SEC-ID-10 (test/uat/processes/SEC-ID-10-root-routes-other-company.json) plays the company settings change with a foreign tenant id in the body and the scoped role grant removal with an unknown id.",
     "actors": [
       {
         "role": "TENANT_ADMIN of company A",
@@ -2487,8 +2487,8 @@
       "test/letflow/routers/tenant_settings_scope_test.exs"
     ],
     "gaps": [
-      "The scoped role grant delete, the company settings change and the solution install of another company are not in a script: the runner's static check cannot match a route mounted at the root of a two-part prefix (/tenant/settings, /tenant/scope-enforcement, /tenant/solutions, /tenant/role-grants, /tenant/role-scope-grants), see scripts/uat/check_processes.py Routes.match (a route that is only '/' or only a wildcard gets no literal tail); they stay with test/letflow/routers/req446_cross_tenant_denial_test.exs and tenant_settings_scope_test.exs.",
-      "Refreshed 2026-12-02 against origin/main (T-3691): the root-route limit still stands (scripts/uat/check_processes.py:190-203 Routes.match unchanged: a route with no literal tail matches only behind its mount); status stays partial."
+      "Refreshed 2026-12-02 against origin/main (T-3691): the root-route limit still stands (scripts/uat/check_processes.py:190-203 Routes.match unchanged: a route with no literal tail matches only behind its mount); status stays partial.",
+      "Designed 2026-12-03 (T-3810): SEC-ID-10 covers the settings body tenant_id and the unknown-grant 404; the same-answer check for a real foreign grant id and the solution install of another company stay with req446_cross_tenant_denial_test.exs (a grant needs a write in the other company)."
     ],
     "note": "Refreshed 2026-12-02 (T-3691) against origin/main: status stays partial. the root-route limit still stands (scripts/uat/check_processes.py:190-203 Routes.match unchanged: a route with no literal tail matches only behind its mount); status stays partial. Details: see gaps in docs/bp/tenant-admin.json."
   },
@@ -3249,8 +3249,8 @@
       "test/letflow/routers/tenant_auditor_routes_test.exs"
     ],
     "gaps": [
-      "Role grants, scoped role grants, company settings and the scope enforcement mode are root routes of a two-part prefix: the runner's static check cannot match a route mounted at the root of a two-part prefix (/tenant/settings, /tenant/scope-enforcement, /tenant/solutions, /tenant/role-grants, /tenant/role-scope-grants), see scripts/uat/check_processes.py Routes.match (a route that is only '/' or only a wildcard gets no literal tail). The other routes of the same family are in SEC-ID-07.",
-      "Refreshed 2026-12-02 against origin/main (T-3691): the root-route limit still stands (scripts/uat/check_processes.py:190-203 Routes.match unchanged: a route with no literal tail matches only behind its mount); status stays partial."
+      "Refreshed 2026-12-02 against origin/main (T-3691): the root-route limit still stands (scripts/uat/check_processes.py:190-203 Routes.match unchanged: a route with no literal tail matches only behind its mount); status stays partial.",
+      "Designed 2026-12-03 (T-3810): the root routes of this family are in SEC-ID-09."
     ],
     "note": "Refreshed 2026-12-02 (T-3691) against origin/main: status stays partial. the root-route limit still stands (scripts/uat/check_processes.py:190-203 Routes.match unchanged: a route with no literal tail matches only behind its mount); status stays partial. Details: see gaps in docs/bp/tenant-admin.json."
   },
