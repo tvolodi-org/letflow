@@ -3725,7 +3725,7 @@
         "result": "the document is saved and issued with the receipt it names; nothing is posted"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-STOCK-46-inspection-document.json"
   },
   {
     "id": "BP-STOCK-47",
