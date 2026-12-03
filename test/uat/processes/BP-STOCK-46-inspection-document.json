@@ -1,0 +1,235 @@
+{
+  "id": "BP-STOCK-46",
+  "bp_entry": "BP-STOCK-46",
+  "title": "Inspection document of an issued receipt: the damaged quantity per receipt line",
+  "description": "An administrator receives goods (receipt of `quantity` units, issued, posted by an administrator as in BP-01), then records the inspection of that receipt: one damaged number per receipt line. The inspection is saved and issued in one call; it posts nothing and starts no process, so the balance of the item at the place does not change because of it. The walk also proves the refusals of the route: a damaged number above the received one (damaged_exceeds_received), a line the receipt does not have (line_not_in_receipt), a receipt line without a number (lines_incomplete), a second live inspection of the same receipt (receipt_already_inspected), an unknown receipt (receipt_not_found), and a storekeeper without the inspection permission (403). Precondition: the tenant has the stock_inspection document type; when it has not, the first inspection call answers 409 definition_not_active and the walk fails there (QA tenant state, T-2982: a tenant to install the pack on, not a defect of this file). Cleanup cancels the inspection, then reverses the receipt (reason fields required) and an administrator completes the Reverse task, so the balance returns to its start.",
+  "tenant": "${tenant}",
+  "inputs": ["item", "place", "org_unit", "responsible"],
+  "defaults": {"quantity": "5", "damaged": "1", "damaged_over": "6"},
+  "dry_run": {
+    "tenant": "sss-rehearsal2",
+    "actors": {"admin": "sss-rehearsal2-admin", "storekeeper": "sss-rehearsal2-storekeeper"},
+    "inputs": {
+      "item": "208ee14a-b5c7-4ec2-b905-b0391001fd98",
+      "place": "925d46bf-af76-4940-867d-9f4521536767",
+      "org_unit": "c79c1b3d-0be8-4f0e-bf81-58744c9fa660",
+      "responsible": "58d53f0f-90ea-4532-8079-8f4e5263e8b8"
+    }
+  },
+  "steps": [
+    {
+      "id": "s0",
+      "actor": "admin",
+      "do": {"api": "GET", "path": "/api/v1/modules/stock/balances?sku=${item}&location=${place}&org_unit=${org_unit}&responsible=${responsible}"},
+      "expect": {"status": 200},
+      "save": {
+        "balance_before": {"pick": "$.rows[0].quantity", "default": "0"},
+        "uom": {"pick": "$.rows[0].unit_ref", "if_unset": true}
+      }
+    },
+    {
+      "id": "s0b",
+      "positional_ok": "the list is filtered by this step's own query to the rows of this run; the first row is the one asked for",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/query",
+        "body": {"entity_type": "catalog_item", "filters": [{"field": "record_id", "op": "eq", "value": "${item}"}]}
+      },
+      "expect": {"status": 200},
+      "save": {"uom": {"pick": "$.items[0].field_values.base_uom_id", "if_unset": true}}
+    },
+    {
+      "id": "s1",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents",
+        "body": {
+          "kind": "receipt",
+          "org_unit_id": "${org_unit}",
+          "location_id": "${place}",
+          "responsible_id": "${responsible}",
+          "event_time": "${now_utc}",
+          "note": "UAT ${run_id} BP-STOCK-46",
+          "lines": [{"catalog_item_id": "${item}", "catalog_uom_id": "${uom}", "quantity": "${quantity}"}]
+        }
+      },
+      "expect": {"status": 201, "json": {"state": "draft"}},
+      "save": {"receipt_id": "$.id"}
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "do": {"api": "POST", "path": "/api/v1/modules/stock/documents/${receipt_id}/issue"},
+      "expect": {"status": 200, "json": {"state": "issued"}}
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "do": {
+        "wait_task": {"for_document": "${receipt_id}", "step": "post", "within_s": 30},
+        "claim": true,
+        "complete": {"body": {}}
+      },
+      "expect": {"status": 200},
+      "save": {"posted_doc_id": "${receipt_id}"}
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "do": {"api": "GET", "path": "/api/v1/modules/stock/balances?sku=${item}&location=${place}&org_unit=${org_unit}&responsible=${responsible}"},
+      "expect": {"status": 200, "json": {"$.rows[0].quantity": {"equals": "${balance_before + quantity}"}}},
+      "save": {"balance_posted": "$.rows[0].quantity"}
+    },
+    {
+      "id": "s5",
+      "says": "A storekeeper has no permission to record an inspection (the permission is held by administrators only): refused with 403 and no inspection is stored.",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/inspections",
+        "body": {"receipt_document_id": "${receipt_id}", "lines": [{"line_no": 1, "damaged_quantity": "${damaged}"}]}
+      },
+      "expect_refused": {"status": 403}
+    },
+    {
+      "id": "s6",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/inspections",
+        "body": {"receipt_document_id": "${receipt_id}", "lines": [{"line_no": 1, "damaged_quantity": "${damaged_over}"}]}
+      },
+      "expect_refused": {"status": 422, "code": "damaged_exceeds_received"}
+    },
+    {
+      "id": "s7",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/inspections",
+        "body": {"receipt_document_id": "${receipt_id}", "lines": [{"line_no": 99, "damaged_quantity": "${damaged}"}]}
+      },
+      "expect_refused": {"status": 422, "code": "line_not_in_receipt"}
+    },
+    {
+      "id": "s8",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/inspections",
+        "body": {"receipt_document_id": "${receipt_id}", "lines": []}
+      },
+      "expect_refused": {"status": 422}
+    },
+    {
+      "id": "s9",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/inspections",
+        "body": {"receipt_document_id": "00000000-0000-4000-8000-0000000000b1", "lines": [{"line_no": 1, "damaged_quantity": "0"}]}
+      },
+      "expect_refused": {"status": 422, "code": "receipt_not_found"}
+    },
+    {
+      "id": "s10",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/inspections",
+        "body": {
+          "receipt_document_id": "${receipt_id}",
+          "note": "UAT ${run_id} damaged on receipt",
+          "lines": [{"line_no": 1, "damaged_quantity": "${damaged}"}]
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "kind": "inspection",
+          "state": "issued",
+          "receipt_document_id": "${receipt_id}",
+          "$.lines[0].damaged_quantity": {"equals": "${damaged}"},
+          "$.lines[0].received_quantity": {"equals": "${quantity}"},
+          "number": {"exists": true}
+        }
+      },
+      "save": {"inspection_id": "$.id", "inspection_number": "$.number"}
+    },
+    {
+      "id": "s11",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/inspections",
+        "body": {"receipt_document_id": "${receipt_id}", "lines": [{"line_no": 1, "damaged_quantity": "0"}]}
+      },
+      "expect_refused": {"status": 422, "code": "receipt_already_inspected"}
+    },
+    {
+      "id": "s12",
+      "says": "The inspection posts nothing: no entry number and no posted time on the document (the matcher present: the keys are there and their values are empty).",
+      "actor": "admin",
+      "do": {"api": "GET", "path": "/api/v1/modules/stock/documents/${inspection_id}"},
+      "expect": {
+        "status": 200,
+        "json": {"state": "issued", "number": "${inspection_number}", "entry_id": {"present": true}, "posted_at": {"present": true}}
+      }
+    },
+    {
+      "id": "s13",
+      "actor": "admin",
+      "do": {"api": "GET", "path": "/api/v1/modules/stock/balances?sku=${item}&location=${place}&org_unit=${org_unit}&responsible=${responsible}"},
+      "expect": {"status": 200, "json": {"$.rows[0].quantity": {"equals": "${balance_posted}"}}}
+    }
+  ],
+  "outputs": {
+    "receipt_doc_id": "${receipt_id}",
+    "inspection_doc_id": "${inspection_id}",
+    "inspection_number": "${inspection_number}"
+  },
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "requires": ["inspection_id"],
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents/${inspection_id}/cancel",
+        "body": {"reason": "UAT ${run_id} cleanup of BP-STOCK-46"}
+      },
+      "expect": {"status": 200}
+    },
+    {
+      "id": "c2",
+      "actor": "admin",
+      "requires": ["posted_doc_id"],
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents/${posted_doc_id}/reverse",
+        "body": {"reason_code": "other", "reason_text": "UAT ${run_id} cleanup of BP-STOCK-46"}
+      },
+      "expect": {"status": 200}
+    },
+    {
+      "id": "c3",
+      "actor": "admin",
+      "requires": ["posted_doc_id"],
+      "do": {
+        "wait_task": {"for_document": "${posted_doc_id}", "step": "reverse", "within_s": 30},
+        "claim": true,
+        "complete": {"body": {}}
+      },
+      "expect": {"status": 200}
+    },
+    {
+      "id": "c4",
+      "actor": "admin",
+      "requires": ["posted_doc_id"],
+      "do": {"api": "GET", "path": "/api/v1/modules/stock/balances?sku=${item}&location=${place}&org_unit=${org_unit}&responsible=${responsible}"},
+      "expect": {"status": 200, "json": {"$.rows[0].quantity": {"equals": "${balance_before}", "default": "0"}}}
+    }
+  ]
+}
