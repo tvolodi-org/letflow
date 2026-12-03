@@ -21,8 +21,8 @@ The area `assets` has 17 process(es): 17 implemented. Executed by: 17 direct, 0 
 | BP-ASSETS-08 | Opening of the asset register | Existing cards enter the register through an opening document: one person prepares (submit), a different person approves (approve posts). | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-ASSETS-09 | Reverse an asset document | A posted asset document is reversed by the tenant administrator (AssetsReverse is never grantable); the ledger negates the entry; a hand... | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-ASSETS-10 | Find, correct and discard a draft asset document | Before issue the draft can be listed, read, replaced as a whole or discarded; an issued document prints as an act. | STOREKEEPER, TENANT_ADMIN | implemented | direct | no | no | see report |
-| BP-ASSETS-11 | Asset count: order, sheet, scan, close | With the tenant's count_enabled setting on, the administrator creates and issues a count order of fixed assets, a commission member opens... | TENANT_ADMIN | implemented | direct | no | no | see report |
-| BP-ASSETS-12 | Asset count: result decisions and signing | The person holding the tenant's signer role reads the count result, records a decision per line and signs; signing saves DRAFT asset docu... | tenant signer role (count_signer_role, default accountant) | implemented | direct | no | no | see report |
+| BP-ASSETS-11 | Asset count: order, sheet, scan, close | With the tenant's count_enabled setting on, the administrator creates and issues a count order of fixed assets, a commission member opens... | TENANT_ADMIN | implemented | direct | yes | no | see report |
+| BP-ASSETS-12 | Asset count: result decisions and signing | The person holding the tenant's signer role reads the count result, records a decision per line and signs; signing saves DRAFT asset docu... | tenant signer role (count_signer_role, default accountant) | implemented | direct | yes | no | see report |
 | BP-ASSETS-13 | Asset register reports: balances, movements, reconcile | Readers see where each asset is (balances) and its movement history; the administrator reconciles the asset ledger. | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-ASSETS-14 | Cross-tenant read and write refused (security) | A token of tenant A against tenant B's asset document, card, photo or count id is answered with the uniform 404; no list of A holds B's r... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-ASSETS-15 | Permission matrix per role of the assets area (security) | Each asset route per role: the administrator all; the storekeeper only AssetsRead and AssetsPost and only when the tenant grant is on; As... | TENANT_ADMIN, STOREKEEPER, TENANT_AUDITOR | implemented | direct | yes | yes | see report |
@@ -412,12 +412,12 @@ With the tenant's count_enabled setting on, the administrator creates and issues
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-ASSETS-11-12-asset-count-decisions-signing.json` (runner id `BP-ASSETS-11-12`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-ASSETS-12 -- Asset count: result decisions and signing
@@ -440,11 +440,12 @@ The person holding the tenant's signer role reads the count result, records a de
 **Runner scenario.**
 
 - none yet
+- the map names `test/uat/processes/BP-ASSETS-11-12-asset-count-decisions-signing.json`
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-ASSETS-13 -- Asset register reports: balances, movements, reconcile
@@ -632,4 +633,4 @@ This area has no orphan file (`docs/bp/orphans-assets.md` does not exist).
 
 ## Gaps of the area
 
-- 4 process(es) have no runner scenario: BP-ASSETS-07, BP-ASSETS-10, BP-ASSETS-11, BP-ASSETS-12
+- 2 process(es) have no runner scenario: BP-ASSETS-07, BP-ASSETS-10
