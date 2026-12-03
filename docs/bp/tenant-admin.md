@@ -1142,7 +1142,7 @@ A person opens their task inbox and claims and completes tasks addressed to them
 
 ## BP-TENANT-ADMIN-33 -- SECURITY: Permission matrix of tenant administration: each route, who may, who gets 403
 
-For every route of this area a caller of each role (TENANT_ADMIN, TENANT_AUDITOR, STOREKEEPER, PROCESS_DESIGNER, TASK_WORKER, no role) is tried; only the roles named in roles.md succeed, all others get 403 with an identical body and nothing changes. Runner scripts: SEC-ID-03 (BP-TENANT-ADMIN-44) and SEC-ID-07 play the roles TENANT_ADMIN and STOREKEEPER on the routes whose path the static check can match; the storekeeper is refused every one with 403.
+For every route of this area a caller of each role (TENANT_ADMIN, TENANT_AUDITOR, STOREKEEPER, PROCESS_DESIGNER, TASK_WORKER, no role) is tried; only the roles named in roles.md succeed, all others get 403 with an identical body and nothing changes. Runner scripts: SEC-ID-03 (BP-TENANT-ADMIN-44) and SEC-ID-07 play the roles TENANT_ADMIN and STOREKEEPER on the routes whose path the static check can match; the storekeeper is refused every one with 403. Runner script SEC-ID-09 (test/uat/processes/SEC-ID-09-root-routes-per-role.json) plays the root routes of company settings, role grants, scoped role grants, scope enforcement and solutions: the administrator reads, the storekeeper is refused every read and change.
 
 **Actors and their permissions.**
 
@@ -1174,6 +1174,7 @@ For every route of this area a caller of each role (TENANT_ADMIN, TENANT_AUDITOR
 **Runner scenario.**
 
 - `test/uat/processes/SEC-ID-07-remaining-admin-routes-per-role.json` (runner id `SEC-ID-07`)
+- `test/uat/processes/SEC-ID-09-root-routes-per-role.json` (runner id `SEC-ID-09`)
 
 **Status.**
 
@@ -1188,7 +1189,7 @@ For every route of this area a caller of each role (TENANT_ADMIN, TENANT_AUDITOR
 
 ## BP-TENANT-ADMIN-34 -- SECURITY: Cross-tenant read and write refused: a token of company A against company B's ids
 
-With a token of company A every id of company B (user, group, token, scope grant) is tried on read, change and delete routes: the answer is the same plain 404 as for an id that does not exist, and company B's data is unchanged. Runner scripts: SEC-ID-02 (BP-TENANT-ADMIN-43) plays the reads and the token revoke; SEC-ID-08 plays the user change, user status change, group delete and group member removal of another company's token: every answer equals the answer for an id that does not exist.
+With a token of company A every id of company B (user, group, token, scope grant) is tried on read, change and delete routes: the answer is the same plain 404 as for an id that does not exist, and company B's data is unchanged. Runner scripts: SEC-ID-02 (BP-TENANT-ADMIN-43) plays the reads and the token revoke; SEC-ID-08 plays the user change, user status change, group delete and group member removal of another company's token: every answer equals the answer for an id that does not exist. Runner script SEC-ID-10 (test/uat/processes/SEC-ID-10-root-routes-other-company.json) plays the company settings change with a foreign tenant id in the body and the scoped role grant removal with an unknown id.
 
 **Actors and their permissions.**
 
@@ -1217,6 +1218,7 @@ With a token of company A every id of company B (user, group, token, scope grant
 **Runner scenario.**
 
 - `test/uat/processes/SEC-ID-08-other-company-changes-refused.json` (runner id `SEC-ID-08`)
+- `test/uat/processes/SEC-ID-10-root-routes-other-company.json` (runner id `SEC-ID-10`)
 
 **Status.**
 
