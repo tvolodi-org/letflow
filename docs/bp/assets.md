@@ -131,12 +131,12 @@ A commission document puts cards into the register at an org unit, place, materi
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-ASSETS-03-commission.json` (runner id `BP-ASSETS-03`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-ASSETS-04 -- Change the responsible person or user
@@ -167,12 +167,12 @@ A change document moves an asset's materially responsible person or actual user 
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-ASSETS-04-change-responsible.json` (runner id `BP-ASSETS-04`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-ASSETS-05 -- Hand over an asset to another org unit
@@ -204,12 +204,12 @@ A hand over moves assets to a destination unit; in the same transaction the card
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-ASSETS-05-hand-over.json` (runner id `BP-ASSETS-05`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-ASSETS-06 -- Write off an asset

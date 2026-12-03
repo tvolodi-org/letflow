@@ -317,7 +317,7 @@
         "result": "the document reads posted; the register shows the placement"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-ASSETS-03-commission.json"
   },
   {
     "id": "BP-ASSETS-04",
@@ -436,7 +436,7 @@
         "result": "the document reads posted; the register shows the placement"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-ASSETS-04-change-responsible.json"
   },
   {
     "id": "BP-ASSETS-05",
@@ -556,7 +556,7 @@
         "result": "the document reads posted; the register shows the placement"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-ASSETS-05-hand-over.json"
   },
   {
     "id": "BP-ASSETS-06",
