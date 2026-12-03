@@ -2765,7 +2765,7 @@
       "import: atomic, nothing created on any bad row",
       "bundle: 422 naming keys, not secrets"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/SEC-TENANT-ADMIN-01-upload-refusals.json",
     "status": "partial",
     "security": true,
     "automation": "planned",
@@ -2775,6 +2775,7 @@
       "test/letflow/routers/tenant_config_bundle_test.exs"
     ],
     "gaps": [
+      "T-3811: scenario SEC-TENANT-ADMIN-01 (design only, not run) plays the wrong content type and wrong signature of the logo (blocked by the flag tenant_logo_upload_enabled, default off), a non-spreadsheet and a missing credential on the users import, an unknown schema version, a crafted key and a role without the permission on the bundle import. NOT played: logo over the size limit, a spreadsheet with one bad row (need fixtures); the row stays partial.",
       "The three upload routes take a multipart file body; the runner NOW has a file-upload step kind (do.upload: scripts/uat/runner.py:1920, scripts/uat/README.md:160 and 'Uploading a file'; used by BP-11 and SEC-MAINTENANCE-06), but no process file plays these three routes yet (grep of test/uat/processes for the logo, users import and config bundle paths finds none): the map row stays partial until a UAT design task writes them. The type, size and content refusals stay with test/letflow/routers/tenant_logo_test.exs, identity_users_import_test.exs and tenant_config_bundle_test.exs.",
       "Refreshed 2026-12-02 against origin/main (T-3691): status stays partial; no row is implemented because no process file plays the missing cases."
     ],
