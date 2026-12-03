@@ -17,9 +17,9 @@ The area `designer` has 34 process(es): 33 implemented, 1 partial. Executed by: 
 | BP-DESIGNER-04 | Promote a definition from one tenant to another with review | An administrator plans a promotion of definitions from a source tenant, a second look (review) approves or rejects it, assertions run, an... | TENANT_ADMIN, TENANT_AUDITOR | implemented | direct | no | no | see report |
 | BP-DESIGNER-05 | Install, update and override a solution pack | A pack of definitions, entity types and forms is exported, installed, reviewed for an update (what changes, conflicts with the tenant's o... | TENANT_ADMIN | implemented | direct | no | no | see report |
 | BP-DESIGNER-06 | Define an entity type (a record kind) and activate it | A designer defines a record type with named, typed fields, activates it with a rationale, and reads definitions. | PROCESS_DESIGNER, TENANT_ADMIN | implemented | direct | yes | no | see report |
-| BP-DESIGNER-07 | Create, change, find and attach to records | A user with record write creates, updates and deletes records of an active type; reads them through the query and aggregate routes, the l... | TENANT_ADMIN, PROCESS_DESIGNER | implemented | direct | no | no | see report |
-| BP-DESIGNER-08 | Import and export records, import field restrictions | An administrator exports records of a type to a file (redacted unless unredacted export is allowed), imports records from a file (the sto... | TENANT_ADMIN | implemented | direct | no | no | see report |
-| BP-DESIGNER-09 | Save and share a list view of records | A user opens saved views of a record type; an administrator creates, changes and deletes them. | TENANT_ADMIN, PROCESS_DESIGNER | implemented | direct | no | no | see report |
+| BP-DESIGNER-07 | Create, change, find and attach to records | A user with record write creates, updates and deletes records of an active type; reads them through the query and aggregate routes, the l... | TENANT_ADMIN, PROCESS_DESIGNER | implemented | direct | yes | no | see report |
+| BP-DESIGNER-08 | Import and export records, import field restrictions | An administrator exports records of a type to a file (redacted unless unredacted export is allowed), imports records from a file (the sto... | TENANT_ADMIN | implemented | direct | yes | no | see report |
+| BP-DESIGNER-09 | Save and share a list view of records | A user opens saved views of a record type; an administrator creates, changes and deletes them. | TENANT_ADMIN, PROCESS_DESIGNER | implemented | direct | yes | no | see report |
 | BP-DESIGNER-10 | Derive field values before a record is saved (entity type hook) | A script administrator binds a published script to an entity type to derive values before a record is written, tries it on sample input (... | TENANT_ADMIN, PROCESS_DESIGNER | implemented | direct | no | no | see report |
 | BP-DESIGNER-11 | Run a script after a record event (record trigger) | An administrator binds a published script to the event of an entity type (created, updated...) so that the engine runs it when the event... | TENANT_ADMIN, PROCESS_DESIGNER | implemented | direct | no | no | see report |
 | BP-DESIGNER-12 | Write, test, publish and withdraw a business rule script | A designer writes a versioned script (rule), tests it with its stored test cases and a dry run; an administrator publishes it (the author... | PROCESS_DESIGNER, TENANT_ADMIN | implemented | direct | yes | no | see report |
@@ -289,12 +289,12 @@ A user with record write creates, updates and deletes records of an active type;
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-DESIGNER-07-record-attachments.json` (runner id `BP-DESIGNER-07-record-attachments`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-DESIGNER-08 -- Import and export records, import field restrictions
@@ -322,12 +322,12 @@ An administrator exports records of a type to a file (redacted unless unredacted
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-DESIGNER-08-records-import-export.json` (runner id `BP-DESIGNER-08-records-import-export`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-DESIGNER-09 -- Save and share a list view of records
@@ -352,12 +352,12 @@ A user opens saved views of a record type; an administrator creates, changes and
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-DESIGNER-09-saved-list-view.json` (runner id `BP-DESIGNER-09-saved-list-view`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-DESIGNER-10 -- Derive field values before a record is saved (entity type hook)
@@ -1156,5 +1156,5 @@ The orphan file of the area lists no orphan row (the file itself explains why: `
 
 ## Gaps of the area
 
-- 14 process(es) have no runner scenario: BP-DESIGNER-04, BP-DESIGNER-05, BP-DESIGNER-07, BP-DESIGNER-08, BP-DESIGNER-09, BP-DESIGNER-10, BP-DESIGNER-11, BP-DESIGNER-15, BP-DESIGNER-19, BP-DESIGNER-20, BP-DESIGNER-29, BP-DESIGNER-30, BP-DESIGNER-32, BP-DESIGNER-33
+- 11 process(es) have no runner scenario: BP-DESIGNER-04, BP-DESIGNER-05, BP-DESIGNER-10, BP-DESIGNER-11, BP-DESIGNER-15, BP-DESIGNER-19, BP-DESIGNER-20, BP-DESIGNER-29, BP-DESIGNER-30, BP-DESIGNER-32, BP-DESIGNER-33
 - 1 process(es) are not implemented: BP-DESIGNER-22

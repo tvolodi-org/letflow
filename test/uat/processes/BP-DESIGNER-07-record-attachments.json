@@ -1,0 +1,81 @@
+{
+  "id": "BP-DESIGNER-07-record-attachments",
+  "bp_entry": "BP-DESIGNER-07",
+  "title": "The storekeeper cannot write a record or attach, list or read a file of a record",
+  "description": "Refusal walk of the record-write and attachment routes: the storekeeper (no record write, no attachment manage, no attachment read) is refused 403 on create of a record, update of a record, attaching a file and listing attachments; the guard answers before the body or the record is looked at, so the record id used is a made-up one and nothing is written. The administrator reads the catalog item list (query, 200) to show the type is readable. NOT played: create/update/delete of a record and the attach/read/remove of a file by the administrator (needs a record body of a type whose required fields are known and leaves a record to clean up; a managed type such as the catalog item has required fields and a registered write path, so a record walk belongs to its module's process, BP-MASTER) and the record history read; manual walk: create a record, attach a small file, list, read, delete, read the history. Requirement basis: record permissions per docs/roles.md; practice: ISO 9001 7.5 control of documented information (records and their attachments are access-controlled and changes are traceable); customization point: the role grants of the tenant. Checks: Scope qoimeks-qa2 exists; actors admin (TENANT_ADMIN) and storekeeper (STOREKEEPER) are in the roster; the storekeeper holds no grant for the permission of any refused route (permission matrix, priv/permission_matrix/effective.golden); routes read from lib/letflow/routers; nothing is run here (design only, D-194): READY to be played by the runner.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/query",
+        "body": {
+          "entity_type": "catalog_item"
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/records/catalog_item",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "storekeeper",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/entities/records/catalog_item/00000000-0000-0000-0000-000000000000",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/records/catalog_item/00000000-0000-0000-0000-000000000000/attachments",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/entities/records/catalog_item/00000000-0000-0000-0000-000000000000/attachments"
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}
