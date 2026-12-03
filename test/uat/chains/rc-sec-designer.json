@@ -43,6 +43,14 @@
     {
       "process": "SEC-DESIGNER-07",
       "dry_run": true
+    },
+    {
+      "process": "SEC-DESIGNER-08",
+      "dry_run": true
+    },
+    {
+      "process": "SEC-DESIGNER-09",
+      "dry_run": true
     }
   ],
   "pass": {}
