@@ -17,18 +17,18 @@ The area `stock` has 54 process(es): 50 implemented, 2 partial, 2 planned. Execu
 | BP-STOCK-04 | Transfer between places | The storekeeper moves goods from one place (or org unit, or responsible) to another; one document, one ledger entry with two legs per lin... | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-STOCK-05 | Hand over to another responsible person | Stock passes from one holder (org unit, place, responsible) to another: the same two-side shape as a transfer, under its own document typ... | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-STOCK-06 | Return goods | Stock goes back from the returning org unit, place and responsible person to the org unit that files the document (own document type RET)... | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
-| BP-STOCK-07 | Opening balances | Initial stock enters the ledger with an opening document (positive lines, or all-negative lines when the tenant allows negative balances). | STOREKEEPER, TENANT_ADMIN | implemented | direct | no | no | see report |
+| BP-STOCK-07 | Opening balances | Initial stock enters the ledger with an opening document (positive lines, or all-negative lines when the tenant allows negative balances). | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-STOCK-08 | Quick count of one item at one place | The counter types the counted quantity (zero allowed) of one item at one place; the system stores book quantity and difference, issues th... | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-STOCK-09 | Count order: issue, count on the sheet, close | A manager creates a count order (header, places, commission members), issues it, a commission member opens it at a cut-off (book quantiti... | STOREKEEPER | implemented | direct | yes | no | see report |
 | BP-STOCK-10 | Count: sign the sheet, differences, sign, post | After the sheet is closed the chair records the sheet signers, issues the differences sheet, records its signers (the count becomes signe... | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
-| BP-STOCK-11 | Count paperwork and print forms | The issued count documents leave the system as xlsx or PDF: order, sheet, differences, the field worksheet with empty boxes, and the offi... | STOREKEEPER | implemented | direct | no | no | see report |
+| BP-STOCK-11 | Count paperwork and print forms | The issued count documents leave the system as xlsx or PDF: order, sheet, differences, the field worksheet with empty boxes, and the offi... | STOREKEEPER | implemented | direct | yes | no | see report |
 | BP-STOCK-12 | Reverse a posted document or cancel an issued one | A posted document (or a posted count) is reversed with a reason: a reversal task is started and a tenant administrator completes it; the... | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-STOCK-13 | Excel balances workbook: export, check, apply, cancel | The administrator downloads the whole current stock in the Qoimeks workbook layout, edits quantities, checks the file (per-row remarks an... | TENANT_ADMIN, STOREKEEPER | implemented | direct | yes | no | see report |
 | BP-STOCK-14 | Find, correct and discard a draft document | Before issuing, the storekeeper lists documents, reopens a draft, replaces it as a whole or discards it. | STOREKEEPER | implemented | direct | yes | no | see report |
 | BP-STOCK-15 | Balances, movements, stock card and official stock forms | Anyone with StockRead sees balances (also as of a past day), the movement journal, the stock card of one item at one place (form Z-3) and... | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-STOCK-16 | Old-app (Qoimeks address) phone operations | A shop-floor phone uses the per-tenant address /qoimeks/<slug> with a shared-access value: it reads the catalog, balances and movements,... | SHARED_ACCESS, TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-STOCK-17 | Voice or typed draft of a document | The storekeeper speaks (or types) a phrase; the system turns it into a server-checked draft of a document from the caller's own active it... | STOREKEEPER, SHARED_ACCESS | implemented | direct | no | no | see report |
-| BP-STOCK-18 | Stock side of the change of kind (stock item becomes an asset) | When an asset kind-change document is posted (process BP-ASSETS-07), the stock module's handler writes the negative stock leg (cause kind... | TENANT_ADMIN | implemented | direct | no | no | see report |
+| BP-STOCK-18 | Stock side of the change of kind (stock item becomes an asset) | When an asset kind-change document is posted (process BP-ASSETS-07), the stock module's handler writes the negative stock leg (cause kind... | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-STOCK-19 | Crafted completion or start is refused (write targets) (security) | A caller who completes a post/reverse task with an output that overwrites a write target (document id, posting, mark ...), or starts a st... | TENANT_ADMIN, STOREKEEPER | implemented | direct | yes | yes | see report |
 | BP-STOCK-20 | Cross-tenant read and write refused (security) | A token of tenant A used against tenant B's document, count or workbook-load id is answered with the same 404 as an unknown id, with B's... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-STOCK-21 | Permission matrix per role of the stock area (security) | Each stock route is called by each role: the storekeeper may read, post, reverse, quick-count, count-order and count-record but not recon... | TENANT_ADMIN, STOREKEEPER, TENANT_AUDITOR | implemented | direct | yes | yes | see report |
@@ -56,7 +56,7 @@ The area `stock` has 54 process(es): 50 implemented, 2 partial, 2 planned. Execu
 | BP-STOCK-43 | Retry and replay never act twice (security) | A repeated create with the same client key answers the same document, a changed body with the key is 409 idempotency_key_reuse; a repeate... | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-STOCK-44 | A completer cannot redirect a post or reversal task to another document or entry (security) | The storekeeper (no StockApprove) cannot claim or complete a post task (404). | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-STOCK-45 | The generic record routes refuse a stock-owned type (security) | On a company with the stock module installed, a write of a stock-owned record type (stock_receipt, stock_issue) through the generic recor... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
-| BP-STOCK-46 | Inspection document of an issued receipt (the damaged quantity per receipt line) | An inspector records the damaged quantity of one issued receipt, one number per receipt line (0 included). | TENANT_ADMIN | partial | direct | no | no | see report |
+| BP-STOCK-46 | Inspection document of an issued receipt (the damaged quantity per receipt line) | An inspector records the damaged quantity of one issued receipt, one number per receipt line (0 included). | TENANT_ADMIN | partial | direct | yes | no | see report |
 | BP-STOCK-47 | Voice fill of a stock document form (mobile voice panel) | Built (merged): in the open new-document form of kind receipt, issue or transfer the storekeeper says one phrase; the panel shows 'I hear... | STOREKEEPER | implemented | direct | no | no | see report |
 | BP-STOCK-48 | Add a line by voice ('добавь позицию ...') | Partial: the help page and the examples promise 'добавь позицию гайка м восемь десять штук' (registered command 'line'). | STOREKEEPER | partial | direct | no | no | see report |
 | BP-STOCK-49 | Save, post (spoken 'Подтверждаю') and discard ('отмена') a document by voice | Planned, NOT built: the registry of implemented commands holds only 'fill' and 'line' (voice_commands.dart:15-18; its header says save, p... | STOREKEEPER | planned | direct | no | no | see report |
@@ -316,12 +316,12 @@ Initial stock enters the ledger with an opening document (positive lines, or all
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-STOCK-07.json` (runner id `BP-STOCK-07`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-STOCK-08 -- Quick count of one item at one place
@@ -450,20 +450,20 @@ The issued count documents leave the system as xlsx or PDF: order, sheet, differ
 **Steps.**
 
 1. **STOREKEEPER**: screen `admin/stock/counts/:id -> CountsPage`, call `GET /api/v1/modules/stock/counts/:id/paperwork/:kind`, `GET /api/v1/modules/stock/counts/:id/print/:kind`
-   Result: an .xlsx or PDF (lang ru, kk or en; form inv10 or inv18) of the issued document; worksheet only for an ordered or counting order; nothing is written
+   Result: plain paperwork as xlsx or PDF in ru, kk or en; official Inv-10 (sheet) or Inv-18 (differences) as PDF or DOCX in ru or kk; worksheet only for an ordered or counting order; nothing is written
 
 **Refusals.**
 
-- an unknown kind or lang is refused 422; a document not yet issued is refused; a caller who may not read the order gets 404
+- an unknown kind is refused 404; an invalid language is refused 422; official forms accept ru or kk only, and a mismatched form or unsupported format is refused 422; a document not yet issued is refused 422; a caller who may not read the order gets 404
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-STOCK-11.json` (runner id `BP-STOCK-11`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: planned -- download availability script is blocked on a completed-count fixture; binary contents and layout need separate inspection (docs/bp/stock-print-walk.md); no QA run in T-3776
 - security: no
 
 ## BP-STOCK-12 -- Reverse a posted document or cancel an issued one
@@ -711,12 +711,12 @@ When an asset kind-change document is posted (process BP-ASSETS-07), the stock m
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-STOCK-18.json` (runner id `BP-STOCK-18`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-STOCK-19 -- Crafted completion or start is refused (write targets) (security)
@@ -1692,7 +1692,7 @@ On a company with the stock module installed, a write of a stock-owned record ty
 
 ## BP-STOCK-46 -- Inspection document of an issued receipt (the damaged quantity per receipt line)
 
-An inspector records the damaged quantity of one issued receipt, one number per receipt line (0 included). The call saves and issues the inspection document (prefix INS). It is a document form, not yet a process: it posts nothing and starts no instance (the composite stock_receive_inspect is not built).
+An inspector records the damaged quantity of one issued receipt, one number per receipt line (0 included). The call saves and issues the inspection document (prefix INS). It posts nothing itself, but its issue starts the composite stock_receive_inspect (stock pack 0.27.0): the composite posts the receipt with its own receipt child and, when the damaged quantity is over the threshold, has the write-off approved by another person and posted by the writeoff child.
 
 **Actors and their permissions.**
 
@@ -1714,12 +1714,12 @@ An inspector records the damaged quantity of one issued receipt, one number per 
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-STOCK-46-inspection-document.json` (runner id `BP-STOCK-46`)
 
 **Status.**
 
 - implementation: `partial`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-STOCK-47 -- Voice fill of a stock document form (mobile voice panel)
@@ -1944,5 +1944,5 @@ The orphan file of the area lists no orphan row (the file itself explains why: `
 
 ## Gaps of the area
 
-- 17 process(es) have no runner scenario: BP-STOCK-07, BP-STOCK-11, BP-STOCK-17, BP-STOCK-18, BP-STOCK-22, BP-STOCK-23, BP-STOCK-24, BP-STOCK-25, BP-STOCK-46, BP-STOCK-47, BP-STOCK-48, BP-STOCK-49, BP-STOCK-50, BP-STOCK-51, BP-STOCK-52, BP-STOCK-53, BP-STOCK-54
+- 13 process(es) have no runner scenario: BP-STOCK-17, BP-STOCK-22, BP-STOCK-23, BP-STOCK-24, BP-STOCK-25, BP-STOCK-47, BP-STOCK-48, BP-STOCK-49, BP-STOCK-50, BP-STOCK-51, BP-STOCK-52, BP-STOCK-53, BP-STOCK-54
 - 4 process(es) are not implemented: BP-STOCK-46, BP-STOCK-48, BP-STOCK-49, BP-STOCK-54

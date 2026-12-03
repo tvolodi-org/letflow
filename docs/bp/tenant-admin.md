@@ -12,7 +12,7 @@ The area `tenant-admin` has 48 process(es): 37 implemented, 11 partial. Executed
 | id | name | in one line | actors | status | executed by | scenario | security | machine-proven |
 |---|---|---|---|---|---|---|---|---|
 | BP-TENANT-ADMIN-01 | Sign in to the company's own address and map the person to the company | CURRENT method (owner decision via the PM, 2026-11-21): the person opens the company's own address (https://<company>.letflow.qa.bizdala.... | any user of the company, TENANT_ADMIN | implemented | direct | yes | no | see report |
-| BP-TENANT-ADMIN-02 | See my access, modules and the first screen | After sign-in the app asks what the person may do: effective access (permissions), the modules installed for the company, and shows the d... | any user of the company | implemented | direct | no | no | see report |
+| BP-TENANT-ADMIN-02 | See my access, modules and the first screen | After sign-in the app asks what the person may do: effective access (permissions), the modules installed for the company, and shows the d... | any user of the company | implemented | direct | yes | no | see report |
 | BP-TENANT-ADMIN-03 | Create and maintain a user of the company | The administrator adds a person to the company, lists users, opens one, and changes the profile (name, e-mail and so on). | TENANT_ADMIN | implemented | direct | no | no | see report |
 | BP-TENANT-ADMIN-04 | Import users from an Excel file | The administrator downloads the template, fills it, and loads it; a dry run validates without writing, the real load is atomic. | TENANT_ADMIN | implemented | direct | no | no | see report |
 | BP-TENANT-ADMIN-05 | Give a user a sign-in or send a password reminder | The administrator creates the sign-in (shown once as a temporary password, while the creation flag is on) or asks the system to send the... | TENANT_ADMIN | implemented | direct | no | no | see report |
@@ -33,11 +33,11 @@ The area `tenant-admin` has 48 process(es): 37 implemented, 11 partial. Executed
 | BP-TENANT-ADMIN-20 | Switch the four-eyes rule per process step | The administrator reads the list of steps that carry the four-eyes rule and switches each on or off with a written reason. | TENANT_ADMIN | implemented | direct | no | no | see report |
 | BP-TENANT-ADMIN-21 | Same person approving: separation of duties at claim and completion | When a step names other steps it must be done by a different person, the engine refuses the claim and the completion by the person who co... | TENANT_ADMIN, STOREKEEPER | implemented | direct | no | no | see report |
 | BP-TENANT-ADMIN-22 | Choose whether stock may go negative per ledger | The administrator reads and changes the negative-balance switch of each ledger registration. | TENANT_ADMIN | implemented | direct | no | no | see report |
-| BP-TENANT-ADMIN-23 | Read the audit log | The administrator or auditor reads who did what in the company: a filtered, cursor-paged list from the hash-chained audit table, with bef... | TENANT_ADMIN, TENANT_AUDITOR | implemented | direct | no | no | see report |
-| BP-TENANT-ADMIN-24 | See and read my notifications | A person reads their own bell notifications and marks them read; a person sees only their own. | any user of the company | implemented | direct | no | no | see report |
+| BP-TENANT-ADMIN-23 | Read the audit log | The administrator or auditor reads who did what in the company: a filtered, cursor-paged list from the hash-chained audit table, with bef... | TENANT_ADMIN, TENANT_AUDITOR | implemented | direct | yes | no | see report |
+| BP-TENANT-ADMIN-24 | See and read my notifications | A person reads their own bell notifications and marks them read; a person sees only their own. | any user of the company | implemented | direct | yes | no | see report |
 | BP-TENANT-ADMIN-25 | My settings and problem reports | A person sets their own preferences (language, layout) and reports a problem; they see their own reports. | any user of the company | implemented | direct | no | no | see report |
 | BP-TENANT-ADMIN-26 | Edit notification templates and read the delivery log | The administrator lists, overrides, previews and removes the company's notification templates and reads the log of sent, failed and skipp... | TENANT_ADMIN | implemented | direct | no | no | see report |
-| BP-TENANT-ADMIN-27 | Switch currencies on or off and choose the company currency | Everyone reads the currency list; the administrator switches currencies and picks the tenant currency. | TENANT_ADMIN, any user | implemented | direct | no | no | see report |
+| BP-TENANT-ADMIN-27 | Switch currencies on or off and choose the company currency | Everyone reads the currency list; the administrator switches currencies and picks the tenant currency. | TENANT_ADMIN, any user | implemented | direct | yes | no | see report |
 | BP-TENANT-ADMIN-28 | Override screen wording (labels) | Everyone reads the company's label overrides; the administrator sets or removes a wording per language. | TENANT_ADMIN, any user | implemented | direct | no | no | see report |
 | BP-TENANT-ADMIN-29 | Define number sequences for documents | The administrator defines a numbering (prefix, padding, period) for an entity type and lists the definitions. | TENANT_ADMIN | implemented | direct | no | no | see report |
 | BP-TENANT-ADMIN-30 | Export company data | The administrator lists the datasets and downloads one as a file; each dataset enforces its own read scope. | TENANT_ADMIN | implemented | direct | no | no | see report |
@@ -45,10 +45,10 @@ The area `tenant-admin` has 48 process(es): 37 implemented, 11 partial. Executed
 | BP-TENANT-ADMIN-32 | Work my tasks in My Tasks | A person opens their task inbox and claims and completes tasks addressed to them, their group or their role. | any task user, TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-TENANT-ADMIN-33 | SECURITY: Permission matrix of tenant administration: each route, who may, who gets 403 | For every route of this area a caller of each role (TENANT_ADMIN, TENANT_AUDITOR, STOREKEEPER, PROCESS_DESIGNER, TASK_WORKER, no role) is... | each role | partial | direct | yes | yes | see report |
 | BP-TENANT-ADMIN-34 | SECURITY: Cross-tenant read and write refused: a token of company A against company B's ids | With a token of company A every id of company B (user, group, token, scope grant) is tried on read, change and delete routes: the answer... | TENANT_ADMIN of company A | partial | direct | yes | yes | see report |
-| BP-TENANT-ADMIN-35 | SECURITY: Privilege escalation and last-administrator guards | Attempts to raise one's own power are refused: minting a token with a role the minter does not hold, minting from a token, rebinding a ro... | TENANT_ADMIN, PROCESS_DESIGNER | partial | direct | no | yes | see report |
+| BP-TENANT-ADMIN-35 | SECURITY: Privilege escalation and last-administrator guards | Attempts to raise one's own power are refused: minting a token with a role the minter does not hold, minting from a token, rebinding a ro... | TENANT_ADMIN, PROCESS_DESIGNER | partial | direct | yes | yes | see report |
 | BP-TENANT-ADMIN-36 | SECURITY: Scope enforcement flip refused for tokens, scoped admins and a wrong transition | A token, a scoped administrator and a platform admin without TENANT_ADMIN each try the flip; and off to on is tried directly. | API token / scoped admin, TENANT_ADMIN | partial | direct | no | yes | see report |
-| BP-TENANT-ADMIN-37 | SECURITY: Token and host lookup: wrong, expired, other-realm credential and unknown host | A request without a credential, with a wrong or expired token, or with a token of another company, and a request to an unknown or inactiv... | no credential / wrong credential | partial | direct | no | yes | see report |
-| BP-TENANT-ADMIN-38 | SECURITY: Uploads: logo, users xlsx and configuration bundle (type, size, content) | Files of a wrong type, over the size limit, with a wrong signature, or malformed content are refused and nothing is stored. | TENANT_ADMIN | partial | direct | no | yes | see report |
+| BP-TENANT-ADMIN-37 | SECURITY: Token and host lookup: wrong, expired, other-realm credential and unknown host | A request without a credential, with a wrong or expired token, or with a token of another company, and a request to an unknown or inactiv... | no credential / wrong credential | partial | direct | yes | yes | see report |
+| BP-TENANT-ADMIN-38 | SECURITY: Uploads: logo, users xlsx and configuration bundle (type, size, content) | Files of a wrong type, over the size limit, with a wrong signature, or malformed content are refused and nothing is stored. | TENANT_ADMIN | partial | direct | yes | yes | see report |
 | BP-TENANT-ADMIN-39 | SECURITY: Old-address shared access: revoked, wrong value, wrong role | The shared stock access is used after revoke, with a wrong value, and by a non-administrator; it must not reach any administration route. | shared access / STOREKEEPER | implemented | direct | yes | yes | see report |
 | BP-TENANT-ADMIN-40 | SECURITY: Approval and separation of duties negatives | Self-approval is tried with the switch ON, with an API token and a service principal with the switch OFF, and a rule switch is tried by a... | TENANT_ADMIN, STOREKEEPER | partial | direct | no | yes | see report |
 | BP-TENANT-ADMIN-41 | SECURITY: Crafted request bodies: unknown keys, tenant ids and write targets | Bodies with unknown keys, a foreign tenant_id or crafted fields are refused or ignored; refusals write nothing and echo no submitted value. | TENANT_ADMIN | partial | direct | no | yes | see report |
@@ -141,12 +141,12 @@ After sign-in the app asks what the person may do: effective access (permissions
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-TENANT-ADMIN-02-see-my-access-and-modules.json` (runner id `BP-TENANT-ADMIN-02`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-TENANT-ADMIN-03 -- Create and maintain a user of the company
@@ -838,12 +838,12 @@ The administrator or auditor reads who did what in the company: a filtered, curs
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-TENANT-ADMIN-23-read-the-audit-log.json` (runner id `BP-TENANT-ADMIN-23`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-TENANT-ADMIN-24 -- See and read my notifications
@@ -867,12 +867,12 @@ A person reads their own bell notifications and marks them read; a person sees o
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-TENANT-ADMIN-24-my-notifications.json` (runner id `BP-TENANT-ADMIN-24`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-TENANT-ADMIN-25 -- My settings and problem reports
@@ -968,12 +968,12 @@ Everyone reads the currency list; the administrator switches currencies and pick
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-TENANT-ADMIN-27-currencies-read-and-refused-change.json` (runner id `BP-TENANT-ADMIN-27`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-TENANT-ADMIN-28 -- Override screen wording (labels)
@@ -1142,7 +1142,7 @@ A person opens their task inbox and claims and completes tasks addressed to them
 
 ## BP-TENANT-ADMIN-33 -- SECURITY: Permission matrix of tenant administration: each route, who may, who gets 403
 
-For every route of this area a caller of each role (TENANT_ADMIN, TENANT_AUDITOR, STOREKEEPER, PROCESS_DESIGNER, TASK_WORKER, no role) is tried; only the roles named in roles.md succeed, all others get 403 with an identical body and nothing changes. Runner scripts: SEC-ID-03 (BP-TENANT-ADMIN-44) and SEC-ID-07 play the roles TENANT_ADMIN and STOREKEEPER on the routes whose path the static check can match; the storekeeper is refused every one with 403.
+For every route of this area a caller of each role (TENANT_ADMIN, TENANT_AUDITOR, STOREKEEPER, PROCESS_DESIGNER, TASK_WORKER, no role) is tried; only the roles named in roles.md succeed, all others get 403 with an identical body and nothing changes. Runner scripts: SEC-ID-03 (BP-TENANT-ADMIN-44) and SEC-ID-07 play the roles TENANT_ADMIN and STOREKEEPER on the routes whose path the static check can match; the storekeeper is refused every one with 403. Runner script SEC-ID-09 (test/uat/processes/SEC-ID-09-root-routes-per-role.json) plays the root routes of company settings, role grants, scoped role grants, scope enforcement and solutions: the administrator reads, the storekeeper is refused every read and change.
 
 **Actors and their permissions.**
 
@@ -1174,6 +1174,7 @@ For every route of this area a caller of each role (TENANT_ADMIN, TENANT_AUDITOR
 **Runner scenario.**
 
 - `test/uat/processes/SEC-ID-07-remaining-admin-routes-per-role.json` (runner id `SEC-ID-07`)
+- `test/uat/processes/SEC-ID-09-root-routes-per-role.json` (runner id `SEC-ID-09`)
 
 **Status.**
 
@@ -1188,7 +1189,7 @@ For every route of this area a caller of each role (TENANT_ADMIN, TENANT_AUDITOR
 
 ## BP-TENANT-ADMIN-34 -- SECURITY: Cross-tenant read and write refused: a token of company A against company B's ids
 
-With a token of company A every id of company B (user, group, token, scope grant) is tried on read, change and delete routes: the answer is the same plain 404 as for an id that does not exist, and company B's data is unchanged. Runner scripts: SEC-ID-02 (BP-TENANT-ADMIN-43) plays the reads and the token revoke; SEC-ID-08 plays the user change, user status change, group delete and group member removal of another company's token: every answer equals the answer for an id that does not exist.
+With a token of company A every id of company B (user, group, token, scope grant) is tried on read, change and delete routes: the answer is the same plain 404 as for an id that does not exist, and company B's data is unchanged. Runner scripts: SEC-ID-02 (BP-TENANT-ADMIN-43) plays the reads and the token revoke; SEC-ID-08 plays the user change, user status change, group delete and group member removal of another company's token: every answer equals the answer for an id that does not exist. Runner script SEC-ID-10 (test/uat/processes/SEC-ID-10-root-routes-other-company.json) plays the company settings change with a foreign tenant id in the body and the scoped role grant removal with an unknown id.
 
 **Actors and their permissions.**
 
@@ -1217,6 +1218,7 @@ With a token of company A every id of company B (user, group, token, scope grant
 **Runner scenario.**
 
 - `test/uat/processes/SEC-ID-08-other-company-changes-refused.json` (runner id `SEC-ID-08`)
+- `test/uat/processes/SEC-ID-10-root-routes-other-company.json` (runner id `SEC-ID-10`)
 
 **Status.**
 
@@ -1261,12 +1263,12 @@ Attempts to raise one's own power are refused: minting a token with a role the m
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/SEC-ID-09-minted-token-cannot-escalate.json` (runner id `SEC-ID-09`)
 
 **Status.**
 
 - implementation: `partial`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: yes
 - automation: planned
 
@@ -1343,14 +1345,14 @@ A request without a credential, with a wrong or expired token, or with a token o
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/SEC-ID-09-no-credential-on-company-routes.json` (runner id `SEC-ID-09`)
 
 **Status.**
 
 - implementation: `partial`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: yes
-- automation: planned
+- automation: runner
 
 **Gaps.**
 
@@ -1387,12 +1389,12 @@ Files of a wrong type, over the size limit, with a wrong signature, or malformed
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/SEC-TENANT-ADMIN-01-upload-refusals.json` (runner id `SEC-TENANT-ADMIN-01`)
 
 **Status.**
 
 - implementation: `partial`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: yes
 - automation: planned
 
@@ -1830,5 +1832,5 @@ A storekeeper or administrator opens My Tasks (the task inbox) on a tenant with 
 
 ## Gaps of the area
 
-- 35 process(es) have no runner scenario: BP-TENANT-ADMIN-02, BP-TENANT-ADMIN-03, BP-TENANT-ADMIN-04, BP-TENANT-ADMIN-05, BP-TENANT-ADMIN-06, BP-TENANT-ADMIN-07, BP-TENANT-ADMIN-08, BP-TENANT-ADMIN-09, BP-TENANT-ADMIN-10, BP-TENANT-ADMIN-11, BP-TENANT-ADMIN-12, BP-TENANT-ADMIN-13, BP-TENANT-ADMIN-14, BP-TENANT-ADMIN-15, BP-TENANT-ADMIN-16, BP-TENANT-ADMIN-17, BP-TENANT-ADMIN-18, BP-TENANT-ADMIN-20, BP-TENANT-ADMIN-21, BP-TENANT-ADMIN-22, BP-TENANT-ADMIN-23, BP-TENANT-ADMIN-24, BP-TENANT-ADMIN-25, BP-TENANT-ADMIN-26, BP-TENANT-ADMIN-27, BP-TENANT-ADMIN-28, BP-TENANT-ADMIN-29, BP-TENANT-ADMIN-30, BP-TENANT-ADMIN-31, BP-TENANT-ADMIN-35, BP-TENANT-ADMIN-36, BP-TENANT-ADMIN-37, BP-TENANT-ADMIN-38, BP-TENANT-ADMIN-40, BP-TENANT-ADMIN-41
+- 28 process(es) have no runner scenario: BP-TENANT-ADMIN-03, BP-TENANT-ADMIN-04, BP-TENANT-ADMIN-05, BP-TENANT-ADMIN-06, BP-TENANT-ADMIN-07, BP-TENANT-ADMIN-08, BP-TENANT-ADMIN-09, BP-TENANT-ADMIN-10, BP-TENANT-ADMIN-11, BP-TENANT-ADMIN-12, BP-TENANT-ADMIN-13, BP-TENANT-ADMIN-14, BP-TENANT-ADMIN-15, BP-TENANT-ADMIN-16, BP-TENANT-ADMIN-17, BP-TENANT-ADMIN-18, BP-TENANT-ADMIN-20, BP-TENANT-ADMIN-21, BP-TENANT-ADMIN-22, BP-TENANT-ADMIN-25, BP-TENANT-ADMIN-26, BP-TENANT-ADMIN-28, BP-TENANT-ADMIN-29, BP-TENANT-ADMIN-30, BP-TENANT-ADMIN-31, BP-TENANT-ADMIN-36, BP-TENANT-ADMIN-40, BP-TENANT-ADMIN-41
 - 11 process(es) are not implemented: BP-TENANT-ADMIN-31, BP-TENANT-ADMIN-33, BP-TENANT-ADMIN-34, BP-TENANT-ADMIN-35, BP-TENANT-ADMIN-36, BP-TENANT-ADMIN-37, BP-TENANT-ADMIN-38, BP-TENANT-ADMIN-40, BP-TENANT-ADMIN-41, BP-TENANT-ADMIN-44, BP-TENANT-ADMIN-47

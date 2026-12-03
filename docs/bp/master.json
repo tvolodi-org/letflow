@@ -581,14 +581,14 @@
       "an unknown or retired reference (unit, place): the row is refused, nothing written",
       "a managed type without an import function: 403 entity_type_managed"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-MASTER-06-catalog-load-from-files.json",
     "status": "implemented"
   },
   {
     "id": "BP-MASTER-07",
     "area": "master",
     "title": "Load org units, locations and codes from a file",
-    "description": "To seed a new tenant the administrator loads legal entities, sites, units, location nodes, code tags and code assignments with the same generic import, in dependency order (org, then locations, then catalog, then codes). Each row goes through the owning module's own import function, so the same rules and audit as the screens apply.",
+    "description": "To seed a new tenant the administrator loads units, location nodes, code tags and code assignments with the same generic import, in dependency order (org, then locations, then catalog, then codes). Each row goes through the owning module's own import function, so the same rules and audit as the screens apply. Legal entities and sites are NOT loaded from a file: the org import refuses to create them (lib/letflow/modules/org/import.ex moduledoc, point 2; manifest import_functions lists org_unit, org_position, org_employee only), they are created on their screens or routes first with an external reference that the unit rows name.",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -633,7 +633,7 @@
       "a role without EntitiesRecordsImportAnyType: 403",
       "a row that names a missing parent or target: refused, nothing written"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-MASTER-07-load-org-places-codes-from-file.json",
     "status": "implemented"
   },
   {
@@ -1152,7 +1152,7 @@
         "scenario": "SEC-MASTER-03"
       }
     ],
-    "gap": "WHY PARTIAL: the no-credential half is walked (anonymous caller, 401 on org sites, location nodes, code resolve, generic import). A wrong or expired token and an unknown host cannot be forged by the runner (it always sends the actor's own valid token). Owner: the runner maintainer (a step option for a bad bearer). The other-company token is walked in BP-MASTER-12 and SEC-ID-02. Covered meanwhile by the Elixir tests of the auth pipeline."
+    "gap": "WHY PARTIAL: the no-credential half is walked (anonymous caller, 401 on org sites, location nodes, code resolve, generic import). A wrong or expired token and an unknown host cannot be forged by the runner (it always sends the actor's own valid token). Owner: the runner maintainer (a step option for a bad bearer). The other-company token is walked in BP-MASTER-12 and SEC-ID-02. Covered meanwhile by the Elixir tests of the auth pipeline. REFRESH 2026-12-03 (origin/main): nothing delivered for this gap. The runner still signs every actor step with the actor's own token (scripts/uat/runner.py:1286-1287) and a `bearer` step reads only a secret an earlier login step saved (runner.py:1265-1269); there is no step option that sends a forged or expired bearer, so the row stays partial. WAITING FOR a runner task (bad-bearer step option)."
   },
   {
     "id": "BP-MASTER-15",
@@ -1186,7 +1186,15 @@
           "lib/letflow/routers/entities/record_import.ex:81",
           "lib/letflow/routers/entities/record_import.ex:107"
         ],
-        "result": "403 for catalog_item, locations, org and codes types; 413 / 422 with a reason for limits"
+        "result": "403 for catalog_item, locations, org and codes types before file conversion"
+      },
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [],
+        "route": "POST /api/v1/entities/records/:entity_type/import",
+        "code_refs": ["lib/letflow/routers/entities/record_import.ex:148"],
+        "result": "413 for an oversized record batch; 422 for malformed CSV, unknown columns, unreadable xlsx or excessive expanded workbook size"
       }
     ],
     "inputs": [],
@@ -1207,11 +1215,11 @@
       },
       {
         "name": "xlsx and CSV limits",
-        "status": "planned",
-        "note": "needs a file upload step in the runner"
+        "status": "automated",
+        "scenario": "BP-MASTER-15"
       }
     ],
-    "gap": "WHY PARTIAL: the JSON part is walked (storekeeper 403 on catalog_item, location_node, org_unit and code_tag; admin 413 over 200 records; 422 unknown schema version; 422 records not a list). The xlsx and CSV limits (xlsx_unreadable, xlsx_too_large, csv_malformed, csv_unknown_header) need a request body that is a file; the runner has no file-upload step kind. Needs a runner task. Elixir tests: import_test.exs of each module."
+    "gap": "T-3769: file-limit gap scripted in BP-MASTER-15 steps s8-s13 with four fixtures: malformed CSV, unknown CSV column, unreadable xlsx and an archive over the expanded-size cap; two storekeeper uploads check identical permission details before conversion. JSON checks remain s1-s7. Sources: REQ-557, REQ-650, REQ-651 and decision 0077 D2-D5; record_import.ex and XlsxImport. Status remains partial until independent acceptance; no QA run in this design-only task (D-194). Local fake tests validate upload transport, not live product acceptance."
   },
   {
     "id": "BP-MASTER-16",
@@ -1267,7 +1275,7 @@
         "note": "needs a scoped target type on the tenant; Elixir resolve_router_test covers it"
       }
     ],
-    "gap": "WHY PARTIAL: unknown code (404) and a retired code (200, value only) are walked. The 404 for a code assigned to a scoped or undeclared target type needs a tenant with a record type whose scope is not tenant-wide; the QA tenants have none and a walkthrough must not declare one. Covered by the Elixir resolve_router_test."
+    "gap": "WHY PARTIAL: unknown code (404) and a retired code (200, value only) are walked. The 404 for a code assigned to a scoped or undeclared target type needs a tenant with a record type whose scope is not tenant-wide; the QA tenants have none and a walkthrough must not declare one. Covered by the Elixir resolve_router_test. REFRESH 2026-12-03 (origin/main): unchanged. The fail-closed branch is in lib/letflow/modules/codes/router.ex:198 (only :tenant_wide answers 200) and the declaration-less case is pinned by test/letflow/modules/codes/resolve_router_test.exs:222 (N3); the three code types are all :tenant_wide (codes.ex:125-128), so no QA record can reach the scoped branch. The row stays partial: WAITING FOR a tenant with a non-tenant-wide target type, which a walkthrough must not declare."
   },
   {
     "id": "BP-MASTER-17",

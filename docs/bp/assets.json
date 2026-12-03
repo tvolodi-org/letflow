@@ -95,7 +95,7 @@
         "result": "the official form ДА-2 (pdf or docx, ru or kk)"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-ASSETS-01-register-correct-retire.json"
   },
   {
     "id": "BP-ASSETS-02",
@@ -194,7 +194,7 @@
         "result": "the photo is removed (own-photo delete for non-admins is 403)"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-ASSETS-02-card-photos.json"
   },
   {
     "id": "BP-ASSETS-03",
@@ -317,7 +317,7 @@
         "result": "the document reads posted; the register shows the placement"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-ASSETS-03-commission.json"
   },
   {
     "id": "BP-ASSETS-04",
@@ -436,7 +436,7 @@
         "result": "the document reads posted; the register shows the placement"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-ASSETS-04-change-responsible.json"
   },
   {
     "id": "BP-ASSETS-05",
@@ -556,7 +556,7 @@
         "result": "the document reads posted; the register shows the placement"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-ASSETS-05-hand-over.json"
   },
   {
     "id": "BP-ASSETS-06",
@@ -674,7 +674,7 @@
         "result": "the document reads posted; the register shows the placement"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-ASSETS-06-write-off.json"
   },
   {
     "id": "BP-ASSETS-07",
@@ -896,7 +896,7 @@
         "result": "a second person completes approve; each card enters the register once, at its posting time"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-ASSETS-08-opening-second-approver.json"
   },
   {
     "id": "BP-ASSETS-09",
@@ -956,7 +956,7 @@
         "result": "the document reads reversed; the placement is removed from the register"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-ASSETS-09-reverse.json"
   },
   {
     "id": "BP-ASSETS-10",
@@ -1155,7 +1155,7 @@
         "result": "the sheet is issued and signed; printable on Инв-8 or a plain sheet"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-ASSETS-11-12-asset-count-decisions-signing.json"
   },
   {
     "id": "BP-ASSETS-12",
@@ -1204,7 +1204,7 @@
         "result": "decisions saved; on signing the draft documents are created and assets_count.result is issued"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-ASSETS-11-12-asset-count-decisions-signing.json"
   },
   {
     "id": "BP-ASSETS-13",
@@ -1268,7 +1268,7 @@
         "result": "ledger mismatches and checks"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-ASSETS-13-reports-reconcile.json"
   },
   {
     "id": "BP-ASSETS-14",
@@ -1317,8 +1317,9 @@
       }
     ],
     "scenario": "test/uat/processes/SEC-ASSETS-02-cross-tenant-refused.json",
+    "note": "Also walked by test/uat/processes/SEC-ASSETS-05-real-card-document-cross-tenant.json (14b: its own throwaway card and draft document, named by the other company; design only, not run on QA).",
     "planned_cases": [
-      "cross-tenant read of a real asset card or document: planned, needs an asset data fixture (no asset card or document exists on qoimeks-qa)"
+      "a second company WITH the assets module naming a real card or document: planned, no roster company other than qoimeks-qa2 has the assets module"
     ]
   },
   {
@@ -1417,7 +1418,7 @@
         "result": "photo_type_not_allowed or photo_too_large (422); gallery unchanged"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-ASSETS-16-photo-types-limits.json"
   },
   {
     "id": "BP-ASSETS-17",
@@ -1463,9 +1464,9 @@
       }
     ],
     "scenario": "test/uat/processes/SEC-ASSETS-04-start-route-refused.json",
+    "note": "Also walked by test/uat/processes/SEC-ASSETS-06-crafted-completion-real-target.json (17b: crafted post and reversal completions on two real throwaway documents; design only, not run on QA).",
     "planned_cases": [
-      "crafted completion of an asset post or reversal task pointing at another card or document: planned, needs an asset data fixture (no asset card or document exists on qoimeks-qa)",
-      "change of kind on a foreign asset target: planned, needs an asset data fixture (no asset card or document exists on qoimeks-qa)"
+      "change of kind on a foreign asset target: planned, needs a stock item and a stock leg for the kind change"
     ]
   }
 ]

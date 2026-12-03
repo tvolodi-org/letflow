@@ -11,22 +11,22 @@ The area `assets` has 17 process(es): 17 implemented. Executed by: 17 direct, 0 
 
 | id | name | in one line | actors | status | executed by | scenario | security | machine-proven |
 |---|---|---|---|---|---|---|---|---|
-| BP-ASSETS-01 | Register, correct and retire an asset card | The administrator creates an asset card (inventory number, kind fixed / low value / intangible, name, optional ДА-2 attributes), changes... | TENANT_ADMIN, STOREKEEPER | implemented | direct | no | no | see report |
-| BP-ASSETS-02 | Card photos | The administrator adds photos to a card, captions and orders them, chooses the main photo, and deletes photos; readers view the original... | TENANT_ADMIN, STOREKEEPER | implemented | direct | no | no | see report |
-| BP-ASSETS-03 | Commission an asset (enter it in the register) | A commission document puts cards into the register at an org unit, place, materially responsible person and user; after the post task the... | STOREKEEPER, TENANT_ADMIN | implemented | direct | no | no | see report |
-| BP-ASSETS-04 | Change the responsible person or user | A change document moves an asset's materially responsible person or actual user (and place); the entry has zero sum per asset. | STOREKEEPER, TENANT_ADMIN | implemented | direct | no | no | see report |
-| BP-ASSETS-05 | Hand over an asset to another org unit | A hand over moves assets to a destination unit; in the same transaction the card of every fixed or intangible line follows to the destina... | STOREKEEPER, TENANT_ADMIN | implemented | direct | no | no | see report |
-| BP-ASSETS-06 | Write off an asset | A write-off removes assets from the register with a reason; the entry is negative. | STOREKEEPER, TENANT_ADMIN | implemented | direct | no | no | see report |
+| BP-ASSETS-01 | Register, correct and retire an asset card | The administrator creates an asset card (inventory number, kind fixed / low value / intangible, name, optional ДА-2 attributes), changes... | TENANT_ADMIN, STOREKEEPER | implemented | direct | yes | no | see report |
+| BP-ASSETS-02 | Card photos | The administrator adds photos to a card, captions and orders them, chooses the main photo, and deletes photos; readers view the original... | TENANT_ADMIN, STOREKEEPER | implemented | direct | yes | no | see report |
+| BP-ASSETS-03 | Commission an asset (enter it in the register) | A commission document puts cards into the register at an org unit, place, materially responsible person and user; after the post task the... | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
+| BP-ASSETS-04 | Change the responsible person or user | A change document moves an asset's materially responsible person or actual user (and place); the entry has zero sum per asset. | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
+| BP-ASSETS-05 | Hand over an asset to another org unit | A hand over moves assets to a destination unit; in the same transaction the card of every fixed or intangible line follows to the destina... | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
+| BP-ASSETS-06 | Write off an asset | A write-off removes assets from the register with a reason; the entry is negative. | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-ASSETS-07 | Change of kind: a stock item becomes an asset | A kind-change document turns a quantity of a stock item into asset cards. | STOREKEEPER, TENANT_ADMIN | implemented | direct | no | no | see report |
-| BP-ASSETS-08 | Opening of the asset register | Existing cards enter the register through an opening document: one person prepares (submit), a different person approves (approve posts). | STOREKEEPER, TENANT_ADMIN | implemented | direct | no | no | see report |
-| BP-ASSETS-09 | Reverse an asset document | A posted asset document is reversed by the tenant administrator (AssetsReverse is never grantable); the ledger negates the entry; a hand... | TENANT_ADMIN | implemented | direct | no | no | see report |
+| BP-ASSETS-08 | Opening of the asset register | Existing cards enter the register through an opening document: one person prepares (submit), a different person approves (approve posts). | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
+| BP-ASSETS-09 | Reverse an asset document | A posted asset document is reversed by the tenant administrator (AssetsReverse is never grantable); the ledger negates the entry; a hand... | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-ASSETS-10 | Find, correct and discard a draft asset document | Before issue the draft can be listed, read, replaced as a whole or discarded; an issued document prints as an act. | STOREKEEPER, TENANT_ADMIN | implemented | direct | no | no | see report |
-| BP-ASSETS-11 | Asset count: order, sheet, scan, close | With the tenant's count_enabled setting on, the administrator creates and issues a count order of fixed assets, a commission member opens... | TENANT_ADMIN | implemented | direct | no | no | see report |
-| BP-ASSETS-12 | Asset count: result decisions and signing | The person holding the tenant's signer role reads the count result, records a decision per line and signs; signing saves DRAFT asset docu... | tenant signer role (count_signer_role, default accountant) | implemented | direct | no | no | see report |
-| BP-ASSETS-13 | Asset register reports: balances, movements, reconcile | Readers see where each asset is (balances) and its movement history; the administrator reconciles the asset ledger. | STOREKEEPER, TENANT_ADMIN | implemented | direct | no | no | see report |
+| BP-ASSETS-11 | Asset count: order, sheet, scan, close | With the tenant's count_enabled setting on, the administrator creates and issues a count order of fixed assets, a commission member opens... | TENANT_ADMIN | implemented | direct | yes | no | see report |
+| BP-ASSETS-12 | Asset count: result decisions and signing | The person holding the tenant's signer role reads the count result, records a decision per line and signs; signing saves DRAFT asset docu... | tenant signer role (count_signer_role, default accountant) | implemented | direct | yes | no | see report |
+| BP-ASSETS-13 | Asset register reports: balances, movements, reconcile | Readers see where each asset is (balances) and its movement history; the administrator reconciles the asset ledger. | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-ASSETS-14 | Cross-tenant read and write refused (security) | A token of tenant A against tenant B's asset document, card, photo or count id is answered with the uniform 404; no list of A holds B's r... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-ASSETS-15 | Permission matrix per role of the assets area (security) | Each asset route per role: the administrator all; the storekeeper only AssetsRead and AssetsPost and only when the tenant grant is on; As... | TENANT_ADMIN, STOREKEEPER, TENANT_AUDITOR | implemented | direct | yes | yes | see report |
-| BP-ASSETS-16 | Photo upload types and limits (security) | Only allowed image types up to the attachment limit are stored; a wrong type or an oversized file is 422 and nothing is stored; the galle... | TENANT_ADMIN | implemented | direct | no | yes | see report |
+| BP-ASSETS-16 | Photo upload types and limits (security) | Only allowed image types up to the attachment limit are stored; a wrong type or an oversized file is 422 and nothing is stored; the galle... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-ASSETS-17 | Crafted completion or start refused (write targets) (security) | Completing an asset post, reverse or opening task with a body that overwrites a write target, or starting an assets process by POST /inst... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 
 ## BP-ASSETS-01 -- Register, correct and retire an asset card
@@ -57,12 +57,12 @@ The administrator creates an asset card (inventory number, kind fixed / low valu
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-ASSETS-01-register-correct-retire.json` (runner id `BP-ASSETS-01`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-ASSETS-02 -- Card photos
@@ -93,12 +93,12 @@ The administrator adds photos to a card, captions and orders them, chooses the m
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-ASSETS-02-card-photos.json` (runner id `BP-ASSETS-02`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-ASSETS-03 -- Commission an asset (enter it in the register)
@@ -131,12 +131,12 @@ A commission document puts cards into the register at an org unit, place, materi
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-ASSETS-03-commission.json` (runner id `BP-ASSETS-03`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-ASSETS-04 -- Change the responsible person or user
@@ -167,12 +167,12 @@ A change document moves an asset's materially responsible person or actual user 
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-ASSETS-04-change-responsible.json` (runner id `BP-ASSETS-04`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-ASSETS-05 -- Hand over an asset to another org unit
@@ -204,12 +204,12 @@ A hand over moves assets to a destination unit; in the same transaction the card
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-ASSETS-05-hand-over.json` (runner id `BP-ASSETS-05`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-ASSETS-06 -- Write off an asset
@@ -241,12 +241,12 @@ A write-off removes assets from the register with a reason; the entry is negativ
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-ASSETS-06-write-off.json` (runner id `BP-ASSETS-06`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-ASSETS-07 -- Change of kind: a stock item becomes an asset
@@ -313,12 +313,12 @@ Existing cards enter the register through an opening document: one person prepar
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-ASSETS-08-opening-second-approver.json` (runner id `BP-ASSETS-08`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-ASSETS-09 -- Reverse an asset document
@@ -343,12 +343,12 @@ A posted asset document is reversed by the tenant administrator (AssetsReverse i
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-ASSETS-09-reverse.json` (runner id `BP-ASSETS-09`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-ASSETS-10 -- Find, correct and discard a draft asset document
@@ -412,12 +412,12 @@ With the tenant's count_enabled setting on, the administrator creates and issues
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-ASSETS-11-12-asset-count-decisions-signing.json` (runner id `BP-ASSETS-11-12`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-ASSETS-12 -- Asset count: result decisions and signing
@@ -440,11 +440,12 @@ The person holding the tenant's signer role reads the count result, records a de
 **Runner scenario.**
 
 - none yet
+- the map names `test/uat/processes/BP-ASSETS-11-12-asset-count-decisions-signing.json`
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-ASSETS-13 -- Asset register reports: balances, movements, reconcile
@@ -470,12 +471,12 @@ Readers see where each asset is (balances) and its movement history; the adminis
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-ASSETS-13-reports-reconcile.json` (runner id `BP-ASSETS-13`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-ASSETS-14 -- Cross-tenant read and write refused (security)
@@ -502,6 +503,7 @@ A token of tenant A against tenant B's asset document, card, photo or count id i
 **Runner scenario.**
 
 - `test/uat/processes/SEC-ASSETS-02-cross-tenant-refused.json` (runner id `SEC-ASSETS-02`)
+- `test/uat/processes/SEC-ASSETS-05-real-card-document-cross-tenant.json` (runner id `SEC-ASSETS-05`)
 
 **Status.**
 
@@ -512,7 +514,8 @@ A token of tenant A against tenant B's asset document, card, photo or count id i
 
 **Gaps.**
 
-- cross-tenant read of a real asset card or document: planned, needs an asset data fixture (no asset card or document exists on qoimeks-qa)
+- a second company WITH the assets module naming a real card or document: planned, no roster company other than qoimeks-qa2 has the assets module
+- Also walked by test/uat/processes/SEC-ASSETS-05-real-card-document-cross-tenant.json (14b: its own throwaway card and draft document, named by the other company; design only, not run on QA).
 
 ## BP-ASSETS-15 -- Permission matrix per role of the assets area (security)
 
@@ -577,12 +580,12 @@ Only allowed image types up to the attachment limit are stored; a wrong type or 
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-ASSETS-16-photo-types-limits.json` (runner id `BP-ASSETS-16`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: yes
 - automation: planned
 
@@ -610,6 +613,7 @@ Completing an asset post, reverse or opening task with a body that overwrites a 
 **Runner scenario.**
 
 - `test/uat/processes/SEC-ASSETS-04-start-route-refused.json` (runner id `SEC-ASSETS-04`)
+- `test/uat/processes/SEC-ASSETS-06-crafted-completion-real-target.json` (runner id `SEC-ASSETS-06`)
 
 **Status.**
 
@@ -620,8 +624,8 @@ Completing an asset post, reverse or opening task with a body that overwrites a 
 
 **Gaps.**
 
-- crafted completion of an asset post or reversal task pointing at another card or document: planned, needs an asset data fixture (no asset card or document exists on qoimeks-qa)
-- change of kind on a foreign asset target: planned, needs an asset data fixture (no asset card or document exists on qoimeks-qa)
+- change of kind on a foreign asset target: planned, needs a stock item and a stock leg for the kind change
+- Also walked by test/uat/processes/SEC-ASSETS-06-crafted-completion-real-target.json (17b: crafted post and reversal completions on two real throwaway documents; design only, not run on QA).
 
 ## Orphans (docs/bp/orphans-assets.md)
 
@@ -629,4 +633,4 @@ This area has no orphan file (`docs/bp/orphans-assets.md` does not exist).
 
 ## Gaps of the area
 
-- 14 process(es) have no runner scenario: BP-ASSETS-01, BP-ASSETS-02, BP-ASSETS-03, BP-ASSETS-04, BP-ASSETS-05, BP-ASSETS-06, BP-ASSETS-07, BP-ASSETS-08, BP-ASSETS-09, BP-ASSETS-10, BP-ASSETS-11, BP-ASSETS-12, BP-ASSETS-13, BP-ASSETS-16
+- 2 process(es) have no runner scenario: BP-ASSETS-07, BP-ASSETS-10

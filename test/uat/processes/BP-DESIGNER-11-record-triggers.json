@@ -1,0 +1,72 @@
+{
+  "id": "BP-DESIGNER-11-record-triggers",
+  "bp_entry": "BP-DESIGNER-11",
+  "title": "The administrator reads the record-trigger bindings; the storekeeper cannot bind or unbind a trigger",
+  "description": "BLOCKED by environment. The whole router answers 404 while the setting record_triggers_enabled is off (lib/letflow/routers/record_trigger_bindings.ex, call/2, before the permission guard; the default is false in config/config.exs and no deployment file turns it on: not seen deployed). With the flag off the storekeeper's refusal cannot be observed either (404 first). When the flag is on for qoimeks-qa2: the administrator lists the bindings (200, `items` present); the storekeeper is refused 403 on the list, on binding and on unbinding (RecordTriggerBindingsList needs ScriptsWrite, Manage needs ScriptsPublish). NOT played in any case: binding a real script (it runs on every record event of the tenant). Checks: 1. Scope: qoimeks-qa2 exists. 2. Actors: admin and storekeeper are in the roster. 3. Host and screens: routes read in the router; no screen. 4. Data: needs the setting on (an operator task, not a generator). 5. Executable: HTTP only. 6. Dry run: not run (design only, D-194; blocked_by). Practice: event-driven automation with separation of duties; customization points: the script, entity type and event of each binding.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {},
+    "blocked_by": "WAITING FOR an operator task that turns the setting record_triggers_enabled on for the QA deployment (default false, router answers 404 before the permission guard); do not lift this marker here"
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "says": "The binding list is readable once the setting is on: the field items must be present.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/record-trigger-bindings"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "items": {
+            "present": true
+          }
+        }
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/record-trigger-bindings"
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "storekeeper",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/record-trigger-bindings/uat_none/created",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "storekeeper",
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/record-trigger-bindings/uat_none/created"
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}

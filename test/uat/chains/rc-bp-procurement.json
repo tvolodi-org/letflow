@@ -1,0 +1,55 @@
+{
+  "id": "rc-bp-procurement",
+  "title": "Release candidate run for the business processes of the procurement area (planned: the module is not installed on any active QA tenant)",
+  "cleanup": "per_process",
+  "tenant": "qoimeks-qa2",
+  "actors": {
+    "admin": "qoimeks-qa2-admin",
+    "admin2": "qoimeks-qa2-admin2",
+    "storekeeper": "qoimeks-qa2-storekeeper"
+  },
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "admin2": "qoimeks-qa2-admin2",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "processes": [
+    {
+      "process": "BP-PROCUREMENT-01-raise-submit-revise",
+      "dry_run": true
+    },
+    {
+      "process": "BP-PROCUREMENT-02-decide-a-request",
+      "dry_run": true
+    },
+    {
+      "process": "BP-PROCUREMENT-03-officer-supplier-order",
+      "dry_run": true
+    },
+    {
+      "process": "BP-PROCUREMENT-04-cancel-line-close-request",
+      "dry_run": true
+    },
+    {
+      "process": "BP-PROCUREMENT-05-attach-replace-list",
+      "dry_run": true
+    },
+    {
+      "process": "BP-PROCUREMENT-10-upload-types-and-order",
+      "dry_run": true
+    },
+    {
+      "process": "BP-PROCUREMENT-08-separation-of-duties",
+      "dry_run": true
+    },
+    {
+      "process": "BP-PROCUREMENT-12-idempotent-retry",
+      "dry_run": true
+    }
+  ],
+  "pass": {}
+}

@@ -11,6 +11,8 @@ All `file:line` refer to the product repository at `a3221d083` (origin/main on 2
 in the first build task of the lane (SUB-3 below), is section 4 (the definition and its interface) and
 section 6 (compensation), as `docs/design/pilot-sub-receive-with-inspection.md`, plus a runbook line in the
 stock runbook. Sections 9-11 (long-term, cross-module, lightweight step) and the owner questions stay here.
+SUB-3 (T-3096) delivered the product copy: section 4 below carries the as-built shape (owner decision
+D-222 option B) and section 6 the compensation as it is.
 
 ---
 
@@ -125,43 +127,90 @@ SUB-5 (the smoke) cannot be green before G-SUB-1, -2, -4, -5 are merged; -3 is c
 ## 4. The parent definition (ships in the stock pack)
 
 Name `stock_receive_inspect`, version 1.0.0, in `priv/modules/stock/generate_pack.exs` -> `pack.json`,
-module version bumped from `0.24.0` (`stock.ex:453`) to the next free number at build time.
+module version bumped from `0.26.0` (`stock.ex`) to `0.27.0` (T-3096).
+
+**As built (T-3096, on owner decision D-222 option B, team repo `docs/pilot-sub-replan-option-b.md`
+sections 1 and 4).** The inspection is a DOCUMENT: the damaged quantity is content of a saved
+inspection document, never a value a person types into the process. So the `inspect` node carries
+no `completer_inputs` and no `form_schema`, the start variables carry the damage read from the
+SAVED inspection, and the branch is decided by saved data.
 
 ```
 start -> receipt (SUB_PROCESS definition_name stock_receipt,
                   interface inputs: document_id, document_type, version_no, org_unit_id, mark, posting
                   (all required), outputs: [])
-      -> inspect (HUMAN_TASK, completer_inputs ["damaged_qty"], form damaged_qty integer >= 0,
-                  module_writes stock.prepare_writeoff [G-SUB-4])
+      -> inspect (HUMAN_TASK, role STOREKEEPER (Q1), NO completer_inputs, NO form_schema)
       -> gw_damage (EXCLUSIVE_GATEWAY)
-           [damaged_qty > 0]          -> gw_size
+           [damaged_total > 0]        -> prepare_writeoff
            [is_default]               -> end
-      gw_size (EXCLUSIVE_GATEWAY)
-           [damaged_qty > THRESHOLD]  -> approve (HUMAN_TASK, role TENANT_ADMIN, required_permission
+      prepare_writeoff (SERVICE_TASK, module_call stock.prepare_writeoff: reads the SAVED inspection
+                        and the receipt's lines, creates and issues the write-off (NO posting start)
+                        and returns its six names as OUTPUTS)
+      -> gw_size (EXCLUSIVE_GATEWAY)
+           [damaged_total > THRESHOLD]  -> approve (HUMAN_TASK, role TENANT_ADMIN, required_permission
                                           StockApprove, distinct_from ["inspect"]) -> writeoff
            [is_default]               -> writeoff
       writeoff (SUB_PROCESS definition_name stock_writeoff, the same six inputs, outputs: [])
       -> end
 ```
 
+- **Node order.** The graph of the re-plan puts `inspect` before `receipt`; the shipped graph puts the
+  `receipt` child first. The engine refuses the other order: a `module_call` step may only be entered
+  from the START or from a HUMAN_TASK, and the backward walk of `ModuleCalls.entry_path_violations/1`
+  (`lib/letflow/definitions/module_calls.ex:210-244`) stops at a HUMAN_TASK (`:origin`) but REFUSES a
+  SUB_PROCESS in the path (`:251-255`). With `inspect` before `receipt`, the path from the START to
+  `prepare_writeoff` passes the `receipt` child, and the graph is refused at activation with
+  `:module_call_entry_not_supported`. With the `receipt` child first, the path reaches the `inspect`
+  HUMAN_TASK and the graph is accepted (`ModuleCalls.entry_path_violations/1` on the shipped graph
+  answers `[]`). The order changes no rule of the flow: the damage branch reads the SAVED inspection
+  either way, and the write-off's six names overwrite the parent's only after the `receipt` child
+  completed.
 - Every EXCLUSIVE_GATEWAY with outgoing edges has an `is_default` edge (CHK-24, `graph.ex:65-67`); conditions
   are CEL (`check_cel_syntax/1`, `graph.ex:104`, `:547`).
-- Because `inspect` carries `module_writes`, the parent is module-only by its own graph too (belt and braces
-  with G-SUB-1). `prepare_writeoff` runs only when `damaged_qty > 0` would be wrong: it runs at every
-  `inspect` completion, and with `damaged_qty = 0` it writes nothing (Q5 if the owner wants the draft kept).
+- The write-off is posted ONCE: `prepare_writeoff` creates and issues the write-off WITHOUT starting a
+  posting instance (a kind that posts starts one at issue, `documents.ex:1037-1047`), and the
+  composite's `writeoff` child starts the one `stock_writeoff` instance after the `approve`, so the
+  approval still precedes the ledger write.
 - **Second condition, four-eyes.** The T-2843 record does not exist (its task folder has no design file and no
   run), so this follows the pattern already shipped: `distinct_from` on the approving HUMAN_TASK
   (`stock_opening`/`stock_quick_count` `approve`, pack.json `:482`, `:560`), checked per instance
   (`SeparationOfDuties.run_check/6` and `blocking_nodes/6`, `separation_of_duties.ex:241-275`), switchable per
   (definition name, node id) by `approval_rule_settings` (`approval_rule_setting.ex:1-10`; a new tenant
-  defaults OFF, T-2391). ASSUMPTION: the threshold applies to `damaged_qty` (it approves the loss, not the
-  receipt) and is a literal in the graph per pack version (Q2, Q3).
+  defaults OFF, T-2391). The threshold applies to the DAMAGED quantity (Q2) and is a literal in the graph
+  per pack version (Q3): one unit.
 - Four-eyes across parent and child is NOT possible: `distinct_from` reads tasks of the same instance only,
   so the person who posts the receipt (child task) may also inspect. Q6.
 
-**Start.** Module code only: the issue route of a receipt document flagged `inspection: true` starts
-`stock_receive_inspect` instead of `stock_receipt` (`Posting.start/8`, `posting.ex:314-345`, with the same six
-variables and `module_start: true`). No route starts it (G-SUB-1).
+**Start.** Module code only, and from the INSPECTION, not from the receipt: the inspection document's
+own issue path starts `stock_receive_inspect` (the Kinds row of the `inspection` kind names the
+composite), and a receipt flagged `inspection: true` starts NO posting instance of its own at issue
+(the composite posts it with its `receipt` child). The start variables are built by module code from
+the TWO issued documents: the receipt's six names (as `Posting.start_post/5` builds them, so the
+`receipt` child's interface matches them BY NAME), the inspection's two
+(`inspection_document_id`, `inspection_version_no`), and the damage read from the SAVED inspection
+(`damaged_total`, `damaged_lines`). No route starts the composite (G-SUB-1): its public start answers
+404, and the module start passes.
+
+**The flag `inspection` is a per-kind FLAG, not a header key.** `Kinds` declares it in `flags`
+(beside the header keys of the receipt), so the accepted body keys stay in one place, and the shape
+takes it beside the header keys (`Shape.allowed/2`, `Shape.header/2`). It is not a header key
+because the header keys are the receipt's DATA fields, which the SPA's document form mirrors one for
+one (T-1514), and the SPA's form has no field for the flag; it is not a record field either, because
+the entity definitions enforce `additionalProperties: false` and the flag is a routing switch of the
+issue, not a fact of the stock it receives (`Documents.header_values/2` drops it, the versioned
+content keeps it). The pilot sends it in the receipt's create body (`POST /modules/stock/documents`,
+`inspection: true`); the control that sets it in the SPA arrives with the lane's web task.
+
+**Lazy activation (G-SUB-5).** The composite and BOTH its children must be active before the parent
+starts: a child that is still a draft makes the parent ERROR at the node
+(`lib/letflow/engine/sub_process.ex:521-537`). `Posting.ensure_composite_active/2` checks the three.
+
+**Cancel from the top (G-SUB-6).** A document cancel cancels the TOP parent and its children: a child
+cancelled alone leaves the parent waiting for ever (OQ-4). The composite names its documents in its own
+start variables (the receipt in `document_id`, and the write-off in it after `prepare_writeoff`
+overwrote the six names; the inspection in `inspection_document_id`), so a cancel of any of them ends
+the whole tree.
+
 
 ## 5. Permissions: parent vs children
 
@@ -177,7 +226,7 @@ variables and `module_start: true`). No route starts it (G-SUB-1).
 |---|---|---|
 | write-off post refused by the handler (409 `record_version_conflict`, 409 `master_inactive`, 422) | completion refused, nothing written, task stays pending (`handlers.ex:154-170`) | child ACTIVE, parent WAITING; fix the cause, complete again. No ERROR, no DLQ |
 | write-off child cannot start (draft / `needs_reactivation` / missing input) | parent ERROR through `ExecutionError.append_multi/3` (`sub_process.ex:263-305`, `execution_error.ex:228-250`), a DLQ `event` row | `Dlq.retry/2` moves the row only; it does not resume an ERRORed instance (`dlq.ex:1-20`); operator cancels the parent and writes off by hand |
-| write-off document cancelled | child cancelled; parent waits for ever (OQ-4) until G-SUB-6 | operator cancels the parent |
+| write-off document cancelled | the cancel ends the whole tree from the top (G-SUB-6, T-3096): the children are cancelled first, then the parent | the composite and its children are cancelled |
 
 **Decision: no automatic reversal of the receipt.** The receipt and the damage are two true facts; the
 ledger is append-only and a reversal is its own process with a person and a reason (`start_reversal/5`,

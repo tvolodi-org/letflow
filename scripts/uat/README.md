@@ -164,6 +164,11 @@ Remember the id of the document as `doc_id`."*
 | the system must refuse | `"expect_refused": {"status": 422, "code": "output_refused"}` instead of `expect`: any `4xx` (or the given status) whose answer names the code. `"expect_refused": "output_refused"` is the short form |
 | the old phone address (shared access) | see below |
 
+**Asserting that no mail went out (`assert_no_mail`).** Same keys as `wait_mail` (`recipient`, `subject`,
+`subject_contains`, `trap_url`); `within_s` (default 5 s) is the window the trap is watched for, `interval_s` (default 1 s) the poll.
+The step passes when no such mail is in the trap during the whole window and FAILS as soon as one is. A trap that
+cannot be read fails the step: it is never read as an absence.
+
 **Waiting for a mail (`wait_mail`).** The step waits for a mail in the **mail trap** (Mailpit, the same trap
 `scripts/mail_trap.sh` reads) and matches it itself: the trap is asked by **recipient** only
 (`GET /api/v1/search?query=to:<recipient>`), and the **subject** of the message must be exactly the one the
@@ -398,7 +403,7 @@ A fixture file is process-like (`steps`, `cleanup`, `inputs`, the same step kind
 
 Shipped: `asset_card` (provides `asset_card_id`; a minimal fixed-asset card without photo), `asset_opening_doc`
 (needs `asset_card`; inputs `org_unit`, `location`, `responsible`; provides `asset_doc_id`; a draft opening document
-with one line, never issued) and `second_place` (inputs `place`, `org_unit`; provides `place_from`, `place_to`; an
+with one line, never issued), `asset_posted_doc` (needs `asset_card`; inputs `org_unit`, `location`, `responsible`; provides `asset_posted_doc_id`; a commission the administrator issues and posts in My Tasks, reversed by its cleanup), `asset_open_count` (inputs `org_unit`, `location`, `chair_employee`, `member_employee`; provides `asset_count_id`; an ISSUED count order, state ordered, cancelled by its cleanup; needs the tenant's count_enabled setting ON; opening it needs a relative-time value the runner lacks) and `second_place` (inputs `place`, `org_unit`; provides `place_from`, `place_to`; an
 active stock location linked to the org unit). `second_place` leaves a found location and link untouched, retires a
 link and location it created, and ignores its retired fixtures on later runs. Run fixtures on QA with real tokens like
 any process.

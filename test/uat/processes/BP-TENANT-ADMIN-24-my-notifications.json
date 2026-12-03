@@ -1,0 +1,35 @@
+{
+  "id": "BP-TENANT-ADMIN-24",
+  "bp_entry": "BP-TENANT-ADMIN-24",
+  "title": "My notifications: each person lists their own notifications and the unread count",
+  "description": "READY for the read half (route merged: GET /api/v1/me/notifications, lib/letflow/routers/me.ex:137; answer {notifications, unread_count}). The administrator and the storekeeper each list their own notifications: 200, the list and the unread count are present (a fresh person may have none). WAITING FOR a data precondition for the write half: marking notifications read (POST /me/notifications/read) needs a notification of the person that exists at the start, and no seed or step here creates one (a notification is produced by another process); it is not played, and a write is not probed. The refusal that another person's entry cannot be read or marked is pinned by the scenario notification-bell-2 (test/fixtures/uat/scenarios) and needs a second person's notification id: not playable without that precondition. MANUAL WALK (screen): click the bell as the administrator after a task was addressed to the administrator role: the unread number shows; open it: the number goes down. Read-only; no cleanup.",
+  "tenant": "${tenant}",
+  "residue_check": false,
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "says": "The administrator lists their own notifications: 200, the list and the unread count are `present` (their number is not fixed).",
+      "do": {"api": "GET", "path": "/api/v1/me/notifications"},
+      "expect": {"status": 200, "json": {"$.notifications": {"present": true}, "$.unread_count": {"present": true}}}
+    },
+    {
+      "id": "s2",
+      "actor": "storekeeper",
+      "says": "The storekeeper lists their own notifications: 200, the list and the unread count are `present`.",
+      "do": {"api": "GET", "path": "/api/v1/me/notifications"},
+      "expect": {"status": 200, "json": {"$.notifications": {"present": true}, "$.unread_count": {"present": true}}}
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}

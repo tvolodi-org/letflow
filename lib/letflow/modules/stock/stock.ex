@@ -352,6 +352,16 @@ defmodule Letflow.Modules.Stock do
   write-off reason `damaged_on_receipt` (system only; an additive enum value of `stock_writeoff`).
   The manifest hash moves; an installed tenant takes it by the module upgrade (class A).
 
+  `stock_receive_inspect` (0.27.0, T-3096, owner decisions D-205 / D-228): the process the pack ships
+  next to the documents: a receipt flagged `inspection` posts no instance of its own, the inspection of
+  the goods starts this composite, and it posts the receipt with its own `receipt` child, reads the
+  damage from the SAVED inspection, and (over the threshold of one unit of the damaged quantity) has
+  the write-off approved by another person and posted by the `writeoff` child. Its `inspect` node is
+  the storekeeper who received the goods; the write-off's approval is four-eyes against that task
+  (`distinct_from ["inspect"]`). The composite starts only when the parent and both children are
+  active (lazy activation), and a document cancel cancels the composite and its children.
+  The manifest hash moves; an installed tenant takes it by the module upgrade (class A).
+
   `StockInspect` (T-3453, owner D-222 option B): "may record the inspection of an issued receipt"
   (`POST /inspections`, `Letflow.Modules.Stock.Documents.inspection/3`). Held by TENANT_ADMIN and
   PLATFORM_ADMIN only: giving it to STOREKEEPER is a widening that needs a signed owner decision. The
@@ -443,7 +453,7 @@ defmodule Letflow.Modules.Stock do
   @impl true
   defmanifest(
     id: "stock",
-    version: "0.26.0",
+    version: "0.27.0",
     # REQ-770: a step-less module that declares a window upgrades from any version in it (no data steps).
     min_upgradable_from: "0.10.0",
     depends_on: ["catalog_items", "codes", "locations", "org"],
@@ -694,7 +704,11 @@ defmodule Letflow.Modules.Stock do
           "document_id" => %{required: true},
           "version_no" => %{required: true},
           "inspection_document_id" => %{required: true},
-          "inspection_version_no" => %{required: true}
+          "inspection_version_no" => %{required: true},
+          # The composite's gateways branch on it: naming it here makes it a trusted read of the
+          # step, so no task completion may overwrite it (T-3096, SF-03). Checked against the
+          # instance start like every other argument; the handler recomputes the damage itself.
+          "damaged_total" => %{required: false}
         },
         reads_documents: true,
         issues_documents: ["stock_writeoff"],

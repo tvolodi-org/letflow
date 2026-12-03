@@ -774,7 +774,7 @@
         "result": "a different person (distinct_from submit) with StockApprove completes approve; the opening is posted at its posting time"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-STOCK-07.json"
   },
   {
     "id": "BP-STOCK-08",
@@ -1173,7 +1173,7 @@
       "file"
     ],
     "refusals": [
-      "an unknown kind or lang is refused 422; a document not yet issued is refused; a caller who may not read the order gets 404"
+      "an unknown kind is refused 404; an invalid language is refused 422; official forms accept ru or kk only, and a mismatched form or unsupported format is refused 422; a document not yet issued is refused 422; a caller who may not read the order gets 404"
     ],
     "status": "implemented",
     "tasks": [
@@ -1189,13 +1189,14 @@
         ],
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:56",
-          "lib/letflow/modules/stock/router.ex:1000",
-          "lib/letflow/modules/stock/router.ex:1018"
+          "lib/letflow/modules/stock/router.ex:1009",
+          "lib/letflow/modules/stock/router.ex:1027"
         ],
-        "result": "an .xlsx or PDF (lang ru, kk or en; form inv10 or inv18) of the issued document; worksheet only for an ordered or counting order; nothing is written"
+        "result": "plain paperwork as xlsx or PDF in ru, kk or en; official Inv-10 (sheet) or Inv-18 (differences) as PDF or DOCX in ru or kk; worksheet only for an ordered or counting order; nothing is written"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-STOCK-11.json",
+    "uat": "planned -- download availability script is blocked on a completed-count fixture; binary contents and layout need separate inspection (docs/bp/stock-print-walk.md); no QA run in T-3776"
   },
   {
     "id": "BP-STOCK-12",
@@ -1801,7 +1802,7 @@
         "result": "the stock entry (-q per line at from) and the asset entry commit together or not at all"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-STOCK-18.json"
   },
   {
     "id": "BP-STOCK-19",
@@ -3679,7 +3680,7 @@
     "id": "BP-STOCK-46",
     "area": "stock",
     "title": "Inspection document of an issued receipt (the damaged quantity per receipt line)",
-    "description": "An inspector records the damaged quantity of one issued receipt, one number per receipt line (0 included). The call saves and issues the inspection document (prefix INS). It is a document form, not yet a process: it posts nothing and starts no instance (the composite stock_receive_inspect is not built).",
+    "description": "An inspector records the damaged quantity of one issued receipt, one number per receipt line (0 included). The call saves and issues the inspection document (prefix INS). It posts nothing itself, but its issue starts the composite stock_receive_inspect (stock pack 0.27.0): the composite posts the receipt with its own receipt child and, when the damaged quantity is over the threshold, has the write-off approved by another person and posted by the writeoff child.",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -3728,7 +3729,7 @@
         "result": "the document is saved and issued with the receipt it names; nothing is posted"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-STOCK-46-inspection-document.json"
   },
   {
     "id": "BP-STOCK-47",

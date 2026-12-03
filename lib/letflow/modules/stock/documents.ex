@@ -373,8 +373,54 @@ defmodule Letflow.Modules.Stock.Documents do
 
     with {:ok, parsed} <- InspectionShape.parse(body),
          :ok <- activate(prefix, spec, nil),
-         {:ok, id} <- inspection_tx(prefix, spec, parsed, actor) do
+         {:ok, {id, receipt_id, receipt_version_no}} <-
+           inspection_tx(prefix, spec, parsed, actor) do
+      # T-3096: the inspection's own issue starts the composite `stock_receive_inspect` (the Kinds
+      # row names it): it posts the receipt and, when there is damage, the write-off.
+      start_composite(prefix, receipt_id, receipt_version_no, id, actor)
       fetch(prefix, id)
+    end
+  end
+
+  # The composite does not start: the inspection stays, the receipt is not posted. The reason is a
+  # tag only; nothing of the document or of the tenant is written (INV-4).
+  defp start_composite(prefix, receipt_id, receipt_version_no, inspection_id, actor) do
+    result =
+      with :ok <- Posting.ensure_composite_active(prefix, nil),
+           {:ok, receipt_view} <- fetch(prefix, receipt_id),
+           # T-3096: the composite posts the receipt with its own `receipt` child. A receipt that is
+           # already posted is left alone: the composite would post it a second time.
+           :ok <- if(receipt_view.state == "posted", do: {:error, :already_posted}, else: :ok),
+           %{} = receipt_issued <- Posting.issued_version(prefix, receipt_id, receipt_version_no),
+           %{} = inspection_issued <- Posting.issued(prefix, inspection_id),
+           {:ok, vars} <-
+             Posting.composite_variables(
+               receipt_view,
+               receipt_issued,
+               inspection_id,
+               inspection_issued
+             ) do
+        Posting.start_composite(
+          prefix,
+          vars,
+          inspection_issued.version_id,
+          inspection_id,
+          actor,
+          receipt_view.org_unit_id
+        )
+      else
+        nil -> {:error, :not_issued}
+        {:error, reason} -> {:error, reason}
+        other -> {:error, other}
+      end
+
+    case result do
+      {:ok, _instance_id} ->
+        :ok
+
+      {:error, reason} ->
+        Logger.warning("stock composite not started: #{inspect(reason)}")
+        :error
     end
   end
 
@@ -419,7 +465,7 @@ defmodule Letflow.Modules.Stock.Documents do
       write_new(prefix, spec, document_id, doc, actor)
 
       case issue_once(prefix, document_id, actor) do
-        {:ok, _issued} -> document_id
+        {:ok, _issued} -> {document_id, receipt_id, receipt.version_no}
         {:error, reason} -> Repo.rollback(reason)
       end
     end)
@@ -1152,7 +1198,9 @@ defmodule Letflow.Modules.Stock.Documents do
          :ok <- issue_checks(prefix, view),
          :ok <- activate(prefix, Kinds.get(view.kind), Keyword.get(opts, :activator)),
          {:ok, _issued} <- issue_once(prefix, id, actor) do
-      start_posting(prefix, id, actor)
+      # T-3096: a receipt flagged `inspection` starts NO posting instance of its own: the composite
+      # `stock_receive_inspect` posts it with its own `receipt` child, after the inspection.
+      unless inspection_flagged?(prefix, id), do: start_posting(prefix, id, actor)
       fetch(prefix, id, Keyword.get(opts, :authorized))
     end
   end
@@ -1168,6 +1216,15 @@ defmodule Letflow.Modules.Stock.Documents do
          {:ok, view} <- fetch(prefix, id),
          :ok <- draft?(view) do
       issue_checks(prefix, view)
+    end
+  end
+
+  # T-3096: the receipt carries the flag in its own issued header, so the decision is made once,
+  # at issue, and the document says why it is not posted.
+  defp inspection_flagged?(prefix, id) do
+    case Posting.issued(prefix, id) do
+      %{content: %{"header" => %{"inspection" => true}}} -> true
+      _other -> false
     end
   end
 
@@ -1411,8 +1468,16 @@ defmodule Letflow.Modules.Stock.Documents do
   defp ref_free!(_prefix, _kind, _document_id, _doc), do: :ok
 
   defp header_values(doc, document_id) do
-    Map.put(doc.header, "document_id", document_id)
+    # T-3096: a kind's FLAGS (the receipt's `inspection`) are routing switches of the issue, not
+    # fields of the record: the entity definitions enforce `additionalProperties: false`, and a
+    # flag is not a fact of the stock it receives. The flag is kept in the versioned content of the
+    # document (the issue path reads it from there). The REQ-885 workbook metadata is the same case.
+    doc.header
+    |> drop_flags(doc.kind)
+    |> Map.put("document_id", document_id)
   end
+
+  defp drop_flags(header, kind), do: Enum.reduce(Kinds.flags(kind), header, &Map.delete(&2, &1))
 
   defp line_values(line, header_id, unit) do
     line |> Map.put("header_id", header_id) |> Map.put("org_unit_id", unit)
