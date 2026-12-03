@@ -656,6 +656,18 @@ names the GH issue or the code that holds it; paths are cited without line numbe
     import route needs `EntitiesRecordsImport`, not `StockPost`. The token can only write draft lines, never post; if
     `StockPost` is later granted to another role the import function needs its own check first
     (`lib/letflow/routers/entities/record_import.ex`, GH #3773).
+38. **A receipt can wait for its inspection (T-3096, stock 0.27.0, owner decisions D-205 / D-222 option B).**
+    A receipt whose body carries the flag `inspection: true` (a per-kind flag of the receipt, not a
+    header key and not a field of the receipt record) starts NO posting instance of its own at issue: the
+    composite `stock_receive_inspect` posts it. The inspection document (`POST /inspections`, prefix `INS`,
+    `StockInspect`) is the record of the damage: its issue starts the composite, which reads the damaged
+    quantity per receipt line from the SAVED inspection (`damaged_total`, `damaged_lines`), posts the receipt
+    with its own `receipt` child, and (over the threshold of one unit of the damaged quantity, a literal per
+    pack version) has the write-off approved by another person (`StockApprove`, `distinct_from ["inspect"]`)
+    and posted by its `writeoff` child. The composite starts only when it and both children are active
+    (G-SUB-5); a cancel of the receipt, of the inspection or of the write-off ends the whole tree from the
+    top (G-SUB-6). The public start of the composite answers 404: only module code starts it
+    (`Letflow.Modules.Stock.Documents.Posting`, `docs/design/pilot-sub-receive-with-inspection.md` section 4).
 
 ## Assets module: asset cards
 
