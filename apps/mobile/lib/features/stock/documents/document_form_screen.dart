@@ -24,6 +24,7 @@ import 'documents_providers.dart';
 import 'leave_guard.dart';
 import '../../../offline/offline_queue.dart' show QueuedDraft;
 import 'offline_providers.dart';
+import '../voice/field_voice.dart';
 import '../voice/voice_panel.dart';
 import 'negative_balance.dart';
 import 'picker_sheet.dart';
@@ -439,6 +440,14 @@ class _FormBody extends ConsumerWidget {
                   ),
                 ),
               ),
+              if (canEdit && kFieldVoiceTargets[f.entity] != null)
+                FieldMic(
+                  target: kFieldVoiceTargets[f.entity]!,
+                  onPick: (o) {
+                    c.labels[o.id] = o.label;
+                    c.setField(f.key, o.id);
+                  },
+                ),
               if (f.isLocation && canEdit)
                 IconButton(
                   key: Key('stock-doc-scan-location-${_sideName(f)}'),
@@ -477,16 +486,24 @@ class _FormBody extends ConsumerWidget {
       case FieldInput.text || FieldInput.date:
         return Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),
-          child: TextFormField(
-            key: Key('stock-doc-field-${f.key}'),
-            initialValue: c.draft.value(f.key),
-            enabled: enabled,
-            decoration: InputDecoration(
-              labelText: labelText,
-              hintText: f.input == FieldInput.date ? 'YYYY-MM-DD' : null,
-            ),
-            onChanged: (v) => c.setField(f.key, v),
-          ),
+          child: f.key == 'note'
+              ? NoteVoiceField(
+                  fieldKey: Key('stock-doc-field-${f.key}'),
+                  initial: c.draft.value(f.key),
+                  enabled: enabled,
+                  labelText: labelText,
+                  onChanged: (v) => c.setField(f.key, v),
+                )
+              : TextFormField(
+                  key: Key('stock-doc-field-${f.key}'),
+                  initialValue: c.draft.value(f.key),
+                  enabled: enabled,
+                  decoration: InputDecoration(
+                    labelText: labelText,
+                    hintText: f.input == FieldInput.date ? 'YYYY-MM-DD' : null,
+                  ),
+                  onChanged: (v) => c.setField(f.key, v),
+                ),
         );
     }
   }
@@ -563,6 +580,13 @@ class _LineEditor extends ConsumerWidget {
                   ),
                 ),
                 if (enabled) ...[
+                  FieldMic(
+                    target: 'item',
+                    onPick: (o) {
+                      c.labels[o.id] = o.label;
+                      c.chooseItem(index, o);
+                    },
+                  ),
                   IconButton(
                     key: Key('stock-doc-scan-line-$index'),
                     icon: const Icon(Icons.qr_code_scanner),

@@ -82,6 +82,7 @@ defmodule Letflow.Modules.Stock.Router do
   | Route | Permission | Ok |
   |---|---|---|
   | `POST /voice/draft` (multipart `audio` m4a or WebM up to 10 MB, `lang` `ru` or `kk`, optional `kind` of the open form) | `StockPost` | 200 `kind, items, location, to_location, quantity, transcript, dropped` |
+  | `POST /voice/transcribe` (T-3657; multipart `audio`, `lang` `ru` or `kk`, `target` `location`, `item`, `org_unit`, `responsible`, `supplier` or `note`; no model call, nothing kept) | `StockPost` | 200 `transcript, match` (`code`, `name`, `none`), `candidates` (at most 5: `id, code, name, score`, only records the caller may list) |
   | `POST /voice/draft-text` (JSON `text`, optional `lang`, optional `kind` of the open form) | `StockPost` | 200 the same body |
 
   Same guard as the document routes (`Access`). Read only: nothing is stored. Refusals carry `reason`
@@ -764,6 +765,13 @@ defmodule Letflow.Modules.Stock.Router do
   authz_post "/voice/draft", :StockPost do
     with_access(conn, :post, fn conn, access ->
       voice_render(conn, VoiceService.draft_audio(access.prefix, voice_params(conn)))
+    end)
+  end
+
+  authz_post "/voice/transcribe", :StockPost do
+    with_access(conn, :post, fn conn, access ->
+      scope = Map.get(access, :scope, :all)
+      voice_render(conn, VoiceService.transcribe_audio(access.prefix, voice_params(conn), scope))
     end)
   end
 
