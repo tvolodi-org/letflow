@@ -7,6 +7,7 @@
   "inputs": [],
   "dry_run": {
     "tenant": "qoimeks-qa2",
+    "blocked_by": "opening-import-step-with-fixture-file: a card made through POST /cards carries no org unit and the opening's issue refuses it (org_unit_mismatch, opening_checks.ex:103,151); the walk needs an xlsx import step with a fixture file (planned, not yet on main)",
     "actors": {
       "admin": "qoimeks-qa2-admin",
       "storekeeper": "qoimeks-qa2-storekeeper"

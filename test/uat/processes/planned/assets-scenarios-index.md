@@ -22,7 +22,7 @@ written) and passes `check_processes.py --strict` with 0 problems (checked on a 
 | BP-ASSETS-05 hand over | BP-ASSETS-05-hand-over | yes (needs a second org unit, input) | READY (design) |
 | BP-ASSETS-06 write off | BP-ASSETS-06-write-off | yes | READY (design) |
 | BP-ASSETS-07 kind change | BP-ASSETS-07-kind-change (stub) | not yet (needs stock leg) | LEFT FOR A SECOND TASK |
-| BP-ASSETS-08 opening | BP-ASSETS-08-opening | yes if a second approver exists | READY (design); needs a second approver (UAT assumption) |
+| BP-ASSETS-08 opening | BP-ASSETS-08-opening | no, until the import step exists | BLOCKED-by-environment until the import step with a fixture file exists (card route cannot carry the org unit, opening_checks.ex:103,151) |
 | BP-ASSETS-09 reversal | BP-ASSETS-09-reversal-refusals (+ real reversal inside 03..06, 08) | yes | READY (design) |
 | BP-ASSETS-10 drafts | BP-ASSETS-10-draft-find-correct-discard | yes | READY (design) |
 | BP-ASSETS-11/12 count | BP-ASSETS-11-12-count-and-decisions (skeleton: gate steps and refusals) | order/sheet yes; signing needs the signer role | WAITING FOR count_enabled and a roster accountant |
@@ -66,5 +66,5 @@ written) and passes `check_processes.py --strict` with 0 problems (checked on a 
 
 ## Left for a second task
 
-BP-ASSETS-07 (kind change, needs the stock receipt leg and the catalog), BP-ASSETS-16 and the photo steps of BP-ASSETS-02 (a small PNG must be committed under test/uat/fixtures; the upload step takes a relative name there, README), and the full request bodies of the count (BP-ASSETS-11/12) once `count_enabled`
+BP-ASSETS-08 (an xlsx import step with a fixture file, so the card carries the opening's org unit), BP-ASSETS-07 (kind change, needs the stock receipt leg and the catalog), BP-ASSETS-16 and the photo steps of BP-ASSETS-02 (a small PNG must be committed under test/uat/fixtures; the upload step takes a relative name there, README), and the full request bodies of the count (BP-ASSETS-11/12) once `count_enabled`
 is on. Also a roster accountant request for the signer.
