@@ -51,8 +51,11 @@ class Scenario(unittest.TestCase):
         self.assertEqual(self.steps["A1"]["expect"]["json"]["$.name"], "platform.register_tenant")
 
     def test_unplayable_routes_are_blocked_with_an_owner(self):
-        for rid in ("R3a", "R4a"):
-            self.assertIn("owner", self.steps[rid]["blocked_by"])
+        self.assertIn("owner", self.steps["R4a"]["blocked_by"])
+        for rid in ("R3a", "R3b"):  # T-3804: route 3 is played with the provisioner credential, by name
+            self.assertNotIn("blocked_by", self.steps[rid])
+            self.assertTrue(self.steps[rid]["platform_route"])
+            self.assertEqual(self.steps[rid]["bearer_env"], "UAT_QA_PROVISIONER_CREDENTIAL")
 
     def test_cleanup_deactivates_every_throwaway_tenant(self):
         slugs = {s["do"]["path"] for s in self.process["cleanup"]}
@@ -60,7 +63,8 @@ class Scenario(unittest.TestCase):
         self.assertEqual(
             slugs,
             {"/api/v1/tenants/${slug1}/deactivate", "/api/v1/tenants/${slug2}/deactivate",
-             "/api/v1/tenants/${slug1}/purge", "/api/v1/tenants/${slug2}/purge"},
+             "/api/v1/tenants/${slug1}/purge", "/api/v1/tenants/${slug2}/purge",
+             "/admin/v1/tenants/${uuid3}"},  # T-3804: route 3 retires its tenant with two DELETEs
         )
 
 

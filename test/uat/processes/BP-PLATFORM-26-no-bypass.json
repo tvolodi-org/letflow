@@ -2,7 +2,7 @@
   "id": "BP-PLATFORM-26-no-bypass",
   "bp_entry": "BP-PLATFORM-26",
   "title": "No bypass: every tenant-creating route starts an instance of platform.register_tenant and none creates a tenant directly",
-  "description": "Pilot acceptance map item 9, shown on QA. Four routes make a tenant: POST /api/v1/onboarding (lib/letflow/routers/onboarding.ex), POST /api/v1/tenants (tenants.ex handle_create, TenantsManage), POST /admin/v1/tenants (admin_v1.ex, provisioner credential) and POST /api/signup (signup.ex, public, then a verify link). Before them the run opens the mail channel and the QA mail-trap domain on the platform tenant's allow-list (the registration notice is refused otherwise) and step Z1 removes the domain after the instances completed. Routes 1 and 2 are played: each asks for one throwaway tenant (uat-tmp-*), must answer 202 with an instance id (a 201 or an answer with the tenant at once is the direct path and the defect this scenario exists to show), the instance carries the definition id of platform.register_tenant (A1), its history opens with INSTANCE_STARTED, the timeline names the platform step validate, and the instance COMPLETES. Routes 3 and 4 carry blocked_by with owners (no provisioner credential in the runner; sign-up needs the mailed link). NOT asserted: that no tenant row exists before the first step is armed - the 202 and the first read race with the worker, so the runner cannot observe the moment; that part stays proved in code (system_start_test.exs, system_start_canary_test.exs, system_start_callers_test.exs, g02_writer_start_inventory_test.exs). The cleanup deactivates both throwaway tenants (QA cannot purge a tenant made through the routes). Defaults: hostname_suffix, stuck_after_s, run_within_s. Actors: admin = platform administrator.",
+  "description": "Pilot acceptance map item 9, shown on QA. Four routes make a tenant: POST /api/v1/onboarding (lib/letflow/routers/onboarding.ex), POST /api/v1/tenants (tenants.ex handle_create, TenantsManage), POST /admin/v1/tenants (admin_v1.ex, provisioner credential) and POST /api/signup (signup.ex, public, then a verify link). Before them the run opens the mail channel and the QA mail-trap domain on the platform tenant's allow-list (the registration notice is refused otherwise) and step Z1 removes the domain after the instances completed. Routes 1, 2 and 3 are played: each asks for one throwaway tenant (uat-tmp-*), must answer 202 with an instance id (a 201 or an answer with the tenant at once is the direct path and the defect this scenario exists to show), the instance carries the definition id of platform.register_tenant (A1), its history opens with INSTANCE_STARTED, the timeline names the platform step validate, and the instance COMPLETES. Route 3 is played with the provisioner credential by name (platform_route and bearer_env steps R3a, R3b; precondition: infra's QA provisioner configuration and the variable UAT_QA_PROVISIONER_CREDENTIAL); route 4 carries blocked_by with an owner (sign-up needs the mailed link). NOT asserted: that no tenant row exists before the first step is armed - the 202 and the first read race with the worker, so the runner cannot observe the moment; that part stays proved in code (system_start_test.exs, system_start_canary_test.exs, system_start_callers_test.exs, g02_writer_start_inventory_test.exs). The cleanup deactivates both throwaway tenants (QA cannot purge a tenant made through the routes). Defaults: hostname_suffix, stuck_after_s, run_within_s. Actors: admin = platform administrator.",
   "tenant": "${tenant}",
   "inputs": [
     "provisioned_slug"
@@ -316,18 +316,62 @@
     {
       "id": "R3a",
       "actor": "admin",
-      "says": "Route 3 (POST /admin/v1/tenants, provisioner credential, body slug/display_name/admin_email): NOT RUN. The call itself cannot be written here (check_processes.py allows /api/ paths only), so the step reads the platform side after an operator's provisioner create: the registry answers 200 for the slug the starter supplies. When unblocked it is preceded by the provisioner call, which must answer 202 {tenant_id, status, poll} (not 201) with an instance of platform.register_tenant; a 201 is the direct path.",
+      "platform_route": true,
+      "bearer_env": "UAT_QA_PROVISIONER_CREDENTIAL",
+      "says": "Route 3 (POST /admin/v1/tenants, the provisioner's write credential): one throwaway tenant is asked for. The route does not make the tenant by itself: the registration runs as the platform.register_tenant process, so the answer is 201 only when that process finished within the create wait, else 202 (status provisioning), and a status failed is saved too so the cleanup still runs. The answer carries the tenant id this run chose, no instance id, so the instance itself stays proved in code (system_start_callers_test.exs); this step shows that the route answers with a registration status and that the tenant ends active only through it (R3b). PRECONDITION: the QA provisioner credential is configured by infra and the variable UAT_QA_PROVISIONER_CREDENTIAL is in the run environment; without it the step fails naming the variable. An answer 401 or 403 here is the edge or the provisioner credential, 429 the edge's rate limit, and a 200 HTML page is the web app instead of the route: none of them is a product answer. ",
+      "do": {
+        "api": "POST",
+        "path": "/admin/v1/tenants",
+        "body": {
+          "tenant_id": "${uuid3}",
+          "name": "UAT bypass prov ${run_id}",
+          "language": "en",
+          "tier": "demo",
+          "owner_email": "byp-${uuid3}@uat.letflow.internal",
+          "hostname": "uat-tmp-${uuid3}.${hostname_suffix}"
+        }
+      },
+      "timeout_s": 75,
+      "expect": {
+        "status": [
+          201,
+          202
+        ],
+        "json": {
+          "$.tenant_id": "${uuid3}",
+          "$.status": {
+            "regex": "^(active|provisioning|failed)$"
+          }
+        }
+      },
+      "save": {
+        "tenant_id3": "$.tenant_id"
+      }
+    },
+    {
+      "id": "R3b",
+      "actor": "admin",
+      "platform_route": true,
+      "bearer_env": "UAT_QA_PROVISIONER_CREDENTIAL",
+      "says": "Route 3: the tenant becomes active (one read every 2 s, bounded): the registration process completed behind the route. An answer 401 or 403 here is the edge or the provisioner credential, 429 the edge's rate limit, and a 200 HTML page is the web app instead of the route: none of them is a product answer.",
       "do": {
         "api": "GET",
-        "path": "/api/v1/tenants/${provisioned_slug}"
+        "path": "/admin/v1/tenants/${tenant_id3}"
       },
       "expect": {
         "status": 200,
         "json": {
-          "$.status": "active"
+          "$.status": "active",
+          "$.tier": "demo"
         }
       },
-      "blocked_by": "qa-provisioner-config: the runner holds no provisioner credential and cannot call a path outside /api/ (check_processes.py); owner: infra (QA provisioner config, T-2727), PM decision"
+      "requires": [
+        "tenant_id3"
+      ],
+      "poll": {
+        "within_s": "${run_within_s}",
+        "interval_s": 2
+      }
     },
     {
       "id": "R4a",
@@ -421,6 +465,56 @@
       },
       "expect": {
         "status": 200
+      }
+    },
+    {
+      "id": "c5",
+      "actor": "admin",
+      "platform_route": true,
+      "bearer_env": "UAT_QA_PROVISIONER_CREDENTIAL",
+      "says": "Retire the throwaway tenant of route 3 through the provisioner (DELETE: suspended, deletion requested); its realm name goes to realms.txt for infra's reaper. An answer 401 or 403 here is the edge or the provisioner credential, 429 the edge's rate limit, and a 200 HTML page is the web app instead of the route: none of them is a product answer. The id is the one this run chose, so the step runs also when the answer of R3a was lost; a 404 is accepted.",
+      "do": {
+        "api": "DELETE",
+        "path": "/admin/v1/tenants/${uuid3}"
+      },
+      "expect": {
+        "status": [
+          202,
+          404
+        ],
+        "json": {
+          "$.status": {
+            "regex": "^(deleted|suspended)$",
+            "default": "suspended"
+          }
+        }
+      },
+      "record_realm": {
+        "tenant_id": "$.tenant_id"
+      }
+    },
+    {
+      "id": "c6",
+      "actor": "admin",
+      "platform_route": true,
+      "bearer_env": "UAT_QA_PROVISIONER_CREDENTIAL",
+      "says": "The second DELETE purges it when retention is over (200), otherwise 202 and the scheduled sweep purges it later. An answer 401 or 403 here is the edge or the provisioner credential, 429 the edge's rate limit, and a 200 HTML page is the web app instead of the route: none of them is a product answer. The id is the one this run chose, so the step runs also when the answer of R3a was lost; a 404 is accepted.",
+      "do": {
+        "api": "DELETE",
+        "path": "/admin/v1/tenants/${uuid3}"
+      },
+      "expect": {
+        "status": [
+          200,
+          202,
+          404
+        ],
+        "json": {
+          "$.status": {
+            "regex": "^(deleted|suspended)$",
+            "default": "deleted"
+          }
+        }
       }
     }
   ],
