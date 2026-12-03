@@ -22,6 +22,7 @@ import { createModuleIntlProvider } from '@/i18n/createModuleIntlProvider'
 import { formatDateTime } from '@/i18n/format'
 import { classifyError } from '@/utils/classifyError'
 import type { ScheduledJob } from '@/api/scheduledJobs'
+import { localToUtcIso, utcIsoToLocal } from './scheduledJobsTime'
 import { scheduledJobsMessages } from './scheduledJobsMessages'
 
 const Provider = createModuleIntlProvider(scheduledJobsMessages)
@@ -47,21 +48,24 @@ export function parseVariables(text: string): Record<string, unknown> | null {
   }
 }
 
-export default function ScheduledJobsPage(): React.ReactElement {
+/** `initialSelected` is HARNESS-ONLY (the screenshot tool cannot click): a job id, or NEW_JOB_ID for the create form. */
+export const NEW_JOB_ID = NEW
+
+export default function ScheduledJobsPage({ initialSelected }: { initialSelected?: string } = {}): React.ReactElement {
   return (
     <Provider>
-      <Inner />
+      <Inner initialSelected={initialSelected} />
     </Provider>
   )
 }
 
-function Inner() {
+function Inner({ initialSelected }: { initialSelected?: string }) {
   const intl = useIntl()
   const t = (id: string, v?: Record<string, string | number>) => intl.formatMessage({ id }, v)
   const toast = useToast()
   const list = useScheduledJobsList()
   const m = useScheduledJobMutations()
-  const sel = useListSelection(null)
+  const sel = useListSelection(initialSelected ?? null)
   const items = list.data?.items ?? []
   const selected = items.find((j) => j.id === sel.selectedId) ?? null
   const creating = sel.selectedId === NEW
@@ -220,7 +224,7 @@ function JobForm({ job, t, saving, toggling, errorKey, onClose, onToggle, onSubm
   const [title, setTitle] = useState(job?.title ?? '')
   const [definition, setDefinition] = useState('')
   const [interval, setIntervalText] = useState(job ? String(job.interval_minutes) : '')
-  const [anchor, setAnchor] = useState(job ? job.anchor_at.slice(0, 16) : '')
+  const [anchor, setAnchor] = useState(job ? utcIsoToLocal(job.anchor_at) : '')
   const [vars, setVars] = useState(job ? JSON.stringify(job.variables) : '')
   const [shown, setShown] = useState(false)
 
@@ -228,12 +232,12 @@ function JobForm({ job, t, saving, toggling, errorKey, onClose, onToggle, onSubm
   const parsed = parseVariables(vars)
   const req = (v: string) => (shown && v.trim() === '' ? t('scheduledJobs.err.required') : undefined)
   const valid =
-    title.trim() !== '' && anchor !== '' && minutes >= 1 && parsed !== null && (job !== null || (key.trim() !== '' && definition.trim() !== ''))
+    title.trim() !== '' && localToUtcIso(anchor) !== null && minutes >= 1 && parsed !== null && (job !== null || (key.trim() !== '' && definition.trim() !== ''))
 
   const submit = () => {
     setShown(true)
     if (!valid || saving || parsed === null) return
-    const base = { title: title.trim(), interval_minutes: minutes, anchor_at: `${anchor}:00Z`, variables: parsed }
+    const base = { title: title.trim(), interval_minutes: minutes, anchor_at: localToUtcIso(anchor) ?? '', variables: parsed }
     onSubmit(job ? base : { ...base, key: key.trim(), definition_name: definition.trim() })
   }
 

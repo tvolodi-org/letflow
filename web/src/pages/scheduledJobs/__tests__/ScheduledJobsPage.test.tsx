@@ -4,6 +4,7 @@
  * SJ-5 flag off (404) shows "off", SJ-6 validation blocks the write, SJ-7 write refusal shown, SJ-8 ru.
  * Fake window.fetch; real react-query and the real page.
  */
+import { localToUtcIso, utcIsoToLocal } from '../scheduledJobsTime'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
@@ -121,7 +122,7 @@ describe('SJ-1 list', () => {
 })
 
 describe('SJ-2 create', () => {
-  it('posts key, process, interval, UTC anchor and the parsed variables', async () => {
+  it('posts key, process, interval, the tenant-zone first run as a UTC instant and the parsed variables', async () => {
     render()
     await screen.findByTestId('scheduled-job-form')
     fireEvent.click(screen.getByTestId('scheduled-job-new'))
@@ -135,7 +136,7 @@ describe('SJ-2 create', () => {
     // The date and time inputs sit under the field; fill them by their placeholders in en.
     const inputs = anchor.querySelectorAll('input')
     fireEvent.change(inputs[0], { target: { value: '2026-12-10' } })
-    fireEvent.change(inputs[1], { target: { value: '06:30' } })
+    fireEvent.change(inputs[1], { target: { value: '11:30' } })
     fireEvent.click(screen.getByTestId('scheduled-job-save'))
     await waitFor(() => expect(writes()).toHaveLength(1))
     expect(writes()[0].method).toBe('POST')
@@ -232,5 +233,14 @@ describe('SJ-8 ru', () => {
     useUiLocaleStore.getState().setLocale?.('ru')
     render()
     expect(await screen.findByText('Задания по расписанию')).toBeInTheDocument()
+  })
+})
+
+describe('SJ-8 tenant zone', () => {
+  it('converts the first run between the tenant zone and UTC both ways', () => {
+    expect(localToUtcIso('2026-12-10T11:30')).toBe('2026-12-10T06:30:00Z')
+    expect(utcIsoToLocal('2026-12-10T06:30:00Z')).toBe('2026-12-10T11:30')
+    expect(localToUtcIso('')).toBeNull()
+    expect(utcIsoToLocal('nope')).toBe('')
   })
 })
