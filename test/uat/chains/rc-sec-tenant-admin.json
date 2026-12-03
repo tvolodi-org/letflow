@@ -1,0 +1,25 @@
+{
+  "id": "rc-sec-tenant-admin",
+  "title": "Release candidate run for the security processes of the tenant-admin area: every SEC-TENANT-ADMIN process on one build",
+  "cleanup": "per_process",
+  "tenant": "qoimeks-qa2",
+  "actors": {
+    "admin": "qoimeks-qa2-admin",
+    "storekeeper": "qoimeks-qa2-storekeeper"
+  },
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "processes": [
+    {
+      "process": "SEC-TENANT-ADMIN-01",
+      "dry_run": true
+    }
+  ],
+  "pass": {}
+}

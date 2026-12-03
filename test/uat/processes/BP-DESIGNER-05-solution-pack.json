@@ -1,0 +1,100 @@
+{
+  "id": "BP-DESIGNER-05-solution-pack",
+  "bp_entry": "BP-DESIGNER-05",
+  "title": "Solution pack: an export with no definitions is refused, a store keeper cannot install a pack or write an override",
+  "description": "Business rule (routers/solution_packs.ex): export needs the definitions-read right and a non-empty list of definition ids (validation answer 422); install and update-apply need the definitions-create right; override writes need the solution-overrides right. The walk proves the empty export is refused and that the storekeeper is refused on install, update-apply, override create, activate and retire. Nothing is created. NOT walked: the install, update review and override lifecycle with a real pack, because no pack artefact is a committed fixture; it stays planned.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "says": "The administrator asks to export a pack with an empty list of definitions: refused as invalid, nothing is produced.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/solution-packs/export",
+        "body": {
+          "definition_ids": []
+        }
+      },
+      "expect_refused": {
+        "status": 422
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "storekeeper",
+      "says": "The storekeeper tries to install a pack: refused.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/solution-packs/install",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "storekeeper",
+      "says": "The storekeeper tries to apply an update of a pack: refused.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/solution-packs/uat-no-such-pack/update-apply",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "storekeeper",
+      "says": "The storekeeper tries to create an override of a pack part: refused.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/solution-packs/uat-no-such-pack/overrides",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "storekeeper",
+      "says": "The storekeeper tries to activate an override: refused.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/solution-packs/uat-no-such-pack/overrides/00000000-0000-4000-8000-000000000000/activate",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s6",
+      "actor": "storekeeper",
+      "says": "The storekeeper tries to retire an override: refused.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/solution-packs/uat-no-such-pack/overrides/00000000-0000-4000-8000-000000000000/retire",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}
