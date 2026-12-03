@@ -189,6 +189,39 @@
         "status": 422,
         "code": "validation"
       }
+    },
+    {
+      "id": "s10",
+      "actor": "admin",
+      "says": "a cancel reason of 501 characters (one over the limit of 500) is refused",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/procurement/purchase-requests/${doc}/lines/1/cancel",
+        "body": {
+          "reason": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "idempotency_key": "uat-04-${uuid6}"
+        }
+      },
+      "expect_refused": {
+        "status": 422,
+        "code": "validation"
+      }
+    },
+    {
+      "id": "s11",
+      "actor": "storekeeper",
+      "says": "a role without the line-record permission cannot cancel a line",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/procurement/purchase-requests/${doc}/lines/1/cancel",
+        "body": {
+          "reason": "UAT no permission",
+          "idempotency_key": "uat-04-${uuid7}"
+        }
+      },
+      "expect_refused": {
+        "status": 403
+      }
     }
   ],
   "outputs": {},
