@@ -534,6 +534,12 @@ defmodule Letflow.Modules.Stock.VoicePost do
   # A used token answers the stored first outcome; one still in flight is a conflict.
   # A claim with no outcome for longer than the stall bound was interrupted (crash after the claim):
   # the outcome is derived from the stored document and written once (durable recovery).
+  # A row that was never claimed (the token expired while the audio was transcribed): expired, typed.
+  defp stored(prefix, _id, _ctx, %VoiceConfirmation{used_at: nil} = row) do
+    void(prefix, row, "expired")
+    refuse(422, "confirmation_expired")
+  end
+
   defp stored(prefix, id, ctx, %VoiceConfirmation{outcome: nil} = row) do
     if DateTime.diff(now(), row.used_at, :second) > @stall_seconds,
       do: recover(prefix, id, ctx, row),
@@ -610,20 +616,36 @@ defmodule Letflow.Modules.Stock.VoicePost do
   defp finish(prefix, id, ctx, row, outcome, reason, transcripts?) do
     result =
       Repo.transaction(fn ->
-        Repo.update_all(
-          from(c in VoiceConfirmation, where: c.id == ^row.id),
-          [set: [outcome: outcome, outcome_reason: reason]],
-          prefix: prefix
-        )
+        # Serialised on the confirmation row: the outcome is written once, and only that write audits.
+        current =
+          Repo.one(from(c in VoiceConfirmation, where: c.id == ^row.id, lock: "FOR UPDATE"),
+            prefix: prefix
+          )
 
-        case audit(prefix, id, ctx, row, outcome, reason, transcripts?) do
-          :ok -> :ok
-          {:error, _} -> Repo.rollback(:audit_failed)
+        cond do
+          is_nil(current) ->
+            Repo.rollback(:not_found)
+
+          not is_nil(current.outcome) ->
+            {:already, current}
+
+          true ->
+            Repo.update_all(
+              from(c in VoiceConfirmation, where: c.id == ^row.id),
+              [set: [outcome: outcome, outcome_reason: reason]],
+              prefix: prefix
+            )
+
+            case audit(prefix, id, ctx, row, outcome, reason, transcripts?) do
+              :ok -> :written
+              {:error, _} -> Repo.rollback(:audit_failed)
+            end
         end
       end)
 
     case result do
-      {:ok, :ok} -> {:ok, body(row, outcome, reason)}
+      {:ok, :written} -> {:ok, body(row, outcome, reason)}
+      {:ok, {:already, cur}} -> {:ok, body(cur, cur.outcome, cur.outcome_reason)}
       _ -> {:error, :internal}
     end
   rescue

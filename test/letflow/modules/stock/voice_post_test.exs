@@ -274,6 +274,26 @@ defmodule Letflow.Modules.Stock.VoicePostTest do
       assert P.get!(ctx, doc["id"])["state"] == "draft"
     end
 
+    test "VP-CF-4b another tenant's document and token answer the same 404 as an unknown id",
+         ctx do
+      on!(ctx)
+      VoicePost.put_enabled(ctx.b.schema_name, true)
+      doc = draft!(ctx)
+      token = intent(ctx, doc["id"]) |> P.status!(200) |> Map.fetch!("token")
+
+      a = confirm_button(token, doc["id"], ctx.tok_b) |> P.status!(404)
+      b = confirm_button(token, Ecto.UUID.generate(), ctx.tok_b) |> P.status!(404)
+      assert Map.delete(a, "trace_id") == Map.delete(b, "trace_id")
+      assert P.get!(ctx, doc["id"])["state"] == "draft"
+
+      %{rows: [[open]]} =
+        Letflow.Repo.query!(
+          "SELECT count(*) FROM \"#{ctx.schema}\".stock_voice_confirmation WHERE used_at IS NULL"
+        )
+
+      assert open == 1
+    end
+
     test "VP-CF-5 an expired token acts on nothing", ctx do
       on!(ctx)
       doc = draft!(ctx)
@@ -433,6 +453,50 @@ defmodule Letflow.Modules.Stock.VoicePostTest do
 
       assert %{"outcome" => "refused"} =
                confirm_button(token, doc["id"], ctx.tok_a) |> P.status!(200)
+    end
+
+    test "VP-CF-12 two simultaneous recoveries of a stalled claim write one outcome and one audit",
+         ctx do
+      on!(ctx)
+      doc = draft!(ctx)
+      token = intent(ctx, doc["id"]) |> P.status!(200) |> Map.fetch!("token")
+
+      Letflow.Repo.query!(
+        "UPDATE \"#{ctx.schema}\".stock_voice_confirmation SET used_at = now() - interval '5 minutes', by = 'button', outcome = NULL"
+      )
+
+      [1, 2]
+      |> Enum.map(fn _ -> Task.async(fn -> confirm_button(token, doc["id"], ctx.tok_a) end) end)
+      |> Task.await_many(30_000)
+      |> Enum.each(&P.status!(&1, 200))
+
+      assert length(voice_audit(ctx)) == 1
+    end
+
+    for {name, said} <- [{"confirmation", "Подтверждаю"}, {"cancellation", "отмена"}] do
+      test "VP-CF-13 a token that expires during transcription of a #{name} is a typed expiry",
+           ctx do
+        on!(ctx)
+        doc = draft!(ctx)
+        token = intent(ctx, doc["id"]) |> P.status!(200) |> Map.fetch!("token")
+        schema = ctx.schema
+
+        VoiceDoubles.install!(
+          speech: fn audio ->
+            Letflow.Repo.query!(
+              "UPDATE \"#{schema}\".stock_voice_confirmation SET expires_at = now() - interval '1 second'"
+            )
+
+            {:ok, binary_part(audio, byte_size(@m4a), byte_size(audio) - byte_size(@m4a))}
+          end
+        )
+
+        assert %{"reason" => "confirmation_expired"} =
+                 confirm_voice(ctx, token, doc["id"], unquote(said)) |> P.status!(422)
+
+        assert P.get!(ctx, doc["id"])["state"] == "draft"
+        assert voice_audit(ctx) == []
+      end
     end
 
     test "VP-CF-11 an in-flight claim answers 409, not a second action", ctx do

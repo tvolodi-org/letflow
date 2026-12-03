@@ -22,6 +22,8 @@ defmodule Letflow.Ledger.CredentialCallersTest do
   @allowed %{
     "lib/letflow/routers/tasks.ex" => :request_credential,
     "lib/letflow/modules/stock/old_app_writes.ex" => :shared_access_credential,
+    # T-3580: the voice post forwards the credential of the confirming request (T-SEC-3i)
+    "lib/letflow/modules/stock/voice_post.ex" => :request_credential,
     "lib/letflow/modules/stock/documents/posting.ex" => :submit_node_no_write,
     "lib/letflow/modules/assets/documents/posting.ex" => :submit_node_no_write
   }
@@ -148,6 +150,21 @@ defmodule Letflow.Ledger.CredentialCallersTest do
           do: path
 
     assert catalog_callers == ["lib/letflow/routers/shared_stock_access.ex"]
+  end
+
+  # T-3580: voice_post.ex completes the Post task with the credential of the request that confirmed it:
+  # the router reads it from the auth context and the context is the only source of `ctx.credential`.
+  test "T-SEC-3i voice_post.ex passes the request credential; the router takes it from the auth context" do
+    source = File.read!("lib/letflow/modules/stock/voice_post.ex")
+    {:ok, ast} = Code.string_to_quoted(source)
+
+    assert [call] = complete_calls(ast)
+    assert {{:., _, _}, _, [_task, _attrs, opts]} = call
+    assert Macro.to_string(Keyword.get(opts, :credential)) == "ctx.credential"
+    refute source =~ ~r/credential: :(shared_access|system_self_approval|oidc)/
+
+    router = File.read!("lib/letflow/modules/stock/router.ex")
+    assert router =~ "credential: Map.get(conn.assigns.auth_context, :credential)"
   end
 
   # T-2410 (owner D-164): the web quick count may have the SYSTEM approve the counter's own count when the
