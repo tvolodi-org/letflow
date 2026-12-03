@@ -32,6 +32,10 @@ function choose(testId: string, file: File) {
   fireEvent.change(screen.getByTestId(testId), { target: { files: [file] } })
 }
 
+function confirmImport() {
+  fireEvent.click(screen.getAllByRole('button', { name: en.bundleImport }).slice(-1)[0])
+}
+
 beforeEach(() => {
   for (const m of [...Object.values(clientMock), ...Object.values(toastMock), saveBlobMock]) m.mockReset()
 })
@@ -42,8 +46,9 @@ describe('company logo', () => {
     clientMock.putRaw.mockResolvedValue({ content_type: 'image/png' })
     wrap(<CompanyLogo />)
     expect(screen.getByTestId('company-logo-upload')).toBeDisabled()
+    expect(screen.getByText(en.logoFirst)).toBeInTheDocument()
     const f = new File(['x'], 'l.png', { type: 'image/png' })
-    choose('company-logo-file', f)
+    choose('dropzone-input', f)
     await waitFor(() => expect(screen.getByTestId('company-logo-upload')).toBeEnabled())
     fireEvent.click(screen.getByTestId('company-logo-upload'))
     await waitFor(() => expect(clientMock.putRaw).toHaveBeenCalledWith('/api/v1/tenant/logo', f, 'image/png'))
@@ -52,10 +57,10 @@ describe('company logo', () => {
 
   it('refuses a wrong type and an oversize file without a request', async () => {
     wrap(<CompanyLogo />)
-    choose('company-logo-file', new File(['x'], 'l.gif', { type: 'image/gif' }))
-    expect(await screen.findByText(en.logoBadType)).toBeInTheDocument()
-    choose('company-logo-file', new File([new Uint8Array(524_289)], 'l.png', { type: 'image/png' }))
-    expect(await screen.findByText(en.logoTooBig)).toBeInTheDocument()
+    choose('dropzone-input', new File(['x'], 'l.gif', { type: 'image/gif' }))
+    expect(await screen.findByText(en.logoInvalid)).toBeInTheDocument()
+    choose('dropzone-input', new File([new Uint8Array(524_289)], 'l.png', { type: 'image/png' }))
+    expect(await screen.findByText(en.logoInvalid)).toBeInTheDocument()
     expect(screen.getByTestId('company-logo-upload')).toBeDisabled()
     expect(clientMock.putRaw).not.toHaveBeenCalled()
   })
@@ -64,10 +69,13 @@ describe('company logo', () => {
     clientMock.delete.mockResolvedValueOnce({ deleted: true })
     wrap(<CompanyLogo />)
     fireEvent.click(screen.getByTestId('company-logo-remove'))
+    expect(clientMock.delete).not.toHaveBeenCalled()
+    fireEvent.click(screen.getAllByRole('button', { name: en.logoRemove }).slice(-1)[0])
     await waitFor(() => expect(clientMock.delete).toHaveBeenCalledWith('/api/v1/tenant/logo'))
     await waitFor(() => expect(toastMock.success).toHaveBeenCalledWith(en.logoRemoved))
     clientMock.delete.mockRejectedValueOnce({ status: 404, message: 'Not found' })
     fireEvent.click(screen.getByTestId('company-logo-remove'))
+    fireEvent.click(screen.getAllByRole('button', { name: en.logoRemove }).slice(-1)[0])
     expect(await screen.findByText(en.logoNotAvailable)).toBeInTheDocument()
   })
 })
@@ -86,26 +94,29 @@ describe('company configuration bundle', () => {
     clientMock.post.mockResolvedValueOnce({})
     wrap(<CompanyConfigBundle />)
     expect(screen.getByTestId('config-bundle-import')).toBeDisabled()
-    choose('config-bundle-file', new File(['{"bundle_schema_version":2}'], 'b.json', { type: 'application/json' }))
+    choose('dropzone-input', new File(['{"bundle_schema_version":2}'], 'b.json', { type: 'application/json' }))
     await waitFor(() => expect(screen.getByTestId('config-bundle-import')).toBeEnabled())
     fireEvent.click(screen.getByTestId('config-bundle-import'))
+    expect(clientMock.post).not.toHaveBeenCalled()
+    confirmImport()
     await waitFor(() =>
       expect(clientMock.post).toHaveBeenCalledWith('/api/v1/tenant/config-bundle/import', { bundle_schema_version: 2 }),
     )
     await waitFor(() => expect(toastMock.success).toHaveBeenCalledWith(en.bundleImported))
 
     clientMock.post.mockRejectedValueOnce({ status: 422, message: 'x', details: { detail: 'unknown_bundle_schema_version: supported 1, 2' } })
-    choose('config-bundle-file', new File(['{"a":1}'], 'b.json', { type: 'application/json' }))
+    choose('dropzone-input', new File(['{"a":1}'], 'b.json', { type: 'application/json' }))
     await waitFor(() => expect(screen.getByTestId('config-bundle-import')).toBeEnabled())
     fireEvent.click(screen.getByTestId('config-bundle-import'))
+    confirmImport()
     expect(await screen.findByText(/unknown_bundle_schema_version/)).toBeInTheDocument()
   })
 
   it('refuses a file that is not a JSON object and sends nothing', async () => {
     wrap(<CompanyConfigBundle />)
-    choose('config-bundle-file', new File(['[1]'], 'b.json', { type: 'application/json' }))
+    choose('dropzone-input', new File(['[1]'], 'b.json', { type: 'application/json' }))
     expect(await screen.findByText(en.bundleBadFile)).toBeInTheDocument()
-    choose('config-bundle-file', new File(['not json'], 'b.json', { type: 'application/json' }))
+    choose('dropzone-input', new File(['not json'], 'b.json', { type: 'application/json' }))
     await waitFor(() => expect(screen.getByText(en.bundleBadFile)).toBeInTheDocument())
     expect(screen.getByTestId('config-bundle-import')).toBeDisabled()
     expect(clientMock.post).not.toHaveBeenCalled()

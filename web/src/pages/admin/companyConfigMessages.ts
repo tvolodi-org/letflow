@@ -5,12 +5,16 @@ export interface CompanyConfigCatalog {
   logoTitle: string
   logoLede: string
   logoPick: string
+  logoInvalid: string
+  logoLimits: string
+  logoFirst: string
+  logoRemoveTitle: string
+  logoRemoveBody: string
+  cancel: string
   logoUpload: string
   logoRemove: string
   logoUploaded: string
   logoRemoved: string
-  logoBadType: string
-  logoTooBig: string
   logoNotAvailable: string
   logoError: string
   bundleTitle: string
@@ -19,10 +23,14 @@ export interface CompanyConfigCatalog {
   bundleExported: string
   bundleExportError: string
   bundlePick: string
+  bundleInvalid: string
+  bundleLimits: string
+  bundleFirst: string
+  bundleImportTitle: string
+  bundleImportBody: string
   bundleImport: string
   bundleImported: string
   bundleBadFile: string
-  bundleTooBig: string
   bundleError: string
 }
 
@@ -30,13 +38,17 @@ export const companyConfigMessages: Record<UiLocale, CompanyConfigCatalog> = {
   en: {
     logoTitle: 'Company logo',
     logoLede: 'PNG, JPEG or WebP, up to 512 KB. Replacing the logo overwrites the current one.',
-    logoPick: 'Logo file',
+    logoPick: 'Drop a logo image here',
+    logoInvalid: 'Choose a PNG, JPEG or WebP image up to 512 KB.',
+    logoLimits: 'PNG, JPEG, WebP · 512 KB',
+    logoFirst: 'Choose a logo file first.',
+    logoRemoveTitle: 'Remove the company logo?',
+    logoRemoveBody: 'The company logo is removed from this company.',
+    cancel: 'Cancel',
     logoUpload: 'Upload logo',
     logoRemove: 'Remove logo',
     logoUploaded: 'Logo uploaded.',
     logoRemoved: 'Logo removed.',
-    logoBadType: 'Choose a PNG, JPEG or WebP image.',
-    logoTooBig: 'The image is larger than 512 KB.',
     logoNotAvailable: 'The company logo is not enabled on this installation.',
     logoError: 'Could not change the logo.',
     bundleTitle: 'Company configuration bundle',
@@ -45,23 +57,32 @@ export const companyConfigMessages: Record<UiLocale, CompanyConfigCatalog> = {
     bundleExport: 'Export configuration',
     bundleExported: 'Configuration exported.',
     bundleExportError: 'Could not export the configuration.',
-    bundlePick: 'Configuration file (JSON)',
+    bundlePick: 'Drop a configuration file here',
+    bundleInvalid: 'Choose a JSON file up to 1 MB.',
+    bundleLimits: 'JSON · 1 MB',
+    bundleFirst: 'Choose a configuration file first.',
+    bundleImportTitle: 'Import the configuration?',
+    bundleImportBody:
+      'Importing overwrites the settings, module settings, label overrides and notification templates of this company with the file.',
     bundleImport: 'Import configuration',
     bundleImported: 'Configuration imported.',
     bundleBadFile: 'The file is not a configuration bundle (a JSON object).',
-    bundleTooBig: 'The file is larger than 1 MB.',
     bundleError: 'Could not import the configuration.',
   },
   ru: {
     logoTitle: 'Логотип организации',
     logoLede: 'PNG, JPEG или WebP, до 512 КБ. Новый логотип заменяет текущий.',
-    logoPick: 'Файл логотипа',
+    logoPick: 'Перетащите сюда изображение логотипа',
+    logoInvalid: 'Выберите изображение PNG, JPEG или WebP до 512 КБ.',
+    logoLimits: 'PNG, JPEG, WebP · 512 КБ',
+    logoFirst: 'Сначала выберите файл логотипа.',
+    logoRemoveTitle: 'Удалить логотип организации?',
+    logoRemoveBody: 'Логотип будет удалён из этой организации.',
+    cancel: 'Отмена',
     logoUpload: 'Загрузить логотип',
     logoRemove: 'Удалить логотип',
     logoUploaded: 'Логотип загружен.',
     logoRemoved: 'Логотип удалён.',
-    logoBadType: 'Выберите изображение PNG, JPEG или WebP.',
-    logoTooBig: 'Изображение больше 512 КБ.',
     logoNotAvailable: 'Логотип организации не включён в этой установке.',
     logoError: 'Не удалось изменить логотип.',
     bundleTitle: 'Пакет настроек организации',
@@ -70,23 +91,32 @@ export const companyConfigMessages: Record<UiLocale, CompanyConfigCatalog> = {
     bundleExport: 'Выгрузить настройки',
     bundleExported: 'Настройки выгружены.',
     bundleExportError: 'Не удалось выгрузить настройки.',
-    bundlePick: 'Файл настроек (JSON)',
+    bundlePick: 'Перетащите сюда файл настроек',
+    bundleInvalid: 'Выберите файл JSON до 1 МБ.',
+    bundleLimits: 'JSON · 1 МБ',
+    bundleFirst: 'Сначала выберите файл настроек.',
+    bundleImportTitle: 'Загрузить настройки?',
+    bundleImportBody:
+      'Загрузка заменит настройки, настройки модулей, переопределения подписей и шаблоны уведомлений этой организации данными из файла.',
     bundleImport: 'Загрузить настройки',
     bundleImported: 'Настройки загружены.',
     bundleBadFile: 'Файл не является пакетом настроек (объект JSON).',
-    bundleTooBig: 'Файл больше 1 МБ.',
     bundleError: 'Не удалось загрузить настройки.',
   },
   kk: {
     logoTitle: 'Ұйым логотипі',
     logoLede: 'PNG, JPEG немесе WebP, 512 КБ дейін. Жаңа логотип ағымдағысын ауыстырады.',
-    logoPick: 'Логотип файлы',
+    logoPick: 'Логотип кескінін осында тастаңыз',
+    logoInvalid: '512 КБ дейінгі PNG, JPEG немесе WebP кескінін таңдаңыз.',
+    logoLimits: 'PNG, JPEG, WebP · ең көбі 512 КБ',
+    logoFirst: 'Алдымен логотип файлын таңдаңыз.',
+    logoRemoveTitle: 'Ұйым логотипін жою керек пе?',
+    logoRemoveBody: 'Логотип осы ұйымнан жойылады.',
+    cancel: 'Бас тарту',
     logoUpload: 'Логотипті жүктеу',
     logoRemove: 'Логотипті жою',
     logoUploaded: 'Логотип жүктелді.',
     logoRemoved: 'Логотип жойылды.',
-    logoBadType: 'PNG, JPEG немесе WebP кескінін таңдаңыз.',
-    logoTooBig: 'Кескін 512 КБ-тан үлкен.',
     logoNotAvailable: 'Ұйым логотипі бұл орнатуда қосылмаған.',
     logoError: 'Логотипті өзгерту мүмкін болмады.',
     bundleTitle: 'Ұйым баптауларының пакеті',
@@ -95,11 +125,16 @@ export const companyConfigMessages: Record<UiLocale, CompanyConfigCatalog> = {
     bundleExport: 'Баптауларды шығару',
     bundleExported: 'Баптаулар шығарылды.',
     bundleExportError: 'Баптауларды шығару мүмкін болмады.',
-    bundlePick: 'Баптаулар файлы (JSON)',
+    bundlePick: 'Баптаулар файлын осында тастаңыз',
+    bundleInvalid: '1 МБ дейінгі JSON файлын таңдаңыз.',
+    bundleLimits: 'JSON · ең көбі 1 МБ',
+    bundleFirst: 'Алдымен баптаулар файлын таңдаңыз.',
+    bundleImportTitle: 'Баптауларды жүктеу керек пе?',
+    bundleImportBody:
+      'Жүктеу осы ұйымның баптауларын, модуль баптауларын, жапсырма ауыстыруларын және хабарландыру үлгілерін файлдағы деректермен ауыстырады.',
     bundleImport: 'Баптауларды жүктеу',
     bundleImported: 'Баптаулар жүктелді.',
     bundleBadFile: 'Файл баптаулар пакеті емес (JSON нысаны).',
-    bundleTooBig: 'Файл 1 МБ-тан үлкен.',
     bundleError: 'Баптауларды жүктеу мүмкін болмады.',
   },
 }

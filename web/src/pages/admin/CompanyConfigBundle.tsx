@@ -1,11 +1,13 @@
 /** CompanyConfigBundle — T-3814 (BP-TENANT-ADMIN-18). Exports the company configuration as a JSON file
  *  (`GET /api/v1/tenant/config-bundle`) and imports such a file (`POST .../import`). The server decides which
  *  parts the caller may read or write and refuses the rest with its own message, shown as is. */
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { BUNDLE_MAX_BYTES, tenantConfigApi } from '@/api/tenantConfig'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { DropZone } from '@/components/ui/DropZone'
 import { FormActions, FormSection } from '@/components/ui/FormSection'
 import { saveBlob } from '@/lib/saveBlob'
 import { useToast } from '@/hooks/useToast'
@@ -25,8 +27,9 @@ function readText(f: Blob): Promise<string> {
 export function CompanyConfigBundle() {
   const m = companyConfigMessages[useUiLocale()]
   const toast = useToast()
-  const input = useRef<HTMLInputElement>(null)
   const [bundle, setBundle] = useState<Record<string, unknown> | null>(null)
+  const [file, setFile] = useState<File | null>(null)
+  const [confirmImport, setConfirmImport] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const exportIt = useMutation({
@@ -43,23 +46,30 @@ export function CompanyConfigBundle() {
     onSuccess: () => {
       setError(null)
       setBundle(null)
-      if (input.current) input.current.value = ''
+      setFile(null)
+      setConfirmImport(false)
       toast.success(m.bundleImported)
     },
-    onError: (err) => setError(apiErrorText(err, m.bundleError)),
+    onError: (err) => {
+      setConfirmImport(false)
+      setError(apiErrorText(err, m.bundleError))
+    },
   })
 
-  async function pick(f: File | null) {
+  async function pick(f: File) {
     setBundle(null)
-    if (!f) return setError(null)
-    if (f.size > BUNDLE_MAX_BYTES) return setError(m.bundleTooBig)
+    const refuse = () => {
+      setFile(null)
+      setError(m.bundleBadFile)
+    }
     try {
       const parsed: unknown = JSON.parse(await readText(f))
-      if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return setError(m.bundleBadFile)
+      if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return refuse()
       setError(null)
+      setFile(f)
       setBundle(parsed as Record<string, unknown>)
     } catch {
-      setError(m.bundleBadFile)
+      refuse()
     }
   }
 
@@ -76,17 +86,16 @@ export function CompanyConfigBundle() {
         >
           {m.bundleExport}
         </Button>
-        <div>
-          <label htmlFor="config-bundle-file">{m.bundlePick}</label>
-          <input
-            id="config-bundle-file"
-            ref={input}
-            type="file"
-            accept="application/json,.json"
-            data-testid="config-bundle-file"
-            onChange={(e) => void pick(e.target.files?.[0] ?? null)}
-          />
-        </div>
+        <DropZone
+          accept="application/json,.json"
+          maxBytes={BUNDLE_MAX_BYTES}
+          title={m.bundlePick}
+          limits={m.bundleLimits}
+          invalidText={m.bundleInvalid}
+          chosen={file ? { file } : null}
+          onFile={(f) => void pick(f)}
+        />
+        {!bundle && <p className="lf-hint">{m.bundleFirst}</p>}
         <FormActions
           saving={importIt.isPending}
           primary={
@@ -94,7 +103,7 @@ export function CompanyConfigBundle() {
               variant="primary"
               loading={importIt.isPending}
               disabled={!bundle}
-              onClick={() => bundle && importIt.mutate(bundle)}
+              onClick={() => setConfirmImport(true)}
               data-testid="config-bundle-import"
             >
               {m.bundleImport}
@@ -102,6 +111,16 @@ export function CompanyConfigBundle() {
           }
         />
       </FormSection>
+      <ConfirmDialog
+        open={confirmImport}
+        title={m.bundleImportTitle}
+        body={m.bundleImportBody}
+        confirmText={m.bundleImport}
+        cancelText={m.cancel}
+        isLoading={importIt.isPending}
+        onConfirm={() => bundle && importIt.mutate(bundle)}
+        onCancel={() => setConfirmImport(false)}
+      />
     </div>
   )
 }
