@@ -16,7 +16,7 @@ The area `master` has 19 process(es): 16 implemented, 3 partial. Executed by: 19
 | BP-MASTER-03 | Maintain positions and employees | The tenant administrator records the posts of each unit and the people who hold them: adds a position to a unit, an employee to a unit (o... | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-MASTER-04 | Maintain the location tree | The tenant administrator builds the tree of places goods and assets are kept at (warehouse, zone, shelf, bin): adds a place (the address... | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-MASTER-05 | Link org units to locations | The tenant administrator says which places an org unit works at, so that a unit's people see only their places. | TENANT_ADMIN | implemented | direct | yes | no | see report |
-| BP-MASTER-06 | Load the catalog (units, items, counterparties) from a file | Items, units of measure and counterparties are not typed in on a screen: the tenant administrator loads them from a CSV or Excel file wit... | TENANT_ADMIN | implemented | direct | no | no | see report |
+| BP-MASTER-06 | Load the catalog (units, items, counterparties) from a file | Items, units of measure and counterparties are not typed in on a screen: the tenant administrator loads them from a CSV or Excel file wit... | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-MASTER-07 | Load org units, locations and codes from a file | To seed a new tenant the administrator loads units, location nodes, code tags and code assignments with the same generic import, in depen... | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-MASTER-08 | Maintain lots of an item | The tenant administrator records a lot (batch) of an active item with a code, a producer, a mark and an expiry date, corrects it and reti... | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-MASTER-09 | Receive, assign, release and retire a code | Barcodes, QR codes and RFID tags are first received into the tenant (a batch of values with a kind), then assigned to one place, item or... | TENANT_ADMIN, STOREKEEPER | implemented | direct | yes | no | see report |
@@ -237,12 +237,12 @@ Items, units of measure and counterparties are not typed in on a screen: the ten
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-MASTER-06-catalog-load-from-files.json` (runner id `BP-MASTER-06`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-MASTER-07 -- Load org units, locations and codes from a file
@@ -511,7 +511,9 @@ The generic import loads master data from files. Only a holder of EntitiesRecord
 **Steps.**
 
 1. **STOREKEEPER**: screen `ItemsPage`, call `POST /api/v1/entities/records/:entity_type/import`, function `catalog_items:import_row`
-   Result: 403 for catalog_item, locations, org and codes types; 413 / 422 with a reason for limits
+   Result: 403 for catalog_item, locations, org and codes types before file conversion
+2. **TENANT_ADMIN**: call `POST /api/v1/entities/records/:entity_type/import`
+   Result: 413 for an oversized record batch; 422 for malformed CSV, unknown columns, unreadable xlsx or excessive expanded workbook size
 
 **Refusals.**
 
@@ -531,7 +533,7 @@ The generic import loads master data from files. Only a holder of EntitiesRecord
 
 **Gaps.**
 
-- WHY PARTIAL (refreshed 2026-12-03 against origin/main): the JSON part is walked (storekeeper 403 on catalog_item, location_node, org_unit and code_tag; admin 413 over 200 records; 422 unknown schema version; 422 records not a list). DELIVERED since the first writing: the runner now has an `upload` step kind, multipart and raw xlsx body, fixtures under test/uat/fixtures (scripts/uat/runner.py:97, :1920, :3904; scripts/uat/README.md section 'Uploading a file'), so the old reason 'no file-upload step kind' no longer holds. STILL OPEN: no scenario step sends a malformed csv or an unreadable/oversized xlsx to the import route and no such fixture file exists (test/uat/fixtures holds asset_card.json, asset_opening_doc.json, second_place.json, maintenance-fault.png); the refusal reasons exist in lib/letflow/routers/entities/record_import.ex:62-72 (csv_malformed, csv_unknown_header, xlsx_unreadable, xlsx_too_large). The row stays partial. WAITING FOR a scenario task that adds the fixtures and the steps (the runner is no longer the blocker). Elixir tests: import_test.exs of each module.
+- T-3769: file-limit gap scripted in BP-MASTER-15 steps s8-s13 with four fixtures: malformed CSV, unknown CSV column, unreadable xlsx and an archive over the expanded-size cap; two storekeeper uploads check identical permission details before conversion. JSON checks remain s1-s7. Sources: REQ-557, REQ-650, REQ-651 and decision 0077 D2-D5; record_import.ex and XlsxImport. Status remains partial until independent acceptance; no QA run in this design-only task (D-194). Local fake tests validate upload transport, not live product acceptance.
 
 ## BP-MASTER-16 -- Security: the scan lookup fails closed
 
@@ -662,5 +664,4 @@ The orphan file of the area lists no orphan row (the file itself explains why: `
 
 ## Gaps of the area
 
-- 1 process(es) have no runner scenario: BP-MASTER-06
 - 3 process(es) are not implemented: BP-MASTER-14, BP-MASTER-15, BP-MASTER-16

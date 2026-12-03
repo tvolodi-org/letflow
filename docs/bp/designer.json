@@ -645,7 +645,7 @@
       "a role without record write gets 403",
       "a record outside the caller's scope or another tenant: 404"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-DESIGNER-07-record-attachments.json",
     "status": "implemented"
   },
   {
@@ -709,7 +709,7 @@
       "import of another type than opening lines without EntitiesRecordsImportAnyType: 403",
       "a malformed file: nothing is written"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-DESIGNER-08-records-import-export.json",
     "status": "implemented"
   },
   {
@@ -775,7 +775,7 @@
     "refusals": [
       "a role without EntitiesViewsManage gets 403"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-DESIGNER-09-saved-list-view.json",
     "status": "implemented"
   },
   {
