@@ -17,6 +17,7 @@ import type { LeCellCtx, LeColumn, LeError, LeImportController, LeScanResult } f
 import { useUiLocale } from '@/i18n/uiLocaleStore'
 import { useLinesMode } from '@/hooks/useLinesMode'
 import { Select } from '@/components/ui/Select'
+import { SearchSelect } from './SearchSelect'
 import { DateCell } from '@/components/ui/DateField'
 import { useNames } from '../register/stockNames'
 import { usePickerOptions, type PickerOption, anyPickerTruncated } from '../register/stockPickers'
@@ -37,6 +38,14 @@ export const LINES_SCREEN_ID = 'stock-documents.lines'
 const FIELD_COL: Record<string, string> = { itemId: 'item', lotId: 'lot', quantity: 'quantity', unitPrice: 'unitPrice', lineValue: 'lineValue', locationId: 'location', responsibleId: 'responsible', receivedOn: 'receivedOn' }
 
 /** Lots of one item (only mounted rows ask; a row with no item asks nothing). */
+/** T-3809: picking an item proposes its default place on a line that has none, when the kind has a place column and the
+ *  place is an active one of this tenant's list; a place the user chose is never replaced. */
+export function itemPlace(it: { defaultLocationId?: string } | null, current: string, hasLocation: boolean, locations: readonly { value: string }[]): { locationId?: string } {
+  const place = it?.defaultLocationId ?? ''
+  if (!hasLocation || current !== '' || place === '' || !locations.some((o) => o.value === place)) return {}
+  return { locationId: place }
+}
+
 function LotSelect({ ctx, label, pick }: { ctx: LeCellCtx<LineForm>; label: string; pick: string }) {
   const lots = usePickerOptions('catalog_lot', [{ field: 'item_id', op: 'eq', value: ctx.line.itemId }], ctx.line.itemId !== '')
   return <Select label={label} hideLabel value={ctx.line.lotId} onChange={(lotId) => ctx.patch({ lotId })} options={lots} placeholder={pick} />
@@ -131,6 +140,7 @@ export function LinesEditor(props: {
       </div>
     )
     const numPaste = (field: 'quantity' | 'unitPrice' | 'lineValue') => (line: LineForm, text: string) => ({ line: { ...line, [field]: normalizeDecimal(text) } })
+    const hasLocation = base.some((c) => c.key === 'location')
     const byKey: Record<string, Partial<LeColumn<LineForm>>> = {
       item: {
         grow: true,
@@ -143,7 +153,7 @@ export function LinesEditor(props: {
             invalid={ctx.invalid}
             describedBy={ctx.describedBy}
             onBlur={ctx.onBlur}
-            onPick={(it) => ctx.patch({ itemId: it?.id ?? '', uomId: it?.unitId ?? '', lotId: '' })}
+            onPick={(it) => ctx.patch({ itemId: it?.id ?? '', uomId: it?.unitId ?? '', lotId: '', ...itemPlace(it, ctx.line.locationId, hasLocation, locations) })}
           />
         ),
         view: (l) => (l.itemId ? <RefName type="catalog_item" id={l.itemId} /> : dash),
@@ -151,7 +161,7 @@ export function LinesEditor(props: {
           if (text.trim() === '') return { line }
           const it = catalog.resolve(text)
           return it
-            ? { line: { ...line, itemId: it.id, uomId: it.unitId ?? '', lotId: '' } }
+            ? { line: { ...line, itemId: it.id, uomId: it.unitId ?? '', lotId: '', ...itemPlace(it, line.locationId, hasLocation, locations) } }
             : { line, reason: formatLines(locale, 'r.unknown', { x: text }) }
         },
       },
@@ -172,7 +182,7 @@ export function LinesEditor(props: {
       unitPrice: { savedHidden: true, cell: num('unitPrice', intl.formatMessage({ id: 'stock.doc.field.unitPrice' })), view: (l) => formatMoney(l.unitPrice, intl.locale) || dash, paste: numPaste('unitPrice') },
       lineValue: { savedHidden: true, cell: num('lineValue', intl.formatMessage({ id: 'stock.doc.field.lineValue' })), view: (l) => formatMoney(l.lineValue, intl.locale) || dash },
       location: {
-        cell: (ctx) => <Select label={intl.formatMessage({ id: 'stock.col.location' })} hideLabel value={ctx.line.locationId} onChange={(locationId) => ctx.patch({ locationId })} options={locations} placeholder={intl.formatMessage({ id: 'stock.doc.pick' })} />,
+        cell: (ctx) => <SearchSelect label={intl.formatMessage({ id: 'stock.col.location' })} hideLabel value={ctx.line.locationId} onChange={(locationId) => ctx.patch({ locationId })} options={locations} placeholder={intl.formatMessage({ id: 'stock.doc.pick' })} />,
         view: (l) => nameOf(locations, l.locationId) || dash,
         savedHidden: true,
       },
