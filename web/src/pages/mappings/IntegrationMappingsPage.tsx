@@ -35,6 +35,8 @@ interface RuleDraft {
   kind: 'from' | 'const'
   value: string
   required: boolean
+  /** The stored constant as loaded: re-sent as is while the text is untouched, so false, 0 and null keep their type. */
+  original?: MappingRule['const']
 }
 
 interface Draft {
@@ -55,7 +57,7 @@ export function toDraft(m: IntegrationMapping): Draft {
     rules: m.rules.map((r) =>
       r.from !== undefined
         ? { to: r.to, kind: 'from', value: r.from, required: r.required === true }
-        : { to: r.to, kind: 'const', value: String(r.const ?? ''), required: false },
+        : { to: r.to, kind: 'const', value: String(r.const ?? ''), required: false, original: r.const },
     ),
   }
 }
@@ -65,7 +67,10 @@ export function toBody(d: Draft): IntegrationMappingBody {
   const rules: MappingRule[] = d.rules.map((r) =>
     r.kind === 'from'
       ? { to: r.to.trim(), from: r.value.trim(), required: r.required }
-      : { to: r.to.trim(), const: r.value },
+      : {
+          to: r.to.trim(),
+          const: r.original !== undefined && String(r.original ?? '') === r.value ? r.original : r.value,
+        },
   )
   return { name: d.name.trim(), direction: d.direction, rules }
 }

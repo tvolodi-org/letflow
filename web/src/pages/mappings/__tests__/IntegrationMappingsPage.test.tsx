@@ -165,4 +165,23 @@ describe('BP-DESIGNER-19 integration mappings screen', () => {
       { to: 'order.source', const: 'erp' },
     ])
   })
+
+  it('draft round trip keeps boolean, numeric and null constants, and a changed text is sent as text', () => {
+    const m = {
+      ...MAPPING,
+      rules: [
+        { to: 'a', const: false },
+        { to: 'b', const: 0 },
+        { to: 'c', const: null },
+      ],
+    }
+    const d = toDraft(m as never)
+    expect(toBody({ ...d, name: 'renamed' }).rules).toEqual([
+      { to: 'a', const: false },
+      { to: 'b', const: 0 },
+      { to: 'c', const: null },
+    ])
+    d.rules[1] = { ...d.rules[1], value: '5' }
+    expect(toBody(d).rules[1]).toEqual({ to: 'b', const: '5' })
+  })
 })
