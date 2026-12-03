@@ -8,7 +8,6 @@
 import { Navigate, useParams, useBlocker } from 'react-router-dom'
 import { useState, useRef, useMemo, useCallback, useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { ReactFlowProvider } from '@xyflow/react'
 import type { Node, Edge } from '@xyflow/react'
 
 import { useDefinition, useCreateDefinition, useValidateDefinition, useActivateDefinition } from '@/hooks/useDefinitions'
@@ -36,24 +35,16 @@ import type { ApiError } from '@/types/api'
 import { getRetryAfterSeconds } from '@/utils/getRetryAfterSeconds'
 import { StartProcessButton } from '@/components/instances/StartProcessButton'
 import { StatusBadge } from '@/components/ui/StatusBadge'
-import { JsonEditor } from '@/components/ui/JsonEditor'
 import { Banner } from '@/components/ui/Banner'
 import { definitionsMessages } from './definitionsMessages'
 import { DesignerGuidePanel } from '@/components/guide/DesignerGuidePanel'
 import { useGuideStore } from '@/stores/guideStore'
 
-import ProcessCanvas from '@/components/canvas/ProcessCanvas'
-import NodePalette from '@/components/canvas/NodePalette'
-import PropertyPanel from '@/components/canvas/PropertyPanel'
-import ValidationSummaryBar from '@/components/canvas/ValidationSummaryBar'
 import type { ValidationError } from '@/components/canvas/ValidationSummaryBar'
-import ReleaseCheckPanel from '@/components/canvas/ReleaseCheckPanel'
-import { ProcessDiagramLazy } from '@/components/diagram/ProcessDiagramLazy'
-import { ProcessDiagramIntlProvider } from '@/components/diagram/ProcessDiagramIntlProvider'
-import { DefinitionVersionsPane } from '@/components/diagram/DefinitionVersionsPane'
-import { DefinitionViewSwitch, EditRefusedBanner, type DefinitionView } from '@/components/diagram/DefinitionViewSwitch'
-import { DiagramEditPane } from '@/components/diagram/DiagramEditPane'
 import type { ReleaseCheckState } from '@/components/canvas/ReleaseCheckPanel'
+import { ProcessDiagramIntlProvider } from '@/components/diagram/ProcessDiagramIntlProvider'
+import { DefinitionViewSwitch, EditRefusedBanner, type DefinitionView } from '@/components/diagram/DefinitionViewSwitch'
+import { DefinitionDiagramEditTab, DefinitionDiagramTab, DefinitionEditorCanvasTab, DefinitionVersionsTab } from './DefinitionEditorTabs'
 
 
 // ── Empty starter graph ───────────────────────────────────────────────────────
@@ -1124,20 +1115,12 @@ export default function DefinitionEditorPage() {
 
       {/* ── T-1520: read-only diagram of the definition (or of the editor's unsaved graph) ── */}
       {view === 'diagram' && (
-        <div data-testid="definition-diagram-view" style={{ flex: 1, overflow: 'auto', padding: 'var(--space-4)' }}>
-          <ProcessDiagramIntlProvider>
-            <ProcessDiagramLazy graph={previewGraph ?? def?.graph ?? EMPTY_GRAPH} />
-          </ProcessDiagramIntlProvider>
-        </div>
+        <DefinitionDiagramTab graph={previewGraph ?? def?.graph ?? EMPTY_GRAPH} />
       )}
 
       {/* ── T-1588: versions list and read-only diff of two versions (mounted only while shown; it holds no unsaved state) ── */}
       {view === 'versions' && def && (
-        <div data-testid="definition-versions-view" style={{ flex: 1, overflow: 'auto', padding: 'var(--space-4)' }}>
-          <ProcessDiagramIntlProvider>
-            <DefinitionVersionsPane def={def} />
-          </ProcessDiagramIntlProvider>
-        </div>
+        <DefinitionVersionsTab def={def} />
       )}
 
       {goTo && <Navigate to={goTo} replace />}
@@ -1149,96 +1132,54 @@ export default function DefinitionEditorPage() {
 
       {/* ── T-1563: edit the diagram (the definition format is the edit model; saved through the existing routes) ── */}
       {(editMounted || view === 'edit') && def && (
-        <div
-          data-testid="definition-edit-view"
-          hidden={view !== 'edit'}
-          style={{ flex: 1, overflow: 'auto', padding: 'var(--space-4)', display: view === 'edit' ? undefined : 'none' }}
-        >
-          <ProcessDiagramIntlProvider>
-            <DiagramEditPane
-              key={def.id}
-              def={def}
-              justSaved={def.id === justSavedCopyId}
-              editorDirty={dirty}
-              onDirtyChange={setDiagramDirty}
-              onProblemsChange={setSavedProblems}
-              onSaved={handleDiagramSaved}
-              onReload={() => void refetch()}
-              tenantId={tenantId}
-            />
-          </ProcessDiagramIntlProvider>
-        </div>
+        <DefinitionDiagramEditTab
+          def={def}
+          justSaved={def.id === justSavedCopyId}
+          editorDirty={dirty}
+          view={view}
+          onDirtyChange={setDiagramDirty}
+          onProblemsChange={setSavedProblems}
+          onSaved={handleDiagramSaved}
+          onReload={() => void refetch()}
+          tenantId={tenantId}
+        />
       )}
 
       {/* ── Main layout: Palette | Canvas | Property Panel ─────── */}
       {(editorMounted || view === 'editor') && (
-      <div
-        key={`${id ?? 'new'}:${editorKey}`}
-        data-testid="definition-editor-view"
-        hidden={view !== 'editor'}
-        style={{ display: view === 'editor' ? 'flex' : 'none', flex: 1, overflow: 'hidden' }}
-      >
-        <ReactFlowProvider>
-          <NodePalette isReadOnly={isReadOnly} onAddNode={handleAddNodeFromPalette} />
-
-          <div style={{ flex: 1, position: 'relative', display: 'flex', flexDirection: 'column' }}>
-            <ProcessCanvas
-              definitionId={id ?? ''}
-              initialNodes={initialNodes}
-              initialEdges={initialEdges}
-              isReadOnly={isReadOnly}
-              onDirtyChange={setDirty}
-              canvasStateRef={canvasStateRef}
-              onSelectedNodeChange={(id, nodeData) => { setSelectedNodeId(id); if (nodeData !== undefined) _setSelectedNodeData(nodeData) }}
-              onSelectedEdgeChange={setSelectedEdgeId}
-              paletteAddTrigger={paletteAddTrigger}
-              nodeUpdateTrigger={nodeUpdateTrigger}
-              nodeValidationTrigger={nodeValidationTrigger}
-              autoLayoutTrigger={autoLayoutTrigger}
-              undoTrigger={undoTrigger}
-              redoTrigger={redoTrigger}
-              conditionErrors={conditionErrors}
-            />
-
-            {/* Raw JSON drawer */}
-            {showRawJson && (
-              <div
-                data-testid="raw-json-drawer"
-                style={{
-                  borderTop: '1px solid var(--border-default)',
-                  background: 'var(--surface-card)',
-                  padding: '6px 16px',
-                }}
-              >
-                <JsonEditor
-                  value={currentGraphJson}
-                  onChange={() => {}}
-                  label="Raw Graph JSON (debug)"
-                  readOnly
-                  height={160}
-                />
-              </div>
-            )}
-
-            <ReleaseCheckPanel state={releaseCheck} />
-            <ValidationSummaryBar errors={[...validationErrors, ...serverValidationErrors]} />
-          </div>
-
-          <PropertyPanel
-            selectedNodeId={selectedNodeId}
-            selectedNodeData={selectedNodeData}
-            selectedEdgeId={selectedEdgeId}
-            nodeNames={nodeNames}
-            onUpdateNode={handleUpdateNode}
-            onDeleteEdge={handleDeleteEdge}
-            onClose={() => {
-              setSelectedNodeId(null)
-              setSelectedEdgeId(null)
-            }}
-            isReadOnly={isReadOnly}
-          />
-        </ReactFlowProvider>
-      </div>
+      <DefinitionEditorCanvasTab
+        definitionId={id ?? ''}
+        editorKey={editorKey}
+        view={view}
+        isReadOnly={isReadOnly}
+        editorMounted={editorMounted}
+        initialNodes={initialNodes}
+        initialEdges={initialEdges}
+        canvasStateRef={canvasStateRef}
+        onDirtyChange={setDirty}
+        onSelectedNodeChange={(nodeId, nodeData) => { setSelectedNodeId(nodeId); if (nodeData !== undefined) _setSelectedNodeData(nodeData) }}
+        onSelectedEdgeChange={setSelectedEdgeId}
+        paletteAddTrigger={paletteAddTrigger}
+        nodeUpdateTrigger={nodeUpdateTrigger}
+        nodeValidationTrigger={nodeValidationTrigger}
+        autoLayoutTrigger={autoLayoutTrigger}
+        undoTrigger={undoTrigger}
+        redoTrigger={redoTrigger}
+        conditionErrors={conditionErrors}
+        onAddNode={handleAddNodeFromPalette}
+        selectedNodeId={selectedNodeId}
+        selectedNodeData={selectedNodeData}
+        selectedEdgeId={selectedEdgeId}
+        nodeNames={nodeNames}
+        onUpdateNode={handleUpdateNode}
+        onDeleteEdge={handleDeleteEdge}
+        onClosePropertyPanel={() => { setSelectedNodeId(null); setSelectedEdgeId(null) }}
+        showRawJson={showRawJson}
+        currentGraphJson={currentGraphJson}
+        releaseCheck={releaseCheck}
+        validationErrors={validationErrors}
+        serverValidationErrors={serverValidationErrors}
+      />
       )}
 
       {/* ── Unsaved changes dialog ────────────────────────────── */}
