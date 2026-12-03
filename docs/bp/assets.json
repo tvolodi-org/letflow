@@ -95,7 +95,8 @@
         "result": "the official form ДА-2 (pdf or docx, ru or kk)"
       }
     ],
-    "scenario": "test/uat/processes/BP-ASSETS-01-register-correct-retire.json"
+    "scenario": "test/uat/processes/BP-ASSETS-01-register-correct-retire.json",
+    "gap": "Review T-3905: not covered: storekeeper refused on correct/edit (only register and retire are refused); empty case (list of an empty tenant). Runner task (T-3905 review): no step kind sends a request with no credential or a wrong credential (per-step Authorization), so the 'no credential' refusal of the group is walked nowhere; cross-tenant refusal is walked by SEC-ASSETS-02/05. "
   },
   {
     "id": "BP-ASSETS-02",
@@ -194,7 +195,8 @@
         "result": "the photo is removed (own-photo delete for non-admins is 403)"
       }
     ],
-    "scenario": "test/uat/processes/BP-ASSETS-02-card-photos.json"
+    "scenario": "test/uat/processes/BP-ASSETS-02-card-photos.json",
+    "gap": "Review T-3905: not covered: the maximum number of photos per card (the limit is walked only for type and size in BP-ASSETS-16); photo of a retired card. Runner task (T-3905 review): no step kind sends a request with no credential or a wrong credential (per-step Authorization), so the 'no credential' refusal of the group is walked nowhere; cross-tenant refusal is walked by SEC-ASSETS-02/05. "
   },
   {
     "id": "BP-ASSETS-03",
@@ -317,7 +319,8 @@
         "result": "the document reads posted; the register shows the placement"
       }
     ],
-    "scenario": "test/uat/processes/BP-ASSETS-03-commission.json"
+    "scenario": "test/uat/processes/BP-ASSETS-03-commission.json",
+    "gap": "Review T-3905: not covered: storekeeper refused on drafting and issuing a commission (only the reversal is refused); four-eyes - completing the posting task by a second administrator needs a second administrator in the roster (none is named for qoimeks-qa2); reversal by the administrator and its restored balance is not walked. Runner task (T-3905 review): no step kind sends a request with no credential or a wrong credential (per-step Authorization), so the 'no credential' refusal of the group is walked nowhere; cross-tenant refusal is walked by SEC-ASSETS-02/05. "
   },
   {
     "id": "BP-ASSETS-04",
@@ -436,7 +439,8 @@
         "result": "the document reads posted; the register shows the placement"
       }
     ],
-    "scenario": "test/uat/processes/BP-ASSETS-04-change-responsible.json"
+    "scenario": "test/uat/processes/BP-ASSETS-04-change-responsible.json",
+    "gap": "Review T-3905: not covered: storekeeper refused on drafting or issuing the change; four-eyes with a second administrator (roster has one); reversal by the administrator. Runner task (T-3905 review): no step kind sends a request with no credential or a wrong credential (per-step Authorization), so the 'no credential' refusal of the group is walked nowhere; cross-tenant refusal is walked by SEC-ASSETS-02/05. "
   },
   {
     "id": "BP-ASSETS-05",
@@ -556,7 +560,8 @@
         "result": "the document reads posted; the register shows the placement"
       }
     ],
-    "scenario": "test/uat/processes/BP-ASSETS-05-hand-over.json"
+    "scenario": "test/uat/processes/BP-ASSETS-05-hand-over.json",
+    "gap": "Review T-3905: not covered: storekeeper refused on drafting or issuing the hand over; four-eyes with a second administrator (roster has one); reversal by the administrator. Runner task (T-3905 review): no step kind sends a request with no credential or a wrong credential (per-step Authorization), so the 'no credential' refusal of the group is walked nowhere; cross-tenant refusal is walked by SEC-ASSETS-02/05. "
   },
   {
     "id": "BP-ASSETS-06",
@@ -674,7 +679,7 @@
         "result": "the document reads posted; the register shows the placement"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-ASSETS-06-write-off.json"
   },
   {
     "id": "BP-ASSETS-07",
@@ -896,7 +901,7 @@
         "result": "a second person completes approve; each card enters the register once, at its posting time"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-ASSETS-08-opening-second-approver.json"
   },
   {
     "id": "BP-ASSETS-09",
@@ -956,7 +961,7 @@
         "result": "the document reads reversed; the placement is removed from the register"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-ASSETS-09-reverse.json"
   },
   {
     "id": "BP-ASSETS-10",
@@ -1155,7 +1160,7 @@
         "result": "the sheet is issued and signed; printable on Инв-8 or a plain sheet"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-ASSETS-11-12-asset-count-decisions-signing.json"
   },
   {
     "id": "BP-ASSETS-12",
@@ -1204,7 +1209,7 @@
         "result": "decisions saved; on signing the draft documents are created and assets_count.result is issued"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-ASSETS-11-12-asset-count-decisions-signing.json"
   },
   {
     "id": "BP-ASSETS-13",
@@ -1268,7 +1273,8 @@
         "result": "ledger mismatches and checks"
       }
     ],
-    "scenario": "test/uat/processes/BP-ASSETS-13-reports-reconcile.json"
+    "scenario": "test/uat/processes/BP-ASSETS-13-reports-reconcile.json",
+    "gap": "Review T-3905: not covered: the empty case (a date range with no movement) and the largest page of the journal. Runner task (T-3905 review): no step kind sends a request with no credential or a wrong credential (per-step Authorization), so the 'no credential' refusal of the group is walked nowhere; cross-tenant refusal is walked by SEC-ASSETS-02/05. "
   },
   {
     "id": "BP-ASSETS-14",
@@ -1418,7 +1424,8 @@
         "result": "photo_type_not_allowed or photo_too_large (422); gallery unchanged"
       }
     ],
-    "scenario": "test/uat/processes/BP-ASSETS-16-photo-types-limits.json"
+    "scenario": "test/uat/processes/BP-ASSETS-16-photo-types-limits.json",
+    "gap": "Review T-3905: not covered: the over-size picture (needs a file body above the limit; the runner has no generated file body of that size) and the maximum count of photos. Runner task (T-3905 review): no step kind sends a request with no credential or a wrong credential (per-step Authorization), so the 'no credential' refusal of the group is walked nowhere; cross-tenant refusal is walked by SEC-ASSETS-02/05. "
   },
   {
     "id": "BP-ASSETS-17",

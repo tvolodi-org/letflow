@@ -94,7 +94,7 @@ STABLE_EXTRA_S = 120
 # A step with this actor sends no Authorization header (the public sign-up routes); it is no roster entry.
 ANONYMOUS_ACTOR = "anonymous"
 PAGE_THROUGH_MAX_PAGES = 15
-DO_KINDS = ("api", "upload", "wait_task", "wait_mail", "login", "first_signin", "assert_only", "repeat", "parallel", "sweep",
+DO_KINDS = ("api", "upload", "wait_task", "wait_mail", "assert_no_mail", "login", "first_signin", "assert_only", "repeat", "parallel", "sweep",
             "module_installed", "tenant_onboarded", "page_through", "client1_tool", "tenant_retention", "for_each", "browser")
 # T-3827 (M-4): the module screens a `browser` step may open: screen name -> (web path, needs an id).
 BROWSER_SCREENS = {
@@ -114,6 +114,7 @@ BUILTIN_FIXTURES = ("module_installed", "tenant_onboarded")
 # password grant of the identity provider, the token kept as a secret and used by later steps with "bearer".
 IDP_BASE_URL_DEFAULT = "https://auth.qa.bizdala.com"
 REALM_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
+MAIL_NONE_FOUND = "the trap holds no such mail"
 # The mail trap (Mailpit) a wait_mail step reads: the address of the trap, how long a search may take and
 # how many messages of the search answer are looked at (G18).
 MAIL_TRAP_URL_DEFAULT = "http://127.0.0.1:8025"
@@ -1271,11 +1272,15 @@ class Runner:
         return self._token_of(self.actor_spec(role), role)
 
     def request(self, role, method, path, body=None, headers=None, http_as=None, bearer=None, bearer_base=None,
-                timeout=None):
+                invalid_bearer=False, timeout=None):
         """One HTTP request of the run. `timeout` is the read timeout of THIS request in seconds (T-3316: the
         step's own `timeout_s`); without it the default (HTTP_TIMEOUT_S) is used."""
         read_timeout = HTTP_TIMEOUT_S if timeout is None else timeout
         hdrs = dict(headers or {})
+        if invalid_bearer:
+            hdrs["Authorization"] = "Bearer invalid-uat-token"
+            base = bearer_base or self.base_url
+            return http_call(method, base + path, hdrs, body, timeout=read_timeout)
         if bearer:
             value = self.secrets.get(bearer)
             if not value:
@@ -1910,6 +1915,8 @@ class Runner:
             return [self._wait_task(step, do, record)]
         if "wait_mail" in do:
             return [self._wait_mail(step, do, record)]
+        if "assert_no_mail" in do:
+            return [self._assert_no_mail(step, do, record)]
         if "login" in do:
             return [self._login(step, do, record)]
         if "first_signin" in do:
@@ -1963,6 +1970,7 @@ class Runner:
             if not base.startswith(("http://", "https://")):
                 raise RunnerError(f"bearer_base {step['bearer_base']}: no URL saved by an earlier step")
         bearer = step.get("bearer")
+        invalid_bearer = step.get("bearer_invalid") is True
         env_name = step.get("bearer_env")
         if env_name:
             value = os.environ.get(env_name)
@@ -1971,7 +1979,7 @@ class Runner:
             self.secret_values.add(value)
             bearer = "env:" + env_name
             self.secrets[bearer] = value
-        return {"bearer": bearer, "bearer_base": base}
+        return {"bearer": bearer, "bearer_base": base, "invalid_bearer": invalid_bearer}
 
     # -- module_installed / tenant_onboarded: the local modes of the QA tenant setup (D-174) -------------
 
@@ -2362,7 +2370,7 @@ class Runner:
         record["polls"] = polls
         return info
 
-    def _call(self, role, spec, http_as=None, bearer=None, bearer_base=None, timeout=None):
+    def _call(self, role, spec, http_as=None, bearer=None, bearer_base=None, invalid_bearer=False, timeout=None):
         """One HTTP call of a step (thread safe): the substituted request and the answer.
 
         `timeout` is the read timeout of this request in seconds (T-3316: the `timeout_s` of the step).
@@ -2382,7 +2390,7 @@ class Runner:
         headers = substitute(spec.get("headers") or {}, self.ctx)
         who = spec.get("actor", role)
         result = self.request(who, method, path, body, headers, http_as=spec.get("http_as", http_as), bearer=bearer,
-                              bearer_base=bearer_base, timeout=timeout)
+                              bearer_base=bearer_base, invalid_bearer=invalid_bearer, timeout=timeout)
         return {"method": method, "path": path, "request": redacted, "result": result}
 
     def _body_from_file(self, rel):
@@ -2826,6 +2834,41 @@ class Runner:
         answer = {"to": shown, "subject": subject, "message_id": message_id}
         return 200, answer, json.dumps(answer, ensure_ascii=False)
 
+    def _assert_no_mail(self, step, do, record):
+        """Assert that NO mail to the recipient with the subject is in the trap during the whole window
+        (within_s, default 5; polled every interval_s). A trap that cannot be read is an error, never an
+        absence: an unreachable trap would otherwise pass every trap. Same fields as wait_mail."""
+        spec = substitute(do["assert_no_mail"], self.ctx)
+        recipient = str(spec.get("recipient") or "").strip()
+        subject = str(spec.get("subject") or "")
+        if not recipient or not subject:
+            raise RunnerError("assert_no_mail needs a recipient and a subject")
+        trap = str(spec.get("trap_url") or self.mail_trap_url or "").rstrip("/")
+        why = trap_problem(trap)
+        if why:
+            raise RunnerError(f"assert_no_mail: {why}")
+        shown = mask_mail_recipient(recipient)
+        contains = bool(spec.get("subject_contains"))
+        within = self._wait_time(spec, "within_s", 5)
+        interval = self.poll_interval if self.poll_interval is not None else self._wait_time(spec, "interval_s", 1)
+        deadline = time.monotonic() + within
+        polls = 0
+        while True:
+            polls += 1
+            message_id, problem = self._find_mail(trap, recipient, subject, contains)
+            if message_id:
+                raise RunnerError(f"a mail to {shown} with the subject {subject!r} is in the trap "
+                                  f"(message {message_id}), none was expected")
+            if problem != MAIL_NONE_FOUND:
+                raise RunnerError(f"assert_no_mail: cannot tell that no mail went out: {problem}")
+            if time.monotonic() >= deadline:
+                break
+            time.sleep(interval)
+        record.update(method="GET", path=log_safe_url(f"{trap}/api/v1/search"), polls=polls,
+                      mail_to=shown, mail_subject=subject)
+        answer = {"to": shown, "subject": subject, "absent": True, "polls": polls}
+        return 200, answer, json.dumps(answer, ensure_ascii=False)
+
     def _await_mail(self, trap, recipient, subject, contains, within, interval, shown):
         """-> (message id, polls) of the first mail to the recipient with the subject, or a timeout RunnerError."""
         deadline = time.monotonic() + within
@@ -2891,7 +2934,7 @@ class Runner:
                 continue
             if self._subject_matches(str(found), subject, contains):
                 return message_id, None
-        return None, "the trap holds no such mail"
+        return None, MAIL_NONE_FOUND
 
     def _mail_message(self, trap, message_id):
         """One message of the trap; only its subject and its addresses are read, never its body."""
@@ -4028,6 +4071,15 @@ def validate_step(step, where) -> None:
             why = trap_problem(spec["trap_url"].strip().rstrip("/"))
             if why:
                 raise ConfigError(f"{where}: wait_mail {why}")
+    elif kind == "assert_no_mail":
+        spec = do["assert_no_mail"]
+        if not isinstance(spec, dict) or not all(isinstance(spec.get(key), str) and spec.get(key).strip()
+                                                  for key in ("recipient", "subject")):
+            raise ConfigError(f"{where}: assert_no_mail needs a recipient and a subject")
+        for key in ("within_s", "interval_s"):
+            if key in spec and not wait_time_ok(spec[key]):
+                raise ConfigError(f"{where}: assert_no_mail {key} must be a number "
+                                  "(a ${name} of the context is read as one)")
     elif kind == "assert_only":
         spec = do["assert_only"]
         if not isinstance(spec, dict) or "path" not in spec or "body" in spec or str(spec.get("api", "GET")).upper() != "GET":
@@ -4130,6 +4182,9 @@ def validate_step(step, where) -> None:
         raise ConfigError(f"{where}: http_as can only be shared_access")
     if "bearer" in step and not (isinstance(step["bearer"], str) and step["bearer"]):
         raise ConfigError(f"{where}: bearer is the name of a session made by a login step")
+    if "bearer_invalid" in step and (step["bearer_invalid"] is not True or
+                                      any(key in step for key in ("bearer", "bearer_env", "http_as"))):
+        raise ConfigError(f"{where}: bearer_invalid is true and excludes bearer, bearer_env and http_as")
     if "bearer_env" in step and not (isinstance(step["bearer_env"], str) and BEARER_ENV_RE.fullmatch(step["bearer_env"])
                                      and step.get("platform_route") is True and "bearer" not in step):
         raise ConfigError(f"{where}: bearer_env is a UAT_QA_PROVISIONER_* variable name, on a platform_route step, "
@@ -4137,8 +4192,8 @@ def validate_step(step, where) -> None:
     if "platform_route" in step and step["platform_route"] is not True:
         raise ConfigError(f"{where}: platform_route can only be true")
     if "bearer_base" in step and not (isinstance(step["bearer_base"], str) and step["bearer_base"]
-                                      and step.get("bearer")):
-        raise ConfigError(f"{where}: bearer_base is the name of a saved URL and goes with bearer")
+                                      and (step.get("bearer") or step.get("bearer_invalid") is True)):
+        raise ConfigError(f"{where}: bearer_base is the name of a saved URL and goes with bearer or bearer_invalid")
     if "http_as" not in step and not step.get("actor"):
         raise ConfigError(f"{where}: every step needs id, actor and do")
     if "expect_refused" in step and "expect" in step:

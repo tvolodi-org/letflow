@@ -165,6 +165,11 @@ Remember the id of the document as `doc_id`."*
 | the system must refuse | `"expect_refused": {"status": 422, "code": "output_refused"}` instead of `expect`: any `4xx` (or the given status) whose answer names the code. `"expect_refused": "output_refused"` is the short form |
 | the old phone address (shared access) | see below |
 
+**Asserting that no mail went out (`assert_no_mail`).** Same keys as `wait_mail` (`recipient`, `subject`,
+`subject_contains`, `trap_url`); `within_s` (default 5 s) is the window the trap is watched for, `interval_s` (default 1 s) the poll.
+The step passes when no such mail is in the trap during the whole window and FAILS as soon as one is. A trap that
+cannot be read fails the step: it is never read as an absence.
+
 **Waiting for a mail (`wait_mail`).** The step waits for a mail in the **mail trap** (Mailpit, the same trap
 `scripts/mail_trap.sh` reads) and matches it itself: the trap is asked by **recipient** only
 (`GET /api/v1/search?query=to:<recipient>`), and the **subject** of the message must be exactly the one the
