@@ -109,6 +109,19 @@ describe('EventRetentionPage', () => {
     expect(screen.queryByTestId('retention-summary-card')).toBeNull()
   })
 
+  it('refusal: an API 403 on start shows the refusal and no status panel', async () => {
+    api.summary.mockResolvedValue(SUMMARY)
+    api.start.mockRejectedValue({ status: 403, code: '403', message: 'Forbidden' })
+    render()
+    await screen.findByTestId('retention-summary-oldest-month')
+    fireEvent.click(screen.getByTestId('retire-oldest-month-btn'))
+    const err = await screen.findByTestId('retirement-start-error')
+    expect(err).toHaveTextContent('Forbidden')
+    expect(err).toHaveTextContent('No change was made')
+    expect(screen.queryByTestId('retirement-status-panel')).toBeNull()
+    expect(api.status).not.toHaveBeenCalled()
+  })
+
   it('start: an accepted retirement shows its status panel', async () => {
     api.summary.mockResolvedValue(SUMMARY)
     const retirement = {
