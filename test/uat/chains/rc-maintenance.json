@@ -1,0 +1,52 @@
+{
+  "id": "rc-maintenance",
+  "title": "Design-only run of the maintenance (CMMS) work-order processes BP-MAINTENANCE-01..08; every file keeps its blocked_by until the QA prerequisites exist",
+  "tenant": "qoimeks-qa2",
+  "actors": {
+    "admin": "qoimeks-qa2-admin",
+    "storekeeper": "qoimeks-qa2-storekeeper"
+  },
+  "inputs": {},
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "processes": [
+    {
+      "process": "BP-MAINTENANCE-01",
+      "dry_run": true
+    },
+    {
+      "process": "BP-MAINTENANCE-02",
+      "dry_run": true
+    },
+    {
+      "process": "BP-MAINTENANCE-03",
+      "dry_run": true
+    },
+    {
+      "process": "BP-MAINTENANCE-04",
+      "dry_run": true
+    },
+    {
+      "process": "BP-MAINTENANCE-05",
+      "dry_run": true
+    },
+    {
+      "process": "BP-MAINTENANCE-06",
+      "dry_run": true
+    },
+    {
+      "process": "BP-MAINTENANCE-07",
+      "dry_run": true
+    },
+    {
+      "process": "BP-MAINTENANCE-08",
+      "dry_run": true
+    }
+  ]
+}
