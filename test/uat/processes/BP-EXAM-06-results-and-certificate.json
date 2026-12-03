@@ -1,0 +1,81 @@
+{
+  "id": "BP-EXAM-06",
+  "bp_entry": "BP-EXAM-06",
+  "title": "Exam: my results list and the certificate routes refuse a session that is not mine (slice of See my results and get the certificate)",
+  "description": "The candidate opens the list of their own finished sessions (200; the list holds only their own rows) and asks for the certificate, and for the PDF, of a session that does not exist or whose id is not a UUID: the same 404 each time and nothing is issued. NOT played: the first issue, the same certificate on the second request and the PDF (they need a passed session, no route assigns an exam, and an issued certificate has no undo route). PLAYABLE SLICE ONLY. The assigned part of this process cannot be played at API level: no route or screen writes an exam_assignment (lib/letflow/modules/exam/authoring.ex:131 create_assignment, called only by the mix seed task; no assignment route in lib/letflow/modules/exam/router.ex). WAITING FOR the owner's decision and a developer task that builds the assignment route (and a withdraw route for cleanup); the manual walk of the assigned part is docs/uat/exam-assigned-walk.md. Only API calls and refusals; no real person, no hardware.",
+  "tenant": "${tenant}",
+  "residue_check": false,
+  "inputs": [],
+  "defaults": {
+    "missing_id": "00000000-0000-4000-8000-000000000000"
+  },
+  "dry_run": {
+    "tenant": "bilimbaga",
+    "actors": {
+      "candidate": "actor-candidate-user",
+      "admin": "actor-bilimbaga-admin"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "candidate",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/exam/exam-sessions/mine"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "candidate",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/exam-sessions/${missing_id}/certificate",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 404
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "candidate",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/exam-sessions/not-a-uuid/certificate",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 404
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "candidate",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/exam/exam-sessions/${missing_id}/certificate/download"
+      },
+      "expect_refused": {
+        "status": 404
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "candidate",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/exam/exam-sessions/not-a-uuid/certificate/download"
+      },
+      "expect_refused": {
+        "status": 404
+      }
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}

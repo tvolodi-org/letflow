@@ -1,0 +1,265 @@
+{
+  "id": "BP-MASTER-01",
+  "bp_entry": "BP-MASTER-01",
+  "title": "Maintain legal entities and sites",
+  "description": "The tenant administrator adds a legal entity with a 12-digit BIN, is refused a second live entity with the same BIN, corrects the name, is refused changing the code, adds a site of the entity, renames it, is refused retiring the entity while the site is live, then retires the site and the entity. The storekeeper is refused creating an entity (403). The administrator of another company, sending the same request to this company, gets the plain 404 and nothing changes. The BIN is one fixed synthetic value: a retired entity releases its BIN, and the cleanup retires what is left. Needs the module org installed on the tenant and the other company named in the input.",
+  "tenant": "${tenant}",
+  "inputs": [
+    "other_company"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/legal-entities",
+        "body": {
+          "code": "UAT-${run_id}-le",
+          "name": "UAT legal entity",
+          "bin": "990000000601",
+          "idempotency_key": "uat-${run_id}-s1"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "active": true
+        }
+      },
+      "save": {
+        "le": "$.record_id"
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/legal-entities",
+        "body": {
+          "code": "UAT-${run_id}-le2",
+          "name": "UAT legal entity twin",
+          "bin": "990000000601",
+          "idempotency_key": "uat-${run_id}-s2"
+        }
+      },
+      "expect_refused": {
+        "status": 422,
+        "code": "bin_taken"
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "do": {
+        "api": "PATCH",
+        "path": "/api/v1/modules/org/legal-entities/${le}",
+        "body": {
+          "name": "UAT legal entity renamed",
+          "idempotency_key": "uat-${run_id}-s3"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "name": "UAT legal entity renamed"
+        }
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "do": {
+        "api": "PATCH",
+        "path": "/api/v1/modules/org/legal-entities/${le}",
+        "body": {
+          "code": "UAT-CHANGED",
+          "idempotency_key": "uat-${run_id}-s4"
+        }
+      },
+      "expect_refused": {
+        "status": 422,
+        "code": "field_not_allowed"
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/sites",
+        "body": {
+          "code": "UAT-${run_id}-si",
+          "name": "UAT site",
+          "legal_entity_id": "${le}",
+          "idempotency_key": "uat-${run_id}-s5"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "site": "$.record_id"
+      }
+    },
+    {
+      "id": "s6",
+      "actor": "admin",
+      "do": {
+        "api": "PATCH",
+        "path": "/api/v1/modules/org/sites/${site}",
+        "body": {
+          "name": "UAT site renamed",
+          "idempotency_key": "uat-${run_id}-s6"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "name": "UAT site renamed"
+        }
+      }
+    },
+    {
+      "id": "s7",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/legal-entities/${le}/retire",
+        "body": {
+          "idempotency_key": "uat-${run_id}-s7"
+        }
+      },
+      "expect_refused": {
+        "status": 422
+      }
+    },
+    {
+      "id": "s8",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/sites/${site}/retire",
+        "body": {
+          "idempotency_key": "uat-${run_id}-s8"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "active": false
+        }
+      }
+    },
+    {
+      "id": "s9",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/legal-entities/${le}/retire",
+        "body": {
+          "idempotency_key": "uat-${run_id}-s9"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "active": false
+        }
+      }
+    },
+    {
+      "id": "s10",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/legal-entities",
+        "body": {
+          "code": "X",
+          "name": "X",
+          "bin": "123456789012",
+          "idempotency_key": "uat-${run_id}-s10"
+        }
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s11",
+      "actor": "rehearsal2-admin",
+      "do": {
+        "api": "PATCH",
+        "path": "/api/v1/modules/org/legal-entities/${le}",
+        "body": {
+          "name": "HIJACKED",
+          "idempotency_key": "uat-${run_id}-s11"
+        }
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "$.title": "Not Found",
+          "$.detail": "the requested resource was not found"
+        }
+      }
+    }
+  ],
+  "outputs": {},
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/sites/${site}/retire",
+        "body": {
+          "idempotency_key": "uat-${run_id}-c1"
+        }
+      },
+      "expect": {
+        "status": [
+          200,
+          404,
+          422
+        ]
+      },
+      "requires": [
+        "site"
+      ]
+    },
+    {
+      "id": "c2",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/legal-entities/${le}/retire",
+        "body": {
+          "idempotency_key": "uat-${run_id}-c2"
+        }
+      },
+      "expect": {
+        "status": [
+          200,
+          404,
+          422
+        ]
+      },
+      "requires": [
+        "le"
+      ]
+    }
+  ],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper",
+      "rehearsal2-admin": "sss-rehearsal2-admin"
+    },
+    "inputs": {
+      "other_company": "sss-rehearsal2"
+    }
+  }
+}

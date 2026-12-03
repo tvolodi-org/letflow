@@ -123,7 +123,7 @@
       "a second live legal entity with the same BIN: 422 bin_taken (a retired entity's BIN may be reused)",
       "an unknown id, or an id of another tenant: the same 404"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-MASTER-01-legal-entities-and-sites.json",
     "status": "implemented"
   },
   {
@@ -219,7 +219,7 @@
       "422 cycle / depth_exceeded / parent_inactive / legal_entity_inactive / site_inactive with the fixed reason",
       "an unknown or foreign unit or parent id: the same 404"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-MASTER-02-org-unit-tree.json",
     "status": "implemented"
   },
   {
@@ -363,7 +363,7 @@
       "422 unit_inactive, field_invalid, record_payload_invalid (duplicate code)",
       "a user of another tenant: the same 404 user_not_found"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-MASTER-03-positions-and-employees.json",
     "status": "implemented"
   },
   {
@@ -519,7 +519,7 @@
       "422 unit_inactive / location_inactive",
       "unknown unit, place or link: the same 404"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-MASTER-05-link-units-to-locations.json",
     "status": "implemented"
   },
   {
@@ -714,7 +714,7 @@
       "an unknown or foreign item or lot: the same 404",
       "an invalid date: 422 field_invalid"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-MASTER-08-lots-of-an-item.json",
     "status": "implemented"
   },
   {
@@ -897,7 +897,7 @@
       "an id that is not a live code of the tenant: the same 404",
       "a value that cannot be printed as Code 128: 422 entry_invalid"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-MASTER-10-print-code-labels.json",
     "status": "implemented"
   },
   {
