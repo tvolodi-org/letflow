@@ -11,18 +11,18 @@ The area `procurement` has 13 process(es): 12 implemented, 1 partial. Executed b
 
 | id | name | in one line | actors | status | executed by | scenario | security | machine-proven |
 |---|---|---|---|---|---|---|---|---|
-| BP-PROCUREMENT-01 | Raise and submit a purchase request | A requester (a tenant administrator, the only role holding the write permission today) saves a draft purchase request with lines, submits... | TENANT_ADMIN | implemented | direct | no | no | see report |
-| BP-PROCUREMENT-02 | Decide a purchase request: approve, reject or return | A second tenant administrator (not the requester) reads the request status, then records one decision on one exact version identified by... | TENANT_ADMIN | implemented | direct | no | no | see report |
-| BP-PROCUREMENT-03 | Record who handles an approved line, the supplier and the order | After approval the procurement officer role (today a tenant administrator) records for one line: the officer (an existing tenant user), t... | TENANT_ADMIN | implemented | direct | no | no | see report |
-| BP-PROCUREMENT-04 | Cancel a line and close a request | A line of an approved request is cancelled with a reason (at most 500 characters). | TENANT_ADMIN | implemented | direct | no | no | see report |
-| BP-PROCUREMENT-05 | Attach, replace and download files of a purchase request | The requester adds a file to the request (JSON body: file_name, content_type, content_base64), replaces a file in its slot, and the reque... | TENANT_ADMIN | implemented | direct | no | no | see report |
+| BP-PROCUREMENT-01 | Raise and submit a purchase request | A requester (a tenant administrator, the only role holding the write permission today) saves a draft purchase request with lines, submits... | TENANT_ADMIN | implemented | direct | yes | no | see report |
+| BP-PROCUREMENT-02 | Decide a purchase request: approve, reject or return | A second tenant administrator (not the requester) reads the request status, then records one decision on one exact version identified by... | TENANT_ADMIN | implemented | direct | yes | no | see report |
+| BP-PROCUREMENT-03 | Record who handles an approved line, the supplier and the order | After approval the procurement officer role (today a tenant administrator) records for one line: the officer (an existing tenant user), t... | TENANT_ADMIN | implemented | direct | yes | no | see report |
+| BP-PROCUREMENT-04 | Cancel a line and close a request | A line of an approved request is cancelled with a reason (at most 500 characters). | TENANT_ADMIN | implemented | direct | yes | no | see report |
+| BP-PROCUREMENT-05 | Attach, replace and download files of a purchase request | The requester adds a file to the request (JSON body: file_name, content_type, content_base64), replaces a file in its slot, and the reque... | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-PROCUREMENT-06 | SECURITY: permission matrix of the procurement routes | Each of the 14 routes is guarded by one permission (Write: create, submit, revise, attach, replace; Read: get, line get, attachment list... | TENANT_ADMIN, TASK_WORKER | implemented | direct | yes | yes | see report |
 | BP-PROCUREMENT-07 | SECURITY: another tenant's token and ids are refused (uniform 404) | A token of tenant A used against tenant B's document ids, for every read and write route, gets the same 404 as an absent or malformed id:... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
-| BP-PROCUREMENT-08 | SECURITY: separation of duties (requester cannot decide, only the requester changes) | The requester of a request cannot approve, reject or return it (403 self_decision, checked before the version binding). | TENANT_ADMIN | implemented | direct | no | yes | see report |
+| BP-PROCUREMENT-08 | SECURITY: separation of duties (requester cannot decide, only the requester changes) | The requester of a request cannot approve, reject or return it (403 self_decision, checked before the version binding). | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-PROCUREMENT-09 | SECURITY: crafted request bodies are ignored or refused | The caller, tenant, requester and document id never come from the body: create and revise silently ignore a client 'id' or 'requester' in... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-PROCUREMENT-10 | SECURITY: upload types, size and scan of request files | Request files are checked in a fixed order: requester, state, shape, content type against the allow-list (never text/html), size (25 MiB;... | TENANT_ADMIN | implemented | direct | no | yes | see report |
 | BP-PROCUREMENT-11 | SECURITY: token and tenant lookup (no token, wrong, expired, other realm) | Every procurement route sits behind the authentication pipeline (Letflow.Plugs.AuthPipeline). | anonymous | implemented | direct | no | yes | see report |
-| BP-PROCUREMENT-12 | SECURITY: idempotent retry and concurrent decisions | A decision or a line event with the same idempotency key and the same body is returned again (replayed true) and writes nothing; the same... | TENANT_ADMIN | implemented | direct | no | yes | see report |
+| BP-PROCUREMENT-12 | SECURITY: idempotent retry and concurrent decisions | A decision or a line event with the same idempotency key and the same body is returned again (replayed true) and writes nothing; the same... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-PROCUREMENT-13 | SECURITY: the module has no process to start from outside (start by name refused) | Procurement declares no pack and no process definition (procurement.ex pack: nil); its operations run only through its 14 module routes. | TENANT_ADMIN, STOREKEEPER | partial | direct | yes | yes | see report |
 
 ## BP-PROCUREMENT-01 -- Raise and submit a purchase request
@@ -56,12 +56,12 @@ A requester (a tenant administrator, the only role holding the write permission 
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-PROCUREMENT-01-raise-submit-revise.json` (runner id `BP-PROCUREMENT-01-raise-submit-revise`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-PROCUREMENT-02 -- Decide a purchase request: approve, reject or return
@@ -95,12 +95,12 @@ A second tenant administrator (not the requester) reads the request status, then
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-PROCUREMENT-02-decide-a-request.json` (runner id `BP-PROCUREMENT-02-decide-a-request`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-PROCUREMENT-03 -- Record who handles an approved line, the supplier and the order
@@ -139,12 +139,12 @@ After approval the procurement officer role (today a tenant administrator) recor
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-PROCUREMENT-03-officer-supplier-order.json` (runner id `BP-PROCUREMENT-03-officer-supplier-order`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-PROCUREMENT-04 -- Cancel a line and close a request
@@ -176,12 +176,12 @@ A line of an approved request is cancelled with a reason (at most 500 characters
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-PROCUREMENT-04-cancel-line-close-request.json` (runner id `BP-PROCUREMENT-04-cancel-line-close-request`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-PROCUREMENT-05 -- Attach, replace and download files of a purchase request
@@ -220,12 +220,12 @@ The requester adds a file to the request (JSON body: file_name, content_type, co
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-PROCUREMENT-05-attach-replace-list.json` (runner id `BP-PROCUREMENT-05-attach-replace-list`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-PROCUREMENT-06 -- SECURITY: permission matrix of the procurement routes
@@ -327,12 +327,12 @@ The requester of a request cannot approve, reject or return it (403 self_decisio
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-PROCUREMENT-08-separation-of-duties.json` (runner id `BP-PROCUREMENT-08-separation-of-duties`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: yes
 - automation: planned: covered by router_test.exs A2/A3; a runner scenario needs two TENANT_ADMIN actors in a tenant that has procurement installed (qoimeks-qa2-admin and admin2 exist in the roster; installation of the module on that tenant is not confirmed)
 
@@ -472,12 +472,12 @@ A decision or a line event with the same idempotency key and the same body is re
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-PROCUREMENT-12-idempotent-retry.json` (runner id `BP-PROCUREMENT-12-idempotent-retry`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: yes
 - automation: planned: covered by decisions_test.exs and line_events_test.exs (concurrency at context level); a runner scenario waits for the QA tenant with two administrators
 
@@ -512,7 +512,7 @@ Procurement declares no pack and no process definition (procurement.ex pack: nil
 - implementation: `partial`
 - UAT: scripted -- the runner scenario above runs this process.
 - security: yes
-- automation: scripted (creates nothing). Blocked on the dry run: dry_run.blocked_by module-not-installed-on-active-tenant (no active QA tenant of the roster has procurement installed; infra decides where to install it). Status partial: there is no ExUnit test of this exact refusal for procurement; the generic start refusal is tested for the other modules.
+- automation: scripted (creates nothing). Blocked on the dry run: dry_run.blocked_by module-not-installed-on-active-tenant (no active QA tenant of the roster has procurement installed; infra decides where to install it). Status partial: there is no ExUnit test of this exact refusal for procurement; the generic start refusal is tested for the other modules. Re-checked at origin/main 2026-12-03 (T-3735): still true. registration_test.exs asserts only manifest.pack == nil (line 30); procurement.ex:56 still declares pack: nil; no test under test/letflow names procurement with the start route (grep of InstancesStart, /instances, resolve_definition: only authorization_enforcement_test.exs, which lists the procurement router at lines 82-84 and 176 for route policies, not for a start refusal); the scenario SEC-PROCUREMENT-01 still carries dry_run.blocked_by module-not-installed-on-active-tenant. WAITING FOR: an ExUnit test of the 404/403 start refusal and the module installed on an active QA tenant.
 
 ## Orphans (docs/bp/orphans-procurement.md)
 
@@ -520,5 +520,5 @@ The orphan file of the area lists no orphan row (the file itself explains why: `
 
 ## Gaps of the area
 
-- 9 process(es) have no runner scenario: BP-PROCUREMENT-01, BP-PROCUREMENT-02, BP-PROCUREMENT-03, BP-PROCUREMENT-04, BP-PROCUREMENT-05, BP-PROCUREMENT-08, BP-PROCUREMENT-10, BP-PROCUREMENT-11, BP-PROCUREMENT-12
+- 2 process(es) have no runner scenario: BP-PROCUREMENT-10, BP-PROCUREMENT-11
 - 1 process(es) are not implemented: BP-PROCUREMENT-13

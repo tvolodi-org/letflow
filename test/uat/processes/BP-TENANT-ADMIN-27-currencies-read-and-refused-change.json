@@ -1,0 +1,50 @@
+{
+  "id": "BP-TENANT-ADMIN-27",
+  "bp_entry": "BP-TENANT-ADMIN-27",
+  "title": "Currencies: any person reads the company's currencies; the storekeeper cannot switch one",
+  "description": "READY for the read and the refusal (routes merged: GET /api/v1/currencies and PUT /api/v1/currencies/:code, lib/letflow/routers/currencies.ex:28,32; the read answers {tenant_currency, currencies[]} with code, active, names). The administrator and the storekeeper each read the list: 200 and the list is present. The storekeeper then tries to switch a currency (the code is taken from the list read at run time): the permission CurrenciesManage is checked before the body is read, so the refusal is 403 with the standard body and the empty body changes nothing; the administrator reads the list again and the company currency is the one read at the start. The administrator's own switch on/off and the choice of the company currency are NOT played here: they change company settings that other scenarios of the same tenant read, and there is no step in the runner format that restores the previous state of a company currency in one call without knowing the start value. WAITING FOR a process step that saves the start value and restores it in cleanup (a runner task for 'save then restore', not in this file). Read-only for the administrator; the storekeeper's change is refused; no cleanup.",
+  "tenant": "${tenant}",
+  "residue_check": false,
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "says": "The administrator reads the currencies: 200; the company currency and the first listed currency code are saved for the next steps; the list is `present`.",
+      "do": {"api": "GET", "path": "/api/v1/currencies"},
+      "save": {"company_currency": "$.tenant_currency", "first_code": "$.currencies[0].code"},
+      "expect": {"status": 200, "json": {"$.currencies": {"present": true}}}
+    },
+    {
+      "id": "s2",
+      "actor": "storekeeper",
+      "says": "The storekeeper reads the currencies: 200 and the list is `present` (reading needs only the own-access permission).",
+      "do": {"api": "GET", "path": "/api/v1/currencies"},
+      "expect": {"status": 200, "json": {"$.currencies": {"present": true}}}
+    },
+    {
+      "id": "s3",
+      "actor": "storekeeper",
+      "says": "REFUSAL: the storekeeper tries to switch a currency of the list; the answer is 403 with the standard body (no CurrenciesManage), checked before the empty body is read.",
+      "do": {"api": "PUT", "path": "/api/v1/currencies/${first_code}", "body": {}},
+      "expect": {"status": 403, "json": {"$.title": "Forbidden", "$.detail": "insufficient permissions"}}
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "says": "The administrator reads the currencies again: the company currency is the one read at the start.",
+      "do": {"api": "GET", "path": "/api/v1/currencies"},
+      "expect": {"status": 200, "json": {"$.tenant_currency": "${company_currency}"}}
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}

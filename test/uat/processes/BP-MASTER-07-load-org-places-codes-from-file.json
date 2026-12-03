@@ -1,0 +1,668 @@
+{
+ "id": "BP-MASTER-07",
+ "bp_entry": "BP-MASTER-07",
+ "title": "Load org units, places and codes from a file",
+ "description": "To seed a new tenant the administrator loads org units, places (location nodes), code tags and code assignments with the generic file import, in dependency order. The legal entity and the site are created first by the administrator (the org import does not create them; a unit row names them by external reference). Then: a trial run of the unit file, the real load, the same file again (unchanged), a row naming a site that does not exist (refused), the place file, the code tags from a CSV file, the assignment of a code to a shelf, the same assignment again (unchanged), an assignment to a place never loaded (refused), and the storekeeper refused. Each file row goes through the owning module's own import function. Needs the modules org, locations and codes installed. The CSV code values are fixed text; a second run finds them unchanged or assigned, and the cleanup releases and retires them.",
+ "tenant": "${tenant}",
+ "inputs": [],
+ "dry_run": {
+  "tenant": "qoimeks-qa2",
+  "actors": {
+   "admin": "qoimeks-qa2-admin",
+   "storekeeper": "qoimeks-qa2-storekeeper"
+  },
+  "inputs": {}
+ },
+ "steps": [
+  {
+   "id": "s1",
+   "actor": "admin",
+   "says": "The administrator creates the legal entity that the file will name. Legal entities and sites are not loaded from a file: the org import refuses to create them, they must exist first with an external reference.",
+   "do": {
+    "api": "POST",
+    "path": "/api/v1/modules/org/legal-entities",
+    "body": {
+     "code": "UAT-${run_id}-le",
+     "name": "UAT load legal entity",
+     "bin": "990000000607",
+     "external_ref_system": "uat-${run_id}",
+     "external_ref_id": "le-1",
+     "idempotency_key": "uat-${run_id}-07s1"
+    }
+   },
+   "expect": {
+    "status": 201,
+    "json": {
+     "active": true
+    }
+   },
+   "save": {
+    "le": "$.record_id"
+   }
+  },
+  {
+   "id": "s2",
+   "actor": "admin",
+   "says": "The site of that legal entity is created with its own external reference.",
+   "do": {
+    "api": "POST",
+    "path": "/api/v1/modules/org/sites",
+    "body": {
+     "code": "UAT-${run_id}-si",
+     "name": "UAT load site",
+     "legal_entity_id": "${le}",
+     "external_ref_system": "uat-${run_id}",
+     "external_ref_id": "si-1",
+     "idempotency_key": "uat-${run_id}-07s2"
+    }
+   },
+   "expect": {
+    "status": 201
+   },
+   "save": {
+    "site": "$.record_id"
+   }
+  },
+  {
+   "id": "s3",
+   "actor": "admin",
+   "says": "A trial run of the unit file (dry run) answers per row and says it is a dry run; nothing is written.",
+   "do": {
+    "api": "POST",
+    "path": "/api/v1/entities/records/org_unit/import?dry_run=true",
+    "body": {
+     "record_export_schema_version": "entities/record-export/v1",
+     "entity_type": "org_unit",
+     "upsert_by": "external_ref",
+     "records": [
+      {
+       "external_ref": {
+        "system": "uat-${run_id}",
+        "id": "u-top"
+       },
+       "field_values": {
+        "code": "UAT-${run_id}-U1",
+        "name": "UAT top unit",
+        "legal_entity_id": "le-1",
+        "site_id": "si-1"
+       }
+      },
+      {
+       "external_ref": {
+        "system": "uat-${run_id}",
+        "id": "u-sub"
+       },
+       "field_values": {
+        "code": "UAT-${run_id}-U2",
+        "name": "UAT sub unit",
+        "legal_entity_id": "le-1",
+        "site_id": "si-1",
+        "parent": "u-top"
+       }
+      }
+     ]
+    }
+   },
+   "expect": {
+    "status": 200,
+    "json": {
+     "dry_run": true,
+     "$.results[0].status": "ok",
+     "$.results[1].status": "ok"
+    }
+   }
+  },
+  {
+   "id": "s4",
+   "actor": "admin",
+   "says": "The real load creates the top unit and the sub unit; the sub unit names its parent by the external id of the row above it.",
+   "do": {
+    "api": "POST",
+    "path": "/api/v1/entities/records/org_unit/import",
+    "body": {
+     "record_export_schema_version": "entities/record-export/v1",
+     "entity_type": "org_unit",
+     "upsert_by": "external_ref",
+     "records": [
+      {
+       "external_ref": {
+        "system": "uat-${run_id}",
+        "id": "u-top"
+       },
+       "field_values": {
+        "code": "UAT-${run_id}-U1",
+        "name": "UAT top unit",
+        "legal_entity_id": "le-1",
+        "site_id": "si-1"
+       }
+      },
+      {
+       "external_ref": {
+        "system": "uat-${run_id}",
+        "id": "u-sub"
+       },
+       "field_values": {
+        "code": "UAT-${run_id}-U2",
+        "name": "UAT sub unit",
+        "legal_entity_id": "le-1",
+        "site_id": "si-1",
+        "parent": "u-top"
+       }
+      }
+     ]
+    }
+   },
+   "expect": {
+    "status": 200,
+    "json": {
+     "$.results[0].outcome": "created",
+     "$.results[1].outcome": "created"
+    }
+   },
+   "save": {
+    "u1": "$.results[0].record_id",
+    "u2": "$.results[1].record_id"
+   }
+  },
+  {
+   "id": "s5",
+   "actor": "admin",
+   "says": "Loading the same file again changes nothing: both rows are reported unchanged.",
+   "do": {
+    "api": "POST",
+    "path": "/api/v1/entities/records/org_unit/import",
+    "body": {
+     "record_export_schema_version": "entities/record-export/v1",
+     "entity_type": "org_unit",
+     "upsert_by": "external_ref",
+     "records": [
+      {
+       "external_ref": {
+        "system": "uat-${run_id}",
+        "id": "u-top"
+       },
+       "field_values": {
+        "code": "UAT-${run_id}-U1",
+        "name": "UAT top unit",
+        "legal_entity_id": "le-1",
+        "site_id": "si-1"
+       }
+      },
+      {
+       "external_ref": {
+        "system": "uat-${run_id}",
+        "id": "u-sub"
+       },
+       "field_values": {
+        "code": "UAT-${run_id}-U2",
+        "name": "UAT sub unit",
+        "legal_entity_id": "le-1",
+        "site_id": "si-1",
+        "parent": "u-top"
+       }
+      }
+     ]
+    }
+   },
+   "expect": {
+    "status": 200,
+    "json": {
+     "$.results[0].outcome": "unchanged",
+     "$.results[1].outcome": "unchanged"
+    }
+   }
+  },
+  {
+   "id": "s6",
+   "actor": "admin",
+   "says": "A unit row that names a site which was never loaded is refused and writes nothing.",
+   "do": {
+    "api": "POST",
+    "path": "/api/v1/entities/records/org_unit/import",
+    "body": {
+     "record_export_schema_version": "entities/record-export/v1",
+     "entity_type": "org_unit",
+     "upsert_by": "external_ref",
+     "records": [
+      {
+       "external_ref": {
+        "system": "uat-${run_id}",
+        "id": "u-bad"
+       },
+       "field_values": {
+        "code": "UAT-${run_id}-U3",
+        "name": "UAT bad unit",
+        "legal_entity_id": "le-1",
+        "site_id": "si-missing"
+       }
+      }
+     ]
+    }
+   },
+   "expect": {
+    "status": 200,
+    "json": {
+     "$.results[0].status": "error"
+    }
+   }
+  },
+  {
+   "id": "s7",
+   "actor": "admin",
+   "says": "The place file loads a zone and a shelf inside it; the shelf names its parent by external id.",
+   "do": {
+    "api": "POST",
+    "path": "/api/v1/entities/records/location_node/import",
+    "body": {
+     "record_export_schema_version": "entities/record-export/v1",
+     "entity_type": "location_node",
+     "upsert_by": "external_ref",
+     "records": [
+      {
+       "external_ref": {
+        "system": "uat-${run_id}",
+        "id": "n-zone"
+       },
+       "field_values": {
+        "code": "UAT-${run_id}-Z",
+        "name": "UAT zone",
+        "node_kind": "zone"
+       }
+      },
+      {
+       "external_ref": {
+        "system": "uat-${run_id}",
+        "id": "n-shelf"
+       },
+       "field_values": {
+        "code": "UAT-${run_id}-S",
+        "name": "UAT shelf",
+        "node_kind": "shelf",
+        "parent_id": "n-zone"
+       }
+      }
+     ]
+    }
+   },
+   "expect": {
+    "status": 200,
+    "json": {
+     "$.results[0].outcome": "created",
+     "$.results[1].outcome": "created"
+    }
+   },
+   "save": {
+    "n1": "$.results[0].record_id",
+    "n2": "$.results[1].record_id"
+   }
+  },
+  {
+   "id": "s8",
+   "actor": "admin",
+   "says": "The code tags come from a CSV file (two codes, one barcode and one QR); the file is the whole request body.",
+   "do": {
+    "upload": {
+     "api": "POST",
+     "path": "/api/v1/entities/records/code_tag/import?upsert_by=external_ref",
+     "raw": true,
+     "file": "master07_code_tags.csv",
+     "content_type": "text/csv"
+    }
+   },
+   "expect": {
+    "status": 200,
+    "json": {
+     "$.results[0].status": "ok",
+     "$.results[1].status": "ok"
+    }
+   },
+   "save": {
+    "t1": "$.results[0].record_id",
+    "t2": "$.results[1].record_id"
+   }
+  },
+  {
+   "id": "s9",
+   "actor": "admin",
+   "says": "The first code is assigned to the shelf: the row names the code by its value and the shelf by its external id.",
+   "do": {
+    "api": "POST",
+    "path": "/api/v1/entities/records/code_assignment/import",
+    "body": {
+     "record_export_schema_version": "entities/record-export/v1",
+     "entity_type": "code_assignment",
+     "upsert_by": "external_ref",
+     "records": [
+      {
+       "external_ref": {
+        "system": "uat-${run_id}",
+        "id": "a-1"
+       },
+       "field_values": {
+        "code_id": "UAT-M07-CSV-1",
+        "target_type": "location_node",
+        "target_id": "n-shelf"
+       }
+      }
+     ]
+    }
+   },
+   "expect": {
+    "status": 200,
+    "json": {
+     "$.results[0].outcome": "created"
+    }
+   }
+  },
+  {
+   "id": "s10",
+   "actor": "admin",
+   "says": "The same assignment file again changes nothing (unchanged).",
+   "do": {
+    "api": "POST",
+    "path": "/api/v1/entities/records/code_assignment/import",
+    "body": {
+     "record_export_schema_version": "entities/record-export/v1",
+     "entity_type": "code_assignment",
+     "upsert_by": "external_ref",
+     "records": [
+      {
+       "external_ref": {
+        "system": "uat-${run_id}",
+        "id": "a-1"
+       },
+       "field_values": {
+        "code_id": "UAT-M07-CSV-1",
+        "target_type": "location_node",
+        "target_id": "n-shelf"
+       }
+      }
+     ]
+    }
+   },
+   "expect": {
+    "status": 200,
+    "json": {
+     "$.results[0].outcome": "unchanged"
+    }
+   }
+  },
+  {
+   "id": "s11",
+   "actor": "admin",
+   "says": "An assignment to a place that was never loaded is refused and writes nothing.",
+   "do": {
+    "api": "POST",
+    "path": "/api/v1/entities/records/code_assignment/import",
+    "body": {
+     "record_export_schema_version": "entities/record-export/v1",
+     "entity_type": "code_assignment",
+     "upsert_by": "external_ref",
+     "records": [
+      {
+       "external_ref": {
+        "system": "uat-${run_id}",
+        "id": "a-2"
+       },
+       "field_values": {
+        "code_id": "UAT-M07-CSV-2",
+        "target_type": "location_node",
+        "target_id": "n-missing"
+       }
+      }
+     ]
+    }
+   },
+   "expect": {
+    "status": 200,
+    "json": {
+     "$.results[0].status": "error"
+    }
+   }
+  },
+  {
+   "id": "s12",
+   "actor": "storekeeper",
+   "says": "The storekeeper is refused the load of org units: only the administrator loads master data from a file.",
+   "do": {
+    "api": "POST",
+    "path": "/api/v1/entities/records/org_unit/import",
+    "body": {
+     "record_export_schema_version": "entities/record-export/v1",
+     "entity_type": "org_unit",
+     "upsert_by": "external_ref",
+     "records": [
+      {
+       "external_ref": {
+        "system": "uat-${run_id}",
+        "id": "u-top"
+       },
+       "field_values": {
+        "code": "UAT-${run_id}-U1",
+        "name": "UAT top unit",
+        "legal_entity_id": "le-1",
+        "site_id": "si-1"
+       }
+      },
+      {
+       "external_ref": {
+        "system": "uat-${run_id}",
+        "id": "u-sub"
+       },
+       "field_values": {
+        "code": "UAT-${run_id}-U2",
+        "name": "UAT sub unit",
+        "legal_entity_id": "le-1",
+        "site_id": "si-1",
+        "parent": "u-top"
+       }
+      }
+     ]
+    }
+   },
+   "expect_refused": {
+    "status": 403
+   }
+  }
+ ],
+ "cleanup": [
+  {
+   "id": "c1",
+   "actor": "admin",
+   "do": {
+    "api": "POST",
+    "path": "/api/v1/modules/codes/${t1}/release",
+    "body": {
+     "idempotency_key": "uat-${run_id}-07c1"
+    }
+   },
+   "expect": {
+    "status": [
+     200,
+     404,
+     409,
+     422
+    ]
+   },
+   "requires": [
+    "t1"
+   ]
+  },
+  {
+   "id": "c2",
+   "actor": "admin",
+   "do": {
+    "api": "POST",
+    "path": "/api/v1/modules/codes/${t1}/retire",
+    "body": {
+     "idempotency_key": "uat-${run_id}-07c2"
+    }
+   },
+   "expect": {
+    "status": [
+     200,
+     404,
+     409,
+     422
+    ]
+   },
+   "requires": [
+    "t1"
+   ]
+  },
+  {
+   "id": "c3",
+   "actor": "admin",
+   "do": {
+    "api": "POST",
+    "path": "/api/v1/modules/codes/${t2}/retire",
+    "body": {
+     "idempotency_key": "uat-${run_id}-07c3"
+    }
+   },
+   "expect": {
+    "status": [
+     200,
+     404,
+     409,
+     422
+    ]
+   },
+   "requires": [
+    "t2"
+   ]
+  },
+  {
+   "id": "c4",
+   "actor": "admin",
+   "do": {
+    "api": "POST",
+    "path": "/api/v1/modules/locations/nodes/${n2}/retire",
+    "body": {
+     "idempotency_key": "uat-${run_id}-07c4"
+    }
+   },
+   "expect": {
+    "status": [
+     200,
+     404,
+     409,
+     422
+    ]
+   },
+   "requires": [
+    "n2"
+   ]
+  },
+  {
+   "id": "c5",
+   "actor": "admin",
+   "do": {
+    "api": "POST",
+    "path": "/api/v1/modules/locations/nodes/${n1}/retire",
+    "body": {
+     "idempotency_key": "uat-${run_id}-07c5"
+    }
+   },
+   "expect": {
+    "status": [
+     200,
+     404,
+     409,
+     422
+    ]
+   },
+   "requires": [
+    "n1"
+   ]
+  },
+  {
+   "id": "c6",
+   "actor": "admin",
+   "do": {
+    "api": "POST",
+    "path": "/api/v1/modules/org/units/${u2}/retire",
+    "body": {
+     "idempotency_key": "uat-${run_id}-07c6"
+    }
+   },
+   "expect": {
+    "status": [
+     200,
+     404,
+     409,
+     422
+    ]
+   },
+   "requires": [
+    "u2"
+   ]
+  },
+  {
+   "id": "c7",
+   "actor": "admin",
+   "do": {
+    "api": "POST",
+    "path": "/api/v1/modules/org/units/${u1}/retire",
+    "body": {
+     "idempotency_key": "uat-${run_id}-07c7"
+    }
+   },
+   "expect": {
+    "status": [
+     200,
+     404,
+     409,
+     422
+    ]
+   },
+   "requires": [
+    "u1"
+   ]
+  },
+  {
+   "id": "c8",
+   "actor": "admin",
+   "do": {
+    "api": "POST",
+    "path": "/api/v1/modules/org/sites/${site}/retire",
+    "body": {
+     "idempotency_key": "uat-${run_id}-07c8"
+    }
+   },
+   "expect": {
+    "status": [
+     200,
+     404,
+     409,
+     422
+    ]
+   },
+   "requires": [
+    "site"
+   ]
+  },
+  {
+   "id": "c9",
+   "actor": "admin",
+   "do": {
+    "api": "POST",
+    "path": "/api/v1/modules/org/legal-entities/${le}/retire",
+    "body": {
+     "idempotency_key": "uat-${run_id}-07c9"
+    }
+   },
+   "expect": {
+    "status": [
+     200,
+     404,
+     409,
+     422
+    ]
+   },
+   "requires": [
+    "le"
+   ]
+  }
+ ]
+}
