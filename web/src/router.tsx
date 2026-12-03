@@ -50,6 +50,7 @@ import SolutionPackUpdateLauncherPage from '@/pages/solution-packs/SolutionPackU
 import SolutionPackUpdateReviewPage from '@/pages/solution-packs/SolutionPackUpdateReviewPage'
 import SolutionPackOverridesPage from '@/pages/solution-packs/SolutionPackOverridesPage'
 import EventRetentionPage from '@/pages/admin/event-retention/EventRetentionPage'
+import NotificationTemplatesPage from '@/pages/admin/NotificationTemplatesPage'
 import PrintTemplatesPage from '@/pages/admin/PrintTemplatesPage'
 import CurrenciesPage from '@/pages/admin/currencies/CurrenciesPage'
 import ApprovalRulesPage from '@/pages/admin/approval-rules/ApprovalRulesPage'
@@ -165,6 +166,7 @@ export const appRoutes: RouteObject[] = [
       { path: 'admin/appearance', element: <AppearanceSettingsPage /> },
       { path: 'me/settings', element: <MySettingsPage /> },
       { path: 'me/problem-reports', element: <MyProblemReportsPage /> },
+      { path: 'admin/notification-templates', element: <RequirePermission permission={P.NotificationTemplatesManage}><NotificationTemplatesPage /></RequirePermission> },
       { path: 'admin/print-templates', element: <RequirePermission permission={P.DocumentPrintTemplatesManage}><PrintTemplatesPage /></RequirePermission> },
       { path: 'admin/currencies', element: <RequirePermission permission={P.CurrenciesManage}><CurrenciesPage /></RequirePermission> },
       { path: 'admin/official-forms', element: <RequirePermission permission={P.OfficialFormTemplatesManage}><OfficialFormTemplatesPage /></RequirePermission> },

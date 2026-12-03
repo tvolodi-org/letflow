@@ -340,6 +340,7 @@ export const queryKeys = {
   notificationTemplates: {
     all: (tenantId: string) => ['tenant', tenantId, 'notification-templates'] as const,
     catalogue: (tenantId: string) => [...queryKeys.notificationTemplates.all(tenantId), 'catalogue'] as const,
+    list: (tenantId: string) => [...queryKeys.notificationTemplates.all(tenantId), 'list'] as const,
   },
 
   /** T-1983 — official-form templates admin screen. */

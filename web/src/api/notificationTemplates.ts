@@ -10,8 +10,16 @@
  *  (its override of a key) is a different route, behind the narrower `:NotificationTemplatesManage`.
  */
 import { client } from './client'
-import type { NotificationTemplateCatalogue } from '@/types/api'
+import type { NotificationTemplateCatalogue, NotificationTemplatePreview, NotificationTemplateRow } from '@/types/api'
 
 export const notificationTemplatesApi = {
   catalogue: () => client.get<NotificationTemplateCatalogue>('/api/v1/notification-templates/catalogue'),
+  /** The tenant's own overrides (`:NotificationTemplatesManage`). */
+  list: () => client.get<{ templates: NotificationTemplateRow[] }>('/api/v1/notification-templates'),
+  put: (key: string, body: { locale: string; subject: string; body: string }) =>
+    client.put<NotificationTemplateRow>(`/api/v1/notification-templates/${encodeURIComponent(key)}`, body),
+  remove: (key: string, locale: string) =>
+    client.delete<void>(`/api/v1/notification-templates/${encodeURIComponent(key)}?locale=${encodeURIComponent(locale)}`),
+  preview: (key: string, body: { locale: string; subject: string; body: string; values: Record<string, string> }) =>
+    client.post<NotificationTemplatePreview>(`/api/v1/notification-templates/${encodeURIComponent(key)}/preview`, body),
 }

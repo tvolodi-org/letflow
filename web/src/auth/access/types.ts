@@ -19,6 +19,7 @@ export const P = {
   PromotionsManage: 'PromotionsManage',
   DlqOperate: 'DlqOperate',
   DocumentPrintTemplatesManage: 'DocumentPrintTemplatesManage',
+  NotificationTemplatesManage: 'NotificationTemplatesManage',
   WebhooksManage: 'WebhooksManage',
   UsersGroupsRolesManage: 'UsersGroupsRolesManage',
   TokensManage: 'TokensManage',
