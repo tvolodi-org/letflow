@@ -1,0 +1,66 @@
+{
+  "id": "SEC-DESIGNER-08",
+  "bp_entry": "BP-DESIGNER-29",
+  "title": "Upload to an instance: a type outside the allowlist is not stored; a store keeper cannot upload",
+  "description": "SECURITY. Rule (routers/instances.ex handle_upload_attachment, repository/attachments.ex): an attachment of a type outside the allowlist is refused 415 (REQ-389) and one over 25 MiB is refused 413; nothing is stored. The runner cannot walk those two without a running instance that the caller can see (the instance is checked BEFORE the type, so a made-up instance answers 404, which this walk records) and a file over 25 MiB (the runner refuses to send more than the server cap): both stay BLOCKED-by-environment until a throwaway definition that starts an instance is a fixture; they are listed, not asserted. Walked: the storekeeper (no attachments right) is refused 403 on the upload; the administrator's upload for an unknown instance answers 404 and stores nothing (the same answer as for another tenant's instance, INV-5).",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "storekeeper",
+      "says": "The storekeeper uploads a file of a blocked type to an instance: refused, nothing stored.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/instances/00000000-0000-4000-8000-000000000000/attachments",
+          "field": "file",
+          "file": "designer-blocked-type.bin",
+          "content_type": "application/x-msdownload"
+        }
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "says": "The administrator uploads a file of a blocked type to an instance that does not exist: not found, nothing stored.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/instances/00000000-0000-4000-8000-000000000000/attachments",
+          "field": "file",
+          "file": "designer-blocked-type.bin",
+          "content_type": "application/x-msdownload"
+        }
+      },
+      "expect_refused": {
+        "status": 404
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "says": "After the refusals the administrator reads the attachments of that unknown instance: the same not found answer.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/instances/00000000-0000-4000-8000-000000000000/attachments"
+      },
+      "expect_refused": {
+        "status": 404
+      }
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}
