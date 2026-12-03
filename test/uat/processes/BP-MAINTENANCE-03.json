@@ -1,0 +1,376 @@
+{
+  "id": "BP-MAINTENANCE-03",
+  "bp_entry": "BP-MAINTENANCE-03",
+  "title": "Review and reject a fault with a recorded reason",
+  "description": "The administrator reviews a new request and rejects it with a reason. A missing reason, a second rejection and unauthorised changes are refused. The recorded reason stays unchanged.",
+  "status": "planned",
+  "design_readiness": "READY: route and tests merged; WAITING FOR environment/reset prerequisite before execution",
+  "source_revision": "1d45fc4f23d716a296cafd518257d2bbe70ce393",
+  "requirements": [
+    "REQ-894"
+  ],
+  "source_refs": [
+    "lib/letflow/modules/maintenance/router.ex:50",
+    "lib/letflow/modules/maintenance/requests.ex:75",
+    "lib/letflow/modules/maintenance/requests.ex:450",
+    "test/letflow/modules/maintenance/requests_router_test.exs:154"
+  ],
+  "tenant": "${tenant}",
+  "inputs": [],
+  "preconditions": [
+    "Design only. Do not run on QA in T-3696.",
+    "Both named roster tenants must have maintenance enabled and installed, including its dependencies; otherwise a foreign 404 proves nothing about isolation.",
+    "The home tenant must have a synthetic active asset card with a nonempty organisation unit. The first step checks eligibility and reads all identifiers at run time.",
+    "All mapped actors must successfully sign in on their own realm. No login or host availability was verified in this design task.",
+    "Before any create, provide an isolated resettable copy of the roster environment. Rejecting or cancelling settles work but leaves issued records; shared-tenant cleanup cannot restore the starting counts."
+  ],
+  "review_checks": {
+    "Scope": "qoimeks-qa2 home and sss-rehearsal2 foreign are existing roster tenants; their live state is unverified here.",
+    "Actors": "Roster admin TENANT_ADMIN, storekeeper STOREKEEPER, foreign TENANT_ADMIN. Source-defined permissions checked; live sign-ins not attempted.",
+    "Host and screens": "API contracts checked in merged router and route tests; hosts unprobed under the design-only instruction. No GUI claim from these API steps.",
+    "Data": "Synthetic equipment card and org unit required. Client 1 stock generator supplies neither a maintenance request/order fixture nor an asset card; setup/reset prerequisite must land first.",
+    "Executable": "Uses existing runner calls only, reads identifiers dynamically, queries tasks by this order’s own instance and node, never newest pending.",
+    "Dry run": "NOT RUN: PM design-only instruction for T-3696; blocked_by deliberately prevents later automatic execution."
+  },
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper",
+      "sss-rehearsal2-admin": {
+        "user": "sss-rehearsal2-admin",
+        "tenant": "sss-rehearsal2",
+        "base_url": "https://sss-rehearsal2.letflow.qa.bizdala.com"
+      }
+    },
+    "inputs": {},
+    "blocked_by": "T-3696 design only; WAITING FOR a PM-queued CMMS UAT environment task (no task id supplied): enable the QA release flag, install maintenance and dependencies on both roster tenants, provide an active asset card with an org unit, verify actor logins, and supply an isolated fixture/reset procedure for permanent issued records. No QA run or preflight is authorized by this design task. Do not lift this marker here."
+  },
+  "steps": [
+    {
+      "actor": "admin",
+      "description": "Read one active equipment card with an organisation unit; record its identity and name. An empty result is an unmet data precondition.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/query",
+        "body": {
+          "entity_type": "assets_card",
+          "page_size": 1,
+          "filters": [
+            {
+              "field": "deleted",
+              "op": "eq",
+              "value": false
+            },
+            {
+              "field": "active",
+              "op": "eq",
+              "value": true
+            },
+            {
+              "field": "org_unit_id",
+              "op": "is_not_null"
+            },
+            {
+              "field": "org_unit_id",
+              "op": "neq",
+              "value": ""
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items[0].record_id": {
+            "exists": true
+          },
+          "$.items[0].field_values.org_unit_id": {
+            "exists": true
+          },
+          "$.items[0].field_values.active": true
+        }
+      },
+      "save": {
+        "card": "$.items[0].record_id",
+        "inventory": "$.items[0].field_values.inventory_number",
+        "asset_name": "$.items[0].field_values.name"
+      },
+      "positional_ok": "page_size=1 and explicit eligibility filters; any qualifying card can be used, never an unfiltered newest maintenance task",
+      "id": "s1"
+    },
+    {
+      "actor": "admin",
+      "description": "Record the signed-in person’s identity from their own session.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/me/access"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "user_id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "admin_user": "$.user_id"
+      },
+      "id": "s2"
+    },
+    {
+      "actor": "admin",
+      "description": "Report a fault on the selected equipment; record the new request and its issued number.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/requests",
+        "body": {
+          "asset_card_id": "${card}",
+          "description": "UAT ${run_id} equipment inspection",
+          "urgency": "normal",
+          "idempotency_key": "uat-${run_id}-request"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "status": "new",
+          "asset.id": "${card}",
+          "asset.inventory_number": "${inventory}",
+          "asset.name": "${asset_name}",
+          "reported_by": "${admin_user}",
+          "number": {
+            "exists": true
+          },
+          "order": null
+        }
+      },
+      "save": {
+        "request": "$.id",
+        "request_number": "$.number"
+      },
+      "id": "s3"
+    },
+    {
+      "actor": "admin",
+      "description": "Read the selected record and check the stated result.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/maintenance/requests?status=new&limit=200"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "rows": {
+            "exists": true
+          }
+        }
+      },
+      "id": "s4"
+    },
+    {
+      "actor": "admin",
+      "description": "Try to reject without a reason; refuse it.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/requests/${request}/reject",
+        "body": {
+          "reason": ""
+        }
+      },
+      "expect_refused": {
+        "status": 422,
+        "code": "reason_required"
+      },
+      "id": "s5"
+    },
+    {
+      "actor": "storekeeper",
+      "description": "A colleague without review authority tries to reject the report and is refused.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/requests/${request}/reject",
+        "body": {
+          "reason": "UAT ${run_id} denied"
+        }
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "id": "s6"
+    },
+    {
+      "actor": "sss-rehearsal2-admin",
+      "description": "Another company tries to reject this request and is refused.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/requests/${request}/reject",
+        "body": {
+          "reason": "UAT ${run_id} foreign"
+        }
+      },
+      "expect_refused": {
+        "status": 404
+      },
+      "id": "s7"
+    },
+    {
+      "actor": "storekeeper",
+      "description": "A colleague without maintenance read permission tries to open the record and is refused.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/maintenance/requests/${request}"
+      },
+      "id": "s8",
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "actor": "sss-rehearsal2-admin",
+      "description": "In the other company, record the answer for an unknown record.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/maintenance/requests/${uuid1}"
+      },
+      "expect": {
+        "status": 404
+      },
+      "save": {
+        "unknown_title": "$.title",
+        "unknown_detail": "$.detail"
+      },
+      "id": "s9"
+    },
+    {
+      "actor": "sss-rehearsal2-admin",
+      "description": "The other company tries to open this real record; the answer reveals no more than the unknown record.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/maintenance/requests/${request}"
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "title": "${unknown_title}",
+          "detail": "${unknown_detail}"
+        }
+      },
+      "id": "s10"
+    },
+    {
+      "actor": "admin",
+      "description": "Read this run’s record again and verify that the refused attempts changed nothing.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/maintenance/requests/${request}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "status": "new",
+          "reject_reason": null
+        }
+      },
+      "id": "s11"
+    },
+    {
+      "actor": "admin",
+      "description": "Submit the stated business action and check its result.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/requests/${request}/reject",
+        "body": {
+          "reason": "UAT ${run_id} duplicate inspection"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "status": "rejected",
+          "reject_reason": "UAT ${run_id} duplicate inspection"
+        }
+      },
+      "id": "s12"
+    },
+    {
+      "actor": "admin",
+      "description": "Try to reject the already reviewed report again; refuse it.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/requests/${request}/reject",
+        "body": {
+          "reason": "Changed"
+        }
+      },
+      "expect_refused": {
+        "status": 409,
+        "code": "request_not_new"
+      },
+      "id": "s13"
+    },
+    {
+      "actor": "admin",
+      "description": "Read the selected record and check the stated result.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/maintenance/requests/${request}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "status": "rejected",
+          "reject_reason": "UAT ${run_id} duplicate inspection"
+        }
+      },
+      "id": "s14"
+    },
+    {
+      "actor": "admin",
+      "description": "Read the selected record and check the stated result.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/maintenance/requests?status=closed"
+      },
+      "expect": {
+        "status": 422
+      },
+      "id": "s15"
+    }
+  ],
+  "outputs": {},
+  "cleanup": [
+    {
+      "actor": "admin",
+      "description": "Leave no new request awaiting review; an already rejected or ordered request is not changed.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/requests/${request}/reject",
+        "body": {
+          "reason": "UAT ${run_id} cleanup"
+        }
+      },
+      "expect": {
+        "status": [
+          200,
+          409
+        ]
+      },
+      "requires": [
+        "request"
+      ],
+      "id": "c1"
+    }
+  ],
+  "cleanup_limit": "Terminalisation only. Permanent requests/orders, issued numbers, photos and history remain. Full restoration requires the prerequisite isolated-fixture reset; do not run on the shared roster tenant.",
+  "not_covered": [
+    "The shared list may span pages; this scenario checks the selected request by its identity, not its list position or a whole-tenant count."
+  ],
+  "permission_sources": {
+    "maintenance_routes": "lib/letflow/modules/maintenance/router.ex:50",
+    "module_grants": "lib/letflow/modules/maintenance/maintenance.ex:95",
+    "storekeeper_core_tasks": "lib/letflow/api/authorization.ex:2353",
+    "task_route": "lib/letflow/routers/tasks.ex:164"
+  }
+}
