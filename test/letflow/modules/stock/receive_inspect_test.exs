@@ -134,7 +134,7 @@ defmodule Letflow.Modules.Stock.ReceiveInspectTest do
       D.request(:post, "/inspections", ctx.tok_a, %{
         "receipt_document_id" => receipt["id"],
         "lines" => [
-          %{"line_no" => 1, "damaged_quantity" => qty},
+          %{"line_no" => 1, "damaged_quantity" => "1.5"},
           %{"line_no" => 2, "damaged_quantity" => "0"}
         ]
       })
@@ -232,7 +232,7 @@ defmodule Letflow.Modules.Stock.ReceiveInspectTest do
       D.request(:post, "/inspections", ctx.tok_a, %{
         "receipt_document_id" => receipt["id"],
         "lines" => [
-          %{"line_no" => 1, "damaged_quantity" => "1.5"},
+          %{"line_no" => 1, "damaged_quantity" => qty},
           %{"line_no" => 2, "damaged_quantity" => "0"}
         ]
       })
