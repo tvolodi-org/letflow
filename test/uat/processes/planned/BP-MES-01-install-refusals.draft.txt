@@ -1,0 +1,114 @@
+{
+  "id": "BP-MES-01-install-refusals",
+  "bp_entry": "BP-MES-01",
+  "title": "Install the mes_core module: every refusal of the install request (the success is walked by hand)",
+  "description": "DRAFT, NOT RUN (design only, T-3729; kept out of test/uat/processes/*.json on purpose). Plays only the refusal side of BP-MES-01 that writes nothing and so needs no cleanup: no rationale, blank rationale, rationale that is not text, no module id (all 422, administrator) and the storekeeper (403). The success (201), 'already installed' (409) and 'missing dependency' (422 'missing dependency: <id>') cannot be played on the shared QA company: a real install cannot be undone (uninstall flag modules_uninstall_enabled is false, config/config.exs:198; installs.ex:159) and the dependency case needs a company that lacks stock; they are the manual walk in mes-scenarios-index.md. Rule order: rationale (installs.ex:398) before module lookup before already-installed (installs.ex:403) before dependencies (installs.ex:404), so s1-s3 answer 422 even if the company already has mes_core. Read-only in effect; no cleanup.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "says": "No rationale at all: refused 422 before the module is even looked up (installs.ex:398, rationale rule first); nothing is installed.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenant/modules",
+        "body": {
+          "module_id": "mes_core"
+        }
+      },
+      "expect": {
+        "status": 422,
+        "json": {
+          "$.detail": "rationale is required"
+        }
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "says": "A blank rationale (spaces only) is the same as none (installs.ex:1043-1046): refused, nothing installed.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenant/modules",
+        "body": {
+          "module_id": "mes_core",
+          "rationale": "   "
+        }
+      },
+      "expect": {
+        "status": 422,
+        "json": {
+          "$.detail": "rationale is required"
+        }
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "says": "A rationale that is not text is refused with the same answer (installs.ex:1049-1050).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenant/modules",
+        "body": {
+          "module_id": "mes_core",
+          "rationale": 123
+        }
+      },
+      "expect": {
+        "status": 422,
+        "json": {
+          "$.detail": "rationale is required"
+        }
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "says": "No module id in the request: refused 422 (tenant_modules.ex:372-373).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenant/modules",
+        "body": {
+          "rationale": "UAT: refusal check"
+        }
+      },
+      "expect": {
+        "status": 422,
+        "json": {
+          "$.detail": "request body must include a string \"module_id\""
+        }
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "storekeeper",
+      "says": "The storekeeper holds no ModulesManage: the same install request is refused 403 with the one common answer; nothing is installed. The seven sibling routes are walked in SEC-MES-03; this is the install request itself, which that file could not match.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenant/modules",
+        "body": {
+          "module_id": "mes_core",
+          "rationale": "UAT: refusal check"
+        }
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}
