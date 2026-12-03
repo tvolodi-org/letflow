@@ -1702,6 +1702,20 @@ An inspector records the damaged quantity of one issued receipt, one number per 
 
 1. **TENANT_ADMIN**: call `POST /api/v1/modules/stock/inspections`, function `Letflow.Modules.Stock.Documents.inspection`, `Letflow.Modules.Stock.Documents.Checks.inspection`
    Result: the document is saved and issued with the receipt it names; nothing is posted
+2. **system**.
+   Result: stock_receive_inspect/receipt: SUB_PROCESS child that posts the inspected receipt (definition stock_receipt)
+3. **STOREKEEPER**.
+   Result: stock_receive_inspect/inspect: HUMAN_TASK: the storekeeper records the inspection of the received goods
+4. **system**.
+   Result: stock_receive_inspect/gw_damage: EXCLUSIVE_GATEWAY: damaged quantity over the threshold goes to prepare_writeoff, else the process ends
+5. **system**: function `stock.prepare_writeoff`
+   Result: stock_receive_inspect/prepare_writeoff: SERVICE_TASK stock.prepare_writeoff: prepares the write-off draft of the damaged quantity
+6. **system**.
+   Result: stock_receive_inspect/gw_size: EXCLUSIVE_GATEWAY: routes the write-off to the approval step
+7. **TENANT_ADMIN**.
+   Result: stock_receive_inspect/approve: HUMAN_TASK: another person (StockApprove, distinct from inspect) approves the write-off
+8. **system**.
+   Result: stock_receive_inspect/writeoff: SUB_PROCESS child that posts the approved write-off (definition stock_writeoff)
 
 **Refusals.**
 
