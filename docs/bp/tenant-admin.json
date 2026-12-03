@@ -2691,17 +2691,17 @@
       "401 for a missing or invalid credential",
       "the not-found answer for an unknown or inactive host (no hint about which part failed)"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/SEC-ID-09-no-credential-on-company-routes.json",
     "status": "partial",
     "security": true,
-    "automation": "planned",
+    "automation": "runner",
     "existing_tests": [
       "test/letflow/routers/tenant_config_host_test.exs",
       "test/letflow/routers/tenant_config_inactive_test.exs",
       "test/letflow/routers/mobile_tenant_config_inactive_test.exs"
     ],
     "gaps": [
-      "A missing, malformed or expired credential needs a request without the actor's token: the runner has an anonymous actor that sends no Authorization header (scripts/uat/runner.py:94 and :1289-1291, README 'The anonymous caller'), so the MISSING-credential case can now be scripted; a malformed or expired credential still has no step kind (no per-step crafted token found in runner.py:1259-1300). No process file uses the anonymous actor for a tenant route yet. A token of another company is played by SEC-ID-02 (BP-TENANT-ADMIN-43) and the host and realm lookup by SEC-ID-01 (BP-TENANT-ADMIN-42). The tenant-config routes are answered by host before sign-in and have no actor.",
+      "A missing, malformed or expired credential needs a request without the actor's token: the runner has an anonymous actor that sends no Authorization header (scripts/uat/runner.py:94 and :1289-1291, README 'The anonymous caller'), so the MISSING-credential case can now be scripted; a malformed or expired credential still has no step kind (no per-step crafted token found in runner.py:1259-1300). The missing-credential case is played by SEC-ID-09 (anonymous actor on ten company routes, 401 each; T-3780). A token of another company is played by SEC-ID-02 (BP-TENANT-ADMIN-43) and the host and realm lookup by SEC-ID-01 (BP-TENANT-ADMIN-42). The tenant-config routes are answered by host before sign-in and have no actor.",
       "The sign-in entry BP-TENANT-ADMIN-01 plays the mapping of a token to its own company and the other company's token at this address (scenario BP-TENANT-ADMIN-01-sign-in-company-address); the host is not a refusal criterion (the server does not read it on /api/v1).",
       "Refreshed 2026-12-02 against origin/main (T-3691): status stays partial; no row is implemented because no process file plays the missing cases."
     ],

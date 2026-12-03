@@ -1,0 +1,3 @@
+external_ref_system,external_ref_id,code,name,base_uom_id,kind,active
+uatm06,item-flour,UATM06-FLOUR,Flour (UAT master load),uom-kg,material,true
+uatm06,item-bolt,UATM06-BOLT,Bolt M8 (UAT master load),uom-pc,material,true

@@ -1,0 +1,510 @@
+{
+ "id": "BP-MASTER-06",
+ "bp_entry": "BP-MASTER-06",
+ "title": "Load the catalog (units, items, counterparties) from CSV and Excel files",
+ "description": "The tenant administrator loads a unit file and an item file as CSV and a counterparty file as an Excel workbook, each as a trial run first and then for real. Re-loading a file changes nothing. An item whose unit is unknown is refused on its row and nothing is written. The storekeeper is refused. The loaded records are read back the way the Items screen reads them. Cleanup retires the loaded records (there is no delete); the codes and external ids are fixed, so a re-run updates the same records. Fixtures: master06-uom.csv, master06-items.csv, master06-items-bad-unit.csv, master06-counterparties.xlsx under test/uat/fixtures. UAT assumption, to be confirmed by the process owner: the load runs on a fixture tenant where catalog_items may be installed.",
+ "tenant": "${tenant}",
+ "inputs": [],
+ "dry_run": {
+  "tenant": "qoimeks-qa2",
+  "actors": {
+   "admin": "qoimeks-qa2-admin",
+   "storekeeper": "qoimeks-qa2-storekeeper"
+  },
+  "inputs": {}
+ },
+ "steps": [
+  {
+   "id": "s1",
+   "actor": "admin",
+   "says": "The module 'catalog_items' is installed; 409 means it already was.",
+   "do": {
+    "api": "POST",
+    "path": "/api/v1/tenant/modules",
+    "body": {
+     "module_id": "catalog_items",
+     "rationale": "UAT ${run_id}: master data load from files"
+    }
+   },
+   "expect": {
+    "status": [
+     201,
+     409
+    ]
+   }
+  },
+  {
+   "id": "s2",
+   "actor": "storekeeper",
+   "says": "The storekeeper (no right to the wide import) sends the unit file: refused, nothing is read or written.",
+   "do": {
+    "upload": {
+     "api": "POST",
+     "path": "/api/v1/entities/records/catalog_uom/import?upsert_by=external_ref",
+     "file": "master06-uom.csv",
+     "content_type": "text/csv",
+     "raw": true
+    }
+   },
+   "expect_refused": {
+    "status": 403
+   }
+  },
+  {
+   "id": "s3",
+   "actor": "admin",
+   "says": "Trial run of the unit file (CSV): the answer says it was a trial and shows the outcome of each row; nothing is stored.",
+   "do": {
+    "upload": {
+     "api": "POST",
+     "path": "/api/v1/entities/records/catalog_uom/import?upsert_by=external_ref&dry_run=true",
+     "file": "master06-uom.csv",
+     "content_type": "text/csv",
+     "raw": true
+    }
+   },
+   "expect": {
+    "status": 200,
+    "json": {
+     "$.dry_run": true,
+     "$.results[0].outcome": {
+      "regex": "^(created|updated|unchanged)$"
+     },
+     "$.results[1].outcome": {
+      "regex": "^(created|updated|unchanged)$"
+     }
+    }
+   }
+  },
+  {
+   "id": "s4",
+   "actor": "admin",
+   "says": "The real load of the unit file: two units created, or updated when an earlier run left them.",
+   "do": {
+    "upload": {
+     "api": "POST",
+     "path": "/api/v1/entities/records/catalog_uom/import?upsert_by=external_ref",
+     "file": "master06-uom.csv",
+     "content_type": "text/csv",
+     "raw": true
+    }
+   },
+   "expect": {
+    "status": 200,
+    "json": {
+     "$.results[0].outcome": {
+      "regex": "^(created|updated|unchanged)$"
+     },
+     "$.results[1].outcome": {
+      "regex": "^(created|updated|unchanged)$"
+     }
+    }
+   }
+  },
+  {
+   "id": "s5",
+   "actor": "admin",
+   "says": "Loading the same unit file again changes nothing: both rows come back unchanged (the file is re-loadable).",
+   "do": {
+    "upload": {
+     "api": "POST",
+     "path": "/api/v1/entities/records/catalog_uom/import?upsert_by=external_ref",
+     "file": "master06-uom.csv",
+     "content_type": "text/csv",
+     "raw": true
+    }
+   },
+   "expect": {
+    "status": 200,
+    "json": {
+     "$.results[0].outcome": "unchanged",
+     "$.results[1].outcome": "unchanged"
+    }
+   }
+  },
+  {
+   "id": "s6",
+   "actor": "admin",
+   "says": "Trial run of the item file, whose rows name the units loaded in step 4 by their external id.",
+   "do": {
+    "upload": {
+     "api": "POST",
+     "path": "/api/v1/entities/records/catalog_item/import?upsert_by=external_ref&dry_run=true",
+     "file": "master06-items.csv",
+     "content_type": "text/csv",
+     "raw": true
+    }
+   },
+   "expect": {
+    "status": 200,
+    "json": {
+     "$.dry_run": true,
+     "$.results[0].outcome": {
+      "regex": "^(created|updated|unchanged)$"
+     },
+     "$.results[1].outcome": {
+      "regex": "^(created|updated|unchanged)$"
+     }
+    }
+   }
+  },
+  {
+   "id": "s7",
+   "actor": "admin",
+   "says": "The real load of the item file: two items created, or updated when an earlier run left them.",
+   "do": {
+    "upload": {
+     "api": "POST",
+     "path": "/api/v1/entities/records/catalog_item/import?upsert_by=external_ref",
+     "file": "master06-items.csv",
+     "content_type": "text/csv",
+     "raw": true
+    }
+   },
+   "expect": {
+    "status": 200,
+    "json": {
+     "$.results[0].outcome": {
+      "regex": "^(created|updated|unchanged)$"
+     },
+     "$.results[1].outcome": {
+      "regex": "^(created|updated|unchanged)$"
+     }
+    }
+   }
+  },
+  {
+   "id": "s8",
+   "actor": "admin",
+   "says": "An item whose unit was never loaded is refused on that row with the reason 'reference not found' naming the unit column; the row writes nothing.",
+   "do": {
+    "upload": {
+     "api": "POST",
+     "path": "/api/v1/entities/records/catalog_item/import?upsert_by=external_ref",
+     "file": "master06-items-bad-unit.csv",
+     "content_type": "text/csv",
+     "raw": true
+    }
+   },
+   "expect": {
+    "status": 200,
+    "json": {
+     "$.results[0].status": "error",
+     "$.results[0].reason.type": "reference_not_found",
+     "$.results[0].reason.header": "base_uom_id"
+    }
+   }
+  },
+  {
+   "id": "s9",
+   "actor": "admin",
+   "says": "The refused item of step 8 does not exist: the query for its external id finds no record.",
+   "positional_ok": "the query filters on the unique external reference of this load: at most one record",
+   "do": {
+    "api": "POST",
+    "path": "/api/v1/entities/query",
+    "body": {
+     "entity_type": "catalog_item",
+     "filters": [
+      {
+       "field": "external_ref_system",
+       "op": "eq",
+       "value": "uatm06"
+      },
+      {
+       "field": "external_ref_id",
+       "op": "eq",
+       "value": "item-ghost"
+      }
+     ]
+    }
+   },
+   "expect": {
+    "status": 200,
+    "json": {
+     "$.items[0]": {
+      "absent": true
+     }
+    }
+   }
+  },
+  {
+   "id": "s10",
+   "actor": "admin",
+   "says": "Trial run of the counterparty workbook (Excel, first sheet).",
+   "do": {
+    "upload": {
+     "api": "POST",
+     "path": "/api/v1/entities/records/catalog_counterparty/import?upsert_by=external_ref&dry_run=true",
+     "file": "master06-counterparties.xlsx",
+     "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+     "raw": true
+    }
+   },
+   "expect": {
+    "status": 200,
+    "json": {
+     "$.dry_run": true,
+     "$.results[0].outcome": {
+      "regex": "^(created|updated|unchanged)$"
+     },
+     "$.results[1].outcome": {
+      "regex": "^(created|updated|unchanged)$"
+     }
+    }
+   }
+  },
+  {
+   "id": "s11",
+   "actor": "admin",
+   "says": "The real load of the counterparty workbook: a supplier and a contractor, created or updated.",
+   "do": {
+    "upload": {
+     "api": "POST",
+     "path": "/api/v1/entities/records/catalog_counterparty/import?upsert_by=external_ref",
+     "file": "master06-counterparties.xlsx",
+     "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+     "raw": true
+    }
+   },
+   "expect": {
+    "status": 200,
+    "json": {
+     "$.results[0].outcome": {
+      "regex": "^(created|updated|unchanged)$"
+     },
+     "$.results[1].outcome": {
+      "regex": "^(created|updated|unchanged)$"
+     }
+    }
+   }
+  },
+  {
+   "id": "s12",
+   "actor": "admin",
+   "says": "Read back what the Items screen shows (it is a query): the loaded item carries the name from the file, and its record id is kept for the cleanup.",
+   "positional_ok": "the query filters on the unique external reference of this load: at most one record",
+   "do": {
+    "api": "POST",
+    "path": "/api/v1/entities/query",
+    "body": {
+     "entity_type": "catalog_item",
+     "filters": [
+      {
+       "field": "external_ref_system",
+       "op": "eq",
+       "value": "uatm06"
+      },
+      {
+       "field": "external_ref_id",
+       "op": "eq",
+       "value": "item-flour"
+      }
+     ]
+    }
+   },
+   "expect": {
+    "status": 200,
+    "json": {
+     "$.items[0].field_values.name": "Flour (UAT master load)",
+     "$.items[0].field_values.active": true
+    }
+   },
+   "save": {
+    "item_flour": "$.items[0].record_id"
+   }
+  },
+  {
+   "id": "s13",
+   "actor": "admin",
+   "says": "Read back a counterparty loaded from the workbook: the supplier carries its kind from the file.",
+   "positional_ok": "the query filters on the unique external reference of this load: at most one record",
+   "do": {
+    "api": "POST",
+    "path": "/api/v1/entities/query",
+    "body": {
+     "entity_type": "catalog_counterparty",
+     "filters": [
+      {
+       "field": "external_ref_system",
+       "op": "eq",
+       "value": "uatm06"
+      },
+      {
+       "field": "external_ref_id",
+       "op": "eq",
+       "value": "cp-supplier"
+      }
+     ]
+    }
+   },
+   "expect": {
+    "status": 200,
+    "json": {
+     "$.items[0].field_values.kind": "supplier",
+     "$.items[0].field_values.name": "Supplier (UAT master load)"
+    }
+   }
+  }
+ ],
+ "outputs": {},
+ "cleanup": [
+  {
+   "id": "c1",
+   "actor": "admin",
+   "says": "Retire the two loaded items (there is no delete: a reload with the flag off retires them).",
+   "requires": [
+    "item_flour"
+   ],
+   "do": {
+    "api": "POST",
+    "path": "/api/v1/entities/records/catalog_item/import?upsert_by=external_ref",
+    "body": {
+     "record_export_schema_version": "entities/record-export/v1",
+     "entity_type": "catalog_item",
+     "records": [
+      {
+       "external_ref": {
+        "system": "uatm06",
+        "id": "item-flour"
+       },
+       "field_values": {
+        "code": "UATM06-FLOUR",
+        "name": "Flour (UAT master load)",
+        "base_uom_id": "uom-kg",
+        "kind": "material",
+        "active": false
+       }
+      },
+      {
+       "external_ref": {
+        "system": "uatm06",
+        "id": "item-bolt"
+       },
+       "field_values": {
+        "code": "UATM06-BOLT",
+        "name": "Bolt M8 (UAT master load)",
+        "base_uom_id": "uom-pc",
+        "kind": "material",
+        "active": false
+       }
+      }
+     ],
+     "upsert_by": "external_ref"
+    }
+   },
+   "expect": {
+    "status": 200,
+    "json": {
+     "$.results[0].outcome": {
+      "regex": "^(updated|unchanged)$"
+     }
+    }
+   }
+  },
+  {
+   "id": "c2",
+   "actor": "admin",
+   "says": "Retire the two loaded counterparties.",
+   "requires": [
+    "item_flour"
+   ],
+   "do": {
+    "api": "POST",
+    "path": "/api/v1/entities/records/catalog_counterparty/import?upsert_by=external_ref",
+    "body": {
+     "record_export_schema_version": "entities/record-export/v1",
+     "entity_type": "catalog_counterparty",
+     "records": [
+      {
+       "external_ref": {
+        "system": "uatm06",
+        "id": "cp-supplier"
+       },
+       "field_values": {
+        "code": "UATM06-SUP",
+        "name": "Supplier (UAT master load)",
+        "kind": "supplier",
+        "tax_id": "990000000011",
+        "active": false
+       }
+      },
+      {
+       "external_ref": {
+        "system": "uatm06",
+        "id": "cp-contractor"
+       },
+       "field_values": {
+        "code": "UATM06-CON",
+        "name": "Contractor (UAT master load)",
+        "kind": "contractor",
+        "tax_id": "990000000029",
+        "active": false
+       }
+      }
+     ],
+     "upsert_by": "external_ref"
+    }
+   },
+   "expect": {
+    "status": 200,
+    "json": {
+     "$.results[0].outcome": {
+      "regex": "^(updated|unchanged)$"
+     }
+    }
+   }
+  },
+  {
+   "id": "c3",
+   "actor": "admin",
+   "says": "Retire the two loaded units, after the items that use them.",
+   "requires": [
+    "item_flour"
+   ],
+   "do": {
+    "api": "POST",
+    "path": "/api/v1/entities/records/catalog_uom/import?upsert_by=external_ref",
+    "body": {
+     "record_export_schema_version": "entities/record-export/v1",
+     "entity_type": "catalog_uom",
+     "records": [
+      {
+       "external_ref": {
+        "system": "uatm06",
+        "id": "uom-kg"
+       },
+       "field_values": {
+        "code": "UATM06-KG",
+        "name": "Kilogram (UAT master load)",
+        "dimension": "mass",
+        "active": false
+       }
+      },
+      {
+       "external_ref": {
+        "system": "uatm06",
+        "id": "uom-pc"
+       },
+       "field_values": {
+        "code": "UATM06-PC",
+        "name": "Piece (UAT master load)",
+        "dimension": "count",
+        "active": false
+       }
+      }
+     ],
+     "upsert_by": "external_ref"
+    }
+   },
+   "expect": {
+    "status": 200,
+    "json": {
+     "$.results[0].outcome": {
+      "regex": "^(updated|unchanged)$"
+     }
+    }
+   }
+  }
+ ]
+}
