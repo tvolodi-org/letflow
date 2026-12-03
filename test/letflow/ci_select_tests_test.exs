@@ -978,7 +978,7 @@ defmodule Letflow.CiSelectTestsTest do
           {"upgrade plan", ["lib/letflow/modules/upgrade_plan.ex"]},
           {"accepted hashes of a write", ["lib/letflow/definitions/module_writes.ex"]},
           {"module row", ["lib/letflow/modules/tenant_module.ex"]},
-          {"released fixture", ["test/fixtures/previous_packs/stock_0_24_0.json"]},
+          {"released fixture", ["test/fixtures/previous_packs/stock_0_26_0.json"]},
           {"bump fixture", ["test/letflow/modules/stock/pack_bump_fixture.exs"]}
         ],
         event <- ["pull_request", "merge_group"] do

@@ -358,7 +358,7 @@
       "a non-administrator gets 403 on every write",
       "a foreign tenant's promotion id gets 404"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-DESIGNER-04-promotion-review.json",
     "status": "implemented"
   },
   {
@@ -448,7 +448,7 @@
       "an override write without SolutionOverridesManage gets 403",
       "a module-owned pack part cannot be changed"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-DESIGNER-05-solution-pack.json",
     "status": "implemented"
   },
   {
@@ -645,7 +645,7 @@
       "a role without record write gets 403",
       "a record outside the caller's scope or another tenant: 404"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-DESIGNER-07-record-attachments.json",
     "status": "implemented"
   },
   {
@@ -709,7 +709,7 @@
       "import of another type than opening lines without EntitiesRecordsImportAnyType: 403",
       "a malformed file: nothing is written"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-DESIGNER-08-records-import-export.json",
     "status": "implemented"
   },
   {
@@ -775,7 +775,7 @@
     "refusals": [
       "a role without EntitiesViewsManage gets 403"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-DESIGNER-09-saved-list-view.json",
     "status": "implemented"
   },
   {
@@ -2076,7 +2076,7 @@
       "415 content type not allowed (instance attachment)",
       "413 over the size limit"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/SEC-DESIGNER-08.json",
     "status": "implemented",
     "security_status": "planned: the runner has no multipart step kind"
   },
@@ -2128,7 +2128,7 @@
       "422 for an unsafe URL",
       "404 uniform for the public read"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/SEC-DESIGNER-09.json",
     "status": "implemented",
     "security_status": "planned: an operator actor is not in the roster"
   },

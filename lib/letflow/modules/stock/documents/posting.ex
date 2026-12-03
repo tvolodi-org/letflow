@@ -99,6 +99,7 @@ defmodule Letflow.Modules.Stock.Documents.Posting do
 
   @reversal_definition "stock_reversal"
   @count_definition "stock_count_posting"
+  @composite_definition "stock_receive_inspect"
   @post_nodes ["post", "submit", "approve"]
   @mark_type "stock_posting_mark"
   @reasons ~w(wrong_document wrong_quantity wrong_master_data other)
@@ -246,6 +247,29 @@ defmodule Letflow.Modules.Stock.Documents.Posting do
     Repo.one(query, prefix: prefix)
   end
 
+  @doc """
+  The issued version `version_no` of document `id` (the one a document names, not the live one), or
+  `nil` when it is not issued. T-3096: the composite posts the receipt version the inspection names.
+  """
+  @spec issued_version(String.t(), String.t(), non_neg_integer()) :: map() | nil
+  def issued_version(prefix, id, version_no) do
+    query =
+      from(v in DocumentVersion,
+        join: d in Document,
+        on: d.id == v.document_id,
+        where: v.document_id == ^id and v.version_no == ^version_no and v.status == :issued,
+        select: %{
+          version_id: v.id,
+          version_no: v.version_no,
+          content: v.content,
+          number: d.number,
+          period: d.period
+        }
+      )
+
+    Repo.one(query, prefix: prefix)
+  end
+
   # -- starting the instances ---------------------------------------------------------------------
 
   @doc """
@@ -321,6 +345,111 @@ defmodule Letflow.Modules.Stock.Documents.Posting do
 
   defp submit_tag({:error, reason}), do: tag(reason)
   defp submit_tag(other), do: other
+
+  # -- the composite "receive with inspection" (T-3096) ---------------------------------------------
+
+  @doc """
+  G-SUB-5 (T-3096): the composite `stock_receive_inspect` and BOTH its children are active before it
+  starts. A child that is still a draft makes the parent ERROR at the node
+  (`lib/letflow/engine/sub_process.ex:521-537`), and the composite posts the receipt and the
+  write-off with them.
+  """
+  @spec ensure_composite_active(String.t(), map() | nil) :: :ok | :error
+  def ensure_composite_active(prefix, activator) when is_binary(prefix) do
+    with :ok <- ensure_active(prefix, @composite_definition, activator),
+         :ok <- ensure_active(prefix, "stock_receipt", activator),
+         :ok <- ensure_active(prefix, "stock_writeoff", activator) do
+      :ok
+    end
+  end
+
+  @doc """
+  T-3096: the start variables of the composite `stock_receive_inspect`, built by module code from the
+  TWO saved documents: the receipt's six names (the `receipt` child starts with them; a child's
+  interface copies them BY NAME, `lib/letflow/engine/sub_process.ex:146-162`), the inspection's two,
+  and the damage read from the SAVED inspection (`damaged_total`, `damaged_lines`). The damage is
+  never a person's value (decision D-222): it is content of a saved document.
+  """
+  @spec composite_variables(map(), map(), String.t(), map()) :: {:ok, map()} | {:error, term()}
+  def composite_variables(receipt_view, receipt_issued, inspection_id, inspection_issued) do
+    spec = Kinds.get("receipt")
+
+    with {:ok, command} <- post_command(spec, receipt_view, receipt_issued),
+         {:ok, damage} <- damage(inspection_issued) do
+      {:ok,
+       %{
+         "document_id" => receipt_view.id,
+         "document_type" => spec.type_key,
+         "version_no" => receipt_issued.version_no,
+         "org_unit_id" => receipt_view.org_unit_id,
+         "mark" => "posted",
+         "posting" => command,
+         "inspection_document_id" => inspection_id,
+         "inspection_version_no" => inspection_issued.version_no,
+         "damaged_total" => damage.total,
+         "damaged_lines" => damage.lines
+       }}
+    end
+  end
+
+  @doc """
+  T-3096: starts the composite `stock_receive_inspect` with the start variables of
+  `composite_variables/4`. Module code only: the public start of the composite is refused (T-2444,
+  its children write module data).
+  """
+  @spec start_composite(String.t(), map(), String.t(), String.t(), String.t(), String.t()) ::
+          {:ok, String.t()} | {:error, term()}
+  def start_composite(prefix, vars, version_id, inspection_id, actor, scope_node_id) do
+    start(
+      prefix,
+      @composite_definition,
+      "stock-receive-inspect",
+      version_id,
+      inspection_id,
+      vars,
+      actor,
+      scope_node_id
+    )
+  end
+
+  # The damage of the SAVED inspection: the damaged lines and their total. The quantities are exact
+  # decimals with nine decimals; the total is a NUMBER, so the gateways of the graph can compare it.
+  defp damage(%{content: %{"lines" => lines}}) when is_list(lines) do
+    damaged =
+      for line <- lines,
+          quantity = line["damaged_quantity"],
+          decimal = decimal(quantity),
+          Decimal.compare(decimal, 0) == :gt do
+        %{"line_no" => line["line_no"], "quantity" => quantity}
+      end
+
+    total =
+      Enum.reduce(damaged, Decimal.new(0), fn line, acc ->
+        Decimal.add(acc, Decimal.new(line["quantity"]))
+      end)
+
+    {:ok, %{total: number(total), lines: damaged}}
+  end
+
+  defp damage(_other), do: {:error, :no_damage}
+
+  # The exact decimal of a saved quantity text, or `nil` when the text is not a strict decimal.
+  # `Decimal.parse/1` answers `{decimal, rest}` (the rest must be empty), like `ledger.ex:928`.
+  defp decimal(text) when is_binary(text) do
+    case Decimal.parse(text) do
+      {%Decimal{} = decimal, ""} -> decimal
+      _other -> nil
+    end
+  end
+
+  defp decimal(_other), do: nil
+
+  # The exact decimal as a JSON number: an integer when it is whole, a float otherwise.
+  defp number(decimal) do
+    if Decimal.equal?(decimal, Decimal.round(decimal, 0)),
+      do: Decimal.to_integer(decimal),
+      else: Decimal.to_float(decimal)
+  end
 
   @doc "Starts one `stock_reversal` instance (see the moduledoc)."
   @spec start_reversal(String.t(), map(), map(), map(), String.t()) ::
@@ -581,9 +710,13 @@ defmodule Letflow.Modules.Stock.Documents.Posting do
 
   defp postable(prefix, view) do
     pending = pending(prefix, view.id)
+    spec = Kinds.get(view.kind)
 
     cond do
-      Kinds.get(view.kind).definition == nil -> {:error, :document_not_postable}
+      # A kind that posts NOTHING (no cause) is not postable, whatever definition it names: the
+      # inspection names the composite `stock_receive_inspect` (T-3096), and that composite is
+      # started by the inspection's ISSUE path, not by this route.
+      spec.definition == nil or spec.cause == nil -> {:error, :document_not_postable}
       view.state == "draft" -> {:error, :document_not_issued}
       view.state == "cancelled" -> {:error, :document_cancelled}
       view.state in ["posted", "reversed", "confirmed"] -> {:error, :document_posted}
@@ -701,6 +834,7 @@ defmodule Letflow.Modules.Stock.Documents.Posting do
          {:ok, _reason} <- checked_reason(body),
          :ok <- cancellable(prefix, view),
          %{} = issued <- issued(prefix, view.id) || {:error, :internal},
+         :ok <- cancel_top(prefix, view.id, actor),
          :ok <- withdraw_post(prefix, view, actor),
          {:ok, reason} <- checked_reason(body),
          {:ok, _version} <- do_cancel(prefix, view, issued, reason, actor) do
@@ -708,6 +842,100 @@ defmodule Letflow.Modules.Stock.Documents.Posting do
     else
       {:error, reason} -> {:error, reason}
       _other -> {:error, :internal}
+    end
+  end
+
+  # G-SUB-6 (T-3096): a document cancel cancels the TOP parent (the composite
+  # `stock_receive_inspect`) and its children. A child cancelled alone leaves the parent waiting for
+  # ever (req062 design OQ-4) and the parent does not cascade down, so the module cancels the whole
+  # tree from the top.
+  #
+  # The instance of the composite names its documents in its own start variables: the receipt in
+  # `document_id` (and the write-off in it, after `prepare_writeoff` overwrote the six names) and the
+  # inspection in `inspection_document_id`. A cancel of ANY of them ends the whole tree.
+  defp cancel_top(prefix, id, actor) do
+    ids = Enum.flat_map(Kinds.definition_names(), &definition_ids(prefix, &1))
+
+    matched =
+      Repo.all(
+        from(p in InstanceProjection,
+          where:
+            p.definition_id in ^ids and p.status == :active and
+              (fragment("?->>'document_id' = ?", p.variables, ^id) or
+                 fragment("?->>'inspection_document_id' = ?", p.variables, ^id)),
+          select: p.instance_id
+        ),
+        prefix: prefix
+      )
+
+    # The TOP ancestor of every matching instance (a write-off's child matches by its own
+    # `document_id` too, and its parent is the one to cancel first), each tree once.
+    matched
+    |> Enum.map(&top_ancestor(prefix, &1, 0))
+    |> Enum.uniq()
+    |> Enum.reduce_while(:ok, fn top, :ok ->
+      case cancel_tree(prefix, top, actor) do
+        :ok -> {:cont, :ok}
+        {:error, reason} -> {:halt, {:error, reason}}
+      end
+    end)
+  end
+
+  defp top_ancestor(_prefix, instance_id, depth) when depth >= 8, do: instance_id
+
+  defp top_ancestor(prefix, instance_id, depth) do
+    parent =
+      Repo.one(
+        from(p in InstanceProjection,
+          where: p.instance_id == ^instance_id,
+          select: p.parent_instance_id
+        ),
+        prefix: prefix
+      )
+
+    if is_nil(parent), do: instance_id, else: top_ancestor(prefix, parent, depth + 1)
+  end
+
+  # The instance FIRST, then its children. The engine moves a WAITING parent to ERROR when a
+  # child is cancelled (D-204 P7, `lib/letflow/engine.ex:11760-11785`), so cancelling the child
+  # first would land the parent in ERROR instead of cancelled; the parent's own cancel is
+  # tolerant of a child that is cancelled afterwards (`on_ineligible: :skip`), so the parent stays
+  # cancelled and the child still ends.
+  defp cancel_tree(prefix, instance_id, actor) do
+    with :ok <- cancel_instance(prefix, instance_id, actor) do
+      children =
+        Repo.all(
+          from(p in InstanceProjection,
+            where: p.parent_instance_id == ^instance_id and p.status == :active,
+            select: p.instance_id
+          ),
+          prefix: prefix
+        )
+
+      Enum.reduce_while(children, :ok, fn child, :ok ->
+        case cancel_tree(prefix, child, actor) do
+          :ok -> {:cont, :ok}
+          {:error, reason} -> {:halt, {:error, reason}}
+        end
+      end)
+    end
+  end
+
+  defp cancel_instance(prefix, instance_id, actor) do
+    attrs = %{actor_id: actor, idempotency_key: "stock-cancel-top:#{instance_id}"}
+
+    case Engine.cancel_instance(instance_id, attrs, prefix: prefix) do
+      {:ok, _} ->
+        :ok
+
+      {:error, {:instance_already_terminal, _}} ->
+        :ok
+
+      {:error, :busy} ->
+        {:error, :busy}
+
+      {:error, other} ->
+        {:error, log_internal(other)}
     end
   end
 
