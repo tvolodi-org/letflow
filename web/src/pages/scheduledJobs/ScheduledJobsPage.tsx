@@ -69,7 +69,9 @@ function Inner({ initialSelected }: { initialSelected?: string }) {
   const items = list.data?.items ?? []
   const selected = items.find((j) => j.id === sel.selectedId) ?? null
   const creating = sel.selectedId === NEW
-  const flagOff = (list.error as { status?: number } | null)?.status === 404
+  const listStatus = (list.error as { status?: number } | null)?.status
+  const flagOff = listStatus === 404
+  const denied = listStatus === 403
   const writeError = [m.create, m.update, m.setEnabled].find((x) => x.isError)
   const errorKey = writeError ? writeErrorKey(writeError.error) : null
   const reset = () => [m.create, m.update, m.setEnabled].forEach((x) => x.reset())
@@ -141,7 +143,7 @@ function Inner({ initialSelected }: { initialSelected?: string }) {
         title={t('scheduledJobs.title')}
         lede={t('scheduledJobs.lede')}
         actions={
-          flagOff ? undefined : (
+          flagOff || denied ? undefined : (
             <Button
               variant="primary"
               data-testid="scheduled-job-new"
