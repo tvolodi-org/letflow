@@ -663,6 +663,247 @@
       },
       "process_key": "stock_count_posting",
       "version": "1.0.0"
+    },
+    {
+      "definition_id": "00501000-0000-0040-0080-000000003775",
+      "graph": {
+        "edges": [
+          {
+            "id": "e1",
+            "source": "start",
+            "target": "receipt"
+          },
+          {
+            "id": "e2",
+            "source": "receipt",
+            "target": "inspect"
+          },
+          {
+            "id": "e3",
+            "source": "inspect",
+            "target": "gw_damage"
+          },
+          {
+            "condition": "damaged_total > 0",
+            "id": "e4",
+            "source": "gw_damage",
+            "target": "prepare_writeoff"
+          },
+          {
+            "id": "e5",
+            "is_default": true,
+            "source": "gw_damage",
+            "target": "end"
+          },
+          {
+            "id": "e6",
+            "source": "prepare_writeoff",
+            "target": "gw_size"
+          },
+          {
+            "condition": "damaged_total > 1",
+            "id": "e7",
+            "source": "gw_size",
+            "target": "approve"
+          },
+          {
+            "id": "e8",
+            "is_default": true,
+            "source": "gw_size",
+            "target": "writeoff"
+          },
+          {
+            "id": "e9",
+            "source": "approve",
+            "target": "writeoff"
+          },
+          {
+            "id": "e10",
+            "source": "writeoff",
+            "target": "end"
+          }
+        ],
+        "nodes": [
+          {
+            "id": "start",
+            "node_type": "START"
+          },
+          {
+            "attributes": {
+              "definition_name": "stock_receipt",
+              "interface": {
+                "inputs": [
+                  {
+                    "json_schema": {
+                      "type": "string"
+                    },
+                    "name": "document_id",
+                    "required": true
+                  },
+                  {
+                    "json_schema": {
+                      "type": "string"
+                    },
+                    "name": "document_type",
+                    "required": true
+                  },
+                  {
+                    "json_schema": {
+                      "type": "integer"
+                    },
+                    "name": "version_no",
+                    "required": true
+                  },
+                  {
+                    "json_schema": {
+                      "type": "string"
+                    },
+                    "name": "org_unit_id",
+                    "required": true
+                  },
+                  {
+                    "json_schema": {
+                      "type": "string"
+                    },
+                    "name": "mark",
+                    "required": true
+                  },
+                  {
+                    "json_schema": {
+                      "type": "object"
+                    },
+                    "name": "posting",
+                    "required": true
+                  }
+                ],
+                "outputs": []
+              }
+            },
+            "id": "receipt",
+            "node_type": "SUB_PROCESS"
+          },
+          {
+            "attributes": {
+              "role": "STOREKEEPER"
+            },
+            "id": "inspect",
+            "node_type": "HUMAN_TASK"
+          },
+          {
+            "id": "gw_damage",
+            "node_type": "EXCLUSIVE_GATEWAY"
+          },
+          {
+            "attributes": {
+              "module_call": {
+                "args": {
+                  "damaged_total": {
+                    "var": "damaged_total"
+                  },
+                  "document_id": {
+                    "var": "document_id"
+                  },
+                  "inspection_document_id": {
+                    "var": "inspection_document_id"
+                  },
+                  "inspection_version_no": {
+                    "var": "inspection_version_no"
+                  },
+                  "version_no": {
+                    "var": "version_no"
+                  }
+                },
+                "function": "stock.prepare_writeoff",
+                "writes": {
+                  "document_id": "string",
+                  "document_type": "string",
+                  "mark": "string",
+                  "org_unit_id": "string",
+                  "posting": "object",
+                  "version_no": "integer"
+                }
+              }
+            },
+            "id": "prepare_writeoff",
+            "node_type": "SERVICE_TASK"
+          },
+          {
+            "id": "gw_size",
+            "node_type": "EXCLUSIVE_GATEWAY"
+          },
+          {
+            "attributes": {
+              "distinct_from": [
+                "inspect"
+              ],
+              "required_permission": "StockApprove",
+              "role": "TENANT_ADMIN"
+            },
+            "id": "approve",
+            "node_type": "HUMAN_TASK"
+          },
+          {
+            "attributes": {
+              "definition_name": "stock_writeoff",
+              "interface": {
+                "inputs": [
+                  {
+                    "json_schema": {
+                      "type": "string"
+                    },
+                    "name": "document_id",
+                    "required": true
+                  },
+                  {
+                    "json_schema": {
+                      "type": "string"
+                    },
+                    "name": "document_type",
+                    "required": true
+                  },
+                  {
+                    "json_schema": {
+                      "type": "integer"
+                    },
+                    "name": "version_no",
+                    "required": true
+                  },
+                  {
+                    "json_schema": {
+                      "type": "string"
+                    },
+                    "name": "org_unit_id",
+                    "required": true
+                  },
+                  {
+                    "json_schema": {
+                      "type": "string"
+                    },
+                    "name": "mark",
+                    "required": true
+                  },
+                  {
+                    "json_schema": {
+                      "type": "object"
+                    },
+                    "name": "posting",
+                    "required": true
+                  }
+                ],
+                "outputs": []
+              }
+            },
+            "id": "writeoff",
+            "node_type": "SUB_PROCESS"
+          },
+          {
+            "id": "end",
+            "node_type": "END"
+          }
+        ]
+      },
+      "process_key": "stock_receive_inspect",
+      "version": "1.0.0"
     }
   ],
   "entity_definitions": [

@@ -1,0 +1,260 @@
+{
+  "id": "BP-DESIGNER-09-saved-list-view",
+  "bp_entry": "BP-DESIGNER-09",
+  "title": "The administrator saves, reads, renames and deletes a list view; the storekeeper cannot save one",
+  "description": "The administrator creates a list view of catalog items (201), opens it by id (name as saved), is refused a second view with the same name for the type (409, nothing stored), renames it (200), lists the views of the type (the list holds items), is refused a change of the entity type (422) and deletes the view (204; a read then answers 404). The storekeeper (no views-manage grant) is refused 403 on creating a view. Cleanup deletes the view if a step failed before the delete (204 or 404). Visibility of a view to other users is NOT played (rule of who sees a view needs a second named user; read it from the views context before writing it). Requirement basis: saved views REQ-555 (decision 0066); practice: personal and shared list views as in common ERP/BPM list screens; customization point: the views-manage grant per role. Checks: Scope qoimeks-qa2 exists; actors admin (TENANT_ADMIN) and storekeeper (STOREKEEPER) are in the roster; the storekeeper holds no grant for the permission of any refused route (permission matrix, priv/permission_matrix/effective.golden); routes read from lib/letflow/routers; nothing is run here (design only, D-194): READY to be played by the runner.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entity-views",
+        "body": {
+          "entity_type": "catalog_item",
+          "name": "uat-view-${run_id}",
+          "columns": [
+            "code",
+            "name"
+          ],
+          "filter": [
+            {
+              "field": "name",
+              "op": "neq",
+              "value": "uat-none"
+            }
+          ],
+          "sort": [
+            {
+              "field": "name",
+              "dir": "asc"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "$.name": "uat-view-${run_id}",
+          "$.entity_type": "catalog_item"
+        }
+      },
+      "save": {
+        "view_id": "$.id"
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/entity-views/${view_id}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.name": "uat-view-${run_id}"
+        }
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entity-views",
+        "body": {
+          "entity_type": "catalog_item",
+          "name": "uat-view-${run_id}",
+          "columns": [
+            "code",
+            "name"
+          ],
+          "filter": [
+            {
+              "field": "name",
+              "op": "neq",
+              "value": "uat-none"
+            }
+          ],
+          "sort": [
+            {
+              "field": "name",
+              "dir": "asc"
+            }
+          ]
+        }
+      },
+      "expect_refused": {
+        "status": 409
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/entity-views/${view_id}",
+        "body": {
+          "entity_type": "catalog_item",
+          "name": "uat-view-renamed-${run_id}",
+          "columns": [
+            "code",
+            "name"
+          ],
+          "filter": [
+            {
+              "field": "name",
+              "op": "neq",
+              "value": "uat-none"
+            }
+          ],
+          "sort": [
+            {
+              "field": "name",
+              "dir": "asc"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.name": "uat-view-renamed-${run_id}"
+        }
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/entity-views?entity_type=catalog_item"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items": {
+            "exists": true
+          }
+        }
+      }
+    },
+    {
+      "id": "s6",
+      "actor": "admin",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/entity-views/${view_id}",
+        "body": {
+          "entity_type": "uat-other-type",
+          "name": "uat-view-renamed-${run_id}",
+          "columns": [
+            "code",
+            "name"
+          ],
+          "filter": [
+            {
+              "field": "name",
+              "op": "neq",
+              "value": "uat-none"
+            }
+          ],
+          "sort": [
+            {
+              "field": "name",
+              "dir": "asc"
+            }
+          ]
+        }
+      },
+      "expect_refused": {
+        "status": 422
+      }
+    },
+    {
+      "id": "s7",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entity-views",
+        "body": {
+          "entity_type": "catalog_item",
+          "name": "uat-sk-${run_id}",
+          "columns": [
+            "code",
+            "name"
+          ],
+          "filter": [
+            {
+              "field": "name",
+              "op": "neq",
+              "value": "uat-none"
+            }
+          ],
+          "sort": [
+            {
+              "field": "name",
+              "dir": "asc"
+            }
+          ]
+        }
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s8",
+      "actor": "admin",
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/entity-views/${view_id}"
+      },
+      "expect": {
+        "status": 204
+      }
+    },
+    {
+      "id": "s9",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/entity-views/${view_id}"
+      },
+      "expect_refused": {
+        "status": 404
+      }
+    }
+  ],
+  "outputs": {},
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "requires": [
+        "view_id"
+      ],
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/entity-views/${view_id}"
+      },
+      "expect": {
+        "status": [
+          204,
+          404
+        ]
+      }
+    }
+  ]
+}

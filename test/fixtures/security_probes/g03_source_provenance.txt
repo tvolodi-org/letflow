@@ -189,7 +189,8 @@ write_target | problem_report.require_closed:report_id | write_target=refused wr
 # T-3095: the first converted handler of a REAL module, `stock.prepare_writeoff`. Its four inputs
 # name the instance's own receipt and inspection: each is a `:start` class input of a write-like
 # entry, so a completion body may not carry it (the handler compares each with the instance's start
-# variables as well).
+# variables as well). T-3096 adds `damaged_total` (the composite's saved total): a trusted read too.
+write_target | stock.prepare_writeoff:damaged_total | write_target=refused write_target_exception=allowed
 write_target | stock.prepare_writeoff:document_id | write_target=refused write_target_exception=allowed
 write_target | stock.prepare_writeoff:inspection_document_id | write_target=refused write_target_exception=allowed
 write_target | stock.prepare_writeoff:inspection_version_no | write_target=refused write_target_exception=allowed
