@@ -336,6 +336,10 @@
       "dry_run": true
     },
     {
+      "process": "BP-PLATFORM-23-certificate-public-handle",
+      "dry_run": true
+    },
+    {
       "process": "SEC-PLATFORM-06-script-policy-switches-operator-only",
       "dry_run": true
     },
