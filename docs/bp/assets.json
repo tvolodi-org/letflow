@@ -1268,7 +1268,7 @@
         "result": "ledger mismatches and checks"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-ASSETS-13-reports-reconcile.json"
   },
   {
     "id": "BP-ASSETS-14",
@@ -1418,7 +1418,7 @@
         "result": "photo_type_not_allowed or photo_too_large (422); gallery unchanged"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-ASSETS-16-photo-types-limits.json"
   },
   {
     "id": "BP-ASSETS-17",
