@@ -17,7 +17,7 @@ The area `master` has 19 process(es): 16 implemented, 3 partial. Executed by: 19
 | BP-MASTER-04 | Maintain the location tree | The tenant administrator builds the tree of places goods and assets are kept at (warehouse, zone, shelf, bin): adds a place (the address... | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-MASTER-05 | Link org units to locations | The tenant administrator says which places an org unit works at, so that a unit's people see only their places. | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-MASTER-06 | Load the catalog (units, items, counterparties) from a file | Items, units of measure and counterparties are not typed in on a screen: the tenant administrator loads them from a CSV or Excel file wit... | TENANT_ADMIN | implemented | direct | no | no | see report |
-| BP-MASTER-07 | Load org units, locations and codes from a file | To seed a new tenant the administrator loads legal entities, sites, units, location nodes, code tags and code assignments with the same g... | TENANT_ADMIN | implemented | direct | no | no | see report |
+| BP-MASTER-07 | Load org units, locations and codes from a file | To seed a new tenant the administrator loads units, location nodes, code tags and code assignments with the same generic import, in depen... | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-MASTER-08 | Maintain lots of an item | The tenant administrator records a lot (batch) of an active item with a code, a producer, a mark and an expiry date, corrects it and reti... | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-MASTER-09 | Receive, assign, release and retire a code | Barcodes, QR codes and RFID tags are first received into the tenant (a batch of values with a kind), then assigned to one place, item or... | TENANT_ADMIN, STOREKEEPER | implemented | direct | yes | no | see report |
 | BP-MASTER-10 | Print code labels | A tenant administrator picks up to 1000 received codes on the Codes screen and prints their labels as one PDF (a Code 128 label each, in... | TENANT_ADMIN, STOREKEEPER | implemented | direct | yes | no | see report |
@@ -247,7 +247,7 @@ Items, units of measure and counterparties are not typed in on a screen: the ten
 
 ## BP-MASTER-07 -- Load org units, locations and codes from a file
 
-To seed a new tenant the administrator loads legal entities, sites, units, location nodes, code tags and code assignments with the same generic import, in dependency order (org, then locations, then catalog, then codes). Each row goes through the owning module's own import function, so the same rules and audit as the screens apply.
+To seed a new tenant the administrator loads units, location nodes, code tags and code assignments with the same generic import, in dependency order (org, then locations, then catalog, then codes). Each row goes through the owning module's own import function, so the same rules and audit as the screens apply. Legal entities and sites are NOT loaded from a file: the org import refuses to create them (lib/letflow/modules/org/import.ex moduledoc, point 2; manifest import_functions lists org_unit, org_position, org_employee only), they are created on their screens or routes first with an external reference that the unit rows name.
 
 **Actors and their permissions.**
 
@@ -265,12 +265,12 @@ To seed a new tenant the administrator loads legal entities, sites, units, locat
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-MASTER-07-load-org-places-codes-from-file.json` (runner id `BP-MASTER-07`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-MASTER-08 -- Maintain lots of an item
@@ -662,5 +662,5 @@ The orphan file of the area lists no orphan row (the file itself explains why: `
 
 ## Gaps of the area
 
-- 2 process(es) have no runner scenario: BP-MASTER-06, BP-MASTER-07
+- 1 process(es) have no runner scenario: BP-MASTER-06
 - 3 process(es) are not implemented: BP-MASTER-14, BP-MASTER-15, BP-MASTER-16
