@@ -357,4 +357,19 @@ export const quickCountScreens: HarnessScreen[] = [
     routePattern: '/admin/stock/quick-count',
     render: () => withQCAuth(<QuickCountPageHarness initialForm={FILLED_FORM} initialSubmitError={{ reason: 'not_a_known_reason' }} />),
   },
+  // 21. GH 5327: ids the loaded lists do not know: the panel says "Unknown", never prints the id
+  {
+    name: 'stock-quick-count-result-unknown-names',
+    routes: [entitiesRoute(), tasksListRoute(), taskDetailRoute(true)],
+    initialPath: '/admin/stock/quick-count',
+    routePattern: '/admin/stock/quick-count',
+    render: () => withQCAuth(<QuickCountPageHarness
+      initialResult={{
+        ...quickCountDoc,
+        org_unit_id: 'ghost-org-0000',
+        location_id: 'ghost-loc-0000',
+        lines: [{ ...quickCountDoc.lines[0], catalog_item_id: 'ghost-item-0000', catalog_lot_id: 'ghost-lot-0000' }],
+      }}
+    />),
+  },
 ]

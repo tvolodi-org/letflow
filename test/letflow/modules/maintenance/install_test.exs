@@ -13,11 +13,13 @@ defmodule Letflow.Modules.Maintenance.InstallTest do
   import Plug.Conn
 
   alias Letflow.AssetsFixture, as: Fx
+  alias Letflow.Definitions.ProcessDefinition
   alias Letflow.Documents
   alias Letflow.Documents.DocumentType
   alias Letflow.Entities.EntityDefinition
   alias Letflow.Entities.ManagedTypes
   alias Letflow.Entities.Records
+  alias Letflow.Modules.EnsureSeeds
   alias Letflow.Modules.Maintenance
   alias Letflow.Modules.TenantModule
 
@@ -244,6 +246,88 @@ defmodule Letflow.Modules.Maintenance.InstallTest do
 
       refute "status" in names
       assert "request_id" in names
+    end
+  end
+
+  describe "S: the process definition seed (T-3023, version 2.0.0)" do
+    defp process_rows(schema) do
+      Repo.all(
+        from(d in ProcessDefinition,
+          where: d.name == "maintenance_work_order",
+          order_by: d.created_at
+        ),
+        prefix: schema
+      )
+    end
+
+    defp module_call_nodes(row) do
+      Enum.filter(row.graph["nodes"], &is_map_key(&1["attributes"] || %{}, "module_call"))
+    end
+
+    defp run_seeds(schema) do
+      owner = Letflow.Entities.ManagedTypes.module_owner(Maintenance)
+
+      {:ok, {:ok, report}} =
+        Repo.transaction(fn ->
+          EnsureSeeds.run(Maintenance, owner, @actor, "T-3023 seed run", schema)
+        end)
+
+      report
+    end
+
+    test "S-01: the seed leaves ONE active 2.0.0 row with the two module_call steps; a re-run adds nothing" do
+      with_flag(true)
+      fx = Fx.installed_tenant!("t3023-seed")
+      assert post_install(fx.tenant_id, "maintenance").status == 201
+      run_seeds(fx.schema_name)
+
+      assert [row] = process_rows(fx.schema_name)
+      assert row.version == "2.0.0"
+      # the graph passed the activation validation of amendment C and the row is signed
+      assert row.status == :active
+      assert is_map(row.activated_by)
+      assert length(module_call_nodes(row)) == 2
+
+      report = run_seeds(fx.schema_name)
+      assert report["process_drafts"] == []
+      assert report["process_activated"] == []
+      assert [%{id: id}] = process_rows(fx.schema_name)
+      assert id == row.id
+    end
+
+    test "S-02: a tenant's own older row of the name is kept as it is; 2.0.0 is not forced over it" do
+      with_flag(true)
+      fx = Fx.installed_tenant!("t3023-old")
+
+      old =
+        Repo.insert!(
+          %ProcessDefinition{
+            name: "maintenance_work_order",
+            version: "1.1.0",
+            status: :active,
+            graph: %{"nodes" => [], "edges" => []},
+            created_by: @actor
+          },
+          prefix: fx.schema_name
+        )
+
+      assert post_install(fx.tenant_id, "maintenance").status == 201
+
+      kept = Repo.get!(ProcessDefinition, old.id, prefix: fx.schema_name)
+      assert kept.status == :active
+      assert kept.version == "1.1.0"
+      assert kept.graph == old.graph
+
+      report = run_seeds(fx.schema_name)
+      assert report["process_activated"] == []
+      assert Repo.get!(ProcessDefinition, old.id, prefix: fx.schema_name).status == :active
+
+      # the shipped 2.0.0 exists beside it as a draft: it never replaced the tenant's row
+      assert [{"1.1.0", :active}, {"2.0.0", :draft}] =
+               fx.schema_name
+               |> process_rows()
+               |> Enum.map(&{&1.version, &1.status})
+               |> Enum.sort()
     end
   end
 end

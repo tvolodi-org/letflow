@@ -13,7 +13,9 @@ defmodule Letflow.Modules.Maintenance do
   REQ-897 (part 5, version 0.5.0) adds the two write handlers
   (`Letflow.Modules.Maintenance.Handlers`) that store what was done on the work order and who
   closed it; the pack process `maintenance_work_order` calls them from its two human tasks, still
-  no new atom.
+  no new atom. Version 0.6.0 (D-204, T-3023) makes the process definition-driven: pack process 2.0.0
+  calls the two handlers as `module_call` steps after the two tasks (both are module family entries
+  under `MaintenanceOrderManage`); the 1.1.0 `module_writes` shape still serves its open instances.
   The manifest has no
   `role_grants`, so the only holders are the two administrator catch-alls (decision 0055 D7).
 
@@ -85,7 +87,7 @@ defmodule Letflow.Modules.Maintenance do
   @impl true
   defmanifest(
     id: "maintenance",
-    version: "0.5.0",
+    version: "0.6.0",
     # T-2400: step-less window from 0.1.0 (the entity types and the pack process of 0.2.0..0.5.0 are
     # additive); the plan's class rows still gate unsafe changes. Without it a bump strands every tenant.
     min_upgradable_from: "0.1.0",
@@ -117,17 +119,28 @@ defmodule Letflow.Modules.Maintenance do
     write_handlers: [
       %Letflow.Modules.WriteHandlerSpec{
         name: "record_done",
+        # D-204 (T-3023): a catalogue entry of the module family (a `module_call` step of the pack
+        # process version 2.0.0). It also still serves the `module_writes` line of an open 1.1.0 task.
+        permission: :MaintenanceOrderManage,
+        side_effect_classes: [:write_module_record],
+        idempotency_inputs: ["order_id"],
         function: {Letflow.Modules.Maintenance.Handlers, :record_done},
         targets: ["maintenance_work_order"],
         updates: %{"maintenance_work_order" => ["work_done", "done_by", "done_at"]},
         reads: ["maintenance_work_order"],
         args: %{
           "order_id" => %{required: true},
-          "work_done" => %{required: true}
+          # The old shape (a `module_writes` line, version 1.1.0) passes the typed text itself; the
+          # `module_call` shape names the task whose SAVED output is read (amendment A of 0094).
+          "work_done" => %{required: false},
+          "task_node" => %{required: false}
         }
       },
       %Letflow.Modules.WriteHandlerSpec{
         name: "record_closed",
+        permission: :MaintenanceOrderManage,
+        side_effect_classes: [:write_module_record],
+        idempotency_inputs: ["order_id"],
         function: {Letflow.Modules.Maintenance.Handlers, :record_closed},
         targets: ["maintenance_work_order"],
         updates: %{"maintenance_work_order" => ["closed_by", "closed_at"]},

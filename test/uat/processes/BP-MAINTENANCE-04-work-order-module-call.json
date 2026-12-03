@@ -1,0 +1,181 @@
+{
+  "id": "BP-MAINTENANCE-04",
+  "title": "A direct work order starts the definition-driven process; the work task completes through the module_call step and the order shows done",
+  "description": "T-3023 (D-204 conversion, second worked example). The administrator creates a direct work order (starts instance of maintenance_work_order 2.0.0), claims the work task, completes it with the work text. The module_call step record_done reads the text from the saved task output and the order shows work_done, done_by (the completer) and status done. Cleanup cancels the instance. Expectations are read from the ExUnit tests D-03 and D-04 of order_life_test.exs; no QA smoke output exists yet because the module is not installed on an active roster tenant.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {},
+    "blocked_by": "module-not-installed-on-active-tenant: module maintenance is installed on no active roster tenant and the release flag :maintenance_enabled is off on QA, so every route answers 404; infra decides where to install it and switch the flag on (BP-MAINTENANCE-14 precondition)"
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "positional_ok": "the query asks limit 1, so the answer holds at most one row; any asset card of the tenant serves the walk",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/query",
+        "body": {
+          "entity_type": "assets_card",
+          "limit": 1
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items[0].record_id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "card": "$.items[0].record_id"
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/orders",
+        "body": {
+          "asset_card_id": "${card}",
+          "description": "UAT ${run_id} BP-04",
+          "urgency": "low",
+          "idempotency_key": "uat-${run_id}-bp04"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "status": "open"
+        }
+      },
+      "save": {
+        "order_a": "$.id"
+      }
+    },
+    {
+      "id": "s3",
+      "positional_ok": "page_size=1 answers at most one row; step s4 checks that its instance carries order A",
+      "actor": "admin",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/tasks?status=PENDING&page_size=1"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items[0].node_id": "maintenance_work",
+          "$.items[0].status": "PENDING"
+        }
+      },
+      "save": {
+        "task_a": "$.items[0].id",
+        "inst_a": "$.items[0].instance_id"
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/instances/${inst_a}"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.variables.maintenance_order_id": "${order_a}"
+        }
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tasks/${task_a}/claim",
+        "body": {}
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s6",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tasks/${task_a}/complete",
+        "body": {
+          "work_done": "Done ${run_id}"
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s7",
+      "actor": "admin",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/modules/maintenance/orders/${order_a}"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "work_done": "Done ${run_id}",
+          "status": "done",
+          "done_by": {
+            "exists": true
+          }
+        }
+      }
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances/${inst_a}/cancel",
+        "body": {}
+      },
+      "requires": [
+        "inst_a"
+      ],
+      "expect": {
+        "status": [
+          200,
+          409
+        ]
+      }
+    },
+    {
+      "id": "c2",
+      "actor": "admin",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/modules/maintenance/orders/${order_a}"
+        }
+      },
+      "requires": [
+        "order_a"
+      ],
+      "expect": {
+        "status": 200
+      }
+    }
+  ]
+}

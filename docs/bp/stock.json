@@ -328,7 +328,7 @@
         "result": "the document reads posted with its entry id"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-12-write-off.json"
   },
   {
     "id": "BP-STOCK-04",
@@ -542,7 +542,7 @@
         "result": "the document reads posted with its entry id"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-13-hand-over.json"
   },
   {
     "id": "BP-STOCK-06",
@@ -648,7 +648,7 @@
         "result": "the document reads posted with its entry id"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-14-return.json"
   },
   {
     "id": "BP-STOCK-07",
@@ -1495,7 +1495,7 @@
         "result": "the draft is discarded (204)"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-15-draft-find-correct-discard.json"
   },
   {
     "id": "BP-STOCK-15",
@@ -1603,7 +1603,7 @@
         "result": "ledger mismatches, gap, chain and audit checks of the stock ledger"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-16-balances-movements-and-reads.json"
   },
   {
     "id": "BP-STOCK-16",

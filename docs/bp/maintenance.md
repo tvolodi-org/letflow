@@ -224,7 +224,7 @@ The addressed technician opens the work task from the inbox, types what was done
 
 **Steps.**
 
-1. **TASK_WORKER**: call `GET /api/v1/tasks/inbox`, `POST /api/v1/tasks/:id/claim`, `POST /api/v1/tasks/:id/complete`, function `maintenance.record_done`, `maintenance_work_order/maintenance_work`, `Letflow.Modules.Maintenance.Handlers.record_done`
+1. **TASK_WORKER**: call `GET /api/v1/tasks/inbox`, `POST /api/v1/tasks/:id/claim`, `POST /api/v1/tasks/:id/complete`, function `maintenance.record_done`, `maintenance_work_order/maintenance_work`, `maintenance_work_order/record_done`, `Letflow.Modules.Maintenance.Handlers.record_done`
    Result: the task completes; the order shows work_done, done_by, done_at and status done
 
 **Refusals.**
@@ -257,7 +257,7 @@ After the work is reported, a tenant administrator completes the close task from
 
 **Steps.**
 
-1. **TENANT_ADMIN**: call `GET /api/v1/tasks/inbox`, `POST /api/v1/tasks/:id/claim`, `POST /api/v1/tasks/:id/complete`, function `maintenance.record_closed`, `maintenance_work_order/maintenance_close`, `Letflow.Modules.Maintenance.Handlers.record_closed`
+1. **TENANT_ADMIN**: call `GET /api/v1/tasks/inbox`, `POST /api/v1/tasks/:id/claim`, `POST /api/v1/tasks/:id/complete`, function `maintenance.record_closed`, `maintenance_work_order/maintenance_close`, `maintenance_work_order/record_closed`, `Letflow.Modules.Maintenance.Handlers.record_closed`
    Result: the order shows closed_by, closed_at and status closed
 
 **Refusals.**

@@ -1,6 +1,6 @@
 defmodule Letflow.Modules.Maintenance.RegistrationTest do
   @moduledoc """
-  REQ-893 criteria 1, 2 (source half) and 6 (as of REQ-897, version 0.5.0): the `maintenance` manifest is
+  REQ-893 criteria 1, 2 (source half) and 6 (as of REQ-897, version 0.6.0): the `maintenance` manifest is
   valid and registered, declares three permissions (REQ-894) and no grant, the release flag is off in every config but `config/test.exs`, and
   the pack matches the entity definitions. Pure: no database.
   """
@@ -15,7 +15,7 @@ defmodule Letflow.Modules.Maintenance.RegistrationTest do
     m = Maintenance.manifest()
     assert Catalog.validate(m) == :ok
     assert m.id == "maintenance"
-    assert m.version == "0.5.0"
+    assert m.version == "0.6.0"
     assert m.depends_on == ["assets"]
     assert m.permissions == [:MaintenanceRequestCreate, :MaintenanceRead, :MaintenanceOrderManage]
     assert m.role_grants == %{}
@@ -119,7 +119,7 @@ defmodule Letflow.Modules.Maintenance.RegistrationTest do
     assert pack["version"] == Maintenance.manifest().version
     # REQ-896: the one process of the pack, a module-stamped draft at install;
     # REQ-897: version 1.1.0, the two tasks call the module's write handlers
-    assert [%{"process_key" => "maintenance_work_order", "version" => "1.1.0"}] =
+    assert [%{"process_key" => "maintenance_work_order", "version" => "2.0.0"}] =
              pack["definitions"]
 
     names = Enum.map(pack["entity_definitions"], & &1["name"])
@@ -138,7 +138,7 @@ defmodule Letflow.Modules.Maintenance.RegistrationTest do
     text = File.read!("docs/roles.md")
 
     assert text =~
-             "Module `maintenance` (REQ-893, CMMS slice 1 part 1; REQ-894, part 2; REQ-895, part 3; REQ-896, part 4; REQ-897, part 5, version 0.5.0;"
+             "Module `maintenance` (REQ-893, CMMS slice 1 part 1; REQ-894, part 2; REQ-895, part 3; REQ-896, part 4; REQ-897, part 5, version 0.6.0;"
 
     for atom <- ["MaintenanceRequestCreate", "MaintenanceRead", "MaintenanceOrderManage"],
         do: assert(text =~ "`#{atom}`")

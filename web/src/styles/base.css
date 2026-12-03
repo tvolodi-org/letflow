@@ -486,3 +486,7 @@ samp {
 .lf-voice-panel__actions, .lf-voice-panel__langs { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block: var(--space-2); }
 .lf-voice-panel__actions .lf-btn { min-height: var(--space-16); }
 @media (max-width: 600px) { .lf-voice-panel { display: block; } .lf-voice-panel__actions .lf-btn { flex: 1 1 100%; } }
+.lf-field-mic { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-block: var(--space-2); min-width: 0; }
+.lf-field-mic p { margin-block: 0; overflow-wrap: anywhere; }
+.lf-field-mic [role="group"] { display: flex; flex-wrap: wrap; gap: var(--space-2); flex-basis: 100%; }
+.lf-field-mic [role="group"] > p { flex-basis: 100%; }

@@ -14,7 +14,7 @@ defmodule Letflow.Modules.WriteTargetSourcesScanTest do
     * every `var` key is refused to the completer by `WriteTargets.refused_keys/3` at its own node;
     * no node declares an input (`completer_inputs`, `form_schema` property) over a key a
       `module_writes` line reads, except the pairs in `@completer_provided` (explicit and reviewed;
-      today the maintenance `work_done` text only: every other pack supplies its write inputs at
+      the maintenance `work_done` text of the old 1.1.0 shape only: every other pack supplies its write inputs at
       instance start from module code).
 
   Failing examples (WTS-3): the real nodes of the stock handlers `post_document`, `post_count`,
@@ -33,8 +33,9 @@ defmodule Letflow.Modules.WriteTargetSourcesScanTest do
 
   # {pack, process_key, node_id, key}: a key a person supplies at that node through the completion
   # body. Adding a row is a reviewed security decision (the handler must validate it itself).
+  # REQ-897: the old 1.1.0 shape of the maintenance order (the t2299 fixtures still use it). The pack
+  # itself left it in T-3023: process 2.0.0 reads the text from the SAVED output of the task.
   @completer_provided [
-    # REQ-897: the technician types the work done in the task form; record_done stores the text
     {"maintenance", "maintenance_work_order", "maintenance_work", "work_done"}
   ]
 
@@ -187,7 +188,8 @@ defmodule Letflow.Modules.WriteTargetSourcesScanTest do
           key in read,
           do: {name, definition["process_key"], node.id, key}
 
-    assert Enum.sort(declared) == Enum.sort(@completer_provided)
+    # T-3023: no shipped pack declares one any more (the list stays for the t2299 fixtures)
+    assert declared == []
   end
 
   test "WTS-4 (T-2444) every module_writes definition is module-only at start, and has no foreign source" do
@@ -201,8 +203,9 @@ defmodule Letflow.Modules.WriteTargetSourcesScanTest do
     # not vacuous: the stock and assets documents, openings, reversals, counts and the maintenance order
     keys = Enum.map(found, fn {_p, key, _g} -> key end)
 
+    # (maintenance_work_order left this list in T-3023: version 2.0.0 is a module_call definition)
     for key <- ~w(stock_receipt stock_opening stock_reversal stock_count_posting assets_commission
-                  assets_reversal maintenance_work_order) do
+                  assets_reversal) do
       assert key in keys, "#{key} is not seen as module-only"
     end
 

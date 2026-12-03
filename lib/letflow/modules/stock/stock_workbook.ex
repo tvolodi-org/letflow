@@ -42,6 +42,7 @@ defmodule Letflow.Modules.Stock.StockWorkbook do
   alias Letflow.Modules.CatalogItems
   alias Letflow.Modules.Codes
   alias Letflow.Modules.Locations
+  alias Letflow.Modules.Stock.CountPaperwork
   alias Letflow.Modules.Stock.CountPaperworkSource
 
   @balance_page 200
@@ -360,12 +361,14 @@ defmodule Letflow.Modules.Stock.StockWorkbook do
 
   # Resolve a unit_ref to a UOM code.  When the unit_ref is a catalog_uom record_id (UUID),
   # it is looked up to get the catalog code (which may contain non-ASCII characters such as
-  # Cyrillic "шт").  When it is already a plain code token, it is returned as-is.
+  # Cyrillic "шт").  An unreadable record id is never written raw: the words "неизвестная
+  # единица" stand in (T-3659); the text is fixed to ru because the workbook headers are
+  # Russian (no tenant language reaches this export).  A plain code token is returned as-is.
   defp uom_code_for(prefix, unit_ref) when is_binary(unit_ref) do
     if Regex.match?(@uuid_re, unit_ref) do
       case CatalogItems.lookup(prefix, unit_ref) do
-        {:ok, uom} -> uom["code"] || unit_ref
-        _ -> unit_ref
+        {:ok, uom} -> uom["code"] || uom["name"] || CountPaperwork.unknown_unit(:ru)
+        _ -> CountPaperwork.unknown_unit(:ru)
       end
     else
       unit_ref

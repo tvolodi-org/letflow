@@ -362,6 +362,61 @@ defmodule Letflow.Routers.EntitiesWriteTypeAccessTest do
 
   # ---- T5: no side effects -------------------------------------------------------------------
 
+  # Warning-and-above log events emitted by THIS process only (the router is dispatched
+  # in-process): the global capture_log window also holds lines of other tests' processes.
+  defmodule OwnLogHandler do
+    @moduledoc false
+    def log(%{level: level, meta: %{pid: pid}} = event, %{config: %{target: pid, sink: sink}}) do
+      send(sink, {:own_log, level, event.msg})
+    end
+
+    def log(_event, _config), do: :ok
+  end
+
+  defp own_warnings(fun) do
+    id = :"own_log_#{System.unique_integer([:positive])}"
+    config = %{target: self(), sink: self()}
+    :ok = :logger.add_handler(id, OwnLogHandler, %{level: :warning, config: config})
+
+    try do
+      fun.()
+    after
+      :logger.remove_handler(id)
+    end
+
+    drain_own_logs([])
+  end
+
+  defp drain_own_logs(acc) do
+    receive do
+      {:own_log, level, msg} -> drain_own_logs([{level, msg} | acc])
+    after
+      0 -> Enum.reverse(acc)
+    end
+  end
+
+  describe "T5b: the own-process log filter" do
+    test "another process's error is ignored, this process's error is caught" do
+      assert [] ==
+               own_warnings(fn ->
+                 spawn_link(fn ->
+                   require Logger
+                   Logger.error("other process")
+                 end)
+                 |> then(fn pid ->
+                   ref = Process.monitor(pid)
+                   assert_receive {:DOWN, ^ref, _, _, _}
+                 end)
+               end)
+
+      assert [{:error, _}] =
+               own_warnings(fn ->
+                 require Logger
+                 Logger.error("mine")
+               end)
+    end
+  end
+
   describe "T5: a denied request writes nothing" do
     test "no event, latest row, synthetic instance, idempotency key or audit row; no warning" do
       {denied, _absent, record_id} = denied_and_absent("gh2784-t5")
@@ -369,7 +424,7 @@ defmodule Letflow.Routers.EntitiesWriteTypeAccessTest do
       body = %{"field_values" => %{"customer_name" => "N"}, "idempotency_key" => "k-2784"}
 
       log =
-        capture_log(fn ->
+        own_warnings(fn ->
           for {method, p, b} <- [
                 {:post, path("customer"), body},
                 {:post, path("lonely"), body},
@@ -385,8 +440,7 @@ defmodule Letflow.Routers.EntitiesWriteTypeAccessTest do
         end)
 
       assert counts(denied) == before
-      refute log =~ "[warning]"
-      refute log =~ "[error]"
+      assert log == []
 
       # the stored record is untouched
       assert %Latest{deleted: false} =

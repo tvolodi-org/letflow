@@ -1,0 +1,159 @@
+{
+  "id": "BP-EXAM-03",
+  "bp_entry": "BP-EXAM-03",
+  "title": "Exam: a candidate who is not assigned cannot start an exam (slice of Find and start an exam)",
+  "description": "The administrator creates a draft exam. The candidate sees the list of available exams (200) and tries to start the exam: refused 403 because the candidate is not assigned (the assignment check comes before the status, availability and attempts checks, Session.create_txn, session.ex:433), also when the body names another candidate or an action (the candidate is always the caller's own id). A start with an exam id that is not a UUID, and with an id of no exam, is answered 422 like an exam that is not active. The exam is deleted at the end. PLAYABLE SLICE ONLY. The assigned part of this process cannot be played at API level: no route or screen writes an exam_assignment (lib/letflow/modules/exam/authoring.ex:131 create_assignment, called only by the mix seed task; no assignment route in lib/letflow/modules/exam/router.ex). WAITING FOR the owner's decision and a developer task that builds the assignment route (and a withdraw route for cleanup); the manual walk of the assigned part is docs/uat/exam-assigned-walk.md. Only API calls and refusals; no real person, no hardware.",
+  "tenant": "${tenant}",
+  "residue_check": false,
+  "inputs": [],
+  "defaults": {
+    "missing_id": "00000000-0000-4000-8000-000000000000"
+  },
+  "dry_run": {
+    "tenant": "bilimbaga",
+    "actors": {
+      "candidate": "actor-candidate-user",
+      "admin": "actor-bilimbaga-admin"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/authoring/exam",
+        "body": {
+          "field_values": {
+            "title": {
+              "en": "UAT ${run_id} exam"
+            },
+            "status": "draft",
+            "time_limit_minutes": 30,
+            "passing_score_pct": 60,
+            "max_attempts": 3,
+            "shuffle_questions": false,
+            "shuffle_options": false,
+            "show_answers": "never",
+            "on_tab_switch": "log",
+            "certificate_enabled": false
+          }
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "$.record_id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "exam_id": "$.record_id"
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "candidate",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/exam/exam-sessions/available"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "candidate",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/exam-sessions",
+        "body": {
+          "exam_id": "${exam_id}"
+        }
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "candidate",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/exam-sessions",
+        "body": {
+          "exam_id": "${exam_id}",
+          "candidate_id": "someone-else",
+          "action_taken": "submit"
+        }
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "candidate",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/exam-sessions",
+        "body": {
+          "exam_id": "not-a-uuid"
+        }
+      },
+      "expect_refused": {
+        "status": 422
+      }
+    },
+    {
+      "id": "s6",
+      "actor": "candidate",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/exam-sessions",
+        "body": {
+          "exam_id": "${missing_id}"
+        }
+      },
+      "expect_refused": {
+        "status": 422
+      }
+    },
+    {
+      "id": "s7",
+      "actor": "admin",
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/modules/exam/authoring/exam/${exam_id}"
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ],
+  "outputs": {},
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "requires": [
+        "exam_id"
+      ],
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/modules/exam/authoring/exam/${exam_id}"
+      },
+      "expect": {
+        "status": [
+          200,
+          404,
+          409,
+          422
+        ]
+      }
+    }
+  ]
+}
