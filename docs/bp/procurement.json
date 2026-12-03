@@ -75,7 +75,7 @@
       "someone else's request id on submit or revise is 404, the same as an absent id (INV-5)",
       "a role without ProcurementRequestWrite is 403"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-PROCUREMENT-01-raise-submit-revise.json",
     "status": "implemented",
     "tests": [
       "test/letflow/modules/procurement/purchase_requests_test.exs",
@@ -153,7 +153,7 @@
       "the same key with another body is 409 idempotency_key_reused",
       "a role without ProcurementRequestDecide is 403"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-PROCUREMENT-02-decide-a-request.json",
     "status": "implemented",
     "tests": [
       "test/letflow/modules/procurement/decisions_test.exs",
@@ -257,7 +257,7 @@
       "same idempotency key with another body is 409 idempotency_key_reused",
       "a role without ProcurementLineRecord is 403"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-PROCUREMENT-03-officer-supplier-order.json",
     "status": "implemented",
     "tests": [
       "test/letflow/modules/procurement/line_events_test.exs",
@@ -328,7 +328,7 @@
       "not approved is 409 not_approved",
       "a record after the request is closed is 409 request_closed"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-PROCUREMENT-04-cancel-line-close-request.json",
     "status": "implemented",
     "tests": [
       "test/letflow/modules/procurement/line_cancel_test.exs",
@@ -429,7 +429,7 @@
       "a missing or non-text field or bad base64 is 422 naming the field",
       "a non-requester attach or replace is 404"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-PROCUREMENT-05-attach-replace-list.json",
     "status": "implemented",
     "tests": [
       "test/letflow/modules/procurement/attachments_test.exs",
@@ -658,7 +658,7 @@
       "self decision is 403 self_decision",
       "a non-requester's submit, revise, attach or replace is 404 (router_test A2, A3)"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-PROCUREMENT-08-separation-of-duties.json",
     "status": "implemented",
     "security": true,
     "automation": "planned: covered by router_test.exs A2/A3; a runner scenario needs two TENANT_ADMIN actors in a tenant that has procurement installed (qoimeks-qa2-admin and admin2 exist in the roster; installation of the module on that tenant is not confirmed)",
@@ -954,7 +954,7 @@
       "same key, another body: 409 idempotency_key_reused",
       "lock timeout: 503 busy with nothing written"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-PROCUREMENT-12-idempotent-retry.json",
     "status": "implemented",
     "security": true,
     "automation": "planned: covered by decisions_test.exs and line_events_test.exs (concurrency at context level); a runner scenario waits for the QA tenant with two administrators",
