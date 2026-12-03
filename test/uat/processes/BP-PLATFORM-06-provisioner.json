@@ -204,33 +204,7 @@
     {
       "id": "z1",
       "actor": "admin",
-      "says": "The throwaway tenant is retired through the provisioner (DELETE: suspended, deletion requested). Its realm name goes to realms.txt of the run for infra's reaper. The id is the one this run chose, so the step runs also when an earlier answer was lost; a 404 is accepted (the create was refused).",
-      "do": {
-        "api": "DELETE",
-        "path": "/admin/v1/tenants/${uuid1}"
-      },
-      "expect": {
-        "status": [
-          202,
-          404
-        ],
-        "json": {
-          "$.status": {
-            "regex": "^(deleted|suspended)$",
-            "default": "suspended"
-          }
-        }
-      },
-      "platform_route": true,
-      "bearer_env": "UAT_QA_PROVISIONER_CREDENTIAL",
-      "record_realm": {
-        "tenant_id": "$.tenant_id"
-      }
-    },
-    {
-      "id": "z2",
-      "actor": "admin",
-      "says": "The second DELETE purges the tenant when its retention is over (200 deleted); otherwise 202 and the scheduled sweep purges it later. No hand delete.",
+      "says": "The throwaway tenant is retired through the provisioner (DELETE on a tenant that is expired: deletion is requested and the tenant is purged at once when its retention is over (200 deleted), otherwise 202 and it stays expired until the sweep). Its realm name goes to realms.txt of the run for infra's reaper. The id is the one this run chose, so the step runs also when an earlier answer was lost; a 404 is accepted (the create was refused).",
       "do": {
         "api": "DELETE",
         "path": "/admin/v1/tenants/${uuid1}"
@@ -243,7 +217,34 @@
         ],
         "json": {
           "$.status": {
-            "regex": "^(deleted|suspended)$",
+            "regex": "^(deleted|expired)$",
+            "default": "expired"
+          }
+        }
+      },
+      "platform_route": true,
+      "bearer_env": "UAT_QA_PROVISIONER_CREDENTIAL",
+      "record_realm": {
+        "tenant_id": "$.tenant_id"
+      }
+    },
+    {
+      "id": "z2",
+      "actor": "admin",
+      "says": "The second DELETE purges the tenant when its retention is over (200 deleted); otherwise 202 with the tenant still expired and the scheduled sweep purges it later. No hand delete.",
+      "do": {
+        "api": "DELETE",
+        "path": "/admin/v1/tenants/${uuid1}"
+      },
+      "expect": {
+        "status": [
+          200,
+          202,
+          404
+        ],
+        "json": {
+          "$.status": {
+            "regex": "^(deleted|expired)$",
             "default": "deleted"
           }
         }
