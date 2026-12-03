@@ -846,7 +846,7 @@
       "binding needs ScriptsPublish: the designer gets 403",
       "a script failure fails the record write closed"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-DESIGNER-10-entity-type-hooks.json",
     "status": "implemented"
   },
   {
@@ -904,7 +904,7 @@
     "refusals": [
       "a role without ScriptsPublish gets 403"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-DESIGNER-11-record-triggers.json",
     "status": "implemented"
   },
   {
@@ -1289,7 +1289,7 @@
       "type and size limits refuse the upload",
       "an expired link answers 410"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-DESIGNER-15-instance-files.json",
     "status": "implemented"
   },
   {
