@@ -1,0 +1,183 @@
+{
+  "id": "BP-ASSETS-01",
+  "bp_entry": "BP-ASSETS-01",
+  "title": "Register, correct and retire an asset card",
+  "description": "The administrator registers a fixed-asset card with a unique inventory number, reads that it has no posted document, corrects its name and its inventory number (allowed because nothing is posted), and retires it; retiring again is refused because the card is already inactive. The storekeeper reads the lock state of the card (read only) and is refused when registering or retiring a card. The locked-card refusal (inventory number and kind frozen after a posted document) and the printed form are not walked here: no roster card holds a posted document (data precondition) and a printed file is not a readable answer for the runner. Cleanup: a card has no delete route; the process itself ends with the card retired, so nothing else remains except that one inactive card named for this run. Standard followed: ISO 9001 clause 7.5 documented information (a register with a unique identifier and a retained history); the installation adapts it by the kinds, the attribute fields and the tenant currency.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "says": "The administrator registers a new card; the answer holds its record id and inventory number.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/cards",
+        "body": {
+          "idempotency_key": "uat-A01-create-${run_id}",
+          "inventory_number": "UAT-A01-${run_id}",
+          "name": "UAT ${run_id} A01 card",
+          "kind": "fixed"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "inventory_number": "UAT-A01-${run_id}",
+          "active": true
+        }
+      },
+      "save": {
+        "card": "$.record_id"
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "says": "A second card with the same inventory number is refused and nothing is created.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/cards",
+        "body": {
+          "idempotency_key": "uat-A01-dup-${run_id}",
+          "inventory_number": "UAT-A01-${run_id}",
+          "name": "UAT ${run_id} A01 card",
+          "kind": "fixed"
+        }
+      },
+      "expect_refused": {
+        "status": 422
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "says": "The card has no posted document yet, so it is not locked.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/cards/${card}/lock"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "posted": false,
+          "held": false
+        }
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "storekeeper",
+      "says": "The storekeeper may read the lock state of the card (read only).",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/cards/${card}/lock"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "posted": false
+        }
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "admin",
+      "says": "The administrator corrects the name and the inventory number.",
+      "do": {
+        "api": "PATCH",
+        "path": "/api/v1/modules/assets/cards/${card}",
+        "body": {
+          "idempotency_key": "uat-A01-fix-${run_id}",
+          "name": "UAT ${run_id} A01 card corrected",
+          "inventory_number": "UAT-A01-${run_id}-R"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "name": "UAT ${run_id} A01 card corrected",
+          "inventory_number": "UAT-A01-${run_id}-R"
+        }
+      }
+    },
+    {
+      "id": "s6",
+      "actor": "storekeeper",
+      "says": "The storekeeper may not register a card; refused, nothing is created.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/cards",
+        "body": {
+          "idempotency_key": "uat-A01S-${run_id}",
+          "inventory_number": "UAT-A01S-${run_id}",
+          "name": "UAT ${run_id} A01S card",
+          "kind": "fixed"
+        }
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s7",
+      "actor": "storekeeper",
+      "says": "The storekeeper may not retire the card; refused, the card stays active.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/cards/${card}/retire",
+        "body": {
+          "idempotency_key": "uat-A01-sk-retire-${run_id}"
+        }
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s8",
+      "actor": "admin",
+      "says": "The administrator retires the card; it is now inactive.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/cards/${card}/retire",
+        "body": {
+          "idempotency_key": "uat-A01-retire-${run_id}"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "active": false
+        }
+      }
+    },
+    {
+      "id": "s9",
+      "actor": "admin",
+      "says": "Retiring a retired card is refused; there is no un-retire.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/cards/${card}/retire",
+        "body": {
+          "idempotency_key": "uat-A01-retire2-${run_id}"
+        }
+      },
+      "expect_refused": {
+        "status": 422
+      }
+    }
+  ],
+  "outputs": {
+    "card": "${card}"
+  },
+  "cleanup": []
+}
