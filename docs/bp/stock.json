@@ -3797,7 +3797,7 @@
         "result": "stock_receive_inspect/writeoff: SUB_PROCESS child that posts the approved write-off (definition stock_writeoff)"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-STOCK-46-inspection-document.json"
   },
   {
     "id": "BP-STOCK-47",
