@@ -77,6 +77,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/admin/print-templates', group: 'tenantAdmin', label: 'Print Templates', permission: P.DocumentPrintTemplatesManage },
   { to: '/admin/official-forms', group: 'tenantAdmin', label: 'Official forms', permission: P.OfficialFormTemplatesManage },
   { to: '/admin/currencies', group: 'tenantAdmin', label: 'Currencies', permission: P.CurrenciesManage },
+  { to: '/admin/integration-mappings', group: 'tenantAdmin', label: 'Integration mappings', permission: P.IntegrationMappingsManage },
   { to: '/admin/approval-rules', group: 'tenantAdmin', label: 'Approval rules', permission: P.ApprovalRulesManage },
   { to: '/admin/ledger-settings', group: 'tenantAdmin', label: 'Negative balances', permission: P.LedgerSettingsManage },
   { to: '/admin/import', group: 'tenantAdmin', label: 'Import data', permission: P.EntitiesRecordsImport, needsImportTypes: true },

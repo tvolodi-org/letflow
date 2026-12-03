@@ -51,6 +51,7 @@ import SolutionPackUpdateReviewPage from '@/pages/solution-packs/SolutionPackUpd
 import SolutionPackOverridesPage from '@/pages/solution-packs/SolutionPackOverridesPage'
 import EventRetentionPage from '@/pages/admin/event-retention/EventRetentionPage'
 import PrintTemplatesPage from '@/pages/admin/PrintTemplatesPage'
+import IntegrationMappingsPage from '@/pages/mappings/IntegrationMappingsPage'
 import CurrenciesPage from '@/pages/admin/currencies/CurrenciesPage'
 import ApprovalRulesPage from '@/pages/admin/approval-rules/ApprovalRulesPage'
 import LedgerSettingsPage from '@/pages/admin/ledger-settings/LedgerSettingsPage'
@@ -166,6 +167,7 @@ export const appRoutes: RouteObject[] = [
       { path: 'me/settings', element: <MySettingsPage /> },
       { path: 'me/problem-reports', element: <MyProblemReportsPage /> },
       { path: 'admin/print-templates', element: <RequirePermission permission={P.DocumentPrintTemplatesManage}><PrintTemplatesPage /></RequirePermission> },
+      { path: 'admin/integration-mappings', element: <RequirePermission permission={P.IntegrationMappingsManage}><IntegrationMappingsPage /></RequirePermission> },
       { path: 'admin/currencies', element: <RequirePermission permission={P.CurrenciesManage}><CurrenciesPage /></RequirePermission> },
       { path: 'admin/official-forms', element: <RequirePermission permission={P.OfficialFormTemplatesManage}><OfficialFormTemplatesPage /></RequirePermission> },
       { path: 'admin/approval-rules', element: <RequirePermission permission={P.ApprovalRulesManage}><ApprovalRulesPage /></RequirePermission> },

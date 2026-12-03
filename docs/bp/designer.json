@@ -1510,7 +1510,9 @@
     "tasks": [
       {
         "actor": "TENANT_ADMIN",
-        "forms": [],
+        "forms": [
+          "admin/integration-mappings"
+        ],
         "functions": [],
         "route": [
           "POST /api/v1/integration-mappings",
@@ -1524,7 +1526,8 @@
           "lib/letflow/routers/integration_mappings.ex:31",
           "lib/letflow/routers/integration_mappings.ex:36",
           "lib/letflow/routers/integration_mappings.ex:43",
-          "lib/letflow/routers/integration_mappings.ex:55"
+          "lib/letflow/routers/integration_mappings.ex:55",
+          "web/src/router.tsx:170"
         ],
         "result": "a mapping is created, listed, read, changed, deleted"
       }

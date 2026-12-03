@@ -39,6 +39,7 @@ export const P = {
   EntitiesAggregate: 'EntitiesAggregate',
   SolutionOverridesManage: 'SolutionOverridesManage',
   CurrenciesManage: 'CurrenciesManage',
+  IntegrationMappingsManage: 'IntegrationMappingsManage',
   ApprovalRulesManage: 'ApprovalRulesManage',
   LedgerSettingsManage: 'LedgerSettingsManage',
   OfficialFormTemplatesManage: 'OfficialFormTemplatesManage',
