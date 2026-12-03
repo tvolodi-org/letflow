@@ -39,16 +39,30 @@ defmodule Letflow.Modules.Stock.Documents.Kinds do
 
   T-3453 (owner D-222 option B): `inspection` (header `stock_inspection`, line `stock_inspection_line`,
   prefix `INS`) records the damaged quantity of one issued receipt, one number per receipt line. It posts
-  NOTHING: `cause` is `nil` (`causes/1` is `[]`, so the posting handler refuses it). It starts no process
-  yet: `definition` and `completion_node` are `nil` until the composite process is wired (T-3096). Like
+  NOTHING: `cause` is `nil` (`causes/1` is `[]`, so the posting handler refuses it). T-3096 wires it to the
+  composite: `definition` is `stock_receive_inspect`, the process the inspection's own issue starts (the
+  composite posts the receipt and, when there is damage, the write-off); `completion_node` stays `nil`
+  (the inspection has no task of its own). Like
   the quick count it has its own shape (`Letflow.Modules.Stock.Documents.InspectionShape`) and route
   (`POST /inspections`, `Letflow.Modules.Stock.Documents.inspection/3`); `parse/3` answers `unknown_kind`.
+
+  T-3096: a receipt may carry the FLAG `inspection` (a boolean), declared per kind in `flags` and
+  not among the header keys. A receipt flagged that way starts NO posting instance of its own at issue:
+  the composite `stock_receive_inspect` posts it with its own `receipt` child, after the inspection of
+  the goods. The flag is on the receipt, so the decision is made once, at issue, and the document says
+  why it is not posted.
   """
 
   alias Letflow.Modules.Stock.Documents.OpeningShape
   alias Letflow.Modules.Stock.Documents.Shape
 
   @receipt_keys ~w(org_unit_id location_id responsible_id event_time counterparty_id note supplier_document_ref received_on)
+  # T-3096: the flags of the receipt. A flag is a ROUTING SWITCH of the issue, not a fact of the
+  # stock: it is not one of the header keys (the data fields the SPA's form mirrors one for one,
+  # T-1514) and not a field of the receipt record (the entity definitions enforce
+  # `additionalProperties: false`). It travels in the body, it is kept in the versioned content
+  # and it is dropped from the record.
+  @receipt_flags ~w(inspection)
   @issue_keys ~w(org_unit_id location_id responsible_id event_time note reason_text)
   @write_off_keys @issue_keys ++ ["reason_code"]
   @two_side_common ~w(org_unit_id event_time note from_location_id from_responsible_id)
@@ -69,6 +83,7 @@ defmodule Letflow.Modules.Stock.Documents.Kinds do
       prefix: "RCP",
       device_id: "stock-receipt",
       header_keys: @receipt_keys,
+      flags: @receipt_flags,
       required: ~w(org_unit_id location_id responsible_id event_time),
       id_keys: ~w(org_unit_id location_id responsible_id counterparty_id),
       two_sided?: false,
@@ -176,7 +191,7 @@ defmodule Letflow.Modules.Stock.Documents.Kinds do
       kind: "inspection",
       type_key: "stock_inspection",
       line_type: "stock_inspection_line",
-      definition: nil,
+      definition: "stock_receive_inspect",
       cause: nil,
       prefix: "INS",
       device_id: nil,
@@ -232,6 +247,19 @@ defmodule Letflow.Modules.Stock.Documents.Kinds do
   @doc "The spec of `kind`, or `nil`."
   @spec get(term()) :: spec() | nil
   def get(kind), do: Enum.find(@table, &(&1.kind == kind))
+
+  @doc """
+  The flags a kind accepts beside its header keys. A flag is a ROUTING SWITCH of the issue, not a
+  fact of the stock (T-3096): it travels in the body, it is kept in the versioned content of the
+  document and it is dropped from the record. `[]` for a kind that declares none.
+  """
+  @spec flags(term()) :: [String.t()]
+  def flags(kind) do
+    case get(kind) do
+      nil -> []
+      spec -> Map.get(spec, :flags, [])
+    end
+  end
 
   # The kinds that are created by a route of their own only.
   @own_route_kinds ~w(quick_count inspection)
