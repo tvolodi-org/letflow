@@ -4,7 +4,8 @@ defmodule Letflow.Modules.CatalogItems do
   D1, 0052, 0054 option A, 0057 D1): the shared item, unit-of-measure and supplier masters. The manifest
   id is `catalog_items` because `catalog` collides with `Letflow.Modules.Catalog`.
 
-  Four entity types, shipped by the pack `priv/modules/catalog_items/pack.json` (generated from
+  Five entity types (the fifth, `catalog_uom_conversion`, is the MES U2 conversion table, see
+  `Letflow.Modules.CatalogItems.Conversion`; it has no import function yet), shipped by the pack `priv/modules/catalog_items/pack.json` (generated from
   `priv/modules/catalog_items/entity_definitions/` by
   `priv/modules/catalog_items/generate_pack.exs`):
 
@@ -58,7 +59,8 @@ defmodule Letflow.Modules.CatalogItems do
     "catalog_uom",
     "catalog_item",
     "catalog_counterparty",
-    "catalog_lot"
+    "catalog_lot",
+    "catalog_uom_conversion"
   ]
 
   @uom "catalog_uom"
@@ -68,7 +70,7 @@ defmodule Letflow.Modules.CatalogItems do
   @impl true
   defmanifest(
     id: "catalog_items",
-    version: "0.5.0",
+    version: "0.6.0",
     # T-1860: step-less window; the plan's class rows still gate unsafe changes. Without it a bump strands every tenant.
     min_upgradable_from: "0.1.0",
     depends_on: [],
@@ -86,13 +88,15 @@ defmodule Letflow.Modules.CatalogItems do
       "catalog_uom",
       "catalog_item",
       "catalog_counterparty",
-      "catalog_lot"
+      "catalog_lot",
+      "catalog_uom_conversion"
     ],
     scope_declarations: %{
       "catalog_item" => :tenant_wide,
       "catalog_uom" => :tenant_wide,
       "catalog_counterparty" => :tenant_wide,
-      "catalog_lot" => :tenant_wide
+      "catalog_lot" => :tenant_wide,
+      "catalog_uom_conversion" => :tenant_wide
     },
     import_functions: [
       %{entity_type: "catalog_uom", function: :import_row},

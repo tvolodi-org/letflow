@@ -15,7 +15,7 @@ defmodule Letflow.Modules.CatalogItems.EntityDefinitionsTest do
 
   @dir Path.join([File.cwd!(), "priv", "modules", "catalog_items", "entity_definitions"])
 
-  @types ~w(catalog_counterparty catalog_item catalog_lot catalog_uom)
+  @types ~w(catalog_counterparty catalog_item catalog_lot catalog_uom catalog_uom_conversion)
 
   # {name, type, required, queried}; the order inside a document is not asserted.
   @external_ref [
@@ -25,6 +25,13 @@ defmodule Letflow.Modules.CatalogItems.EntityDefinitionsTest do
   @active {"active", "boolean", true, true}
 
   @expected_fields %{
+    "catalog_uom_conversion" => [
+      {"from_uom_id", "string", true, true},
+      {"to_uom_id", "string", true, true},
+      {"factor", "decimal", true, false},
+      {"item_id", "string", false, true},
+      @active
+    ],
     "catalog_uom" =>
       [
         {"code", "string", true, true},
@@ -77,6 +84,9 @@ defmodule Letflow.Modules.CatalogItems.EntityDefinitionsTest do
       {"uq_catalog_counterparty_code", ["code"]},
       {"uq_catalog_counterparty_external_ref", ["external_ref_system", "external_ref_id"]}
     ],
+    "catalog_uom_conversion" => [
+      {"uq_catalog_uom_conversion_pair", ["from_uom_id", "to_uom_id", "item_id"]}
+    ],
     "catalog_lot" => [
       {"uq_catalog_lot_item_id_code", ["item_id", "code"]},
       {"uq_catalog_lot_external_ref", ["external_ref_system", "external_ref_id"]}
@@ -92,7 +102,7 @@ defmodule Letflow.Modules.CatalogItems.EntityDefinitionsTest do
   end
 
   describe "AC1: the entity-definition source documents" do
-    test "D-01: the directory holds exactly the four type files" do
+    test "D-01: the directory holds exactly the five type files" do
       assert @dir |> File.ls!() |> Enum.sort() == Enum.map(@types, &"#{&1}.json")
     end
 
@@ -173,7 +183,12 @@ defmodule Letflow.Modules.CatalogItems.EntityDefinitionsTest do
                      f["decimal_precision"] == 24
           end
         else
-          assert decimals == [], "#{type} has a decimal"
+          if type == "catalog_uom_conversion" do
+            assert [%{"name" => "factor", "decimal_strict" => true, "decimal_scale" => 9}] =
+                     decimals
+          else
+            assert decimals == [], "#{type} has a decimal"
+          end
         end
       end
     end

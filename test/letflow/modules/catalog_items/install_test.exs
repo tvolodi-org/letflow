@@ -36,7 +36,9 @@ defmodule Letflow.Modules.CatalogItems.InstallTest do
   alias Letflow.TenantProvisioning
   alias Letflow.TenantProvisioning.ColumnPromotion
 
-  @types ~w(catalog_counterparty catalog_item catalog_lot catalog_uom)
+  @types ~w(catalog_counterparty catalog_item catalog_lot catalog_uom catalog_uom_conversion)
+  # Every type but the conversion table carries a code and the external reference pair (MES U2).
+  @coded_types @types -- ["catalog_uom_conversion"]
   # Types whose generic rows need no parent record; a lot needs a real item (see lot_test.exs).
   @code_types ~w(catalog_counterparty catalog_item catalog_uom)
   @trace "gh2663-catalog-items-install-fixed-trace"
@@ -168,6 +170,13 @@ defmodule Letflow.Modules.CatalogItems.InstallTest do
     Map.merge(%{"item_id" => Ecto.UUID.generate(), "code" => code, "active" => true}, extra)
   end
 
+  defp values("catalog_uom_conversion", _code, extra) do
+    Map.merge(
+      %{"from_uom_id" => "big", "to_uom_id" => "mid", "factor" => "2", "active" => true},
+      extra
+    )
+  end
+
   defp values("catalog_item", code, extra) do
     Map.merge(
       %{
@@ -243,7 +252,7 @@ defmodule Letflow.Modules.CatalogItems.InstallTest do
       assert promotions(ctx.tenant_id) == expected
 
       # The expectation is not vacuous: it names the promoted fields of the issue.
-      for type <- @types,
+      for type <- @coded_types,
           column <- ["code", "active", "external_ref_system", "external_ref_id"] do
         assert {type, column} in expected, "#{type}.#{column} should be promoted"
       end
@@ -538,7 +547,7 @@ defmodule Letflow.Modules.CatalogItems.InstallTest do
       other = fresh_tenant!("gh2663-cat-b")
 
       install_catalog!(ctx)
-      assert length(rows(ctx.schema)) == 4
+      assert length(rows(ctx.schema)) == 5
 
       assert rows(other.schema_name) == []
       refute module_installed?(other.schema_name)
