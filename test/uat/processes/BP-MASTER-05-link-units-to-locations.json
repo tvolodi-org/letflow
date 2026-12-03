@@ -1,0 +1,305 @@
+{
+  "id": "BP-MASTER-05",
+  "bp_entry": "BP-MASTER-05",
+  "title": "Link org units to locations",
+  "description": "The tenant administrator creates a legal entity, a site, a unit and a place, links the unit to the place, removes the link, is refused removing it a second time (the plain 404: no active link), links it again (the removed link is reactivated, 201) and removes it again. The storekeeper is refused linking (403). The cleanup removes the link if it is still live, then retires the place, unit, site and entity. Needs the modules org and locations installed.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/legal-entities",
+        "body": {
+          "code": "UAT-${run_id}-le",
+          "name": "UAT link entity",
+          "bin": "990000000605",
+          "idempotency_key": "uat-${run_id}-s1"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "le": "$.record_id"
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/sites",
+        "body": {
+          "code": "UAT-${run_id}-si",
+          "name": "UAT link site",
+          "legal_entity_id": "${le}",
+          "idempotency_key": "uat-${run_id}-s2"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "site": "$.record_id"
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/units",
+        "body": {
+          "code": "UAT-${run_id}-ua",
+          "name": "UAT link unit",
+          "legal_entity_id": "${le}",
+          "site_id": "${site}",
+          "idempotency_key": "uat-${run_id}-s3"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "ua": "$.record_id"
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/locations/nodes",
+        "body": {
+          "code": "UAT-${run_id}-n",
+          "name": "UAT link place",
+          "node_kind": "zone",
+          "idempotency_key": "uat-${run_id}-s4"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "node": "$.record_id"
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/locations/links",
+        "body": {
+          "org_unit_id": "${ua}",
+          "location_id": "${node}",
+          "idempotency_key": "uat-${run_id}-s5"
+        }
+      },
+      "expect": {
+        "status": 201
+      }
+    },
+    {
+      "id": "s6",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/locations/links/retire",
+        "body": {
+          "org_unit_id": "${ua}",
+          "location_id": "${node}",
+          "idempotency_key": "uat-${run_id}-s6"
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s7",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/locations/links/retire",
+        "body": {
+          "org_unit_id": "${ua}",
+          "location_id": "${node}",
+          "idempotency_key": "uat-${run_id}-s7"
+        }
+      },
+      "expect_refused": {
+        "status": 404
+      }
+    },
+    {
+      "id": "s8",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/locations/links",
+        "body": {
+          "org_unit_id": "${ua}",
+          "location_id": "${node}",
+          "idempotency_key": "uat-${run_id}-s8"
+        }
+      },
+      "expect": {
+        "status": 201
+      }
+    },
+    {
+      "id": "s9",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/locations/links/retire",
+        "body": {
+          "org_unit_id": "${ua}",
+          "location_id": "${node}",
+          "idempotency_key": "uat-${run_id}-s9"
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s10",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/locations/links",
+        "body": {
+          "org_unit_id": "${ua}",
+          "location_id": "${node}",
+          "idempotency_key": "uat-${run_id}-s10"
+        }
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    }
+  ],
+  "outputs": {},
+  "cleanup": [
+    {
+      "id": "c0",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/locations/links/retire",
+        "body": {
+          "org_unit_id": "${ua}",
+          "location_id": "${node}",
+          "idempotency_key": "uat-${run_id}-c0"
+        }
+      },
+      "expect": {
+        "status": [
+          200,
+          404,
+          422
+        ]
+      },
+      "requires": [
+        "node"
+      ]
+    },
+    {
+      "id": "c1",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/locations/nodes/${node}/retire",
+        "body": {
+          "idempotency_key": "uat-${run_id}-c1"
+        }
+      },
+      "expect": {
+        "status": [
+          200,
+          404,
+          422
+        ]
+      },
+      "requires": [
+        "node"
+      ]
+    },
+    {
+      "id": "c2",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/units/${ua}/retire",
+        "body": {
+          "idempotency_key": "uat-${run_id}-c2"
+        }
+      },
+      "expect": {
+        "status": [
+          200,
+          404,
+          422
+        ]
+      },
+      "requires": [
+        "ua"
+      ]
+    },
+    {
+      "id": "c3",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/sites/${site}/retire",
+        "body": {
+          "idempotency_key": "uat-${run_id}-c3"
+        }
+      },
+      "expect": {
+        "status": [
+          200,
+          404,
+          422
+        ]
+      },
+      "requires": [
+        "site"
+      ]
+    },
+    {
+      "id": "c4",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/legal-entities/${le}/retire",
+        "body": {
+          "idempotency_key": "uat-${run_id}-c4"
+        }
+      },
+      "expect": {
+        "status": [
+          200,
+          404,
+          422
+        ]
+      },
+      "requires": [
+        "le"
+      ]
+    }
+  ],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  }
+}

@@ -532,6 +532,28 @@ defmodule Letflow.Modules.Stock.StockWorkbookTest do
       assert units == ["kg_a", "kg_b"]
     end
 
+    test "a unit id that no unit record answers to is never written raw into column I", ctx do
+      s = ctx.s
+      l = loc!(s, "AU1", ctx.u)
+      uom = uom!(s, "pcu")
+      item = item!(s, "UNK-U", uom.record_id)
+      ghost = Ecto.UUID.generate()
+
+      post!(s, "receipt", %{
+        lines: [
+          line(item.record_id, "3", %{to: %{org_unit: ctx.u, location: l["record_id"]}}, %{
+            unit: ghost
+          })
+        ]
+      })
+
+      [_header | data] = Map.fetch!(build_sheets(ctx.auth), "Остатки #{today_str()}")
+      rows = cell_texts(data)
+      [row] = Enum.filter(rows, fn [art | _] -> art == "UNK-U" end)
+      assert Enum.at(row, 8) == "неизвестная единица"
+      refute Enum.any?(row, &(&1 == ghost))
+    end
+
     test "a retired catalog_item holding a non-zero balance has its rows", ctx do
       s = ctx.s
       l = loc!(s, "AD1", ctx.u)
