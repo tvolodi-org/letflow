@@ -4,6 +4,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -131,9 +132,13 @@ class _FieldMicState extends ConsumerState<FieldMic> {
     if (onText != null) {
       if (r.text.trim().isEmpty) return _say(tr('stock.fieldvoice.empty'));
       final before = widget.current?.call() ?? '';
-      onText(before.isEmpty ? r.text.trim() : '$before ${r.text.trim()}');
+      final joined = before.isEmpty
+          ? r.text.trim()
+          : '$before ${r.text.trim()}';
+      final kept = cutToBytes(joined, kNoteMaxBytes);
+      onText(kept);
       return _say(
-        tr('stock.fieldvoice.added'),
+        tr(kept == joined ? 'stock.fieldvoice.added' : 'stock.fieldvoice.cut'),
         action: SnackBarAction(
           label: tr('stock.voice.undo'),
           onPressed: () => onText(before),
@@ -170,6 +175,25 @@ class _FieldMicState extends ConsumerState<FieldMic> {
       onPressed: _tap,
     );
   }
+}
+
+/// The server refuses a note over 500 bytes (Shape @note_max): the dictated
+/// text is cut there and the user is told.
+const kNoteMaxBytes = 500;
+
+/// [s] cut to at most [max] UTF-8 bytes, on a whole character.
+String cutToBytes(String s, int max) {
+  if (utf8.encode(s).length <= max) return s;
+  final out = StringBuffer();
+  var n = 0;
+  for (final r in s.runes) {
+    final c = String.fromCharCode(r);
+    final b = utf8.encode(c).length;
+    if (n + b > max) break;
+    out.write(c);
+    n += b;
+  }
+  return out.toString().trimRight();
 }
 
 class _NumberedChoices extends StatelessWidget {

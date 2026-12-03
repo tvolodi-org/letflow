@@ -51,11 +51,12 @@
       "an unknown body key: 422 field_not_allowed",
       "same key with another body: 409 idempotency_key_reuse"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-MAINTENANCE-01.json",
     "status": "implemented",
     "tests": [
       "test/letflow/modules/maintenance/requests_router_test.exs R-01, R-02, R-03"
-    ]
+    ],
+    "uat": "planned -- T-3696 design only; runner file blocked pending isolated fixture, release enablement and acceptance execution"
   },
   {
     "id": "BP-MAINTENANCE-02",
@@ -137,11 +138,12 @@
       "upload after the request left `new`: 409 request_not_new",
       "storage quota: 409; upload rate: 429; scanner unavailable: 503"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-MAINTENANCE-02.json",
     "status": "implemented",
     "tests": [
       "test/letflow/modules/maintenance/request_photos_router_test.exs P-01, P-02, P-03"
-    ]
+    ],
+    "uat": "planned -- T-3696 design only; runner file blocked pending isolated fixture, release enablement and acceptance execution"
   },
   {
     "id": "BP-MAINTENANCE-03",
@@ -226,11 +228,12 @@
       "blank reason: 422 reason_required",
       "bad filter: 422 invalid_filter"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-MAINTENANCE-03.json",
     "status": "implemented",
     "tests": [
       "test/letflow/modules/maintenance/requests_router_test.exs R-04, R-05"
-    ]
+    ],
+    "uat": "planned -- T-3696 design only; runner file blocked pending isolated fixture, release enablement and acceptance execution"
   },
   {
     "id": "BP-MAINTENANCE-04",
@@ -283,11 +286,12 @@
       "assignee unknown or inactive: 422 assignee_not_found",
       "same key with another body: 409 idempotency_key_reuse"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-MAINTENANCE-04.json",
     "status": "implemented",
     "tests": [
       "test/letflow/modules/maintenance/orders_router_test.exs O-01, O-02, O-03, O-04"
-    ]
+    ],
+    "uat": "planned -- T-3696 design only; runner file blocked pending isolated fixture, release enablement and acceptance execution"
   },
   {
     "id": "BP-MAINTENANCE-05",
@@ -335,11 +339,12 @@
       "unknown or inactive user: 422 assignee_not_found",
       "a body with any key other than user_id: 422 field_not_allowed"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-MAINTENANCE-05.json",
     "status": "implemented",
     "tests": [
       "test/letflow/modules/maintenance/orders_router_test.exs O-04, O-06, O-07"
-    ]
+    ],
+    "uat": "planned -- T-3696 design only; runner file blocked pending isolated fixture, release enablement and acceptance execution"
   },
   {
     "id": "BP-MAINTENANCE-06",
@@ -397,12 +402,13 @@
       "a colleague who is not the addressee cannot complete the task (refused)",
       "empty or over-long work text: refused, nothing written (all or nothing)"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-MAINTENANCE-06.json",
     "status": "implemented",
     "tests": [
       "test/letflow/modules/maintenance/order_life_test.exs D-01, D-03",
       "test/letflow/modules/maintenance/orders_router_test.exs O-05"
-    ]
+    ],
+    "uat": "planned -- T-3696 design only; runner file blocked pending isolated fixture, release enablement and acceptance execution"
   },
   {
     "id": "BP-MAINTENANCE-07",
@@ -459,12 +465,13 @@
       "no route updates or deletes an order",
       "a second completion write on a closed order: refused (invalid arguments), nothing written"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-MAINTENANCE-07.json",
     "status": "implemented",
     "tests": [
       "test/letflow/modules/maintenance/order_life_test.exs D-02, D-04",
       "test/letflow/modules/maintenance/orders_router_test.exs O-06"
-    ]
+    ],
+    "uat": "planned -- T-3696 design only; runner file blocked pending isolated fixture, release enablement and acceptance execution"
   },
   {
     "id": "BP-MAINTENANCE-08",
@@ -525,11 +532,12 @@
       "bad filter or cursor: 422 invalid_filter",
       "unknown, malformed or other tenant's id: 404"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-MAINTENANCE-08.json",
     "status": "implemented",
     "tests": [
       "test/letflow/modules/maintenance/orders_router_test.exs O-07, O-08"
-    ]
+    ],
+    "uat": "planned -- T-3696 design only; runner file blocked pending isolated fixture, release enablement and acceptance execution"
   },
   {
     "id": "BP-MAINTENANCE-09",
