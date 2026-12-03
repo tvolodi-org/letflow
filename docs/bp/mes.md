@@ -49,6 +49,7 @@ A tenant administrator installs the mes_core module in their own company, with a
 **Gaps.**
 
 - WHY PARTIAL (no runner scenario, T-2969): a walkthrough must restore the start state, and it cannot. Installing mes_core succeeds (201) and creates a module record; the uninstall route is switched off (config/config.exs:198 modules_uninstall_enabled=false, installs.ex), so cleanup is impossible on a shared QA company. The install route POST /api/v1/tenant/modules is also at the root of a two-part prefix that check_processes.py cannot match. Owner: operator (turn the uninstall flag on in the QA release) or PM (provide a disposable tenant); then a scenario can be written. Re-checked 3 Dec 2026 against origin/main (T-3734): still partial, nothing new is delivered (mes_core 0.1.0 at lib/letflow/modules/mes_core/mes_core.ex:22, permissions: [] at :25, no routes or handlers; the flag is still false at config/config.exs:198). Covered meanwhile by test/letflow/modules/mes_core/install_test.exs. The refusal side (storekeeper, seven sibling routes) is walked in SEC-MES-03.
+- COMMON PRACTICE AND SOURCES (area): the area follows the manufacturing-operations model of ISA-95 / IEC 62264 (what a MES does and which objects it exchanges with the ERP) and, for recipes, equipment and batch procedure, ISA-88 / IEC 61512; lot genealogy and records follow ISO 9001 documented-information practice (clause 7.5) and traceability (clause 8.5.2). Sources: (1) ANSI/ISA-95 = IEC 62264 series, parts and editions UNVERIFIED (catalogue check needed; docs/design/mes/06-market-and-standards-scan.md section 5 says the same); (2) ANSI/ISA-88 = IEC 61512 batch control, edition UNVERIFIED (same file, section 6); (3) ISO 9001 clause numbers quoted from memory, UNVERIFIED. Today mes_core is an empty shell (lib/letflow/modules/mes_core/mes_core.ex:22-30: version 0.1.0, permissions: [], route_policies: []), so no MES function exists yet to compare with these books; the comparison is a plan (docs/design/mes/13-phase1-plan.md). || CORE / TENANT CUSTOMIZATION: CORE = install of a module with a written reason and dependency check (module management as in the platform, lib/letflow/routers/tenant_modules.ex:63). TENANT may change: which company installs it (its own administrator's act). mes_core has settings_schema: nil (mes_core.ex:26), so a tenant cannot change any module setting today. Cannot: uninstall (flag modules_uninstall_enabled=false, config/config.exs:198). Three options for a deviation that cannot live in a tenant: (a) a customization point, (b) a module setting, (c) a core change; flagged for the owner.
 
 ## BP-MES-02 -- Security: the install of mes_core is refused without its dependencies and does not leak to another company
 
@@ -84,6 +85,10 @@ Negative process (D-170). Installing mes_core in a company that lacks a dependen
 - UAT: planned -- no runner scenario yet.
 - security: yes
 
+**Gaps.**
+
+- CORE / TENANT CUSTOMIZATION: CORE = dependency check (catalog_items, locations, org, stock: mes_core.ex:23) and per-company isolation of the install (schema-per-tenant). TENANT may change nothing here; it is a security rule, not a business rule. Not customizable by design.
+
 ## BP-MES-03 -- Security: who may install or remove the module (permission matrix of the module-management routes)
 
 Negative process (D-170). The module-management routes (install, settings, uninstall, reactivate, upgrade, rollback, ensure-seeds) need ModulesManage. mes_core adds no permission and no role grant, so the matrix for it is the core matrix: only TENANT_ADMIN (in its company) and PLATFORM_ADMIN hold ModulesManage; every other role, a missing credential and a wrong credential are refused. Scope of the script: the seven routes under a module id are refused for the storekeeper at API level. The install request on the module list itself (POST /api/v1/tenant/modules, tenant_modules.ex:63) carries the same permission and is covered by BP-MES-01's refusals and the permission matrix, but the static check cannot match a route at the root of the two-part prefix, so it is not a script step. A missing or wrong credential (401) is not scripted: the runner has no per-step credential.
@@ -117,6 +122,10 @@ Negative process (D-170). The module-management routes (install, settings, unins
 - UAT: scripted -- the runner scenario above runs this process.
 - security: yes
 
+**Gaps.**
+
+- CORE / TENANT CUSTOMIZATION: CORE = module management needs ModulesManage (lib/letflow/routers/tenant_modules.ex:67-79 authz routes); mes_core adds no permission or role grant (mes_core.ex:25-26). TENANT may today grant the permission only through the tenant's role set as the platform allows; a MES-specific role matrix is planned (docs/design/mes/13-phase1-plan.md, task M10), not on main. Three options for a deviation that cannot live in a tenant: (a) a customization point, (b) a module setting, (c) a core change; flagged for the owner.
+
 ## BP-MES-04 -- Security: MES data paths (crafted writes, cross-company reads, token and host, uploads, webhooks, approval) -- not buildable yet
 
 Negative processes required by D-170 for the MES data paths: crafted completion or start refused (write targets), a token of company A against company B's ids answered with a uniform 404, the permission matrix per role of the area, wrong/expired/other-company token and unknown host, upload types and limits, old-address access, voice and webhook inputs, approval and separation of duties. Today mes_core has no routes, screens, handlers, permissions, roles, uploads, webhooks or approval steps, so each of these is PLANNED: it becomes a real process when plan tasks M2..M11 (docs/design/mes/13-phase1-plan.md) add the thing it tests. Until then there is nothing to refuse, and none of them is automated.
@@ -145,6 +154,7 @@ Negative processes required by D-170 for the MES data paths: crafted completion 
 **Gaps.**
 
 - WHY PLANNED (no runner scenario, T-2969): mes_core has no routes, screens, handlers, permissions, roles, uploads, webhooks or approval steps on main, so there is nothing to refuse and a scenario would only assert a 404. Owner: whoever delivers MES plan tasks M2..M11 (docs/design/mes/13-phase1-plan.md); each of them adds its negative walkthrough with the thing it tests. The one MES path that exists today, module management per role, is walked in SEC-MES-03. No REQ entry exists for M2..M11 yet (PM to queue the requirement). Re-checked 3 Dec 2026 against origin/main (T-3734): still planned, only M1 is merged (commit 553a44261, #4364); lib/letflow/modules/mes_core holds the single file mes_core.ex with no routes, handlers or permissions, and docs/requirements.yaml has no MES entry (WAITING FOR M2..M11).
+- CORE / TENANT CUSTOMIZATION: nothing exists on main to customize (no routes, handlers, permissions, settings: mes_core.ex:25-30). Planned CORE (ISA-95 / ISA-88 shape, UNVERIFIED editions): production order, lot genealogy, hold and release by lot status, posting to the stock ledger. Planned TENANT side: recipes, steps, hold rules and units per item (docs/design/mes/12-core-decisions-for-owner.md rows 6 and 7 are open owner decisions). The three options apply to each open row of that file; they are flagged for the owner, not decided here.
 
 ## BP-MES-05 -- Security: a module the catalog does not know is answered with one zero-detail 404 and nothing is written
 
@@ -175,6 +185,10 @@ Negative process (D-170). The tenant administrator asks for the upgrade plan and
 - implementation: `implemented`
 - UAT: scripted -- the runner scenario above runs this process.
 - security: yes
+
+**Gaps.**
+
+- CORE / TENANT CUSTOMIZATION: CORE = a module id absent from the catalog is answered with one zero-detail 404 (INV-5). Not customizable by design.
 
 ## Orphans (docs/bp/orphans-mes.md)
 
