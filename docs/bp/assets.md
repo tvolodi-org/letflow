@@ -11,8 +11,8 @@ The area `assets` has 17 process(es): 17 implemented. Executed by: 17 direct, 0 
 
 | id | name | in one line | actors | status | executed by | scenario | security | machine-proven |
 |---|---|---|---|---|---|---|---|---|
-| BP-ASSETS-01 | Register, correct and retire an asset card | The administrator creates an asset card (inventory number, kind fixed / low value / intangible, name, optional ДА-2 attributes), changes... | TENANT_ADMIN, STOREKEEPER | implemented | direct | no | no | see report |
-| BP-ASSETS-02 | Card photos | The administrator adds photos to a card, captions and orders them, chooses the main photo, and deletes photos; readers view the original... | TENANT_ADMIN, STOREKEEPER | implemented | direct | no | no | see report |
+| BP-ASSETS-01 | Register, correct and retire an asset card | The administrator creates an asset card (inventory number, kind fixed / low value / intangible, name, optional ДА-2 attributes), changes... | TENANT_ADMIN, STOREKEEPER | implemented | direct | yes | no | see report |
+| BP-ASSETS-02 | Card photos | The administrator adds photos to a card, captions and orders them, chooses the main photo, and deletes photos; readers view the original... | TENANT_ADMIN, STOREKEEPER | implemented | direct | yes | no | see report |
 | BP-ASSETS-03 | Commission an asset (enter it in the register) | A commission document puts cards into the register at an org unit, place, materially responsible person and user; after the post task the... | STOREKEEPER, TENANT_ADMIN | implemented | direct | no | no | see report |
 | BP-ASSETS-04 | Change the responsible person or user | A change document moves an asset's materially responsible person or actual user (and place); the entry has zero sum per asset. | STOREKEEPER, TENANT_ADMIN | implemented | direct | no | no | see report |
 | BP-ASSETS-05 | Hand over an asset to another org unit | A hand over moves assets to a destination unit; in the same transaction the card of every fixed or intangible line follows to the destina... | STOREKEEPER, TENANT_ADMIN | implemented | direct | no | no | see report |
@@ -57,12 +57,12 @@ The administrator creates an asset card (inventory number, kind fixed / low valu
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-ASSETS-01-register-correct-retire.json` (runner id `BP-ASSETS-01`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-ASSETS-02 -- Card photos
@@ -93,12 +93,12 @@ The administrator adds photos to a card, captions and orders them, chooses the m
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-ASSETS-02-card-photos.json` (runner id `BP-ASSETS-02`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-ASSETS-03 -- Commission an asset (enter it in the register)
@@ -629,4 +629,4 @@ This area has no orphan file (`docs/bp/orphans-assets.md` does not exist).
 
 ## Gaps of the area
 
-- 14 process(es) have no runner scenario: BP-ASSETS-01, BP-ASSETS-02, BP-ASSETS-03, BP-ASSETS-04, BP-ASSETS-05, BP-ASSETS-06, BP-ASSETS-07, BP-ASSETS-08, BP-ASSETS-09, BP-ASSETS-10, BP-ASSETS-11, BP-ASSETS-12, BP-ASSETS-13, BP-ASSETS-16
+- 12 process(es) have no runner scenario: BP-ASSETS-03, BP-ASSETS-04, BP-ASSETS-05, BP-ASSETS-06, BP-ASSETS-07, BP-ASSETS-08, BP-ASSETS-09, BP-ASSETS-10, BP-ASSETS-11, BP-ASSETS-12, BP-ASSETS-13, BP-ASSETS-16

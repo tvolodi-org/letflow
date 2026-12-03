@@ -95,7 +95,7 @@
         "result": "the official form ДА-2 (pdf or docx, ru or kk)"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-ASSETS-01-register-correct-retire.json"
   },
   {
     "id": "BP-ASSETS-02",
@@ -194,7 +194,7 @@
         "result": "the photo is removed (own-photo delete for non-admins is 403)"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-ASSETS-02-card-photos.json"
   },
   {
     "id": "BP-ASSETS-03",
