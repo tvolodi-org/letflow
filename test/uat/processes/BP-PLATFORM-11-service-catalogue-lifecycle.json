@@ -2,7 +2,7 @@
   "id": "BP-PLATFORM-11-service-catalogue-lifecycle",
   "bp_entry": "BP-PLATFORM-11",
   "title": "Maintain the global service catalogue on QA: register, refuse, publish, rescope, retire and delete a throwaway service",
-  "description": "DRAFT, NOT RUN (kept out of test/uat/processes/*.json on purpose, see the entry). The platform administrator lists the catalogue, registers a global service with a throwaway id (uat-tmp-svc-<run id>: 201, version 1, active), is refused a duplicate id (409) and an address in the reserved variable namespace (422, stable code), publishes version 2 (201), is refused a publish without a version (400) and a second version 2 (409), is refused narrowing the scope without a company (422), narrows the scope to the platform fixture company and widens it back to global (200 both; skipped with the note 'requires fixture_id' while the fixture tenant uat-tmp-fixture does not exist: the fixture is only READ here and never created), retires the service (200, retired; a second retire 409) and deletes it (204; a second delete 404). A company administrator is refused the list, a register and a delete with the fixed 403; a caller without a sign-in gets 401. The catalogue is global, so the throwaway service is the only entry this file touches; the cleanup deletes it (and the refused-address entry in case it was accepted) with 204 or 404. A service that a process definition references cannot be deleted (409): the throwaway one is referenced by nothing. Real services of the catalogue are never changed.",
+  "description": "Dry-run only: nobody plays it on QA (D-194). The platform administrator lists the catalogue, registers a global service with a throwaway id (uat-tmp-svc-<run id>: 201, version 1, active), is refused a duplicate id (409) and an address in the reserved variable namespace (422, stable code), publishes version 2 (201), is refused a publish without a version (400) and a second version 2 (409), is refused narrowing the scope without a company (422), narrows the scope to the platform fixture company and widens it back to global (200 both; skipped with the note 'requires fixture_id' while the fixture tenant uat-tmp-fixture does not exist: the fixture is only READ here and never created), retires the service (200, retired; a second retire 409) and deletes it (204; a second delete 404). A company administrator is refused the list, a register and a delete with the fixed 403; a caller without a sign-in gets 401. The catalogue is global, so the throwaway service is the only entry this file touches; the cleanup deletes it (and the refused-address entry in case it was accepted) with 204 or 404. A service that a process definition references cannot be deleted (409): the throwaway one is referenced by nothing. Real services of the catalogue are never changed.",
   "tenant": "${tenant}",
   "inputs": [],
   "dry_run": {
@@ -43,7 +43,7 @@
     {
       "id": "s1",
       "actor": "platform-admin",
-      "says": "The operator lists the catalogue (a small page): 200.",
+      "says": "The operator lists the catalogue (a small page): 200. The step asserts with `present` that the list is THERE (the catalogue may be empty), not that it holds a service.",
       "do": {
         "api": "GET",
         "path": "/api/v1/admin/services?page_size=5"
@@ -52,7 +52,7 @@
         "status": 200,
         "json": {
           "$.items": {
-            "exists": true
+            "present": true
           }
         }
       }
@@ -79,7 +79,7 @@
         "body": {
           "service_id": "uat-tmp-svc-${run_id}",
           "endpoint_url": "https://example.test/uat-service",
-          "required_auth": "NONE",
+          "auth_method": "NONE",
           "timeout_ms": 5000,
           "scope": "global"
         }
@@ -104,7 +104,7 @@
         "body": {
           "service_id": "uat-tmp-svc-${run_id}",
           "endpoint_url": "https://example.test/uat-service",
-          "required_auth": "NONE",
+          "auth_method": "NONE",
           "timeout_ms": 5000,
           "scope": "global"
         }
@@ -123,7 +123,7 @@
         "body": {
           "service_id": "uat-tmp-svc-${run_id}-r",
           "endpoint_url": "https://example.test/{{variables._sys.x}}",
-          "required_auth": "NONE",
+          "auth_method": "NONE",
           "timeout_ms": 5000,
           "scope": "global"
         }
