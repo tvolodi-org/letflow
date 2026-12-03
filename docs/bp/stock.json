@@ -3723,6 +3723,24 @@
           "lib/letflow/modules/stock/documents/checks.ex:156"
         ],
         "result": "the document is saved and issued with the receipt it names; nothing is posted"
+      },
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [
+          "stock_receive_inspect (composite process definition of the stock pack)"
+        ],
+        "route": "started by the issue of the inspection document (no route of its own)",
+        "code_refs": [
+          "priv/modules/stock/pack.json:782",
+          "priv/modules/stock/pack.json:789",
+          "priv/modules/stock/pack.json:793",
+          "priv/modules/stock/pack.json:827",
+          "priv/modules/stock/pack.json:831",
+          "priv/modules/stock/pack.json:842",
+          "priv/modules/stock/pack.json:896"
+        ],
+        "result": "the composite runs: receipt child posts the receipt, the inspector task records the result, the damage gateway and size gateway choose the path, and over the threshold the write-off is prepared, approved by another person and posted by the writeoff child (nodes receipt, inspect, gw_damage, prepare_writeoff, gw_size, approve, writeoff; read from pack.json, not walked)"
       }
     ],
     "scenario": null

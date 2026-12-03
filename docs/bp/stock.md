@@ -1702,6 +1702,8 @@ An inspector records the damaged quantity of one issued receipt, one number per 
 
 1. **TENANT_ADMIN**: call `POST /api/v1/modules/stock/inspections`, function `Letflow.Modules.Stock.Documents.inspection`, `Letflow.Modules.Stock.Documents.Checks.inspection`
    Result: the document is saved and issued with the receipt it names; nothing is posted
+2. **TENANT_ADMIN**: call `started by the issue of the inspection document (no route of its own)`, function `stock_receive_inspect (composite process definition of the stock pack)`
+   Result: the composite runs: receipt child posts the receipt, the inspector task records the result, the damage gateway and size gateway choose the path, and over the threshold the write-off is prepared, approved by another person and posted by the writeoff child (nodes receipt, inspect, gw_damage, prepare_writeoff, gw_size, approve, writeoff; read from pack.json, not walked)
 
 **Refusals.**
 
