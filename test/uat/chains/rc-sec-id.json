@@ -51,6 +51,10 @@
     {
       "process": "SEC-ID-09",
       "dry_run": true
+    },
+    {
+      "process": "SEC-ID-10",
+      "dry_run": true
     }
   ],
   "pass": {}
