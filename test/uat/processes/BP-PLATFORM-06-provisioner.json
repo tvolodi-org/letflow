@@ -1,60 +1,255 @@
 {
   "id": "BP-PLATFORM-06-provisioner",
   "bp_entry": "BP-PLATFORM-06",
-  "title": "Provision a tenant through the provisioner interface: NOT RUN, blocked by qa-provisioner-config",
-  "description": "BLOCKED (PM 22:4x): the provisioner credential is missing on QA (no LETFLOW_PROVISIONER_*; /admin/v1 answers 404) and the runner cannot send a provisioner credential or call a path outside /api/ (check_processes.py: 'must start with /api/'). The scenario of the map entry is create (201, then 200 on the replay), read, suspend, resume, expire and delete (202, then 200) of a demo tenant, and the refusals (401 no or wrong credential, 403 read credential on a write route); it is written here only as the platform-side observation that must hold after the provisioner call (the registry shows the tenant and its status), and every step carries blocked_by qa-provisioner-config. Runner tasks to open when the QA provisioner is configured: (a) a step bearer that sends a named provisioner credential (an input, never in the log); (b) /admin/v1 paths in check_processes.py. The provisioner steps are then added to this file and the marker removed.",
+  "title": "Provision a tenant through the provisioner interface: create, replay, read, suspend, resume, expire, delete",
+  "description": "Standard of practice: the ordinary tenant-provisioning contract of a SaaS platform (an idempotent create keyed by a client-chosen id, a poll for the result, reversible suspension, retention before deletion; the ISO 27001 style separation of an automation credential from user roles). Customization points: the tier, the demo expiry and the retention days are settings of the deployment, not of this file. The infrastructure provisioner (credential class, not a user role) asks for one throwaway demo tenant with its write credential: 201 or 202 (REQ-572, lib/letflow/routers/admin_v1.ex post /tenants), reads it until active, replays the same request (200, no second tenant), suspends, resumes and expires it, and the cleanup retires it with DELETE (202 while retention runs, 200 when purged). The read credential may read the tenant (200) and nothing else (403 on a write route, before any body is read). PRECONDITION, not confirmed on QA: the deployment has both credential hashes configured and the run environment holds two variables, UAT_QA_PROVISIONER_CREDENTIAL (write) and UAT_QA_PROVISIONER_READ_CREDENTIAL (read, the realm reaper's class); until infra confirms, dry_run.blocked_by keeps the file out of every run. NOTE ON REFUSAL TEXT: an answer 401 or 403 other than the one asserted is the edge or the credential, 429 the edge rate limit, a 200 HTML page the web app instead of the route: none is a product answer. Actor: admin = the platform administrator names the host; the credential is the provisioner's.",
   "tenant": "${tenant}",
-  "inputs": [
-    "provisioned_slug"
-  ],
+  "inputs": [],
   "dry_run": {
     "tenant": "bpm-default",
     "actors": {
-      "platform-admin": {
+      "admin": {
         "user": "admin-user",
         "tenant": "bpm-default",
         "base_url": "https://qa.bizdala.com"
       }
     },
-    "inputs": {
-      "provisioned_slug": "<set by the starter at run time>"
-    },
-    "blocked_by": "qa-provisioner-config: the QA provisioner credential is not configured (infra, scheduled with the operator), and the runner cannot yet call /admin/v1"
+    "inputs": {},
+    "blocked_by": "qa-provisioner-config: infra has not confirmed the QA provisioner configuration (write and read credential hashes deployed, /admin/v1 answering); the steps are written and the file is played when infra confirms (owner: infra, PM decision)"
   },
+  "defaults": {
+    "hostname_suffix": "letflow.qa.bizdala.com",
+    "run_within_s": "240"
+  },
+  "residue_check": false,
+  "outputs": {},
   "steps": [
     {
       "id": "s1",
-      "actor": "platform-admin",
-      "says": "After the provisioner created the demo tenant, the platform registry shows it, active.",
+      "actor": "admin",
+      "says": "The provisioner (write credential) asks for one throwaway demo tenant. 201 when the registration finished within the create wait, 202 while it still runs; either answer names the tenant id this run chose. The step waits 75 s because the route holds the create up to its wait.",
       "do": {
-        "api": "GET",
-        "path": "/api/v1/tenants/${provisioned_slug}"
-      },
-      "expect": {
-        "status": 200,
-        "json": {
-          "$.status": "active"
+        "api": "POST",
+        "path": "/admin/v1/tenants",
+        "body": {
+          "tenant_id": "${uuid1}",
+          "name": "UAT provisioner ${run_id}",
+          "language": "en",
+          "tier": "demo",
+          "owner_email": "prov-${uuid1}@uat.letflow.internal",
+          "hostname": "uat-tmp-${uuid1}.${hostname_suffix}"
         }
       },
-      "blocked_by": "qa-provisioner-config"
+      "timeout_s": 75,
+      "expect": {
+        "status": [
+          201,
+          202
+        ],
+        "json": {
+          "$.tenant_id": "${uuid1}",
+          "$.status": {
+            "regex": "^(active|provisioning|failed)$"
+          }
+        }
+      },
+      "platform_route": true,
+      "bearer_env": "UAT_QA_PROVISIONER_CREDENTIAL",
+      "save": {
+        "tenant_id1": "$.tenant_id"
+      }
     },
     {
       "id": "s2",
-      "actor": "platform-admin",
-      "says": "After the provisioner suspended it, the registry shows it inactive.",
+      "actor": "admin",
+      "says": "The tenant becomes active: the provisioner reads it (one read every 2 s, bounded) and sees status active and tier demo.",
       "do": {
         "api": "GET",
-        "path": "/api/v1/tenants/${provisioned_slug}"
+        "path": "/admin/v1/tenants/${tenant_id1}"
       },
       "expect": {
         "status": 200,
         "json": {
-          "$.status": "inactive"
+          "$.status": "active",
+          "$.tier": "demo"
         }
       },
-      "blocked_by": "qa-provisioner-config"
+      "platform_route": true,
+      "bearer_env": "UAT_QA_PROVISIONER_CREDENTIAL",
+      "requires": [
+        "tenant_id1"
+      ],
+      "poll": {
+        "within_s": "${run_within_s}",
+        "interval_s": 2
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "says": "The same create request again is a replay: 200 with the same tenant id, not a second tenant and not a conflict.",
+      "do": {
+        "api": "POST",
+        "path": "/admin/v1/tenants",
+        "body": {
+          "tenant_id": "${uuid1}",
+          "name": "UAT provisioner ${run_id}",
+          "language": "en",
+          "tier": "demo",
+          "owner_email": "prov-${uuid1}@uat.letflow.internal",
+          "hostname": "uat-tmp-${uuid1}.${hostname_suffix}"
+        }
+      },
+      "timeout_s": 75,
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.tenant_id": "${uuid1}"
+        }
+      },
+      "platform_route": true,
+      "bearer_env": "UAT_QA_PROVISIONER_CREDENTIAL",
+      "requires": [
+        "tenant_id1"
+      ]
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "says": "The provisioner suspends the tenant: 200 with the tenant id and status suspended.",
+      "do": {
+        "api": "POST",
+        "path": "/admin/v1/tenants/${tenant_id1}/suspend",
+        "body": {}
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.tenant_id": "${uuid1}",
+          "$.status": "suspended"
+        }
+      },
+      "platform_route": true,
+      "bearer_env": "UAT_QA_PROVISIONER_CREDENTIAL",
+      "requires": [
+        "tenant_id1"
+      ]
+    },
+    {
+      "id": "s5",
+      "actor": "admin",
+      "says": "The provisioner resumes the tenant: 200 with the tenant id and status active.",
+      "do": {
+        "api": "POST",
+        "path": "/admin/v1/tenants/${tenant_id1}/resume",
+        "body": {}
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.tenant_id": "${uuid1}",
+          "$.status": "active"
+        }
+      },
+      "platform_route": true,
+      "bearer_env": "UAT_QA_PROVISIONER_CREDENTIAL",
+      "requires": [
+        "tenant_id1"
+      ]
+    },
+    {
+      "id": "s6",
+      "actor": "admin",
+      "says": "The provisioner expires the tenant: 200 with the tenant id and status expired.",
+      "do": {
+        "api": "POST",
+        "path": "/admin/v1/tenants/${tenant_id1}/expire",
+        "body": {}
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.tenant_id": "${uuid1}",
+          "$.status": "expired"
+        }
+      },
+      "platform_route": true,
+      "bearer_env": "UAT_QA_PROVISIONER_CREDENTIAL",
+      "requires": [
+        "tenant_id1"
+      ]
+    },
+    {
+      "id": "s7",
+      "actor": "admin",
+      "says": "The read credential may read the tenant: 200 with the status expired. The read class is the reaper's token (read only).",
+      "do": {
+        "api": "GET",
+        "path": "/admin/v1/tenants/${tenant_id1}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.status": "expired"
+        }
+      },
+      "platform_route": true,
+      "bearer_env": "UAT_QA_PROVISIONER_READ_CREDENTIAL",
+      "requires": [
+        "tenant_id1"
+      ]
     }
   ],
-  "outputs": {},
-  "cleanup": []
+  "cleanup": [
+    {
+      "id": "z1",
+      "actor": "admin",
+      "says": "The throwaway tenant is retired through the provisioner (DELETE: suspended, deletion requested). Its realm name goes to realms.txt of the run for infra's reaper. The id is the one this run chose, so the step runs also when an earlier answer was lost; a 404 is accepted (the create was refused).",
+      "do": {
+        "api": "DELETE",
+        "path": "/admin/v1/tenants/${uuid1}"
+      },
+      "expect": {
+        "status": [
+          202,
+          404
+        ],
+        "json": {
+          "$.status": {
+            "regex": "^(deleted|suspended)$",
+            "default": "suspended"
+          }
+        }
+      },
+      "platform_route": true,
+      "bearer_env": "UAT_QA_PROVISIONER_CREDENTIAL",
+      "record_realm": {
+        "tenant_id": "$.tenant_id"
+      }
+    },
+    {
+      "id": "z2",
+      "actor": "admin",
+      "says": "The second DELETE purges the tenant when its retention is over (200 deleted); otherwise 202 and the scheduled sweep purges it later. No hand delete.",
+      "do": {
+        "api": "DELETE",
+        "path": "/admin/v1/tenants/${uuid1}"
+      },
+      "expect": {
+        "status": [
+          200,
+          202,
+          404
+        ],
+        "json": {
+          "$.status": {
+            "regex": "^(deleted|suspended)$",
+            "default": "deleted"
+          }
+        }
+      },
+      "platform_route": true,
+      "bearer_env": "UAT_QA_PROVISIONER_CREDENTIAL"
+    }
+  ]
 }
