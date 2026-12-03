@@ -293,3 +293,47 @@ class TheStepMustBeReadable(WaitMail):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def no_mail_step(sid, recipient=RECIPIENT, subject=SUBJECT, **extra):
+    spec = {"recipient": recipient, "subject": subject, "within_s": 0.2, "interval_s": 0.05}
+    spec.update(extra)
+    return {"id": sid, "actor": "admin", "do": {"assert_no_mail": spec}, "expect": {"status": 200}}
+
+
+class AssertNoMail(WaitMail):
+    """T-3774: a step that asserts the ABSENCE of a mail in the trap."""
+
+    def test_an_empty_trap_passes_after_polling_the_window(self):
+        code, _ = self.run_it(process(no_mail_step("n1")))
+        self.assertEqual(code, 0, (self.run_dir / "summary.md").read_text())
+        row = self.step_row("n1")
+        self.assertEqual(row["verdict"], "pass")
+        self.assertGreater(row["polls"], 1)
+
+    def test_a_mail_to_somebody_else_or_with_another_subject_does_not_fail_it(self):
+        self.trap.add(SUBJECT, OTHER, body=BODY)
+        self.trap.add("Another subject", RECIPIENT, body=BODY)
+        code, _ = self.run_it(process(no_mail_step("n1")))
+        self.assertEqual(code, 0, (self.run_dir / "summary.md").read_text())
+
+    def test_a_matching_mail_fails_the_step_without_leaking_body_or_recipient(self):
+        self.trap.add(SUBJECT, RECIPIENT, body=BODY)
+        code, _ = self.run_it(process(no_mail_step("n1")))
+        self.assertNotEqual(code, 0)
+        self.assertEqual(self.step_row("n1")["verdict"], "error")
+        files = self.all_files()
+        self.assertIn("none was expected", files)
+        self.assertNotIn("BODY-SECRET-42", files)
+        self.assertNotIn(RECIPIENT, files)
+
+    def test_an_unreachable_trap_is_not_an_absence(self):
+        code, _ = self.run_it(process(no_mail_step("n1")), mail_trap_url="http://127.0.0.1:9")
+        self.assertNotEqual(code, 0)
+        self.assertIn("cannot tell that no mail went out", self.all_files())
+
+    def test_a_step_without_a_subject_is_refused_at_load(self):
+        bad = {"id": "n1", "actor": "admin", "do": {"assert_no_mail": {"recipient": RECIPIENT}},
+               "expect": {"status": 200}}
+        with self.assertRaises(runner.ConfigError):
+            runner.validate_step(bad, "n1")
