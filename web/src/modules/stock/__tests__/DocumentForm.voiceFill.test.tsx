@@ -41,7 +41,7 @@ describe('voice panel piece 2', () => {
     setup(); clientMock.post.mockResolvedValue(answer({ location: { id: 'l1', code: 'A1', name: 'Shelf' } })); render(<Host />)
     await send('болт пять')
     expect(clientMock.post.mock.calls[0]![0]).toMatch(/\/voice\/draft-text$/)
-    expect(clientMock.post.mock.calls[0]![1]).toEqual({ text: 'болт пять', lang: 'ru' })
+    expect(clientMock.post.mock.calls[0]![1]).toEqual({ text: 'болт пять', lang: 'ru', kind: 'receipt' })
     expect(current.lines[0]).toMatchObject({ itemId: 'i1', uomId: 'u1', quantity: '5' })
     expect(current.locationId).toBe('l1')
     expect(screen.getByTestId('voice-heard')).toHaveTextContent('болт пять')
