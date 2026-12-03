@@ -389,7 +389,7 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
   })
 
   it('companyConfigMessages: all en keys in ru/kk, no empty values', () => {
-    checkFlatCatalog('companyConfig', companyConfigMessages)
+    checkStructuredCatalog('companyConfig', companyConfigMessages)
   })
 
   it('importMessages: all en keys in ru/kk, no empty values', () => {
