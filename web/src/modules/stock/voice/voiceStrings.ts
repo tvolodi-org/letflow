@@ -42,7 +42,7 @@ export const voiceEn: Record<string, string> = {
   'stock.voice.typed.send': 'Send phrase',
   'stock.voice.heard': 'I heard',
   'stock.voice.heard.none': 'nothing yet',
-  'stock.voice.hint': 'Say the kind, the item, the quantity and the place in one phrase. Example:',
+  'stock.voice.hint': 'Say the place, the item and the quantity in one phrase; the kind is the open form. Example:',
   'stock.voice.hint.fills': 'Voice fills only the place, the item and the quantity. Everything else is filled by hand.',
   'stock.voice.choose': 'Several items heard: choose one',
   'stock.voice.kind.unknown': 'not recognised',
@@ -57,6 +57,9 @@ export const voiceEn: Record<string, string> = {
   'stock.voice.out.notFound': 'No such item found: nothing was added.',
   'stock.voice.lines': 'Lines heard',
   'stock.voice.out.full': 'The document has the most lines it can hold.',
+  'stock.voice.fix.chrome': 'Click the lock icon left of the address, set Microphone to Allow, then reload the page.',
+  'stock.voice.fix.safari': 'Open Safari > Settings > Websites > Microphone, set this site to Allow, then reload.',
+  'stock.voice.fix.firefox': 'Click the microphone icon in the address bar, remove the block, then reload the page.',
 }
 export const voiceRu: Record<string, string> = {
   'stock.voice.title': 'Голосовой ввод',
@@ -101,7 +104,7 @@ export const voiceRu: Record<string, string> = {
   'stock.voice.typed.send': 'Отправить фразу',
   'stock.voice.heard': 'Я услышал',
   'stock.voice.heard.none': 'пока ничего',
-  'stock.voice.hint': 'Скажите одной фразой вид документа, товар, количество и место. Пример:',
+  'stock.voice.hint': 'Скажите одной фразой место, товар и количество: вид документа — это открытая форма. Пример:',
   'stock.voice.hint.fills': 'Голос заполняет только место, товар и количество. Остальное заполняется вручную.',
   'stock.voice.choose': 'Услышано несколько товаров: выберите один',
   'stock.voice.kind.unknown': 'не распознан',
@@ -116,6 +119,9 @@ export const voiceRu: Record<string, string> = {
   'stock.voice.out.notFound': 'Такой товар не найден: строка не добавлена.',
   'stock.voice.lines': 'Услышанные строки',
   'stock.voice.out.full': 'В документе уже максимальное число строк.',
+  'stock.voice.fix.chrome': 'Нажмите значок замка слева от адреса, поставьте «Микрофон: Разрешить» и обновите страницу.',
+  'stock.voice.fix.safari': 'Откройте Safari > Настройки > Веб-сайты > Микрофон, выберите для этого сайта «Разрешить» и обновите страницу.',
+  'stock.voice.fix.firefox': 'Нажмите значок микрофона в адресной строке, снимите запрет и обновите страницу.',
 }
 export const voiceKk: Record<string, string> = {
   'stock.voice.title': 'Дауыспен енгізу',
@@ -160,7 +166,7 @@ export const voiceKk: Record<string, string> = {
   'stock.voice.typed.send': 'Сөйлемді жіберу',
   'stock.voice.heard': 'Мен естігенім',
   'stock.voice.heard.none': 'әзірге ештеңе жоқ',
-  'stock.voice.hint': 'Құжат түрін, тауарды, санын және орнын бір сөйлеммен айтыңыз. Мысалы:',
+  'stock.voice.hint': 'Орынды, тауарды және санын бір сөйлеммен айтыңыз: құжат түрі — ашық форма. Мысалы:',
   'stock.voice.hint.fills': 'Дауыс тек орынды, тауарды және санын толтырады. Қалғанын қолмен толтырыңыз.',
   'stock.voice.choose': 'Бірнеше тауар естілді: біреуін таңдаңыз',
   'stock.voice.kind.unknown': 'танылмады',
@@ -175,9 +181,31 @@ export const voiceKk: Record<string, string> = {
   'stock.voice.out.notFound': 'Мұндай тауар табылмады: жол қосылмады.',
   'stock.voice.lines': 'Естілген жолдар',
   'stock.voice.out.full': 'Құжатта жолдар саны ең жоғары деңгейде.',
+  'stock.voice.fix.chrome': 'Мекенжайдың сол жағындағы құлып белгішесін басып, «Микрофон: Рұқсат ету» таңдаңыз да, бетті жаңартыңыз.',
+  'stock.voice.fix.safari': 'Safari > Параметрлер > Веб-сайттар > Микрофон ашып, бұл сайтқа «Рұқсат ету» таңдаңыз және бетті жаңартыңыз.',
+  'stock.voice.fix.firefox': 'Мекенжай жолындағы микрофон белгішесін басып, тыйымды алып тастаңыз да, бетті жаңартыңыз.',
 }
-/** The example follows the form kind and the phrase language (never the UI language). */
+/** The example follows the form kind and the phrase language (never the UI language) and never starts with the kind word. */
 export const VOICE_EXAMPLES: Record<'ru' | 'kk', Record<string, string>> = {
-  ru: { receipt: 'приход шайба восемь двадцать штук на б ноль два', issue: 'расход шайба восемь двадцать штук б ноль два', transfer: 'переместил гайка м восемь десять штук с а ноль один на б ноль два' },
-  kk: { receipt: 'кіріс шайба сегіз жиырма дана б нөл екі', issue: 'шығыс шайба сегіз жиырма дана б нөл екі', transfer: 'ауыстырдым гайка м сегіз он дана а нөл бір орнынан б нөл екі орнына' },
+  ru: {
+    receipt: 'место RA12, позиция краска-0364 15 штук, ответственный я',
+    issue: 'позиция краска-0364 15 штук, со места RA12',
+    transfer: 'позиция краска-0364 15 штук, с места RA12 на место RB03',
+    write_off: 'позиция краска-0364 2 штуки, место RA12',
+    quick_count: 'место RA12, позиция краска-0364 15 штук',
+  },
+  kk: {
+    receipt: 'орын RA12, позиция краска-0364 15 дана, жауаптысы мен',
+    issue: 'позиция краска-0364 15 дана, RA12 орнынан',
+    transfer: 'позиция краска-0364 15 дана, RA12 орнынан RB03 орнына',
+    write_off: 'позиция краска-0364 2 дана, орын RA12',
+    quick_count: 'орын RA12, позиция краска-0364 15 дана',
+  },
+}
+/** The browser family decides which settings page the blocked-microphone text points to. */
+export function voiceBrowser(ua: string = typeof navigator === 'undefined' ? '' : navigator.userAgent): 'chrome' | 'safari' | 'firefox' | 'other' {
+  if (/Firefox\//.test(ua)) return 'firefox'
+  if (/Edg\/|Chrome\/|CriOS\//.test(ua)) return 'chrome'
+  if (/Safari\//.test(ua)) return 'safari'
+  return 'other'
 }

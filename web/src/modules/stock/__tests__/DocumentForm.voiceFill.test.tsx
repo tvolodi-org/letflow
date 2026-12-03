@@ -6,7 +6,8 @@ import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { IntlProvider } from 'react-intl'
 import { VoicePanel } from '../voice/VoicePanel'
-import { voiceRu } from '../voice/voiceStrings'
+import { voiceBrowser, voiceEn, voiceKk, voiceRu } from '../voice/voiceStrings'
+import { MemoryRouter } from 'react-router-dom'
 import { emptyForm, type DocKind, type FormState } from '../documents/documentsModel'
 import { applyVoiceDraft } from '../voice/applyVoiceDraft'
 import { MicError } from '../voice/recorder'
@@ -25,7 +26,7 @@ const catalog = { baseUomId: (id: string) => (id === 'i1' ? 'u1' : undefined), h
 function Host({ kind = 'receipt', typedRef }: { kind?: string; typedRef?: FormState }) {
   const [form, setForm] = useState<FormState>(typedRef ?? emptyForm(kind as DocKind))
   current = form
-  return <IntlProvider locale="ru" messages={msgs}><VoicePanel kind={kind} form={form} onForm={setForm} catalog={catalog} /></IntlProvider>
+  return <MemoryRouter><IntlProvider locale="ru" messages={msgs}><VoicePanel kind={kind} form={form} onForm={setForm} catalog={catalog} /></IntlProvider></MemoryRouter>
 }
 const send = async (text = 'x') => {
   fireEvent.change(screen.getByTestId('voice-typed'), { target: { value: text } })
@@ -93,9 +94,21 @@ describe('voice panel piece 2', () => {
   })
   it('the example follows the form kind and the phrase language', () => {
     setup(); render(<Host kind="issue" />)
-    expect(screen.getByTestId('voice-hint')).toHaveTextContent('расход шайба')
+    expect(screen.getByTestId('voice-hint')).toHaveTextContent('со места RA12')
     fireEvent.click(screen.getByTestId('voice-lang-kk'))
-    expect(screen.getByTestId('voice-hint')).toHaveTextContent('шығыс шайба')
+    expect(screen.getByTestId('voice-hint')).toHaveTextContent('RA12 орнынан')
+  })
+  it.each([['receipt', 'место RA12, позиция краска-0364 15 штук'], ['write_off', 'позиция краска-0364 2 штуки'], ['count', 'место RA12, позиция краска-0364']])('the %s hint has an example without the kind word', (kind, text) => {
+    setup(); render(<Host kind={kind} />)
+    const hint = screen.getByTestId('voice-hint')
+    expect(hint).toHaveTextContent(text); expect(hint).not.toHaveTextContent(/приход|расход|списание|пересчёт/)
+    expect(screen.queryByTestId('voice-help-link')).not.toBeInTheDocument()
+  })
+  it.each([['Mozilla/5.0 Chrome/120 Safari/537', 'chrome'], ['Mozilla/5.0 Edg/120 Chrome/120 Safari/537', 'chrome'], ['Mozilla/5.0 Version/17 Safari/605', 'safari'], ['Mozilla/5.0 Firefox/121', 'firefox'], ['curl', 'other']])('browser %s -> %s', (ua, family) => {
+    expect(voiceBrowser(ua)).toBe(family)
+  })
+  it('every browser fix text exists in ru, en and kk', () => {
+    for (const k of ['chrome', 'safari', 'firefox', 'other']) for (const m of [voiceRu, voiceEn, voiceKk]) expect(m[`stock.voice.fix.${k}`]).toBeTruthy()
   })
   it('a late answer after Cancel changes nothing', async () => {
     setup(); let late!: (v: unknown) => void; clientMock.post.mockReturnValue(new Promise((r) => { late = r })); render(<Host />)
