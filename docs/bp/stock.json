@@ -1797,7 +1797,7 @@
         "result": "the stock entry (-q per line at from) and the asset entry commit together or not at all"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-STOCK-18.json"
   },
   {
     "id": "BP-STOCK-19",

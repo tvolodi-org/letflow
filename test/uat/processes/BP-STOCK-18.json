@@ -1,0 +1,231 @@
+{
+  "id": "BP-STOCK-18",
+  "bp_entry": "BP-STOCK-18",
+  "title": "Change of kind, stock side: a stock item becomes an asset (two-sided posting)",
+  "description": "Follows the international practice of a double-sided reclassification posting (stock out, fixed-asset or low-value asset in, one document, one transaction, one correlation id; IFRS/IAS 2 and IAS 16 treat the item as leaving inventory when it is put to asset use). Customization points: the tenant's posting rules (negative balance allowed or not), the target kind of each line, the tenant's asset inventory number format. Steps: the storekeeper reads the start balance of the item at the place; an administrator receives `quantity` units (default 2) so the place holds stock; the administrator creates and issues a kind-change document for the same quantity (target kind: low-value asset, location and responsible equal to the stock side), claims and completes its Post task; the scenario then checks the STOCK side (a movement with cause kind_change_out for the document, the balance back at its start value, so the quantity left the stock) and the ASSET side (a movement with cause kind_change_in, the same correlation id, the document posted with a card for its line). Refusals: a posted change of kind cannot be reversed (409 posting_inconsistent, nothing changes); an anonymous caller is refused the stock movements. The scenario is design only (D-194): it is not run on QA by this task. PRECONDITIONS on the tenant: the stock and assets modules are both installed and their process definitions ACTIVE; the item is active, has the place as a linked location of the org unit; the responsible is an active employee; the inventory number is taken from the run id so it is free. UNDO: the receipt and the kind change net to zero in the stock ledger (the posting cannot be reversed by design), so the stock balance returns to its start value without a reversal; the new asset card is retired in the cleanup (the card register keeps a retired card and its inventory number, a documented residue of the area).",
+  "tenant": "${tenant}",
+  "inputs": ["item", "place", "org_unit", "responsible"],
+  "defaults": {"quantity": "2"},
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {"admin": "qoimeks-qa2-admin", "storekeeper": "qoimeks-qa2-storekeeper"},
+    "inputs": {
+      "item": "005fb8be-cf30-4e8f-a113-acd5abf7f9b4",
+      "place": "fb5ba528-6d0c-4298-aec7-b8ee58e3a9f2",
+      "org_unit": "e83ea09f-c216-459b-9081-d5db82a7d917",
+      "responsible": "bbc4b1fa-0f65-4528-b933-815681680dfc"
+    }
+  },
+  "steps": [
+    {
+      "id": "s0",
+      "actor": "storekeeper",
+      "do": {"api": "GET", "path": "/api/v1/modules/stock/balances?sku=${item}&location=${place}&org_unit=${org_unit}&responsible=${responsible}"},
+      "expect": {"status": 200},
+      "save": {
+        "balance_before": {"pick": "$.rows[0].quantity", "default": "0"},
+        "uom": {"pick": "$.rows[0].unit_ref", "if_unset": true}
+      }
+    },
+    {
+      "id": "s0b",
+      "positional_ok": "the query is filtered to one record id; the first row is the one asked for",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/query",
+        "body": {"entity_type": "catalog_item", "filters": [{"field": "record_id", "op": "eq", "value": "${item}"}]}
+      },
+      "expect": {"status": 200},
+      "save": {"uom": {"pick": "$.items[0].field_values.base_uom_id", "if_unset": true}}
+    },
+    {
+      "id": "s1",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents",
+        "body": {
+          "kind": "receipt",
+          "org_unit_id": "${org_unit}",
+          "location_id": "${place}",
+          "responsible_id": "${responsible}",
+          "event_time": "${now_utc}",
+          "note": "UAT ${run_id} stock for the change of kind",
+          "lines": [{"catalog_item_id": "${item}", "catalog_uom_id": "${uom}", "quantity": "${quantity}"}]
+        }
+      },
+      "expect": {"status": 201, "json": {"state": "draft"}},
+      "save": {"receipt_id": "$.id"}
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "do": {"api": "POST", "path": "/api/v1/modules/stock/documents/${receipt_id}/issue"},
+      "expect": {"status": 200, "json": {"state": "issued"}}
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "do": {
+        "wait_task": {"for_document": "${receipt_id}", "step": "post", "within_s": 30},
+        "claim": true,
+        "complete": {"body": {}}
+      },
+      "expect": {"status": 200}
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "do": {"api": "GET", "path": "/api/v1/modules/stock/balances?sku=${item}&location=${place}&org_unit=${org_unit}&responsible=${responsible}"},
+      "expect": {"status": 200, "json": {"$.rows[0].quantity": {"equals": "${balance_before + quantity}"}}}
+    },
+    {
+      "id": "s5",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/documents",
+        "body": {
+          "kind": "kind_change",
+          "org_unit_id": "${org_unit}",
+          "event_time": "${now_utc}",
+          "reason_text": "UAT ${run_id} stock item becomes an asset",
+          "lines": [
+            {
+              "catalog_item_id": "${item}",
+              "catalog_uom_id": "${uom}",
+              "quantity": "${quantity}",
+              "stock_location_id": "${place}",
+              "stock_responsible_id": "${responsible}",
+              "target_kind": "low_value",
+              "asset_location_id": "${place}",
+              "material_responsible_id": "${responsible}",
+              "inventory_number": "UAT-${run_id}",
+              "asset_name": "UAT ${run_id} reclassified item"
+            }
+          ]
+        }
+      },
+      "expect": {"status": 201, "json": {"state": "draft"}},
+      "save": {"kc_doc_id": "$.id"}
+    },
+    {
+      "id": "s6",
+      "actor": "admin",
+      "do": {"api": "POST", "path": "/api/v1/modules/assets/documents/${kc_doc_id}/issue"},
+      "expect": {"status": 200, "json": {"state": "issued"}}
+    },
+    {
+      "id": "s7",
+      "actor": "admin",
+      "do": {
+        "wait_task": {"for_document": "${kc_doc_id}", "step": "post", "within_s": 30},
+        "claim": true,
+        "complete": {"body": {}}
+      },
+      "expect": {"status": 200},
+      "save": {"posted_kc_doc_id": "${kc_doc_id}"}
+    },
+    {
+      "id": "s8",
+      "says": "Stock side: the quantity left the stock. The balance is back at its start value (receipt plus quantity, change of kind minus quantity).",
+      "actor": "admin",
+      "do": {"api": "GET", "path": "/api/v1/modules/stock/balances?sku=${item}&location=${place}&org_unit=${org_unit}&responsible=${responsible}"},
+      "expect": {"status": 200, "json": {"$.rows[0].quantity": {"equals": "${balance_before}", "default": "0"}}}
+    },
+    {
+      "id": "s9",
+      "positional_ok": "the list is filtered by this document's id and the stock register holds one entry for it; the first row is that entry",
+      "says": "Stock side movement: cause kind_change_out for this document, and its correlation id is kept; the correlation id is present.",
+      "actor": "admin",
+      "do": {"api": "GET", "path": "/api/v1/modules/stock/movements?document_id=${kc_doc_id}&sku=${item}"},
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.rows[0].cause": {"equals": "kind_change_out"},
+          "$.rows[0].document_type": {"equals": "assets_kind_change"},
+          "$.rows[0].correlation_id": {"present": true}
+        }
+      },
+      "save": {"corr_id": "$.rows[0].correlation_id"}
+    },
+    {
+      "id": "s10",
+      "positional_ok": "filtered by this document's id; one asset entry belongs to it",
+      "says": "Asset side movement: cause kind_change_in for the same document and the SAME correlation id as the stock leg, so both legs belong to one posting.",
+      "actor": "admin",
+      "do": {"api": "GET", "path": "/api/v1/modules/assets/movements?document_id=${kc_doc_id}"},
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.rows[0].cause": {"equals": "kind_change_in"},
+          "$.rows[0].correlation_id": {"equals": "${corr_id}"}
+        }
+      }
+    },
+    {
+      "id": "s11",
+      "positional_ok": "the document has one line; its card is the first line",
+      "says": "The document is posted and its line carries the new card; the entry id is present.",
+      "actor": "admin",
+      "do": {"api": "GET", "path": "/api/v1/modules/assets/documents/${kc_doc_id}"},
+      "expect": {
+        "status": 200,
+        "json": {
+          "state": "posted",
+          "entry_id": {"present": true},
+          "$.lines[0].asset_card_id": {"present": true}
+        }
+      },
+      "save": {"card_id": "$.lines[0].asset_card_id"}
+    },
+    {
+      "id": "s12",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/documents/${kc_doc_id}/reverse",
+        "body": {"reason_code": "wrong_document"}
+      },
+      "expect_refused": {"status": 409, "code": "posting_inconsistent"}
+    },
+    {
+      "id": "s13",
+      "actor": "admin",
+      "do": {"api": "GET", "path": "/api/v1/modules/stock/balances?sku=${item}&location=${place}&org_unit=${org_unit}&responsible=${responsible}"},
+      "expect": {"status": 200, "json": {"$.rows[0].quantity": {"equals": "${balance_before}", "default": "0"}}}
+    },
+    {
+      "id": "s14",
+      "actor": "anonymous",
+      "do": {"api": "GET", "path": "/api/v1/modules/stock/movements?document_id=${kc_doc_id}"},
+      "expect_refused": {"status": 401}
+    }
+  ],
+  "outputs": {
+    "change_of_kind_doc_id": "${kc_doc_id}",
+    "asset_card_id": "${card_id}",
+    "correlation_id": "${corr_id}"
+  },
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "requires": ["card_id"],
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/cards/${card_id}/retire",
+        "body": {"idempotency_key": "uat-${run_id}-retire"}
+      },
+      "expect": {"status": 200}
+    },
+    {
+      "id": "c2",
+      "actor": "admin",
+      "requires": ["posted_kc_doc_id"],
+      "do": {"api": "GET", "path": "/api/v1/modules/stock/balances?sku=${item}&location=${place}&org_unit=${org_unit}&responsible=${responsible}"},
+      "expect": {"status": 200, "json": {"$.rows[0].quantity": {"equals": "${balance_before}", "default": "0"}}}
+    }
+  ]
+}
