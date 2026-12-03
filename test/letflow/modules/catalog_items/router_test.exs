@@ -120,6 +120,54 @@ defmodule Letflow.Modules.CatalogItems.RouterTest do
     end
   end
 
+  describe "quality (MES-L1)" do
+    test "Q1 move, no-op, refused move, bad status, extra key", ctx do
+      lot = lot!(ctx, "Q1")["record_id"]
+      path = "/lots/#{lot}/quality"
+      q = &with_key(%{"quality_status" => &1})
+
+      assert ok!(call(:post, path, ctx.admin, q.("quarantine")), 200)["quality_status"] ==
+               "quarantine"
+
+      assert ok!(call(:post, path, ctx.admin, q.("quarantine")), 200)["quality_status"] ==
+               "quarantine"
+
+      assert ok!(call(:post, path, ctx.admin, q.("rejected")), 200)["quality_status"] ==
+               "rejected"
+
+      body = ok!(call(:post, path, ctx.admin, q.("released")), 422)
+      assert body["reason"] == "transition_not_allowed"
+
+      body = ok!(call(:post, path, ctx.admin, q.("bogus")), 422)
+      assert body["reason"] == "field_invalid" and body["field"] == "quality_status"
+
+      body =
+        ok!(
+          call(:post, path, ctx.admin, with_key(%{"quality_status" => "released", "x" => 1})),
+          422
+        )
+
+      assert body["reason"] == "field_not_allowed"
+      assert lookup!(ctx, lot)["quality_status"] == "rejected"
+    end
+
+    test "Q2 other roles are refused, tenant B sees the uniform 404", ctx do
+      lot = lot!(ctx, "Q2")["record_id"]
+      path = "/lots/#{lot}/quality"
+      body = with_key(%{"quality_status" => "quarantine"})
+
+      for role <- ["PROCESS_OPERATOR", "TASK_WORKER", "TENANT_AUDITOR", "STOREKEEPER"] do
+        assert call(:post, path, user!(ctx.a, [role]), body).status == 403, role
+      end
+
+      unknown = call(:post, "/lots/#{Ecto.UUID.generate()}/quality", ctx.admin_b, body)
+      cross = call(:post, path, ctx.admin_b, body)
+      assert unknown.status == 404 and cross.status == 404
+      assert strip(json(cross)) == strip(json(unknown))
+      assert lookup!(ctx, lot)["quality_status"] == "released"
+    end
+  end
+
   describe "holders" do
     test "H1/H2 only the tenant admin writes", ctx do
       lot = lot!(ctx, "H1")["record_id"]

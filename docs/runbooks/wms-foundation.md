@@ -299,6 +299,16 @@ this section was written. It covers the types `catalog_uom`, `catalog_item`, `ca
     converter (`scripts/pilot/qoimeks_convert.py`) carries `home_loc` into this column and only counts `alt_loc`
     (the second place) in `report.txt`. Items have no edit form on the web yet (no item write route): the place
     is set by import.
+25. **Lot quality status (MES-L1, `catalog_items` 0.6.0; ISO 9001 clause 8.7, control of nonconforming output).**
+    `catalog_lot` has one optional enum `quality_status` (`quarantine`, `released`, `rejected`); absent reads as
+    `released`. The one writer is `Letflow.Modules.CatalogItems.set_lot_quality/4`
+    (`lib/letflow/modules/catalog_items/lots.ex`), reached by `POST /api/v1/modules/catalog_items/lots/:id/quality`
+    (body `quality_status`, `idempotency_key`) behind the permission `CatalogLotQuality` (no `role_grants`: TENANT_ADMIN
+    and PLATFORM_ADMIN; an installation grants it to its QC role). Moves: quarantine to released, quarantine to
+    rejected, released to quarantine; `rejected` is final; the same status again is a no-op (no write, no audit);
+    anything else is 422 `transition_not_allowed`. One audit entry `catalog_lot.quality_changed`. A new lot is
+    `released` unless `create_lot` is given `quarantine`. The upgrade step 0.5.0 to 0.6.0 (`backfill_from_constant`)
+    sets `released` on every existing lot. Nothing in stock reads the status yet.
 
 ## Locations module limits
 
