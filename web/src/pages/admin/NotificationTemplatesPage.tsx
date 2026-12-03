@@ -8,6 +8,7 @@ import React, { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { PageLayout } from '@/components/ui/PageLayout'
 import { Button } from '@/components/ui/Button'
+import { Field } from '@/components/ui/Field'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { classifyError } from '@/utils/classifyError'
 import { notificationTemplatesApi } from '@/api/notificationTemplates'
@@ -134,9 +135,8 @@ export default function NotificationTemplatesPage(): React.ReactElement {
               </ul>
 
               {entry && (
-                <div data-testid="template-editor" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)', flex: 1, minWidth: 0 }}>
-                  <label>
-                    {msg.locale}{' '}
+                <div data-testid="template-editor" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)', flex: '1 1 20rem', minWidth: 0 }}>
+                  <Field label={msg.locale} width="s">
                     <select data-testid="template-locale" value={locale} onChange={(e) => setLocale(e.target.value)}>
                       {TEMPLATE_LOCALES.map((l) => (
                         <option key={l} value={l}>
@@ -144,15 +144,13 @@ export default function NotificationTemplatesPage(): React.ReactElement {
                         </option>
                       ))}
                     </select>
-                  </label>
-                  <label>
-                    {msg.subject}
+                  </Field>
+                  <Field label={msg.subject} width="l">
                     <input data-testid="template-subject" value={subject} onChange={(e) => setSubject(e.target.value)} />
-                  </label>
-                  <label>
-                    {msg.body}
+                  </Field>
+                  <Field label={msg.body} width="l">
                     <textarea data-testid="template-body" rows={6} value={body} onChange={(e) => setBody(e.target.value)} />
-                  </label>
+                  </Field>
                   <div data-testid="template-placeholders">
                     {msg.placeholders}:{' '}
                     {entry.placeholders.length === 0
@@ -162,14 +160,13 @@ export default function NotificationTemplatesPage(): React.ReactElement {
                         ))}
                   </div>
                   {entry.placeholders.map((p) => (
-                    <label key={p}>
-                      {msg.previewValue} <span className="mono">{p}</span>
+                    <Field key={p} label={`${msg.previewValue} ${p}`} width="m">
                       <input
                         data-testid={`preview-value-${p}`}
                         value={values[p] ?? ''}
                         onChange={(e) => setValues({ ...values, [p]: e.target.value })}
                       />
-                    </label>
+                    </Field>
                   ))}
                   <div style={{ display: 'flex', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
                     <Button variant="primary" size="sm" data-testid="template-save" loading={save.isPending} onClick={() => save.mutate()}>

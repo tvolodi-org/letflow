@@ -1,7 +1,7 @@
 /** Strings of NotificationTemplatesPage (BP-TENANT-ADMIN-26), in the three shipped languages. */
 import type { UiLocale } from '@/i18n/uiLocaleStore'
 
-export interface NotificationTemplatesStrings {
+export type NotificationTemplatesStrings = {
   title: string
   scope: string
   keys: string
