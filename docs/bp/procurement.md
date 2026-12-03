@@ -555,9 +555,5 @@ The orphan file of the area lists no orphan row (the file itself explains why: `
 
 ## Gaps of the area
 
-<<<<<<< HEAD
-- 3 process(es) have no runner scenario: BP-PROCUREMENT-10, BP-PROCUREMENT-11, BP-PROCUREMENT-19
-=======
-- 1 process(es) have no runner scenario: BP-PROCUREMENT-11
->>>>>>> origin/main
+- 2 process(es) have no runner scenario: BP-PROCUREMENT-11, BP-PROCUREMENT-19
 - 1 process(es) are not implemented: BP-PROCUREMENT-13
