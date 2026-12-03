@@ -1,0 +1,406 @@
+{
+  "id": "BP-12",
+  "bp_entry": "BP-STOCK-03",
+  "title": "Write off stock",
+  "description": "A storekeeper receives `quantity` units (default 5) so the write-off is covered; an administrator claims and completes the Post task of the receipt. Two bad write-offs are refused 422 reason_invalid and save nothing (a reason that is not on the list; the reason 'other' with no reason text). Then a write-off of `wo_quantity` units (default 2) with the reason 'lost' is created, issued, and an administrator claims and completes its Post task: the document reads posted with a ledger entry and the balance at the place falls by `wo_quantity`. Cleanup reverses the write-off, then the receipt, each with its Reverse task, so the balance returns to its start. Who may post is walked in SEC-STOCK-05; another tenant in SEC-STOCK-04.",
+  "tenant": "${tenant}",
+  "inputs": [
+    "item",
+    "place",
+    "org_unit",
+    "responsible"
+  ],
+  "defaults": {
+    "quantity": "5",
+    "wo_quantity": "2"
+  },
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {
+      "item": "005fb8be-cf30-4e8f-a113-acd5abf7f9b4",
+      "place": "fb5ba528-6d0c-4298-aec7-b8ee58e3a9f2",
+      "org_unit": "e83ea09f-c216-459b-9081-d5db82a7d917",
+      "responsible": "bbc4b1fa-0f65-4528-b933-815681680dfc"
+    }
+  },
+  "steps": [
+    {
+      "id": "b0",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/balances?sku=${item}&location=${place}&org_unit=${org_unit}&responsible=${responsible}"
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "balance_before": {
+          "pick": "$.rows[0].quantity",
+          "default": "0"
+        },
+        "uom": {
+          "pick": "$.rows[0].unit_ref",
+          "if_unset": true
+        }
+      }
+    },
+    {
+      "id": "s1",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents",
+        "body": {
+          "org_unit_id": "${org_unit}",
+          "event_time": "${now_utc}",
+          "note": "UAT ${run_id}",
+          "location_id": "${place}",
+          "responsible_id": "${responsible}",
+          "kind": "receipt",
+          "lines": [
+            {
+              "catalog_item_id": "${item}",
+              "catalog_uom_id": "${uom}",
+              "quantity": "${quantity}"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "state": "draft"
+        }
+      },
+      "save": {
+        "receipt_id": "$.id"
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents/${receipt_id}/issue"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "state": "issued"
+        }
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "do": {
+        "wait_task": {
+          "for_document": "${receipt_id}",
+          "step": "post",
+          "within_s": 30
+        },
+        "claim": true,
+        "complete": {
+          "body": {}
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/documents/${receipt_id}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "state": "posted",
+          "entry_id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "posted_receipt_id": "$.id"
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents",
+        "body": {
+          "org_unit_id": "${org_unit}",
+          "event_time": "${now_utc}",
+          "note": "UAT ${run_id}",
+          "kind": "write_off",
+          "location_id": "${place}",
+          "responsible_id": "${responsible}",
+          "lines": [
+            {
+              "catalog_item_id": "${item}",
+              "catalog_uom_id": "${uom}",
+              "quantity": "${wo_quantity}"
+            }
+          ],
+          "reason_code": "not-a-reason"
+        }
+      },
+      "says": "A write-off with a reason that is not on the list is refused and nothing is saved.",
+      "expect_refused": {
+        "status": 422,
+        "code": "reason_invalid"
+      }
+    },
+    {
+      "id": "s6",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents",
+        "body": {
+          "org_unit_id": "${org_unit}",
+          "event_time": "${now_utc}",
+          "note": "UAT ${run_id}",
+          "kind": "write_off",
+          "location_id": "${place}",
+          "responsible_id": "${responsible}",
+          "lines": [
+            {
+              "catalog_item_id": "${item}",
+              "catalog_uom_id": "${uom}",
+              "quantity": "${wo_quantity}"
+            }
+          ],
+          "reason_code": "other"
+        }
+      },
+      "says": "The reason 'other' without a reason text is refused and nothing is saved.",
+      "expect_refused": {
+        "status": 422,
+        "code": "reason_invalid"
+      }
+    },
+    {
+      "id": "s7",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents",
+        "body": {
+          "org_unit_id": "${org_unit}",
+          "event_time": "${now_utc}",
+          "note": "UAT ${run_id}",
+          "kind": "write_off",
+          "location_id": "${place}",
+          "responsible_id": "${responsible}",
+          "lines": [
+            {
+              "catalog_item_id": "${item}",
+              "catalog_uom_id": "${uom}",
+              "quantity": "${wo_quantity}"
+            }
+          ],
+          "reason_code": "lost"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "state": "draft"
+        }
+      },
+      "save": {
+        "doc_id": "$.id"
+      }
+    },
+    {
+      "id": "s8",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents/${doc_id}/issue"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "state": "issued"
+        }
+      }
+    },
+    {
+      "id": "s9",
+      "actor": "admin",
+      "do": {
+        "wait_task": {
+          "for_document": "${doc_id}",
+          "step": "post",
+          "within_s": 30
+        },
+        "claim": true,
+        "complete": {
+          "body": {}
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s10",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/documents/${doc_id}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "state": "posted",
+          "entry_id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "entry_id": "$.entry_id",
+        "posted_doc_id": "$.id"
+      }
+    },
+    {
+      "id": "s11",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/balances?sku=${item}&location=${place}&org_unit=${org_unit}&responsible=${responsible}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.rows[0].quantity": {
+            "equals": "${balance_before + quantity - wo_quantity}"
+          }
+        }
+      },
+      "save": {
+        "balance_after": "$.rows[0].quantity"
+      }
+    }
+  ],
+  "outputs": {
+    "write_off_doc_id": "${doc_id}",
+    "write_off_entry_id": "${entry_id}",
+    "balance_after": "${balance_after}"
+  },
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents/${posted_doc_id}/reverse",
+        "body": {
+          "reason_code": "other",
+          "reason_text": "UAT ${run_id} cleanup of write-off"
+        }
+      },
+      "requires": [
+        "posted_doc_id"
+      ],
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "c2",
+      "actor": "admin",
+      "do": {
+        "wait_task": {
+          "for_document": "${posted_doc_id}",
+          "step": "reverse",
+          "within_s": 30
+        },
+        "claim": true,
+        "complete": {
+          "body": {}
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "posted_doc_id"
+      ]
+    },
+    {
+      "id": "c3",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents/${posted_receipt_id}/reverse",
+        "body": {
+          "reason_code": "other",
+          "reason_text": "UAT ${run_id} cleanup of receipt"
+        }
+      },
+      "requires": [
+        "posted_receipt_id"
+      ],
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "c4",
+      "actor": "admin",
+      "do": {
+        "wait_task": {
+          "for_document": "${posted_receipt_id}",
+          "step": "reverse",
+          "within_s": 30
+        },
+        "claim": true,
+        "complete": {
+          "body": {}
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "posted_receipt_id"
+      ]
+    },
+    {
+      "id": "c5",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/balances?sku=${item}&location=${place}&org_unit=${org_unit}&responsible=${responsible}"
+      },
+      "requires": [
+        "posted_receipt_id",
+        "balance_before"
+      ],
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.rows[0].quantity": {
+            "equals": "${balance_before}",
+            "default": "0"
+          }
+        }
+      }
+    }
+  ]
+}
