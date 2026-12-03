@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `stock` has 54 process(es): 50 implemented, 2 partial, 2 planned. Executed by: 54 direct, 0 definition.
+The area `stock` has 55 process(es): 51 implemented, 2 partial, 2 planned. Executed by: 55 direct, 0 definition.
 
 ## The processes of the area
 
@@ -65,6 +65,7 @@ The area `stock` has 54 process(es): 50 implemented, 2 partial, 2 planned. Execu
 | BP-STOCK-52 | Microphone permission fix texts per platform | Built (#5335, #5308): when the microphone is blocked the status line shows the fix steps of the platform: desktop Chrome/Edge, iPhone Saf... | STOREKEEPER | implemented | direct | no | no | see report |
 | BP-STOCK-53 | Units and ids shown by code and name, never a raw UUID (sweep) | Built (#5321 mobile, #5327 server): a line's unit and every id of the stock document print and export (server) and of the document form (... | STOREKEEPER | implemented | direct | no | no | see report |
 | BP-STOCK-54 | Voice on the web document form and the home-screen voice entry | Partial/planned: the web form shows only a hint with a link to the mobile app (#5303, DocumentForm.tsx:254-256); the web recorder (record... | STOREKEEPER | planned | direct | no | no | see report |
+| BP-STOCK-55 | Receive with inspection: the composite stock_receive_inspect | A storekeeper creates a receipt flagged inspection and issues it (no posting of its own). | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
 
 ## BP-STOCK-01 -- Receive goods
 
@@ -1936,6 +1937,47 @@ Partial/planned: the web form shows only a hint with a link to the mobile app (#
 
 - implementation: `planned` (requirement: no REQ entry on main yet: queued tasks T-3669..T-3671 (web voice panel), T-3633 (home-screen entry design); the transcribe route is the remainder of T-3567)
 - UAT: planned -- no runner scenario yet.
+- security: no
+
+## BP-STOCK-55 -- Receive with inspection: the composite stock_receive_inspect
+
+A storekeeper creates a receipt flagged inspection and issues it (no posting of its own). An administrator records the inspection document (POST /inspections, the damaged quantity per receipt line); its issue starts the composite: the receipt child is posted by the administrator, the storekeeper completes inspect, and when the damaged total is above 0 the module call stock.prepare_writeoff creates and issues the write-off from the SAVED inspection (no posting start); over the threshold of 1 an administrator approves (four-eyes against inspect), then the writeoff child posts it once. The composite has no public start.
+
+**Actors and their permissions.**
+
+- `STOREKEEPER` -- StockPost
+- `TENANT_ADMIN` -- StockInspect
+
+**Steps.**
+
+1. **TENANT_ADMIN**: call `POST /api/v1/tasks/:id/claim`, `POST /api/v1/tasks/:id/complete`, function `stock_receive_inspect/receipt`
+   Result: the receipt child of the composite: the administrator posts the receipt
+2. **STOREKEEPER**: call `POST /api/v1/tasks/:id/complete`, function `stock_receive_inspect/inspect`
+   Result: the storekeeper confirms the inspection (no form, no input)
+3. **TENANT_ADMIN**: function `stock_receive_inspect/gw_damage`
+   Result: the gateway decides on the damaged total read from the saved inspection
+4. **TENANT_ADMIN**: function `stock_receive_inspect/prepare_writeoff`
+   Result: the module call creates and issues the write-off from the saved inspection
+5. **TENANT_ADMIN**: function `stock_receive_inspect/gw_size`
+   Result: the gateway sends a damaged total over the threshold to approve
+6. **TENANT_ADMIN**: call `POST /api/v1/tasks/:id/claim`, `POST /api/v1/tasks/:id/complete`, function `stock_receive_inspect/approve`
+   Result: an administrator other than the inspector approves the write-off
+7. **TENANT_ADMIN**: function `stock_receive_inspect/writeoff`
+   Result: the writeoff child posts the write-off once
+
+**Refusals.**
+
+- a completion of inspect that names a child's input is refused 422 output_refused
+- a public start of the composite answers 404
+
+**Runner scenario.**
+
+- `test/uat/processes/BP-SUB-01-receive-with-inspection.json` (runner id `BP-SUB-01`)
+
+**Status.**
+
+- implementation: `implemented` (requirement: PILOT-SUB lane (T-2848, D-205, D-222 option B))
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## Orphans (docs/bp/orphans-stock.md)
