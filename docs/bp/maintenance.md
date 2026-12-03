@@ -345,7 +345,7 @@ Report a problem from the new-request form, the request list and the request pag
 
 **Gaps.**
 
-- No code gap left in the screens; the row stays partial only because it cannot be played on QA (re-checked 2026-12-02 on origin/main 1d45fc4f2): (1) the release flag :maintenance_enabled is false in config/config.exs:201 (true only in config/test.exs:314), so QA answers 404 for the module (release decision, owner PM); (2) the runner now has a `browser` step for module screens (scripts/uat/runner.py `_browser_step`, BROWSER_SCREENS; tests scripts/uat/tests/test_browser_step.py, T-3827, M-4); no scenario uses it yet and it needs BPM_BROWSER_CMD on the run host. WAITING FOR: the flag turned on for a QA tenant (M-3, owner decision), and a scenario file that uses the step. The API half is played by BP-MAINTENANCE-01..03 once the flag is on.
+- No code gap left in the screens; the row stays partial only because it cannot be played on QA (re-checked 2026-12-02 on origin/main 1d45fc4f2): (1) the maintenance release flag is false in config/config.exs:201 (true only in config/test.exs:314), so QA answers 404 for the module (release decision, owner PM); (2) the runner now has a `browser` step for module screens (scripts/uat/runner.py `_browser_step`, BROWSER_SCREENS; tests scripts/uat/tests/test_browser_step.py, T-3827, M-4); no scenario uses it yet and it needs BPM_BROWSER_CMD on the run host. WAITING FOR: the flag turned on for a QA tenant (M-3, owner decision), and a scenario file that uses the step. The API half is played by BP-MAINTENANCE-01..03 once the flag is on.
 
 ## BP-MAINTENANCE-10 -- Web screens for work orders and My work orders
 
@@ -380,7 +380,7 @@ The order list and the order page with Assign, the new-order form (from a reques
 
 **Gaps.**
 
-- No code gap left in the screens; the row stays partial only because it cannot be played on QA (re-checked 2026-12-02 on origin/main 1d45fc4f2): the release flag :maintenance_enabled is false in config/config.exs:201 (true only in config/test.exs:314), so QA answers 404 for the module (owner PM); the runner now has a `browser` step that opens the order list, the order page, the new-order form and My work orders (screens maintenance_orders, maintenance_order, maintenance_order_new, maintenance_my_orders; scripts/uat/runner.py `_browser_step`; tests scripts/uat/tests/test_browser_step.py, T-3827, M-4). WAITING FOR: the flag on for a QA tenant (M-3, owner decision), and a scenario file that uses the step.
+- No code gap left in the screens; the row stays partial only because it cannot be played on QA (re-checked 2026-12-02 on origin/main 1d45fc4f2): the maintenance release flag is false in config/config.exs:201 (true only in config/test.exs:314), so QA answers 404 for the module (owner PM); the runner now has a `browser` step that opens the order list, the order page, the new-order form and My work orders (screens maintenance_orders, maintenance_order, maintenance_order_new, maintenance_my_orders; scripts/uat/runner.py `_browser_step`; tests scripts/uat/tests/test_browser_step.py, T-3827, M-4). WAITING FOR: the flag on for a QA tenant (M-3, owner decision), and a scenario file that uses the step.
 
 ## BP-MAINTENANCE-11 -- My work orders on the phone app and PWA
 
