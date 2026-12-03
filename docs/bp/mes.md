@@ -165,6 +165,8 @@ Negative process (D-170). The tenant administrator asks for the upgrade plan and
 
 - unknown module on the plan route: 404
 - unknown module on the ensure-seeds route: 404, identical body
+- storekeeper (no ModulesManage) on either route with an unknown module id: 403 Forbidden, insufficient permissions, never a 404 (permission before lookup)
+- GAPS (T-3913 review): no-credential and other-company-credential calls are not scripted (runner gap: a step with no or a foreign Authorization); the empty and maximum module-id case (empty segment, over-long id) is not scripted; BP-MES-02 (dependency refusal, no leak to another company) and BP-MES-04 are not scripted because the install cannot be undone on the shared QA company (uninstall flag off) and MES has no data paths yet
 
 **Runner scenario.**
 
