@@ -73,6 +73,27 @@
       }
     },
     {
+      "id": "s3b",
+      "actor": "admin",
+      "says": "a code that already has an open assignment cannot be assigned a second time: refused, nothing changes",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/codes/${code_id}/assign",
+        "body": {
+          "idempotency_key": "uat-${run_id}-09s3b",
+          "target_type": "location_node",
+          "target_id": "${node}"
+        }
+      },
+      "expect_refused": {
+        "status": [
+          409,
+          422
+        ],
+        "code": "assignment_conflict"
+      }
+    },
+    {
       "id": "s4",
       "actor": "storekeeper",
       "do": {
@@ -158,6 +179,24 @@
         "json": {
           "status": "retired"
         }
+      }
+    },
+    {
+      "id": "s8b",
+      "actor": "admin",
+      "says": "a retired code cannot be assigned again: refused with code_retired, nothing changes",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/codes/${code_id}/assign",
+        "body": {
+          "idempotency_key": "uat-${run_id}-09s8b",
+          "target_type": "location_node",
+          "target_id": "${node}"
+        }
+      },
+      "expect_refused": {
+        "status": 422,
+        "code": "code_retired"
       }
     },
     {
