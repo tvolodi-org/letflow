@@ -1,0 +1,122 @@
+{
+  "id": "BP-DESIGNER-04-promotion-review",
+  "bp_entry": "BP-DESIGNER-04",
+  "title": "Promotion with review: the administrator reads the register, a store keeper cannot plan, decide or apply, an unknown review is not found",
+  "description": "Business rule (routers/promotions.ex, REQ for promotions): planning, deciding and applying a promotion need the promotions-manage right; reading needs the promotions-read right. The walk reads the list as the administrator, then proves that the storekeeper (no promotions right) is refused on plan, submit, approve, reject, apply and run-assertions, and that an unknown review answers 404 on its context. Nothing is created. NOT walked here (precondition missing): the full plan, approve, apply walk needs a second provisioned test tenant as source and a definition to promote, and the auditor read needs the tenant auditor login; the roster has neither on qoimeks-qa2. The auditor read stays planned.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "says": "The administrator opens the promotions register: it answers.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/promotions"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "says": "The administrator asks for the context of a review that does not exist: not found, nothing is created.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/promotions/00000000-0000-4000-8000-000000000000/context"
+      },
+      "expect_refused": {
+        "status": 404
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "storekeeper",
+      "says": "The storekeeper tries to plan a promotion: refused.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/promotions/plan",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "storekeeper",
+      "says": "The storekeeper tries to submit a promotion: refused.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/promotions",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "storekeeper",
+      "says": "The storekeeper tries to approve a review: refused.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/promotions/00000000-0000-4000-8000-000000000000/approve",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s6",
+      "actor": "storekeeper",
+      "says": "The storekeeper tries to reject a review: refused.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/promotions/00000000-0000-4000-8000-000000000000/reject",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s7",
+      "actor": "storekeeper",
+      "says": "The storekeeper tries to apply a promotion: refused.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/promotions/00000000-0000-4000-8000-000000000000/apply",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s8",
+      "actor": "storekeeper",
+      "says": "The storekeeper tries to run the assertions of a review: refused.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/promotions/00000000-0000-4000-8000-000000000000/run-assertions",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}

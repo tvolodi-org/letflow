@@ -1,0 +1,246 @@
+{
+  "id": "SEC-ID-09",
+  "bp_entry": "BP-TENANT-ADMIN-33",
+  "title": "The routes at the root of the company settings, role grants, scoped role grants, scope enforcement and solutions: the tenant administrator reads them, the storekeeper is refused every read and every change with one identical answer",
+  "description": "Closes the gap left by SEC-ID-03 and SEC-ID-07: those scripts could not name the routes that sit at the root of a two-part prefix. The tenant administrator reads the company settings, the role grants, the scoped role grants and the scope enforcement mode (200). The storekeeper (a login of the same company) is refused the same reads and the changes of company settings, role grants, scoped role grants, scope enforcement mode and solution install, each with 403 Forbidden and the detail 'insufficient permissions', the same body for every refusal; the change requests carry an empty body on purpose, because the permission is decided before the body is read (a missing refusal would show as a validation answer). Afterwards the administrator reads the company settings again and they are the same as at the start. Nothing is written by the walk; the storekeeper holds none of the permissions (they map to the tenant administrator's tenant-wide group-and-role permission, or to the settings and module permissions, of docs/roles.md). TENANT_AUDITOR, PROCESS_DESIGNER and TASK_WORKER have no login in the roster and are not played. The matcher 'present' is not used.",
+  "tenant": "${tenant}",
+  "residue_check": false,
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenant/settings"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.tenant_id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "settings_tenant_id": "$.tenant_id",
+        "settings_timezone": "$.timezone"
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenant/role-grants"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenant/role-scope-grants"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenant/scope-enforcement"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/me"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.roles[0]": "STOREKEEPER",
+          "$.roles[1]": {
+            "absent": true
+          }
+        }
+      }
+    },
+    {
+      "id": "s6",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenant/settings"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s7",
+      "actor": "storekeeper",
+      "do": {
+        "api": "PATCH",
+        "path": "/api/v1/tenant/settings",
+        "body": {}
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s8",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenant/role-grants"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s9",
+      "actor": "storekeeper",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/tenant/role-grants",
+        "body": {}
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s10",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenant/role-scope-grants"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s11",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenant/role-scope-grants",
+        "body": {}
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s12",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenant/scope-enforcement"
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s13",
+      "actor": "storekeeper",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/tenant/scope-enforcement",
+        "body": {}
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s14",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenant/solutions",
+        "body": {}
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s15",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenant/settings"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.tenant_id": "${settings_tenant_id}",
+          "$.timezone": "${settings_timezone}"
+        }
+      }
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}

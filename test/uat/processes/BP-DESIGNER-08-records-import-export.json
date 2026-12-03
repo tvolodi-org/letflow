@@ -1,0 +1,66 @@
+{
+  "id": "BP-DESIGNER-08-records-import-export",
+  "bp_entry": "BP-DESIGNER-08",
+  "title": "The administrator exports records of a type; the storekeeper cannot export or load field restrictions",
+  "description": "The administrator exports the catalog item records (200: the file names its schema version and the entity type; the record list may be empty on a tenant without items, so the step only needs the key). The storekeeper (no export right, no restrictions-manage right) is refused 403 on the export and on the field-restriction load; the guard answers before the body is read and nothing is written. NOT played: import by either actor (a file upload with a known record format and a type that is not module-owned; the opening-lines-only rule for the storekeeper needs a stock opening file) and the unredacted export (needs the extra right; manual walk: export with and without it and compare restricted fields). Requirement basis: record export and import routes read from the router; practice: data portability and least privilege for bulk data (ISO/IEC 27001 A.8.3 access to information, A.5.15); customization point: the export and import grants per role and the field restrictions of the tenant. Checks: Scope qoimeks-qa2 exists; actors admin (TENANT_ADMIN) and storekeeper (STOREKEEPER) are in the roster; the storekeeper holds no grant for the permission of any refused route (permission matrix, priv/permission_matrix/effective.golden); routes read from lib/letflow/routers; nothing is run here (design only, D-194): READY to be played by the runner.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/records/catalog_item/export",
+        "body": {}
+      },
+      "says": "The export file must carry the records key, but the list may be empty when the tenant has no catalog items, so the step only checks that the key is present.",
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.entity_type": "catalog_item",
+          "$.record_export_schema_version": {
+            "exists": true
+          },
+          "$.records": {
+            "present": true
+          }
+        }
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/records/catalog_item/export",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/restrictions/import",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}
