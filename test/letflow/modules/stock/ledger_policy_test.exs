@@ -369,13 +369,15 @@ defmodule Letflow.Modules.Stock.LedgerPolicyTest do
       assert {:ok, c} =
                declare(cmd("batch_consume", [line(side(), nil)], %{related_document_id: @batch}))
 
-      assert [%{quantity: "-2.5"}] = c.legs
+      assert [%{quantity: q}] = c.legs
+      assert Decimal.equal?(q, "-2.5")
       assert c.related_document_id == @batch
 
       assert {:ok, p} =
                declare(cmd("batch_produce", [line(nil, side())], %{related_document_id: @batch}))
 
-      assert [%{quantity: "2.5"}] = p.legs
+      assert [%{quantity: pq}] = p.legs
+      assert Decimal.equal?(pq, "2.5")
       assert p.cause == "batch_produce"
     end
 

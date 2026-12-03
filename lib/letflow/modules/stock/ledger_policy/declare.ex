@@ -190,14 +190,15 @@ defmodule Letflow.Modules.Stock.LedgerPolicy do
 
   defp line(_cause, _line), do: :error
 
-  defp legs(cause, base, _from, to) when cause in ["receipt", "opening"],
+  defp legs(cause, base, _from, to) when cause in ["receipt", "opening", "batch_produce"],
     do: [leg(base, to, false)]
 
   # REQ-836: a negative opening line carries its magnitude; the leg is negated (sign rule negative).
   defp legs("opening_negative", base, _from, to), do: [leg(base, to, true)]
 
-  defp legs(cause, base, from, _to) when cause in ["issue", "write_off", "kind_change_out"],
-    do: [leg(base, from, true)]
+  defp legs(cause, base, from, _to)
+       when cause in ["issue", "write_off", "kind_change_out", "batch_consume"],
+       do: [leg(base, from, true)]
 
   # REQ-718: a surplus line has a `to` side (+q), a shortage line a `from` side (-q).
   defp legs(cause, base, nil, to) when cause in ["count_difference", "count_set"],
@@ -247,12 +248,12 @@ defmodule Letflow.Modules.Stock.LedgerPolicy do
 
   # receipt, opening: no from, to required. issue/write_off: from required, no to. Two-leg: both, equal.
   defp sides(cause, from, to)
-       when cause in ["receipt", "opening", "opening_negative"] and is_nil(from) do
+       when cause in ["receipt", "opening", "opening_negative", "batch_produce"] and is_nil(from) do
     with {:ok, to} <- side(to), do: {:ok, nil, to}
   end
 
   defp sides(cause, from, to)
-       when cause in ["issue", "write_off", "kind_change_out"] and is_nil(to) do
+       when cause in ["issue", "write_off", "kind_change_out", "batch_consume"] and is_nil(to) do
     with {:ok, from} <- side(from), do: {:ok, from, nil}
   end
 
