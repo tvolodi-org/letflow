@@ -1538,8 +1538,9 @@
     "refusals": [
       "any other role gets 403"
     ],
-    "scenario": null,
-    "status": "implemented"
+    "scenario": "test/uat/processes/BP-DESIGNER-19-integration-mappings-read-refuse.json",
+    "status": "implemented",
+    "gaps": "Read-and-refuse only (3 Dec 2026): the administrator list, the storekeeper refused on list and create. NOT played: create/change/delete (no verified body; residue). Cross-tenant and empty/maximum list not walked."
   },
   {
     "id": "BP-DESIGNER-20",
@@ -1587,8 +1588,9 @@
     "refusals": [
       "any other role gets 403"
     ],
-    "scenario": null,
-    "status": "implemented"
+    "scenario": "test/uat/processes/BP-DESIGNER-20-scheduled-jobs-read-refuse.json",
+    "status": "implemented",
+    "gaps": "Read-and-refuse only (3 Dec 2026): the administrator list, the storekeeper refused on list and create. NOT played: create/edit/enable/disable (no verified body; a job left enabled is residue). Cross-tenant and empty/maximum list not walked."
   },
   {
     "id": "BP-DESIGNER-21",
@@ -2243,7 +2245,8 @@
     ],
     "scenario": null,
     "status": "implemented",
-    "security_status": "planned: a kill-switch step would stop other sessions' scripts on the shared QA tenant; run on a private tenant only"
+    "security_status": "planned: a kill-switch step would stop other sessions' scripts on the shared QA tenant; run on a private tenant only",
+    "gaps": "No own scenario (3 Dec 2026). test/uat/processes/BP-DESIGNER-13-script-policy.json walks only the read of the policy and the storekeeper refused on the kill switch; the switch itself is NOT played (it stops every script of the shared QA tenant: manual walk on a disposable tenant). The sandbox half (no file system, no network, no other tenants) needs a script that attempts them: runner task, not written."
   },
   {
     "id": "BP-DESIGNER-33",
@@ -2278,7 +2281,8 @@
     ],
     "scenario": null,
     "status": "implemented",
-    "security_status": "planned: the managed name of the QA tenant must be read at run time"
+    "security_status": "planned: the managed name of the QA tenant must be read at run time",
+    "gaps": "No own scenario in this area (3 Dec 2026). The refusal is walked in other areas on module-owned types: test/uat/processes/SEC-STOCK-12-module-owned-type-generic-route-refused.json (BP-STOCK-45) and test/uat/processes/SEC-EXAM-02-managed-types-not-writable.json (BP-EXAM-09). The designer-side walk (define a managed type name) needs the entity-definition create body: see BP-DESIGNER-06."
   },
   {
     "id": "BP-DESIGNER-34",

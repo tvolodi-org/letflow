@@ -1,0 +1,211 @@
+{
+  "id": "BP-ASSETS-11-12",
+  "bp_entry": "BP-ASSETS-11",
+  "title": "Asset count: order, sheet, close, result decisions and signing",
+  "description": "DESIGN ONLY, NOT RUN (D-194, no run on QA). The yearly count of fixed assets. The administrator is the chair of the commission: he issues the count order (fixture asset_open_count), opens it inside its planned window, records found or missing per line, closes it and records the sheet signers. Then the holder of the signer role (the tenant setting count_signer_role, default accountant) reads the result, records one decision per line and signs; signing saves DRAFT asset documents and issues the result document, it never posts anything (posting stays a later task for the administrator in My Tasks). The steps that can be played today are the refusals on the ISSUED order: the storekeeper may not issue or cancel an order, opening before the planned window is refused, the administrator is not the signer (no administrator bypass: BP-ASSETS-12) and a result is not readable before the sheet is signed. The steps that need more are marked blocked_by with what they wait for (the signer steps are NOT in this file because no roster actor can play them: they are kept in test/uat/processes/planned/BP-ASSETS-12-signing.draft.txt until the grant exists): (1) the count_enabled setting ON for the tenant (otherwise the whole count area answers 404; not seen deployed); (2) a runner value for now-plus-hours, because opening needs the present time inside the planned window and the fixture can only issue an order with a past window; (3) a roster actor that belongs to the group bound to count_signer_role and holds AssetsRead: no actor of the roster has it, none is invented here (request to be opened for the tenant). Cleanup: the order of this run is cancelled by the fixture cleanup while it is still ordered; a closed or signed order has no cancel or delete route and stays as history, and the draft documents created by signing are discarded or never issued (BP-ASSETS-10) by the same signer. The expectations follow the requirements REQ-816 (order), REQ-817 (sheet), REQ-819 (result), the settings of the assets module and the router refusals read in the code. Practice followed: periodic physical inventory of fixed assets with a commission and a separate approver (IAS 16 / ISO 55000 asset register verification, separation of duties). Customization points: the setting count_signer_role (which group signs), the setting count_enabled, the freeze limit setting, the kinds and places of the order. Dry-run input values are those of qoimeks-qa2 in BP-03 (UAT assumption, to be confirmed: the member must be a second active employee, and the chair must be linked to the administrator's sign-in). Checks: 1. Scope: qoimeks-qa2 exists (tenant of the dry_run). 2. Actors: admin and storekeeper are in the roster of qoimeks-qa2; the signer is NOT (precondition, request opened, steps waiting). 3. Host and screens: routes read in the assets router (counts, result); screen AssetCountsPage. 4. Data: the fixture asset_open_count (inputs org_unit, location, chair_employee, member_employee, read at the start of the run from the tenant). 5. Executable: HTTP only; the waiting steps carry blocked_by. 6. Dry run: not run (design only, blocked_by on the file). EXPECTATION CORRECTIONS: 3 (admin is refused the decision with 403 signer_role_not_held before the state is looked at, per CountResult.decide order; open before the window is 422 count_not_due; a result of an unsigned sheet is 422 count_state_invalid).",
+  "tenant": "${tenant}",
+  "fixtures": [
+    "asset_open_count"
+  ],
+  "inputs": [
+    "org_unit",
+    "location",
+    "chair_employee",
+    "member_employee"
+  ],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {
+      "org_unit": "e83ea09f-c216-459b-9081-d5db82a7d917",
+      "location": "fb5ba528-6d0c-4298-aec7-b8ee58e3a9f2",
+      "chair_employee": "bbc4b1fa-0f65-4528-b933-815681680dfc",
+      "member_employee": "bbc4b1fa-0f65-4528-b933-815681680dfc"
+    },
+    "blocked_by": "WAITING FOR (1) the count_enabled setting ON for the tenant, (2) a roster actor in the group of count_signer_role for the signing steps; do not lift here"
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/counts/${asset_count_id}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "status": "ordered"
+        }
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/counts/${asset_count_id}/cancel"
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/counts/${asset_count_id}/open"
+      },
+      "expect_refused": {
+        "status": 422,
+        "code": "count_not_due"
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/counts/${asset_count_id}/result"
+      },
+      "expect_refused": {
+        "status": 422,
+        "code": "count_state_invalid"
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "admin",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/modules/assets/counts/${asset_count_id}/result/lines/1",
+        "body": {
+          "decision": "no_register_change",
+          "reason_text": "UAT refusal probe"
+        }
+      },
+      "expect_refused": {
+        "status": 403,
+        "code": "signer_role_not_held"
+      }
+    },
+    {
+      "id": "s6",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/counts/${asset_count_id}/result/sign",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403,
+        "code": "signer_role_not_held"
+      }
+    },
+    {
+      "id": "s7",
+      "actor": "anonymous",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/counts/${asset_count_id}"
+      },
+      "expect_refused": {
+        "status": 401
+      }
+    },
+    {
+      "id": "s8",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/counts/${asset_count_id}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "status": "ordered"
+        }
+      }
+    },
+    {
+      "id": "w1",
+      "actor": "admin",
+      "blocked_by": "WAITING FOR a runner value now-plus-hours: opening needs the present time inside the planned window, the fixture can only issue a past window",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/counts/${asset_count_id}/open"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "status": "counting"
+        }
+      }
+    },
+    {
+      "id": "w2",
+      "actor": "admin",
+      "blocked_by": "WAITING FOR step w1 (the order must be counting)",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/modules/assets/counts/${asset_count_id}/lines/1",
+        "body": {
+          "found": true
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "w3",
+      "actor": "admin",
+      "blocked_by": "WAITING FOR step w1",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/counts/${asset_count_id}/close",
+        "body": {}
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "status": "counted"
+        }
+      }
+    },
+    {
+      "id": "w4",
+      "actor": "admin",
+      "blocked_by": "WAITING FOR step w1 (the chair records the signers of the printed sheet)",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/counts/${asset_count_id}/sheet-signatures",
+        "body": {
+          "signer_employee_ids": [
+            "${chair_employee}",
+            "${member_employee}"
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "status": "sheet_signed"
+        }
+      }
+    }
+  ],
+  "outputs": {},
+  "cleanup": [],
+  "residue_allow": [
+    {
+      "type": "assets/counts",
+      "owner": "BA",
+      "reason": "a count order has no delete route; the order of the fixture is cancelled by the fixture cleanup while ordered, a closed or signed order stays as history"
+    }
+  ]
+}

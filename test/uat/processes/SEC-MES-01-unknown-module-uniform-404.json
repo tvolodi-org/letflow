@@ -2,7 +2,7 @@
   "id": "SEC-MES-01",
   "bp_entry": "BP-MES-05",
   "title": "Module management by the tenant administrator: a module the catalog does not know is answered with the same zero-detail 404 on every route that reads it, and nothing is written",
-  "description": "The administrator (ModulesManage) names a module id that no catalog entry has. The upgrade plan and the ensure-seeds repair look the module up in the catalog before they touch the company's data, so both answer 404 with the router's zero-detail body (title and detail identical on both routes, and identical to a missing record), so a prober learns nothing about which modules exist or are installed, and no journal row or seed is created. The mes_core module itself is not named: whether it is installed on the shared QA company can change, and the answer for an installed module is a real upgrade report. Read-only on the company: no cleanup, no residue. Touches the team's sensitive list: lib/letflow/routers/tenant_modules.ex is not on it, but lib/letflow/plugs/ (authorisation of the route) and lib/letflow/api/authz* (the ModulesManage decision) are; this file only exercises them.",
+  "description": "The administrator (ModulesManage) names a module id that no catalog entry has. The upgrade plan and the ensure-seeds repair look the module up in the catalog before they touch the company's data, so both answer 404 with the router's zero-detail body (title and detail identical on both routes, and identical to a missing record), so a prober learns nothing about which modules exist or are installed, and no journal row or seed is created. The mes_core module itself is not named: whether it is installed on the shared QA company can change, and the answer for an installed module is a real upgrade report. Read-only on the company: no cleanup, no residue. Touches the team's sensitive list: lib/letflow/routers/tenant_modules.ex is not on it, but lib/letflow/plugs/ (authorisation of the route) and lib/letflow/api/authz* (the ModulesManage decision) are; this file only exercises them. Refusal side: the storekeeper (no ModulesManage) names the same unknown ids and gets the permission refusal (403, the body SEC-MES-03 expects for a known module), not a 404, because the permission is checked before the catalog lookup, so a role without the permission cannot probe which module ids exist. Not scripted (runner gap, per-step Authorization or no-credential step missing): a call with no credential or a credential of another company.",
   "tenant": "${tenant}",
   "inputs": [],
   "dry_run": {
@@ -43,6 +43,38 @@
         "json": {
           "$.title": "${nf_title}",
           "$.detail": "${nf_detail}"
+        }
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenant/modules/mes_no_such_module/upgrade/plan",
+        "body": {}
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
+        }
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenant/modules/mes_no_such_module_b/ensure-seeds",
+        "body": {}
+      },
+      "expect": {
+        "status": 403,
+        "json": {
+          "$.title": "Forbidden",
+          "$.detail": "insufficient permissions"
         }
       }
     }
