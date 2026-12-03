@@ -774,7 +774,7 @@
         "result": "a different person (distinct_from submit) with StockApprove completes approve; the opening is posted at its posting time"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-STOCK-07.json"
   },
   {
     "id": "BP-STOCK-08",
@@ -1797,7 +1797,7 @@
         "result": "the stock entry (-q per line at from) and the asset entry commit together or not at all"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-STOCK-18.json"
   },
   {
     "id": "BP-STOCK-19",
@@ -3675,7 +3675,7 @@
     "id": "BP-STOCK-46",
     "area": "stock",
     "title": "Inspection document of an issued receipt (the damaged quantity per receipt line)",
-    "description": "An inspector records the damaged quantity of one issued receipt, one number per receipt line (0 included). The call saves and issues the inspection document (prefix INS). It is a document form, not yet a process: it posts nothing and starts no instance (the composite stock_receive_inspect is not built).",
+    "description": "An inspector records the damaged quantity of one issued receipt, one number per receipt line (0 included). The call saves and issues the inspection document (prefix INS). It posts nothing itself, but its issue starts the composite stock_receive_inspect (stock pack 0.27.0): the composite posts the receipt with its own receipt child and, when the damaged quantity is over the threshold, has the write-off approved by another person and posted by the writeoff child.",
     "actors": [
       {
         "role": "TENANT_ADMIN",
