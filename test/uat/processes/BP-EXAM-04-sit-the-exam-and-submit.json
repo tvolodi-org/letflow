@@ -1,0 +1,89 @@
+{
+  "id": "BP-EXAM-04",
+  "bp_entry": "BP-EXAM-04",
+  "title": "Exam: the session routes refuse an id that is not a session of the caller (slice of Sit the exam and submit)",
+  "description": "With no session of their own, the candidate reports a signal, saves an answer, submits and reads the state of a session id that is not a UUID or does not exist: every call is answered 404 and nothing is stored (the route turns a malformed id into the same not-found as a missing one; router.ex handle_report_event, cast_session_id). The refusals on the missing id for read, save and submit are also in BP-EXAM-07; this file adds the signal route and the not-a-UUID form. Needs no data and leaves nothing behind. PLAYABLE SLICE ONLY. The assigned part of this process cannot be played at API level: no route or screen writes an exam_assignment (lib/letflow/modules/exam/authoring.ex:131 create_assignment, called only by the mix seed task; no assignment route in lib/letflow/modules/exam/router.ex). WAITING FOR the owner's decision and a developer task that builds the assignment route (and a withdraw route for cleanup); the manual walk of the assigned part is docs/uat/exam-assigned-walk.md. Only API calls and refusals; no real person, no hardware.",
+  "tenant": "${tenant}",
+  "residue_check": false,
+  "inputs": [],
+  "defaults": {
+    "missing_id": "00000000-0000-4000-8000-000000000000"
+  },
+  "dry_run": {
+    "tenant": "bilimbaga",
+    "actors": {
+      "candidate": "actor-candidate-user",
+      "admin": "actor-bilimbaga-admin"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "candidate",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/exam-sessions/not-a-uuid/events",
+        "body": {
+          "type": "tab_switch"
+        }
+      },
+      "expect_refused": {
+        "status": 404
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "candidate",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/exam-sessions/${missing_id}/events",
+        "body": {
+          "type": "tab_switch"
+        }
+      },
+      "expect_refused": {
+        "status": 404
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "candidate",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/modules/exam/exam-sessions/not-a-uuid/answers/${missing_id}",
+        "body": {
+          "answer": {}
+        }
+      },
+      "expect_refused": {
+        "status": 404
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "candidate",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/exam-sessions/not-a-uuid/submit",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 404
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "candidate",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/exam/exam-sessions/not-a-uuid"
+      },
+      "expect_refused": {
+        "status": 404
+      }
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}
