@@ -1,0 +1,19 @@
+{
+  "name": "mes_recipe_line",
+  "display_name": "Recipe ingredient line",
+  "description": "MES M2. One ingredient of a recipe version. item_id is a catalog_item record id and uom_id its base unit (the catalog allows only the base unit); quantity and tolerance_pct are decimal text (the field types have no decimal), the tolerance is a percent of the quantity, 0 or more, and the plan leaves block-or-warn open (plan section 13 item 1). version_id is promoted to a uuid column with ON DELETE RESTRICT.",
+  "fields": [
+    {"name": "version_id", "type": "string", "required": true, "queried": true},
+    {"name": "line_no", "type": "integer", "required": true, "queried": true},
+    {"name": "item_id", "type": "string", "required": true, "queried": true},
+    {"name": "uom_id", "type": "string", "required": true},
+    {"name": "quantity", "type": "string", "required": true},
+    {"name": "tolerance_pct", "type": "string", "required": true}
+  ],
+  "foreign_keys": [
+    {"name": "fk_mes_recipe_line_version_id", "field": "version_id", "references_entity": "mes_recipe_version"}
+  ],
+  "constraints": [
+    {"name": "uq_mes_recipe_line_no", "type": "unique", "fields": ["version_id", "line_no"]}
+  ]
+}

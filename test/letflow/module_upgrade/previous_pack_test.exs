@@ -46,7 +46,8 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
     {"stock", "0.10.0", "stock_0_10_0.json", "0.27.0"},
     {"stock", "0.14.0", "stock_0_14_0.json", "0.27.0"},
     {"codes", "0.3.0", "codes_0_3_0.json", "0.7.0"},
-    {"org", "0.2.0", "org_0_2_0.json", "0.3.0"}
+    {"org", "0.2.0", "org_0_2_0.json", "0.3.0"},
+    {"mes_core", "0.1.0", "mes_core_0_1_0.json", "0.2.0"}
   ]
 
   # The current version each module's upgrade test was last run for (G1). A first release has no
@@ -59,7 +60,7 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
     "org" => "0.3.0",
     "stock" => "0.27.0",
     "exam" => "0.1.0",
-    "mes_core" => "0.1.0",
+    "mes_core" => "0.2.0",
     "procurement" => "0.1.0",
     "maintenance" => "0.6.0"
   }
@@ -132,6 +133,17 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
     names
   end
 
+  # mes_core is installed in no fixture tenant by default (T-3795): install it, its dependencies are in.
+  defp ensure_installed!(schema, module_id) do
+    unless Repo.exists?(from(m in TenantModule, where: m.module_id == ^module_id), prefix: schema) do
+      {:ok, _} =
+        Letflow.Modules.Installs.install(module_id, Ecto.UUID.generate(),
+          prefix: schema,
+          rationale: "T-3795 previous pack upgrade"
+        )
+    end
+  end
+
   defp differs?(name, json, schema) do
     {:ok, active} = Definitions.get_active_definition_by_name(name, schema)
     OwnerStamp.graph_hash(active.definition_json) != OwnerStamp.graph_hash(json)
@@ -166,6 +178,7 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
     @tag timeout: 120_000
     test "P#{i} #{module_id} #{old} -> #{current} upgrades through the routes", ctx do
       module_id = unquote(module_id)
+      ensure_installed!(ctx.schema, module_id)
       _names = downgrade!(ctx.schema, module_id, unquote(old), unquote(fixture))
       report = upgrade!(ctx, module_id)
       assert report["from_version"] == unquote(old)

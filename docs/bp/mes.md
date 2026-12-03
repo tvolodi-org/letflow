@@ -19,7 +19,7 @@ The area `mes` has 5 process(es): 3 implemented, 1 partial, 1 planned. Executed 
 
 ## BP-MES-01 -- Install the manufacturing module shell (mes_core) in a company
 
-A tenant administrator installs the mes_core module in their own company, with a written reason. The module is an empty shell today: it brings the module record and its four dependencies check, and no screens, routes, permissions, roles or handlers. Installing it is the tenant administrator's own act; no company gets it automatically.
+A tenant administrator installs the mes_core module in their own company, with a written reason. The module brings the module record, its four dependencies check and (version 0.2.0, MES M2) the three recipe record types with their writers (no screen, route, permission, role or handler yet). Installing it is the tenant administrator's own act; no company gets it automatically.
 
 **Actors and their permissions.**
 
@@ -28,7 +28,7 @@ A tenant administrator installs the mes_core module in their own company, with a
 **Steps.**
 
 1. **TENANT_ADMIN**: call `POST /api/v1/tenant/modules`
-   Result: the module record mes_core 0.1.0 is created in the company (201); the company gets no new screen, route or permission
+   Result: the module record mes_core 0.2.0 is created in the company (201) with the three recipe record types; the company gets no new screen, route or permission
 
 **Refusals.**
 

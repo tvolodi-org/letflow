@@ -8,6 +8,10 @@ defmodule Letflow.Modules.MesCore do
   permissions, no role grants, no routes, no handlers, no ledger and no `on_install`. No tenant gets it
   installed by this change; installing it is a tenant admin's own act, as for every module.
 
+  M2 (T-3795, version 0.2.0) adds the recipe types `mes_recipe`, `mes_recipe_version` and `mes_recipe_line`
+  and their writers, `Letflow.Modules.MesCore.Recipes` (no route, no permission yet: the first caller
+  that exposes them brings its own). Types are managed: the generic entity routes answer 403.
+
   Every later MES task (M2..M11) extends this module and bumps `:version` (pack content is not part of
   the manifest hash, plan section 10).
   """
@@ -16,10 +20,17 @@ defmodule Letflow.Modules.MesCore do
 
   import Letflow.Modules.Module, only: [defmanifest: 1]
 
+  alias Letflow.Modules.EntityActivation
+
+  # Must stay equal to `manages_entity_types` in the manifest (defmanifest takes literals).
+  @types ["mes_recipe", "mes_recipe_version", "mes_recipe_line"]
+
   @impl true
   defmanifest(
     id: "mes_core",
-    version: "0.1.0",
+    version: "0.2.0",
+    # 0.2.0 adds the three recipe entity types (class A: new types only).
+    min_upgradable_from: "0.1.0",
     depends_on: ["catalog_items", "locations", "org", "stock"],
     pack: "modules/mes_core/pack.json",
     permissions: [],
@@ -27,6 +38,20 @@ defmodule Letflow.Modules.MesCore do
     required_roles: [],
     settings_schema: nil,
     route_policies: [],
-    manages_entity_types: []
+    manages_entity_types: ["mes_recipe", "mes_recipe_version", "mes_recipe_line"],
+    scope_declarations: %{
+      "mes_recipe" => :tenant_wide,
+      "mes_recipe_version" => :tenant_wide,
+      "mes_recipe_line" => :tenant_wide
+    }
   )
+
+  @impl true
+  def on_install(prefix, _settings, ctx),
+    do: EntityActivation.activate_and_promote(prefix, ctx, @types)
+
+  defdelegate create_recipe(prefix, attrs, opts), to: Letflow.Modules.MesCore.Recipes
+  defdelegate create_version(prefix, recipe_id, opts), to: Letflow.Modules.MesCore.Recipes
+  defdelegate add_line(prefix, version_id, attrs, opts), to: Letflow.Modules.MesCore.Recipes
+  defdelegate approve_version(prefix, version_id, opts), to: Letflow.Modules.MesCore.Recipes
 end

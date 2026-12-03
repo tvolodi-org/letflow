@@ -1,0 +1,18 @@
+{
+  "name": "mes_recipe_version",
+  "display_name": "Recipe version",
+  "description": "MES M2. One numbered version of a recipe. status draft allows lines to be added; approved freezes the version (no line is added or changed afterwards); superseded is a former approved version replaced by a newer approval, so a recipe has at most one approved version. approved_by is the user id of the approver, approved_at the approval time. recipe_id is promoted to a uuid column with ON DELETE RESTRICT.",
+  "fields": [
+    {"name": "recipe_id", "type": "string", "required": true, "queried": true},
+    {"name": "version_no", "type": "integer", "required": true, "queried": true},
+    {"name": "status", "type": "enum", "required": true, "queried": true, "enum_values": ["draft", "approved", "superseded"]},
+    {"name": "approved_by", "type": "string", "required": false},
+    {"name": "approved_at", "type": "datetime", "required": false}
+  ],
+  "foreign_keys": [
+    {"name": "fk_mes_recipe_version_recipe_id", "field": "recipe_id", "references_entity": "mes_recipe"}
+  ],
+  "constraints": [
+    {"name": "uq_mes_recipe_version_no", "type": "unique", "fields": ["recipe_id", "version_no"]}
+  ]
+}
