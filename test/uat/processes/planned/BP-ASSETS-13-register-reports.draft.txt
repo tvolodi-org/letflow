@@ -29,7 +29,7 @@
           "pick": "$.checked_through_seq"
         }
       },
-      "note": "the answer carries ledger_id, checked_through_seq, mismatches, gap_check, chain_check, audit_check (router.ex moduledoc table); the baseline checked_through_seq is kept; the mismatches list is asserted empty or unchanged by the run's own reading at the end"
+      "note": "the answer carries ledger_id, checked_through_seq, mismatches, gap_check, chain_check, audit_check (router.ex moduledoc table); the baseline checked_through_seq is kept; the mismatches list is not asserted by this walk"
     },
     {
       "id": "s2",

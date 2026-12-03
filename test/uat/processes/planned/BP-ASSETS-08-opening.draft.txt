@@ -2,7 +2,7 @@
   "id": "BP-ASSETS-08-opening",
   "bp_entry": "BP-ASSETS-08",
   "title": "Opening of the asset register: check, submit, second person approves",
-  "description": "DRAFT, NOT RUN (design only, T-3697; kept out of test/uat/processes/*.json on purpose). Draft an opening document, run the check (nothing written), issue, the preparer completes the submit task, a SECOND person approves. The approval rule of assets_opening/approve decides whether the preparer may approve own document: the run reads the rule first; if a second administrator is required and the roster has only one, the approve step is BLOCKED-by-environment (say so, do not pass it by rewording). The step name 'submit'/'approve' is read from the seeded definition before the run. Status: READY in design: the assets module is installed on qoimeks-qa2 (commit 5b1c7b32f, PR 4995). Request bodies are copied from the ExUnit route tests (test/letflow/modules/assets/cards_router_test.exs, documents_fixture.exs body/1); org_unit_id, location_id, employee_id, employee2_id are READ AT THE START of the run from the tenant's own org and location screens (never hard-coded); now_utc is the run clock.",
+  "description": "DRAFT, NOT RUN (design only, T-3697; kept out of test/uat/processes/*.json on purpose). Draft an opening document, run the check (nothing written), issue, the issue call itself completes the submit task (the issuer is the preparer; no My Tasks step for it), then a SECOND person (the administrator, a different person from the storekeeper issuer) completes the approve task. The approval rule of assets_opening/approve decides whether the preparer may approve own document: the run reads the rule first; if a second administrator is required and the roster has only one, the approve step is BLOCKED-by-environment (say so, do not pass it by rewording). The step name 'submit'/'approve' is read from the seeded definition before the run. Status: WAITING FOR a card that carries the opening's org unit: a card created through POST /cards cannot carry an org unit (only the xlsx import writes it), and the opening's issue check refuses a card without the header's unit with org_unit_mismatch (no nil-guard), so s1 must be replaced by an import step with a fixture file before this draft can pass; BLOCKED-by-environment until then. The issue also needs a tenant-wide ledger read for the issuer. The assets module is installed on qoimeks-qa2 (commit 5b1c7b32f, PR 4995). Request bodies are copied from the ExUnit route tests (test/letflow/modules/assets/cards_router_test.exs, documents_fixture.exs body/1); org_unit_id, location_id, employee_id, employee2_id are READ AT THE START of the run from the tenant's own org and location screens (never hard-coded); now_utc is the run clock.",
   "tenant": "${tenant}",
   "inputs": [],
   "dry_run": {
@@ -17,7 +17,7 @@
     {
       "id": "g1",
       "actor": "admin",
-      "says": "Read at the start from ONE active org-unit/location link: org_unit_id and location_id come from the same row, so the issue check (the location is linked to the org unit) holds. Precondition, UAT assumption to be confirmed by the process owner: the tenant has at least one active link.",
+      "says": "Read at the start from ONE active org-unit/location link: org_unit_id and location_id come from the same row, so the issue check (the location is linked to the org unit) holds when both ends are live. Precondition, UAT assumption to be confirmed by the process owner: the tenant has at least one active link whose org unit and location are themselves active.",
       "do": {
         "api": "POST",
         "path": "/api/v1/entities/query",
@@ -50,7 +50,7 @@
         "path": "/api/v1/entities/query",
         "body": {
           "entity_type": "org_employee",
-          "filters": []
+          "filters": [{"field": "active", "op": "eq", "value": true}]
         }
       },
       "expect": {
@@ -70,7 +70,7 @@
         "path": "/api/v1/entities/query",
         "body": {
           "entity_type": "org_employee",
-          "filters": []
+          "filters": [{"field": "active", "op": "eq", "value": true}]
         }
       },
       "expect": {
@@ -161,27 +161,6 @@
     },
     {
       "id": "s5",
-      "actor": "storekeeper",
-      "do": {
-        "wait_task": {
-          "for_document": "${doc_o}",
-          "step": "submit",
-          "within_s": 60
-        },
-        "claim": true,
-        "complete": {
-          "body": {}
-        }
-      },
-      "requires": [
-        "doc_o"
-      ],
-      "expect": {
-        "status": 200
-      }
-    },
-    {
-      "id": "s6",
       "actor": "admin",
       "do": {
         "wait_task": {
@@ -202,7 +181,7 @@
       }
     },
     {
-      "id": "s7",
+      "id": "s6",
       "actor": "storekeeper",
       "do": {
         "api": "GET",
@@ -219,7 +198,7 @@
       ]
     },
     {
-      "id": "s8",
+      "id": "s7",
       "actor": "admin",
       "do": {
         "api": "POST",
@@ -236,7 +215,7 @@
       ]
     },
     {
-      "id": "s9",
+      "id": "s8",
       "actor": "admin",
       "do": {
         "wait_task": {
@@ -257,7 +236,7 @@
       }
     },
     {
-      "id": "s10",
+      "id": "s9",
       "actor": "admin",
       "do": {
         "api": "POST",

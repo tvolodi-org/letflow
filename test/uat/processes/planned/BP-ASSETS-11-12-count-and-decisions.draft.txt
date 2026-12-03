@@ -22,7 +22,7 @@
         "path": "/api/v1/modules/assets/counts"
       },
       "expect": {
-        "status": 200
+        "status": [200, 404]
       },
       "note": "404 here means count_enabled is off: stop, BLOCKED-by-environment"
     },

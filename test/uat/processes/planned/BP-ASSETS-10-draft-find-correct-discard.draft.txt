@@ -17,7 +17,7 @@
     {
       "id": "g1",
       "actor": "admin",
-      "says": "Read at the start from ONE active org-unit/location link: org_unit_id and location_id come from the same row, so the issue check (the location is linked to the org unit) holds. Precondition, UAT assumption to be confirmed by the process owner: the tenant has at least one active link.",
+      "says": "Read at the start from ONE active org-unit/location link: org_unit_id and location_id come from the same row, so the issue check (the location is linked to the org unit) holds when both ends are live. Precondition, UAT assumption to be confirmed by the process owner: the tenant has at least one active link whose org unit and location are themselves active.",
       "do": {
         "api": "POST",
         "path": "/api/v1/entities/query",
@@ -50,7 +50,7 @@
         "path": "/api/v1/entities/query",
         "body": {
           "entity_type": "org_employee",
-          "filters": []
+          "filters": [{"field": "active", "op": "eq", "value": true}]
         }
       },
       "expect": {
@@ -70,7 +70,7 @@
         "path": "/api/v1/entities/query",
         "body": {
           "entity_type": "org_employee",
-          "filters": []
+          "filters": [{"field": "active", "op": "eq", "value": true}]
         }
       },
       "expect": {

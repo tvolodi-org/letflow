@@ -2,7 +2,7 @@
   "id": "BP-ASSETS-02-card-photos",
   "bp_entry": "BP-ASSETS-02",
   "title": "Card photos: add, list, caption, main, order, delete",
-  "description": "DRAFT, NOT RUN (design only, T-3697; kept out of test/uat/processes/*.json on purpose). Steps: the administrator creates a throwaway card, uploads a photo (multipart, field per the route), lists the gallery, sets a caption and the main photo, reorders, deletes the photo; a storekeeper deleting an unknown photo id is refused 404; the gallery of another tenant's card is 404. NOT PLAYABLE YET: the upload step takes a relative file name under test/uat/fixtures (scripts/uat/README.md) but no image file is committed there yet. The steps below carry the card and the refusals; the photo steps are listed in findings as a RUNNER/GENERATOR task. Manual walk: BP-ASSETS-02 in assets-scenarios-index.md. Status: card and refusal steps READY in design (module installed, commit 5b1c7b32f); photo steps WAITING FOR a small PNG committed under test/uat/fixtures (task to queue). The gallery answer carries the key photos and the limits (lib/letflow/modules/assets/card_photos.ex list_body). Request bodies are copied from the ExUnit route tests (test/letflow/modules/assets/cards_router_test.exs, documents_fixture.exs body/1); org_unit_id, location_id, employee_id, employee2_id are READ AT THE START of the run from the tenant's own org and location screens (never hard-coded); now_utc is the run clock.",
+  "description": "DRAFT, NOT RUN (design only, T-3697; kept out of test/uat/processes/*.json on purpose). Steps: the administrator creates a throwaway card, uploads a photo (multipart, field per the route), lists the gallery, sets a caption and the main photo, reorders, deletes the photo; a storekeeper deleting a photo is refused 403 photos_delete_required (the storekeeper holds neither PhotosAdd nor PhotosDelete; the guard runs before the photo id is looked up). The cross-tenant refusal of the gallery is NOT covered by this group nor by SEC-ASSETS-02 (it covers documents and balances only). NOT PLAYABLE YET: the upload step takes a relative file name under test/uat/fixtures (scripts/uat/README.md) but no image file is committed there yet. The steps below carry the card and the refusals; the photo steps are listed in findings as a RUNNER/GENERATOR task. Manual walk: BP-ASSETS-02 in assets-scenarios-index.md. Status: card and refusal steps READY in design (module installed, commit 5b1c7b32f); photo steps WAITING FOR a small PNG committed under test/uat/fixtures (task to queue). The gallery answer carries the key photos and the limits (lib/letflow/modules/assets/card_photos.ex list_body). Request bodies are copied from the ExUnit route tests (test/letflow/modules/assets/cards_router_test.exs, documents_fixture.exs body/1); org_unit_id, location_id, employee_id, employee2_id are READ AT THE START of the run from the tenant's own org and location screens (never hard-coded); now_utc is the run clock.",
   "tenant": "${tenant}",
   "inputs": [],
   "dry_run": {
@@ -59,8 +59,9 @@
         "path": "/api/v1/modules/assets/cards/${card_ph}/photos/00000000-0000-4000-8000-0000000000c1"
       },
       "expect_refused": {
-        "status": 404
+        "status": 403
       },
+      "note": "403 photos_delete_required: the guard (card_photos.ex authorize_write) runs before the photo id is looked up",
       "requires": [
         "card_ph"
       ]

@@ -81,7 +81,7 @@
         "path": "/api/v1/entities/query",
         "body": {
           "entity_type": "org_employee",
-          "filters": []
+          "filters": [{"field": "active", "op": "eq", "value": true}]
         }
       },
       "expect": {
@@ -101,7 +101,7 @@
         "path": "/api/v1/entities/query",
         "body": {
           "entity_type": "org_employee",
-          "filters": []
+          "filters": [{"field": "active", "op": "eq", "value": true}]
         }
       },
       "expect": {

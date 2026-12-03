@@ -37,6 +37,9 @@ written) and passes `check_processes.py --strict` with 0 problems (checked on a 
 - Permissions (assets.ex:24, 164, 311-314, router.ex:316, 387, 447): reverse, reconcile, count order and card write are
   administrator-only; the storekeeper is refused 403. Posting and reversal tasks are completed by the administrator in My Tasks
   (`wait_task` with `for_document`, step `post` or `reverse`; README line 152). Issuing only starts the task.
+- Precondition of every storekeeper step that expects 200 (document create, issue, balances, movements): the storekeeper holds AssetsRead and AssetsPost through the per-tenant overlay `storekeeper_grants` seeded at install (assets.ex:157-163, 543; authorization.ex:2117). Without it those steps answer 403. The photo delete is refused to the storekeeper (403 photos_delete_required, card_photos.ex:228-230): the storekeeper holds neither PhotosAdd nor PhotosDelete.
+- BP-ASSETS-08 is WAITING FOR an import step: a card made through POST /cards has no org unit and the opening's issue refuses it (org_unit_mismatch, opening_checks.ex:103,151). The issue call completes the opening's submit task itself (posting.ex:180); only the approve task is a My Tasks step.
+- BP-ASSETS-11/12 expects [200, 404] on GET /counts: 404 means count_enabled is off (assets.ex:115-117), BLOCKED-by-environment.
 - Refusal cases per draft: storekeeper refused (403) on administrator functions, no credential (401), unknown id (404),
   wrong state (draft reversed). Another tenant: already proven by SEC-ASSETS-02 (BP-ASSETS-14), not repeated.
 - Cleanup: every draft that posts reverses its own documents (opposite order) and retires its card; a retired card stays as
