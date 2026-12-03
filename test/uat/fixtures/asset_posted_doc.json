@@ -1,0 +1,97 @@
+{
+  "id": "asset_posted_doc",
+  "description": "One POSTED commission document for the fixture asset card: the administrator saves a one-line commission (the card enters the register at the given unit, place and materially responsible person), issues it and completes its posting task in My Tasks. It gives the security cases a real posted document of the tenant (cross-tenant read, reverse and crafted-completion negatives). A second run finds the card already in the register by the commission line and reuses that document. Commission is the default first entry of a card (the register is a ledger: an entry per posting, a reversal negates it).",
+  "leaves": "A document posted by this run is reversed by the cleanup (the administrator completes the reversal task), so the card leaves the register and the fixture asset_card can retire it. The posted and reversed pair stays in the document list and in the ledger (a ledger is never edited); the note carries the text 'UAT fixture commission'. A found document is never touched.",
+  "needs": ["asset_card"],
+  "inputs": ["org_unit", "location", "responsible"],
+  "provides": ["asset_posted_doc_id"],
+  "steps": [
+    {
+      "id": "f1",
+      "positional_ok": "the list is filtered by this step's own query to the lines of the fixture card; the first row is the one asked for",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/query",
+        "body": {"entity_type": "assets_commission_line", "filters": [{"field": "asset_id", "op": "eq", "value": "${asset_card_id}"}]}
+      },
+      "expect": {"status": 200},
+      "save": {"fix_line_header": {"pick": "$.items[0].field_values.header_id", "optional": true}}
+    },
+    {
+      "id": "f2",
+      "positional_ok": "the query names one record id; the first row is that record",
+      "actor": "admin",
+      "requires": ["fix_line_header"],
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/query",
+        "body": {"entity_type": "assets_commission", "filters": [{"field": "record_id", "op": "eq", "value": "${fix_line_header}"}]}
+      },
+      "expect": {"status": 200},
+      "save": {"asset_posted_doc_id": {"pick": "$.items[0].field_values.document_id", "optional": true}}
+    },
+    {
+      "id": "f3",
+      "actor": "admin",
+      "skip_if": ["asset_posted_doc_id"],
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/documents",
+        "body": {
+          "kind": "commission",
+          "org_unit_id": "${org_unit}",
+          "location_id": "${location}",
+          "material_responsible_id": "${responsible}",
+          "event_time": "${now_utc}",
+          "note": "UAT fixture commission ${run_id}",
+          "lines": [{"asset_id": "${asset_card_id}", "quantity": "1"}]
+        }
+      },
+      "expect": {"status": 201, "json": {"kind": "commission", "state": "draft"}},
+      "save": {"asset_posted_doc_id": "$.id", "asset_posted_doc_created": "yes"}
+    },
+    {
+      "id": "f4",
+      "actor": "admin",
+      "requires": ["asset_posted_doc_created"],
+      "do": {"api": "POST", "path": "/api/v1/modules/assets/documents/${asset_posted_doc_id}/issue"},
+      "expect": {"status": 200, "json": {"state": "issued"}}
+    },
+    {
+      "id": "f5",
+      "actor": "admin",
+      "requires": ["asset_posted_doc_created"],
+      "do": {
+        "wait_task": {"for_document": "${asset_posted_doc_id}", "step": "post", "within_s": 30},
+        "claim": true,
+        "complete": {"body": {}}
+      },
+      "expect": {"status": 200}
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "requires": ["asset_posted_doc_created"],
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/documents/${asset_posted_doc_id}/reverse",
+        "body": {"reason_code": "other", "reason_text": "UAT ${run_id} cleanup of the fixture commission"}
+      },
+      "expect": {"status": [200, 404, 409, 422]}
+    },
+    {
+      "id": "c2",
+      "actor": "admin",
+      "requires": ["asset_posted_doc_created"],
+      "do": {
+        "wait_task": {"for_document": "${asset_posted_doc_id}", "step": "reverse", "within_s": 30},
+        "claim": true,
+        "complete": {"body": {}}
+      },
+      "expect": {"status": [200, 404, 409, 422]}
+    }
+  ]
+}
