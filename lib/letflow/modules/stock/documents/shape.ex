@@ -117,7 +117,7 @@ defmodule Letflow.Modules.Stock.Documents.Shape do
   defp allowed(body, spec) do
     case body
          |> Map.keys()
-         |> Enum.reject(&(&1 in ["kind", "lines" | spec.header_keys]))
+         |> Enum.reject(&(&1 in ["kind", "lines" | spec.header_keys ++ Kinds.flags(spec.kind)]))
          |> Enum.sort() do
       [] -> :ok
       [key | _] -> refuse("field_not_allowed", %{"field" => printable(key)})
@@ -134,12 +134,16 @@ defmodule Letflow.Modules.Stock.Documents.Shape do
   # -- header -------------------------------------------------------------------------------------
 
   defp header(body, spec) do
-    Enum.reduce_while(spec.header_keys -- ["event_time"], {:ok, %{}}, fn key, {:ok, acc} ->
-      case Map.fetch(body, key) do
-        :error -> {:cont, {:ok, acc}}
-        {:ok, value} -> header_value(key, value, acc, spec)
+    Enum.reduce_while(
+      (spec.header_keys ++ Kinds.flags(spec.kind)) -- ["event_time"],
+      {:ok, %{}},
+      fn key, {:ok, acc} ->
+        case Map.fetch(body, key) do
+          :error -> {:cont, {:ok, acc}}
+          {:ok, value} -> header_value(key, value, acc, spec)
+        end
       end
-    end)
+    )
   end
 
   # A write-off reason `other` needs a reason text (REQ-715).
@@ -159,6 +163,14 @@ defmodule Letflow.Modules.Stock.Documents.Shape do
       {_from, _to} -> :ok
     end
   end
+
+  # T-3096: the receipt's flag "inspection" (a boolean): the receipt waits for the inspection of the
+  # goods, so it starts no posting instance of its own at issue (the composite posts it).
+  defp header_value("inspection", value, acc, _spec) when is_boolean(value),
+    do: {:cont, {:ok, Map.put(acc, "inspection", value)}}
+
+  defp header_value("inspection", _value, _acc, _spec),
+    do: {:halt, refuse("field_invalid", %{"field" => "inspection"})}
 
   defp header_value("reason_code", value, acc, _spec) do
     if value in @write_off_reasons,
