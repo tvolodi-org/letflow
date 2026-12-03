@@ -1,0 +1,123 @@
+{
+  "id": "BP-ASSETS-13",
+  "bp_entry": "BP-ASSETS-13",
+  "title": "Asset register reports: balances, movements, reconcile",
+  "description": "Read-only. The storekeeper reads the asset balances and the movement journal; a tenant key in either query is refused and nothing is read. The administrator reads the ledger reconcile report: it names the ledger, finds no mismatch and reports the gap, chain and audit checks as ok; the storekeeper is refused. Nothing is written, so there is nothing to clean up. Not walked: the Excel download of the balances and the as-of-date basis (a binary answer; a later task). Standard followed: double-entry style ledger control (the register is proved against its own journal by a reconcile run, ISO 9001 clause 7.5 records); the installation adapts it by who holds the read and reconcile permissions.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "storekeeper",
+      "says": "The storekeeper reads the asset balances: the report names its ledger and carries the key rows (present, possibly empty).",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/balances?limit=5"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "ledger_id": {
+            "present": true
+          },
+          "rows": {
+            "present": true
+          }
+        }
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "storekeeper",
+      "says": "The storekeeper reads the movement journal: the key rows is present.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/movements?limit=5"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "rows": {
+            "present": true
+          }
+        }
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "storekeeper",
+      "says": "A tenant key in the balances query is refused and never read.",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/modules/assets/balances?tenant_id=other"
+        }
+      },
+      "expect_refused": {
+        "status": 422,
+        "code": "invalid_filter"
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "storekeeper",
+      "says": "A tenant key in the movements query is refused and never read.",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/modules/assets/movements?tenant_id=other"
+        }
+      },
+      "expect_refused": {
+        "status": 422,
+        "code": "invalid_filter"
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "admin",
+      "says": "The administrator reconciles the asset ledger: no mismatch, and the gap, chain and audit checks are ok. The key mismatches is present and holds no first entry.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/reconcile"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "ledger_id": {
+            "present": true
+          },
+          "mismatches": {
+            "present": true
+          },
+          "$.mismatches[0]": {
+            "absent": true
+          },
+          "gap_check": "ok",
+          "chain_check": "ok",
+          "audit_check": "ok"
+        }
+      }
+    },
+    {
+      "id": "s6",
+      "actor": "storekeeper",
+      "says": "The storekeeper lacks the reconcile permission; refused before anything is read.",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/modules/assets/reconcile"
+        }
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    }
+  ],
+  "outputs": {}
+}

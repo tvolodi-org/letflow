@@ -35,6 +35,14 @@
     {
       "process": "BP-ASSETS-05",
       "dry_run": true
+    },
+    {
+      "process": "BP-ASSETS-13",
+      "dry_run": true
+    },
+    {
+      "process": "BP-ASSETS-16",
+      "dry_run": true
     }
   ],
   "pass": {}
