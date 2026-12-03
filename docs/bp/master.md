@@ -511,7 +511,9 @@ The generic import loads master data from files. Only a holder of EntitiesRecord
 **Steps.**
 
 1. **STOREKEEPER**: screen `ItemsPage`, call `POST /api/v1/entities/records/:entity_type/import`, function `catalog_items:import_row`
-   Result: 403 for catalog_item, locations, org and codes types; 413 / 422 with a reason for limits
+   Result: 403 for catalog_item, locations, org and codes types before file conversion
+2. **TENANT_ADMIN**: call `POST /api/v1/entities/records/:entity_type/import`
+   Result: 413 for an oversized record batch; 422 for malformed CSV, unknown columns, unreadable xlsx or excessive expanded workbook size
 
 **Refusals.**
 
@@ -531,7 +533,7 @@ The generic import loads master data from files. Only a holder of EntitiesRecord
 
 **Gaps.**
 
-- WHY PARTIAL (refreshed 2026-12-03 against origin/main): the JSON part is walked (storekeeper 403 on catalog_item, location_node, org_unit and code_tag; admin 413 over 200 records; 422 unknown schema version; 422 records not a list). DELIVERED since the first writing: the runner now has an `upload` step kind, multipart and raw xlsx body, fixtures under test/uat/fixtures (scripts/uat/runner.py:97, :1920, :3904; scripts/uat/README.md section 'Uploading a file'), so the old reason 'no file-upload step kind' no longer holds. STILL OPEN: no scenario step sends a malformed csv or an unreadable/oversized xlsx to the import route and no such fixture file exists (test/uat/fixtures holds asset_card.json, asset_opening_doc.json, second_place.json, maintenance-fault.png); the refusal reasons exist in lib/letflow/routers/entities/record_import.ex:62-72 (csv_malformed, csv_unknown_header, xlsx_unreadable, xlsx_too_large). The row stays partial. WAITING FOR a scenario task that adds the fixtures and the steps (the runner is no longer the blocker). Elixir tests: import_test.exs of each module.
+- T-3769: file-limit gap scripted in BP-MASTER-15 steps s8-s13 with four fixtures: malformed CSV, unknown CSV column, unreadable xlsx and an archive over the expanded-size cap; two storekeeper uploads check identical permission details before conversion. JSON checks remain s1-s7. Sources: REQ-557, REQ-650, REQ-651 and decision 0077 D2-D5; record_import.ex and XlsxImport. Status remains partial until independent acceptance; no QA run in this design-only task (D-194). Local fake tests validate upload transport, not live product acceptance.
 
 ## BP-MASTER-16 -- Security: the scan lookup fails closed
 
