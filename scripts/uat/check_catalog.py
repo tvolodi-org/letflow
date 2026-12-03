@@ -455,6 +455,40 @@ def check_chain_coverage(root: Path, errors: list[str]) -> None:
             )
 
 
+# T-3773 (P-07): the platform chain. Every BP-PLATFORM-* process file is played by rc-platform, so a file that is in
+# no entry of it (a lost registration) fails a check. The two files below are in no chain today (found when the rule
+# was written): they are named here with the reason, never skipped silently; remove a name when its file is listed.
+PLATFORM_CHAIN = "rc-platform"
+PLATFORM_PREFIX = "BP-PLATFORM-"
+PLATFORM_CHAIN_EXEMPT = {
+    "BP-PLATFORM-02-self-service-signup": "not registered when rc-platform was written (D-173); owner of the area decides",
+    "BP-PLATFORM-12-handle-problem-report": "not registered when rc-platform was written (D-173); owner of the area decides",
+}
+
+
+def check_platform_chain(root: Path, errors: list[str]) -> None:
+    """Every test/uat/processes/BP-PLATFORM-*.json is named by an entry of test/uat/chains/rc-platform.json."""
+    proc_dir = root / "test/uat/processes"
+    path = root / f"test/uat/chains/{PLATFORM_CHAIN}.json"
+    stems = sorted(f.stem for f in proc_dir.glob(PLATFORM_PREFIX + "*.json")) if proc_dir.is_dir() else []
+    if not stems and not path.is_file():
+        return
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        errors.append(f"ERROR test/uat/chains/{PLATFORM_CHAIN}.json: unreadable ({exc})")
+        return
+    entries = doc.get("processes") if isinstance(doc, dict) else None
+    names = [e if isinstance(e, str) else e.get("process") for e in entries or [] if isinstance(e, (str, dict))]
+    names = [n for n in names if isinstance(n, str)]
+    for s in stems:
+        if s not in PLATFORM_CHAIN_EXEMPT and not any(s == n or s.startswith(n + "-") for n in names):
+            errors.append(
+                f"ERROR test/uat/processes/{s}.json: listed in no entry of test/uat/chains/{PLATFORM_CHAIN}.json; "
+                f"add it there (a platform process the release-candidate run never plays)"
+            )
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("areas", nargs="*", help="area names, or `all` (default: areas that have a file)")
@@ -496,6 +530,7 @@ def main(argv: list[str] | None = None) -> int:
                     errors.append(f"ERROR docs/bp/{a}.json: id {eid} is already used in {ids[eid]}")
                 ids[eid] = f"docs/bp/{a}.json"
     check_chain_coverage(root, errors)
+    check_platform_chain(root, errors)
     every_entry = [e for es in all_entries.values() for e in es]
     for a in areas:
         orphans = parse_orphans(root, a, errors)
