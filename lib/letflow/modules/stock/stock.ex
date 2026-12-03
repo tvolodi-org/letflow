@@ -453,7 +453,7 @@ defmodule Letflow.Modules.Stock do
   @impl true
   defmanifest(
     id: "stock",
-    version: "0.27.0",
+    version: "0.28.0",
     # REQ-770: a step-less module that declares a window upgrades from any version in it (no data steps).
     min_upgradable_from: "0.10.0",
     depends_on: ["catalog_items", "codes", "locations", "org"],
@@ -694,6 +694,50 @@ defmodule Letflow.Modules.Stock do
         ]
       },
       %Letflow.Modules.WriteHandlerSpec{
+        name: "post_batch_consume",
+        function: {Letflow.Modules.Stock.Handlers, :post_batch_consume},
+        targets: ["stock_posting_mark"],
+        args: %{
+          "document_id" => %{required: true},
+          "document_type" => %{required: true},
+          "version_no" => %{required: true},
+          "org_unit_id" => %{required: true},
+          "mark" => %{required: true},
+          "posting" => %{required: true}
+        },
+        posts_ledger: "stock",
+        reads: [
+          "catalog_item",
+          "catalog_uom",
+          "catalog_lot",
+          "location_node",
+          "org_unit",
+          "org_employee"
+        ]
+      },
+      %Letflow.Modules.WriteHandlerSpec{
+        name: "post_batch_produce",
+        function: {Letflow.Modules.Stock.Handlers, :post_batch_produce},
+        targets: ["stock_posting_mark"],
+        args: %{
+          "document_id" => %{required: true},
+          "document_type" => %{required: true},
+          "version_no" => %{required: true},
+          "org_unit_id" => %{required: true},
+          "mark" => %{required: true},
+          "posting" => %{required: true}
+        },
+        posts_ledger: "stock",
+        reads: [
+          "catalog_item",
+          "catalog_uom",
+          "catalog_lot",
+          "location_node",
+          "org_unit",
+          "org_employee"
+        ]
+      },
+      %Letflow.Modules.WriteHandlerSpec{
         name: "prepare_writeoff",
         function: {Letflow.Modules.Stock.Handlers, :prepare_writeoff},
         targets: ["stock_writeoff", "stock_writeoff_line"],
@@ -746,7 +790,9 @@ defmodule Letflow.Modules.Stock do
           "return" => %{sign_rule: :zero_sum_by_slot_1, reason_required: false},
           "count_difference" => %{sign_rule: :any, reason_required: true},
           "count_set" => %{sign_rule: :any, reason_required: true},
-          "kind_change_out" => %{sign_rule: :negative, reason_required: false}
+          "kind_change_out" => %{sign_rule: :negative, reason_required: false},
+          "batch_consume" => %{sign_rule: :negative, reason_required: false},
+          "batch_produce" => %{sign_rule: :positive, reason_required: false}
         },
         key_bounds: [],
         negative_balance: :tenant_setting,

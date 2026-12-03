@@ -63,7 +63,8 @@ defmodule Letflow.Modules.Stock.PostingRegistrationTest do
     # REQ-718 added `post_count` (same arguments as `post_document`)
     # REQ-760 added `post_kind_change_out` (same arguments again)
     # T-3095 added `prepare_writeoff`, which posts nothing (a `module_call` function)
-    assert [post, reverse, count, kind_out, prepare] = m.write_handlers
+    # MES-S1 added `post_batch_consume` and `post_batch_produce` (same arguments again)
+    assert [post, reverse, count, kind_out, consume, produce, prepare] = m.write_handlers
     assert {prepare.name, prepare.posts_ledger} == {"prepare_writeoff", nil}
     assert prepare.targets == ["stock_writeoff", "stock_writeoff_line"]
     assert prepare.issues_documents == ["stock_writeoff"]
@@ -74,6 +75,9 @@ defmodule Letflow.Modules.Stock.PostingRegistrationTest do
              {"post_document", "reverse_document", "post_count", "post_kind_change_out"}
 
     assert kind_out.args == post.args
+    assert {consume.name, produce.name} == {"post_batch_consume", "post_batch_produce"}
+    assert consume.args == post.args and produce.args == post.args
+    assert consume.posts_ledger == "stock" and produce.posts_ledger == "stock"
 
     assert count.args == post.args
 

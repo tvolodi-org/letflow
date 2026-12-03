@@ -31,7 +31,9 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
       "return" => %{sign_rule: :zero_sum_by_slot_1, reason_required: false},
       "count_difference" => %{sign_rule: :any, reason_required: true},
       "count_set" => %{sign_rule: :any, reason_required: true},
-      "kind_change_out" => %{sign_rule: :negative, reason_required: false}
+      "kind_change_out" => %{sign_rule: :negative, reason_required: false},
+      "batch_consume" => %{sign_rule: :negative, reason_required: false},
+      "batch_produce" => %{sign_rule: :positive, reason_required: false}
     },
     key_bounds: [],
     # REQ-836 (decision 0090): the tenant's negative balance setting applies to stock.
@@ -57,7 +59,7 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
     m = Stock.manifest()
     assert Catalog.validate(m) == :ok
     assert m.id == "stock"
-    assert m.version == "0.27.0"
+    assert m.version == "0.28.0"
     assert m.depends_on == ["catalog_items", "codes", "locations", "org"]
     assert m.pack == "modules/stock/pack.json"
 
@@ -95,6 +97,8 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
              "reverse_document",
              "post_count",
              "post_kind_change_out",
+             "post_batch_consume",
+             "post_batch_produce",
              "prepare_writeoff"
            ]
 
@@ -234,7 +238,7 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
     assert Enum.all?(r.slots, &(&1.format == :uuid))
 
     assert Map.keys(r.causes) |> Enum.sort() ==
-             ~w(count_difference count_set hand_over issue kind_change_out opening opening_negative receipt return transfer write_off)
+             ~w(batch_consume batch_produce count_difference count_set hand_over issue kind_change_out opening opening_negative receipt return transfer write_off)
 
     # REQ-718: one cause, sign rule any, a reason required
     assert r.causes["count_difference"] == %{sign_rule: :any, reason_required: true}

@@ -19,6 +19,7 @@ defmodule Letflow.Modules.Stock.LedgerPolicy do
   | issue, write_off, kind_change_out | required | absent | `-q` at `from` |
   | transfer, hand_over, return | required | required, different from `from` in org_unit, location or responsible | `-q` at `from`, `+q` at `to` |
   | count_difference (REQ-718) | exactly one of the two | exactly one of the two | `+q` at `to` or `-q` at `from`; up to 200 lines (REQ-718) |
+  | batch_consume, batch_produce (MES-S1, decision 0087) | absent / required | required / absent | `-q` at `from` (consume) or `+q` at `to` (produce); `related_document_id` (the batch, a uuid) is required |
   | count_set (REQ-854) | exactly one of the two | exactly one of the two | 1 to 1000 lines, `+q` at `to` or `-q` at `from`; each line carries `expected_on_hand` (text, 9 decimals, may be negative: decision 0090), which the leg keeps (REQ-853). REQ-854 uses one line; REQ-885 (workbook load) uses one line per change, up to 1000 |
 
   The two legs of a line come from one `sku`, `lot`, `unit` and `quantity`: that keeps the lot and unit
@@ -49,8 +50,11 @@ defmodule Letflow.Modules.Stock.LedgerPolicy do
     "write_off" => :from,
     "kind_change_out" => :from,
     "count_difference" => :either,
-    "count_set" => :either
+    "count_set" => :either,
+    "batch_consume" => :from,
+    "batch_produce" => :to
   }
+  @batch_causes ~w(batch_consume batch_produce)
   @client_time_keys [:event_time, :client_event_time, :device_id, :client_seq]
   @two_leg ~w(transfer hand_over return)
   @header [:reason_code, :document_type, :document_id, :related_document_id, :correlation_id]
@@ -93,6 +97,7 @@ defmodule Letflow.Modules.Stock.LedgerPolicy do
   defp ordinary(command) do
     with {:ok, cause, width} <- cause(Map.get(command, :cause)),
          :ok <- no_client_time(cause, command),
+         :ok <- batch_reference(cause, command),
          {:ok, lines} <- lines(cause, Map.get(command, :lines), width),
          {:ok, legs} <- build(cause, lines, width) do
       header =
@@ -103,6 +108,17 @@ defmodule Letflow.Modules.Stock.LedgerPolicy do
       {:ok, Policy.posting(Map.merge(header, %{ledger_id: "stock", cause: cause, legs: legs}))}
     end
   end
+
+  # MES-S1 (decision 0087 D3): a batch cause names its batch in the header field
+  # `related_document_id` (a uuid); without it the posting is refused (leg 1).
+  defp batch_reference(cause, command) when cause in @batch_causes do
+    case Policy.uuid(Map.get(command, :related_document_id)) do
+      {:ok, _uuid} -> :ok
+      _other -> invalid(1)
+    end
+  end
+
+  defp batch_reference(_cause, _command), do: :ok
 
   # REQ-726: an opening carries no event time from the client (decision 0079 D1); REQ-854: nor does a
   # quick count (`count_set`).
