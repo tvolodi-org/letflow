@@ -198,6 +198,86 @@
       "requires": [
         "tenant_id1"
       ]
+    },
+    {
+      "id": "s8",
+      "says": "The read credential (the reaper's class) tries to suspend the tenant: refused with 403 before any body is read, and the tenant stays as it was.",
+      "do": {
+        "api": "POST",
+        "path": "/admin/v1/tenants/${tenant_id1}/suspend",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "requires": [
+        "tenant_id1"
+      ],
+      "actor": "admin",
+      "platform_route": true,
+      "bearer_env": "UAT_QA_PROVISIONER_READ_CREDENTIAL"
+    },
+    {
+      "id": "s9",
+      "says": "The read credential tries to create a tenant: refused with 403, no second tenant appears.",
+      "do": {
+        "api": "POST",
+        "path": "/admin/v1/tenants",
+        "body": {
+          "tenant_id": "${uuid1}",
+          "name": "UAT provisioner ${run_id}",
+          "language": "en",
+          "tier": "demo",
+          "owner_email": "prov-${uuid1}@uat.letflow.internal",
+          "hostname": "uat-tmp-${uuid1}.${hostname_suffix}"
+        }
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "requires": [
+        "tenant_id1"
+      ],
+      "actor": "admin",
+      "platform_route": true,
+      "bearer_env": "UAT_QA_PROVISIONER_READ_CREDENTIAL"
+    },
+    {
+      "id": "s10",
+      "says": "The read credential tries to retire the tenant: refused with 403; only the write credential may delete.",
+      "do": {
+        "api": "DELETE",
+        "path": "/admin/v1/tenants/${tenant_id1}"
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "requires": [
+        "tenant_id1"
+      ],
+      "actor": "admin",
+      "platform_route": true,
+      "bearer_env": "UAT_QA_PROVISIONER_READ_CREDENTIAL"
+    },
+    {
+      "id": "s11",
+      "says": "After the three refusals the tenant is unchanged: the read credential still reads it and sees status expired.",
+      "do": {
+        "api": "GET",
+        "path": "/admin/v1/tenants/${tenant_id1}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.status": "expired"
+        }
+      },
+      "requires": [
+        "tenant_id1"
+      ],
+      "actor": "admin",
+      "platform_route": true,
+      "bearer_env": "UAT_QA_PROVISIONER_READ_CREDENTIAL"
     }
   ],
   "cleanup": [
