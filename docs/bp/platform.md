@@ -121,7 +121,7 @@ The platform operator starts the registration process of the platform tenant fro
 
 **Gaps.**
 
-- AREA GAP LIST of the platform area (the release-candidate chain test/uat/chains/rc-platform.json, T-2576, D-173): the chain lists 30 of the 31 BP-PLATFORM and SEC-PLATFORM process files, with the residue check on; the reasons below are the honest gaps. (1) File NOT in the chain: BP-PLATFORM-02-self-service-signup. Sign-up is off on QA (GET /api/signup/config answers 404, seen 2026-11-29; app setting LETFLOW_SIGNUP_ENABLED), the file is red by design while it is off and its unit test (scripts/uat/tests/test_bp_platform_02.py) forbids a file-level blocked marker; the file is listed in no chain at all, so no release-candidate run plays it until it is added to rc-platform. Owner: infra and the PM; add it to the chain when the sign-up is switched on. Its steps S6-S10 also stay blocked (no runner step follows the verification link). (2) BP-PLATFORM-23 (certificate by public handle) has a file for its unknown-handle half (T-3771); the success half needs an issued certificate (BP-EXAM). (3) Scenario files listed in the chain but SKIPPED as a whole, blocked_by qa-provisioner-config: BP-PLATFORM-06 (provisioner interface) and SEC-PLATFORM-08 (provisioner credential class, entry BP-PLATFORM-18). The files hold no /admin/v1 call; the part of their blocked reason that says the runner cannot call /admin/v1 or send the credential is out of date (the runner now has platform_route steps with a bearer_env variable), so writing the two scenarios is a follow-up once QA is confirmed configured. (4) Entry with no file of its own: BP-PLATFORM-19, run in part by BP-PLATFORM-13 (this chain) and SEC-ID-01 (rc-sec-id); GET /metrics is not callable by the static check. Every other entry has at least one file of its own (a BP-PLATFORM or a SEC-PLATFORM file). (5) Steps not run (blocked_by, each with its reason in the file): BP-PLATFORM-01 A6 (browser click on the menu entry); BP-PLATFORM-02 lifecycle s10 and the lifecycle process step G5 (provisioner window; retention days zero); BP-PLATFORM-14 s1 (defect: 500 instead of 404); BP-PLATFORM-25 D1-D4 (browser checks); BP-PLATFORM-26 R3a, R4a; SEC-PLATFORM-07 s9-s11. (6) Read-only or refusal-only by decision, because the real run changes the whole fleet, acts on real data or has no undo: BP-PLATFORM-07, 08, 09, 12 (the route half is read-only by decision: decide, comment and change of review state act on real reports of real companies; the process half of BP-PLATFORM-12, test/uat/processes/BP-PLATFORM-12-handle-problem-report.json, is written but NOT RUN: dry_run.blocked_by qa-go-after-the-rc-freeze), 14 (success path) and 15 (install and releases). BP-PLATFORM-11 has its lifecycle file test/uat/processes/BP-PLATFORM-11-service-catalogue-lifecycle.json (a throwaway service, deleted in the cleanup; dry-run only). Further paths not automated or not run are named, with their reasons, in the entries BP-PLATFORM-02, 03, 04, 05, 10, 13 and 27. The reason for each is in its entry. (7) Not enforced by a check: check_catalog.py reads only rc-sss and the security fragments rc-sec-<area>, not rc-platform, so a platform process file missing from rc-platform fails no check (a follow-up engineering task in scripts/uat is needed); a chain entry that names no process file is still reported by check_processes.py and the dry run. SEC-PLATFORM files stay listed in rc-sec-platform as well.
+- AREA GAP LIST of the platform area (the release-candidate chain test/uat/chains/rc-platform.json, T-2576, D-173): the chain lists 30 of the 31 BP-PLATFORM and SEC-PLATFORM process files, with the residue check on; the reasons below are the honest gaps. (1) File NOT in the chain: BP-PLATFORM-02-self-service-signup. Sign-up is off on QA (GET /api/signup/config answers 404, seen 2026-11-29; app setting LETFLOW_SIGNUP_ENABLED), the file is red by design while it is off and its unit test (scripts/uat/tests/test_bp_platform_02.py) forbids a file-level blocked marker; the file is listed in no chain at all, so no release-candidate run plays it until it is added to rc-platform. Owner: infra and the PM; add it to the chain when the sign-up is switched on. Its steps S6-S10 also stay blocked (no runner step follows the verification link). (2) BP-PLATFORM-23 (certificate by public handle) has a file for its unknown-handle half (T-3771); the success half needs an issued certificate (BP-EXAM). (3) Scenario files listed in the chain but SKIPPED as a whole, blocked_by qa-provisioner-config: BP-PLATFORM-06 (provisioner interface) and SEC-PLATFORM-08 (provisioner credential class, entry BP-PLATFORM-18). The files hold no /admin/v1 call; the part of their blocked reason that says the runner cannot call /admin/v1 or send the credential is out of date (the runner now has platform_route steps with a bearer_env variable), so writing the two scenarios is a follow-up once QA is confirmed configured. (4) Entry with no file of its own: BP-PLATFORM-19, run in part by BP-PLATFORM-13 (this chain) and SEC-ID-01 (rc-sec-id); GET /metrics is not callable by the static check. Every other entry has at least one file of its own (a BP-PLATFORM or a SEC-PLATFORM file). (5) Steps not run (blocked_by, each with its reason in the file): BP-PLATFORM-01 A6 (browser click on the menu entry); BP-PLATFORM-02 lifecycle s10 and the lifecycle process step G5 (provisioner window; retention days zero); BP-PLATFORM-14 s1 (defect: 500 instead of 404); BP-PLATFORM-25 D1-D4 (browser checks); BP-PLATFORM-26 R3a, R4a; SEC-PLATFORM-07 s9-s11. (6) Read-only or refusal-only by decision, because the real run changes the whole fleet, acts on real data or has no undo: BP-PLATFORM-07, 08, 09, 12 (the route half is read-only by decision: decide, comment and change of review state act on real reports of real companies; the process half of BP-PLATFORM-12, test/uat/processes/BP-PLATFORM-12-handle-problem-report.json, is written but NOT RUN: dry_run.blocked_by qa-go-after-the-rc-freeze), 14 (success path) and 15 (install and releases). BP-PLATFORM-11 has its lifecycle file test/uat/processes/BP-PLATFORM-11-service-catalogue-lifecycle.json (a throwaway service, deleted in the cleanup; dry-run only). Further paths not automated or not run are named, with their reasons, in the entries BP-PLATFORM-02, 03, 04, 05, 10, 13 and 27. The reason for each is in its entry. (7) Not enforced by a check: check_catalog.py reads only rc-sss and the security fragments rc-sec-<area>, not rc-platform, so a platform process file missing from rc-platform fails no check (a follow-up engineering task in scripts/uat is needed); a chain entry that names no process file is still reported by check_processes.py and the dry run. SEC-PLATFORM files stay listed in rc-sec-platform as well. COMMON PRACTICE AND SOURCES (T-3900, D-251/D-252; practices named, no clause quoted): the platform area is multi-tenant SaaS administration: tenant lifecycle (onboard, suspend, expire, purge), isolation, operator audit and operations monitoring. It follows (1) ISO/IEC 27001:2022 Annex A access-control, logging and monitoring controls, with ISO/IEC 27017 cloud guidance on segregation of tenants (clause numbers not cited: UNVERIFIED); (2) NIST SP 800-144 'Guidelines on Security and Privacy in Public Cloud Computing' on tenant isolation and provider-side administration (section numbers UNVERIFIED); (3) ISO/IEC 20000-1 service management practice for change and release control of fleet rollouts (clauses UNVERIFIED); (4) The Twelve-Factor App (Wiggins, 2011), factor III config in the environment, which is how the settings below are read from LETFLOW_* variables (UNVERIFIED, from memory); (5) Beyer et al., Site Reliability Engineering (O'Reilly, 2016), the monitoring chapter, for the health/readiness/metrics split of BP-PLATFORM-10 (chapter UNVERIFIED). Five sources are named; none was opened in this task, so all are UNVERIFIED as to clause or chapter. CORE means the process as that practice has it (a tenant has a lifecycle with a retention period before data is destroyed; the operator is separate from tenant users; every platform action is audited). TENANT CUSTOMIZATION is the PREFERRED way and the aim; where a process says a tenant cannot change something, the deviation cannot live in a tenant because the area acts ON tenants, and the three options (customization point, module setting, core change) are named there and flagged for the owner. CORE / TENANT CUSTOMIZATION: CORE = the registration process platform.register_tenant (validate, create, provision, bind realm, first admin, default modules, notice), as in the definition table above. A tenant cannot change it (a platform process of the platform tenant; BP-PLATFORM-28 refuses a company saving a platform step). What the OPERATOR may change today: the start form and menu entry through the seed switch LETFLOW_SEED_REGISTER_TENANT_V4 (config/runtime.exs:302-305) and the definition through the designer (BP-PLATFORM-25/30). Cannot today: a different default-module list per tenant type. Options: customization point = a tenant_type to default-module table; module setting = none exists; core change = edit the install_default_modules step. Flagged for the owner, not decided here.
 
 ## BP-PLATFORM-02 -- Suspend, reactivate and purge a tenant
 
@@ -165,6 +165,10 @@ The operator deactivates a tenant (its users get 403 tenant_inactive, its runtim
 - UAT: ALSO as a definition-driven process (T-2972): the seeded definition platform.tenant_lifecycle (action suspend, reactivate, purge; catalogue entries tenant.suspend, tenant.reactivate, tenant.purge; the purge is guarded: a confirmation equal to the slug, a suspended tenant, never a production tenant, then the retention rule of TenantPurge) is run by test/uat/processes/BP-PLATFORM-02-tenant-lifecycle-process.json on a throwaway tenant the registration process creates; its G5 step (409 after a real purge) is blocked_by qa-retention-days-zero. Route-level, automated by the runner on the fixed throwaway tenant uat-tmp-fixture (create-or-reuse, never purged, never residue, left active): deactivate, no-op repeat, reactivate, unknown slug 404, company-administrator refusals; the cleanup reactivates it. The fixture does not exist on QA yet (404 on 2026-11-25): until a run with --allow-create creates it the fixture steps are skipped with 'requires fixture_id' and say nothing. NOT automated, with reasons: the deactivate of the platform tenant (a failing guard would take the platform down; covered by test/letflow/routers/tenants_test.exs), the tenant_inactive refusal of the deactivated tenant's users (the fixture has no user), and the purge steps (not runnable on QA: no lifecycle row for uat-tmp tenants, infra 2026-11-21; the step is written blocked_by qa-provisioner-config until the provisioner window)
 - security: no
 
+**Gaps.**
+
+- CORE / TENANT CUSTOMIZATION: CORE = suspend, reactivate, purge after retention (data kept before destruction). Retention is a setting: Letflow.TenantProvisioner.Config.retention_days (lib/letflow/tenant_provisioner/config.ex:37 default 30, reader :194). A tenant cannot choose its own retention. Options: customization point = per-tenant retention override; module setting = the existing global setting; core change = none needed. Flagged for the owner if per-tenant retention is wanted.
+
 ## BP-PLATFORM-03 -- Give a company its own host name (set and remove)
 
 The operator sets or removes the company host of an existing tenant. The host is validated, audited on the tenant and the platform chains, and answers the changed flag.
@@ -199,6 +203,10 @@ The operator sets or removes the company host of an existing tenant. The host is
 - implementation: `implemented`
 - UAT: automated on uat-tmp-fixture: clean start, set (changed true), repeat (changed false), host outside the suffixes 422 format, reserved label 422, missing value 422, unknown slug 404, company-administrator refusals, remove, remove again; the cleanup removes the host. Fixture steps are skipped ('requires fixture_id') while the fixture is missing on QA. NOT automated: the 409 'hostname already bound' (needs a second tenant holding the host; covered by test/letflow/routers/tenants_hostname_test.exs)
 - security: no
+
+**Gaps.**
+
+- CORE / TENANT CUSTOMIZATION: CORE = one host name per company, set or removed by the operator. A tenant cannot change its host (it is the identity door); the operator does it by this process. Options: customization point none; module setting none; core change none needed.
 
 ## BP-PLATFORM-04 -- Set a tenant's script policy (kill switch, solo-audited)
 
@@ -236,6 +244,10 @@ The operator reads a tenant's script policy and flips the platform kill switch o
 - implementation: `implemented`
 - UAT: ALSO as a definition-driven process (T-3026, G4): the seeded definition platform.set_script_policy (the catalogue entry tenant.set_script_policy; a tightening needs no approval, a loosening waits for the approval of a second TenantsManage holder) is run by test/uat/processes/BP-PLATFORM-04-script-policy-process.json on the fixed fixture tenant uat-tmp-fixture (T-3504: a play creates no tenant; the call key of tenant.set_script_policy is scoped to the instance, so the same change can be asked for again, which the file proves) and is listed in the pilot list of the engine smoke (test/uat/pilot-scenarios.txt): the definition is ACTIVE and carries the two human tasks of the approval, a tightening COMPLETES (the step log names the node and the function, the outputs land in the variables of the instance) and the platform chain of the audit names the starter of the instance as the operator, a non-boolean value is refused at the start (422, nothing started), an empty reason and an unknown target fail the step (the instance ERRORs with platform_call_arg_invalid / platform_call_tenant_not_found, nothing written), a company administrator may not start the definition (404), and a loosening change waits for the approval: the request of the starter, then the approval task, and the person who confirmed the request may not approve it (403, the four-eyes rule) so nothing is loosened. The two PUT routes are used only to put the fixture into its known state before the run and to leave it there after it. NOT automated, with the reason: the solo-audit flag ALLOWED and the tenant that DECLARED sod: solo_audited (a loosening change, it waits for the approval; a tenant's own sod is read through the tenant's own route, which the platform administrator may not call), the second holder that would approve (the platform tenant of QA has one administrator; the four-eyes switch that would let one person do both is a tenant setting of a TENANT_ADMIN, and the platform tenant has none), and the forced failure of the call (a policy row that is missing is a provisioning defect; covered by test/letflow/platform_functions/impl/tenant_set_script_policy_test.exs). Route-level, automated on uat-tmp-fixture: reset, read (platform-owned fields only), kill switch on (effective on, tenant latch untouched), repeat, 422 invalid_state and invalid_reason, solo-audit allow, unknown slug 404, company-administrator refusals; the cleanup puts both flags back. The PUTs use the password-grant token of the platform administrator (an interactive sign-in on QA). Fixture steps are skipped ('requires fixture_id') while the fixture is missing. NOT automated: the API-token refusal api_token_not_allowed (the runner has no API-token actor; covered by test/letflow/routers/tenants_script_policy_test.exs)
 - security: no
+
+**Gaps.**
+
+- CORE / TENANT CUSTOMIZATION: CORE = a platform kill switch and a platform flag that allows solo_audited script mode (Letflow.Scripts.Policy.set_platform_kill_switch lib/letflow/scripts/policy.ex:386, set_platform_solo_audited :756). Tenant customization lives INSIDE what the platform allows (the tenant's own script policy); a tenant cannot lift the platform switch. This is the preferred way already followed.
 
 ## BP-PLATFORM-05 -- Onboard a company (register, bind identity realm, pending administrators)
 
@@ -283,6 +295,10 @@ The operator registers a company with a slug, display name and host (optionally 
 - UAT: the registration itself is run by BP-PLATFORM-01 (T-2744, T-2608; owner order: only that scenario creates a tenant). This file automates what surrounds it, with no new tenant: empty form 422, reserved slug 422, reserved host 422, lookup without host 400, unknown host 404, unknown onboarding id 404 on read, pending administrators and bind-realm (the realm is not probed), company-administrator refusals; with the fixture it sets a host to make the onboarding record, reads it by id and by host, lists its pending administrators and removes the host. NOT automated: the bind of a real realm and the revoke of a pending administrator (they need a second tenant with a realm of its own; BP-PLATFORM-01 makes one realm per run and proves its binding, T-3155)
 - security: no
 
+**Gaps.**
+
+- CORE / TENANT CUSTOMIZATION: CORE = onboard a company (slug, name, host, realm, first administrators). A tenant cannot change it; the company's own settings come after onboarding in the tenant-admin area. Same options as BP-PLATFORM-01.
+
 ## BP-PLATFORM-06 -- Provision a tenant through the provisioner interface (create, suspend, resume, expire, delete)
 
 Infrastructure's provisioner, with its own credential class (not a user role), creates a demo tenant (201 first time, 200 replay), reads its status, suspends, resumes or expires it, and deletes it (202 while retention runs, 200 when purged). A read-only credential may only read.
@@ -326,6 +342,10 @@ Infrastructure's provisioner, with its own credential class (not a user role), c
 - UAT: NOT RUN, documented reason: blocked_by qa-provisioner-config (infra has not confirmed the QA provisioner configuration; /admin/v1 answered 404 on QA when last seen). T-3804: the file now holds the provisioner steps (platform_route with bearer_env UAT_QA_PROVISIONER_CREDENTIAL for the write class and UAT_QA_PROVISIONER_READ_CREDENTIAL for the read class): create 201/202, read until active, replay 200, suspend, resume, expire, read-class read, DELETE twice; dry_run.blocked_by keeps it out of every run until infra confirms. The refusals of the credential class (SEC-PLATFORM-08) are the part of the item left for a follow-up task (size limit). ALSO, outside this process file and outside every release chain (tests of infra's provisioner template pin, PKCE S256, QA only, on demand; T-3412): test/uat/processes/BP-QA-PKCE-TEST.json creates ONE tenant through POST /admin/v1/tenants, signs in as its first administrator and keeps the tenant for infra to read; test/uat/processes/BP-QA-PKCE-RETIRE.json retires that tenant through DELETE /admin/v1/tenants/:id; its tenant id is set and it has been used once, by the dry run of T-3414
 - security: no
 
+**Gaps.**
+
+- CORE / TENANT CUSTOMIZATION: CORE = the provisioner interface (create, suspend, resume, expire, delete) with limits as settings: demo cap default 30 (config.ex:43, reader :219, env LETFLOW_PROVISIONER_DEMO_CAP :38) and retention days (config.ex:37). A tenant cannot change them; they are platform settings (the module-setting option is already used).
+
 ## BP-PLATFORM-07 -- Roll a module version out to the fleet of tenants
 
 The operator starts a fleet rollout of an installed module (the driver walks the tenant registry and applies the upgrade per tenant, halting after consecutive failures), lists rollouts page by page, reads one with its per-tenant outcomes, and resumes a halted one. The upgrade is never acknowledged on behalf of a tenant.
@@ -365,6 +385,10 @@ The operator starts a fleet rollout of an installed module (the driver walks the
 - UAT: READ-ONLY by decision: the runner lists the rollouts, reads one, and checks the refusals that start nothing (page size and cursor 400, unknown id 404 on read and resume, start without module 422, start of an unknown module 404, company-administrator refusals). The real start is not automated because it acts on every tenant of the fleet and a script cannot undo it; it is covered by test/letflow/routers/platform_module_rollouts_test.exs. Passes on QA with the residue check
 - security: no
 
+**Gaps.**
+
+- CORE / TENANT CUSTOMIZATION: CORE = fleet rollout of a module version with per-tenant outcome and halt on failure. A tenant cannot choose its own pace today. Options: customization point = per-tenant deferral window; module setting = none; core change = none. Flagged for the owner whether tenants may defer.
+
 ## BP-PLATFORM-08 -- Run a tenant-schema migration across all tenants (fanout)
 
 The operator starts a platform-wide tenant migration rollout, follows its per-tenant outcomes in the console, and resumes it after a failure. A repeat start returns the same rollout (the natural key is entity type and attribute).
@@ -400,6 +424,10 @@ The operator starts a platform-wide tenant migration rollout, follows its per-te
 - implementation: `implemented`
 - UAT: READ-ONLY by decision: unknown rollout 404 on read and resume, start without fields 422, entity type that is not an identifier 422, start without column type 400, company-administrator refusals. The real start is not automated because it adds a column to the schema of every tenant and has no undo; it is covered by test/letflow/routers/platform_migrations_test.exs. Passes on QA with the residue check
 - security: no
+
+**Gaps.**
+
+- CORE / TENANT CUSTOMIZATION: CORE = a schema migration run across all tenants with per-tenant outcome and resume. Not tenant-customizable by nature (one schema shape for the product); the three options do not apply.
 
 ## BP-PLATFORM-09 -- Retire the oldest eligible month of event history
 
@@ -441,6 +469,7 @@ The operator reads the retention summary, starts the retirement of the oldest el
 **Gaps.**
 
 - the real start and the follow-up of its outcomes are not run by the runner (irreversible, fleet-wide: documented reason); the EventRetentionPage screen has no web test and no runner step (screen only) [T-3692 refresh 2026-12-02 against origin/main: still partial. The screen web/src/pages/admin/event-retention/EventRetentionPage.tsx still has no vitest test (git grep over web/src tests and web/tests: only web/tests/e2e/pipelines/platform-partition-retention-drop.pipeline.e2e.spec.ts names it, a Playwright spec that runs in CI only); the runner file test/uat/processes/BP-PLATFORM-09-event-retention.json stays read-only by decision.]
+- CORE / TENANT CUSTOMIZATION: CORE = event-history retention, the oldest eligible month computed by the system. The scheduler reads retention_days from its config (lib/letflow/scheduler.ex:1043, default @default_retention_days). A tenant cannot set its own period today. Options: customization point = per-tenant period (needs legal input); module setting = the global one; core change = none. Flagged for the owner (touches records retention, production behaviour).
 
 ## BP-PLATFORM-10 -- Watch the platform: health, readiness, backup status, metrics
 
@@ -490,6 +519,10 @@ Anyone (no login) can ask whether the build is up and which commit runs, and whe
 - UAT: automated, read-only: the backup status (200, configured and jobs), the list of companies the platform dashboard shows, and the refusals (company administrator and storekeeper 403, no sign-in 401). NOT run, with the reason: GET /health, GET /ready and GET /metrics (the three anonymous routes) are outside /api/ and the runner's static check requires /api/ paths; /health is read by the runner's own preflight (sha at the start and at the end) but has no expectation step. RUNNER TASK wanted: allow the anonymous actor on /health, /ready and /metrics, then add three steps (200 with status ok and sha; ready checks; metrics text without a tenant label). The health dashboard, metrics page and platform dashboard screens are screen-only
 - security: no
 
+**Gaps.**
+
+- CORE / TENANT CUSTOMIZATION: CORE = health, readiness, backup status, metrics for the platform. Not tenant-customizable; platform operations only.
+
 ## BP-PLATFORM-11 -- Maintain the global service catalogue (register, rescope, publish version, retire, delete)
 
 The operator lists every service of the global catalogue, registers a service, changes its scope or owner, publishes a new version, retires it, or deletes it. The catalogue is global: every tenant's entries are visible here, by design, so the whole surface is platform scope. The tenant-facing catalogue is a separate, tenant-filtered route.
@@ -536,6 +569,10 @@ The operator lists every service of the global catalogue, registers a service, c
 - UAT: automated in two files: test/uat/processes/BP-PLATFORM-11-service-catalogue.json (read-only: the list, a bad page size 400, a publish with no version 400, a publish and a retire of an unknown service 404, company-administrator refusals 403 and no sign-in 401) and test/uat/processes/BP-PLATFORM-11-service-catalogue-lifecycle.json (the LIFECYCLE of a throwaway service uat-tmp-svc-<run id>: register 201, duplicate 409, reserved address 422, publish 201 and 409, narrow and widen the scope (skipped while the fixture tenant is missing), retire 200 and 409, delete 204 and 404, refusals of register and delete for a company administrator; the cleanup deletes it). The lifecycle file is dry-run only: nobody plays it on QA (D-194).
 - security: no
 
+**Gaps.**
+
+- CORE / TENANT CUSTOMIZATION: CORE = a global service catalogue the operator maintains. Tenants consume it; a tenant cannot add global entries. Option: customization point = a tenant-private catalogue (not built); flagged for the owner.
+
 ## BP-PLATFORM-12 -- Platform owner handles problem reports from companies
 
 The owner of the platform company reads the inbox of problem reports and review items, opens one with its thread and screenshots, decides it, comments (JSON or multipart with images) and changes the state of a review item. Customer ids and prefixes are never taken from the request; responses are not cacheable.
@@ -577,6 +614,10 @@ The owner of the platform company reads the inbox of problem reports and review 
 - implementation: `implemented`
 - UAT: READ-ONLY by decision (the route-level half): the runner reads the inbox, the review list, one report when there is one (only its id is asserted; the text of a company's report never reaches the log), a bad filter and a bad class 400, an unknown id 404, and the refusals (company administrator refused the inbox and the decision route 403, no sign-in 401). NOT automated: decide, comment (JSON or with screenshots) and change a review state act on real reports of real companies, notify the reporter and have no undo; creating a report first would notify the platform owner; they are covered by test/letflow/routers/platform_problem_reports_test.exs and platform_owner_items_test.exs. The image route needs a report with a screenshot: none on QA. If the inbox is not configured on the build the list answers 503 and step s1 fails: a QA configuration fault. ALSO as a definition-driven process (T-3029, G4): the seeded definition platform.handle_problem_report (G2; the catalogue entries problem_report.read and problem_report.require_closed of G1) is run by test/uat/processes/BP-PLATFORM-12-handle-problem-report.json: the owner starts the tracking of a report of THIS run through the inbox binding (G3, POST /api/v1/platform-problem-reports/:id/tracking; a second click on the same report answers the FIRST instance, no second one), the instance waits for the owner's own human task `handle`, the closing check refuses the report that is still open (the instance ERRORs with the stable kind platform_call_report_not_closed and leaves a DLQ entry of the platform tenant), the owner decides the report in the inbox (answered) and the retry of the DLQ entry (POST /api/v1/dlq/:id/retry) runs the closing check again, so the step passes and the instance leaves the ERROR (a second retry of the same entry is refused: the entry is terminal, nothing changes); a company user may not track a report (the fixed 403 of the platform routes) and a company administrator who starts the platform definition directly gets the answer of an unknown definition (404, nothing written); a report id of the owner's own list (class review) is refused by the read step with platform_call_report_class_invalid and an unknown id with platform_call_report_not_found; the reporter reads the own status (answered). NOT RUN: the file carries dry_run.blocked_by (qa-go-after-the-rc-freeze), so the runner refuses it and the smoke says 'not run: scenario skeleton'. The blocker waits for the go (the end of the RC freeze) and for the PM's word; the task that lifts it (G5) takes the first live run and writes every expectation from that run's own answers (T-2833). The file is NOT in the pilot list yet: a listed skeleton that the merge touches is a red in the pilot leg; the list entry comes with G5. NOT automated, with the reason: the report of the run stays in the platform inbox (a report is never deleted; its text carries the run id, so the owner recognises it as the run's own) and the receipt of the notify step goes to the owner's own address, whose domain the platform tenant's mail allow-list must carry (the seed opens the CHANNEL only, the destination stays a human decision): if QA's allow-list does not carry that domain, the notify step is refused (notify_destination_not_allowed) and the instance ends in ERROR instead of COMPLETED; the live run (G5) settles that fact
 - security: no
+
+**Gaps.**
+
+- CORE / TENANT CUSTOMIZATION: CORE = the platform owner triages problem reports of companies. Triage categories and decisions are platform-owned; no tenant option.
 
 ## BP-PLATFORM-13 -- A new company signs up; a user finds the company by e-mail
 
@@ -625,6 +666,10 @@ Off by default. A visitor reads the sign-up configuration, submits a sign-up req
 - UAT: automated with no sign-in and no company created, whichever way the two switches are: QA answered the standard 404 for /api/signup/* on 2026-11-26, so the OFF steps run (404 Not Found for the slug check, the verification and the status) and the ON steps are skipped with 'requires signup_on'; when ON they check the slug answers (invalid, reserved, available) and that an unknown, a too-short and a missing token get the ONE generic 400 invalid_or_expired_link. The e-mail lookup has its own switch, also OFF on QA on 2026-11-26 (POST /api/login-discovery answers 404; its ON steps are skipped with 'requires discovery_on'): neutral 202 accepted for an unknown and for a malformed address (ON) or 404 (OFF). NOT automated here: the submit and the mail (BP-PLATFORM-02-self-service-signup, T-2749, covers them with the mail trap when LETFLOW_SIGNUP_ENABLED is on; while it is off, as on QA on purpose, that file checks only that the sign-up answers 404 and skips the rest, T-3349; the verification link and every step after it are blocked_by a runner step that does not exist), the 200 single-match answer (covered by test/letflow/routers/login_discovery_test.exs) and the 429 limits (the runner must not saturate a public limiter)
 - security: no
 
+**Gaps.**
+
+- CORE / TENANT CUSTOMIZATION: CORE = optional self-service sign-up, off by default. The switch is a platform setting LETFLOW_SIGNUP_ENABLED (config/runtime.exs:422), needing LETFLOW_TRUSTED_PROXIES and an https LETFLOW_SIGNUP_BASE_URL (runtime.exs:429-434). A tenant cannot change it.
+
 ## BP-PLATFORM-14 -- Promote a tested process definition into the production tenant
 
 A tenant administrator (or the platform operator) promotes the active version of a process definition from a test tenant into the caller's own tenant. The destination is always the caller's own tenant; the source may be only the caller's own tenant unless the caller is the platform-tenant operator.
@@ -662,6 +707,7 @@ A tenant administrator (or the platform operator) promotes the active version of
 **Gaps.**
 
 - the platform administrator naming a well-formed source id that no company has gets 500 instead of 404 (defect, step s1 blocked); the success path is not run (no undo) [T-3692 refresh 2026-12-02 against origin/main: still partial. The 500 defect is not shown fixed: no commit since 2026-11-26 touches lib/letflow/definitions/promotion.ex, lib/letflow/routers/promotions.ex's source read or lib/letflow/api/tenant_target.ex for it (git log), and step s1 of test/uat/processes/BP-PLATFORM-14-promote-definition.json still carries its blocked_by (line 54). Not verified by running; the marker stays.]
+- CORE / TENANT CUSTOMIZATION: CORE = promote a tested definition from a test tenant into the caller's tenant (test-then-release practice; ISO/IEC 20000-1 change control, clause UNVERIFIED). It is itself a tenant customization channel: the definition promoted is the tenant's own. A tenant cannot change the rule that the source must belong to the caller (BP-PLATFORM-17).
 
 ## BP-PLATFORM-15 -- Prove a module's runtime is alive (runtime demo ping)
 
@@ -697,6 +743,7 @@ A holder of RuntimeDemoRead calls the demo module's ping and gets the module's r
 **Gaps.**
 
 - the install, the three releases (boot setting LETFLOW_RUNTIME_DEMO_RELEASE, changed by the operator by recreating the container) and the 503 module_version_ahead / module_upgrade_required answers of the version-skew gate need an installed module in a company whose administrator the runner can sign in as and a host change: operator sequence in docs/runbooks/runtime-demo-module.md, covered by test/letflow/modules/runtime_demo/router_test.exs; not run by the runner [T-3692 refresh 2026-12-02 against origin/main: still partial. Nothing new on main lets the runner install the module or change the boot release; test/uat/processes/BP-PLATFORM-15-runtime-demo-ping.json has no blocked step and covers only the ping and refusals.]
+- CORE / TENANT CUSTOMIZATION: CORE = a demo ping proving a module's runtime. A diagnostic; not tenant-customizable.
 
 ## BP-PLATFORM-16 -- SECURITY: the permission matrix of the platform routes (who may, who gets 403)
 
@@ -741,6 +788,10 @@ Every platform route (tenants, onboarding, platform migrations, module rollouts,
 - UAT: automated: BP-PLATFORM-16 (tenant administrator, reads and harmless refusals) and SEC-PLATFORM-01 (tenant administrator and storekeeper on every platform route, write probes, the operator's positive control); no-token 401 is SEC-PLATFORM-05
 - security: yes
 
+**Gaps.**
+
+- CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide.
+
 ## BP-PLATFORM-17 -- SECURITY: cross-tenant naming refused with a uniform 404 (promotion source, other company's slug)
 
 A token of tenant A that names tenant B's id as the promotion source gets the zero-detail 404, byte-identical to a source that does not exist, before any read of the source tenant. The destination of a promotion is never taken from the request.
@@ -775,6 +826,10 @@ A token of tenant A that names tenant B's id as the promotion source gets the ze
 - UAT: automated: BP-PLATFORM-16 (an unused id) and SEC-PLATFORM-04 (the real foreign tenant id of sss-rehearsal2, both directions, the foreign company unchanged)
 - security: yes
 
+**Gaps.**
+
+- CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide.
+
 ## BP-PLATFORM-18 -- SECURITY: the provisioner credential class (wrong, missing, read-only, unconfigured)
 
 The /admin/v1 mount is reachable only with the provisioner credential. A missing or wrong credential is 401; a read credential on a write route is 403 before any body is read; an unknown route is 404; an unconfigured deployment answers the standard unmatched-path 404, byte for byte, so the mount cannot be told from a missing route; create is rate limited.
@@ -805,6 +860,10 @@ The /admin/v1 mount is reachable only with the provisioner credential. A missing
 - implementation: `implemented`
 - UAT: BLOCKED: qa-provisioner-config (the scenario file carries the platform-side observations; the /admin/v1 calls need a runner credential step and /admin/v1 paths in the static check)
 - security: yes
+
+**Gaps.**
+
+- CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide.
 
 ## BP-PLATFORM-19 -- SECURITY: public inputs (sign-up, login discovery, metrics) leak nothing
 
@@ -842,6 +901,10 @@ Public mounts answer uniformly: sign-up 202 neutral for every well-formed reques
 - UAT: automated for the public sign-up and login-discovery answers (BP-PLATFORM-13, which runs the half that the QA switches allow) and the unknown host (SEC-ID-01); GAP, a runner limit: GET /metrics (outside /api/) cannot be called by the static check; runner task: allow the anonymous actor on /health, /ready and /metrics
 - security: yes
 
+**Gaps.**
+
+- CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide.
+
 ## BP-PLATFORM-20 -- SECURITY: separation between the platform tenant and company tenants (platform tenant protected, inactive tenant refused)
 
 The platform tenant can never be deactivated (409) or purged (404); a deactivated company's own callers get 403 tenant_inactive on every method before any sub-router runs; a purged tenant cannot be reactivated (409); there is no own-tenant carve-out on the tenant registry routes.
@@ -877,6 +940,10 @@ The platform tenant can never be deactivated (409) or purged (404); a deactivate
 - UAT: automated for the company administrator's refusals and the fixture's inactive state; the 403 tenant_inactive of an inactive tenant's users (the fixture has no user), the platform tenant's own deactivate guard (a failing guard would take the platform down) and the purge steps (qa-provisioner-config) are written with blocked_by
 - security: yes
 
+**Gaps.**
+
+- CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide.
+
 ## BP-PLATFORM-21 -- SECURITY: platform actions are separated by credential and by approval (onboarding realm, script kill switch)
 
 Binding an identity realm and flipping the script kill switch need an OIDC sign-in of the operator, are audited on the platform chain with the operator id, and a realm already bound to another tenant is refused. The first administrator of a new tenant gets no identity-provider admin rights, only a pending grant that the operator can list and revoke.
@@ -910,6 +977,10 @@ Binding an identity realm and flipping the script kill switch need an OIDC sign-
 - implementation: `implemented`
 - UAT: automated for the refusals of the script switches on the fixture; the duplicate-realm refusal is step E1..E4 of BP-PLATFORM-01
 - security: yes
+
+**Gaps.**
+
+- CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide.
 
 ## BP-PLATFORM-22 -- SECURITY: coverage list of the D-170 kinds for the platform area (token, host, upload, old address, voice/webhook, crafted writes)
 
@@ -953,6 +1024,7 @@ Lists each security process kind the owner named (D-170) with its status and, wh
 **Gaps.**
 
 - unknown host walked by SEC-ID-01 only; /metrics not callable by the runner [T-3692 refresh 2026-12-02 against origin/main: still partial. No runner step reads /metrics: git grep metrics in scripts/uat/check_processes.py finds nothing; the unknown host stays with SEC-ID-01.]
+- CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide.
 
 ## BP-PLATFORM-23 -- Check a certificate by its public handle (no login)
 
@@ -991,6 +1063,7 @@ Anyone holding the one-time public handle of an issued certificate (printed or s
 **Gaps.**
 
 - the unknown-handle half has a runner file; the success half (200 projection, no-store / no-referrer / noindex headers, the per-address rate limit) needs a certificate issued by BP-EXAM, covered by test/letflow/routers/public_read_test.exs; the page /verify/:handle is screen-only [T-3692 refresh 2026-12-02 against origin/main: still planned/partial. Only test/uat/processes/planned/BP-PLATFORM-23-certificate-public-handle.draft.txt exists; the static check (scripts/uat/check_processes.py check_path, line 512 onward) still accepts only /api/ routes matched in the router files or a platform_route /admin/v1 path, so /api/public/:kind/:handle (lib/letflow/routers/public_read.ex, mounted in lib/letflow/router.ex line 16) cannot be written yet. WAITING FOR a runner task.]
+- CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide.
 
 ## BP-PLATFORM-24 -- Prove that the process definition drives execution (reordered, removed, added and re-addressed steps)
 
@@ -1029,6 +1102,7 @@ A platform administrator can trust that a platform process is executed by its st
 **Gaps.**
 
 - the absence of a mail in the trap is proved by the step log (the runner cannot assert an absent mail); throwaway definitions that already ran an instance may not be removable (409) and stay archived or deprecated [T-3692 refresh 2026-12-02 against origin/main: still partial. The proof file test/uat/processes/BP-PLATFORM-24-definition-drives-execution.json exists with no blocked step; the two limits (no assertion of an absent mail, removal of definitions that ran 409) are unchanged runner or product facts, not verified as lifted.]
+- CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide.
 
 ## BP-PLATFORM-25 -- The process designer without a browser: export/import round trip, instances, step log and dead-letter retry
 
@@ -1065,6 +1139,7 @@ The platform administrator's designer work that the runner can do through the AP
 **Gaps.**
 
 - D1..D4 are not run by the runner (owners: infra, the Playwright designer specs, the editor guide vitest); the failing run uses an invalid start slug, not a provisioner failure [T-3692 refresh 2026-12-02 against origin/main: still partial. D1..D4 remain blocked_by steps in test/uat/processes/BP-PLATFORM-25-designer.json; web/tests/e2e/process-designer-edit.e2e.spec.ts and pilot-register-tenant-designer.e2e.spec.ts exist (Playwright, CI only), so owner of D2/D3 is still the Playwright specs.]
+- CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide.
 
 ## BP-PLATFORM-26 -- No bypass: every tenant-creating route starts an instance of platform.register_tenant
 
@@ -1100,6 +1175,7 @@ The platform administrator (and the provisioner and a sign-up visitor) can ask f
 **Gaps.**
 
 - route 3 is now played (T-3804: steps R3a/R3b with the provisioner credential by name, cleanup c5/c6) and needs the QA provisioner configuration confirmed by infra (a run before that fails naming the variable); route 4 needs the mailed verify link; 'no tenant row before the first step is armed' is proved in code only [T-3692 refresh 2026-12-02 against origin/main: still partial, but one reason of R3a is out of date: the runner now has platform_route steps for /admin/v1/ paths (scripts/uat/check_processes.py line 516, T-3108) and BP-QOIMEKS-REHEARSAL-03 creates a tenant through POST /admin/v1/tenants (merge #5216), so 'cannot call a path outside /api/' no longer holds. What remains for R3a is the provisioner credential in the run environment and the QA provisioner configuration (not confirmed deployed: WAITING FOR the QA provisioner config, infra), and the R3a blocked_by text in the scenario file should be reworded by the UAT design task of the area (this task changes the map only). R4a unchanged (the runner has no step that follows the mailed link: grep of scripts/uat/runner.py).]
+- CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide.
 
 ## BP-PLATFORM-27 -- SECURITY: the platform registration process cannot be started from a company (start routes refused)
 
@@ -1137,6 +1213,10 @@ The tenant registration (platform.register_tenant, platform.validate_registratio
 - UAT: automated (SEC-PLATFORM-02); NOT automated: the sub-process start of a platform process from a company process (a company has no such definition to name as a child; the guard is sub_process_node? in start_permission.ex, covered by the definitions tests)
 - security: yes
 
+**Gaps.**
+
+- CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide.
+
 ## BP-PLATFORM-28 -- SECURITY: a company cannot save a process with a platform step (crafted write refused)
 
 The platform processes write engine-owned data through platform steps (a SERVICE_TASK with a platform_call, run by the engine's dispatcher) and have no human completion to craft. A company designer who puts such a step into a process of their own (a write such as tenant.create, a read such as tenant.validate, or an unknown function) is refused at save with 422 platform_calls_invalid, violation platform_call_not_allowed; nothing is stored; the function catalogue is a platform read (403 for a company).
@@ -1168,6 +1248,10 @@ The platform processes write engine-owned data through platform steps (a SERVICE
 - implementation: `implemented`
 - UAT: automated (SEC-PLATFORM-03) on create; PUT, PATCH, import, activation and promotion are covered by the Elixir test
 - security: yes
+
+**Gaps.**
+
+- CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide.
 
 ## BP-PLATFORM-29 -- SECURITY: idempotency and replay of the tenant registration (the same slug never creates a second tenant)
 
@@ -1201,6 +1285,10 @@ POST /api/v1/tenants starts the registration process with the slug as the start 
 - implementation: `implemented`
 - UAT: automated (SEC-PLATFORM-09); other posting paths of the area (event-retention retirements, fleet rollouts) are not driven: no QA-safe input
 - security: yes
+
+**Gaps.**
+
+- CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide.
 
 ## BP-PLATFORM-30 -- Roll the tenant registration process back to its previous version and forward again
 
@@ -1239,6 +1327,10 @@ The platform operator rolls the platform-seeded definition platform.register_ten
 - implementation: `implemented`
 - UAT: automated (BP-PLATFORM-G16-ROLLBACK): version 5 to 3 and back, the menu entry gone and back, the waiting instance untouched; no tenant and no realm is made; the cleanup leaves version 5 active
 - security: no
+
+**Gaps.**
+
+- CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide.
 
 ## Orphans (docs/bp/orphans-platform.md)
 
