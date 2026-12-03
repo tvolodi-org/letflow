@@ -264,6 +264,7 @@
   "stock.voice.field.place": "place",
   "stock.voice.field.item": "item",
   "stock.voice.field.quantity": "quantity",
+  "stock.voice.status.choosePlace": "Which place? Tap one.",
   "stock.voice.status.onlyPlace": "Only the place was filled. Say the item and the quantity.",
   "stock.voice.status.otherKind": "You said: {said}. This form is: {form}. Nothing filled.",
   "stock.voice.status.tryAgain": "Try again",
@@ -377,5 +378,14 @@
   "language.label": "Language",
   "language.en": "EN",
   "language.ru": "RU",
-  "language.kk": "KK"
+  "language.kk": "KK",
+  "stock.fieldvoice.say": "Speak",
+  "stock.fieldvoice.stop": "Stop",
+  "stock.fieldvoice.nomic": "The microphone cannot be used now. Type the value.",
+  "stock.fieldvoice.error": "The phrase was not sent. Try again or type the value.",
+  "stock.fieldvoice.empty": "Nothing heard. The field is unchanged.",
+  "stock.fieldvoice.heard": "I heard: {text}. Nothing found, the field is unchanged.",
+  "stock.fieldvoice.choose": "Choose one",
+  "stock.fieldvoice.added": "Text added to the note.",
+  "stock.fieldvoice.cut": "Text added to the note, but it was cut at the length limit (500 bytes). Check it."
 }

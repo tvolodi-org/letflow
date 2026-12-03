@@ -3,6 +3,8 @@
  *  microphone=()`; on 2026-12-01 qa.bizdala.com sent no such header, so the browser's question can open there. */
 
 /** In the order of preference: Opus in WebM (Chrome, Edge, Firefox), AAC in MP4 (Safari). The server refuses Ogg. */
+import { SAMPLE_MS, frameDb } from './voiceLevel'
+
 const AUDIO_TYPES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4']
 const STOP_WAIT_MS = 5000
 
@@ -46,7 +48,7 @@ async function micProblem(error: unknown): Promise<MicProblem> {
 
 /** Asks for the microphone and starts to record: call it after a tap only, one start at a time. Aborting `signal`
  *  (the form closed) cancels a running recording; a waiting start rejects only once the question is answered. */
-export async function startRecording(signal?: AbortSignal): Promise<Recording> {
+export async function startRecording(signal?: AbortSignal, onLevel?: (db: number) => void): Promise<Recording> {
   if (!navigator.mediaDevices?.getUserMedia) {
     throw new MicError(window.isSecureContext === false ? 'insecure' : 'unsupported')
   }
@@ -61,7 +63,16 @@ export async function startRecording(signal?: AbortSignal): Promise<Recording> {
     signal?.throwIfAborted()
     throw new MicError(problem)
   }
-  const release = () => stream.getTracks().forEach((track) => track.stop())
+  let stopLevel = () => {}
+  const release = () => { stopLevel(); stream.getTracks().forEach((track) => track.stop()) }
+  if (onLevel && typeof AudioContext !== 'undefined') {
+    try { // created inside the tap (iPhone); a missing level never stops the recording
+      const ctx = new AudioContext(), analyser = ctx.createAnalyser(), frame = new Uint8Array(analyser.fftSize)
+      ctx.createMediaStreamSource(stream).connect(analyser)
+      const timer = setInterval(() => { analyser.getByteTimeDomainData(frame); onLevel(frameDb(frame)) }, SAMPLE_MS)
+      stopLevel = () => { clearInterval(timer); stopLevel = () => {}; void ctx.close().catch(() => {}) }
+    } catch { /* level unreadable: toggle still stops by tap */ }
+  }
   try {
     signal?.throwIfAborted()
     const recorder = new MediaRecorder(stream, { mimeType })

@@ -1,0 +1,148 @@
+import 'dart:convert';
+
+// D-231 (T-3569): the microphone beside a field. Fake recorder, fake gateway.
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:letflow/features/stock/documents/document_pickers.dart';
+import 'package:letflow/features/stock/documents/documents_providers.dart';
+import 'package:letflow/features/stock/voice/field_voice.dart';
+import 'package:letflow/features/stock/voice/voice_source.dart';
+
+import '../../support/fake_write_gateway.dart';
+import '../../support/load_test_catalogue.dart';
+import 'fakes_voice.dart';
+
+const _path = '/api/v1/modules/stock/voice/transcribe';
+
+Map<String, Object?> _answer(
+  String match,
+  List<(String, String)> c, [
+  String t = 'ab 12',
+]) => {
+  'transcript': t,
+  'match': match,
+  'candidates': [
+    for (final (code, name) in c)
+      {'id': 'id-$code', 'code': code, 'name': name, 'score': 1},
+  ],
+};
+
+void main() {
+  setUpAll(loadTestMessageCatalogue);
+
+  late FakeWriteGateway gw;
+  PickerOption? picked;
+  String note = 'old';
+
+  Future<void> pump(
+    WidgetTester t,
+    Object? answer, {
+    bool noteMode = false,
+    FakeVoiceSource? src,
+  }) async {
+    gw = FakeWriteGateway()..on('POST', _path, [answer as Object]);
+    picked = null;
+    note = 'old';
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          stockGatewayProvider.overrideWithValue(gw),
+          voiceSourceProvider.overrideWithValue(src ?? FakeVoiceSource()),
+          voiceUiLocaleProvider.overrideWithValue('ru'),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: noteMode
+                ? NoteVoiceField(
+                    fieldKey: const Key('n'),
+                    initial: note,
+                    enabled: true,
+                    labelText: 'note',
+                    onChanged: (v) => note = v,
+                  )
+                : FieldMic(target: 'location', onPick: (o) => picked = o),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> speak(WidgetTester t, String target) async {
+    final k = find.byKey(Key('stock-field-mic-$target'));
+    await t.tap(k);
+    await t.pump();
+    await t.tap(k);
+    await t.pumpAndSettle();
+  }
+
+  testWidgets('one exact code match selects by itself', (t) async {
+    await pump(t, _answer('code', [('A-1', 'Shelf')]));
+    await speak(t, 'location');
+    expect(picked?.id, 'id-A-1');
+    expect(gw.callsTo('POST', _path), hasLength(1));
+  });
+
+  testWidgets(
+    'several candidates: numbered buttons, nothing picked until tap',
+    (t) async {
+      await pump(t, _answer('name', [('A-1', 'Shelf'), ('A-2', 'Shelf two')]));
+      await speak(t, 'location');
+      expect(picked, isNull);
+      expect(find.byKey(const Key('stock-field-choice-2')), findsOneWidget);
+      await t.tap(find.byKey(const Key('stock-field-choice-2')));
+      await t.pumpAndSettle();
+      expect(picked?.id, 'id-A-2');
+    },
+  );
+
+  testWidgets('a name match with one candidate still asks', (t) async {
+    await pump(t, _answer('name', [('A-1', 'Shelf')]));
+    await speak(t, 'location');
+    expect(picked, isNull);
+    expect(find.byKey(const Key('stock-field-choice-1')), findsOneWidget);
+  });
+
+  testWidgets('nothing found: says what it heard, field keeps its value', (
+    t,
+  ) async {
+    await pump(t, _answer('none', const [], 'zzz'));
+    await speak(t, 'location');
+    expect(picked, isNull);
+    expect(find.textContaining('zzz'), findsOneWidget);
+  });
+
+  testWidgets('note: text is added after the old text, Undo restores it', (
+    t,
+  ) async {
+    await pump(t, _answer('none', const [], 'new words'), noteMode: true);
+    await speak(t, 'note');
+    expect(note, 'old new words');
+    await t.tap(find.byType(SnackBarAction));
+    await t.pumpAndSettle();
+    expect(note, 'old');
+  });
+
+  testWidgets('note: a transcript past 500 bytes is cut and says so', (
+    t,
+  ) async {
+    await pump(t, _answer('none', const [], 'ы' * 400), noteMode: true);
+    await speak(t, 'note');
+    expect(utf8.encode(note).length, lessThanOrEqualTo(500));
+    expect(note.startsWith('old ы'), isTrue);
+    expect(find.textContaining('500'), findsOneWidget);
+    expect(cutToBytes('ab', 1), 'a');
+  });
+
+  testWidgets('a refused microphone says so and sends nothing', (t) async {
+    await pump(
+      t,
+      _answer('code', const []),
+      src: FakeVoiceSource(startResult: const VoicePermissionDenied()),
+    );
+    await t.tap(find.byKey(const Key('stock-field-mic-location')));
+    await t.pumpAndSettle();
+    expect(gw.callsTo('POST', _path), isEmpty);
+    expect(find.byType(SnackBar), findsOneWidget);
+  });
+}
