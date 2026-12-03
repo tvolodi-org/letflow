@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `procurement` has 13 process(es): 12 implemented, 1 partial. Executed by: 13 direct, 0 definition.
+The area `procurement` has 14 process(es): 13 implemented, 1 partial. Executed by: 14 direct, 0 definition.
 
 ## The processes of the area
 
@@ -24,6 +24,7 @@ The area `procurement` has 13 process(es): 12 implemented, 1 partial. Executed b
 | BP-PROCUREMENT-11 | SECURITY: token and tenant lookup (no token, wrong, expired, other realm) | Every procurement route sits behind the authentication pipeline (Letflow.Plugs.AuthPipeline). | anonymous | implemented | direct | no | yes | see report |
 | BP-PROCUREMENT-12 | SECURITY: idempotent retry and concurrent decisions | A decision or a line event with the same idempotency key and the same body is returned again (replayed true) and writes nothing; the same... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-PROCUREMENT-13 | SECURITY: the module has no process to start from outside (start by name refused) | Procurement declares no pack and no process definition (procurement.ex pack: nil); its operations run only through its 14 module routes. | TENANT_ADMIN, STOREKEEPER | partial | direct | yes | yes | see report |
+| BP-PROCUREMENT-19 | Edit my draft purchase request before submit | The requester replaces the content of their own open draft (department, lines, justification, priority) before submitting it. | TENANT_ADMIN | implemented | direct | no | no | see report |
 
 ## BP-PROCUREMENT-01 -- Raise and submit a purchase request
 
@@ -514,11 +515,45 @@ Procurement declares no pack and no process definition (procurement.ex pack: nil
 - security: yes
 - automation: scripted (creates nothing). Blocked on the dry run: dry_run.blocked_by module-not-installed-on-active-tenant (no active QA tenant of the roster has procurement installed; infra decides where to install it). Status partial: there is no ExUnit test of this exact refusal for procurement; the generic start refusal is tested for the other modules. Re-checked at origin/main 2026-12-03 (T-3735): still true. registration_test.exs asserts only manifest.pack == nil (line 30); procurement.ex:56 still declares pack: nil; no test under test/letflow names procurement with the start route (grep of InstancesStart, /instances, resolve_definition: only authorization_enforcement_test.exs, which lists the procurement router at lines 82-84 and 176 for route policies, not for a start refusal); the scenario SEC-PROCUREMENT-01 still carries dry_run.blocked_by module-not-installed-on-active-tenant. WAITING FOR: an ExUnit test of the 404/403 start refusal and the module installed on an active QA tenant.
 
+## BP-PROCUREMENT-19 -- Edit my draft purchase request before submit
+
+The requester replaces the content of their own open draft (department, lines, justification, priority) before submitting it. The server recalculates totals and ignores the client's requester and id; the draft keeps its document id and version 1 and gets no number or hash until submit. A request already submitted is refused (a change after submission is a revision, BP-PROCUREMENT-01). Practice: a controlled draft before issue (ISO 9001 7.5, documented information); the preparer is the only editor, as the preparer/approver split of the request-to-pay chain. Customization points: the ProcurementRequestWrite grant per role and the tenant's approval process definition.
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- ProcurementRequestWrite
+
+**Steps.**
+
+1. **TENANT_ADMIN**: call `POST /api/v1/modules/procurement/purchase-requests/:id/edit`, function `Letflow.Modules.Procurement.PurchaseRequests.update_draft`
+   Result: 200 with the same document_id, version_no 1, status draft and the recalculated content
+
+**Refusals.**
+
+- someone else's, an absent or another tenant's request id is 404, the same body (INV-5)
+- a request already submitted is 422
+- a role without ProcurementRequestWrite is 403
+
+**Tests.**
+
+- `test/letflow/modules/procurement/purchase_requests_test.exs`
+- `test/letflow/modules/procurement/router_test.exs`
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `implemented`
+- UAT: planned -- no runner scenario yet.
+- security: no
+
 ## Orphans (docs/bp/orphans-procurement.md)
 
 The orphan file of the area lists no orphan row (the file itself explains why: `docs/bp/orphans-procurement.md`).
 
 ## Gaps of the area
 
-- 2 process(es) have no runner scenario: BP-PROCUREMENT-10, BP-PROCUREMENT-11
+- 3 process(es) have no runner scenario: BP-PROCUREMENT-10, BP-PROCUREMENT-11, BP-PROCUREMENT-19
 - 1 process(es) are not implemented: BP-PROCUREMENT-13

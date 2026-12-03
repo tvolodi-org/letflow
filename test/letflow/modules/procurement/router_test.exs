@@ -108,6 +108,38 @@ defmodule Letflow.Modules.Procurement.RouterTest do
     assert %{"version_no" => 2} = json(conn)
   end
 
+  test "E1: the requester edits the draft; others and a submitted request are refused", ctx do
+    conn = call(:post, @base, ctx.admin, Fixture.params(ctx.a))
+    %{"document_id" => id} = json(conn)
+    edit = Fixture.params(ctx.a, %{"justification" => "Edited"})
+
+    conn = call(:post, "#{@base}/#{id}/edit", ctx.admin, edit)
+    assert conn.status == 200
+    assert %{"document_id" => ^id, "version_no" => 1, "status" => "draft"} = json(conn)
+    assert json(conn)["content"]["justification"] == "Edited"
+
+    assert call(:post, "#{@base}/#{id}/edit", ctx.worker, edit).status == 403
+
+    absent = call(:post, "#{@base}/#{Ecto.UUID.generate()}/edit", ctx.admin, edit)
+
+    {:ok, %{document_id: theirs_id}} =
+      PurchaseRequests.create(ctx.a.schema, ctx.approver.user_id, Fixture.params(ctx.a))
+
+    foreign = call(:post, "#{@base}/#{theirs_id}/edit", ctx.admin, edit)
+    assert absent.status == 404
+    assert foreign.resp_body == absent.resp_body
+
+    other = Fixture.user!(ctx.b, ["TENANT_ADMIN"])
+    theirs = Fixture.issued!(ctx.b, other.user_id)
+
+    assert call(:post, "#{@base}/#{theirs.id}/edit", ctx.admin, edit).resp_body ==
+             absent.resp_body
+
+    submit = %{"version_no" => 1, "idempotency_key" => "e-1"}
+    assert call(:post, "#{@base}/#{id}/submit", ctx.admin, submit).status == 200
+    assert call(:post, "#{@base}/#{id}/edit", ctx.admin, edit).status == 422
+  end
+
   test "A1: a role without the Decide atom gets 403 and a non-requester admin gets 201", ctx do
     golden = File.read!("priv/permission_matrix/effective.golden")
 
@@ -275,6 +307,7 @@ defmodule Letflow.Modules.Procurement.RouterTest do
              {"POST", "/purchase-requests/:id/attachments/:attachment_id/replace",
               :ProcurementRequestWrite},
              {"POST", "/purchase-requests/:id/decisions", :ProcurementRequestDecide},
+             {"POST", "/purchase-requests/:id/edit", :ProcurementRequestWrite},
              {"POST", "/purchase-requests/:id/lines/:line_no/cancel", :ProcurementLineRecord},
              {"POST", "/purchase-requests/:id/lines/:line_no/officer", :ProcurementLineRecord},
              {"POST", "/purchase-requests/:id/lines/:line_no/reference", :ProcurementLineRecord},

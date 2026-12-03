@@ -10,6 +10,7 @@ defmodule Letflow.Modules.Procurement.Router do
   | `POST /purchase-requests` | `ProcurementRequestWrite` | `PurchaseRequests.create/3` | 201 / 404 / 422 |
   | `GET /purchase-requests/:id` | `ProcurementRequestRead` | `Decisions.status/2` | 200 / 404 |
   | `POST /purchase-requests/:id/submit` | `ProcurementRequestWrite` | `PurchaseRequests.submit_for_bpm/3` | 200 / 404 / 422 / 503 |
+  | `POST /purchase-requests/:id/edit` | `ProcurementRequestWrite` | `PurchaseRequests.update_draft/4` | 200 / 404 / 422 |
   | `POST /purchase-requests/:id/revise` | `ProcurementRequestWrite` | `PurchaseRequests.revise/4` | 200 / 404 / 422 |
   | `POST /purchase-requests/:id/decisions` | `ProcurementRequestDecide` | `Decisions.record/3` | 201 / 200 replay / 403 / 404 / 409 / 422 / 503 |
   | `GET /purchase-requests/:id/lines/:line_no` | `ProcurementRequestRead` | `LineEvents.line_view/3` | 200 / 404 |
@@ -92,6 +93,18 @@ defmodule Letflow.Modules.Procurement.Router do
       )
 
     render(conn, PurchaseRequests.submit_for_bpm(prefix!(conn), actor(conn), params), 200, & &1)
+  end
+
+  authz_post "/purchase-requests/:id/edit", :ProcurementRequestWrite do
+    result =
+      PurchaseRequests.update_draft(
+        prefix!(conn),
+        actor(conn),
+        conn.params["id"],
+        request_body(conn)
+      )
+
+    render(conn, result, 200, & &1)
   end
 
   authz_post "/purchase-requests/:id/revise", :ProcurementRequestWrite do

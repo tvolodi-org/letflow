@@ -228,6 +228,7 @@ POST /modules/procurement/purchase-requests/:id/lines/:line_no/cancel Procuremen
 POST /modules/procurement/purchase-requests/:id/lines/:line_no/officer ProcurementLineRecord
 POST /modules/procurement/purchase-requests/:id/lines/:line_no/reference ProcurementLineRecord
 POST /modules/procurement/purchase-requests/:id/lines/:line_no/supplier ProcurementLineRecord
+POST /modules/procurement/purchase-requests/:id/edit ProcurementRequestWrite
 POST /modules/procurement/purchase-requests/:id/revise ProcurementRequestWrite
 POST /modules/procurement/purchase-requests/:id/submit ProcurementRequestWrite
 POST /modules/stock/counts StockCountOrder
