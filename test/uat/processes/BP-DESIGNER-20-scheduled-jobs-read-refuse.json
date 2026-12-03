@@ -1,0 +1,55 @@
+{
+  "id": "BP-DESIGNER-20-scheduled-jobs-read-refuse",
+  "bp_entry": "BP-DESIGNER-20",
+  "title": "The administrator lists the scheduled jobs; the storekeeper cannot list or create them",
+  "description": "The administrator lists the scheduled jobs (200). The storekeeper (no ScheduledJobsManage; permission matrix priv/permission_matrix/effective.golden, STOREKEEPER row) is refused 403 on the list and on the create; the guard answers before the body is read and nothing is written. NOT played: create, change, enable or delete as the administrator (WAITING FOR a verified body of the request and a delete or disable path that restores the start state; a created row is residue). Not walked here: another tenant (the routes take the tenant from the credential; an unknown id answers 404 in SEC-DESIGNER-05) and the empty and the maximum case of the list. Requirement basis: routes read from lib/letflow/routers; practice: least privilege (ISO/IEC 27001:2022 A.5.15 access control, A.8.2 privileged access rights); customization point: the grant of the permission per role in the tenant. Checks: Scope qoimeks-qa2 exists; actors admin (TENANT_ADMIN) and storekeeper (STOREKEEPER) are in the roster; nothing is run here (design only, D-194): READY to be played by the runner.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/scheduled-jobs"
+      },
+      "says": "The administrator holds the permission, so the list answers 200; the list may be empty on a tenant that has none, so only the status is judged.",
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/scheduled-jobs"
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/scheduled-jobs",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}
