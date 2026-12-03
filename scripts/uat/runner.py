@@ -1258,11 +1258,15 @@ class Runner:
         return self._token_of(self.actor_spec(role), role)
 
     def request(self, role, method, path, body=None, headers=None, http_as=None, bearer=None, bearer_base=None,
-                timeout=None):
+                invalid_bearer=False, timeout=None):
         """One HTTP request of the run. `timeout` is the read timeout of THIS request in seconds (T-3316: the
         step's own `timeout_s`); without it the default (HTTP_TIMEOUT_S) is used."""
         read_timeout = HTTP_TIMEOUT_S if timeout is None else timeout
         hdrs = dict(headers or {})
+        if invalid_bearer:
+            hdrs["Authorization"] = "Bearer invalid-uat-token"
+            base = bearer_base or self.base_url
+            return http_call(method, base + path, hdrs, body, timeout=read_timeout)
         if bearer:
             value = self.secrets.get(bearer)
             if not value:
@@ -1950,6 +1954,7 @@ class Runner:
             if not base.startswith(("http://", "https://")):
                 raise RunnerError(f"bearer_base {step['bearer_base']}: no URL saved by an earlier step")
         bearer = step.get("bearer")
+        invalid_bearer = step.get("bearer_invalid") is True
         env_name = step.get("bearer_env")
         if env_name:
             value = os.environ.get(env_name)
@@ -1958,7 +1963,7 @@ class Runner:
             self.secret_values.add(value)
             bearer = "env:" + env_name
             self.secrets[bearer] = value
-        return {"bearer": bearer, "bearer_base": base}
+        return {"bearer": bearer, "bearer_base": base, "invalid_bearer": invalid_bearer}
 
     # -- module_installed / tenant_onboarded: the local modes of the QA tenant setup (D-174) -------------
 
@@ -2299,7 +2304,7 @@ class Runner:
         record["polls"] = polls
         return info
 
-    def _call(self, role, spec, http_as=None, bearer=None, bearer_base=None, timeout=None):
+    def _call(self, role, spec, http_as=None, bearer=None, bearer_base=None, invalid_bearer=False, timeout=None):
         """One HTTP call of a step (thread safe): the substituted request and the answer.
 
         `timeout` is the read timeout of this request in seconds (T-3316: the `timeout_s` of the step).
@@ -2319,7 +2324,7 @@ class Runner:
         headers = substitute(spec.get("headers") or {}, self.ctx)
         who = spec.get("actor", role)
         result = self.request(who, method, path, body, headers, http_as=spec.get("http_as", http_as), bearer=bearer,
-                              bearer_base=bearer_base, timeout=timeout)
+                              bearer_base=bearer_base, invalid_bearer=invalid_bearer, timeout=timeout)
         return {"method": method, "path": path, "request": redacted, "result": result}
 
     def _body_from_file(self, rel):
@@ -4106,6 +4111,9 @@ def validate_step(step, where) -> None:
         raise ConfigError(f"{where}: http_as can only be shared_access")
     if "bearer" in step and not (isinstance(step["bearer"], str) and step["bearer"]):
         raise ConfigError(f"{where}: bearer is the name of a session made by a login step")
+    if "bearer_invalid" in step and (step["bearer_invalid"] is not True or
+                                      any(key in step for key in ("bearer", "bearer_env", "http_as"))):
+        raise ConfigError(f"{where}: bearer_invalid is true and excludes bearer, bearer_env and http_as")
     if "bearer_env" in step and not (isinstance(step["bearer_env"], str) and BEARER_ENV_RE.fullmatch(step["bearer_env"])
                                      and step.get("platform_route") is True and "bearer" not in step):
         raise ConfigError(f"{where}: bearer_env is a UAT_QA_PROVISIONER_* variable name, on a platform_route step, "
@@ -4113,8 +4121,8 @@ def validate_step(step, where) -> None:
     if "platform_route" in step and step["platform_route"] is not True:
         raise ConfigError(f"{where}: platform_route can only be true")
     if "bearer_base" in step and not (isinstance(step["bearer_base"], str) and step["bearer_base"]
-                                      and step.get("bearer")):
-        raise ConfigError(f"{where}: bearer_base is the name of a saved URL and goes with bearer")
+                                      and (step.get("bearer") or step.get("bearer_invalid") is True)):
+        raise ConfigError(f"{where}: bearer_base is the name of a saved URL and goes with bearer or bearer_invalid")
     if "http_as" not in step and not step.get("actor"):
         raise ConfigError(f"{where}: every step needs id, actor and do")
     if "expect_refused" in step and "expect" in step:
