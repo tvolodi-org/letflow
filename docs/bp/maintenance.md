@@ -11,14 +11,14 @@ The area `maintenance` has 23 process(es): 19 implemented, 4 partial. Executed b
 
 | id | name | in one line | actors | status | executed by | scenario | security | machine-proven |
 |---|---|---|---|---|---|---|---|---|
-| BP-MAINTENANCE-01 | Report a fault on an asset (work request) | A tenant administrator reports a fault on one asset card with a text and an urgency (low, normal or urgent). | TENANT_ADMIN | implemented | direct | no | no | see report |
-| BP-MAINTENANCE-02 | Attach photos to a work request | While a request is `new` the reporter adds up to five photos (original, optional thumbnail, caption); anyone who may read requests lists... | TENANT_ADMIN | implemented | direct | no | no | see report |
-| BP-MAINTENANCE-03 | Review work requests: list, read, reject | A tenant administrator lists the requests (newest first, filter by status, paging), opens one, and rejects a `new` request with a reason. | TENANT_ADMIN | implemented | direct | no | no | see report |
-| BP-MAINTENANCE-04 | Create a work order (from a request or directly) | A tenant administrator makes a work order for one asset card, either from a `new` request (the request becomes `ordered`) or directly wit... | TENANT_ADMIN | implemented | direct | no | no | see report |
-| BP-MAINTENANCE-05 | Assign or reassign a work order to a technician | A tenant administrator addresses the pending work task of an order to a named active user (the technician). | TENANT_ADMIN | implemented | direct | no | no | see report |
-| BP-MAINTENANCE-06 | Report the work done (technician completes the work task) | The addressed technician opens the work task from the inbox, types what was done (1 to 2000 characters) and completes it through the core... | TASK_WORKER (the technician, addressed by the work order) | implemented | direct | no | no | see report |
-| BP-MAINTENANCE-07 | Close a work order | After the work is reported, a tenant administrator completes the close task from My Tasks. | TENANT_ADMIN | implemented | direct | no | no | see report |
-| BP-MAINTENANCE-08 | Read and list work orders | A tenant administrator lists the orders (filter by status or asset card, newest first, paging) and opens one; the view shows the status r... | TENANT_ADMIN | implemented | direct | no | no | see report |
+| BP-MAINTENANCE-01 | Report a fault on an asset (work request) | A tenant administrator reports a fault on one asset card with a text and an urgency (low, normal or urgent). | TENANT_ADMIN | implemented | direct | yes | no | see report |
+| BP-MAINTENANCE-02 | Attach photos to a work request | While a request is `new` the reporter adds up to five photos (original, optional thumbnail, caption); anyone who may read requests lists... | TENANT_ADMIN | implemented | direct | yes | no | see report |
+| BP-MAINTENANCE-03 | Review work requests: list, read, reject | A tenant administrator lists the requests (newest first, filter by status, paging), opens one, and rejects a `new` request with a reason. | TENANT_ADMIN | implemented | direct | yes | no | see report |
+| BP-MAINTENANCE-04 | Create a work order (from a request or directly) | A tenant administrator makes a work order for one asset card, either from a `new` request (the request becomes `ordered`) or directly wit... | TENANT_ADMIN | implemented | direct | yes | no | see report |
+| BP-MAINTENANCE-05 | Assign or reassign a work order to a technician | A tenant administrator addresses the pending work task of an order to a named active user (the technician). | TENANT_ADMIN | implemented | direct | yes | no | see report |
+| BP-MAINTENANCE-06 | Report the work done (technician completes the work task) | The addressed technician opens the work task from the inbox, types what was done (1 to 2000 characters) and completes it through the core... | TASK_WORKER (the technician, addressed by the work order) | implemented | direct | yes | no | see report |
+| BP-MAINTENANCE-07 | Close a work order | After the work is reported, a tenant administrator completes the close task from My Tasks. | TENANT_ADMIN | implemented | direct | yes | no | see report |
+| BP-MAINTENANCE-08 | Read and list work orders | A tenant administrator lists the orders (filter by status or asset card, newest first, paging) and opens one; the view shows the status r... | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-MAINTENANCE-09 | Web screens for work requests | Report a problem from the new-request form, the request list and the request page (REQ-898, GH 4802). | TENANT_ADMIN | partial | direct | no | no | see report |
 | BP-MAINTENANCE-10 | Web screens for work orders and My work orders | The order list and the order page with Assign, the new-order form (from a request or direct), and My work orders for the assigned person,... | TENANT_ADMIN, TASK_WORKER (the technician, addressed by the work order) | partial | direct | no | no | see report |
 | BP-MAINTENANCE-11 | My work orders on the phone app and PWA | The assigned person sees their open work orders in the phone app (and its PWA), built on the task inbox, and opens the generic task scree... | TASK_WORKER (the technician, addressed by the work order) | partial | direct | no | no | see report |
@@ -62,12 +62,12 @@ A tenant administrator reports a fault on one asset card with a text and an urge
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-MAINTENANCE-01.json` (runner id `BP-MAINTENANCE-01`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: planned -- T-3696 design only; runner file blocked pending isolated fixture, release enablement and acceptance execution
 - security: no
 
 ## BP-MAINTENANCE-02 -- Attach photos to a work request
@@ -100,12 +100,12 @@ While a request is `new` the reporter adds up to five photos (original, optional
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-MAINTENANCE-02.json` (runner id `BP-MAINTENANCE-02`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: planned -- T-3696 design only; runner file blocked pending isolated fixture, release enablement and acceptance execution
 - security: no
 
 ## BP-MAINTENANCE-03 -- Review work requests: list, read, reject
@@ -138,12 +138,12 @@ A tenant administrator lists the requests (newest first, filter by status, pagin
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-MAINTENANCE-03.json` (runner id `BP-MAINTENANCE-03`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: planned -- T-3696 design only; runner file blocked pending isolated fixture, release enablement and acceptance execution
 - security: no
 
 ## BP-MAINTENANCE-04 -- Create a work order (from a request or directly)
@@ -173,12 +173,12 @@ A tenant administrator makes a work order for one asset card, either from a `new
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-MAINTENANCE-04.json` (runner id `BP-MAINTENANCE-04`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: planned -- T-3696 design only; runner file blocked pending isolated fixture, release enablement and acceptance execution
 - security: no
 
 ## BP-MAINTENANCE-05 -- Assign or reassign a work order to a technician
@@ -206,12 +206,12 @@ A tenant administrator addresses the pending work task of an order to a named ac
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-MAINTENANCE-05.json` (runner id `BP-MAINTENANCE-05`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: planned -- T-3696 design only; runner file blocked pending isolated fixture, release enablement and acceptance execution
 - security: no
 
 ## BP-MAINTENANCE-06 -- Report the work done (technician completes the work task)
@@ -239,12 +239,12 @@ The addressed technician opens the work task from the inbox, types what was done
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-MAINTENANCE-06.json` (runner id `BP-MAINTENANCE-06`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: planned -- T-3696 design only; runner file blocked pending isolated fixture, release enablement and acceptance execution
 - security: no
 
 ## BP-MAINTENANCE-07 -- Close a work order
@@ -273,12 +273,12 @@ After the work is reported, a tenant administrator completes the close task from
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-MAINTENANCE-07.json` (runner id `BP-MAINTENANCE-07`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: planned -- T-3696 design only; runner file blocked pending isolated fixture, release enablement and acceptance execution
 - security: no
 
 ## BP-MAINTENANCE-08 -- Read and list work orders
@@ -307,12 +307,12 @@ A tenant administrator lists the orders (filter by status or asset card, newest 
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-MAINTENANCE-08.json` (runner id `BP-MAINTENANCE-08`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: planned -- T-3696 design only; runner file blocked pending isolated fixture, release enablement and acceptance execution
 - security: no
 
 ## BP-MAINTENANCE-09 -- Web screens for work requests
@@ -850,5 +850,5 @@ The orphan file of the area lists no orphan row (the file itself explains why: `
 
 ## Gaps of the area
 
-- 15 process(es) have no runner scenario: BP-MAINTENANCE-01, BP-MAINTENANCE-02, BP-MAINTENANCE-03, BP-MAINTENANCE-04, BP-MAINTENANCE-05, BP-MAINTENANCE-06, BP-MAINTENANCE-07, BP-MAINTENANCE-08, BP-MAINTENANCE-09, BP-MAINTENANCE-10, BP-MAINTENANCE-11, BP-MAINTENANCE-12, BP-MAINTENANCE-13, BP-MAINTENANCE-20, BP-MAINTENANCE-21
+- 7 process(es) have no runner scenario: BP-MAINTENANCE-09, BP-MAINTENANCE-10, BP-MAINTENANCE-11, BP-MAINTENANCE-12, BP-MAINTENANCE-13, BP-MAINTENANCE-20, BP-MAINTENANCE-21
 - 4 process(es) are not implemented: BP-MAINTENANCE-09, BP-MAINTENANCE-10, BP-MAINTENANCE-11, BP-MAINTENANCE-21
