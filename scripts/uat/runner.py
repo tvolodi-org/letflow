@@ -94,7 +94,7 @@ STABLE_EXTRA_S = 120
 # A step with this actor sends no Authorization header (the public sign-up routes); it is no roster entry.
 ANONYMOUS_ACTOR = "anonymous"
 PAGE_THROUGH_MAX_PAGES = 15
-DO_KINDS = ("api", "upload", "wait_task", "wait_mail", "login", "first_signin", "assert_only", "repeat", "parallel", "sweep",
+DO_KINDS = ("api", "upload", "wait_task", "wait_mail", "assert_no_mail", "login", "first_signin", "assert_only", "repeat", "parallel", "sweep",
             "module_installed", "tenant_onboarded", "page_through", "client1_tool", "tenant_retention", "for_each")
 # The module names of the product (the syntax the infra script checked before any request).
 MODULE_NAME_RE = re.compile(r"[a-z][a-z0-9_]{0,63}")
@@ -103,6 +103,7 @@ BUILTIN_FIXTURES = ("module_installed", "tenant_onboarded")
 # password grant of the identity provider, the token kept as a secret and used by later steps with "bearer".
 IDP_BASE_URL_DEFAULT = "https://auth.qa.bizdala.com"
 REALM_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
+MAIL_NONE_FOUND = "the trap holds no such mail"
 # The mail trap (Mailpit) a wait_mail step reads: the address of the trap, how long a search may take and
 # how many messages of the search answer are looked at (G18).
 MAIL_TRAP_URL_DEFAULT = "http://127.0.0.1:8025"
@@ -1896,6 +1897,8 @@ class Runner:
             return [self._wait_task(step, do, record)]
         if "wait_mail" in do:
             return [self._wait_mail(step, do, record)]
+        if "assert_no_mail" in do:
+            return [self._assert_no_mail(step, do, record)]
         if "login" in do:
             return [self._login(step, do, record)]
         if "first_signin" in do:
@@ -2760,6 +2763,41 @@ class Runner:
         answer = {"to": shown, "subject": subject, "message_id": message_id}
         return 200, answer, json.dumps(answer, ensure_ascii=False)
 
+    def _assert_no_mail(self, step, do, record):
+        """Assert that NO mail to the recipient with the subject is in the trap during the whole window
+        (within_s, default 5; polled every interval_s). A trap that cannot be read is an error, never an
+        absence: an unreachable trap would otherwise pass every trap. Same fields as wait_mail."""
+        spec = substitute(do["assert_no_mail"], self.ctx)
+        recipient = str(spec.get("recipient") or "").strip()
+        subject = str(spec.get("subject") or "")
+        if not recipient or not subject:
+            raise RunnerError("assert_no_mail needs a recipient and a subject")
+        trap = str(spec.get("trap_url") or self.mail_trap_url or "").rstrip("/")
+        why = trap_problem(trap)
+        if why:
+            raise RunnerError(f"assert_no_mail: {why}")
+        shown = mask_mail_recipient(recipient)
+        contains = bool(spec.get("subject_contains"))
+        within = self._wait_time(spec, "within_s", 5)
+        interval = self.poll_interval if self.poll_interval is not None else self._wait_time(spec, "interval_s", 1)
+        deadline = time.monotonic() + within
+        polls = 0
+        while True:
+            polls += 1
+            message_id, problem = self._find_mail(trap, recipient, subject, contains)
+            if message_id:
+                raise RunnerError(f"a mail to {shown} with the subject {subject!r} is in the trap "
+                                  f"(message {message_id}), none was expected")
+            if problem != MAIL_NONE_FOUND:
+                raise RunnerError(f"assert_no_mail: cannot tell that no mail went out: {problem}")
+            if time.monotonic() >= deadline:
+                break
+            time.sleep(interval)
+        record.update(method="GET", path=log_safe_url(f"{trap}/api/v1/search"), polls=polls,
+                      mail_to=shown, mail_subject=subject)
+        answer = {"to": shown, "subject": subject, "absent": True, "polls": polls}
+        return 200, answer, json.dumps(answer, ensure_ascii=False)
+
     def _await_mail(self, trap, recipient, subject, contains, within, interval, shown):
         """-> (message id, polls) of the first mail to the recipient with the subject, or a timeout RunnerError."""
         deadline = time.monotonic() + within
@@ -2825,7 +2863,7 @@ class Runner:
                 continue
             if self._subject_matches(str(found), subject, contains):
                 return message_id, None
-        return None, "the trap holds no such mail"
+        return None, MAIL_NONE_FOUND
 
     def _mail_message(self, trap, message_id):
         """One message of the trap; only its subject and its addresses are read, never its body."""
@@ -3957,6 +3995,15 @@ def validate_step(step, where) -> None:
             why = trap_problem(spec["trap_url"].strip().rstrip("/"))
             if why:
                 raise ConfigError(f"{where}: wait_mail {why}")
+    elif kind == "assert_no_mail":
+        spec = do["assert_no_mail"]
+        if not isinstance(spec, dict) or not all(isinstance(spec.get(key), str) and spec.get(key).strip()
+                                                  for key in ("recipient", "subject")):
+            raise ConfigError(f"{where}: assert_no_mail needs a recipient and a subject")
+        for key in ("within_s", "interval_s"):
+            if key in spec and not wait_time_ok(spec[key]):
+                raise ConfigError(f"{where}: assert_no_mail {key} must be a number "
+                                  "(a ${name} of the context is read as one)")
     elif kind == "assert_only":
         spec = do["assert_only"]
         if not isinstance(spec, dict) or "path" not in spec or "body" in spec or str(spec.get("api", "GET")).upper() != "GET":
