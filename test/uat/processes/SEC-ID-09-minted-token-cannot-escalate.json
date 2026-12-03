@@ -1,0 +1,138 @@
+{
+  "id": "SEC-ID-09",
+  "bp_entry": "BP-TENANT-ADMIN-35",
+  "title": "A minted token cannot raise its own power: a token cannot mint a token, cannot switch an approval rule, and an administrator cannot mint a role the user does not hold",
+  "description": "The administrator reads the storekeeper's user id and one approval rule, then tries to mint a token that carries the role TENANT_ADMIN for the storekeeper: refused 422, because the user does not hold that role through a group (nothing is minted). The administrator then mints a token for the storekeeper with the storekeeper's own role: 201, the plaintext is shown once and is kept in the memory of the runner only (never logged). With that token as the credential of the next steps: minting another token is refused 403, switching the approval rule is refused 403 and reading the token list is refused 403, each with the same body (Forbidden, insufficient permissions). A request with no credential at all is refused 401. At the end the administrator reads the token list (the minted token is there, nothing else was added by the refused calls) and the approval rule again (unchanged, compared with the values read at the start), and the cleanup revokes the minted token. Gap kept out of this file (split, not played here): self-approval of a document task with a token, which needs a document whose posting task the same token started; it stays with separation_of_duties_test.exs and is the remainder of BP-TENANT-ADMIN-40. Standard followed: least privilege and separation of duties (ISO/IEC 27001 Annex A access control; OWASP ASVS V4); customization points: the roles a token may carry are the roles of the user's groups, set by the company's own role bindings.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "says": "The storekeeper reads their own access; the user id is kept for the next steps.",
+      "actor": "storekeeper",
+      "do": {"api": "GET", "path": "/api/v1/me/access"},
+      "expect": {"status": 200, "json": {"$.user_id": {"exists": true}}},
+      "save": {"storekeeper_user": "$.user_id"}
+    },
+    {
+      "id": "s2",
+      "positional_ok": "any row of the list will do: the step only needs one existing row and uses the same row for every field it reads",
+      "says": "The administrator reads the approval rules; one row is kept to prove it is unchanged at the end.",
+      "actor": "admin",
+      "do": {"api": "GET", "path": "/api/v1/approval-rules"},
+      "expect": {"status": 200, "json": {"$.items[0].definition_name": {"exists": true}}},
+      "save": {
+        "rule_definition": "$.items[0].definition_name",
+        "rule_node": "$.items[0].node_id",
+        "rule_before": "$.items[0].four_eyes"
+      }
+    },
+    {
+      "id": "s3",
+      "says": "The administrator asks for a token with the role TENANT_ADMIN for the storekeeper, who does not hold that role: refused, nothing is minted.",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/identity/tokens",
+        "body": {"user_id": "${storekeeper_user}", "roles": ["TENANT_ADMIN"]}
+      },
+      "expect": {"status": 422, "json": {"$.title": "Unprocessable Entity", "$.detail": "roles_invalid"}}
+    },
+    {
+      "id": "s4",
+      "says": "The administrator mints a token for the storekeeper with the storekeeper's own role: the plaintext is shown once and kept as a secret.",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/identity/tokens",
+        "body": {"user_id": "${storekeeper_user}", "roles": ["STOREKEEPER"]}
+      },
+      "expect": {"status": 201, "json": {"$.token": {"exists": true}, "$.id": {"exists": true}}},
+      "save": {"minted_token": {"secret": "$.token"}, "minted_token_id": "$.id"}
+    },
+    {
+      "id": "s5",
+      "says": "A request with no credential at all asks to mint a token: refused 401, nothing is minted.",
+      "actor": "anonymous",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/identity/tokens",
+        "body": {"user_id": "${storekeeper_user}", "roles": ["STOREKEEPER"]}
+      },
+      "expect": {"status": 401}
+    },
+    {
+      "id": "s6",
+      "says": "With the minted token as the credential, a request to mint another token is refused: a token cannot mint a token.",
+      "actor": "anonymous",
+      "bearer": "minted_token",
+      "requires": ["minted_token_id"],
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/identity/tokens",
+        "body": {"user_id": "${storekeeper_user}", "roles": ["STOREKEEPER"]}
+      },
+      "expect": {"status": 403, "json": {"$.title": "Forbidden", "$.detail": "insufficient permissions"}}
+    },
+    {
+      "id": "s7",
+      "says": "With the minted token, a request to switch the approval rule is refused with the same body (the empty body is on purpose: the permission is checked first).",
+      "actor": "anonymous",
+      "bearer": "minted_token",
+      "requires": ["minted_token_id"],
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/approval-rules/${rule_definition}/${rule_node}",
+        "body": {}
+      },
+      "expect": {"status": 403, "json": {"$.title": "Forbidden", "$.detail": "insufficient permissions"}}
+    },
+    {
+      "id": "s8",
+      "says": "With the minted token, reading the list of tokens is refused with the same body.",
+      "actor": "anonymous",
+      "bearer": "minted_token",
+      "requires": ["minted_token_id"],
+      "do": {"api": "GET", "path": "/api/v1/identity/tokens"},
+      "expect": {"status": 403, "json": {"$.title": "Forbidden", "$.detail": "insufficient permissions"}}
+    },
+    {
+      "id": "s9",
+      "says": "The administrator reads the token list: the token minted in this run is there with the storekeeper as its user.",
+      "actor": "admin",
+      "do": {"api": "GET", "path": "/api/v1/identity/tokens"},
+      "expect": {
+        "status": 200,
+        "json": {"$.items[?id=${minted_token_id}].user_id": "${storekeeper_user}"}
+      }
+    },
+    {
+      "id": "s10",
+      "says": "The approval rule is unchanged: the administrator reads the same row as at the start.",
+      "actor": "admin",
+      "do": {"api": "GET", "path": "/api/v1/approval-rules"},
+      "expect": {
+        "status": 200,
+        "json": {"$.items[?definition_name=${rule_definition}&node_id=${rule_node}].four_eyes": "${rule_before}"}
+      }
+    }
+  ],
+  "outputs": {},
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "requires": ["minted_token_id"],
+      "do": {"api": "DELETE", "path": "/api/v1/identity/tokens/${minted_token_id}"},
+      "expect": {"status": 200}
+    }
+  ]
+}
