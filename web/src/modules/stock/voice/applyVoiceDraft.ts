@@ -14,6 +14,8 @@ export interface VoiceDraft {
   quantity?: string | null
   transcript?: string
   notice?: string
+  /** T-3630: set when the phrase asked to ADD a line («добавь позицию ...»): ok, choose, no_quantity, not_found. */
+  lineStatus?: string
 }
 /** What the form knows: the base unit id of an item (the draft carries the unit code, the form needs the id). */
 export interface VoiceCatalog { baseUomId: (itemId: string) => string | undefined; hasPlace?: (placeId: string) => boolean }
@@ -25,6 +27,10 @@ export type VoiceOutcome =
   | { status: 'filled' }
   | { status: 'choose'; items: VoiceItem[]; quantity: string }
   | { status: 'full' }
+  /** T-3630: a line was appended; `label` is what the person sees in the 'lines heard' list. */
+  | { status: 'line_added'; label: string }
+  | { status: 'no_quantity' }
+  | { status: 'not_found' }
   /** A7: an item outside the loaded picker options: its code is named, the user chooses it by hand. */
   | { status: 'by_hand'; codes: string }
 
@@ -37,13 +43,15 @@ export interface VoiceResult {
   missingPlaces?: VoicePlace[]
 }
 
+/** The line cap of the voice design: a phrase never adds an 11th line (as the mobile part). */
+export const VOICE_MAX_LINES = 10
 const line0Empty = (l: LineForm | undefined): boolean =>
   !!l && !l.itemId && !l.quantity && !l.uomId && !l.lotId && !l.unitPrice && !l.lineValue
 
 /** One item line: the first line when it is empty, else a new one (cap MAX_LINES). Unit = base unit, lot cleared. */
 export function fillVoiceItem(form: FormState, item: VoiceItem, quantity: string | null | undefined, catalog: VoiceCatalog): { form: FormState; full: boolean } {
   const empty = line0Empty(form.lines[0])
-  if (!empty && form.lines.length >= MAX_LINES) return { form, full: true }
+  if (!empty && form.lines.length >= Math.min(MAX_LINES, VOICE_MAX_LINES)) return { form, full: true }
   const base = empty ? form.lines[0] : emptyLine()
   const filled: LineForm = { ...base, itemId: item.id, uomId: catalog.baseUomId(item.id) ?? '', lotId: '', quantity: quantity ?? '' }
   const lines = empty ? [filled, ...form.lines.slice(1)] : [...form.lines, filled]
@@ -52,6 +60,7 @@ export function fillVoiceItem(form: FormState, item: VoiceItem, quantity: string
 
 export function applyVoiceDraft(form: FormState, draft: VoiceDraft, catalog: VoiceCatalog): VoiceResult {
   if (draft.kind !== form.kind) return { form, outcome: { status: 'wrong_kind', heardKind: draft.kind }, places: [] }
+  if (draft.lineStatus !== undefined) return applyAddLine(form, draft, catalog)
   let next = form
   const places: VoicePlace[] = []
   const missingPlaces: VoicePlace[] = []
@@ -77,4 +86,18 @@ export function applyVoiceDraft(form: FormState, draft: VoiceDraft, catalog: Voi
   }
   const touched = draft.location != null || draft.toLocation != null
   return { form: next, outcome: { status: touched && places.length > 0 ? 'place_only' : 'nothing' }, places, missingPlaces }
+}
+
+/** T-3630: «добавь позицию <item> <qty>» appends ONE new line and touches nothing else (no place, no header field). */
+function applyAddLine(form: FormState, draft: VoiceDraft, catalog: VoiceCatalog): VoiceResult {
+  const same = (outcome: VoiceOutcome, f = form): VoiceResult => ({ form: f, outcome, places: [] })
+  const items = draft.items ?? []
+  if (draft.lineStatus === 'not_found' || items.length === 0) return same({ status: 'not_found' })
+  if (items.length > 1) return same({ status: 'choose', items, quantity: draft.quantity ?? '' })
+  if (draft.lineStatus === 'no_quantity' || !draft.quantity) return same({ status: 'no_quantity' })
+  const item = items[0]!
+  if (catalog.baseUomId(item.id) === undefined) return same({ status: 'by_hand', codes: item.code })
+  const r = fillVoiceItem(form, item, draft.quantity, catalog)
+  if (r.full) return same({ status: 'full' })
+  return same({ status: 'line_added', label: `${item.code} ${item.name}`.trim() + ` × ${draft.quantity}` }, r.form)
 }
