@@ -1,0 +1,31 @@
+{
+  "id": "BP-ASSETS-07-kind-change",
+  "bp_entry": "BP-ASSETS-07",
+  "title": "Change of kind: a stock item becomes an asset (design only, not drafted)",
+  "description": "DRAFT, NOT RUN (design only, T-3697; kept out of test/uat/processes/*.json on purpose). NOT WRITTEN AS STEPS: needs stock on hand at a location (a stock receipt, BP-STOCK-01 chain, posted by the administrator) and the stock module's catalog item, then a kind_change document whose lines name catalog items. Both modules (stock, assets) must be on one tenant. Left for a second task, together with BP-ASSETS-16 (photo types) and BP-ASSETS-02 photos. Status: WAITING FOR a second task (stock leg). Request bodies are copied from the ExUnit route tests (test/letflow/modules/assets/cards_router_test.exs, documents_fixture.exs body/1); org_unit_id, location_id, employee_id, employee2_id are READ AT THE START of the run from the tenant's own org and location screens (never hard-coded); now_utc is the run clock.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "anonymous",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/documents"
+      },
+      "expect_refused": {
+        "status": 401
+      }
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}
