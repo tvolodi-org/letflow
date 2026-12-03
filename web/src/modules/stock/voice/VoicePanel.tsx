@@ -1,7 +1,6 @@
 /** T-3669/T-3670: recording, typed phrase, "I heard" and the fill of the form from the draft (never saves). */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useIntl } from 'react-intl'
-import { Link } from 'react-router-dom'
 import { AlertTriangle, Check, Loader2, Mic, MicOff } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Field } from '@/components/ui/Field'
@@ -149,7 +148,7 @@ export function VoicePanel({ kind, form, onForm, catalog }: Props) {
       <Field label={t('typed')}><input type="text" value={phrase} onChange={(e) => setPhrase(e.target.value)} data-testid="voice-typed" /></Field>
       <Button variant="secondary" disabled={busy || !phrase.trim()} onClick={sendText} data-testid="voice-typed-send">{t('typed.send')}</Button>
       <p data-testid="voice-heard"><strong>{t('heard')}:</strong> {heard || t('heard.none')}</p>
-      <p className="lf-hint" data-testid="voice-hint">{t('hint')} <q>{VOICE_EXAMPLES[lang][kind === 'count' ? 'quick_count' : kind] ?? VOICE_EXAMPLES[lang]['receipt']}</q> {t('hint.fills')} <Link to="/help/voice" data-testid="voice-help-link">{t('helpLink')}</Link></p>
+      <p className="lf-hint" data-testid="voice-hint">{t('hint')} <q>{VOICE_EXAMPLES[lang][kind === 'count' ? 'quick_count' : kind] ?? VOICE_EXAMPLES[lang]['receipt']}</q> {t('hint.fills')}</p>
       {(intl.locale !== 'ru' || lang === 'kk') && <p className="lf-hint" data-testid="voice-kk-draft">{t('draft')}</p>}
     </section>
   )

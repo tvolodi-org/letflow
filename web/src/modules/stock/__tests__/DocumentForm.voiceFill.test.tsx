@@ -102,7 +102,7 @@ describe('voice panel piece 2', () => {
     setup(); render(<Host kind={kind} />)
     const hint = screen.getByTestId('voice-hint')
     expect(hint).toHaveTextContent(text); expect(hint).not.toHaveTextContent(/приход|расход|списание|пересчёт/)
-    expect(screen.getByTestId('voice-help-link')).toHaveAttribute('href', '/help/voice')
+    expect(screen.queryByTestId('voice-help-link')).not.toBeInTheDocument()
   })
   it.each([['Mozilla/5.0 Chrome/120 Safari/537', 'chrome'], ['Mozilla/5.0 Edg/120 Chrome/120 Safari/537', 'chrome'], ['Mozilla/5.0 Version/17 Safari/605', 'safari'], ['Mozilla/5.0 Firefox/121', 'firefox'], ['curl', 'other']])('browser %s -> %s', (ua, family) => {
     expect(voiceBrowser(ua)).toBe(family)

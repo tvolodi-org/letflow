@@ -47,7 +47,6 @@ export const voiceEn: Record<string, string> = {
   'stock.voice.fix.chrome': 'Click the lock icon left of the address, set Microphone to Allow, then reload the page.',
   'stock.voice.fix.safari': 'Open Safari > Settings > Websites > Microphone, set this site to Allow, then reload.',
   'stock.voice.fix.firefox': 'Click the microphone icon in the address bar, remove the block, then reload the page.',
-  'stock.voice.helpLink': 'Voice help',
 }
 export const voiceRu: Record<string, string> = {
   'stock.voice.title': 'Голосовой ввод',
@@ -97,7 +96,6 @@ export const voiceRu: Record<string, string> = {
   'stock.voice.fix.chrome': 'Нажмите значок замка слева от адреса, поставьте «Микрофон: Разрешить» и обновите страницу.',
   'stock.voice.fix.safari': 'Откройте Safari > Настройки > Веб-сайты > Микрофон, выберите для этого сайта «Разрешить» и обновите страницу.',
   'stock.voice.fix.firefox': 'Нажмите значок микрофона в адресной строке, снимите запрет и обновите страницу.',
-  'stock.voice.helpLink': 'Справка по голосовому вводу',
 }
 export const voiceKk: Record<string, string> = {
   'stock.voice.title': 'Дауыспен енгізу',
@@ -147,7 +145,6 @@ export const voiceKk: Record<string, string> = {
   'stock.voice.fix.chrome': 'Мекенжайдың сол жағындағы құлып белгішесін басып, «Микрофон: Рұқсат ету» таңдаңыз да, бетті жаңартыңыз.',
   'stock.voice.fix.safari': 'Safari > Параметрлер > Веб-сайттар > Микрофон ашып, бұл сайтқа «Рұқсат ету» таңдаңыз және бетті жаңартыңыз.',
   'stock.voice.fix.firefox': 'Мекенжай жолындағы микрофон белгішесін басып, тыйымды алып тастаңыз да, бетті жаңартыңыз.',
-  'stock.voice.helpLink': 'Дауыспен енгізу анықтамасы',
 }
 /** The example follows the form kind and the phrase language (never the UI language) and never starts with the kind word. */
 export const VOICE_EXAMPLES: Record<'ru' | 'kk', Record<string, string>> = {
