@@ -1,0 +1,83 @@
+{
+  "id": "BP-DESIGNER-10-entity-type-hooks",
+  "bp_entry": "BP-DESIGNER-10",
+  "title": "The administrator lists the before-save hooks of the entity types; the storekeeper cannot list, bind, unbind or try one",
+  "description": "Read and refuse. The administrator (TENANT_ADMIN, holds ScriptsWrite through the tenant catch-all) lists the hook bindings (200, the answer carries the list `items`). The storekeeper (no ScriptsWrite, no ScriptsPublish) is refused 403 on the list, on binding, on unbinding and on the dry run (the permission guard answers before the body or the entity type is read; an entity type that does not exist is used on purpose so that nothing real can change). NOT played: bind, rebind, dry run and unbind of a real script (WAITING FOR a published entity_write script with a verified body on QA: a bound hook changes every write of that type for the whole tenant; manual walk: the designer tries the script with the dry run, the administrator binds it, saves a record, then unbinds it). Checks: 1. Scope: qoimeks-qa2 exists. 2. Actors: admin (TENANT_ADMIN) and storekeeper (STOREKEEPER) are in the roster. 3. Host and screens: routes read in lib/letflow/routers/entity_type_hooks.ex and the permission map (EntityTypeHooksList and DryRun need ScriptsWrite, Manage needs ScriptsPublish). 4. Data: none needed. 5. Executable: HTTP only. 6. Dry run: not run here (design only, D-194). Practice followed: separation of duties between who writes a rule and who puts it into effect (change control, ISO 9001 documented information); customization point: the script and the entity type bound by each installation.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "says": "The hook list is readable: the field items must be present (an empty list is fine, the count is not pinned).",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/entity-type-hooks"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "items": {
+            "present": true
+          }
+        }
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/entity-type-hooks"
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "storekeeper",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/entity-type-hooks/uat_none",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "storekeeper",
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/entity-type-hooks/uat_none"
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entity-type-hooks/uat_none/dry-run",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}
