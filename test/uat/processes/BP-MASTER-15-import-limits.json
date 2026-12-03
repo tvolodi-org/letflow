@@ -1,8 +1,8 @@
 {
  "id": "BP-MASTER-15",
  "bp_entry": "BP-MASTER-15",
- "title": "Master data import: the storekeeper is refused and the JSON limits hold",
- "description": "The storekeeper (STOREKEEPER holds the import permission for opening lines only, not the wide one) sends the generic import of a catalog item, a place, an org unit and a code tag: each is refused 403 with nothing read (s1 to s4). The tenant administrator then sends an import of 201 empty records: the whole request is refused 413 before any record is looked at (the cap is 200, never a silent cut to 200); an import with an unknown schema version is refused 422 naming the version; a records field that is not a list is refused 422. Each refusal happens before any row is written, so the file has no cleanup. NOT covered here (runner gap, see the entry BP-MASTER-15): the spreadsheet and CSV limits (unreadable or oversized xlsx, header that is not a field, malformed CSV) need a request whose body is a binary or CSV file, a step kind the runner does not have. Needs modules catalog_items, locations, org and codes installed.",
+ "title": "Master data import: refuse unauthorized, malformed and oversized files",
+ "description": "The storekeeper is refused importing master data; the tenant administrator checks JSON limits and whole-file refusals for malformed CSV, an unknown CSV column, unreadable xlsx and excessive expanded workbook size. Sources: REQ-557, REQ-650, REQ-651; decision 0077 D2-D5; lib/letflow/routers/entities/record_import.ex (refusal details and access before conversion). These are import functions, not a new routed business process. Every new upload is refused before records are processed; no cleanup is needed. No QA run in this design task (D-194).",
  "tenant": "${tenant}",
  "inputs": [],
  "dry_run": {
@@ -12,6 +12,14 @@
    "storekeeper": "qoimeks-qa2-storekeeper"
   },
   "inputs": {}
+ },
+ "design_checks": {
+  "Scope": "qoimeks-qa2 is the existing tenant and realm in test/fixtures/uat/actors.yaml.",
+  "Actors": "Roster: qoimeks-qa2-admin (TENANT_ADMIN), qoimeks-qa2-storekeeper (STOREKEEPER). Live login is an acceptance precondition, not verified here.",
+  "Host and screens": "API-only runner walk; import route and raw body parsers exist on main. Host reachability not probed (D-194).",
+  "Data": "Modules catalog_items, locations, org and codes installed with active definitions. No stock, balances or existing items needed. Four import-limit fixtures are supplied; expanded size cap comes from XlsxImport.max_inflated_bytes/0.",
+  "Executable": "Raw uploads send the exact fixture bytes; admin receives constant file refusals, storekeeper is denied before file conversion. No UI labels or invented controls.",
+  "Dry run": "Not run against QA by task direction D-194. Local runner fake tests and static checks only."
  },
  "steps": [
   {
@@ -339,6 +347,118 @@
     "json": {
      "$.detail": "records must be an array"
     }
+   }
+  },
+  {
+   "id": "s8",
+   "actor": "admin",
+   "says": "An unfinished quoted cell refuses the whole CSV.",
+   "do": {
+    "upload": {
+     "path": "/api/v1/entities/records/catalog_item/import?upsert_by=external_ref",
+     "file": "import-limits-malformed.csv",
+     "content_type": "text/csv",
+     "raw": true
+    }
+   },
+   "expect": {
+    "status": 422,
+    "json": {
+     "$.detail": "csv file is malformed"
+    }
+   }
+  },
+  {
+   "id": "s9",
+   "actor": "admin",
+   "says": "An unknown column refuses the whole CSV.",
+   "do": {
+    "upload": {
+     "path": "/api/v1/entities/records/catalog_item/import?upsert_by=external_ref",
+     "file": "import-limits-unknown-header.csv",
+     "content_type": "text/csv",
+     "raw": true
+    }
+   },
+   "expect": {
+    "status": 422,
+    "json": {
+     "$.detail": "csv header has a column that is not a field of the entity type"
+    }
+   }
+  },
+  {
+   "id": "s10",
+   "actor": "admin",
+   "says": "Bytes that are not a workbook are refused.",
+   "do": {
+    "upload": {
+     "path": "/api/v1/entities/records/catalog_item/import?upsert_by=external_ref",
+     "file": "import-limits-unreadable.xlsx",
+     "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+     "raw": true
+    }
+   },
+   "expect": {
+    "status": 422,
+    "json": {
+     "$.detail": "xlsx file is not readable"
+    }
+   }
+  },
+  {
+   "id": "s11",
+   "actor": "admin",
+   "says": "A small archive whose parts exceed the expanded-size limit is refused before parsing.",
+   "do": {
+    "upload": {
+     "path": "/api/v1/entities/records/catalog_item/import?upsert_by=external_ref",
+     "file": "import-limits-oversized.xlsx",
+     "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+     "raw": true
+    }
+   },
+   "expect": {
+    "status": 422,
+    "json": {
+     "$.detail": "xlsx file is too large when uncompressed"
+    }
+   }
+  },
+  {
+   "id": "s12",
+   "actor": "storekeeper",
+   "says": "The storekeeper cannot load catalog files; the same permission refusal is shown for either file and no item is created.",
+   "do": {
+    "upload": {
+     "path": "/api/v1/entities/records/catalog_item/import?upsert_by=external_ref",
+     "file": "import-limits-malformed.csv",
+     "content_type": "text/csv",
+     "raw": true
+    }
+   },
+   "expect": {
+    "status": 403,
+    "json": {
+     "$.detail": "insufficient permissions"
+    }
+   }
+  },
+  {
+   "id": "s13",
+   "actor": "storekeeper",
+   "says": "The storekeeper cannot load catalog files; the same permission refusal is shown for either file and no item is created.",
+   "do": {
+    "upload": {
+     "path": "/api/v1/entities/records/catalog_item/import?upsert_by=external_ref",
+     "file": "import-limits-unreadable.xlsx",
+     "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+     "raw": true
+    }
+   },
+   "expect_refused": {
+    "status": 403,
+    "code": "insufficient permissions"
    }
   }
  ],
