@@ -808,7 +808,7 @@
       "a file over the cap is 413",
       "bad base64 or a non-text field is 422 naming the field"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-PROCUREMENT-10-upload-types-and-order.json",
     "status": "implemented",
     "security": true,
     "automation": "planned: covered by attachments_test.exs and attachment_routes_test.exs; a runner scenario needs a request owned by an administrator on a QA tenant with the module",

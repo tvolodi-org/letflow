@@ -1,0 +1,38 @@
+{
+  "id": "SEC-ASSETS-05",
+  "bp_entry": "BP-ASSETS-14",
+  "title": "A REAL asset card and a REAL asset document of one company are refused with the uniform not-found answer to another company",
+  "description": "SECURITY, 14b of BP-ASSETS-14 (closes its Gaps line). Home tenant qoimeks-qa2 (assets module installed). The walk makes its own throwaway data: the administrator creates a card and a DRAFT commission document (nothing is issued, so no task starts and no balance moves). Org unit, place and two employees are READ AT THE START from the tenant. The FOREIGN administrator (sss-rehearsal2, a company that has no assets module) names the real card id and the real document id: read, print, issue, reverse, discard and retire all answer the same 404 as an id that never existed (same title and detail, read at the start from an unknown id). The home administrator then reads the document unchanged (draft). Cleanup discards the draft and retires the card. UAT assumption, to be confirmed by the process owner: no roster company other than qoimeks-qa2 has the assets module, so the foreign 404 is the module-absent 404 as well as the tenant-isolation 404; the finer case (a second company WITH the assets module reading the id) is a precondition not met today and is left until such a tenant is in the roster. Standard followed: tenant isolation with a uniform not-found (OWASP ASVS V4 access control; no existence oracle). Customization point: none; this is a fixed security property.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper",
+      "sss-rehearsal2-admin": "sss-rehearsal2-admin"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {"id": "g1", "actor": "admin", "says": "Read at the start from ONE active org-unit/location link of the tenant, so the issue check (location linked to the org unit) holds.", "do": {"api": "POST", "path": "/api/v1/entities/query", "body": {"entity_type": "location_org_unit_link", "filters": [{"field": "active", "op": "eq", "value": true}]}}, "expect": {"status": 200}, "save": {"org_unit_id": "$.items[0].field_values.org_unit_id", "location_id": "$.items[0].field_values.location_id"}, "positional_ok": "any active row will do: the walk needs a valid pair, not a particular one; nothing is asserted on the position"},
+    {"id": "g2", "actor": "admin", "says": "Read at the start: employee_id (an existing record; nothing is written).", "do": {"api": "POST", "path": "/api/v1/entities/query", "body": {"entity_type": "org_employee", "filters": [{"field": "active", "op": "eq", "value": true}]}}, "expect": {"status": 200}, "save": {"employee_id": "$.items[0].record_id"}, "positional_ok": "any active row will do: the walk needs a valid pair, not a particular one; nothing is asserted on the position"},
+    {"id": "g3", "actor": "admin", "says": "Read at the start: employee2_id (a second existing record).", "do": {"api": "POST", "path": "/api/v1/entities/query", "body": {"entity_type": "org_employee", "filters": [{"field": "active", "op": "eq", "value": true}]}}, "expect": {"status": 200}, "save": {"employee2_id": "$.items[1].record_id"}, "positional_ok": "any active row will do: the walk needs a valid pair, not a particular one; nothing is asserted on the position"},
+    {"id": "s1", "actor": "admin", "do": {"api": "POST", "path": "/api/v1/modules/assets/cards", "body": {"kind": "fixed", "inventory_number": "UAT-${run_id}-c1", "name": "UAT card c1 ${run_id}", "idempotency_key": "uat-${run_id}-c1"}}, "expect": {"status": 201}, "save": {"card_c1": "$.record_id"}},
+    {"id": "s2", "actor": "admin", "do": {"api": "POST", "path": "/api/v1/modules/assets/documents", "body": {"kind": "commission", "org_unit_id": "${org_unit_id}", "location_id": "${location_id}", "material_responsible_id": "${employee_id}", "actual_user_id": "${employee2_id}", "event_time": "${now_utc}", "note": "UAT ${run_id} c1", "lines": [{"asset_id": "${card_c1}", "quantity": "1"}]}}, "expect": {"status": 201}, "save": {"doc_c1": "$.id"}},
+    {"id": "s3", "actor": "admin", "do": {"api": "GET", "path": "/api/v1/modules/assets/documents/${doc_c1}"}, "expect": {"status": 200, "json": {"state": "draft"}}, "requires": ["doc_c1"]},
+    {"id": "s4", "actor": "admin", "do": {"api": "GET", "path": "/api/v1/modules/assets/documents/00000000-0000-4000-8000-0000000000e1"}, "expect": {"status": 404}, "save": {"nf_detail": "$.detail", "nf_title": "$.title"}},
+    {"id": "s5", "actor": "sss-rehearsal2-admin", "do": {"api": "GET", "path": "/api/v1/modules/assets/documents/${doc_c1}"}, "expect": {"status": 404, "json": {"detail": "${nf_detail}", "title": "${nf_title}"}}, "requires": ["doc_c1"]},
+    {"id": "s6", "actor": "sss-rehearsal2-admin", "do": {"api": "GET", "path": "/api/v1/modules/assets/cards/${card_c1}/print"}, "expect": {"status": 404, "json": {"detail": "${nf_detail}", "title": "${nf_title}"}}, "requires": ["card_c1"]},
+    {"id": "s7", "actor": "sss-rehearsal2-admin", "do": {"api": "POST", "path": "/api/v1/modules/assets/documents/${doc_c1}/issue", "body": {}}, "expect": {"status": 404, "json": {"detail": "${nf_detail}", "title": "${nf_title}"}}, "requires": ["doc_c1"]},
+    {"id": "s8", "actor": "sss-rehearsal2-admin", "do": {"api": "POST", "path": "/api/v1/modules/assets/documents/${doc_c1}/reverse", "body": {"reason_code": "wrong_document"}}, "expect": {"status": 404, "json": {"detail": "${nf_detail}", "title": "${nf_title}"}}, "requires": ["doc_c1"]},
+    {"id": "s9", "actor": "sss-rehearsal2-admin", "do": {"api": "DELETE", "path": "/api/v1/modules/assets/documents/${doc_c1}"}, "expect": {"status": 404, "json": {"detail": "${nf_detail}", "title": "${nf_title}"}}, "requires": ["doc_c1"]},
+    {"id": "s10", "actor": "sss-rehearsal2-admin", "do": {"api": "POST", "path": "/api/v1/modules/assets/cards/${card_c1}/retire", "body": {"idempotency_key": "uat-${run_id}-x-ret"}}, "expect": {"status": 404, "json": {"detail": "${nf_detail}", "title": "${nf_title}"}}, "requires": ["card_c1"]},
+    {"id": "s11", "actor": "admin", "do": {"api": "GET", "path": "/api/v1/modules/assets/documents/${doc_c1}"}, "expect": {"status": 200, "json": {"state": "draft", "id": "${doc_c1}"}}, "says": "After every refusal the home administrator still reads the draft document unchanged: nothing was issued, reversed or discarded by the other company.", "requires": ["doc_c1"]}
+  ],
+  "outputs": {},
+  "cleanup": [
+    {"id": "c1", "actor": "admin", "do": {"api": "DELETE", "path": "/api/v1/modules/assets/documents/${doc_c1}"}, "expect": {"status": 204}, "requires": ["doc_c1"]},
+    {"id": "c2", "actor": "admin", "do": {"api": "POST", "path": "/api/v1/modules/assets/cards/${card_c1}/retire", "body": {"idempotency_key": "uat-${run_id}-c1-ret"}}, "expect": {"status": 200}, "requires": ["card_c1"]}
+  ]
+}
