@@ -3743,7 +3743,7 @@
         "result": "the composite runs: receipt child posts the receipt, the inspector task records the result, the damage gateway and size gateway choose the path, and over the threshold the write-off is prepared, approved by another person and posted by the writeoff child (nodes receipt, inspect, gw_damage, prepare_writeoff, gw_size, approve, writeoff; read from pack.json, not walked)"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-STOCK-46-inspection-document.json"
   },
   {
     "id": "BP-STOCK-47",

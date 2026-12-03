@@ -1155,7 +1155,7 @@
         "result": "the sheet is issued and signed; printable on Инв-8 or a plain sheet"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-ASSETS-11-12-asset-count-decisions-signing.json"
   },
   {
     "id": "BP-ASSETS-12",
@@ -1204,7 +1204,7 @@
         "result": "decisions saved; on signing the draft documents are created and assets_count.result is issued"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-ASSETS-11-12-asset-count-decisions-signing.json"
   },
   {
     "id": "BP-ASSETS-13",
