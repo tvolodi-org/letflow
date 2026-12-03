@@ -1,0 +1,2 @@
+external_ref_system,external_ref_id,code,name,base_uom_id,kind,active
+uatm06,item-ghost,UATM06-GHOST,Item with a unit that was never loaded,uom-nowhere,material,true

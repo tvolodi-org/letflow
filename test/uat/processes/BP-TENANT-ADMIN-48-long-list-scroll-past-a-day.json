@@ -24,6 +24,13 @@
       "actor": "admin",
       "do": {"page_through": {"path": "/api/v1/tasks/inbox", "page_size": 1, "max_pages": 5}},
       "expect": {"status": 200, "unique_ids": true}
+    },
+    {
+      "id": "s3",
+      "actor": "anonymous",
+      "says": "REFUSAL: The anonymous caller (no sign-in) asks for the task inbox: refused 401, no task is returned.",
+      "do": {"api": "GET", "path": "/api/v1/tasks/inbox?page_size=5"},
+      "expect_refused": {"status": 401}
     }
   ],
   "outputs": {},

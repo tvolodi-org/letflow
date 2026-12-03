@@ -20,14 +20,14 @@ The area `procurement` has 13 process(es): 12 implemented, 1 partial. Executed b
 | BP-PROCUREMENT-07 | SECURITY: another tenant's token and ids are refused (uniform 404) | A token of tenant A used against tenant B's document ids, for every read and write route, gets the same 404 as an absent or malformed id:... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-PROCUREMENT-08 | SECURITY: separation of duties (requester cannot decide, only the requester changes) | The requester of a request cannot approve, reject or return it (403 self_decision, checked before the version binding). | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-PROCUREMENT-09 | SECURITY: crafted request bodies are ignored or refused | The caller, tenant, requester and document id never come from the body: create and revise silently ignore a client 'id' or 'requester' in... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
-| BP-PROCUREMENT-10 | SECURITY: upload types, size and scan of request files | Request files are checked in a fixed order: requester, state, shape, content type against the allow-list (never text/html), size (25 MiB;... | TENANT_ADMIN | implemented | direct | no | yes | see report |
+| BP-PROCUREMENT-10 | SECURITY: upload types, size and scan of request files | Request files are checked in a fixed order: requester, state, shape, content type against the allow-list (never text/html), size (25 MiB;... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-PROCUREMENT-11 | SECURITY: token and tenant lookup (no token, wrong, expired, other realm) | Every procurement route sits behind the authentication pipeline (Letflow.Plugs.AuthPipeline). | anonymous | implemented | direct | no | yes | see report |
 | BP-PROCUREMENT-12 | SECURITY: idempotent retry and concurrent decisions | A decision or a line event with the same idempotency key and the same body is returned again (replayed true) and writes nothing; the same... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-PROCUREMENT-13 | SECURITY: the module has no process to start from outside (start by name refused) | Procurement declares no pack and no process definition (procurement.ex pack: nil); its operations run only through its 14 module routes. | TENANT_ADMIN, STOREKEEPER | partial | direct | yes | yes | see report |
 
 ## BP-PROCUREMENT-01 -- Raise and submit a purchase request
 
-A requester (a tenant administrator, the only role holding the write permission today) saves a draft purchase request with lines, submits it for approval (the draft is issued: one number, one content hash) and, if something must change after submission, revises it: a revision is a new issued version, the submitted version is never edited. Validation names every wrong field at once and saves nothing when any is wrong. (no procurement screen exists in web/src (checked: no web/src/modules/procurement, no route in web/src/router.tsx): every task is an API call.)
+A requester (a tenant administrator, the only role holding the write permission today) saves a draft purchase request with lines, submits it for approval (the draft is issued: one number, one content hash) and, if something must change after submission, revises it: a revision is a new issued version, the submitted version is never edited. Validation names every wrong field at once and saves nothing when any is wrong. (no procurement screen exists in web/src (checked: no web/src/modules/procurement, no route in web/src/router.tsx): every task is an API call.) CORE: request with lines, submit, revise as a new version (practice: docs/bp/procurement-practice.md, sources there, UNVERIFIED marked). TENANT CUSTOMIZATION: department and unit values are tenant reference data (purchase_requests.ex:274); the limits (200 lines, 4 decimals, purchase_request.ex:31-34) and the PR number format (procurement.ex:45) are code constants: option (b) module setting, settings_schema is nil (procurement.ex:65).
 
 **Actors and their permissions.**
 
@@ -66,7 +66,7 @@ A requester (a tenant administrator, the only role holding the write permission 
 
 ## BP-PROCUREMENT-02 -- Decide a purchase request: approve, reject or return
 
-A second tenant administrator (not the requester) reads the request status, then records one decision on one exact version identified by its content hash: approve, reject or return. An approval covers only that version; after a revision the new version needs its own decision. A rejected or returned version takes no further decision. (no procurement screen exists in web/src (checked: no web/src/modules/procurement, no route in web/src/router.tsx): every task is an API call.)
+A second tenant administrator (not the requester) reads the request status, then records one decision on one exact version identified by its content hash: approve, reject or return. An approval covers only that version; after a revision the new version needs its own decision. A rejected or returned version takes no further decision. (no procurement screen exists in web/src (checked: no web/src/modules/procurement, no route in web/src/router.tsx): every task is an API call.) CORE: one decision by a holder of ProcurementRequestDecide who is not the requester (decisions.ex:207). TENANT CUSTOMIZATION: only who holds the permission; amount thresholds and multi-step approval cannot be configured: option (a) an approval process definition, flagged for the owner; the module has none (procurement.ex:56 pack nil).
 
 **Actors and their permissions.**
 
@@ -105,7 +105,7 @@ A second tenant administrator (not the requester) reads the request status, then
 
 ## BP-PROCUREMENT-03 -- Record who handles an approved line, the supplier and the order
 
-After approval the procurement officer role (today a tenant administrator) records for one line: the officer (an existing tenant user), the chosen supplier (source system, identifier, name) and the purchase order or contract reference, then reads the line back with its derived status. A later event of a kind replaces the earlier in the view; history keeps all. (no procurement screen exists in web/src (checked: no web/src/modules/procurement, no route in web/src/router.tsx): every task is an API call.)
+After approval the procurement officer role (today a tenant administrator) records for one line: the officer (an existing tenant user), the chosen supplier (source system, identifier, name) and the purchase order or contract reference, then reads the line back with its derived status. A later event of a kind replaces the earlier in the view; history keeps all. (no procurement screen exists in web/src (checked: no web/src/modules/procurement, no route in web/src/router.tsx): every task is an API call.) CORE: officer, supplier and order reference recorded per approved line (ProcurementLineRecord). TENANT CUSTOMIZATION: who holds the permission; no purchase order, receipt or invoice step exists (three-way match is outside this module): option (c) core change, flagged for the owner.
 
 **Actors and their permissions.**
 
@@ -149,7 +149,7 @@ After approval the procurement officer role (today a tenant administrator) recor
 
 ## BP-PROCUREMENT-04 -- Cancel a line and close a request
 
-A line of an approved request is cancelled with a reason (at most 500 characters). The first cancel wins; a repeat under any key returns it with replayed true. When every line is fulfilled or cancelled the request is derived as closed (all cancelled: cancelled), and then a new officer, supplier, reference or cancel is refused. Status is always derived, never set by a caller. The derived-status definitions are UAT assumptions until the process owner confirms them (docs/runbooks/procurement-module.md). (no procurement screen exists in web/src (checked: no web/src/modules/procurement, no route in web/src/router.tsx): every task is an API call.)
+A line of an approved request is cancelled with a reason (at most 500 characters). The first cancel wins; a repeat under any key returns it with replayed true. When every line is fulfilled or cancelled the request is derived as closed (all cancelled: cancelled), and then a new officer, supplier, reference or cancel is refused. Status is always derived, never set by a caller. The derived-status definitions are UAT assumptions until the process owner confirms them (docs/runbooks/procurement-module.md). (no procurement screen exists in web/src (checked: no web/src/modules/procurement, no route in web/src/router.tsx): every task is an API call.) CORE: cancel a line with a reason (500 characters), close the request. TENANT CUSTOMIZATION: none today; the reason limit is a code constant: option (b) module setting.
 
 **Actors and their permissions.**
 
@@ -186,7 +186,7 @@ A line of an approved request is cancelled with a reason (at most 500 characters
 
 ## BP-PROCUREMENT-05 -- Attach, replace and download files of a purchase request
 
-The requester adds a file to the request (JSON body: file_name, content_type, content_base64), replaces a file in its slot, and the requester or a decider lists and downloads the files. On a draft the file goes into the draft; on a submitted request attach and replace make a new issued version N+1 (files of N copied, N untouched), so an approval of N does not cover N+1. Bytes are stored once per hash; the link table is append-only. (no procurement screen exists in web/src (checked: no web/src/modules/procurement, no route in web/src/router.tsx): every task is an API call.)
+The requester adds a file to the request (JSON body: file_name, content_type, content_base64), replaces a file in its slot, and the requester or a decider lists and downloads the files. On a draft the file goes into the draft; on a submitted request attach and replace make a new issued version N+1 (files of N copied, N untouched), so an approval of N does not cover N+1. Bytes are stored once per hash; the link table is append-only. (no procurement screen exists in web/src (checked: no web/src/modules/procurement, no route in web/src/router.tsx): every task is an API call.) CORE: attachments are controlled records with hash. TENANT CUSTOMIZATION: none today; the 25 MiB limit and the content-type list are code (attachments.ex:56, :147): option (b) module setting.
 
 **Actors and their permissions.**
 
@@ -230,7 +230,7 @@ The requester adds a file to the request (JSON body: file_name, content_type, co
 
 ## BP-PROCUREMENT-06 -- SECURITY: permission matrix of the procurement routes
 
-Each of the 14 routes is guarded by one permission (Write: create, submit, revise, attach, replace; Read: get, line get, attachment list and download; Decide: decisions; LineRecord: officer, supplier, reference, cancel). The manifest has no role_grants, so only TENANT_ADMIN and PLATFORM_ADMIN hold them; every other role is refused with 403, a refusal writes no audit row and no decision. (no procurement screen exists in web/src (checked: no web/src/modules/procurement, no route in web/src/router.tsx): every task is an API call.) Not applicable to this area: old-address (legacy route) access, because the module has only the 14 routes under /api/v1/modules/procurement (router.ex authz routes) and no legacy path; voice and webhook inputs, because the module has no webhook, voice or other inbound-event handler (inventory lists routes only).
+Each of the 14 routes is guarded by one permission (Write: create, submit, revise, attach, replace; Read: get, line get, attachment list and download; Decide: decisions; LineRecord: officer, supplier, reference, cancel). The manifest has no role_grants, so only TENANT_ADMIN and PLATFORM_ADMIN hold them; every other role is refused with 403, a refusal writes no audit row and no decision. (no procurement screen exists in web/src (checked: no web/src/modules/procurement, no route in web/src/router.tsx): every task is an API call.) Not applicable to this area: old-address (legacy route) access, because the module has only the 14 routes under /api/v1/modules/procurement (router.ex authz routes) and no legacy path; voice and webhook inputs, because the module has no webhook, voice or other inbound-event handler (inventory lists routes only). CORE: platform security invariants, not a tenant choice. TENANT CUSTOMIZATION: none, by design (a tenant must not weaken isolation or separation of duties).
 
 **Actors and their permissions.**
 
@@ -265,7 +265,7 @@ Each of the 14 routes is guarded by one permission (Write: create, submit, revis
 
 ## BP-PROCUREMENT-07 -- SECURITY: another tenant's token and ids are refused (uniform 404)
 
-A token of tenant A used against tenant B's document ids, for every read and write route, gets the same 404 as an absent or malformed id: the body does not distinguish absent, malformed, wrong type, other tenant or someone else's request (INV-1, INV-5, INV-10). The tenant comes from the token, never from the body or path; a tenant where the module is not installed answers 404 as well. (no procurement screen exists in web/src (checked: no web/src/modules/procurement, no route in web/src/router.tsx): every task is an API call.)
+A token of tenant A used against tenant B's document ids, for every read and write route, gets the same 404 as an absent or malformed id: the body does not distinguish absent, malformed, wrong type, other tenant or someone else's request (INV-1, INV-5, INV-10). The tenant comes from the token, never from the body or path; a tenant where the module is not installed answers 404 as well. (no procurement screen exists in web/src (checked: no web/src/modules/procurement, no route in web/src/router.tsx): every task is an API call.) CORE: platform security invariants, not a tenant choice. TENANT CUSTOMIZATION: none, by design (a tenant must not weaken isolation or separation of duties).
 
 **Actors and their permissions.**
 
@@ -301,7 +301,7 @@ A token of tenant A used against tenant B's document ids, for every read and wri
 
 ## BP-PROCUREMENT-08 -- SECURITY: separation of duties (requester cannot decide, only the requester changes)
 
-The requester of a request cannot approve, reject or return it (403 self_decision, checked before the version binding). Only the requester may submit, revise, attach or replace; another administrator gets 404. Read of a request is for the requester and holders of the decide permission. Today the same role holds write and decide, so the split rests on this check, not on roles; a second administrator is needed to approve. (no procurement screen exists in web/src (checked: no web/src/modules/procurement, no route in web/src/router.tsx): every task is an API call.)
+The requester of a request cannot approve, reject or return it (403 self_decision, checked before the version binding). Only the requester may submit, revise, attach or replace; another administrator gets 404. Read of a request is for the requester and holders of the decide permission. Today the same role holds write and decide, so the split rests on this check, not on roles; a second administrator is needed to approve. (no procurement screen exists in web/src (checked: no web/src/modules/procurement, no route in web/src/router.tsx): every task is an API call.) CORE: platform security invariants, not a tenant choice. TENANT CUSTOMIZATION: none, by design (a tenant must not weaken isolation or separation of duties).
 
 **Actors and their permissions.**
 
@@ -338,7 +338,7 @@ The requester of a request cannot approve, reject or return it (403 self_decisio
 
 ## BP-PROCUREMENT-09 -- SECURITY: crafted request bodies are ignored or refused
 
-The caller, tenant, requester and document id never come from the body: create and revise silently ignore a client 'id' or 'requester' in the body (router request_body/1 drops both, router.ex:351-357) and store the token user as requester (purchase_request.ex:93-101); submit, decisions and line routes read only a whitelist of fields (unknown keys ignored); a body that is not a JSON object is treated as empty and refused by validation; a decision names the exact version and content hash (binding), so a stale or forged hash is refused; a client total that differs from the calculated one is 422. (no procurement screen exists in web/src (checked: no web/src/modules/procurement, no route in web/src/router.tsx): every task is an API call.)
+The caller, tenant, requester and document id never come from the body: create and revise silently ignore a client 'id' or 'requester' in the body (router request_body/1 drops both, router.ex:351-357) and store the token user as requester (purchase_request.ex:93-101); submit, decisions and line routes read only a whitelist of fields (unknown keys ignored); a body that is not a JSON object is treated as empty and refused by validation; a decision names the exact version and content hash (binding), so a stale or forged hash is refused; a client total that differs from the calculated one is 422. (no procurement screen exists in web/src (checked: no web/src/modules/procurement, no route in web/src/router.tsx): every task is an API call.) CORE: platform security invariants, not a tenant choice. TENANT CUSTOMIZATION: none, by design (a tenant must not weaken isolation or separation of duties).
 
 **Actors and their permissions.**
 
@@ -376,7 +376,7 @@ The caller, tenant, requester and document id never come from the body: create a
 
 ## BP-PROCUREMENT-10 -- SECURITY: upload types, size and scan of request files
 
-Request files are checked in a fixed order: requester, state, shape, content type against the allow-list (never text/html), size (25 MiB; the 2 MiB JSON body limit of the API pipeline answers 413 first), virus scan outside the transaction. A refusal writes nothing, not even the byte row. A download is served with a stored allow-listed type, attachment disposition, no-store and nosniff, so an uploaded file cannot be rendered by the browser. (no procurement screen exists in web/src (checked: no web/src/modules/procurement, no route in web/src/router.tsx): every task is an API call.)
+Request files are checked in a fixed order: requester, state, shape, content type against the allow-list (never text/html), size (25 MiB; the 2 MiB JSON body limit of the API pipeline answers 413 first), virus scan outside the transaction. A refusal writes nothing, not even the byte row. A download is served with a stored allow-listed type, attachment disposition, no-store and nosniff, so an uploaded file cannot be rendered by the browser. (no procurement screen exists in web/src (checked: no web/src/modules/procurement, no route in web/src/router.tsx): every task is an API call.) CORE: platform security invariants, not a tenant choice. TENANT CUSTOMIZATION: none, by design (a tenant must not weaken isolation or separation of duties).
 
 **Actors and their permissions.**
 
@@ -403,18 +403,18 @@ Request files are checked in a fixed order: requester, state, shape, content typ
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-PROCUREMENT-10-upload-types-and-order.json` (runner id `BP-PROCUREMENT-10-upload-types-and-order`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: yes
 - automation: planned: covered by attachments_test.exs and attachment_routes_test.exs; a runner scenario needs a request owned by an administrator on a QA tenant with the module
 
 ## BP-PROCUREMENT-11 -- SECURITY: token and tenant lookup (no token, wrong, expired, other realm)
 
-Every procurement route sits behind the authentication pipeline (Letflow.Plugs.AuthPipeline). A missing or malformed bearer header is 401 unauthorized 'missing or malformed Authorization header'; an invalid, expired or unverifiable token, or an unknown tenant slug with an API token, is 401 'invalid or expired bearer token' (an unknown slug is not told apart from a bad token); a token whose realm does not match the tenant is 401 'token realm does not match tenant'; a deactivated (purged) tenant is 403 tenant_inactive. The bodies are therefore NOT identical across all cases: the claim is that each case is refused with 401 (403 for a purged tenant) and no procurement handler runs. (no procurement screen exists in web/src: every task is an API call.)
+Every procurement route sits behind the authentication pipeline (Letflow.Plugs.AuthPipeline). A missing or malformed bearer header is 401 unauthorized 'missing or malformed Authorization header'; an invalid, expired or unverifiable token, or an unknown tenant slug with an API token, is 401 'invalid or expired bearer token' (an unknown slug is not told apart from a bad token); a token whose realm does not match the tenant is 401 'token realm does not match tenant'; a deactivated (purged) tenant is 403 tenant_inactive. The bodies are therefore NOT identical across all cases: the claim is that each case is refused with 401 (403 for a purged tenant) and no procurement handler runs. (no procurement screen exists in web/src: every task is an API call.) CORE: platform security invariants, not a tenant choice. TENANT CUSTOMIZATION: none, by design (a tenant must not weaken isolation or separation of duties).
 
 **Actors and their permissions.**
 
@@ -448,7 +448,7 @@ Every procurement route sits behind the authentication pipeline (Letflow.Plugs.A
 
 ## BP-PROCUREMENT-12 -- SECURITY: idempotent retry and concurrent decisions
 
-A decision or a line event with the same idempotency key and the same body is returned again (replayed true) and writes nothing; the same key with another body is 409 idempotency_key_reused. The document row is locked (2 s lock timeout, 15 s statement timeout) so a decision cannot interleave with the issue of the next version; a timeout is 503 busy, nothing written. (no procurement screen exists in web/src (checked: no web/src/modules/procurement, no route in web/src/router.tsx): every task is an API call.)
+A decision or a line event with the same idempotency key and the same body is returned again (replayed true) and writes nothing; the same key with another body is 409 idempotency_key_reused. The document row is locked (2 s lock timeout, 15 s statement timeout) so a decision cannot interleave with the issue of the next version; a timeout is 503 busy, nothing written. (no procurement screen exists in web/src (checked: no web/src/modules/procurement, no route in web/src/router.tsx): every task is an API call.) CORE: platform security invariants, not a tenant choice. TENANT CUSTOMIZATION: none, by design (a tenant must not weaken isolation or separation of duties).
 
 **Actors and their permissions.**
 
@@ -483,7 +483,7 @@ A decision or a line event with the same idempotency key and the same body is re
 
 ## BP-PROCUREMENT-13 -- SECURITY: the module has no process to start from outside (start by name refused)
 
-Procurement declares no pack and no process definition (procurement.ex pack: nil); its operations run only through its 14 module routes. A tenant administrator who starts a process with a procurement-like name through the public start route gets the answer of an unknown process (404, same title and detail); the storekeeper, who does not hold the start permission, gets 403. Nothing is started. Sensitive-list files touched by the area the scenario probes: lib/letflow/engine (start route resolution, engine.ex resolve_definition), lib/letflow/routers/tasks.ex is not touched.
+Procurement declares no pack and no process definition (procurement.ex pack: nil); its operations run only through its 14 module routes. A tenant administrator who starts a process with a procurement-like name through the public start route gets the answer of an unknown process (404, same title and detail); the storekeeper, who does not hold the start permission, gets 403. Nothing is started. Sensitive-list files touched by the area the scenario probes: lib/letflow/engine (start route resolution, engine.ex resolve_definition), lib/letflow/routers/tasks.ex is not touched. CORE: platform security invariants, not a tenant choice. TENANT CUSTOMIZATION: none, by design (a tenant must not weaken isolation or separation of duties).
 
 **Actors and their permissions.**
 
@@ -520,5 +520,5 @@ The orphan file of the area lists no orphan row (the file itself explains why: `
 
 ## Gaps of the area
 
-- 2 process(es) have no runner scenario: BP-PROCUREMENT-10, BP-PROCUREMENT-11
+- 1 process(es) have no runner scenario: BP-PROCUREMENT-11
 - 1 process(es) are not implemented: BP-PROCUREMENT-13

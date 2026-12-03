@@ -57,6 +57,8 @@ ACTOR_RE = re.compile(r"^\s*(actor-[A-Za-z0-9_.-]+):", re.M)
 SHARED_ROUTER = "lib/letflow/routers/shared_stock_access.ex"
 STOCK_ROUTER = "lib/letflow/modules/stock/router.ex"
 STOCK_MOUNT = ["modules", "stock"]
+PUBLIC_ROUTER = "lib/letflow/routers/public_read.ex"  # T-3771: forwarded at /api/public (router.ex), outside /api/v1
+PUBLIC_MOUNT = ["api", "public"]
 API_PIPELINE = "lib/letflow/plugs/api_pipeline.ex"
 FORWARD_RE = re.compile(r"^\s*forward\(\s*\"([^\"]*)\"\s*,\s*to:\s*Letflow\.Routers\.([A-Za-z0-9_.]+)", re.M)
 BP_DIR = "docs/bp"
@@ -147,6 +149,11 @@ class Routes:
             for method, route in ROUTE_RE.findall(f.read_text(encoding="utf-8", errors="replace")):
                 target = self.shared if rel == SHARED_ROUTER else self.api
                 target.append((method.upper(), segments(route), mounts))
+        self.public = []  # (method, segs) of the unauthenticated mount /api/public
+        pub = root / PUBLIC_ROUTER
+        if pub.is_file():
+            for method, route in ROUTE_RE.findall(pub.read_text(encoding="utf-8", errors="replace")):
+                self.public.append((method.upper(), segments(route)))
         self.loaded = bool(self.api)
         self.families = self._families()
 
@@ -186,6 +193,15 @@ class Routes:
             return False
         tail = path_segs[-len(route_segs):]
         return all(is_wild(r) or r == p for r, p in zip(route_segs, tail))
+
+    def match_public(self, method: str, path: str) -> bool:
+        """T-3771: /api/public/<route of public_read.ex>, matched whole (the mount is not under /api/v1)."""
+        path_segs = segments(path)
+        if path_segs[:2] != PUBLIC_MOUNT:
+            return False
+        rest = path_segs[2:]
+        return any(m == method.upper() and len(r) == len(rest) and all(is_wild(a) or a == b for a, b in zip(r, rest))
+                   for m, r in self.public)
 
     def match(self, method: str, path: str, shared=False) -> bool:
         path_segs = segments(path)
@@ -415,18 +431,18 @@ def check_positional(step, where, problems):
                     "or give the step a positional_ok reason (a list sorted by contract or filtered to one row)")
 
 
-def check_wait_mail(step, where, problems):
+def check_wait_mail(step, where, problems, kind="wait_mail"):
     """The wait_mail step (G18): a recipient, a subject and a time the runner can read.
 
     The loader (scripts/uat/runner.py) refuses the same shapes, so the two tools never disagree about one file."""
-    spec = (step.get("do") or {}).get("wait_mail")
+    spec = (step.get("do") or {}).get(kind)
     if not isinstance(spec, dict):
         return
     if not all(isinstance(spec.get(key), str) and spec.get(key).strip() for key in ("recipient", "subject")):
-        problems.append(f"{where}wait_mail needs a recipient and a subject")
+        problems.append(f"{where}{kind} needs a recipient and a subject")
     for key in ("within_s", "interval_s"):
         if key in spec and not runner.wait_time_ok(spec[key]):
-            problems.append(f"{where}wait_mail {key} must be a number (a ${{name}} of the context is read as one)")
+            problems.append(f"{where}{kind} {key} must be a number (a ${{name}} of the context is read as one)")
 
 
 def check_process(doc, name, roles, routes, available, strict, problems, in_chain=False, map_ids=None):
@@ -489,6 +505,8 @@ def check_process(doc, name, roles, routes, available, strict, problems, in_chai
                            platform_route=step.get("platform_route") is True)
             if "wait_mail" in (step.get("do") or {}):
                 check_wait_mail(step, where(sid), problems)
+            if "assert_no_mail" in (step.get("do") or {}):
+                check_wait_mail(step, where(sid), problems, "assert_no_mail")
             if "timeout_s" in step:
                 # T-3316: the read timeout of the step's own request (a number of 1..120 s). The runner refuses
                 # the file with the same rule (scripts/uat/runner.py, step_timeout_s/1), so the two never
@@ -522,6 +540,8 @@ def check_path(problems, where, routes, method, path, shared=False, platform_rou
         return
     if routes is None or not routes.loaded:
         return  # no router files to compare with (a test root without lib/): nothing to say
+    if not shared and routes.match_public(method, path):
+        return
     if not routes.match(method, path, shared=shared):
         problems.append(f"{where}{method.upper()} {path} matches no route of the router files")
 
