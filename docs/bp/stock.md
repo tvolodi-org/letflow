@@ -56,7 +56,7 @@ The area `stock` has 54 process(es): 50 implemented, 2 partial, 2 planned. Execu
 | BP-STOCK-43 | Retry and replay never act twice (security) | A repeated create with the same client key answers the same document, a changed body with the key is 409 idempotency_key_reuse; a repeate... | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-STOCK-44 | A completer cannot redirect a post or reversal task to another document or entry (security) | The storekeeper (no StockApprove) cannot claim or complete a post task (404). | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-STOCK-45 | The generic record routes refuse a stock-owned type (security) | On a company with the stock module installed, a write of a stock-owned record type (stock_receipt, stock_issue) through the generic recor... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
-| BP-STOCK-46 | Inspection document of an issued receipt (the damaged quantity per receipt line) | An inspector records the damaged quantity of one issued receipt, one number per receipt line (0 included). | TENANT_ADMIN | partial | direct | no | no | see report |
+| BP-STOCK-46 | Inspection document of an issued receipt (the damaged quantity per receipt line) | An inspector records the damaged quantity of one issued receipt, one number per receipt line (0 included). | TENANT_ADMIN | partial | direct | yes | no | see report |
 | BP-STOCK-47 | Voice fill of a stock document form (mobile voice panel) | Built (merged): in the open new-document form of kind receipt, issue or transfer the storekeeper says one phrase; the panel shows 'I hear... | STOREKEEPER | implemented | direct | no | no | see report |
 | BP-STOCK-48 | Add a line by voice ('добавь позицию ...') | Partial: the help page and the examples promise 'добавь позицию гайка м восемь десять штук' (registered command 'line'). | STOREKEEPER | partial | direct | no | no | see report |
 | BP-STOCK-49 | Save, post (spoken 'Подтверждаю') and discard ('отмена') a document by voice | Planned, NOT built: the registry of implemented commands holds only 'fill' and 'line' (voice_commands.dart:15-18; its header says save, p... | STOREKEEPER | planned | direct | no | no | see report |
@@ -1702,6 +1702,20 @@ An inspector records the damaged quantity of one issued receipt, one number per 
 
 1. **TENANT_ADMIN**: call `POST /api/v1/modules/stock/inspections`, function `Letflow.Modules.Stock.Documents.inspection`, `Letflow.Modules.Stock.Documents.Checks.inspection`
    Result: the document is saved and issued with the receipt it names; nothing is posted
+2. **system**.
+   Result: stock_receive_inspect/receipt: SUB_PROCESS child that posts the inspected receipt (definition stock_receipt)
+3. **STOREKEEPER**.
+   Result: stock_receive_inspect/inspect: HUMAN_TASK: the storekeeper records the inspection of the received goods
+4. **system**.
+   Result: stock_receive_inspect/gw_damage: EXCLUSIVE_GATEWAY: damaged quantity over the threshold goes to prepare_writeoff, else the process ends
+5. **system**: function `stock.prepare_writeoff`
+   Result: stock_receive_inspect/prepare_writeoff: SERVICE_TASK stock.prepare_writeoff: prepares the write-off draft of the damaged quantity
+6. **system**.
+   Result: stock_receive_inspect/gw_size: EXCLUSIVE_GATEWAY: routes the write-off to the approval step
+7. **TENANT_ADMIN**.
+   Result: stock_receive_inspect/approve: HUMAN_TASK: another person (StockApprove, distinct from inspect) approves the write-off
+8. **system**.
+   Result: stock_receive_inspect/writeoff: SUB_PROCESS child that posts the approved write-off (definition stock_writeoff)
 
 **Refusals.**
 
@@ -1714,12 +1728,12 @@ An inspector records the damaged quantity of one issued receipt, one number per 
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-STOCK-46-inspection-document.json` (runner id `BP-STOCK-46`)
 
 **Status.**
 
 - implementation: `partial`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-STOCK-47 -- Voice fill of a stock document form (mobile voice panel)
@@ -1944,5 +1958,5 @@ The orphan file of the area lists no orphan row (the file itself explains why: `
 
 ## Gaps of the area
 
-- 14 process(es) have no runner scenario: BP-STOCK-17, BP-STOCK-22, BP-STOCK-23, BP-STOCK-24, BP-STOCK-25, BP-STOCK-46, BP-STOCK-47, BP-STOCK-48, BP-STOCK-49, BP-STOCK-50, BP-STOCK-51, BP-STOCK-52, BP-STOCK-53, BP-STOCK-54
+- 13 process(es) have no runner scenario: BP-STOCK-17, BP-STOCK-22, BP-STOCK-23, BP-STOCK-24, BP-STOCK-25, BP-STOCK-47, BP-STOCK-48, BP-STOCK-49, BP-STOCK-50, BP-STOCK-51, BP-STOCK-52, BP-STOCK-53, BP-STOCK-54
 - 4 process(es) are not implemented: BP-STOCK-46, BP-STOCK-48, BP-STOCK-49, BP-STOCK-54
