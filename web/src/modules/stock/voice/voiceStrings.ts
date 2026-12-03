@@ -53,6 +53,17 @@ export const voiceEn: Record<string, string> = {
   'stock.voice.out.filled': 'The form is filled. Check it and save.',
   'stock.voice.out.byHand': 'Not in the lists of this form: {codes}. Choose it by hand.',
   'stock.voice.out.full': 'The document has the most lines it can hold.',
+  'stock.voice.field.speak': 'Say it',
+  'stock.voice.field.stop': 'Stop',
+  'stock.voice.field.picked': 'Chosen: {text}',
+  'stock.voice.field.pick': 'Several found: tap one or say its number.',
+  'stock.voice.field.longer': 'Not the one? Say a longer name.',
+  'stock.voice.field.heard': 'I heard: {text}.',
+  'stock.voice.field.none': 'Nothing found, the field is unchanged.',
+  'stock.voice.field.byHand': 'Not in the list of this form. Choose it by hand.',
+  'stock.voice.note.added': 'Added to the note: {text}',
+  'stock.voice.note.undo': 'Undo',
+  'stock.voice.note.tooLong': 'Not added: the note would be longer than {max} characters.',
 }
 export const voiceRu: Record<string, string> = {
   'stock.voice.title': 'Голосовой ввод',
@@ -108,6 +119,17 @@ export const voiceRu: Record<string, string> = {
   'stock.voice.out.filled': 'Форма заполнена. Проверьте и сохраните.',
   'stock.voice.out.byHand': 'Нет в списках этой формы: {codes}. Выберите вручную.',
   'stock.voice.out.full': 'В документе уже максимальное число строк.',
+  'stock.voice.field.speak': 'Сказать',
+  'stock.voice.field.stop': 'Стоп',
+  'stock.voice.field.picked': 'Выбрано: {text}',
+  'stock.voice.field.pick': 'Найдено несколько: нажмите нужный или скажите его номер.',
+  'stock.voice.field.longer': 'Не тот? Скажите название длиннее.',
+  'stock.voice.field.heard': 'Я услышал: {text}.',
+  'stock.voice.field.none': 'Ничего не найдено, поле не изменено.',
+  'stock.voice.field.byHand': 'Нет в списке этой формы. Выберите вручную.',
+  'stock.voice.note.added': 'Добавлено в примечание: {text}',
+  'stock.voice.note.undo': 'Отменить',
+  'stock.voice.note.tooLong': 'Не добавлено: примечание стало бы длиннее {max} символов.',
 }
 export const voiceKk: Record<string, string> = {
   'stock.voice.title': 'Дауыспен енгізу',
@@ -163,6 +185,17 @@ export const voiceKk: Record<string, string> = {
   'stock.voice.out.filled': 'Форма толтырылды. Тексеріп, сақтаңыз.',
   'stock.voice.out.byHand': 'Бұл форманың тізімінде жоқ: {codes}. Қолмен таңдаңыз.',
   'stock.voice.out.full': 'Құжатта жолдар саны ең жоғары деңгейде.',
+  'stock.voice.field.speak': 'Айту',
+  'stock.voice.field.stop': 'Тоқтату',
+  'stock.voice.field.picked': 'Таңдалды: {text}',
+  'stock.voice.field.pick': 'Бірнеше нәрсе табылды: керегін басыңыз немесе нөмірін айтыңыз.',
+  'stock.voice.field.longer': 'Керегі емес пе? Ұзағырақ атауын айтыңыз.',
+  'stock.voice.field.heard': 'Мен естігенім: {text}.',
+  'stock.voice.field.none': 'Ештеңе табылмады, өріс өзгермеді.',
+  'stock.voice.field.byHand': 'Бұл форманың тізімінде жоқ. Қолмен таңдаңыз.',
+  'stock.voice.note.added': 'Ескертпеге қосылды: {text}',
+  'stock.voice.note.undo': 'Болдырмау',
+  'stock.voice.note.tooLong': 'Қосылмады: ескертпе {max} таңбадан ұзын болар еді.',
 }
 /** The example follows the form kind and the phrase language (never the UI language). */
 export const VOICE_EXAMPLES: Record<'ru' | 'kk', Record<string, string>> = {

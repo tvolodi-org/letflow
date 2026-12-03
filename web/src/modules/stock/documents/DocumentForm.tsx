@@ -8,6 +8,7 @@ import { useIntl } from 'react-intl'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { VoicePanel } from '../voice/VoicePanel'
+import { FieldMic, NoteMic } from '../voice/FieldMic'
 import { useAuth } from '@/auth/AuthContext'
 import { useAccess } from '@/auth/access/useAccess'
 import { useFocusFirstInvalid } from '@/components/ui/doc/useFocusFirstInvalid'
@@ -32,6 +33,7 @@ import { LinesEditor } from './LinesEditor'
 import { sameLines } from './openingImport'
 import { SideGroup } from './SideGroup'
 import {
+  TEXT_MAX,
   WRITE_OFF_REASONS,
   buildBody,
   creatableKinds,
@@ -306,6 +308,7 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
               disabled={edit}
               hint={hints.orgUnitId ?? (edit ? t('stock.doc.orgUnitFixed') : undefined)}
             />
+            {!edit && <FieldMic target="org_unit" options={orgUnits} onPick={(orgUnitId) => patch({ orgUnitId })} />}
           </E>
           {!opening && (<>
           <E full>
@@ -318,6 +321,7 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
               error={err('locationId')}
               hint={hints.locationId}
             />
+            <FieldMic target="location" options={locations} onPick={(locationId) => patch({ locationId })} />
           </E>
           <E full>
             <Select
@@ -329,6 +333,7 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
               error={err('responsibleId')}
               hint={hints.responsibleId}
             />
+            <FieldMic target="responsible" options={employees} onPick={(responsibleId) => patch({ responsibleId })} />
           </E>
           </>)}
           </>)}
@@ -344,6 +349,7 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
                   error={err('counterpartyId')}
                   optional
                 />
+                <FieldMic target="supplier" options={counterparties} onPick={(counterpartyId) => patch({ counterpartyId })} />
               </E>
               <E full>
                 <Field label={t('stock.doc.field.supplierRef')} error={err('supplierRef')} optional>
@@ -378,6 +384,7 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
             <Field label={t('stock.doc.field.note')} error={err('note')} optional>
               <textarea rows={2} value={form.note} onChange={(e) => patch({ note: e.target.value })} />
             </Field>
+            <NoteMic value={form.note} max={TEXT_MAX} onChange={(note) => patch({ note })} />
           </E>
           {opening && (
             <>

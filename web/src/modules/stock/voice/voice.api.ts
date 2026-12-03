@@ -40,6 +40,24 @@ export async function postVoiceAudio(audio: Blob, lang: VoiceLang, signal?: Abor
 export async function postVoiceText(phrase: string, lang: VoiceLang, signal?: AbortSignal): Promise<VoiceDraft> {
   return parseVoiceDraft(await client.post<unknown>(`${BASE}/draft-text`, { text: phrase, lang }, signal))
 }
+export type VoiceTarget = 'location' | 'item' | 'org_unit' | 'responsible' | 'supplier' | 'note'
+export interface VoiceCandidate { id: string; code: string; name: string }
+export interface VoiceTranscript { transcript: string; match: 'code' | 'name' | 'none'; candidates: VoiceCandidate[] }
+/** T-3568: one phrase for one field; the server matches by code, then by name (no model call, nothing kept). */
+export async function postVoiceTranscribe(audio: Blob, lang: VoiceLang, target: VoiceTarget, signal?: AbortSignal): Promise<VoiceTranscript> {
+  const form = new FormData()
+  form.append('audio', audio, audio.type.includes('mp4') ? 'voice.m4a' : 'voice.webm')
+  form.append('lang', lang)
+  form.append('target', target)
+  const b = await client.post<Record<string, unknown>>(`${BASE}/transcribe`, form, signal)
+  if (typeof b?.['transcript'] !== 'string' || !Array.isArray(b['candidates'])) throw new VoiceAnswerError()
+  const match = b['match'] === 'code' || b['match'] === 'name' ? b['match'] : 'none'
+  return { transcript: b['transcript'], match, candidates: b['candidates'].map((c) => {
+    const r = c as Record<string, unknown>
+    if (typeof r?.['id'] !== 'string') throw new VoiceAnswerError()
+    return { id: r['id'], code: text(r['code']), name: text(r['name']) }
+  }) }
+}
 /** The message id of a refusal (A3): speech off, audio too large or of another format, a provider that failed. */
 export function voiceErrorId(error: unknown): string {
   const status = (error as { status?: number } | null)?.status
