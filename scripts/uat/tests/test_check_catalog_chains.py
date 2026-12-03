@@ -200,3 +200,34 @@ class TwoAreaTasks(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def run_platform(files, entries):
+    with tempfile.TemporaryDirectory() as d:
+        root = Path(d)
+        (root / "test/uat/processes").mkdir(parents=True)
+        (root / "test/uat/chains").mkdir(parents=True)
+        for s in files:
+            (root / "test/uat/processes" / f"{s}.json").write_text("{}")
+        (root / "test/uat/chains/rc-platform.json").write_text(json.dumps({"id": "rc-platform", "processes": entries}))
+        errors = []
+        cc.check_platform_chain(root, errors)
+        return errors
+
+
+class PlatformChain(unittest.TestCase):
+    def test_listed_by_id_prefix_or_object_is_ok(self):
+        self.assertEqual(run_platform(["BP-PLATFORM-01-a", "BP-PLATFORM-02-b", "BP-PLATFORM-03"],
+                                      ["BP-PLATFORM-01", {"process": "BP-PLATFORM-02-b"}, "BP-PLATFORM-03"]), [])
+
+    def test_a_lost_file_fails_and_names_the_chain(self):
+        errs = run_platform(["BP-PLATFORM-01-a", "BP-PLATFORM-02-b"], ["BP-PLATFORM-01"])
+        self.assertEqual(len(errs), 1)
+        self.assertIn("BP-PLATFORM-02-b.json", errs[0])
+        self.assertIn("rc-platform.json", errs[0])
+
+    def test_exempt_name_passes_and_the_real_tree_is_clean(self):
+        self.assertEqual(run_platform(["BP-PLATFORM-02-self-service-signup"], []), [])
+        errors = []
+        cc.check_platform_chain(ROOT, errors)
+        self.assertEqual(errors, [])
