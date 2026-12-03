@@ -1,0 +1,200 @@
+{
+  "id": "BP-MASTER-08",
+  "bp_entry": "BP-MASTER-08",
+  "title": "Maintain lots of an item",
+  "description": "The tenant administrator reads one catalog item of the tenant (the first the item list returns; the items are loaded by the catalog file load, BP-MASTER-06), records a lot of that item with a code, a producer and an expiry date, is refused a second lot with the same code for the item, corrects the mark and the expiry date, is refused a date that is not a date and a change of the code, and retires the lot. The storekeeper is refused recording a lot (403, the lot permission has no storekeeper grant). Precondition (UAT assumption, to be confirmed by the process owner): the tenant has at least one active catalog item; if the first item is retired the first lot step is refused with item_inactive and the walk is BLOCKED-by-environment, not a product fault. Needs the modules catalog_items installed.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "positional_ok": "any one item of the tenant will do: the walk needs one item to hold a lot, not a particular one",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/query",
+        "body": {
+          "entity_type": "catalog_item"
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "item": "$.items[0].record_id"
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/catalog_items/lots",
+        "body": {
+          "item_id": "${item}",
+          "code": "UAT-${run_id}-lot",
+          "producer": "UAT producer",
+          "expiry_date": "2099-12-31",
+          "idempotency_key": "uat-${run_id}-s2"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "lot": "$.record_id"
+      },
+      "requires": [
+        "item"
+      ]
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/catalog_items/lots",
+        "body": {
+          "item_id": "${item}",
+          "code": "UAT-${run_id}-lot",
+          "idempotency_key": "uat-${run_id}-s3"
+        }
+      },
+      "expect_refused": {
+        "status": 422,
+        "code": "record_payload_invalid"
+      },
+      "requires": [
+        "item"
+      ]
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "do": {
+        "api": "PATCH",
+        "path": "/api/v1/modules/catalog_items/lots/${lot}",
+        "body": {
+          "mark": "UAT mark",
+          "expiry_date": "2098-06-30",
+          "idempotency_key": "uat-${run_id}-s4"
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "lot"
+      ]
+    },
+    {
+      "id": "s5",
+      "actor": "admin",
+      "do": {
+        "api": "PATCH",
+        "path": "/api/v1/modules/catalog_items/lots/${lot}",
+        "body": {
+          "expiry_date": "not-a-date",
+          "idempotency_key": "uat-${run_id}-s5"
+        }
+      },
+      "expect_refused": {
+        "status": 422,
+        "code": "field_invalid"
+      },
+      "requires": [
+        "lot"
+      ]
+    },
+    {
+      "id": "s6",
+      "actor": "admin",
+      "do": {
+        "api": "PATCH",
+        "path": "/api/v1/modules/catalog_items/lots/${lot}",
+        "body": {
+          "code": "CHANGED",
+          "idempotency_key": "uat-${run_id}-s6"
+        }
+      },
+      "expect_refused": {
+        "status": 422,
+        "code": "field_not_allowed"
+      },
+      "requires": [
+        "lot"
+      ]
+    },
+    {
+      "id": "s7",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/catalog_items/lots/${lot}/retire",
+        "body": {
+          "idempotency_key": "uat-${run_id}-s7"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "active": false
+        }
+      },
+      "requires": [
+        "lot"
+      ]
+    },
+    {
+      "id": "s8",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/catalog_items/lots",
+        "body": {
+          "item_id": "${item}",
+          "code": "UAT-${run_id}-sk",
+          "idempotency_key": "uat-${run_id}-s8"
+        }
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "requires": [
+        "item"
+      ]
+    }
+  ],
+  "outputs": {},
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/catalog_items/lots/${lot}/retire",
+        "body": {
+          "idempotency_key": "uat-${run_id}-c1"
+        }
+      },
+      "expect": {
+        "status": [
+          200,
+          404,
+          422
+        ]
+      },
+      "requires": [
+        "lot"
+      ]
+    }
+  ],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  }
+}

@@ -11,16 +11,16 @@ The area `master` has 19 process(es): 16 implemented, 3 partial. Executed by: 19
 
 | id | name | in one line | actors | status | executed by | scenario | security | machine-proven |
 |---|---|---|---|---|---|---|---|---|
-| BP-MASTER-01 | Maintain legal entities and sites | The tenant administrator keeps the list of the company's legal entities (a code, a name, a 12-digit BIN) and sites (a place the company w... | TENANT_ADMIN | implemented | direct | no | no | see report |
-| BP-MASTER-02 | Maintain the org unit tree | The tenant administrator builds the organisation as a tree of units (department, shop, team): adds a unit under a legal entity and a site... | TENANT_ADMIN | implemented | direct | no | no | see report |
-| BP-MASTER-03 | Maintain positions and employees | The tenant administrator records the posts of each unit and the people who hold them: adds a position to a unit, an employee to a unit (o... | TENANT_ADMIN | implemented | direct | no | no | see report |
+| BP-MASTER-01 | Maintain legal entities and sites | The tenant administrator keeps the list of the company's legal entities (a code, a name, a 12-digit BIN) and sites (a place the company w... | TENANT_ADMIN | implemented | direct | yes | no | see report |
+| BP-MASTER-02 | Maintain the org unit tree | The tenant administrator builds the organisation as a tree of units (department, shop, team): adds a unit under a legal entity and a site... | TENANT_ADMIN | implemented | direct | yes | no | see report |
+| BP-MASTER-03 | Maintain positions and employees | The tenant administrator records the posts of each unit and the people who hold them: adds a position to a unit, an employee to a unit (o... | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-MASTER-04 | Maintain the location tree | The tenant administrator builds the tree of places goods and assets are kept at (warehouse, zone, shelf, bin): adds a place (the address... | TENANT_ADMIN | implemented | direct | yes | no | see report |
-| BP-MASTER-05 | Link org units to locations | The tenant administrator says which places an org unit works at, so that a unit's people see only their places. | TENANT_ADMIN | implemented | direct | no | no | see report |
+| BP-MASTER-05 | Link org units to locations | The tenant administrator says which places an org unit works at, so that a unit's people see only their places. | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-MASTER-06 | Load the catalog (units, items, counterparties) from a file | Items, units of measure and counterparties are not typed in on a screen: the tenant administrator loads them from a CSV or Excel file wit... | TENANT_ADMIN | implemented | direct | no | no | see report |
 | BP-MASTER-07 | Load org units, locations and codes from a file | To seed a new tenant the administrator loads legal entities, sites, units, location nodes, code tags and code assignments with the same g... | TENANT_ADMIN | implemented | direct | no | no | see report |
-| BP-MASTER-08 | Maintain lots of an item | The tenant administrator records a lot (batch) of an active item with a code, a producer, a mark and an expiry date, corrects it and reti... | TENANT_ADMIN | implemented | direct | no | no | see report |
+| BP-MASTER-08 | Maintain lots of an item | The tenant administrator records a lot (batch) of an active item with a code, a producer, a mark and an expiry date, corrects it and reti... | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-MASTER-09 | Receive, assign, release and retire a code | Barcodes, QR codes and RFID tags are first received into the tenant (a batch of values with a kind), then assigned to one place, item or... | TENANT_ADMIN, STOREKEEPER | implemented | direct | yes | no | see report |
-| BP-MASTER-10 | Print code labels | A tenant administrator picks up to 1000 received codes on the Codes screen and prints their labels as one PDF (a Code 128 label each, in... | TENANT_ADMIN, STOREKEEPER | implemented | direct | no | no | see report |
+| BP-MASTER-10 | Print code labels | A tenant administrator picks up to 1000 received codes on the Codes screen and prints their labels as one PDF (a Code 128 label each, in... | TENANT_ADMIN, STOREKEEPER | implemented | direct | yes | no | see report |
 | BP-MASTER-11 | Security: permission matrix of the master data routes | Who may do what in org, locations, catalog lots and codes, and who is refused. | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-MASTER-12 | Security: another tenant's data is never reachable (uniform 404) | A token of tenant A used on an id that belongs to tenant B, on every master route that takes an id, answers the same 404 as an id that do... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-MASTER-13 | Security: crafted write requests are refused and change nothing | Bodies that no screen sends: an unknown key or a tenant id, no idempotency key, a bad option, an unknown id, the same idempotency key wit... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
@@ -63,12 +63,12 @@ The tenant administrator keeps the list of the company's legal entities (a code,
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-MASTER-01-legal-entities-and-sites.json` (runner id `BP-MASTER-01`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-MASTER-02 -- Maintain the org unit tree
@@ -98,12 +98,12 @@ The tenant administrator builds the organisation as a tree of units (department,
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-MASTER-02-org-unit-tree.json` (runner id `BP-MASTER-02`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-MASTER-03 -- Maintain positions and employees
@@ -139,12 +139,12 @@ The tenant administrator records the posts of each unit and the people who hold 
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-MASTER-03-positions-and-employees.json` (runner id `BP-MASTER-03`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-MASTER-04 -- Maintain the location tree
@@ -205,12 +205,12 @@ The tenant administrator says which places an org unit works at, so that a unit'
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-MASTER-05-link-units-to-locations.json` (runner id `BP-MASTER-05`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-MASTER-06 -- Load the catalog (units, items, counterparties) from a file
@@ -298,12 +298,12 @@ The tenant administrator records a lot (batch) of an active item with a code, a 
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-MASTER-08-lots-of-an-item.json` (runner id `BP-MASTER-08`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-MASTER-09 -- Receive, assign, release and retire a code
@@ -369,12 +369,12 @@ A tenant administrator picks up to 1000 received codes on the Codes screen and p
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-MASTER-10-print-code-labels.json` (runner id `BP-MASTER-10`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-MASTER-11 -- Security: permission matrix of the master data routes
@@ -662,5 +662,5 @@ The orphan file of the area lists no orphan row (the file itself explains why: `
 
 ## Gaps of the area
 
-- 8 process(es) have no runner scenario: BP-MASTER-01, BP-MASTER-02, BP-MASTER-03, BP-MASTER-05, BP-MASTER-06, BP-MASTER-07, BP-MASTER-08, BP-MASTER-10
+- 2 process(es) have no runner scenario: BP-MASTER-06, BP-MASTER-07
 - 3 process(es) are not implemented: BP-MASTER-14, BP-MASTER-15, BP-MASTER-16
