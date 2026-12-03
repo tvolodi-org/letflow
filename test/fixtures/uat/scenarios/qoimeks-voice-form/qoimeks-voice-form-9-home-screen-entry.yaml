@@ -97,7 +97,7 @@ expected_outcomes:
     detail: >-
       V2 answers 200 with the kind receipt, even though the phrase names no kind, because the app sends the kind of the
       open form with the phrase (draft_text in lib/letflow/modules/stock/voice_service.ex) and the server takes it as the kind of
-      the draft (lib/letflow/modules/stock/voice_draft.ex:69). V1, sent without the kind, answers with the kind unknown
+      the draft (lib/letflow/modules/stock/voice_draft.ex:65). V1, sent without the kind, answers with the kind unknown
       (VoiceDraft.check reads the item codes independently of the kind, so V1 may still carry the item the model named; that is
       not a defect, and a different reading of the phrase is a miss of the phrase judged by the business analyst).
     evidence: V1 and V2 bodies.
@@ -131,3 +131,20 @@ expected_outcomes:
     business_impact: >-
       The voice accepts a language it cannot understand and fills a form the storekeeper never asked for.
     suggested_action: route_to_elixir_dev
+- id: EO-005
+  description: A phrase with no kind of document, said where no form is open, shows the plain miss line.
+  verification:
+    method: screen_text
+    detail: >-
+      On the phone, said on the panel with no form open, the phrase of step 1 leaves the form unfilled and the panel shows
+      the catalogue text stock.voice.status.noKind, in Russian «Ничего не заполнено. Не понял: нет слова вида документа.
+      Скажите «приход» или «расход».» (apps/mobile/lib/i18n/l10n/app_ru.arb:258; shown by
+      apps/mobile/lib/features/stock/documents/document_form_controller.dart:428-430). A phrase that names neither an item
+      nor a place shows stock.voice.status.nothing, «Ничего не заполнено. Не понял: не названы ни товар, ни место.»
+      (app_ru.arb:255). The web counterpart is «Ничего не понято» (web/src/modules/stock/voice/voiceStrings.ts:77).
+    evidence: The panel line written down on the phone walk.
+  on_fail:
+    severity: MINOR
+    business_impact: >-
+      The storekeeper gets no reason for the miss and repeats the phrase blindly.
+    suggested_action: route_to_mobile_dev

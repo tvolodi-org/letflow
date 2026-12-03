@@ -1,7 +1,7 @@
 # T-3679 (BA, 2 Dec 2026): UAT scenario for the voice flows of the stock form. DESIGN ONLY (D-194): this task writes the scenarios; the runner plays them later, nothing is run on QA by this task.
 # STATUS of this scenario: WAITING FOR T-3580 (the server half of POST BY VOICE), T-3581 (the action goes through the same checks as the buttons), T-3582 (the dialogue and the buttons in the app) and T-3583 (the summary read aloud and the rehearsal). None of them is merged on the trunk. The expectations below are what those tasks must deliver; they are NOT the current behaviour and the runner must not play this file before they are merged.
 # MAP of the trunk: docs/bp/stock.json, the entry BP-STOCK-49 (Save, post (spoken 'Подтверждаю') and discard ('отмена') a document by voice) is marked planned: the registry of the commands holds no post command yet.
-# What is on the trunk today: the typed phrase route answers with a draft and has no command field (lib/letflow/modules/stock/voice_service.ex, draft_text, lib/letflow/modules/stock/voice_draft.ex:22); there is no route for the intent or for the confirmation (lib/letflow/modules/stock/router.ex:764-773). The storekeeper holds no StockApprove (lib/letflow/modules/stock/stock.ex:464), so the posting task of an issued document is the work of the tenant administrator.
+# What is on the trunk today: the typed phrase route answers with a draft and has no command field (lib/letflow/modules/stock/voice_service.ex, draft_text, the draft_text function of lib/letflow/modules/stock/voice_service.ex); there is no route for the intent or for the confirmation (the three voice routes of lib/letflow/modules/stock/router.ex). The storekeeper holds no StockApprove (lib/letflow/modules/stock/stock.ex:464), so the posting task of an issued document is the work of the tenant administrator.
 # Sources read on the trunk: lib/letflow/modules/stock/router.ex (the voice routes and the document routes), lib/letflow/modules/stock/stock.ex:452-478 (the permissions and the role grants), lib/letflow/routers/tasks.ex:164 (the completion of a task), lib/letflow/routers/approval_rules.ex:32 (the four-eyes switch), priv/modules/stock/pack.json (the definition stock_receipt with the node post, required_permission StockApprove, role TENANT_ADMIN), apps/mobile/lib/i18n/l10n/app_ru.arb (the visible lines, ru first).
 # Group checks (T-3679; the same six lines are in every file of the group qoimeks-voice-form):
 # 1. Scope: every scenario of this group has scope qoimeks-qa2, an existing tenant and realm; the group directory name is not the scope; the run title is UAT qoimeks-voice-form.
@@ -14,11 +14,12 @@
 #   W1. The storekeeper opens a saved Приход (receipt) with the place RA12 and one line with the item 0364 and the quantity 1, and types «проведи документ» in the typed phrase field.
 #   W2. The app asks the question and shows the summary of the document; the person reads the summary aloud.
 #   W3. The person says «Подтверждаю». The document must be sent for approval and NOT posted, because the storekeeper holds no right to approve.
-#   W4. The administrator repeats W1 to W3 with a document of their own: after «Подтверждаю» the document is posted, and the screen says that it is posted only if the server reads it back as posted.
-#   W5. The administrator opens My Tasks: the posting task of the document of W4 is the administrator's own task; the administrator completes it there, and the balances change by exactly the line of the walk.
-#   W7. The second administrator (actor-qoimeks-qa2-admin2, a different person from the administrator) opens the document the administrator saved in W4 BEFORE its posting task is completed, types «проведи документ», says «Подтверждаю»: the voice must refuse, because the document is another person's and waits for approval; nothing is posted and no task is completed.
-#   W8. The administrator saves a quick count (Инвентаризация) with the four-eyes switch ON and does the phrase «проведи документ» and «Подтверждаю»: the document is sent for approval, never approved by voice; the same administrator cannot complete its approval task.
-#   W6. The cleanup of the walk: the administrator reverses the document of W4 (the stock route of the reversal), and the balances return to the counts read at the start.
+#   W4. The administrator repeats W1 to W3 with a document of their own: after «Подтверждаю» the confirmation STARTS the posting (the route of the post starts the posting instance); the document is NOT yet posted, it waits in My Tasks as the posting task of the tenant administrator (pack definition stock_receipt, node post, HUMAN_TASK, StockApprove). The screen must not say posted at this point.
+#   W5. The second administrator (actor-qoimeks-qa2-admin2, a different person from the administrator) opens the document the administrator saved in W4 while its posting task is NOT yet completed, types «проведи документ», says «Подтверждаю»: the voice must refuse, because the document is another person's and waits for approval; nothing is posted and no task is completed.
+#   W6. The administrator opens My Tasks: the posting task of the document of W4 is the administrator's own task; the administrator completes it there; the document is posted and the balances change by exactly the line of the walk (read as B2 right after, before the cleanup).
+#   W7. The administrator saves a quick count (Инвентаризация) with the four-eyes switch ON and does the phrase «проведи документ» and «Подтверждаю»: the document is sent for approval, never approved by voice; the same administrator cannot complete its approval task.
+#   W8. The cleanup of the walk, LAST: the administrator reverses the document of W4 (the stock route of the reversal) and the balances return to the counts read at the start (read as B3).
+# The items are numbered in the order they are walked, and the steps 7 to 10 below follow the same order.
 ---
 id: qoimeks-voice-form-4-post-by-phrase-with-confirmation
 scope: qoimeks-qa2
@@ -107,25 +108,30 @@ steps:
     it.
   via: api
 - step: 7
-  actor: admin
-  action: >-
-    The administrator reads the stock documents list and the balances again and notes the counts as D2 and B2, after the
-    walk of the administrator on the phone.
-  via: api
-- step: 8
   actor: admin2
   action: >-
     The second administrator (a different person from the administrator) says «проведи документ» and then «Подтверждаю»
-    on the phone walk W7 for the document the administrator saved and has not yet posted. The whole attempt is refused:
-    the document is another person's. The refusal is written down as R2.
+    on the phone walk W5 for the document the administrator saved in W4 and whose posting task is not yet completed.
+    The whole attempt is refused: the document is another person's. The refusal is written down as R2.
   expect_refusal: true
   via: ui
+- step: 8
+  actor: admin
+  action: >-
+    The administrator walks W6: completes the posting task of the document of W4 in My Tasks, then reads the stock
+    documents list and the balances and notes the counts as D2 and B2 (before the cleanup).
+  via: api
 - step: 9
   actor: admin
   action: >-
-    The administrator walks W8: the quick count with the four-eyes switch ON is sent for approval by the voice and is not
+    The administrator walks W7: the quick count with the four-eyes switch ON is sent for approval by the voice and is not
     approved by it; the answer is written down as R3. The administrator reads the task inbox again and compares it with T0.
   via: ui
+- step: 10
+  actor: admin
+  action: >-
+    The administrator walks W8, the cleanup: reverses the document of W4, then reads the balances and notes them as B3.
+  via: api
 expected_outcomes:
 - id: EO-001
   description: The command is recognised before the model and only as the whole phrase.
@@ -147,7 +153,8 @@ expected_outcomes:
     method: api_response
     detail: >-
       On the phone walk W3 the screen says that the document was sent for approval and not posted, and the document of the
-      walk is issued while its posting task waits in the inbox of the administrator. B1 equals B0: the balances do not
+      walk is issued while its posting task waits in the inbox of the administrator. The same holds for the
+      administrator on W4: the confirmation only creates the posting task. B1 equals B0: the balances do not
       move, because the posting task is not completed.
     evidence: B0, B1, the state of the document and the task list of step 6.
   on_fail:
@@ -178,7 +185,7 @@ expected_outcomes:
       The document that another person started is refused with the reason that the document waits for approval and that
       the voice cannot approve it; the quick count with the four-eyes switch ON is sent for approval and never approved
       by voice. Neither answer completes a task of another person.
-    evidence: R2 and R3 of steps 8 and 9 (the manual walk W7 and W8; the second administrator is actor-qoimeks-qa2-admin2, test/fixtures/uat/actors.yaml) and the task list of step 6 compared with T0.
+    evidence: R2 and R3 of steps 7 and 9 (the manual walk W5 and W7; the second administrator is actor-qoimeks-qa2-admin2, test/fixtures/uat/actors.yaml) and the task list of step 6 compared with T0.
   on_fail:
     severity: BLOCKER
     business_impact: >-
@@ -201,12 +208,12 @@ expected_outcomes:
   verification:
     method: api_response
     detail: >-
-      On the walk W4 and W5 the document of the administrator is posted, the posting task is completed by the
-      administrator in My Tasks (POST /api/v1/tasks/:id/complete) and the balances of the item change by exactly the
-      quantity of that line. The cleanup of W6 reverses the document, so B2 of the last read equals B0 of the first read
-      and D2 equals D0 plus the two documents of the walk. No absolute number of a balance row is asserted: only the
-      difference that this walk made.
-    evidence: B0, B2, the document states and the task list.
+      On the walk W4 the confirmation creates the posting task and the document waits in My Tasks; on W6 the
+      administrator completes it (POST /api/v1/tasks/:id/complete) and the balances of the item change by exactly the
+      quantity of that line (B2 compared with B1; the difference is only what this walk did). The cleanup of W8
+      reverses the document, so B3 equals B0 and D2 is D0 plus the documents of the walk. No absolute number of a
+      balance row is asserted.
+    evidence: B0, B1, B2, B3, the document states and the task list.
   on_fail:
     severity: MAJOR
     business_impact: >-
