@@ -2,7 +2,7 @@
   "id": "BP-15",
   "bp_entry": "BP-STOCK-14",
   "title": "Find, correct and discard a draft document",
-  "description": "A storekeeper creates a draft receipt of `quantity` units (default 5), reads it back (draft), replaces the whole draft with `final_quantity` units (default 3), discards it (204) and reads it again (refused 404: not found). A second draft is created and corrected the same way, then issued: discarding it is refused 409 document_not_draft, replacing it is refused 409 document_not_draft. An administrator claims and completes the Post task; the balance grows by `final_quantity` only (the correction took effect, the discarded draft left nothing). Cleanup reverses the receipt with its Reverse task. The list screen is read in BP-16.",
+  "description": "A storekeeper creates a draft receipt of `quantity` units (default 5), reads it back (draft), replaces the whole draft with `final_quantity` units (default 3), discards it (204) and reads it again (refused 404: not found). A second draft is created and corrected the same way, then issued: discarding it is refused 409 document_not_draft, replacing it is refused 409 document_not_draft. An administrator claims and completes the Post task; the balance grows by `final_quantity` only (the correction took effect, the discarded draft left nothing). Cleanup reverses the receipt with its Reverse task. Before that, three refusals of the draft rules are played: a receipt with no lines (lines_count), a line with quantity zero (quantity_invalid), and a draft dated beyond the 96-hour window, which is saved as a draft and refused only at issue (event_time_too_old) and then discarded. The list screen is read in BP-16.",
   "tenant": "${tenant}",
   "inputs": [
     "item",
@@ -265,6 +265,11 @@
         "code": "document_not_draft"
       }
     },
+    {"id": "r1", "actor": "storekeeper", "do": {"api": "POST", "path": "/api/v1/modules/stock/documents", "body": {"kind": "receipt", "org_unit_id": "${org_unit}", "location_id": "${place}", "responsible_id": "${responsible}", "event_time": "${now_utc}", "note": "UAT ${run_id}", "lines": []}}, "says": "A receipt with no lines is refused and nothing is saved.", "expect_refused": {"status": 422, "code": "lines_count"}},
+    {"id": "r2", "actor": "storekeeper", "do": {"api": "POST", "path": "/api/v1/modules/stock/documents", "body": {"kind": "receipt", "org_unit_id": "${org_unit}", "location_id": "${place}", "responsible_id": "${responsible}", "event_time": "${now_utc}", "note": "UAT ${run_id}", "lines": [{"catalog_item_id": "${item}", "catalog_uom_id": "${uom}", "quantity": "0"}]}}, "says": "A receipt line with a quantity of zero is refused and nothing is saved.", "expect_refused": {"status": 422, "code": "quantity_invalid"}},
+    {"id": "r3", "actor": "storekeeper", "do": {"api": "POST", "path": "/api/v1/modules/stock/documents", "body": {"kind": "receipt", "org_unit_id": "${org_unit}", "location_id": "${place}", "responsible_id": "${responsible}", "event_time": "2020-01-01T00:00:00Z", "note": "UAT ${run_id}", "lines": [{"catalog_item_id": "${item}", "catalog_uom_id": "${uom}", "quantity": "${quantity}"}]}}, "says": "A draft dated years back is saved as a draft: the time window is checked when it is issued.", "expect": {"status": 201, "json": {"state": "draft"}}, "save": {"old_doc_id": "$.id"}},
+    {"id": "r4", "actor": "storekeeper", "do": {"api": "POST", "path": "/api/v1/modules/stock/documents/${old_doc_id}/issue"}, "says": "Issuing a receipt dated beyond the allowed lateness window is refused and the document stays a draft.", "expect_refused": {"status": 422, "code": "event_time_too_old"}},
+    {"id": "r5", "actor": "storekeeper", "do": {"api": "DELETE", "path": "/api/v1/modules/stock/documents/${old_doc_id}"}, "says": "The stale draft is discarded, so the run leaves nothing behind.", "expect": {"status": 204}},
     {
       "id": "s11",
       "actor": "admin",
