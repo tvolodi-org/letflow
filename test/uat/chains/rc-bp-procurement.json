@@ -39,6 +39,10 @@
       "dry_run": true
     },
     {
+      "process": "BP-PROCUREMENT-10-upload-types-and-order",
+      "dry_run": true
+    },
+    {
       "process": "BP-PROCUREMENT-08-separation-of-duties",
       "dry_run": true
     },

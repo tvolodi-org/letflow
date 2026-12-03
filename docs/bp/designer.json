@@ -358,7 +358,7 @@
       "a non-administrator gets 403 on every write",
       "a foreign tenant's promotion id gets 404"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-DESIGNER-04-promotion-review.json",
     "status": "implemented"
   },
   {
@@ -448,7 +448,7 @@
       "an override write without SolutionOverridesManage gets 403",
       "a module-owned pack part cannot be changed"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-DESIGNER-05-solution-pack.json",
     "status": "implemented"
   },
   {
@@ -2079,7 +2079,7 @@
       "415 content type not allowed (instance attachment)",
       "413 over the size limit"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/SEC-DESIGNER-08.json",
     "status": "implemented",
     "security_status": "planned: the runner has no multipart step kind"
   },
@@ -2131,7 +2131,7 @@
       "422 for an unsafe URL",
       "404 uniform for the public read"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/SEC-DESIGNER-09.json",
     "status": "implemented",
     "security_status": "planned: an operator actor is not in the roster"
   },

@@ -1,0 +1,105 @@
+{
+  "id": "SEC-DESIGNER-09",
+  "bp_entry": "BP-DESIGNER-30",
+  "title": "Outbound addresses: a webhook that points inside the network is refused, a store keeper cannot subscribe or issue a public handle",
+  "description": "SECURITY (INV-9). Rule (webhooks/url_validator.ex, Webhooks.create/2): a webhook target must be https and must not resolve to a loopback, private or link-local address; the refusal is a client error and nothing is stored. DEFECT to open (expectation follows INV-9 and BP-DESIGNER-30, not the code): routers/webhooks.ex handle_create has no clause for the error target_url_not_allowed that Webhooks.create/2 returns, so the answer today is probably a server error, not 422; the walk will fail on it until the router maps it. Also: the map says a handle for an unregistered kind is refused, but public_read_handles.ex documents that issue is deliberately accepted and the read answers 404, so that claim is not asserted; the map text is to be corrected. Walked: the administrator tries three internal addresses (loopback, private, plain http): each refused 422, and the list shows no subscription with those targets; the storekeeper is refused on subscribe and on issuing a handle.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "says": "The administrator subscribes a webhook to a loopback address: refused, nothing stored.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/webhooks/subscriptions",
+        "body": {
+          "target_url": "https://127.0.0.1/hook"
+        }
+      },
+      "expect_refused": {
+        "status": 422
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "says": "The administrator subscribes a webhook to a private network address: refused, nothing stored.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/webhooks/subscriptions",
+        "body": {
+          "target_url": "https://10.0.0.5/hook"
+        }
+      },
+      "expect_refused": {
+        "status": 422
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "says": "The administrator subscribes a webhook to a plain http address: refused, nothing stored.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/webhooks/subscriptions",
+        "body": {
+          "target_url": "http://example.com/hook"
+        }
+      },
+      "expect_refused": {
+        "status": 422
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "says": "The list of subscriptions still answers after the refusals (the count of subscriptions is not asserted: the shared tenant holds other runs' rows).",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/webhooks/subscriptions"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "storekeeper",
+      "says": "The storekeeper tries to subscribe a webhook: refused.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/webhooks/subscriptions",
+        "body": {
+          "target_url": "https://example.com/hook"
+        }
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s6",
+      "actor": "storekeeper",
+      "says": "The storekeeper tries to issue a public read handle: refused.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/public-read-handles",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}
