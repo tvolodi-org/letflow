@@ -1,0 +1,149 @@
+# T-3679 (BA, 2 Dec 2026): UAT scenario for the voice flows of the stock form. DESIGN ONLY (D-194): this task writes the scenarios; the runner plays them later, nothing is run on QA by this task.
+# STATUS of this scenario: READY. The help page and the training mode are merged on the trunk (T-3553, PR #5333).
+# MAP of the trunk: docs/bp/stock.json, the entry BP-STOCK-50 (Voice help page and training mode) is marked implemented: the help sheet and the training mode are on the trunk.
+# Sources read on the trunk: apps/mobile/lib/features/stock/voice/voice_help.dart (the help sheet and the question button), apps/mobile/lib/features/stock/voice/voice_commands.dart (the registry of the commands that work in this build), apps/mobile/lib/features/stock/voice/voice_controller.dart (the training mode: setTraining and the preview that touches nothing), apps/mobile/lib/features/stock/stock_home_screen.dart:18 (the question button on the stock home), apps/mobile/lib/i18n/l10n/app_ru.arb (the visible lines, ru first).
+# Group checks (T-3679; the same six lines are in every file of the group qoimeks-voice-form):
+# 1. Scope: every scenario of this group has scope qoimeks-qa2, an existing tenant and realm; the group directory name is not the scope; the run title is UAT qoimeks-voice-form.
+# 2. Actors: actor-qoimeks-qa2-storekeeper (STOREKEEPER of qoimeks-qa2, the person who enters a document by voice; it holds StockPost and StockRead, lib/letflow/modules/stock/stock.ex:464). The live login is NOT verified by this writing step: a missing login makes the steps BLOCKED-by-environment.
+# 3. Host and screens: the typed phrase route (POST /api/v1/modules/stock/voice/draft-text) and the stock document routes (GET /api/v1/modules/stock/documents, GET /api/v1/modules/stock/balances); the help sheet and the training switch of the voice panel of the phone PWA. The panel is NOT driven by the runner: the panel lines are a manual walk on a phone.
+# 4. Data: the Client 1 style data of the seed (the item whose code is 0364; the place RA12), read from the tenant's own lists at the start of the run; the counts of documents and balances rows are read at the start of the run and compared at the end. A missing item or place is BLOCKED-by-environment.
+# 5. Executable: HTTP steps with the runner's own client and the manual phone walk of the panel; no step depends on pipeline_test.
+# 6. Dry run: uat.sh preflight with the title UAT qoimeks-voice-form was not run by the writer (no QA credentials); every file of the group was parsed with yaml.safe_load and the static check was run on the group.
+# MANUAL WALK ON A PHONE (a person walks these steps on the phone PWA https://pwa.letflow.qa.bizdala.com/ with the storekeeper's account):
+#   W1. On the stock home, tap the question mark: the help sheet opens with the title «Как говорить».
+#   W2. Read the sheet: the three steps of using it, the list of the commands that work in this build, one example phrase per kind of document and the section «Чего голос не делает».
+#   W3. Open a new Приход (receipt) and switch the training switch on: its title reads «Тренировка: ничего не сохраняется».
+#   W4. Type «приход краска-0364 15 штук на RA12» in the typed phrase field and tap «Отправить фразу». The panel must answer what it understood and must not fill the form.
+#   W5. Switch the training off and type the same phrase: the form is filled as usual.
+---
+id: qoimeks-voice-form-6-help-page-and-training-mode
+scope: qoimeks-qa2
+title: The help sheet of the voice lists the commands that work in this build, and the training mode shows what the voice understood without filling or saving anything
+version: "1.0"
+tags:
+- qoimeks
+- voice
+- api
+- ru
+- help
+- training
+- ready
+
+description: >-
+  The storekeeper does not know what to say and opens the help sheet; later she wants to try the voice without touching the
+  warehouse and switches the training mode on. The help sheet must list exactly the commands that work in the build that
+  is installed (the registry of the commands, apps/mobile/lib/features/stock/voice/voice_commands.dart:15, says there is
+  no "coming soon" entry), the three steps of using the panel, one example per kind of document, and what the voice
+  never does. The training mode calls the same voice routes but applies nothing and saves nothing: it only says what it
+  understood. Both are merged on the trunk (T-3553).
+actors:
+  storekeeper: actor-qoimeks-qa2-storekeeper
+preconditions:
+- description: >-
+    The stock module answers the storekeeper on the voice route and on the document routes.
+  check: system_seeded
+  detail: A 404 for the stock module is BLOCKED.
+- description: >-
+    The item whose code is 0364 and the place RA12 are active in this tenant.
+  check: custom
+  detail: Read the tenant's own lists at the start of the run; a missing item or place is BLOCKED-by-environment.
+steps:
+- step: 1
+  actor: storekeeper
+  action: >-
+    The storekeeper reads the stock documents list (GET /api/v1/modules/stock/documents) and the balances
+    (GET /api/v1/modules/stock/balances), following all pages, and notes the counts as D0 and B0; the counts are read at
+    the start of the run, never hard-coded.
+  via: api
+- step: 2
+  actor: storekeeper
+  action: >-
+    The storekeeper sends the typed phrase route the text «приход краска-0364 15 штук на RA12» with the language ru, the
+    call the training mode makes as well. The answer is noted as V1.
+  via: api
+- step: 3
+  actor: storekeeper
+  action: >-
+    The storekeeper sends the typed phrase route the same text with the language en. The whole request is refused. The
+    answer is noted as R1.
+  expect_refusal: true
+  via: api
+- step: 4
+  actor: storekeeper
+  action: >-
+    The storekeeper reads the stock documents list and the balances again and notes the counts as D1 and B1.
+  via: api
+expected_outcomes:
+- id: EO-001
+  description: The help sheet tells the storekeeper how to speak and what the voice never does.
+  verification:
+    method: screen_text
+    detail: >-
+      On the phone walk W1 and W2 the sheet shows the title «Как говорить», the three steps, the list of the commands
+      that work in this build, one example phrase per kind of document and the section «Чего голос не делает» with the
+      line «Голос никогда не удаляет, не сторнирует и не утверждает чужую работу.». The person on the phone writes the
+      list down; the runner does not drive the panel.
+    evidence: The list written down on the phone walk.
+  on_fail:
+    severity: MAJOR
+    business_impact: >-
+      The storekeeper does not know what to say, says the wrong thing and loses the trust in the voice input.
+    suggested_action: route_to_mobile_dev
+- id: EO-002
+  description: The help sheet offers only the commands that work in the build that is installed.
+  verification:
+    method: screen_text
+    detail: >-
+      The list of the commands on the sheet holds the command of filling the fields of the document and the command
+      «Добавить позицию» (the catalogue text stock.voice.help.cmd.line), and the build really executes that command:
+      the phrase «добавь позицию ...» adds a line (the task T-3629 is merged). The registry of the commands says in its
+      own words that it holds the commands this build implements and that there is no "coming soon" entry, so a command
+      of the sheet that the build cannot execute, or a command the build can execute that the sheet does not list, is a
+      defect of both.
+    evidence: The list of the commands written down on the phone walk and the answer of the typed phrase route of the
+      walk qoimeks-voice-form-2.
+  on_fail:
+    severity: MAJOR
+    business_impact: >-
+      The help promises a command the build does not have, or hides one it has, so the storekeeper follows the help and
+      the document does not change.
+    suggested_action: route_to_mobile_dev
+- id: EO-003
+  description: The training mode shows what the voice understood and touches nothing.
+  verification:
+    method: screen_text
+    detail: >-
+      On the phone walk W3 the switch reads «Тренировка: ничего не сохраняется», and on W4 the panel answers
+      «Понял (тренировка, ничего не сохранено): ...» with the values it would fill, while the form keeps its empty
+      fields. On W5, with the training switched off, the same phrase fills the form as usual.
+    evidence: The line written down on the phone walk and the form before and after.
+  on_fail:
+    severity: MAJOR
+    business_impact: >-
+      The training fills the document of the warehouse, so a rehearsal changes the goods before the storekeeper meant it.
+    suggested_action: route_to_mobile_dev
+- id: EO-004
+  description: Nothing is stored by the training and by the refused request.
+  verification:
+    method: api_response
+    detail: >-
+      D1 equals D0 and B1 equals B0. The training mode calls the voice route, which only answers with a draft, and the
+      refused request is refused before the voice code runs.
+    evidence: D0, D1, B0 and B1.
+  on_fail:
+    severity: BLOCKER
+    business_impact: >-
+      A rehearsal or a refused request changes the stock of the warehouse.
+    suggested_action: route_to_elixir_dev
+- id: EO-005
+  description: A phrase in a language the voice does not take is refused.
+  verification:
+    method: api_response
+    detail: >-
+      R1 answers 422 with the reason bad_language and nothing is stored.
+    evidence: R1 body.
+  on_fail:
+    severity: MAJOR
+    business_impact: >-
+      The voice accepts a language it cannot understand and tells the storekeeper that it understood.
+    suggested_action: route_to_elixir_dev

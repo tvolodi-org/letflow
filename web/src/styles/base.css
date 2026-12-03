@@ -478,8 +478,15 @@ samp {
 .lf-doc__top:has(> .lf-voice-panel) { grid-area: top; }
 .lf-voice-panel { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2); min-width: 0; }
 .lf-voice-panel > [role="status"] { flex: 1 1 var(--field-w-m); }
+.lf-voice-panel__level { flex: 1 1 var(--field-w-m); min-width: 0; }
+.lf-voice-panel__big { display: inline-flex; touch-action: none; user-select: none; }
+.lf-voice-panel__big .lf-btn { min-height: calc(var(--control-h) * 1.5); min-width: var(--field-w-s); }
 .lf-voice-panel > .lf-hint { flex-basis: 100%; }
 .lf-voice-panel p { margin-block: var(--space-2); overflow-wrap: anywhere; }
 .lf-voice-panel__actions, .lf-voice-panel__langs { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block: var(--space-2); }
 .lf-voice-panel__actions .lf-btn { min-height: var(--space-16); }
 @media (max-width: 600px) { .lf-voice-panel { display: block; } .lf-voice-panel__actions .lf-btn { flex: 1 1 100%; } }
+.lf-field-mic { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-block: var(--space-2); min-width: 0; }
+.lf-field-mic p { margin-block: 0; overflow-wrap: anywhere; }
+.lf-field-mic [role="group"] { display: flex; flex-wrap: wrap; gap: var(--space-2); flex-basis: 100%; }
+.lf-field-mic [role="group"] > p { flex-basis: 100%; }

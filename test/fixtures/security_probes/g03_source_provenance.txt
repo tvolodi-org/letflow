@@ -195,6 +195,14 @@ write_target | stock.prepare_writeoff:document_id | write_target=refused write_t
 write_target | stock.prepare_writeoff:inspection_document_id | write_target=refused write_target_exception=allowed
 write_target | stock.prepare_writeoff:inspection_version_no | write_target=refused write_target_exception=allowed
 write_target | stock.prepare_writeoff:version_no | write_target=refused write_target_exception=allowed
+#
+# T-3023: the maintenance work order (D-204), a `module_call` after each task. `order_id` is the order
+# of the instance (a start variable); `task_node` names the task whose saved output is read;
+# `work_done` is the old `module_writes` shape's input. All are `:start` class inputs of a write-like entry.
+write_target | maintenance.record_closed:order_id | write_target=refused write_target_exception=allowed
+write_target | maintenance.record_done:order_id | write_target=refused write_target_exception=allowed
+write_target | maintenance.record_done:task_node | write_target=refused write_target_exception=allowed
+write_target | maintenance.record_done:work_done | write_target=refused write_target_exception=allowed
 write_target | tenant.bind_realm:realm_id | write_target=refused write_target_exception=allowed
 write_target | tenant.bind_realm:tenant_id | write_target=refused write_target_exception=allowed
 write_target | tenant.create:name | write_target=refused write_target_exception=allowed

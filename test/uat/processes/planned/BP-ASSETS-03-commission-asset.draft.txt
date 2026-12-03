@@ -1,0 +1,300 @@
+{
+  "id": "BP-ASSETS-03-commission-asset",
+  "bp_entry": "BP-ASSETS-03",
+  "title": "Commission an asset: draft, issue, administrator posts it, register shows it, reversal restores",
+  "description": "DRAFT, NOT RUN (design only, T-3697; kept out of test/uat/processes/*.json on purpose). The storekeeper drafts a commission document for a throwaway card, issues it (this only STARTS the posting task, addressed to the tenant administrator role label); the administrator claims and completes it in My Tasks (wait_task by document); the document reads posted and the register shows the placement. The storekeeper has no AssetsApprove: that 403 is proven once in SEC-ASSETS-01 and is not repeated here. The administrator reverses the document (BP-ASSETS-09 path), claims and completes the reversal task, the document reads reversed: this is the cleanup that restores the register; the card is then retired. A tenant that has four-eyes on the post step needs a second administrator: UAT assumption, to be confirmed by the process owner (read the approval rule before the run). Absolute document numbers and balances are never asserted. Status: READY in design: the assets module is installed on qoimeks-qa2 (commit 5b1c7b32f, PR 4995). Request bodies are copied from the ExUnit route tests (test/letflow/modules/assets/cards_router_test.exs, documents_fixture.exs body/1); org_unit_id, location_id, employee_id, employee2_id are READ AT THE START of the run from the tenant's own org and location screens (never hard-coded); now_utc is the run clock.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "g1",
+      "actor": "admin",
+      "says": "Read at the start from ONE active org-unit/location link: org_unit_id and location_id come from the same row, so the issue check (the location is linked to the org unit) holds when both ends are live. Precondition, UAT assumption to be confirmed by the process owner: the tenant has at least one active link whose org unit and location are themselves active.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/query",
+        "body": {
+          "entity_type": "location_org_unit_link",
+          "filters": [
+            {
+              "field": "active",
+              "op": "eq",
+              "value": true
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "org_unit_id": "$.items[0].field_values.org_unit_id",
+        "location_id": "$.items[0].field_values.location_id"
+      },
+      "positional_ok": "any active link of the tenant will do: the walk needs a pair the issue check accepts, not a particular one; nothing is asserted on the position"
+    },
+    {
+      "id": "g3",
+      "actor": "admin",
+      "says": "Read at the start from the tenant: employee_id (an existing record; nothing is written).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/query",
+        "body": {
+          "entity_type": "org_employee",
+          "filters": [{"field": "active", "op": "eq", "value": true}]
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "employee_id": "$.items[0].record_id"
+      },
+      "positional_ok": "any existing record of the tenant will do: the walk needs two different ids, not a particular one; nothing is asserted on the position"
+    },
+    {
+      "id": "g4",
+      "actor": "admin",
+      "says": "Read at the start from the tenant: employee2_id (an existing record; nothing is written).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/query",
+        "body": {
+          "entity_type": "org_employee",
+          "filters": [{"field": "active", "op": "eq", "value": true}]
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "employee2_id": "$.items[1].record_id"
+      },
+      "positional_ok": "any existing record of the tenant will do: the walk needs two different ids, not a particular one; nothing is asserted on the position"
+    },
+    {
+      "id": "s1",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/cards",
+        "body": {
+          "kind": "fixed",
+          "inventory_number": "UAT-${run_id}-c3",
+          "name": "UAT card c3 ${run_id}",
+          "idempotency_key": "uat-${run_id}-c3"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "card_c3": "$.record_id"
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/documents",
+        "body": {
+          "kind": "commission",
+          "org_unit_id": "${org_unit_id}",
+          "location_id": "${location_id}",
+          "material_responsible_id": "${employee_id}",
+          "actual_user_id": "${employee2_id}",
+          "event_time": "${now_utc}",
+          "note": "UAT ${run_id}",
+          "lines": [
+            {
+              "asset_id": "${card_c3}",
+              "quantity": "1"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "doc_c3": "$.id"
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/documents/${doc_c3}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "state": "draft"
+        }
+      },
+      "requires": [
+        "doc_c3"
+      ]
+    },
+    {
+      "id": "s4",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/documents/${doc_c3}/issue",
+        "body": {}
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "doc_c3"
+      ]
+    },
+    {
+      "id": "s6",
+      "actor": "admin",
+      "do": {
+        "wait_task": {
+          "for_document": "${doc_c3}",
+          "step": "post",
+          "within_s": 60
+        },
+        "claim": true,
+        "complete": {
+          "body": {}
+        }
+      },
+      "requires": [
+        "doc_c3"
+      ],
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s7",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/documents/${doc_c3}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "state": "posted"
+        }
+      },
+      "requires": [
+        "doc_c3"
+      ]
+    },
+    {
+      "id": "s8",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/balances"
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "card_c3"
+      ],
+      "note": "the walk asserts only the status 200 of the register read; the placement of the card in the balances is not asserted here"
+    },
+    {
+      "id": "s10",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/documents/${doc_c3}/reverse",
+        "body": {
+          "reason_code": "wrong_document"
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "doc_c3"
+      ]
+    },
+    {
+      "id": "s11",
+      "actor": "admin",
+      "do": {
+        "wait_task": {
+          "for_document": "${doc_c3}",
+          "step": "reverse",
+          "within_s": 60
+        },
+        "claim": true,
+        "complete": {
+          "body": {}
+        }
+      },
+      "requires": [
+        "doc_c3"
+      ],
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s12",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/documents/${doc_c3}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "state": "reversed"
+        }
+      },
+      "requires": [
+        "doc_c3"
+      ]
+    },
+    {
+      "id": "s13",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/cards/${card_c3}/retire",
+        "body": {
+          "idempotency_key": "uat-${run_id}-ret-card_c3"
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "card_c3"
+      ]
+    }
+  ],
+  "outputs": {},
+  "cleanup": [],
+  "residue_allow": [
+    {
+      "type": "assets/documents",
+      "owner": "BA",
+      "reason": "every document of this walk is reversed or discarded inside the steps, and the throwaway card is retired in the last step; no document is left posted"
+    }
+  ]
+}

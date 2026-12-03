@@ -1,0 +1,456 @@
+{
+  "id": "BP-MAINTENANCE-02",
+  "bp_entry": "BP-MAINTENANCE-02",
+  "title": "Attach and read a fault picture, then keep it after review",
+  "description": "The administrator attaches the exact synthetic picture supplied with this scenario, replays it without adding another photo, and reads it. A rejected request keeps its picture but refuses another upload.",
+  "status": "planned",
+  "design_readiness": "READY: route and tests merged; WAITING FOR environment/reset prerequisite before execution",
+  "source_revision": "1d45fc4f23d716a296cafd518257d2bbe70ce393",
+  "requirements": [
+    "REQ-895"
+  ],
+  "source_refs": [
+    "lib/letflow/modules/maintenance/photos.ex:44",
+    "lib/letflow/modules/maintenance/photos.ex:52",
+    "lib/letflow/modules/maintenance/photos.ex:88",
+    "test/letflow/modules/maintenance/request_photos_router_test.exs:150"
+  ],
+  "tenant": "${tenant}",
+  "inputs": [],
+  "preconditions": [
+    "Design only. Do not run on QA in T-3696.",
+    "Both named roster tenants must have maintenance enabled and installed, including its dependencies; otherwise a foreign 404 proves nothing about isolation.",
+    "The home tenant must have a synthetic active asset card with a nonempty organisation unit. The first step checks eligibility and reads all identifiers at run time.",
+    "All mapped actors must successfully sign in on their own realm. No login or host availability was verified in this design task.",
+    "Before any create, provide an isolated resettable copy of the roster environment. Rejecting or cancelling settles work but leaves issued records; shared-tenant cleanup cannot restore the starting counts."
+  ],
+  "review_checks": {
+    "Scope": "qoimeks-qa2 home and sss-rehearsal2 foreign are existing roster tenants; their live state is unverified here.",
+    "Actors": "Roster admin TENANT_ADMIN, storekeeper STOREKEEPER, foreign TENANT_ADMIN. Source-defined permissions checked; live sign-ins not attempted.",
+    "Host and screens": "API contracts checked in merged router and route tests; hosts unprobed under the design-only instruction. No GUI claim from these API steps.",
+    "Data": "Synthetic equipment card and org unit required. Client 1 stock generator supplies neither a maintenance request/order fixture nor an asset card; setup/reset prerequisite must land first.",
+    "Executable": "Uses existing runner calls only, reads identifiers dynamically, queries tasks by this order’s own instance and node, never newest pending.",
+    "Dry run": "NOT RUN: PM design-only instruction for T-3696; blocked_by deliberately prevents later automatic execution."
+  },
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper",
+      "sss-rehearsal2-admin": {
+        "user": "sss-rehearsal2-admin",
+        "tenant": "sss-rehearsal2",
+        "base_url": "https://sss-rehearsal2.letflow.qa.bizdala.com"
+      }
+    },
+    "inputs": {},
+    "blocked_by": "T-3696 design only; WAITING FOR a PM-queued CMMS UAT environment task (no task id supplied): enable the QA release flag, install maintenance and dependencies on both roster tenants, provide an active asset card with an org unit, verify actor logins, and supply an isolated fixture/reset procedure for permanent issued records. No QA run or preflight is authorized by this design task. Do not lift this marker here."
+  },
+  "steps": [
+    {
+      "actor": "admin",
+      "description": "Read one active equipment card with an organisation unit; record its identity and name. An empty result is an unmet data precondition.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/query",
+        "body": {
+          "entity_type": "assets_card",
+          "page_size": 1,
+          "filters": [
+            {
+              "field": "deleted",
+              "op": "eq",
+              "value": false
+            },
+            {
+              "field": "active",
+              "op": "eq",
+              "value": true
+            },
+            {
+              "field": "org_unit_id",
+              "op": "is_not_null"
+            },
+            {
+              "field": "org_unit_id",
+              "op": "neq",
+              "value": ""
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items[0].record_id": {
+            "exists": true
+          },
+          "$.items[0].field_values.org_unit_id": {
+            "exists": true
+          },
+          "$.items[0].field_values.active": true
+        }
+      },
+      "save": {
+        "card": "$.items[0].record_id",
+        "inventory": "$.items[0].field_values.inventory_number",
+        "asset_name": "$.items[0].field_values.name"
+      },
+      "positional_ok": "page_size=1 and explicit eligibility filters; any qualifying card can be used, never an unfiltered newest maintenance task",
+      "id": "s1"
+    },
+    {
+      "actor": "admin",
+      "description": "Record the signed-in person’s identity from their own session.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/me/access"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "user_id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "admin_user": "$.user_id"
+      },
+      "id": "s2"
+    },
+    {
+      "actor": "admin",
+      "description": "Report a fault on the selected equipment; record the new request and its issued number.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/requests",
+        "body": {
+          "asset_card_id": "${card}",
+          "description": "UAT ${run_id} equipment inspection",
+          "urgency": "normal",
+          "idempotency_key": "uat-${run_id}-request"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "status": "new",
+          "asset.id": "${card}",
+          "asset.inventory_number": "${inventory}",
+          "asset.name": "${asset_name}",
+          "reported_by": "${admin_user}",
+          "number": {
+            "exists": true
+          },
+          "order": null
+        }
+      },
+      "save": {
+        "request": "$.id",
+        "request_number": "$.number"
+      },
+      "id": "s3"
+    },
+    {
+      "actor": "admin",
+      "description": "Attach the synthetic fault picture with this run’s caption.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/modules/maintenance/requests/${request}/photos",
+          "field": "original",
+          "file": "maintenance-fault.png",
+          "content_type": "image/png",
+          "fields": {
+            "caption": "UAT ${run_id} fault picture"
+          }
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "id": {
+            "exists": true
+          },
+          "caption": "UAT ${run_id} fault picture",
+          "has_thumbnail": false,
+          "uploaded_by": {
+            "absent": true
+          },
+          "uploader_id": {
+            "absent": true
+          }
+        }
+      },
+      "save": {
+        "photo": "$.id"
+      },
+      "id": "s4"
+    },
+    {
+      "actor": "admin",
+      "description": "Send the same picture again; the answer is the same photo (content replay).",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/modules/maintenance/requests/${request}/photos",
+          "field": "original",
+          "file": "maintenance-fault.png",
+          "content_type": "image/png",
+          "fields": {
+            "caption": "UAT ${run_id} fault picture"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "id": "${photo}"
+        }
+      },
+      "id": "s5"
+    },
+    {
+      "actor": "admin",
+      "description": "Read the selected record and check the stated result.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/maintenance/requests/${request}/photos"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.photos[?id=${photo}].caption": "UAT ${run_id} fault picture"
+        }
+      },
+      "id": "s6"
+    },
+    {
+      "actor": "admin",
+      "description": "Read the selected record and check the stated result.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/maintenance/requests/${request}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "photo_count": 1
+        }
+      },
+      "id": "s7"
+    },
+    {
+      "actor": "admin",
+      "description": "Read the selected record and check the stated result.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/maintenance/requests/${request}/photos/${photo}/original"
+      },
+      "expect": {
+        "status": 200
+      },
+      "id": "s8"
+    },
+    {
+      "actor": "storekeeper",
+      "description": "Attach a picture without the permission; refused, nothing is stored.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/modules/maintenance/requests/${request}/photos",
+          "field": "original",
+          "file": "maintenance-fault.png",
+          "content_type": "image/png",
+          "fields": {
+            "caption": "UAT ${run_id} fault picture"
+          }
+        }
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "id": "s9"
+    },
+    {
+      "actor": "storekeeper",
+      "description": "A colleague without maintenance read permission tries to open the record and is refused.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/maintenance/requests/${request}"
+      },
+      "id": "s10",
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "actor": "sss-rehearsal2-admin",
+      "description": "In the other company, record the answer for an unknown record.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/maintenance/requests/${uuid1}"
+      },
+      "expect": {
+        "status": 404
+      },
+      "save": {
+        "unknown_title": "$.title",
+        "unknown_detail": "$.detail"
+      },
+      "id": "s11"
+    },
+    {
+      "actor": "sss-rehearsal2-admin",
+      "description": "The other company tries to open this real record; the answer reveals no more than the unknown record.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/maintenance/requests/${request}"
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "title": "${unknown_title}",
+          "detail": "${unknown_detail}"
+        }
+      },
+      "id": "s12"
+    },
+    {
+      "actor": "admin",
+      "description": "Read this run’s record again and verify that the refused attempts changed nothing.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/maintenance/requests/${request}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "status": "new",
+          "photo_count": 1
+        }
+      },
+      "id": "s13"
+    },
+    {
+      "actor": "sss-rehearsal2-admin",
+      "description": "Read the selected record and check the stated result.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/maintenance/requests/${request}/photos/${photo}/original"
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "title": "${unknown_title}",
+          "detail": "${unknown_detail}"
+        }
+      },
+      "id": "s14"
+    },
+    {
+      "actor": "admin",
+      "description": "Submit the stated business action and check its result.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/requests/${request}/reject",
+        "body": {
+          "reason": "UAT ${run_id} picture reviewed"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "status": "rejected"
+        }
+      },
+      "id": "s15"
+    },
+    {
+      "actor": "admin",
+      "description": "Attach a picture after the request left new; refused as not new.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/modules/maintenance/requests/${request}/photos",
+          "field": "original",
+          "file": "maintenance-fault.png",
+          "content_type": "image/png",
+          "fields": {
+            "caption": "UAT ${run_id} fault picture"
+          }
+        }
+      },
+      "expect_refused": {
+        "status": 409,
+        "code": "request_not_new"
+      },
+      "id": "s16"
+    },
+    {
+      "actor": "admin",
+      "description": "Read the selected record and check the stated result.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/maintenance/requests/${request}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "status": "rejected",
+          "photo_count": 1
+        }
+      },
+      "id": "s17"
+    },
+    {
+      "actor": "admin",
+      "description": "Read the selected record and check the stated result.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/maintenance/requests/${request}/photos/${photo}/original"
+      },
+      "expect": {
+        "status": 200
+      },
+      "id": "s18"
+    }
+  ],
+  "outputs": {},
+  "cleanup": [
+    {
+      "actor": "admin",
+      "description": "Leave no new request awaiting review; an already rejected or ordered request is not changed.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/requests/${request}/reject",
+        "body": {
+          "reason": "UAT ${run_id} cleanup"
+        }
+      },
+      "expect": {
+        "status": [
+          200,
+          409
+        ]
+      },
+      "requires": [
+        "request"
+      ],
+      "id": "c1"
+    }
+  ],
+  "cleanup_limit": "Terminalisation only. Permanent requests/orders, issued numbers, photos and history remain. Full restoration requires the prerequisite isolated-fixture reset; do not run on the shared roster tenant.",
+  "not_covered": [
+    "No optional-thumbnail multipart, cap, quota, infection or scanner-failure fixture in this walk.",
+    "Binary reads assert success only; display, bytes and response-header inspection are in the manual photo walk.",
+    "Fixture SHA256 b1ff9c8ea3a780bad09b346c423d2d0e46815926879b18e841d928376a946640"
+  ],
+  "permission_sources": {
+    "maintenance_routes": "lib/letflow/modules/maintenance/router.ex:50",
+    "module_grants": "lib/letflow/modules/maintenance/maintenance.ex:95",
+    "storekeeper_core_tasks": "lib/letflow/api/authorization.ex:2353",
+    "task_route": "lib/letflow/routers/tasks.ex:164"
+  }
+}

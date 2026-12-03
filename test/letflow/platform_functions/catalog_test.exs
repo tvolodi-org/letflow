@@ -85,6 +85,9 @@ defmodule Letflow.PlatformFunctions.CatalogTest do
     "fixture_ledger_post.plain",
     "fixture_ledger_post.post_alpha",
     "fixture_ledger_post.record_task_output",
+    # T-3023: the maintenance work order (permission `MaintenanceOrderManage`).
+    "maintenance.record_closed",
+    "maintenance.record_done",
     # T-3095: the first converted handler of a real module (permission `StockPost`).
     "stock.prepare_writeoff"
   ]
@@ -120,7 +123,8 @@ defmodule Letflow.PlatformFunctions.CatalogTest do
     end
 
     test "every PLATFORM entry needs the platform atom and runs only in the platform tenant" do
-      assert Catalog.permission_atoms() == Enum.sort([:FxlpPost, :StockPost | @permissions])
+      assert Catalog.permission_atoms() ==
+               Enum.sort([:FxlpPost, :MaintenanceOrderManage, :StockPost | @permissions])
 
       for name <- @entries do
         {:ok, entry} = Catalog.fetch(name)
