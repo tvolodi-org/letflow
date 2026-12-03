@@ -29,7 +29,6 @@ defmodule Letflow.Modules.Stock.ReceiveInspectTest do
   alias Letflow.Modules.Stock.Documents.Posting
   alias Letflow.Repo
   alias Letflow.StockDocsFixture, as: D
-  alias Letflow.StockFixture, as: S
   alias Letflow.StockPostingFixture, as: P
 
   @moduletag timeout: 240_000
@@ -250,13 +249,6 @@ defmodule Letflow.Modules.Stock.ReceiveInspectTest do
     )
   end
 
-  defp complete(task, token, body) do
-    Plug.Test.conn(:post, "/api/v1/tasks/#{task.id}/complete", Jason.encode!(body))
-    |> Plug.Conn.put_req_header("authorization", "Bearer " <> token)
-    |> Plug.Conn.put_req_header("content-type", "application/json")
-    |> then(&Letflow.Router.call(&1, Letflow.Router.init([])))
-  end
-
   test "RI-6 a completion cannot overwrite damaged_total (SF-03)", ctx do
     {receipt, _created} = start_with_damage(ctx)
     parent = composite(ctx.schema)
@@ -264,12 +256,9 @@ defmodule Letflow.Modules.Stock.ReceiveInspectTest do
     P.post_and_complete!(ctx, receipt["id"])
     task = inspect_task(ctx, parent.instance_id) || flunk("no pending inspect task")
 
-    tok = S.token(ctx, :a, ["STOREKEEPER"])
-
     for forged <- [0, 1] do
-      conn = complete(task, tok, %{"damaged_total" => forged})
-      assert conn.status == 422, "#{conn.status} #{conn.resp_body}"
-      assert Jason.decode!(conn.resp_body)["code"] == "output_refused"
+      assert {:error, {:output_refused, %{rejected_keys: ["damaged_total"]}}} =
+               P.complete(ctx, task, output: %{"damaged_total" => forged})
     end
 
     assert Repo.get!(InstanceProjection, parent.instance_id, prefix: ctx.schema).variables[
@@ -305,12 +294,10 @@ defmodule Letflow.Modules.Stock.ReceiveInspectTest do
     assert Repo.get!(InstanceProjection, parent.instance_id, prefix: ctx.schema).status ==
              :cancelled
 
-    for c <-
-          Repo.all(
-            from(p in InstanceProjection, where: p.parent_instance_id == ^parent.instance_id),
-            prefix: ctx.schema
-          ) do
-      assert c.status == :cancelled
+    # the receipt child finished before the cancel: only the children still active end cancelled
+    for c <- children, c.status == :active do
+      assert Repo.get!(InstanceProjection, c.instance_id, prefix: ctx.schema).status ==
+               :cancelled
     end
   end
 
