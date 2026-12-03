@@ -1,0 +1,65 @@
+{
+  "id": "asset_open_count",
+  "description": "One ISSUED asset count order (state 'ordered': the order document is issued, the commission is not yet at the sheet) of fixed assets for the unit and place given, marked by the note UAT-FIX-asset_open_count-<tenant>. It gives the security cases a real count id of the tenant (cross-tenant read of a count, crafted completion). A second run finds the order by that note and reuses it. The order is issued, not opened: opening needs 'now' inside the planned window, and the runner has no relative-time value yet (runner task: a now-plus-hours built-in), so the window is a fixed past one that the issue route accepts (it checks only that the window is positive and at most 96 hours). Precondition: the tenant's count_enabled setting is ON (the first step reads the list and the count routes answer 404 while it is off); the chair is the employee linked to the administrator's sign-in (only the chair can cancel).",
+  "leaves": "An order created by this run is cancelled by the cleanup (state 'cancelled', refused harmlessly if a case already moved it); the order document it issued stays, as cancel never withdraws an issued document. A found order is never touched.",
+  "inputs": ["org_unit", "location", "chair_employee", "member_employee"],
+  "provides": ["asset_count_id"],
+  "steps": [
+    {
+      "id": "f0",
+      "actor": "admin",
+      "do": {"api": "GET", "path": "/api/v1/modules/assets/counts?limit=1"},
+      "expect": {"status": 200}
+    },
+    {
+      "id": "f1",
+      "positional_ok": "the list is filtered by this step's own query to the orders carrying the fixture note; the first row is the one asked for",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/query",
+        "body": {"entity_type": "assets_count_order", "filters": [{"field": "note", "op": "eq", "value": "UAT-FIX-asset_open_count-${tenant}"}]}
+      },
+      "expect": {"status": 200},
+      "save": {"asset_count_id": {"pick": "$.items[0].record_id", "optional": true}}
+    },
+    {
+      "id": "f2",
+      "actor": "admin",
+      "skip_if": ["asset_count_id"],
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/counts",
+        "body": {
+          "org_unit_id": "${org_unit}",
+          "kinds": ["fixed"],
+          "planned_start": "2020-01-01T00:00:00Z",
+          "planned_end": "2020-01-02T00:00:00Z",
+          "chair_employee_id": "${chair_employee}",
+          "member_employee_ids": ["${member_employee}"],
+          "location_ids": ["${location}"],
+          "note": "UAT-FIX-asset_open_count-${tenant}",
+          "freeze_locations": false
+        }
+      },
+      "expect": {"status": 201, "json": {"status": "draft"}},
+      "save": {"asset_count_id": "$.id", "asset_count_created": "yes"}
+    },
+    {
+      "id": "f3",
+      "actor": "admin",
+      "requires": ["asset_count_created"],
+      "do": {"api": "POST", "path": "/api/v1/modules/assets/counts/${asset_count_id}/issue"},
+      "expect": {"status": 200, "json": {"status": "ordered"}}
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "requires": ["asset_count_created"],
+      "do": {"api": "POST", "path": "/api/v1/modules/assets/counts/${asset_count_id}/cancel"},
+      "expect": {"status": [200, 404, 409, 422]}
+    }
+  ]
+}
