@@ -41,6 +41,7 @@ export const P = {
   CurrenciesManage: 'CurrenciesManage',
   ApprovalRulesManage: 'ApprovalRulesManage',
   LedgerSettingsManage: 'LedgerSettingsManage',
+  NumberSequencesManage: 'NumberSequencesManage',
   OfficialFormTemplatesManage: 'OfficialFormTemplatesManage',
 } as const
 

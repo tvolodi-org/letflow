@@ -327,6 +327,12 @@ export const queryKeys = {
     list: (tenantId: string) => [...queryKeys.ledgerSettings.all(tenantId), 'list'] as const,
   },
 
+  /** T-3813 — number sequence definitions (BP-TENANT-ADMIN-29). */
+  numberSequences: {
+    all: (tenantId: string) => ['tenant', tenantId, 'number-sequences'] as const,
+    list: (tenantId: string) => [...queryKeys.numberSequences.all(tenantId), 'list'] as const,
+  },
+
   /** T-2599 (pilot gap G5a) — the compiled platform function catalogue the designer's picker reads. Tenant-scoped:
    *  the platform family is visible only in the platform tenant (INV-10), so the answer differs per tenant. */
   platformFunctions: {

@@ -30,6 +30,7 @@ import { auditMessages } from '@/i18n/auditMessages'
 import { reportProblemMessages } from '@/components/layout/reportProblemMessages'
 import { currenciesMessages } from '@/i18n/currenciesMessages'
 import { approvalRulesMessages } from '@/pages/admin/approval-rules/approvalRulesMessages'
+import { numberSequencesMessages } from '@/pages/admin/number-sequences/numberSequencesMessages'
 import { ledgerSettingsMessages } from '@/pages/admin/ledger-settings/ledgerSettingsMessages'
 import { officialFormsMessages } from '@/pages/admin/official-forms/officialFormsMessages'
 import { assetsMessages } from '@/modules/assets/assetsMessages'
@@ -427,6 +428,10 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
     checkFlatCatalog('ledgerSettings', ledgerSettingsMessages)
   })
 
+  it('numberSequencesMessages: all en keys in ru/kk, no empty values', () => {
+    checkFlatCatalog('numberSequences', numberSequencesMessages)
+  })
+
   it('officialFormsMessages: all en keys in ru/kk, no empty values', () => {
     checkFlatCatalog('officialForms', officialFormsMessages)
   })
@@ -613,6 +618,7 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
       ['currencies', currenciesMessages],
       ['approvalRules', approvalRulesMessages],
       ['ledgerSettings', ledgerSettingsMessages],
+      ['numberSequences', numberSequencesMessages],
       ['officialForms', officialFormsMessages],
       ['assets', assetsMessages],
       ['catalog_items', catalogItemsMessages],
