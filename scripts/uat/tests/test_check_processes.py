@@ -276,6 +276,17 @@ class Process(CheckCase):
             problems = self.check(self.mutated(lambda d, p=path: d["steps"][2]["do"].update(path=p)))
             self.assertTrue(any("matches no route" in p_ for p_ in problems), (path, problems))
 
+    def test_the_public_mount_is_matched_whole_against_its_own_router(self):
+        """T-3771: /api/public/:kind/:handle is a route of public_read.ex, mounted outside /api/v1."""
+        router = self.root / "lib/letflow/routers/public_read.ex"
+        router.write_text('  get "/:kind/:handle" do\n  end\n')
+        for path in ("/api/public/certificate/h-abc", "/api/public/no-such-kind/abc"):
+            self.assertEqual(self.check(self.mutated(lambda d, p=path: d["steps"][0]["do"].update(path=p))), [], path)
+        for path, method in (("/api/public/certificate", "GET"), ("/api/public/a/b/c", "GET"),
+                             ("/api/public/certificate/h", "POST"), ("/api/publicx/certificate/h", "GET")):
+            problems = self.check(self.mutated(lambda d, p=path, m=method: d["steps"][0]["do"].update(path=p, api=m)))
+            self.assertTrue(any("matches no route" in p_ for p_ in problems), (path, method, problems))
+
     def test_the_method_must_exist_for_the_path(self):
         problems = self.check(self.mutated(lambda d: d["steps"][0]["do"].update(api="DELETE")))
         self.assertTrue(any("DELETE" in p and "matches no route" in p for p in problems), problems)
