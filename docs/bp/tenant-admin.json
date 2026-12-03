@@ -228,7 +228,7 @@
     "refusals": [
       "a screen that needs a permission the caller lacks is not reachable (RequirePermission in web/src/router.tsx)"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-TENANT-ADMIN-02-see-my-access-and-modules.json",
     "status": "implemented"
   },
   {
@@ -1696,7 +1696,7 @@
       "entries of other companies and platform entries are not shown (tests audit_platform_entries_isolation_test, audit_visibility_test)",
       "an unknown audit action filter is refused (gh2669_unknown_audit_action_test)"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-TENANT-ADMIN-23-read-the-audit-log.json",
     "status": "implemented"
   },
   {
@@ -1742,7 +1742,7 @@
     "refusals": [
       "another person's entry cannot be read or marked (scenario notification-bell-2)"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-TENANT-ADMIN-24-my-notifications.json",
     "status": "implemented"
   },
   {
@@ -1966,7 +1966,7 @@
     "refusals": [
       "a role other than TENANT_ADMIN (and platform admin) gets 403 on PUT (roles.md REQ-824)"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-TENANT-ADMIN-27-currencies-read-and-refused-change.json",
     "status": "implemented"
   },
   {

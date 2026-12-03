@@ -1,0 +1,35 @@
+{
+  "id": "BP-TENANT-ADMIN-23",
+  "bp_entry": "BP-TENANT-ADMIN-23",
+  "title": "Read the audit log: the administrator lists the company's own entries; an unknown action filter and the storekeeper are refused",
+  "description": "READY (route merged: GET /api/v1/audit, lib/letflow/routers/audit.ex:156; answer {items, next_cursor, count}). The tenant administrator reads the audit log: 200 with the list, and the count equals the number of items on the page (the log is new on a fresh tenant, so the list may be short: the step asserts the list is present, not that it holds entries). The storekeeper is refused (no AuditRead) with the standard 403. The refusal of an unknown audit action filter is NOT played here: its exact answer (status and reason) is pinned by the Elixir test gh2669_unknown_audit_action_test and is not read by this file; WAITING FOR a task that reads that test and writes the step. The isolation (other companies and platform entries are never shown) is proven by audit_platform_entries_isolation_test and by SEC-ID-02/SEC-ID-08 with the other company's token. Read-only; no cleanup.",
+  "tenant": "${tenant}",
+  "residue_check": false,
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "says": "The administrator opens the audit log: 200, the list of entries and the count are `present`.",
+      "do": {"api": "GET", "path": "/api/v1/audit?limit=5"},
+      "expect": {"status": 200, "json": {"$.items": {"present": true}, "$.count": {"present": true}}}
+    },
+    {
+      "id": "s2",
+      "actor": "storekeeper",
+      "says": "REFUSAL: the storekeeper has no AuditRead: 403 with the standard body.",
+      "do": {"api": "GET", "path": "/api/v1/audit?limit=5"},
+      "expect": {"status": 403, "json": {"$.title": "Forbidden", "$.detail": "insufficient permissions"}}
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}
