@@ -1,0 +1,69 @@
+{
+  "id": "BP-PROCUREMENT-10-upload-types-and-order",
+  "bp_entry": "BP-PROCUREMENT-10",
+  "title": "SECURITY: a purchase request file of a type outside the allow-list, or with a bad shape, is refused and nothing is stored",
+  "description": "The administrator raises a draft request, then tries four files that must be refused before anything is stored: a script-capable image type (svg), a program download type, a javascript type, and a file with a blank name that also declares a forbidden type (the shape check comes before the type check, so the answer is 422 naming the field file_name, not content_type_not_allowed). After the four refusals the list of files of the request is empty, which is the proof that nothing was stored, not even a byte row. A plain text file (allow-listed) is then attached: 201, one file in the list. The request type text/html is already walked by BP-PROCUREMENT-05; the 25 MiB size cap (413 comes first from the 2 MiB JSON body limit of the API pipeline) and the virus scan verdict are not walked here: a 2 MiB body cannot reach the file cap and the QA scanner cannot be made to answer infected without a test file, so both stay with attachments_test.exs (named in the map entry). The download headers (attachment, no-store, nosniff) are in docs/bp/procurement-manual-walk.md (binary body). A purchase request cannot be deleted by any route: the draft stays on the tenant, recognisable by the run id in its justification (UAT assumption, to be confirmed by the process owner: a QA tenant may keep such rows). Standard followed: the OWASP file-upload practice (allow-list of declared types, never trust the declared type alone, store nothing before every check passed). Customisation point: the allow-list of types is the platform's fixed list today, not a tenant setting. Header (the six points): 1. Scope: tenant qoimeks-qa2 exists (roster, actors.yaml). 2. Actors: admin (TENANT_ADMIN, holds the write and read permissions) on qoimeks-qa2. 3. Host and screens: no procurement screen exists in web/src (no web/src/modules/procurement, no route in web/src/router.tsx), every step is an API call; routes read from lib/letflow/modules/procurement/router.ex, order of checks read from attachments.ex (shape: file_name, then content, then type, then size). 4. Data: needs the procurement module installed on the tenant (WAITING FOR the install task, no active QA tenant has it), an active department and an active unit of measure (inputs department, unit). 5. Executable: every step is an HTTP call of the runner. 6. Dry run: not run on QA (design only, D-194); dry_run.blocked_by marks it. EXPECTATION CORRECTIONS: 0 (new file).",
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "blocked_by": "module-not-installed-on-active-tenant",
+    "actors": { "admin": "qoimeks-qa2-admin" },
+    "inputs": { "department": "<id>", "unit": "<id>" }
+  },
+  "inputs": ["department", "unit"],
+  "steps": [
+    {
+      "id": "s1", "actor": "admin",
+      "do": { "api": "POST", "path": "/api/v1/modules/procurement/purchase-requests",
+        "body": { "department_id": "${department}", "justification": "UAT ${run_id} upload types", "priority": "normal",
+          "lines": [ { "kind": "material", "description": "UAT line", "quantity": "1", "unit_id": "${unit}", "estimated_unit_cost": "10" } ],
+          "total": "10" } },
+      "expect": { "status": 201, "json": { "$.version_no": 1, "$.status": "draft" } },
+      "save": { "doc": "$.document_id" }
+    },
+    {
+      "id": "s2", "actor": "admin",
+      "do": { "api": "POST", "path": "/api/v1/modules/procurement/purchase-requests/${doc}/attachments",
+        "body": { "file_name": "x.svg", "content_type": "image/svg+xml", "content_base64": "PHN2Zy8+" } },
+      "expect_refused": { "status": 422, "code": "content_type_not_allowed" }
+    },
+    {
+      "id": "s3", "actor": "admin",
+      "do": { "api": "POST", "path": "/api/v1/modules/procurement/purchase-requests/${doc}/attachments",
+        "body": { "file_name": "x.exe", "content_type": "application/x-msdownload", "content_base64": "TVo=" } },
+      "expect_refused": { "status": 422, "code": "content_type_not_allowed" }
+    },
+    {
+      "id": "s4", "actor": "admin",
+      "do": { "api": "POST", "path": "/api/v1/modules/procurement/purchase-requests/${doc}/attachments",
+        "body": { "file_name": "x.js", "content_type": "application/javascript", "content_base64": "YWxlcnQoMSk=" } },
+      "expect_refused": { "status": 422, "code": "content_type_not_allowed" }
+    },
+    {
+      "id": "s5", "actor": "admin",
+      "do": { "api": "POST", "path": "/api/v1/modules/procurement/purchase-requests/${doc}/attachments",
+        "body": { "file_name": "   ", "content_type": "text/html", "content_base64": "PGI+eDwvYj4=" } },
+      "expect_refused": { "status": 422, "code": "validation" }
+    },
+    {
+      "id": "s6", "actor": "admin",
+      "says": "after four refusals the request holds no file at all",
+      "do": { "api": "GET", "path": "/api/v1/modules/procurement/purchase-requests/${doc}/attachments" },
+      "expect": { "status": 200, "json": { "$.attachments[0]": { "absent": true } } }
+    },
+    {
+      "id": "s7", "actor": "admin",
+      "do": { "api": "POST", "path": "/api/v1/modules/procurement/purchase-requests/${doc}/attachments",
+        "body": { "file_name": "note.txt", "content_type": "text/plain", "content_base64": "VUFUIG5vdGUK" } },
+      "expect": { "status": 201 }
+    },
+    {
+      "id": "s8", "actor": "admin",
+      "says": "the one allowed file is now listed",
+      "do": { "api": "GET", "path": "/api/v1/modules/procurement/purchase-requests/${doc}/attachments" },
+      "expect": { "status": 200, "json": { "$.attachments[0]": { "exists": true } } }
+    }
+  ],
+  "outputs": {},
+  "cleanup": [],
+  "tenant": "${tenant}"
+}
