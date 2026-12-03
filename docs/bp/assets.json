@@ -674,7 +674,7 @@
         "result": "the document reads posted; the register shows the placement"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-ASSETS-06-write-off.json"
   },
   {
     "id": "BP-ASSETS-07",
@@ -896,7 +896,7 @@
         "result": "a second person completes approve; each card enters the register once, at its posting time"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-ASSETS-08-opening-second-approver.json"
   },
   {
     "id": "BP-ASSETS-09",
@@ -956,7 +956,7 @@
         "result": "the document reads reversed; the placement is removed from the register"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-ASSETS-09-reverse.json"
   },
   {
     "id": "BP-ASSETS-10",
@@ -1155,7 +1155,7 @@
         "result": "the sheet is issued and signed; printable on Инв-8 or a plain sheet"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-ASSETS-11-12-asset-count-decisions-signing.json"
   },
   {
     "id": "BP-ASSETS-12",
@@ -1204,7 +1204,7 @@
         "result": "decisions saved; on signing the draft documents are created and assets_count.result is issued"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-ASSETS-11-12-asset-count-decisions-signing.json"
   },
   {
     "id": "BP-ASSETS-13",
