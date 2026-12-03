@@ -1,0 +1,56 @@
+{
+  "id": "BP-TENANT-ADMIN-02",
+  "bp_entry": "BP-TENANT-ADMIN-02",
+  "title": "See my access and my modules: each person reads their own roles, permissions and installed modules; the storekeeper's list is not the administrator's",
+  "description": "READY (routes merged: GET /me/access, GET /me/modules, lib/letflow/routers/me.ex). The tenant administrator and the storekeeper each read their own access and their modules. The administrator holds TENANT_ADMIN and the storekeeper holds STOREKEEPER only, so each person's access answer names their own role (and no second role for the storekeeper). The answers are read at run time and nothing is compared with a fixed count. The administration permissions (reading the audit log) are held by the administrator and refused to the storekeeper: that refusal is the audit-log read of the storekeeper, which answers 403 with the same body as every other refused read. The dashboard screen that is built from these answers is a browser step, not played here (manual walk below). Read-only; no cleanup. MANUAL WALK (screen, not played by the runner): sign in as the storekeeper and open the dashboard: the menu shows only the parts the storekeeper may use; type the address of an administration screen: it is not reachable (RequirePermission in web/src/router.tsx).",
+  "tenant": "${tenant}",
+  "residue_check": false,
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "says": "The administrator reads their own access: 200, role TENANT_ADMIN is the first role, and the permissions list is `present` (its content is not counted).",
+      "do": {"api": "GET", "path": "/api/v1/me/access"},
+      "expect": {"status": 200, "json": {"$.roles[0]": "TENANT_ADMIN", "$.permissions": {"present": true}}}
+    },
+    {
+      "id": "s2",
+      "actor": "storekeeper",
+      "says": "The storekeeper reads their own access: 200, the one role is STOREKEEPER and no second role is listed; the permissions list is `present`.",
+      "do": {"api": "GET", "path": "/api/v1/me/access"},
+      "expect": {"status": 200, "json": {"$.roles[0]": "STOREKEEPER", "$.roles[1]": {"absent": true}, "$.permissions": {"present": true}}}
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "says": "The administrator reads the installed modules: 200 and the list is `present` (the set of modules is the tenant's, not fixed here).",
+      "do": {"api": "GET", "path": "/api/v1/me/modules"},
+      "expect": {"status": 200, "json": {"$.installed_modules": {"present": true}}}
+    },
+    {
+      "id": "s4",
+      "actor": "storekeeper",
+      "says": "The storekeeper reads the installed modules: 200 and the list is `present`.",
+      "do": {"api": "GET", "path": "/api/v1/me/modules"},
+      "expect": {"status": 200, "json": {"$.installed_modules": {"present": true}}}
+    },
+    {
+      "id": "s5",
+      "actor": "storekeeper",
+      "says": "REFUSAL: the storekeeper does not hold the audit-read permission (AuditRead); the read is refused with the standard answer, the same as every other refused administration read (SEC-ID-03).",
+      "do": {"api": "GET", "path": "/api/v1/audit?limit=1"},
+      "expect": {"status": 403, "json": {"$.title": "Forbidden", "$.detail": "insufficient permissions"}}
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}
