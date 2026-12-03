@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/Button'
 import { Field } from '@/components/ui/Field'
 import type { FormState } from '../documents/documentsModel'
 import { applyVoiceDraft, fillVoiceItem, type VoiceCatalog, type VoiceItem, type VoiceOutcome, type VoicePlace } from './applyVoiceDraft'
-import { VOICE_EXAMPLES } from './voiceStrings'
+import { VOICE_EXAMPLES, voiceBrowser } from './voiceStrings'
 import { MicError, queryMicPermission, startRecording, type Recording } from './recorder'
 import { PAUSES_MS, createPauseDetector, loadVoiceSettings, saveVoiceSetting, type VoiceMode } from './voiceLevel'
 import { postVoiceAudio, postVoiceText, voiceErrorId, type VoiceDraft, type VoiceLang } from './voice.api'
@@ -38,8 +38,11 @@ export function VoicePanel({ kind, form, onForm, catalog }: Props) {
   const [heard, setHeard] = useState('')
   const [phrase, setPhrase] = useState('')
   const [missing, setMissing] = useState<VoicePlace[]>([])
+  /** T-3630: the lines the phrases added in this panel, as the person heard them. */
+  const [lines, setLines] = useState<string[]>([])
   const formRef = useRef(form)
   formRef.current = form
+  const heardAdds = useRef(false)
   const seq = useRef(0)
   const rec = useRef<Recording | null>(null)
   const abort = useRef<AbortController | null>(null)
@@ -58,13 +61,14 @@ export function VoicePanel({ kind, form, onForm, catalog }: Props) {
   }, [kind, reset, dispose])
   const fail = (id: string, next: Status = 'problem') => { clearTimers(); setLevel(0); active.current = false; setMessage(id); setStatus(next); setSlow(false) }
   const receive = (draft: VoiceDraft) => {
-    setHeard(draft.transcript); setMissing([]); setOutcome(null)
+    setHeard(draft.transcript); setMissing([]); setOutcome(null); heardAdds.current = draft.lineStatus !== undefined
     if (draft.notice === 'llm_off') { setMessage('modelOff'); setStatus('problem'); return }
     setMessage(null)
     const result = applyVoiceDraft(formRef.current, draft, catalog)
     if (result.form !== formRef.current) onForm(result.form)
     setOutcome(result.outcome); setMissing(result.missingPlaces ?? [])
-    const ok = ['filled', 'choose', 'place_only', 'by_hand'].includes(result.outcome.status)
+    if (result.outcome.status === 'line_added') { const label = result.outcome.label; setLines((l) => [...l, label]) }
+    const ok = ['filled', 'line_added', 'choose', 'place_only', 'by_hand'].includes(result.outcome.status)
     setStatus(ok ? 'understood' : 'nothing')
   }
   /** One request identity across upload and rejection; an answer of an older sequence is dropped. */
@@ -86,13 +90,17 @@ export function VoicePanel({ kind, form, onForm, catalog }: Props) {
     active.current = true
     const mine = ++seq.current
     setStatus('sending'); setMessage(null); setSlow(false); setOutcome(null)
-    void submit(mine, (signal) => postVoiceText(phrase.trim(), lang, signal))
+    void submit(mine, (signal) => postVoiceText(phrase.trim(), lang, signal, kind))
   }
   const chooseItem = (item: VoiceItem, quantity: string) => {
     if (catalog.baseUomId(item.id) === undefined) { setOutcome({ status: 'by_hand', codes: item.code }); return }
     const r = fillVoiceItem(formRef.current, item, quantity, catalog)
     if (r.full) setOutcome({ status: 'full' })
-    else { onForm(r.form); setOutcome({ status: 'filled' }) }
+    else {
+      onForm(r.form)
+      if (heardAdds.current) { const label = `${item.code} ${item.name}`.trim() + ` × ${quantity}`; setLines((l) => [...l, label]); setOutcome({ status: 'line_added', label }) }
+      else setOutcome({ status: 'filled' })
+    }
   }
   const stop = async (mine = seq.current, phraseLang = lang) => {
     const r = rec.current
@@ -101,7 +109,7 @@ export function VoicePanel({ kind, form, onForm, catalog }: Props) {
     try {
       const audio = await r.stop()
       if (seq.current !== mine) return
-      await submit(mine, (signal) => postVoiceAudio(audio, phraseLang, signal))
+      await submit(mine, (signal) => postVoiceAudio(audio, phraseLang, signal, kind))
     } catch (e) {
       if (seq.current === mine) fail(e instanceof MicError ? 'mic.unavailable' : voiceErrorId(e))
     }
@@ -151,12 +159,12 @@ export function VoicePanel({ kind, form, onForm, catalog }: Props) {
   const busy = status === 'waiting' || status === 'listening' || status === 'sending'
   const Icon = ICON[status]
   const kindText = (k: string) => intl.formatMessage({ id: CATALOG_KINDS.includes(k) ? `stock.doc.kind.${k}` : `stock.voice.kind.${k === 'count' ? 'count' : 'unknown'}` })
-  const outId = outcome?.status === 'wrong_kind' ? 'wrongKind' : outcome?.status === 'place_only' ? 'placeOnly' : outcome?.status === 'by_hand' ? 'byHand' : outcome?.status
-  const outcomeText = outcome && outcome.status !== 'choose' ? intl.formatMessage({ id: `stock.voice.out.${outId}` }, { kind: outcome.status === 'wrong_kind' ? kindText(outcome.heardKind) : '', codes: outcome.status === 'by_hand' ? outcome.codes : '' }) : null
+  const outId = outcome?.status === 'wrong_kind' ? 'wrongKind' : outcome?.status === 'place_only' ? 'placeOnly' : outcome?.status === 'by_hand' ? 'byHand' : outcome?.status === 'line_added' ? 'lineAdded' : outcome?.status === 'no_quantity' ? 'noQuantity' : outcome?.status === 'not_found' ? 'notFound' : outcome?.status
+  const outcomeText = outcome && outcome.status !== 'choose' ? intl.formatMessage({ id: `stock.voice.out.${outId}` }, { kind: outcome.status === 'wrong_kind' ? kindText(outcome.heardKind) : '', codes: outcome.status === 'by_hand' ? outcome.codes : '', line: outcome.status === 'line_added' ? outcome.label : '' }) : null
   const placeText = missing.length ? intl.formatMessage({ id: 'stock.voice.out.byHand' }, { codes: missing.map((p) => p.code).join(', ') }) : null
   return (
     <section className="lf-voice-panel" data-testid="voice-panel" aria-label={t('title')}>
-      <p role="status" aria-live="polite" data-testid="voice-status"><Icon className="lf-icon" aria-hidden="true" /> {t(message ?? (status === 'sending' && slow ? 'status.sendingLong' : `status.${status}`))} {status === 'blocked' && t('fix.other')}</p>
+      <p role="status" aria-live="polite" data-testid="voice-status"><Icon className="lf-icon" aria-hidden="true" /> {t(message ?? (status === 'sending' && slow ? 'status.sendingLong' : `status.${status}`))} {status === 'blocked' && t(`fix.${voiceBrowser()}`)}</p>
       {status === 'listening' && <meter className="lf-voice-panel__level" min={0} max={1} value={level} aria-label={t('level')} data-testid="voice-level" />}
       <div className="lf-voice-panel__actions">
         {status === 'listening' && !hold ? <Button variant="primary" onClick={() => void stop()} data-testid="voice-stop">{t('stop')}</Button>
@@ -185,10 +193,11 @@ export function VoicePanel({ kind, form, onForm, catalog }: Props) {
           {outcome.items.map((it) => <Button key={it.id} variant="secondary" onClick={() => chooseItem(it, outcome.quantity)}>{`${it.code} ${it.name}`.trim()}</Button>)}
         </div>
       )}
+      {lines.length > 0 && <ul data-testid="voice-lines" aria-label={t('lines')}>{lines.map((l, i) => <li key={i}>{l}</li>)}</ul>}
       <Field label={t('typed')}><input type="text" value={phrase} onChange={(e) => setPhrase(e.target.value)} data-testid="voice-typed" /></Field>
       <Button variant="secondary" disabled={busy || !phrase.trim()} onClick={sendText} data-testid="voice-typed-send">{t('typed.send')}</Button>
       <p data-testid="voice-heard"><strong>{t('heard')}:</strong> {heard || t('heard.none')}</p>
-      <p className="lf-hint" data-testid="voice-hint">{t('hint')} <q>{VOICE_EXAMPLES[lang][kind] ?? VOICE_EXAMPLES[lang]['receipt']}</q> {t('hint.fills')}</p>
+      <p className="lf-hint" data-testid="voice-hint">{t('hint')} <q>{VOICE_EXAMPLES[lang][kind === 'count' ? 'quick_count' : kind] ?? VOICE_EXAMPLES[lang]['receipt']}</q> {t('hint.fills')}</p>
       {(intl.locale !== 'ru' || lang === 'kk') && <p className="lf-hint" data-testid="voice-kk-draft">{t('draft')}</p>}
     </section>
   )

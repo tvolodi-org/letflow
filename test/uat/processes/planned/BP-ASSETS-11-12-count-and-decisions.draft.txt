@@ -1,0 +1,63 @@
+{
+  "id": "BP-ASSETS-11-12-count-and-decisions",
+  "bp_entry": "BP-ASSETS-11",
+  "title": "Asset count: order, open, sheet, close, decisions, signing",
+  "description": "DRAFT, NOT RUN (design only, T-3697; kept out of test/uat/processes/*.json on purpose). Precondition: setting count_enabled is on (otherwise 404, which is also the first refusal step: read the setting through the tenant settings screen before the run; when off, the walk is BLOCKED-by-environment). Admin drafts a count order for the org unit, issues, opens, enters found/missing per line, closes; the sheet is signed; the result decisions are made by the SIGNER role (count_signer_role, default accountant): no roster actor holds that role, so steps 'decisions' and 'signing' are WAITING FOR a roster accountant on the tenant (open that request) and are MANUAL in the walk. Draft documents the signing creates are reversed (BP-ASSETS-09) as cleanup. Request bodies are NOT guessed here: read counts_router_test.exs and count_result_router_test.exs and fill them in the first real run. Status: WAITING FOR the count_enabled setting on the tenant and a roster accountant (signer). Request bodies are copied from the ExUnit route tests (test/letflow/modules/assets/cards_router_test.exs, documents_fixture.exs body/1); org_unit_id, location_id, employee_id, employee2_id are READ AT THE START of the run from the tenant's own org and location screens (never hard-coded); now_utc is the run clock.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/counts"
+      },
+      "expect": {
+        "status": [200, 404]
+      },
+      "note": "404 here means count_enabled is off: stop, BLOCKED-by-environment"
+    },
+    {
+      "id": "s2",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/counts",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "note": "CONFIRM guard: counts are administrator functions per the BP entry"
+    },
+    {
+      "id": "s3",
+      "actor": "anonymous",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/counts"
+      },
+      "expect_refused": {
+        "status": 401
+      }
+    }
+  ],
+  "outputs": {},
+  "cleanup": [],
+  "residue_allow": [
+    {
+      "type": "assets/counts",
+      "owner": "BA",
+      "reason": "the count order of this walk is closed inside the steps; counts have no reversal or delete route, so the closed order stays as history"
+    }
+  ]
+}

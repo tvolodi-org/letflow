@@ -1,0 +1,137 @@
+{
+  "id": "BP-16",
+  "bp_entry": "BP-STOCK-15",
+  "title": "Balances, movements, documents list and posting rule reads",
+  "description": "Read-only. A storekeeper reads the balances of one item at one place, the movement journal of the item, the first page of documents and the posting rule (the tenant allows or refuses a negative balance). A tenant key in a balance query is refused 422 invalid_filter and a balance as of a future day is refused 422 as_of_date_in_future; nothing is written. An administrator reads the ledger reconcile report (200); the storekeeper is refused 403. Not played here: the print forms (stock card Z-3, stock sheet Z-7, document forms Z-1..Z-6) answer a file, see the manual walk of this group.",
+  "tenant": "${tenant}",
+  "inputs": [
+    "item",
+    "place",
+    "org_unit",
+    "responsible"
+  ],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {
+      "item": "005fb8be-cf30-4e8f-a113-acd5abf7f9b4",
+      "place": "fb5ba528-6d0c-4298-aec7-b8ee58e3a9f2",
+      "org_unit": "e83ea09f-c216-459b-9081-d5db82a7d917",
+      "responsible": "bbc4b1fa-0f65-4528-b933-815681680dfc"
+    }
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/balances?sku=${item}&location=${place}&org_unit=${org_unit}&responsible=${responsible}"
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "uom": {
+          "pick": "$.rows[0].unit_ref",
+          "if_unset": true
+        }
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/movements?sku=${item}&limit=5"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/documents?limit=5"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/posting-rules"
+      },
+      "says": "The answer carries the field negative_balance, present: one word per tenant, never a balance.",
+      "expect": {
+        "status": 200,
+        "json": {
+          "negative_balance": {
+            "present": true
+          }
+        }
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "storekeeper",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/modules/stock/balances?tenant_id=other"
+        }
+      },
+      "says": "A tenant key in the query is refused and never read.",
+      "expect_refused": {
+        "status": 422,
+        "code": "invalid_filter"
+      }
+    },
+    {
+      "id": "s6",
+      "actor": "storekeeper",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/modules/stock/balances?as_of_date=2999-01-01"
+        }
+      },
+      "says": "A balance as of a future day is refused.",
+      "expect_refused": {
+        "status": 422,
+        "code": "as_of_date_in_future"
+      }
+    },
+    {
+      "id": "s7",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/reconcile"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s8",
+      "actor": "storekeeper",
+      "do": {
+        "assert_only": {
+          "path": "/api/v1/modules/stock/reconcile"
+        }
+      },
+      "says": "The storekeeper lacks the reconcile permission; the refusal is before anything is read.",
+      "expect_refused": {
+        "status": 403
+      }
+    }
+  ],
+  "outputs": {}
+}

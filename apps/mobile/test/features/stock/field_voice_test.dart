@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 // D-231 (T-3569): the microphone beside a field. Fake recorder, fake gateway.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -119,6 +121,17 @@ void main() {
     await t.tap(find.byType(SnackBarAction));
     await t.pumpAndSettle();
     expect(note, 'old');
+  });
+
+  testWidgets('note: a transcript past 500 bytes is cut and says so', (
+    t,
+  ) async {
+    await pump(t, _answer('none', const [], 'ы' * 400), noteMode: true);
+    await speak(t, 'note');
+    expect(utf8.encode(note).length, lessThanOrEqualTo(500));
+    expect(note.startsWith('old ы'), isTrue);
+    expect(find.textContaining('500'), findsOneWidget);
+    expect(cutToBytes('ab', 1), 'a');
   });
 
   testWidgets('a refused microphone says so and sends nothing', (t) async {

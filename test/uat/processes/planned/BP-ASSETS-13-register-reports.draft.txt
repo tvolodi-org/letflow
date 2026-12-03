@@ -1,0 +1,82 @@
+{
+  "id": "BP-ASSETS-13-register-reports",
+  "bp_entry": "BP-ASSETS-13",
+  "title": "Register reports: balances, movements, reconcile",
+  "description": "DRAFT, NOT RUN (design only, T-3697; kept out of test/uat/processes/*.json on purpose). Read-only. The storekeeper reads balances and movements (200); reconcile is administrator-only: the storekeeper is refused (read the route guard before the run: if the storekeeper is allowed, the step becomes an expect), the administrator gets 200 and the answer carries checked_through_seq (kept at the start, read again at the end); the mismatch list is NOT asserted by this draft (the count and shape of a healthy ledger on QA are unverified: the first real run reads the answer and the owner decides the expectation). No credential gets 401. Nothing is written. Status: READY in design: the assets module is installed on qoimeks-qa2 (commit 5b1c7b32f, PR 4995). Request bodies are copied from the ExUnit route tests (test/letflow/modules/assets/cards_router_test.exs, documents_fixture.exs body/1); org_unit_id, location_id, employee_id, employee2_id are READ AT THE START of the run from the tenant's own org and location screens (never hard-coded); now_utc is the run clock.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/reconcile"
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "checked_before": {
+          "pick": "$.checked_through_seq"
+        }
+      },
+      "note": "the answer carries ledger_id, checked_through_seq, mismatches, gap_check, chain_check, audit_check (router.ex moduledoc table); the baseline checked_through_seq is kept; the mismatches list is not asserted by this walk"
+    },
+    {
+      "id": "s2",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/balances"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/movements"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/reconcile"
+      },
+      "expect_refused": {
+        "status": 403
+      },
+      "note": "CONFIRM against the route guard first"
+    },
+    {
+      "id": "s5",
+      "actor": "anonymous",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/balances"
+      },
+      "expect_refused": {
+        "status": 401
+      }
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}

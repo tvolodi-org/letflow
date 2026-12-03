@@ -1,0 +1,388 @@
+{
+  "id": "BP-MASTER-03",
+  "bp_entry": "BP-MASTER-03",
+  "title": "Maintain positions and employees",
+  "description": "The tenant administrator builds a legal entity, a site and two units, adds a position to unit B, renames it, is refused moving the position to another unit, adds an employee to unit A with no position and no login user, renames the employee, transfers the employee to unit B with that position, and retires the employee and the position. The storekeeper is refused adding an employee (403). The employee has no login user on purpose: the roster gives no user to link. The cleanup retires everything in reverse order. Needs the module org installed.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/legal-entities",
+        "body": {
+          "code": "UAT-${run_id}-le",
+          "name": "UAT people entity",
+          "bin": "990000000603",
+          "idempotency_key": "uat-${run_id}-s1"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "le": "$.record_id"
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/sites",
+        "body": {
+          "code": "UAT-${run_id}-si",
+          "name": "UAT people site",
+          "legal_entity_id": "${le}",
+          "idempotency_key": "uat-${run_id}-s2"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "site": "$.record_id"
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/units",
+        "body": {
+          "code": "UAT-${run_id}-ua",
+          "name": "UAT people unit A",
+          "legal_entity_id": "${le}",
+          "site_id": "${site}",
+          "idempotency_key": "uat-${run_id}-s3"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "ua": "$.record_id"
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/units",
+        "body": {
+          "code": "UAT-${run_id}-ub",
+          "name": "UAT people unit B",
+          "legal_entity_id": "${le}",
+          "site_id": "${site}",
+          "idempotency_key": "uat-${run_id}-s4"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "ub": "$.record_id"
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/positions",
+        "body": {
+          "code": "UAT-${run_id}-pb",
+          "name": "UAT position of B",
+          "org_unit_id": "${ub}",
+          "idempotency_key": "uat-${run_id}-s5"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "pos": "$.record_id"
+      }
+    },
+    {
+      "id": "s6",
+      "actor": "admin",
+      "do": {
+        "api": "PATCH",
+        "path": "/api/v1/modules/org/positions/${pos}",
+        "body": {
+          "name": "UAT position renamed",
+          "idempotency_key": "uat-${run_id}-s6"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "name": "UAT position renamed"
+        }
+      }
+    },
+    {
+      "id": "s7",
+      "actor": "admin",
+      "do": {
+        "api": "PATCH",
+        "path": "/api/v1/modules/org/positions/${pos}",
+        "body": {
+          "org_unit_id": "${ua}",
+          "idempotency_key": "uat-${run_id}-s7"
+        }
+      },
+      "expect_refused": {
+        "status": 422,
+        "code": "field_not_allowed"
+      }
+    },
+    {
+      "id": "s8",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/employees",
+        "body": {
+          "code": "UAT-${run_id}-em",
+          "full_name": "UAT Employee",
+          "org_unit_id": "${ua}",
+          "idempotency_key": "uat-${run_id}-s8"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "emp": "$.record_id"
+      }
+    },
+    {
+      "id": "s9",
+      "actor": "admin",
+      "do": {
+        "api": "PATCH",
+        "path": "/api/v1/modules/org/employees/${emp}",
+        "body": {
+          "full_name": "UAT Employee Renamed",
+          "idempotency_key": "uat-${run_id}-s9"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "full_name": "UAT Employee Renamed"
+        }
+      }
+    },
+    {
+      "id": "s10",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/employees/${emp}/transfer",
+        "body": {
+          "org_unit_id": "${ub}",
+          "position_id": "${pos}",
+          "idempotency_key": "uat-${run_id}-s10"
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s11",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/employees/${emp}/retire",
+        "body": {
+          "idempotency_key": "uat-${run_id}-s11"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "active": false
+        }
+      }
+    },
+    {
+      "id": "s12",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/positions/${pos}/retire",
+        "body": {
+          "idempotency_key": "uat-${run_id}-s12"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "active": false
+        }
+      }
+    },
+    {
+      "id": "s13",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/employees",
+        "body": {
+          "code": "X",
+          "full_name": "X",
+          "org_unit_id": "${ua}",
+          "idempotency_key": "uat-${run_id}-s13"
+        }
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    }
+  ],
+  "outputs": {},
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/employees/${emp}/retire",
+        "body": {
+          "idempotency_key": "uat-${run_id}-c1"
+        }
+      },
+      "expect": {
+        "status": [
+          200,
+          404,
+          422
+        ]
+      },
+      "requires": [
+        "emp"
+      ]
+    },
+    {
+      "id": "c2",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/positions/${pos}/retire",
+        "body": {
+          "idempotency_key": "uat-${run_id}-c2"
+        }
+      },
+      "expect": {
+        "status": [
+          200,
+          404,
+          422
+        ]
+      },
+      "requires": [
+        "pos"
+      ]
+    },
+    {
+      "id": "c3",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/units/${ub}/retire",
+        "body": {
+          "idempotency_key": "uat-${run_id}-c3"
+        }
+      },
+      "expect": {
+        "status": [
+          200,
+          404,
+          422
+        ]
+      },
+      "requires": [
+        "ub"
+      ]
+    },
+    {
+      "id": "c4",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/units/${ua}/retire",
+        "body": {
+          "idempotency_key": "uat-${run_id}-c4"
+        }
+      },
+      "expect": {
+        "status": [
+          200,
+          404,
+          422
+        ]
+      },
+      "requires": [
+        "ua"
+      ]
+    },
+    {
+      "id": "c5",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/sites/${site}/retire",
+        "body": {
+          "idempotency_key": "uat-${run_id}-c5"
+        }
+      },
+      "expect": {
+        "status": [
+          200,
+          404,
+          422
+        ]
+      },
+      "requires": [
+        "site"
+      ]
+    },
+    {
+      "id": "c6",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/legal-entities/${le}/retire",
+        "body": {
+          "idempotency_key": "uat-${run_id}-c6"
+        }
+      },
+      "expect": {
+        "status": [
+          200,
+          404,
+          422
+        ]
+      },
+      "requires": [
+        "le"
+      ]
+    }
+  ],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  }
+}

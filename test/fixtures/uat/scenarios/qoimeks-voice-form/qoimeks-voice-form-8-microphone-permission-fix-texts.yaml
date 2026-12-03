@@ -1,0 +1,126 @@
+# T-3679 (BA, 2 Dec 2026): UAT scenario for the voice flows of the stock form. DESIGN ONLY (D-194): this task writes the scenarios; the runner plays them later, nothing is run on QA by this task.
+# STATUS of this scenario: READY. The per-platform microphone fix texts are merged on the trunk (T-3661, PR #5335).
+# MAP of the trunk: docs/bp/stock.json, the entry BP-STOCK-52 (Microphone permission fix texts per platform) is marked implemented: the fix texts of the microphone are on the trunk.
+# Sources read on the trunk: apps/mobile/lib/features/stock/voice/voice_controller.dart (the state notAllowed and the choice of the text by the platform), apps/mobile/lib/features/stock/voice/voice_panel.dart (the button that becomes «Повторить» and the typed field that stays), apps/mobile/lib/offline/install_state.dart (the platform of the device), apps/mobile/lib/i18n/l10n/app_ru.arb (the fix texts, ru first; the Kazakh texts of the panel are a machine draft and are marked as such in the panel itself).
+# Group checks (T-3679; the same six lines are in every file of the group qoimeks-voice-form):
+# 1. Scope: every scenario of this group has scope qoimeks-qa2, an existing tenant and realm; the group directory name is not the scope; the run title is UAT qoimeks-voice-form.
+# 2. Actors: actor-qoimeks-qa2-storekeeper (STOREKEEPER of qoimeks-qa2, the person who enters a document by voice; it holds StockPost and StockRead, lib/letflow/modules/stock/stock.ex:464). The live login is NOT verified by this writing step: a missing login makes the steps BLOCKED-by-environment.
+# 3. Host and screens: the typed phrase route (POST /api/v1/modules/stock/voice/draft-text) and the voice panel of the phone PWA. The panel is NOT driven by the runner: the fix texts are a manual walk on a phone, because the microphone must be refused by the device itself.
+# 4. Data: the Client 1 style data of the seed (the item whose code is 0364; the place RA12), read from the tenant's own lists at the start of the run; no count of the seed is written in this file. A missing item or place is BLOCKED-by-environment.
+# 5. Executable: HTTP steps with the runner's own client and the manual phone walk of the panel; no step depends on pipeline_test.
+# 6. Dry run: uat.sh preflight with the title UAT qoimeks-voice-form was not run by the writer (no QA credentials); every file of the group was parsed with yaml.safe_load and the static check was run on the group.
+# MANUAL WALK ON A PHONE (a person walks these steps on the phone PWA https://pwa.letflow.qa.bizdala.com/ with the storekeeper's account; the microphone of the device must be refused for the walk):
+#   W1. Refuse the microphone when the browser or the phone asks for it, then open a new Приход (receipt) and tap «Сказать».
+#   W2. Read the status line: it must name the device and say how to allow the microphone for THIS site.
+#   W3. Read the button below the status line: it must offer «Повторить», and the typed phrase field must still be there and usable.
+#   W4. Type the phrase in the field and send it: the phrase is understood as usual.
+#   W5. Repeat the walk on the other platforms of the list below: Chrome or Edge on Windows, Safari on iPhone and Android; each device must get its own text.
+---
+id: qoimeks-voice-form-8-microphone-permission-fix-texts
+scope: qoimeks-qa2
+title: >-
+  The microphone is refused on the phone: the panel says how to allow it for this site, the button offers to try again and the typed phrase still works
+version: "1.0"
+tags:
+- qoimeks
+- voice
+- api
+- ru
+- microphone
+- permission
+- ready
+
+description: >-
+  The browser or the phone refuses the microphone, and the storekeeper sees one line that tells how to allow it for this
+  site on THIS device: Chrome or Edge on Windows, Safari on iPhone, Android. The line names the device instead of
+  repeating a general sentence, the button below it offers to try again, and the typed phrase field stays and works:
+  the voice refusal never blocks the typing and the scanning. The fix texts are merged on the trunk (T-3661).
+actors:
+  storekeeper: actor-qoimeks-qa2-storekeeper
+preconditions:
+- description: >-
+    The stock module answers the storekeeper on the voice route, and the panel of the phone shows the status line.
+  check: system_seeded
+  detail: A 404 for the stock module is BLOCKED.
+- description: >-
+    The item whose code is 0364 and the place RA12 are active in this tenant.
+  check: custom
+  detail: Read the tenant's own lists at the start of the run; a missing item or place is BLOCKED-by-environment.
+steps:
+- step: 1
+  actor: storekeeper
+  action: >-
+    The storekeeper sends the typed phrase route the text «приход краска-0364 15 штук на RA12» with the language ru. The
+    answer is noted as V1.
+  via: api
+- step: 2
+  actor: storekeeper
+  action: >-
+    The storekeeper sends the typed phrase route the same text with the language en. The whole request is refused. The
+    answer is noted as R1.
+  expect_refusal: true
+  via: api
+- step: 3
+  actor: storekeeper
+  action: >-
+    The storekeeper reads the stock documents list (GET /api/v1/modules/stock/documents), following all pages, and notes
+    the count as D0; the count is read at the start of the run, never hard-coded.
+  via: api
+expected_outcomes:
+- id: EO-001
+  description: The status line tells how to allow the microphone for this site on this device.
+  verification:
+    method: screen_text
+    detail: >-
+      On the phone walk W2 the status line reads the fix text of the platform of the device: «Микрофон заблокирован.
+      Chrome или Edge (Windows): ...» on a computer, «Микрофон заблокирован. iPhone (Safari): ...» on an iPhone and
+      «Микрофон заблокирован. Android: ...» on a phone with Android. Each text names its own device and its own way to
+      allow the microphone for the site; a text of another platform is a miss. The person on the phone writes the line
+      down; the runner does not drive the panel.
+    evidence: The line written down on the phone walk, with the device it was read on.
+  on_fail:
+    severity: MAJOR
+    business_impact: >-
+      The storekeeper does not know how to allow the microphone and gives up on the voice, so the whole voice input stays
+      unused in the warehouse.
+    suggested_action: route_to_mobile_dev
+- id: EO-002
+  description: >-
+    The refusal never blocks the typing: the button offers to try again and the typed field still works.
+  verification:
+    method: screen_text
+    detail: >-
+      On the phone walk W3 the button reads «Повторить» and the typed phrase field is there; on W4 the typed phrase is
+      understood as usual and the form is filled.
+    evidence: The line written down on the phone walk.
+  on_fail:
+    severity: MAJOR
+    business_impact: >-
+      A refused microphone stops the whole form, so the storekeeper cannot enter the document at all until the browser
+      permission is fixed.
+    suggested_action: route_to_mobile_dev
+- id: EO-003
+  description: The refused microphone changes nothing in the data.
+  verification:
+    method: api_response
+    detail: >-
+      V1 answers 200 with the usual draft and the documents list of the walk holds the same count as at the start: the
+      refusal of the microphone is a state of the phone, not of the tenant.
+    evidence: V1 body and D0.
+  on_fail:
+    severity: BLOCKER
+    business_impact: >-
+      A refused microphone on the phone changes the stock of the tenant.
+    suggested_action: route_to_elixir_dev
+- id: EO-004
+  description: A phrase in a language the voice does not take is refused.
+  verification:
+    method: api_response
+    detail: >-
+      R1 answers 422 with the reason bad_language and nothing is stored.
+    evidence: R1 body.
+  on_fail:
+    severity: MAJOR
+    business_impact: >-
+      The voice accepts a language it cannot understand and tells the storekeeper that it understood.
+    suggested_action: route_to_elixir_dev
