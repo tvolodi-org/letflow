@@ -189,6 +189,7 @@ describe('T-1520 definition page: Diagram | Editor', () => {
     expect(screen.getByTestId('definition-unsaved-badge')).toHaveTextContent('Preview of unsaved changes')
     // the editor is hidden, not unmounted
     expect(screen.getByTestId('definition-editor-view')).not.toBeVisible()
+    expect(screen.getByTestId('definition-editor-view')).toContainElement(screen.getByTestId('mock-canvas'))
     await user.click(screen.getByTestId('definition-view-editor'))
     expect(canvasMounts.count).toBe(1)
     await user.click(screen.getByTestId('btn-save-definition'))
