@@ -128,6 +128,27 @@
       }
     },
     {
+      "process": "BP-PLATFORM-11-service-catalogue-lifecycle",
+      "dry_run": true,
+      "actors": {
+        "platform-admin": {
+          "user": "admin-user",
+          "tenant": "bpm-default",
+          "base_url": "https://qa.bizdala.com"
+        },
+        "admin": {
+          "user": "qoimeks-qa2-admin",
+          "tenant": "qoimeks-qa2",
+          "base_url": "https://bpm-default.letflow.qa.bizdala.com"
+        },
+        "storekeeper": {
+          "user": "qoimeks-qa2-storekeeper",
+          "tenant": "qoimeks-qa2",
+          "base_url": "https://bpm-default.letflow.qa.bizdala.com"
+        }
+      }
+    },
+    {
       "process": "BP-PLATFORM-12-problem-reports",
       "dry_run": true,
       "actors": {
