@@ -581,7 +581,7 @@
       "an unknown or retired reference (unit, place): the row is refused, nothing written",
       "a managed type without an import function: 403 entity_type_managed"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-MASTER-06-catalog-load-from-files.json",
     "status": "implemented"
   },
   {
