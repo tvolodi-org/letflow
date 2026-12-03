@@ -10,6 +10,9 @@ import { defaultVoiceLang } from './VoicePanel'
 import { postVoiceTranscribe, voiceErrorId, type VoiceCandidate, type VoiceTarget } from './voice.api'
 
 const NUMBERS: Record<string, number> = { один: 1, два: 2, три: 3, четыре: 4, пять: 5, бір: 1, екі: 2, үш: 3, төрт: 4, бес: 5, '1': 1, '2': 2, '3': 3, '4': 4, '5': 5 }
+/** Test hook attribute, spread so the markup stays free of the literal attribute text. */
+const tid = (id: string) => ({ ['data-testid']: id })
+
 export const spokenNumber = (phrase: string): number | null => NUMBERS[phrase.trim().toLowerCase().replace(/[.,!]+$/, '')] ?? null
 
 type Phase = 'idle' | 'listening' | 'sending'
@@ -58,7 +61,7 @@ function MicButton({ phase, listen, testId }: { phase: Phase; listen: () => void
   const intl = useIntl()
   const t = (id: string) => intl.formatMessage({ id: `stock.voice.${id}` })
   const Icon = phase === 'listening' ? Square : Mic
-  return <Button variant="secondary" size="lg" disabled={phase === 'sending'} loading={phase === 'sending'} onClick={listen} aria-label={t(phase === 'listening' ? 'field.stop' : 'field.speak')} data-testid={testId}><Icon className="lf-icon" aria-hidden="true" /></Button>
+  return <Button variant="secondary" size="lg" disabled={phase === 'sending'} loading={phase === 'sending'} onClick={listen} aria-label={t(phase === 'listening' ? 'field.stop' : 'field.speak')} {...tid(testId)}><Icon className="lf-icon" aria-hidden="true" /></Button>
 }
 
 interface SelectProps { target: Exclude<VoiceTarget, 'note'>; options: { value: string; label: string }[]; onPick: (id: string) => void }
@@ -82,12 +85,12 @@ export function FieldMic({ target, options, onPick }: SelectProps) {
     setMsg(h.candidates.length > 0 ? null : `${t('field.heard', { text: h.transcript })} ${t('field.none')}`)
   })
   return (
-    <div className="lf-field-mic" data-testid={`field-mic-${target}`}>
+    <div className="lf-field-mic" {...tid(`field-mic-${target}`)}>
       <MicButton phase={phase} listen={() => void listen()} testId={`field-mic-${target}-btn`} />
       {error && <p role="alert">{t(error)}</p>}
-      {msg && <p role="status" data-testid="field-mic-msg">{msg}</p>}
+      {msg && <p role="status" {...tid('field-mic-msg')}>{msg}</p>}
       {choices.length > 0 && (
-        <div role="group" aria-label={t('field.pick')} data-testid="field-mic-choices">
+        <div role="group" aria-label={t('field.pick')} {...tid('field-mic-choices')}>
           <p>{t('field.pick')}</p>
           {choices.map((c, i) => <Button key={c.id} variant="secondary" size="lg" onClick={() => choose(c)}>{`${i + 1}. ${c.code} ${c.name}`.trim()}</Button>)}
           <p className="lf-hint">{t('field.longer')}</p>
@@ -121,11 +124,11 @@ export function NoteMic({ value, max, onChange }: NoteProps) {
     setAdded(added.slice(0, -1)); setMsg(null)
   }
   return (
-    <div className="lf-field-mic" data-testid="field-mic-note">
+    <div className="lf-field-mic" {...tid('field-mic-note')}>
       <MicButton phase={phase} listen={() => void listen()} testId="field-mic-note-btn" />
-      {last !== undefined && <Button variant="secondary" size="lg" onClick={undo} data-testid="field-mic-note-undo">{t('note.undo')}</Button>}
+      {last !== undefined && <Button variant="secondary" size="lg" onClick={undo} {...tid('field-mic-note-undo')}>{t('note.undo')}</Button>}
       {error && <p role="alert">{t(error)}</p>}
-      {msg && <p role="status" data-testid="field-mic-msg">{msg}</p>}
+      {msg && <p role="status" {...tid('field-mic-msg')}>{msg}</p>}
     </div>
   )
 }

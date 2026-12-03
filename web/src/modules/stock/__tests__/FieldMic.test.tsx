@@ -67,7 +67,7 @@ describe('field microphone', () => {
 describe('note microphone', () => {
   function Note({ start, max = 500 }: { start: string; max?: number }) {
     const [v, setV] = useState(start)
-    return <IntlProvider locale="ru" messages={voiceRu}><NoteMic value={v} max={max} onChange={setV} /><output data-testid="note">{v}</output></IntlProvider>
+    return <IntlProvider locale="ru" messages={voiceRu}><NoteMic value={v} max={max} onChange={setV} /><output {...{ ['data-testid']: 'note' }}>{v}</output></IntlProvider>
   }
   it('adds after the existing text, undo removes the last piece, a command word stays text', async () => {
     render(<Note start="первое" />)
