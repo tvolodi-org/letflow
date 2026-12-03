@@ -1,6 +1,6 @@
 {
   "id": "rc-bp-assets",
-  "title": "Release candidate run for the assets card processes BP-ASSETS-01 and 02",
+  "title": "Release candidate run for the assets card processes BP-ASSETS-01 to 05",
   "cleanup": "per_process",
   "tenant": "qoimeks-qa2",
   "actors": {
@@ -22,6 +22,26 @@
     },
     {
       "process": "BP-ASSETS-02",
+      "dry_run": true
+    },
+    {
+      "process": "BP-ASSETS-03",
+      "dry_run": true
+    },
+    {
+      "process": "BP-ASSETS-04",
+      "dry_run": true
+    },
+    {
+      "process": "BP-ASSETS-05",
+      "dry_run": true
+    },
+    {
+      "process": "BP-ASSETS-13",
+      "dry_run": true
+    },
+    {
+      "process": "BP-ASSETS-16",
       "dry_run": true
     }
   ],
