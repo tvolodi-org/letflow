@@ -264,6 +264,7 @@
   "stock.voice.field.place": "место",
   "stock.voice.field.item": "товар",
   "stock.voice.field.quantity": "количество",
+  "stock.voice.status.choosePlace": "Какое место? Нажмите нужное.",
   "stock.voice.status.onlyPlace": "Заполнено только место. Назовите товар и количество.",
   "stock.voice.status.otherKind": "Вы сказали: {said}. Эта форма: {form}. Ничего не заполнено.",
   "stock.voice.status.tryAgain": "Повторить",

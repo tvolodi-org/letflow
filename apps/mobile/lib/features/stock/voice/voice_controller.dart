@@ -83,6 +83,11 @@ class VoiceController extends ChangeNotifier {
   String? saidKind;
   VoiceDraft? pendingDraft;
 
+  /// Likely places when the words matched no one place (T-3551): the user
+  /// picks one; nothing is chosen silently.
+  List<VoicePlace> placeChoices = const [];
+  VoiceDraft? _lastDraft;
+
   bool undoAvailable = false;
   String? filledFields;
   VoiceDraft? _filled;
@@ -265,6 +270,7 @@ class VoiceController extends ChangeNotifier {
       return;
     }
     await _send(() => api.draftAudio(bytes, l, kind: _formKind));
+    await _offerPlaces(bytes, l);
   }
 
   Future<void> cancelRecording() async {
@@ -293,6 +299,8 @@ class VoiceController extends ChangeNotifier {
     failure = null;
     transcript = null;
     pendingDraft = null;
+    placeChoices = const [];
+    _lastDraft = null;
     undoAvailable = false;
     _undoTimer?.cancel();
   }
@@ -395,7 +403,54 @@ class VoiceController extends ChangeNotifier {
     _show(VoiceStatus.ready, 'stock.voice.status.ready');
   }
 
+  /// The draft named no place on a form that needs one: ask the server for
+  /// the likely places by name. A failure here changes nothing.
+  Future<void> _offerPlaces(Uint8List bytes, String l) async {
+    final d = _lastDraft;
+    if (_disposed ||
+        d == null ||
+        training ||
+        tryApply == null ||
+        kind == 'count' ||
+        d.location != null ||
+        d.addsLine ||
+        undoAvailable ||
+        (d.kind != kind && d.kind != 'unknown') ||
+        !(status == VoiceStatus.nothing || status == VoiceStatus.understood)) {
+      return;
+    }
+    List<VoicePlace> found;
+    try {
+      found = await api.placeCandidates(bytes, l);
+    } on Object {
+      return;
+    }
+    if (_disposed || found.isEmpty) return;
+    placeChoices = found;
+    _show(VoiceStatus.understood, 'stock.voice.status.choosePlace');
+  }
+
+  Future<void> pickPlace(VoicePlace place) async {
+    final d = _lastDraft;
+    if (d == null || busy || tryApply == null) return;
+    placeChoices = const [];
+    pendingDraft = null;
+    await _fill(
+      VoiceDraft(
+        kind: kind,
+        items: d.items,
+        location: place,
+        toLocation: d.toLocation,
+        quantity: d.quantity,
+        transcript: d.transcript,
+        notice: d.notice,
+        lineStatus: d.lineStatus,
+      ),
+    );
+  }
+
   Future<void> _send(Future<VoiceDraft> Function() call) async {
+    _lastDraft = null;
     _show(VoiceStatus.sending, 'stock.voice.sending');
     _cap = Timer(
       const Duration(seconds: 10),
@@ -423,6 +478,7 @@ class VoiceController extends ChangeNotifier {
       return;
     }
     transcript = draft.transcript;
+    _lastDraft = draft;
     if (draft.modelOff) {
       _show(VoiceStatus.problem, 'stock.voice.modelOff');
       return;

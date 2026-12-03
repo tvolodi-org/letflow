@@ -68,4 +68,23 @@ class StockVoiceApi {
     );
     return response.data;
   }
+
+  /// T-3567 `POST /voice/transcribe` with `target` location: the likely
+  /// places when the words match NO one code or name (`match` none); empty
+  /// when the server found one place, or none. Never picks one itself.
+  Future<List<VoicePlace>> placeCandidates(Uint8List bytes, String lang) async {
+    final body = await transcribe(bytes, lang, 'location');
+    if (body is! Map || body['match'] != 'none') return const [];
+    final list = body['candidates'];
+    if (list is! List) return const [];
+    return [
+      for (final raw in list)
+        if (raw is Map && raw['id'] is String)
+          VoicePlace(
+            id: raw['id'] as String,
+            code: raw['code'] is String ? raw['code'] as String : '',
+            name: raw['name'] is String ? raw['name'] as String : '',
+          ),
+    ];
+  }
 }
