@@ -415,18 +415,18 @@ def check_positional(step, where, problems):
                     "or give the step a positional_ok reason (a list sorted by contract or filtered to one row)")
 
 
-def check_wait_mail(step, where, problems):
+def check_wait_mail(step, where, problems, kind="wait_mail"):
     """The wait_mail step (G18): a recipient, a subject and a time the runner can read.
 
     The loader (scripts/uat/runner.py) refuses the same shapes, so the two tools never disagree about one file."""
-    spec = (step.get("do") or {}).get("wait_mail")
+    spec = (step.get("do") or {}).get(kind)
     if not isinstance(spec, dict):
         return
     if not all(isinstance(spec.get(key), str) and spec.get(key).strip() for key in ("recipient", "subject")):
-        problems.append(f"{where}wait_mail needs a recipient and a subject")
+        problems.append(f"{where}{kind} needs a recipient and a subject")
     for key in ("within_s", "interval_s"):
         if key in spec and not runner.wait_time_ok(spec[key]):
-            problems.append(f"{where}wait_mail {key} must be a number (a ${{name}} of the context is read as one)")
+            problems.append(f"{where}{kind} {key} must be a number (a ${{name}} of the context is read as one)")
 
 
 def check_process(doc, name, roles, routes, available, strict, problems, in_chain=False, map_ids=None):
@@ -489,6 +489,8 @@ def check_process(doc, name, roles, routes, available, strict, problems, in_chai
                            platform_route=step.get("platform_route") is True)
             if "wait_mail" in (step.get("do") or {}):
                 check_wait_mail(step, where(sid), problems)
+            if "assert_no_mail" in (step.get("do") or {}):
+                check_wait_mail(step, where(sid), problems, "assert_no_mail")
             if "timeout_s" in step:
                 # T-3316: the read timeout of the step's own request (a number of 1..120 s). The runner refuses
                 # the file with the same rule (scripts/uat/runner.py, step_timeout_s/1), so the two never
