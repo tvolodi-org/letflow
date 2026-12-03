@@ -52,6 +52,10 @@ export const voiceEn: Record<string, string> = {
   'stock.voice.out.placeOnly': 'Only the place was filled. Say the item and the quantity too.',
   'stock.voice.out.filled': 'The form is filled. Check it and save.',
   'stock.voice.out.byHand': 'Not in the lists of this form: {codes}. Choose it by hand.',
+  'stock.voice.out.lineAdded': 'Line added: {line}',
+  'stock.voice.out.noQuantity': 'Say the quantity too: nothing was added.',
+  'stock.voice.out.notFound': 'No such item found: nothing was added.',
+  'stock.voice.lines': 'Lines heard',
   'stock.voice.out.full': 'The document has the most lines it can hold.',
 }
 export const voiceRu: Record<string, string> = {
@@ -107,6 +111,10 @@ export const voiceRu: Record<string, string> = {
   'stock.voice.out.placeOnly': 'Заполнено только место. Назовите ещё товар и количество.',
   'stock.voice.out.filled': 'Форма заполнена. Проверьте и сохраните.',
   'stock.voice.out.byHand': 'Нет в списках этой формы: {codes}. Выберите вручную.',
+  'stock.voice.out.lineAdded': 'Добавлена строка: {line}',
+  'stock.voice.out.noQuantity': 'Назовите ещё количество: строка не добавлена.',
+  'stock.voice.out.notFound': 'Такой товар не найден: строка не добавлена.',
+  'stock.voice.lines': 'Услышанные строки',
   'stock.voice.out.full': 'В документе уже максимальное число строк.',
 }
 export const voiceKk: Record<string, string> = {
@@ -162,6 +170,10 @@ export const voiceKk: Record<string, string> = {
   'stock.voice.out.placeOnly': 'Тек орын толтырылды. Тауар мен санын да айтыңыз.',
   'stock.voice.out.filled': 'Форма толтырылды. Тексеріп, сақтаңыз.',
   'stock.voice.out.byHand': 'Бұл форманың тізімінде жоқ: {codes}. Қолмен таңдаңыз.',
+  'stock.voice.out.lineAdded': 'Жол қосылды: {line}',
+  'stock.voice.out.noQuantity': 'Санын да айтыңыз: жол қосылмады.',
+  'stock.voice.out.notFound': 'Мұндай тауар табылмады: жол қосылмады.',
+  'stock.voice.lines': 'Естілген жолдар',
   'stock.voice.out.full': 'Құжатта жолдар саны ең жоғары деңгейде.',
 }
 /** The example follows the form kind and the phrase language (never the UI language). */
