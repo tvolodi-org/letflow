@@ -82,7 +82,7 @@ expected_outcomes:
     method: screen_text
     detail: >-
       On the phone walk W3 the value stops at 0.5 с and the minus is not usable there; the same holds at the upper bound
-      of 4 с, where the plus is not usable.
+      of 4.0 с, where the plus is not usable.
     evidence: The values written down on the phone walk.
   on_fail:
     severity: MINOR

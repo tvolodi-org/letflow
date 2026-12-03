@@ -12,15 +12,15 @@
 # 6. Dry run: uat.sh preflight with the title UAT qoimeks-voice-form was not run by the writer (no QA credentials); every file of the group was parsed with yaml.safe_load and the static check was run on the group.
 # MANUAL WALK ON A PHONE (a person walks these steps on the phone PWA https://pwa.letflow.qa.bizdala.com/ with the storekeeper's account):
 #   W1. Open a new Приход (receipt), fill the place RA12 and one line with the item 0364 and the quantity 1 by hand; nothing is saved yet.
-#   W2. Type «отмена» in the typed phrase field and tap «Отправить фразу». The form must be left as it was before the phrase, with the values the storekeeper typed by hand, and nothing may be saved.
+#   W2. Type «отмена» in the typed phrase field and tap «Отправить фразу». The phrase only starts a QUESTION (design T-3633, section (e)): «Отменить документ? Введённое будет потеряно.» with the two buttons «Отменить документ» and «Вернуться». Nothing is thrown away and nothing is saved yet. Answer «нет» (or «вернуться»): the form stays with the values typed by hand. Then say «отмена» again and answer «отменяю» (the word «да» is NOT accepted): the entered values are lost, the form is left without the leave-guard question and the home screen opens. Nothing is saved.
 #   W3. Type a phrase that only CONTAINS the word «отмена» (a note that says «отмена до обеда»): nothing may be discarded.
-#   W4. Save the draft by hand (the button «Сохранить»), then type «отмена»: the saved draft must stay; the voice must not delete a saved document.
+#   W4. Save the draft by hand (the button «Сохранить»), then type «отмена»: the design answers «Документ уже сохранён. Голосом его удалить нельзя.» and stays; the saved draft must stay; the voice must not delete a saved document.
 #   W5. Leave the form with the back arrow: the guard asks «Отменить изменения?» and the buttons «Сохранить черновик», «Не сохранять» and «Остаться» are there; the walk leaves the form with «Не сохранять» and nothing is saved.
 ---
 id: qoimeks-voice-form-5-discard-by-phrase
 scope: qoimeks-qa2
 title: >-
-  The storekeeper throws the half filled receipt away by the word «отмена»: the unsaved form is kept as it was, nothing is stored, and a saved draft is never deleted by voice
+  The storekeeper discards the half filled receipt by the word «отмена» and the answer «отменяю» after a question; the answer «нет» keeps the form, nothing is stored, and a saved draft is never deleted by voice
 version: "1.0"
 tags:
 - qoimeks
@@ -32,8 +32,11 @@ tags:
 
 description: >-
   The storekeeper has a half filled receipt on the screen and wants to start again. The design T-3633 (queued, a page
-  and no build) gives the voice the discard command: the whole phrase «отмена» (and «нет») throws the UNSAVED form
-  away, the same way the «Не сохранять» answer of the leave guard does. The command never deletes a document that is
+  and no build, section (e)) gives the voice the discard command in two turns: the whole phrase «отмена» only asks the
+  question «Отменить документ? Введённое будет потеряно.» (buttons «Отменить документ» and «Вернуться»); the answer
+  «отменяю» throws the UNSAVED form away and the entered values are lost, the form is left without the leave-guard
+  question and the home screen opens; the answers «нет» and «вернуться» keep the form, «да» is not accepted, and no
+  answer in 15 seconds keeps the form (the 15 seconds are an assumption of the design). The command never deletes a document that is
   already saved, never cancels, reverses or withdraws an issued document and never touches a document of another person.
   A phrase that only CONTAINS the word «отмена» (a note that says «отмена до обеда») is not the command. The
   expectations below are what the design asks for, not the behaviour of the trunk today.
@@ -88,8 +91,10 @@ expected_outcomes:
   verification:
     method: api_response
     detail: >-
-      V1 answers 200 and the answer carries the command discard. On the phone walk W2 the unsaved form is left as it was
-      before the phrase (the values typed by hand are still there), and D1 equals D0 and B1 equals B0: the discard
+      V1 answers 200 and the answer carries the command discard. On the phone walk W2 the phrase shows the question
+      «Отменить документ? Введённое будет потеряно.» with the buttons «Отменить документ» and «Вернуться»; the answer «нет»
+      keeps the form with the typed values, the answer «отменяю» loses the entered values and opens the home screen
+      without the leave-guard question, and the word «да» does nothing. D1 equals D0 and B1 equals B0: the discard
       command writes nothing and deletes nothing.
     evidence: V1 body, D0, D1, B0 and B1.
   on_fail:

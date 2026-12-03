@@ -11,10 +11,10 @@
 # 5. Executable: HTTP steps with the runner's own client and the manual phone walk of the panel; no step depends on pipeline_test.
 # 6. Dry run: uat.sh preflight with the title UAT qoimeks-voice-form was not run by the writer (no QA credentials); every file of the group was parsed with yaml.safe_load and the static check was run on the group.
 # MANUAL WALK ON A PHONE (a person walks these steps on the phone PWA https://pwa.letflow.qa.bizdala.com/ with the storekeeper's account):
-#   W1. Open the stock home and look for the entry that starts a new document with the voice ready (the design names it «новое поступление»).
-#   W2. Tap the entry: a new Приход (receipt) opens with the voice panel ready, and the panel knows the kind of the form.
+#   W1. Open the stock home: the design (T-3633, sections (a) and (b)) puts ONE large push-to-talk button on it (full width, at least 72 px high; hold, speak, release = one phrase). The old two rows stay below it.
+#   W2. Hold the button and say «новое поступление» (the other receipt words are «поступление», «приход», «принять»), then release: the form opens ONLY after the phrase is understood, as a new Приход (receipt) with the voice panel ready, and the panel knows the kind of the form. A tap without a phrase opens nothing; an unknown phrase shows the line «Не понял. Скажите: поступление, расход, перемещение, списание, инвентаризация.»
 #   W3. Type a phrase that names NO kind of document («краска-0364 15 штук на RA12») and send it: the form must be filled, because the open form tells the voice which kind it is.
-#   W4. Leave the form half filled and come back to it later: the unsaved form must still be there.
+#   W4. NOT covered by this scenario: keeping the unsaved form is part 6 of the design (section (f), a later build). Until it exists the form is only on the screen and a reload, a closed tab or an OS that kills the page loses it; the help page says «Пока не сохранили — документ только на экране». Walk it only after the task of part 6 is merged.
 ---
 id: qoimeks-voice-form-9-home-screen-entry
 scope: qoimeks-qa2
@@ -30,8 +30,8 @@ tags:
 
 description: >-
   The storekeeper comes to the phone to enter a receipt and does not want to walk through the menu. The design T-3633
-  (queued, one page and no build) gives the stock home an entry that opens a new document with the voice panel ready, and
-  it keeps the unsaved form when the storekeeper comes back. The panel of an open form tells the voice which kind of
+  (queued, one page and no build) gives the stock home one push-to-talk button: the storekeeper says «новое поступление» and the form of a new receipt opens
+  with the voice panel ready. Keeping the unsaved form is part 6 of that design, a later build, and is not claimed here. The panel of an open form tells the voice which kind of
   document it is, so a phrase that names no kind at all still fills the form. The expectations below are what the design
   asks for, not the behaviour of the trunk today.
 actors:
@@ -39,7 +39,7 @@ actors:
 preconditions:
 - description: >-
     The stock module answers the storekeeper on the voice route and on the document routes, and the build of the design
-    T-3633 is merged (the stock home has the entry and the unsaved form is kept).
+    T-3633 is merged (parts 1 to 3: the kind words, the home button and the discard; part 6, the kept form, is NOT required).
   check: system_seeded
   detail: >-
     Before the build is merged the stock home has no such entry: report the scenario as waiting for the task, do not
@@ -76,14 +76,14 @@ steps:
   via: api
 expected_outcomes:
 - id: EO-001
-  description: The stock home offers an entry that opens a new document with the voice panel ready.
+  description: The stock home carries a push-to-talk button, and the spoken kind word opens a new document with the voice panel ready.
   verification:
     method: screen_text
     detail: >-
-      On the phone walk W1 and W2 the stock home shows the entry of the design («новое поступление») and tapping it
-      opens a new Приход (receipt) whose panel is ready, with the language chips and the microphone usable at once. The
-      person on the phone writes the entry down; the runner does not drive the panel.
-    evidence: The entry written down on the phone walk.
+      On the phone walk W1 and W2 the stock home shows the one push-to-talk button; saying «новое поступление» opens a new
+      Приход (receipt) after the phrase, and a tap with no phrase opens nothing; the new form's panel is ready, with the language chips and the microphone usable at once. The
+      person on the phone writes the button and the line shown down; the runner does not drive the panel.
+    evidence: The button and the line written down on the phone walk.
   on_fail:
     severity: MINOR
     business_impact: >-
@@ -107,17 +107,18 @@ expected_outcomes:
       The storekeeper must say the kind of the document in every phrase, so the voice is slower than typing the header.
     suggested_action: route_to_elixir_dev
 - id: EO-003
-  description: The unsaved form is kept when the storekeeper comes back.
+  description: The unsaved form is only on the screen until part 6 of the design is built.
   verification:
     method: screen_text
     detail: >-
-      On the phone walk W4 the half filled form is still there with the values the storekeeper typed, and nothing was
-      saved.
-    evidence: The line written down on the phone walk and the unchanged documents list.
+      NOT checked by this scenario. The design (section (f)) says today the leave guard keeps nothing and a reload loses
+      the form; the keeping of the form is part 6 and WAITING FOR its build task. When it is merged a new expectation is
+      written; until then the person on the phone only reads the help line «Пока не сохранили — документ только на экране».
+    evidence: The help line written down on the phone walk.
   on_fail:
-    severity: MAJOR
+    severity: MINOR
     business_impact: >-
-      The storekeeper loses the half entered receipt every time the phone is put away.
+      The storekeeper believes a half entered receipt survives a lock of the phone while the first build loses it.
     suggested_action: route_to_mobile_dev
 - id: EO-004
   description: A phrase in a language the voice does not take is refused and nothing is stored.
