@@ -502,6 +502,7 @@ A token of tenant A against tenant B's asset document, card, photo or count id i
 **Runner scenario.**
 
 - `test/uat/processes/SEC-ASSETS-02-cross-tenant-refused.json` (runner id `SEC-ASSETS-02`)
+- `test/uat/processes/SEC-ASSETS-05-real-card-document-cross-tenant.json` (runner id `SEC-ASSETS-05`)
 
 **Status.**
 
@@ -512,7 +513,8 @@ A token of tenant A against tenant B's asset document, card, photo or count id i
 
 **Gaps.**
 
-- cross-tenant read of a real asset card or document: planned, needs an asset data fixture (no asset card or document exists on qoimeks-qa)
+- a second company WITH the assets module naming a real card or document: planned, no roster company other than qoimeks-qa2 has the assets module
+- Also walked by test/uat/processes/SEC-ASSETS-05-real-card-document-cross-tenant.json (14b: its own throwaway card and draft document, named by the other company; design only, not run on QA).
 
 ## BP-ASSETS-15 -- Permission matrix per role of the assets area (security)
 
@@ -610,6 +612,7 @@ Completing an asset post, reverse or opening task with a body that overwrites a 
 **Runner scenario.**
 
 - `test/uat/processes/SEC-ASSETS-04-start-route-refused.json` (runner id `SEC-ASSETS-04`)
+- `test/uat/processes/SEC-ASSETS-06-crafted-completion-real-target.json` (runner id `SEC-ASSETS-06`)
 
 **Status.**
 
@@ -620,8 +623,8 @@ Completing an asset post, reverse or opening task with a body that overwrites a 
 
 **Gaps.**
 
-- crafted completion of an asset post or reversal task pointing at another card or document: planned, needs an asset data fixture (no asset card or document exists on qoimeks-qa)
-- change of kind on a foreign asset target: planned, needs an asset data fixture (no asset card or document exists on qoimeks-qa)
+- change of kind on a foreign asset target: planned, needs a stock item and a stock leg for the kind change
+- Also walked by test/uat/processes/SEC-ASSETS-06-crafted-completion-real-target.json (17b: crafted post and reversal completions on two real throwaway documents; design only, not run on QA).
 
 ## Orphans (docs/bp/orphans-assets.md)
 
