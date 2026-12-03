@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { IntlProvider } from 'react-intl'
+import { MemoryRouter } from 'react-router-dom'
 import { VoicePanel, defaultVoiceLang } from '../voice/VoicePanel'
 import { voiceRu } from '../voice/voiceStrings'
 import { emptyForm, type DocKind } from '../documents/documentsModel'
@@ -56,7 +57,7 @@ describe('voice panel replaces the PWA hint', () => {
 const answer = { kind: 'receipt', items: [], quantity: null, transcript: 'приход' }
 const audio = new Blob(['voice'], { type: 'audio/mp4' })
 const defer = <T,>() => { let resolve!: (v: T) => void; let reject!: (e: unknown) => void; const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no }); return { promise, resolve, reject } }
-const view = (kind = 'receipt') => <IntlProvider locale="ru" messages={voiceRu}><VoicePanel kind={kind} form={emptyForm(kind as DocKind)} onForm={() => {}} catalog={{ baseUomId: () => undefined }} /></IntlProvider>
+const view = (kind = 'receipt') => <MemoryRouter><IntlProvider locale="ru" messages={voiceRu}><VoicePanel kind={kind} form={emptyForm(kind as DocKind)} onForm={() => {}} catalog={{ baseUomId: () => undefined }} /></IntlProvider></MemoryRouter>
 const click = (id: string) => fireEvent.click(screen.getByTestId(`voice-${id}`))
 const status = () => screen.getByTestId('voice-status')
 it('the real client forwards the abort signal for audio POST', async () => {

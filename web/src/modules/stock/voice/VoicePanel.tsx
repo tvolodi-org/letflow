@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/Button'
 import { Field } from '@/components/ui/Field'
 import type { FormState } from '../documents/documentsModel'
 import { applyVoiceDraft, fillVoiceItem, type VoiceCatalog, type VoiceItem, type VoiceOutcome, type VoicePlace } from './applyVoiceDraft'
-import { VOICE_EXAMPLES } from './voiceStrings'
+import { VOICE_EXAMPLES, voiceBrowser } from './voiceStrings'
 import { MicError, queryMicPermission, startRecording, type Recording } from './recorder'
 import { PAUSES_MS, createPauseDetector, loadVoiceSettings, saveVoiceSetting, type VoiceMode } from './voiceLevel'
 import { postVoiceAudio, postVoiceText, voiceErrorId, type VoiceDraft, type VoiceLang } from './voice.api'
@@ -164,7 +164,7 @@ export function VoicePanel({ kind, form, onForm, catalog }: Props) {
   const placeText = missing.length ? intl.formatMessage({ id: 'stock.voice.out.byHand' }, { codes: missing.map((p) => p.code).join(', ') }) : null
   return (
     <section className="lf-voice-panel" data-testid="voice-panel" aria-label={t('title')}>
-      <p role="status" aria-live="polite" data-testid="voice-status"><Icon className="lf-icon" aria-hidden="true" /> {t(message ?? (status === 'sending' && slow ? 'status.sendingLong' : `status.${status}`))} {status === 'blocked' && t('fix.other')}</p>
+      <p role="status" aria-live="polite" data-testid="voice-status"><Icon className="lf-icon" aria-hidden="true" /> {t(message ?? (status === 'sending' && slow ? 'status.sendingLong' : `status.${status}`))} {status === 'blocked' && t(`fix.${voiceBrowser()}`)}</p>
       {status === 'listening' && <meter className="lf-voice-panel__level" min={0} max={1} value={level} aria-label={t('level')} data-testid="voice-level" />}
       <div className="lf-voice-panel__actions">
         {status === 'listening' && !hold ? <Button variant="primary" onClick={() => void stop()} data-testid="voice-stop">{t('stop')}</Button>
@@ -197,7 +197,7 @@ export function VoicePanel({ kind, form, onForm, catalog }: Props) {
       <Field label={t('typed')}><input type="text" value={phrase} onChange={(e) => setPhrase(e.target.value)} data-testid="voice-typed" /></Field>
       <Button variant="secondary" disabled={busy || !phrase.trim()} onClick={sendText} data-testid="voice-typed-send">{t('typed.send')}</Button>
       <p data-testid="voice-heard"><strong>{t('heard')}:</strong> {heard || t('heard.none')}</p>
-      <p className="lf-hint" data-testid="voice-hint">{t('hint')} <q>{VOICE_EXAMPLES[lang][kind] ?? VOICE_EXAMPLES[lang]['receipt']}</q> {t('hint.fills')}</p>
+      <p className="lf-hint" data-testid="voice-hint">{t('hint')} <q>{VOICE_EXAMPLES[lang][kind === 'count' ? 'quick_count' : kind] ?? VOICE_EXAMPLES[lang]['receipt']}</q> {t('hint.fills')}</p>
       {(intl.locale !== 'ru' || lang === 'kk') && <p className="lf-hint" data-testid="voice-kk-draft">{t('draft')}</p>}
     </section>
   )
