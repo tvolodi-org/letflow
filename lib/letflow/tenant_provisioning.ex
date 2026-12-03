@@ -1374,7 +1374,11 @@ defmodule Letflow.TenantProvisioning do
     # T-3296 (assignee_type STARTER): nullable `instance_projections.started_by` and
     # `tasks.starter_id`. Existing rows read NULL; no existing flow changes.
     {20_261_128_100_001, Letflow.Repo.Migrations.AddStarterToInstancesAndTasks,
-     "20261128100001_add_starter_to_instances_and_tasks.exs"}
+     "20261128100001_add_starter_to_instances_and_tasks.exs"},
+    # T-3580 (POST BY VOICE, part A): the company switch for voice posting (default OFF) and the
+    # one-time confirmations of a voice post. New tables; no existing row is altered.
+    {20_261_202_120_001, Letflow.Repo.Migrations.CreateStockVoicePosting,
+     "20261202120001_create_stock_voice_posting.exs"}
   ]
 
   @doc """
