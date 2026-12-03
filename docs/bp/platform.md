@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `platform` has 30 process(es): 22 implemented, 8 partial. Executed by: 27 direct, 0 definition, 3 n/a.
+The area `platform` has 31 process(es): 23 implemented, 8 partial. Executed by: 28 direct, 0 definition, 3 n/a.
 
 ## The processes of the area
 
@@ -41,6 +41,7 @@ The area `platform` has 30 process(es): 22 implemented, 8 partial. Executed by: 
 | BP-PLATFORM-28 | SECURITY: a company cannot save a process with a platform step (crafted write refused) | The platform processes write engine-owned data through platform steps (a SERVICE_TASK with a platform_call, run by the engine's dispatche... | TENANT_ADMIN, STOREKEEPER | implemented | direct | yes | yes | see report |
 | BP-PLATFORM-29 | SECURITY: idempotency and replay of the tenant registration (the same slug never creates a second tenant) | POST /api/v1/tenants starts the registration process with the slug as the start key: the same registration twice is a replay of the first... | PLATFORM_ADMIN (platform tenant only) | implemented | direct | yes | yes | see report |
 | BP-PLATFORM-30 | Roll the tenant registration process back to its previous version and forward again | The platform operator rolls the platform-seeded definition platform.register_tenant back from version 5 to version 3 in one call: the men... | PLATFORM_ADMIN (platform tenant only) | implemented | direct | yes | no | see report |
+| BP-PLATFORM-31 | Read the cycle time of the company's processes (median, p90, count) | A company administrator reads how long each process takes: for every process and every day or week bucket of the last 30 days (1 to 366),... | TENANT_ADMIN | implemented | direct | no | no | see report |
 
 ## BP-PLATFORM-01 -- Register a tenant (company) through the registration process and look it up
 
@@ -1332,6 +1333,39 @@ The platform operator rolls the platform-seeded definition platform.register_ten
 
 - CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide.
 
+## BP-PLATFORM-31 -- Read the cycle time of the company's processes (median, p90, count)
+
+A company administrator reads how long each process takes: for every process and every day or week bucket of the last 30 days (1 to 366), the number of completed instances, the median and the 90th percentile of the time from start to completion, in seconds. Only completed instances count. Follows the common process-mining practice of reporting median and a high percentile of the lead time per process, not the mean. Customisation: the window and the bucket are request parameters; the processes are the company's own definitions.
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- AuditRead
+
+**Steps.**
+
+1. **TENANT_ADMIN**: call `GET /api/v1/process-metrics/cycle-time`, function `Letflow.Engine.ProcessMetrics.cycle_times`
+   Result: 200 {days, bucket, items: [{process, bucket_start, count, median_seconds, p90_seconds}]}; 400 invalid days or invalid bucket
+
+**Refusals.**
+
+- a caller without AuditRead: 403
+- days outside 1..366 or not a number: 400
+- bucket other than day or week: 400
+
+**Tests.**
+
+- `test/letflow/engine/process_metrics_test.exs`
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `implemented`
+- UAT: not automated yet (read-only route; no scenario)
+- security: no
+
 ## Orphans (docs/bp/orphans-platform.md)
 
 | function | file:line | what it does | history | why it exists | proposed action |
@@ -1340,4 +1374,5 @@ The platform operator rolls the platform-seeded definition platform.register_ten
 
 ## Gaps of the area
 
+- 1 process(es) have no runner scenario: BP-PLATFORM-31
 - 8 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26

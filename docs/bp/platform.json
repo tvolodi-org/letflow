@@ -2736,5 +2736,55 @@
     "uat": "automated (BP-PLATFORM-G16-ROLLBACK): version 5 to 3 and back, the menu entry gone and back, the waiting instance untouched; no tenant and no realm is made; the cleanup leaves version 5 active",
     "status": "implemented",
     "note": "CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide."
+  },
+  {
+    "id": "BP-PLATFORM-31",
+    "area": "platform",
+    "title": "Read the cycle time of the company's processes (median, p90, count)",
+    "description": "A company administrator reads how long each process takes: for every process and every day or week bucket of the last 30 days (1 to 366), the number of completed instances, the median and the 90th percentile of the time from start to completion, in seconds. Only completed instances count. Follows the common process-mining practice of reporting median and a high percentile of the lead time per process, not the mean. Customisation: the window and the bucket are request parameters; the processes are the company's own definitions.",
+    "actors": [
+      {
+        "role": "TENANT_ADMIN",
+        "permission": "AuditRead"
+      }
+    ],
+    "preconditions": [
+      "the company has completed instances"
+    ],
+    "tasks": [
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [
+          "Letflow.Engine.ProcessMetrics.cycle_times"
+        ],
+        "route": [
+          "GET /api/v1/process-metrics/cycle-time"
+        ],
+        "code_refs": [
+          "lib/letflow/routers/process_metrics.ex",
+          "lib/letflow/engine/process_metrics.ex"
+        ],
+        "result": "200 {days, bucket, items: [{process, bucket_start, count, median_seconds, p90_seconds}]}; 400 invalid days or invalid bucket"
+      }
+    ],
+    "inputs": [
+      "days",
+      "bucket"
+    ],
+    "outputs": [
+      "items"
+    ],
+    "refusals": [
+      "a caller without AuditRead: 403",
+      "days outside 1..366 or not a number: 400",
+      "bucket other than day or week: 400"
+    ],
+    "tests": [
+      "test/letflow/engine/process_metrics_test.exs"
+    ],
+    "scenario": "",
+    "uat": "not automated yet (read-only route; no scenario)",
+    "status": "implemented"
   }
 ]

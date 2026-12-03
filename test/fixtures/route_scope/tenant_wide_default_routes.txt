@@ -107,6 +107,7 @@ GET /platform-problem-reports/:id ProblemReportsManage
 GET /platform-problem-reports/:id/images/:image_id ProblemReportsManage
 GET /platform-status/admission TenantsManage
 GET /platform-status/backup TenantsManage
+GET /process-metrics/cycle-time AuditRead
 GET /promotions PromotionsRead
 GET /promotions/:id PromotionsRead
 GET /promotions/:id/context PromotionsRead
