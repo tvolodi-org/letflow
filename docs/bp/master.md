@@ -497,7 +497,7 @@ A call with no credential, a wrong or expired token, a token of another tenant n
 
 **Gaps.**
 
-- WHY PARTIAL: the no-credential half is walked (anonymous caller, 401 on org sites, location nodes, code resolve, generic import). A wrong or expired token and an unknown host cannot be forged by the runner (it always sends the actor's own valid token). Owner: the runner maintainer (a step option for a bad bearer). The other-company token is walked in BP-MASTER-12 and SEC-ID-02. Covered meanwhile by the Elixir tests of the auth pipeline.
+- WHY PARTIAL: the no-credential half is walked (anonymous caller, 401 on org sites, location nodes, code resolve, generic import). A wrong or expired token and an unknown host cannot be forged by the runner (it always sends the actor's own valid token). Owner: the runner maintainer (a step option for a bad bearer). The other-company token is walked in BP-MASTER-12 and SEC-ID-02. Covered meanwhile by the Elixir tests of the auth pipeline. REFRESH 2026-12-03 (origin/main): nothing delivered for this gap. The runner still signs every actor step with the actor's own token (scripts/uat/runner.py:1286-1287) and a `bearer` step reads only a secret an earlier login step saved (runner.py:1265-1269); there is no step option that sends a forged or expired bearer, so the row stays partial. WAITING FOR a runner task (bad-bearer step option).
 
 ## BP-MASTER-15 -- Security: import types, size and format limits
 
@@ -531,7 +531,7 @@ The generic import loads master data from files. Only a holder of EntitiesRecord
 
 **Gaps.**
 
-- WHY PARTIAL: the JSON part is walked (storekeeper 403 on catalog_item, location_node, org_unit and code_tag; admin 413 over 200 records; 422 unknown schema version; 422 records not a list). The xlsx and CSV limits (xlsx_unreadable, xlsx_too_large, csv_malformed, csv_unknown_header) need a request body that is a file; the runner has no file-upload step kind. Needs a runner task. Elixir tests: import_test.exs of each module.
+- WHY PARTIAL (refreshed 2026-12-03 against origin/main): the JSON part is walked (storekeeper 403 on catalog_item, location_node, org_unit and code_tag; admin 413 over 200 records; 422 unknown schema version; 422 records not a list). DELIVERED since the first writing: the runner now has an `upload` step kind, multipart and raw xlsx body, fixtures under test/uat/fixtures (scripts/uat/runner.py:97, :1920, :3904; scripts/uat/README.md section 'Uploading a file'), so the old reason 'no file-upload step kind' no longer holds. STILL OPEN: no scenario step sends a malformed csv or an unreadable/oversized xlsx to the import route and no such fixture file exists (test/uat/fixtures holds asset_card.json, asset_opening_doc.json, second_place.json, maintenance-fault.png); the refusal reasons exist in lib/letflow/routers/entities/record_import.ex:62-72 (csv_malformed, csv_unknown_header, xlsx_unreadable, xlsx_too_large). The row stays partial. WAITING FOR a scenario task that adds the fixtures and the steps (the runner is no longer the blocker). Elixir tests: import_test.exs of each module.
 
 ## BP-MASTER-16 -- Security: the scan lookup fails closed
 
@@ -563,7 +563,7 @@ A scan of an unknown code, or of a code assigned to a record type whose scope is
 
 **Gaps.**
 
-- WHY PARTIAL: unknown code (404) and a retired code (200, value only) are walked. The 404 for a code assigned to a scoped or undeclared target type needs a tenant with a record type whose scope is not tenant-wide; the QA tenants have none and a walkthrough must not declare one. Covered by the Elixir resolve_router_test.
+- WHY PARTIAL: unknown code (404) and a retired code (200, value only) are walked. The 404 for a code assigned to a scoped or undeclared target type needs a tenant with a record type whose scope is not tenant-wide; the QA tenants have none and a walkthrough must not declare one. Covered by the Elixir resolve_router_test. REFRESH 2026-12-03 (origin/main): unchanged. The fail-closed branch is in lib/letflow/modules/codes/router.ex:198 (only :tenant_wide answers 200) and the declaration-less case is pinned by test/letflow/modules/codes/resolve_router_test.exs:222 (N3); the three code types are all :tenant_wide (codes.ex:125-128), so no QA record can reach the scoped branch. The row stays partial: WAITING FOR a tenant with a non-tenant-wide target type, which a walkthrough must not declare.
 
 ## BP-MASTER-17 -- Security: the master data modules have no process to start or complete
 
