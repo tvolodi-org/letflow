@@ -1,0 +1,147 @@
+{
+  "id": "SEC-ID-10",
+  "bp_entry": "BP-TENANT-ADMIN-34",
+  "title": "A signed-in administrator of another company cannot reach this company through the root routes of the company settings and the scoped role grants: the company of a request is the sign-in of the token, never a tenant id in the body, and an unknown grant id answers the same plain not-found",
+  "description": "Closes part of the gap of SEC-ID-08. The administrator of this company reads the company id and time zone (read at the start). The administrator of another company (actor rehearsal2-admin, TENANT_ADMIN of the company other_company) signs in to their own company, reads their own company id, and changes the company settings of the request with a body that names THIS company's id and no allowed setting: the answer carries the other company's id (the body id is never read) and nothing of this company changes. A removal of a scoped role grant with an id that does not exist answers 404 with the same title and detail for both administrators; a grant of this company is not created or touched by this walk, so the same-answer check for a real foreign id stays with test/letflow/routers/req446_cross_tenant_denial_test.exs. Last, this company's administrator reads the company settings and they equal the values read at the start. The scoped role grant removal and the settings change are the routes at the root of a two-part prefix; the install of a solution of another company writes and is not probed here. The matcher 'present' is not used.",
+  "tenant": "${tenant}",
+  "residue_check": false,
+  "inputs": [
+    "other_company"
+  ],
+  "defaults": {
+    "missing_id": "00000000-0000-4000-8000-000000000000"
+  },
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "rehearsal2-admin": "sss-rehearsal2-admin"
+    },
+    "inputs": {
+      "other_company": "sss-rehearsal2"
+    }
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenant/settings"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.tenant_id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "this_tenant_id": "$.tenant_id",
+        "this_timezone": "$.timezone"
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "rehearsal2-admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/me/memberships"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.memberships[0].tenant_slug": "${other_company}",
+          "$.memberships[1]": {
+            "absent": true
+          }
+        }
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "rehearsal2-admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenant/settings"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.tenant_id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "other_tenant_id": "$.tenant_id"
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "rehearsal2-admin",
+      "do": {
+        "api": "PATCH",
+        "path": "/api/v1/tenant/settings",
+        "body": {
+          "tenant_id": "${this_tenant_id}"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.tenant_id": "${other_tenant_id}"
+        }
+      },
+      "says": "a tenant_id in the body is not a setting and is never read: the change lands on the company of the token (the other company), whose own settings keep every value because the body names no allowed key; this company is not touched"
+    },
+    {
+      "id": "s5",
+      "actor": "rehearsal2-admin",
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/tenant/role-scope-grants/${missing_id}"
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "$.title": "Not Found",
+          "$.detail": "the requested resource was not found"
+        }
+      }
+    },
+    {
+      "id": "s6",
+      "actor": "admin",
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/tenant/role-scope-grants/${missing_id}"
+      },
+      "expect": {
+        "status": 404,
+        "json": {
+          "$.title": "Not Found",
+          "$.detail": "the requested resource was not found"
+        }
+      }
+    },
+    {
+      "id": "s7",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenant/settings"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.tenant_id": "${this_tenant_id}",
+          "$.timezone": "${this_timezone}"
+        }
+      }
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}
