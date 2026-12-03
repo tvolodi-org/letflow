@@ -445,6 +445,11 @@ The operator session polls the read-only export with a hash-configured bearer cr
 - implementation: `implemented`
 - UAT: planned -- no runner scenario yet.
 - security: no
+- automation: planned
+
+**Gaps.**
+
+- No runner scenario by a runner gap: WHAT THE RUNNER NEEDS to play it (T-3791, 3 Dec 2026; no scenario file is written until it merges; nothing was probed on QA): (1) scripts/uat/check_processes.py check_path (lines 528-544): accept a path under /maintenance/v1/ on a step flagged for it (a new flag value or a second flag next to platform_route), checked against lib/letflow/routers/maintenance_v1.ex and lib/letflow/routers/maintenance_owner_list_v1.ex (the Routes loader at line 126 reads only the pipeline routers today). (2) a second bearer_env family: BEARER_ENV_RE (scripts/uat/runner.py:926, duplicated in check_processes.py) allows only UAT_QA_PROVISIONER_*; add UAT_QA_PM_EXPORT (hash LETFLOW_PROBLEM_REPORT_EXPORT_SHA256) and UAT_QA_OWNER_LIST (hash LETFLOW_OWNER_LIST_SHA256), each only on its own mount, with the existing secret masking (runner.py:1950-1957) and the config check at runner.py:4062. (3) the refusal steps of BP-MAINTENANCE-20 as listed cases: no credential, wrong bearer, empty bearer, and a company administrator's OIDC token, each on export, error-groups and import (nine 401 steps), plus the export token sent to the import. SIZE of that runner task: about 170 lines in 6 files: check_processes.py ~25, runner.py ~25, scripts/uat/tests ~90 (extend test_platform_route.py and test_check_processes.py), scripts/uat/README.md ~8, .env.uat example ~4; test weight medium; scripts/uat/ is a smoke path. Before the scenarios: confirm on QA that both hashes are set and differ. After it: three files test/uat/processes/BP-MAINTENANCE-12/13/20.json, registered in test/uat/chains/rc-sec-maintenance.json (about 220 lines in all), every step with the matcher present carrying a says that names it.
 
 ## BP-MAINTENANCE-13 -- Import the owner list into the platform company
 
@@ -479,6 +484,11 @@ The owner's team posts the JSON copy of the lab list with a write credential of 
 - implementation: `implemented`
 - UAT: planned -- no runner scenario yet.
 - security: no
+- automation: planned
+
+**Gaps.**
+
+- No runner scenario by a runner gap: WHAT THE RUNNER NEEDS to play it (T-3791, 3 Dec 2026; no scenario file is written until it merges; nothing was probed on QA): (1) scripts/uat/check_processes.py check_path (lines 528-544): accept a path under /maintenance/v1/ on a step flagged for it (a new flag value or a second flag next to platform_route), checked against lib/letflow/routers/maintenance_v1.ex and lib/letflow/routers/maintenance_owner_list_v1.ex (the Routes loader at line 126 reads only the pipeline routers today). (2) a second bearer_env family: BEARER_ENV_RE (scripts/uat/runner.py:926, duplicated in check_processes.py) allows only UAT_QA_PROVISIONER_*; add UAT_QA_PM_EXPORT (hash LETFLOW_PROBLEM_REPORT_EXPORT_SHA256) and UAT_QA_OWNER_LIST (hash LETFLOW_OWNER_LIST_SHA256), each only on its own mount, with the existing secret masking (runner.py:1950-1957) and the config check at runner.py:4062. (3) the refusal steps of BP-MAINTENANCE-20 as listed cases: no credential, wrong bearer, empty bearer, and a company administrator's OIDC token, each on export, error-groups and import (nine 401 steps), plus the export token sent to the import. SIZE of that runner task: about 170 lines in 6 files: check_processes.py ~25, runner.py ~25, scripts/uat/tests ~90 (extend test_platform_route.py and test_check_processes.py), scripts/uat/README.md ~8, .env.uat example ~4; test weight medium; scripts/uat/ is a smoke path. Before the scenarios: confirm on QA that both hashes are set and differ. After it: three files test/uat/processes/BP-MAINTENANCE-12/13/20.json, registered in test/uat/chains/rc-sec-maintenance.json (about 220 lines in all), every step with the matcher present carrying a says that names it.
 
 ## BP-MAINTENANCE-14 -- Security: a crafted completion cannot write another work order
 
@@ -743,6 +753,10 @@ Both mounts sit outside the API pipeline and accept only their own hash-configur
 - UAT: planned -- no runner scenario yet.
 - security: yes
 - automation: planned
+
+**Gaps.**
+
+- No runner scenario by a runner gap: WHAT THE RUNNER NEEDS to play it (T-3791, 3 Dec 2026; no scenario file is written until it merges; nothing was probed on QA): (1) scripts/uat/check_processes.py check_path (lines 528-544): accept a path under /maintenance/v1/ on a step flagged for it (a new flag value or a second flag next to platform_route), checked against lib/letflow/routers/maintenance_v1.ex and lib/letflow/routers/maintenance_owner_list_v1.ex (the Routes loader at line 126 reads only the pipeline routers today). (2) a second bearer_env family: BEARER_ENV_RE (scripts/uat/runner.py:926, duplicated in check_processes.py) allows only UAT_QA_PROVISIONER_*; add UAT_QA_PM_EXPORT (hash LETFLOW_PROBLEM_REPORT_EXPORT_SHA256) and UAT_QA_OWNER_LIST (hash LETFLOW_OWNER_LIST_SHA256), each only on its own mount, with the existing secret masking (runner.py:1950-1957) and the config check at runner.py:4062. (3) the refusal steps of BP-MAINTENANCE-20 as listed cases: no credential, wrong bearer, empty bearer, and a company administrator's OIDC token, each on export, error-groups and import (nine 401 steps), plus the export token sent to the import. SIZE of that runner task: about 170 lines in 6 files: check_processes.py ~25, runner.py ~25, scripts/uat/tests ~90 (extend test_platform_route.py and test_check_processes.py), scripts/uat/README.md ~8, .env.uat example ~4; test weight medium; scripts/uat/ is a smoke path. Before the scenarios: confirm on QA that both hashes are set and differ. After it: three files test/uat/processes/BP-MAINTENANCE-12/13/20.json, registered in test/uat/chains/rc-sec-maintenance.json (about 220 lines in all), every step with the matcher present carrying a says that names it.
 
 ## BP-MAINTENANCE-21 -- Security: inputs that do not exist in this area (recorded, not applicable)
 
