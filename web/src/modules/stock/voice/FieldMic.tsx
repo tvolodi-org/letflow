@@ -19,10 +19,10 @@ type Phase = 'idle' | 'listening' | 'sending'
 interface Heard { transcript: string; candidates: VoiceCandidate[]; exact: boolean }
 
 /** One recording → one transcript. `listen` toggles: first tap starts, second tap stops and sends. */
-function useListen(target: VoiceTarget, onHeard: (h: Heard) => void) {
+function useListen(target: VoiceTarget, onHeard: (h: Heard) => void, seedError: string | null = null) {
   const intl = useIntl()
   const [phase, setPhase] = useState<Phase>('idle')
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(seedError)
   const rec = useRef<Recording | null>(null)
   const seq = useRef(0)
   const handler = useRef(onHeard)
@@ -64,12 +64,13 @@ function MicButton({ phase, listen, testId }: { phase: Phase; listen: () => void
   return <Button variant="secondary" size="lg" disabled={phase === 'sending'} loading={phase === 'sending'} onClick={listen} aria-label={t(phase === 'listening' ? 'field.stop' : 'field.speak')} {...tid(testId)}><Icon className="lf-icon" aria-hidden="true" /></Button>
 }
 
-interface SelectProps { target: Exclude<VoiceTarget, 'note'>; options: { value: string; label: string }[]; onPick: (id: string) => void }
-export function FieldMic({ target, options, onPick }: SelectProps) {
+/** `seed` is the starting state of the panel: only the screen harness sets it (the screenshots of states that need a real microphone). */
+interface SelectProps { target: Exclude<VoiceTarget, 'note'>; options: { value: string; label: string }[]; onPick: (id: string) => void; seed?: { msg?: string; choices?: VoiceCandidate[]; error?: string } }
+export function FieldMic({ target, options, onPick, seed }: SelectProps) {
   const intl = useIntl()
   const t = (id: string, v?: Record<string, string>) => intl.formatMessage({ id: `stock.voice.${id}` }, v)
-  const [msg, setMsg] = useState<string | null>(null)
-  const [choices, setChoices] = useState<VoiceCandidate[]>([])
+  const [msg, setMsg] = useState<string | null>(seed?.msg ?? null)
+  const [choices, setChoices] = useState<VoiceCandidate[]>(seed?.choices ?? [])
   const choicesRef = useRef(choices)
   choicesRef.current = choices
   const known = (c: VoiceCandidate) => options.some((o) => o.value === c.id)
@@ -83,7 +84,7 @@ export function FieldMic({ target, options, onPick }: SelectProps) {
     if (h.exact) { choose(h.candidates[0]!); return }
     setChoices(h.candidates)
     setMsg(h.candidates.length > 0 ? null : `${t('field.heard', { text: h.transcript })} ${t('field.none')}`)
-  })
+  }, seed?.error ?? null)
   return (
     <div className="lf-field-mic" {...tid(`field-mic-${target}`)}>
       <MicButton phase={phase} listen={() => void listen()} testId={`field-mic-${target}-btn`} />
@@ -100,13 +101,13 @@ export function FieldMic({ target, options, onPick }: SelectProps) {
   )
 }
 
-interface NoteProps { value: string; max: number; onChange: (next: string) => void }
+interface NoteProps { value: string; max: number; onChange: (next: string) => void; seed?: { msg?: string; added?: string[] } }
 /** The dictated text goes after the existing text; Undo removes the last piece only while the note still ends with it. */
-export function NoteMic({ value, max, onChange }: NoteProps) {
+export function NoteMic({ value, max, onChange, seed }: NoteProps) {
   const intl = useIntl()
   const t = (id: string, v?: Record<string, string | number>) => intl.formatMessage({ id: `stock.voice.${id}` }, v)
-  const [msg, setMsg] = useState<string | null>(null)
-  const [added, setAdded] = useState<string[]>([])
+  const [msg, setMsg] = useState<string | null>(seed?.msg ?? null)
+  const [added, setAdded] = useState<string[]>(seed?.added ?? [])
   const now = useRef({ value, added })
   now.current = { value, added }
   const { phase, error, listen } = useListen('note', (h) => {
