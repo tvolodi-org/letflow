@@ -13,10 +13,10 @@ The area `stock` has 54 process(es): 50 implemented, 2 partial, 2 planned. Execu
 |---|---|---|---|---|---|---|---|---|
 | BP-STOCK-01 | Receive goods | The storekeeper records goods received at a place; issuing starts the Post task; a tenant administrator (the approver, StockApprove) comp... | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-STOCK-02 | Issue goods | The storekeeper issues goods out of a place; after the Post task the balance falls. | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
-| BP-STOCK-03 | Write off stock | The storekeeper writes goods off with a reason (lost, damaged, used up, other); after the Post task the balance falls. | STOREKEEPER, TENANT_ADMIN | implemented | direct | no | no | see report |
+| BP-STOCK-03 | Write off stock | The storekeeper writes goods off with a reason (lost, damaged, used up, other); after the Post task the balance falls. | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-STOCK-04 | Transfer between places | The storekeeper moves goods from one place (or org unit, or responsible) to another; one document, one ledger entry with two legs per lin... | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
-| BP-STOCK-05 | Hand over to another responsible person | Stock passes from one holder (org unit, place, responsible) to another: the same two-side shape as a transfer, under its own document typ... | STOREKEEPER, TENANT_ADMIN | implemented | direct | no | no | see report |
-| BP-STOCK-06 | Return goods | Stock goes back from the returning org unit, place and responsible person to the org unit that files the document (own document type RET)... | STOREKEEPER, TENANT_ADMIN | implemented | direct | no | no | see report |
+| BP-STOCK-05 | Hand over to another responsible person | Stock passes from one holder (org unit, place, responsible) to another: the same two-side shape as a transfer, under its own document typ... | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
+| BP-STOCK-06 | Return goods | Stock goes back from the returning org unit, place and responsible person to the org unit that files the document (own document type RET)... | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-STOCK-07 | Opening balances | Initial stock enters the ledger with an opening document (positive lines, or all-negative lines when the tenant allows negative balances). | STOREKEEPER, TENANT_ADMIN | implemented | direct | no | no | see report |
 | BP-STOCK-08 | Quick count of one item at one place | The counter types the counted quantity (zero allowed) of one item at one place; the system stores book quantity and difference, issues th... | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-STOCK-09 | Count order: issue, count on the sheet, close | A manager creates a count order (header, places, commission members), issues it, a commission member opens it at a cut-off (book quantiti... | STOREKEEPER | implemented | direct | yes | no | see report |
@@ -24,8 +24,8 @@ The area `stock` has 54 process(es): 50 implemented, 2 partial, 2 planned. Execu
 | BP-STOCK-11 | Count paperwork and print forms | The issued count documents leave the system as xlsx or PDF: order, sheet, differences, the field worksheet with empty boxes, and the offi... | STOREKEEPER | implemented | direct | no | no | see report |
 | BP-STOCK-12 | Reverse a posted document or cancel an issued one | A posted document (or a posted count) is reversed with a reason: a reversal task is started and a tenant administrator completes it; the... | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-STOCK-13 | Excel balances workbook: export, check, apply, cancel | The administrator downloads the whole current stock in the Qoimeks workbook layout, edits quantities, checks the file (per-row remarks an... | TENANT_ADMIN, STOREKEEPER | implemented | direct | yes | no | see report |
-| BP-STOCK-14 | Find, correct and discard a draft document | Before issuing, the storekeeper lists documents, reopens a draft, replaces it as a whole or discards it. | STOREKEEPER | implemented | direct | no | no | see report |
-| BP-STOCK-15 | Balances, movements, stock card and official stock forms | Anyone with StockRead sees balances (also as of a past day), the movement journal, the stock card of one item at one place (form Z-3) and... | STOREKEEPER, TENANT_ADMIN | implemented | direct | no | no | see report |
+| BP-STOCK-14 | Find, correct and discard a draft document | Before issuing, the storekeeper lists documents, reopens a draft, replaces it as a whole or discards it. | STOREKEEPER | implemented | direct | yes | no | see report |
+| BP-STOCK-15 | Balances, movements, stock card and official stock forms | Anyone with StockRead sees balances (also as of a past day), the movement journal, the stock card of one item at one place (form Z-3) and... | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-STOCK-16 | Old-app (Qoimeks address) phone operations | A shop-floor phone uses the per-tenant address /qoimeks/<slug> with a shared-access value: it reads the catalog, balances and movements,... | SHARED_ACCESS, TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-STOCK-17 | Voice or typed draft of a document | The storekeeper speaks (or types) a phrase; the system turns it into a server-checked draft of a document from the caller's own active it... | STOREKEEPER, SHARED_ACCESS | implemented | direct | no | no | see report |
 | BP-STOCK-18 | Stock side of the change of kind (stock item becomes an asset) | When an asset kind-change document is posted (process BP-ASSETS-07), the stock module's handler writes the negative stock leg (cause kind... | TENANT_ADMIN | implemented | direct | no | no | see report |
@@ -168,12 +168,12 @@ The storekeeper writes goods off with a reason (lost, damaged, used up, other); 
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-12-write-off.json` (runner id `BP-12`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-STOCK-04 -- Transfer between places
@@ -242,12 +242,12 @@ Stock passes from one holder (org unit, place, responsible) to another: the same
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-13-hand-over.json` (runner id `BP-13`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-STOCK-06 -- Return goods
@@ -278,12 +278,12 @@ Stock goes back from the returning org unit, place and responsible person to the
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-14-return.json` (runner id `BP-14`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-STOCK-07 -- Opening balances
@@ -578,12 +578,12 @@ Before issuing, the storekeeper lists documents, reopens a draft, replaces it as
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-15-draft-find-correct-discard.json` (runner id `BP-15`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-STOCK-15 -- Balances, movements, stock card and official stock forms
@@ -616,12 +616,12 @@ Anyone with StockRead sees balances (also as of a past day), the movement journa
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-16-balances-movements-and-reads.json` (runner id `BP-16`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-STOCK-16 -- Old-app (Qoimeks address) phone operations
@@ -1944,5 +1944,5 @@ The orphan file of the area lists no orphan row (the file itself explains why: `
 
 ## Gaps of the area
 
-- 22 process(es) have no runner scenario: BP-STOCK-03, BP-STOCK-05, BP-STOCK-06, BP-STOCK-07, BP-STOCK-11, BP-STOCK-14, BP-STOCK-15, BP-STOCK-17, BP-STOCK-18, BP-STOCK-22, BP-STOCK-23, BP-STOCK-24, BP-STOCK-25, BP-STOCK-46, BP-STOCK-47, BP-STOCK-48, BP-STOCK-49, BP-STOCK-50, BP-STOCK-51, BP-STOCK-52, BP-STOCK-53, BP-STOCK-54
+- 17 process(es) have no runner scenario: BP-STOCK-07, BP-STOCK-11, BP-STOCK-17, BP-STOCK-18, BP-STOCK-22, BP-STOCK-23, BP-STOCK-24, BP-STOCK-25, BP-STOCK-46, BP-STOCK-47, BP-STOCK-48, BP-STOCK-49, BP-STOCK-50, BP-STOCK-51, BP-STOCK-52, BP-STOCK-53, BP-STOCK-54
 - 4 process(es) are not implemented: BP-STOCK-46, BP-STOCK-48, BP-STOCK-49, BP-STOCK-54

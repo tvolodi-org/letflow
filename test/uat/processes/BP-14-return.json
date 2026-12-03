@@ -1,0 +1,442 @@
+{
+  "id": "BP-14",
+  "bp_entry": "BP-STOCK-06",
+  "title": "Return goods",
+  "description": "A storekeeper receives `quantity` units (default 5) at the first place and an administrator posts that receipt. A return whose from side equals its to side is refused 422 sides_equal and saves nothing. Then a return of `move_quantity` units (default 2) from the first place back to the second place (second_place fixture) of the same org unit, filed by that org unit, is created, issued, and an administrator claims and completes its Post task: the balance at the first place falls and at the second grows by `move_quantity`. Cleanup reverses the return then the receipt.",
+  "tenant": "${tenant}",
+  "fixtures": [
+    "second_place"
+  ],
+  "inputs": [
+    "item",
+    "place",
+    "org_unit",
+    "responsible"
+  ],
+  "defaults": {
+    "quantity": "5",
+    "move_quantity": "2"
+  },
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {
+      "item": "005fb8be-cf30-4e8f-a113-acd5abf7f9b4",
+      "place": "fb5ba528-6d0c-4298-aec7-b8ee58e3a9f2",
+      "org_unit": "e83ea09f-c216-459b-9081-d5db82a7d917",
+      "responsible": "bbc4b1fa-0f65-4528-b933-815681680dfc"
+    }
+  },
+  "steps": [
+    {
+      "id": "s0",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/balances?sku=${item}&location=${place_from}&org_unit=${org_unit}&responsible=${responsible}"
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "balance_from_before": {
+          "pick": "$.rows[0].quantity",
+          "default": "0"
+        },
+        "uom": {
+          "pick": "$.rows[0].unit_ref",
+          "if_unset": true
+        }
+      }
+    },
+    {
+      "id": "s1",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/balances?sku=${item}&location=${place_to}&org_unit=${org_unit}&responsible=${responsible}"
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "balance_to_before": {
+          "pick": "$.rows[0].quantity",
+          "default": "0"
+        }
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents",
+        "body": {
+          "org_unit_id": "${org_unit}",
+          "event_time": "${now_utc}",
+          "note": "UAT ${run_id}",
+          "location_id": "${place_from}",
+          "responsible_id": "${responsible}",
+          "kind": "receipt",
+          "lines": [
+            {
+              "catalog_item_id": "${item}",
+              "catalog_uom_id": "${uom}",
+              "quantity": "${quantity}"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "state": "draft"
+        }
+      },
+      "save": {
+        "receipt_id": "$.id"
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents/${receipt_id}/issue"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "state": "issued"
+        }
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "do": {
+        "wait_task": {
+          "for_document": "${receipt_id}",
+          "step": "post",
+          "within_s": 30
+        },
+        "claim": true,
+        "complete": {
+          "body": {}
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/documents/${receipt_id}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "state": "posted",
+          "entry_id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "posted_receipt_id": "$.id"
+      }
+    },
+    {
+      "id": "s6",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents",
+        "body": {
+          "org_unit_id": "${org_unit}",
+          "event_time": "${now_utc}",
+          "note": "UAT ${run_id}",
+          "kind": "return",
+          "lines": [
+            {
+              "catalog_item_id": "${item}",
+              "catalog_uom_id": "${uom}",
+              "quantity": "${move_quantity}"
+            }
+          ],
+          "from_org_unit_id": "${org_unit}",
+          "from_location_id": "${place_from}",
+          "from_responsible_id": "${responsible}",
+          "to_location_id": "${place_from}",
+          "to_responsible_id": "${responsible}"
+        }
+      },
+      "says": "A return whose two sides are the same is refused and nothing is saved.",
+      "expect_refused": {
+        "status": 422,
+        "code": "sides_equal"
+      }
+    },
+    {
+      "id": "s7",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents",
+        "body": {
+          "org_unit_id": "${org_unit}",
+          "event_time": "${now_utc}",
+          "note": "UAT ${run_id}",
+          "kind": "return",
+          "lines": [
+            {
+              "catalog_item_id": "${item}",
+              "catalog_uom_id": "${uom}",
+              "quantity": "${move_quantity}"
+            }
+          ],
+          "from_org_unit_id": "${org_unit}",
+          "from_location_id": "${place_from}",
+          "from_responsible_id": "${responsible}",
+          "to_location_id": "${place_to}",
+          "to_responsible_id": "${responsible}"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "state": "draft"
+        }
+      },
+      "save": {
+        "doc_id": "$.id"
+      }
+    },
+    {
+      "id": "s8",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents/${doc_id}/issue"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "state": "issued"
+        }
+      }
+    },
+    {
+      "id": "s9",
+      "actor": "admin",
+      "do": {
+        "wait_task": {
+          "for_document": "${doc_id}",
+          "step": "post",
+          "within_s": 30
+        },
+        "claim": true,
+        "complete": {
+          "body": {}
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s10",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/documents/${doc_id}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "state": "posted",
+          "entry_id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "entry_id": "$.entry_id",
+        "posted_doc_id": "$.id"
+      }
+    },
+    {
+      "id": "s11",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/balances?sku=${item}&location=${place_from}&org_unit=${org_unit}&responsible=${responsible}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.rows[0].quantity": {
+            "equals": "${balance_from_before + quantity - move_quantity}"
+          }
+        }
+      },
+      "save": {
+        "balance_from_after": "$.rows[0].quantity"
+      }
+    },
+    {
+      "id": "s12",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/balances?sku=${item}&location=${place_to}&org_unit=${org_unit}&responsible=${responsible}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.rows[0].quantity": {
+            "equals": "${balance_to_before + move_quantity}"
+          }
+        }
+      },
+      "save": {
+        "balance_to_after": "$.rows[0].quantity"
+      }
+    }
+  ],
+  "outputs": {
+    "doc_id": "${doc_id}",
+    "entry_id": "${entry_id}",
+    "balance_from_after": "${balance_from_after}",
+    "balance_to_after": "${balance_to_after}"
+  },
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents/${posted_doc_id}/reverse",
+        "body": {
+          "reason_code": "other",
+          "reason_text": "UAT ${run_id} cleanup of return"
+        }
+      },
+      "requires": [
+        "posted_doc_id"
+      ],
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "c2",
+      "actor": "admin",
+      "do": {
+        "wait_task": {
+          "for_document": "${posted_doc_id}",
+          "step": "reverse",
+          "within_s": 30
+        },
+        "claim": true,
+        "complete": {
+          "body": {}
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "posted_doc_id"
+      ]
+    },
+    {
+      "id": "c3",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents/${posted_receipt_id}/reverse",
+        "body": {
+          "reason_code": "other",
+          "reason_text": "UAT ${run_id} cleanup of receipt"
+        }
+      },
+      "requires": [
+        "posted_receipt_id"
+      ],
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "c4",
+      "actor": "admin",
+      "do": {
+        "wait_task": {
+          "for_document": "${posted_receipt_id}",
+          "step": "reverse",
+          "within_s": 30
+        },
+        "claim": true,
+        "complete": {
+          "body": {}
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "posted_receipt_id"
+      ]
+    },
+    {
+      "id": "c5",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/balances?sku=${item}&location=${place_from}&org_unit=${org_unit}&responsible=${responsible}"
+      },
+      "requires": [
+        "posted_receipt_id",
+        "balance_from_before"
+      ],
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.rows[0].quantity": {
+            "equals": "${balance_from_before}",
+            "default": "0"
+          }
+        }
+      }
+    },
+    {
+      "id": "c6",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/balances?sku=${item}&location=${place_to}&org_unit=${org_unit}&responsible=${responsible}"
+      },
+      "requires": [
+        "posted_receipt_id",
+        "balance_to_before"
+      ],
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.rows[0].quantity": {
+            "equals": "${balance_to_before}",
+            "default": "0"
+          }
+        }
+      }
+    }
+  ]
+}
