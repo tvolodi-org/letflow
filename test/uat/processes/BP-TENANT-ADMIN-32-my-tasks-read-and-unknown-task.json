@@ -49,6 +49,13 @@
       "actor": "storekeeper",
       "do": {"api": "POST", "path": "/api/v1/tasks/${missing_id}/complete", "body": {}},
       "expect": {"status": 404, "json": {"$.title": "Not Found"}}
+    },
+    {
+      "id": "s6",
+      "actor": "anonymous",
+      "says": "REFUSAL: The anonymous caller (no sign-in) asks for the task inbox: refused 401, no task is returned.",
+      "do": {"api": "GET", "path": "/api/v1/tasks/inbox?page_size=5"},
+      "expect_refused": {"status": 401}
     }
   ],
   "outputs": {},

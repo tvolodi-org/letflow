@@ -43,6 +43,13 @@
       "says": "The administrator reads the currencies again: the company currency is the one read at the start.",
       "do": {"api": "GET", "path": "/api/v1/currencies"},
       "expect": {"status": 200, "json": {"$.tenant_currency": "${company_currency}"}}
+    },
+    {
+      "id": "s5",
+      "actor": "anonymous",
+      "says": "REFUSAL: The anonymous caller (no sign-in) asks for the currencies: refused 401, nothing is returned.",
+      "do": {"api": "GET", "path": "/api/v1/currencies"},
+      "expect_refused": {"status": 401}
     }
   ],
   "outputs": {},

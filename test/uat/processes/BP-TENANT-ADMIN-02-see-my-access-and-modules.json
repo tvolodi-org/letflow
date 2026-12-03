@@ -49,6 +49,20 @@
       "says": "REFUSAL: the storekeeper does not hold the audit-read permission (AuditRead); the read is refused with the standard answer, the same as every other refused administration read (SEC-ID-03).",
       "do": {"api": "GET", "path": "/api/v1/audit?limit=1"},
       "expect": {"status": 403, "json": {"$.title": "Forbidden", "$.detail": "insufficient permissions"}}
+    },
+    {
+      "id": "s6",
+      "actor": "anonymous",
+      "says": "REFUSAL: The anonymous caller (no sign-in) asks for the access list: refused 401, nothing is returned.",
+      "do": {"api": "GET", "path": "/api/v1/me/access"},
+      "expect_refused": {"status": 401}
+    },
+    {
+      "id": "s7",
+      "actor": "anonymous",
+      "says": "REFUSAL: The anonymous caller (no sign-in) asks for the module list: refused 401, nothing is returned.",
+      "do": {"api": "GET", "path": "/api/v1/me/modules"},
+      "expect_refused": {"status": 401}
     }
   ],
   "outputs": {},
