@@ -25,7 +25,7 @@ written) and passes `check_processes.py --strict` with 0 problems (checked on a 
 | BP-ASSETS-08 opening | BP-ASSETS-08-opening | no, until the import step exists | BLOCKED-by-environment until the import step with a fixture file exists (card route cannot carry the org unit, opening_checks.ex:103,151) |
 | BP-ASSETS-09 reversal | BP-ASSETS-09-reversal-refusals (+ real reversal inside 03..06, 08) | yes | READY (design) |
 | BP-ASSETS-10 drafts | BP-ASSETS-10-draft-find-correct-discard | yes | READY (design) |
-| BP-ASSETS-11/12 count | BP-ASSETS-11-12-count-and-decisions (skeleton: gate steps and refusals) | order/sheet yes; signing needs the signer role | WAITING FOR count_enabled and a roster accountant |
+| BP-ASSETS-11/12 count | BP-ASSETS-11-12-asset-count-decisions-signing (process file, blocked_by) + planned/BP-ASSETS-12-signing.draft.txt | order/sheet yes; signing needs the signer role | WAITING FOR count_enabled and a roster accountant |
 | BP-ASSETS-13 reports | BP-ASSETS-13-register-reports | yes (read only) | READY (design) |
 | BP-ASSETS-16 photo types/limits | not drafted | NO (upload) | LEFT FOR A SECOND TASK with BP-ASSETS-02 |
 
