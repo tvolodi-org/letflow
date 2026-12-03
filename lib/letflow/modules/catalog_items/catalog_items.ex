@@ -86,80 +86,8 @@ defmodule Letflow.Modules.CatalogItems do
       {"POST", "/lots/:id/retire", :CatalogLotsWrite},
       {"POST", "/lots/:id/quality", :CatalogLotQuality}
     ],
-    # MES-L1: lots made before 0.6.0 have no quality_status; they are released (what stock did until now). One step per
-    # earlier version, because a path walk matches `from` exactly and the module declares a step-less window from 0.1.0.
-    migrations: [
-      %Letflow.Modules.Step{
-        id: "catalog_lot_quality_backfill_0_1_0",
-        from: "0.1.0",
-        to: "0.6.0",
-        kind: :declarative,
-        up: %{
-          op: :backfill_from_constant,
-          type: "catalog_lot",
-          field: "quality_status",
-          value: "released"
-        },
-        down: :irreversible,
-        lossy: false
-      },
-      %Letflow.Modules.Step{
-        id: "catalog_lot_quality_backfill_0_2_0",
-        from: "0.2.0",
-        to: "0.6.0",
-        kind: :declarative,
-        up: %{
-          op: :backfill_from_constant,
-          type: "catalog_lot",
-          field: "quality_status",
-          value: "released"
-        },
-        down: :irreversible,
-        lossy: false
-      },
-      %Letflow.Modules.Step{
-        id: "catalog_lot_quality_backfill_0_3_0",
-        from: "0.3.0",
-        to: "0.6.0",
-        kind: :declarative,
-        up: %{
-          op: :backfill_from_constant,
-          type: "catalog_lot",
-          field: "quality_status",
-          value: "released"
-        },
-        down: :irreversible,
-        lossy: false
-      },
-      %Letflow.Modules.Step{
-        id: "catalog_lot_quality_backfill_0_4_0",
-        from: "0.4.0",
-        to: "0.6.0",
-        kind: :declarative,
-        up: %{
-          op: :backfill_from_constant,
-          type: "catalog_lot",
-          field: "quality_status",
-          value: "released"
-        },
-        down: :irreversible,
-        lossy: false
-      },
-      %Letflow.Modules.Step{
-        id: "catalog_lot_quality_backfill_0_5_0",
-        from: "0.5.0",
-        to: "0.6.0",
-        kind: :declarative,
-        up: %{
-          op: :backfill_from_constant,
-          type: "catalog_lot",
-          field: "quality_status",
-          value: "released"
-        },
-        down: :irreversible,
-        lossy: false
-      }
-    ],
+    # MES-L1: lots made before 0.6.0 have no quality_status and read as released (what stock did until now). No data step:
+    # a declarative backfill fails a tenant whose catalog_lot type has no instance yet (StepExec `step_error`).
     manages_entity_types: [
       "catalog_uom",
       "catalog_item",

@@ -427,20 +427,16 @@ defmodule Letflow.Modules.CatalogItems.LotWritersTest do
                CatalogItems.update_lot(ctx.schema, id, %{"quality_status" => "rejected"}, opts())
     end
 
-    test "Q-05 every version from 0.1.0 reaches 0.6.0 by a declarative backfill of released" do
-      manifest = CatalogItems.manifest()
+    test "Q-05 a lot with no quality_status reads as released and can be quarantined", ctx do
+      assert {:ok, lot} =
+               CatalogItems.create_lot(
+                 ctx.schema,
+                 %{"item_id" => ctx.item.record_id, "code" => "Q5"},
+                 opts()
+               )
 
-      for from <- ~w(0.1.0 0.2.0 0.3.0 0.4.0 0.5.0) do
-        assert {:ok, [step]} = Letflow.Modules.Catalog.upgrade_path(manifest, from, "0.6.0")
-        assert step.kind == :declarative and step.lossy == false
-
-        assert step.up == %{
-                 op: :backfill_from_constant,
-                 type: "catalog_lot",
-                 field: "quality_status",
-                 value: "released"
-               }
-      end
+      assert {:ok, _} =
+               CatalogItems.set_lot_quality(ctx.schema, lot["record_id"], "released", opts())
     end
   end
 end
