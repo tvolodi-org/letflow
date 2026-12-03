@@ -1743,7 +1743,7 @@
     ],
     "scenario": "test/uat/processes/BP-DESIGNER-22.json",
     "status": "partial",
-    "gaps": "Stays partial: the scenario plays only the refusal. Issuing a handle writes a row with no revoke route (no undo for cleanup), and the runner has no step kind for the unauthenticated public address (GET /api/public/:kind/:handle). Missing: a handle revoke route or a runner public-read step. The only registered production kind is 'certificate' (config/config.exs:15)."
+    "gaps": "Stays partial (re-checked at origin/main 3 Dec 2026): the scenario plays only the refusal (test/uat/processes/BP-DESIGNER-22.json:21). DELIVERED since: the runner has an anonymous actor that sends no Authorization header (scripts/uat/runner.py:95, :1289; used by BP-PLATFORM-15 and BP-PLATFORM-12), so a public step needs no new step kind. STILL MISSING: (1) a handle revoke route: lib/letflow/routers/public_read_handles.ex has only the issue route (authz_post, :35); revoked_at is read at lib/letflow/public_read.ex:157 and stored (public_read/handle.ex:29) but no route sets it, so the issued handle cannot be undone by cleanup; WAITING FOR a revoke-route task (none verified on the board). (2) The only registered kind is 'certificate' (config/config.exs:15), a record of the exam module, so a walk needs an exam certificate fixture the tenant does not seed. Nothing run on QA (D-194)."
   },
   {
     "id": "BP-DESIGNER-23",
@@ -2346,8 +2346,8 @@
     ],
     "scenario": "test/uat/processes/BP-DESIGNER-34-sub-process-proof.json",
     "uat": "runner scenario BP-DESIGNER-34 (engine smoke, pilot list); a proof experiment, not a business process of a tenant",
-    "status": "partial",
-    "gap": "the expectations of the failure, missing-child and upgrade steps come from reading the code and are confirmed by the first smoke run; the overhead measurement of the owner's technical question is not part of this scenario",
+    "status": "implemented",
+    "gap": "Re-checked 3 Dec 2026: code (lib/letflow/engine/sub_process.ex prepare_child_activation), test (scripts/uat/tests/test_bp_designer_34.py) and the scenario (test/uat/processes/BP-DESIGNER-34-sub-process-proof.json, pilot list test/uat/pilot-scenarios.txt:11) exist; the positional-read defect of step A2s was fixed (positional_ok at the scenario :107, #5196); engine smokes of 1 Dec 2026 PASS (state/uat-runs/smoke-T-3496-bpm-default-BP-DESIGNER-34, smoke-T-3533-bpm-default-BP-DESIGNER-34: steps pass, cleanup pass, residue pass, 0 blocked). Not part of this scenario: the overhead measurement of the owner's technical question. READY.",
     "executed_by": "n/a"
   }
 ]
