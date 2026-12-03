@@ -2,7 +2,7 @@
 import { client } from '@/api/client'
 export interface VoicePlace { id: string; code: string; name: string }
 export interface VoiceItem extends VoicePlace { baseUnit: string }
-export interface VoiceDraft { kind: string; items: VoiceItem[]; location: VoicePlace | null; toLocation: VoicePlace | null; quantity: string | null; transcript: string; notice?: string }
+export interface VoiceDraft { kind: string; items: VoiceItem[]; location: VoicePlace | null; toLocation: VoicePlace | null; quantity: string | null; transcript: string; notice?: string; lineStatus?: string }
 const BASE = '/api/v1/modules/stock/voice'
 export type VoiceLang = 'ru' | 'kk'
 export class VoiceAnswerError extends Error {}
@@ -18,6 +18,11 @@ const item = (raw: unknown): VoiceItem => {
   if (typeof raw !== 'object' || raw === null || typeof r['id'] !== 'string') throw new VoiceAnswerError()
   return { id: r['id'], code: text(r['code']), name: text(r['name']), baseUnit: text(r['base_unit']) }
 }
+/** T-3630: the status of the ONE line an «add a line» phrase asks for (`lines_version` 1); undefined = the old shape. */
+const lineStatus = (lines: unknown): string | undefined => {
+  const first = Array.isArray(lines) ? (lines[0] as Record<string, unknown> | undefined) : undefined
+  return typeof first?.['status'] === 'string' ? first['status'] : undefined
+}
 export function parseVoiceDraft(body: unknown): VoiceDraft {
   const b = body as Record<string, unknown> | null
   if (typeof b !== 'object' || b === null || typeof b['kind'] !== 'string' || !Array.isArray(b['items'])) throw new VoiceAnswerError()
@@ -28,17 +33,19 @@ export function parseVoiceDraft(body: unknown): VoiceDraft {
     location: place(b['location']), toLocation: place(b['to_location']),
     quantity: (quantity as string | null | undefined) ?? null,
     transcript: text(b['transcript']), notice: typeof b['notice'] === 'string' ? b['notice'] : undefined,
+    lineStatus: lineStatus(b['lines']),
   }
 }
 /** The audio goes as `voice.webm` or `voice.m4a`, chosen from the recorded type (as the PWA does). */
-export async function postVoiceAudio(audio: Blob, lang: VoiceLang, signal?: AbortSignal): Promise<VoiceDraft> {
+export async function postVoiceAudio(audio: Blob, lang: VoiceLang, signal?: AbortSignal, kind?: string): Promise<VoiceDraft> {
   const form = new FormData()
   form.append('audio', audio, audio.type.includes('mp4') ? 'voice.m4a' : 'voice.webm')
   form.append('lang', lang)
+  if (kind) form.append('kind', kind)
   return parseVoiceDraft(await client.post<unknown>(`${BASE}/draft`, form, signal))
 }
-export async function postVoiceText(phrase: string, lang: VoiceLang, signal?: AbortSignal): Promise<VoiceDraft> {
-  return parseVoiceDraft(await client.post<unknown>(`${BASE}/draft-text`, { text: phrase, lang }, signal))
+export async function postVoiceText(phrase: string, lang: VoiceLang, signal?: AbortSignal, kind?: string): Promise<VoiceDraft> {
+  return parseVoiceDraft(await client.post<unknown>(`${BASE}/draft-text`, kind ? { text: phrase, lang, kind } : { text: phrase, lang }, signal))
 }
 export type VoiceTarget = 'location' | 'item' | 'org_unit' | 'responsible' | 'supplier' | 'note'
 export interface VoiceCandidate { id: string; code: string; name: string }
