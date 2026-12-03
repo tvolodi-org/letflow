@@ -1,0 +1,240 @@
+{
+  "id": "BP-PROCUREMENT-08-separation-of-duties",
+  "bp_entry": "BP-PROCUREMENT-08",
+  "title": "Separation of duties: the requester cannot decide, only the requester changes",
+  "description": "The requester (admin) submits and tries to approve: refused 403 self_decision, no decision recorded (state still submitted). Another administrator cannot submit, revise or attach to it (404 as if absent) but can read it and decide it (201, approved). A storekeeper cannot read it (403). Needs two different tenant administrators (admin2 is a UAT assumption). A purchase request cannot be deleted by any route: a request that stays a draft or submitted is left on the tenant, recognisable by the run id in its justification (UAT assumption, to be confirmed by the process owner: a QA tenant may keep such rows). Approved requests are closed by cancelling their line in the cleanup. Header (the six points of the group): 1. Scope: tenant qoimeks-qa2 exists (roster, actors.yaml). 2. Actors: admin (TENANT_ADMIN) and storekeeper exist on qoimeks-qa2; admin2 (qoimeks-qa2-admin2) is on the roster but its account is a UAT assumption, to be confirmed by the process owner. 3. Host and screens: no procurement screen exists in web/src (no web/src/modules/procurement, no route in web/src/router.tsx), so every step is an API call; routes read from lib/letflow/modules/procurement/router.ex. 4. Data: needs the procurement module installed on the tenant (WAITING FOR the install task, no active QA tenant has it), an active department and an active unit of measure (inputs department, unit). 5. Executable: every step is an HTTP call of the runner. 6. Dry run: not run on QA (design only, D-194); dry_run.blocked_by marks it. EXPECTATION CORRECTIONS: 0 (new file).",
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "blocked_by": "module-not-installed-on-active-tenant",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "admin2": "qoimeks-qa2-admin2",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {
+      "department": "<id>",
+      "unit": "<id>"
+    }
+  },
+  "inputs": [
+    "department",
+    "unit"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/procurement/purchase-requests",
+        "body": {
+          "department_id": "${department}",
+          "justification": "UAT ${run_id} x",
+          "priority": "normal",
+          "lines": [
+            {
+              "kind": "material",
+              "description": "UAT line",
+              "quantity": "2",
+              "unit_id": "${unit}",
+              "estimated_unit_cost": "10"
+            }
+          ],
+          "total": "20"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "$.version_no": 1,
+          "$.status": "draft",
+          "$.content.total": "20"
+        }
+      },
+      "save": {
+        "doc": "$.document_id"
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/procurement/purchase-requests/${doc}/submit",
+        "body": {
+          "version_no": 1
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.version_no": 1,
+          "$.state": "submitted"
+        }
+      },
+      "save": {
+        "hash": "$.content_hash"
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/procurement/purchase-requests/${doc}/decisions",
+        "body": {
+          "version_no": 1,
+          "content_hash": "${hash}",
+          "decision": "approve",
+          "idempotency_key": "uat-08-${uuid1}"
+        }
+      },
+      "expect_refused": {
+        "status": 403,
+        "code": "self_decision"
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/procurement/purchase-requests/${doc}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.state": "submitted",
+          "$.approved": false
+        }
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "admin2",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/procurement/purchase-requests/${doc}/submit",
+        "body": {
+          "version_no": 1
+        }
+      },
+      "expect_refused": {
+        "status": 404
+      }
+    },
+    {
+      "id": "s6",
+      "actor": "admin2",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/procurement/purchase-requests/${doc}/revise",
+        "body": {
+          "department_id": "${department}",
+          "lines": []
+        }
+      },
+      "expect_refused": {
+        "status": 404
+      }
+    },
+    {
+      "id": "s7",
+      "actor": "admin2",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/procurement/purchase-requests/${doc}/attachments",
+        "body": {
+          "file_name": "a.pdf",
+          "content_type": "application/pdf",
+          "content_base64": "JVBERi0xLjQKJSBVQVQgcHJvY3VyZW1lbnQgZmlsZQolJUVPRgo="
+        }
+      },
+      "expect_refused": {
+        "status": 404
+      }
+    },
+    {
+      "id": "s8",
+      "actor": "admin2",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/procurement/purchase-requests/${doc}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.state": "submitted"
+        }
+      }
+    },
+    {
+      "id": "s9",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/procurement/purchase-requests/${doc}"
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s10",
+      "actor": "admin2",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/procurement/purchase-requests/${doc}/decisions",
+        "body": {
+          "version_no": 1,
+          "content_hash": "${hash}",
+          "decision": "approve",
+          "idempotency_key": "uat-08-${uuid2}"
+        }
+      },
+      "expect": {
+        "status": 201
+      }
+    },
+    {
+      "id": "s11",
+      "actor": "admin2",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/procurement/purchase-requests/${doc}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.state": "approved",
+          "$.approved": true
+        }
+      }
+    }
+  ],
+  "outputs": {},
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/procurement/purchase-requests/${doc}/lines/1/cancel",
+        "body": {
+          "reason": "UAT cleanup ${run_id}",
+          "idempotency_key": "uat-08-${uuid3}"
+        }
+      },
+      "expect": {
+        "status": [
+          200,
+          201
+        ]
+      },
+      "requires": [
+        "doc"
+      ]
+    }
+  ],
+  "tenant": "${tenant}"
+}
