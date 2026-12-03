@@ -33,9 +33,9 @@ The area `stock` has 54 process(es): 50 implemented, 2 partial, 2 planned. Execu
 | BP-STOCK-20 | Cross-tenant read and write refused (security) | A token of tenant A used against tenant B's document, count or workbook-load id is answered with the same 404 as an unknown id, with B's... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-STOCK-21 | Permission matrix per role of the stock area (security) | Each stock route is called by each role: the storekeeper may read, post, reverse, quick-count, count-order and count-record but not recon... | TENANT_ADMIN, STOREKEEPER, TENANT_AUDITOR | implemented | direct | yes | yes | see report |
 | BP-STOCK-22 | Token and host lookup (security) | A wrong, expired, revoked or other tenant's token or shared-access value, or an unknown tenant slug/host, is refused with one uniform 401... | SHARED_ACCESS, TENANT_ADMIN | implemented | direct | no | yes | see report |
-| BP-STOCK-23 | Upload types and limits (security) | The workbook check/apply takes only an .xlsx up to 2 MiB; voice audio only m4a or WebM up to 10 MB; the old-address body up to 8192 bytes. | TENANT_ADMIN, STOREKEEPER | implemented | direct | no | yes | see report |
+| BP-STOCK-23 | Upload types and limits (security) | The workbook check/apply takes only an .xlsx up to 2 MiB; voice audio only m4a or WebM up to 10 MB; the old-address body up to 8192 bytes. | TENANT_ADMIN, STOREKEEPER | implemented | direct | yes | yes | see report |
 | BP-STOCK-24 | Old-address access refused (security) | The shared access reaches only its six calls: no task, approval, count, import or user route; a path outside them (also /api/api/...) is... | SHARED_ACCESS | implemented | direct | no | yes | see report |
-| BP-STOCK-25 | Voice and typed-draft inputs (security) | Voice input is untrusted text: the draft only proposes items and places from the caller's own active masters and stores nothing; unknown... | STOREKEEPER | implemented | direct | no | yes | see report |
+| BP-STOCK-25 | Voice and typed-draft inputs (security) | Voice input is untrusted text: the draft only proposes items and places from the caller's own active masters and stores nothing; unknown... | STOREKEEPER | implemented | direct | yes | yes | see report |
 | BP-STOCK-26 | Approval and separation of duties (security) | The person who prepared an opening or a quick count cannot approve it while the four-eyes rule is ON; the storekeeper never holds StockAp... | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-STOCK-27 | New-company onboarding: fresh-tenant defaults, phone count without setup, explicit count rule | A new company has the second-person approval of the quick count OFF by default (D-165). | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-STOCK-28 | Old address: revoked and rotated-away values refused; only the administrator manages the value (security) | Test cases: the storekeeper is refused (403) on the status read and on create; a value that is not 64 to 256 hex characters is 422 shared... | TENANT_ADMIN, STOREKEEPER, SHARED_ACCESS | implemented | direct | yes | yes | see report |
@@ -877,12 +877,12 @@ The workbook check/apply takes only an .xlsx up to 2 MiB; voice audio only m4a o
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/SEC-STOCK-13-upload-types-and-limits-refused.json` (runner id `SEC-STOCK-13`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: yes
 - automation: planned
 
@@ -942,12 +942,12 @@ Voice input is untrusted text: the draft only proposes items and places from the
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/SEC-STOCK-14-typed-draft-is-untrusted-text.json` (runner id `SEC-STOCK-14`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: yes
 - automation: planned
 
@@ -1944,5 +1944,5 @@ The orphan file of the area lists no orphan row (the file itself explains why: `
 
 ## Gaps of the area
 
-- 17 process(es) have no runner scenario: BP-STOCK-07, BP-STOCK-11, BP-STOCK-17, BP-STOCK-18, BP-STOCK-22, BP-STOCK-23, BP-STOCK-24, BP-STOCK-25, BP-STOCK-46, BP-STOCK-47, BP-STOCK-48, BP-STOCK-49, BP-STOCK-50, BP-STOCK-51, BP-STOCK-52, BP-STOCK-53, BP-STOCK-54
+- 15 process(es) have no runner scenario: BP-STOCK-07, BP-STOCK-11, BP-STOCK-17, BP-STOCK-18, BP-STOCK-22, BP-STOCK-24, BP-STOCK-46, BP-STOCK-47, BP-STOCK-48, BP-STOCK-49, BP-STOCK-50, BP-STOCK-51, BP-STOCK-52, BP-STOCK-53, BP-STOCK-54
 - 4 process(es) are not implemented: BP-STOCK-46, BP-STOCK-48, BP-STOCK-49, BP-STOCK-54

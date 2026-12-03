@@ -1,0 +1,85 @@
+{
+  "id": "SEC-STOCK-13",
+  "bp_entry": "BP-STOCK-23",
+  "title": "Stock uploads: an unreadable or oversized workbook, a wrong file type, a wrong audio format and a wrong language are refused and nothing is loaded",
+  "description": "SECURITY (REQ-884, REQ-741; INV-8). The workbook check takes only an .xlsx body. A file that is not a readable workbook is refused 422 xlsx_unreadable; a workbook whose expanded size is over the cap is refused 422 workbook_too_large; a CSV sent to the workbook route is refused 415 (the route reads no other media type). The voice route takes only m4a or WebM audio and the languages ru and kk: a picture sent as audio is refused 415 audio_format, a language outside the two is refused 422 bad_language, an unknown form field is refused 422 field_not_allowed. Every refusal comes before any speech service is called, so no load, no document and no number is written: the newest workbook load of the tenant, read at the start, is the newest at the end. Not expressible here (the fixture would weigh over 2 MiB in the repository, the runner cannot build a body): a workbook over 2 MiB (413) and audio over 10 MB (413 audio_too_large); covered by test/letflow/modules/stock/stock_workbook_import_test.exs and voice_audio_regression_test.exs. Cleanup: none, nothing is created. Design only, no run on QA (D-194).",
+  "tenant": "${tenant}",
+  "inputs": ["org_unit"],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {"org_unit": "e83ea09f-c216-459b-9081-d5db82a7d917"}
+  },
+  "design_checks": {
+    "Scope": "qoimeks-qa2 is the existing tenant and realm in test/fixtures/uat/actors.yaml.",
+    "Actors": "admin (TENANT_ADMIN) and storekeeper (STOREKEEPER) of qoimeks-qa2, both in the roster; the check route needs StockRead, the voice route StockPost, both held by the storekeeper.",
+    "Host and screens": "API-only; routes /stock-workbook/check and /voice/draft exist in lib/letflow/modules/stock/router.ex; the screen is the workbook import page.",
+    "Data": "One org unit given as input (the one SEC-STOCK-10 uses); fixtures import-limits-unreadable.xlsx, import-limits-oversized.xlsx, import-limits-malformed.csv and maintenance-fault.png are in test/uat/fixtures.",
+    "Executable": "Raw and multipart upload steps of the runner; nothing needs a UI label.",
+    "Dry run": "Not run against QA by task direction D-194; runner unit tests only."
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "says": "Read the newest workbook load of the tenant before the refusals.",
+      "do": {"assert_only": {"path": "/api/v1/modules/stock/stock-workbook/imports"}},
+      "expect": {"status": 200},
+      "save": {"last_load": {"pick": "$.rows[0].document_id", "default": "none"}}
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "says": "A file that is not a workbook is refused.",
+      "do": {"upload": {"path": "/api/v1/modules/stock/stock-workbook/check?org_unit_id=${org_unit}", "file": "import-limits-unreadable.xlsx", "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "raw": true}},
+      "expect_refused": {"status": 422, "code": "xlsx_unreadable"}
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "says": "A workbook that expands past the cap is refused.",
+      "do": {"upload": {"path": "/api/v1/modules/stock/stock-workbook/check?org_unit_id=${org_unit}", "file": "import-limits-oversized.xlsx", "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "raw": true}},
+      "expect_refused": {"status": 422, "code": "workbook_too_large"}
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "says": "A CSV sent to the workbook route is refused as an unsupported type.",
+      "do": {"upload": {"path": "/api/v1/modules/stock/stock-workbook/check?org_unit_id=${org_unit}", "file": "import-limits-malformed.csv", "content_type": "text/csv", "raw": true}},
+      "expect_refused": {"status": 415}
+    },
+    {
+      "id": "s5",
+      "actor": "storekeeper",
+      "says": "A picture sent as audio is refused by its content, whatever the declared type.",
+      "do": {"upload": {"path": "/api/v1/modules/stock/voice/draft", "field": "audio", "file": "maintenance-fault.png", "content_type": "audio/mp4", "fields": {"lang": "ru"}}},
+      "expect_refused": {"status": 415, "code": "audio_format"}
+    },
+    {
+      "id": "s6",
+      "actor": "storekeeper",
+      "says": "A language outside ru and kk is refused.",
+      "do": {"upload": {"path": "/api/v1/modules/stock/voice/draft", "field": "audio", "file": "maintenance-fault.png", "content_type": "audio/mp4", "fields": {"lang": "en"}}},
+      "expect_refused": {"status": 422, "code": "bad_language"}
+    },
+    {
+      "id": "s7",
+      "actor": "storekeeper",
+      "says": "A form field the route does not take is refused.",
+      "do": {"upload": {"path": "/api/v1/modules/stock/voice/draft", "field": "audio", "file": "maintenance-fault.png", "content_type": "audio/mp4", "fields": {"lang": "ru", "operator": "UAT ${run_id}"}}},
+      "expect_refused": {"status": 422, "code": "field_not_allowed"}
+    },
+    {
+      "id": "s8",
+      "actor": "admin",
+      "says": "The newest load is the one read at the start: nothing was loaded.",
+      "do": {"assert_only": {"path": "/api/v1/modules/stock/stock-workbook/imports"}},
+      "expect": {"status": 200, "json": {"$.rows[0].document_id": {"equals": "${last_load}", "default": "none"}}}
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}
