@@ -1,0 +1,149 @@
+{
+  "id": "BP-ASSETS-16",
+  "bp_entry": "BP-ASSETS-16",
+  "title": "Photo upload types and limits (security)",
+  "description": "The administrator registers a card and tries to attach two files that are not pictures: a text table sent as a picture type and a short unreadable file sent as a PNG. The type is judged by the bytes, not by the declared type: both are refused 422 photo_type_not_allowed and the gallery stays empty. The storekeeper may not add a photo at all (refused 403). Not walked: the oversized picture (photo_too_large needs a file above the 5 MiB original cap, which is not committed as a fixture: a runner task for a generated oversized picture); the pixel-size cap (same need). Cleanup: the card is retired (a card has no delete route), so one inactive card named for this run remains. Standard followed: ISO 9001 clause 7.5 controlled records (only valid evidence is stored); the installation adapts it by the photo limits of the tenant and by who holds the photo permissions.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "says": "The administrator registers a card to hold the photos.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/cards",
+        "body": {
+          "idempotency_key": "uat-A16-create-${run_id}",
+          "inventory_number": "UAT-A16-${run_id}",
+          "name": "UAT ${run_id} A16 card",
+          "kind": "fixed"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "active": true
+        }
+      },
+      "save": {
+        "card": "$.record_id"
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "says": "A text table sent as a text file is not a picture; refused, nothing is stored.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/modules/assets/cards/${card}/photos",
+          "field": "original",
+          "file": "import-limits-malformed.csv",
+          "content_type": "text/csv",
+          "fields": {
+            "caption": "UAT ${run_id} csv"
+          }
+        }
+      },
+      "expect_refused": {
+        "status": 422,
+        "code": "photo_type_not_allowed"
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "says": "A short unreadable file declared as a PNG is judged by its bytes; refused, nothing is stored.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/modules/assets/cards/${card}/photos",
+          "field": "original",
+          "file": "import-limits-unreadable.xlsx",
+          "content_type": "image/png",
+          "fields": {
+            "caption": "UAT ${run_id} fake png"
+          }
+        }
+      },
+      "expect_refused": {
+        "status": 422,
+        "code": "photo_type_not_allowed"
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "storekeeper",
+      "says": "The storekeeper may not add a photo even a valid picture; refused, nothing is stored.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/modules/assets/cards/${card}/photos",
+          "field": "original",
+          "file": "maintenance-fault.png",
+          "content_type": "image/png",
+          "fields": {
+            "caption": "UAT ${run_id} by storekeeper"
+          }
+        }
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "admin",
+      "says": "The gallery list is readable and holds no photo: the key photos is present and has no first entry.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/cards/${card}/photos"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "photos": {
+            "present": true
+          },
+          "$.photos[0]": {
+            "absent": true
+          }
+        }
+      }
+    }
+  ],
+  "outputs": {
+    "card": "${card}"
+  },
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "requires": [
+        "card"
+      ],
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/cards/${card}/retire",
+        "body": {
+          "idempotency_key": "uat-A16-retire-${run_id}"
+        }
+      },
+      "expect": {
+        "status": [
+          200,
+          422
+        ]
+      }
+    }
+  ]
+}
