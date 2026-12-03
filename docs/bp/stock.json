@@ -774,7 +774,7 @@
         "result": "a different person (distinct_from submit) with StockApprove completes approve; the opening is posted at its posting time"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-STOCK-07.json"
   },
   {
     "id": "BP-STOCK-08",
