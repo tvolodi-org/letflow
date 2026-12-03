@@ -98,6 +98,23 @@
       }
     },
     {
+      "id": "s4b",
+      "says": "A colleague without the maintenance permissions tries to claim the work task of order A: refused, and the task stays with the process (the order stays open until the addressed user completes the task).",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tasks/${task_a}/claim",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": [
+          403,
+          404,
+          409
+        ]
+      }
+    },
+    {
       "id": "s5",
       "actor": "admin",
       "do": {
