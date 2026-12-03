@@ -141,6 +141,8 @@ defmodule Letflow.Api.RouteScope do
     "POST /modules/stock/documents/:id/post StockPost",
     "POST /modules/stock/documents/:id/reverse StockReverse",
     "POST /modules/stock/documents/:id/withdraw StockWithdraw",
+    "POST /modules/stock/voice/documents/:id/post-confirm StockPost",
+    "POST /modules/stock/voice/documents/:id/post-intent StockPost",
     "PUT /modules/stock/documents/:id StockPost"
   ]
 

@@ -242,6 +242,9 @@ defmodule Letflow.TenantFixture do
     "solution_pack_overrides",
     # REQ-846: stock document create idempotency table.
     "stock_create_idempotency",
+    # T-3580: the company switch of voice posting and the one-time voice confirmations.
+    "stock_voice_confirmation",
+    "stock_voice_setting",
     "tasks",
     "tenant_currencies",
     "tenant_logos",
