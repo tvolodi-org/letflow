@@ -2086,7 +2086,7 @@
         "result": "an oversized or non-xlsx body is refused; audio_too_large 413 / audio_format 415; no record, entry or number written"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/SEC-STOCK-13-upload-types-and-limits-refused.json"
   },
   {
     "id": "BP-STOCK-24",
@@ -2165,7 +2165,7 @@
         "result": "a phrase naming an item or place outside the caller's masters yields no such id; field_not_allowed / bad_language 422; nothing stored"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/SEC-STOCK-14-typed-draft-is-untrusted-text.json"
   },
   {
     "id": "BP-STOCK-26",
