@@ -32,6 +32,10 @@ defmodule Letflow.Modules.Exam.Authoring do
   alias Letflow.Entities.TypeAccess
   alias Letflow.Modules.Exam
   alias Letflow.Modules.Exam.AuthoringRules
+  alias Letflow.Entities.Record.Latest
+  alias Letflow.Repo
+
+  import Ecto.Query, only: [from: 2]
 
   @authoring_types [
     "exam",
@@ -124,13 +128,103 @@ defmodule Letflow.Modules.Exam.Authoring do
 
   @doc """
   Creates an `exam_assignment` record with the exam module's own authority (REQ-582). The type is
-  not an authoring type and no route writes it yet; this is the system path for the mix seed task.
+  not an authoring type; the system path of the mix seed task and of `POST /assignments`.
   """
   @spec create_assignment(Records.create_attrs(), prefix :: String.t()) ::
           {:ok, Records.command_result()} | Records.command_error()
   def create_assignment(%{entity_type: "exam_assignment"} = attrs, prefix),
     # scope-all: REQ-582 seed task, own-record system path (no HTTP user)
     do: Records.create_record(attrs, prefix, exam_owner())
+
+  @assignment_list_cap 500
+
+  @doc """
+  The tenant admin's assignment surface (T-3788, BP-EXAM-02): lists the non-deleted
+  `exam_assignment` records of one exam, newest first, at most #{@assignment_list_cap} (the route
+  says so with `truncated`). Withdrawn rows (`active` false) are listed too. Read under the tenant
+  prefix only (INV-1).
+  """
+  @spec list_assignments(Ecto.UUID.t(), prefix :: String.t()) :: %{
+          items: [Latest.t()],
+          truncated: boolean()
+        }
+  def list_assignments(exam_id, prefix) when is_binary(exam_id) and is_binary(prefix) do
+    rows =
+      from(r in Latest,
+        where:
+          r.entity_type == "exam_assignment" and r.deleted == false and
+            fragment("?->>'exam_id' = ?", r.field_values, ^exam_id),
+        order_by: [desc: r.last_event_global_seq, desc: r.record_id],
+        limit: ^(@assignment_list_cap + 1)
+      )
+      |> Repo.all(prefix: prefix)
+
+    %{
+      items: Enum.take(rows, @assignment_list_cap),
+      truncated: length(rows) > @assignment_list_cap
+    }
+  end
+
+  @doc "True when the tenant has a live (non-deleted) `exam` record with this id."
+  @spec exam_exists?(Ecto.UUID.t(), prefix :: String.t()) :: boolean()
+  def exam_exists?(exam_id, prefix) when is_binary(exam_id) and is_binary(prefix) do
+    from(r in Latest,
+      where: r.entity_type == "exam" and r.record_id == ^exam_id and r.deleted == false
+    )
+    |> Repo.exists?(prefix: prefix)
+  end
+
+  @doc "The active assignment of the same exam, assignee type and assignee, if one exists."
+  @spec active_duplicate?(map(), prefix :: String.t()) :: boolean()
+  def active_duplicate?(%{"exam_id" => exam_id} = fields, prefix) do
+    %{items: items} = list_assignments(exam_id, prefix)
+
+    Enum.any?(items, fn %Latest{field_values: fv} ->
+      fv["active"] == true and fv["assignee_type"] == fields["assignee_type"] and
+        fv["assignee_id"] == fields["assignee_id"]
+    end)
+  end
+
+  @doc """
+  Withdraws an assignment: the record stays, `active` becomes false (the definition's rule: a
+  withdrawn assignment is never deleted). Withdrawing a withdrawn one is a no-op `{:ok, record}`.
+  `{:error, :not_found}` for an absent, deleted or other-type id.
+  """
+  @spec withdraw_assignment(Ecto.UUID.t(), actor_id :: String.t(), prefix :: String.t()) ::
+          {:ok, Records.command_result()}
+          | {:ok, :already_withdrawn, Latest.t()}
+          | {:error, :not_found}
+          | Records.command_error()
+  def withdraw_assignment(record_id, actor_id, prefix) do
+    row =
+      from(r in Latest,
+        where:
+          r.entity_type == "exam_assignment" and r.record_id == ^record_id and r.deleted == false
+      )
+      |> Repo.one(prefix: prefix)
+
+    case row do
+      nil ->
+        {:error, :not_found}
+
+      %Latest{field_values: %{"active" => false}} = row ->
+        {:ok, :already_withdrawn, row}
+
+      %Latest{field_values: field_values} ->
+        # scope-all: SEC-518-R1 (exam module, tenant-wide route; own-record system path)
+        Records.update_record(
+          %{
+            entity_type: "exam_assignment",
+            record_id: record_id,
+            field_values: Map.put(field_values, "active", false),
+            actor_id: actor_id,
+            idempotency_key: Ecto.UUID.generate()
+          },
+          prefix,
+          exam_owner()
+        )
+    end
+  end
 
   # Built per call, never stored (as `Session.exam_owner/0`).
   @spec exam_owner() :: ManagedTypes.Owner.t()

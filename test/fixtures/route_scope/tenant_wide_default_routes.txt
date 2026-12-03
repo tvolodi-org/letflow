@@ -5,6 +5,7 @@ DELETE /instances/:id/attachments/:attachment_id AttachmentsManage
 DELETE /integration-mappings/:id IntegrationMappingsManage
 DELETE /modules/assets/cards/:id/photos/:photo_id AssetsRead
 DELETE /modules/assets/documents/:id AssetsPost
+DELETE /modules/exam/assignments/:record_id ExamAuthoringWrite
 DELETE /modules/exam/authoring/:entity_type/:record_id ExamAuthoringWrite
 DELETE /onboarding/:id/pending-admins/:grant_id TenantsManage
 DELETE /outbound-destinations OutboundDestinationsManage
@@ -51,6 +52,7 @@ GET /modules/assets/documents/:id AssetsRead
 GET /modules/assets/documents/:id/print AssetsRead
 GET /modules/assets/movements AssetsRead
 GET /modules/assets/reconcile AssetsReconcile
+GET /modules/exam/assignments ExamAuthoringWrite
 GET /modules/exam/exam-sessions/:id ExamSessionRead
 GET /modules/exam/exam-sessions/:id/certificate/download ExamCertificateIssue
 GET /modules/exam/exam-sessions/available ExamSessionStart
@@ -192,6 +194,7 @@ POST /modules/codes/:id/value CodesWrite
 POST /modules/codes/labels CodesRead
 POST /modules/codes/receive CodesWrite
 POST /modules/codes/resolve CodesRead
+POST /modules/exam/assignments ExamAuthoringWrite
 POST /modules/exam/authoring/:entity_type ExamAuthoringWrite
 POST /modules/exam/exam-sessions ExamSessionStart
 POST /modules/exam/exam-sessions/:id/certificate ExamCertificateIssue
