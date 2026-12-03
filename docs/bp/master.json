@@ -588,7 +588,7 @@
     "id": "BP-MASTER-07",
     "area": "master",
     "title": "Load org units, locations and codes from a file",
-    "description": "To seed a new tenant the administrator loads legal entities, sites, units, location nodes, code tags and code assignments with the same generic import, in dependency order (org, then locations, then catalog, then codes). Each row goes through the owning module's own import function, so the same rules and audit as the screens apply.",
+    "description": "To seed a new tenant the administrator loads units, location nodes, code tags and code assignments with the same generic import, in dependency order (org, then locations, then catalog, then codes). Each row goes through the owning module's own import function, so the same rules and audit as the screens apply. Legal entities and sites are NOT loaded from a file: the org import refuses to create them (lib/letflow/modules/org/import.ex moduledoc, point 2; manifest import_functions lists org_unit, org_position, org_employee only), they are created on their screens or routes first with an external reference that the unit rows name.",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -633,7 +633,7 @@
       "a role without EntitiesRecordsImportAnyType: 403",
       "a row that names a missing parent or target: refused, nothing written"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-MASTER-07-load-org-places-codes-from-file.json",
     "status": "implemented"
   },
   {

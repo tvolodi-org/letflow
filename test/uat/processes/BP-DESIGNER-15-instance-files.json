@@ -1,0 +1,77 @@
+{
+  "id": "BP-DESIGNER-15-instance-files",
+  "bp_entry": "BP-DESIGNER-15",
+  "title": "The administrator reads the file storage use; the storekeeper may not list, add or share instance files",
+  "description": "Read and refuse. The administrator (AttachmentsRead) reads the tenant storage use (200). The storekeeper (holds neither AttachmentsRead nor AttachmentsManage nor the link permission, docs/roles.md rows AttachmentsRead and AttachmentsManage) is refused 403 on the storage use, on the file list of an instance, on adding a file (empty body) and on issuing a share link; the nil instance id is used on purpose, the guard answers before the instance is looked up. NOT played: upload, open, share link, expired link (410), delete (WAITING FOR a running instance owned by the walk and an upload step with a verified file type and size limit; manual walk: the operator starts an instance, attaches a small file, the worker lists and opens it, a link is issued and read, the file is deleted). Checks: 1. Scope: qoimeks-qa2 exists. 2. Actors: admin and storekeeper are in the roster. 3. Host and screens: routes read in lib/letflow/routers/instances.ex (attachment routes and storage-usage); the viewer page exists in web/src/router.tsx. 4. Data: none. 5. Executable: HTTP only. 6. Dry run: not run here (design only, D-194). Practice: records retention and access control of documented information (ISO 9001, 7.5); customization point: the tenant storage quota and the document retention policy.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/instances/storage-usage"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/instances/storage-usage"
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/instances/00000000-0000-0000-0000-000000000000/attachments"
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances/00000000-0000-0000-0000-000000000000/attachments",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "storekeeper",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances/00000000-0000-0000-0000-000000000000/attachments/00000000-0000-0000-0000-000000000000/link",
+        "body": {}
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}
