@@ -19,11 +19,13 @@ defmodule Letflow.Modules.Maintenance.OrderLifeTest do
   alias Letflow.AssetsFixture, as: A
   alias Letflow.Engine.Task
   alias Letflow.Entities.Record.Latest
+  alias Letflow.Entities.HandlerContext
   alias Letflow.EventStore.Event
   alias Letflow.Identity.User
   alias Letflow.Modules.Catalog
   alias Letflow.Modules.Installs
   alias Letflow.Modules.Maintenance
+  alias Letflow.Modules.Maintenance.Handlers
   alias Letflow.StockFixture, as: S
 
   @base "/api/v1/modules/maintenance"
@@ -452,8 +454,16 @@ defmodule Letflow.Modules.Maintenance.OrderLifeTest do
 
     assert done.args == %{
              "order_id" => %{required: true},
-             "work_done" => %{required: true}
+             "work_done" => %{required: false},
+             "task_node" => %{required: false}
            }
+
+    # D-204 (T-3023): both handlers are entries of the module family
+    for spec <- [done, closed] do
+      assert spec.permission == :MaintenanceOrderManage
+      assert spec.side_effect_classes == [:write_module_record]
+      assert spec.idempotency_inputs == ["order_id"]
+    end
 
     assert closed.name == "record_closed"
     assert closed.function == {Letflow.Modules.Maintenance.Handlers, :record_closed}
@@ -464,28 +474,34 @@ defmodule Letflow.Modules.Maintenance.OrderLifeTest do
     pack = "priv/modules/maintenance/pack.json" |> File.read!() |> Jason.decode!()
     assert pack["version"] == Maintenance.manifest().version
 
-    assert [%{"process_key" => "maintenance_work_order", "version" => "1.1.0", "graph" => graph}] =
+    assert [%{"process_key" => "maintenance_work_order", "version" => "2.0.0", "graph" => graph}] =
              pack["definitions"]
 
-    lines =
+    # no task carries a `module_writes` line any more: the two writes are `module_call` steps
+    for node <- graph["nodes"],
+        node["node_type"] == "HUMAN_TASK",
+        do: refute(Map.has_key?(node["attributes"], "module_writes"))
+
+    calls =
       for node <- graph["nodes"],
-          node["node_type"] == "HUMAN_TASK",
-          do: {node["id"], node["attributes"]["module_writes"]}
+          node["node_type"] == "SERVICE_TASK",
+          do: {node["id"], node["attributes"]["module_call"]}
 
-    assert [{"maintenance_work", work_writes}, {"maintenance_close", close_writes}] = lines
-
-    assert [%{"module" => "maintenance", "handler" => "record_done", "args" => work_args}] =
-             work_writes
-
-    assert work_args == %{
-             "order_id" => %{"var" => "maintenance_order_id"},
-             "work_done" => %{"var" => "work_done"}
-           }
-
-    assert [%{"module" => "maintenance", "handler" => "record_closed", "args" => close_args}] =
-             close_writes
-
-    assert close_args == %{"order_id" => %{"var" => "maintenance_order_id"}}
+    assert calls == [
+             {"record_done",
+              %{
+                "function" => "maintenance.record_done",
+                "args" => %{
+                  "order_id" => %{"var" => "maintenance_order_id"},
+                  "task_node" => %{"const" => "maintenance_work"}
+                }
+              }},
+             {"record_closed",
+              %{
+                "function" => "maintenance.record_closed",
+                "args" => %{"order_id" => %{"var" => "maintenance_order_id"}}
+              }}
+           ]
   end
 
   test "D-05: the permission matrix gained no row: the three atoms, the two catch-alls only" do
@@ -515,5 +531,92 @@ defmodule Letflow.Modules.Maintenance.OrderLifeTest do
              {"TENANT_ADMIN", "MaintenanceRead"},
              {"TENANT_ADMIN", "MaintenanceRequestCreate"}
            ]
+  end
+
+  describe "H: the handler branches of record_done / record_closed (T-3023)" do
+    # A context the platform did not build: the handler-facing reads refuse it, so a write never
+    # happens, and the handler answers its one closed refusal.
+    defp forged_ctx do
+      %HandlerContext{
+        prefix: "tenant_none",
+        instance_id: Ecto.UUID.generate(),
+        origin: {:task, Ecto.UUID.generate()},
+        node_id: "record_done",
+        definition_id: Ecto.UUID.generate(),
+        definition_version: "2.0.0",
+        line_index: 0,
+        actor_id: Ecto.UUID.generate(),
+        subject_id: Ecto.UUID.generate(),
+        activator_id: Ecto.UUID.generate(),
+        handler: %{
+          module_id: "maintenance",
+          name: "record_done",
+          targets: ["maintenance_work_order"]
+        }
+      }
+    end
+
+    @order "3f1c2d4e-0000-4000-8000-000000000001"
+
+    test "H-01: a task_node whose saved output cannot be read (missing or not completed) refuses" do
+      assert {:error, :invalid_arguments} =
+               Handlers.record_done(Ecto.Multi.new(), forged_ctx(), %{
+                 "order_id" => @order,
+                 "task_node" => "maintenance_work"
+               })
+
+      assert {:error, :invalid_arguments} =
+               Handlers.record_done(Ecto.Multi.new(), forged_ctx(), %{
+                 "order_id" => @order,
+                 "task_node" => "no_such_node"
+               })
+    end
+
+    test "H-02: work_done together with task_node is refused (no person value beside the task read)" do
+      assert {:error, :invalid_arguments} =
+               Handlers.record_done(Ecto.Multi.new(), forged_ctx(), %{
+                 "order_id" => @order,
+                 "task_node" => "maintenance_work",
+                 "work_done" => "forged text"
+               })
+    end
+
+    test "H-03: the 1.1.0 shape (work_done, no task_node) is still accepted by the shape check" do
+      # a forged context fails at the order read, not at the shape: the answer is the same closed
+      # refusal, and a malformed shape (no order id, a non-string text) is refused before it
+      assert {:error, :invalid_arguments} =
+               Handlers.record_done(Ecto.Multi.new(), forged_ctx(), %{
+                 "order_id" => @order,
+                 "work_done" => "Seal replaced"
+               })
+
+      for bad <- [%{"work_done" => "x"}, %{"order_id" => @order, "work_done" => 5}, %{}] do
+        assert {:error, :invalid_arguments} =
+                 Handlers.record_done(Ecto.Multi.new(), forged_ctx(), bad)
+      end
+
+      assert {:error, :invalid_arguments} =
+               Handlers.record_closed(Ecto.Multi.new(), forged_ctx(), %{
+                 "order_id" => "not-a-uuid"
+               })
+    end
+
+    test "H-04: through the module_call run: done_by and closed_by name the completing persons",
+         ctx do
+      card = card!(ctx.a.schema_name, ctx.unit_a)
+      o = order!(ctx, direct(card, %{"assignee_user_id" => ctx.u1}))
+
+      work = task!(ctx, o["id"], "maintenance_work")
+      assert complete(ctx.w1, work.id, %{"work_done" => "Seal replaced"}).status == 200
+      close = task!(ctx, o["id"], "maintenance_close")
+      assert complete(ctx.tok_a, close.id, %{}).status == 200
+
+      values = stored_values(ctx.a.schema_name, o["id"])
+      assert values["work_done"] == "Seal replaced"
+      assert values["done_by"] == ctx.u1
+      assert values["closed_by"] == ctx.admin_id
+      refute values["done_by"] == "00000000-0000-0000-0000-000000000002"
+      refute values["closed_by"] == "00000000-0000-0000-0000-000000000002"
+    end
   end
 end

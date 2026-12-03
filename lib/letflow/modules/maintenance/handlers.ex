@@ -2,8 +2,9 @@ defmodule Letflow.Modules.Maintenance.Handlers do
   @moduledoc """
   REQ-897 (CMMS slice 1 part 5, `docs/cmms/scope-draft.md` section 4): the two write handlers of
   module `maintenance`. They are called from the `module_writes` lines of the HUMAN_TASK nodes of
-  the pack process `maintenance_work_order`: `record_done` on `maintenance_work` and
-  `record_closed` on `maintenance_close`.
+  the pack process `maintenance_work_order` version 1.1.0 (still served for its open instances), and,
+  from pack process 2.0.0 (D-204), by the `module_call` steps `record_done` (after `maintenance_work`)
+  and `record_closed` (after `maintenance_close`).
 
   Each handler changes only its own fields of the work order `maintenance_work_order`, through
   `Letflow.Entities.HandlerWrites.update/3`, inside the transaction of the task completion: the
@@ -44,10 +45,33 @@ defmodule Letflow.Modules.Maintenance.Handlers do
   @max_work_done 2000
   @max_work_done_bytes 8_000
 
-  @doc "Stores what was done: the text of the task's `work_done` output, who and when."
+  @doc """
+  Stores what was done: the text of the task's `work_done` output, who and when.
+
+  Two shapes. The `module_call` step of the process version 2.0.0 passes `order_id` and the id of
+  the task node (`task_node`, a constant of the definition); the text is then read from the SAVED
+  output of that task of this instance (`HandlerWrites.completed_task_output/2`), never from an
+  argument. The `module_writes` line of an open 1.1.0 task passes `work_done` itself.
+  """
   @spec record_done(Ecto.Multi.t(), Letflow.Entities.HandlerContext.t(), map()) :: result()
-  def record_done(multi, ctx, %{"order_id" => order_id, "work_done" => work_done})
-      when is_binary(order_id) and is_binary(work_done) do
+  def record_done(multi, ctx, %{"order_id" => order_id, "task_node" => node_id} = args)
+      when is_binary(order_id) and is_binary(node_id) and not is_map_key(args, "work_done") do
+    case HandlerWrites.completed_task_output(ctx, node_id) do
+      {:ok, %{"work_done" => work_done}} when is_binary(work_done) ->
+        store_done(multi, ctx, order_id, work_done)
+
+      _other ->
+        {:error, :invalid_arguments}
+    end
+  end
+
+  def record_done(multi, ctx, %{"order_id" => order_id, "work_done" => work_done} = args)
+      when is_binary(order_id) and is_binary(work_done) and not is_map_key(args, "task_node"),
+      do: store_done(multi, ctx, order_id, work_done)
+
+  def record_done(_multi, _ctx, _args), do: {:error, :invalid_arguments}
+
+  defp store_done(multi, ctx, order_id, work_done) do
     with {:ok, order_id} <- valid_order_id(order_id),
          {:ok, work_done} <- work_done_text(work_done),
          :ok <- own_open_order(ctx, order_id) do
@@ -60,8 +84,6 @@ defmodule Letflow.Modules.Maintenance.Handlers do
       :error -> {:error, :invalid_arguments}
     end
   end
-
-  def record_done(_multi, _ctx, _args), do: {:error, :invalid_arguments}
 
   @doc "Stores who closed the order and when."
   @spec record_closed(Ecto.Multi.t(), Letflow.Entities.HandlerContext.t(), map()) :: result()
