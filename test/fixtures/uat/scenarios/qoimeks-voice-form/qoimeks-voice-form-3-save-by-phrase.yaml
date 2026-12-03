@@ -1,0 +1,151 @@
+# T-3679 (BA, 2 Dec 2026): UAT scenario for the voice flows of the stock form. DESIGN ONLY (D-194): this task writes the scenarios; the runner plays them later, nothing is run on QA by this task.
+# STATUS of this scenario: WAITING FOR T-3627 (feat(voice) SAVE by voice, queued, not merged on the trunk; it follows T-3580, the recognition of a command before the model, which is also queued). The expectations below are what that task must deliver; they are NOT the current behaviour and the runner must not play this file before the task is merged.
+# MAP of the trunk: docs/bp/stock.json, the entry BP-STOCK-49 (Save, post (spoken 'Подтверждаю') and discard ('отмена') a document by voice) is marked planned: the registry of the commands holds no save command yet.
+# What is on the trunk today: the typed phrase route answers with a draft and stores nothing (lib/letflow/modules/stock/voice_service.ex, draft_text); the panel has no save command (the registry of the commands, apps/mobile/lib/features/stock/voice/voice_commands.dart:15, lists only the fill and the line commands).
+# Sources read on the trunk: lib/letflow/modules/stock/voice_service.ex (the typed draft), lib/letflow/modules/stock/router.ex:778 (the typed phrase route), apps/mobile/lib/features/stock/voice/voice_commands.dart (the registry of the commands), apps/mobile/lib/features/stock/voice/voice_controller.dart (the states of the panel), apps/mobile/lib/features/stock/documents/document_form_controller.dart (the save of the draft), apps/mobile/lib/i18n/l10n/app_ru.arb (the visible lines, ru first).
+# Group checks (T-3679; the same six lines are in every file of the group qoimeks-voice-form):
+# 1. Scope: every scenario of this group has scope qoimeks-qa2, an existing tenant and realm; the group directory name is not the scope; the run title is UAT qoimeks-voice-form.
+# 2. Actors: actor-qoimeks-qa2-storekeeper (STOREKEEPER of qoimeks-qa2, the person who enters a document by voice; it holds StockPost and StockRead, lib/letflow/modules/stock/stock.ex:464). The live login is NOT verified by this writing step (no QA credentials in the writer session): a missing login makes the steps BLOCKED-by-environment.
+# 3. Host and screens: the typed phrase route (POST /api/v1/modules/stock/voice/draft-text) and the stock document routes (GET /api/v1/modules/stock/documents, POST /api/v1/modules/stock/documents, POST /api/v1/modules/stock/documents/:id/issue); the voice panel of the phone PWA on an editable receipt form. The panel is NOT driven by the runner: the panel lines are a manual walk on a phone.
+# 4. Data: the Client 1 style data of the seed (the item whose code is 0364; the places RA12 and LA3), read from the tenant's own lists at the start of the run; the counts of documents and balances rows are read at the start and compared at the end. A missing item or place is BLOCKED-by-environment.
+# 5. Executable: HTTP steps with the runner's own client and the manual phone walk of the panel; no step depends on pipeline_test.
+# 6. Dry run: uat.sh preflight with the title UAT qoimeks-voice-form was not run by the writer (no QA credentials); every file of the group was parsed with yaml.safe_load and the static check was run on the group.
+# MANUAL WALK ON A PHONE (a person walks these steps on the phone PWA https://pwa.letflow.qa.bizdala.com/ with the storekeeper's account):
+#   W1. Open a new Приход (receipt), fill the place RA12 and one line with the item 0364 and the quantity 1 by hand.
+#   W2. Type «сохрани» in the typed phrase field and tap «Отправить фразу». The screen must say that the draft is saved, and no confirmation may be asked.
+#   W3. Type «сохрани документ» and then «сохранить черновик»; each must save the draft the same way.
+#   W4. Open a new form, type a phrase that only CONTAINS the word «сохрани» (a note that says «сохрани уборку»), and read the panel: it must not save anything.
+#   W5. Open a new form, leave the place empty, type «сохрани»: the screen must name the field that is empty and save nothing.
+---
+id: qoimeks-voice-form-3-save-by-phrase
+scope: qoimeks-qa2
+title: >-
+  The storekeeper saves the draft of a receipt by the word «сохрани»: the draft is saved without a confirmation, the stock is not moved, and a phrase that only contains the word is not the command
+version: "1.0"
+tags:
+- qoimeks
+- voice
+- api
+- ru
+- save
+- waiting-for-T-3627
+
+description: >-
+  The storekeeper has a receipt form half filled and wants to keep it without touching the screen. The task T-3627
+  (queued, not merged) is to make the whole phrase «сохрани», «сохрани документ» or «сохранить черновик» save the
+  DRAFT through the same path as the «Сохранить» button, without asking anything, and then to say that the draft is
+  saved or to name the field that is empty. The command is the WHOLE phrase: a phrase that only contains the word
+  «сохрани» (a note that says it) is not the command and saves nothing. The command never posts and never issues a
+  document; it works only with an open document. The expectations below are what T-3627 must deliver, not the behaviour
+  of the trunk today.
+actors:
+  storekeeper: actor-qoimeks-qa2-storekeeper
+preconditions:
+- description: >-
+    The stock module answers the storekeeper on the voice route and on the document routes, and the task T-3627 is
+    merged (the answer of the typed phrase route carries the command save).
+  check: system_seeded
+  detail: >-
+    A 404 for the stock module is BLOCKED. Before T-3627 is merged the answer carries no command and this scenario must
+    not be played: report it as waiting for the task, do not change the product.
+- description: >-
+    The item whose code is 0364 and the place RA12 are active in this tenant.
+  check: custom
+  detail: Read the tenant's own lists at the start of the run; a missing item or place is BLOCKED-by-environment.
+steps:
+- step: 1
+  actor: storekeeper
+  action: >-
+    The storekeeper reads the stock documents list (GET /api/v1/modules/stock/documents) and the balances
+    (GET /api/v1/modules/stock/balances), following all pages, and notes the counts as D0 and B0; the counts are read
+    at the start of the run, never hard-coded.
+  via: api
+- step: 2
+  actor: storekeeper
+  action: >-
+    The storekeeper sends the typed phrase route the text «сохрани» with the language ru. The answer is noted as V1.
+  via: api
+- step: 3
+  actor: storekeeper
+  action: >-
+    The storekeeper sends the typed phrase route the text «сохрани уборку» with the language ru: a phrase that only
+    CONTAINS the word. The answer is noted as V2.
+  via: api
+- step: 4
+  actor: storekeeper
+  action: >-
+    The storekeeper sends the typed phrase route the text «сохрани» with the language en. The whole request is refused.
+    The answer is noted as R1.
+  expect_refusal: true
+  via: api
+- step: 5
+  actor: storekeeper
+  action: >-
+    The storekeeper reads the stock documents list and the balances again and notes the counts as D1 and B1.
+  via: api
+expected_outcomes:
+- id: EO-001
+  description: The whole phrase is recognised as the save command and the draft is saved.
+  verification:
+    method: api_response
+    detail: >-
+      V1 answers 200 and the answer carries the command save (the same field the post command uses, lib/letflow/modules/stock/voice_service.ex, draft_text answers the draft today). The app then saves the draft through the same path as the «Сохранить» button, with no confirmation; on the phone walk W2 the screen says that the draft is saved. The saved draft appears in the documents list of the tenant as a draft of the kind receipt with the line the storekeeper had filled.
+    evidence: V1 body and the documents list after the walk.
+  on_fail:
+    severity: MAJOR
+    business_impact: >-
+      The storekeeper cannot keep a half filled document by voice and loses the work when the phone is put away.
+    suggested_action: route_to_elixir_dev
+- id: EO-002
+  description: A phrase that only contains the word is not the command and saves nothing.
+  verification:
+    method: api_response
+    detail: >-
+      V2 answers 200 and the answer carries no save command: the phrase is read as an ordinary phrase and no draft is
+      saved. The storekeeper's note that happens to say «сохрани» must never trigger the command, otherwise every note
+      with that word would save the document behind the storekeeper's back.
+    evidence: V2 body and the unchanged documents list.
+  on_fail:
+    severity: MAJOR
+    business_impact: >-
+      A note in a field triggers the save of the document, so a document is stored that the storekeeper did not mean to
+      store.
+    suggested_action: route_to_elixir_dev
+- id: EO-003
+  description: The save command never posts and never issues the document.
+  verification:
+    method: api_response
+    detail: >-
+      B1 equals B0 and the document of the walk is still a draft: its state is not issued and the balances of the
+      item do not change. The command saves a draft only.
+    evidence: B0, B1 and the state of the document.
+  on_fail:
+    severity: BLOCKER
+    business_impact: >-
+      A word moves the goods without the storekeeper's confirmation, which is the one thing the voice must never do.
+    suggested_action: route_to_elixir_dev
+- id: EO-004
+  description: A phrase in a language the voice does not take is refused and nothing is saved.
+  verification:
+    method: api_response
+    detail: >-
+      R1 answers 422 with the reason bad_language, and the documents list and the balances do not change.
+    evidence: R1 body, D0, D1, B0 and B1.
+  on_fail:
+    severity: MAJOR
+    business_impact: >-
+      The voice accepts a language it cannot understand and saves a document the storekeeper never asked for.
+    suggested_action: route_to_elixir_dev
+- id: EO-005
+  description: A save with an empty required field names the field and saves nothing.
+  verification:
+    method: screen_text
+    detail: >-
+      On the manual phone walk W5 the screen names the field that is empty (the place) in plain words and nothing is
+      saved. The person on the phone writes the line down; the runner does not drive the panel.
+    evidence: The line written down on the phone walk and the unchanged documents list.
+  on_fail:
+    severity: MAJOR
+    business_impact: >-
+      The storekeeper is told the draft is saved when it is not, and the half filled document is lost.
+    suggested_action: route_to_mobile_dev
