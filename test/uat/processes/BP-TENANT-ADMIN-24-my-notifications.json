@@ -28,6 +28,13 @@
       "says": "The storekeeper lists their own notifications: 200, the list and the unread count are `present`.",
       "do": {"api": "GET", "path": "/api/v1/me/notifications"},
       "expect": {"status": 200, "json": {"$.notifications": {"present": true}, "$.unread_count": {"present": true}}}
+    },
+    {
+      "id": "s3",
+      "actor": "anonymous",
+      "says": "REFUSAL: The anonymous caller (no sign-in) asks for notifications: refused 401, no list and no unread count.",
+      "do": {"api": "GET", "path": "/api/v1/me/notifications"},
+      "expect_refused": {"status": 401}
     }
   ],
   "outputs": {},
