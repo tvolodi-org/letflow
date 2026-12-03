@@ -29,8 +29,8 @@ The area `designer` has 34 process(es): 33 implemented, 1 partial. Executed by: 
 | BP-DESIGNER-16 | Work the task inbox | A person sees the tasks addressed to them, their groups or roles (an operator or administrator sees all), claims and completes a task; an... | TASK_WORKER, PROCESS_OPERATOR | implemented | direct | yes | no | see report |
 | BP-DESIGNER-17 | Retry or discard failed jobs (dead-letter queue) | An operator reads the failed deliveries and retries or discards each. | PROCESS_OPERATOR | implemented | direct | yes | no | see report |
 | BP-DESIGNER-18 | Notify another system by webhook | An operator subscribes a URL to events, reads the delivery log, changes and deletes the subscription. | PROCESS_OPERATOR | implemented | direct | yes | no | see report |
-| BP-DESIGNER-19 | Map fields for an integration | An administrator defines how external field names map to the tenant's field names. | TENANT_ADMIN | implemented | direct | no | no | see report |
-| BP-DESIGNER-20 | Run a job on a schedule | An administrator defines a scheduled job, switches it on or off, edits it and reads it. | TENANT_ADMIN | implemented | direct | no | no | see report |
+| BP-DESIGNER-19 | Map fields for an integration | An administrator defines how external field names map to the tenant's field names. | TENANT_ADMIN | implemented | direct | yes | no | see report |
+| BP-DESIGNER-20 | Run a job on a schedule | An administrator defines a scheduled job, switches it on or off, edits it and reads it. | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-DESIGNER-21 | Govern documents: retention, hold and print forms | An administrator sets how long a kind of document is kept, puts a document on hold and releases it, keeps the tenant's own print layout (... | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-DESIGNER-22 | Share a record read-only with an outside person (public read) | An administrator issues a handle for one record kind and id; the outside person opens the public address with the handle and sees a fixed... | TENANT_ADMIN | partial | direct | yes | no | see report |
 | BP-DESIGNER-23 | List the services a process may call | A designer looks up the services the tenant may use as service tasks in a process. | PROCESS_DESIGNER | implemented | direct | yes | no | see report |
@@ -673,12 +673,12 @@ An administrator defines how external field names map to the tenant's field name
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-DESIGNER-19-integration-mappings-read-refuse.json` (runner id `BP-DESIGNER-19-integration-mappings-read-refuse`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-DESIGNER-20 -- Run a job on a schedule
@@ -700,12 +700,12 @@ An administrator defines a scheduled job, switches it on or off, edits it and re
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-DESIGNER-20-scheduled-jobs-read-refuse.json` (runner id `BP-DESIGNER-20-scheduled-jobs-read-refuse`)
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-DESIGNER-21 -- Govern documents: retention, hold and print forms
@@ -1156,5 +1156,5 @@ The orphan file of the area lists no orphan row (the file itself explains why: `
 
 ## Gaps of the area
 
-- 4 process(es) have no runner scenario: BP-DESIGNER-19, BP-DESIGNER-20, BP-DESIGNER-32, BP-DESIGNER-33
+- 2 process(es) have no runner scenario: BP-DESIGNER-32, BP-DESIGNER-33
 - 1 process(es) are not implemented: BP-DESIGNER-22

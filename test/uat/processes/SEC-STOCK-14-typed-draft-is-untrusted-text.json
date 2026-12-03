@@ -1,0 +1,69 @@
+{
+  "id": "SEC-STOCK-14",
+  "bp_entry": "BP-STOCK-25",
+  "title": "Typed or spoken draft: the text is untrusted, unknown fields and languages are refused, a phrase naming nothing of the tenant proposes nothing",
+  "description": "SECURITY (REQ-741; INV-5, INV-8). The storekeeper sends the typed draft the voice panel sends after transcription. An unknown field, a language outside ru and kk, a form kind outside receipt, issue, transfer and count, a blank text and a text that is not a string are each refused 422 (field_not_allowed, bad_language, field_invalid) and the answer names the field. The add-a-line phrase naming a word that is no item of the tenant is answered 200 with one line whose status is not_found and no candidate: the draft proposes only items from the caller's own active masters and the answer carries no identifier the caller did not already own. The draft stores nothing: its code path (Letflow.Modules.Stock.VoiceService.draft_text/2) reads the item and place lists and writes no row; the no-write claim rests on test/letflow/modules/stock/voice_regression_test.exs, not on a read here. Cleanup: none. Design only, no run on QA (D-194).",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "design_checks": {
+    "Scope": "qoimeks-qa2 is the existing tenant and realm in test/fixtures/uat/actors.yaml.",
+    "Actors": "storekeeper (STOREKEEPER) of qoimeks-qa2 holds StockPost, the permission of the route.",
+    "Host and screens": "API-only; POST /api/v1/modules/stock/voice/draft-text exists in lib/letflow/modules/stock/router.ex; the voice panel is on the phone, not walked here.",
+    "Data": "None: the not-found phrase names a word that no item can carry.",
+    "Executable": "Plain JSON posts; the matcher-only phrase needs no speech or model provider, so the answer does not depend on provider settings.",
+    "Dry run": "Not run against QA by task direction D-194; runner unit tests only."
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "storekeeper",
+      "says": "An unknown field is refused.",
+      "do": {"api": "POST", "path": "/api/v1/modules/stock/voice/draft-text", "body": {"text": "Добавь позицию зззкс 5 штук", "operator": "UAT ${run_id}"}},
+      "expect_refused": {"status": 422, "code": "field_not_allowed"}
+    },
+    {
+      "id": "s2",
+      "actor": "storekeeper",
+      "says": "A language outside ru and kk is refused.",
+      "do": {"api": "POST", "path": "/api/v1/modules/stock/voice/draft-text", "body": {"text": "Добавь позицию зззкс 5 штук", "lang": "en"}},
+      "expect_refused": {"status": 422, "code": "bad_language"}
+    },
+    {
+      "id": "s3",
+      "actor": "storekeeper",
+      "says": "A form kind outside the four is refused.",
+      "do": {"api": "POST", "path": "/api/v1/modules/stock/voice/draft-text", "body": {"text": "Добавь позицию зззкс 5 штук", "kind": "write_off"}},
+      "expect_refused": {"status": 422, "code": "field_invalid"}
+    },
+    {
+      "id": "s4",
+      "actor": "storekeeper",
+      "says": "A blank text is refused.",
+      "do": {"api": "POST", "path": "/api/v1/modules/stock/voice/draft-text", "body": {"text": "   "}},
+      "expect_refused": {"status": 422, "code": "field_invalid"}
+    },
+    {
+      "id": "s5",
+      "actor": "storekeeper",
+      "says": "A text that is not a string is refused.",
+      "do": {"api": "POST", "path": "/api/v1/modules/stock/voice/draft-text", "body": {"text": 5}},
+      "expect_refused": {"status": 422, "code": "field_invalid"}
+    },
+    {
+      "id": "s6",
+      "actor": "storekeeper",
+      "says": "A phrase naming nothing of the tenant proposes no item.",
+      "do": {"api": "POST", "path": "/api/v1/modules/stock/voice/draft-text", "body": {"text": "Добавь позицию зззкс 5 штук", "lang": "ru", "kind": "receipt"}},
+      "expect": {"status": 200, "json": {"$.kind": "receipt", "$.lines[0].status": "not_found"}}
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}
