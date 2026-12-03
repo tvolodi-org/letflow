@@ -83,6 +83,8 @@ defmodule Letflow.Modules.Stock.Router do
   |---|---|---|
   | `POST /voice/draft` (multipart `audio` m4a or WebM up to 10 MB, `lang` `ru` or `kk`, optional `kind` of the open form) | `StockPost` | 200 `kind, items, location, to_location, quantity, transcript, dropped` |
   | `POST /voice/transcribe` (T-3657; multipart `audio`, `lang` `ru` or `kk`, `target` `location`, `item`, `org_unit`, `responsible`, `supplier` or `note`; no model call, nothing kept) | `StockPost` | 200 `transcript, match` (`code`, `name`, `none`), `candidates` (at most 5: `id, code, name, score`, only records the caller may list) |
+  | `POST /voice/documents/:id/post-intent` (T-3580, POST BY VOICE; multipart `audio`, `lang`; saves nothing; needs the company switch ON and `StockApprove`) | `StockPost` | 200 `action`, `summary` (from the stored draft), `spoken`, one-time `token`, `confirmation_id`, `expires_in` 60; 422 `voice_post_off`, `not_a_post_command`, `document_not_draft`, `too_many_lines`, the issue reasons; 403 `post_not_permitted` |
+  | `POST /voice/documents/:id/post-confirm` (T-3580; `token` and audio `audio`+`lang` or JSON `by: "button"`) | `StockPost` | 200 `outcome` (`posted`, `issued_not_posted`, `cancelled`, `refused`), `reason`, `by`; a repeat returns the first outcome; 404 for an unknown, foreign or other user's token; 422 `confirmation_expired` |
   | `POST /voice/draft-text` (JSON `text`, optional `lang`, optional `kind` of the open form) | `StockPost` | 200 the same body |
 
   Same guard as the document routes (`Access`). Read only: nothing is stored. Refusals carry `reason`
@@ -198,6 +200,7 @@ defmodule Letflow.Modules.Stock.Router do
   alias Letflow.Modules.Stock.FormZ6
   alias Letflow.Modules.Stock.FormZ7
   alias Letflow.Modules.Stock.PostingRules
+  alias Letflow.Modules.Stock.VoicePost
   alias Letflow.Modules.Stock.StockCardSource
   alias Letflow.Modules.Stock.StockSheetSource
   alias Letflow.Modules.Stock.StockWorkbook
@@ -781,6 +784,38 @@ defmodule Letflow.Modules.Stock.Router do
     end)
   end
 
+  # T-3580 (POST BY VOICE, D-232/D-234): the intent saves nothing; the confirmation takes the one-time token.
+  # Same guard as the issue route (`StockPost`, the document's unit scope); `VoicePost` also needs `StockApprove`.
+  authz_post "/voice/documents/:id/post-intent", :StockPost,
+    scope: {:resolver, {Letflow.Modules.Stock.Access, :document_scope}} do
+    doc_write(conn, :post, :stored, fn conn, access ->
+      voice_render(
+        conn,
+        VoicePost.intent(
+          access.prefix,
+          conn.params["id"],
+          voice_post_ctx(conn, access),
+          voice_params(conn)
+        )
+      )
+    end)
+  end
+
+  authz_post "/voice/documents/:id/post-confirm", :StockPost,
+    scope: {:resolver, {Letflow.Modules.Stock.Access, :document_scope}} do
+    doc_write(conn, :post, :stored, fn conn, access ->
+      voice_render(
+        conn,
+        VoicePost.confirm(
+          access.prefix,
+          conn.params["id"],
+          voice_post_ctx(conn, access),
+          voice_params(conn)
+        )
+      )
+    end)
+  end
+
   # REQ-737: the printed act of an issued receipt, issue, write-off, transfer, hand over or return; same guard as the read.
   authz_get "/documents/:id/print", :StockRead do
     with_access(conn, :read, fn conn, access ->
@@ -1154,6 +1189,17 @@ defmodule Letflow.Modules.Stock.Router do
     end
   end
 
+  # The caller's own sign-in credential reaches the task completion; the approve right is proved by `Access`.
+  defp voice_post_ctx(conn, access) do
+    %{
+      actor_id: access.actor_id,
+      activator: Letflow.Api.Context.activator(conn),
+      authorized: read_authorized(conn),
+      credential: Map.get(conn.assigns.auth_context, :credential),
+      can_approve: match?({:ok, _}, Access.check(conn, :approve))
+    }
+  end
+
   defp voice_render(conn, {:ok, body}), do: Response.ok(conn, body)
   defp voice_render(conn, {:error, :not_found}), do: Response.not_found(conn)
 
@@ -1164,6 +1210,8 @@ defmodule Letflow.Modules.Stock.Router do
 
   defp voice_render(conn, {:error, _internal}), do: Response.internal_error(conn)
 
+  defp voice_problem(403), do: Error.forbidden("request refused")
+  defp voice_problem(409), do: Error.conflict("request refused")
   defp voice_problem(413), do: Error.payload_too_large("request refused")
   defp voice_problem(415), do: Error.unsupported_media_type("request refused")
   defp voice_problem(422), do: Error.unprocessable("request refused")

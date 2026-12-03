@@ -552,7 +552,10 @@ defmodule Letflow.Modules.Stock do
       {"GET", "/counts/:id/posting-document", :StockRead},
       {"POST", "/voice/draft", :StockPost},
       {"POST", "/voice/transcribe", :StockPost},
-      {"POST", "/voice/draft-text", :StockPost}
+      {"POST", "/voice/draft-text", :StockPost},
+      # T-3580: POST BY VOICE (intent saves nothing; confirm takes the one-time token)
+      {"POST", "/voice/documents/:id/post-intent", :StockPost},
+      {"POST", "/voice/documents/:id/post-confirm", :StockPost}
     ],
     manages_entity_types: [
       "stock_receipt",

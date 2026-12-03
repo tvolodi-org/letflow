@@ -44,6 +44,7 @@ defmodule Letflow.Modules.PrivateHelpersScanTest do
     modules/stock/form_count_router_test.exs
     modules/stock/storekeeper_test.exs
     modules/stock/voice_router_test.exs
+    modules/stock/voice_post_test.exs
   )
 
   defp files do
