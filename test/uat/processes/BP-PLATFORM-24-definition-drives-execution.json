@@ -986,7 +986,7 @@
     {
       "id": "C5",
       "actor": "admin",
-      "says": "2. The step log has no mail step at all (validate, file, end only) and every step is completed. The trap is not asked for 'no mail' (the runner has no absence check on the trap): the absence is proved by the log, which lists every visited node.",
+      "says": "2. The step log has no mail step at all (validate, file, end only) and every step is completed. The absence is proved twice: by the log, which lists every visited node, and by the trap (step C6, assert_no_mail).",
       "do": {
         "api": "GET",
         "path": "/api/v1/instances/${instC}/timeline"
@@ -1019,6 +1019,21 @@
       "requires": [
         "instC"
       ]
+    },
+    {
+      "id": "C6",
+      "actor": "admin",
+      "says": "2. The trap holds NO tenant_registered mail at C's recipient (assert_no_mail: the trap is polled for the whole window, and a trap that cannot be read fails the step).",
+      "do": {
+        "assert_no_mail": {
+          "recipient": "dp3-${uuid3}@uat.letflow.internal",
+          "subject": "Tenant dp-${uuid3} is registered",
+          "within_s": 5
+        }
+      },
+      "expect": {
+        "status": 200
+      }
     },
     {
       "id": "D1",
