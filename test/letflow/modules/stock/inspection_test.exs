@@ -148,7 +148,9 @@ defmodule Letflow.Modules.Stock.InspectionTest do
     assert %{"state" => "issued", "posted_at" => nil, "entry_id" => nil} = read
     assert read["posting_check"] == nil
 
-    assert %{cause: nil, definition: nil} = spec = Kinds.get("inspection")
+    # T-3096: the inspection now names the composite `stock_receive_inspect` (it posts nothing
+    # itself); a receipt that is ALREADY posted starts no composite (it would post it twice).
+    assert %{cause: nil, definition: "stock_receive_inspect"} = spec = Kinds.get("inspection")
     assert Kinds.causes(spec) == []
     refute nil in Kinds.definition_names()
   end

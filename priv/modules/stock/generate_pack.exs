@@ -282,6 +282,133 @@ end
 
 base_args = ~w(document_id document_type version_no org_unit_id mark posting)
 
+# T-3096 (owner D-205 / D-222 / D-228): the composite "receive with inspection", the parent of the
+# receipt and of the write-off of the damaged goods.
+#
+# The graph is the one of the re-plan (team repo `docs/pilot-sub-replan-option-b.md` section 1) with
+# ONE change of order: the `receipt` child comes FIRST, the `inspect` task before the damage branch.
+# The engine refuses a `module_call` step whose path from the START passes a SUB_PROCESS
+# (`:module_call_entry_not_supported`, `lib/letflow/definitions/module_calls.ex:210-244`; the
+# G2-A amendment allows such a call BESIDE a child, not behind it), and the write-off's six names
+# must overwrite the parent's only AFTER the receipt child has read the receipt's own six.
+#
+# The start variables are built by module code from TWO issued documents (the inspection and the
+# receipt it names): the receipt's six names (so the `receipt` child finds them), the inspection's
+# two, and the damage read from the SAVED inspection (`damaged_total`, `damaged_lines`). The
+# `inspect` task carries no form and no completer_inputs: the damage is content of a saved
+# document, never a person's value (decision D-222).
+#
+# The threshold is ONE literal per pack version (owner question Q3): a damaged quantity above it
+# needs the approval of a second person (Q2: the threshold applies to the DAMAGED quantity).
+composite_definition = fn id, key, threshold ->
+  child_interface = %{
+    "inputs" => [
+      %{"name" => "document_id", "required" => true, "json_schema" => %{"type" => "string"}},
+      %{"name" => "document_type", "required" => true, "json_schema" => %{"type" => "string"}},
+      %{"name" => "version_no", "required" => true, "json_schema" => %{"type" => "integer"}},
+      %{"name" => "org_unit_id", "required" => true, "json_schema" => %{"type" => "string"}},
+      %{"name" => "mark", "required" => true, "json_schema" => %{"type" => "string"}},
+      %{"name" => "posting", "required" => true, "json_schema" => %{"type" => "object"}}
+    ],
+    # A child that merges nothing back: the module fence of a write-like call needs it
+    # (`:module_call_foreign_source_refused`, T-3449).
+    "outputs" => []
+  }
+
+  %{
+    "definition_id" => id,
+    "process_key" => key,
+    "version" => "1.0.0",
+    "graph" => %{
+      "nodes" => [
+        %{"id" => "start", "node_type" => "START"},
+        %{
+          "id" => "receipt",
+          "node_type" => "SUB_PROCESS",
+          "attributes" => %{
+            "definition_name" => "stock_receipt",
+            "interface" => child_interface
+          }
+        },
+        %{
+          "id" => "inspect",
+          "node_type" => "HUMAN_TASK",
+          "attributes" => %{"role" => "STOREKEEPER"}
+        },
+        %{"id" => "gw_damage", "node_type" => "EXCLUSIVE_GATEWAY"},
+        %{
+          "id" => "prepare_writeoff",
+          "node_type" => "SERVICE_TASK",
+          "attributes" => %{
+            "module_call" => %{
+              "function" => "stock.prepare_writeoff",
+              "args" => %{
+                "document_id" => %{"var" => "document_id"},
+                "version_no" => %{"var" => "version_no"},
+                "inspection_document_id" => %{"var" => "inspection_document_id"},
+                "inspection_version_no" => %{"var" => "inspection_version_no"},
+                # Read by the gateways: a trusted arg, so a task completion cannot overwrite it.
+                "damaged_total" => %{"var" => "damaged_total"}
+              },
+              # The six names the handler returns: the write-off the composite's own child posts.
+              "writes" => %{
+                "document_id" => "string",
+                "document_type" => "string",
+                "version_no" => "integer",
+                "org_unit_id" => "string",
+                "mark" => "string",
+                "posting" => "object"
+              }
+            }
+          }
+        },
+        %{"id" => "gw_size", "node_type" => "EXCLUSIVE_GATEWAY"},
+        %{
+          "id" => "approve",
+          "node_type" => "HUMAN_TASK",
+          "attributes" => %{
+            "role" => "TENANT_ADMIN",
+            "required_permission" => "StockApprove",
+            # The four eyes of the write-off: not the person who confirmed the inspection.
+            "distinct_from" => ["inspect"]
+          }
+        },
+        %{
+          "id" => "writeoff",
+          "node_type" => "SUB_PROCESS",
+          "attributes" => %{
+            "definition_name" => "stock_writeoff",
+            "interface" => child_interface
+          }
+        },
+        %{"id" => "end", "node_type" => "END"}
+      ],
+      "edges" => [
+        %{"id" => "e1", "source" => "start", "target" => "receipt"},
+        %{"id" => "e2", "source" => "receipt", "target" => "inspect"},
+        %{"id" => "e3", "source" => "inspect", "target" => "gw_damage"},
+        %{
+          "id" => "e4",
+          "source" => "gw_damage",
+          "target" => "prepare_writeoff",
+          "condition" => "damaged_total > 0"
+        },
+        %{"id" => "e5", "source" => "gw_damage", "target" => "end", "is_default" => true},
+        %{"id" => "e6", "source" => "prepare_writeoff", "target" => "gw_size"},
+        %{
+          "id" => "e7",
+          "source" => "gw_size",
+          "target" => "approve",
+          "condition" => "damaged_total > #{threshold}"
+        },
+        %{"id" => "e8", "source" => "gw_size", "target" => "writeoff", "is_default" => true},
+        %{"id" => "e9", "source" => "approve", "target" => "writeoff"},
+        %{"id" => "e10", "source" => "writeoff", "target" => "end"}
+      ]
+    }
+  }
+end
+
 process_definitions = [
   process_definition.(
     "00501000-0000-0040-0080-000000003748",
@@ -356,6 +483,12 @@ process_definitions = [
     "post",
     "post_count",
     base_args
+  ),
+  # T-3096: the composite "receive with inspection" (owner D-205 / D-222 / D-228).
+  composite_definition.(
+    "00501000-0000-0040-0080-000000003775",
+    "stock_receive_inspect",
+    1
   )
 ]
 
