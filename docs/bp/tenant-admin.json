@@ -2557,7 +2557,7 @@
       "403 for rebind by PROCESS_DESIGNER",
       "409 last_tenant_wide_admin / last_interactive_tenant_wide_admin"
     ],
-    "scenario": null,
+    "scenario": "test/uat/processes/SEC-ID-09-minted-token-cannot-escalate.json",
     "status": "partial",
     "security": true,
     "automation": "planned",
@@ -2570,7 +2570,8 @@
       "Minting a token with a token, and an administrator acting with an API token, need a request that carries a different Authorization than the actor's own: the runner has a per-step bearer key (scripts/uat/runner.py:1268-1276, README:154/157) that takes a saved secret, so a minted API token could be sent as the credential of one step; no process file does so yet (the bearer key appears only in BP-PLATFORM-01/02, BP-QA-PKCE-TEST, BP-QOIMEKS-REHEARSAL-03), so this is unproven, not a runner gap.",
       "The last-administrator guards (409 last_tenant_wide_admin) need scope enforcement ON and a tenant with exactly one tenant-wide administrator; no QA tenant of the roster is in that state and a script must not demote the only administrator of a shared QA tenant. They stay with test/letflow/routers/identity_roles_guard_test.exs and scope_enforcement_flip_authority_test.exs.",
       "What can be played is played in SEC-ID-07 step s10: a storekeeper's role rebind is refused 403.",
-      "Refreshed 2026-12-02 against origin/main (T-3691): status stays partial; no row is implemented because no process file plays the missing cases."
+      "Refreshed 2026-12-02 against origin/main (T-3691): status stays partial; no row is implemented because no process file plays the missing cases.",
+      "T-3812: SEC-ID-09 plays the token side of the minting rules (a role the user does not hold is refused 422; a minted storekeeper token cannot mint, switch a rule or read tokens: 403). Not played: a token of an administrator minting (an administrator's token holds the minter's group role, so the route answers by the owner's group role, not by the credential kind: to be settled by the owner before a scenario expects either answer), the last-administrator guards, the rebind by PROCESS_DESIGNER (SEC-ID-07 s10)."
     ],
     "note": "Refreshed 2026-12-02 (T-3691) against origin/main: status stays partial. status stays partial; no row is implemented because no process file plays the missing cases. Details: see gaps in docs/bp/tenant-admin.json."
   },
@@ -2903,7 +2904,8 @@
     "gaps": [
       "Self-approval with the switch ON is played by SEC-STOCK-06 and SEC-STOCK-07 (BP-STOCK). A rule switch by a non-administrator is played by SEC-ID-03 step s11 (storekeeper refused 403).",
       "Self-approval with an API token or a service principal needs a request that carries a different Authorization than the actor's own (the per-step bearer key of scripts/uat/runner.py:1268-1276 may cover it with a saved secret; unproven, no process uses it so), and a service principal that is not in the roster; these stay with test/letflow/engine/separation_of_duties_test.exs.",
-      "Refreshed 2026-12-02 against origin/main (T-3691): status stays partial; no row is implemented because no process file plays the missing cases."
+      "Refreshed 2026-12-02 against origin/main (T-3691): status stays partial; no row is implemented because no process file plays the missing cases.",
+      "T-3812: a rule switch with a minted token is refused 403 in SEC-ID-09 s7 (BP-TENANT-ADMIN-35 entry). Self-approval of a document task with a token is the part left: it needs a document whose posting task the same token started."
     ],
     "note": "Refreshed 2026-12-02 (T-3691) against origin/main: status stays partial. status stays partial; no row is implemented because no process file plays the missing cases. Details: see gaps in docs/bp/tenant-admin.json."
   },
