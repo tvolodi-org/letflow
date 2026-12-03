@@ -32,6 +32,12 @@ describe('SearchSelect', () => {
     fireEvent.change(box, { target: { value: 'shelf 3' } })
     expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Choose', 'P-3 – Shelf 3'])
   })
+  it('SS4 says so when nothing matches', () => {
+    show(many)
+    expect(screen.queryByRole('status')).toBeNull()
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'zzz' } })
+    expect(screen.getByRole('status').textContent).toBe('Nothing found')
+  })
   it('SS2 shows no search on a short list', () => {
     show(few)
     expect(screen.queryByRole('searchbox')).toBeNull()

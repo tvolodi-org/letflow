@@ -27,6 +27,7 @@ export function SearchSelect(props: SelectProps) {
           <input type="search" autoComplete="off" aria-label={label} value={query} placeholder={label} onChange={(e) => setQuery(e.target.value)} />
         </Field>
       )}
+      {searchable && query.trim() !== '' && !shown.some((o) => o.value !== '' && o.value !== props.value) && <p role="status" className="lf-hint">{intl.formatMessage({ id: 'stock.doc.searchNone' })}</p>}
       <Select {...props} options={shown} />
     </>
   )
