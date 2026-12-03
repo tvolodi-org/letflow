@@ -1,0 +1,3 @@
+external_ref_system,external_ref_id,code,name,active,dimension
+uatm06,uom-kg,UATM06-KG,Kilogram (UAT master load),true,mass
+uatm06,uom-pc,UATM06-PC,Piece (UAT master load),true,count
