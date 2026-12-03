@@ -1,0 +1,55 @@
+{
+  "id": "BP-ASSETS-12",
+  "bp_entry": "BP-ASSETS-12",
+  "title": "Asset count: signer decisions and signing (waiting for the signer grant)",
+  "description": "DRAFT, NOT RUN. Waits for a roster actor in the group bound to count_signer_role with AssetsRead, and for the order of BP-ASSETS-11-12 to reach sheet_signed. Request bodies read from count_result_router_test.exs.",
+  "steps": [
+    {
+      "id": "w5",
+      "actor": "signer",
+      "blocked_by": "WAITING FOR a roster actor in the group of count_signer_role with AssetsRead (none in the roster, none invented); then the signer reads the result of the signed sheet",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/counts/${asset_count_id}/result"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "w6",
+      "actor": "signer",
+      "blocked_by": "WAITING FOR the signer actor and step w4; the decision of a line must be one of those allowed for its difference, read from the result at run time (no_register_change is allowed for every difference and needs a reason text)",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/modules/assets/counts/${asset_count_id}/result/lines/1",
+        "body": {
+          "decision": "no_register_change",
+          "reason_text": "UAT: no register change needed"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "decision": "no_register_change"
+        }
+      }
+    },
+    {
+      "id": "w7",
+      "actor": "signer",
+      "blocked_by": "WAITING FOR the signer actor and step w6",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/counts/${asset_count_id}/result/sign",
+        "body": {}
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "status": "signed"
+        }
+      }
+    }
+  ]
+}
