@@ -25,6 +25,9 @@ defmodule Letflow.Modules.CatalogItems do
   403 `entity_type_managed`, except the import of the four types through the one import function `import_row/3` (REQ-651 for
   the first three, REQ-654 for `catalog_lot`; upsert by external ref only). The module ships no other write functions than the lot writers `create_lot/3`, `update_lot/4` and `retire_lot/3` (GH #3614 / REQ-664), and
   three lot routes (`Letflow.Modules.CatalogItems.Router`, GH #3610 / REQ-668) behind the one permission `CatalogLotsWrite`, with no role grants (TENANT_ADMIN and PLATFORM_ADMIN hold it); the read API (REQ-507, GH #2664) is below. The unit dimension and the item physical attributes (density, net mass, net volume) are MES plan U1 (owner A.6): optional fields, positive decimals checked by the import. Conversion factors are U2/U3 of that plan and are never applied at posting (this overrides that part of REQ-504, #2660).
+  MES-L1: a lot has an optional `quality_status` (`quarantine | released | rejected`, absent means released, backfilled by
+  the 0.5.0 to 0.6.0 step); only `set_lot_quality/4` changes it, behind the permission `CatalogLotQuality`
+  (TENANT_ADMIN and PLATFORM_ADMIN; an installation grants it to its QC role by role grant, no code fork).
   `catalog_lot.item_id` is a real foreign key (D-066); the other
   references between the types, `base_uom_id` among them, stay declarative strings (0050 D3.6).
   The import audits its rows (GH #3739 / REQ-706): `catalog_uom.created|updated`,
@@ -68,19 +71,37 @@ defmodule Letflow.Modules.CatalogItems do
   @impl true
   defmanifest(
     id: "catalog_items",
-    version: "0.5.0",
+    version: "0.6.0",
     # T-1860: step-less window; the plan's class rows still gate unsafe changes. Without it a bump strands every tenant.
     min_upgradable_from: "0.1.0",
     depends_on: [],
     pack: "modules/catalog_items/pack.json",
-    permissions: [:CatalogLotsWrite],
+    permissions: [:CatalogLotsWrite, :CatalogLotQuality],
     role_grants: %{},
     required_roles: [],
     settings_schema: nil,
     route_policies: [
       {"POST", "/lots", :CatalogLotsWrite},
       {"PATCH", "/lots/:id", :CatalogLotsWrite},
-      {"POST", "/lots/:id/retire", :CatalogLotsWrite}
+      {"POST", "/lots/:id/retire", :CatalogLotsWrite},
+      {"POST", "/lots/:id/quality", :CatalogLotQuality}
+    ],
+    # MES-L1: lots made before 0.6.0 have no quality_status; they are released (what stock did until now).
+    migrations: [
+      %Letflow.Modules.Step{
+        id: "catalog_lot_quality_backfill",
+        from: "0.5.0",
+        to: "0.6.0",
+        kind: :declarative,
+        up: %{
+          op: :backfill_from_constant,
+          type: "catalog_lot",
+          field: "quality_status",
+          value: "released"
+        },
+        down: :irreversible,
+        lossy: false
+      }
     ],
     manages_entity_types: [
       "catalog_uom",
@@ -294,6 +315,9 @@ defmodule Letflow.Modules.CatalogItems do
 
   @doc "Changes the optional fields of a lot (GH #3614 / REQ-664); see `Letflow.Modules.CatalogItems.Lots`."
   defdelegate update_lot(prefix, id, attrs, opts), to: Letflow.Modules.CatalogItems.Lots
+
+  @doc "Sets the quality status of a lot, the one writer of `quality_status` (MES-L1); see `Letflow.Modules.CatalogItems.Lots`."
+  defdelegate set_lot_quality(prefix, id, status, opts), to: Letflow.Modules.CatalogItems.Lots
 
   @doc "Retires a lot, never deletes it (GH #3614 / REQ-664); see `Letflow.Modules.CatalogItems.Lots`."
   defdelegate retire_lot(prefix, id, opts), to: Letflow.Modules.CatalogItems.Lots

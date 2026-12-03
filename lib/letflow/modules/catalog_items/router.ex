@@ -40,6 +40,22 @@ defmodule Letflow.Modules.CatalogItems.Router do
     retire(conn, &CatalogItems.retire_lot/3)
   end
 
+  # MES-L1: body `quality_status` + `idempotency_key`; the writer owns the transition table.
+  authz_post "/lots/:id/quality", :CatalogLotQuality do
+    RouterKit.with_request(conn, &render/3, fn prefix, body, opts, conn ->
+      case RouterKit.check_keys(body, ["quality_status"]) do
+        :ok ->
+          result =
+            CatalogItems.set_lot_quality(prefix, conn.params["id"], body["quality_status"], opts)
+
+          render(conn, result, 200)
+
+        {:error, _} = error ->
+          render(conn, error, 200)
+      end
+    end)
+  end
+
   authz_unmatched(:ordinary)
 
   # -- shapes -------------------------------------------------------------------------------------
