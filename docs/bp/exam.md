@@ -13,10 +13,10 @@ The area `exam` has 12 process(es): 7 implemented, 5 partial. Executed by: 12 di
 |---|---|---|---|---|---|---|---|---|
 | BP-EXAM-01 | Write the question bank | A tenant administrator (the exam author) keeps the question bank: categories (a tree), tags, questions with their answer options, and the... | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-EXAM-02 | Build an exam | A tenant administrator assembles an exam: title, pass mark, number of attempts, time limit, availability window, the policy for a candida... | TENANT_ADMIN | partial | direct | yes | no | see report |
-| BP-EXAM-03 | Find and start an exam | A candidate opens the exam list, sees the exams assigned to them and open now, and starts one. | CANDIDATE | partial | direct | no | no | see report |
-| BP-EXAM-04 | Sit the exam and submit | The candidate answers the questions. Each answer is saved at once (single, multiple, true/false, likert, short text) with the time spent;... | CANDIDATE | partial | direct | no | no | see report |
-| BP-EXAM-05 | Grade short-text answers | An examiner (today a tenant administrator) opens the grading queue, sees the short-text answers waiting for a mark (optionally for one ex... | TENANT_ADMIN | partial | direct | no | no | see report |
-| BP-EXAM-06 | See my results and get the certificate | The candidate opens the list of their finished sessions with score, pass/fail and certificate status, opens one result, and, when the ses... | CANDIDATE | partial | direct | no | no | see report |
+| BP-EXAM-03 | Find and start an exam | A candidate opens the exam list, sees the exams assigned to them and open now, and starts one. | CANDIDATE | partial | direct | yes | no | see report |
+| BP-EXAM-04 | Sit the exam and submit | The candidate answers the questions. Each answer is saved at once (single, multiple, true/false, likert, short text) with the time spent;... | CANDIDATE | partial | direct | yes | no | see report |
+| BP-EXAM-05 | Grade short-text answers | An examiner (today a tenant administrator) opens the grading queue, sees the short-text answers waiting for a mark (optionally for one ex... | TENANT_ADMIN | partial | direct | yes | no | see report |
+| BP-EXAM-06 | See my results and get the certificate | The candidate opens the list of their finished sessions with score, pass/fail and certificate status, opens one result, and, when the ses... | CANDIDATE | partial | direct | yes | no | see report |
 | BP-EXAM-07 | Security: roles and crafted input are refused | The permission matrix of the exam module and the crafted-input refusals, at API level: the candidate cannot write the question bank, read... | CANDIDATE, TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-EXAM-08 | Security: the exam module has no process to start (start and completion refused) | The exam module ships no process definition (priv/modules/exam/pack.json: "definitions": []), so there is no start route, sub-process sta... | TENANT_ADMIN, CANDIDATE | implemented | direct | yes | yes | see report |
 | BP-EXAM-09 | Security: results, certificates and assignments must be written only by the module (partly unproven on bilimbaga) | Seventeen record types belong to the exam module (manages_entity_types). | TENANT_ADMIN, CANDIDATE | implemented | direct | yes | yes | see report |
@@ -96,7 +96,7 @@ A tenant administrator assembles an exam: title, pass mark, number of attempts, 
 
 ## BP-EXAM-03 -- Find and start an exam
 
-A candidate opens the exam list, sees the exams assigned to them and open now, and starts one. The system checks in this order: the exam exists and is active, the candidate is assigned, the exam is not archived, the availability window is open, the attempts are not used up, no session of theirs is open. It then draws the questions (with a fresh seed) and fixes them in the session. If a session is already open the answer names it so the screen can continue it. STAYS PARTIAL (no runner scenario): a candidate can start only an exam that is assigned to them, and nothing but the mix seed task writes an assignment (no route, no screen: Authoring.create_assignment, lib/letflow/modules/exam/authoring.ex:131). A runner process has no seed step, so the start cannot be played at API level without inventing behaviour. Needs: an assignment route or an exam_assignment fixture of the runner. The refusals of the candidate's session routes are played by BP-EXAM-07.
+A candidate opens the exam list, sees the exams assigned to them and open now, and starts one. The system checks in this order: the exam exists and is active, the candidate is assigned, the exam is not archived, the availability window is open, the attempts are not used up, no session of theirs is open. It then draws the questions (with a fresh seed) and fixes them in the session. If a session is already open the answer names it so the screen can continue it. STAYS PARTIAL (the assigned part has no runner scenario; a slice is played): a candidate can start only an exam that is assigned to them, and nothing but the mix seed task writes an assignment (no route, no screen: Authoring.create_assignment, lib/letflow/modules/exam/authoring.ex:131). A runner process has no seed step, so the start cannot be played at API level without inventing behaviour. Needs: an assignment route or an exam_assignment fixture of the runner. The refusals of the candidate's session routes are played by BP-EXAM-07.
 
 **Actors and their permissions.**
 
@@ -119,21 +119,21 @@ A candidate opens the exam list, sees the exams assigned to them and open now, a
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-EXAM-03-find-and-start-an-exam.json` (runner id `BP-EXAM-03`)
 
 **Status.**
 
 - implementation: `partial`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 **Gaps.**
 
-- WHY PARTIAL (no runner scenario): a candidate can start an exam only when an exam_assignment record exists for them; the only writer is Authoring.create_assignment (lib/letflow/modules/exam/authoring.ex), called by the mix seed task, with no route and no screen and no runner fixture or step kind that can call it. Checked on main 2026-11-27: no assignment route in lib/letflow/modules/exam/router.ex. Owner: PM/product owner decides the assignment route + screen (BP-EXAM-02 last task, orphans-exam.md); a developer task builds it. After it merges, add the scenario: assign, list available, start, 409 on a second start; cleanup needs a withdraw route for the assignment too. RE-CHECKED 2026-12-02 at origin/main 1d45fc4f2 (T-3693): status stays partial. Still no route or screen writes exam_assignment: the only callers of Authoring.create_assignment are Catalog.create_via_module_surface (lib/letflow/modules/catalog.ex:204-205, documented as the mix seed path, not a request path) and the seed task; lib/letflow/modules/exam/router.ex has no assignment route; web/src/modules/exam/BilimBagaAdminPage.tsx:9-15 still states the gap. Since 2026-11-27 merged: REQ-582 enforcement at start (Session.check_assigned, #3374), GET /exam-sessions/mine (#3459), grading queue and grade routes (#3399, #3428); none of them delivers the assignment writer. WAITING FOR: a build task for the assignment route and screen (not queued as far as this task can see; owner decides).
+- WHY PARTIAL (assigned part not played): a candidate can start an exam only when an exam_assignment record exists for them; the only writer is Authoring.create_assignment (lib/letflow/modules/exam/authoring.ex), called by the mix seed task, with no route and no screen and no runner fixture or step kind that can call it. Checked on main 2026-11-27: no assignment route in lib/letflow/modules/exam/router.ex. Owner: PM/product owner decides the assignment route + screen (BP-EXAM-02 last task, orphans-exam.md); a developer task builds it. After it merges, add the scenario: assign, list available, start, 409 on a second start; cleanup needs a withdraw route for the assignment too. RE-CHECKED 2026-12-02 at origin/main 1d45fc4f2 (T-3693): status stays partial. Still no route or screen writes exam_assignment: the only callers of Authoring.create_assignment are Catalog.create_via_module_surface (lib/letflow/modules/catalog.ex:204-205, documented as the mix seed path, not a request path) and the seed task; lib/letflow/modules/exam/router.ex has no assignment route; web/src/modules/exam/BilimBagaAdminPage.tsx:9-15 still states the gap. Since 2026-11-27 merged: REQ-582 enforcement at start (Session.check_assigned, #3374), GET /exam-sessions/mine (#3459), grading queue and grade routes (#3399, #3428); none of them delivers the assignment writer. WAITING FOR: a build task for the assignment route and screen (not queued as far as this task can see; owner decides). PLAYED SLICE (T-3698): the runner file plays only the not-assigned and refusal paths; the assigned part is the manual walk docs/uat/exam-assigned-walk.md until the assignment route exists.
 
 ## BP-EXAM-04 -- Sit the exam and submit
 
-The candidate answers the questions. Each answer is saved at once (single, multiple, true/false, likert, short text) with the time spent; the screen reports tab switches, loss of focus and leaving full screen. The server alone judges the deadline and what a signal does (warn or submit) from the exam's own policy. The candidate submits; the system scores the objective questions, and a session with a short-text answer waits for the examiner (BP-EXAM-05). A session past its deadline is closed by the system. STAYS PARTIAL (no runner scenario): it needs an open session, which BP-EXAM-03 cannot produce at API level (no assignment route). The refusals of the session routes (404 on an id that is not the caller's) are played by BP-EXAM-07. Needs the same assignment route or fixture.
+The candidate answers the questions. Each answer is saved at once (single, multiple, true/false, likert, short text) with the time spent; the screen reports tab switches, loss of focus and leaving full screen. The server alone judges the deadline and what a signal does (warn or submit) from the exam's own policy. The candidate submits; the system scores the objective questions, and a session with a short-text answer waits for the examiner (BP-EXAM-05). A session past its deadline is closed by the system. STAYS PARTIAL (the assigned part has no runner scenario; a slice is played): it needs an open session, which BP-EXAM-03 cannot produce at API level (no assignment route). The refusals of the session routes (404 on an id that is not the caller's) are played by BP-EXAM-07. Needs the same assignment route or fixture.
 
 **Actors and their permissions.**
 
@@ -159,21 +159,21 @@ The candidate answers the questions. Each answer is saved at once (single, multi
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-EXAM-04-sit-the-exam-and-submit.json` (runner id `BP-EXAM-04`)
 
 **Status.**
 
 - implementation: `partial`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 **Gaps.**
 
-- WHY PARTIAL (no runner scenario): a candidate can start an exam only when an exam_assignment record exists for them; the only writer is Authoring.create_assignment (lib/letflow/modules/exam/authoring.ex), called by the mix seed task, with no route and no screen and no runner fixture or step kind that can call it. Checked on main 2026-11-27: no assignment route in lib/letflow/modules/exam/router.ex. Owner: PM/product owner decides the assignment route + screen (BP-EXAM-02 last task, orphans-exam.md); a developer task builds it. Also needs BP-EXAM-03 for an open session. Browser-only signals (tab switch, full screen) are posted to the events route by a script, but the deadline needs a session with a short time limit. RE-CHECKED 2026-12-02 at origin/main 1d45fc4f2 (T-3693): status stays partial. Still no route or screen writes exam_assignment: the only callers of Authoring.create_assignment are Catalog.create_via_module_surface (lib/letflow/modules/catalog.ex:204-205, documented as the mix seed path, not a request path) and the seed task; lib/letflow/modules/exam/router.ex has no assignment route; web/src/modules/exam/BilimBagaAdminPage.tsx:9-15 still states the gap. Since 2026-11-27 merged: REQ-582 enforcement at start (Session.check_assigned, #3374), GET /exam-sessions/mine (#3459), grading queue and grade routes (#3399, #3428); none of them delivers the assignment writer. WAITING FOR: a build task for the assignment route and screen (not queued as far as this task can see; owner decides).
+- WHY PARTIAL (assigned part not played): a candidate can start an exam only when an exam_assignment record exists for them; the only writer is Authoring.create_assignment (lib/letflow/modules/exam/authoring.ex), called by the mix seed task, with no route and no screen and no runner fixture or step kind that can call it. Checked on main 2026-11-27: no assignment route in lib/letflow/modules/exam/router.ex. Owner: PM/product owner decides the assignment route + screen (BP-EXAM-02 last task, orphans-exam.md); a developer task builds it. Also needs BP-EXAM-03 for an open session. Browser-only signals (tab switch, full screen) are posted to the events route by a script, but the deadline needs a session with a short time limit. RE-CHECKED 2026-12-02 at origin/main 1d45fc4f2 (T-3693): status stays partial. Still no route or screen writes exam_assignment: the only callers of Authoring.create_assignment are Catalog.create_via_module_surface (lib/letflow/modules/catalog.ex:204-205, documented as the mix seed path, not a request path) and the seed task; lib/letflow/modules/exam/router.ex has no assignment route; web/src/modules/exam/BilimBagaAdminPage.tsx:9-15 still states the gap. Since 2026-11-27 merged: REQ-582 enforcement at start (Session.check_assigned, #3374), GET /exam-sessions/mine (#3459), grading queue and grade routes (#3399, #3428); none of them delivers the assignment writer. WAITING FOR: a build task for the assignment route and screen (not queued as far as this task can see; owner decides). PLAYED SLICE (T-3698): the runner file plays only the not-assigned and refusal paths; the assigned part is the manual walk docs/uat/exam-assigned-walk.md until the assignment route exists.
 
 ## BP-EXAM-05 -- Grade short-text answers
 
-An examiner (today a tenant administrator) opens the grading queue, sees the short-text answers waiting for a mark (optionally for one exam, in a chosen language), opens one answer, and gives a score between zero and the maximum of the question. When the last waiting answer of a session is marked the system finalises the session (score, pass/fail). An answer is marked once. STAYS PARTIAL (no runner scenario): it needs a submitted session with a short-text answer waiting for the examiner, which needs BP-EXAM-03 and BP-EXAM-04 first (no assignment route). The refusals of the grading routes (403 for a candidate, 422 for a body with a grader id, 404 on an unknown answer) are played by BP-EXAM-07.
+An examiner (today a tenant administrator) opens the grading queue, sees the short-text answers waiting for a mark (optionally for one exam, in a chosen language), opens one answer, and gives a score between zero and the maximum of the question. When the last waiting answer of a session is marked the system finalises the session (score, pass/fail). An answer is marked once. STAYS PARTIAL (the assigned part has no runner scenario; a slice is played): it needs a submitted session with a short-text answer waiting for the examiner, which needs BP-EXAM-03 and BP-EXAM-04 first (no assignment route). The refusals of the grading routes (403 for a candidate, 422 for a body with a grader id, 404 on an unknown answer) are played by BP-EXAM-07.
 
 **Actors and their permissions.**
 
@@ -197,21 +197,21 @@ An examiner (today a tenant administrator) opens the grading queue, sees the sho
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-EXAM-05-grade-short-text-answers.json` (runner id `BP-EXAM-05`)
 
 **Status.**
 
 - implementation: `partial`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 **Gaps.**
 
-- WHY PARTIAL (no runner scenario): a candidate can start an exam only when an exam_assignment record exists for them; the only writer is Authoring.create_assignment (lib/letflow/modules/exam/authoring.ex), called by the mix seed task, with no route and no screen and no runner fixture or step kind that can call it. Checked on main 2026-11-27: no assignment route in lib/letflow/modules/exam/router.ex. Owner: PM/product owner decides the assignment route + screen (BP-EXAM-02 last task, orphans-exam.md); a developer task builds it. Also needs a submitted session with a short-text answer (BP-EXAM-03/04). Graded answers have no undo: a disposable tenant or a re-run-tolerant assertion is needed. RE-CHECKED 2026-12-02 at origin/main 1d45fc4f2 (T-3693): status stays partial. Still no route or screen writes exam_assignment: the only callers of Authoring.create_assignment are Catalog.create_via_module_surface (lib/letflow/modules/catalog.ex:204-205, documented as the mix seed path, not a request path) and the seed task; lib/letflow/modules/exam/router.ex has no assignment route; web/src/modules/exam/BilimBagaAdminPage.tsx:9-15 still states the gap. Since 2026-11-27 merged: REQ-582 enforcement at start (Session.check_assigned, #3374), GET /exam-sessions/mine (#3459), grading queue and grade routes (#3399, #3428); none of them delivers the assignment writer. WAITING FOR: a build task for the assignment route and screen (not queued as far as this task can see; owner decides).
+- WHY PARTIAL (assigned part not played): a candidate can start an exam only when an exam_assignment record exists for them; the only writer is Authoring.create_assignment (lib/letflow/modules/exam/authoring.ex), called by the mix seed task, with no route and no screen and no runner fixture or step kind that can call it. Checked on main 2026-11-27: no assignment route in lib/letflow/modules/exam/router.ex. Owner: PM/product owner decides the assignment route + screen (BP-EXAM-02 last task, orphans-exam.md); a developer task builds it. Also needs a submitted session with a short-text answer (BP-EXAM-03/04). Graded answers have no undo: a disposable tenant or a re-run-tolerant assertion is needed. RE-CHECKED 2026-12-02 at origin/main 1d45fc4f2 (T-3693): status stays partial. Still no route or screen writes exam_assignment: the only callers of Authoring.create_assignment are Catalog.create_via_module_surface (lib/letflow/modules/catalog.ex:204-205, documented as the mix seed path, not a request path) and the seed task; lib/letflow/modules/exam/router.ex has no assignment route; web/src/modules/exam/BilimBagaAdminPage.tsx:9-15 still states the gap. Since 2026-11-27 merged: REQ-582 enforcement at start (Session.check_assigned, #3374), GET /exam-sessions/mine (#3459), grading queue and grade routes (#3399, #3428); none of them delivers the assignment writer. WAITING FOR: a build task for the assignment route and screen (not queued as far as this task can see; owner decides). PLAYED SLICE (T-3698): the runner file plays only the not-assigned and refusal paths; the assigned part is the manual walk docs/uat/exam-assigned-walk.md until the assignment route exists.
 
 ## BP-EXAM-06 -- See my results and get the certificate
 
-The candidate opens the list of their finished sessions with score, pass/fail and certificate status, opens one result, and, when the session is passed and the exam issues certificates, asks for the certificate and downloads it as a PDF. The first request issues it; every later request returns the same one. STAYS PARTIAL (no runner scenario): it needs a finished session of a candidate, which the missing assignment route makes unreachable at API level; the certificate refusal on a session that is not the caller's (404) is played by BP-EXAM-07.
+The candidate opens the list of their finished sessions with score, pass/fail and certificate status, opens one result, and, when the session is passed and the exam issues certificates, asks for the certificate and downloads it as a PDF. The first request issues it; every later request returns the same one. STAYS PARTIAL (the assigned part has no runner scenario; a slice is played): it needs a finished session of a candidate, which the missing assignment route makes unreachable at API level; the certificate refusal on a session that is not the caller's (404) is played by BP-EXAM-07.
 
 **Actors and their permissions.**
 
@@ -233,17 +233,17 @@ The candidate opens the list of their finished sessions with score, pass/fail an
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-EXAM-06-results-and-certificate.json` (runner id `BP-EXAM-06`)
 
 **Status.**
 
 - implementation: `partial`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 **Gaps.**
 
-- WHY PARTIAL (no runner scenario): a candidate can start an exam only when an exam_assignment record exists for them; the only writer is Authoring.create_assignment (lib/letflow/modules/exam/authoring.ex), called by the mix seed task, with no route and no screen and no runner fixture or step kind that can call it. Checked on main 2026-11-27: no assignment route in lib/letflow/modules/exam/router.ex. Owner: PM/product owner decides the assignment route + screen (BP-EXAM-02 last task, orphans-exam.md); a developer task builds it. Also needs a passed session; issuing a certificate has no undo route, so the cleanup must be decided with the owner. RE-CHECKED 2026-12-02 at origin/main 1d45fc4f2 (T-3693): status stays partial. Still no route or screen writes exam_assignment: the only callers of Authoring.create_assignment are Catalog.create_via_module_surface (lib/letflow/modules/catalog.ex:204-205, documented as the mix seed path, not a request path) and the seed task; lib/letflow/modules/exam/router.ex has no assignment route; web/src/modules/exam/BilimBagaAdminPage.tsx:9-15 still states the gap. Since 2026-11-27 merged: REQ-582 enforcement at start (Session.check_assigned, #3374), GET /exam-sessions/mine (#3459), grading queue and grade routes (#3399, #3428); none of them delivers the assignment writer. WAITING FOR: a build task for the assignment route and screen (not queued as far as this task can see; owner decides).
+- WHY PARTIAL (assigned part not played): a candidate can start an exam only when an exam_assignment record exists for them; the only writer is Authoring.create_assignment (lib/letflow/modules/exam/authoring.ex), called by the mix seed task, with no route and no screen and no runner fixture or step kind that can call it. Checked on main 2026-11-27: no assignment route in lib/letflow/modules/exam/router.ex. Owner: PM/product owner decides the assignment route + screen (BP-EXAM-02 last task, orphans-exam.md); a developer task builds it. Also needs a passed session; issuing a certificate has no undo route, so the cleanup must be decided with the owner. RE-CHECKED 2026-12-02 at origin/main 1d45fc4f2 (T-3693): status stays partial. Still no route or screen writes exam_assignment: the only callers of Authoring.create_assignment are Catalog.create_via_module_surface (lib/letflow/modules/catalog.ex:204-205, documented as the mix seed path, not a request path) and the seed task; lib/letflow/modules/exam/router.ex has no assignment route; web/src/modules/exam/BilimBagaAdminPage.tsx:9-15 still states the gap. Since 2026-11-27 merged: REQ-582 enforcement at start (Session.check_assigned, #3374), GET /exam-sessions/mine (#3459), grading queue and grade routes (#3399, #3428); none of them delivers the assignment writer. WAITING FOR: a build task for the assignment route and screen (not queued as far as this task can see; owner decides). PLAYED SLICE (T-3698): the runner file plays only the not-assigned and refusal paths; the assigned part is the manual walk docs/uat/exam-assigned-walk.md until the assignment route exists.
 
 ## BP-EXAM-07 -- Security: roles and crafted input are refused
 
@@ -487,5 +487,4 @@ The orphan file of the area lists no orphan row (the file itself explains why: `
 
 ## Gaps of the area
 
-- 4 process(es) have no runner scenario: BP-EXAM-03, BP-EXAM-04, BP-EXAM-05, BP-EXAM-06
 - 5 process(es) are not implemented: BP-EXAM-02, BP-EXAM-03, BP-EXAM-04, BP-EXAM-05, BP-EXAM-06

@@ -1,0 +1,196 @@
+# T-3679 (BA, 2 Dec 2026): UAT scenario for the voice flows of the stock form. DESIGN ONLY (D-194): this task writes the scenarios; the runner plays them later, nothing is run on QA by this task.
+# STATUS of this scenario: READY. The flow it checks is merged on the trunk: T-3629 (feat(voice) voice ADDS LINES, PR #5338, commit 3f2b95614).
+# MAP of the trunk: docs/bp/stock.json, the entry BP-STOCK-48 (Add a line by voice ('добавь позицию ...')) is marked partial: the map of the trunk still calls the command queued and not built; the code that parses the phrase arrived with the merge of T-3629 (commit 3f2b95614) in the same window, so the entry is one merge behind. The web half of the command comes with T-3670.
+# What the merge delivers: the phrase «добавь позицию <item> <qty> <unit>» (also «ещё позицию ...» and «следующая позиция ...») is answered by the matcher alone, without a call to the model (lib/letflow/modules/stock/voice_service.ex, draft_text), with the lines_version 1 and a lines list of one entry (lib/letflow/modules/stock/voice_lines.ex:80-81). The app adds one line and shows it as the person will see it (apps/mobile/lib/features/stock/voice/voice_controller.dart:365-372); a form that already holds ten lines takes nothing more (apps/mobile/lib/features/stock/documents/document_form_controller.dart:432).
+# Sources read on the trunk: lib/letflow/modules/stock/voice_lines.ex (the contract of the answer and the statuses ok, choose, no_quantity and not_found), lib/letflow/modules/stock/voice_service.ex (the branch that answers the add-line phrase), lib/letflow/modules/stock/voice_match.ex (the one matcher: the code with dashes and digits first, then the name), apps/mobile/lib/features/stock/voice/voice_controller.dart (the line that is added and the line status), apps/mobile/lib/features/stock/documents/document_form_controller.dart (the cap of ten lines), apps/mobile/lib/i18n/l10n/app_ru.arb (the visible lines, ru first).
+# Group checks (T-3679; the same six lines are in every file of the group qoimeks-voice-form):
+# 1. Scope: every scenario of this group has scope qoimeks-qa2, an existing tenant and realm; the group directory name is not the scope; the run title is UAT qoimeks-voice-form.
+# 2. Actors: actor-qoimeks-qa2-storekeeper (STOREKEEPER of qoimeks-qa2, the person who enters a document by voice in real life; it holds StockPost and StockRead in the stock module role grants, lib/letflow/modules/stock/stock.ex:464). The live login is NOT verified by this writing step (no QA credentials in the writer session): a missing login makes the steps BLOCKED-by-environment.
+# 3. Host and screens: the typed phrase route of the stock module (POST /api/v1/modules/stock/voice/draft-text) and the stock document list (GET /api/v1/modules/stock/documents); the voice panel of the phone PWA on an editable receipt form (apps/mobile/lib/features/stock/voice/voice_panel.dart). The panel is NOT driven by the runner (a headless browser has no microphone): the panel lines are a manual walk on a phone, listed in this header.
+# 4. Data: the Client 1 style data of the seed (the item whose name is КРАСКА-0364 and whose code is 0364; the places RA12 and LA3; the items of the type БОЛТ, whose names all carry that word). The item and the places are read from the tenant's own lists at the start of the run, never hard-coded; the counts of documents and balances rows are read at the start of the run and compared at the end. A missing item or place makes the scenario BLOCKED-by-environment.
+# 5. Executable: HTTP steps with the runner's own client (a JSON body with the fields text and lang, the language ru) and the manual phone walk of the panel; no step depends on pipeline_test.
+# 6. Dry run: uat.sh preflight with the title UAT qoimeks-voice-form was not run by the writer (no QA credentials in the writer session); every file of the group was parsed with yaml.safe_load and the static check was run on the group.
+# MANUAL WALK ON A PHONE (the runner cannot open the panel; a person walks these steps on the phone PWA https://pwa.letflow.qa.bizdala.com/ with the storekeeper's account):
+#   W1. Open the stock home, start a new Приход (receipt), fill the place RA12 and put one line with the item 0364 and the quantity 1 by hand.
+#   W2. Type «добавь позицию краска-0364 15 штук» in the typed phrase field and tap «Отправить фразу».
+#   W3. Read the status line: it must show the added line as the person will see it (the item and the quantity), and the form must show a second line; the first line must be untouched.
+#   W4. Type a phrase that names an item that does not exist and read the line: nothing is added and the line says that no such position was found.
+#   W5. Type a phrase that names several items and read the panel: it must show the candidates as big choices, never pick one by itself.
+#   W6. Add lines until the form holds ten lines with an item, then send one more phrase: nothing is added and the line says that ten lines are the limit for the voice.
+---
+id: qoimeks-voice-form-2-add-line-by-phrase
+scope: qoimeks-qa2
+title: >-
+  The storekeeper adds a line to a receipt by a typed phrase: a new line is appended, the old line is untouched,
+  an unknown item and a full form are refused, and the panel shows the line that was added
+version: "1.0"
+tags:
+- qoimeks
+- voice
+- api
+- ru
+- add-line
+- ready
+
+description: >-
+  The storekeeper has a receipt form with one line and wants a second one without touching the screen. The phrase
+  «добавь позицию краска-0364 15 штук» appends one new line to the document: the item is found by its code and then by
+  its name, the quantity is taken as a number or as number words, and the unit is the unit of the item unless the
+  phrase says another one. The first phrase fills the first empty line; a phrase that names an item that is already
+  on a line adds a NEW line and never changes the old one. When several items match, the panel shows the candidates as
+  big choices and fills nothing; when the item does not exist or the form already holds ten lines, nothing is added and
+  the panel says why. The flow is merged on the trunk (T-3629).
+actors:
+  storekeeper: actor-qoimeks-qa2-storekeeper
+preconditions:
+- description: >-
+    The stock module answers the storekeeper on the voice route and on the document routes.
+  check: system_seeded
+  detail: >-
+    A 404 for the stock module is BLOCKED. The storekeeper holds StockPost and StockRead
+    (lib/letflow/modules/stock/stock.ex:464).
+- description: >-
+    The item whose code is 0364 is active in this tenant, and its base unit is read from the tenant's item at the start of the run (the seed writes the code pcs; only the word the person says is mapped to «шт»).
+  check: custom
+  detail: >-
+    Read the tenant's own item list at the start of the run. A missing item is BLOCKED-by-environment; do not create it.
+steps:
+- step: 1
+  actor: storekeeper
+  action: >-
+    The storekeeper reads the stock documents list (GET /api/v1/modules/stock/documents), following all pages, and
+    notes the count as D0; the count is read at the start of the run, never hard-coded.
+  via: api
+- step: 2
+  actor: storekeeper
+  action: >-
+    The storekeeper sends the typed phrase route the text «добавь позицию краска-0364 15 штук» with the language ru.
+    The answer is noted as V1.
+  via: api
+- step: 3
+  actor: storekeeper
+  action: >-
+    The storekeeper sends the typed phrase route the text «добавь позицию 9999 15 штук» with the language ru, where
+    9999 is the code of no item of this tenant. The answer is noted as V2.
+  via: api
+- step: 4
+  actor: storekeeper
+  action: >-
+    The storekeeper sends the typed phrase route the text «добавь позицию болт 5 штук» with the language ru: the name of
+    the type that many items of this tenant carry. The answer is noted as V3.
+  via: api
+- step: 5
+  actor: storekeeper
+  action: >-
+    The storekeeper sends the typed phrase route the same text as step 2 with the language en. The whole request is
+    refused. The answer is noted as R1.
+  expect_refusal: true
+  via: api
+- step: 6
+  actor: storekeeper
+  action: >-
+    The storekeeper reads the stock documents list again and notes the count as D1.
+  via: api
+expected_outcomes:
+- id: EO-001
+  description: The phrase that adds a line is answered with the new line and its values.
+  verification:
+    method: api_response
+    detail: >-
+      V1 answers 200 and carries the lines_version 1 and a lines list with exactly one entry: the status ok, the item
+      whose code is 0364 among the candidates, the quantity 15, the unit of that item and the unit that was said. The
+      single item fields of the answer are filled too (the item and the quantity), so a client that does not know the
+      lines still fills one line. The phrase is answered by the matcher alone, so the run counts no model call for it.
+    evidence: V1 body and the call count.
+  on_fail:
+    severity: MAJOR
+    business_impact: >-
+      The storekeeper cannot add a second position by voice and has to take the phone out of the case and type the
+      line, which is the whole point of the voice input in the warehouse.
+    suggested_action: route_to_elixir_dev
+- id: EO-002
+  description: The panel shows the line that was added, and the old line is untouched.
+  verification:
+    method: screen_text
+    detail: >-
+      On the manual phone walk W3 the status line shows the added line as the person will see it (the name of the item
+      and the quantity, the catalogue text stock.voice.status.filled), and the form shows a second line with the item
+      and the quantity 15 while the first line still shows the quantity 1 that was typed by hand. The person on the
+      phone writes the line down; the runner does not drive the panel.
+    evidence: The line written down on the phone walk and the two lines of the form.
+  on_fail:
+    severity: MAJOR
+    business_impact: >-
+      A phrase overwrites the line the storekeeper already checked, so the goods counted in the warehouse differ from
+      the goods on the document.
+    suggested_action: route_to_mobile_dev
+- id: EO-003
+  description: A phrase whose item does not exist adds no line and says what was not found.
+  verification:
+    method: api_response
+    detail: >-
+      V2 answers 200 with the status not_found, the lines list carries the entry without an item and the dropped list
+      names the item that was not found. On the phone walk W4 the panel says «Ничего не добавлено. Не нашёл такую
+      позицию. Скажите её код или название, затем количество.» and the form keeps its lines.
+    evidence: V2 body and the line written down on the phone walk.
+  on_fail:
+    severity: MAJOR
+    business_impact: >-
+      The voice adds a line of an item that does not exist, so the document cannot be posted and the storekeeper does
+      not know why.
+    suggested_action: route_to_elixir_dev
+- id: EO-004
+  description: A phrase that matches several items shows the candidates and picks none.
+  verification:
+    method: api_response
+    detail: >-
+      V3 answers 200 with the status choose and the candidates list holding at least two items with their codes and
+      their names. On the phone walk W5 the panel shows those candidates as big choices and the form is not filled until
+      the storekeeper picks one.
+    evidence: V3 body and the choices written down on the phone walk.
+  on_fail:
+    severity: MAJOR
+    business_impact: >-
+      The voice picks one of several items by itself, so the wrong goods are entered on the document of the warehouse.
+    suggested_action: route_to_elixir_dev
+- id: EO-005
+  description: A form that already holds ten lines takes no more.
+  verification:
+    method: screen_text
+    detail: >-
+      On the manual phone walk W6 the panel says «Ничего не добавлено: в документе уже 10 строк, это предел для
+      голосового ввода.» and the form keeps exactly the lines it had. The person on the phone writes the line down.
+    evidence: The line written down on the phone walk and the lines of the form.
+  on_fail:
+    severity: MINOR
+    business_impact: >-
+      The voice keeps adding lines past the limit of the form, so the document on the phone is longer than the one the
+      screen can show.
+    suggested_action: route_to_mobile_dev
+- id: EO-006
+  description: A phrase in a language the voice does not take is refused and no line is added.
+  verification:
+    method: api_response
+    detail: >-
+      R1 answers 422 with the reason bad_language. The request is refused before the voice code runs, so no provider
+      is called and nothing is added to the form.
+    evidence: R1 body and the call count.
+  on_fail:
+    severity: MAJOR
+    business_impact: >-
+      The voice accepts a language it cannot understand and adds a wrong line, so the document differs from what was
+      said.
+    suggested_action: route_to_elixir_dev
+- id: EO-007
+  description: The phrase adds a line to the form only; nothing is stored.
+  verification:
+    method: api_response
+    detail: >-
+      D1 equals D0. The route only answers with a draft; the document with the new line appears in the list only
+      after the storekeeper presses «Сохранить».
+    evidence: D0 and D1.
+  on_fail:
+    severity: BLOCKER
+    business_impact: >-
+      A spoken phrase changes the stock without the storekeeper's confirmation.
+    suggested_action: route_to_elixir_dev

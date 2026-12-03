@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import type { AccessState } from '@/auth/access/types'
@@ -164,9 +165,9 @@ describe('REQ-838 criterion 3: refused, no StockRead and failed reads preserve t
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <AccessStateProvider state={postOnly}>
-          <StockIntlProvider>
+          <MemoryRouter><StockIntlProvider>
             <DocumentForm doc={doc as unknown as StockDocument} title="Edit draft" onDone={vi.fn()} onCancel={vi.fn()} />
-          </StockIntlProvider>
+          </StockIntlProvider></MemoryRouter>
         </AccessStateProvider>
       </QueryClientProvider>,
     )
