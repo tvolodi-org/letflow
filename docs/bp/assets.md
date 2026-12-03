@@ -65,6 +65,10 @@ The administrator creates an asset card (inventory number, kind fixed / low valu
 - UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
+**Gaps.**
+
+- Review T-3905: not covered: storekeeper refused on correct/edit (only register and retire are refused); empty case (list of an empty tenant). Runner task (T-3905 review): no step kind sends a request with no credential or a wrong credential (per-step Authorization), so the 'no credential' refusal of the group is walked nowhere; cross-tenant refusal is walked by SEC-ASSETS-02/05.
+
 ## BP-ASSETS-02 -- Card photos
 
 The administrator adds photos to a card, captions and orders them, chooses the main photo, and deletes photos; readers view the original and thumbnail.
@@ -100,6 +104,10 @@ The administrator adds photos to a card, captions and orders them, chooses the m
 - implementation: `implemented`
 - UAT: scripted -- the runner scenario above runs this process.
 - security: no
+
+**Gaps.**
+
+- Review T-3905: not covered: the maximum number of photos per card (the limit is walked only for type and size in BP-ASSETS-16); photo of a retired card. Runner task (T-3905 review): no step kind sends a request with no credential or a wrong credential (per-step Authorization), so the 'no credential' refusal of the group is walked nowhere; cross-tenant refusal is walked by SEC-ASSETS-02/05.
 
 ## BP-ASSETS-03 -- Commission an asset (enter it in the register)
 
@@ -139,6 +147,10 @@ A commission document puts cards into the register at an org unit, place, materi
 - UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
+**Gaps.**
+
+- Review T-3905: not covered: storekeeper refused on drafting and issuing a commission (only the reversal is refused); four-eyes - completing the posting task by a second administrator needs a second administrator in the roster (none is named for qoimeks-qa2); reversal by the administrator and its restored balance is not walked. Runner task (T-3905 review): no step kind sends a request with no credential or a wrong credential (per-step Authorization), so the 'no credential' refusal of the group is walked nowhere; cross-tenant refusal is walked by SEC-ASSETS-02/05.
+
 ## BP-ASSETS-04 -- Change the responsible person or user
 
 A change document moves an asset's materially responsible person or actual user (and place); the entry has zero sum per asset.
@@ -174,6 +186,10 @@ A change document moves an asset's materially responsible person or actual user 
 - implementation: `implemented`
 - UAT: scripted -- the runner scenario above runs this process.
 - security: no
+
+**Gaps.**
+
+- Review T-3905: not covered: storekeeper refused on drafting or issuing the change; four-eyes with a second administrator (roster has one); reversal by the administrator. Runner task (T-3905 review): no step kind sends a request with no credential or a wrong credential (per-step Authorization), so the 'no credential' refusal of the group is walked nowhere; cross-tenant refusal is walked by SEC-ASSETS-02/05.
 
 ## BP-ASSETS-05 -- Hand over an asset to another org unit
 
@@ -211,6 +227,10 @@ A hand over moves assets to a destination unit; in the same transaction the card
 - implementation: `implemented`
 - UAT: scripted -- the runner scenario above runs this process.
 - security: no
+
+**Gaps.**
+
+- Review T-3905: not covered: storekeeper refused on drafting or issuing the hand over; four-eyes with a second administrator (roster has one); reversal by the administrator. Runner task (T-3905 review): no step kind sends a request with no credential or a wrong credential (per-step Authorization), so the 'no credential' refusal of the group is walked nowhere; cross-tenant refusal is walked by SEC-ASSETS-02/05.
 
 ## BP-ASSETS-06 -- Write off an asset
 
@@ -478,6 +498,10 @@ Readers see where each asset is (balances) and its movement history; the adminis
 - UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
+**Gaps.**
+
+- Review T-3905: not covered: the empty case (a date range with no movement) and the largest page of the journal. Runner task (T-3905 review): no step kind sends a request with no credential or a wrong credential (per-step Authorization), so the 'no credential' refusal of the group is walked nowhere; cross-tenant refusal is walked by SEC-ASSETS-02/05.
+
 ## BP-ASSETS-14 -- Cross-tenant read and write refused (security)
 
 A token of tenant A against tenant B's asset document, card, photo or count id is answered with the uniform 404; no list of A holds B's rows.
@@ -587,6 +611,10 @@ Only allowed image types up to the attachment limit are stored; a wrong type or 
 - UAT: scripted -- the runner scenario above runs this process.
 - security: yes
 - automation: planned
+
+**Gaps.**
+
+- Review T-3905: not covered: the over-size picture (needs a file body above the limit; the runner has no generated file body of that size) and the maximum count of photos. Runner task (T-3905 review): no step kind sends a request with no credential or a wrong credential (per-step Authorization), so the 'no credential' refusal of the group is walked nowhere; cross-tenant refusal is walked by SEC-ASSETS-02/05.
 
 ## BP-ASSETS-17 -- Crafted completion or start refused (write targets) (security)
 
