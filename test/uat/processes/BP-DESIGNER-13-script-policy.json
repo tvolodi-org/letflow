@@ -16,6 +16,7 @@
   "steps": [
     {
       "actor": "admin",
+      "says": "The tenant script policy is readable: kill_switch_on must be present (its value is not pinned, only that the field is there).",
       "do": {
         "api": "GET",
         "path": "/api/v1/script-policy"
@@ -28,7 +29,8 @@
           }
         }
       },
-      "id": "s1"
+      "id": "s1",
+      "says": "the field kill_switch_on is present in the script policy"
     },
     {
       "actor": "admin",
