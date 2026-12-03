@@ -1,0 +1,86 @@
+{
+  "id": "SEC-TENANT-ADMIN-01",
+  "bp_entry": "BP-TENANT-ADMIN-38",
+  "title": "Uploads refused and nothing stored: company logo, users spreadsheet, configuration bundle",
+  "description": "SECURITY. UAT design only; nothing was run against QA. Standard followed: OWASP file-upload practice (check the declared type, then the real signature of the bytes, then the size, before anything is stored; refuse the whole file, never part of it). The company administrator tries three uploads that must be refused. (1) Logo: a file declared as plain text is refused 415 (only png, jpeg and webp are allowed); a file declared as png whose bytes are not a png is refused 422 (signature does not match the declared type). Both logo steps are BLOCKED-by-environment: the logo upload is behind the release flag tenant_logo_upload_enabled, default OFF (config/config.exs:227), and no deployment file of the product turns it on, so on QA both calls would answer the ordinary not-found; the owner of the QA deployment decides when to switch it on. (2) Users spreadsheet: a file that is not a spreadsheet, sent with the spreadsheet content type, is refused 422 (file not readable) and the user list does not change; an anonymous caller is refused 401 on the same route. (3) Configuration bundle: a bundle with an unknown schema version is refused 422 naming the supported versions; a bundle whose company settings carry an unrecognised key is refused 422 naming the key (the name of the key, never a value); the storekeeper, who lacks the company-settings permission, is refused 403. The export read before and after shows the bundle still carries the current schema version. Nothing is created or changed by any step, so there is no cleanup. NOT walked, with the reason: logo over the size limit (needs a fixture over 524288 bytes; ExUnit L5 in tenant_logo_test.exs covers it), a spreadsheet with one bad row (needs a generated xlsx fixture with the user columns; the runner has the generated-fixture hook only for the client1 workbook), a spreadsheet over the 200-row cap, a scanner verdict on a logo. They stay ExUnit tests (identity_users_import_test.exs, tenant_config_bundle_test.exs, tenant_logo_test.exs). Customisation points of an installation: the logo flag, the allowed logo types and size limit, the row cap of the user import. Rules: lib/letflow/routers/tenant_logo.ex (type check then validate), lib/letflow/routers/identity/users_import.ex (handle_import, refuse_xlsx), lib/letflow/routers/tenant_config_bundle.ex (run_import) and lib/letflow/tenant_config_bundle.ex (check_shape, key_errors). Header checks. 1. Scope: tenant qoimeks-qa2 exists in the roster. 2. Actors: admin qoimeks-qa2-admin (TENANT_ADMIN) and storekeeper qoimeks-qa2-storekeeper, both used by sibling processes of this tenant (BP-TENANT-ADMIN-27); not re-verified live in this step. 3. Host and screens: API only; routes read at main in api_pipeline.ex:223,237 and identity.ex:212. 4. Data: no data precondition; fixture asset_card.json exists under test/uat/fixtures and is used as a non-image, non-spreadsheet body. 5. Executable: raw upload steps and JSON steps of the runner; no screen. 6. Dry run: not run (D-194, no run against QA); the static check of the process files and the runner unit tests are the evidence.",
+  "tenant": "${tenant}",
+  "residue_check": false,
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "says": "The administrator reads the configuration bundle first: 200, the schema version is the current one and the company settings are `present` (the key is there; the object may be empty on a new company).",
+      "do": {"api": "GET", "path": "/api/v1/tenant/config-bundle"},
+      "expect": {"status": 200, "json": {"$.bundle_schema_version": "bpm/config-bundle/v2", "$.tenant_settings": {"present": true}}}
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "says": "REFUSAL (logo, wrong type): a file declared as plain text is refused 415; only png, jpeg and webp are allowed. BLOCKED while the logo flag is off.",
+      "blocked_by": "ENVIRONMENT: the logo upload is behind tenant_logo_upload_enabled, default false (config/config.exs:227); with the flag off the route answers the ordinary 404 after authorisation. Switch it on for the QA deployment, then remove this marker from s2 and s3.",
+      "do": {"upload": {"api": "PUT", "path": "/api/v1/tenant/logo", "raw": true, "file": "asset_card.json", "content_type": "text/plain"}},
+      "expect_refused": {"status": 415, "code": "image/png"}
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "says": "REFUSAL (logo, wrong signature): bytes that are not a png, declared as image/png: refused 422, nothing stored. BLOCKED while the logo flag is off.",
+      "blocked_by": "ENVIRONMENT: same flag as s2 (tenant_logo_upload_enabled, default false).",
+      "do": {"upload": {"api": "PUT", "path": "/api/v1/tenant/logo", "raw": true, "file": "asset_card.json", "content_type": "image/png"}},
+      "expect_refused": {"status": 422, "code": "do not match"}
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "says": "REFUSAL (users spreadsheet, not a spreadsheet): a text file sent with the spreadsheet content type is refused 422, file not readable; nothing is created.",
+      "do": {"upload": {"api": "POST", "path": "/api/v1/identity/users/import", "raw": true, "file": "asset_card.json", "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}},
+      "expect_refused": {"status": 422, "code": "not readable"}
+    },
+    {
+      "id": "s5",
+      "actor": "anonymous",
+      "says": "REFUSAL (no credential): the same upload with no credential at all is refused 401 before the file is looked at.",
+      "do": {"upload": {"api": "POST", "path": "/api/v1/identity/users/import", "raw": true, "file": "asset_card.json", "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}},
+      "expect_refused": {"status": 401}
+    },
+    {
+      "id": "s6",
+      "actor": "admin",
+      "says": "REFUSAL (bundle, unknown schema version): refused 422 and the answer names the supported versions.",
+      "do": {"api": "POST", "path": "/api/v1/tenant/config-bundle/import", "body": {"bundle_schema_version": "bpm/config-bundle/v99", "tenant_settings": {}, "module_settings": []}},
+      "expect_refused": {"status": 422, "code": "unknown_bundle_schema_version"}
+    },
+    {
+      "id": "s7",
+      "actor": "admin",
+      "says": "REFUSAL (bundle, crafted key): a company setting with an unrecognised name is refused 422; the answer names the key, not a value; the whole bundle is refused.",
+      "do": {"api": "POST", "path": "/api/v1/tenant/config-bundle/import", "body": {"bundle_schema_version": "bpm/config-bundle/v2", "tenant_settings": {"uat_crafted_key": "x"}, "module_settings": []}},
+      "expect_refused": {"status": 422, "code": "uat_crafted_key: unrecognized key"}
+    },
+    {
+      "id": "s8",
+      "actor": "storekeeper",
+      "says": "REFUSAL (role without the permission): the storekeeper tries to import a bundle: 403 with the standard body; the permission is checked before the body is read.",
+      "do": {"api": "POST", "path": "/api/v1/tenant/config-bundle/import", "body": {}},
+      "expect": {"status": 403, "json": {"$.title": "Forbidden", "$.detail": "insufficient permissions"}}
+    },
+    {
+      "id": "s9",
+      "actor": "admin",
+      "says": "The administrator reads the bundle again: still 200 with the current schema version, so the refused imports left the company configuration readable and in the same shape.",
+      "do": {"api": "GET", "path": "/api/v1/tenant/config-bundle"},
+      "expect": {"status": 200, "json": {"$.bundle_schema_version": "bpm/config-bundle/v2"}}
+    }
+  ],
+  "outputs": {},
+  "cleanup": []
+}
