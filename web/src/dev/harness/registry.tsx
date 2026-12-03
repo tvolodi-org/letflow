@@ -22,6 +22,7 @@ import { stockWorkbookScreens } from './fixtures/stockWorkbook'
 import { stockNegativeBalanceScreens } from './fixtures/stockNegativeBalance'
 import { stockVoicePanelScreens } from './fixtures/stockVoicePanel'
 import { stockSearchSelectScreens } from './fixtures/stockSearchSelect'
+import { stockSearchFormScreens } from './fixtures/stockSearchForm'
 import { quickCountScreens } from './fixtures/quickCountScreens'
 import { quickCountDocumentScreens } from './fixtures/quickCountDocumentScreens'
 import { workbookImportScreens } from './fixtures/workbookImportScreens'
@@ -481,6 +482,7 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...stockBusyScreens,
     ...stockVoicePanelScreens,
     ...stockSearchSelectScreens,
+    ...stockSearchFormScreens,
     ...voiceModeScreens,
     ...fieldMicScreens,
   ].map(s => [s.name, s]),

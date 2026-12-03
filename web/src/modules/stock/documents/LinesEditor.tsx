@@ -17,7 +17,6 @@ import type { LeCellCtx, LeColumn, LeError, LeImportController, LeScanResult } f
 import { useUiLocale } from '@/i18n/uiLocaleStore'
 import { useLinesMode } from '@/hooks/useLinesMode'
 import { Select } from '@/components/ui/Select'
-import { SearchSelect } from './SearchSelect'
 import { DateCell } from '@/components/ui/DateField'
 import { useNames } from '../register/stockNames'
 import { usePickerOptions, type PickerOption, anyPickerTruncated } from '../register/stockPickers'
@@ -182,7 +181,7 @@ export function LinesEditor(props: {
       unitPrice: { savedHidden: true, cell: num('unitPrice', intl.formatMessage({ id: 'stock.doc.field.unitPrice' })), view: (l) => formatMoney(l.unitPrice, intl.locale) || dash, paste: numPaste('unitPrice') },
       lineValue: { savedHidden: true, cell: num('lineValue', intl.formatMessage({ id: 'stock.doc.field.lineValue' })), view: (l) => formatMoney(l.lineValue, intl.locale) || dash },
       location: {
-        cell: (ctx) => <SearchSelect label={intl.formatMessage({ id: 'stock.col.location' })} hideLabel value={ctx.line.locationId} onChange={(locationId) => ctx.patch({ locationId })} options={locations} placeholder={intl.formatMessage({ id: 'stock.doc.pick' })} />,
+        cell: (ctx) => <Select label={intl.formatMessage({ id: 'stock.col.location' })} hideLabel value={ctx.line.locationId} onChange={(locationId) => ctx.patch({ locationId })} options={locations} placeholder={intl.formatMessage({ id: 'stock.doc.pick' })} />,
         view: (l) => nameOf(locations, l.locationId) || dash,
         savedHidden: true,
       },
