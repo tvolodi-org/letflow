@@ -42,28 +42,29 @@ Setup (the scenario creates its own data; the same shape as BP-EXAM-03 step s1):
 
 | Step | Actor | Does | Expect | Save | Says |
 |---|---|---|---|---|---|
-| A0 | admin | create a draft exam through the authoring route | 201, `$.record_id` exists | `exam_id` | A disposable exam exists for this run only. |
+| A0 | admin | create the exam as a draft through the authoring route (as BP-EXAM-03 s1) | 201, `$.record_id` exists | `exam_id` | A disposable exam exists for this run only. |
+| A0b | admin | make the exam startable: PUT the full exam record through the authoring route (`PUT /authoring/:entity_type/:record_id`, router.ex:266) with `status` `active` and no availability window (leave `available_from` and `available_until` empty, or set them around now at run time) | 200; a read shows `status` active | | The exam is open for sitting. `Session.create_txn` (session.ex:433-436) checks assignment, then `check_exam_status` (only `active` passes; draft answers `exam_not_active`), then `check_availability_window`. Whether an active exam also needs questions to start is UNVERIFIED: read the start path and BP-EXAM-04 before writing; if questions are needed, add the authoring steps first, else mark A5, E-2 and A9 BLOCKED-by-environment. |
 | A1 | admin | read the candidate's own id from the answer of a read the candidate can make (the sessions "mine" or the profile read; confirm the route when writing) | 200 | `candidate_id` | The assignment is aimed at the one candidate the roster has. |
 
 Happy path:
 
 | Step | Actor | Does | Expect | Save | Says |
 |---|---|---|---|---|---|
-| A2 | candidate | try to start a session on the exam before any assignment | refused 403 (the existing `not_assigned` path) | | Without an assignment the candidate cannot sit the exam. |
+| A2 | candidate | try to start a session on the exam before any assignment | refused 403 (the existing `not_assigned` path; it refuses for the assignment reason because `check_assigned` runs before the status and window checks, so this holds even on a draft) | | Without an assignment the candidate cannot sit the exam. |
 | A3 | admin | create an assignment: audience `user`, id `candidate_id` | 201, `$.record_id` exists (present: the id is there, its value is read, not compared) | `assignment_id` | The administrator assigns the exam to one person. |
 | A4 | admin | list the assignments of this exam | 200; the list contains `assignment_id`; the row has `active` true and the `exam_id` of this run | | The assignment shows as active, only for this exam. |
 | A5 | candidate | start a session on the exam | 201 and a session id (the existing BP-EXAM-03 expectation: no answer key in the answer) | `session_id` | After assignment the candidate can start. |
 | A6 | admin | repeat step A3 with the same audience and the same idempotency key | the same `record_id` as A3, or a documented duplicate answer; the list holds exactly one active row for that audience (compare to the count read in A4, not to a literal) | | Assigning twice does not create a second active right. |
 | A7 | admin | withdraw `assignment_id` (sets inactive; never a generic delete) | 200 | | The right is withdrawn and kept as a record. |
 | A8 | admin | list again | 200; `assignment_id` is still readable with `active` false | | Withdrawal is a flag, the history stays (the input page: "withdraw = write active false"). |
-| A9 | candidate | start a new session on the exam | refused 403 | | After withdrawal the candidate cannot start again. |
+| A9 | candidate | start a new session on the exam | refused 403 (with the exam active and in its window from A0b, the only remaining reason is the withdrawn right, so this step proves that withdrawal removes it) | | After withdrawal the candidate cannot start again. |
 
 Empty and maximum cases:
 
 | Step | Actor | Does | Expect | Says |
 |---|---|---|---|---|
 | E-1 | admin | list assignments of a fresh exam before any assignment | 200 and an empty list (the list key is present; `present` does not prove emptiness, so the runner also compares the length to 0 with `equals` and a default of 0) | An exam with no assignment shows an empty list, not an error. |
-| E-2 | admin | audience `all` on the exam | 201; the candidate can start (the `all` branch matches everyone) | The widest audience works. |
+| E-2 | admin | audience `all` on the exam (exam active from A0b) | 201; the candidate can start (the `all` branch matches everyone) | The widest audience works. |
 | E-3 | admin | assign more rows than the page can hold in one answer: repeat with distinct `group` audiences up to the list limit the route documents | list answers with its documented page limit and a next-page marker; no 500 | The maximum list size is bounded. The limit is read from the merged route, not assumed. |
 
 Refusal cases (each step is wholly refused; `expect_refused`):
@@ -80,7 +81,8 @@ Refusal cases (each step is wholly refused; `expect_refused`):
 | R8 | admin | body with a key outside the schema | 422 |
 | R9 | admin | audience `org_unit` while the org module is not installed on the tenant | 422 (the reader matches nobody, `session.ex` `org_unit_assignment_matches?`; precondition: the tenant has no org module, otherwise mark BLOCKED-by-environment) |
 | R10 | admin | body that is not a JSON object (a string or empty body) | 4xx, never a 500 (INV-8) |
-| R11 | admin | after the run, check that the assignment routes did not change an exam record (read the exam back) | the exam is unchanged | 
+
+Not a refusal, a check after R1 to R10: read the exam back; it is unchanged by the assignment routes (compare to the read of A0b).
 
 Two refusals the roster cannot show: another tenant's admin on this tenant's exam (INV-1 / INV-10 negative test) and an unassigned second candidate.
 Both need an actor the roster lacks. They are runner gaps below; the Elixir route test carries them until the roster has the actors.
@@ -136,7 +138,7 @@ and S3 and the user branch of R6 stay on the API (E1) only. Check `web/src` for 
 
 1. A screen step kind: the process JSON has API, wait and login steps only; the screen steps S1 to S7 need a browser script (the instruction of the role: the runner writes its own browser script). No JSON step with `present` of a DOM element exists. Status: gap for E2.
 2. A second candidate (unassigned) and an actor of another tenant: not in the roster; the cross-tenant and unassigned-user refusals stay in route tests. Open a roster request, do not invent actors.
-3. An absent credential, 401: the runner has an `anonymous` actor (scripts/uat/README.md, "The anonymous caller"), so the input page's "not a runner step yet" looks stale; the first run must confirm it works on a tenant module route. UNVERIFIED until then.
+3. An absent credential, 401: the runner has an `anonymous` actor (scripts/uat/README.md, "The anonymous caller"), whose README sentence reads "It is for the public routes (`/api/signup`, T-2749)". That sentence names public routes only, and the input page says a missing-credential 401 is "not a runner step yet"; the two do not settle whether it works on a tenant module route. The first run must confirm it works on a tenant module route. UNVERIFIED until then.
 4. Reading a candidate's user id without a profile route: if no read returns it, saving `candidate_id` (A1) is a gap; the fallback is audience `all` (E-2) for the happy path and `user` only in the API route test.
 5. Withdrawn-row check "still readable": depends on whether the list route returns inactive rows; the answer shape is decided by E1, so A8 is written after E1 merges.
 6. A deterministic empty-versus-present check: `present` is true for an empty list. The runner needs the length rule (`equals` with a default of 0) for E-1; use it and say so in the step's says.
