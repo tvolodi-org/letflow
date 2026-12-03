@@ -194,6 +194,41 @@
       "expect_refused": {
         "status": 404
       }
+    },
+    {
+      "id": "s9",
+      "actor": "admin",
+      "says": "a request with no line at all is refused and nothing is saved",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/procurement/purchase-requests",
+        "body": {
+          "department_id": "${department}",
+          "priority": "normal",
+          "lines": []
+        }
+      },
+      "expect_refused": {
+        "status": 422,
+        "code": "validation"
+      }
+    },
+    {
+      "id": "s10",
+      "actor": "anonymous",
+      "says": "a call with no credential is refused",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/procurement/purchase-requests",
+        "body": {
+          "department_id": "${department}",
+          "priority": "normal",
+          "lines": []
+        }
+      },
+      "expect_refused": {
+        "status": 401
+      }
     }
   ],
   "outputs": {},
