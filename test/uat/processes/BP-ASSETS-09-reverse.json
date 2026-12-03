@@ -1,0 +1,34 @@
+{
+  "id": "BP-ASSETS-09",
+  "bp_entry": "BP-ASSETS-09",
+  "title": "Reverse a posted asset document (administrator only)",
+  "description": "The administrator commissions a throwaway fixed-asset card (the posting task is claimed and completed in My Tasks). The storekeeper may not reverse the posted document: the permission to reverse is never grantable, so it is refused and the document stays posted. The administrator reverses it; that only STARTS the reversal task, which the administrator claims and completes in My Tasks; then the document reads reversed. A second reversal of the same document is refused (409). The card is retired at the end; one inactive card named for this run stays as history. Place, org unit and employees are read at the start; absolute numbers are never asserted. Precondition: assets installed with ACTIVE definitions; one active place linked to an active org unit and one active employee exist on the tenant (UAT assumption, to be confirmed by the process owner); the storekeeper holds only the read and post permissions. Standard followed: double entry (a posted record is never edited, it is negated by a reversal entry with a recorded reason, ISO 55000 / ISO 9001 records); the installation adapts it by the reason codes and by who holds the reverse right (administrator only, not configurable).",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {"admin": "qoimeks-qa2-admin", "storekeeper": "qoimeks-qa2-storekeeper"},
+    "inputs": {}
+  },
+  "steps": [
+    {"id": "g1", "actor": "admin", "says": "Read at the start: one active org-unit and place link of the tenant (nothing is written).", "do": {"api": "POST", "path": "/api/v1/entities/query", "body": {"entity_type": "location_org_unit_link", "filters": [{"field": "active", "op": "eq", "value": true}]}}, "expect": {"status": 200}, "save": {"org_unit_id": "$.items[0].field_values.org_unit_id", "location_id": "$.items[0].field_values.location_id"}, "positional_ok": "any active link will do: the walk needs a pair the issue check accepts, not a particular one"},
+    {"id": "g2", "actor": "admin", "says": "Read at the start: one active employee.", "do": {"api": "POST", "path": "/api/v1/entities/query", "body": {"entity_type": "org_employee", "filters": [{"field": "active", "op": "eq", "value": true}]}}, "expect": {"status": 200}, "save": {"employee_id": "$.items[0].record_id"}, "positional_ok": "any active employee will do: the walk needs one id"},
+    {"id": "s1", "actor": "admin", "says": "The administrator registers a throwaway fixed-asset card.", "do": {"api": "POST", "path": "/api/v1/modules/assets/cards", "body": {"kind": "fixed", "inventory_number": "UAT-A09-${run_id}", "name": "UAT ${run_id} A09 card", "idempotency_key": "uat-A09-card-${run_id}"}}, "expect": {"status": 201}, "save": {"card": "$.record_id"}},
+    {"id": "s2", "actor": "admin", "says": "The administrator drafts the commission of the card.", "do": {"api": "POST", "path": "/api/v1/modules/assets/documents", "body": {"kind": "commission", "org_unit_id": "${org_unit_id}", "location_id": "${location_id}", "material_responsible_id": "${employee_id}", "event_time": "${now_utc}", "note": "UAT ${run_id} A09", "lines": [{"asset_id": "${card}", "quantity": "1"}]}}, "expect": {"status": 201}, "save": {"doc": "$.id"}, "requires": ["card"]},
+    {"id": "s3", "actor": "admin", "says": "The administrator issues the commission (this only starts its posting task).", "do": {"api": "POST", "path": "/api/v1/modules/assets/documents/${doc}/issue", "body": {}}, "expect": {"status": 200}, "requires": ["doc"]},
+    {"id": "s4", "actor": "admin", "says": "In My Tasks the administrator claims and completes the posting task.", "do": {"wait_task": {"for_document": "${doc}", "step": "post", "within_s": 60}, "claim": true, "complete": {"body": {}}}, "expect": {"status": 200}, "requires": ["doc"]},
+    {"id": "s5", "actor": "storekeeper", "says": "The storekeeper may not reverse the posted document (administrator only); refused, nothing starts.", "do": {"api": "POST", "path": "/api/v1/modules/assets/documents/${doc}/reverse", "body": {"reason_code": "wrong_document"}}, "expect_refused": {"status": 403}, "requires": ["doc"]},
+    {"id": "s6", "actor": "admin", "says": "The document still reads posted after the refused attempt.", "do": {"api": "GET", "path": "/api/v1/modules/assets/documents/${doc}"}, "expect": {"status": 200, "json": {"state": "posted"}}, "requires": ["doc"]},
+    {"id": "s7", "actor": "admin", "says": "The administrator reverses the document with a reason (this only starts the reversal task).", "do": {"api": "POST", "path": "/api/v1/modules/assets/documents/${doc}/reverse", "body": {"reason_code": "wrong_document"}}, "expect": {"status": 200}, "requires": ["doc"]},
+    {"id": "s8", "actor": "admin", "says": "In My Tasks the administrator claims and completes the reversal task.", "do": {"wait_task": {"for_document": "${doc}", "step": "reverse", "within_s": 60}, "claim": true, "complete": {"body": {}}}, "expect": {"status": 200}, "requires": ["doc"]},
+    {"id": "s9", "actor": "admin", "says": "The document now reads reversed.", "do": {"api": "GET", "path": "/api/v1/modules/assets/documents/${doc}"}, "expect": {"status": 200, "json": {"state": "reversed"}}, "requires": ["doc"]},
+    {"id": "s10", "actor": "admin", "says": "A second reversal of the same document is refused; nothing starts.", "do": {"api": "POST", "path": "/api/v1/modules/assets/documents/${doc}/reverse", "body": {"reason_code": "wrong_document"}}, "expect_refused": {"status": 409}, "requires": ["doc"]}
+  ],
+  "outputs": {"card": "${card}"},
+  "cleanup": [
+    {"id": "c1", "actor": "admin", "says": "Cleanup: the card is retired (the document is already reversed, the register is as at the start).", "do": {"api": "POST", "path": "/api/v1/modules/assets/cards/${card}/retire", "body": {"idempotency_key": "uat-A09-ret-${run_id}"}}, "expect": {"status": 200}, "requires": ["card"]}
+  ],
+  "residue_allow": [
+    {"type": "assets/documents", "owner": "BA", "reason": "the posted document is reversed by the walk itself; one retired card stays as history"}
+  ]
+}
