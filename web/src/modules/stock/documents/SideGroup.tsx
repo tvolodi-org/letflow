@@ -3,6 +3,7 @@
  *  the legend. The option lists come from the form, which loads each picker once for both groups. */
 import { useIntl } from 'react-intl'
 import { Select, type SelectOption } from '@/components/ui/Select'
+import { FieldMic } from '../voice/FieldMic'
 import type { SideForm } from './documentsModel'
 
 export interface SideGroupProps {
@@ -41,6 +42,7 @@ export function SideGroup({ side, value, onChange, errors, orgUnits, locations, 
         disabled={orgUnitFixed}
         hint={hints.orgUnitId ?? (orgUnitFixed ? t('stock.doc.orgUnitFixed') : undefined)}
       />
+      {!orgUnitFixed && <FieldMic target="org_unit" options={orgUnits} onPick={(id) => onChange({ orgUnitId: id })} />}
       <Select
         label={t('stock.col.location')}
         value={value.locationId}
@@ -50,6 +52,7 @@ export function SideGroup({ side, value, onChange, errors, orgUnits, locations, 
         error={err('locationId')}
         hint={hints.locationId}
       />
+      <FieldMic target="location" options={locations} onPick={(id) => onChange({ locationId: id })} />
       <Select
         label={t('stock.col.responsible')}
         value={value.responsibleId}
@@ -59,6 +62,7 @@ export function SideGroup({ side, value, onChange, errors, orgUnits, locations, 
         error={err('responsibleId')}
         hint={hints.responsibleId}
       />
+      <FieldMic target="responsible" options={employees} onPick={(id) => onChange({ responsibleId: id })} />
       </div>
     </fieldset>
   )
