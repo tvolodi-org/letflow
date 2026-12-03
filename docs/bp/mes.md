@@ -48,7 +48,7 @@ A tenant administrator installs the mes_core module in their own company, with a
 
 **Gaps.**
 
-- WHY PARTIAL (no runner scenario, T-2969): a walkthrough must restore the start state, and it cannot. Installing mes_core succeeds (201) and creates a module record; the uninstall route is switched off (config/config/config.exs:188 modules_uninstall_enabled=false, installs.ex), so cleanup is impossible on a shared QA company. The install route POST /api/v1/tenant/modules is also at the root of a two-part prefix that check_processes.py cannot match. Owner: operator (turn the uninstall flag on in the QA release) or PM (provide a disposable tenant); then a scenario can be written. Covered meanwhile by test/letflow/modules/mes_core/install_test.exs. The refusal side (storekeeper, seven sibling routes) is walked in SEC-MES-03.
+- WHY PARTIAL (no runner scenario, T-2969): a walkthrough must restore the start state, and it cannot. Installing mes_core succeeds (201) and creates a module record; the uninstall route is switched off (config/config.exs:198 modules_uninstall_enabled=false, installs.ex), so cleanup is impossible on a shared QA company. The install route POST /api/v1/tenant/modules is also at the root of a two-part prefix that check_processes.py cannot match. Owner: operator (turn the uninstall flag on in the QA release) or PM (provide a disposable tenant); then a scenario can be written. Re-checked 3 Dec 2026 against origin/main (T-3734): still partial, nothing new is delivered (mes_core 0.1.0 at lib/letflow/modules/mes_core/mes_core.ex:22, permissions: [] at :25, no routes or handlers; the flag is still false at config/config.exs:198). Covered meanwhile by test/letflow/modules/mes_core/install_test.exs. The refusal side (storekeeper, seven sibling routes) is walked in SEC-MES-03.
 
 ## BP-MES-02 -- Security: the install of mes_core is refused without its dependencies and does not leak to another company
 
@@ -144,7 +144,7 @@ Negative processes required by D-170 for the MES data paths: crafted completion 
 
 **Gaps.**
 
-- WHY PLANNED (no runner scenario, T-2969): mes_core has no routes, screens, handlers, permissions, roles, uploads, webhooks or approval steps on main, so there is nothing to refuse and a scenario would only assert a 404. Owner: whoever delivers MES plan tasks M2..M11 (docs/design/mes/13-phase1-plan.md); each of them adds its negative walkthrough with the thing it tests. The one MES path that exists today, module management per role, is walked in SEC-MES-03. No REQ entry exists for M2..M11 yet (PM to queue the requirement).
+- WHY PLANNED (no runner scenario, T-2969): mes_core has no routes, screens, handlers, permissions, roles, uploads, webhooks or approval steps on main, so there is nothing to refuse and a scenario would only assert a 404. Owner: whoever delivers MES plan tasks M2..M11 (docs/design/mes/13-phase1-plan.md); each of them adds its negative walkthrough with the thing it tests. The one MES path that exists today, module management per role, is walked in SEC-MES-03. No REQ entry exists for M2..M11 yet (PM to queue the requirement). Re-checked 3 Dec 2026 against origin/main (T-3734): still planned, only M1 is merged (commit 553a44261, #4364); lib/letflow/modules/mes_core holds the single file mes_core.ex with no routes, handlers or permissions, and docs/requirements.yaml has no MES entry (WAITING FOR M2..M11).
 
 ## BP-MES-05 -- Security: a module the catalog does not know is answered with one zero-detail 404 and nothing is written
 
