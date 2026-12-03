@@ -107,6 +107,13 @@ class Scenario(unittest.TestCase):
         self.assertEqual("Set a new password", wait["subject"])
         self.assertTrue(wait["recipient"].startswith("dpadm-"))
 
+    def test_c_asserts_that_no_mail_went_out(self):
+        spec = self.steps["C6"]["do"]["assert_no_mail"]
+        self.assertTrue(spec["recipient"].startswith("dp3-"))
+        self.assertEqual("Tenant dp-${uuid3} is registered", spec["subject"])
+        ids = [s["id"] for s in self.process["steps"]]
+        self.assertEqual(ids.index("C5") + 1, ids.index("C6"))
+
     def test_pinning_holds_a_running_instance_across_the_activation_of_b(self):
         ids = [s["id"] for s in self.process["steps"]]
         # A stops at a HUMAN_TASK; B is activated while A waits; only then A's task is completed.
