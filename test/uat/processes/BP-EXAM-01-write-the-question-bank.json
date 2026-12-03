@@ -121,6 +121,18 @@
       "expect": {
         "status": 200
       }
+    },
+    {
+      "id": "s6",
+      "actor": "admin",
+      "says": "Deleting a question that does not exist is refused as not found, and nothing is changed.",
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/modules/exam/authoring/question/${missing_id}"
+      },
+      "expect": {
+        "status": 404
+      }
     }
   ],
   "outputs": {},
