@@ -1,0 +1,3 @@
+value,kind,external_ref_system,external_ref_id
+UAT-M07-CSV-1,barcode,uat-m07-csv,code-1
+UAT-M07-CSV-2,qr,uat-m07-csv,code-2
