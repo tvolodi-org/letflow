@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `designer` has 34 process(es): 32 implemented, 2 partial. Executed by: 33 direct, 0 definition, 1 n/a.
+The area `designer` has 34 process(es): 33 implemented, 1 partial. Executed by: 33 direct, 0 definition, 1 n/a.
 
 ## The processes of the area
 
@@ -44,7 +44,7 @@ The area `designer` has 34 process(es): 32 implemented, 2 partial. Executed by: 
 | BP-DESIGNER-31 | SECURITY: separation of duties for scripts and definitions | With separation of duties on, the author of a script version may not confirm or publish it; activating a definition records the signed ac... | TENANT_ADMIN, PROCESS_DESIGNER | implemented | direct | yes | yes | see report |
 | BP-DESIGNER-32 | SECURITY: scripts are sandboxed and can be switched off | A script runs with no access to the file system, network or other tenants; the kill switch stops every script of the tenant; a script fai... | TENANT_ADMIN | implemented | direct | no | yes | see report |
 | BP-DESIGNER-33 | SECURITY: module-managed entity types cannot be redefined by the tenant | A tenant request to define or write a managed entity type (owned by an installed module) is refused with entity_type_managed. | PROCESS_DESIGNER | implemented | direct | no | yes | see report |
-| BP-DESIGNER-34 | Prove that a process definition can be a sub-process of another (input filtered, output merged, child failure, missing and upgraded child) | A process designer can compose a parent definition from a child definition with a SUB_PROCESS node. | platform administrator | partial | n/a | yes | no | see report |
+| BP-DESIGNER-34 | Prove that a process definition can be a sub-process of another (input filtered, output merged, child failure, missing and upgraded child) | A process designer can compose a parent definition from a child definition with a SUB_PROCESS node. | platform administrator | implemented | n/a | yes | no | see report |
 
 ## BP-DESIGNER-01 -- Draft, check and change a process definition
 
@@ -1142,13 +1142,13 @@ A process designer can compose a parent definition from a child definition with 
 
 **Status.**
 
-- implementation: `partial`
+- implementation: `implemented`
 - UAT: runner scenario BP-DESIGNER-34 (engine smoke, pilot list); a proof experiment, not a business process of a tenant
 - security: no
 
 **Gaps.**
 
-- the expectations of the failure, missing-child and upgrade steps come from reading the code and are confirmed by the first smoke run; the overhead measurement of the owner's technical question is not part of this scenario
+- Re-checked 3 Dec 2026: code (lib/letflow/engine/sub_process.ex prepare_child_activation), test (scripts/uat/tests/test_bp_designer_34.py) and the scenario (test/uat/processes/BP-DESIGNER-34-sub-process-proof.json, pilot list test/uat/pilot-scenarios.txt:11) exist; the positional-read defect of step A2s was fixed (positional_ok at the scenario :107, #5196); engine smokes of 1 Dec 2026 PASS (state/uat-runs/smoke-T-3496-bpm-default-BP-DESIGNER-34, smoke-T-3533-bpm-default-BP-DESIGNER-34: steps pass, cleanup pass, residue pass, 0 blocked). Not part of this scenario: the overhead measurement of the owner's technical question. READY.
 
 ## Orphans (docs/bp/orphans-designer.md)
 
@@ -1157,4 +1157,4 @@ The orphan file of the area lists no orphan row (the file itself explains why: `
 ## Gaps of the area
 
 - 14 process(es) have no runner scenario: BP-DESIGNER-04, BP-DESIGNER-05, BP-DESIGNER-07, BP-DESIGNER-08, BP-DESIGNER-09, BP-DESIGNER-10, BP-DESIGNER-11, BP-DESIGNER-15, BP-DESIGNER-19, BP-DESIGNER-20, BP-DESIGNER-29, BP-DESIGNER-30, BP-DESIGNER-32, BP-DESIGNER-33
-- 2 process(es) are not implemented: BP-DESIGNER-22, BP-DESIGNER-34
+- 1 process(es) are not implemented: BP-DESIGNER-22
