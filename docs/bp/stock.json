@@ -3723,9 +3723,81 @@
           "lib/letflow/modules/stock/documents/checks.ex:156"
         ],
         "result": "the document is saved and issued with the receipt it names; nothing is posted"
+      },
+      {
+        "actor": "system",
+        "forms": [],
+        "functions": [],
+        "route": null,
+        "code_refs": [
+          "priv/modules/stock/pack.json:782"
+        ],
+        "result": "stock_receive_inspect/receipt: SUB_PROCESS child that posts the inspected receipt (definition stock_receipt)"
+      },
+      {
+        "actor": "STOREKEEPER",
+        "forms": [],
+        "functions": [],
+        "route": null,
+        "code_refs": [
+          "priv/modules/stock/pack.json:789"
+        ],
+        "result": "stock_receive_inspect/inspect: HUMAN_TASK: the storekeeper records the inspection of the received goods"
+      },
+      {
+        "actor": "system",
+        "forms": [],
+        "functions": [],
+        "route": null,
+        "code_refs": [
+          "priv/modules/stock/pack.json:793"
+        ],
+        "result": "stock_receive_inspect/gw_damage: EXCLUSIVE_GATEWAY: damaged quantity over the threshold goes to prepare_writeoff, else the process ends"
+      },
+      {
+        "actor": "system",
+        "forms": [],
+        "functions": [
+          "stock.prepare_writeoff"
+        ],
+        "route": null,
+        "code_refs": [
+          "priv/modules/stock/pack.json:827"
+        ],
+        "result": "stock_receive_inspect/prepare_writeoff: SERVICE_TASK stock.prepare_writeoff: prepares the write-off draft of the damaged quantity"
+      },
+      {
+        "actor": "system",
+        "forms": [],
+        "functions": [],
+        "route": null,
+        "code_refs": [
+          "priv/modules/stock/pack.json:831"
+        ],
+        "result": "stock_receive_inspect/gw_size: EXCLUSIVE_GATEWAY: routes the write-off to the approval step"
+      },
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [],
+        "route": null,
+        "code_refs": [
+          "priv/modules/stock/pack.json:842"
+        ],
+        "result": "stock_receive_inspect/approve: HUMAN_TASK: another person (StockApprove, distinct from inspect) approves the write-off"
+      },
+      {
+        "actor": "system",
+        "forms": [],
+        "functions": [],
+        "route": null,
+        "code_refs": [
+          "priv/modules/stock/pack.json:896"
+        ],
+        "result": "stock_receive_inspect/writeoff: SUB_PROCESS child that posts the approved write-off (definition stock_writeoff)"
       }
     ],
-    "scenario": null
+    "scenario": "test/uat/processes/BP-STOCK-46-inspection-document.json"
   },
   {
     "id": "BP-STOCK-47",
