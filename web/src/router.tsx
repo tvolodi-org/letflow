@@ -32,6 +32,7 @@ import AppearanceSettingsPage from '@/pages/admin/AppearanceSettingsPage'
 import MySettingsPage from '@/pages/me/MySettingsPage'
 import MyProblemReportsPage from '@/pages/me/MyProblemReportsPage'
 import HealthDashboardPage from '@/pages/admin/HealthDashboardPage'
+import ProcessMetricsPage from '@/pages/admin/ProcessMetricsPage'
 import MetricsPage from '@/pages/admin/MetricsPage'
 import DlqPage from '@/pages/dlq/DlqPage'
 import WebhooksPage from '@/pages/dlq/WebhooksPage'
@@ -177,6 +178,7 @@ export const appRoutes: RouteObject[] = [
       { path: 'admin/import', element: <RequirePermission permission={P.EntitiesRecordsImport}><MasterDataImportPage /></RequirePermission> },
       { path: 'admin/module-lifecycle', element: <ModuleLifecycleRoute /> },
       { path: 'admin/health', element: platformPage(P.TenantsManage, <HealthDashboardPage />) },
+      { path: 'admin/process-metrics', element: <RequirePermission permission={P.AuditRead}><ProcessMetricsPage /></RequirePermission> },
       { path: 'admin/metrics', element: <MetricsPage /> },
       { path: 'admin/onboarding', element: platformPage(P.TenantsManage, <RegisterTenantPage />) },
       // T-3403: the old register-tenant URL. When the server's menu carries the server-driven entry of

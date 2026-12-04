@@ -74,6 +74,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/admin/groups', group: 'tenantAdmin', label: 'Groups', permission: P.UsersGroupsRolesManage },
   { to: '/admin/tokens', group: 'tenantAdmin', label: 'Tokens', permission: P.TokensManage },
   { to: '/admin/audit', group: 'tenantAdmin', label: 'Audit', permission: P.AuditRead },
+  { to: '/admin/process-metrics', group: 'tenantAdmin', label: 'Process metrics', permission: P.AuditRead },
   { to: '/admin/print-templates', group: 'tenantAdmin', label: 'Print Templates', permission: P.DocumentPrintTemplatesManage },
   { to: '/admin/notification-templates', group: 'tenantAdmin', label: 'Notification templates', permission: P.NotificationTemplatesManage },
   { to: '/admin/official-forms', group: 'tenantAdmin', label: 'Official forms', permission: P.OfficialFormTemplatesManage },

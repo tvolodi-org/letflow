@@ -1,0 +1,69 @@
+/** ProcessMetricsPage — P-02 (D-242): cycle time (median, p90, count) per process over the read API
+ *  `GET /process-metrics/cycle-time` (P-01). Tenant comes from the session server-side; the page sends no tenant id.
+ *  Follows the common cycle-time / lead-time practice (median and 90th percentile, not the mean).
+ *  The period switch picks the window (7/30/90 days); the bucket is day up to 30 days, week beyond.
+ */
+import React, { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { PageLayout } from '@/components/ui/PageLayout'
+import { Select } from '@/components/ui/Select'
+import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
+import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
+import { classifyError } from '@/utils/classifyError'
+import { client } from '@/api/client'
+import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
+import { useUiLocale } from '@/i18n/uiLocaleStore'
+
+interface CycleRow { process: string; bucket_start: string; count: number; median_seconds: number; p90_seconds: number }
+
+const MESSAGES = {
+  en: { title: 'Process metrics', period: 'Period', d7: 'Last 7 days', d30: 'Last 30 days', d90: 'Last 90 days',
+    process: 'Process', from: 'Period start', count: 'Completed', median: 'Median', p90: '90th percentile',
+    empty: 'No process was completed in this period.' },
+  ru: { title: 'Метрики процессов', period: 'Период', d7: 'Последние 7 дней', d30: 'Последние 30 дней', d90: 'Последние 90 дней',
+    process: 'Процесс', from: 'Начало периода', count: 'Завершено', median: 'Медиана', p90: '90-й процентиль',
+    empty: 'За этот период ни один процесс не завершён.' },
+  kk: { title: 'Процесс метрикалары', period: 'Кезең', d7: 'Соңғы 7 күн', d30: 'Соңғы 30 күн', d90: 'Соңғы 90 күн',
+    process: 'Процесс', from: 'Кезең басы', count: 'Аяқталды', median: 'Медиана', p90: '90-шы процентиль',
+    empty: 'Бұл кезеңде бірде-бір процесс аяқталған жоқ.' },
+} as const
+
+/** Seconds as the largest fitting unit (s, min, h, d), one decimal at most. */
+export function formatDuration(sec: number): string {
+  const [v, u] = sec < 60 ? [sec, 's'] : sec < 3600 ? [sec / 60, 'min'] : sec < 86400 ? [sec / 3600, 'h'] : [sec / 86400, 'd']
+  return `${Math.round(v * 10) / 10} ${u}`
+}
+
+export default function ProcessMetricsPage(): React.ReactElement {
+  const m = MESSAGES[useUiLocale()]
+  const keys = useTenantScopedQueryKeys()
+  const [days, setDays] = useState('30')
+  const q = useQuery({
+    queryKey: keys.admin.processMetrics(Number(days)),
+    queryFn: () =>
+      client.get<{ items: CycleRow[] }>('/api/v1/process-metrics/cycle-time', { days: Number(days), bucket: Number(days) > 30 ? 'week' : 'day' }),
+  })
+  const rows = q.data?.items ?? []
+  const columns: DataTableColumn<CycleRow>[] = [
+    { id: 'process', header: m.process, accessor: (r) => r.process },
+    { id: 'from', header: m.from, accessor: (r) => <span className="mono">{r.bucket_start.slice(0, 10)}</span> },
+    { id: 'count', header: m.count, accessor: (r) => <span className="mono">{r.count}</span> },
+    { id: 'median', header: m.median, accessor: (r) => <span className="mono">{formatDuration(r.median_seconds)}</span> },
+    { id: 'p90', header: m.p90, accessor: (r) => <span className="mono">{formatDuration(r.p90_seconds)}</span> },
+  ]
+  const state = q.isLoading ? 'loading' : q.isError ? classifyError(q.error) : 'success'
+  return (
+    <PageLayout
+      title={m.title}
+      actions={
+        <Select label={m.period} width="m" value={days} onChange={setDays}
+          options={[{ value: '7', label: m.d7 }, { value: '30', label: m.d30 }, { value: '90', label: m.d90 }]} />
+      }
+    >
+      <QueryStateBoundary state={state} onRetry={() => { void q.refetch() }}
+        columns={[{ widthPercent: 30 }, { widthPercent: 20 }, { widthPercent: 15 }, { widthPercent: 15 }, { widthPercent: 20 }]}>
+        <DataTable columns={columns} data={rows} emptyMessage={m.empty} />
+      </QueryStateBoundary>
+    </PageLayout>
+  )
+}

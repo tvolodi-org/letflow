@@ -2754,7 +2754,9 @@
     "tasks": [
       {
         "actor": "TENANT_ADMIN",
-        "forms": [],
+        "forms": [
+          "web/src/pages/admin/ProcessMetricsPage.tsx (screen admin/process-metrics, period switch 7/30/90 days)"
+        ],
         "functions": [
           "Letflow.Engine.ProcessMetrics.cycle_times"
         ],
@@ -2781,7 +2783,8 @@
       "bucket other than day or week: 400"
     ],
     "tests": [
-      "test/letflow/engine/process_metrics_test.exs"
+      "test/letflow/engine/process_metrics_test.exs",
+      "web/src/pages/admin/__tests__/ProcessMetricsPage.test.tsx"
     ],
     "scenario": "",
     "uat": "not automated yet (read-only route; no scenario)",
