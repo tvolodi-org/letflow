@@ -323,10 +323,10 @@ class _DocumentsListState extends ConsumerState<DocumentsListScreen> {
         child: Text(_notFound!),
       );
     }
-    return Column(
-      children: [
-        _offlineBanner(),
-        Expanded(
+    return CustomScrollView(
+      slivers: [
+        SliverToBoxAdapter(child: _offlineBanner()),
+        SliverFillRemaining(
           child: RendererStateView<List<DocSummary>>(
             state: _state,
             onRetryBackpressure: _load,
@@ -361,10 +361,12 @@ class _DocumentsListState extends ConsumerState<DocumentsListScreen> {
           ),
         ),
         if (_state is RendererFetchFailure<List<DocSummary>>)
-          TextButton(
-            key: const Key('stock-doc-list-retry'),
-            onPressed: () => unawaited(_load()),
-            child: Text(tr('stock.doc.retry')),
+          SliverToBoxAdapter(
+            child: TextButton(
+              key: const Key('stock-doc-list-retry'),
+              onPressed: () => unawaited(_load()),
+              child: Text(tr('stock.doc.retry')),
+            ),
           ),
       ],
     );

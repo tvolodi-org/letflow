@@ -12,9 +12,7 @@ class StockHomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       key: const Key('stock-home-screen'),
-      appBar: AppBar(
-        title: Text(tr('stock.home.title')),
-      ),
+      appBar: AppBar(title: Text(tr('stock.home.title'))),
       body: ListView(
         padding: const EdgeInsets.all(24),
         children: [
