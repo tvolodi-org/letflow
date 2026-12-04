@@ -95,7 +95,20 @@ STABLE_EXTRA_S = 120
 ANONYMOUS_ACTOR = "anonymous"
 PAGE_THROUGH_MAX_PAGES = 15
 DO_KINDS = ("api", "upload", "wait_task", "wait_mail", "assert_no_mail", "login", "first_signin", "assert_only", "repeat", "parallel", "sweep",
-            "module_installed", "tenant_onboarded", "page_through", "client1_tool", "tenant_retention", "for_each")
+            "module_installed", "tenant_onboarded", "page_through", "client1_tool", "tenant_retention", "for_each", "browser")
+# T-3827 (M-4): the module screens a `browser` step may open: screen name -> (web path, needs an id).
+BROWSER_SCREENS = {
+    "maintenance_requests": ("/admin/maintenance/requests", False),
+    "maintenance_request_new": ("/admin/maintenance/requests/new", False),
+    "maintenance_request": ("/admin/maintenance/requests/{id}", True),
+    "maintenance_orders": ("/admin/maintenance/orders", False),
+    "maintenance_order_new": ("/admin/maintenance/orders/new", False),
+    "maintenance_order": ("/admin/maintenance/orders/{id}", True),
+    "maintenance_my_orders": ("/maintenance/my-orders", False),
+}
+BROWSER_CMD_TIMEOUT_S = 90
+BROWSER_DRIVER = Path(__file__).resolve().with_name("browser_driver.py")
+BROWSER_LOGIN_PATHS = ("/login", "/auth", "/signin")
 # The module names of the product (the syntax the infra script checked before any request).
 MODULE_NAME_RE = re.compile(r"[a-z][a-z0-9_]{0,63}")
 BUILTIN_FIXTURES = ("module_installed", "tenant_onboarded")
@@ -1035,7 +1048,7 @@ class Runner:
                  poll_interval=None, run_id=None, out=None, build_sha=None, old_base_url=None,
                  keep_going=False, label=None, file_issues=False, repo=None, gh_cmd=None, fixtures=None, pass_map=None,
                  overrides=None, cleanup_mode="end", residue_check=True, allow_create=False, mail_trap_url=None,
-                 password_factory=None, upload_dir=None, body_dir=None):
+                 password_factory=None, upload_dir=None, body_dir=None, browser=None):
         if cleanup_mode not in CLEANUP_MODES:
             raise ConfigError(f"cleanup must be one of {', '.join(CLEANUP_MODES)}, got {cleanup_mode!r}")
         self.upload_dir = upload_dir or UPLOAD_FIXTURES_DIR
@@ -1076,6 +1089,9 @@ class Runner:
         self.refreshers = {}  # in memory only: what renews a first_signin session (T-2979)
         self.secret_values = set()
         # The new password of a first sign-in is made here, in memory (a test may give its own maker).
+        # The browser of a `browser` step: a callable (url, token) -> {"elements": [test ids], "text": str}; a test
+        # gives a fake; the default runs browser_driver.py.
+        self.browser = browser or self._browser_command
         self.password_factory = password_factory or (lambda: "Aa1!" + secrets.token_urlsafe(18))
         self.instance_docs = {}
         # The mail trap a wait_mail step reads (G18): the command line, then MAIL_TRAP_URL, then the local trap.
@@ -1907,6 +1923,8 @@ class Runner:
             return [self._login(step, do, record)]
         if "first_signin" in do:
             return [self._first_signin(step, do, record)]
+        if "browser" in do:
+            return [self._browser_step(step, do, record)]
         if "module_installed" in do:
             return [self._module_installed(step, do, record)]
         if "tenant_onboarded" in do:
@@ -2153,6 +2171,59 @@ class Runner:
             self.refreshers[name] = {"url": f"{idp}/realms/{realm}/protocol/openid-connect/token",
                                      "client_id": str(spec.get("client_id") or "letflow-web"), "token": refresh}
         return 200, {"signed_in": True}, "{}"
+
+    # -- browser: a module screen opened in a browser (T-3827, M-4) ----------------------------
+
+    @staticmethod
+    def _browser_command(url, token):
+        """Runs browser_driver.py for one URL; the token goes in BPM_BROWSER_TOKEN, never on the command line."""
+        try:
+            done = subprocess.run([sys.executable, "-I", "-B", str(BROWSER_DRIVER), url], capture_output=True, text=True,
+                                  timeout=BROWSER_CMD_TIMEOUT_S, stdin=subprocess.DEVNULL,
+                                  env=dict(os.environ, BPM_BROWSER_TOKEN=token))
+            page = json.loads(done.stdout or "")
+        except (OSError, subprocess.TimeoutExpired, ValueError) as err:
+            raise RunnerError(f"browser refused: driver_failed ({type(err).__name__})") from None
+        if isinstance(page, dict) and page.get("error"):
+            reason = "driver_missing" if page["error"] == "playwright_missing" else str(page["error"])
+            raise RunnerError(f"browser refused: {reason}")
+        if done.returncode != 0 or not isinstance(page, dict):
+            raise RunnerError(f"browser refused: driver_failed (exit {done.returncode})")
+        return page
+
+    def _browser_step(self, step, do, record):
+        """Open one module screen as the step's actor and check that the named elements (data-testid values) and
+        texts are on it. Refusals are typed: screen_unknown, id_missing, no_token, driver_missing, driver_failed,
+        timeout, auth_refused; a screen that lacks something is "element_missing" / "text_missing" naming it."""
+        spec = substitute(do["browser"], self.ctx)
+        entry = BROWSER_SCREENS.get(spec.get("screen"))
+        if entry is None:
+            raise RunnerError("browser refused: screen_unknown")
+        path, needs_id = entry
+        if needs_id:
+            ident = str(spec.get("id") or "").strip()
+            if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", ident):
+                raise RunnerError("browser refused: id_missing")
+            path = path.format(id=ident)
+        role = step.get("actor")
+        if not role or role == ANONYMOUS_ACTOR:
+            raise RunnerError("browser refused: no_token")
+        url = self.actor_base(role).rstrip("/") + path
+        record.update(method="GET", path=path)
+        page = self.browser(url, self.token_for(role))
+        final_path = str(page.get("final_path") or path)
+        if final_path.startswith(BROWSER_LOGIN_PATHS):
+            # The screen sent the actor to the sign-in page: the session was not taken (expired or not held).
+            raise RunnerError("browser refused: auth_refused")
+        elements = {str(e) for e in page.get("elements") or []}
+        for wanted in spec.get("elements") or []:
+            if wanted not in elements:
+                raise RunnerError(f"browser: element_missing: {wanted}")
+        text = str(page.get("text") or "")
+        for wanted in spec.get("texts") or []:
+            if wanted not in text:
+                raise RunnerError(f"browser: text_missing: {wanted}")
+        return 200, {"screen": spec["screen"], "seen": sorted(elements)}, "{}"
 
     def _idp_first_login(self, idp, realm, username, temporary, new_password, spec, pages, email):
         """The pages of the identity provider: sign-in form, forced password change, the profile page when the
@@ -3975,6 +4046,11 @@ def validate_step(step, where) -> None:
             if key in spec:
                 raise ConfigError(f"{where}: first_signin takes no {key}: the temporary password comes from the "
                                   "mail and the new one is made by the runner")
+    elif kind == "browser":
+        spec = do["browser"]
+        if not isinstance(spec, dict) or spec.get("screen") not in BROWSER_SCREENS or \
+                set(spec) - {"screen", "id", "elements", "texts"}:
+            raise ConfigError(f"{where}: browser is {{screen: {'|'.join(BROWSER_SCREENS)}, id?, elements?, texts?}}")
     elif kind == "module_installed":
         spec = do["module_installed"]
         if not isinstance(spec, dict) or not isinstance(spec.get("module"), str) or not MODULE_NAME_RE.fullmatch(spec["module"]):
