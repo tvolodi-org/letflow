@@ -26,6 +26,18 @@ defmodule Letflow.Modules.Stock.VoiceMatchTest do
     assert %{match: "code", candidates: [%{id: "p3"}]} = m("прямо бэ десять")
   end
 
+  test "T-4050 field matching uses the shared Russian letter table without client normalization" do
+    for {phrase, code} <- [
+          {"эр дэ четыре", "RD4"},
+          {"эл а три", "LA3"},
+          {"эр а двенадцать", "RA12"}
+        ],
+        text <- [phrase, "  " <> String.upcase(phrase) <> "  "] do
+      records = [%{id: "place", code: code, name: "Полка"}]
+      assert %{match: "code", candidates: [%{id: "place", code: ^code}]} = m(text, records)
+    end
+  end
+
   test "M-3 Kazakh zone and number words" do
     assert %{match: "code", candidates: [%{id: "p1"}]} = m("оң жақ и екі")
   end
