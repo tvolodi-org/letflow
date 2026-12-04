@@ -119,6 +119,7 @@ const FLUID_PATHS = [
   '/admin/assets/counts',
   '/admin/problem-reports',
   '/admin/assets/cards',
+  '/admin/integration-mappings',
 ]
 
 export function AppShell({ fluid: fluidProp = false }: { fluid?: boolean } = {}) {

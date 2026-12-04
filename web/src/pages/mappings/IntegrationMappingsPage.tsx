@@ -1,7 +1,7 @@
 /** IntegrationMappingsPage — BP-DESIGNER-19: tenant administrator maps an outside system's field names.
  *
- * Route /admin/integration-mappings, permission IntegrationMappingsManage. List on top, the selected
- * mapping (or a new one) in the panel below it; five routes: list, create, read-through-list, replace, delete.
+ * Route /admin/integration-mappings, permission IntegrationMappingsManage. List on the left (ListDetail), the selected
+ * mapping (or a new one) in the panel on the right; five routes: list, create, read-through-list, replace, delete.
  */
 import React, { useEffect, useState } from 'react'
 import { useIntl } from 'react-intl'
@@ -15,6 +15,9 @@ import { Select } from '@/components/ui/Select'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
+import { EmptyState } from '@/components/ui/EmptyState'
+import { FormSection } from '@/components/ui/FormSection'
+import { ListDetail } from '@/components/ui/listDetail'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { useToast } from '@/hooks/useToast'
 import { classifyError } from '@/utils/classifyError'
@@ -80,21 +83,22 @@ function errorStatus(err: unknown): number | null {
   return typeof s === 'number' ? s : null
 }
 
-/** `initialSelectedId` and `initialNew` are HARNESS-ONLY (the screenshot tool cannot click). */
+/** `initialSelectedId`, `initialNew`, `initialErrorKey` and `initialConfirmDelete` are HARNESS-ONLY (the screenshot tool cannot click). */
 export interface IntegrationMappingsPageProps {
   locale?: UiLocale
   initialSelectedId?: string
   initialNew?: boolean
+  initialErrorKey?: string
+  initialConfirmDelete?: boolean
 }
 
 export default function IntegrationMappingsPage({
   locale,
-  initialSelectedId,
-  initialNew,
+  ...rest
 }: IntegrationMappingsPageProps): React.ReactElement {
   return (
     <IntegrationMappingsIntlProvider locale={locale}>
-      <Inner initialSelectedId={initialSelectedId} initialNew={initialNew} />
+      <Inner {...rest} />
     </IntegrationMappingsIntlProvider>
   )
 }
@@ -102,14 +106,16 @@ export default function IntegrationMappingsPage({
 function Inner({
   initialSelectedId,
   initialNew,
-}: Pick<IntegrationMappingsPageProps, 'initialSelectedId' | 'initialNew'>): React.ReactElement {
+  initialErrorKey,
+  initialConfirmDelete,
+}: Omit<IntegrationMappingsPageProps, 'locale'>): React.ReactElement {
   const { formatMessage: f } = useIntl()
   const qc = useQueryClient()
   const toast = useToast()
   const keys = useTenantScopedQueryKeys()
   const [draft, setDraft] = useState<Draft | null>(initialNew ? NEW_DRAFT : null)
-  const [errorKey, setErrorKey] = useState<string | null>(null)
-  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [errorKey, setErrorKey] = useState<string | null>(initialErrorKey ?? null)
+  const [confirmDelete, setConfirmDelete] = useState(initialConfirmDelete ?? false)
 
   const listQuery = useQuery({
     queryKey: keys.integrationMappings.list(),
@@ -175,6 +181,96 @@ function Inner({
   const patchRule = (i: number, patch: Partial<RuleDraft>) =>
     setDraft((d) => (d ? { ...d, rules: d.rules.map((r, j) => (j === i ? { ...r, ...patch } : r)) } : d))
 
+  const panel = draft ? (
+        <section data-testid="mapping-panel" aria-label={draft.name || f({ id: 'mappings.new' })}>
+          {errorKey && (
+            <div data-testid="mapping-error">
+              <Banner tone="danger">{f({ id: errorKey })}</Banner>
+            </div>
+          )}
+          <FormSection>
+          <Field label={f({ id: 'mappings.form.name' })} width="m">
+            <input
+              data-testid="mapping-name"
+              value={draft.name}
+              maxLength={100}
+              onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+            />
+          </Field>
+          <Select
+            label={f({ id: 'mappings.form.direction' })}
+            width="s"
+            value={draft.direction}
+            options={[
+              { value: 'inbound', label: dirLabel('inbound') },
+              { value: 'outbound', label: dirLabel('outbound') },
+            ]}
+            onChange={(v) => setDraft({ ...draft, direction: v as MappingDirection })}
+          />
+          </FormSection>
+          <FormSection title={f({ id: 'mappings.rules.heading' })}>
+          {draft.rules.map((r, i) => (
+            <div className="lf-form__row" key={i} data-testid={`mapping-rule-${i}`}>
+              <Field label={f({ id: 'mappings.rule.to' })} width="m" mono>
+                <input data-testid={`rule-to-${i}`} value={r.to} onChange={(e) => patchRule(i, { to: e.target.value })} />
+              </Field>
+              <Select
+                label={f({ id: 'mappings.rule.kind' })}
+                width="s"
+                value={r.kind}
+                options={[
+                  { value: 'from', label: f({ id: 'mappings.rule.kind.from' }) },
+                  { value: 'const', label: f({ id: 'mappings.rule.kind.const' }) },
+                ]}
+                onChange={(v) => patchRule(i, { kind: v as RuleDraft['kind'], required: false })}
+              />
+              <Field label={f({ id: 'mappings.rule.value' })} width="m" mono={r.kind === 'from'}>
+                <input data-testid={`rule-value-${i}`} value={r.value} onChange={(e) => patchRule(i, { value: e.target.value })} />
+              </Field>
+              <Checkbox
+                label={f({ id: 'mappings.rule.required' })}
+                checked={r.kind === 'from' && r.required}
+                disabled={r.kind !== 'from'}
+                onChange={(c) => patchRule(i, { required: c })}
+              />
+              <Button
+                variant="ghost"
+                size="sm"
+                data-testid={`rule-remove-${i}`}
+                onClick={() => setDraft({ ...draft, rules: draft.rules.filter((_, j) => j !== i) })}
+              >
+                {f({ id: 'mappings.rule.remove' })}
+              </Button>
+            </div>
+          ))}
+          <div className="lf-btn-row">
+            <Button
+              variant="ghost"
+              data-testid="rule-add"
+              onClick={() => setDraft({ ...draft, rules: [...draft.rules, EMPTY_RULE] })}
+            >
+              {f({ id: 'mappings.rule.add' })}
+            </Button>
+          </div>
+          </FormSection>
+          <div className="lf-form__actions">
+            <Button variant="primary" data-testid="mapping-save" loading={save.isPending} onClick={() => save.mutate(draft)}>
+              {f({ id: 'mappings.save' })}
+            </Button>
+            {draft.id && (
+              <Button variant="danger" data-testid="mapping-delete" onClick={() => setConfirmDelete(true)}>
+                {f({ id: 'mappings.delete' })}
+              </Button>
+            )}
+            <Button variant="ghost" data-testid="mapping-close" onClick={() => setDraft(null)}>
+              {f({ id: 'mappings.close' })}
+            </Button>
+          </div>
+        </section>
+      ) : (
+    <></>
+  )
+
   return (
     <>
       <PageHeader
@@ -195,110 +291,42 @@ function Inner({
         }
       />
 
-      <div data-testid={listQuery.isLoading ? 'mappings-loading' : 'mappings-table'}>
-        <QueryStateBoundary
-          state={listQuery.isLoading ? 'loading' : listQuery.isError ? classifyError(listQuery.error) : 'success'}
-          onRetry={() => void listQuery.refetch()}
-        >
-          <DataTable
-            columns={columns}
-            data={items}
-            labels={{ loading: f({ id: 'mappings.loading' }), retry: f({ id: 'mappings.retry' }) }}
-            getRowId={(m) => m.id}
-            onRowClick={(m) => {
-              setErrorKey(null)
-              setDraft(toDraft(m))
-            }}
-            emptyMessage={f({ id: 'mappings.empty' })}
-          />
-        </QueryStateBoundary>
-      </div>
-
-      {draft && (
-        <section data-testid="mapping-panel" aria-label={draft.name || f({ id: 'mappings.new' })}>
-          {errorKey && (
-            <div data-testid="mapping-error">
-              <Banner tone="danger">{f({ id: errorKey })}</Banner>
-            </div>
-          )}
-          <Field label={f({ id: 'mappings.form.name' })} width="m">
-            <input
-              data-testid="mapping-name"
-              value={draft.name}
-              maxLength={100}
-              onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-            />
-          </Field>
-          <Select
-            label={f({ id: 'mappings.form.direction' })}
-            width="s"
-            value={draft.direction}
-            options={[
-              { value: 'inbound', label: dirLabel('inbound') },
-              { value: 'outbound', label: dirLabel('outbound') },
-            ]}
-            onChange={(v) => setDraft({ ...draft, direction: v as MappingDirection })}
-          />
-          <h2>{f({ id: 'mappings.rules.heading' })}</h2>
-          {draft.rules.map((r, i) => (
-            <div className="lf-btn-row" key={i} data-testid={`mapping-rule-${i}`}>
-              <Field label={f({ id: 'mappings.rule.to' })} width="m" mono>
-                <input data-testid={`rule-to-${i}`} value={r.to} onChange={(e) => patchRule(i, { to: e.target.value })} />
-              </Field>
-              <Select
-                label={f({ id: 'mappings.rule.kind' })}
-                width="s"
-                value={r.kind}
-                options={[
-                  { value: 'from', label: f({ id: 'mappings.rule.kind.from' }) },
-                  { value: 'const', label: f({ id: 'mappings.rule.kind.const' }) },
-                ]}
-                onChange={(v) => patchRule(i, { kind: v as RuleDraft['kind'], required: false })}
+      <QueryStateBoundary
+        state={listQuery.isLoading ? 'loading' : listQuery.isError ? classifyError(listQuery.error) : 'success'}
+        onRetry={() => void listQuery.refetch()}
+      >
+        <ListDetail
+          screen="admin.integration-mappings"
+          listLabel={f({ id: 'mappings.list.label' })}
+          listDefault={45}
+          detailOpen={draft !== null}
+          onClose={() => setDraft(null)}
+          escapeCloses={!confirmDelete}
+          list={
+            <div data-testid={listQuery.isLoading ? 'mappings-loading' : 'mappings-table'}>
+              <DataTable
+                density="compact"
+                columns={columns}
+                data={items}
+                labels={{ loading: f({ id: 'mappings.loading' }), retry: f({ id: 'mappings.retry' }) }}
+                getRowId={(m) => m.id}
+                selectedId={draft?.id ?? null}
+                onRowClick={(m) => {
+                  setErrorKey(null)
+                  setDraft(toDraft(m))
+                }}
+                emptyMessage={f({ id: 'mappings.empty' })}
               />
-              <Field label={f({ id: 'mappings.rule.value' })} width="m" mono={r.kind === 'from'}>
-                <input data-testid={`rule-value-${i}`} value={r.value} onChange={(e) => patchRule(i, { value: e.target.value })} />
-              </Field>
-              {r.kind === 'from' && (
-                <Checkbox
-                  label={f({ id: 'mappings.rule.required' })}
-                  checked={r.required}
-                  onChange={(c) => patchRule(i, { required: c })}
-                />
-              )}
-              <Button
-                variant="ghost"
-                size="sm"
-                data-testid={`rule-remove-${i}`}
-                onClick={() => setDraft({ ...draft, rules: draft.rules.filter((_, j) => j !== i) })}
-              >
-                {f({ id: 'mappings.rule.remove' })}
-              </Button>
             </div>
-          ))}
-          <div className="lf-btn-row">
-            <Button
-              variant="ghost"
-              data-testid="rule-add"
-              onClick={() => setDraft({ ...draft, rules: [...draft.rules, EMPTY_RULE] })}
-            >
-              {f({ id: 'mappings.rule.add' })}
-            </Button>
-          </div>
-          <div className="lf-btn-row">
-            <Button variant="primary" data-testid="mapping-save" loading={save.isPending} onClick={() => save.mutate(draft)}>
-              {f({ id: 'mappings.save' })}
-            </Button>
-            {draft.id && (
-              <Button variant="danger" data-testid="mapping-delete" onClick={() => setConfirmDelete(true)}>
-                {f({ id: 'mappings.delete' })}
-              </Button>
-            )}
-            <Button variant="ghost" data-testid="mapping-close" onClick={() => setDraft(null)}>
-              {f({ id: 'mappings.close' })}
-            </Button>
-          </div>
-        </section>
-      )}
+          }
+          detail={panel}
+          empty={
+            <div className="lf-card__body">
+              <EmptyState title={f({ id: 'mappings.pick' })} data-testid="mappings-pick" />
+            </div>
+          }
+        />
+      </QueryStateBoundary>
 
       <ConfirmDialog
         open={confirmDelete}

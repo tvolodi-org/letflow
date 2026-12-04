@@ -27,6 +27,8 @@ const UI: Record<string, Triple> = {
   'mappings.direction.inbound': ['Inbound', 'Входящий', 'Кіріс'],
   'mappings.form.name': ['Name', 'Название', 'Атауы'],
   'mappings.form.direction': ['Direction', 'Направление', 'Бағыты'],
+  'mappings.list.label': ['Integration mappings', 'Маппинги интеграций', 'Интеграция сәйкестіктері'],
+  'mappings.pick': ['Select a mapping or create a new one.', 'Выберите маппинг или создайте новый.', 'Сәйкестікті таңдаңыз немесе жаңасын жасаңыз.'],
   'mappings.rules.heading': ['Rules', 'Правила', 'Ережелер'],
   'mappings.rule.to': ['Target field', 'Целевое поле', 'Мақсатты өріс'],
   'mappings.rule.kind': ['Source', 'Источник', 'Көзі'],

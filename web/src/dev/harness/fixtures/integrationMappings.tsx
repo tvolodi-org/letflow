@@ -69,7 +69,7 @@ function mkScreen(name: string, spec: Spec = {}): HarnessScreen {
       <AuthContext.Provider value={AUTH}>
         <AccessStateProvider state={ACCESS}>
           <div className="lf-main">
-            <main className="lf-content">
+            <main className="lf-content lf-content--fluid">
               <IntegrationMappingsPage locale={lang} {...spec.props} />
             </main>
           </div>
@@ -83,6 +83,8 @@ export const integrationMappingsScreens: HarnessScreen[] = [
   mkScreen('mappings-list'),
   mkScreen('mappings-edit', { props: { initialSelectedId: 'm-1' } }),
   mkScreen('mappings-new', { props: { initialNew: true } }),
+  mkScreen('mappings-write-error', { props: { initialSelectedId: 'm-1', initialErrorKey: 'mappings.error.invalid' } }),
+  mkScreen('mappings-delete-confirm', { props: { initialSelectedId: 'm-1', initialConfirmDelete: true } }),
   mkScreen('mappings-empty', { items: [] }),
   mkScreen('mappings-loading', { get: 'pending' }),
   mkScreen('mappings-error', { get: { status: 500 } }),
