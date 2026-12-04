@@ -33,8 +33,8 @@ const ACCESS: AccessState = {
 
 const MONTHLY: ScheduledJob = {
   id: 'job-monthly',
-  key: 'monthly_maintenance',
-  title: 'Monthly maintenance generation',
+  key: 'weekly_maintenance',
+  title: 'Weekly maintenance generation',
   definition_name: 'maintenance_generate',
   variables: { site: 'A' },
   scope_node_id: null,
