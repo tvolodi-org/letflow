@@ -321,6 +321,12 @@ export const queryKeys = {
     list: (tenantId: string) => [...queryKeys.approvalRules.all(tenantId), 'list'] as const,
   },
 
+  /** BP-DESIGNER-20 — scheduled jobs admin screen. */
+  scheduledJobs: {
+    all: (tenantId: string) => ['tenant', tenantId, 'scheduled-jobs'] as const,
+    list: (tenantId: string) => [...queryKeys.scheduledJobs.all(tenantId), 'list'] as const,
+  },
+
   /** REQ-839 — negative balance switch (ledger settings) admin screen. */
   ledgerSettings: {
     all: (tenantId: string) => ['tenant', tenantId, 'ledger-settings'] as const,

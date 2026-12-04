@@ -170,6 +170,10 @@ export function useTenantScopedQueryKeys() {
       all: () => queryKeys.approvalRules.all(tenantId),
       list: () => queryKeys.approvalRules.list(tenantId),
     },
+    scheduledJobs: {
+      all: () => queryKeys.scheduledJobs.all(tenantId),
+      list: () => queryKeys.scheduledJobs.list(tenantId),
+    },
     ledgerSettings: {
       all: () => queryKeys.ledgerSettings.all(tenantId),
       list: () => queryKeys.ledgerSettings.list(tenantId),

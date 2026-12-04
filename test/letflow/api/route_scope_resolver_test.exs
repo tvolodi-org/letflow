@@ -54,6 +54,8 @@ defmodule Letflow.Api.RouteScopeResolverTest do
     "POST /modules/stock/documents/:id/post StockPost",
     "POST /modules/stock/documents/:id/reverse StockReverse",
     "POST /modules/stock/documents/:id/withdraw StockWithdraw",
+    "POST /modules/stock/voice/documents/:id/post-confirm StockPost",
+    "POST /modules/stock/voice/documents/:id/post-intent StockPost",
     "PUT /modules/stock/documents/:id StockPost"
   ]
 
@@ -345,7 +347,8 @@ defmodule Letflow.Api.RouteScopeResolverTest do
       # T-2506 added GET /modules/assets/approval-access (318 -> 319).
       # T-3453 added POST /modules/stock/inspections (325 -> 326).
       # T-3657 added POST /modules/stock/voice/transcribe (326 -> 327).
-      assert length(snapshot) == 327
+      # T-3839 added GET /modules/procurement/purchase-requests (327 -> 328).
+      assert length(snapshot) == 328
       # REQ-751 / REQ-752 (GH #3891, #3890) added the seven assets document lines (248 -> 255).
       # REQ-779 (GH #4017) added the codes label route line (255 -> 256).
 

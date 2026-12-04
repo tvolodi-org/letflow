@@ -1205,6 +1205,20 @@ defmodule Letflow.Modules.Stock.Documents do
     end
   end
 
+  @doc """
+  T-3580: the checks the issue would run on draft `id`, run alone (POST BY VOICE: the intent route
+  reports a refusal before it asks anything). Writes nothing, takes no number and starts no process.
+  `:ok` or the issue's own `{:error, reason}`.
+  """
+  @spec issue_check(String.t(), term()) :: :ok | {:error, term()}
+  def issue_check(prefix, id) when is_binary(prefix) do
+    with {:ok, id} <- cast(id),
+         {:ok, view} <- fetch(prefix, id),
+         :ok <- draft?(view) do
+      issue_checks(prefix, view)
+    end
+  end
+
   # T-3096: the receipt carries the flag in its own issued header, so the decision is made once,
   # at issue, and the document says why it is not posted.
   defp inspection_flagged?(prefix, id) do

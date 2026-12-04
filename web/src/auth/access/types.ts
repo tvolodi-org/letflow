@@ -40,6 +40,7 @@ export const P = {
   SolutionOverridesManage: 'SolutionOverridesManage',
   CurrenciesManage: 'CurrenciesManage',
   ApprovalRulesManage: 'ApprovalRulesManage',
+  ScheduledJobsManage: 'ScheduledJobsManage',
   LedgerSettingsManage: 'LedgerSettingsManage',
   NumberSequencesManage: 'NumberSequencesManage',
   OfficialFormTemplatesManage: 'OfficialFormTemplatesManage',

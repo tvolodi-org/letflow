@@ -222,7 +222,11 @@ defmodule Letflow.ProductionTenantOnboardingRunbookTest do
           get_in(node, ["attributes", "distinct_from"]) not in [nil, []],
           do: "#{definition["process_key"]} / #{node["id"]}"
 
-    assert Enum.sort(rules) == ["stock_opening / approve", "stock_quick_count / approve"]
+    assert Enum.sort(rules) == [
+             "stock_opening / approve",
+             "stock_quick_count / approve",
+             "stock_receive_inspect / approve"
+           ]
 
     src = text()
     for rule <- rules, do: assert(src =~ rule, "the runbook does not name #{rule}")
