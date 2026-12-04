@@ -84,6 +84,38 @@ defmodule Letflow.CiSelectTestsTest do
     end
   end
 
+  test "I3a: repository data readers are mapped and required by selective plans" do
+    code = """
+    import importlib.util
+    import types
+    spec = importlib.util.spec_from_file_location('selector', 'scripts/ci_select_tests.py')
+    s = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(s)
+    tests = [p for p in s.tracked('.') if p.startswith('test/') and p.endswith('_test.exs')]
+    readers = s.impact_reader_map('.', tests)
+    mapped = set().union(*readers.values()) if readers else set()
+    candidates = s.impact_reader_candidates('.', tests)
+    assert candidates <= mapped, 'unmapped repository readers: ' + repr(sorted(candidates - mapped))
+    pack = s.impact_tests(['priv/modules/stock/pack.json'], '.', tests)
+    assert 'test/letflow/modules/fresh_tenant_shipped_active_test.exs' in pack
+    assert 'test/letflow/modules/stock/stock_approve_tasks_test.exs' in pack
+    assert not s.impact_tests(['web/src/unrelated.tsx'], '.', tests)
+    args = types.SimpleNamespace(root='.', shards=8, per_shard=4, target_ms=1, standard_max_tests=160)
+    try:
+        s.bounded_plan(pack, ['priv/modules/stock/pack.json'], {}, args, tests)
+    except ValueError as error:
+        assert 'impact tests not all run' in str(error), error
+    else:
+        raise AssertionError('over-cap impact tests must fail closed')
+    print('impact map coverage and selection PASS (%d readers)' % len(candidates))
+    """
+
+    assert {out, 0} =
+             System.cmd("python3", ["-I", "-B", "-c", code], cd: @root, stderr_to_stdout: true)
+
+    assert out =~ "impact map coverage and selection PASS"
+  end
+
   test "I4: every audit-route and platform-scope sibling is reserved" do
     siblings =
       Path.wildcard(Path.join(@root, "test/**/*_test.exs"))
