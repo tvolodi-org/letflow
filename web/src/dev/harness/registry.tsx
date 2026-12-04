@@ -76,6 +76,7 @@ import { stockBalanceHistoryScreens } from './fixtures/stockBalanceHistory'
 import { stockBusyScreens } from './fixtures/stockBusy'
 import { voiceModeScreens } from './fixtures/voiceModes'
 import { fieldMicScreens } from './fixtures/fieldMics'
+import { companyConfigScreens } from './fixtures/companyConfig'
 import { scheduledJobsScreens } from './fixtures/scheduledJobs'
 import { stockBalancesLayoutScreens } from './fixtures/stockBalancesLayout'
 import { stockBalancesShellScreens } from './fixtures/stockBalancesShell'
@@ -133,6 +134,7 @@ import { approvalRulesScreens } from './fixtures/approvalRules'
 import { officialFormTemplatesScreens } from './fixtures/officialFormTemplates'
 import { problemReportsScreens } from './fixtures/problemReports'
 import { printTemplatesScreens } from './fixtures/printTemplates'
+import { notificationTemplatesScreens } from './fixtures/notificationTemplates'
 import { pageHeaderNewMenuScreens } from './fixtures/pageHeaderNewMenu'
 import { myProblemReportsScreens } from './fixtures/myProblemReports'
 import { assetCardPhotosScreens } from './fixtures/assetCardPhotos'
@@ -486,6 +488,8 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...stockSearchGridScreens,
     ...voiceModeScreens,
     ...fieldMicScreens,
+    ...companyConfigScreens,
     ...scheduledJobsScreens,
+    ...notificationTemplatesScreens,
   ].map(s => [s.name, s]),
 )
