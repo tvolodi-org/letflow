@@ -107,6 +107,8 @@ BROWSER_SCREENS = {
     "maintenance_my_orders": ("/maintenance/my-orders", False),
 }
 BROWSER_CMD_TIMEOUT_S = 90
+BROWSER_DRIVER = Path(__file__).resolve().with_name("browser_driver.py")
+BROWSER_LOGIN_PATHS = ("/login", "/auth", "/signin")
 # The module names of the product (the syntax the infra script checked before any request).
 MODULE_NAME_RE = re.compile(r"[a-z][a-z0-9_]{0,63}")
 BUILTIN_FIXTURES = ("module_installed", "tenant_onboarded")
@@ -1088,7 +1090,7 @@ class Runner:
         self.secret_values = set()
         # The new password of a first sign-in is made here, in memory (a test may give its own maker).
         # The browser of a `browser` step: a callable (url, token) -> {"elements": [test ids], "text": str}; a test
-        # gives a fake, the default runs the command named by BPM_BROWSER_CMD (none set: the step is refused).
+        # gives a fake; the default runs browser_driver.py.
         self.browser = browser or self._browser_command
         self.password_factory = password_factory or (lambda: "Aa1!" + secrets.token_urlsafe(18))
         self.instance_docs = {}
@@ -2174,26 +2176,25 @@ class Runner:
 
     @staticmethod
     def _browser_command(url, token):
-        """The default driver: BPM_BROWSER_CMD <url>, the token in BPM_BROWSER_TOKEN (never in the command line);
-        it prints one JSON object {"elements": [...], "text": "..."}. Not set: refused, nothing is run."""
-        cmd = os.environ.get("BPM_BROWSER_CMD")
-        if not cmd:
-            raise RunnerError("browser refused: no_browser_command")
+        """Runs browser_driver.py for one URL; the token goes in BPM_BROWSER_TOKEN, never on the command line."""
         try:
-            done = subprocess.run(shlex.split(cmd) + [url], capture_output=True, text=True,
+            done = subprocess.run([sys.executable, "-I", "-B", str(BROWSER_DRIVER), url], capture_output=True, text=True,
                                   timeout=BROWSER_CMD_TIMEOUT_S, stdin=subprocess.DEVNULL,
                                   env=dict(os.environ, BPM_BROWSER_TOKEN=token))
             page = json.loads(done.stdout or "")
         except (OSError, subprocess.TimeoutExpired, ValueError) as err:
             raise RunnerError(f"browser refused: driver_failed ({type(err).__name__})") from None
+        if isinstance(page, dict) and page.get("error"):
+            reason = "driver_missing" if page["error"] == "playwright_missing" else str(page["error"])
+            raise RunnerError(f"browser refused: {reason}")
         if done.returncode != 0 or not isinstance(page, dict):
             raise RunnerError(f"browser refused: driver_failed (exit {done.returncode})")
         return page
 
     def _browser_step(self, step, do, record):
         """Open one module screen as the step's actor and check that the named elements (data-testid values) and
-        texts are on it. Refusals are typed: screen_unknown, id_missing, no_token, no_browser_command,
-        driver_failed; a screen that lacks something is "element_missing" / "text_missing" naming it."""
+        texts are on it. Refusals are typed: screen_unknown, id_missing, no_token, driver_missing, driver_failed,
+        timeout, auth_refused; a screen that lacks something is "element_missing" / "text_missing" naming it."""
         spec = substitute(do["browser"], self.ctx)
         entry = BROWSER_SCREENS.get(spec.get("screen"))
         if entry is None:
@@ -2210,6 +2211,10 @@ class Runner:
         url = self.actor_base(role).rstrip("/") + path
         record.update(method="GET", path=path)
         page = self.browser(url, self.token_for(role))
+        final_path = str(page.get("final_path") or path)
+        if final_path.startswith(BROWSER_LOGIN_PATHS):
+            # The screen sent the actor to the sign-in page: the session was not taken (expired or not held).
+            raise RunnerError("browser refused: auth_refused")
         elements = {str(e) for e in page.get("elements") or []}
         for wanted in spec.get("elements") or []:
             if wanted not in elements:
