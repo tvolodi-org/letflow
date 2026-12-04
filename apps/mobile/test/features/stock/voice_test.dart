@@ -586,7 +586,14 @@ void main() {
           expect(await c.applyVoiceDraft(wrong), 'stock.voice.status.noKind');
           expect(c.draft.lines.first.item, isEmpty);
           await c.applyVoiceDraft(d);
-          expect(c.draft.header, header);
+          // D-254: a spoken place replaces the filled one (last said wins);
+          // org unit, responsible and date are never filled by voice.
+          final kept = {...c.draft.header}
+            ..removeWhere((k, _) => k.endsWith('location_id'));
+          expect(
+            kept,
+            {...header}..removeWhere((k, _) => k.endsWith('location_id')),
+          );
           expect(c.draft.lines.first.uom, 'typed-unit');
           expect(c.draft.lines.first.lot, 'typed-lot');
           expect(c.draft.lines.last.item, _item);
@@ -612,7 +619,7 @@ void main() {
       },
     );
 
-    test('F1: a kept manual place is not listed; a no-op says why', () async {
+    test('F1: a filled place is replaced and listed; a no-op says why', () async {
       gw.on('POST', _query, [_queryAnswer]);
       final c = DocFormController(
         api: StockDocumentsApi(gw),
@@ -627,7 +634,7 @@ void main() {
       addTearDown(c.dispose);
       final d = VoiceDraft.fromJson(_draft(kind: 'receipt'));
       expect(await c.applyVoiceDraft(d), isNull);
-      expect(c.voiceApplied, isNot(contains('place')));
+      expect(c.voiceApplied, contains('place'));
       expect(c.voiceApplied, contains('item'));
       final none = VoiceDraft.fromJson({
         'kind': 'receipt',
