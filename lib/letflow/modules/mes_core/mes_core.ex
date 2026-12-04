@@ -1,7 +1,7 @@
 defmodule Letflow.Modules.MesCore do
   @moduledoc """
   Module `mes_core` (T-1841, MES phase 1 task M1; plan `docs/design/mes/13-phase1-plan.md` sections 3, 9
-  and 11; decision draft 0087): the empty shell of the manufacturing execution module.
+  and 11; decision draft 0087): the foundation of the manufacturing execution module (M1 shell, 0.1.0).
 
   It declares the id, the version, the dependencies (`catalog_items`, `locations`, `org`, `stock`: the
   item, lot, location, org and stock masters that M2..M4 build on) and an empty pack. It has no
