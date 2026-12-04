@@ -4,6 +4,7 @@
 library;
 
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/material.dart';
@@ -75,6 +76,7 @@ class VoicePanel extends ConsumerStatefulWidget {
     this.needsChoice,
     this.chosenEpoch = 0,
     this.onTrainingOn,
+    this.onPostCommand,
   });
 
   final PostCapableHttpGateway gateway;
@@ -88,6 +90,7 @@ class VoicePanel extends ConsumerStatefulWidget {
 
   final int chosenEpoch;
   final void Function()? onTrainingOn;
+  final void Function(Uint8List, String)? onPostCommand;
   final Duration maxRecording;
 
   @override
@@ -118,6 +121,7 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
       appliedFields: widget.appliedFields,
       needsChoice: widget.needsChoice,
       maxRecording: widget.maxRecording,
+      onPostCommand: widget.onPostCommand,
       platform: currentInstallPlatform(),
       lang: defaultVoiceLang(
         userUiLocale.value ?? ref.read(voiceUiLocaleProvider),

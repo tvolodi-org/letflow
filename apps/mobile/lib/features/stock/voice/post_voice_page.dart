@@ -1,0 +1,105 @@
+/// POST BY VOICE (T-3582): the summary on the whole screen and the LARGE
+/// Confirm / Cancel buttons (72 px), always there as the fallback. Leaving the
+/// page or sending the app to the background cancels.
+library;
+
+import 'package:flutter/material.dart';
+
+import '../../../i18n/i18n.dart';
+import 'post_voice_controller.dart';
+
+class PostVoicePage extends StatefulWidget {
+  const PostVoicePage({super.key, required this.controller});
+  final PostVoiceController controller;
+
+  @override
+  State<PostVoicePage> createState() => _PostVoicePageState();
+}
+
+class _PostVoicePageState extends State<PostVoicePage>
+    with WidgetsBindingObserver {
+  PostVoiceController get _c => widget.controller;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState s) {
+    if (s != AppLifecycleState.resumed) _c.cancel();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _c.cancel();
+    super.dispose();
+  }
+
+  static const _big = Size(double.infinity, 72);
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _c,
+    builder: (context, _) {
+      final ended =
+          _c.state == PostVoiceState.done ||
+          _c.state == PostVoiceState.cancelled ||
+          _c.state == PostVoiceState.failed;
+      return Scaffold(
+        appBar: AppBar(title: Text(tr('stock.voice.post.title'))),
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    child: Text(
+                      key: const Key('post-voice-summary'),
+                      _c.summary,
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                  ),
+                ),
+                Text(
+                  key: const Key('post-voice-message'),
+                  tr(_c.messageKey),
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 12),
+                if (ended)
+                  FilledButton(
+                    key: const Key('post-voice-close'),
+                    style: FilledButton.styleFrom(minimumSize: _big),
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    child: Text(tr('stock.voice.post.close')),
+                  )
+                else ...[
+                  FilledButton(
+                    key: const Key('post-voice-confirm'),
+                    style: FilledButton.styleFrom(minimumSize: _big),
+                    onPressed: _c.canConfirm ? _c.confirmByButton : null,
+                    child: Text(tr('stock.voice.post.confirm')),
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton(
+                    key: const Key('post-voice-cancel'),
+                    style: OutlinedButton.styleFrom(minimumSize: _big),
+                    onPressed: _c.state == PostVoiceState.sending
+                        ? null
+                        : _c.cancel,
+                    child: Text(tr('stock.voice.post.cancel')),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
