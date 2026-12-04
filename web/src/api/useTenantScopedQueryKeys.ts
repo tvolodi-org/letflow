@@ -171,6 +171,10 @@ export function useTenantScopedQueryKeys() {
       all: () => queryKeys.currencies.all(tenantId),
       list: () => queryKeys.currencies.list(tenantId),
     },
+    integrationMappings: {
+      all: () => queryKeys.integrationMappings.all(tenantId),
+      list: () => queryKeys.integrationMappings.list(tenantId),
+    },
     approvalRules: {
       all: () => queryKeys.approvalRules.all(tenantId),
       list: () => queryKeys.approvalRules.list(tenantId),

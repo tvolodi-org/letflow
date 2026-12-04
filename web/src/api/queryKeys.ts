@@ -315,6 +315,12 @@ export const queryKeys = {
     list: (tenantId: string) => [...queryKeys.currencies.all(tenantId), 'list'] as const,
   },
 
+  /** BP-DESIGNER-19 — integration mappings admin screen. */
+  integrationMappings: {
+    all: (tenantId: string) => ['tenant', tenantId, 'integration-mappings'] as const,
+    list: (tenantId: string) => [...queryKeys.integrationMappings.all(tenantId), 'list'] as const,
+  },
+
   /** T-1989 — four-eyes switch (approval rules) admin screen. */
   approvalRules: {
     all: (tenantId: string) => ['tenant', tenantId, 'approval-rules'] as const,
