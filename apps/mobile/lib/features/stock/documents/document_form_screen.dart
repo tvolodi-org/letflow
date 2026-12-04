@@ -443,6 +443,10 @@ class _FormBody extends ConsumerWidget {
               if (canEdit && kFieldVoiceTargets[f.entity] != null)
                 FieldMic(
                   target: kFieldVoiceTargets[f.entity]!,
+                  onUndoPick: () {
+                    final previous = c.draft.value(f.key);
+                    return () => c.setField(f.key, previous);
+                  },
                   onPick: (o) {
                     c.labels[o.id] = o.label;
                     c.setField(f.key, o.id);
@@ -582,6 +586,10 @@ class _LineEditor extends ConsumerWidget {
                 if (enabled) ...[
                   FieldMic(
                     target: 'item',
+                    onUndoPick: () {
+                      final previous = c.draft.lines[index];
+                      return () => c.setLine(index, previous);
+                    },
                     onPick: (o) {
                       c.labels[o.id] = o.label;
                       c.chooseItem(index, o);

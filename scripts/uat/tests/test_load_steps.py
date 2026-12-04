@@ -36,7 +36,7 @@ class Server(BaseHTTPRequestHandler):
         status, doc = 200, {"ok": True}
         if self.path == "/token":
             doc = {"access_token": "ACCESS-2", "refresh_token": "REFRESH-2"}
-        elif auth and auth.split(" ", 1)[1] in type(self).expired:
+        elif auth == "Bearer invalid-uat-token" or (auth and auth.split(" ", 1)[1] in type(self).expired):
             status, doc = 401, {"error": "unauthorized"}
         elif self.path.startswith("/api/v1/rows"):
             more = "cursor=" not in self.path
@@ -170,6 +170,25 @@ class ForEach(Base):
 
 
 class Sessions(Base):
+    def test_s0_invalid_bearer_is_sent_without_refresh(self):
+        r = self.make()
+        step = {"id": "s", "actor": "anonymous", "bearer_invalid": True,
+                "do": {"api": "GET", "path": "/api/v1/rows"}, "expect": {"status": 401}}
+        runner.validate_step(step, "BP-T")
+        ok = r.run_step(step, "step")
+        self.assertTrue(ok)
+        self.assertEqual([call[2] for call in Server.seen], ["Bearer invalid-uat-token"])
+
+    def test_s0_invalid_bearer_can_be_sent_to_an_explicit_host(self):
+        r = self.make()
+        r.ctx["probe_host"] = self.url
+        step = {"id": "s", "actor": "anonymous", "bearer_invalid": True, "bearer_base": "probe_host",
+                "do": {"api": "GET", "path": "/api/v1/rows"}, "expect_refused": {"status": 401}}
+        runner.validate_step(step, "BP-T")
+        self.assertTrue(r.run_step(step, "step"))
+        self.assertEqual(len(Server.seen), 1)
+        self.assertEqual(Server.seen[0][2], "Bearer invalid-uat-token")
+
     def test_s1_wait_task_uses_the_step_session_on_every_call(self):
         r = self.make()
         ok, line = self.run_step(r, {"wait_task": {"for_document": "doc-1", "step": "approve", "within_s": 1},

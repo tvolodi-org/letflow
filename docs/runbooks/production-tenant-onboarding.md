@@ -427,6 +427,8 @@ current value, `PUT /api/v1/approval-rules/:definition_name/:node_id` switches o
 | Excel load that creates counts | `stock_quick_count / approve` (the same rule as the count; the load has no rule of its own) | OFF | **OFF** — the same rule as the count (D-164) | The same as the count: with the rule ON the loader's own approval is refused `separation_of_duties` and the load waits for a second person; with it OFF the load posts at once. |
 | Asset opening (`assets_opening`), when the assets module is installed | `assets_opening / approve` | OFF | not part of this procedure | ON: the person who issued the asset opening cannot approve it; a second administrator approves it in My Tasks. OFF: the issuer approves their own opening and the audit shows "self-approved, four-eyes off". |
 
+The receipt with an inspection (`stock_receive_inspect`, stock 0.27.0) has one more rule of the same kind, `stock_receive_inspect / approve` (the write-off of the damaged part must not be approved by the person who inspected); like the others it is OFF for a new tenant.
+
 A step of a definition the tenant wrote itself follows the same rule: OFF until its administrator switches it ON.
 
 - Two administrators with a rule ON: the second one approves the opening balance and the counts

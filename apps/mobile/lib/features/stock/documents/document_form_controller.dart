@@ -440,8 +440,10 @@ class DocFormController extends ChangeNotifier {
     void place(String key, VoicePlace? p) {
       if (p == null) return;
       final wasProposed = _proposed.contains(key);
-      if (draft.value(key).isNotEmpty && !_proposed.remove(key)) return;
-      _undoPlaces[key] = (draft.value(key), wasProposed, p.id);
+      final previous = draft.value(key);
+      if (previous == p.id) return;
+      _proposed.remove(key);
+      _undoPlaces[key] = (previous, wasProposed, p.id);
       labels[p.id] = p.label;
       draft = draft.withField(key, p.id);
       if (!voiceApplied.contains('place')) voiceApplied.add('place');

@@ -93,17 +93,22 @@ defmodule Letflow.Modules.Stock.PostingRegistrationTest do
     assert Enum.all?(Map.values(post.args) ++ Map.values(reverse.args), & &1.required)
   end
 
-  test "B-REG-2 the pack ships ten definitions (eight one-task), installed as stamped drafts",
+  test "B-REG-2 the pack ships eleven definitions (eight one-task), installed as stamped drafts",
        ctx do
     defs =
       File.read!("priv/modules/stock/pack.json") |> Jason.decode!() |> Map.fetch!("definitions")
 
     assert defs |> Enum.map(& &1["process_key"]) |> Enum.sort() ==
-             ~w(stock_count_posting stock_handover stock_issue stock_opening stock_quick_count stock_receipt stock_return stock_reversal stock_transfer stock_writeoff)
+             ~w(stock_count_posting stock_handover stock_issue stock_opening stock_quick_count stock_receipt stock_receive_inspect stock_return stock_reversal stock_transfer stock_writeoff)
 
-    # stock_opening (REQ-726) has two tasks and is pinned by opening_posting_test.exs
+    # stock_opening (REQ-726) has two tasks and is pinned by opening_posting_test.exs;
+    # stock_receive_inspect (T-3096) is the parent composite, pinned by receive_inspect_test.exs
     for %{"graph" => graph} = definition <- defs,
-        definition["process_key"] not in ["stock_opening", "stock_quick_count"] do
+        definition["process_key"] not in [
+          "stock_opening",
+          "stock_quick_count",
+          "stock_receive_inspect"
+        ] do
       tasks = Enum.filter(graph["nodes"], &(&1["node_type"] == "HUMAN_TASK"))
       assert [%{"attributes" => %{"module_writes" => [line]}}] = tasks
       assert line["module"] == "stock"
@@ -125,7 +130,7 @@ defmodule Letflow.Modules.Stock.PostingRegistrationTest do
         prefix: ctx.schema
       )
 
-    assert length(rows) == 10
+    assert length(rows) == 11
 
     for row <- rows do
       assert row.status == :draft
