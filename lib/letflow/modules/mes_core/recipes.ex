@@ -107,7 +107,8 @@ defmodule Letflow.Modules.MesCore.Recipes do
 
   # --- internals -------------------------------------------------------------------------------
 
-  defp run(prefix, opts, fname, fun) do
+  @doc false
+  def run(prefix, opts, fname, fun) do
     actor = opt!(opts, :actor_id, fname)
     idem = opt!(opts, :idempotency_key, fname)
 
@@ -167,7 +168,8 @@ defmodule Letflow.Modules.MesCore.Recipes do
     end)
   end
 
-  defp rows(prefix, type, key, value) do
+  @doc false
+  def rows(prefix, type, key, value) do
     from(r in Latest,
       where:
         r.entity_type == ^type and not r.deleted and
@@ -177,7 +179,8 @@ defmodule Letflow.Modules.MesCore.Recipes do
     |> Repo.all(prefix: prefix)
   end
 
-  defp max_of(prefix, type, key, value, num) do
+  @doc false
+  def max_of(prefix, type, key, value, num) do
     prefix
     |> rows(type, key, value)
     |> Enum.map(fn {_, fv} -> fv[num] end)
@@ -194,7 +197,8 @@ defmodule Letflow.Modules.MesCore.Recipes do
     end
   end
 
-  defp fetch(prefix, id, type, reason) do
+  @doc false
+  def fetch(prefix, id, type, reason) do
     with true <- is_binary(id),
          {:ok, uuid} <- Ecto.UUID.cast(id),
          {:ok, %{"entity_type" => ^type}} <- ReadApi.lookup(prefix, uuid, [type]) do
@@ -204,7 +208,8 @@ defmodule Letflow.Modules.MesCore.Recipes do
     end
   end
 
-  defp active_item(prefix, id, reason) do
+  @doc false
+  def active_item(prefix, id, reason) do
     case is_binary(id) && CatalogItems.lookup(prefix, id) do
       {:ok, %{"entity_type" => "catalog_item", "active" => true, "record_id" => rid}} ->
         {:ok, rid}
@@ -223,7 +228,8 @@ defmodule Letflow.Modules.MesCore.Recipes do
   defp text(_, reason), do: {:error, reason}
 
   # Decimal text bounded in bytes before parsing (SF-01): `:gt` means above 0 and below 1e9, `:range` 0..100; at most 6 decimals, so the stored text is short.
-  defp decimal(v, reason, mode) when is_binary(v) and byte_size(v) <= 20 do
+  @doc false
+  def decimal(v, reason, mode) when is_binary(v) and byte_size(v) <= 20 do
     case Decimal.parse(v) do
       {d, ""} ->
         ok? =
@@ -240,9 +246,10 @@ defmodule Letflow.Modules.MesCore.Recipes do
     end
   end
 
-  defp decimal(_, reason, _), do: {:error, reason}
+  def decimal(_, reason, _), do: {:error, reason}
 
-  defp write(prefix, kind, type, id, fv, actor, idem, action) do
+  @doc false
+  def write(prefix, kind, type, id, fv, actor, idem, action) do
     attrs = %{entity_type: type, field_values: fv, actor_id: actor, idempotency_key: idem}
     owner = ManagedTypes.owner_for!(Letflow.Modules.MesCore)
 
