@@ -49,6 +49,8 @@ _HELPER_INDEX = {}
 _HELPER_ROOTS = {}
 # The impact reader map, cached per root: decide and bounded_plan both read it.
 _IMPACT_MAP = {}
+# The refs of one test file, per (root, path): the map is asked for with several test lists.
+_IMPACT_REFS = {}
 
 # T-2638 (G-11): the security probes are the mechanical half of the security gates. A change to
 # a probe (or to the triage list it reads) therefore gets the high-risk coverage: a gate that
@@ -359,6 +361,11 @@ def impact_reader_map(root, all_tests):
         return _IMPACT_MAP[key]
     readers = _IMPACT_MAP[key] = {}
     for path in all_tests:
+        memo = (key[0], path)
+        if memo in _IMPACT_REFS:
+            for ref in _IMPACT_REFS[memo]:
+                readers.setdefault(ref, set()).add(path)
+            continue
         text = read(os.path.join(root, path)) or ""
         code = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
         if not IMPACT_READ_RE.search(code):
@@ -410,6 +417,7 @@ def impact_reader_map(root, all_tests):
         # A directory constant joined with a basename is a repository path too.
         refs.update(ref.rstrip("/") + "/*" for ref in tuple(refs)
                     if ref.count("/") >= 2 and "." not in ref.rsplit("/", 1)[-1])
+        _IMPACT_REFS[memo] = refs
         for ref in refs:
             readers.setdefault(ref, set()).add(path)
     return readers
