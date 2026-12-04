@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../shared/sheet_back_guard.dart';
 import '../../../i18n/i18n.dart';
 import '../documents/document_pickers.dart';
 import '../documents/documents_providers.dart';
@@ -150,8 +151,8 @@ class _FieldMicState extends ConsumerState<FieldMic> {
     if (r.options.isEmpty) {
       return _say(tr('stock.fieldvoice.heard').replaceAll('{text}', r.text));
     }
-    final chosen = await showModalBottomSheet<PickerOption>(
-      context: context,
+    final chosen = await showBackClosableSheet<PickerOption>(
+      context,
       builder: (_) => _NumberedChoices(r.options),
     );
     if (chosen != null) widget.onPick?.call(chosen);

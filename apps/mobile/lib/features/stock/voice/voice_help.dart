@@ -5,6 +5,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../shared/sheet_back_guard.dart';
 
 import '../../../i18n/i18n.dart';
 import 'voice_commands.dart';
@@ -26,8 +27,8 @@ class VoiceHelpButton extends StatelessWidget {
     key: const Key('stock-voice-help-button'),
     tooltip: tr('stock.voice.help.title'),
     icon: const Icon(Icons.help_outline),
-    onPressed: () => showModalBottomSheet<void>(
-      context: context,
+    onPressed: () => showBackClosableSheet<void>(
+      context,
       isScrollControlled: true,
       showDragHandle: true,
       builder: (_) => VoiceHelpSheet(lang: lang),

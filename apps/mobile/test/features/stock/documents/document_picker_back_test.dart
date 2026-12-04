@@ -10,12 +10,14 @@ import 'package:letflow/features/codes/scan_source.dart';
 import 'package:letflow/features/stock/documents/document_kinds.dart';
 import 'package:letflow/features/stock/documents/documents_providers.dart';
 import 'package:letflow/features/stock/stock.dart';
+import 'package:letflow/features/stock/voice/voice_source.dart';
 import 'package:letflow/i18n/i18n.dart';
 import 'package:letflow/shared/sheet_back_guard.dart';
 
 import '../../../support/fake_write_gateway.dart';
 import '../../../support/load_test_catalogue.dart';
 import '../../codes/fakes.dart';
+import '../fakes_voice.dart';
 
 final List<Map<dynamic, dynamic>> _history = [];
 int _at = -1;
@@ -70,11 +72,21 @@ Future<FakeWriteGateway> _openNewDocument(
         ],
       },
     ]);
+  gateway.on('POST', '/api/v1/modules/stock/voice/transcribe', [
+    {
+      'transcript': 'Shelf',
+      'match': 'name',
+      'candidates': [
+        {'id': 'location_node-1', 'code': 'A1', 'name': 'Shelf'},
+      ],
+    },
+  ]);
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         stockGatewayProvider.overrideWithValue(gateway),
         scanSourceProvider.overrideWithValue(FakeScanSource.new),
+        voiceSourceProvider.overrideWithValue(FakeVoiceSource()),
       ],
       child: SheetBackScope(
         child: MaterialApp.router(
@@ -164,6 +176,42 @@ void main() {
       expect(_list, findsOneWidget);
     });
   }
+
+  testWidgets('voice help browser back returns to the typed document', (
+    tester,
+  ) async {
+    await _openNewDocument(tester, DocKind.receipt);
+    await tester.enterText(
+      find.byKey(const Key('stock-doc-field-note')),
+      'typed note',
+    );
+    final state = tester.state(_form);
+    await _tap(tester, 'stock-voice-help-button');
+    expect(find.byKey(const Key('stock-voice-help')), findsOneWidget);
+    await _browserBack(tester);
+    expect(find.byKey(const Key('stock-voice-help')), findsNothing);
+    expect(tester.state(_form), same(state));
+    expect(find.text('typed note'), findsOneWidget);
+  });
+
+  testWidgets(
+    'field voice choices browser back returns to the typed document',
+    (tester) async {
+      await _openNewDocument(tester, DocKind.receipt);
+      await tester.enterText(
+        find.byKey(const Key('stock-doc-field-note')),
+        'typed note',
+      );
+      final state = tester.state(_form);
+      await _tap(tester, 'stock-field-mic-location');
+      await _tap(tester, 'stock-field-mic-location');
+      expect(find.byKey(const Key('stock-field-choice-1')), findsOneWidget);
+      await _browserBack(tester);
+      expect(find.byKey(const Key('stock-field-choice-1')), findsNothing);
+      expect(tester.state(_form), same(state));
+      expect(find.text('typed note'), findsOneWidget);
+    },
+  );
 
   // T-3572: a form with unsaved changes asks before it is left.
   final ways = <String, Future<void> Function(WidgetTester)>{
