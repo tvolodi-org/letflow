@@ -9,6 +9,9 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../auth/auth.dart' show readVoiceLangPref;
+import '../../../bootstrap/navigation_bootstrap.dart'
+    show tenantTokenStoreProvider;
 import '../../../i18n/i18n.dart';
 import '../documents/document_pickers.dart';
 import '../documents/documents_providers.dart';
@@ -113,7 +116,12 @@ class _FieldMicState extends ConsumerState<FieldMic> {
         _say(tr('stock.fieldvoice.nomic'));
         return;
       }
-      final lang = defaultVoiceLang(ref.read(voiceUiLocaleProvider));
+      if (!mounted) return;
+      final fallback = defaultVoiceLang(ref.read(voiceUiLocaleProvider));
+      // Use the document mic's saved speech language, also when the UI is kk/en.
+      final saved = await readVoiceLangPref(ref.read(tenantTokenStoreProvider));
+      if (!mounted) return;
+      final lang = isVoiceLang(saved) ? saved! : fallback;
       final result = await StockVoiceApi(
         ref.read(stockGatewayProvider),
       ).transcribe(bytes, lang, widget.target);
