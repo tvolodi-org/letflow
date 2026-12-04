@@ -412,6 +412,14 @@ export const client = {
       body,
     })
   },
+  /** PUT of raw bytes with a caller-chosen content type (the company logo, `PUT /api/v1/tenant/logo`). */
+  putRaw<T>(path: string, body: Blob | ArrayBuffer, contentType: string): Promise<T> {
+    return request<T>(path, {
+      method: 'PUT',
+      headers: { 'Content-Type': contentType },
+      body,
+    })
+  },
   /** POST with a JSON body and a binary answer (REQ-675 template: the export route). Throws the same
    *  ApiError as the other calls. */
   async postBlob(path: string, body: unknown): Promise<{ blob: Blob; contentType: string }> {
