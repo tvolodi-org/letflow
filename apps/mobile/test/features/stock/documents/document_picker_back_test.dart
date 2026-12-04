@@ -6,6 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:letflow/api/api_error.dart';
+import 'package:letflow/auth/auth.dart';
+import 'package:letflow/auth/kv_store.dart';
+import 'package:letflow/bootstrap/navigation_bootstrap.dart'
+    show tenantTokenStoreProvider;
 import 'package:letflow/features/codes/scan_source.dart';
 import 'package:letflow/features/stock/documents/document_kinds.dart';
 import 'package:letflow/features/stock/documents/documents_providers.dart';
@@ -87,6 +91,12 @@ Future<FakeWriteGateway> _openNewDocument(
         stockGatewayProvider.overrideWithValue(gateway),
         scanSourceProvider.overrideWithValue(FakeScanSource.new),
         voiceSourceProvider.overrideWithValue(FakeVoiceSource()),
+        tenantTokenStoreProvider.overrideWithValue(
+          TenantTokenStore.withBackends(
+            tokens: MemoryKv(),
+            pointer: MemoryKv(),
+          ),
+        ),
       ],
       child: SheetBackScope(
         child: MaterialApp.router(

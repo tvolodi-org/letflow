@@ -1,9 +1,14 @@
 import 'dart:convert';
 
 // D-231 (T-3569): the microphone beside a field. Fake recorder, fake gateway.
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:letflow/auth/auth.dart';
+import 'package:letflow/auth/kv_store.dart';
+import 'package:letflow/bootstrap/navigation_bootstrap.dart'
+    show tenantTokenStoreProvider;
 import 'package:letflow/features/stock/documents/document_pickers.dart';
 import 'package:letflow/features/stock/documents/documents_providers.dart';
 import 'package:letflow/features/stock/voice/field_voice.dart';
@@ -31,6 +36,11 @@ Map<String, Object?> _answer(
 void main() {
   setUpAll(loadTestMessageCatalogue);
 
+  test('voice field targets exclude org unit and responsible', () {
+    expect(kFieldVoiceTargets, isNot(contains('org_unit')));
+    expect(kFieldVoiceTargets, isNot(contains('org_employee')));
+  });
+
   late FakeWriteGateway gw;
   PickerOption? picked;
   String note = 'old';
@@ -40,6 +50,8 @@ void main() {
     Object? answer, {
     bool noteMode = false,
     FakeVoiceSource? src,
+    String ui = 'ru',
+    MemoryKv? prefs,
   }) async {
     gw = FakeWriteGateway()..on('POST', _path, [answer as Object]);
     picked = null;
@@ -49,7 +61,13 @@ void main() {
         overrides: [
           stockGatewayProvider.overrideWithValue(gw),
           voiceSourceProvider.overrideWithValue(src ?? FakeVoiceSource()),
-          voiceUiLocaleProvider.overrideWithValue('ru'),
+          voiceUiLocaleProvider.overrideWithValue(ui),
+          tenantTokenStoreProvider.overrideWithValue(
+            TenantTokenStore.withBackends(
+              tokens: MemoryKv(),
+              pointer: prefs ?? MemoryKv(),
+            ),
+          ),
         ],
         child: MaterialApp(
           home: Scaffold(
@@ -61,7 +79,14 @@ void main() {
                     labelText: 'note',
                     onChanged: (v) => note = v,
                   )
-                : FieldMic(target: 'location', onPick: (o) => picked = o),
+                : FieldMic(
+                    target: 'location',
+                    onUndoPick: () {
+                      final previous = picked;
+                      return () => picked = previous;
+                    },
+                    onPick: (o) => picked = o,
+                  ),
           ),
         ),
       ),
@@ -76,12 +101,72 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  for (final ui in ['ru', 'kk', 'en']) {
+    for (final (phrase, code) in [
+      ('эр дэ четыре', 'RD4'),
+      ('эл а три', 'LA3'),
+      ('эр а двенадцать', 'RA12'),
+    ]) {
+      testWidgets('$ui: $phrase uses the document speech language', (t) async {
+        await pump(
+          t,
+          _answer('code', [(code, 'Shelf')], phrase),
+          ui: ui,
+          prefs: MemoryKv()..write('letflow.voice_lang', 'ru'),
+        );
+        await speak(t, 'location');
+        final form = gw.callsTo('POST', _path).single.data as FormData;
+        expect(Map.fromEntries(form.fields)['lang'], 'ru');
+        expect(Map.fromEntries(form.fields)['target'], 'location');
+        expect(picked?.id, 'id-$code');
+      });
+    }
+  }
+
+  testWidgets('reads the latest choice and preserves Kazakh speech', (t) async {
+    final prefs = MemoryKv()..write('letflow.voice_lang', 'ru');
+    await pump(t, _answer('code', [('LA3', 'Shelf')]), prefs: prefs);
+    await prefs.write('letflow.voice_lang', 'kk');
+    await speak(t, 'location');
+    final form = gw.callsTo('POST', _path).single.data as FormData;
+    expect(Map.fromEntries(form.fields)['lang'], 'kk');
+    expect(picked?.id, 'id-LA3');
+  });
+
+  testWidgets('invalid saved language falls back to the UI language', (
+    t,
+  ) async {
+    await pump(
+      t,
+      _answer('code', [('LA3', 'Shelf')]),
+      ui: 'kk',
+      prefs: MemoryKv()..write('letflow.voice_lang', 'en'),
+    );
+    await speak(t, 'location');
+    final form = gw.callsTo('POST', _path).single.data as FormData;
+    expect(Map.fromEntries(form.fields)['lang'], 'kk');
+  });
+
   testWidgets('one exact code match selects by itself', (t) async {
     await pump(t, _answer('code', [('A-1', 'Shelf')]));
     await speak(t, 'location');
     expect(picked?.id, 'id-A-1');
     expect(gw.callsTo('POST', _path), hasLength(1));
   });
+
+  testWidgets(
+    'a spoken location replaces the filled field and Undo restores it',
+    (t) async {
+      await pump(t, _answer('code', [('NEW', 'New shelf')]));
+      picked = const PickerOption('old', 'Old shelf', {});
+      await speak(t, 'location');
+      expect(picked?.id, 'id-NEW');
+      expect(find.byType(SnackBarAction), findsOneWidget);
+      await t.tap(find.byType(SnackBarAction));
+      await t.pumpAndSettle();
+      expect(picked?.id, 'old');
+    },
+  );
 
   testWidgets(
     'several candidates: numbered buttons, nothing picked until tap',
