@@ -174,15 +174,83 @@ defmodule Letflow.Modules.Exam.Authoring do
     |> Repo.exists?(prefix: prefix)
   end
 
-  @doc "The active assignment of the same exam, assignee type and assignee, if one exists."
+  @doc """
+  Access of the caller to the `exam_assignment` type (T-3788): the same three reads as `access/3`
+  (per-user type access, active definition, restricted fields), `{:open, restricted}` or `:hidden`.
+  """
+  @spec assignment_access(user_id :: String.t(), prefix :: String.t()) ::
+          :hidden | {:open, MapSet.t(String.t())}
+  def assignment_access(user_id, prefix) when is_binary(user_id) and is_binary(prefix) do
+    decide(
+      TypeAccess.authorized?(user_id, "exam_assignment", prefix),
+      Definitions.get_active_definition_by_name("exam_assignment", prefix),
+      FieldGrants.load_restrictions(user_id, "exam_assignment", prefix)
+    )
+  end
+
+  @doc """
+  Creates an assignment unless an active twin (same exam, assignee type and assignee) exists
+  (T-3788). The check and the insert run in one transaction under a per-tuple advisory lock, so two
+  requests with different idempotency keys cannot both pass; the check is an exact, uncapped query.
+  An identical retry (its idempotency key is already claimed) skips the refusal and goes to
+  `Records`, which replays the original or refuses a key reuse. `{:error, :duplicate}` for a twin.
+  """
+  @spec create_assignment_unique(Records.create_attrs(), prefix :: String.t()) ::
+          {:ok, Records.command_result()} | {:error, :duplicate} | Records.command_error()
+  def create_assignment_unique(%{field_values: fields} = attrs, prefix) do
+    lock_key =
+      Enum.join(
+        [
+          prefix,
+          "exam_assignment",
+          fields["exam_id"],
+          fields["assignee_type"],
+          fields["assignee_id"]
+        ],
+        ":"
+      )
+
+    # A claimed key is a retry: `Records` replays the original (or refuses a key reuse). It runs
+    # OUTSIDE the lock transaction, because its replay path rolls its own transaction back.
+    if key_claimed?(attrs.idempotency_key, prefix) do
+      create_assignment(attrs, prefix)
+    else
+      outcome =
+        Repo.transaction(fn ->
+          Repo.query!("SELECT pg_advisory_xact_lock(hashtext($1))", [lock_key])
+
+          if active_duplicate?(fields, prefix),
+            do: :duplicate,
+            else: create_assignment(attrs, prefix)
+        end)
+
+      case outcome do
+        {:ok, :duplicate} -> {:error, :duplicate}
+        {:ok, result} -> result
+        {:error, _} = error -> error
+      end
+    end
+  end
+
+  defp key_claimed?(key, prefix) do
+    from(i in "event_idempotency", where: i.idempotency_key == ^key)
+    |> Repo.exists?(prefix: prefix)
+  end
+
+  @doc "True when an active assignment of the same exam, assignee type and assignee exists (uncapped)."
   @spec active_duplicate?(map(), prefix :: String.t()) :: boolean()
   def active_duplicate?(%{"exam_id" => exam_id} = fields, prefix) do
-    %{items: items} = list_assignments(exam_id, prefix)
+    assignee_id = fields["assignee_id"]
 
-    Enum.any?(items, fn %Latest{field_values: fv} ->
-      fv["active"] == true and fv["assignee_type"] == fields["assignee_type"] and
-        fv["assignee_id"] == fields["assignee_id"]
-    end)
+    from(r in Latest,
+      where:
+        r.entity_type == "exam_assignment" and r.deleted == false and
+          fragment("?->>'exam_id' = ?", r.field_values, ^exam_id) and
+          fragment("?->>'assignee_type' = ?", r.field_values, ^fields["assignee_type"]) and
+          fragment("(?->>'active')::boolean IS TRUE", r.field_values) and
+          fragment("?->>'assignee_id' IS NOT DISTINCT FROM ?::text", r.field_values, ^assignee_id)
+    )
+    |> Repo.exists?(prefix: prefix)
   end
 
   @doc """

@@ -1,3 +1,5 @@
+Code.require_file("../org/org_fixture.exs", __DIR__)
+
 defmodule Letflow.Modules.Exam.AssignmentRoutesTest do
   @moduledoc """
   T-3788 (BP-EXAM-02, last task): `POST/GET /assignments` and `DELETE /assignments/:record_id` of
@@ -6,6 +8,7 @@ defmodule Letflow.Modules.Exam.AssignmentRoutesTest do
 
   use Letflow.DataCase, async: false
 
+  import Ecto.Query, only: [from: 2]
   import Plug.Test
   import Plug.Conn
 
@@ -231,5 +234,188 @@ defmodule Letflow.Modules.Exam.AssignmentRoutesTest do
     assert json(list)["items"] == []
     {:ok, row} = Latest.get(id, "exam_assignment", c.schema)
     assert row.field_values["active"] == true
+  end
+
+  defp restrict!(schema, table, row) do
+    now = NaiveDateTime.utc_now()
+
+    Repo.insert_all(
+      table,
+      [Map.merge(%{id: Ecto.UUID.bingenerate(), inserted_at: now, updated_at: now}, row)],
+      prefix: schema
+    )
+  end
+
+  test "A9 an admin denied the exam_assignment type is refused on all three routes", c do
+    id =
+      assign(c.admin, %{"exam_id" => c.exam_id, "assignee_type" => "all"})
+      |> json()
+      |> Map.fetch!("record_id")
+
+    restrict!(c.schema, "entity_type_restrictions", %{entity_type: "exam_assignment"})
+
+    create =
+      assign(c.admin, %{
+        "exam_id" => c.exam_id,
+        "assignee_type" => "user",
+        "assignee_id" => c.candidate.user_id
+      })
+
+    refute create.status in [200, 201]
+    refute request("GET", @base <> "?exam_id=#{c.exam_id}", c.admin).status == 200
+    refute request("DELETE", "#{@base}/#{id}", c.admin).status == 200
+
+    {:ok, row} = Latest.get(id, "exam_assignment", c.schema)
+    assert row.field_values["active"] == true
+
+    assert Repo.aggregate(from(r in Latest, where: r.entity_type == "exam_assignment"), :count,
+             prefix: c.schema
+           ) == 1
+  end
+
+  test "A10 a restricted field is refused on write and redacted on list and withdraw", c do
+    restrict!(c.schema, "entity_field_restrictions", %{
+      entity_type: "exam_assignment",
+      field_name: "deadline"
+    })
+
+    refused =
+      assign(c.admin, %{
+        "exam_id" => c.exam_id,
+        "assignee_type" => "all",
+        "deadline" => "2027-01-01T10:00:00Z"
+      })
+
+    refute refused.status == 201
+
+    # a stored value of a restricted field (written by the module, as the seed task does)
+    ExamFixtures.assign!(c.schema, c.exam_id, "all", nil, deadline: "2027-01-01T10:00:00Z")
+
+    [%{"record_id" => id}] =
+      json(request("GET", @base <> "?exam_id=#{c.exam_id}", c.admin))["items"]
+
+    list = request("GET", @base <> "?exam_id=#{c.exam_id}", c.admin)
+    assert [item] = json(list)["items"]
+    refute item["field_values"]["deadline"] == "2027-01-01T10:00:00Z"
+
+    del = request("DELETE", "#{@base}/#{id}", c.admin)
+    assert del.status == 200
+    refute json(del)["field_values"]["deadline"] == "2027-01-01T10:00:00Z"
+    again = request("DELETE", "#{@base}/#{id}", c.admin)
+    refute json(again)["field_values"]["deadline"] == "2027-01-01T10:00:00Z"
+  end
+
+  test "A11 an identical retry with the same idempotency_key replays, a new key is 409", c do
+    body = %{"exam_id" => c.exam_id, "assignee_type" => "all", "idempotency_key" => "retry-1"}
+    first = assign(c.admin, body)
+    assert first.status == 201
+    retry = assign(c.admin, body)
+    assert retry.status in [200, 201], retry.resp_body
+    assert json(retry)["record_id"] == json(first)["record_id"]
+
+    assert assign(c.admin, Map.put(body, "idempotency_key", "other")).status == 409
+
+    list = request("GET", @base <> "?exam_id=#{c.exam_id}", c.admin)
+    assert length(json(list)["items"]) == 1
+  end
+
+  @tag timeout: 180_000
+  test "A12 an active match behind 500 newer assignments is still a 409", c do
+    target = Ecto.UUID.generate()
+
+    ExamFixtures.assign!(c.schema, c.exam_id, "user", target)
+
+    for _ <- 1..501,
+        do: ExamFixtures.assign!(c.schema, c.exam_id, "user", Ecto.UUID.generate())
+
+    conn =
+      assign(c.admin, %{
+        "exam_id" => c.exam_id,
+        "assignee_type" => "user",
+        "assignee_id" => target
+      })
+
+    assert conn.status == 409, conn.resp_body
+  end
+
+  test "A13 two simultaneous requests with different keys leave one active assignment", c do
+    body = %{"exam_id" => c.exam_id, "assignee_type" => "all"}
+
+    statuses =
+      1..2
+      |> Enum.map(fn n ->
+        Task.async(fn ->
+          assign(c.admin, Map.put(body, "idempotency_key", "race-#{n}")).status
+        end)
+      end)
+      |> Task.await_many(30_000)
+      |> Enum.sort()
+
+    assert statuses == [201, 409]
+
+    list = request("GET", @base <> "?exam_id=#{c.exam_id}", c.admin)
+    assert [%{"field_values" => %{"active" => true}}] = json(list)["items"]
+  end
+
+  describe "A14 department (org_unit)" do
+    setup c do
+      tenant_id = Repo.get_by!(Tenant, slug: c.admin.slug).id
+
+      on_exit(fn ->
+        Repo.delete_all(
+          from(i in Letflow.Definitions.SolutionPackInstall, where: i.tenant_id == ^tenant_id)
+        )
+
+        Repo.delete_all(
+          from(b in Letflow.Definitions.SolutionPackArtefactBase,
+            where: b.tenant_id == ^tenant_id
+          )
+        )
+
+        Repo.delete_all(
+          from(cp in Letflow.TenantProvisioning.ColumnPromotion,
+            where: cp.tenant_id == ^tenant_id
+          )
+        )
+      end)
+
+      {:ok, _} =
+        Letflow.Modules.Installs.install("org", Ecto.UUID.generate(),
+          prefix: c.schema,
+          rationale: "T-3788 test"
+        )
+
+      :ok
+    end
+
+    test "an active member is eligible, a non-member is not", c do
+      unit = Ecto.UUID.generate()
+      member = Ecto.UUID.generate()
+      outsider = Ecto.UUID.generate()
+
+      Letflow.OrgFixture.create!(
+        c.schema,
+        "org_unit_membership",
+        Letflow.OrgFixture.values("org_unit_membership", "m", %{
+          "user_id" => member,
+          "org_unit_id" => unit,
+          "active" => true
+        })
+      )
+
+      conn =
+        assign(c.admin, %{
+          "exam_id" => c.exam_id,
+          "assignee_type" => "org_unit",
+          "assignee_id" => unit
+        })
+
+      assert conn.status == 201, conn.resp_body
+      assert json(conn)["field_values"]["assignee_type"] == "org_unit"
+
+      assert {:error, reason} = Session.create(member, c.exam_id, c.schema)
+      refute reason == :not_assigned
+      assert {:error, :not_assigned} = Session.create(outsider, c.exam_id, c.schema)
+    end
   end
 end

@@ -145,6 +145,7 @@ defmodule Letflow.Modules.Exam.Router do
   alias Letflow.Api.Validation
   alias Letflow.Api.Validation.FieldConstraint
   alias Letflow.Entities.Definitions
+  alias Letflow.Entities.Query.FieldGrants
   alias Letflow.Entities.RecordAccess
   alias Letflow.Entities.Record.Decimals
   alias Letflow.Entities.Record.Latest
@@ -1372,12 +1373,13 @@ defmodule Letflow.Modules.Exam.Router do
     prefix = prefix!(conn)
     actor_id = conn.assigns.auth_context.user_id
 
-    with {:ok, body} <- object_body(conn),
+    with {:open, restricted} <- Authoring.assignment_access(actor_id, prefix),
+         {:ok, body} <- object_body(conn),
          {:ok, attrs} <- validate_schema(@assignment_schema, body),
          {:ok, fields} <- assignment_fields(attrs, actor_id),
+         false <- RecordAccess.names_restricted?(fields, restricted),
          {:ok, resolved} <- Idempotency.from_body(attrs, :rec, actor_id),
-         :ok <- if(Authoring.exam_exists?(fields["exam_id"], prefix), do: :ok, else: :no_exam),
-         :ok <- if(Authoring.active_duplicate?(fields, prefix), do: :duplicate, else: :ok) do
+         :ok <- if(Authoring.exam_exists?(fields["exam_id"], prefix), do: :ok, else: :no_exam) do
       command = %{
         entity_type: "exam_assignment",
         field_values: fields,
@@ -1385,19 +1387,31 @@ defmodule Letflow.Modules.Exam.Router do
         idempotency_key: resolved.key
       }
 
-      result = Authoring.create_assignment(command, prefix)
+      case Authoring.create_assignment_unique(command, prefix) do
+        {:error, :duplicate} ->
+          Response.conflict(conn, "an active assignment for this exam and assignee exists")
 
-      with {:ok, %{record: record}} <- result do
-        Letflow.Modules.Exam.Notifications.assigned(prefix, record)
+        result ->
+          with {:ok, %{record: record, is_duplicate: false}} <- result do
+            Letflow.Modules.Exam.Notifications.assigned(prefix, record)
+          end
+
+          render_authoring(conn, result, :created, restricted)
       end
-
-      render_authoring(conn, result, :created, MapSet.new())
     else
+      :hidden ->
+        render_authoring(
+          conn,
+          RecordAccess.hidden_result("exam_assignment"),
+          :created,
+          MapSet.new()
+        )
+
+      true ->
+        restricted_fields_refusal(conn)
+
       :no_exam ->
         Response.not_found(conn)
-
-      :duplicate ->
-        Response.conflict(conn, "an active assignment for this exam and assignee exists")
 
       {:error, {:field, field, message}} ->
         assignment_field_error(conn, field, message)
@@ -1447,38 +1461,53 @@ defmodule Letflow.Modules.Exam.Router do
 
   defp handle_list_assignments(conn) do
     conn = fetch_query_params(conn)
+    prefix = prefix!(conn)
 
-    case Ecto.UUID.cast(Map.get(conn.query_params, "exam_id")) do
-      {:ok, exam_id} ->
-        %{items: items, truncated: truncated} = Authoring.list_assignments(exam_id, prefix!(conn))
+    case Authoring.assignment_access(conn.assigns.auth_context.user_id, prefix) do
+      :hidden ->
+        Response.not_found(conn)
 
-        Response.ok(conn, %{
-          "items" =>
-            Enum.map(items, &%{"record_id" => &1.record_id, "field_values" => &1.field_values}),
-          "truncated" => truncated
-        })
+      {:open, restricted} ->
+        case Ecto.UUID.cast(Map.get(conn.query_params, "exam_id")) do
+          {:ok, exam_id} ->
+            %{items: items, truncated: truncated} = Authoring.list_assignments(exam_id, prefix)
 
-      :error ->
-        Response.bad_request(conn, "exam_id is required and must be a UUID")
+            Response.ok(conn, %{
+              "items" => Enum.map(items, &assignment_view(&1, restricted)),
+              "truncated" => truncated
+            })
+
+          :error ->
+            Response.bad_request(conn, "exam_id is required and must be a UUID")
+        end
     end
+  end
+
+  defp assignment_view(row, restricted) do
+    %{
+      "record_id" => row.record_id,
+      "field_values" => FieldGrants.redact_field_values(row.field_values, restricted)
+    }
   end
 
   defp handle_withdraw_assignment(conn, raw_record_id) do
     actor_id = conn.assigns.auth_context.user_id
+    prefix = prefix!(conn)
 
-    with {:ok, record_id} <- cast_uuid(raw_record_id),
-         result <- Authoring.withdraw_assignment(record_id, actor_id, prefix!(conn)) do
-      case result do
+    with {:open, restricted} <- Authoring.assignment_access(actor_id, prefix),
+         {:ok, record_id} <- cast_uuid(raw_record_id) do
+      case Authoring.withdraw_assignment(record_id, actor_id, prefix) do
         {:error, :not_found} ->
           Response.not_found(conn)
 
         {:ok, :already_withdrawn, row} ->
-          Response.ok(conn, %{"record_id" => row.record_id, "field_values" => row.field_values})
+          Response.ok(conn, assignment_view(row, restricted))
 
         other ->
-          render_authoring(conn, other, :ok, MapSet.new())
+          render_authoring(conn, other, :ok, restricted)
       end
     else
+      :hidden -> Response.not_found(conn)
       :error -> Response.not_found(conn)
     end
   end
