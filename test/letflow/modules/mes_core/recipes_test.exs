@@ -177,6 +177,29 @@ defmodule Letflow.Modules.MesCore.RecipesTest do
     assert {:ok, %{"version_no" => 2}} = MesCore.create_version(c.s, r["record_id"], o())
   end
 
+  test "R-10: a refused supersede stops the approval and rolls both versions back", c do
+    r = recipe!(c)
+    {:ok, v1} = MesCore.create_version(c.s, r["record_id"], o())
+    {:ok, _} = MesCore.add_line(c.s, v1["record_id"], line(c), o())
+    {:ok, _} = MesCore.approve_version(c.s, v1["record_id"], o())
+    {:ok, v2} = MesCore.create_version(c.s, r["record_id"], o())
+    {:ok, _} = MesCore.add_line(c.s, v2["record_id"], line(c, %{"quantity" => "13"}), o())
+
+    # The superseding write of v1 carries the key with ":sup" appended: a reserved step key is refused
+    # by Records, and that refusal must come back as the approval's answer, not as a crash.
+    assert {:error, :reserved_idempotency_key} =
+             MesCore.approve_version(c.s, v2["record_id"], %{
+               actor_id: Ecto.UUID.generate(),
+               idempotency_key: "sys:step:R10"
+             })
+
+    assert {:ok, %{"status" => "approved"}} =
+             Letflow.Modules.ReadApi.lookup(c.s, v1["record_id"], ["mes_recipe_version"])
+
+    assert {:ok, %{"status" => "draft"}} =
+             Letflow.Modules.ReadApi.lookup(c.s, v2["record_id"], ["mes_recipe_version"])
+  end
+
   test "R-09: another tenant sees none of it (prefix isolation)", c do
     r = recipe!(c)
     other = Fx.installed_tenant!("t3795b")

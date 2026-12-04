@@ -1,4 +1,5 @@
 Code.require_file("../modules/assets/assets_fixture.exs", __DIR__)
+Code.require_file("../modules/catalog_items/catalog_items_fixture.exs", __DIR__)
 
 defmodule Letflow.ModuleUpgrade.PreviousPackTest do
   @moduledoc """
@@ -22,6 +23,8 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
 
   use Letflow.DataCase, async: false
 
+  import Letflow.CatalogItemsFixture, only: [uom!: 2, item!: 3]
+
   import Plug.Conn
   import Plug.Test
   import Ecto.Query, only: [from: 2]
@@ -33,6 +36,7 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
   alias Letflow.Identity
   alias Letflow.Identity.User
   alias Letflow.Modules.Catalog
+  alias Letflow.Modules.MesCore
   alias Letflow.Modules.TenantModule
 
   @old_hash String.duplicate("9", 64)
@@ -133,13 +137,30 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
     names
   end
 
-  # mes_core is installed in no fixture tenant by default (T-3795): install it, its dependencies are in.
+  # mes_core 0.1.0 was an empty shell: its module row existed and no recipe type did. The row is put in
+  # place as 0.1.0 directly (the install of the current version would create the recipe types first);
+  # its dependencies (org, catalog_items, locations, codes, stock) are installed by the fixture (T-3795).
+  defp ensure_installed!(schema, "mes_core") do
+    unless Repo.exists?(from(m in TenantModule, where: m.module_id == "mes_core"), prefix: schema) do
+      Repo.insert!(
+        %TenantModule{
+          module_id: "mes_core",
+          version: "0.1.0",
+          installed_at: DateTime.utc_now(),
+          manifest_hash: @old_hash,
+          status: :active
+        },
+        prefix: schema
+      )
+    end
+  end
+
   defp ensure_installed!(schema, module_id) do
     unless Repo.exists?(from(m in TenantModule, where: m.module_id == ^module_id), prefix: schema) do
       {:ok, _} =
         Letflow.Modules.Installs.install(module_id, Ecto.UUID.generate(),
           prefix: schema,
-          rationale: "T-3795 previous pack upgrade"
+          rationale: "T-1882 previous pack upgrade"
         )
     end
   end
@@ -192,6 +213,44 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
       again = post_json(ctx, "/api/v1/tenant/modules/#{module_id}/upgrade/plan", %{})
       assert Jason.decode!(again.resp_body)["up_to_date"] == true
     end
+  end
+
+  @tag timeout: 180_000
+  test "P9 mes_core 0.1.0 (empty shell) -> 0.2.0: the recipe writers work after the upgrade",
+       ctx do
+    ensure_installed!(ctx.schema, "mes_core")
+    _ = downgrade!(ctx.schema, "mes_core", "0.1.0", "mes_core_0_1_0.json")
+
+    assert {:error, _} = Definitions.get_active_definition_by_name("mes_recipe", ctx.schema)
+
+    report = upgrade!(ctx, "mes_core")
+    assert report["from_version"] == "0.1.0" and report["to_version"] == "0.2.0"
+    assert {:ok, _} = Definitions.get_active_definition_by_name("mes_recipe", ctx.schema)
+
+    opts = fn -> %{actor_id: Ecto.UUID.generate(), idempotency_key: Ecto.UUID.generate()} end
+    uom = uom!(ctx.schema, "KG-P9")
+    flour = item!(ctx.schema, "FLOUR-P9", uom.record_id)
+    bread = item!(ctx.schema, "BREAD-P9", uom.record_id)
+
+    assert {:ok, recipe} =
+             MesCore.create_recipe(
+               ctx.schema,
+               %{"code" => "R-P9", "name" => "Bread", "product_item_id" => bread.record_id},
+               opts.()
+             )
+
+    assert {:ok, v} = MesCore.create_version(ctx.schema, recipe["record_id"], opts.())
+
+    assert {:ok, %{"line_no" => 1}} =
+             MesCore.add_line(
+               ctx.schema,
+               v["record_id"],
+               %{"item_id" => flour.record_id, "uom_id" => uom.record_id, "quantity" => "1"},
+               opts.()
+             )
+
+    assert {:ok, %{"status" => "approved"}} =
+             MesCore.approve_version(ctx.schema, v["record_id"], opts.())
   end
 
   @tag timeout: 180_000

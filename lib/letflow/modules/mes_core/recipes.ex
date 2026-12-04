@@ -90,10 +90,9 @@ defmodule Letflow.Modules.MesCore.Recipes do
     run(prefix, opts, "approve_version/3", fn actor, idem ->
       with {:ok, vid} <- fetch(prefix, version_id, @version, :version_not_found),
            :ok <- draft?(prefix, vid),
-           :ok <- has_line?(prefix, vid) do
-        {:ok, fv} = fields(prefix, vid)
-        :ok = supersede_approved(prefix, fv["recipe_id"], actor, idem)
-
+           :ok <- has_line?(prefix, vid),
+           {:ok, fv} <- fields(prefix, vid),
+           :ok <- supersede_approved(prefix, fv["recipe_id"], actor, idem) do
         new =
           Map.merge(fv, %{
             "status" => "approved",
@@ -145,22 +144,27 @@ defmodule Letflow.Modules.MesCore.Recipes do
     if max_of(prefix, @line, "version_id", vid, "line_no") > 0, do: :ok, else: {:error, :no_lines}
   end
 
+  # A refusal of any superseding write (Records or audit) stops the approval: the caller's transaction
+  # rolls back, so no version changes state on a refused approval.
   defp supersede_approved(prefix, recipe_id, actor, idem) do
-    for {id, fv} <- rows(prefix, @version, "recipe_id", recipe_id), fv["status"] == "approved" do
-      {:ok, _} =
-        write(
-          prefix,
-          :update,
-          @version,
-          id,
-          Map.put(fv, "status", "superseded"),
-          actor,
-          idem <> ":sup",
-          "mes_recipe_version.superseded"
-        )
-    end
-
-    :ok
+    prefix
+    |> rows(@version, "recipe_id", recipe_id)
+    |> Enum.filter(fn {_id, fv} -> fv["status"] == "approved" end)
+    |> Enum.reduce_while(:ok, fn {id, fv}, :ok ->
+      case write(
+             prefix,
+             :update,
+             @version,
+             id,
+             Map.put(fv, "status", "superseded"),
+             actor,
+             idem <> ":sup",
+             "mes_recipe_version.superseded"
+           ) do
+        {:ok, _} -> {:cont, :ok}
+        {:error, _reason} = refusal -> {:halt, refusal}
+      end
+    end)
   end
 
   defp rows(prefix, type, key, value) do
@@ -186,7 +190,7 @@ defmodule Letflow.Modules.MesCore.Recipes do
   defp fields(prefix, id) do
     case ReadApi.lookup(prefix, id, [@recipe, @version, @line]) do
       {:ok, m} -> {:ok, Map.drop(m, ["record_id", "entity_type"])}
-      _ -> :error
+      _ -> {:error, :version_not_found}
     end
   end
 
