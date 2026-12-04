@@ -41,6 +41,7 @@ export const P = {
   SolutionOverridesManage: 'SolutionOverridesManage',
   CurrenciesManage: 'CurrenciesManage',
   ApprovalRulesManage: 'ApprovalRulesManage',
+  ScheduledJobsManage: 'ScheduledJobsManage',
   LedgerSettingsManage: 'LedgerSettingsManage',
   OfficialFormTemplatesManage: 'OfficialFormTemplatesManage',
 } as const

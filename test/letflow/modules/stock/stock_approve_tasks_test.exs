@@ -19,7 +19,12 @@ defmodule Letflow.Modules.Stock.StockApproveTasksTest do
 
   @pack "priv/modules/stock/pack.json"
 
-  defp definitions, do: @pack |> File.read!() |> Jason.decode!() |> Map.fetch!("definitions")
+  defp all_definitions, do: @pack |> File.read!() |> Jason.decode!() |> Map.fetch!("definitions")
+
+  # The posting definitions: every shipped one except the composite parent stock_receive_inspect (T-3096),
+  # whose posts are done by its child definitions and which is pinned by receive_inspect_test.exs.
+  defp definitions,
+    do: Enum.reject(all_definitions(), &(&1["process_key"] == "stock_receive_inspect"))
 
   defp approver_node(definition) do
     definition["graph"]["nodes"]
@@ -77,6 +82,7 @@ defmodule Letflow.Modules.Stock.StockApproveTasksTest do
 
   test "T5/T6b: every real stock posting node names StockApprove and the graph is valid" do
     defs = definitions()
+    assert length(all_definitions()) == 11
     assert length(defs) == 10
 
     for definition <- defs do

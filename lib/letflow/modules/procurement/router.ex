@@ -8,6 +8,7 @@ defmodule Letflow.Modules.Procurement.Router do
   | Route | Permission | Delegate | Responses |
   |---|---|---|---|
   | `POST /purchase-requests` | `ProcurementRequestWrite` | `PurchaseRequests.create/3` | 201 / 404 / 422 |
+  | `GET /purchase-requests` | `ProcurementRequestRead` | `RequestList.list/4` (own requests; all for a `ProcurementRequestDecide` holder) | 200 / 422 |
   | `GET /purchase-requests/:id` | `ProcurementRequestRead` | `Decisions.status/2` | 200 / 404 |
   | `POST /purchase-requests/:id/submit` | `ProcurementRequestWrite` | `PurchaseRequests.submit_for_bpm/3` | 200 / 404 / 422 / 503 |
   | `POST /purchase-requests/:id/revise` | `ProcurementRequestWrite` | `PurchaseRequests.revise/4` | 200 / 404 / 422 |
@@ -59,11 +60,24 @@ defmodule Letflow.Modules.Procurement.Router do
   alias Letflow.Modules.Procurement.Decisions
   alias Letflow.Modules.Procurement.LineEvents
   alias Letflow.Modules.Procurement.PurchaseRequests
+  alias Letflow.Modules.Procurement.RequestList
   alias Letflow.PlatformTenant
 
   authz_post "/purchase-requests", :ProcurementRequestWrite do
     result = PurchaseRequests.create(prefix!(conn), actor(conn), request_body(conn))
     render(conn, result, 201, & &1)
+  end
+
+  authz_get "/purchase-requests", :ProcurementRequestRead do
+    case RequestList.list(
+           prefix!(conn),
+           actor(conn),
+           holds?(conn, :ProcurementRequestDecide),
+           conn.query_params
+         ) do
+      {:ok, page} -> Response.ok(conn, page)
+      {:error, :invalid_params} -> render(conn, {:error, :invalid_params}, 200, & &1)
+    end
   end
 
   authz_get "/purchase-requests/:id", :ProcurementRequestRead do
@@ -269,6 +283,13 @@ defmodule Letflow.Modules.Procurement.Router do
 
   defp render(conn, {:error, :busy}, _status, _shape),
     do: Response.service_unavailable(conn, "busy, retry shortly")
+
+  defp render(conn, {:error, :invalid_params}, _status, _shape),
+    do:
+      Response.send_problem(
+        conn,
+        with_reason(Letflow.Api.Error.unprocessable("request refused"), :invalid_params)
+      )
 
   defp render(conn, {:error, :audit_failed}, _status, _shape), do: Response.internal_error(conn)
 
