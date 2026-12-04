@@ -54,16 +54,22 @@ describe('opening lines', () => {
     renderStock(`${LIST}/new?kind=opening`, withPost)
     const row = await addFirstLine()
     await pickItem(row, 'i1')
-    const cell = within(row).getByLabelText('Location') as HTMLInputElement
-    expect(cell.value).toMatch(/Shelf 7/)
-    expect(cell.getAttribute('list')).toBeTruthy()
-    expect(document.getElementById(cell.getAttribute('list')!)!.querySelectorAll('option')).toHaveLength(12)
+    const cell = within(row).getByLabelText('Location') as HTMLSelectElement
+    expect(cell.tagName).toBe('SELECT')
+    expect(cell.selectedOptions[0].textContent).toMatch(/Shelf 7/)
+    // the header filter narrows the place list of the lines; the chosen place stays listed
+    fireEvent.change(screen.getByRole('searchbox', { name: /Location/ }), { target: { value: 'shelf 2' } })
+    const texts = optionTexts(cell).filter((t) => /Shelf/.test(t))
+    expect(texts.some((t) => /Shelf 7$/.test(t))).toBe(true)
+    expect(texts.some((t) => /Shelf 2$/.test(t))).toBe(true)
+    expect(texts.some((t) => /Shelf 3/.test(t))).toBe(false)
   })
   it('W3 an explicit place is kept when the item is picked', async () => {
     renderStock(`${LIST}/new?kind=opening`, withPost)
     const row = await addFirstLine()
-    fireEvent.change(within(row).getByLabelText('Location'), { target: { value: 'Shelf 2' } })
+    const cell = within(row).getByLabelText('Location') as HTMLSelectElement
+    fireEvent.change(cell, { target: { value: 'l2' } })
     await pickItem(row, 'i1')
-    expect((within(row).getByLabelText('Location') as HTMLInputElement).value).toMatch(/Shelf 2/)
+    expect((within(row).getByLabelText('Location') as HTMLSelectElement).selectedOptions[0].textContent).toMatch(/Shelf 2/)
   })
 })

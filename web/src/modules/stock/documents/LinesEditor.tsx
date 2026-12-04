@@ -3,7 +3,7 @@
  *  opening balance, plus location, responsible and the real receipt date for an opening balance) and hands the editor its
  *  catalog, validation, scan, totals and the remembered mode. The editor owns grid, line by line, keyboard, paste, search.
  *  The form state keeps >= 1 line (a PUT replaces the whole list); a sole empty line is shown as the empty state. */
-import { useMemo, useRef, type ChangeEvent, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { useIntl } from 'react-intl'
 import { formatMoney } from '@/lib/formatDecimal'
 import { formatQuantity } from '@/lib/formatQuantity'
@@ -17,7 +17,8 @@ import type { LeCellCtx, LeColumn, LeError, LeImportController, LeScanResult } f
 import { useUiLocale } from '@/i18n/uiLocaleStore'
 import { useLinesMode } from '@/hooks/useLinesMode'
 import { Select } from '@/components/ui/Select'
-import { SearchCell, SEARCH_FROM } from './SearchSelect'
+import { Field } from '@/components/ui/Field'
+import { SEARCH_FROM, filterOptions } from './SearchSelect'
 import { DateCell } from '@/components/ui/DateField'
 import { useNames } from '../register/stockNames'
 import { usePickerOptions, type PickerOption, anyPickerTruncated } from '../register/stockPickers'
@@ -108,6 +109,9 @@ export function LinesEditor(props: {
   const uoms = usePickerOptions('catalog_uom')
   const locations = usePickerOptions('location_node', [], opening)
   const employees = usePickerOptions('org_employee', [], opening)
+  // T-3809: with many places the header filter narrows the place drop-down of every line (the chosen place stays listed).
+  const [placeQuery, setPlaceQuery] = useState('')
+  const placeSearch = opening && locations.length >= SEARCH_FROM
   const catalog = useMemo(() => buildCatalog(itemOpts), [itemOpts])
   const unitName = (id: string) => uoms.find((o) => o.value === id)?.label ?? ''
   const nameOf = (opts: readonly PickerOption[], id: string) => opts.find((o) => o.value === id)?.label ?? ''
@@ -182,9 +186,7 @@ export function LinesEditor(props: {
       unitPrice: { savedHidden: true, cell: num('unitPrice', intl.formatMessage({ id: 'stock.doc.field.unitPrice' })), view: (l) => formatMoney(l.unitPrice, intl.locale) || dash, paste: numPaste('unitPrice') },
       lineValue: { savedHidden: true, cell: num('lineValue', intl.formatMessage({ id: 'stock.doc.field.lineValue' })), view: (l) => formatMoney(l.lineValue, intl.locale) || dash },
       location: {
-        cell: (ctx) => locations.length >= SEARCH_FROM
-          ? <SearchCell id={ctx.id} label={intl.formatMessage({ id: 'stock.col.location' })} value={ctx.line.locationId} onChange={(locationId) => ctx.patch({ locationId })} options={locations} placeholder={intl.formatMessage({ id: 'stock.doc.pick' })} />
-          : <Select label={intl.formatMessage({ id: 'stock.col.location' })} hideLabel value={ctx.line.locationId} onChange={(locationId) => ctx.patch({ locationId })} options={locations} placeholder={intl.formatMessage({ id: 'stock.doc.pick' })} />,
+        cell: (ctx) => <Select label={intl.formatMessage({ id: 'stock.col.location' })} hideLabel value={ctx.line.locationId} onChange={(locationId) => ctx.patch({ locationId })} options={placeSearch ? filterOptions(locations, placeQuery, ctx.line.locationId) : locations} placeholder={intl.formatMessage({ id: 'stock.doc.pick' })} />,
         view: (l) => nameOf(locations, l.locationId) || dash,
         savedHidden: true,
       },
@@ -201,7 +203,7 @@ export function LinesEditor(props: {
     }
     return base.map((c) => ({ key: c.key, colId: c.colId, label: c.label, num: c.num, view: () => dash, ...byKey[c.key] }) as LeColumn<LineForm>)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, catalog, uoms, locations, employees, locale, intl, currency])
+  }, [kind, catalog, uoms, locations, employees, locale, intl, currency, placeSearch, placeQuery])
 
   const errors = useMemo(() => {
     const out: Record<number, LeError[]> = {}
@@ -258,6 +260,11 @@ export function LinesEditor(props: {
           </Banner>
         </div>
       ))}
+      {placeSearch && !props.readOnly && (
+        <Field label={t('stock.doc.search', { field: t('stock.col.location') })} hideLabel>
+          <input type="search" autoComplete="off" aria-label={t('stock.doc.search', { field: t('stock.col.location') })} placeholder={t('stock.doc.search', { field: t('stock.col.location') })} value={placeQuery} onChange={(e) => setPlaceQuery(e.target.value)} />
+        </Field>
+      )}
       <LFLinesEditor<LineForm>
         screenId="lf-stock-lines"
         resize={{ id: props.readOnly ? 'lines' : 'lines-edit', screen: DOCUMENTS_LAYOUT_SCREEN, cols: lineColumnSpecs(kind) }}
