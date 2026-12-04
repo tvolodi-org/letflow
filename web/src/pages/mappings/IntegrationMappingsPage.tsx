@@ -299,6 +299,11 @@ function Inner({
           screen="admin.integration-mappings"
           listLabel={f({ id: 'mappings.list.label' })}
           listDefault={45}
+          defaultSelectId={items[0]?.id ?? null}
+          onDefaultSelect={(id) => {
+            const m = items.find((x) => x.id === id)
+            if (m) setDraft(toDraft(m))
+          }}
           detailOpen={draft !== null}
           onClose={() => setDraft(null)}
           escapeCloses={!confirmDelete}

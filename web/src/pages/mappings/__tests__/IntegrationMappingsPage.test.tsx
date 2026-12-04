@@ -158,6 +158,54 @@ describe('BP-DESIGNER-19 integration mappings screen', () => {
     await waitFor(() => expect(screen.getByTestId('mapping-error')).toHaveTextContent('not valid'))
   })
 
+  it('shows the 409 in-use message on delete and keeps the mapping and the selection', async () => {
+    override = (c) => (c.method === 'DELETE' ? json(409, { status: 409, message: 'mapping in use by a webhook' }) : undefined)
+    render()
+    await waitFor(() => expect(screen.getByText('ERP orders')).toBeInTheDocument())
+    fireEvent.click(screen.getByText('ERP orders'))
+    fireEvent.click(screen.getByTestId('mapping-delete'))
+    fireEvent.click(within(await screen.findByRole('dialog')).getByText('Delete'))
+    await waitFor(() => expect(screen.getByTestId('mapping-error')).toBeInTheDocument())
+    expect(writes().map((c) => c.method)).toEqual(['DELETE'])
+    expect((screen.getByTestId('mapping-name') as HTMLInputElement).value).toBe('ERP orders')
+    expect(screen.getAllByText('ERP orders').length).toBeGreaterThan(0)
+    expect(screen.queryByText(/deleted/i)).not.toBeInTheDocument()
+  })
+
+  describe('default selection', () => {
+    const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth')
+    const width = (w: number) =>
+      Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => w })
+    afterEach(() => {
+      if (original) Object.defineProperty(HTMLElement.prototype, 'clientWidth', original)
+      else delete (HTMLElement.prototype as unknown as Record<string, unknown>).clientWidth
+    })
+
+    it('selects the first mapping on a wide host', async () => {
+      width(1400)
+      render()
+      await waitFor(() => expect(screen.getByTestId('mapping-name')).toBeInTheDocument())
+      expect((screen.getByTestId('mapping-name') as HTMLInputElement).value).toBe('ERP orders')
+    })
+
+    it('keeps the list first on a narrow host', async () => {
+      width(600)
+      render()
+      await waitFor(() => expect(screen.getByText('ERP orders')).toBeInTheDocument())
+      expect(screen.queryByTestId('mapping-name')).not.toBeInTheDocument()
+    })
+
+    it('does not reselect after the panel is closed', async () => {
+      width(1400)
+      render()
+      await waitFor(() => expect(screen.getByTestId('mapping-close')).toBeInTheDocument())
+      fireEvent.click(screen.getByTestId('mapping-close'))
+      await waitFor(() => expect(screen.queryByTestId('mapping-name')).not.toBeInTheDocument())
+      await new Promise((r) => setTimeout(r, 50))
+      expect(screen.queryByTestId('mapping-name')).not.toBeInTheDocument()
+    })
+  })
+
   it('draft round trip: const rule keeps text, from rule keeps required', () => {
     const body = toBody(toDraft(MAPPING as never))
     expect(body.rules).toEqual([
