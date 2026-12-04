@@ -66,6 +66,9 @@ defmodule Letflow.Modules.AssetStockIsolationTest do
     {:sdoc, "POST", "/documents/:id/reverse", :reverse, :call},
     {:sdoc, "POST", "/documents/:id/cancel", :cancel, :call},
     {:sdoc, "POST", "/documents/:id/withdraw", :cancel, :call},
+    # T-3580 (POST BY VOICE): the intent and the confirmation; the control is :none, they need audio or a token.
+    {:sdoc, "POST", "/voice/documents/:id/post-intent", :empty, :none},
+    {:sdoc, "POST", "/voice/documents/:id/post-confirm", :empty, :none},
     # REQ-816 (asset count K1): flag `count_enabled` is on in both tenants, so B's 404 is the cross-tenant one.
     {:acount, "PUT", "/counts/:id", :acount_put, :call},
     {:acount, "GET", "/counts/:id", nil, :call},
