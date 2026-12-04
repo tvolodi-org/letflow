@@ -16,6 +16,7 @@ defmodule Letflow.Modules.Stock.VoiceService do
   alias Letflow.Modules.CatalogItems
   alias Letflow.Modules.Locations
   alias Letflow.Modules.ReadApi
+  alias Letflow.Modules.Stock.VoiceCommand
   alias Letflow.Modules.Stock.VoiceMatch
   alias Letflow.Modules.Stock.VoiceDraft
   alias Letflow.Modules.Stock.VoiceLines
@@ -39,6 +40,25 @@ defmodule Letflow.Modules.Stock.VoiceService do
          {:ok, settings} <- speech_settings(),
          {:ok, transcript} <- transcribe(settings, audio, content_type, lang) do
       run(prefix, transcript, form_kind)
+    end
+  end
+
+  @doc """
+  T-3580: one transcription for the voice-post routes. `params` is the parsed multipart form;
+  `keys` are the keys the route accepts (`audio` and `lang` are required). `{:ok, transcript, lang}`.
+  Nothing is stored here and no audio is kept.
+  """
+  @spec hear(term(), [String.t()]) :: {:ok, String.t(), String.t()} | {:error, term()}
+  def hear(params, keys) do
+    with :ok <- allowed_keys(params, keys),
+         {:ok, path} <- upload(params),
+         {:ok, lang} <- lang(params, true),
+         :ok <- size(path),
+         {:ok, audio} <- read(path),
+         {:ok, content_type} <- content_type(audio),
+         {:ok, settings} <- speech_settings(),
+         {:ok, transcript} <- transcribe(settings, audio, content_type, lang) do
+      {:ok, transcript, lang}
     end
   end
 
@@ -192,13 +212,19 @@ defmodule Letflow.Modules.Stock.VoiceService do
     end
   end
 
+  # T-3580: the exact post command is recognised BEFORE the model (no model call, no list read).
   # T-3629: «Добавь позицию ...» is answered by the matcher alone (no model call): one new line.
   defp run(prefix, transcript, form_kind) do
-    if VoiceLines.add_line?(transcript) do
-      with {:ok, items} <- items(prefix),
-           do: {:ok, VoiceLines.draft(transcript, items, form_kind)}
-    else
-      run_model(prefix, transcript, form_kind)
+    cond do
+      VoiceCommand.classify(transcript) == :post ->
+        {:ok, transcript |> model_off() |> Map.delete(:notice) |> Map.put(:command, "post")}
+
+      VoiceLines.add_line?(transcript) ->
+        with {:ok, items} <- items(prefix),
+             do: {:ok, VoiceLines.draft(transcript, items, form_kind)}
+
+      true ->
+        run_model(prefix, transcript, form_kind)
     end
   end
 
