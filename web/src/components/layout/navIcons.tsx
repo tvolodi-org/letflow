@@ -4,7 +4,7 @@
 import {
   Activity, BarChart3, Boxes, ClipboardList, FileCheck, FileUp, GitBranch, Globe, HeartPulse, Inbox,
   KeyRound, Layers, ListTodo, Package, Puzzle, ScrollText, Server, ShieldCheck, Users, UsersRound, Webhook, Workflow,
-  Building2, CirclePlay, History, Hourglass, MessageSquareWarning, PackageCheck, type LucideIcon,
+  Building2, Mail, CirclePlay, History, Hourglass, MessageSquareWarning, PackageCheck, type LucideIcon,
 } from 'lucide-react'
 
 const ICONS: Record<string, LucideIcon> = {
@@ -20,6 +20,7 @@ const ICONS: Record<string, LucideIcon> = {
   '/admin/tokens': KeyRound,
   '/admin/audit': ScrollText,
   '/admin/print-templates': ClipboardList,
+  '/admin/notification-templates': Mail,
   '/admin/import': FileUp,
   '/admin/module-lifecycle': Layers,
   '/admin/health': HeartPulse,

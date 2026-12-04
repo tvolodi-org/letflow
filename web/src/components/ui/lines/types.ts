@@ -15,6 +15,8 @@ export interface LeItem {
   unitId?: string
   lotTracked?: boolean
   barcode?: string
+  /** T-3809: the place the item is kept in by default; a line without a place takes it. */
+  defaultLocationId?: string
 }
 
 export interface LeCatalog {
