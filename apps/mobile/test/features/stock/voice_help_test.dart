@@ -8,6 +8,7 @@ import 'package:letflow/auth/web_pointer_kv.dart';
 import 'package:letflow/bootstrap/navigation_bootstrap.dart'
     show tenantTokenStoreProvider;
 import 'package:letflow/features/stock/stock_home_screen.dart';
+import 'package:letflow/features/stock/stock_bars.dart';
 import 'package:letflow/features/stock/voice/voice_commands.dart';
 import 'package:letflow/features/stock/voice/voice_help.dart';
 import 'package:letflow/features/stock/voice/voice_models.dart';
@@ -41,7 +42,9 @@ Future<List<VoiceDraft>> _pump(
         ),
       ],
       child: MaterialApp(
-        home: Scaffold(body: SingleChildScrollView(child: body)),
+        home: body is VoicePanel || body is SizedBox
+            ? StockPage(child: SingleChildScrollView(child: body))
+            : Scaffold(body: SingleChildScrollView(child: body)),
       ),
     ),
   );
@@ -274,5 +277,11 @@ void main() {
     expect(find.textContaining('LA3'), findsWidgets);
     expect(find.byKey(const Key('stock-voice-help-kk-draft')), findsOneWidget);
     expect(tr('stock.voice.help.ex.ru.count'), contains('|'));
+    for (final lang in ['en', 'ru', 'kk']) {
+      expect(
+        tr('stock.voice.help.exLang', uiLocale: lang),
+        isNot(matches(RegExp('panel|панел'))),
+      );
+    }
   });
 }

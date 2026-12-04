@@ -1,7 +1,7 @@
 # T-3679 (BA, 2 Dec 2026): UAT scenario for the voice flows of the stock form. DESIGN ONLY (D-194): this task writes the scenarios; the runner plays them later, nothing is run on QA by this task.
 # STATUS of this scenario: WAITING FOR T-3633 (docs(voice) design: the home-screen voice entry of the PWA, the discard command and keeping the unsaved form; a lab task that writes one page and builds nothing) and for the build task that follows that design. Neither is on the trunk. The expectations below are what the design asks for; they are NOT the current behaviour and the runner must not play this file before the build is merged.
 # MAP of the trunk: docs/bp/stock.json, the entry BP-STOCK-54 (Voice on the web document form and the home-screen voice entry) is marked planned: the stock home has no such entry yet.
-# What is on the trunk today: the stock home of the phone shows the question button of the help sheet and the entries of the counts and of the documents (apps/mobile/lib/features/stock/stock_home_screen.dart:18); there is no entry that opens a new document with the voice panel ready.
+# What is on the trunk today: the stock home of the phone shows the question button of the help sheet and the entries of the counts and of the documents (apps/mobile/lib/features/stock/stock_bars.dart); there is no entry that opens a new document with the voice panel ready.
 # Sources read on the trunk: apps/mobile/lib/features/stock/stock_home_screen.dart (the entries of the stock home), apps/mobile/lib/features/stock/documents/document_form_screen.dart (the panel on an editable form and the kind of the open form), apps/mobile/lib/features/stock/voice/voice_api.dart (the kind of the open form is sent with the phrase), lib/letflow/modules/stock/voice_service.ex (the kind of the open form is read), lib/letflow/modules/stock/voice_draft.ex (the kind of the open form is taken when the phrase names no kind), apps/mobile/lib/i18n/l10n/app_ru.arb (the visible lines, ru first).
 # Group checks (T-3679; the same six lines are in every file of the group qoimeks-voice-form):
 # 1. Scope: every scenario of this group has scope qoimeks-qa2, an existing tenant and realm; the group directory name is not the scope; the run title is UAT qoimeks-voice-form.
@@ -81,7 +81,7 @@ expected_outcomes:
     method: screen_text
     detail: >-
       On the phone walk W1 and W2 the stock home shows the one push-to-talk button; saying «новое поступление» opens a new
-      Приход (receipt) after the phrase, and a tap with no phrase opens nothing; the new form's panel is ready, with the language chips and the microphone usable at once. The
+      Приход (receipt) after the phrase, and a tap with no phrase opens nothing; the new form's panel is ready, with the GUI language selector in the tools bar and the microphone usable at once. The
       person on the phone writes the button and the line shown down; the runner does not drive the panel.
     evidence: The button and the line written down on the phone walk.
   on_fail:
