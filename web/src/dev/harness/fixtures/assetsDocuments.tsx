@@ -207,6 +207,11 @@ const view = (name: string, id: string, extra?: (el: ReactElement) => ReactEleme
 
 export const assetsDocumentsScreens: HarnessScreen[] = [
   { name: 'asset-documents', routes, render: () => withAuth(<DocumentsPage />) },
+  {
+    name: 'asset-documents-help',
+    routes,
+    render: () => withAuth(<ClickButton labels={['Help', 'Справка', 'Анықтама']}><DocumentsPage /></ClickButton>),
+  },
   view('asset-document-draft', 'doc-draft'),
   view('asset-document-edit', 'doc-draft', (e) => <ClickButton labels={EDIT_LABELS}>{e}</ClickButton>),
   creating('asset-document-new', 'commission'),
