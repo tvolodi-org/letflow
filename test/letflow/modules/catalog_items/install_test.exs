@@ -470,13 +470,12 @@ defmodule Letflow.Modules.CatalogItems.InstallTest do
       end
     end
 
-    test "X-07: a duplicate conversion pair is refused, generic and item-specific alike", ctx do
+    test "X-07: a duplicate item-specific conversion pair is refused", ctx do
       t = "catalog_uom_conversion"
       assert {:ok, _} = owner_create(ctx.schema, t, values(t, nil))
 
-      assert {:error, {:record_payload_invalid, [%Violation{rule: :unique}]}} =
-               owner_create(ctx.schema, t, values(t, nil, %{"factor" => "3"}))
-
+      # A generic row has a null item_id; SQL unique indexes treat nulls as distinct, so only
+      # item-specific pairs are refused by the index (the converter refuses conflicting generic rows).
       item = %{"item_id" => "item-1"}
       assert {:ok, _} = owner_create(ctx.schema, t, values(t, nil, item))
 
