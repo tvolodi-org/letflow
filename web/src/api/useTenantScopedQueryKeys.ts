@@ -157,6 +157,11 @@ export function useTenantScopedQueryKeys() {
       summary: () => queryKeys.eventRetention.summary(tenantId),
       retirement: queryKeys.eventRetention.retirement.bind(null, tenantId),
     },
+    notificationTemplates: {
+      all: () => queryKeys.notificationTemplates.all(tenantId),
+      list: () => queryKeys.notificationTemplates.list(tenantId),
+      catalogue: () => queryKeys.notificationTemplates.catalogue(tenantId),
+    },
     printOverrides: {
       all: () => queryKeys.printOverrides.all(tenantId),
       list: (filters?: Record<string, unknown>) => queryKeys.printOverrides.list(tenantId, filters),
@@ -169,6 +174,10 @@ export function useTenantScopedQueryKeys() {
     approvalRules: {
       all: () => queryKeys.approvalRules.all(tenantId),
       list: () => queryKeys.approvalRules.list(tenantId),
+    },
+    scheduledJobs: {
+      all: () => queryKeys.scheduledJobs.all(tenantId),
+      list: () => queryKeys.scheduledJobs.list(tenantId),
     },
     ledgerSettings: {
       all: () => queryKeys.ledgerSettings.all(tenantId),

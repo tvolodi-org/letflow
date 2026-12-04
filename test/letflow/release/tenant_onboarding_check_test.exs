@@ -235,7 +235,7 @@ defmodule Letflow.Release.TenantOnboardingCheckTest do
     {tenant, realm} = tenant!()
     {_, report} = Check.run(tenant.slug, realm: realm)
     names = Check.process_definitions()
-    assert length(names) == 10
+    assert length(names) == 11
 
     for name <- names,
         do:
