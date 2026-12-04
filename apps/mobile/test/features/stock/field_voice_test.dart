@@ -31,6 +31,11 @@ Map<String, Object?> _answer(
 void main() {
   setUpAll(loadTestMessageCatalogue);
 
+  test('voice field targets exclude org unit and responsible', () {
+    expect(kFieldVoiceTargets, isNot(contains('org_unit')));
+    expect(kFieldVoiceTargets, isNot(contains('org_employee')));
+  });
+
   late FakeWriteGateway gw;
   PickerOption? picked;
   String note = 'old';
@@ -61,7 +66,14 @@ void main() {
                     labelText: 'note',
                     onChanged: (v) => note = v,
                   )
-                : FieldMic(target: 'location', onPick: (o) => picked = o),
+                : FieldMic(
+                    target: 'location',
+                    onUndoPick: () {
+                      final previous = picked;
+                      return () => picked = previous;
+                    },
+                    onPick: (o) => picked = o,
+                  ),
           ),
         ),
       ),
@@ -82,6 +94,20 @@ void main() {
     expect(picked?.id, 'id-A-1');
     expect(gw.callsTo('POST', _path), hasLength(1));
   });
+
+  testWidgets(
+    'a spoken location replaces the filled field and Undo restores it',
+    (t) async {
+      await pump(t, _answer('code', [('NEW', 'New shelf')]));
+      picked = const PickerOption('old', 'Old shelf', {});
+      await speak(t, 'location');
+      expect(picked?.id, 'id-NEW');
+      expect(find.byType(SnackBarAction), findsOneWidget);
+      await t.tap(find.byType(SnackBarAction));
+      await t.pumpAndSettle();
+      expect(picked?.id, 'old');
+    },
+  );
 
   testWidgets(
     'several candidates: numbered buttons, nothing picked until tap',
