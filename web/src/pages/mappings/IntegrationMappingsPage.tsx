@@ -271,6 +271,9 @@ function Inner({
     <></>
   )
 
+  // Rule 3: no permission = hidden action (the list answered 401/403).
+  const denied = listQuery.isError && classifyError(listQuery.error) === 'permission-denied'
+
   return (
     <>
       <PageHeader
@@ -278,6 +281,7 @@ function Inner({
         title={f({ id: 'mappings.title' })}
         lede={f({ id: 'mappings.lede' })}
         actions={
+          denied ? undefined : (
           <Button
             variant="primary"
             data-testid="mapping-new"
@@ -288,6 +292,7 @@ function Inner({
           >
             {f({ id: 'mappings.new' })}
           </Button>
+          )
         }
       />
 

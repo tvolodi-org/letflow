@@ -53,6 +53,7 @@ import EventRetentionPage from '@/pages/admin/event-retention/EventRetentionPage
 import PrintTemplatesPage from '@/pages/admin/PrintTemplatesPage'
 import IntegrationMappingsPage from '@/pages/mappings/IntegrationMappingsPage'
 import CurrenciesPage from '@/pages/admin/currencies/CurrenciesPage'
+import ScheduledJobsPage from '@/pages/scheduledJobs/ScheduledJobsPage'
 import ApprovalRulesPage from '@/pages/admin/approval-rules/ApprovalRulesPage'
 import LedgerSettingsPage from '@/pages/admin/ledger-settings/LedgerSettingsPage'
 import OfficialFormTemplatesPage from '@/pages/admin/official-forms/OfficialFormTemplatesPage'
@@ -170,6 +171,7 @@ export const appRoutes: RouteObject[] = [
       { path: 'admin/integration-mappings', element: <RequirePermission permission={P.IntegrationMappingsManage}><IntegrationMappingsPage /></RequirePermission> },
       { path: 'admin/currencies', element: <RequirePermission permission={P.CurrenciesManage}><CurrenciesPage /></RequirePermission> },
       { path: 'admin/official-forms', element: <RequirePermission permission={P.OfficialFormTemplatesManage}><OfficialFormTemplatesPage /></RequirePermission> },
+      { path: 'admin/scheduled-jobs', element: <RequirePermission permission={P.ScheduledJobsManage}><ScheduledJobsPage /></RequirePermission> },
       { path: 'admin/approval-rules', element: <RequirePermission permission={P.ApprovalRulesManage}><ApprovalRulesPage /></RequirePermission> },
       { path: 'admin/ledger-settings', element: <RequirePermission permission={P.LedgerSettingsManage}><LedgerSettingsPage /></RequirePermission> },
       { path: 'admin/import', element: <RequirePermission permission={P.EntitiesRecordsImport}><MasterDataImportPage /></RequirePermission> },

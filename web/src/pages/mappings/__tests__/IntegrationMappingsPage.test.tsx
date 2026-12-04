@@ -111,6 +111,13 @@ describe('BP-DESIGNER-19 integration mappings screen', () => {
     await waitFor(() => expect(screen.getByText(/No mappings yet/)).toBeInTheDocument())
   })
 
+  it('hides the New mapping action when the list answers 403', async () => {
+    override = (c) => (c.method === 'GET' ? json(403, { status: 403, message: 'forbidden' }) : undefined)
+    render()
+    await waitFor(() => expect(screen.getByTestId('permission-denied')).toBeInTheDocument())
+    expect(screen.queryByTestId('mapping-new')).toBeNull()
+  })
+
   it('creates a mapping: POST with trimmed name and a from rule', async () => {
     render()
     await waitFor(() => expect(screen.getByTestId('mappings-table')).toBeInTheDocument())
