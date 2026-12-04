@@ -295,7 +295,7 @@
   "stock.voice.help.pauseExample": "Example: with a 2 s pause, say “receipt bolt five pieces shelf L1” and stay silent for 2 seconds - the recording stops by itself.",
   "stock.voice.training": "Training: nothing is saved",
   "stock.voice.status.trained": "Understood (training, nothing saved): {fields}.",
-  "stock.voice.help.exLang": "Example phrases are in the voice language (Russian or Kazakh, chosen in the panel).",
+  "stock.voice.help.exLang": "Voice follows the interface language. For English, it uses a Russian/Kazakh device language, or Russian.",
   "stock.voice.help.ex.ru.receipt": "краска ноль три шесть четыре, двадцать штук, на LA3|шайба восемь, сто штук, на RA12|добавь позицию гайка м восемь десять штук",
   "stock.voice.help.ex.ru.issue": "краска ноль три шесть четыре, пять штук, с LA3|шайба восемь, десять штук, с RA12|добавь позицию гайка м восемь две штуки",
   "stock.voice.help.ex.ru.transfer": "краска ноль три шесть четыре, пять штук, с LA3 на RA12|шайба восемь, двадцать штук, из RA12 в LA3|добавь позицию гайка м восемь десять штук",
