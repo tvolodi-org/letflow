@@ -26,6 +26,8 @@ import { BRAND_COLOR_CSS_PROPERTY } from '@/theming/brandingDefaults'
 import { Button } from '@/components/ui/Button'
 import { TenantLayoutDefault } from './TenantLayoutDefault'
 import { CompanyNameTimezone } from './CompanyNameTimezone'
+import { CompanyLogo } from './CompanyLogo'
+import { CompanyConfigBundle } from './CompanyConfigBundle'
 import { useToast } from '@/hooks/useToast'
 import type { ApiError } from '@/types/api'
 
@@ -184,6 +186,8 @@ export default function AppearanceSettingsPage() {
 
       <CompanyNameTimezone />
       <TenantLayoutDefault />
+      <CompanyLogo />
+      <CompanyConfigBundle />
     </div>
   )
 }
