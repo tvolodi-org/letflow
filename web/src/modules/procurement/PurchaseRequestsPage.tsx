@@ -35,7 +35,7 @@ export default function PurchaseRequestsPage() {
 
 function PurchaseRequestsScreen() {
   const intl = useIntl()
-  const t = (id: string) => intl.formatMessage({ id })
+  const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   // A status the server sends that the catalog does not know is shown as the dash, never as a raw code.
   const known = (prefix: string, v: string | null) => (v != null && intl.messages[`${prefix}.${v}`] ? t(`${prefix}.${v}`) : t('procurement.dash'))
   const tenantId = useAuth().session?.tenant_id ?? ''
@@ -94,34 +94,43 @@ function PurchaseRequestsScreen() {
   ]
 
   const d = record.data
-  const detail = d ? (
-    <div data-testid="pr-detail">
-      <DetailHeader
-        title={row?.number ?? t('procurement.dash')}
-        path={row?.requester ?? undefined}
-        status={<StatusPill tone={tone(d.state)}>{known('procurement.status', d.state)}</StatusPill>}
-      />
-      <dl className="lf-card__body">
-        <dt>{t('procurement.version')}</dt>
-        <dd className="mono">{d.current_version_no}</dd>
-        <dt>{t('procurement.fulfilment')}</dt>
-        <dd data-testid="pr-fulfilment">{known('procurement.fulfilment', d.fulfilment_status)}</dd>
-        <dt>{t('procurement.decisions')}</dt>
-        <dd>
-          {d.decisions.length === 0 ? (
-            <span data-testid="pr-no-decisions">{t('procurement.noDecisions')}</span>
-          ) : (
-            <ul>
-              {d.decisions.map((x) => (
-                <li key={`${x.version_no}-${x.decided_at}`} className="mono">
-                  {`v${x.version_no} · ${known('procurement.decision', x.decision)} · ${x.performer} · ${when(x.decided_at)}`}
-                </li>
-              ))}
-            </ul>
-          )}
-        </dd>
-      </dl>
-    </div>
+  const detail = selectedId ? (
+    <QueryStateBoundary
+      state={record.isPending ? 'loading' : record.isError ? classifyError(record.error) : 'success'}
+      onRetry={() => void record.refetch()}
+    >
+      {d ? (
+        <div data-testid="pr-detail">
+          <DetailHeader
+            title={row?.number ?? t('procurement.dash')}
+            path={row?.requester ?? undefined}
+            status={<StatusPill tone={tone(d.state)}>{known('procurement.status', d.state)}</StatusPill>}
+          />
+          <div className="lf-card__body">
+            <dl className="lf-dl">
+              <dt>{t('procurement.version')}</dt>
+              <dd className="mono">{d.current_version_no}</dd>
+              <dt>{t('procurement.fulfilment')}</dt>
+              <dd data-testid="pr-fulfilment">{known('procurement.fulfilment', d.fulfilment_status)}</dd>
+              <dt>{t('procurement.decisions')}</dt>
+              <dd>
+                {d.decisions.length === 0 ? (
+                  <span data-testid="pr-no-decisions">{t('procurement.noDecisions')}</span>
+                ) : (
+                  <ul>
+                    {d.decisions.map((x) => (
+                      <li key={`${x.version_no}-${x.decided_at}`} className="mono">
+                        {`${t('procurement.versionShort', { n: x.version_no })} · ${known('procurement.decision', x.decision)} · ${x.performer} · ${when(x.decided_at)}`}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </dd>
+            </dl>
+          </div>
+        </div>
+      ) : null}
+    </QueryStateBoundary>
   ) : null
 
   return (
@@ -135,7 +144,7 @@ function PurchaseRequestsScreen() {
           listMin={320}
           defaultSelectId={rows.length > 0 ? rows[0]!.document_id : null}
           onDefaultSelect={(id) => setPicked(id)}
-          detailOpen={detail != null}
+          detailOpen={selectedId != null}
           onClose={close}
           list={
             <DataTable
@@ -172,7 +181,7 @@ function PurchaseRequestsScreen() {
               />
             </div>
           }
-          detail={detail ?? <></>}
+          detail={detail}
           empty={
             <div className="lf-card__body">
               <EmptyState title={t('procurement.pick.title')} text={t('procurement.pick.text')} />

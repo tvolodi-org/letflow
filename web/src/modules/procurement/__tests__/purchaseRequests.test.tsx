@@ -62,6 +62,24 @@ describe('purchase requests screen', () => {
     expect(client.get).toHaveBeenCalledWith(`${API}?status=approved`)
   })
 
+  it('shows a retryable error when the selected request fails to load', async () => {
+    let failedDetail = false
+    client.get.mockImplementation(async (path: string) => {
+      if (path.startsWith(`${API}/`) && !failedDetail) {
+        failedDetail = true
+        throw { status: 500 }
+      }
+      return path.startsWith(`${API}/`) ? DETAIL : { items: [ROW], next_cursor: null }
+    })
+    renderAt('/admin/procurement/requests')
+    fireEvent.click(await screen.findByText('PR-1'))
+    const retry = await screen.findByRole('button', { name: 'Retry' })
+    expect(screen.queryByText('Pick a request')).toBeNull()
+    client.get.mockImplementation(async () => DETAIL)
+    fireEvent.click(retry)
+    expect(await screen.findByTestId('pr-detail')).toBeInTheDocument()
+  })
+
   it('shows the empty state and the load error with a retry', async () => {
     client.get.mockResolvedValueOnce({ items: [], next_cursor: null })
     renderAt('/admin/procurement/requests')
