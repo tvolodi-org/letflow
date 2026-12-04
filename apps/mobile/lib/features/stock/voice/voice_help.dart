@@ -89,6 +89,18 @@ class VoiceHelpSheet extends ConsumerWidget {
                 tr('stock.voice.kkDraft'),
                 style: text.labelSmall?.copyWith(fontStyle: FontStyle.italic),
               ),
+            h('stock.voice.help.pause'),
+            Column(
+              key: const Key('stock-voice-help-pause'),
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(tr('stock.voice.help.pauseText')),
+                Text(
+                  tr('stock.voice.help.pauseExample'),
+                  style: text.bodySmall,
+                ),
+              ],
+            ),
             h('stock.voice.help.never'),
             Text(
               tr('stock.voice.help.neverText'),
