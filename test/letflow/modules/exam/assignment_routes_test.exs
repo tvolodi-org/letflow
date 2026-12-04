@@ -17,6 +17,7 @@ defmodule Letflow.Modules.Exam.AssignmentRoutesTest do
   alias Letflow.Identity
   alias Letflow.Identity.Tenant
   alias Letflow.Identity.User
+  alias Letflow.Modules.Exam.Authoring
   alias Letflow.Modules.Exam.Session
 
   @base "/api/v1/modules/exam/assignments"
@@ -338,23 +339,96 @@ defmodule Letflow.Modules.Exam.AssignmentRoutesTest do
     assert conn.status == 409, conn.resp_body
   end
 
-  test "A13 two simultaneous requests with different keys leave one active assignment", c do
-    body = %{"exam_id" => c.exam_id, "assignee_type" => "all"}
+  # Independent connections: a plain `spawn_link` has no `$callers`, so in the Sandbox `:auto` mode
+  # each process gets its own connection and transaction (a `Task.async` would inherit the test's
+  # connection, where advisory locks are reentrant and nothing can race).
+  defp in_process(fun) do
+    parent = self()
+    pid = spawn_link(fn -> send(parent, {:done, self(), fun.()}) end)
+    pid
+  end
 
-    statuses =
-      1..2
-      |> Enum.map(fn n ->
-        Task.async(fn ->
-          assign(c.admin, Map.put(body, "idempotency_key", "race-#{n}")).status
-        end)
+  defp await_process(pid, timeout \\ 10_000) do
+    receive do
+      {:done, ^pid, result} -> result
+    after
+      timeout -> flunk("process did not finish")
+    end
+  end
+
+  # Holds the tuple lock from an independent transaction (and the insert of `attrs`, uncommitted)
+  # until released; returns the holder pid once the lock is held.
+  defp hold_lock_with_insert(schema, attrs) do
+    parent = self()
+
+    holder =
+      spawn_link(fn ->
+        result =
+          Repo.transaction(fn ->
+            Repo.query!("SELECT pg_advisory_xact_lock(hashtext($1))", [
+              Authoring.assignment_lock_key(attrs.field_values, schema)
+            ])
+
+            inserted = Authoring.create_assignment(attrs, schema)
+            send(parent, {:locked, self()})
+
+            receive do
+              :release -> inserted
+            after
+              15_000 -> :timeout
+            end
+          end)
+
+        send(parent, {:done, self(), result})
       end)
-      |> Task.await_many(30_000)
-      |> Enum.sort()
 
-    assert statuses == [201, 409]
+    assert_receive {:locked, ^holder}, 10_000
+    holder
+  end
 
-    list = request("GET", @base <> "?exam_id=#{c.exam_id}", c.admin)
-    assert [%{"field_values" => %{"active" => true}}] = json(list)["items"]
+  defp command(c, key) do
+    %{
+      entity_type: "exam_assignment",
+      field_values: %{
+        "exam_id" => c.exam_id,
+        "assignee_type" => "all",
+        "active" => true,
+        "assigned_by" => c.admin.user_id
+      },
+      actor_id: c.admin.user_id,
+      idempotency_key: key
+    }
+  end
+
+  test "A13 a request with another key waits for the lock holder, then is the duplicate", c do
+    holder = hold_lock_with_insert(c.schema, command(c, "race-1"))
+
+    waiter =
+      in_process(fn -> Authoring.create_assignment_unique(command(c, "race-2"), c.schema) end)
+
+    # Without the tuple lock the waiter would see no committed twin and insert a second row.
+    refute_receive {:done, ^waiter, _}, 500
+
+    send(holder, :release)
+    assert {:ok, {:ok, %{is_duplicate: false}}} = await_process(holder)
+    assert {:error, :duplicate} = await_process(waiter)
+
+    assert [_one] = Authoring.list_assignments(c.exam_id, c.schema).items
+  end
+
+  test "A13b a same-key request that waited for the lock replays, it is not a 409", c do
+    holder = hold_lock_with_insert(c.schema, command(c, "race-same"))
+
+    waiter =
+      in_process(fn -> Authoring.create_assignment_unique(command(c, "race-same"), c.schema) end)
+
+    refute_receive {:done, ^waiter, _}, 500
+
+    send(holder, :release)
+    assert {:ok, {:ok, %{record: first}}} = await_process(holder)
+    assert {:ok, %{record: replayed}} = await_process(waiter)
+    assert replayed.record_id == first.record_id
+    assert [_one] = Authoring.list_assignments(c.exam_id, c.schema).items
   end
 
   describe "A14 department (org_unit)" do

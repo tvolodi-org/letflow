@@ -198,20 +198,12 @@ defmodule Letflow.Modules.Exam.Authoring do
   @spec create_assignment_unique(Records.create_attrs(), prefix :: String.t()) ::
           {:ok, Records.command_result()} | {:error, :duplicate} | Records.command_error()
   def create_assignment_unique(%{field_values: fields} = attrs, prefix) do
-    lock_key =
-      Enum.join(
-        [
-          prefix,
-          "exam_assignment",
-          fields["exam_id"],
-          fields["assignee_type"],
-          fields["assignee_id"]
-        ],
-        ":"
-      )
+    lock_key = assignment_lock_key(fields, prefix)
 
     # A claimed key is a retry: `Records` replays the original (or refuses a key reuse). It runs
-    # OUTSIDE the lock transaction, because its replay path rolls its own transaction back.
+    # OUTSIDE the lock transaction, because its replay path rolls its own transaction back. The key
+    # is read again AFTER the lock is held: a request that waited for the lock may find its own key
+    # claimed by the twin that just committed, which is a replay and not a duplicate.
     if key_claimed?(attrs.idempotency_key, prefix) do
       create_assignment(attrs, prefix)
     else
@@ -219,17 +211,35 @@ defmodule Letflow.Modules.Exam.Authoring do
         Repo.transaction(fn ->
           Repo.query!("SELECT pg_advisory_xact_lock(hashtext($1))", [lock_key])
 
-          if active_duplicate?(fields, prefix),
-            do: :duplicate,
-            else: create_assignment(attrs, prefix)
+          cond do
+            key_claimed?(attrs.idempotency_key, prefix) -> :replay
+            active_duplicate?(fields, prefix) -> :duplicate
+            true -> create_assignment(attrs, prefix)
+          end
         end)
 
       case outcome do
         {:ok, :duplicate} -> {:error, :duplicate}
+        {:ok, :replay} -> create_assignment(attrs, prefix)
         {:ok, result} -> result
         {:error, _} = error -> error
       end
     end
+  end
+
+  @doc false
+  @spec assignment_lock_key(map(), prefix :: String.t()) :: String.t()
+  def assignment_lock_key(fields, prefix) do
+    Enum.join(
+      [
+        prefix,
+        "exam_assignment",
+        fields["exam_id"],
+        fields["assignee_type"],
+        fields["assignee_id"]
+      ],
+      ":"
+    )
   end
 
   defp key_claimed?(key, prefix) do
