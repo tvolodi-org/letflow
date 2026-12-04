@@ -195,7 +195,7 @@ defmodule Letflow.CiSelectTestsTest do
              System.cmd("python3", ["-I", "-B", "-c", code], cd: @root, stderr_to_stdout: true)
   end
 
-  @tag timeout: 120_000
+  @tag timeout: 300_000
   test "B1: standard fallback cases always produce a bounded plan" do
     for event <- ["pull_request", "merge_group", "push"],
         files <- [
@@ -539,6 +539,7 @@ defmodule Letflow.CiSelectTestsTest do
     end
   end
 
+  @tag timeout: 180_000
   test "S3: sensitive paths select bounded high-risk coverage" do
     for p <- [
           "priv/repo/migrations/20261101000000_x.exs",

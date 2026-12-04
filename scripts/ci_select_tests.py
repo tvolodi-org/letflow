@@ -47,6 +47,8 @@ import sys
 _HELPER_INDEX = {}
 # The backend-source roots a helper names, cached per helper module.
 _HELPER_ROOTS = {}
+# The impact reader map, cached per root: decide and bounded_plan both read it.
+_IMPACT_MAP = {}
 
 # T-2638 (G-11): the security probes are the mechanical half of the security gates. A change to
 # a probe (or to the triage list it reads) therefore gets the high-risk coverage: a gate that
@@ -352,7 +354,10 @@ def backend_re(root):
 
 def impact_reader_map(root, all_tests):
     """Derive path-pattern -> ExUnit readers from repository test source."""
-    readers = {}
+    key = (os.path.abspath(root), len(all_tests))
+    if key in _IMPACT_MAP:
+        return _IMPACT_MAP[key]
+    readers = _IMPACT_MAP[key] = {}
     for path in all_tests:
         text = read(os.path.join(root, path)) or ""
         code = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
