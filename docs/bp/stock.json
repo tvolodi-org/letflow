@@ -1735,12 +1735,16 @@
         "route": [
           "POST /api/v1/modules/stock/voice/draft",
           "POST /api/v1/modules/stock/voice/transcribe",
-          "POST /api/v1/modules/stock/voice/draft-text"
+          "POST /api/v1/modules/stock/voice/draft-text",
+          "POST /api/v1/modules/stock/voice/documents/:id/post-intent",
+          "POST /api/v1/modules/stock/voice/documents/:id/post-confirm"
         ],
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:25",
           "lib/letflow/modules/stock/router.ex:763",
-          "lib/letflow/modules/stock/router.ex:769"
+          "lib/letflow/modules/stock/router.ex:769",
+          "lib/letflow/modules/stock/router.ex:781",
+          "lib/letflow/modules/stock/router.ex:796"
         ],
         "result": "a draft (kind, items, location, quantity, transcript); read only"
       },

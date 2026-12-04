@@ -95,7 +95,20 @@ STABLE_EXTRA_S = 120
 ANONYMOUS_ACTOR = "anonymous"
 PAGE_THROUGH_MAX_PAGES = 15
 DO_KINDS = ("api", "upload", "wait_task", "wait_mail", "assert_no_mail", "login", "first_signin", "assert_only", "repeat", "parallel", "sweep",
-            "module_installed", "tenant_onboarded", "page_through", "client1_tool", "tenant_retention", "for_each")
+            "module_installed", "tenant_onboarded", "page_through", "client1_tool", "tenant_retention", "for_each", "browser")
+# T-3827 (M-4): the module screens a `browser` step may open: screen name -> (web path, needs an id).
+BROWSER_SCREENS = {
+    "maintenance_requests": ("/admin/maintenance/requests", False),
+    "maintenance_request_new": ("/admin/maintenance/requests/new", False),
+    "maintenance_request": ("/admin/maintenance/requests/{id}", True),
+    "maintenance_orders": ("/admin/maintenance/orders", False),
+    "maintenance_order_new": ("/admin/maintenance/orders/new", False),
+    "maintenance_order": ("/admin/maintenance/orders/{id}", True),
+    "maintenance_my_orders": ("/maintenance/my-orders", False),
+}
+BROWSER_CMD_TIMEOUT_S = 90
+BROWSER_DRIVER = Path(__file__).resolve().with_name("browser_driver.py")
+BROWSER_LOGIN_PATHS = ("/login", "/auth", "/signin")
 # The module names of the product (the syntax the infra script checked before any request).
 MODULE_NAME_RE = re.compile(r"[a-z][a-z0-9_]{0,63}")
 BUILTIN_FIXTURES = ("module_installed", "tenant_onboarded")
@@ -1035,7 +1048,7 @@ class Runner:
                  poll_interval=None, run_id=None, out=None, build_sha=None, old_base_url=None,
                  keep_going=False, label=None, file_issues=False, repo=None, gh_cmd=None, fixtures=None, pass_map=None,
                  overrides=None, cleanup_mode="end", residue_check=True, allow_create=False, mail_trap_url=None,
-                 password_factory=None, upload_dir=None, body_dir=None):
+                 password_factory=None, upload_dir=None, body_dir=None, browser=None):
         if cleanup_mode not in CLEANUP_MODES:
             raise ConfigError(f"cleanup must be one of {', '.join(CLEANUP_MODES)}, got {cleanup_mode!r}")
         self.upload_dir = upload_dir or UPLOAD_FIXTURES_DIR
@@ -1076,6 +1089,9 @@ class Runner:
         self.refreshers = {}  # in memory only: what renews a first_signin session (T-2979)
         self.secret_values = set()
         # The new password of a first sign-in is made here, in memory (a test may give its own maker).
+        # The browser of a `browser` step: a callable (url, token) -> {"elements": [test ids], "text": str}; a test
+        # gives a fake; the default runs browser_driver.py.
+        self.browser = browser or self._browser_command
         self.password_factory = password_factory or (lambda: "Aa1!" + secrets.token_urlsafe(18))
         self.instance_docs = {}
         # The mail trap a wait_mail step reads (G18): the command line, then MAIL_TRAP_URL, then the local trap.
@@ -1258,11 +1274,15 @@ class Runner:
         return self._token_of(self.actor_spec(role), role)
 
     def request(self, role, method, path, body=None, headers=None, http_as=None, bearer=None, bearer_base=None,
-                timeout=None):
+                invalid_bearer=False, timeout=None):
         """One HTTP request of the run. `timeout` is the read timeout of THIS request in seconds (T-3316: the
         step's own `timeout_s`); without it the default (HTTP_TIMEOUT_S) is used."""
         read_timeout = HTTP_TIMEOUT_S if timeout is None else timeout
         hdrs = dict(headers or {})
+        if invalid_bearer:
+            hdrs["Authorization"] = "Bearer invalid-uat-token"
+            base = bearer_base or self.base_url
+            return http_call(method, base + path, hdrs, body, timeout=read_timeout)
         if bearer:
             value = self.secrets.get(bearer)
             if not value:
@@ -1903,6 +1923,8 @@ class Runner:
             return [self._login(step, do, record)]
         if "first_signin" in do:
             return [self._first_signin(step, do, record)]
+        if "browser" in do:
+            return [self._browser_step(step, do, record)]
         if "module_installed" in do:
             return [self._module_installed(step, do, record)]
         if "tenant_onboarded" in do:
@@ -1950,6 +1972,7 @@ class Runner:
             if not base.startswith(("http://", "https://")):
                 raise RunnerError(f"bearer_base {step['bearer_base']}: no URL saved by an earlier step")
         bearer = step.get("bearer")
+        invalid_bearer = step.get("bearer_invalid") is True
         env_name = step.get("bearer_env")
         if env_name:
             value = os.environ.get(env_name)
@@ -1958,7 +1981,7 @@ class Runner:
             self.secret_values.add(value)
             bearer = "env:" + env_name
             self.secrets[bearer] = value
-        return {"bearer": bearer, "bearer_base": base}
+        return {"bearer": bearer, "bearer_base": base, "invalid_bearer": invalid_bearer}
 
     # -- module_installed / tenant_onboarded: the local modes of the QA tenant setup (D-174) -------------
 
@@ -2149,6 +2172,59 @@ class Runner:
                                      "client_id": str(spec.get("client_id") or "letflow-web"), "token": refresh}
         return 200, {"signed_in": True}, "{}"
 
+    # -- browser: a module screen opened in a browser (T-3827, M-4) ----------------------------
+
+    @staticmethod
+    def _browser_command(url, token):
+        """Runs browser_driver.py for one URL; the token goes in BPM_BROWSER_TOKEN, never on the command line."""
+        try:
+            done = subprocess.run([sys.executable, "-I", "-B", str(BROWSER_DRIVER), url], capture_output=True, text=True,
+                                  timeout=BROWSER_CMD_TIMEOUT_S, stdin=subprocess.DEVNULL,
+                                  env=dict(os.environ, BPM_BROWSER_TOKEN=token))
+            page = json.loads(done.stdout or "")
+        except (OSError, subprocess.TimeoutExpired, ValueError) as err:
+            raise RunnerError(f"browser refused: driver_failed ({type(err).__name__})") from None
+        if isinstance(page, dict) and page.get("error"):
+            reason = "driver_missing" if page["error"] == "playwright_missing" else str(page["error"])
+            raise RunnerError(f"browser refused: {reason}")
+        if done.returncode != 0 or not isinstance(page, dict):
+            raise RunnerError(f"browser refused: driver_failed (exit {done.returncode})")
+        return page
+
+    def _browser_step(self, step, do, record):
+        """Open one module screen as the step's actor and check that the named elements (data-testid values) and
+        texts are on it. Refusals are typed: screen_unknown, id_missing, no_token, driver_missing, driver_failed,
+        timeout, auth_refused; a screen that lacks something is "element_missing" / "text_missing" naming it."""
+        spec = substitute(do["browser"], self.ctx)
+        entry = BROWSER_SCREENS.get(spec.get("screen"))
+        if entry is None:
+            raise RunnerError("browser refused: screen_unknown")
+        path, needs_id = entry
+        if needs_id:
+            ident = str(spec.get("id") or "").strip()
+            if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", ident):
+                raise RunnerError("browser refused: id_missing")
+            path = path.format(id=ident)
+        role = step.get("actor")
+        if not role or role == ANONYMOUS_ACTOR:
+            raise RunnerError("browser refused: no_token")
+        url = self.actor_base(role).rstrip("/") + path
+        record.update(method="GET", path=path)
+        page = self.browser(url, self.token_for(role))
+        final_path = str(page.get("final_path") or path)
+        if final_path.startswith(BROWSER_LOGIN_PATHS):
+            # The screen sent the actor to the sign-in page: the session was not taken (expired or not held).
+            raise RunnerError("browser refused: auth_refused")
+        elements = {str(e) for e in page.get("elements") or []}
+        for wanted in spec.get("elements") or []:
+            if wanted not in elements:
+                raise RunnerError(f"browser: element_missing: {wanted}")
+        text = str(page.get("text") or "")
+        for wanted in spec.get("texts") or []:
+            if wanted not in text:
+                raise RunnerError(f"browser: text_missing: {wanted}")
+        return 200, {"screen": spec["screen"], "seen": sorted(elements)}, "{}"
+
     def _idp_first_login(self, idp, realm, username, temporary, new_password, spec, pages, email):
         """The pages of the identity provider: sign-in form, forced password change, the profile page when the
         realm asks for it, code, token. `pages` collects the kinds of page seen (sign-in, password-new, profile;
@@ -2299,7 +2375,7 @@ class Runner:
         record["polls"] = polls
         return info
 
-    def _call(self, role, spec, http_as=None, bearer=None, bearer_base=None, timeout=None):
+    def _call(self, role, spec, http_as=None, bearer=None, bearer_base=None, invalid_bearer=False, timeout=None):
         """One HTTP call of a step (thread safe): the substituted request and the answer.
 
         `timeout` is the read timeout of this request in seconds (T-3316: the `timeout_s` of the step).
@@ -2319,7 +2395,7 @@ class Runner:
         headers = substitute(spec.get("headers") or {}, self.ctx)
         who = spec.get("actor", role)
         result = self.request(who, method, path, body, headers, http_as=spec.get("http_as", http_as), bearer=bearer,
-                              bearer_base=bearer_base, timeout=timeout)
+                              bearer_base=bearer_base, invalid_bearer=invalid_bearer, timeout=timeout)
         return {"method": method, "path": path, "request": redacted, "result": result}
 
     def _body_from_file(self, rel):
@@ -3970,6 +4046,11 @@ def validate_step(step, where) -> None:
             if key in spec:
                 raise ConfigError(f"{where}: first_signin takes no {key}: the temporary password comes from the "
                                   "mail and the new one is made by the runner")
+    elif kind == "browser":
+        spec = do["browser"]
+        if not isinstance(spec, dict) or spec.get("screen") not in BROWSER_SCREENS or \
+                set(spec) - {"screen", "id", "elements", "texts"}:
+            raise ConfigError(f"{where}: browser is {{screen: {'|'.join(BROWSER_SCREENS)}, id?, elements?, texts?}}")
     elif kind == "module_installed":
         spec = do["module_installed"]
         if not isinstance(spec, dict) or not isinstance(spec.get("module"), str) or not MODULE_NAME_RE.fullmatch(spec["module"]):
@@ -4106,6 +4187,9 @@ def validate_step(step, where) -> None:
         raise ConfigError(f"{where}: http_as can only be shared_access")
     if "bearer" in step and not (isinstance(step["bearer"], str) and step["bearer"]):
         raise ConfigError(f"{where}: bearer is the name of a session made by a login step")
+    if "bearer_invalid" in step and (step["bearer_invalid"] is not True or
+                                      any(key in step for key in ("bearer", "bearer_env", "http_as"))):
+        raise ConfigError(f"{where}: bearer_invalid is true and excludes bearer, bearer_env and http_as")
     if "bearer_env" in step and not (isinstance(step["bearer_env"], str) and BEARER_ENV_RE.fullmatch(step["bearer_env"])
                                      and step.get("platform_route") is True and "bearer" not in step):
         raise ConfigError(f"{where}: bearer_env is a UAT_QA_PROVISIONER_* variable name, on a platform_route step, "
@@ -4113,8 +4197,8 @@ def validate_step(step, where) -> None:
     if "platform_route" in step and step["platform_route"] is not True:
         raise ConfigError(f"{where}: platform_route can only be true")
     if "bearer_base" in step and not (isinstance(step["bearer_base"], str) and step["bearer_base"]
-                                      and step.get("bearer")):
-        raise ConfigError(f"{where}: bearer_base is the name of a saved URL and goes with bearer")
+                                      and (step.get("bearer") or step.get("bearer_invalid") is True)):
+        raise ConfigError(f"{where}: bearer_base is the name of a saved URL and goes with bearer or bearer_invalid")
     if "http_as" not in step and not step.get("actor"):
         raise ConfigError(f"{where}: every step needs id, actor and do")
     if "expect_refused" in step and "expect" in step:

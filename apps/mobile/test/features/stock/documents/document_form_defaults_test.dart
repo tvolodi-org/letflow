@@ -285,7 +285,7 @@ void main() {
         'responsible_id': 'emp-me',
       });
     }
-    // Speech replaces a proposed place, not a chosen one.
+    // Speech replaces a proposed or manually chosen place.
     await kv.write('letflow.stock_choices.u-1', '{"location_id":"proposed"}');
     gw.on('POST', _query, [
       {
@@ -298,8 +298,65 @@ void main() {
     expect(c.draft.value('location_id'), 'place-9');
     c.setField('location_id', 'by-hand');
     await c.applyVoiceDraft(voice);
-    expect(c.draft.value('location_id'), 'by-hand');
+    expect(c.draft.value('location_id'), 'place-9');
   });
+
+  test(
+    'voice replaces a filled place and Undo restores it; lines append',
+    () async {
+      _script();
+      final c = _controller(DocKind.receipt);
+      c.setField('location_id', 'old-place');
+      c.setField('org_unit_id', 'unit-existing');
+      c.setField('responsible_id', 'employee-existing');
+      c.setField('received_on', '2026-12-01');
+      const replace = VoiceDraft(
+        kind: 'receipt',
+        items: [],
+        location: VoicePlace(id: 'new-place', code: '', name: 'New shelf'),
+        toLocation: null,
+        quantity: null,
+        transcript: '',
+      );
+      await c.applyVoiceDraft(replace);
+      expect(c.draft.value('location_id'), 'new-place');
+      c.undoVoice();
+      expect(c.draft.value('location_id'), 'old-place');
+
+      const lines = VoiceDraft(
+        kind: 'receipt',
+        items: [
+          VoiceItem(id: 'item-1', code: '', name: 'One', baseUnit: ''),
+          VoiceItem(id: 'item-2', code: '', name: 'Two', baseUnit: ''),
+        ],
+        location: null,
+        toLocation: null,
+        quantity: '1',
+        transcript: '',
+      );
+      c.draft = c.draft.copyWith(
+        lines: [
+          const DocLine(item: 'existing', quantity: '1'),
+          const DocLine(),
+        ],
+      );
+      await c.applyVoiceDraft(lines);
+      await c.chooseVoiceItem(
+        const VoiceItem(id: 'item-1', code: '', name: 'One', baseUnit: ''),
+      );
+      await c.applyVoiceDraft(lines);
+      await c.chooseVoiceItem(
+        const VoiceItem(id: 'item-2', code: '', name: 'Two', baseUnit: ''),
+      );
+      expect(
+        c.draft.lines.map((line) => line.item).where((id) => id.isNotEmpty),
+        ['existing', 'item-1', 'item-2'],
+      );
+      expect(c.draft.value('org_unit_id'), 'unit-existing');
+      expect(c.draft.value('responsible_id'), 'employee-existing');
+      expect(c.draft.value('received_on'), '2026-12-01');
+    },
+  );
 
   test('R1: the receive date is never after the server event day', () {
     final late = DateTime.utc(2026, 11, 30, 20); // 1 Dec 01:00 at UTC+5
