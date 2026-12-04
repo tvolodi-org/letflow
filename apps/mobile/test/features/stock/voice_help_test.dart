@@ -86,6 +86,20 @@ void main() {
     );
   });
 
+  testWidgets('H2b: the help explains the pause that ends the phrase', (
+    tester,
+  ) async {
+    await _pump(tester, const Center(child: VoiceHelpButton()));
+    await tester.tap(find.byKey(const Key('stock-voice-help-button')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('stock-voice-help-pause')), findsOneWidget);
+    expect(find.text(tr('stock.voice.help.pause')), findsOneWidget);
+    final body = tr('stock.voice.help.pauseText');
+    expect(body, contains('0.5 to 4 s'));
+    expect(find.text(body), findsOneWidget);
+    expect(find.text(tr('stock.voice.help.pauseExample')), findsOneWidget);
+  });
+
   testWidgets('H3: the PWA home screen has the ? button', (tester) async {
     await _pump(tester, const SizedBox(height: 600, child: StockHomeScreen()));
     expect(find.byKey(const Key('stock-voice-help-button')), findsOneWidget);
