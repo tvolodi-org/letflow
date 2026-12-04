@@ -470,6 +470,32 @@ defmodule Letflow.Modules.CatalogItems.InstallTest do
       end
     end
 
+    test "X-07: a duplicate conversion pair is refused, generic and item-specific alike", ctx do
+      t = "catalog_uom_conversion"
+      assert {:ok, _} = owner_create(ctx.schema, t, values(t, nil))
+
+      assert {:error, {:record_payload_invalid, [%Violation{rule: :unique}]}} =
+               owner_create(ctx.schema, t, values(t, nil, %{"factor" => "3"}))
+
+      item = %{"item_id" => "item-1"}
+      assert {:ok, _} = owner_create(ctx.schema, t, values(t, nil, item))
+
+      assert {:error, {:record_payload_invalid, [%Violation{rule: :unique}]}} =
+               owner_create(ctx.schema, t, values(t, nil, Map.put(item, "factor", "5")))
+
+      assert {:ok, _} = owner_create(ctx.schema, t, values(t, nil, %{"item_id" => "item-2"}))
+      assert record_count(ctx.schema, t) == 3
+    end
+
+    test "X-08: a conversion record of tenant A is not readable from tenant B", ctx do
+      other = fresh_tenant!("gh2663-catb")
+      install_catalog!(%{tenant_id: other.tenant_id, schema: other.schema_name})
+      t = "catalog_uom_conversion"
+      assert {:ok, _} = owner_create(ctx.schema, t, values(t, nil))
+      assert record_count(ctx.schema, t) == 1
+      assert record_count(other.schema_name, t) == 0
+    end
+
     test "X-05: the same code is accepted across types (constraints are per type)", ctx do
       assert {:ok, _} = owner_create(ctx.schema, "catalog_uom", values("catalog_uom", "kg"))
       assert {:ok, _} = owner_create(ctx.schema, "catalog_item", values("catalog_item", "kg"))
