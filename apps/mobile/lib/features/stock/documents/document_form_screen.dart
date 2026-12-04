@@ -4,6 +4,7 @@
 library;
 
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,7 +26,11 @@ import 'leave_guard.dart';
 import '../../../offline/offline_queue.dart' show QueuedDraft;
 import 'offline_providers.dart';
 import '../voice/field_voice.dart';
+import '../voice/post_voice_controller.dart';
+import '../voice/post_voice_page.dart';
+import '../voice/voice_api.dart';
 import '../voice/voice_panel.dart';
+import '../voice/voice_source.dart';
 import 'negative_balance.dart';
 import 'picker_sheet.dart';
 import 'scan_fill_sheet.dart';
@@ -262,6 +267,8 @@ class _FormBody extends ConsumerWidget {
             needsChoice: c.voiceNeedsChoice,
             chosenEpoch: c.voiceChosenEpoch,
             onTrainingOn: c.dismissVoiceChoice,
+            onPostCommand: (audio, lang) =>
+                unawaited(_postByVoice(context, ref, c, audio, lang)),
           ),
           if (c.voiceChoices != null) _voiceChoices(c),
         ],
@@ -345,6 +352,27 @@ class _FormBody extends ConsumerWidget {
       (c.draft.kind == DocKind.receipt ||
           c.draft.kind == DocKind.issue ||
           c.draft.kind == DocKind.transfer);
+
+  /// T-3582: the confirmation dialogue is a page above the form, so back = pop.
+  Future<void> _postByVoice(
+    BuildContext context,
+    WidgetRef ref,
+    DocFormController c,
+    Uint8List audio,
+    String lang,
+  ) async {
+    final pc = PostVoiceController(
+      api: StockVoiceApi(ref.read(stockGatewayProvider)),
+      source: ref.read(voiceSourceProvider),
+      saveFirst: c.saveForVoice,
+      lang: lang,
+    );
+    unawaited(pc.start(audio));
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => PostVoicePage(controller: pc)),
+    );
+    pc.dispose();
+  }
 
   Widget _voiceChoices(DocFormController c) {
     final choices = c.voiceChoices!;

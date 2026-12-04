@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import '../../../api/api_client.dart';
 import '../count_api.dart' show kStockBase;
+import '../count_models.dart' show MalformedStockAnswer;
 import 'voice_codec.dart';
 import 'voice_models.dart';
 
@@ -86,5 +87,54 @@ class StockVoiceApi {
             name: raw['name'] is String ? raw['name'] as String : '',
           ),
     ];
+  }
+
+  /// T-3582: the post command again, with the same audio; saves nothing.
+  Future<PostIntent> postIntent(String id, Uint8List bytes, String lang) async {
+    final format = audioUploadFormat(bytes);
+    final response = await _client.post(
+      '$kStockBase/voice/documents/$id/post-intent',
+      data: buildFileUploadFormData(
+        bytes: bytes,
+        fileName: format.fileName,
+        contentType: format.contentType,
+        partName: 'audio',
+        fields: {'lang': lang},
+      ),
+    );
+    return PostIntent.fromJson(response.data);
+  }
+
+  /// The confirmation word as audio, or the big button when [bytes] is null.
+  /// Returns the server's `outcome` (`posted`, `issued_not_posted`,
+  /// `cancelled`, `refused`) and its `reason`.
+  Future<(String, String?)> postConfirm(
+    String id,
+    String token,
+    String lang, {
+    Uint8List? bytes,
+  }) async {
+    final Object data;
+    if (bytes == null) {
+      data = {'token': token, 'by': 'button'};
+    } else {
+      final format = audioUploadFormat(bytes);
+      data = buildFileUploadFormData(
+        bytes: bytes,
+        fileName: format.fileName,
+        contentType: format.contentType,
+        partName: 'audio',
+        fields: {'lang': lang, 'token': token},
+      );
+    }
+    final body = (await _client.post(
+      '$kStockBase/voice/documents/$id/post-confirm',
+      data: data,
+    )).data;
+    if (body is! Map || body['outcome'] is! String) {
+      throw const MalformedStockAnswer();
+    }
+    final reason = body['reason'];
+    return (body['outcome'] as String, reason is String ? reason : null);
   }
 }

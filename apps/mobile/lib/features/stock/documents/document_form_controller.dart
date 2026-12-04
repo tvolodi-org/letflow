@@ -617,6 +617,13 @@ class DocFormController extends ChangeNotifier {
     await _save();
   });
 
+  /// POST BY VOICE (T-3582): the open document is saved when changed, as the
+  /// buttons do; the stored id, or null when the save failed (the error shows).
+  Future<String?> saveForVoice() async {
+    if (_dirty || draft.id == null) await save();
+    return message == null && failure == null && !_dirty ? draft.id : null;
+  }
+
   Future<void> issue() => _run(() async {
     if (_dirty || draft.id == null) {
       if (!await _save()) return;
