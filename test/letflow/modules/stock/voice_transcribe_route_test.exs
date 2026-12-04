@@ -98,6 +98,32 @@ defmodule Letflow.Modules.Stock.VoiceTranscribeRouteTest do
     assert snapshot(ctx.a.schema_name) == before
   end
 
+  @tag timeout: 120_000
+  test "T-4050 field route resolves letter names with either supported speech hint", ctx do
+    for {phrase, code} <- [
+          {"эр дэ четыре", "RD4"},
+          {"эл а три", "LA3"},
+          {"эр а двенадцать", "RA12"}
+        ] do
+      {:ok, node} =
+        Locations.create_node(
+          ctx.a.schema_name,
+          %{"code" => code, "name" => "Полка", "node_kind" => "zone"},
+          %{actor_id: Ecto.UUID.generate(), idempotency_key: Ecto.UUID.generate()}
+        )
+
+      for lang <- ~w(ru kk) do
+        VoiceDoubles.install!(speech: {:ok, phrase})
+        body = ask(ctx.tok_a, "location", lang) |> status!(200)
+        assert body["transcript"] == phrase
+        assert body["match"] == "code"
+        assert [%{"id" => id, "code" => ^code}] = body["candidates"]
+        assert id == node["record_id"]
+        assert [{:speech, "audio/mp4", ^lang, _}] = calls()
+      end
+    end
+  end
+
   test "TR-2 item, supplier, org unit and responsible targets find their records", ctx do
     {:ok, item} = CatalogItems.lookup(ctx.a.schema_name, ctx.ma.item)
 
