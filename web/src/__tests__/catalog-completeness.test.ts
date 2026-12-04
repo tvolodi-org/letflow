@@ -22,6 +22,8 @@ import { entitiesMessages } from '@/i18n/entitiesMessages'
 import { solutionOverridesMessages } from '@/i18n/solutionOverridesMessages'
 import { importMessages } from '@/i18n/importMessages'
 import { printTemplatesMessages } from '@/pages/admin/printTemplatesMessages'
+import { companyConfigMessages } from '@/pages/admin/companyConfigMessages'
+import { notificationTemplatesMessages } from '@/pages/admin/notificationTemplatesMessages'
 import { usersImportMessages } from '@/pages/admin/usersImport/usersImportMessages'
 import { moduleRolloutsMessages } from '@/pages/admin/module-rollouts/moduleRolloutsMessages'
 import { problemReportsMessages } from '@/pages/admin/problem-reports/problemReportsMessages'
@@ -384,8 +386,16 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
     checkFlatCatalog('solutionOverrides', solutionOverridesMessages)
   })
 
+  it('notificationTemplatesMessages: all en keys in ru/kk, no empty values', () => {
+    checkFlatCatalog('notificationTemplates', notificationTemplatesMessages)
+  })
+
   it('printTemplatesMessages: all en keys in ru/kk, no empty values', () => {
     checkFlatCatalog('printTemplates', printTemplatesMessages)
+  })
+
+  it('companyConfigMessages: all en keys in ru/kk, no empty values', () => {
+    checkStructuredCatalog('companyConfig', companyConfigMessages)
   })
 
   it('importMessages: all en keys in ru/kk, no empty values', () => {
@@ -611,6 +621,7 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
       ['solutionOverrides', solutionOverridesMessages],
       ['import', importMessages],
       ['printTemplates', printTemplatesMessages],
+      ['companyConfig', companyConfigMessages],
       ['usersImport', usersImportMessages],
       ['processDiagram', processDiagramMessages],
       ['audit', auditMessages],
