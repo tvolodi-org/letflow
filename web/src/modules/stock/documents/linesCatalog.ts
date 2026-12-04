@@ -18,6 +18,7 @@ export function toLeItem(o: PickerOption): LeItem {
     // The policy `none` is the only one with no lots; an unknown policy keeps the lot cell (the server decides).
     lotTracked: str(f['tracking_policy']) !== 'none',
     barcode: str(f['barcode']),
+    defaultLocationId: str(f['default_location_id']),
   }
 }
 
