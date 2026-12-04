@@ -194,6 +194,18 @@ void main() {
     await refused(detail: {'reason': 'location_frozen'});
     await pump(t, size: const Size(320, 640));
     expect(t.takeException(), isNull);
+    expect(find.byKey(const Key('stock-tools-bar')), findsOneWidget);
+    final discard = find.byKey(
+      const Key('stock-doc-offline-rejected-e0-discard'),
+    );
+    await t.ensureVisible(discard);
+    await t.pumpAndSettle();
+    await t.tap(discard);
+    await t.pumpAndSettle();
+    expect(
+      find.byKey(const Key('stock-doc-offline-discard-confirm')),
+      findsOne,
+    );
   });
 
   testWidgets('W3: cancel keeps the entry', (t) async {

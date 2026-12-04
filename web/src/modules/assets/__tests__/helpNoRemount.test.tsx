@@ -81,4 +81,19 @@ describe('HL2 asset document form', () => {
     expect((within(form).getByLabelText('Time, date') as HTMLInputElement)).toBe(date)
     expect(date.value).toBe('2026-11-04')
   })
+
+  it('browser Back closes document Help and retains the typed form', async () => {
+    fakeMasters(clientMock)
+    renderRegister(`${LIST}/new`, withAll)
+    const form = await screen.findByTestId('document-form')
+    const note = form.querySelector('textarea') as HTMLTextAreaElement
+    fireEvent.change(note, { target: { value: 'typed document note' } })
+    fireEvent.click(screen.getByTestId('help-link'))
+    expect(screen.getByTestId('help-side-panel')).toBeInTheDocument()
+    act(() => window.dispatchEvent(new PopStateEvent('popstate')))
+    expect(screen.queryByTestId('help-side-panel')).toBeNull()
+    expect(screen.getByTestId('document-form')).toBe(form)
+    expect(form.querySelector('textarea')).toBe(note)
+    expect(note.value).toBe('typed document note')
+  })
 })
