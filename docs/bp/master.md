@@ -497,7 +497,7 @@ A call with no credential, a wrong or expired token, a token of another tenant n
 
 **Gaps.**
 
-- WHY PARTIAL: the no-credential half is walked (anonymous caller, 401 on org sites, location nodes, code resolve, generic import). A wrong or expired token and an unknown host cannot be forged by the runner (it always sends the actor's own valid token). Owner: the runner maintainer (a step option for a bad bearer). The other-company token is walked in BP-MASTER-12 and SEC-ID-02. Covered meanwhile by the Elixir tests of the auth pipeline. REFRESH 2026-12-03 (origin/main): nothing delivered for this gap. The runner still signs every actor step with the actor's own token (scripts/uat/runner.py:1286-1287) and a `bearer` step reads only a secret an earlier login step saved (runner.py:1265-1269); there is no step option that sends a forged or expired bearer, so the row stays partial. WAITING FOR a runner task (bad-bearer step option).
+- WHY PARTIAL: the no-credential half and a forged-bearer 401 are walked (anonymous caller and fixed invalid bearer on master routes). A token of another company's realm is walked in BP-MASTER-12 and SEC-ID-02. The runner can direct a bad-bearer step to a saved host with `bearer_base`; this does not prove DNS or host-routing behavior for an unknown hostname, which remains covered by the Elixir auth-pipeline tests. REFRESH 2026-12-03: the runner step option `bearer_invalid` sends a deliberately invalid bearer without refreshing it after 401.
 
 ## BP-MASTER-15 -- Security: import types, size and format limits
 
