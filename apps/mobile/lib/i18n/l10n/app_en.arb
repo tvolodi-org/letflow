@@ -390,5 +390,6 @@
   "stock.fieldvoice.heard": "I heard: {text}. Nothing found, the field is unchanged.",
   "stock.fieldvoice.choose": "Choose one",
   "stock.fieldvoice.added": "Text added to the note.",
+  "stock.fieldvoice.selected": "Field updated.",
   "stock.fieldvoice.cut": "Text added to the note, but it was cut at the length limit (500 bytes). Check it."
 }
