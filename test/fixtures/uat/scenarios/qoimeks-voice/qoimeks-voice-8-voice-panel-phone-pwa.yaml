@@ -10,15 +10,15 @@
 # 3. Host and screens: API routes of the stock voice (docs/runbooks/stock-voice.md; POST draft multipart and POST draft-text JSON); the only screen is the voice panel of the phone PWA https://pwa.letflow.qa.bizdala.com/ on the new receipt, issue or transfer document form (apps/mobile/lib/features/stock/documents/document_form_screen.dart, apps/mobile/lib/features/stock/voice/voice_panel.dart); the web SPA has no voice screen (grep voice in web/src finds none outside the print template fixtures).
 # 4. Data: demo catalog and places of the generator task T-2189 (items BLT-M8-40, PNT-WH-10, WSH-8, CBL-3x1.5, NUT-M8, NUT-M10, BLT-M10-60, TAPE-48, GLV-L, SCR-4-40, PNT-GR-3, CBL-3x2.5; places A-01, A-02, A-03, B-01, B-02, C-01, RAMP, LA3; no C-02 and no D-03) read in each scenario before use; counts of documents, count records and balances rows are read at the start of the run and compared at the end, never assumed; a missing item or place makes the scenario BLOCKED-by-environment naming T-2189. The BLOCKED-by-keys markers of the earlier version are removed: the keys are set; the precondition is now a check that the settings are on (a typed answer with the notice llm_off means the model is off; a 503 speech_off on the audio route means speech is off; then report BLOCKED-by-environment, do not change settings, do not retry).
 # 5. Executable: HTTP steps (the audio steps upload the webm file with the runner's own HTTP client: multipart field audio and field lang with the value ru or kk) and browser steps with the runner's own script; no step depends on pipeline_test.
-# EXPECTATION CORRECTIONS (T-2370): 3 - English shows the language chips, the hint and 'Send phrase' and no 'Speak' until a chip is tapped (voice_panel.dart c.lang == null branch; ru/kk walked PASS without chips); EO-003 derives from the walker's own request log, not tenant-wide counts; step 2 text and description aligned.
-# T-3545 (D-231, D-232): replaces correction 3 above. The button 'Speak' shows at once in every app language; the language chips stay under it with one selected (the remembered choice, else the app or device language when ru or kk, else ru); 'Send phrase' is disabled while the field is empty.
+
+
 # 6. Dry run: uat.sh preflight with the title UAT qoimeks-voice was not run by the writer (no QA credentials in the writer session); all files of the group were parsed with yaml.safe_load and the static check was run on the group.
 ---
 id: qoimeks-voice-8-voice-panel-phone-pwa
 scope: qoimeks-qa2
 title: >-
   The voice panel is on the new stock document form of the phone PWA in Russian and Kazakh, and opening it stores nothing
-version: '3.0'
+version: '4.0'
 tags:
 - qoimeks
 - voice
@@ -28,7 +28,7 @@ tags:
 - ru
 - kk
 description: >-
-  On the phone PWA the storekeeper opens a new receipt document and finds the voice panel (in Russian, Kazakh and English the voice button, the two language chips with one selected, and the typed-phrase field). The panel is only looked at: recording needs a microphone and a send would spend a provider
+  On the phone PWA the storekeeper opens a new receipt document and finds the voice button and typed-phrase field. The tools bar holds one GUI language selector, help and training. Recording needs a microphone and a send would spend a provider
   call outside the budget. The texts follow the interface language and nothing is stored.
 actors:
   storekeeper: actor-qoimeks-qa2-storekeeper
@@ -57,13 +57,13 @@ steps:
 - step: 2
   actor: storekeeper
   action: >-
-    The storekeeper looks at the voice panel above the lines of the form. In Russian: the button «Сказать», the title «Язык фразы» with the chips «Русский» and «Казахский» under the button, the typed-phrase field with the hint «Или введите фразу» and the button «Отправить фразу» (disabled while the field is empty). In Kazakh: «Айту», «Сөйлем тілі» with «Орыс тілі» and «Қазақ тілі», «Немесе сөйлемді теріңіз» and «Сөйлемді жіберу». In Kazakh only, a small italic line under the chips says the Kazakh text is a draft no native speaker has checked: «Қазақша мәтін әзірге жоба: оны ана тілінде сөйлейтін адам тексерген жоқ.» (D-231 build, PM 1 Dec); it is absent in Russian and English. In English: «Speak», «Language of the phrase» with «Russian» and «Kazakh», «Or type the phrase» and «Send phrase». Exactly one chip is selected: the language chosen earlier on this device, else the app or device language when it is Russian or Kazakh, else Russian (apps/mobile/lib/features/stock/voice/voice_language.dart and voice_panel.dart). The storekeeper does not tap a chip (a tap is remembered on the device and would change what later looks show). The storekeeper never presses «Speak», does not type a phrase and does not
+    The panel shows Speak, the typed-phrase field and Send phrase (disabled while empty), translated in ru/en/kk. The tools bar holds the GUI language selector, help and training; no voice-language chips remain. Voice follows the GUI in ru/kk; an English GUI uses the first ru/kk device language, else ru. Kazakh text is marked as an unchecked machine draft. The storekeeper never presses Speak or
     send one: a headless browser has no microphone, and the provider budget of qoimeks-voice-5 and -6 allows no extra call.
   via: gui_screen
 - step: 3
   actor: storekeeper
   action: >-
-    The storekeeper switches the interface language to Kazakh, then to English, and back to Russian (the language switch of the tenant home)
+    The storekeeper types an unsaved note, then switches the interface language to Kazakh, English and Russian in the tools bar inside the document; the form and typed note stay open
     and looks at the voice panel each time, then leaves the form without saving, by going back to the Stock documents list. The
     documents list is read again by the runner's own HTTP call and the count noted as D1.
   via: gui_screen
@@ -74,7 +74,7 @@ expected_outcomes:
   verification:
     method: gui_screen
     detail: >-
-      At 390 px the voice panel shows the voice button «Сказать», the two language chips with «Русский» selected, and the typed-phrase field
+      At 390 px the panel shows «Сказать» and the typed-phrase field; the tools bar shows the GUI language selector, help and training
       with its send button, with the Russian labels of step 2; nothing is clipped horizontally and the page has no horizontal
       scroll. The labels are those of stock.voice.* in apps/mobile/lib/i18n/l10n/app_ru.arb.
     evidence: Screenshot of the form at 390 px in Russian.
@@ -87,7 +87,7 @@ expected_outcomes:
   verification:
     method: gui_screen
     detail: >-
-      In Kazakh the button reads «Айту», the field hint «Немесе сөйлемді теріңіз» and the send button «Сөйлемді жіберу», with the chip «Қазақ тілі» selected. In English the panel shows the button «Speak», the title «Language of the phrase» with the chips «Russian» (selected, on a device with no ru or kk language and no earlier choice) and «Kazakh», the hint «Or type the phrase» and the button «Send phrase». Back in Russian the Russian texts return and «Русский» is selected.
+      In Kazakh the button reads «Айту», the hint «Немесе сөйлемді теріңіз» and send «Сөйлемді жіберу»; the machine-draft notice is visible. In English the panel shows Speak, Or type the phrase and Send phrase. The GUI selector stays inside the document; there is no independent phrase-language control. Returning to Russian restores Russian text without leaving the form or losing the typed note.
     evidence: Screenshot in Kazakh.
   on_fail:
     severity: MINOR
