@@ -66,6 +66,7 @@ describe('role-based sidebar (golden-backed)', () => {
       'Codes', 'Items', 'Lots', 'Stock documents', 'Balances', 'Movements', 'Counts', 'Quick count',
       'Asset cards', 'Asset documents', 'Asset balances', 'Asset movements', 'Asset counts',
       'Maintenance requests', 'Maintenance orders', 'My maintenance orders',
+      'Purchase requests',
       'Promotion Reviews', 'DLQ', 'Webhooks', 'Users', 'Groups', 'Tokens', 'Audit', 'Print Templates',
       'Official forms', 'Currencies', 'Approval rules', 'Scheduled jobs', 'Negative balances', 'Import data', 'Metrics', 'Solution Packs',
     ])

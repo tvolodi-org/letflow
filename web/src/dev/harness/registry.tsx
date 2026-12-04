@@ -64,6 +64,7 @@ import { assetsIssueRefusedScreens } from './fixtures/assetsDocumentsIssueRefuse
 import { assetsCardActionsScreens } from './fixtures/assetsCardActions'
 import { maintenanceScreens } from './fixtures/maintenance'
 import { maintenanceOrdersScreens } from './fixtures/maintenanceOrders'
+import { procurementScreens } from './fixtures/procurement'
 import { assetsKindChangeScreens } from './fixtures/assetsDocumentsKindChange'
 import { assetsOpeningScreens } from './fixtures/assetsDocumentsOpening'
 import { assetsPrintButtonsScreens } from './fixtures/assetsPrintButtons'
@@ -483,5 +484,6 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...voiceModeScreens,
     ...fieldMicScreens,
     ...scheduledJobsScreens,
+    ...procurementScreens,
   ].map(s => [s.name, s]),
 )

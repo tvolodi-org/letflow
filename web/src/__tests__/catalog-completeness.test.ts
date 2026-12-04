@@ -44,6 +44,7 @@ import { catalogItemsItemsMessages } from '@/modules/catalog_items/catalogItemsI
 import { recordCodesMessages } from '@/components/record-codes/recordCodesMessages'
 import { codesMessages } from '@/modules/codes/codesMessages'
 import { maintenanceMessages } from '@/modules/maintenance/maintenanceMessages'
+import { procurementMessages } from '@/modules/procurement/procurementMessages'
 import { examMessages } from '@/modules/exam/examMessages'
 import {
   questionMessagesEn,
@@ -349,6 +350,7 @@ const KK_SAME_AS_RU_OK: Record<string, string> = {
   'tasks:definition': 'loanword, same spelling in Kazakh',
   'currencies:currencies.col.code': 'loanword, same spelling in Kazakh',
   'maintenance:maintenance.common.dash': 'dash: the same typographic dash in Russian and Kazakh',
+  'procurement:procurement.dash': 'dash: the same typographic dash in Russian and Kazakh',
 };
 
 /** Lists `<catalog>:<key> = value` for every kk value that is the ru value (not en) and not allowlisted. */
@@ -466,6 +468,9 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
 
   it('maintenanceMessages: all en keys in ru/kk, no empty values', () => {
     checkFlatCatalog('maintenance', maintenanceMessages)
+  })
+  it('procurementMessages: all en keys in ru/kk, no empty values', () => {
+    checkFlatCatalog('procurement', procurementMessages)
   })
 
   it('examMessages (includes questionMessages): all en keys in ru/kk, no empty values', () => {
@@ -625,6 +630,7 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
       ['recordCodes', recordCodesMessages],
       ['codes', codesMessages],
       ['maintenance', maintenanceMessages],
+      ['procurement', procurementMessages],
       ['exam', examMessages],
       ['locations', locationsMessages],
       ['org', orgMessages],

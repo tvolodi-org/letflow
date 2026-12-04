@@ -77,7 +77,8 @@
               "**/catalog_items/**",
               "**/stock/**",
               "**/assets/**",
-              "**/maintenance/**"
+              "**/maintenance/**",
+              "**/procurement/**"
             ]
           }
         ]
@@ -106,7 +107,8 @@
               "**/catalog_items/**",
               "**/stock/**",
               "**/assets/**",
-              "**/maintenance/**"
+              "**/maintenance/**",
+              "**/procurement/**"
             ]
           }
         ]
@@ -135,7 +137,8 @@
               "**/catalog_items/**",
               "**/stock/**",
               "**/assets/**",
-              "**/maintenance/**"
+              "**/maintenance/**",
+              "**/procurement/**"
             ]
           }
         ]
@@ -164,7 +167,8 @@
               "**/catalog_items/**",
               "**/stock/**",
               "**/assets/**",
-              "**/maintenance/**"
+              "**/maintenance/**",
+              "**/procurement/**"
             ]
           }
         ]
@@ -193,7 +197,8 @@
               "**/codes/**",
               "**/stock/**",
               "**/assets/**",
-              "**/maintenance/**"
+              "**/maintenance/**",
+              "**/procurement/**"
             ]
           }
         ]
@@ -222,7 +227,8 @@
               "**/codes/**",
               "**/catalog_items/**",
               "**/assets/**",
-              "**/maintenance/**"
+              "**/maintenance/**",
+              "**/procurement/**"
             ]
           }
         ]
@@ -251,7 +257,8 @@
               "**/codes/**",
               "**/catalog_items/**",
               "**/stock/**",
-              "**/maintenance/**"
+              "**/maintenance/**",
+              "**/procurement/**"
             ]
           }
         ]
@@ -281,7 +288,38 @@
               "**/locations/**",
               "**/codes/**",
               "**/catalog_items/**",
-              "**/stock/**"
+              "**/stock/**",
+              "**/procurement/**"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/modules/procurement/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              "@/modules/*/**",
+              "!@/modules/procurement/**",
+              "!@/modules/registry",
+              "!@/modules/types",
+              "**/modules/*/**",
+              "!**/modules/procurement/**",
+              "!**/modules/registry",
+              "!**/modules/types",
+              "**/exam/**",
+              "**/org/**",
+              "**/locations/**",
+              "**/codes/**",
+              "**/catalog_items/**",
+              "**/stock/**",
+              "**/assets/**",
+              "**/maintenance/**"
             ]
           }
         ]
