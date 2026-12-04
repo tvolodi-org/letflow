@@ -5,8 +5,9 @@ import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { IntlProvider } from 'react-intl'
 import { SearchSelect, filterOptions } from '../documents/SearchSelect'
-import { itemPlace } from '../documents/LinesEditor'
+import { itemPlace, scanLines } from '../documents/LinesEditor'
 import { toLeItem } from '../documents/linesCatalog'
+import { emptyLine } from '../documents/documentsModel'
 import { docEn } from '../documents/documentsMessages'
 
 expect.extend(jestDomMatchers)
@@ -38,6 +39,13 @@ describe('SearchSelect', () => {
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'zzz' } })
     expect(screen.getByRole('status').textContent).toBe('Nothing found')
   })
+  it('SS5 a selected-only match is not "Nothing found"; a real no-match is', () => {
+    show(many, 'p2')
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'p-2' } })
+    expect(screen.queryByRole('status')).toBeNull()
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'zzz' } })
+    expect(screen.getByRole('status').textContent).toBe('Nothing found')
+  })
   it('SS2 shows no search on a short list', () => {
     show(few)
     expect(screen.queryByRole('searchbox')).toBeNull()
@@ -61,5 +69,15 @@ describe('item default place', () => {
     expect(itemPlace(it, '', false, locs)).toEqual({})
     expect(itemPlace(it, '', true, [])).toEqual({})
     expect(itemPlace(null, '', true, locs)).toEqual({})
+  })
+})
+
+describe('scan applies the default place', () => {
+  const resolve = (c: string) => (c === 'B' ? { id: 'i1', unitId: 'm1', defaultLocationId: 'L1' } : null)
+  const place = (it: { defaultLocationId?: string }) => itemPlace(it, '', true, [{ value: 'L1' }])
+  it('IP3 a new scanned line gets the place; an incremented line keeps its own', () => {
+    expect(scanLines('B', [], resolve, place).lines[0]!.locationId).toBe('L1')
+    const kept = { ...emptyLine(), itemId: 'i1', quantity: '2', locationId: 'L9' }
+    expect(scanLines('B', [kept], resolve, place).lines[0]!.locationId).toBe('L9')
   })
 })

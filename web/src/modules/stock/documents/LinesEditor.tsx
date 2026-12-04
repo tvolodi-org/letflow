@@ -17,6 +17,7 @@ import type { LeCellCtx, LeColumn, LeError, LeImportController, LeScanResult } f
 import { useUiLocale } from '@/i18n/uiLocaleStore'
 import { useLinesMode } from '@/hooks/useLinesMode'
 import { Select } from '@/components/ui/Select'
+import { SearchCell, SEARCH_FROM } from './SearchSelect'
 import { DateCell } from '@/components/ui/DateField'
 import { useNames } from '../register/stockNames'
 import { usePickerOptions, type PickerOption, anyPickerTruncated } from '../register/stockPickers'
@@ -70,7 +71,7 @@ export function incrementQuantity(q: string): string {
 }
 
 /** Scan: the first line of the same item gets +1, else a new line with quantity 1 (pure; the editor checks the maximum). */
-export function scanLines(code: string, lines: LineForm[], resolve: (c: string) => { id: string; unitId?: string } | null): LeScanResult<LineForm> {
+export function scanLines(code: string, lines: LineForm[], resolve: (c: string) => { id: string; unitId?: string; defaultLocationId?: string } | null, place?: (it: { defaultLocationId?: string }) => { locationId?: string }): LeScanResult<LineForm> {
   const item = resolve(code)
   if (!item) return { status: 'unknown', lines }
   const at = lines.findIndex((l) => l.itemId === item.id)
@@ -78,7 +79,7 @@ export function scanLines(code: string, lines: LineForm[], resolve: (c: string) 
     const qty = incrementQuantity(lines[at]!.quantity)
     return { status: 'inc', lines: lines.map((l, i) => (i === at ? { ...l, quantity: qty } : l)), index: at, qty }
   }
-  return { status: 'new', lines: [...lines, { ...emptyLine(), itemId: item.id, uomId: item.unitId ?? '', quantity: '1' }], index: lines.length, qty: '1' }
+  return { status: 'new', lines: [...lines, { ...emptyLine(), itemId: item.id, uomId: item.unitId ?? '', quantity: '1', ...(place ? place(item) : {}) }], index: lines.length, qty: '1' }
 }
 
 export function LinesEditor(props: {
@@ -181,7 +182,9 @@ export function LinesEditor(props: {
       unitPrice: { savedHidden: true, cell: num('unitPrice', intl.formatMessage({ id: 'stock.doc.field.unitPrice' })), view: (l) => formatMoney(l.unitPrice, intl.locale) || dash, paste: numPaste('unitPrice') },
       lineValue: { savedHidden: true, cell: num('lineValue', intl.formatMessage({ id: 'stock.doc.field.lineValue' })), view: (l) => formatMoney(l.lineValue, intl.locale) || dash },
       location: {
-        cell: (ctx) => <Select label={intl.formatMessage({ id: 'stock.col.location' })} hideLabel value={ctx.line.locationId} onChange={(locationId) => ctx.patch({ locationId })} options={locations} placeholder={intl.formatMessage({ id: 'stock.doc.pick' })} />,
+        cell: (ctx) => locations.length >= SEARCH_FROM
+          ? <SearchCell id={ctx.id} label={intl.formatMessage({ id: 'stock.col.location' })} value={ctx.line.locationId} onChange={(locationId) => ctx.patch({ locationId })} options={locations} placeholder={intl.formatMessage({ id: 'stock.doc.pick' })} />
+          : <Select label={intl.formatMessage({ id: 'stock.col.location' })} hideLabel value={ctx.line.locationId} onChange={(locationId) => ctx.patch({ locationId })} options={locations} placeholder={intl.formatMessage({ id: 'stock.doc.pick' })} />,
         view: (l) => nameOf(locations, l.locationId) || dash,
         savedHidden: true,
       },
@@ -274,7 +277,7 @@ export function LinesEditor(props: {
         validateLine={live}
         showErrors={props.showErrors}
         searchText={(l) => `${itemLabel(catalog.byId(l.itemId) ?? { id: '', code: '', title: '' })} ${l.quantity}`}
-        scan={(code, ls) => scanLines(code, ls, catalog.resolve)}
+        scan={(code, ls) => scanLines(code, ls, catalog.resolve, (it) => itemPlace(it, '', opening, locations))}
         onImport={imp ? (ctl) => { ctlRef.current = ctl; fileRef.current?.click() } : undefined}
         importDisabledReason={imp?.disabledReason}
         totals={withValue ? () => ({ col: 'lineValue', node: formatMoney(total, intl.locale) || dash }) : undefined}
