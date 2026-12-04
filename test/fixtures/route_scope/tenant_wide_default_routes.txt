@@ -67,6 +67,7 @@ GET /modules/maintenance/requests/:id MaintenanceRead
 GET /modules/maintenance/requests/:id/photos MaintenanceRead
 GET /modules/maintenance/requests/:id/photos/:photo_id/original MaintenanceRead
 GET /modules/maintenance/requests/:id/photos/:photo_id/thumbnail MaintenanceRead
+GET /modules/procurement/purchase-requests ProcurementRequestRead
 GET /modules/procurement/purchase-requests/:id ProcurementRequestRead
 GET /modules/procurement/purchase-requests/:id/attachments ProcurementRequestRead
 GET /modules/procurement/purchase-requests/:id/attachments/:attachment_id/content ProcurementRequestRead

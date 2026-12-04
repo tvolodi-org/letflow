@@ -265,6 +265,7 @@ defmodule Letflow.Modules.Procurement.RouterTest do
     routes = Router.__authz_routes__() |> Enum.map(fn {m, p, k} -> {m, p, k} end) |> Enum.sort()
 
     assert routes == [
+             {"GET", "/purchase-requests", :ProcurementRequestRead},
              {"GET", "/purchase-requests/:id", :ProcurementRequestRead},
              {"GET", "/purchase-requests/:id/attachments", :ProcurementRequestRead},
              {"GET", "/purchase-requests/:id/attachments/:attachment_id/content",
