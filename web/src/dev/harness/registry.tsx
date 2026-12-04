@@ -133,6 +133,7 @@ import { approvalRulesScreens } from './fixtures/approvalRules'
 import { officialFormTemplatesScreens } from './fixtures/officialFormTemplates'
 import { problemReportsScreens } from './fixtures/problemReports'
 import { printTemplatesScreens } from './fixtures/printTemplates'
+import { notificationTemplatesScreens } from './fixtures/notificationTemplates'
 import { pageHeaderNewMenuScreens } from './fixtures/pageHeaderNewMenu'
 import { myProblemReportsScreens } from './fixtures/myProblemReports'
 import { assetCardPhotosScreens } from './fixtures/assetCardPhotos'
@@ -485,5 +486,6 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...fieldMicScreens,
     ...scheduledJobsScreens,
     ...procurementScreens,
+    ...notificationTemplatesScreens,
   ].map(s => [s.name, s]),
 )
