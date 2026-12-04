@@ -49,7 +49,7 @@ export const companyConfigMessages: Record<UiLocale, CompanyConfigCatalog> = {
     logoRemove: 'Remove logo',
     logoUploaded: 'Logo uploaded.',
     logoRemoved: 'Logo removed.',
-    logoNotAvailable: 'The company logo is not enabled on this installation.',
+    logoNotAvailable: 'There is no company logo to remove, or the company logo is not enabled on this installation.',
     logoError: 'Could not change the logo.',
     bundleTitle: 'Company configuration bundle',
     bundleLede:
@@ -63,7 +63,7 @@ export const companyConfigMessages: Record<UiLocale, CompanyConfigCatalog> = {
     bundleFirst: 'Choose a configuration file first.',
     bundleImportTitle: 'Import the configuration?',
     bundleImportBody:
-      'Importing overwrites the settings, module settings, label overrides and notification templates of this company with the file.',
+      'Importing merges the file into this company: the settings, module settings, label overrides and notification templates in the file are applied, and anything the file does not contain is kept as it is.',
     bundleImport: 'Import configuration',
     bundleImported: 'Configuration imported.',
     bundleBadFile: 'The file is not a configuration bundle (a JSON object).',
@@ -83,7 +83,7 @@ export const companyConfigMessages: Record<UiLocale, CompanyConfigCatalog> = {
     logoRemove: 'Удалить логотип',
     logoUploaded: 'Логотип загружен.',
     logoRemoved: 'Логотип удалён.',
-    logoNotAvailable: 'Логотип организации не включён в этой установке.',
+    logoNotAvailable: 'Логотипа организации нет, либо логотип не включён в этой установке.',
     logoError: 'Не удалось изменить логотип.',
     bundleTitle: 'Пакет настроек организации',
     bundleLede:
@@ -97,7 +97,7 @@ export const companyConfigMessages: Record<UiLocale, CompanyConfigCatalog> = {
     bundleFirst: 'Сначала выберите файл настроек.',
     bundleImportTitle: 'Загрузить настройки?',
     bundleImportBody:
-      'Загрузка заменит настройки, настройки модулей, переопределения подписей и шаблоны уведомлений этой организации данными из файла.',
+      'Загрузка объединит файл с настройками организации: настройки, настройки модулей, переопределения подписей и шаблоны уведомлений из файла будут применены, а то, чего в файле нет, останется без изменений.',
     bundleImport: 'Загрузить настройки',
     bundleImported: 'Настройки загружены.',
     bundleBadFile: 'Файл не является пакетом настроек (объект JSON).',
@@ -117,7 +117,7 @@ export const companyConfigMessages: Record<UiLocale, CompanyConfigCatalog> = {
     logoRemove: 'Логотипті жою',
     logoUploaded: 'Логотип жүктелді.',
     logoRemoved: 'Логотип жойылды.',
-    logoNotAvailable: 'Ұйым логотипі бұл орнатуда қосылмаған.',
+    logoNotAvailable: 'Ұйым логотипі жоқ немесе ол бұл орнатуда қосылмаған.',
     logoError: 'Логотипті өзгерту мүмкін болмады.',
     bundleTitle: 'Ұйым баптауларының пакеті',
     bundleLede:
@@ -131,7 +131,7 @@ export const companyConfigMessages: Record<UiLocale, CompanyConfigCatalog> = {
     bundleFirst: 'Алдымен баптаулар файлын таңдаңыз.',
     bundleImportTitle: 'Баптауларды жүктеу керек пе?',
     bundleImportBody:
-      'Жүктеу осы ұйымның баптауларын, модуль баптауларын, жапсырма ауыстыруларын және хабарландыру үлгілерін файлдағы деректермен ауыстырады.',
+      'Жүктеу файлды ұйым баптауларымен біріктіреді: файлдағы баптаулар, модуль баптаулары, жапсырма ауыстырулары және хабарландыру үлгілері қолданылады, ал файлда жоқ нәрсе өзгеріссіз қалады.',
     bundleImport: 'Баптауларды жүктеу',
     bundleImported: 'Баптаулар жүктелді.',
     bundleBadFile: 'Файл баптаулар пакеті емес (JSON нысаны).',

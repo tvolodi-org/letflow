@@ -1,6 +1,7 @@
 /** CompanyLogo — T-3814 (BP-TENANT-ADMIN-17). Uploads, replaces or removes the company logo through
  *  `PUT|DELETE /api/v1/tenant/logo`. Type and size are checked here for a fast answer; the server checks
- *  both again, with the file signature. A 404 means the logo feature is off on this installation. */
+ *  both again, with the file signature. A 404 means the logo feature is off on this installation, or (on remove)
+ *  that the company has no logo: the message names both. */
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { LOGO_MAX_BYTES, LOGO_TYPES, tenantConfigApi } from '@/api/tenantConfig'
@@ -20,9 +21,10 @@ export function CompanyLogo() {
   const [file, setFile] = useState<File | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [confirmRemove, setConfirmRemove] = useState(false)
+  const [removeError, setRemoveError] = useState<string | null>(null)
 
-  const fail = (err: unknown) =>
-    setError((err as { status?: number })?.status === 404 ? m.logoNotAvailable : apiErrorText(err, m.logoError))
+  const errText = (err: unknown) =>
+    (err as { status?: number })?.status === 404 ? m.logoNotAvailable : apiErrorText(err, m.logoError)
 
   const upload = useMutation({
     mutationFn: (f: File) => tenantConfigApi.putLogo(f, f.type),
@@ -31,16 +33,17 @@ export function CompanyLogo() {
       setFile(null)
       toast.success(m.logoUploaded)
     },
-    onError: fail,
+    onError: (err) => setError(errText(err)),
   })
   const remove = useMutation({
     mutationFn: () => tenantConfigApi.deleteLogo(),
     onSuccess: () => {
       setError(null)
+      setRemoveError(null)
       setConfirmRemove(false)
       toast.success(m.logoRemoved)
     },
-    onError: fail,
+    onError: (err) => setRemoveError(errText(err)),
   })
 
   return (
@@ -55,6 +58,7 @@ export function CompanyLogo() {
           limits={m.logoLimits}
           invalidText={m.logoInvalid}
           chosen={file ? { file } : null}
+          onReject={() => setFile(null)}
           onFile={(f) => {
             setError(null)
             setFile(f)
@@ -77,7 +81,7 @@ export function CompanyLogo() {
           secondary={
             <Button
               variant="secondary"
-              onClick={() => setConfirmRemove(true)}
+              onClick={() => (setRemoveError(null), setConfirmRemove(true))}
               data-testid="company-logo-remove"
             >
               {m.logoRemove}
@@ -93,6 +97,7 @@ export function CompanyLogo() {
         cancelText={m.cancel}
         confirmVariant="danger"
         isLoading={remove.isPending}
+        error={removeError}
         onConfirm={() => remove.mutate()}
         onCancel={() => setConfirmRemove(false)}
       />

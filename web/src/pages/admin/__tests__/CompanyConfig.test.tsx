@@ -2,7 +2,7 @@
 /** T-3814 — logo and configuration bundle sections on the appearance screen (BP-TENANT-ADMIN-17, 18). */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { companyConfigMessages } from '../companyConfigMessages'
 import { CompanyLogo } from '../CompanyLogo'
@@ -65,7 +65,26 @@ describe('company logo', () => {
     expect(clientMock.putRaw).not.toHaveBeenCalled()
   })
 
-  it('removes the logo, and says so when the feature is off (404)', async () => {
+  it('drops a chosen logo when a replacement is refused', async () => {
+    wrap(<CompanyLogo />)
+    choose('dropzone-input', new File(['x'], 'l.png', { type: 'image/png' }))
+    await waitFor(() => expect(screen.getByTestId('company-logo-upload')).toBeEnabled())
+    choose('dropzone-input', new File(['x'], 'l.gif', { type: 'image/gif' }))
+    expect(await screen.findByText(en.logoInvalid)).toBeInTheDocument()
+    expect(screen.getByTestId('company-logo-upload')).toBeDisabled()
+    expect(clientMock.putRaw).not.toHaveBeenCalled()
+  })
+
+  it('shows a failed removal inside the open dialog', async () => {
+    clientMock.delete.mockRejectedValueOnce({ status: 404, message: 'Not found' })
+    wrap(<CompanyLogo />)
+    fireEvent.click(screen.getByTestId('company-logo-remove'))
+    fireEvent.click(screen.getAllByRole('button', { name: en.logoRemove }).slice(-1)[0])
+    const dialog = await screen.findByRole('dialog')
+    await waitFor(() => expect(within(dialog).getByText(en.logoNotAvailable)).toBeInTheDocument())
+  })
+
+  it('removes the logo, and says so when there is none or the feature is off (404)', async () => {
     clientMock.delete.mockResolvedValueOnce({ deleted: true })
     wrap(<CompanyLogo />)
     fireEvent.click(screen.getByTestId('company-logo-remove'))
@@ -110,6 +129,18 @@ describe('company configuration bundle', () => {
     fireEvent.click(screen.getByTestId('config-bundle-import'))
     confirmImport()
     expect(await screen.findByText(/unknown_bundle_schema_version/)).toBeInTheDocument()
+  })
+
+  it('drops a chosen bundle when a replacement is refused, and states the merge semantics', async () => {
+    wrap(<CompanyConfigBundle />)
+    choose('dropzone-input', new File(['{"a":1}'], 'b.json', { type: 'application/json' }))
+    await waitFor(() => expect(screen.getByTestId('config-bundle-import')).toBeEnabled())
+    choose('dropzone-input', new File(['x'], 'b.txt', { type: 'text/plain' }))
+    expect(await screen.findByText(en.bundleInvalid)).toBeInTheDocument()
+    expect(screen.getByTestId('config-bundle-import')).toBeDisabled()
+    expect(en.bundleImportBody).toMatch(/kept as it is/)
+    expect(en.bundleImportBody).not.toMatch(/overwrites/)
+    expect(clientMock.post).not.toHaveBeenCalled()
   })
 
   it('refuses a file that is not a JSON object and sends nothing', async () => {

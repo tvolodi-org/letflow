@@ -94,6 +94,7 @@ export function CompanyConfigBundle() {
           invalidText={m.bundleInvalid}
           chosen={file ? { file } : null}
           onFile={(f) => void pick(f)}
+          onReject={() => (setFile(null), setBundle(null))}
         />
         {!bundle && <p className="lf-hint">{m.bundleFirst}</p>}
         <FormActions
