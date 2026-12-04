@@ -888,3 +888,26 @@ export interface PlatformFunctionEntry {
 export interface PlatformFunctionCatalogue {
   items: PlatformFunctionEntry[]
 }
+
+// ── Notification templates of the company (BP-TENANT-ADMIN-26) ──────────────
+//
+// The tenant's own wording of a registered key, as `GET /api/v1/notification-templates` publishes it, and the
+// preview answer of `POST /api/v1/notification-templates/:key/preview`.
+
+/** One stored override of a template key, for one locale. */
+export interface NotificationTemplateRow {
+  template_key: string
+  locale: string
+  subject: string
+  body: string
+  updated_at: string
+}
+
+/** The rendered preview. `source` says where the text came from (stored row, platform default...). */
+export interface NotificationTemplatePreview {
+  template_key: string
+  locale: string
+  subject: string
+  body: string
+  source: string
+}
