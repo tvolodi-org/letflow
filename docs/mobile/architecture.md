@@ -100,6 +100,13 @@ Voice on the stock count and document screens (`REQ-747`) is **online only** too
 to `POST /api/v1/modules/stock/voice/draft` (a typed phrase to `.../draft-text`), is never stored on the device, and only
 fills a draft for the user to check.
 
+The microphones beside individual fields use `POST /api/v1/modules/stock/voice/transcribe`,
+with the same saved speech language as the document microphone (`ru` or `kk`, independent of the UI
+language; absent or invalid preference falls back to the app/device default). The server's shared
+`VoiceMatch` uses `VoiceDraft.letter_names/0`: for example «эр дэ четыре» → RD4,
+«эл а три» → LA3, «эр а двенадцать» → RA12. A unique exact code fills the field;
+other matches need a choice. The field route needs no language-model call and saves nothing.
+
 The stock document form of an issue, write off, transfer, hand over or return (`REQ-840`, decision 0090 rule 6) shows an
 advisory warning "The balance will become negative" on a line, online only, when the caller holds `StockRead`
 (`GET /api/v1/me/access`), `GET /api/v1/modules/stock/posting-rules` answers `allowed`, and the sum of the document's

@@ -290,6 +290,9 @@
   "stock.voice.help.openForm": "In an open form the document kind word is not needed.",
   "stock.voice.help.never": "What voice never does",
   "stock.voice.help.neverText": "Voice never deletes, reverses or approves someone else's work.",
+  "stock.voice.help.pause": "Pause that ends the phrase",
+  "stock.voice.help.pauseText": "The recording ends once you stay silent for longer than this pause. You can set it from 0.5 to 4 s. A short pause finishes the phrase sooner but may cut you off mid-word; a long one waits longer.",
+  "stock.voice.help.pauseExample": "Example: with a 2 s pause, say “receipt bolt five pieces shelf L1” and stay silent for 2 seconds - the recording stops by itself.",
   "stock.voice.training": "Training: nothing is saved",
   "stock.voice.status.trained": "Understood (training, nothing saved): {fields}.",
   "stock.voice.help.exLang": "Voice follows the interface language. For English, it uses a Russian/Kazakh device language, or Russian.",
@@ -387,5 +390,6 @@
   "stock.fieldvoice.heard": "I heard: {text}. Nothing found, the field is unchanged.",
   "stock.fieldvoice.choose": "Choose one",
   "stock.fieldvoice.added": "Text added to the note.",
+  "stock.fieldvoice.selected": "Field updated.",
   "stock.fieldvoice.cut": "Text added to the note, but it was cut at the length limit (500 bytes). Check it."
 }
