@@ -490,3 +490,5 @@ samp {
 .lf-field-mic p { margin-block: 0; overflow-wrap: anywhere; }
 .lf-field-mic [role="group"] { display: flex; flex-wrap: wrap; gap: var(--space-2); flex-basis: 100%; }
 .lf-field-mic [role="group"] > p { flex-basis: 100%; }
+/* T-3809: the searchable place cell (an input with the Select chevron) keeps room for the chevron like a Select does. */
+.lf-control input.lf-search-cell { padding-right: 34px; text-overflow: ellipsis; }

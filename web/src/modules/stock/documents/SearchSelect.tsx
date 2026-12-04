@@ -3,6 +3,7 @@
  *  matches the option label, which carries the code and the name; the chosen option always stays in the list. */
 import { useState } from 'react'
 import { useIntl } from 'react-intl'
+import { ChevronDown } from 'lucide-react'
 import { Field } from '@/components/ui/Field'
 import { Select, type SelectProps } from '@/components/ui/Select'
 
@@ -14,15 +15,18 @@ export function filterOptions<T extends { value: string; label: string }>(option
   return options.filter((o) => o.value === keep || o.label.toLowerCase().includes(q))
 }
 
-/** Inline variant for a grid cell (one row high): the input is the drop-down itself, a native list narrows by name or code. */
+/** Inline variant for a grid cell (one row high): the shared Field chrome with the Select chevron; the input is the drop-down
+ *  itself and a native list narrows by name or code (no searchable-select component exists in the design system yet). */
 export function SearchCell(props: { id?: string; label: string; value: string; options: readonly { value: string; label: string }[]; placeholder: string; onChange: (v: string) => void }) {
   const [text, setText] = useState<string | null>(null)
   const listId = `${props.id ?? 'sc'}-list`
   const chosen = props.options.find((o) => o.value === props.value)?.label ?? ''
   return (
-    <div className="lf-control">
+    <>
+    <Field label={props.label} hideLabel trailing={<ChevronDown className="lf-icon lf-control__chev" aria-hidden="true" />}>
       <input
         id={props.id}
+        className="lf-search-cell"
         list={listId}
         autoComplete="off"
         aria-label={props.label}
@@ -35,8 +39,9 @@ export function SearchCell(props: { id?: string; label: string; value: string; o
         }}
         onBlur={() => setText(null)}
       />
-      <datalist id={listId}>{props.options.map((o) => <option key={o.value} value={o.label} />)}</datalist>
-    </div>
+    </Field>
+    <datalist id={listId}>{props.options.map((o) => <option key={o.value} value={o.label} />)}</datalist>
+    </>
   )
 }
 
