@@ -12,6 +12,7 @@
  * questionMessages into examMessages) are covered through the merged parent; the
  * individual split exports are also checked separately to catch gaps at their source.
  */
+import { integrationMappingsMessages } from '@/i18n/integrationMappingsMessages'
 import { describe, it, expect } from 'vitest'
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -430,6 +431,10 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
     checkFlatCatalog('currencies', currenciesMessages)
   })
 
+  it('integrationMappingsMessages: all en keys in ru/kk, no empty values', () => {
+    checkFlatCatalog('integrationMappings', integrationMappingsMessages)
+  })
+
   it('scheduledJobsMessages: all en keys in ru/kk, no empty values', () => {
     checkFlatCatalog('scheduledJobs', scheduledJobsMessages)
   })
@@ -627,6 +632,7 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
       ['audit', auditMessages],
       ['reportProblem', reportProblemMessages],
       ['currencies', currenciesMessages],
+      ['integrationMappings', integrationMappingsMessages],
       ['approvalRules', approvalRulesMessages],
       ['scheduledJobs', scheduledJobsMessages],
       ['ledgerSettings', ledgerSettingsMessages],
