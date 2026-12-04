@@ -65,6 +65,7 @@ defmodule Letflow.Modules.Procurement do
     settings_schema: nil,
     route_policies: [
       {"POST", "/purchase-requests", :ProcurementRequestWrite},
+      {"GET", "/purchase-requests", :ProcurementRequestRead},
       {"GET", "/purchase-requests/:id", :ProcurementRequestRead},
       {"POST", "/purchase-requests/:id/submit", :ProcurementRequestWrite},
       {"POST", "/purchase-requests/:id/revise", :ProcurementRequestWrite},
