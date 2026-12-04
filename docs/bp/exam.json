@@ -140,13 +140,20 @@
         "actor": "TENANT_ADMIN",
         "forms": [],
         "functions": [
-          "Letflow.Modules.Exam.Authoring.create_assignment"
+          "Letflow.Modules.Exam.Authoring.create_assignment",
+          "Letflow.Modules.Exam.Authoring.list_assignments",
+          "Letflow.Modules.Exam.Authoring.withdraw_assignment"
         ],
-        "route": null,
+        "route": [
+          "POST /api/v1/modules/exam/assignments",
+          "GET /api/v1/modules/exam/assignments",
+          "DELETE /api/v1/modules/exam/assignments/:record_id"
+        ],
         "code_refs": [
-          "lib/letflow/modules/exam/authoring.ex:131"
+          "lib/letflow/modules/exam/authoring.ex:131",
+          "lib/letflow/modules/exam/router.ex:282"
         ],
-        "result": "an exam_assignment record says which candidate may sit which exam; today only the mix seed task writes it, no route and no screen (see orphans-exam.md)"
+        "result": "an exam_assignment record says which candidate may sit which exam; a tenant administrator assigns, lists and withdraws it by the routes (T-3788); there is still no screen"
       }
     ],
     "inputs": [

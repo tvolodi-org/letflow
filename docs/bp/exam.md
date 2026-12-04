@@ -77,8 +77,8 @@ A tenant administrator assembles an exam: title, pass mark, number of attempts, 
    Result: the list of exams and one exam with its sections, question rules and pinned questions; a user without the authoring permission gets the shell's forbidden page
 2. **TENANT_ADMIN**: screen `ExamBuilderPage`, call `POST /api/v1/modules/exam/authoring/:entity_type`, `PUT /api/v1/modules/exam/authoring/:entity_type/:record_id`, function `Letflow.Modules.Exam.Authoring.create`, `Letflow.Modules.Exam.Authoring.update`
    Result: exam, exam_section, exam_question_rule, exam_question_rule_tag and exam_manual_question records are written; an exam edited while sessions are live does not change a session already started (the session keeps its own snapshot)
-3. **TENANT_ADMIN**: function `Letflow.Modules.Exam.Authoring.create_assignment`
-   Result: an exam_assignment record says which candidate may sit which exam; today only the mix seed task writes it, no route and no screen (see orphans-exam.md)
+3. **TENANT_ADMIN**: call `POST /api/v1/modules/exam/assignments`, `GET /api/v1/modules/exam/assignments`, `DELETE /api/v1/modules/exam/assignments/:record_id`, function `Letflow.Modules.Exam.Authoring.create_assignment`, `Letflow.Modules.Exam.Authoring.list_assignments`, `Letflow.Modules.Exam.Authoring.withdraw_assignment`
+   Result: an exam_assignment record says which candidate may sit which exam; a tenant administrator assigns, lists and withdraws it by the routes (T-3788); there is still no screen
 
 **Refusals.**
 
