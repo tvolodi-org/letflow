@@ -1026,6 +1026,7 @@ defmodule Letflow.Api.Authorization do
       do: :TokensManage
 
   def endpoint_policy_key("GET", "/audit"), do: :AuditRead
+  def endpoint_policy_key("GET", "/process-metrics/cycle-time"), do: :AuditRead
 
   def endpoint_policy_key(method, "/dlq" <> _rest) when method in ["GET", "POST"],
     do: :DlqReadRetryDiscard
