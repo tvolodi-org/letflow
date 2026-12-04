@@ -39,11 +39,13 @@ Future<T?> showBackClosableSheet<T>(
   BuildContext context, {
   required WidgetBuilder builder,
   bool isScrollControlled = false,
+  bool showDragHandle = false,
 }) {
   final release = takeBrowserBack(context, Navigator.of(context).pop);
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: isScrollControlled,
+    showDragHandle: showDragHandle,
     builder: builder,
   ).whenComplete(release);
 }

@@ -131,6 +131,7 @@ import { navRoleScreens } from './navRoleFixtures'
 import { a11yDialogScreens } from './fixtures/a11yDialogs'
 import { currenciesScreens } from './fixtures/currencies'
 import { approvalRulesScreens } from './fixtures/approvalRules'
+import { integrationMappingsScreens } from './fixtures/integrationMappings'
 import { officialFormTemplatesScreens } from './fixtures/officialFormTemplates'
 import { problemReportsScreens } from './fixtures/problemReports'
 import { printTemplatesScreens } from './fixtures/printTemplates'
@@ -488,6 +489,7 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...stockSearchGridScreens,
     ...voiceModeScreens,
     ...fieldMicScreens,
+    ...integrationMappingsScreens,
     ...companyConfigScreens,
     ...scheduledJobsScreens,
     ...notificationTemplatesScreens,
