@@ -58,17 +58,31 @@ class _PostVoicePageState extends State<PostVoicePage>
               children: [
                 Expanded(
                   child: SingleChildScrollView(
-                    child: Text(
-                      key: const Key('post-voice-summary'),
-                      _c.summary,
-                      style: Theme.of(context).textTheme.headlineSmall,
+                    child: Semantics(
+                      label: tr('stock.voice.post.title'),
+                      child: Text(
+                        key: const Key('post-voice-summary'),
+                        _c.summary,
+                        style: Theme.of(context).textTheme.headlineSmall,
+                      ),
                     ),
                   ),
                 ),
-                Text(
-                  key: const Key('post-voice-message'),
-                  tr(_c.messageKey),
-                  style: Theme.of(context).textTheme.titleMedium,
+                if (_c.state == PostVoiceState.checking ||
+                    _c.state == PostVoiceState.sending)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 8),
+                    child: LinearProgressIndicator(
+                      key: Key('post-voice-progress'),
+                    ),
+                  ),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    key: const Key('post-voice-message'),
+                    tr(_c.messageKey),
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 if (ended)
