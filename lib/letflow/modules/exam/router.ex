@@ -1438,13 +1438,21 @@ defmodule Letflow.Modules.Exam.Router do
       true ->
         {:ok,
          %{
-           "exam_id" => Map.fetch!(attrs, "exam_id"),
+           "exam_id" => canonical_uuid(Map.fetch!(attrs, "exam_id")),
            "assignee_type" => type,
            "assigned_by" => actor_id,
            "active" => true
          }
-         |> put_present("assignee_id", assignee_id)
+         |> put_present("assignee_id", assignee_id && canonical_uuid(assignee_id))
          |> put_present("deadline", Map.get(attrs, "deadline"))}
+    end
+  end
+
+  # Session compares assignee ids as stored strings, so store the lowercase form (T-3788).
+  defp canonical_uuid(raw) do
+    case Ecto.UUID.cast(raw) do
+      {:ok, uuid} -> uuid
+      :error -> raw
     end
   end
 
@@ -1495,7 +1503,9 @@ defmodule Letflow.Modules.Exam.Router do
     prefix = prefix!(conn)
 
     with {:open, restricted} <- Authoring.assignment_access(actor_id, prefix),
-         {:ok, record_id} <- cast_uuid(raw_record_id) do
+         {:ok, record_id} <- cast_uuid(raw_record_id),
+         # withdraw writes `active` through Records, which does not check field grants
+         false <- MapSet.member?(restricted, "active") do
       case Authoring.withdraw_assignment(record_id, actor_id, prefix) do
         {:error, :not_found} ->
           Response.not_found(conn)
@@ -1509,6 +1519,7 @@ defmodule Letflow.Modules.Exam.Router do
     else
       :hidden -> Response.not_found(conn)
       :error -> Response.not_found(conn)
+      true -> restricted_fields_refusal(conn)
     end
   end
 

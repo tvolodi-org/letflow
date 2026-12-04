@@ -306,6 +306,43 @@ defmodule Letflow.Modules.Exam.AssignmentRoutesTest do
     refute json(again)["field_values"]["deadline"] == "2027-01-01T10:00:00Z"
   end
 
+  test "A15 withdraw is refused when active is restricted; the row stays active", c do
+    id =
+      assign(c.admin, %{"exam_id" => c.exam_id, "assignee_type" => "all"})
+      |> json()
+      |> Map.fetch!("record_id")
+
+    restrict!(c.schema, "entity_field_restrictions", %{
+      entity_type: "exam_assignment",
+      field_name: "active"
+    })
+
+    refute request("DELETE", "#{@base}/#{id}", c.admin).status == 200
+    {:ok, row} = Latest.get(id, "exam_assignment", c.schema)
+    assert row.field_values["active"] == true
+  end
+
+  test "A16 uppercase UUIDs are stored lowercase: eligible, listed, no case-variant twin", c do
+    body = %{
+      "exam_id" => String.upcase(c.exam_id),
+      "assignee_type" => "user",
+      "assignee_id" => String.upcase(c.candidate.user_id)
+    }
+
+    conn = assign(c.admin, body)
+    assert conn.status == 201, conn.resp_body
+    fv = json(conn)["field_values"]
+    assert fv["exam_id"] == c.exam_id
+    assert fv["assignee_id"] == c.candidate.user_id
+
+    assert {:error, :not_assigned} != Session.create(c.candidate.user_id, c.exam_id, c.schema)
+
+    list = request("GET", @base <> "?exam_id=#{c.exam_id}", c.admin)
+    assert [_one] = json(list)["items"]
+
+    assert assign(c.admin, %{body | "assignee_id" => c.candidate.user_id}).status == 409
+  end
+
   test "A11 an identical retry with the same idempotency_key replays, a new key is 409", c do
     body = %{"exam_id" => c.exam_id, "assignee_type" => "all", "idempotency_key" => "retry-1"}
     first = assign(c.admin, body)
