@@ -13,6 +13,7 @@ import '../../../auth/auth.dart' show readVoiceLangPref;
 import '../../../bootstrap/navigation_bootstrap.dart'
     show tenantTokenStoreProvider;
 import '../../../i18n/i18n.dart';
+import '../../../shared/sheet_back_guard.dart';
 import '../documents/document_pickers.dart';
 import '../documents/documents_providers.dart';
 import 'voice_language.dart';
@@ -172,8 +173,8 @@ class _FieldMicState extends ConsumerState<FieldMic> {
     if (r.options.isEmpty) {
       return _say(tr('stock.fieldvoice.heard').replaceAll('{text}', r.text));
     }
-    final chosen = await showModalBottomSheet<PickerOption>(
-      context: context,
+    final chosen = await showBackClosableSheet<PickerOption>(
+      context,
       builder: (_) => _NumberedChoices(r.options),
     );
     if (chosen != null) _pick(chosen);
