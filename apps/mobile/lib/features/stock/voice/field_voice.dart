@@ -9,7 +9,11 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../auth/auth.dart' show readVoiceLangPref;
+import '../../../bootstrap/navigation_bootstrap.dart'
+    show tenantTokenStoreProvider;
 import '../../../i18n/i18n.dart';
+import '../../../shared/sheet_back_guard.dart';
 import '../documents/document_pickers.dart';
 import '../documents/documents_providers.dart';
 import 'voice_language.dart';
@@ -20,8 +24,6 @@ import 'voice_api.dart';
 const Map<String, String> kFieldVoiceTargets = {
   'location_node': 'location',
   'catalog_item': 'item',
-  'org_unit': 'org_unit',
-  'org_employee': 'responsible',
   'catalog_counterparty': 'supplier',
 };
 
@@ -64,6 +66,7 @@ class FieldMic extends ConsumerStatefulWidget {
     this.onPick,
     this.onText,
     this.current,
+    this.onUndoPick,
   });
 
   final String target;
@@ -74,6 +77,7 @@ class FieldMic extends ConsumerStatefulWidget {
   /// The note field: called with the new full text; [current] is the old one.
   final void Function(String text)? onText;
   final String Function()? current;
+  final VoidCallback? Function()? onUndoPick;
 
   @override
   ConsumerState<FieldMic> createState() => _FieldMicState();
@@ -88,6 +92,20 @@ class _FieldMicState extends ConsumerState<FieldMic> {
     final m = ScaffoldMessenger.of(context);
     m.hideCurrentSnackBar();
     m.showSnackBar(SnackBar(content: Text(text), action: action));
+  }
+
+  void _pick(PickerOption option) {
+    final callback = widget.onPick;
+    if (callback == null) return;
+    final undo = widget.onUndoPick?.call();
+    callback(option);
+    _say(
+      tr('stock.fieldvoice.selected'),
+      action: SnackBarAction(
+        label: tr('stock.voice.undo'),
+        onPressed: () => undo?.call(),
+      ),
+    );
   }
 
   Future<void> _tap() async {
@@ -113,7 +131,12 @@ class _FieldMicState extends ConsumerState<FieldMic> {
         _say(tr('stock.fieldvoice.nomic'));
         return;
       }
-      final lang = defaultVoiceLang(ref.read(voiceUiLocaleProvider));
+      if (!mounted) return;
+      final fallback = defaultVoiceLang(ref.read(voiceUiLocaleProvider));
+      // Use the document mic's saved speech language, also when the UI is kk/en.
+      final saved = await readVoiceLangPref(ref.read(tenantTokenStoreProvider));
+      if (!mounted) return;
+      final lang = isVoiceLang(saved) ? saved! : fallback;
       final result = await StockVoiceApi(
         ref.read(stockGatewayProvider),
       ).transcribe(bytes, lang, widget.target);
@@ -146,15 +169,15 @@ class _FieldMicState extends ConsumerState<FieldMic> {
       );
     }
     final pick = r.autoPick;
-    if (pick != null) return widget.onPick?.call(pick);
+    if (pick != null) return _pick(pick);
     if (r.options.isEmpty) {
       return _say(tr('stock.fieldvoice.heard').replaceAll('{text}', r.text));
     }
-    final chosen = await showModalBottomSheet<PickerOption>(
-      context: context,
+    final chosen = await showBackClosableSheet<PickerOption>(
+      context,
       builder: (_) => _NumberedChoices(r.options),
     );
-    if (chosen != null) widget.onPick?.call(chosen);
+    if (chosen != null) _pick(chosen);
   }
 
   @override

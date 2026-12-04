@@ -12,6 +12,7 @@
  * questionMessages into examMessages) are covered through the merged parent; the
  * individual split exports are also checked separately to catch gaps at their source.
  */
+import { integrationMappingsMessages } from '@/i18n/integrationMappingsMessages'
 import { describe, it, expect } from 'vitest'
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -22,6 +23,8 @@ import { entitiesMessages } from '@/i18n/entitiesMessages'
 import { solutionOverridesMessages } from '@/i18n/solutionOverridesMessages'
 import { importMessages } from '@/i18n/importMessages'
 import { printTemplatesMessages } from '@/pages/admin/printTemplatesMessages'
+import { companyConfigMessages } from '@/pages/admin/companyConfigMessages'
+import { notificationTemplatesMessages } from '@/pages/admin/notificationTemplatesMessages'
 import { usersImportMessages } from '@/pages/admin/usersImport/usersImportMessages'
 import { moduleRolloutsMessages } from '@/pages/admin/module-rollouts/moduleRolloutsMessages'
 import { problemReportsMessages } from '@/pages/admin/problem-reports/problemReportsMessages'
@@ -29,6 +32,7 @@ import { processDiagramMessages } from '@/i18n/processDiagramMessages'
 import { auditMessages } from '@/i18n/auditMessages'
 import { reportProblemMessages } from '@/components/layout/reportProblemMessages'
 import { currenciesMessages } from '@/i18n/currenciesMessages'
+import { scheduledJobsMessages } from '@/pages/scheduledJobs/scheduledJobsMessages'
 import { approvalRulesMessages } from '@/pages/admin/approval-rules/approvalRulesMessages'
 import { ledgerSettingsMessages } from '@/pages/admin/ledger-settings/ledgerSettingsMessages'
 import { officialFormsMessages } from '@/pages/admin/official-forms/officialFormsMessages'
@@ -383,8 +387,16 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
     checkFlatCatalog('solutionOverrides', solutionOverridesMessages)
   })
 
+  it('notificationTemplatesMessages: all en keys in ru/kk, no empty values', () => {
+    checkFlatCatalog('notificationTemplates', notificationTemplatesMessages)
+  })
+
   it('printTemplatesMessages: all en keys in ru/kk, no empty values', () => {
     checkFlatCatalog('printTemplates', printTemplatesMessages)
+  })
+
+  it('companyConfigMessages: all en keys in ru/kk, no empty values', () => {
+    checkStructuredCatalog('companyConfig', companyConfigMessages)
   })
 
   it('importMessages: all en keys in ru/kk, no empty values', () => {
@@ -417,6 +429,14 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
 
   it('currenciesMessages: all en keys in ru/kk, no empty values', () => {
     checkFlatCatalog('currencies', currenciesMessages)
+  })
+
+  it('integrationMappingsMessages: all en keys in ru/kk, no empty values', () => {
+    checkFlatCatalog('integrationMappings', integrationMappingsMessages)
+  })
+
+  it('scheduledJobsMessages: all en keys in ru/kk, no empty values', () => {
+    checkFlatCatalog('scheduledJobs', scheduledJobsMessages)
   })
 
   it('approvalRulesMessages: all en keys in ru/kk, no empty values', () => {
@@ -606,12 +626,15 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
       ['solutionOverrides', solutionOverridesMessages],
       ['import', importMessages],
       ['printTemplates', printTemplatesMessages],
+      ['companyConfig', companyConfigMessages],
       ['usersImport', usersImportMessages],
       ['processDiagram', processDiagramMessages],
       ['audit', auditMessages],
       ['reportProblem', reportProblemMessages],
       ['currencies', currenciesMessages],
+      ['integrationMappings', integrationMappingsMessages],
       ['approvalRules', approvalRulesMessages],
+      ['scheduledJobs', scheduledJobsMessages],
       ['ledgerSettings', ledgerSettingsMessages],
       ['officialForms', officialFormsMessages],
       ['assets', assetsMessages],

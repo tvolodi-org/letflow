@@ -245,10 +245,15 @@ void _status(String state, String text) {
   );
 }
 
-SegmentedButton<String> _langs(WidgetTester tester) =>
-    tester.widget(find.byKey(const Key('stock-voice-lang')));
+String _selected(WidgetTester tester) {
+  final label = find.byKey(const Key('stock-voice-example'));
+  return tester.widget<Text>(label).data!.contains('орын') ? 'kk' : 'ru';
+}
 
-String _selected(WidgetTester tester) => _langs(tester).selected.join(',');
+Future<void> _setGui(WidgetTester t, String lang) async {
+  setUserUiLocale(lang);
+  await t.pumpAndSettle();
+}
 
 // -- document form ----------------------------------------------------------------
 
@@ -355,6 +360,7 @@ void main() {
     scan = FakeScanSource();
     gw = FakeWriteGateway();
     _ui = null;
+    setUserUiLocale(null);
   });
 
   group('api layer', () {
@@ -390,6 +396,7 @@ void main() {
         ('write_off', '2 штуки', '2 дана'),
         ('count', 'место RA12, позиция', 'орын RA12, позиция'),
       ]) {
+        setUserUiLocale(ui);
         await _panel(t, MemoryKv(), null, kind);
         expect(shown(), contains(ru));
         // An open form's phrase carries no kind word (the form's kind is sent).
@@ -398,7 +405,7 @@ void main() {
           isNot(matches(RegExp('приход|расход|переместил|по факту|списание'))),
         );
         expect(find.byKey(const Key('stock-voice-kk-draft')), findsNothing);
-        await _tap(t, 'stock-voice-lang-kk');
+        await _setGui(t, 'kk');
         expect(shown(), contains(kk));
         expect(
           shown(),
@@ -586,7 +593,14 @@ void main() {
           expect(await c.applyVoiceDraft(wrong), 'stock.voice.status.noKind');
           expect(c.draft.lines.first.item, isEmpty);
           await c.applyVoiceDraft(d);
-          expect(c.draft.header, header);
+          // D-254: a spoken place replaces the filled one (last said wins);
+          // org unit, responsible and date are never filled by voice.
+          final kept = {...c.draft.header}
+            ..removeWhere((k, _) => k.endsWith('location_id'));
+          expect(
+            kept,
+            {...header}..removeWhere((k, _) => k.endsWith('location_id')),
+          );
           expect(c.draft.lines.first.uom, 'typed-unit');
           expect(c.draft.lines.first.lot, 'typed-lot');
           expect(c.draft.lines.last.item, _item);
@@ -612,7 +626,7 @@ void main() {
       },
     );
 
-    test('F1: a kept manual place is not listed; a no-op says why', () async {
+    test('F1: a filled place is replaced and listed; a no-op says why', () async {
       gw.on('POST', _query, [_queryAnswer]);
       final c = DocFormController(
         api: StockDocumentsApi(gw),
@@ -627,7 +641,7 @@ void main() {
       addTearDown(c.dispose);
       final d = VoiceDraft.fromJson(_draft(kind: 'receipt'));
       expect(await c.applyVoiceDraft(d), isNull);
-      expect(c.voiceApplied, isNot(contains('place')));
+      expect(c.voiceApplied, contains('place'));
       expect(c.voiceApplied, contains('item'));
       final none = VoiceDraft.fromJson({
         'kind': 'receipt',
@@ -639,12 +653,12 @@ void main() {
     testWidgets('R1/R3/R4: audio goes out once with part, lang; button off', (
       tester,
     ) async {
-      _ru(tester);
+      _kk(tester);
       await _count(tester, voiceAnswer: (_) => _draft());
       await _speak(tester);
       final call = cg.where('POST', '/voice/draft').single;
       final form = call.data as FormData;
-      expect(form.fields.map((e) => '${e.key}=${e.value}'), ['lang=ru']);
+      expect(form.fields.map((e) => '${e.key}=${e.value}'), ['lang=kk']);
       final part = form.files.single;
       expect(part.key, 'audio');
       expect(part.value.filename, 'voice.m4a');
@@ -671,7 +685,7 @@ void main() {
       await _speak(tester);
       final form = cg.where('POST', '/voice/draft').single.data as FormData;
       expect(form.fields.map((e) => '${e.key}=${e.value}'), ['lang=ru']);
-      await _tap(tester, 'stock-voice-lang-kk');
+      await _setGui(tester, 'kk');
       await _type(tester, 'two bolts');
       expect(
         (cg.where('POST', '/voice/draft-text').single.data as Map)['lang'],
@@ -720,6 +734,20 @@ void main() {
   });
 
   group('language', () {
+    testWidgets('D254: GUI wins over the old voice preference, no chips', (
+      t,
+    ) async {
+      _ui = 'kk';
+      gw.on('POST', '/api/v1/modules/stock/voice/draft-text', [_draft()]);
+      await _panel(t, MemoryKv()..write('letflow.voice_lang', 'ru'));
+      await _type(t, 'bolts');
+      expect(
+        (gw.callsTo('POST', '/api/v1/modules/stock/voice/draft-text').last.data
+            as Map)['lang'],
+        'kk',
+      );
+      expect(find.byKey(const Key('stock-voice-lang')), findsNothing);
+    });
     test('L1: app ru/kk, else first ru/kk device language, else ru', () {
       expect(defaultVoiceLang('kk', ['ru-RU']), 'kk');
       expect(defaultVoiceLang('ru', ['kk-KZ']), 'ru');
@@ -738,15 +766,14 @@ void main() {
       expect(_selected(tester), 'ru');
     });
 
-    testWidgets('L2: a tapped chip is stored and used by a new panel', (
-      tester,
-    ) async {
+    testWidgets('L2: GUI choice is used by a new panel', (tester) async {
       _ru(tester);
       final prefs = MemoryKv();
       await _panel(tester, prefs);
       expect(await prefs.read('letflow.voice_lang'), isNull);
-      await _tap(tester, 'stock-voice-lang-kk');
-      expect(await prefs.read('letflow.voice_lang'), 'kk');
+      await _setGui(tester, 'kk');
+      expect(userUiLocale.value, 'kk');
+      _ui = 'kk';
       await _panel(tester, prefs);
       expect(_selected(tester), 'kk');
     });
@@ -759,18 +786,18 @@ void main() {
       expect(_selected(tester), 'kk');
       await _panel(tester, _BrokenKv());
       expect(_selected(tester), 'kk');
-      await _tap(tester, 'stock-voice-lang-ru');
+      await _setGui(tester, 'ru');
       expect(_selected(tester), 'ru');
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('L2: a late read never overrides a tapped chip', (
+    testWidgets('L2: a late old preference never overrides the GUI', (
       tester,
     ) async {
       _ru(tester);
       final prefs = _SlowKv();
       await _panel(tester, prefs);
-      await _tap(tester, 'stock-voice-lang-ru');
+      await _setGui(tester, 'ru');
       prefs.done.complete('kk');
       await tester.pumpAndSettle();
       expect(_selected(tester), 'ru');
@@ -785,19 +812,19 @@ void main() {
       expect(await readVoiceLangPref(store), 'kk');
     });
 
-    testWidgets('L2: the language control is off while listening and sending', (
+    testWidgets('L2: no voice language chips while listening and sending', (
       tester,
     ) async {
       _ru(tester);
       final held = HeldGateway();
       await _panel(tester, MemoryKv(), held);
       await _tap(tester, 'stock-voice-button');
-      expect(_langs(tester).onSelectionChanged, isNull);
+      expect(find.byKey(const Key('stock-voice-lang')), findsNothing);
       await _stopHeld(tester);
-      expect(_langs(tester).onSelectionChanged, isNull);
+      expect(find.byKey(const Key('stock-voice-lang')), findsNothing);
       held.release(_draft());
       await tester.pumpAndSettle();
-      expect(_langs(tester).onSelectionChanged, isNotNull);
+      expect(find.byKey(const Key('stock-voice-lang')), findsNothing);
     });
 
     testWidgets('L3: an empty typed field disables Send phrase', (
@@ -831,7 +858,7 @@ void main() {
       await tester.pump();
       _status('starting', 'Waiting for the microphone');
       expect(_btn(tester, 'stock-voice-button').onPressed, isNull);
-      expect(_langs(tester).onSelectionChanged, isNull);
+      expect(find.byKey(const Key('stock-voice-lang')), findsNothing);
       mic.gate.complete();
       await tester.pump();
       _status('listening', 'Recording');

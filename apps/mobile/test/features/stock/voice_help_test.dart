@@ -8,6 +8,7 @@ import 'package:letflow/auth/web_pointer_kv.dart';
 import 'package:letflow/bootstrap/navigation_bootstrap.dart'
     show tenantTokenStoreProvider;
 import 'package:letflow/features/stock/stock_home_screen.dart';
+import 'package:letflow/features/stock/stock_bars.dart';
 import 'package:letflow/features/stock/voice/voice_commands.dart';
 import 'package:letflow/features/stock/voice/voice_help.dart';
 import 'package:letflow/features/stock/voice/voice_models.dart';
@@ -41,7 +42,9 @@ Future<List<VoiceDraft>> _pump(
         ),
       ],
       child: MaterialApp(
-        home: Scaffold(body: SingleChildScrollView(child: body)),
+        home: body is VoicePanel || body is SizedBox
+            ? StockPage(child: SingleChildScrollView(child: body))
+            : Scaffold(body: SingleChildScrollView(child: body)),
       ),
     ),
   );
@@ -84,6 +87,20 @@ void main() {
       ),
       findsNWidgets(implementedVoiceCommands.length),
     );
+  });
+
+  testWidgets('H2b: the help explains the pause that ends the phrase', (
+    tester,
+  ) async {
+    await _pump(tester, const Center(child: VoiceHelpButton()));
+    await tester.tap(find.byKey(const Key('stock-voice-help-button')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('stock-voice-help-pause')), findsOneWidget);
+    expect(find.text(tr('stock.voice.help.pause')), findsOneWidget);
+    final body = tr('stock.voice.help.pauseText');
+    expect(body, contains('0.5 to 4 s'));
+    expect(find.text(body), findsOneWidget);
+    expect(find.text(tr('stock.voice.help.pauseExample')), findsOneWidget);
   });
 
   testWidgets('H3: the PWA home screen has the ? button', (tester) async {
@@ -260,5 +277,11 @@ void main() {
     expect(find.textContaining('LA3'), findsWidgets);
     expect(find.byKey(const Key('stock-voice-help-kk-draft')), findsOneWidget);
     expect(tr('stock.voice.help.ex.ru.count'), contains('|'));
+    for (final lang in ['en', 'ru', 'kk']) {
+      expect(
+        tr('stock.voice.help.exLang', uiLocale: lang),
+        isNot(matches(RegExp('panel|панел'))),
+      );
+    }
   });
 }

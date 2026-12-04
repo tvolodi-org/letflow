@@ -464,6 +464,7 @@
         ],
         "route": [
           "POST /api/v1/modules/procurement/purchase-requests",
+          "GET /api/v1/modules/procurement/purchase-requests",
           "GET /api/v1/modules/procurement/purchase-requests/:id",
           "POST /api/v1/modules/procurement/purchase-requests/:id/submit",
           "POST /api/v1/modules/procurement/purchase-requests/:id/revise",

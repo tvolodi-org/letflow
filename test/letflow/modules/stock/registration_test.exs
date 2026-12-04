@@ -318,7 +318,8 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
     # T-3629: voice_lines.ex (pure add-line recogniser over VoiceMatch, no Repo) makes 61.
     # T-3580: voice_command.ex (pure grammar), voice_confirmation.ex (Ecto schema) and voice_post.ex (the POST BY VOICE
     # context; its Repo calls are the ones the rule allows for the module's own tables) make 64.
-    assert length(files) == 64
+    # T-3581: voice_post_guard.ex (the server re-check before a voice post; reads through Repo for its own lookups) makes 65.
+    assert length(files) == 65
 
     sources = Enum.map(files, &{&1, File.read!(&1)})
     assert Mix.Tasks.Letflow.CheckBoundaries.rule_8_violations(sources) == []
@@ -335,7 +336,7 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
     # GH 3735 R7: document_numbers.ex reads the core document and type rows (own tables) for the movement number.
     own_tables = fn path ->
       path =~
-        ~r{stock/(voice_post\.ex|voice_confirmation\.ex|documents(\.ex|/)|counts\.ex|count_sheet\.ex|count_differences\.ex|count_paperwork_source\.ex|document_numbers\.ex|freeze_state\.ex|count_hold\.ex)}
+        ~r{stock/(voice_post\.ex|voice_post_guard\.ex|voice_confirmation\.ex|documents(\.ex|/)|counts\.ex|count_sheet\.ex|count_differences\.ex|count_paperwork_source\.ex|document_numbers\.ex|freeze_state\.ex|count_hold\.ex)}
     end
 
     for {path, source} <- sources,

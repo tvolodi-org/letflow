@@ -315,10 +315,22 @@ export const queryKeys = {
     list: (tenantId: string) => [...queryKeys.currencies.all(tenantId), 'list'] as const,
   },
 
+  /** BP-DESIGNER-19 — integration mappings admin screen. */
+  integrationMappings: {
+    all: (tenantId: string) => ['tenant', tenantId, 'integration-mappings'] as const,
+    list: (tenantId: string) => [...queryKeys.integrationMappings.all(tenantId), 'list'] as const,
+  },
+
   /** T-1989 — four-eyes switch (approval rules) admin screen. */
   approvalRules: {
     all: (tenantId: string) => ['tenant', tenantId, 'approval-rules'] as const,
     list: (tenantId: string) => [...queryKeys.approvalRules.all(tenantId), 'list'] as const,
+  },
+
+  /** BP-DESIGNER-20 — scheduled jobs admin screen. */
+  scheduledJobs: {
+    all: (tenantId: string) => ['tenant', tenantId, 'scheduled-jobs'] as const,
+    list: (tenantId: string) => [...queryKeys.scheduledJobs.all(tenantId), 'list'] as const,
   },
 
   /** REQ-839 — negative balance switch (ledger settings) admin screen. */
@@ -340,6 +352,7 @@ export const queryKeys = {
   notificationTemplates: {
     all: (tenantId: string) => ['tenant', tenantId, 'notification-templates'] as const,
     catalogue: (tenantId: string) => [...queryKeys.notificationTemplates.all(tenantId), 'catalogue'] as const,
+    list: (tenantId: string) => [...queryKeys.notificationTemplates.all(tenantId), 'list'] as const,
   },
 
   /** T-1983 — official-form templates admin screen. */

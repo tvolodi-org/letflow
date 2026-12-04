@@ -12,6 +12,7 @@ import '../../../api/api_error.dart';
 import '../../../i18n/i18n.dart';
 import '../../../renderers/renderer_state.dart';
 import '../../../renderers/renderer_state_view.dart';
+import '../stock_bars.dart';
 import 'document_draft.dart';
 import 'document_form_screen.dart';
 import 'document_kinds.dart';
@@ -247,6 +248,7 @@ class _DocumentsListState extends ConsumerState<DocumentsListScreen> {
         child: ListView(
           shrinkWrap: true,
           children: [
+            const StockBars(),
             for (final k in DocKind.values)
               ListTile(
                 key: Key('stock-doc-new-${k.wire}'),
@@ -321,10 +323,10 @@ class _DocumentsListState extends ConsumerState<DocumentsListScreen> {
         child: Text(_notFound!),
       );
     }
-    return Column(
-      children: [
-        _offlineBanner(),
-        Expanded(
+    return CustomScrollView(
+      slivers: [
+        SliverToBoxAdapter(child: _offlineBanner()),
+        SliverFillRemaining(
           child: RendererStateView<List<DocSummary>>(
             state: _state,
             onRetryBackpressure: _load,
@@ -359,10 +361,12 @@ class _DocumentsListState extends ConsumerState<DocumentsListScreen> {
           ),
         ),
         if (_state is RendererFetchFailure<List<DocSummary>>)
-          TextButton(
-            key: const Key('stock-doc-list-retry'),
-            onPressed: () => unawaited(_load()),
-            child: Text(tr('stock.doc.retry')),
+          SliverToBoxAdapter(
+            child: TextButton(
+              key: const Key('stock-doc-list-retry'),
+              onPressed: () => unawaited(_load()),
+              child: Text(tr('stock.doc.retry')),
+            ),
           ),
       ],
     );

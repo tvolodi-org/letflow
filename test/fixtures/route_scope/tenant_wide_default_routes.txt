@@ -65,6 +65,7 @@ GET /modules/maintenance/requests/:id MaintenanceRead
 GET /modules/maintenance/requests/:id/photos MaintenanceRead
 GET /modules/maintenance/requests/:id/photos/:photo_id/original MaintenanceRead
 GET /modules/maintenance/requests/:id/photos/:photo_id/thumbnail MaintenanceRead
+GET /modules/procurement/purchase-requests ProcurementRequestRead
 GET /modules/procurement/purchase-requests/:id ProcurementRequestRead
 GET /modules/procurement/purchase-requests/:id/attachments ProcurementRequestRead
 GET /modules/procurement/purchase-requests/:id/attachments/:attachment_id/content ProcurementRequestRead
@@ -107,6 +108,7 @@ GET /platform-problem-reports/:id ProblemReportsManage
 GET /platform-problem-reports/:id/images/:image_id ProblemReportsManage
 GET /platform-status/admission TenantsManage
 GET /platform-status/backup TenantsManage
+GET /process-metrics/cycle-time AuditRead
 GET /promotions PromotionsRead
 GET /promotions/:id PromotionsRead
 GET /promotions/:id/context PromotionsRead

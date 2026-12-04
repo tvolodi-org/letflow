@@ -19,6 +19,7 @@ export const P = {
   PromotionsManage: 'PromotionsManage',
   DlqOperate: 'DlqOperate',
   DocumentPrintTemplatesManage: 'DocumentPrintTemplatesManage',
+  NotificationTemplatesManage: 'NotificationTemplatesManage',
   WebhooksManage: 'WebhooksManage',
   UsersGroupsRolesManage: 'UsersGroupsRolesManage',
   TokensManage: 'TokensManage',
@@ -39,7 +40,9 @@ export const P = {
   EntitiesAggregate: 'EntitiesAggregate',
   SolutionOverridesManage: 'SolutionOverridesManage',
   CurrenciesManage: 'CurrenciesManage',
+  IntegrationMappingsManage: 'IntegrationMappingsManage',
   ApprovalRulesManage: 'ApprovalRulesManage',
+  ScheduledJobsManage: 'ScheduledJobsManage',
   LedgerSettingsManage: 'LedgerSettingsManage',
   OfficialFormTemplatesManage: 'OfficialFormTemplatesManage',
 } as const
