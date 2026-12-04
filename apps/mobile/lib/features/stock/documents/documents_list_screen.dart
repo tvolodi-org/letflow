@@ -12,6 +12,7 @@ import '../../../api/api_error.dart';
 import '../../../i18n/i18n.dart';
 import '../../../renderers/renderer_state.dart';
 import '../../../renderers/renderer_state_view.dart';
+import '../stock_bars.dart';
 import 'document_draft.dart';
 import 'document_form_screen.dart';
 import 'document_kinds.dart';
@@ -247,6 +248,7 @@ class _DocumentsListState extends ConsumerState<DocumentsListScreen> {
         child: ListView(
           shrinkWrap: true,
           children: [
+            const StockBars(),
             for (final k in DocKind.values)
               ListTile(
                 key: Key('stock-doc-new-${k.wire}'),
