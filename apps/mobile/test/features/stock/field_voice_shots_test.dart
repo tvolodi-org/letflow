@@ -8,6 +8,10 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:letflow/auth/auth.dart';
+import 'package:letflow/auth/kv_store.dart';
+import 'package:letflow/bootstrap/navigation_bootstrap.dart'
+    show tenantTokenStoreProvider;
 import 'package:go_router/go_router.dart';
 import 'package:letflow/features/stock/documents/documents_providers.dart';
 import 'package:letflow/features/stock/stock.dart';
@@ -39,6 +43,13 @@ Future<void> _shot(WidgetTester t, String name) async {
 void main() {
   setUpAll(() async {
     await loadTestMessageCatalogue();
+    final icons = FontLoader('MaterialIcons')
+      ..addFont(
+        File(
+          '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+        ).readAsBytes().then((b) => ByteData.sublistView(b)),
+      );
+    await icons.load();
     for (final w in ['Regular', 'Medium', 'Bold']) {
       final l = FontLoader('Roboto')
         ..addFont(
@@ -50,8 +61,12 @@ void main() {
     }
   });
 
-  for (final lang in ['ru', 'en']) {
-    testWidgets('shots $lang', (t) async {
+  for (final (lang, brightness) in [
+    for (final lang in ['ru', 'en', 'kk'])
+      for (final brightness in Brightness.values) (lang, brightness),
+  ]) {
+    final theme = brightness.name;
+    testWidgets('shots $lang $theme', (t) async {
       setUserUiLocale(lang);
       addTearDown(() => setUserUiLocale(null));
       t.view.physicalSize = const Size(390, 1500);
@@ -88,6 +103,13 @@ void main() {
             ],
           },
           {'transcript': 'zzz', 'match': 'none', 'candidates': <Object>[]},
+          {
+            'transcript': 'эр дэ четыре',
+            'match': 'code',
+            'candidates': [
+              {'id': 'rd4', 'code': 'RD4', 'name': 'Полка', 'score': 1},
+            ],
+          },
         ]);
       final src = FakeVoiceSource();
       final router = GoRouter(
@@ -98,28 +120,34 @@ void main() {
         ProviderScope(
           overrides: [
             stockGatewayProvider.overrideWithValue(gw),
+            tenantTokenStoreProvider.overrideWithValue(
+              TenantTokenStore.withBackends(
+                tokens: MemoryKv(),
+                pointer: MemoryKv()..write('letflow.voice_lang', 'ru'),
+              ),
+            ),
             voiceSourceProvider.overrideWithValue(src),
             voiceUiLocaleProvider.overrideWithValue(lang),
           ],
           child: RepaintBoundary(
             key: _key,
             child: MaterialApp.router(
-              theme: ThemeData(fontFamily: 'Roboto'),
+              theme: ThemeData(fontFamily: 'Roboto', brightness: brightness),
               routerConfig: router,
             ),
           ),
         ),
       );
       await t.pumpAndSettle();
-      await _shot(t, 'form-$lang-light-390');
+      await _shot(t, 'form-$lang-$theme-390');
 
       final mic = find.byKey(const Key('stock-field-mic-location')).first;
       await t.tap(mic);
       await t.pump();
-      await _shot(t, 'recording-$lang-light-390');
+      await _shot(t, 'recording-$lang-$theme-390');
       await t.tap(mic);
       await t.pumpAndSettle();
-      await _shot(t, 'choices-$lang-light-390');
+      await _shot(t, 'choices-$lang-$theme-390');
       await t.tap(find.byKey(const Key('stock-field-choice-1')));
       await t.pumpAndSettle();
 
@@ -127,7 +155,15 @@ void main() {
       await t.pump();
       await t.tap(mic);
       await t.pumpAndSettle();
-      await _shot(t, 'heard-$lang-light-390');
+      await _shot(t, 'heard-$lang-$theme-390');
+      await t.pump(const Duration(seconds: 5));
+      await t.pumpAndSettle();
+      await t.tap(mic);
+      await t.pump();
+      await t.tap(mic);
+      await t.pumpAndSettle();
+      expect(find.textContaining('RD4'), findsWidgets);
+      await _shot(t, 'picked-rd4-$lang-$theme-390');
     });
   }
 }

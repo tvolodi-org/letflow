@@ -390,5 +390,6 @@
   "stock.fieldvoice.heard": "Мен естідім: {text}. Ештеңе табылмады, өріс өзгермеді.",
   "stock.fieldvoice.choose": "Нұсқаны таңдаңыз",
   "stock.fieldvoice.added": "Мәтін ескертпеге қосылды.",
+  "stock.fieldvoice.selected": "Өріс жаңартылды.",
   "stock.fieldvoice.cut": "Мәтін ескертпеге қосылды, бірақ ұзындық шегінде (500 байт) қысқартылды. Тексеріңіз."
 }

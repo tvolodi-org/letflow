@@ -76,6 +76,7 @@ import { stockBalanceHistoryScreens } from './fixtures/stockBalanceHistory'
 import { stockBusyScreens } from './fixtures/stockBusy'
 import { voiceModeScreens } from './fixtures/voiceModes'
 import { fieldMicScreens } from './fixtures/fieldMics'
+import { scheduledJobsScreens } from './fixtures/scheduledJobs'
 import { stockBalancesLayoutScreens } from './fixtures/stockBalancesLayout'
 import { stockBalancesShellScreens } from './fixtures/stockBalancesShell'
 import { stockJournalScreens } from './fixtures/stockJournal'
@@ -485,5 +486,6 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...stockSearchGridScreens,
     ...voiceModeScreens,
     ...fieldMicScreens,
+    ...scheduledJobsScreens,
   ].map(s => [s.name, s]),
 )
