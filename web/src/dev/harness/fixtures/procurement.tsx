@@ -29,6 +29,7 @@ const routes: FixtureRoute[] = [
     reply: () => ({ status: 200, body: DETAIL }),
   },
 ]
+const loadingRoutes: FixtureRoute[] = [routes[0], { ...routes[1], pending: true }]
 const AUTH = { session: { token: 'harness', tenant_id: 'harness-tenant' } as unknown as UserSession, isAuthenticated: true } as unknown as AuthContextValue
 const ACCESS = { status: 'ready' as const, info: { roles: [], platform_tenant: false, permissions: ['ProcurementRequestRead'] } }
 const page = (permissions = ['ProcurementRequestRead']): ReactElement => (
@@ -45,7 +46,7 @@ const page = (permissions = ['ProcurementRequestRead']): ReactElement => (
   </AuthContext.Provider>
 )
 
-const listScreen = (name: string): HarnessScreen => ({ name, initialPath: '/requests', routePattern: '/requests', routes, render: page })
+const listScreen = (name: string): HarnessScreen => ({ name, initialPath: '/requests', routePattern: '/requests', routes, render: () => page() })
 
 export const procurementScreens: HarnessScreen[] = [
   listScreen('procurement-requests'),
@@ -53,6 +54,6 @@ export const procurementScreens: HarnessScreen[] = [
   listScreen('procurement-requests-empty'),
   listScreen('procurement-requests-error'),
   { name: 'procurement-requests-denied', routes, render: () => page([]) },
-  { name: 'procurement-request-loading', initialPath: '/d-5', routePattern: '/:id', routes, render: page },
-  { name: 'procurement-request', initialPath: '/d-5', routePattern: '/:id', routes, render: page },
+  { name: 'procurement-request-loading', initialPath: '/d-5', routePattern: '/:id', routes: loadingRoutes, render: () => page() },
+  { name: 'procurement-request', initialPath: '/d-5', routePattern: '/:id', routes, render: () => page() },
 ]
