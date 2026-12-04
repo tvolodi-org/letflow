@@ -17,6 +17,8 @@ export interface DropZoneProps {
   /** Limits text, e.g. "up to 2 MB, 200 rows". */
   limits?: string
   onFile: (file: File) => void
+  /** Called when a file is refused, so a parent can drop an earlier selection it still holds. */
+  onReject?: () => void
   /** Message for a refused file; default is a generic one. */
   invalidText?: string
   /** Shows the chosen file (size, rows) instead of the empty zone. */
@@ -36,7 +38,7 @@ function acceptable(file: File, accept: string | undefined): boolean {
   )
 }
 
-export function DropZone({ accept, maxBytes, title, limits, onFile, invalidText, chosen, formatSize = defaultSize }: DropZoneProps) {
+export function DropZone({ accept, maxBytes, title, limits, onFile, onReject, invalidText, chosen, formatSize = defaultSize }: DropZoneProps) {
   const t = useUiMessages()
   const input = useRef<HTMLInputElement | null>(null)
   const [over, setOver] = useState(false)
@@ -46,6 +48,7 @@ export function DropZone({ accept, maxBytes, title, limits, onFile, invalidText,
     if (file == null) return
     if (!acceptable(file, accept) || (maxBytes != null && file.size > maxBytes)) {
       setError(invalidText ?? t.invalidFile)
+      onReject?.()
       return
     }
     setError(null)

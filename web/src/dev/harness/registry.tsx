@@ -21,6 +21,7 @@ import { truncatedListScreens } from './fixtures/truncatedLists'
 import { stockWorkbookScreens } from './fixtures/stockWorkbook'
 import { stockNegativeBalanceScreens } from './fixtures/stockNegativeBalance'
 import { stockVoicePanelScreens } from './fixtures/stockVoicePanel'
+import { stockSearchSelectScreens, stockSearchFormScreens, stockSearchGridScreens } from './fixtures/stockSearchSelect'
 import { quickCountScreens } from './fixtures/quickCountScreens'
 import { quickCountDocumentScreens } from './fixtures/quickCountDocumentScreens'
 import { workbookImportScreens } from './fixtures/workbookImportScreens'
@@ -75,6 +76,7 @@ import { stockBalanceHistoryScreens } from './fixtures/stockBalanceHistory'
 import { stockBusyScreens } from './fixtures/stockBusy'
 import { voiceModeScreens } from './fixtures/voiceModes'
 import { fieldMicScreens } from './fixtures/fieldMics'
+import { companyConfigScreens } from './fixtures/companyConfig'
 import { scheduledJobsScreens } from './fixtures/scheduledJobs'
 import { stockBalancesLayoutScreens } from './fixtures/stockBalancesLayout'
 import { stockBalancesShellScreens } from './fixtures/stockBalancesShell'
@@ -482,9 +484,13 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...nodeDescriptionScreens,
     ...stockBusyScreens,
     ...stockVoicePanelScreens,
+    ...stockSearchSelectScreens,
+    ...stockSearchFormScreens,
+    ...stockSearchGridScreens,
     ...voiceModeScreens,
     ...fieldMicScreens,
     ...integrationMappingsScreens,
+    ...companyConfigScreens,
     ...scheduledJobsScreens,
     ...notificationTemplatesScreens,
   ].map(s => [s.name, s]),
