@@ -234,12 +234,12 @@ function JobForm({ job, t, saving, toggling, errorKey, onClose, onToggle, onSubm
   const parsed = parseVariables(vars)
   const req = (v: string) => (shown && v.trim() === '' ? t('scheduledJobs.err.required') : undefined)
   const valid =
-    title.trim() !== '' && localToUtcIso(anchor) !== null && minutes >= 1 && parsed !== null && (job !== null || (key.trim() !== '' && definition.trim() !== ''))
+    title.trim() !== '' && localToUtcIso(anchor) !== null && minutes >= 5 && minutes <= 10080 && parsed !== null && (job !== null || (key.trim() !== '' && definition.trim() !== ''))
 
   const submit = () => {
     setShown(true)
     if (!valid || saving || parsed === null) return
-    const base = { title: title.trim(), interval_minutes: minutes, anchor_at: localToUtcIso(anchor) ?? '', variables: parsed }
+    const base = { title: title.trim(), interval_minutes: minutes, anchor_at: job && anchor === utcIsoToLocal(job.anchor_at) ? job.anchor_at : (localToUtcIso(anchor) ?? ''), variables: parsed }
     onSubmit(job ? base : { ...base, key: key.trim(), definition_name: definition.trim() })
   }
 
@@ -291,7 +291,7 @@ function JobForm({ job, t, saving, toggling, errorKey, onClose, onToggle, onSubm
           <Field label={t('scheduledJobs.field.title')} error={req(title)}>
             <input data-testid="scheduled-job-title" maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
           </Field>
-          <Field label={t('scheduledJobs.field.interval')} error={shown && minutes < 1 ? t('scheduledJobs.err.interval') : undefined} mono width="s">
+          <Field label={t('scheduledJobs.field.interval')} error={shown && (minutes < 5 || minutes > 10080) ? t('scheduledJobs.err.interval') : undefined} mono width="s">
             <input data-testid="scheduled-job-interval" inputMode="numeric" value={interval} onChange={(e) => setIntervalText(e.target.value)} />
           </Field>
           <DateTimeField

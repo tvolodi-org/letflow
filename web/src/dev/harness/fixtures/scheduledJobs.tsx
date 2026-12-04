@@ -38,7 +38,7 @@ const MONTHLY: ScheduledJob = {
   definition_name: 'maintenance_generate',
   variables: { site: 'A' },
   scope_node_id: null,
-  interval_minutes: 43200,
+  interval_minutes: 10080,
   anchor_at: '2026-12-01T06:00:00Z',
   enabled: true,
   next_run_at: '2027-01-01T06:00:00Z',

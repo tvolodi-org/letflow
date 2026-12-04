@@ -51,7 +51,7 @@ function job(over: Partial<ScheduledJob> = {}): ScheduledJob {
     definition_name: 'maintenance_plan',
     variables: { site: 'A' },
     scope_node_id: null,
-    interval_minutes: 43200,
+    interval_minutes: 10080,
     anchor_at: '2026-12-01T06:00:00.000000Z',
     enabled: true,
     next_run_at: '2026-12-31T06:00:00Z',
@@ -164,6 +164,27 @@ describe('SJ-3 edit', () => {
     expect(body.title).toBe('Renamed')
     expect(body).not.toHaveProperty('key')
     expect(body).not.toHaveProperty('definition_name')
+  })
+  it('a title-only save keeps the exact stored anchor (seconds and microseconds)', async () => {
+    items = [job({ anchor_at: '2026-12-01T06:00:37.123456Z' })]
+    render()
+    await screen.findByTestId('scheduled-job-form')
+    type('scheduled-job-title', 'Renamed')
+    fireEvent.click(screen.getByTestId('scheduled-job-save'))
+    await waitFor(() => expect(writes()).toHaveLength(1))
+    expect((writes()[0].body as Record<string, unknown>).anchor_at).toBe('2026-12-01T06:00:37.123456Z')
+  })
+  it.each([['4', 0], ['10081', 0], ['5', 1], ['10080', 1]])('interval %s sends %i request(s)', async (v, n) => {
+    render()
+    await screen.findByTestId('scheduled-job-form')
+    type('scheduled-job-title', 'T')
+    type('scheduled-job-interval', v)
+    fireEvent.click(screen.getByTestId('scheduled-job-save'))
+    if (n) await waitFor(() => expect(writes()).toHaveLength(1))
+    else {
+      expect(await screen.findByText(/from 5 to 10080/)).toBeInTheDocument()
+      expect(writes()).toHaveLength(0)
+    }
   })
 })
 
