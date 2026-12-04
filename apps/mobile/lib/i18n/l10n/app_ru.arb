@@ -387,5 +387,6 @@
   "stock.fieldvoice.heard": "Я услышал: {text}. Ничего не найдено, поле не изменено.",
   "stock.fieldvoice.choose": "Выберите вариант",
   "stock.fieldvoice.added": "Текст добавлен в примечание.",
+  "stock.fieldvoice.selected": "Поле обновлено.",
   "stock.fieldvoice.cut": "Текст добавлен в примечание, но обрезан по пределу длины (500 байт). Проверьте его."
 }
