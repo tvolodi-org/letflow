@@ -2,7 +2,8 @@
  *  responsible in a labelled group. A refusal that names the whole side (not_linked, employee_not_active) shows under
  *  the legend. The option lists come from the form, which loads each picker once for both groups. */
 import { useIntl } from 'react-intl'
-import { Select, type SelectOption } from '@/components/ui/Select'
+import { type SelectOption } from '@/components/ui/Select'
+import { SearchSelect } from './SearchSelect'
 import { FieldMic } from '../voice/FieldMic'
 import type { SideForm } from './documentsModel'
 
@@ -32,7 +33,7 @@ export function SideGroup({ side, value, onChange, errors, orgUnits, locations, 
       <legend>{label}</legend>
       {group && <p role="alert">{t(group)}</p>}
       <div className="lf-doc__fields">
-      <Select
+      <SearchSelect
         label={t('stock.col.orgUnit')}
         value={value.orgUnitId}
         onChange={(orgUnitId) => onChange({ orgUnitId })}
@@ -43,7 +44,7 @@ export function SideGroup({ side, value, onChange, errors, orgUnits, locations, 
         hint={hints.orgUnitId ?? (orgUnitFixed ? t('stock.doc.orgUnitFixed') : undefined)}
       />
       {!orgUnitFixed && <FieldMic target="org_unit" options={orgUnits} onPick={(id) => onChange({ orgUnitId: id })} />}
-      <Select
+      <SearchSelect
         label={t('stock.col.location')}
         value={value.locationId}
         onChange={(locationId) => onChange({ locationId })}
@@ -53,7 +54,7 @@ export function SideGroup({ side, value, onChange, errors, orgUnits, locations, 
         hint={hints.locationId}
       />
       <FieldMic target="location" options={locations} onPick={(id) => onChange({ locationId: id })} />
-      <Select
+      <SearchSelect
         label={t('stock.col.responsible')}
         value={value.responsibleId}
         onChange={(responsibleId) => onChange({ responsibleId })}
