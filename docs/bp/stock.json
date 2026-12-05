@@ -1731,7 +1731,9 @@
         "forms": [
           "admin/stock/documents/new -> DocumentNewPage"
         ],
-        "functions": [],
+        "functions": [
+          "Letflow.Modules.Stock.VoicePostGuard.check"
+        ],
         "route": [
           "POST /api/v1/modules/stock/voice/draft",
           "POST /api/v1/modules/stock/voice/transcribe",
