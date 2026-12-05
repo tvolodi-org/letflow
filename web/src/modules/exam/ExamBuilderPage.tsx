@@ -22,6 +22,7 @@ import { classifyError, type RendererState } from '@/utils/classifyError'
 import { examAuthoringApi, examBuilderApi } from './exam.api'
 import { EXAM_AUTHORING_WRITE } from './bilimbagaWrites'
 import { ExamIntlProvider } from './ExamIntlProvider'
+import { ExamAssignmentsPanel } from './ExamAssignmentsPanel'
 import { builderQueryKeys } from './builderQueryKeys'
 import { CheckField, LocalizedField, Panel, SelectField, TextField } from './ExamBuilderFields'
 import { DateValueHint } from '@/components/ui/DateValueHint'
@@ -602,6 +603,7 @@ function ExamBuilderPageInner() {
             </form>
           )}
         </QueryStateBoundary>
+        {state && canWrite && <ExamAssignmentsPanel examId={examId} />}
       </PageLayout>
     </div>
   )

@@ -6,7 +6,8 @@
  *  BilimBagaEntityRoute.tsx and web/src/router.tsx), plus the required,
  *  visible exam_assignment gap note (REQ-343 gap note 3).
  *
- *  THE exam_assignment GAP — STATED HERE, NOT SOLVED. REQ-327 deliberately
+ *  THE exam_assignment GAP — closed by E2 (T-3789): the exam builder carries the assign section
+ *  (ExamAssignmentsPanel); the note below now points there. History of the gap: REQ-327 deliberately
  *  authored no exam_assignment entity type (assignee_id is polymorphic
  *  across user/department/none, and no fk_def can express that or reach the
  *  identity subsystem — see
