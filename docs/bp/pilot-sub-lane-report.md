@@ -30,19 +30,37 @@ Children stay wrappers (D-204 conversion is not a condition of this lane).
 - Route chosen by this task: BP-SUB-01 and BP-SUB-02 are listed FIRST in `test/uat/pilot-scenarios.txt`, so the
   pilot leg of `uat_smoke.sh` (list read from the merge commit) plays each on the tenant of its own `dry_run`
   block, with its own verdict line. The leg runs only when the merge touches a pilot path or the task's
-  application is `platform` (`pilot_change`, uat_smoke.sh); a merge of another application never plays it. The two
-  exit runs therefore come from the smokes of two consecutive such merges on one QA build (or from a scheduled
-  engine run), and the operator watches for the `uat_smoke verdict: BP-SUB-0N` lines of those smokes.
-- Budget arithmetic (a leg is played only when `need <= left`; `need = max(590, declared waits + 300)`; `left` is
-  at most 840 s = budget 900 minus the 60 s summary reserve, and shrinks as legs run):
-  BP-SUB-01 had ten `wait_task` steps of 60 s = 600 s of waits, so need = 900 s > 840 s: never playable at any
-  position (found by the review of this task). Its waits are now 30 s each (the runner's default for
-  `wait_task`) = 300 s, so need = 600 s: playable only while at least 600 s is left, i.e. at the head of the list.
-  BP-SUB-02: 240 s of waits, need = 590 s (the floor). Both therefore stand at positions 1 and 2. Knock-on: the
-  legs behind them (BP-PLATFORM-25 needs 720 s, BP-PLATFORM-24 and BP-DESIGNER-34 were already not run for budget)
-  see less budget and may print `not run: the scenario needs ...`; that is the price of the lane and ends when
-  the lane is closed and the two ids leave the list. Trade-off: neither scenario has ever been played, so the
-  first smoke can be red; a red is read by its class line first; fix only what two runs show, one small task each.
+  application is `platform` (`pilot_change`, uat_smoke.sh). The two exit runs come from the smokes of two
+  consecutive such merges on one QA build: the QA build must carry the merge commit, so the smoke of the first
+  merge can run on the build of the second. The scheduled nightly cannot produce them: it plays only
+  realm-creating scenarios (nightly_realm_run.sh), and `uat_nightly.py check` answers "no" for both composites.
+  The operator watches for the `uat_smoke verdict: BP-SUB-0N` lines of those smokes.
+- Budget arithmetic (a leg is played only when `need <= left`; `need = max(590, declared waits + 300)`; the
+  declared waits are the `wait_task` bounds of steps AND cleanup, as `declared_wait_seconds` sums them; `left` is
+  at most 840 s = budget 900 minus the 60 s summary reserve, and wall clock, tenant-lock waits included, eats it):
+  - BP-SUB-01 had ten `wait_task` bounds of 60 s = 600 s of waits, so need = 900 s > 840 s: never playable at any
+    position. The ten are seven in steps (a4, a5, b4, b5n, b5, b7, b8) and three in the cleanup (c1b, c2b, c3b).
+    All ten are now 30 s (the runner's default) = 300 s, so need = 600 s. BP-SUB-02: 240 s of waits, need = 590 s.
+  - Condition for the FIRST id: at least 600 s left when its leg starts. If the merge also changes `scripts/uat/`
+    (this one changes `scripts/uat/tests/test_pilot_list.py`, so the classifier sets `runner_change`), the runner
+    leg (BP-01 on every smoke tenant) runs BEFORE the pilot leg and the lock waits (233-403 s in real logs) come
+    out of the same budget: then BP-SUB-01 can be refused. Condition for the SECOND id: 590 s still left after the
+    first leg, i.e. the first leg must finish within 840 - 590 = 250 s (measured pace of the pilot: 51 steps in
+    213 s, so BP-SUB-01's 29 steps are expected near 120-150 s). Order BP-SUB-02 first leaves 240 s for the longer
+    leg, BP-SUB-01 first leaves 250 s for it: the current order has the larger margin.
+  - A refusal reads `not run: the scenario needs NNNs, the smoke has NNNs left` (class not_run, smoke_cap); the
+    smoke still exits PASS, so a clean smoke with that line is NOT an exit run: the line must be absent and the
+    verdict line present with 0 not run.
+  - A cleanup wait that times out reds the scenario and leaves residue (worse than a refused leg). The three
+    cleanup waits were halved with the step waits; if a cleanup wait times out in the first real run, raise only
+    that wait and re-check the bound.
+  - BP-PLATFORM-25 WILL NOT RUN while the two ids head the list: it needs 720 s and at most 840 minus the two
+    composite legs is left (under 120 s, since their declared waits are 300 s + 240 s). Nothing replaces it, and
+    its cleanup (c9-c11: the platform tenant's janitor for throwaway definitions, DRAFT platform.register_tenant
+    and the retention of throwaway tenants) does not run either. BP-PLATFORM-24 and BP-DESIGNER-34 were already
+    not run for budget. All of this ends when the lane closes and the two ids leave the list.
+  - Trade-off: neither scenario has ever been played, so the first smoke can be red; read the class line first;
+    fix only what two runs show, one small task each.
 - Defects shown by the two runs: none read yet (the runs come after the merge).
 
 ## Exit proof (to fill from real output)
