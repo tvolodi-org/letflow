@@ -50,11 +50,28 @@ const routes: FixtureRoute[] = [
   },
 ]
 const SUBMITTED = { ...DETAIL, state: 'submitted', approved: false, fulfilment_status: null, decisions: [], content_hash: 'a'.repeat(64) }
-const decideRoutes = (post: { status: number; body: object }): FixtureRoute[] => [
-  routes[0],
-  { match: (path, method) => /\/purchase-requests\/[^/]+$/.test(path) && method === 'GET', reply: () => ({ status: 200, body: SUBMITTED }) },
-  { match: (path, method) => /\/decisions$/.test(path) && method === 'POST', reply: () => post },
-]
+const DECIDED = { approve: 'approved', reject: 'rejected', return: 'returned' } as const
+// After a 2xx decision the record answers the new state and the recorded decision (the buttons are gone).
+const decideRoutes = (post: { status: number; body: object }): FixtureRoute[] => {
+  let after: string | null = null
+  return [
+    routes[0],
+    {
+      match: (path, method) => /\/purchase-requests\/[^/]+$/.test(path) && method === 'GET',
+      reply: () => ({
+        status: 200,
+        body: after === null ? SUBMITTED : { ...SUBMITTED, state: after, decisions: [{ decision: after === 'approved' ? 'approve' : after === 'rejected' ? 'reject' : 'return', version_no: 2, performer: 'cy', decided_at: '2026-12-05T10:00:00Z' }] },
+      }),
+    },
+    {
+      match: (path, method) => /\/decisions$/.test(path) && method === 'POST',
+      reply: (_s, _p, body) => {
+        if (post.status < 300) after = DECIDED[(body as { decision?: keyof typeof DECIDED } | undefined)?.decision ?? 'approve']
+        return post
+      },
+    },
+  ]
+}
 const loadingRoutes: FixtureRoute[] = [routes[0], { ...routes[1], pending: true }]
 const closedRoutes: FixtureRoute[] = [routes[0], { ...routes[1], reply: () => ({ status: 200, body: { ...DETAIL, fulfilment_status: 'closed' } }) }, lineRoute]
 const withLines: FixtureRoute[] = [...routes, lineRoute]
@@ -106,6 +123,7 @@ export const procurementScreens: HarnessScreen[] = [
   decideScreen('procurement-decide-self', refuse(403, 'self_decision'), 'approve'),
   decideScreen('procurement-decide-closed', refuse(409, 'version_closed'), 'reject'),
   decideScreen('procurement-decide-failed', refuse(500), 'return'),
+  decideScreen('procurement-decide-done', { status: 201, body: {} }, 'approve'),
   { name: 'procurement-request-lines', initialPath: '/d-5', routePattern: '/:id', routes: withLines, render: () => page(['ProcurementRequestRead', 'ProcurementLineRecord']) },
   { name: 'procurement-request-lines-closed', initialPath: '/d-5', routePattern: '/:id', routes: closedRoutes, render: () => page(['ProcurementRequestRead', 'ProcurementLineRecord']) },
   { name: 'procurement-request-lines-loading', initialPath: '/d-5', routePattern: '/:id', routes: [...routes, { ...lineRoute, pending: true }], render: () => page(['ProcurementRequestRead', 'ProcurementLineRecord']) },

@@ -1097,8 +1097,8 @@
           "POST /api/v1/modules/procurement/purchase-requests/:id/decisions"
         ],
         "code_refs": [
-          "web/src/modules/procurement/PurchaseRequestsPage.tsx:73",
-          "web/src/modules/procurement/procurement.api.ts:55"
+          "web/src/modules/procurement/PurchaseRequestsPage.tsx:81",
+          "web/src/modules/procurement/procurement.api.ts:84"
         ],
         "result": "the decision is recorded on that version; the list and the record are reloaded"
       }

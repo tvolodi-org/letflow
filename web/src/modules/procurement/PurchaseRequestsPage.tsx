@@ -1,7 +1,7 @@
 /** PurchaseRequestsPage — BP-PROCUREMENT-14. The purchase requests (list, newest first) with the record in the
  *  detail pane (skill rule 2a). Read only: the list route filters by requester on the server, so a requester sees
  *  their own requests and a holder of ProcurementRequestDecide the whole queue. The status filter is server-side. */
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -16,17 +16,21 @@ import { PageHeader } from '@/components/ui/PageHeader'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Select } from '@/components/ui/Select'
 import { StatusPill, type StatusTone } from '@/components/ui/StatusPill'
+import { useToast } from '@/hooks/useToast'
 import { classifyError } from '@/utils/classifyError'
 import { ProcurementIntlProvider } from './procurementMessages'
 import { procurementApi, procurementQueryKeys, REQUEST_STATUSES, type DecisionKind, type PurchaseRequestRow } from './procurement.api'
 import { PurchaseRequestLines } from './PurchaseRequestLines'
+
+export const PROCUREMENT_REQUEST_DECIDE = 'ProcurementRequestDecide'
+const newKey = (): string => globalThis.crypto?.randomUUID?.() ?? `k-${Date.now()}-${Math.random().toString(36).slice(2)}`
 
 const TONES: Record<string, StatusTone> = {
   draft: 'neutral', submitted: 'info', approved: 'success', rejected: 'danger', returned: 'warning', cancelled: 'neutral',
 }
 const tone = (s: string): StatusTone => TONES[s] ?? 'neutral'
 /** The words for a refused decision, by the server's `details.reason`; the self-decision gets its own sentence. */
-const REFUSALS = ['self_decision', 'version_closed', 'request_closed', 'idempotency_key_reused'] as const
+const REFUSALS = ['self_decision', 'version_closed', 'idempotency_key_reused'] as const
 const DECISIONS: DecisionKind[] = ['approve', 'reject', 'return']
 const when = (iso: string) => (Number.isNaN(new Date(iso).getTime()) ? iso : iso.slice(0, 16).replace('T', ' '))
 
@@ -44,7 +48,10 @@ function PurchaseRequestsScreen() {
   // A status the server sends that the catalog does not know is shown as the dash, never as a raw code.
   const known = (prefix: string, v: string | null) => (v != null && intl.messages[`${prefix}.${v}`] ? t(`${prefix}.${v}`) : t('procurement.dash'))
   const qc = useQueryClient()
-  const canDecide = useAccess().can('ProcurementRequestDecide')
+  const toast = useToast()
+  // One key per (request, version, decision): a retry after a lost answer is the same event, replayed by the server.
+  const attempt = useRef<{ sig: string; key: string } | null>(null)
+  const canDecide = useAccess().can(PROCUREMENT_REQUEST_DECIDE)
   const tenantId = useAuth().session?.tenant_id ?? ''
   const navigate = useNavigate()
   const params = useParams<{ id?: string }>()
@@ -72,18 +79,25 @@ function PurchaseRequestsScreen() {
   const d = record.data
   const [refusal, setRefusal] = useState<string | null>(null)
   const decide = useMutation({
-    mutationFn: (v: { kind: DecisionKind; version_no: number; content_hash: string }) =>
-      procurementApi.decide(selectedId as string, {
+    mutationFn: (v: { kind: DecisionKind; version_no: number; content_hash: string }) => {
+      const sig = `${selectedId}:${v.version_no}:${v.kind}`
+      if (attempt.current?.sig !== sig) attempt.current = { sig, key: newKey() }
+      return procurementApi.decide(selectedId as string, {
         version_no: v.version_no,
         content_hash: v.content_hash,
         decision: v.kind,
-        idempotency_key: crypto.randomUUID(),
-      }),
-    onSuccess: () => {
+        idempotency_key: attempt.current.key,
+      })
+    },
+    onSuccess: (_r, v) => {
+      attempt.current = null
       setRefusal(null)
+      toast.success(t(`procurement.decided.${v.kind}`))
       void qc.invalidateQueries({ queryKey: procurementQueryKeys.all(tenantId) })
     },
     onError: (err) => {
+      // Show the true state of the record next to the refusal (a closed version stops offering the buttons).
+      void qc.invalidateQueries({ queryKey: procurementQueryKeys.all(tenantId) })
       const r = (err as { details?: { reason?: unknown } } | null)?.details?.reason
       const status = (err as { status?: number } | null)?.status
       setRefusal(

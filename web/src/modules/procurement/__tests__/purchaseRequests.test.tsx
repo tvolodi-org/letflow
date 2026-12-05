@@ -16,6 +16,9 @@ vi.mock('@/auth/AuthContext', () => ({
 const client = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
 vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), client }))
 
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() }))
+vi.mock('@/hooks/useToast', () => ({ useToast: () => toast }))
+
 const API = '/api/v1/modules/procurement/purchase-requests'
 const ROW = { document_id: 'd-1', number: 'PR-1', status: 'submitted', requester: 'u-1', version_no: 2, line_count: 3, updated_at: '2026-12-01T09:30:00Z' }
 const DETAIL = {
@@ -159,5 +162,32 @@ describe('decision actions on one version', () => {
     client.post.mockRejectedValueOnce({ status: 500 })
     fireEvent.click(screen.getByTestId('pr-decide-reject'))
     await waitFor(() => expect(screen.getByTestId('pr-refusal')).toHaveTextContent('could not be saved'))
+  })
+
+  it('reloads the record and the list after a recorded decision, with a confirmation', async () => {
+    let decided = false
+    client.post.mockImplementation(async () => { decided = true; return {} })
+    client.get.mockImplementation(async (path: string) =>
+      path.startsWith(`${API}/`) ? (decided ? { ...SUBMITTED, state: 'approved' } : SUBMITTED) : { items: [ROW], next_cursor: null })
+    renderAt('/admin/procurement/requests/d-1', DECIDE)
+    fireEvent.click(await screen.findByTestId('pr-decide-approve'))
+    await waitFor(() => expect(screen.queryByTestId('pr-decide')).toBeNull())
+    expect(client.get.mock.calls.filter((c) => c[0] === `${API}/d-1`).length).toBeGreaterThanOrEqual(2)
+    expect(client.get.mock.calls.filter((c) => c[0] === API).length).toBeGreaterThanOrEqual(2)
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Decision recorded: approved.'))
+  })
+
+  it('reuses one idempotency key on a retry of the same decision and reloads after a refusal', async () => {
+    client.post.mockReset()
+    client.post.mockRejectedValue({ status: 500 })
+    asDecider()
+    renderAt('/admin/procurement/requests/d-1', DECIDE)
+    fireEvent.click(await screen.findByTestId('pr-decide-approve'))
+    await waitFor(() => expect(screen.getByTestId('pr-refusal')).toBeInTheDocument())
+    fireEvent.click(screen.getByTestId('pr-decide-approve'))
+    await waitFor(() => expect(client.post).toHaveBeenCalledTimes(2))
+    const keys = client.post.mock.calls.map((c) => (c[1] as { idempotency_key: string }).idempotency_key)
+    expect(keys[0]).toBe(keys[1])
+    expect(client.get.mock.calls.filter((c) => c[0] === `${API}/d-1`).length).toBeGreaterThanOrEqual(2)
   })
 })
