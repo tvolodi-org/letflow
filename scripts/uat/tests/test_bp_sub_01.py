@@ -62,6 +62,14 @@ class Scenario(unittest.TestCase):
             eq = self.steps[sid]["expect"]["json"]["$.rows[0].quantity"]["equals"]
             self.assertEqual(eq, "${balance_before + quantity + net}", sid)
 
+    def test_cleanup_cancels_both_inspections(self):
+        """Residue: an inspection left `issued` is residue; the cleanup cancels both."""
+        cleanup = {s["id"]: s for s in self.process["cleanup"]}
+        for sid, var in (("c0a", "a_insp"), ("c0b", "b_insp")):
+            do = cleanup[sid]["do"]
+            self.assertEqual(do["path"], "/api/v1/modules/stock/documents/${%s}/cancel" % var)
+            self.assertEqual(cleanup[sid]["expect"]["json"]["state"], "cancelled")
+
     def test_chain_registers_it(self):
         self.assertIn("BP-SUB-01", json.loads(CHAIN.read_text())["processes"])
 

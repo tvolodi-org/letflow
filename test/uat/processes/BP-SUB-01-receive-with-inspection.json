@@ -507,6 +507,46 @@
   },
   "cleanup": [
     {
+      "id": "c0a",
+      "actor": "admin",
+      "requires": [
+        "a_insp"
+      ],
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents/${a_insp}/cancel",
+        "body": {
+          "reason": "UAT ${run_id} cleanup of BP-SUB-01 inspection A"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "state": "cancelled"
+        }
+      }
+    },
+    {
+      "id": "c0b",
+      "actor": "admin",
+      "requires": [
+        "b_insp"
+      ],
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents/${b_insp}/cancel",
+        "body": {
+          "reason": "UAT ${run_id} cleanup of BP-SUB-01 inspection B"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "state": "cancelled"
+        }
+      }
+    },
+    {
       "id": "c1a",
       "actor": "admin",
       "requires": [
