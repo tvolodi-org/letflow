@@ -2,7 +2,7 @@
   "id": "BP-SUB-01",
   "bp_entry": "BP-STOCK-55",
   "title": "Receive with inspection (composite stock_receive_inspect)",
-  "description": "Two receipts flagged inspection (no posting of their own). Run A: the inspection document says damage 0; the composite posts the receipt, the storekeeper completes `inspect`, the write-off is skipped. Run B: damage 2 (over the threshold of 1): a completion that forges the posting is refused 422 output_refused (G-SUB-2); after `inspect` the module call prepares the write-off, an administrator approves, the write-off child posts it once; the balance is before + 5 - 2. The composite has no public start (404). The cleanup reverses the write-off and both receipts.",
+  "description": "Two receipts flagged inspection (no posting of their own). Run A: the inspection document says damage 0; the composite posts the receipt, the storekeeper completes `inspect`, the write-off is skipped. Run B: damage 2 (over the threshold of 1): a completion that forges the posting is refused 422 output_refused (G-SUB-2); after `inspect` the module call prepares the write-off, an administrator approves, the write-off child posts it once; the balance is before + 5 (run A) + 5 - 2 (run B). The composite has no public start (404). The cleanup reverses the write-off and both receipts.",
   "tenant": "${tenant}",
   "inputs": [
     "item",
@@ -428,7 +428,7 @@
         "status": 200,
         "json": {
           "$.rows[0].quantity": {
-            "equals": "${balance_before + net}",
+            "equals": "${balance_before + quantity + net}",
             "default": "0"
           }
         }
@@ -493,7 +493,7 @@
         "status": 200,
         "json": {
           "$.rows[0].quantity": {
-            "equals": "${balance_before + net}",
+            "equals": "${balance_before + quantity + net}",
             "default": "0"
           }
         }

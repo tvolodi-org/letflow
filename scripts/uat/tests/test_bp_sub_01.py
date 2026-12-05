@@ -55,6 +55,13 @@ class Scenario(unittest.TestCase):
             self.assertEqual(spec.get("read_instance_as"), "admin", sid)
             self.assertIn(spec["read_instance_as"], actors, sid)
 
+    def test_the_balance_after_run_b_counts_run_a_too(self):
+        """T-4139: run A is posted and not reversed before run B starts (a6 expects before + 5), so after B
+        the balance is before + 5 + 3 = 48, not before + 3 (43)."""
+        for sid in ("b9", "s9"):
+            eq = self.steps[sid]["expect"]["json"]["$.rows[0].quantity"]["equals"]
+            self.assertEqual(eq, "${balance_before + quantity + net}", sid)
+
     def test_chain_registers_it(self):
         self.assertIn("BP-SUB-01", json.loads(CHAIN.read_text())["processes"])
 
