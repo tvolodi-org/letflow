@@ -199,9 +199,9 @@ defmodule Letflow.Modules.Exam.RouterTest do
       end
     end
 
-    test "fifteen routes are declared, matching the moduledoc's route table" do
+    test "eighteen routes are declared, matching the moduledoc's route table" do
       routes = Letflow.Modules.Exam.Router.__authz_routes__()
-      assert length(routes) == 15
+      assert length(routes) == 18
 
       # All routes are mounted under /modules/exam (the module id), so
       # the local patterns start with the exam-sessions sub-segment.
@@ -224,13 +224,16 @@ defmodule Letflow.Modules.Exam.RouterTest do
           :ExamAuthoringWrite,
           :ExamAuthoringWrite,
           :ExamAuthoringWrite,
+          :ExamAuthoringWrite,
+          :ExamAuthoringWrite,
+          :ExamAuthoringWrite,
           :ExamGradingRead,
           :ExamGradingRead,
           :ExamGradingWrite
         ])
 
       assert policy_keys == expected_keys,
-             "expected fifteen routes with the listed policy keys; got: #{inspect(routes)}"
+             "expected eighteen routes with the listed policy keys; got: #{inspect(routes)}"
     end
   end
 

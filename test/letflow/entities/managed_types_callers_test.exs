@@ -796,6 +796,7 @@ defmodule Letflow.Entities.ManagedTypesCallersTest do
                  {:call, :create_record},
                  {:call, :create_record},
                  {:call, :update_record},
+                 {:call, :update_record},
                  {:call, :delete_record}
                ])
     end
