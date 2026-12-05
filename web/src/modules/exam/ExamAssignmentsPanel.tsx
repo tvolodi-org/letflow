@@ -39,7 +39,7 @@ export function ExamAssignmentsPanel({ examId }: { examId: string }) {
     queryFn: async () => (await examAssignmentsApi.list(examId))?.items ?? [],
   })
   const users = useQuery({
-    queryKey: [...key, 'users', search],
+    queryKey: builderQueryKeys.assigneeSearch(tenantId, examId, search),
     enabled: kind === 'user' && search.trim().length >= 2,
     queryFn: async () => (await usersApi.list({ search: search.trim(), status: 'active', page_size: 10 }))?.items ?? [],
   })
