@@ -367,8 +367,11 @@ def impact_reader_map(root, all_tests):
                 readers.setdefault(ref, set()).add(path)
             continue
         text = read(os.path.join(root, path)) or ""
-        code = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+        # Cheap pre-filter on the raw text: stripping comments can only remove a match.
+        code = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#")) \
+            if IMPACT_READ_RE.search(text) else ""
         if not IMPACT_READ_RE.search(code):
+            _IMPACT_REFS[memo] = ()
             continue
         refs = set()
         values = STRING_RE.findall(code)
