@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `exam` has 13 process(es): 12 implemented, 1 partial. Executed by: 13 direct, 0 definition.
+The area `exam` has 14 process(es): 13 implemented, 1 partial. Executed by: 14 direct, 0 definition.
 
 ## The processes of the area
 
@@ -24,6 +24,7 @@ The area `exam` has 13 process(es): 12 implemented, 1 partial. Executed by: 13 d
 | BP-EXAM-11 | Security: permission matrix of the exam module | Fifteen routes, nine permissions. CANDIDATE holds the six session permissions by the module's role_grants; ExamAuthoringWrite, ExamGradin... | TENANT_ADMIN, CANDIDATE | implemented | direct | yes | yes | see report |
 | BP-EXAM-12 | Security: crafted input is refused cleanly; a repeated authoring write returns the first result | Body and path checks that run before any lookup, the signal-type check that runs before the session lookup, the grade body that takes onl... | TENANT_ADMIN, CANDIDATE | implemented | direct | yes | yes | see report |
 | BP-EXAM-13 | Play the assigned exam end to end: assign, list, start, answer, submit, grade, certificate | One walk of the whole assigned part of BP-EXAM-03..06 as the runner plays it: a tenant administrator assigns a disposable exam to all can... | TENANT_ADMIN, CANDIDATE | implemented | direct | yes | no | see report |
+| BP-EXAM-14 | Answer or signal after the deadline is refused; the certificate is issued once (real session) | The administrator builds a disposable exam (one single-choice question, a time limit of one minute, one attempt, certificate on, pass mar... | TENANT_ADMIN, CANDIDATE | implemented | direct | yes | no | see report |
 
 ## BP-EXAM-01 -- Write the question bank
 
@@ -273,7 +274,7 @@ The permission matrix of the exam module and the crafted-input refusals, at API 
 3. **TENANT_ADMIN**: call `POST /api/v1/modules/exam/authoring/:entity_type`, `POST /api/v1/modules/exam/grading-queue/:session_id/:question_id/grade`, function `Letflow.Modules.Exam.Authoring.access`
    Result: an authoring type that does not exist is 404 (T-6 in exam_authoring_test.exs); a grade body with any key but score is 422 before the lookup (reject_unknown_grade_keys). [automated: steps s10-s12]
 4. **CANDIDATE**: call `POST /api/v1/modules/exam/exam-sessions/:id/events`, `PUT /api/v1/modules/exam/exam-sessions/:id/answers/:question_id`, function `Letflow.Modules.Exam.AntiCheat.record_signal`, `Letflow.Modules.Exam.Session.autosave_answer`
-   Result: crafted input: a signal type outside the three is 400, an answer or signal after the stored deadline is refused (the server compares its own clock to the session's stored expiry), a question or option not in the session is 400; planned as a runner scenario: needs an open session and a short exam, which only a seeded exam can give
+   Result: crafted input: a signal type outside the three is 400, an answer or signal after the stored deadline is refused (the server compares its own clock to the session's stored expiry), a question or option not in the session is 400; the answer and the signal after the deadline of a real session are played by BP-EXAM-14 (an exam of one minute, built and assigned by the walk); a question or option not in the session and the signal type are played by BP-EXAM-12
 
 **Refusals.**
 
@@ -489,7 +490,7 @@ Body and path checks that run before any lookup, the signal-type check that runs
 
 **Gaps.**
 
-- certificate issued twice for a real finished session, an answer or signal after the deadline: planned, needs an exam assigned to a candidate (the assignment routes of T-3788 exist; no scenario step calls them yet)
+- certificate issued twice for a real finished session, an answer or signal after the deadline: PLAYED by BP-EXAM-14 (test/uat/processes/BP-EXAM-14-answer-after-deadline-and-certificate-once.json); still planned here: another candidate's session answers 404 (the roster has one candidate login)
 
 ## BP-EXAM-13 -- Play the assigned exam end to end: assign, list, start, answer, submit, grade, certificate
 
@@ -536,6 +537,46 @@ One walk of the whole assigned part of BP-EXAM-03..06 as the runner plays it: a 
 
 - Scenario written by T-3790, dry run by the gate (nothing was run on QA by the writer). No undo route exists for a session, a graded answer or an issued certificate: the cleanup withdraws the assignment and tries to delete the exam content (a 409 leaves it as a named leftover). The real-phone check of the public verification address and reading the PDF are not for the runner.
 - CORE = start order, scoring, manual marking, one certificate per session. TENANT = exam settings and who is assigned.
+
+## BP-EXAM-14 -- Answer or signal after the deadline is refused; the certificate is issued once (real session)
+
+The administrator builds a disposable exam (one single-choice question, a time limit of one minute, one attempt, certificate on, pass mark 50) and assigns it to all candidates. The candidate starts it, saves the correct answer, then the walk waits until the server reports no time left (a read of the session repeated for up to two minutes). After the deadline a second answer for the same question is refused 422 and an anti-cheat signal is refused 422; reading the session back shows the first saved answer and its time unchanged. The candidate may still submit (the server scores what was saved), sees the session passed, asks for the certificate (one-time handle), asks again (same certificate, no handle). Follows the common practice of online assessment: the server's own clock alone decides the time limit, a late answer never changes a saved result, and a certificate is issued once and reproducible. A tenant adapts it by the exam's own time limit, attempts, pass mark and certificate switch; no code fork.
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- ExamAuthoringWrite (core rules)
+- `CANDIDATE` -- ExamSessionStart, ExamSessionSave, ExamSessionRead, ExamSessionSubmit, ExamSessionReportEvent, ExamCertificateIssue
+
+**Steps.**
+
+1. **TENANT_ADMIN**: call `POST /api/v1/modules/exam/authoring/:entity_type; POST /api/v1/modules/exam/assignments`
+   Result: a disposable exam with a one-minute limit is built and assigned to all candidates
+2. **CANDIDATE**: call `POST /api/v1/modules/exam/exam-sessions; PUT /api/v1/modules/exam/exam-sessions/:id/answers/:question_id; GET /api/v1/modules/exam/exam-sessions/:id`, function `Letflow.Modules.Exam.Session.autosave_answer`
+   Result: the session starts, the first answer is saved, and the read shows remaining_seconds 0 once the stored deadline has passed
+3. **CANDIDATE**: call `PUT /api/v1/modules/exam/exam-sessions/:id/answers/:question_id; POST /api/v1/modules/exam/exam-sessions/:id/events`, function `Letflow.Modules.Exam.AntiCheat.record_signal`
+   Result: after the deadline a second answer and a signal are both refused 422; the read-back shows the first answer and its time unchanged
+4. **CANDIDATE**: call `POST /api/v1/modules/exam/exam-sessions/:id/submit; POST /api/v1/modules/exam/exam-sessions/:id/certificate`
+   Result: the saved answer is scored (passed), the first certificate request carries a one-time handle, the second gives the same certificate without it
+
+**Refusals.**
+
+- an answer after the deadline: 422
+- an anti-cheat signal after the deadline: 422
+
+**Runner scenario.**
+
+- `test/uat/processes/BP-EXAM-14-answer-after-deadline-and-certificate-once.json` (runner id `BP-EXAM-14`)
+
+**Status.**
+
+- implementation: `implemented`
+- UAT: scripted -- the runner scenario above runs this process.
+- security: no
+
+**Gaps.**
+
+- Written by T-3765; its dry run belongs to the gate. The wait for the deadline is a poll of up to two minutes. A session and a certificate have no undo route: the cleanup may leave the exam as a named leftover. Not walked: another candidate's session (one candidate login in the roster) and the no-token 401 (no runner step).
+- CORE = the server clock judges the deadline; one certificate per session. TENANT = the exam's time limit, attempts and pass mark.
 
 ## Orphans (docs/bp/orphans-exam.md)
 

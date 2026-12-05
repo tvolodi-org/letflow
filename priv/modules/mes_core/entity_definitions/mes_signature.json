@@ -1,0 +1,17 @@
+{
+  "name": "mes_signature",
+  "display_name": "Signature",
+  "description": "MES M9. An electronic signature on a deviation: who (signer_id), when (signed_at) and the meaning text the signer read and accepted (for example Reviewed, Approved), as a signature manifestation needs (21 CFR Part 11.50, EU GMP Annex 11). Written once and never changed; one signature per signer and deviation. deviation_id is promoted to a uuid column with ON DELETE RESTRICT.",
+  "fields": [
+    {"name": "deviation_id", "type": "string", "required": true, "queried": true},
+    {"name": "signer_id", "type": "string", "required": true, "queried": true},
+    {"name": "meaning", "type": "string", "required": true},
+    {"name": "signed_at", "type": "datetime", "required": true}
+  ],
+  "foreign_keys": [
+    {"name": "fk_mes_signature_deviation_id", "field": "deviation_id", "references_entity": "mes_deviation"}
+  ],
+  "constraints": [
+    {"name": "uq_mes_signature_signer", "type": "unique", "fields": ["deviation_id", "signer_id"]}
+  ]
+}
