@@ -38,6 +38,9 @@ defmodule Letflow.Modules.Assets.Documents.Kinds do
       id_keys: ~w(org_unit_id location_id material_responsible_id actual_user_id),
       completion_node: "post",
       posts?: true,
+      # T-2849: the FLAG `acquisition` is a routing switch of the issue, not a fact of the card: a
+      # flagged commission starts the composite `assets_acquire` instead of the posting instance.
+      flags: ~w(acquisition),
       line_keys: ~w(asset_id quantity),
       line_required: ~w(asset_id quantity)
     },
@@ -163,6 +166,18 @@ defmodule Letflow.Modules.Assets.Documents.Kinds do
   @doc "The process definition names of all kinds that post (a kind without one has none)."
   @spec definition_names() :: [String.t()]
   def definition_names, do: @table |> Enum.map(& &1.definition) |> Enum.reject(&is_nil/1)
+
+  @doc """
+  The flags a kind accepts beside its header keys (T-2849). A flag is a routing switch of the issue:
+  it is kept in the issued content and never written to the header record.
+  """
+  @spec flags(term()) :: [String.t()]
+  def flags(kind) do
+    case get(kind) do
+      nil -> []
+      spec -> Map.get(spec, :flags, [])
+    end
+  end
 
   @doc "The spec of `kind`, or `nil`."
   @spec get(term()) :: spec() | nil

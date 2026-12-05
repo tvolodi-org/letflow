@@ -237,6 +237,7 @@ jobs:
       frontend: ${{ steps.filter.outputs.frontend || steps.fallback.outputs.frontend }}
       mobile: ${{ steps.filter.outputs.mobile || steps.fallback.outputs.mobile }}
       heavy: ${{ steps.heavy.outputs.heavy }}
+      uat_tooling: ${{ steps.heavy.outputs.uat_tooling }}
       docs_only: ${{ steps.docs.outputs.docs_only }}
       # T-1297: selective or full backend run, why, shards with nothing to do, the plan, red main.
       mode: ${{ steps.select.outputs.mode }}
@@ -385,6 +386,7 @@ jobs:
         run: |
           set -uo pipefail
           heavy=true
+          uat=true
           reason="full suite (event $EVENT_NAME)"
           BASE_SHA=""; HEAD_SHA=""
           DOTS=".."
@@ -396,6 +398,8 @@ jobs:
             fi
             if CHANGED=$(git diff --name-only "${BASE_SHA}${DOTS}${HEAD_SHA}") && RESULT=$(bash scripts/ci_heavy_paths.sh <<<"$CHANGED") && [[ $RESULT =~ ^heavy=(true|false)$ ]]; then
               heavy="${BASH_REMATCH[1]}"
+              # T-3710: the UAT-tooling job runs only when a path it reads changed (same diff, no second detector).
+              if [ "$(printf '%s\n' "$CHANGED" | bash scripts/ci_heavy_paths.sh uat)" = "uat_tooling=false" ]; then uat=false; fi
               reason="path rule (scripts/ci_heavy_paths.sh)"
             else
               reason="path rule failed, running everything"
@@ -403,6 +407,7 @@ jobs:
           fi
           echo "heavy=$heavy ($reason)"
           echo "heavy=$heavy" >> "$GITHUB_OUTPUT"
+          echo "uat_tooling=$uat" >> "$GITHUB_OUTPUT"
           if [ "$heavy" = "false" ]; then
             echo "Exam and :slow tests skipped by path: this change touches nothing they depend on. The nightly run on main (and workflow_dispatch) runs the full suite." >> "$GITHUB_STEP_SUMMARY"
           fi
@@ -1093,11 +1098,27 @@ jobs:
   # report red, not vanish, when a leg failed or the run was cancelled. A rerun of
   # failed jobs reruns this job too (it depends on them); a rerun of this job alone
   # re-reads the previous attempt's leg results, so a red leg stays red.
+  # T-3710: the UAT-tooling suite (what test/scripts/uat_tooling_test.exs wraps: scripts/uat/tests).
+  # Runs only when the change touches test/uat/, test/fixtures/uat/scenarios/ or scripts/uat/
+  # (`changes.outputs.uat_tooling`); otherwise it is skipped at job level and the `backend`
+  # aggregator below requires `skipped`. Not itself a required context: it gates through `backend`.
+  uat_tooling:
+    name: UAT tooling tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.uat_tooling == 'true' }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Run scripts/uat/tests
+        run: python3 -I -B -m unittest discover -s scripts/uat/tests
+
   backend:
     name: Backend gate (mix letflow.check)
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 60 || (vars.CI_TIMEOUT_MINUTES == '10' && 10 || 15) }}
-    needs: [changes, backend_static, backend_shard]
+    needs: [changes, backend_static, backend_shard, uat_tooling]
     if: ${{ always() }}
     steps:
       - name: Aggregate backend legs (fail closed)
@@ -1106,6 +1127,8 @@ jobs:
           CHANGES: ${{ needs.changes.result }}
           STATIC: ${{ needs.backend_static.result }}
           SHARDS: ${{ needs.backend_shard.result }}
+          UAT_FILTER: ${{ needs.changes.outputs.uat_tooling }}
+          UAT: ${{ needs.uat_tooling.result }}
           MODE: ${{ needs.changes.outputs.mode }}
           REASON: ${{ needs.changes.outputs.reason }}
         run: |
@@ -1129,6 +1152,8 @@ jobs:
             require 'backend_static' "$STATIC" success
             require 'backend_shard' "$SHARDS" success
           fi
+          # T-3710: success when the filter said true, skipped when false; empty/other is red.
+          if [ "$UAT_FILTER" = "false" ]; then require 'uat_tooling' "$UAT" skipped; else require 'uat_tooling' "$UAT" success; fi
           exit "$fail"
 
   # T-1297: the red-main marker of the selective-CI scheme, written only by runs on main

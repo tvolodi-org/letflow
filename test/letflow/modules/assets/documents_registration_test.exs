@@ -143,7 +143,8 @@ defmodule Letflow.Modules.Assets.DocumentsRegistrationTest do
              "assets_handover",
              "assets_writeoff",
              "assets_kind_change",
-             "assets_opening"
+             "assets_opening",
+             "assets_acquire"
            ]
 
     for {d, node, handler} <- [
