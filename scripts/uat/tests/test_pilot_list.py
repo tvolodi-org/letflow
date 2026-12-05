@@ -25,19 +25,32 @@ def tree(listing, files=()):
 
 
 class ReadList(unittest.TestCase):
-    def test_the_shipped_list_names_25_04_process_01_02_24_designer_34_and_every_listed_file_exists(self):
+    def test_the_shipped_list_names_sub_01_02_25_04_process_01_02_24_designer_34_and_every_listed_file_exists(self):
         got = pilot_list.read_list(ROOT)
         self.assertEqual(
-            ["BP-PLATFORM-25", "BP-PLATFORM-04-script-policy-process", "BP-PLATFORM-01", "BP-PLATFORM-02",
-             "BP-PLATFORM-24", "BP-DESIGNER-34"],
+            ["BP-SUB-01", "BP-SUB-02", "BP-PLATFORM-25", "BP-PLATFORM-04-script-policy-process",
+             "BP-PLATFORM-01", "BP-PLATFORM-02", "BP-PLATFORM-24", "BP-DESIGNER-34"],
             [g[0] for g in got],
         )
-        self.assertIsNotNone(got[0][1])
-        self.assertIsNotNone(got[1][1])
-        self.assertIsNotNone(got[2][1])
-        self.assertIsNone(got[3][1])
-        self.assertIsNotNone(got[4][1])
-        self.assertIsNotNone(got[5][1])
+        for i in (0, 1, 2, 3, 4, 6, 7):
+            self.assertIsNotNone(got[i][1], got[i][0])
+        self.assertIsNone(got[5][1])
+
+    def test_composites_head_the_list_and_their_declared_waits_fit_the_largest_leg_budget(self):
+        # T-2850. Numbers come from the team repository, project/scripts/uat_smoke.sh (UAT_SMOKE_BUDGET 900,
+        # UAT_SMOKE_SUMMARY_RESERVE 60, run_timeout 590, scenario_margin 300) and engine/smoke_scenarios.py
+        # declared_wait_seconds, which sums the wait_task bounds of steps AND cleanup (default 30 s).
+        # A leg is played only when need = max(590, waits + 300) <= budget left; a leg never has more than
+        # 900 - 60 = 840 s, and the budget shrinks as legs (and lock waits) run, so the ids must stand at the head.
+        import json
+        names = {"BP-SUB-01": "BP-SUB-01-receive-with-inspection.json", "BP-SUB-02": "BP-SUB-02-fixed-asset-acquisition.json"}
+        listed = [g[0] for g in pilot_list.read_list(ROOT)]
+        self.assertEqual(["BP-SUB-01", "BP-SUB-02"], listed[:2])
+        for sid, fname in names.items():
+            doc = json.loads((ROOT / "test/uat/processes" / fname).read_text())
+            waits = [s["do"]["wait_task"].get("within_s", 30)
+                     for s in doc.get("steps", []) + doc.get("cleanup", []) if "wait_task" in s.get("do", {})]
+            self.assertLessEqual(max(590, sum(waits) + 300), 840, sid)
 
     def test_planned_has_no_file_and_does_not_need_one(self):
         d = tree("# c\nBP-X-01 planned\n")

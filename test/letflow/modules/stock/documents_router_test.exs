@@ -87,7 +87,9 @@ defmodule Letflow.Modules.Stock.DocumentsRouterTest do
       assert version.content["lines"] |> Enum.map(& &1["line_no"]) == [1, 2]
       assert Enum.at(version.content["lines"], 0)["quantity"] == "10.500000000"
 
-      assert D.request(:get, "/documents/#{doc["id"]}", ctx.tok_a) |> status!(200) == doc
+      assert D.request(:get, "/documents/#{doc["id"]}", ctx.tok_a)
+             |> status!(200)
+             |> Map.drop(["can_post", "four_eyes_on"]) == doc
     end
 
     test "A-RT-2 PUT replaces the whole draft: a line out, a line in, an optional key removed",
@@ -263,7 +265,9 @@ defmodule Letflow.Modules.Stock.DocumentsRouterTest do
       assert reason(D.request(:delete, "/documents/#{doc["id"]}", ctx.tok_a), 409) ==
                "document_not_draft"
 
-      assert D.request(:get, "/documents/#{doc["id"]}", ctx.tok_a) |> status!(200) == issued
+      assert D.request(:get, "/documents/#{doc["id"]}", ctx.tok_a)
+             |> status!(200)
+             |> Map.drop(["can_post", "four_eyes_on"]) == issued
     end
 
     test "A-RT-12 PUT cannot change the kind or the org unit", ctx do
