@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 /** E2 (T-3789, BP-EXAM-02): the assign section of the exam builder. The HTTP client is mocked. */
+import { clearAllToasts, getToastSnapshot } from '@/hooks/useToast'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -48,6 +49,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
+  clearAllToasts()
 })
 
 describe('ExamAssignmentsPanel', () => {
@@ -61,13 +63,15 @@ describe('ExamAssignmentsPanel', () => {
     renderPanel()
     await screen.findByTestId('exam-assignments-empty')
     expect(screen.getByTestId('exam-assign-submit')).toBeDisabled()
+    expect(screen.getByTestId('exam-assign-hint')).toBeInTheDocument()
     fireEvent.change(screen.getByTestId('exam-assign-search'), { target: { value: 'Aig' } })
     fireEvent.click(await screen.findByTestId(`exam-assign-candidate-${USER}`))
     fireEvent.click(screen.getByTestId('exam-assign-submit'))
     await waitFor(() =>
       expect(clientMock.post).toHaveBeenCalledWith(BASE, { exam_id: EXAM, assignee_type: 'user', assignee_id: USER }),
     )
-    expect(await screen.findByTestId('exam-assign-message')).toHaveAttribute('role', 'status')
+    expect(getToastSnapshot().some((t) => t.variant === 'success')).toBe(true)
+    expect(screen.queryByTestId('exam-assign-message')).toBeNull()
   })
 
   it('assigns to everyone without an assignee_id', async () => {
@@ -85,6 +89,7 @@ describe('ExamAssignmentsPanel', () => {
     fireEvent.change(screen.getByTestId('exam-assign-kind'), { target: { value: 'all' } })
     fireEvent.click(screen.getByTestId('exam-assign-submit'))
     expect(await screen.findByText(/already assigned/)).toHaveAttribute('role', 'alert')
+    expect(getToastSnapshot()).toHaveLength(0)
   })
 
   it('withdraws an assignment with DELETE', async () => {

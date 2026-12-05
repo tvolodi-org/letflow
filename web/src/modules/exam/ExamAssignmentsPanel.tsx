@@ -11,6 +11,7 @@ import { useState } from 'react'
 import { useIntl } from 'react-intl'
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '@/auth/AuthContext'
+import { useToast } from '@/hooks/useToast'
 import { usersApi } from '@/api/identity'
 import { Button } from '@/components/ui/Button'
 import { DateTimeField } from '@/components/ui/DateField'
@@ -38,7 +39,8 @@ export function ExamAssignmentsPanel({ examId }: { examId: string }) {
   const [search, setSearch] = useState('')
   const [userId, setUserId] = useState('')
   const [deadline, setDeadline] = useState('')
-  const [message, setMessage] = useState<{ id: string; ok: boolean } | null>(null)
+  const toast = useToast()
+  const [error, setError] = useState<string | null>(null)
 
   const list = useQuery({
     queryKey: key,
@@ -61,10 +63,11 @@ export function ExamAssignmentsPanel({ examId }: { examId: string }) {
 
   const fail = (err: unknown, fallback: string) => {
     const status = (err as { status?: number } | null)?.status
-    setMessage({ id: status === 409 ? 'exam.assign.duplicate' : fallback, ok: false })
+    setError(status === 409 ? 'exam.assign.duplicate' : fallback)
   }
   const done = (id: string) => {
-    setMessage({ id, ok: true })
+    setError(null)
+    toast.success(intl.formatMessage({ id }))
     void queryClient.invalidateQueries({ queryKey: key })
   }
 
@@ -131,6 +134,7 @@ export function ExamAssignmentsPanel({ examId }: { examId: string }) {
         onChange={(v) => {
           setKind(v as Kind)
           setUserId('')
+          setError(null)
         }}
         options={[
           { value: 'user', label: intl.formatMessage({ id: 'exam.assign.kind.user' }) },
@@ -169,6 +173,11 @@ export function ExamAssignmentsPanel({ examId }: { examId: string }) {
           )}
         </>
       )}
+      {error && (
+        <p role="alert" data-testid="exam-assign-message">
+          {intl.formatMessage({ id: error })}
+        </p>
+      )}
       <DateTimeField
         id="exam-assign-deadline"
         data-testid="exam-assign-deadline"
@@ -187,9 +196,9 @@ export function ExamAssignmentsPanel({ examId }: { examId: string }) {
       >
         {intl.formatMessage({ id: 'exam.assign.submit' })}
       </Button>
-      {message && (
-        <p role={message.ok ? 'status' : 'alert'} data-testid="exam-assign-message">
-          {intl.formatMessage({ id: message.id })}
+      {!canAssign && (
+        <p className="exam-assign-lede" data-testid="exam-assign-hint">
+          {intl.formatMessage({ id: 'exam.assign.pickFirst' })}
         </p>
       )}
     </section>
