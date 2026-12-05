@@ -73,6 +73,7 @@
   "stock.home.title": "Stock",
   "stock.home.empty": "Nothing here yet. Counts and movements will appear here.",
   "stock.home.documents": "Stock documents",
+  "stock.home.newKind": "New {kind}",
   "stock.doc.list.title": "Stock documents",
   "stock.doc.list.empty": "No drafts.",
   "stock.doc.list.new": "New",

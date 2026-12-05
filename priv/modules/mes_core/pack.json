@@ -322,6 +322,136 @@
       "entity_definition_id": "fe1f1fc2-7bb7-2332-a6a0-06ae575e1609",
       "logical_shape_version": "c16a8aa0556e3d1d1acbaf7b80117133eaeedad0f1413e2f55f7989461e466de",
       "name": "mes_batch_record"
+    },
+    {
+      "definition_json": {
+        "constraints": [
+          {
+            "fields": [
+              "work_order_id",
+              "deviation_no"
+            ],
+            "name": "uq_mes_deviation_no",
+            "type": "unique"
+          }
+        ],
+        "description": "MES M9. An off-recipe event on a work order that is in progress. deviation_no counts from 1 per work order; category is one of process, material, equipment, other; description is text. status is open or closed; closing needs at least one signature (ISO 9001 clause 8.7 nonconforming outputs, ISA-88 batch exception). work_order_id is promoted to a uuid column with ON DELETE RESTRICT.",
+        "display_name": "Deviation",
+        "fields": [
+          {
+            "name": "work_order_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "deviation_no",
+            "queried": true,
+            "required": true,
+            "type": "integer"
+          },
+          {
+            "enum_values": [
+              "process",
+              "material",
+              "equipment",
+              "other"
+            ],
+            "name": "category",
+            "required": true,
+            "type": "enum"
+          },
+          {
+            "name": "description",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "enum_values": [
+              "open",
+              "closed"
+            ],
+            "name": "status",
+            "queried": true,
+            "required": true,
+            "type": "enum"
+          },
+          {
+            "name": "raised_by",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "raised_at",
+            "required": true,
+            "type": "datetime"
+          }
+        ],
+        "foreign_keys": [
+          {
+            "field": "work_order_id",
+            "name": "fk_mes_deviation_work_order_id",
+            "references_entity": "mes_work_order"
+          }
+        ],
+        "name": "mes_deviation"
+      },
+      "display_name": "Deviation",
+      "entity_definition_id": "0e428020-4d59-3ab9-9402-628185320c56",
+      "logical_shape_version": "ca83493b7f4db26ef2dd74f552dd8ccf11e1e5e72fe9a4934fcc4f6b20d4fad3",
+      "name": "mes_deviation"
+    },
+    {
+      "definition_json": {
+        "constraints": [
+          {
+            "fields": [
+              "deviation_id",
+              "signer_id"
+            ],
+            "name": "uq_mes_signature_signer",
+            "type": "unique"
+          }
+        ],
+        "description": "MES M9. An electronic signature on a deviation: who (signer_id), when (signed_at) and the meaning text the signer read and accepted (for example Reviewed, Approved), as a signature manifestation needs (21 CFR Part 11.50, EU GMP Annex 11). Written once and never changed; one signature per signer and deviation. deviation_id is promoted to a uuid column with ON DELETE RESTRICT.",
+        "display_name": "Signature",
+        "fields": [
+          {
+            "name": "deviation_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "signer_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "meaning",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "signed_at",
+            "required": true,
+            "type": "datetime"
+          }
+        ],
+        "foreign_keys": [
+          {
+            "field": "deviation_id",
+            "name": "fk_mes_signature_deviation_id",
+            "references_entity": "mes_deviation"
+          }
+        ],
+        "name": "mes_signature"
+      },
+      "display_name": "Signature",
+      "entity_definition_id": "ff840b69-4fa4-96b9-4472-854c3452cd4a",
+      "logical_shape_version": "3e85a4b8e7c9da672114197e026e8291294d27536b1e692f9af916689d1d9227",
+      "name": "mes_signature"
     }
   ],
   "exported_at": "2026-12-03T00:00:00Z",
@@ -331,5 +461,5 @@
   "pack_id": "letflow-mes-core",
   "service_catalog_entries": [],
   "variable_schemas": [],
-  "version": "0.3.0"
+  "version": "0.4.0"
 }

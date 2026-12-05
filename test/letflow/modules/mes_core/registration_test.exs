@@ -19,7 +19,7 @@ defmodule Letflow.Modules.MesCore.RegistrationTest do
   test "R-02: id, version, the four dependencies, and nothing else declared" do
     m = MesCore.manifest()
     assert m.id == "mes_core"
-    assert m.version == "0.3.0"
+    assert m.version == "0.4.0"
     assert Enum.sort(m.depends_on) == @deps
     assert m.permissions == []
     assert m.role_grants == %{}
@@ -31,7 +31,9 @@ defmodule Letflow.Modules.MesCore.RegistrationTest do
                "mes_recipe_version",
                "mes_recipe_line",
                "mes_work_order",
-               "mes_batch_record"
+               "mes_batch_record",
+               "mes_deviation",
+               "mes_signature"
              ]
 
     assert m.pack == "modules/mes_core/pack.json"
