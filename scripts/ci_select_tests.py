@@ -47,6 +47,10 @@ import sys
 _HELPER_INDEX = {}
 # The backend-source roots a helper names, cached per helper module.
 _HELPER_ROOTS = {}
+# The impact reader map, cached per root: decide and bounded_plan both read it.
+_IMPACT_MAP = {}
+# The refs of one test file, per (root, path): the map is asked for with several test lists.
+_IMPACT_REFS = {}
 
 # T-2638 (G-11): the security probes are the mechanical half of the security gates. A change to
 # a probe (or to the triage list it reads) therefore gets the high-risk coverage: a gate that
@@ -310,6 +314,17 @@ TOKEN_RE = re.compile(r"[A-Z][A-Za-z0-9_]*(?:\.[A-Z][A-Za-z0-9_]*)*")
 DEFMODULE_RE = re.compile(r"^\s*defmodule\s+([A-Z][A-Za-z0-9_.]*)", re.M)
 SCANNER_RE = re.compile(r"lib/[A-Za-z0-9_/.-]*\*\*|lib_files\(")
 
+# T-4046: repo data read by tests must be part of the selective plan. These are
+# deliberately data roots (rather than test-name conventions); the map is derived
+# from test sources at selection time so a new reader is covered without refreshing
+# a checked-in snapshot.
+IMPACT_ROOTS = ("priv/modules/", "priv/packs/", "docs/bp/", "test/fixtures/uat/", "config/")
+IMPACT_READ_RE = re.compile(
+    r"\b(?:File\.(?:read!?|stream!?|open!?|stat!?)|Path\.(?:wildcard|expand)|"
+    r"Jason\.decode_file!)\s*\("
+)
+STRING_RE = re.compile(r'"([^"\\]*(?:\\.[^"\\]*)*)"')
+
 
 def read(path):
     try:
@@ -337,6 +352,119 @@ def backend_re(root):
     if not m:
         raise Full("cannot read BACKEND_PATHS_RE from scripts/ci_changed_paths.sh")
     return re.compile(m.group(1))
+
+
+def impact_reader_map(root, all_tests):
+    """Derive path-pattern -> ExUnit readers from repository test source."""
+    key = (os.path.abspath(root), len(all_tests))
+    if key in _IMPACT_MAP:
+        return _IMPACT_MAP[key]
+    readers = _IMPACT_MAP[key] = {}
+    for path in all_tests:
+        memo = (key[0], path)
+        if memo in _IMPACT_REFS:
+            for ref in _IMPACT_REFS[memo]:
+                readers.setdefault(ref, set()).add(path)
+            continue
+        text = read(os.path.join(root, path)) or ""
+        # Cheap pre-filter on the raw text: stripping comments can only remove a match.
+        code = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#")) \
+            if IMPACT_READ_RE.search(text) else ""
+        if not IMPACT_READ_RE.search(code):
+            _IMPACT_REFS[memo] = ()
+            continue
+        refs = set()
+        values = STRING_RE.findall(code)
+        # Elixir's ~w path lists are common for reading config files.
+        values.extend(word for block in re.findall(r"~w\(([^)]*)\)", code) for word in block.split())
+        for value in values:
+            for prefix in IMPACT_ROOTS:
+                start = 0
+                while True:
+                    index = value.find(prefix, start)
+                    if index < 0:
+                        break
+                    ref = value[index:]
+                    ref = re.split(r'["\s,)]', ref, maxsplit=1)[0]
+                    # Interpolated path segments vary by fixture/module; match them
+                    # as one component while preserving the literal suffix.
+                    ref = re.sub(r"#\{[^}]*\}", "*", ref)
+                    ref = ref.rstrip("*") if ref.endswith("*") else ref
+                    if ref:
+                        refs.add(ref)
+                    start = index + len(prefix)
+        for body in re.findall(r"Path\.join\(\s*\[([^\]]*)\]\s*\)", code):
+            parts = STRING_RE.findall(body)
+            if parts:
+                joined = "/".join(part.strip("/") for part in parts if part)
+                for prefix in IMPACT_ROOTS:
+                    index = joined.find(prefix.rstrip("/"))
+                    if index >= 0:
+                        ref = joined[index:]
+                        refs.add(ref if "." in ref.rsplit("/", 1)[-1] else ref + "/*")
+        for body in re.findall(r"\[([^\[\]]*)\]\s*(?:\|>\s*Path\.join)?", code):
+            parts = STRING_RE.findall(body)
+            joined = "/".join(part.strip("/") for part in parts if part)
+            for prefix in IMPACT_ROOTS:
+                index = joined.find(prefix.rstrip("/"))
+                if index >= 0:
+                    ref = joined[index:]
+                    ref = ref.replace("/.json", "/*.json")
+                    refs.add(ref if "." in ref.rsplit("/", 1)[-1] else ref + "/*")
+        if "manifest().pack" in code:
+            owner = module_of(path)
+            if owner:
+                refs.add("priv/modules/%s/pack.json" % owner)
+        if "Application.app_dir" in code and re.search(r"\.pack\b", code):
+            refs.add("priv/modules/*/pack.json")
+        # A directory constant joined with a basename is a repository path too.
+        refs.update(ref.rstrip("/") + "/*" for ref in tuple(refs)
+                    if ref.count("/") >= 2 and "." not in ref.rsplit("/", 1)[-1])
+        _IMPACT_REFS[memo] = refs
+        for ref in refs:
+            readers.setdefault(ref, set()).add(path)
+    return readers
+
+
+def impact_reader_candidates(root, all_tests):
+    """Test sources with a read call and a literal reference to governed data."""
+    candidates = set()
+    for path in all_tests:
+        code = "\n".join(
+            line for line in (read(os.path.join(root, path)) or "").splitlines()
+            if not line.lstrip().startswith("#")
+        )
+        if not IMPACT_READ_RE.search(code):
+            continue
+        values = STRING_RE.findall(code)
+        values.extend(word for block in re.findall(r"~w\(([^)]*)\)", code) for word in block.split())
+        joined = " ".join(values)
+        joined_paths = [
+            "/".join(part.strip("/") for part in STRING_RE.findall(body) if part)
+            for body in re.findall(r"Path\.join\(\s*\[([^\]]*)\]\s*\)", code)
+        ]
+        if (any(prefix in joined for prefix in IMPACT_ROOTS)
+                or any(prefix.rstrip("/") in path for prefix in IMPACT_ROOTS for path in joined_paths)
+                or ("priv" in values and "modules" in values and "pack.json" in values)
+                or any("priv/modules/" in path for path in joined_paths)
+                or ("manifest().pack" in code and module_of(path) is not None)
+                or ("Application.app_dir" in code and re.search(r"\.pack\b", code))):
+            candidates.add(path)
+    return candidates
+
+
+def impact_tests(changed, root, all_tests):
+    """Select tests that open a changed repository data path."""
+    # The scan of the test sources is the cost: skip it when no changed path is governed.
+    if not any(path.startswith(IMPACT_ROOTS) for path in changed):
+        return set()
+    readers = impact_reader_map(root, all_tests)
+    selected = set()
+    for path in changed:
+        for pattern, tests in readers.items():
+            if glob.fnmatch.fnmatchcase(path, pattern):
+                selected.update(tests)
+    return selected
 
 
 class Doc:
@@ -450,6 +578,7 @@ def decide(changed, root, args, manifest_weights):
     all_tests = [p for p in files if p.startswith("test/") and p.endswith("_test.exs")]
     test_set = set(all_tests)
     selected = set(tests_changed)
+    selected.update(impact_tests(changed, root, all_tests))
 
     if docs_backend:
         out = subprocess.run(
@@ -1059,7 +1188,12 @@ def bounded_plan(selected, changed, weights, args, all_tests):
     bound is the whole run's budget: a reserved set that does not fit it fails the
     selection, which is loud, instead of being omitted.
     """
-    required = safety_tests(all_tests) | inventory_tests(changed, all_tests, args.root)
+    required = (
+        safety_tests(all_tests)
+        | inventory_tests(changed, all_tests, args.root)
+        | impact_tests(changed, args.root, all_tests)
+    )
+    impact_required = impact_tests(changed, args.root, all_tests)
     if any(FLOOR_LIB_RE.search(p) for p in changed):
         # Preserve the T-1403 regression floor even when broad, costly high-risk
         # candidates exhaust admission before record-trigger files are reached.
@@ -1096,6 +1230,13 @@ def bounded_plan(selected, changed, weights, args, all_tests):
     # The whole run's budget: the sum of the per-partition targets. A reserved check may
     # overrun its own partition's target, never the whole run's budget.
     capacity = len(bins) * args.target_ms
+    required_weight = sum(max(1000.0, weights.get(t) or 15000.0) for t in required)
+    if impact_required and required_weight > capacity:
+        raise ValueError(
+            "impact tests not all run: %d required tests exceed the bounded plan cap "
+            "(%.0fms > %.0fms); this PR must wait for extended CI"
+            % (len(impact_required), required_weight, capacity)
+        )
     reserved_weight = 0.0
     for t in sorted(selected, key=lambda t: (priority(t), -(weights.get(t) or 15000), t)):
         weight = max(1000.0, weights.get(t) or 15000.0)
