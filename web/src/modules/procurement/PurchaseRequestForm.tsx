@@ -56,6 +56,18 @@ function problemsOf(err: unknown): Problem[] {
   const details = (err as { details?: unknown } | null)?.details
   return Array.isArray(details) ? (details as Problem[]) : []
 }
+/** The problems without the line at the position `n` (the lines are numbered from 1 by the server): the refusal of the
+ *  removed line goes with it and the lines after it are renumbered, so a refusal never sits next to another field. */
+function withoutLine(problems: Problem[], n: number): Problem[] {
+  const removed = `lines[${n + 1}]`
+  return problems
+    .filter((p) => p.field !== removed && !p.field.startsWith(`${removed}.`))
+    .map((p) => {
+      const hit = /^lines\[(\d+)\](?:\.(.+))?$/.exec(p.field)
+      if (!hit || Number(hit[1]) <= n + 1) return p
+      return { ...p, field: hit[2] ? `lines[${Number(hit[1]) - 1}].${hit[2]}` : `lines[${Number(hit[1]) - 1}]` }
+    })
+}
 /** The totals the server calculated for the draft it answered with (exact decimals, never computed here). */
 function totalsOf(answer: PurchaseRequestAnswer): { total: string; lines: string[] } {
   const content = (answer.content ?? {}) as { total?: string; lines?: { line_total?: string }[] }
@@ -180,7 +192,10 @@ function RequestForm() {
                 )}
               </div>
               {totals?.lines[n] ? <p className="lf-hint mono" data-testid={`pr-line-total-${n}`}>{t('procurement.form.lineTotal', { total: totals.lines[n] })}</p> : null}
-              <Button variant="ghost" size="sm" iconOnly icon={<Trash2 className="lf-icon" aria-hidden="true" />} label={t('procurement.form.removeLineNo', { n: n + 1 })} disabled={locked} onClick={() => setLines((all) => (all.length > 1 ? all.filter((_, i) => i !== n) : all))} />
+              <Button variant="ghost" size="sm" iconOnly icon={<Trash2 className="lf-icon" aria-hidden="true" />} label={t('procurement.form.removeLineNo', { n: n + 1 })} disabled={locked} onClick={() => {
+                setProblems((all) => withoutLine(all, n))
+                setLines((all) => (all.length > 1 ? all.filter((_, i) => i !== n) : all))
+              }} />
             </fieldset>
           ))}
           <Button variant="secondary" size="sm" disabled={locked} onClick={() => setLines((all) => [...all, { ...EMPTY }])}>
@@ -188,7 +203,7 @@ function RequestForm() {
           </Button>
           {totals?.total ? <p className="lf-hint mono" data-testid="pr-total">{t('procurement.form.total', { total: totals.total })}</p> : null}
           <div className="lf-form__actions">
-            <Button type="submit" variant="primary" loading={raise.isPending} disabled={locked}>{t('procurement.form.save')}</Button>
+            <Button type="submit" variant="primary" loading={raise.isPending} disabled={locked} data-testid="pr-save">{t('procurement.form.save')}</Button>
             <Button variant="secondary" disabled={draft == null} loading={send.isPending} onClick={() => void onSubmit()} data-testid="pr-submit">
               {t('procurement.form.submit')}
             </Button>

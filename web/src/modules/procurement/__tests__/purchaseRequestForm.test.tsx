@@ -21,8 +21,9 @@ const ENTITIES = '/api/v1/entities/query'
 const DEPT = { record_id: 'd-1', entity_type: 'org_unit', deleted: false, field_values: { code: 'WH', name: 'Warehouse' } }
 const UNIT = { record_id: 'u-1', entity_type: 'catalog_uom', deleted: false, field_values: { code: 'pcs' } }
 const DETAIL = { document_id: 'doc-1', current_version_no: 1, content_hash: null, state: 'draft', approved: false, decisions: [], fulfilment_status: null }
-/** The answer of the raise: the server calculated the totals of the line and of the request. */
-const DRAFT = { document_id: 'doc-1', version_no: 1, status: 'draft', content: { total: '35.00', lines: [{ line_total: '35.00' }] } }
+/** The answer of the raise: the server calculated the totals of the line and of the request (exact decimals, normalized:
+ *  10 x 3.50 is "35", never "35.00"). */
+const DRAFT = { document_id: 'doc-1', version_no: 1, status: 'draft', content: { total: '35', lines: [{ line_total: '35' }] } }
 const ISSUED = { document_id: 'doc-1', version_no: 1, content_hash: null, number: 'PR-1', state: 'submitted' }
 /** The fields the form is filled with: one material line. */
 const FILL = [['Department', 'd-1'], ['Justification', 'Paper for the office'], ['Required date', '2026-12-31'], ['Description', 'A4 paper'], ['Quantity', '10'], ['Unit', 'u-1'], ['Estimated unit cost', '3.50']]
@@ -72,9 +73,33 @@ describe('purchase request form', () => {
       department_id: 'd-1', justification: 'Paper for the office', required_date: '2026-12-31', priority: 'normal',
       lines: [{ kind: 'material', description: 'A4 paper', quantity: '10', unit_id: 'u-1', estimated_unit_cost: '3.50' }],
     })
+    // a material line carries none of the three fields of a work or a service line
+    const sent = (callsTo(API)[0]?.[1] as { lines: Record<string, unknown>[] }).lines
+    expect(sent[0]).not.toHaveProperty('scope')
+    expect(sent[0]).not.toHaveProperty('deliverables')
+    expect(sent[0]).not.toHaveProperty('completion_date')
     // the totals are the ones the server calculated, not ones the form computed
-    expect(await screen.findByTestId('pr-total')).toHaveTextContent('35.00')
-    expect(screen.getByTestId('pr-line-total-0')).toHaveTextContent('35.00')
+    expect(await screen.findByTestId('pr-total')).toHaveTextContent('Total: 35')
+    expect(screen.getByTestId('pr-line-total-0')).toHaveTextContent('Line total: 35')
+  })
+
+  it('sends the scope, the deliverables and the completion date of a work line', async () => {
+    renderAt()
+    await screen.findByLabelText('Kind')
+    // a material line shows none of the three fields
+    expect(screen.queryByLabelText('Scope')).toBeNull()
+    fireEvent.change(screen.getByLabelText('Kind'), { target: { value: 'work' } })
+    expect(await screen.findByLabelText('Scope')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Scope'), { target: { value: 'Painting of the hall' } })
+    fireEvent.change(screen.getByLabelText('Deliverables'), { target: { value: 'Two coats of paint' } })
+    fireEvent.change(screen.getByLabelText('Completion date'), { target: { value: '2027-01-15' } })
+    await fill()
+    fireEvent.click(screen.getByRole('button', { name: 'Save the draft' }))
+    await screen.findByTestId('pr-draft')
+    const sent = (callsTo(API)[0]?.[1] as { lines: Record<string, unknown>[] }).lines
+    expect(sent[0]).toMatchObject({
+      kind: 'work', scope: 'Painting of the hall', deliverables: 'Two coats of paint', completion_date: '2027-01-15',
+    })
   })
 
   it('shows the refusal of the server in words next to the field', async () => {
@@ -97,6 +122,31 @@ describe('purchase request form', () => {
     expect(await screen.findByText('Quantity: is not valid')).toBeInTheDocument()
     expect(screen.getByText('Department: is required')).toBeInTheDocument()
     expect(screen.getByTestId('pr-lines-error')).toHaveTextContent('Lines: is required')
+  })
+
+  it('takes the refusal of a removed line with it and keeps the rest next to their line', async () => {
+    client.post.mockImplementation(async (path: string) => {
+      if (path === ENTITIES) return { items: [], next_cursor: null }
+      // the server numbers the lines from 1: the refusal of the first line and of the second one
+      throw {
+        status: 422,
+        message: 'Unprocessable Entity',
+        details: [
+          { field: 'lines[1].quantity', code: 'invalid' },
+          { field: 'lines[2].description', code: 'required' },
+        ],
+      }
+    })
+    renderAt()
+    await screen.findByLabelText('Quantity')
+    fireEvent.click(screen.getByRole('button', { name: 'Add a line' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save the draft' }))
+    expect(await screen.findByText('Quantity: is not valid')).toBeInTheDocument()
+    expect(screen.getByText('Description: is required')).toBeInTheDocument()
+    // the refusal of the removed line goes with it; the other one stays next to the line it names
+    fireEvent.click(screen.getByRole('button', { name: 'Remove line 1' }))
+    expect(screen.queryByText('Quantity: is not valid')).toBeNull()
+    expect(screen.getByText('Description: is required')).toBeInTheDocument()
   })
 
   it('does not raise a second request and locks the saved draft', async () => {

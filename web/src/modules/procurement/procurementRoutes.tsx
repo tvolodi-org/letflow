@@ -1,4 +1,5 @@
-/** procurementRoutes — BP-PROCUREMENT-14. Route objects of the procurement module; registry.ts wraps them in ModuleGuard. */
+/** procurementRoutes — BP-PROCUREMENT-14 (the list and the record) and BP-PROCUREMENT-15 (the form a requester raises a
+ *  request with). Route objects of the procurement module; registry.ts wraps them in ModuleGuard. */
 import type { RouteObject } from 'react-router-dom'
 import { RequirePermission } from '@/auth/access'
 import PurchaseRequestForm from './PurchaseRequestForm'

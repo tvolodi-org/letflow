@@ -1,5 +1,6 @@
-/** procurement.api — BP-PROCUREMENT-14. Reads of the purchase request routes (list and detail). No call sends a
- *  tenant identifier; the server filters the list by requester unless the caller holds ProcurementRequestDecide. */
+/** procurement.api — BP-PROCUREMENT-14 and BP-PROCUREMENT-15. Calls of the purchase request routes: the reads (list
+ *  and detail) and the writes of the form (the raise and the submit). No call sends a tenant identifier; the server
+ *  filters the list by requester unless the caller holds ProcurementRequestDecide. */
 import { client } from '@/api/client'
 
 const BASE = '/api/v1/modules/procurement/purchase-requests'
