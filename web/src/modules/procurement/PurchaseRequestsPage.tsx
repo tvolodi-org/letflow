@@ -6,7 +6,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { useIntl } from 'react-intl'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthContext'
-import { useAccess } from '@/auth/access'
+import { useAccess } from '@/auth/access/useAccess'
 import { Button } from '@/components/ui/Button'
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
 import { DetailHeader } from '@/components/ui/DetailHeader'
@@ -19,6 +19,7 @@ import { StatusPill, type StatusTone } from '@/components/ui/StatusPill'
 import { useToast } from '@/hooks/useToast'
 import { classifyError } from '@/utils/classifyError'
 import { ProcurementIntlProvider } from './procurementMessages'
+import { PROCUREMENT_REQUEST_WRITE } from './procurementPermissions'
 import { procurementApi, procurementQueryKeys, REQUEST_STATUSES, type DecisionKind, type PurchaseRequestRow } from './procurement.api'
 import { PurchaseRequestLines } from './PurchaseRequestLines'
 
@@ -53,6 +54,7 @@ function PurchaseRequestsScreen() {
   const attempt = useRef<{ sig: string; key: string } | null>(null)
   const canDecide = useAccess().can(PROCUREMENT_REQUEST_DECIDE)
   const tenantId = useAuth().session?.tenant_id ?? ''
+  const { can } = useAccess()
   const navigate = useNavigate()
   const params = useParams<{ id?: string }>()
   const [search, setSearch] = useSearchParams()
@@ -201,7 +203,14 @@ function PurchaseRequestsScreen() {
 
   return (
     <>
-      <PageHeader eyebrow={t('procurement.eyebrow')} title={t('procurement.title')} lede={t('procurement.lede')} />
+      <PageHeader
+        eyebrow={t('procurement.eyebrow')}
+        title={t('procurement.title')}
+        lede={t('procurement.lede')}
+        actions={can(PROCUREMENT_REQUEST_WRITE) ? (
+          <Button variant="primary" size="sm" onClick={() => navigate('/admin/procurement/requests/new')}>{t('procurement.form.title')}</Button>
+        ) : undefined}
+      />
       <QueryStateBoundary state={list.isError ? classifyError(list.error) : 'success'} onRetry={() => void list.refetch()}>
         <ListDetail
           screen="procurement.requests"

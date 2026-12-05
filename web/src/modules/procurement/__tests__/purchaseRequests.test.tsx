@@ -101,6 +101,21 @@ describe('purchase requests screen', () => {
     expect(client.get).not.toHaveBeenCalled()
     expect(procurementModuleDefinition.navItems[0]).toMatchObject({ to: '/admin/procurement/requests', permission: 'ProcurementRequestRead' })
   })
+
+  it('offers the new request action to a holder of the write permission and opens the form', async () => {
+    // The reference lists of the form are answered, so the form itself renders (not its loading state).
+    client.post.mockResolvedValue({ items: [], next_cursor: null })
+    renderAt('/admin/procurement/requests', ['ProcurementRequestRead', 'ProcurementRequestWrite'])
+    await screen.findByText('PR-1')
+    fireEvent.click(screen.getByRole('button', { name: 'New purchase request' }))
+    expect(await screen.findByTestId('pr-save')).toBeInTheDocument()
+  })
+
+  it('offers the new request action to nobody without the write permission', async () => {
+    renderAt('/admin/procurement/requests', ['ProcurementRequestRead'])
+    await screen.findByText('PR-1')
+    expect(screen.queryByRole('button', { name: 'New purchase request' })).toBeNull()
+  })
 })
 
 describe('decision actions on one version', () => {
