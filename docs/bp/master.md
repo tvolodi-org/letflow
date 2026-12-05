@@ -283,7 +283,7 @@ The tenant administrator records a lot (batch) of an active item with a code, a 
 
 **Steps.**
 
-1. **TENANT_ADMIN**: screen `LotsPage`, `admin/catalog/lots`, call `POST /api/v1/modules/catalog_items/lots`, function `Letflow.Modules.CatalogItems.create_lot`
+1. **TENANT_ADMIN**: screen `LotsPage`, `admin/catalog/lots`, call `POST /api/v1/modules/catalog_items/lots`, `GET /api/v1/modules/catalog_items/convert`, function `Letflow.Modules.CatalogItems.create_lot`
    Result: a lot of an active item (201); a retired item is refused (item_inactive); a second lot code for the item is refused (422 record_payload_invalid)
 2. **TENANT_ADMIN**: screen `LotsPage`, call `PATCH /api/v1/modules/catalog_items/lots/:id`, function `Letflow.Modules.CatalogItems.update_lot`
    Result: producer, mark or expiry date (YYYY-MM-DD) corrected (200); the item and the code cannot change
