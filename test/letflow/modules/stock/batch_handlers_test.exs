@@ -1,0 +1,79 @@
+defmodule Letflow.Modules.Stock.BatchHandlersTest do
+  @moduledoc """
+  MES-S1 (decision 0087 D1, D7): handler-level negative tests of the two batch handlers
+  `post_batch_consume` and `post_batch_produce`, and the reachability scan ("inert: nothing calls
+  the causes except the two handlers until M4"). No database: a context that is not a handler
+  context never reaches a write.
+  """
+
+  use ExUnit.Case, async: true
+
+  alias Letflow.Modules.Stock.Handlers
+
+  @batch "99999999-9999-4999-8999-999999999999"
+
+  defp args(cause) do
+    %{
+      "document_id" => "d",
+      "document_type" => "mes.batch",
+      "version_no" => 1,
+      "org_unit_id" => "u",
+      "mark" => "posted",
+      "posting" => %{"cause" => cause, "lines" => [], "related_document_id" => @batch}
+    }
+  end
+
+  test "T-MES-3: post_document refuses both batch causes" do
+    for cause <- ["batch_consume", "batch_produce"] do
+      assert Handlers.post_document(Ecto.Multi.new(), nil, args(cause)) ==
+               {:error, :invalid_arguments}
+    end
+  end
+
+  test "T-MES-4: each batch handler refuses the other's cause and every other cause" do
+    m = Ecto.Multi.new()
+
+    for cause <- ["batch_produce", "receipt", "issue", "count_difference", "reversal"] do
+      assert Handlers.post_batch_consume(m, nil, args(cause)) == {:error, :invalid_arguments}
+    end
+
+    for cause <- ["batch_consume", "receipt", "issue", "count_difference", "reversal"] do
+      assert Handlers.post_batch_produce(m, nil, args(cause)) == {:error, :invalid_arguments}
+    end
+
+    assert Handlers.post_batch_consume(m, nil, %{}) == {:error, :invalid_arguments}
+    assert Handlers.post_batch_produce(m, nil, %{}) == {:error, :invalid_arguments}
+  end
+
+  test "T-MES-5: without an instance start of its own context nothing is posted" do
+    m = Ecto.Multi.new()
+
+    assert Handlers.post_batch_consume(m, nil, args("batch_consume")) ==
+             {:error, :not_permitted}
+
+    assert Handlers.post_batch_produce(m, nil, args("batch_produce")) ==
+             {:error, :not_permitted}
+  end
+
+  test "T-MES-6: the batch causes are named only by the stock module, the web labels and tests" do
+    hits =
+      "lib/**/*.ex"
+      |> Path.wildcard()
+      |> Enum.filter(fn path ->
+        text = File.read!(path)
+        String.contains?(text, "batch_consume") or String.contains?(text, "batch_produce")
+      end)
+      |> Enum.sort()
+
+    assert hits == [
+             "lib/letflow/modules/stock/handlers.ex",
+             "lib/letflow/modules/stock/ledger_policy/declare.ex",
+             "lib/letflow/modules/stock/stock.ex"
+           ]
+
+    # no route policy of the stock module takes a cause from the client for these two
+    for {_method, _path, _perm} = route <- Letflow.Modules.Stock.manifest().route_policies do
+      refute inspect(route) =~ "batch_"
+    end
+  end
+end
