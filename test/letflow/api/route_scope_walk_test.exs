@@ -422,6 +422,7 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  {"POST", "/documents/:id/cancel", stock_resolver},
                  {"POST", "/documents/:id/withdraw", stock_resolver},
                  {"POST", "/voice/documents/:id/post-confirm", stock_resolver},
+                 {"POST", "/voice/documents/:id/post-direct", stock_resolver},
                  {"POST", "/voice/documents/:id/post-intent", stock_resolver},
                  # REQ-579: the five print-override routes are all tenant-wide
                  {"GET", "/print-overrides", :tenant_wide},

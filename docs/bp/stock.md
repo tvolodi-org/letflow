@@ -672,7 +672,7 @@ The storekeeper speaks (or types) a phrase; the system turns it into a server-ch
 
 **Steps.**
 
-1. **STOREKEEPER**: screen `admin/stock/documents/new -> DocumentNewPage`, call `POST /api/v1/modules/stock/voice/draft`, `POST /api/v1/modules/stock/voice/transcribe`, `POST /api/v1/modules/stock/voice/draft-text`, `POST /api/v1/modules/stock/voice/documents/:id/post-intent`, `POST /api/v1/modules/stock/voice/documents/:id/post-confirm`, function `Letflow.Modules.Stock.VoicePostGuard.check`
+1. **STOREKEEPER**: screen `admin/stock/documents/new -> DocumentNewPage`, call `POST /api/v1/modules/stock/voice/draft`, `POST /api/v1/modules/stock/voice/transcribe`, `POST /api/v1/modules/stock/voice/draft-text`, `POST /api/v1/modules/stock/voice/documents/:id/post-intent`, `POST /api/v1/modules/stock/voice/documents/:id/post-confirm`, `POST /api/v1/modules/stock/voice/documents/:id/post-direct`, function `Letflow.Modules.Stock.VoicePostGuard.check`, `Letflow.Modules.Stock.VoicePostGuard.four_eyes_on?`
    Result: a draft (kind, items, location, quantity, transcript); read only
 2. **SHARED_ACCESS**: call `POST /qoimeks/:tenant_slug/voice`
    Result: the same draft on the old address (only the /api form is served)
@@ -1996,9 +1996,7 @@ A storekeeper creates a receipt flagged inspection and issues it (no posting of 
 
 ## Orphans (docs/bp/orphans-stock.md)
 
-| function | file:line | what it does | history | why it exists | proposed action |
-|---|---|---|---|---|---|
-| Letflow.Modules.Stock.VoicePostGuard.check | lib/letflow/modules/stock/voice_post_guard.ex:40 | Server-side checks before a voice command completes the own pending post task (approval right, own instance, no second person needed) | feat(platform voice) POST BY VOICE part B (#5506), T-3581, owner D-232/D-234 | Voice must pass the same checks as the buttons | give a process |
+The orphan file of the area lists no orphan row (the file itself explains why: `docs/bp/orphans-stock.md`).
 
 ## Gaps of the area
 
