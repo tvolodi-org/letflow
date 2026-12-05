@@ -73,6 +73,7 @@
   "stock.home.title": "Склад",
   "stock.home.empty": "Пока ничего нет. Здесь появятся инвентаризации и движения.",
   "stock.home.documents": "Складские документы",
+  "stock.home.newKind": "Создать: {kind}",
   "stock.doc.list.title": "Складские документы",
   "stock.doc.list.empty": "Черновиков нет.",
   "stock.doc.list.new": "Создать",
