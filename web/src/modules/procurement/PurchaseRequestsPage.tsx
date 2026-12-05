@@ -43,7 +43,7 @@ function PurchaseRequestsScreen() {
   // A status the server sends that the catalog does not know is shown as the dash, never as a raw code.
   const known = (prefix: string, v: string | null) => (v != null && intl.messages[`${prefix}.${v}`] ? t(`${prefix}.${v}`) : t('procurement.dash'))
   const qc = useQueryClient()
-  const canDecide = useAccess().can('ProcurementRequestDecide' as never)
+  const canDecide = useAccess().can('ProcurementRequestDecide')
   const tenantId = useAuth().session?.tenant_id ?? ''
   const navigate = useNavigate()
   const params = useParams<{ id?: string }>()
