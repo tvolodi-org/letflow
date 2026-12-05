@@ -42,5 +42,5 @@ runs need a merge that touches both scenario files (T-3312).
   reaches a production tenant, not before the go; it needs the bump itself, which no test-only change may
   stand in for.
 - BP-SUB-01 and BP-SUB-02 sit on two different QA tenants (`sss-rehearsal2`, `qoimeks-qa2`);
-  `qoimeks-qa2` has a known tenant-state class (T-2982, `definition_not_active`). A red from that class is
+  `qoimeks-qa2` has a known tenant-state class (T-2982, a 409 on the stock leg). A red from that class is
   not a scenario defect.
