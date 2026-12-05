@@ -80,7 +80,7 @@ function PurchaseRequestsScreen() {
       }),
     onSuccess: () => {
       setRefusal(null)
-      void qc.invalidateQueries({ queryKey: ['procurement', tenantId] })
+      void qc.invalidateQueries({ queryKey: procurementQueryKeys.all(tenantId) })
     },
     onError: (err) => {
       const r = (err as { details?: { reason?: unknown } } | null)?.details?.reason

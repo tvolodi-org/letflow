@@ -64,6 +64,7 @@ export const procurementApi = {
 }
 
 export const procurementQueryKeys = {
+  all: (tenantId: string) => ['procurement', tenantId] as const,
   list: (tenantId: string, status: string) => ['procurement', tenantId, 'requests', status] as const,
   request: (tenantId: string, id: string) => ['procurement', tenantId, 'request', id] as const,
 }
