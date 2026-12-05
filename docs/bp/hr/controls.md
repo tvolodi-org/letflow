@@ -1,0 +1,68 @@
+# HR specification 3, 4, 5: document states, permissions, data protection
+
+## 3. Document states
+
+Applies to every order and every application. The state names are business words; the designer maps them to the platform.
+
+| State | Meaning | Who moves it | What happens |
+|---|---|---|---|
+| draft | being typed; fully editable | Chief HR Officer | nothing is registered |
+| executed | prepared and checked by the executor | executor | **log fact 1**: "executed by X at T". Only visible with separate approvers |
+| approved | accepted | approver | **log fact 2**: "approved by X at T"; the order **gets its number**; its records are written (assignment, timesheet, balance); editing stops |
+| printed | the prefilled print was made for signature | Chief HR Officer | the printed number cannot change; the document can only be cancelled |
+| closed | signed on paper and acquainted; the officer marks it | Chief HR Officer | the step is done; the next step is offered |
+| cancelled | replaced by a cancelling order (2.6) | Chief HR Officer | the number stays used; records reversed |
+
+Edges: draft to executed (or straight to approved in `one person` mode, one button, two log facts), executed to approved, approved to
+printed, printed to closed, approved or printed to cancelled. A draft can be deleted (it has no number). Printing the **empty** form
+changes nothing. The "waiting for signature" list of the director is the states approved and printed (2.7).
+
+The `approval` setting of the module is per module and has two values (`one person`, `by process roles`); switching it never rewrites
+history because both facts are always recorded (owner answer 9). Compare the platform's four-eyes switch per process step
+(`ApprovalRulesManage`, `docs/roles.md`, TENANT_ADMIN only): HR's setting follows the same idea; whether the module reuses that switch or has its own is for the designer.
+
+## 4. Permissions
+
+| Role | Who | May | May not |
+|---|---|---|---|
+| **Chief HR Officer** | the Chief Accountant in this company (an extra role of that person) | everything in HR: cards, processes, orders, timesheet, vacation, calendar, numbering counter setting, print, reveal of protected values (logged), cancel orders, erase personal data (logged) | accounting actions (not in this system yet); administer the tenant |
+| **Director (HR read-only)** (proposed name, A-35) | the company director | read the orders waiting for signature and print them; read the director's own timesheet line | change anything; see personal sheet fields; reveal protected values |
+| **Employee (own data)**, later | an employee with a login | read own card, orders, timesheet, balance, masked | anything else |
+| Tenant administrator | the tenant admin | install and configure the module (setting `approval`, role names, time types) **without the HR data rights** | read personal data or reveal protected values: **a tenant administrator does NOT get the Chief HR Officer permission** (owner answer, D-239, D-245) |
+| Any other role | | nothing | everything |
+
+Rules:
+- **Chief HR Officer is its own permission**, assigned by the tenant administrator to a named user. The role is "common": the module
+  can be installed in any tenant (README, owner answer 1).
+- **Platform gap, flagged (README, gap 1):** `docs/roles.md` shows a tenant-scope catch-all reaching TENANT_ADMIN; the HR permission
+  needs a carve-out like `TasksWorkInScope`. Without it, the statement above fails. The designer must settle this before any build;
+  a UAT step proves it (uat-outlines.md, U-13).
+- One person may hold both Chief HR Officer and a business role of another module (the Chief Accountant); the two sets of rights
+  stay separate.
+- The module's setting `approval` = `by process roles` lets a company name an approver role per step; the first approver role of the
+  start state is the Chief HR Officer.
+- Refusals (one unauthorized-access step per process outline): no credential, a role without the permission, or the tenant admin
+  is refused with the same answer as for a record that does not exist (platform rule INV-5: not-found and forbidden are
+  indistinguishable) and nothing changes.
+
+## 5. Data protection
+
+Principle (S5, S4, UNVERIFIED): keep what the personal sheet needs, nothing else; the more sensitive a field, the fewer people see it.
+
+| Rule | Detail |
+|---|---|
+| Visible to HR only | all personal fields (1.2 of entities.md) are readable only by the Chief HR Officer; the tenant administrator and other roles do not see them; the director sees only what a printed order carries |
+| **IIN and identity document number encrypted and masked** | stored encrypted; shown masked (only the last four characters); revealed by an explicit action of the Chief HR Officer; every reveal is logged (who, when, employee, field). Searching by a full IIN is allowed to the Chief HR Officer through an exact-match search only |
+| Masking everywhere | the same masking applies in lists, exports (none), printed registers (never contain the IIN), the change log and the audit |
+| **Change log** | every create, change, state move and delete of an HR record: who, when, record, field, old value, new value; for a protected field the log keeps the fact of the change, **not the value** |
+| Read log | every reveal of a protected value; every print of a prefilled document |
+| Own-data view | an employee sees only own data (2.8), masked; later slice (A-34) |
+| No scans | no copies of identity documents are stored (A-28) |
+| No export | no export except printing (A-28); an export for accounting is a later process |
+| After dismissal | card read-only; kept; a manual, logged "erase personal data" after the retention period; the period is UNVERIFIED (S1, S4, В9) |
+| Test and demo data | **invented only** (5 demo employees, A-33); the real example documents never enter the repository, a test, a screenshot, a log or a finding |
+| Printed registers | an order register shows number, date, kind and employee name, never an IIN or a document number |
+
+CORE: encryption, masking, the logs, the least-privilege rule. TENANT: the retention period, the masking length, who may print.
+Platform to be verified by the designer before any build (README gaps 1 and 2): encryption at rest of a field, the "reveal" action
+with a log line, masking in the record history (the platform has masking of restricted fields in the history, `docs/roles.md`).

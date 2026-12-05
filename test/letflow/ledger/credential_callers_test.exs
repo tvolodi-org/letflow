@@ -200,24 +200,27 @@ defmodule Letflow.Ledger.CredentialCallersTest do
     assert router =~ "%{credential: :oidc} -> :oidc"
   end
 
-  # Same reason for the assets opening posting: it completes only `submit`, which has no module write.
-  test "T-SEC-3f assets posting.ex completes only submit, and the assets submit node does not write" do
+  # Same reason for the assets posting: it completes only the `submit` (opening) and `request`
+  # (acquisition) nodes, which have no module write.
+  test "T-SEC-3f assets posting.ex completes only submit and request, and those nodes do not write" do
     source = File.read!("lib/letflow/modules/assets/documents/posting.ex")
-    assert source =~ ~s(t.node_id == "submit" and t.status == :pending)
+    assert source =~ ~s(t.node_id == ^node and t.status == :pending)
+    assert source =~ ~s|complete_submit(prefix, instance_id, "submit", actor)|
+    assert source =~ ~s|complete_submit(prefix, instance_id, "request", actor)|
 
-    submits =
+    nodes =
       for d <-
             "priv/modules/assets/pack.json"
             |> File.read!()
             |> Jason.decode!()
             |> Map.fetch!("definitions"),
           node <- d["graph"]["nodes"],
-          node["id"] == "submit",
+          node["id"] in ["submit", "request"],
           do: {d["process_key"], node}
 
-    assert [{"assets_opening", _}] = submits
+    assert [{"assets_acquire", _}, {"assets_opening", _}] = Enum.sort(nodes)
 
-    for {_key, node} <- submits,
+    for {_key, node} <- nodes,
         do: refute(Map.has_key?(node["attributes"] || %{}, "module_writes"))
   end
 
