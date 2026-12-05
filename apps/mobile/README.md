@@ -201,12 +201,16 @@ on the device.
 The `stock` module (REQ-747, `lib/features/stock/voice/`) lets the count screen
 and the receipt, issue and transfer forms fill a line from a spoken phrase. The
 phone records AAC-LC into an `.m4a` file, sends it with a language hint (`ru` or
-`kk`: the choice remembered on the device, else the app language when it is one
-of the two, else the first such device language, else `ru`) to
+`kk`: the GUI language when it is one of the two, else the first such device
+language, else `ru`) to
 `POST /api/v1/modules/stock/voice/draft`, and shows the answered draft for the
 user to check. A typed phrase goes to `.../voice/draft-text`. Voice
 never saves, counts, issues or posts by itself. When a voice part is down the
 screen says which one, and typing and scanning keep working.
+
+Every stock page and the document type picker has status and tools bars. The
+tools bar holds the remembered GUI language, help and training switch. Changing
+language keeps the current document and its typed values; voice follows it.
 
 Package: `record`. It is the one package that records AAC-LC into an `.m4a` on
 Android and iOS and asks for the microphone permission itself. Only

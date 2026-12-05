@@ -1,13 +1,465 @@
 {
   "bpm_export_schema_version": "bpm/definition/v1",
   "definitions": [],
-  "entity_definitions": [],
-  "exported_at": "2026-11-13T00:00:00Z",
+  "entity_definitions": [
+    {
+      "definition_json": {
+        "constraints": [
+          {
+            "fields": [
+              "code"
+            ],
+            "name": "uq_mes_recipe_code",
+            "type": "unique"
+          },
+          {
+            "fields": [
+              "product_item_id"
+            ],
+            "name": "uq_mes_recipe_product",
+            "type": "unique"
+          }
+        ],
+        "description": "MES M2 (docs/design/mes/13-phase1-plan.md). The recipe of one product: one row per product (uq_mes_recipe_product, ISO 22400 style master data). product_item_id is the record_id of a catalog_item of module catalog_items (another pack, so no foreign key; the writer checks it). The content lives in mes_recipe_version rows. active false retires the recipe.",
+        "display_name": "Recipe",
+        "fields": [
+          {
+            "name": "code",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "name",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "product_item_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "active",
+            "queried": true,
+            "required": true,
+            "type": "boolean"
+          }
+        ],
+        "name": "mes_recipe"
+      },
+      "display_name": "Recipe",
+      "entity_definition_id": "1e76a03a-d8c3-7e4d-42fd-1e1378b33495",
+      "logical_shape_version": "2124ef6c8bb588974a5d28e16dc708d1141e6cf90212de7ae4f83b3d0b37384d",
+      "name": "mes_recipe"
+    },
+    {
+      "definition_json": {
+        "constraints": [
+          {
+            "fields": [
+              "recipe_id",
+              "version_no"
+            ],
+            "name": "uq_mes_recipe_version_no",
+            "type": "unique"
+          }
+        ],
+        "description": "MES M2. One numbered version of a recipe. status draft allows lines to be added; approved freezes the version (no line is added or changed afterwards); superseded is a former approved version replaced by a newer approval, so a recipe has at most one approved version. approved_by is the user id of the approver, approved_at the approval time. recipe_id is promoted to a uuid column with ON DELETE RESTRICT.",
+        "display_name": "Recipe version",
+        "fields": [
+          {
+            "name": "recipe_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "version_no",
+            "queried": true,
+            "required": true,
+            "type": "integer"
+          },
+          {
+            "enum_values": [
+              "draft",
+              "approved",
+              "superseded"
+            ],
+            "name": "status",
+            "queried": true,
+            "required": true,
+            "type": "enum"
+          },
+          {
+            "name": "approved_by",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "approved_at",
+            "required": false,
+            "type": "datetime"
+          }
+        ],
+        "foreign_keys": [
+          {
+            "field": "recipe_id",
+            "name": "fk_mes_recipe_version_recipe_id",
+            "references_entity": "mes_recipe"
+          }
+        ],
+        "name": "mes_recipe_version"
+      },
+      "display_name": "Recipe version",
+      "entity_definition_id": "eafb5dd9-16ef-950e-f523-0d70d7b8ca4d",
+      "logical_shape_version": "5734be4f304d112cb01081f8d58f08837a503a796de2656dbae6888470b03a5d",
+      "name": "mes_recipe_version"
+    },
+    {
+      "definition_json": {
+        "constraints": [
+          {
+            "fields": [
+              "version_id",
+              "line_no"
+            ],
+            "name": "uq_mes_recipe_line_no",
+            "type": "unique"
+          }
+        ],
+        "description": "MES M2. One ingredient of a recipe version. item_id is a catalog_item record id and uom_id its base unit (the catalog allows only the base unit); quantity and tolerance_pct are decimal text (the field types have no decimal), the tolerance is a percent of the quantity, 0 or more, and the plan leaves block-or-warn open (plan section 13 item 1). version_id is promoted to a uuid column with ON DELETE RESTRICT.",
+        "display_name": "Recipe ingredient line",
+        "fields": [
+          {
+            "name": "version_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "line_no",
+            "queried": true,
+            "required": true,
+            "type": "integer"
+          },
+          {
+            "name": "item_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "uom_id",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "quantity",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "tolerance_pct",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "foreign_keys": [
+          {
+            "field": "version_id",
+            "name": "fk_mes_recipe_line_version_id",
+            "references_entity": "mes_recipe_version"
+          }
+        ],
+        "name": "mes_recipe_line"
+      },
+      "display_name": "Recipe ingredient line",
+      "entity_definition_id": "fdb3122f-28ad-5f5c-2763-3887a41f6d8e",
+      "logical_shape_version": "e43cd1de2d29f7ca29571fadff591a37f2898e3aea5cc26d0c4b7e53fa9a1d28",
+      "name": "mes_recipe_line"
+    },
+    {
+      "definition_json": {
+        "constraints": [
+          {
+            "fields": [
+              "number"
+            ],
+            "name": "uq_mes_work_order_number",
+            "type": "unique"
+          }
+        ],
+        "description": "MES M3. One planned production run of an approved recipe version. number is WO-<year>-<6 digits>, unique per tenant (number_year and number_seq are its parts). quantity is decimal text above 0 in uom_id (the base unit of the product). status flow: draft, released, in_progress, completed; cancelled from draft, released or in_progress. recipe_version_id is promoted to a uuid column with ON DELETE RESTRICT.",
+        "display_name": "Work order",
+        "fields": [
+          {
+            "name": "number",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "number_year",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "number_seq",
+            "required": true,
+            "type": "integer"
+          },
+          {
+            "name": "recipe_version_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "product_item_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "uom_id",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "quantity",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "enum_values": [
+              "draft",
+              "released",
+              "in_progress",
+              "completed",
+              "cancelled"
+            ],
+            "name": "status",
+            "queried": true,
+            "required": true,
+            "type": "enum"
+          }
+        ],
+        "foreign_keys": [
+          {
+            "field": "recipe_version_id",
+            "name": "fk_mes_work_order_recipe_version_id",
+            "references_entity": "mes_recipe_version"
+          }
+        ],
+        "name": "mes_work_order"
+      },
+      "display_name": "Work order",
+      "entity_definition_id": "2ee16dd7-f647-43fa-53d5-6e274373b1bf",
+      "logical_shape_version": "46b2c636e8bf6ce2263a86b417f81f7b92ed0dc0b6c6f46b1eb803024682e5d0",
+      "name": "mes_work_order"
+    },
+    {
+      "definition_json": {
+        "constraints": [
+          {
+            "fields": [
+              "work_order_id",
+              "batch_no"
+            ],
+            "name": "uq_mes_batch_record_no",
+            "type": "unique"
+          }
+        ],
+        "description": "MES M3. One batch produced under a work order: batch_no counts from 1 per work order, lot_code is the batch's lot text, quantity is decimal text above 0. The record is written once (ISO 9001 documented information) and never changed. work_order_id is promoted to a uuid column with ON DELETE RESTRICT.",
+        "display_name": "Batch record",
+        "fields": [
+          {
+            "name": "work_order_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "batch_no",
+            "queried": true,
+            "required": true,
+            "type": "integer"
+          },
+          {
+            "name": "lot_code",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "quantity",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "recorded_by",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "recorded_at",
+            "required": true,
+            "type": "datetime"
+          }
+        ],
+        "foreign_keys": [
+          {
+            "field": "work_order_id",
+            "name": "fk_mes_batch_record_work_order_id",
+            "references_entity": "mes_work_order"
+          }
+        ],
+        "name": "mes_batch_record"
+      },
+      "display_name": "Batch record",
+      "entity_definition_id": "fe1f1fc2-7bb7-2332-a6a0-06ae575e1609",
+      "logical_shape_version": "c16a8aa0556e3d1d1acbaf7b80117133eaeedad0f1413e2f55f7989461e466de",
+      "name": "mes_batch_record"
+    },
+    {
+      "definition_json": {
+        "constraints": [
+          {
+            "fields": [
+              "work_order_id",
+              "deviation_no"
+            ],
+            "name": "uq_mes_deviation_no",
+            "type": "unique"
+          }
+        ],
+        "description": "MES M9. An off-recipe event on a work order that is in progress. deviation_no counts from 1 per work order; category is one of process, material, equipment, other; description is text. status is open or closed; closing needs at least one signature (ISO 9001 clause 8.7 nonconforming outputs, ISA-88 batch exception). work_order_id is promoted to a uuid column with ON DELETE RESTRICT.",
+        "display_name": "Deviation",
+        "fields": [
+          {
+            "name": "work_order_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "deviation_no",
+            "queried": true,
+            "required": true,
+            "type": "integer"
+          },
+          {
+            "enum_values": [
+              "process",
+              "material",
+              "equipment",
+              "other"
+            ],
+            "name": "category",
+            "required": true,
+            "type": "enum"
+          },
+          {
+            "name": "description",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "enum_values": [
+              "open",
+              "closed"
+            ],
+            "name": "status",
+            "queried": true,
+            "required": true,
+            "type": "enum"
+          },
+          {
+            "name": "raised_by",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "raised_at",
+            "required": true,
+            "type": "datetime"
+          }
+        ],
+        "foreign_keys": [
+          {
+            "field": "work_order_id",
+            "name": "fk_mes_deviation_work_order_id",
+            "references_entity": "mes_work_order"
+          }
+        ],
+        "name": "mes_deviation"
+      },
+      "display_name": "Deviation",
+      "entity_definition_id": "0e428020-4d59-3ab9-9402-628185320c56",
+      "logical_shape_version": "ca83493b7f4db26ef2dd74f552dd8ccf11e1e5e72fe9a4934fcc4f6b20d4fad3",
+      "name": "mes_deviation"
+    },
+    {
+      "definition_json": {
+        "constraints": [
+          {
+            "fields": [
+              "deviation_id",
+              "signer_id"
+            ],
+            "name": "uq_mes_signature_signer",
+            "type": "unique"
+          }
+        ],
+        "description": "MES M9. An electronic signature on a deviation: who (signer_id), when (signed_at) and the meaning text the signer read and accepted (for example Reviewed, Approved), as a signature manifestation needs (21 CFR Part 11.50, EU GMP Annex 11). Written once and never changed; one signature per signer and deviation. deviation_id is promoted to a uuid column with ON DELETE RESTRICT.",
+        "display_name": "Signature",
+        "fields": [
+          {
+            "name": "deviation_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "signer_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "meaning",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "signed_at",
+            "required": true,
+            "type": "datetime"
+          }
+        ],
+        "foreign_keys": [
+          {
+            "field": "deviation_id",
+            "name": "fk_mes_signature_deviation_id",
+            "references_entity": "mes_deviation"
+          }
+        ],
+        "name": "mes_signature"
+      },
+      "display_name": "Signature",
+      "entity_definition_id": "ff840b69-4fa4-96b9-4472-854c3452cd4a",
+      "logical_shape_version": "3e85a4b8e7c9da672114197e026e8291294d27536b1e692f9af916689d1d9227",
+      "name": "mes_signature"
+    }
+  ],
+  "exported_at": "2026-12-03T00:00:00Z",
   "manifest": {
     "required_roles": []
   },
   "pack_id": "letflow-mes-core",
   "service_catalog_entries": [],
   "variable_schemas": [],
-  "version": "0.1.0"
+  "version": "0.4.0"
 }

@@ -64,6 +64,8 @@ defmodule Letflow.Entities.ManagedTypesCallersTest do
   @locations_links "lib/letflow/modules/locations/links.ex"
   @maintenance_orders "lib/letflow/modules/maintenance/orders.ex"
   @maintenance_requests "lib/letflow/modules/maintenance/requests.ex"
+  # T-3795 (MES M2): the recipe writers write under the mes_core Owner.
+  @mes_recipes "lib/letflow/modules/mes_core/recipes.ex"
   # REQ-750: the asset card writers write under the assets Owner.
   @assets_cards "lib/letflow/modules/assets/cards.ex"
   # REQ-816: the asset count order writers write under the assets Owner.
@@ -146,6 +148,7 @@ defmodule Letflow.Entities.ManagedTypesCallersTest do
                          @locations_tree,
                          @maintenance_orders,
                          @maintenance_requests,
+                         @mes_recipes,
                          @org_masters,
                          @stock_count_differences,
                          @stock_count_sheet,
@@ -761,6 +764,7 @@ defmodule Letflow.Entities.ManagedTypesCallersTest do
                    @locations_tree,
                    @maintenance_orders,
                    @maintenance_requests,
+                   @mes_recipes,
                    @org_masters,
                    @stock_count_differences,
                    @stock_count_sheet,
@@ -791,6 +795,7 @@ defmodule Letflow.Entities.ManagedTypesCallersTest do
                Enum.sort([
                  {:call, :create_record},
                  {:call, :create_record},
+                 {:call, :update_record},
                  {:call, :update_record},
                  {:call, :delete_record}
                ])

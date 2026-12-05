@@ -12,6 +12,7 @@
  * questionMessages into examMessages) are covered through the merged parent; the
  * individual split exports are also checked separately to catch gaps at their source.
  */
+import { integrationMappingsMessages } from '@/i18n/integrationMappingsMessages'
 import { describe, it, expect } from 'vitest'
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -33,6 +34,7 @@ import { reportProblemMessages } from '@/components/layout/reportProblemMessages
 import { currenciesMessages } from '@/i18n/currenciesMessages'
 import { scheduledJobsMessages } from '@/pages/scheduledJobs/scheduledJobsMessages'
 import { approvalRulesMessages } from '@/pages/admin/approval-rules/approvalRulesMessages'
+import { numberSequencesMessages } from '@/pages/admin/number-sequences/numberSequencesMessages'
 import { ledgerSettingsMessages } from '@/pages/admin/ledger-settings/ledgerSettingsMessages'
 import { officialFormsMessages } from '@/pages/admin/official-forms/officialFormsMessages'
 import { assetsMessages } from '@/modules/assets/assetsMessages'
@@ -432,6 +434,10 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
     checkFlatCatalog('currencies', currenciesMessages)
   })
 
+  it('integrationMappingsMessages: all en keys in ru/kk, no empty values', () => {
+    checkFlatCatalog('integrationMappings', integrationMappingsMessages)
+  })
+
   it('scheduledJobsMessages: all en keys in ru/kk, no empty values', () => {
     checkFlatCatalog('scheduledJobs', scheduledJobsMessages)
   })
@@ -442,6 +448,10 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
 
   it('ledgerSettingsMessages: all en keys in ru/kk, no empty values', () => {
     checkFlatCatalog('ledgerSettings', ledgerSettingsMessages)
+  })
+
+  it('numberSequencesMessages: all en keys in ru/kk, no empty values', () => {
+    checkFlatCatalog('numberSequences', numberSequencesMessages)
   })
 
   it('officialFormsMessages: all en keys in ru/kk, no empty values', () => {
@@ -632,9 +642,11 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
       ['audit', auditMessages],
       ['reportProblem', reportProblemMessages],
       ['currencies', currenciesMessages],
+      ['integrationMappings', integrationMappingsMessages],
       ['approvalRules', approvalRulesMessages],
       ['scheduledJobs', scheduledJobsMessages],
       ['ledgerSettings', ledgerSettingsMessages],
+      ['numberSequences', numberSequencesMessages],
       ['officialForms', officialFormsMessages],
       ['assets', assetsMessages],
       ['catalog_items', catalogItemsMessages],

@@ -736,9 +736,9 @@
     "scenario": null,
     "status": "partial",
     "requirement": "REQ-900",
-    "gap": "DELIVERED (re-checked 2026-12-02 on origin/main 1d45fc4f2): the screen apps/mobile/lib/features/maintenance/work_orders_screen.dart, the route kMaintenanceOrdersPath = '/maintenance/my-orders' (maintenance_routes.dart:5), the inbox read of /api/v1/tasks/inbox (work_orders_controller.dart:93) and the widget test apps/mobile/test/features/maintenance/work_orders_test.dart exist. The row stays partial because no runner scenario plays it: (1) the release flag :maintenance_enabled is false in config/config.exs:201 (true only in config/test.exs:314), so QA answers 404 for the module (owner PM); (2) the JSON runner has no phone/PWA step (runner/UAT tooling task). WAITING FOR: the flag and a phone step. The technician completion itself is BP-MAINTENANCE-06.",
+    "gap": "DELIVERED (re-checked 2026-12-02 on origin/main 1d45fc4f2): the screen apps/mobile/lib/features/maintenance/work_orders_screen.dart, the route kMaintenanceOrdersPath = '/maintenance/my-orders' (maintenance_routes.dart:5), the inbox read of /api/v1/tasks/inbox (work_orders_controller.dart:93) and the widget test apps/mobile/test/features/maintenance/work_orders_test.dart exist. The row stays partial because no runner scenario plays it: (1) the release flag :maintenance_enabled is false in config/config.exs:201 (true only in config/test.exs:314), so QA answers 404 for the module (owner PM); (2) the JSON runner's phone/PWA step is DELIVERED (T-3818, M-5: a `browser` step with `device: phone`, a 390 px touch viewport, screen maintenance_my_orders), but no scenario uses it yet. WAITING FOR: the flag (M-3, owner) and the scenario. The technician completion itself is BP-MAINTENANCE-06.",
     "automation": "planned",
-    "automation_note": "No runner scenario: the release flag is false on QA and the runner has no phone/PWA step."
+    "automation_note": "No runner scenario: the release flag is false on QA; the runner's phone step (browser, device phone) exists."
   },
   {
     "id": "BP-MAINTENANCE-12",
