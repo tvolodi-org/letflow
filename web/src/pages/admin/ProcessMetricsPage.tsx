@@ -5,7 +5,7 @@
  */
 import React, { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { PageLayout } from '@/components/ui/PageLayout'
+import { PageHeader } from '@/components/ui/PageHeader'
 import { Select } from '@/components/ui/Select'
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
@@ -17,15 +17,18 @@ import { useUiLocale } from '@/i18n/uiLocaleStore'
 interface CycleRow { process: string; bucket_start: string; count: number; median_seconds: number; p90_seconds: number }
 
 const MESSAGES = {
-  en: { title: 'Process metrics', period: 'Period', d7: 'Last 7 days', d30: 'Last 30 days', d90: 'Last 90 days',
+  en: { title: 'Process metrics', eyebrow: 'Tenant administration',
+    lede: 'Median and 90th-percentile time from start to completion of each process in the chosen period.', period: 'Period', d7: 'Last 7 days', d30: 'Last 30 days', d90: 'Last 90 days',
     process: 'Process', from: 'Period start', count: 'Completed', median: 'Median', p90: '90th percentile',
     empty: 'No process was completed in this period.',
     units: { s: 's', min: 'min', h: 'h', d: 'd' }, decimal: '.' },
-  ru: { title: 'Метрики процессов', period: 'Период', d7: 'Последние 7 дней', d30: 'Последние 30 дней', d90: 'Последние 90 дней',
+  ru: { title: 'Метрики процессов', eyebrow: 'Администрирование',
+    lede: 'Медианное и 90-е процентильное время от запуска до завершения каждого процесса за выбранный период.', period: 'Период', d7: 'Последние 7 дней', d30: 'Последние 30 дней', d90: 'Последние 90 дней',
     process: 'Процесс', from: 'Начало периода', count: 'Завершено', median: 'Медиана', p90: '90-й процентиль',
     empty: 'За этот период ни один процесс не завершён.',
     units: { s: 'с', min: 'мин', h: 'ч', d: 'сут' }, decimal: ',' },
-  kk: { title: 'Процесс метрикалары', period: 'Кезең', d7: 'Соңғы 7 күн', d30: 'Соңғы 30 күн', d90: 'Соңғы 90 күн',
+  kk: { title: 'Процесс метрикалары', eyebrow: 'Әкімшілік',
+    lede: 'Таңдалған кезеңдегі әр процестің басталуынан аяқталуына дейінгі медиана және 90-шы процентиль уақыты.', period: 'Кезең', d7: 'Соңғы 7 күн', d30: 'Соңғы 30 күн', d90: 'Соңғы 90 күн',
     process: 'Процесс', from: 'Кезең басы', count: 'Аяқталды', median: 'Медиана', p90: '90-шы процентиль',
     empty: 'Бұл кезеңде бірде-бір процесс аяқталған жоқ.',
     units: { s: 'с', min: 'мин', h: 'сағ', d: 'тәулік' }, decimal: ',' },
@@ -59,17 +62,16 @@ export default function ProcessMetricsPage(): React.ReactElement {
   ]
   const state = q.isLoading ? 'loading' : q.isError ? classifyError(q.error) : 'success'
   return (
-    <PageLayout
-      title={m.title}
-      actions={
-        <Select label={m.period} width="m" value={days} onChange={setDays}
-          options={[{ value: '7', label: m.d7 }, { value: '30', label: m.d30 }, { value: '90', label: m.d90 }]} />
-      }
-    >
+    <>
+      <PageHeader eyebrow={m.eyebrow} title={m.title} lede={m.lede}
+        actions={
+          <Select label={m.period} width="m" value={days} onChange={setDays}
+            options={[{ value: '7', label: m.d7 }, { value: '30', label: m.d30 }, { value: '90', label: m.d90 }]} />
+        } />
       <QueryStateBoundary state={state} onRetry={() => { void q.refetch() }}
         columns={[{ widthPercent: 30 }, { widthPercent: 20 }, { widthPercent: 15 }, { widthPercent: 15 }, { widthPercent: 20 }]}>
         <DataTable columns={columns} data={rows} emptyMessage={m.empty} />
       </QueryStateBoundary>
-    </PageLayout>
+    </>
   )
 }
