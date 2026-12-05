@@ -61,6 +61,8 @@ defmodule Letflow.Entities.RecordsScopeAllScanTest do
     "lib/letflow/modules/codes/writes.ex" => 2,
     # REQ-662: the link writers (create, update) of module locations
     "lib/letflow/modules/locations/links.ex" => 2,
+    # T-3795 (MES M2): the recipe writers (create, update) of module mes_core
+    "lib/letflow/modules/mes_core/recipes.ex" => 2,
     # REQ-750: the asset card writers (create, update) of module assets
     "lib/letflow/modules/assets/cards.ex" => 2,
     # REQ-894: the maintenance work request writers (create, update) of module maintenance
