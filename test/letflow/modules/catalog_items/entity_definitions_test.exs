@@ -60,6 +60,7 @@ defmodule Letflow.Modules.CatalogItems.EntityDefinitionsTest do
         {"producer", "string", false, true},
         {"mark", "string", false, true},
         {"expiry_date", "date", false, true},
+        {"quality_status", "enum", false, true},
         @active
       ] ++ @external_ref
   }
@@ -184,7 +185,7 @@ defmodule Letflow.Modules.CatalogItems.EntityDefinitionsTest do
       names = read!("catalog_lot")["fields"] |> Enum.map(& &1["name"])
 
       assert names ==
-               ~w(item_id code producer mark expiry_date active external_ref_system external_ref_id)
+               ~w(item_id code producer mark expiry_date quality_status active external_ref_system external_ref_id)
     end
 
     test "D-lot-fk: exactly one real foreign key, item_id to catalog_item" do

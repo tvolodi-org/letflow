@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `assets` has 17 process(es): 17 implemented. Executed by: 17 direct, 0 definition.
+The area `assets` has 18 process(es): 18 implemented. Executed by: 18 direct, 0 definition.
 
 ## The processes of the area
 
@@ -28,6 +28,7 @@ The area `assets` has 17 process(es): 17 implemented. Executed by: 17 direct, 0 
 | BP-ASSETS-15 | Permission matrix per role of the assets area (security) | Each asset route per role: the administrator all; the storekeeper only AssetsRead and AssetsPost and only when the tenant grant is on; As... | TENANT_ADMIN, STOREKEEPER, TENANT_AUDITOR | implemented | direct | yes | yes | see report |
 | BP-ASSETS-16 | Photo upload types and limits (security) | Only allowed image types up to the attachment limit are stored; a wrong type or an oversized file is 422 and nothing is stored; the galle... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-ASSETS-17 | Crafted completion or start refused (write targets) (security) | Completing an asset post, reverse or opening task with a body that overwrites a write target, or starting an assets process by POST /inst... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
+| BP-ASSETS-18 | Fixed asset acquisition: the composite assets_acquire | A commission issued with the flag acquisition starts the composite: the issuing administrator's request, the decision of a second adminis... | TENANT_ADMIN | implemented | direct | yes | no | see report |
 
 ## BP-ASSETS-01 -- Register, correct and retire an asset card
 
@@ -654,6 +655,41 @@ Completing an asset post, reverse or opening task with a body that overwrites a 
 
 - change of kind on a foreign asset target: planned, needs a stock item and a stock leg for the kind change
 - Also walked by test/uat/processes/SEC-ASSETS-06-crafted-completion-real-target.json (17b: crafted post and reversal completions on two real throwaway documents; design only, not run on QA).
+
+## BP-ASSETS-18 -- Fixed asset acquisition: the composite assets_acquire
+
+A commission issued with the flag acquisition starts the composite: the issuing administrator's request, the decision of a second administrator, the assets_commission child that posts the register entry, and the reception. The composite has no public start.
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- AssetsPost
+- `TENANT_ADMIN` -- AssetsApprove
+
+**Steps.**
+
+1. **TENANT_ADMIN**: call `POST /api/v1/modules/assets/documents/:id/issue`, function `assets_acquire/request`
+   Result: the issuing administrator's request, completed by module code at the issue
+2. **TENANT_ADMIN**: call `POST /api/v1/tasks/:id/claim`, `POST /api/v1/tasks/:id/complete`, function `assets_acquire/decide`
+   Result: a second administrator decides on the acquisition
+3. **TENANT_ADMIN**: call `POST /api/v1/tasks/:id/claim`, `POST /api/v1/tasks/:id/complete`, function `assets_acquire/commission`
+   Result: the assets_commission child posts the entry
+4. **TENANT_ADMIN**: call `POST /api/v1/tasks/:id/claim`, `POST /api/v1/tasks/:id/complete`, function `assets_acquire/receive`
+   Result: the reception of the asset is confirmed
+
+**Refusals.**
+
+- the issuing person cannot claim decide (four eyes)
+- a public start of the composite answers 404
+
+**Runner scenario.**
+
+- `test/uat/processes/BP-SUB-02-fixed-asset-acquisition.json` (runner id `BP-SUB-02`)
+
+**Status.**
+
+- implementation: `implemented` (requirement: PILOT-SUB lane (T-2849, D-205, D-222 option B))
+- UAT: scripted -- the runner scenario above runs this process.
+- security: no
 
 ## Orphans (docs/bp/orphans-assets.md)
 

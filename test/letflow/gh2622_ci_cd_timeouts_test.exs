@@ -172,24 +172,35 @@ defmodule Letflow.Gh2622CiCdTimeoutsTest do
     aggregate =
       Enum.find(jobs["backend"]["steps"], &(&1["name"] == "Aggregate backend legs (fail closed)"))
 
-    for result <- ["failure", "cancelled"] do
-      {out, status} =
-        System.cmd("bash", ["-c", aggregate["run"]],
-          cd: @root,
-          stderr_to_stdout: true,
-          env: [
-            {"FILTER", "true"},
-            {"CHANGES", "success"},
-            {"STATIC", "success"},
-            {"SHARDS", result},
-            {"MODE", "selective"},
-            {"REASON", "timeout regression"},
-            {"GITHUB_STEP_SUMMARY", "/dev/null"}
-          ]
-        )
-
-      assert status == 1, out
+    run = fn shards, uat_filter, uat ->
+      System.cmd("bash", ["-c", aggregate["run"]],
+        cd: @root,
+        stderr_to_stdout: true,
+        env: [
+          {"FILTER", "true"},
+          {"CHANGES", "success"},
+          {"STATIC", "success"},
+          {"SHARDS", shards},
+          {"UAT_FILTER", uat_filter},
+          {"UAT", uat},
+          {"MODE", "selective"},
+          {"REASON", "timeout regression"},
+          {"GITHUB_STEP_SUMMARY", "/dev/null"}
+        ]
+      )
     end
+
+    for result <- ["failure", "cancelled"] do
+      {out, status} = run.(result, "true", "success")
+      assert status == 1, out
+      assert out =~ "backend_shard result is", out
+    end
+
+    # T-3710: the uat_tooling requirement, executed (skipped is fine only when the filter is false)
+    assert {_, 0} = run.("success", "true", "success")
+    assert {_, 0} = run.("success", "false", "skipped")
+    assert {_, 1} = run.("success", "true", "failure")
+    assert {_, 1} = run.("success", "true", "skipped")
 
     assert jobs["full_run_marker"]["if"] =~ "github.event_name != 'merge_group'"
     assert jobs["backend"]["if"] == "${{ always() }}"
