@@ -70,6 +70,7 @@ const platformAdmin: AccessInfo = {
     'UsersGroupsRolesManage',
     'WebhooksManage',
     'CurrenciesManage',
+    'IntegrationMappingsManage',
   ],
 }
 

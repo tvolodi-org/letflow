@@ -40,9 +40,11 @@ export const P = {
   EntitiesAggregate: 'EntitiesAggregate',
   SolutionOverridesManage: 'SolutionOverridesManage',
   CurrenciesManage: 'CurrenciesManage',
+  IntegrationMappingsManage: 'IntegrationMappingsManage',
   ApprovalRulesManage: 'ApprovalRulesManage',
   ScheduledJobsManage: 'ScheduledJobsManage',
   LedgerSettingsManage: 'LedgerSettingsManage',
+  NumberSequencesManage: 'NumberSequencesManage',
   OfficialFormTemplatesManage: 'OfficialFormTemplatesManage',
 } as const
 

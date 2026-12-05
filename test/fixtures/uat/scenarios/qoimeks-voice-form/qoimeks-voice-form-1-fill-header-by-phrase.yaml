@@ -10,7 +10,7 @@
 # 5. Executable: HTTP steps with the runner's own client (a JSON body with the fields text and lang, the language ru) and the manual phone walk of the panel; no step depends on pipeline_test.
 # 6. Dry run: uat.sh preflight with the title UAT qoimeks-voice-form was not run by the writer (no QA credentials in the writer session); every file of the group was parsed with yaml.safe_load and the static check was run on the group.
 # MANUAL WALK ON A PHONE (the runner cannot open the panel; a person walks these steps on the phone PWA https://pwa.letflow.qa.bizdala.com/ with the storekeeper's account):
-#   W1. Open the stock home, start a new Приход (receipt). The panel is at the top of the form: the status line, the language chips Русский and Казахский, the pause stepper, the typed phrase field, the button Сказать.
+#   W1. Open the stock home, start a new Приход (receipt). The panel is at the top of the form: the status line, the GUI language selector in the tools bar (voice follows it), the pause stepper, the typed phrase field, the button Сказать.
 #   W2. Tap the field «Или введите фразу», type «приход краска-0364 15 штук на RA12», tap «Отправить фразу».
 #   W3. Read the status line: it must read «Заполнено: место, товар, количество.» (the catalogue text stock.voice.status.filled, ru).
 #   W4. Read the form: the place is RA12, the line holds the item and the quantity 15, and the button «Сохранить» is NOT pressed. Close the form with the back arrow: the leave guard asks «Отменить изменения?» and nothing was saved.
