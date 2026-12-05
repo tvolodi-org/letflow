@@ -27,11 +27,22 @@ Children stay wrappers (D-204 conversion is not a condition of this lane).
   skipped itself as a docs/lab-only diff although its merge changed `lib/letflow/modules/assets/*` and added the
   scenario file. Consequence: no engine smoke had ever played either composite scenario, so the exit proof was
   unreachable by the changed-scenario route.
-- Route chosen by this task: BP-SUB-01 and BP-SUB-02 are listed in `test/uat/pilot-scenarios.txt`, so the pilot
-  leg (`uat_smoke.sh`, list read from the merge commit) plays both on every smoke, each on the tenant of its own
-  `dry_run` block, with its own verdict line. Trade-off: neither scenario has ever been played, so the first
-  smoke can be red, and from then on every merge's smoke depends on both. A red is read by its class line first;
-  fix only what two runs show, one small task each.
+- Route chosen by this task: BP-SUB-01 and BP-SUB-02 are listed FIRST in `test/uat/pilot-scenarios.txt`, so the
+  pilot leg of `uat_smoke.sh` (list read from the merge commit) plays each on the tenant of its own `dry_run`
+  block, with its own verdict line. The leg runs only when the merge touches a pilot path or the task's
+  application is `platform` (`pilot_change`, uat_smoke.sh); a merge of another application never plays it. The two
+  exit runs therefore come from the smokes of two consecutive such merges on one QA build (or from a scheduled
+  engine run), and the operator watches for the `uat_smoke verdict: BP-SUB-0N` lines of those smokes.
+- Budget arithmetic (a leg is played only when `need <= left`; `need = max(590, declared waits + 300)`; `left` is
+  at most 840 s = budget 900 minus the 60 s summary reserve, and shrinks as legs run):
+  BP-SUB-01 had ten `wait_task` steps of 60 s = 600 s of waits, so need = 900 s > 840 s: never playable at any
+  position (found by the review of this task). Its waits are now 30 s each (the runner's default for
+  `wait_task`) = 300 s, so need = 600 s: playable only while at least 600 s is left, i.e. at the head of the list.
+  BP-SUB-02: 240 s of waits, need = 590 s (the floor). Both therefore stand at positions 1 and 2. Knock-on: the
+  legs behind them (BP-PLATFORM-25 needs 720 s, BP-PLATFORM-24 and BP-DESIGNER-34 were already not run for budget)
+  see less budget and may print `not run: the scenario needs ...`; that is the price of the lane and ends when
+  the lane is closed and the two ids leave the list. Trade-off: neither scenario has ever been played, so the
+  first smoke can be red; a red is read by its class line first; fix only what two runs show, one small task each.
 - Defects shown by the two runs: none read yet (the runs come after the merge).
 
 ## Exit proof (to fill from real output)
@@ -63,5 +74,5 @@ Both runs must carry the same build id and 0 steps not run. Lines are quoted onl
 - BP-SUB-01 and BP-SUB-02 sit on two different QA tenants (`sss-rehearsal2`, `qoimeks-qa2`). The known class
   T-2982 (a `definition_not_active` 409 on `qoimeks-qa2`) was recorded on the STOCK leg only (BP-01 s2,
   stock_receipt); BP-SUB-02 has assets legs, so a red there is not covered by that class until proven so.
-- Where the report lives: this file is in the product's `docs/bp/`. If the PM meant the team repository's
-  `project/` directory, the operator has to queue a lab task for a copy.
+- Where the report lives: this file is in the product's `docs/bp/`. The copy in the team repository's `project/`,
+  with the two runs' verdict lines, is the lane's closing step (a lab task for the operator, after the runs exist).

@@ -1,5 +1,11 @@
 # Pilot scenarios run by the engine uat_smoke (T-2823). One per line: an id, or "<id> planned".
 # A listed id with no file in test/uat/processes fails the smoke; "planned" prints "not run: planned" and never fails.
+# T-2850 (PILOT-SUB lane exit, D-205): the two composite scenarios play FIRST. The smoke plays a leg only when its bound
+# (max(590, declared waits + 300)) fits the budget left, and the budget left is at most 840 s: BP-SUB-01 declares 10 x 30 s = 300 s
+# of waits, so its bound is 600 s and fits only at the head of the list; BP-SUB-02 needs 590 s. Each plays on the tenant of its own
+# dry_run block (sss-rehearsal2, qoimeks-qa2) with its own verdict line.
+BP-SUB-01
+BP-SUB-02
 # 25 runs first: its cleanup retires the throwaway definitions of the editor audit before 01's C4 reads the draft list.
 BP-PLATFORM-25
 # T-3026: the script policy as a definition-driven process (platform.set_script_policy). It runs on the platform
@@ -9,7 +15,3 @@ BP-PLATFORM-01
 BP-PLATFORM-02 planned
 BP-PLATFORM-24
 BP-DESIGNER-34
-# T-2850 (PILOT-SUB lane exit, D-205): the two composite scenarios. The smoke plays each on the tenant of its own dry_run block
-# (sss-rehearsal2, qoimeks-qa2) and prints one verdict line each; two runs on one QA build with 0 not run close the lane.
-BP-SUB-01
-BP-SUB-02

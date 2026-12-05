@@ -28,18 +28,21 @@ class ReadList(unittest.TestCase):
     def test_the_shipped_list_names_25_04_process_01_02_24_designer_34_and_every_listed_file_exists(self):
         got = pilot_list.read_list(ROOT)
         self.assertEqual(
-            ["BP-PLATFORM-25", "BP-PLATFORM-04-script-policy-process", "BP-PLATFORM-01", "BP-PLATFORM-02",
-             "BP-PLATFORM-24", "BP-DESIGNER-34", "BP-SUB-01", "BP-SUB-02"],
+            ["BP-SUB-01", "BP-SUB-02", "BP-PLATFORM-25", "BP-PLATFORM-04-script-policy-process",
+             "BP-PLATFORM-01", "BP-PLATFORM-02", "BP-PLATFORM-24", "BP-DESIGNER-34"],
             [g[0] for g in got],
         )
-        self.assertIsNotNone(got[0][1])
-        self.assertIsNotNone(got[1][1])
-        self.assertIsNotNone(got[2][1])
-        self.assertIsNone(got[3][1])
-        self.assertIsNotNone(got[4][1])
-        self.assertIsNotNone(got[5][1])
-        self.assertIsNotNone(got[6][1])
-        self.assertIsNotNone(got[7][1])
+        for i in (0, 1, 2, 3, 4, 6, 7):
+            self.assertIsNotNone(got[i][1], got[i][0])
+        self.assertIsNone(got[5][1])
+
+    def test_bp_sub_01_declares_waits_that_fit_the_largest_budget_a_leg_can_have(self):
+        # T-2850: the leg's bound is max(590, declared waits + 300 margin) and a leg never has more than
+        # 840 s (budget 900, summary reserve 60). 10 x 60 s of waits made the bound 900 s: never played.
+        import json
+        doc = json.loads((ROOT / "test/uat/processes/BP-SUB-01-receive-with-inspection.json").read_text())
+        waits = [s["do"]["wait_task"].get("within_s", 30) for s in doc["steps"] if "wait_task" in s.get("do", {})]
+        self.assertLessEqual(max(590, sum(waits) + 300), 840)
 
     def test_planned_has_no_file_and_does_not_need_one(self):
         d = tree("# c\nBP-X-01 planned\n")
