@@ -49,7 +49,7 @@ defmodule Letflow.Modules.FreshTenantShippedActiveTest do
     assert {:ok, []} = OutboundDestinations.list(schema)
 
     expected = @modules |> Enum.flat_map(&shipped/1) |> Enum.sort()
-    assert length(expected) == 19
+    assert length(expected) == 20
 
     active =
       Repo.all(
