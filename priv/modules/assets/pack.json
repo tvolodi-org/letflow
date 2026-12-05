@@ -483,6 +483,130 @@
       },
       "process_key": "assets_opening",
       "version": "1.0.0"
+    },
+    {
+      "definition_id": "00501000-0000-0040-0086-000000002849",
+      "graph": {
+        "edges": [
+          {
+            "id": "e1",
+            "source": "start",
+            "target": "request"
+          },
+          {
+            "id": "e2",
+            "source": "request",
+            "target": "decide"
+          },
+          {
+            "id": "e3",
+            "source": "decide",
+            "target": "commission"
+          },
+          {
+            "id": "e4",
+            "source": "commission",
+            "target": "receive"
+          },
+          {
+            "id": "e5",
+            "source": "receive",
+            "target": "end"
+          }
+        ],
+        "nodes": [
+          {
+            "id": "start",
+            "node_type": "START"
+          },
+          {
+            "attributes": {
+              "role": "ASSETS_ACQUIRE_REQUEST"
+            },
+            "id": "request",
+            "node_type": "HUMAN_TASK"
+          },
+          {
+            "attributes": {
+              "distinct_from": [
+                "request"
+              ],
+              "required_permission": "AssetsApprove",
+              "role": "TENANT_ADMIN"
+            },
+            "id": "decide",
+            "node_type": "HUMAN_TASK"
+          },
+          {
+            "attributes": {
+              "definition_name": "assets_commission",
+              "interface": {
+                "inputs": [
+                  {
+                    "json_schema": {
+                      "type": "string"
+                    },
+                    "name": "document_id",
+                    "required": true
+                  },
+                  {
+                    "json_schema": {
+                      "type": "string"
+                    },
+                    "name": "document_type",
+                    "required": true
+                  },
+                  {
+                    "json_schema": {
+                      "type": "integer"
+                    },
+                    "name": "version_no",
+                    "required": true
+                  },
+                  {
+                    "json_schema": {
+                      "type": "string"
+                    },
+                    "name": "org_unit_id",
+                    "required": true
+                  },
+                  {
+                    "json_schema": {
+                      "type": "string"
+                    },
+                    "name": "mark",
+                    "required": true
+                  },
+                  {
+                    "json_schema": {
+                      "type": "object"
+                    },
+                    "name": "posting",
+                    "required": true
+                  }
+                ],
+                "outputs": []
+              }
+            },
+            "id": "commission",
+            "node_type": "SUB_PROCESS"
+          },
+          {
+            "attributes": {
+              "required_permission": "AssetsRead",
+              "role": "TENANT_ADMIN"
+            },
+            "id": "receive",
+            "node_type": "HUMAN_TASK"
+          },
+          {
+            "id": "end",
+            "node_type": "END"
+          }
+        ]
+      },
+      "process_key": "assets_acquire",
+      "version": "1.0.0"
     }
   ],
   "entity_definitions": [

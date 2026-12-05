@@ -44,27 +44,27 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
 
   # The upgrade pairs with a test behind them: {module, old version, fixture, current version}.
   @pairs [
-    {"assets", "0.28.0", "assets_0_28_0.json", "0.31.0"},
+    {"assets", "0.28.0", "assets_0_28_0.json", "0.32.0"},
     {"catalog_items", "0.2.0", "catalog_items_0_2_0.json", "0.6.0"},
     {"locations", "0.4.0", "locations_0_4_0.json", "0.5.0"},
     {"stock", "0.10.0", "stock_0_10_0.json", "0.27.0"},
     {"stock", "0.14.0", "stock_0_14_0.json", "0.27.0"},
     {"codes", "0.3.0", "codes_0_3_0.json", "0.7.0"},
     {"org", "0.2.0", "org_0_2_0.json", "0.3.0"},
-    {"mes_core", "0.1.0", "mes_core_0_1_0.json", "0.3.0"}
+    {"mes_core", "0.1.0", "mes_core_0_1_0.json", "0.4.0"}
   ]
 
   # The current version each module's upgrade test was last run for (G1). A first release has no
   # previous pack and is pinned as such.
   @tested %{
-    "assets" => "0.31.0",
+    "assets" => "0.32.0",
     "catalog_items" => "0.6.0",
     "codes" => "0.7.0",
     "locations" => "0.5.0",
     "org" => "0.3.0",
     "stock" => "0.27.0",
     "exam" => "0.1.0",
-    "mes_core" => "0.3.0",
+    "mes_core" => "0.4.0",
     "procurement" => "0.1.0",
     "maintenance" => "0.6.0"
   }
@@ -224,10 +224,12 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
     assert {:error, _} = Definitions.get_active_definition_by_name("mes_recipe", ctx.schema)
 
     report = upgrade!(ctx, "mes_core")
-    assert report["from_version"] == "0.1.0" and report["to_version"] == "0.3.0"
+    assert report["from_version"] == "0.1.0" and report["to_version"] == "0.4.0"
     assert {:ok, _} = Definitions.get_active_definition_by_name("mes_recipe", ctx.schema)
     assert {:ok, _} = Definitions.get_active_definition_by_name("mes_work_order", ctx.schema)
     assert {:ok, _} = Definitions.get_active_definition_by_name("mes_batch_record", ctx.schema)
+    assert {:ok, _} = Definitions.get_active_definition_by_name("mes_deviation", ctx.schema)
+    assert {:ok, _} = Definitions.get_active_definition_by_name("mes_signature", ctx.schema)
 
     opts = fn -> %{actor_id: Ecto.UUID.generate(), idempotency_key: Ecto.UUID.generate()} end
     uom = uom!(ctx.schema, "KG-P9")
@@ -271,7 +273,7 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
 
     report = upgrade!(ctx, "assets")
     assert report["from_version"] == "0.28.0"
-    assert report["to_version"] == "0.31.0"
+    assert report["to_version"] == "0.32.0"
 
     assert {:ok, unchanged} =
              Letflow.Modules.ReadApi.lookup(ctx.schema, old["record_id"], ["assets_card"])

@@ -1475,5 +1475,100 @@
     "planned_cases": [
       "change of kind on a foreign asset target: planned, needs a stock item and a stock leg for the kind change"
     ]
+  },
+  {
+    "id": "BP-ASSETS-18",
+    "area": "assets",
+    "title": "Fixed asset acquisition: the composite assets_acquire",
+    "description": "A commission issued with the flag acquisition starts the composite: the issuing administrator's request, the decision of a second administrator, the assets_commission child that posts the register entry, and the reception. The composite has no public start.",
+    "actors": [
+      {
+        "role": "TENANT_ADMIN",
+        "permission": "AssetsPost"
+      },
+      {
+        "role": "TENANT_ADMIN",
+        "permission": "AssetsApprove"
+      }
+    ],
+    "preconditions": [
+      "module assets 0.32.0 installed or upgraded on the tenant (the composite is activated lazily at the first flagged issue)"
+    ],
+    "inputs": [
+      "asset card",
+      "org_unit",
+      "employees"
+    ],
+    "outputs": [
+      "the commission posted by the child"
+    ],
+    "refusals": [
+      "the issuing person cannot claim decide (four eyes)",
+      "a public start of the composite answers 404"
+    ],
+    "status": "implemented",
+    "tasks": [
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [
+          "assets_acquire/request"
+        ],
+        "route": [
+          "POST /api/v1/modules/assets/documents/:id/issue"
+        ],
+        "code_refs": [
+          "priv/modules/assets/pack.json:526"
+        ],
+        "result": "the issuing administrator's request, completed by module code at the issue"
+      },
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [
+          "assets_acquire/decide"
+        ],
+        "route": [
+          "POST /api/v1/tasks/:id/claim",
+          "POST /api/v1/tasks/:id/complete"
+        ],
+        "code_refs": [
+          "priv/modules/assets/pack.json:537"
+        ],
+        "result": "a second administrator decides on the acquisition"
+      },
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [
+          "assets_acquire/commission"
+        ],
+        "route": [
+          "POST /api/v1/tasks/:id/claim",
+          "POST /api/v1/tasks/:id/complete"
+        ],
+        "code_refs": [
+          "priv/modules/assets/pack.json:591"
+        ],
+        "result": "the assets_commission child posts the entry"
+      },
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [
+          "assets_acquire/receive"
+        ],
+        "route": [
+          "POST /api/v1/tasks/:id/claim",
+          "POST /api/v1/tasks/:id/complete"
+        ],
+        "code_refs": [
+          "priv/modules/assets/pack.json:599"
+        ],
+        "result": "the reception of the asset is confirmed"
+      }
+    ],
+    "scenario": "test/uat/processes/BP-SUB-02-fixed-asset-acquisition.json",
+    "requirement": "PILOT-SUB lane (T-2849, D-205, D-222 option B)"
   }
 ]
