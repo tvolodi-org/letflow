@@ -342,6 +342,61 @@
       "entity_definition_id": "3bf33d7d-2522-8784-dc5e-0e1f8cf60856",
       "logical_shape_version": "693aa57c63f9826c77c23193831761d73b4736005ca8933834a1f8379c096283",
       "name": "catalog_lot"
+    },
+    {
+      "definition_json": {
+        "constraints": [
+          {
+            "fields": [
+              "from_uom_id",
+              "to_uom_id",
+              "item_id"
+            ],
+            "name": "uq_catalog_uom_conversion_pair",
+            "type": "unique"
+          }
+        ],
+        "description": "MES plan U2 (owner A.6). One ratio between two units of measure: 1 from_uom_id = factor to_uom_id. from_uom_id and to_uom_id are catalog_uom record ids (declarative strings, 0050 D3.6). factor is a positive strict decimal. item_id is optional: an item-specific row (for example a bag size of one product) overrides the general row. A row is usable in both directions; the pure converter is Letflow.Modules.CatalogItems.Conversion and is never applied at posting. active false retires the row.",
+        "display_name": "Unit Conversion",
+        "fields": [
+          {
+            "name": "from_uom_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "to_uom_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "decimal_precision": 24,
+            "decimal_scale": 9,
+            "decimal_strict": true,
+            "name": "factor",
+            "required": true,
+            "type": "decimal"
+          },
+          {
+            "name": "item_id",
+            "queried": true,
+            "type": "string"
+          },
+          {
+            "name": "active",
+            "queried": true,
+            "required": true,
+            "type": "boolean"
+          }
+        ],
+        "name": "catalog_uom_conversion"
+      },
+      "display_name": "Unit Conversion",
+      "entity_definition_id": "65ce0fc4-5cb2-0b82-27b3-80df7e68071e",
+      "logical_shape_version": "274faa6a86f510052d6e0b0f112f63242f1720a98907e496bb29b834a2226353",
+      "name": "catalog_uom_conversion"
     }
   ],
   "exported_at": "2026-10-19T00:00:00Z",

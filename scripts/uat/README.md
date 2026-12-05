@@ -149,7 +149,7 @@ Remember the id of the document as `doc_id`."*
 
 | you want to say | write |
 |---|---|
-| the person takes the task of a document in My Tasks and completes it | `"do": {"wait_task": {"for_document": "${doc_id}", "step": "post", "within_s": 30}, "claim": true, "complete": {"body": {}}}`. `step` is `post` for a receipt, issue or transfer and `reverse` for a reversal |
+| the person takes the task of a document in My Tasks and completes it | `"do": {"wait_task": {"for_document": "${doc_id}", "step": "post", "within_s": 30}, "claim": true, "complete": {"body": {}}}`. `step` is `post` for a receipt, issue or transfer and `reverse` for a reversal. A role that may not read an instance names the reader of that read: `"read_instance_as": "admin"` (see "Waiting for a task" below) |
 | the system must send a mail and the process waits for it | `"do": {"wait_mail": {"recipient": "${admin_email}", "subject": "Tenant registered", "within_s": 60, "interval_s": 2}}` and `"expect": {"status": 200}`. See "Waiting for a mail" below |
 | a user of a realm made DURING the run signs in (the new tenant admin of a sign-up) | a step `"do": {"login": {"realm": "${tenant_realm}", "username": "...", "password": "${signup_password}"}}` (password grant of the identity provider, `BPM_IDP_BASE_URL`, default QA; the realm is the one the provisioner issued (save it from the registry's `idp_realm_id`), the password must be a `${name}` reference, `BPM_IDP_BASE_URL` must be https; the token stays a secret, never in the log) with actor `anonymous`; later steps name it with `"bearer": "session"` (the API of the run, that token; `"bearer_base": "<saved name>"` sends the call to a URL an earlier step saved, such as the new tenant's `tenant_url`) |
 | a module SCREEN must open in a browser (T-3827, M-4) | `"do": {"browser": {"screen": "maintenance_orders", "elements": ["<data-testid>"], "texts": ["..."]}}` with an actor and `"expect": {"status": 200}`. Screens: `maintenance_requests`, `maintenance_request_new`, `maintenance_request` (needs `id`), `maintenance_orders`, `maintenance_order_new`, `maintenance_order` (needs `id`), `maintenance_my_orders`. The default driver is `browser_driver.py` next to the runner: headless Chromium through the Python package `playwright` (not installed by this repository; absent: refused `driver_missing`). It writes the actor's session into `sessionStorage` (`__e2e_session`) before the page loads, waits for the network to settle and prints `{"elements": [...], "text": "...", "final_path": "/..."}`. `"device": "phone"` (T-3818, M-5) opens the screen in a 390 px touch viewport (driver env `BPM_BROWSER_DEVICE`; default `desktop`; anything else is refused `device_unknown`). `BPM_BROWSER_CMD` replaces it with another command (URL as last argument, token in `BPM_BROWSER_TOKEN`). Refusals are typed (`screen_unknown`, `id_missing`, `no_token`, `driver_missing`, `driver_failed`, `timeout`, `auth_refused` when the screen sends the actor to a sign-in page); a screen without a named element or text fails (`element_missing`, `text_missing`). Tests use a fake driver and a fake Playwright; none starts a browser |
@@ -169,6 +169,16 @@ Remember the id of the document as `doc_id`."*
 `subject_contains`, `trap_url`); `within_s` (default 5 s) is the window the trap is watched for, `interval_s` (default 1 s) the poll.
 The step passes when no such mail is in the trap during the whole window and FAILS as soon as one is. A trap that
 cannot be read fails the step: it is never read as an absence.
+
+**Waiting for a task (`wait_task`).** The step reads the **inbox of its own actor**, finds the pending task of the
+named step whose instance carries `variables.document_id` of the document, and (with `"claim": true`) claims and
+completes that task. The read of the **instance** needs a right the actor of the step may not have: a storekeeper
+has no `InstancesRead` (the permission matrix says so), so the mapping of its own task fails with
+`instance read answered 403` and the step times out although the task is in its inbox. The step may therefore name
+the actor whose read is used for that mapping: `"read_instance_as": "admin"`. **Only the instance read moves**: the
+inbox read, the claim and the complete stay with the actor of the step, and the reader needs a token of its own
+(the preflight mints it, so an actor that does not exist is reported before the run starts). Without the field the
+instance read is made by the actor of the step, as it always was.
 
 **Waiting for a mail (`wait_mail`).** The step waits for a mail in the **mail trap** (Mailpit, the same trap
 `scripts/mail_trap.sh` reads) and matches it itself: the trap is asked by **recipient** only
@@ -725,7 +735,7 @@ With `team.py uat run` the target is the fragment's name (`rc-sec-stock`). A fra
 `http_as`), `do`, one of `expect` / `expect_refused`, optional
 `expect_repeat`, `save`, `requires`, `http_as`, `timeout_s` (the read timeout of the calls the step makes against the
 application, 1 to 120 s, 30 s by default). `do` is exactly one of: `{api, path, body?, headers?}`,
-`{wait_task: {for_document, step, within_s?, interval_s?}, claim?, complete?: {body}}`,
+`{wait_task: {for_document, step, within_s?, interval_s?, read_instance_as?}, claim?, complete?: {body}}`,
 `{wait_mail: {recipient, subject, within_s?, interval_s?, subject_contains?, trap_url?}}`,
 `{browser: {screen, id?, elements?, texts?, device?}}` (T-3827),
 `{assert_only: {path, headers?}}`,
@@ -761,6 +771,7 @@ python3 -B -m unittest -v scripts/uat/tests/test_fixtures.py        # fixtures: 
 python3 -B -m unittest -v scripts/uat/tests/test_platform_actors.py # an actor of another tenant: its address, its token, the residue
 python3 -B -m unittest -v scripts/uat/tests/test_browser_step.py     # the browser step: screens, refusals, missing element (fake driver)
 python3 -B -m unittest -v scripts/uat/tests/test_wait_mail.py       # the wait_mail step: the trap by recipient and subject, the body and the address stay out of the log
+python3 -B -m unittest -v scripts/uat/tests/test_wait_task_reader.py # the wait_task step: the reader of the instance read (read_instance_as), the inbox, the claim and the complete stay with the actor
 python3 -B -m unittest -v scripts/uat/tests/test_platform_residue.py # the residue of a platform run: the definition, the instances, the tenant
 ```
 

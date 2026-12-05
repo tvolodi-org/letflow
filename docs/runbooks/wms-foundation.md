@@ -299,7 +299,15 @@ this section was written. It covers the types `catalog_uom`, `catalog_item`, `ca
     converter (`scripts/pilot/qoimeks_convert.py`) carries `home_loc` into this column and only counts `alt_loc`
     (the second place) in `report.txt`. Items have no edit form on the web yet (no item write route): the place
     is set by import.
-25. **Lot quality status (MES-L1, `catalog_items` 0.6.0; ISO 9001 clause 8.7, control of nonconforming output).**
+25. **Conversion table (MES plan U2, `catalog_items` 0.6.0).** A fifth type `catalog_uom_conversion` holds one
+    ratio per row: 1 `from_uom_id` = `factor` `to_uom_id` (strict decimal, scale 9, positive), an optional
+    `item_id` (an item-specific row overrides the general one) and `active`. Rows are usable both ways. The pure
+    converter is `Letflow.Modules.CatalogItems.Conversion` (`lib/letflow/modules/catalog_items/conversion.ex`): paths
+    of up to four rows (the plan said three, an unconfirmed assumption), and the density path (mass unit, litre unit and the item's `density_kg_per_l`) only when no
+    direct path exists. Limits: there is no import function, route or screen for the table yet (U3), the type is
+    managed (the generic routes refuse it), and nothing applies a conversion at posting (a source scan of all of `lib/` guards it). Refusal atoms: `:no_path` (plan name conversion_not_found), `:density_required` (density_missing), `:conversion_ambiguous`, `:dimension_mismatch`, `:invalid_row`, `:invalid_amount`. Upgrade class A (new type,
+    no step needed, `min_upgradable_from` unchanged).
+26. **Lot quality status (MES-L1, `catalog_items` 0.7.0; ISO 9001 clause 8.7, control of nonconforming output).**
     `catalog_lot` has one optional enum `quality_status` (`quarantine`, `released`, `rejected`); absent reads as
     `released`. The one writer is `Letflow.Modules.CatalogItems.set_lot_quality/4`
     (`lib/letflow/modules/catalog_items/lots.ex`), reached by `POST /api/v1/modules/catalog_items/lots/:id/quality`
@@ -307,7 +315,7 @@ this section was written. It covers the types `catalog_uom`, `catalog_item`, `ca
     and PLATFORM_ADMIN; an installation grants it to its QC role). Moves: quarantine to released, quarantine to
     rejected, released to quarantine; `rejected` is final; the same status again is a no-op (no write, no audit);
     anything else is 422 `transition_not_allowed`. One audit entry `catalog_lot.quality_changed`. A new lot is
-    `released` unless `create_lot` is given `quarantine`. A lot made before 0.6.0 has no
+    `released` unless `create_lot` is given `quarantine`. A lot made before 0.7.0 has no
     `quality_status` and reads as `released`; there is no data step, because a declarative backfill fails a tenant
     whose `catalog_lot` type has no instance yet. Nothing in stock reads the status yet.
 

@@ -36,7 +36,9 @@ defmodule Letflow.Modules.CatalogItems.InstallTest do
   alias Letflow.TenantProvisioning
   alias Letflow.TenantProvisioning.ColumnPromotion
 
-  @types ~w(catalog_counterparty catalog_item catalog_lot catalog_uom)
+  @types ~w(catalog_counterparty catalog_item catalog_lot catalog_uom catalog_uom_conversion)
+  # Every type but the conversion table carries a code and the external reference pair (MES U2).
+  @coded_types @types -- ["catalog_uom_conversion"]
   # Types whose generic rows need no parent record; a lot needs a real item (see lot_test.exs).
   @code_types ~w(catalog_counterparty catalog_item catalog_uom)
   @trace "gh2663-catalog-items-install-fixed-trace"
@@ -168,6 +170,13 @@ defmodule Letflow.Modules.CatalogItems.InstallTest do
     Map.merge(%{"item_id" => Ecto.UUID.generate(), "code" => code, "active" => true}, extra)
   end
 
+  defp values("catalog_uom_conversion", _code, extra) do
+    Map.merge(
+      %{"from_uom_id" => "big", "to_uom_id" => "mid", "factor" => "2", "active" => true},
+      extra
+    )
+  end
+
   defp values("catalog_item", code, extra) do
     Map.merge(
       %{
@@ -243,7 +252,7 @@ defmodule Letflow.Modules.CatalogItems.InstallTest do
       assert promotions(ctx.tenant_id) == expected
 
       # The expectation is not vacuous: it names the promoted fields of the issue.
-      for type <- @types,
+      for type <- @coded_types,
           column <- ["code", "active", "external_ref_system", "external_ref_id"] do
         assert {type, column} in expected, "#{type}.#{column} should be promoted"
       end
@@ -462,6 +471,31 @@ defmodule Letflow.Modules.CatalogItems.InstallTest do
       end
     end
 
+    test "X-07: a duplicate item-specific conversion pair is refused", ctx do
+      t = "catalog_uom_conversion"
+      assert {:ok, _} = owner_create(ctx.schema, t, values(t, nil))
+
+      # A generic row has a null item_id; SQL unique indexes treat nulls as distinct, so only
+      # item-specific pairs are refused by the index (the converter refuses conflicting generic rows).
+      item = %{"item_id" => "item-1"}
+      assert {:ok, _} = owner_create(ctx.schema, t, values(t, nil, item))
+
+      assert {:error, {:record_payload_invalid, [%Violation{rule: :unique}]}} =
+               owner_create(ctx.schema, t, values(t, nil, Map.put(item, "factor", "5")))
+
+      assert {:ok, _} = owner_create(ctx.schema, t, values(t, nil, %{"item_id" => "item-2"}))
+      assert record_count(ctx.schema, t) == 3
+    end
+
+    test "X-08: a conversion record of tenant A is not readable from tenant B", ctx do
+      other = fresh_tenant!("gh2663-catb")
+      install_catalog!(%{tenant_id: other.tenant_id, schema: other.schema_name})
+      t = "catalog_uom_conversion"
+      assert {:ok, _} = owner_create(ctx.schema, t, values(t, nil))
+      assert record_count(ctx.schema, t) == 1
+      assert record_count(other.schema_name, t) == 0
+    end
+
     test "X-05: the same code is accepted across types (constraints are per type)", ctx do
       assert {:ok, _} = owner_create(ctx.schema, "catalog_uom", values("catalog_uom", "kg"))
       assert {:ok, _} = owner_create(ctx.schema, "catalog_item", values("catalog_item", "kg"))
@@ -539,7 +573,7 @@ defmodule Letflow.Modules.CatalogItems.InstallTest do
       other = fresh_tenant!("gh2663-cat-b")
 
       install_catalog!(ctx)
-      assert length(rows(ctx.schema)) == 4
+      assert length(rows(ctx.schema)) == 5
 
       assert rows(other.schema_name) == []
       refute module_installed?(other.schema_name)
