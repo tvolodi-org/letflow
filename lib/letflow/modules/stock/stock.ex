@@ -555,6 +555,7 @@ defmodule Letflow.Modules.Stock do
       {"POST", "/voice/draft-text", :StockPost},
       # T-3580: POST BY VOICE (intent saves nothing; confirm takes the one-time token)
       {"POST", "/voice/documents/:id/post-intent", :StockPost},
+      {"POST", "/voice/documents/:id/post-direct", :StockPost},
       {"POST", "/voice/documents/:id/post-confirm", :StockPost}
     ],
     manages_entity_types: [

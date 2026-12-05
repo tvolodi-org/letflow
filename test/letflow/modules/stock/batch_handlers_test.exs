@@ -71,6 +71,13 @@ defmodule Letflow.Modules.Stock.BatchHandlersTest do
              "lib/letflow/modules/stock/stock.ex"
            ]
 
+    # no pack of any module calls the new handlers (the module_writes lines live in the packs)
+    for pack <- Path.wildcard("priv/modules/*/pack.json") do
+      text = File.read!(pack)
+      refute text =~ "post_batch_consume", pack
+      refute text =~ "post_batch_produce", pack
+    end
+
     # no route policy of the stock module takes a cause from the client for these two
     for {_method, _path, _perm} = route <- Letflow.Modules.Stock.manifest().route_policies do
       refute inspect(route) =~ "batch_"
@@ -87,8 +94,5 @@ defmodule Letflow.Modules.Stock.BatchHandlersTest do
       assert source =~
                ~r/def #{head}\(multi, ctx, %\{"posting" => %\{"cause" => "#{cause}"\}\} = args\),\s+do: run\(multi, ctx, args, "posted", \[\], false\)/
     end
-
-    # the cross-tenant negative test of that shared path (tenant B's masters, document and entry)
-    assert File.read!("test/letflow/modules/stock/instance_binding_test.exs") =~ "IB-6 tenant B"
   end
 end

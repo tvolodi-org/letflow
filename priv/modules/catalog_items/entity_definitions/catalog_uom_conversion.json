@@ -1,0 +1,15 @@
+{
+  "name": "catalog_uom_conversion",
+  "display_name": "Unit Conversion",
+  "description": "MES plan U2 (owner A.6). One ratio between two units of measure: 1 from_uom_id = factor to_uom_id. from_uom_id and to_uom_id are catalog_uom record ids (declarative strings, 0050 D3.6). factor is a positive strict decimal. item_id is optional: an item-specific row (for example a bag size of one product) overrides the general row. A row is usable in both directions; the pure converter is Letflow.Modules.CatalogItems.Conversion and is never applied at posting. active false retires the row.",
+  "fields": [
+    {"name": "from_uom_id", "type": "string", "required": true, "queried": true},
+    {"name": "to_uom_id", "type": "string", "required": true, "queried": true},
+    {"name": "factor", "type": "decimal", "required": true, "decimal_strict": true, "decimal_precision": 24, "decimal_scale": 9},
+    {"name": "item_id", "type": "string", "queried": true},
+    {"name": "active", "type": "boolean", "required": true, "queried": true}
+  ],
+  "constraints": [
+    {"name": "uq_catalog_uom_conversion_pair", "type": "unique", "fields": ["from_uom_id", "to_uom_id", "item_id"]}
+  ]
+}
