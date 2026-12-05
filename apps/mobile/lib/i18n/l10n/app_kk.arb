@@ -76,6 +76,7 @@
   "stock.home.title": "Қойма",
   "stock.home.empty": "Әзірге ештеңе жоқ. Мұнда түгендеулер мен қозғалыстар көрсетіледі.",
   "stock.home.documents": "Қойма құжаттары",
+  "stock.home.newKind": "Жасау: {kind}",
   "stock.doc.list.title": "Қойма құжаттары",
   "stock.doc.list.empty": "Жобалар жоқ.",
   "stock.doc.list.new": "Жасау",

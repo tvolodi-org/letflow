@@ -241,8 +241,10 @@ class _DocumentsListState extends ConsumerState<DocumentsListScreen> {
     }
   }
 
+  /// The kind chosen on this page (the filter) is carried: "New" opens that
+  /// kind's form directly; the type sheet appears only when no kind is known.
   Future<void> _new() async {
-    final kind = await showModalBottomSheet<DocKind>(
+    final kind = _kind ?? await showModalBottomSheet<DocKind>(
       context: context,
       builder: (ctx) => SafeArea(
         child: ListView(
