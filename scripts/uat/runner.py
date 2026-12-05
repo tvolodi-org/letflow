@@ -1349,6 +1349,11 @@ class Runner:
                 calls = do["parallel"] if "parallel" in do else [do]
                 if not step.get("http_as") and step.get("actor"):
                     roles.add(step["actor"])
+                # the actor whose read maps the task of a wait_task step: it needs a token of its own
+                wait = do.get("wait_task")
+                reader = wait.get("read_instance_as") if isinstance(wait, dict) else None
+                if isinstance(reader, str) and reader.strip():
+                    roles.add(reader.strip())
                 for call in calls:
                     if call.get("actor") and not call.get("http_as"):
                         roles.add(call["actor"])
@@ -2790,13 +2795,14 @@ class Runner:
         extra = self._bearer_extra(step)
         spec = substitute(do["wait_task"], self.ctx)
         role, doc, node = step["actor"], spec["for_document"], spec["step"]
+        reader = str(spec.get("read_instance_as") or "").strip() or role
         within = float(spec.get("within_s", 30))
         interval = self.poll_interval if self.poll_interval is not None else float(spec.get("interval_s", 2))
         deadline = time.monotonic() + within
         polls, last_problem = 0, None
         while True:
             polls += 1
-            task_id, last_problem = self._find_task(role, doc, node, extra)
+            task_id, last_problem = self._find_task(role, doc, node, extra, reader)
             if task_id:
                 break
             if time.monotonic() >= deadline:
@@ -2983,8 +2989,14 @@ class Runner:
         path = "/api/v1/tasks/inbox?page_size=200" + (f"&cursor={cursor}" if cursor else "")
         return self.request(role, "GET", path, **(extra or {}))
 
-    def _find_task(self, role, doc, node, extra=None):
-        """The id of a PENDING task `node` whose instance carries variables.document_id == doc."""
+    def _find_task(self, role, doc, node, extra=None, reader=None):
+        """The id of a PENDING task `node` whose instance carries variables.document_id == doc.
+
+        The inbox is read by `role` (the actor of the step); the instance is read by `reader`, the
+        actor of the step too unless the step names another one (`read_instance_as`). A role that may
+        not read an instance (a storekeeper has no InstancesRead) would never see the mapping of its
+        own pending task, while the reader named by the step may."""
+        reader = reader or role
         cursor, problem = None, None
         for _ in range(INBOX_PAGES_MAX):
             status, page, _ = self._inbox_page(role, cursor, extra)
@@ -2995,7 +3007,7 @@ class Runner:
                     continue
                 inst = item.get("instance_id")
                 if inst not in self.instance_docs:
-                    st, body, _ = self.request(role, "GET", f"/api/v1/instances/{inst}", **(extra or {}))
+                    st, body, _ = self.request(reader, "GET", f"/api/v1/instances/{inst}", **(extra or {}))
                     if st != 200 or not isinstance(body, dict):
                         problem = f"instance read answered {st}"
                         continue
@@ -4037,6 +4049,9 @@ def validate_step(step, where) -> None:
     elif kind == "wait_task":
         if not isinstance(do["wait_task"], dict) or not {"for_document", "step"} <= set(do["wait_task"]):
             raise ConfigError(f"{where}: wait_task needs for_document and step")
+        if "read_instance_as" in do["wait_task"] and not (
+                isinstance(do["wait_task"]["read_instance_as"], str) and do["wait_task"]["read_instance_as"].strip()):
+            raise ConfigError(f"{where}: wait_task read_instance_as must be the name of an actor of the scenario")
     elif kind == "login":
         spec = do["login"]
         if not isinstance(spec, dict) or not all(isinstance(spec.get(k), str) and spec.get(k).strip()
