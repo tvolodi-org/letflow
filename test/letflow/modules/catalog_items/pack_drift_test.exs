@@ -15,7 +15,7 @@ defmodule Letflow.Modules.CatalogItems.PackDriftTest do
   alias Letflow.Entities.Definition.Shape
 
   @dir Path.join([File.cwd!(), "priv", "modules", "catalog_items"])
-  @types ~w(catalog_uom catalog_item catalog_counterparty catalog_lot)
+  @types ~w(catalog_uom catalog_item catalog_counterparty catalog_lot catalog_uom_conversion)
 
   defp pack, do: @dir |> Path.join("pack.json") |> File.read!() |> Jason.decode!()
 

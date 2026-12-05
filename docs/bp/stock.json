@@ -1698,7 +1698,7 @@
     "id": "BP-STOCK-17",
     "area": "stock",
     "title": "Voice or typed draft of a document",
-    "description": "The storekeeper speaks (or types) a phrase; the system turns it into a server-checked draft of a document from the caller's own active items and places. Nothing is stored; the person confirms and creates the document normally. The old app's microphone call does the same on its own address.",
+    "description": "The storekeeper speaks (or types) a phrase; the system turns it into a server-checked draft of a document from the caller's own active items and places. Nothing is stored by the draft; the person confirms and creates the document normally. A typed Post command (post-direct) issues the draft and completes the caller's own post task, with the same guard as posting by voice. The old app's microphone call does the same on its own address.",
     "actors": [
       {
         "role": "STOREKEEPER",
@@ -1732,14 +1732,16 @@
           "admin/stock/documents/new -> DocumentNewPage"
         ],
         "functions": [
-          "Letflow.Modules.Stock.VoicePostGuard.check"
+          "Letflow.Modules.Stock.VoicePostGuard.check",
+          "Letflow.Modules.Stock.VoicePostGuard.four_eyes_on?"
         ],
         "route": [
           "POST /api/v1/modules/stock/voice/draft",
           "POST /api/v1/modules/stock/voice/transcribe",
           "POST /api/v1/modules/stock/voice/draft-text",
           "POST /api/v1/modules/stock/voice/documents/:id/post-intent",
-          "POST /api/v1/modules/stock/voice/documents/:id/post-confirm"
+          "POST /api/v1/modules/stock/voice/documents/:id/post-confirm",
+          "POST /api/v1/modules/stock/voice/documents/:id/post-direct"
         ],
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:25",
@@ -1747,9 +1749,11 @@
           "lib/letflow/modules/stock/router.ex:769",
           "lib/letflow/modules/stock/router.ex:781",
           "lib/letflow/modules/stock/router.ex:796",
-          "lib/letflow/modules/stock/voice_post_guard.ex:40"
+          "lib/letflow/modules/stock/router.ex:830",
+          "lib/letflow/modules/stock/voice_post_guard.ex:41",
+          "lib/letflow/modules/stock/voice_post_guard.ex:98"
         ],
-        "result": "a draft (kind, items, location, quantity, transcript); read only"
+        "result": "a draft (kind, items, location, quantity, transcript); read only. The typed post-direct route issues and posts a draft document, or refuses with the reason"
       },
       {
         "actor": "SHARED_ACCESS",
