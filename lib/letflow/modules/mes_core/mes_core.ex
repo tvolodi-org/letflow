@@ -12,6 +12,9 @@ defmodule Letflow.Modules.MesCore do
   and their writers, `Letflow.Modules.MesCore.Recipes` (no route, no permission yet: the first caller
   that exposes them brings its own). Types are managed: the generic entity routes answer 403.
 
+  M3 (version 0.3.0) adds `mes_work_order` and `mes_batch_record` and their writers,
+  `Letflow.Modules.MesCore.WorkOrders` (number scheme, status flow; no route, no permission yet).
+
   Every later MES task (M2..M11) extends this module and bumps `:version` (pack content is not part of
   the manifest hash, plan section 10).
   """
@@ -23,13 +26,19 @@ defmodule Letflow.Modules.MesCore do
   alias Letflow.Modules.EntityActivation
 
   # Must stay equal to `manages_entity_types` in the manifest (defmanifest takes literals).
-  @types ["mes_recipe", "mes_recipe_version", "mes_recipe_line"]
+  @types [
+    "mes_recipe",
+    "mes_recipe_version",
+    "mes_recipe_line",
+    "mes_work_order",
+    "mes_batch_record"
+  ]
 
   @impl true
   defmanifest(
     id: "mes_core",
-    version: "0.2.0",
-    # 0.2.0 adds the three recipe entity types (class A: new types only).
+    version: "0.3.0",
+    # 0.2.0 added the three recipe entity types, 0.3.0 the work order and batch record (class A: new types only).
     min_upgradable_from: "0.1.0",
     depends_on: ["catalog_items", "locations", "org", "stock"],
     pack: "modules/mes_core/pack.json",
@@ -38,11 +47,19 @@ defmodule Letflow.Modules.MesCore do
     required_roles: [],
     settings_schema: nil,
     route_policies: [],
-    manages_entity_types: ["mes_recipe", "mes_recipe_version", "mes_recipe_line"],
+    manages_entity_types: [
+      "mes_recipe",
+      "mes_recipe_version",
+      "mes_recipe_line",
+      "mes_work_order",
+      "mes_batch_record"
+    ],
     scope_declarations: %{
       "mes_recipe" => :tenant_wide,
       "mes_recipe_version" => :tenant_wide,
-      "mes_recipe_line" => :tenant_wide
+      "mes_recipe_line" => :tenant_wide,
+      "mes_work_order" => :tenant_wide,
+      "mes_batch_record" => :tenant_wide
     }
   )
 
@@ -54,4 +71,8 @@ defmodule Letflow.Modules.MesCore do
   defdelegate create_version(prefix, recipe_id, opts), to: Letflow.Modules.MesCore.Recipes
   defdelegate add_line(prefix, version_id, attrs, opts), to: Letflow.Modules.MesCore.Recipes
   defdelegate approve_version(prefix, version_id, opts), to: Letflow.Modules.MesCore.Recipes
+
+  defdelegate create_work_order(prefix, attrs, opts), to: Letflow.Modules.MesCore.WorkOrders
+  defdelegate transition(prefix, order_id, to, opts), to: Letflow.Modules.MesCore.WorkOrders
+  defdelegate record_batch(prefix, order_id, attrs, opts), to: Letflow.Modules.MesCore.WorkOrders
 end

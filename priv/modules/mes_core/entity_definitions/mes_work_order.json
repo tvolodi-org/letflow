@@ -1,0 +1,21 @@
+{
+  "name": "mes_work_order",
+  "display_name": "Work order",
+  "description": "MES M3. One planned production run of an approved recipe version. number is WO-<year>-<6 digits>, unique per tenant (number_year and number_seq are its parts). quantity is decimal text above 0 in uom_id (the base unit of the product). status flow: draft, released, in_progress, completed; cancelled from draft, released or in_progress. recipe_version_id is promoted to a uuid column with ON DELETE RESTRICT.",
+  "fields": [
+    {"name": "number", "type": "string", "required": true, "queried": true},
+    {"name": "number_year", "type": "string", "required": true, "queried": true},
+    {"name": "number_seq", "type": "integer", "required": true},
+    {"name": "recipe_version_id", "type": "string", "required": true, "queried": true},
+    {"name": "product_item_id", "type": "string", "required": true, "queried": true},
+    {"name": "uom_id", "type": "string", "required": true},
+    {"name": "quantity", "type": "string", "required": true},
+    {"name": "status", "type": "enum", "required": true, "queried": true, "enum_values": ["draft", "released", "in_progress", "completed", "cancelled"]}
+  ],
+  "foreign_keys": [
+    {"name": "fk_mes_work_order_recipe_version_id", "field": "recipe_version_id", "references_entity": "mes_recipe_version"}
+  ],
+  "constraints": [
+    {"name": "uq_mes_work_order_number", "type": "unique", "fields": ["number"]}
+  ]
+}

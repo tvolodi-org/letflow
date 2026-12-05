@@ -11,6 +11,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../api/api_error.dart';
 import '../count_models.dart' show MalformedStockAnswer;
+import 'speech_out.dart';
 import 'voice_api.dart';
 import 'voice_level.dart';
 import 'voice_source.dart';
@@ -32,7 +33,9 @@ class PostVoiceController extends ChangeNotifier {
     required this.source,
     required this.saveFirst,
     required this.lang,
-    this.speak,
+    this.speech,
+    this.cue,
+    this.practiceSummary,
     this.window = const Duration(seconds: 6),
     this.pause = const Duration(milliseconds: 1500),
   });
@@ -45,7 +48,13 @@ class PostVoiceController extends ChangeNotifier {
   final String lang;
 
   /// Reads the summary aloud where the platform allows; null = screen only.
-  final Future<void> Function(String text, String lang)? speak;
+  final SpeechPort? speech;
+  final CuePort? cue;
+
+  /// TRAINING (the help page's practice copy): a practice document, the whole
+  /// dialogue rehearsed, NOTHING saved, NOTHING sent to the server.
+  final String? practiceSummary;
+  bool get training => practiceSummary != null;
 
   /// No speech within this window (setting 3 to 10 s) = cancel.
   final Duration window;
@@ -58,6 +67,9 @@ class PostVoiceController extends ChangeNotifier {
   /// `posted` or `issued_not_posted` once done.
   String? outcome;
   String? reason;
+
+  /// No voice for the phrase language (or speech failed): read the screen.
+  bool noVoice = false;
 
   String? _id;
   String? _token;
@@ -73,6 +85,13 @@ class PostVoiceController extends ChangeNotifier {
 
   Future<void> start(Uint8List audio) async {
     if (state != PostVoiceState.idle) return;
+    if (training) {
+      summary = practiceSummary!;
+      _set(PostVoiceState.reading, 'stock.voice.post.reading');
+      await _readAloud();
+      if (_disposed || state != PostVoiceState.reading) return;
+      return _listen();
+    }
     _set(PostVoiceState.checking, 'stock.voice.post.checking');
     final id = await saveFirst();
     if (_disposed) return;
@@ -90,13 +109,33 @@ class PostVoiceController extends ChangeNotifier {
       return;
     }
     _set(PostVoiceState.reading, 'stock.voice.post.reading');
-    try {
-      await speak?.call(summary, lang);
-    } on Object {
-      // No voice on the device: the large text on screen stays.
-    }
+    await _readAloud();
     if (_disposed || state != PostVoiceState.reading) return;
     await _listen();
+  }
+
+  /// The microphone is closed while reading; then a short pause and a beep.
+  /// No voice for [lang] or a speech failure: the large text stays, two cues.
+  Future<void> _readAloud() async {
+    var read = false;
+    try {
+      final s = speech;
+      if (s != null && await s.hasVoice(lang)) {
+        await s.speak(spellCodes(summary), lang);
+        read = true;
+      }
+    } on Object {
+      read = false;
+    }
+    if (_disposed) return;
+    noVoice = !read;
+    if (!read) notifyListeners();
+    try {
+      await cue?.beep(read ? 1 : 2);
+    } on Object {
+      // A cue is a help, never a failure.
+    }
+    if (read) await Future<void>.delayed(pause ~/ 3);
   }
 
   Future<void> _listen() async {
@@ -140,6 +179,10 @@ class PostVoiceController extends ChangeNotifier {
   }
 
   Future<void> _confirm(Uint8List? bytes) async {
+    if (training) {
+      outcome = 'practice';
+      return _end(PostVoiceState.done, 'stock.voice.post.practiceDone');
+    }
     _set(PostVoiceState.sending, 'stock.voice.post.sending');
     for (var attempt = 0; attempt < 2; attempt++) {
       try {

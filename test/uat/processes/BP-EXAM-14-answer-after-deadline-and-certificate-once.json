@@ -1,0 +1,581 @@
+{
+  "id": "BP-EXAM-14",
+  "bp_entry": "BP-EXAM-14",
+  "title": "Exam: an answer or a signal after the deadline is refused on a real session; the certificate is issued once",
+  "description": "The administrator builds a disposable exam (one single-choice question, a time limit of one minute, one attempt, certificate on, pass mark 50) and assigns it to all candidates. The candidate starts it, saves the correct answer, then the walk waits until the server reports no time left (a read of the session repeated for up to two minutes). After the deadline a second answer for the same question is refused 422 and an anti-cheat signal is refused 422; reading the session back shows the first saved answer and its time unchanged. The candidate may still submit (the server scores what was saved), sees the session passed, asks for the certificate (one-time handle), asks again (same certificate, no handle). Plays the planned lines of BP-EXAM-07 and BP-EXAM-12 (answer or signal after the deadline, certificate twice on a real session). Not walked: another candidate's session answering 404 (the roster has one candidate login, so a second login is a precondition not met); no token 401 (the runner has no no-credential step). The system may close an expired session by itself at any moment after the deadline: the walk therefore asserts the refusal and the saved answer, not the session status after the wait. Cleanup: the assignment is withdrawn and the exam content is deleted; a session and an issued certificate have no undo route, so the exam delete may be refused 409 and the exam then stays as a leftover named in the run.",
+  "tenant": "${tenant}",
+  "residue_check": false,
+  "inputs": [],
+  "defaults": {},
+  "dry_run": {
+    "tenant": "bilimbaga",
+    "actors": {
+      "candidate": "actor-candidate-user",
+      "admin": "actor-bilimbaga-admin"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/authoring/category",
+        "body": {
+          "field_values": {
+            "name": {
+              "en": "UAT ${run_id} category"
+            },
+            "sort_order": 0
+          }
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "$.record_id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "cat": "$.record_id"
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/authoring/question",
+        "body": {
+          "field_values": {
+            "category_id": "${cat}",
+            "difficulty": "easy",
+            "type": "single",
+            "default_locale": "en",
+            "status": "active",
+            "version": 1,
+            "stem": {
+              "en": "UAT ${run_id} pick the right option"
+            }
+          }
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "$.record_id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "q_single": "$.record_id"
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/authoring/answer_option",
+        "body": {
+          "field_values": {
+            "question_id": "${q_single}",
+            "sort_order": 1,
+            "is_correct": true,
+            "text": {
+              "en": "UAT ${run_id} option 1"
+            }
+          }
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "$.record_id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "opt_ok": "$.record_id"
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/authoring/answer_option",
+        "body": {
+          "field_values": {
+            "question_id": "${q_single}",
+            "sort_order": 2,
+            "is_correct": false,
+            "text": {
+              "en": "UAT ${run_id} option 2"
+            }
+          }
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "$.record_id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "opt_bad": "$.record_id"
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/authoring/exam",
+        "body": {
+          "field_values": {
+            "title": {
+              "en": "UAT ${run_id} deadline exam"
+            },
+            "status": "active",
+            "time_limit_minutes": 1,
+            "passing_score_pct": 50,
+            "max_attempts": 1,
+            "shuffle_questions": false,
+            "shuffle_options": false,
+            "show_answers": "never",
+            "on_tab_switch": "log",
+            "certificate_enabled": true
+          }
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "$.record_id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "exam_id": "$.record_id"
+      }
+    },
+    {
+      "id": "s6",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/authoring/exam_question_rule",
+        "body": {
+          "field_values": {
+            "exam_id": "${exam_id}",
+            "mode": "random",
+            "category_id": "${cat}",
+            "count": 1,
+            "sort_order": 1
+          }
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "$.record_id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "rule_id": "$.record_id"
+      }
+    },
+    {
+      "id": "s7",
+      "actor": "admin",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/assignments",
+        "body": {
+          "exam_id": "${exam_id}",
+          "assignee_type": "all"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "$.record_id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "assign_id": "$.record_id"
+      }
+    },
+    {
+      "id": "s8",
+      "actor": "candidate",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/exam/exam-sessions/available"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items[?record_id=${exam_id}].record_id": "${exam_id}"
+        }
+      }
+    },
+    {
+      "id": "s9",
+      "actor": "candidate",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/exam-sessions",
+        "body": {
+          "exam_id": "${exam_id}"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "$.session.status": "in_progress",
+          "$.questions[?question_id=${q_single}].type": "single"
+        }
+      },
+      "save": {
+        "session_id": "$.session.id"
+      }
+    },
+    {
+      "id": "s10",
+      "actor": "candidate",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/modules/exam/exam-sessions/${session_id}/answers/${q_single}",
+        "body": {
+          "selected_option_ids": [
+            "${opt_ok}"
+          ],
+          "time_spent_seconds": 5
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s11",
+      "actor": "candidate",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/exam/exam-sessions/${session_id}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.session.status": "in_progress",
+          "$.answers.${q_single}.time_spent_seconds": 5
+        }
+      }
+    },
+    {
+      "id": "s12",
+      "actor": "candidate",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/exam/exam-sessions/${session_id}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.remaining_seconds": 0
+        }
+      },
+      "poll": {
+        "within_s": 120,
+        "interval_s": 3
+      }
+    },
+    {
+      "id": "s13",
+      "actor": "candidate",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/modules/exam/exam-sessions/${session_id}/answers/${q_single}",
+        "body": {
+          "selected_option_ids": [
+            "${opt_bad}"
+          ],
+          "time_spent_seconds": 99
+        }
+      },
+      "expect_refused": {
+        "status": 422
+      }
+    },
+    {
+      "id": "s14",
+      "actor": "candidate",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/exam-sessions/${session_id}/events",
+        "body": {
+          "type": "tab_switch"
+        }
+      },
+      "expect_refused": {
+        "status": 422
+      }
+    },
+    {
+      "id": "s15",
+      "actor": "candidate",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/exam/exam-sessions/${session_id}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.answers.${q_single}.time_spent_seconds": 5,
+          "$.answers.${q_single}.selected_option_ids[0]": "${opt_ok}"
+        }
+      }
+    },
+    {
+      "id": "s16",
+      "actor": "candidate",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/exam-sessions/${session_id}/submit",
+        "body": {}
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s17",
+      "actor": "candidate",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/exam/exam-sessions/mine?exam_id=${exam_id}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items[?session_id=${session_id}].passed": true,
+          "$.items[?session_id=${session_id}].certificate_issued": false
+        }
+      }
+    },
+    {
+      "id": "s18",
+      "actor": "candidate",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/exam-sessions/${session_id}/certificate",
+        "body": {}
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.session_id": "${session_id}",
+          "$.public_handle": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "cert_id": "$.id"
+      }
+    },
+    {
+      "id": "s19",
+      "actor": "candidate",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/exam/exam-sessions/${session_id}/certificate",
+        "body": {}
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.id": "${cert_id}",
+          "$.public_handle": {
+            "absent": true
+          }
+        }
+      }
+    },
+    {
+      "id": "s20",
+      "actor": "candidate",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/exam/exam-sessions/mine?exam_id=${exam_id}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items[?session_id=${session_id}].certificate_issued": true
+        }
+      }
+    },
+    {
+      "id": "s21",
+      "actor": "admin",
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/modules/exam/assignments/${assign_id}"
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ],
+  "outputs": {},
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/modules/exam/assignments/${assign_id}"
+      },
+      "expect": {
+        "status": [
+          200,
+          404,
+          409,
+          422
+        ]
+      },
+      "requires": [
+        "assign_id"
+      ]
+    },
+    {
+      "id": "c2",
+      "actor": "admin",
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/modules/exam/authoring/exam_question_rule/${rule_id}"
+      },
+      "expect": {
+        "status": [
+          200,
+          404,
+          409,
+          422
+        ]
+      },
+      "requires": [
+        "rule_id"
+      ]
+    },
+    {
+      "id": "c3",
+      "actor": "admin",
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/modules/exam/authoring/exam/${exam_id}"
+      },
+      "expect": {
+        "status": [
+          200,
+          404,
+          409,
+          422
+        ]
+      },
+      "requires": [
+        "exam_id"
+      ]
+    },
+    {
+      "id": "c4",
+      "actor": "admin",
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/modules/exam/authoring/answer_option/${opt_ok}"
+      },
+      "expect": {
+        "status": [
+          200,
+          404,
+          409,
+          422
+        ]
+      },
+      "requires": [
+        "opt_ok"
+      ]
+    },
+    {
+      "id": "c5",
+      "actor": "admin",
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/modules/exam/authoring/answer_option/${opt_bad}"
+      },
+      "expect": {
+        "status": [
+          200,
+          404,
+          409,
+          422
+        ]
+      },
+      "requires": [
+        "opt_bad"
+      ]
+    },
+    {
+      "id": "c6",
+      "actor": "admin",
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/modules/exam/authoring/question/${q_single}"
+      },
+      "expect": {
+        "status": [
+          200,
+          404,
+          409,
+          422
+        ]
+      },
+      "requires": [
+        "q_single"
+      ]
+    },
+    {
+      "id": "c7",
+      "actor": "admin",
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/modules/exam/authoring/category/${cat}"
+      },
+      "expect": {
+        "status": [
+          200,
+          404,
+          409,
+          422
+        ]
+      },
+      "requires": [
+        "cat"
+      ]
+    }
+  ]
+}

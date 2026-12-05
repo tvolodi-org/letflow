@@ -12,8 +12,8 @@ defmodule Letflow.Modules.Exam.Notifications do
 
   The delivery log holds ids only (INV-4); the recipient is looked up by the tenant `:prefix`
   only (INV-1). Part B adds `assigned/2` (`exam_assigned`) and `send_reminders/2`
-  (`exam_reminder`); no product code calls either yet (the assignment write path and the reminder
-  schedule are open).
+  (`exam_reminder`); `POST /assignments` calls `assigned/2`, nothing calls `send_reminders/2` yet
+  (the reminder schedule is open).
   """
 
   import Ecto.Query, only: [from: 2]

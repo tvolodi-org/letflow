@@ -1731,7 +1731,9 @@
         "forms": [
           "admin/stock/documents/new -> DocumentNewPage"
         ],
-        "functions": [],
+        "functions": [
+          "Letflow.Modules.Stock.VoicePostGuard.check"
+        ],
         "route": [
           "POST /api/v1/modules/stock/voice/draft",
           "POST /api/v1/modules/stock/voice/transcribe",
@@ -1744,7 +1746,8 @@
           "lib/letflow/modules/stock/router.ex:763",
           "lib/letflow/modules/stock/router.ex:769",
           "lib/letflow/modules/stock/router.ex:781",
-          "lib/letflow/modules/stock/router.ex:796"
+          "lib/letflow/modules/stock/router.ex:796",
+          "lib/letflow/modules/stock/voice_post_guard.ex:40"
         ],
         "result": "a draft (kind, items, location, quantity, transcript); read only"
       },

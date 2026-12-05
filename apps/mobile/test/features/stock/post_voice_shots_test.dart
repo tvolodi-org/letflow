@@ -25,6 +25,8 @@ const _states = <String, (PostVoiceState, String)>{
   'sending': (PostVoiceState.sending, 'stock.voice.post.sending'),
   'done': (PostVoiceState.done, 'stock.voice.post.posted'),
   'cancelled': (PostVoiceState.cancelled, 'stock.voice.post.cancelled'),
+  'novoice': (PostVoiceState.listening, 'stock.voice.post.listening'),
+  'practice': (PostVoiceState.done, 'stock.voice.post.practiceDone'),
   'failed': (PostVoiceState.failed, 'stock.voice.post.unknown'),
 };
 
@@ -61,6 +63,7 @@ void main() {
             lang: lang,
           );
           c.state = e.value.$1;
+          c.noVoice = e.key == 'novoice';
           c.messageKey = e.value.$2;
           c.summary = e.key == 'checking'
               ? ''

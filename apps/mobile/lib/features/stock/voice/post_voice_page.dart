@@ -76,6 +76,12 @@ class _PostVoicePageState extends State<PostVoicePage>
                       key: Key('post-voice-progress'),
                     ),
                   ),
+                if (_c.noVoice)
+                  Text(
+                    key: const Key('post-voice-no-voice'),
+                    tr('stock.voice.post.noVoice'),
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                 Semantics(
                   liveRegion: true,
                   child: Text(
