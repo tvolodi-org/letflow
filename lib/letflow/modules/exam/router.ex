@@ -41,6 +41,9 @@ defmodule Letflow.Modules.Exam.Router do
   | authoring_delete | `DELETE /authoring/:entity_type/:record_id` (GH #2680) | `Letflow.Modules.Exam.Authoring.delete/2` | `ExamAuthoringWrite` | 200 / 400 / 403 / 404 / 409 |
   | issue_certificate | `POST /exam-sessions/:id/certificate` | `Letflow.Modules.Exam.Certificate.issue_or_get_for_user/3` (REQ-355) | `ExamCertificateIssue` | 200 / 404 / 409 |
   | download_certificate | `GET /exam-sessions/:id/certificate/download` | `Letflow.Modules.Exam.Certificate.issue_or_get_for_user/3` + `Letflow.Modules.Exam.CertificateDocument.render/2` (REQ-356) | `ExamCertificateIssue` | 200 (`application/pdf`) / 404 / 409 |
+  | create_assignment | `POST /assignments` (T-3788) | `Letflow.Modules.Exam.Authoring.create_assignment/2` | `ExamAuthoringWrite` | 201 / 400 / 403 / 404 / 409 / 422 |
+  | list_assignments | `GET /assignments?exam_id=` (T-3788) | `Letflow.Modules.Exam.Authoring.list_assignments/2` | `ExamAuthoringWrite` | 200 / 400 / 403 |
+  | withdraw_assignment | `DELETE /assignments/:record_id` (T-3788) | `Letflow.Modules.Exam.Authoring.withdraw_assignment/3` | `ExamAuthoringWrite` | 200 / 403 / 404 |
   | list_grading_queue | `GET /grading-queue` (GH #3324) | `Letflow.Modules.Exam.Grading.list_queue/2` | `ExamGradingRead` | 200 / 400 / 403 |
   | get_grading_answer | `GET /grading-queue/:session_id/:question_id` (GH #3324) | `Letflow.Modules.Exam.Grading.get_answer/4` | `ExamGradingRead` | 200 / 403 / 404 |
   | grade_answer | `POST /grading-queue/:session_id/:question_id/grade` (GH #3324) | `Letflow.Modules.Exam.Session.grade_answer/5` | `ExamGradingWrite` | 200 / 400 / 403 / 404 / 409 / 422 |
@@ -142,6 +145,7 @@ defmodule Letflow.Modules.Exam.Router do
   alias Letflow.Api.Validation
   alias Letflow.Api.Validation.FieldConstraint
   alias Letflow.Entities.Definitions
+  alias Letflow.Entities.Query.FieldGrants
   alias Letflow.Entities.RecordAccess
   alias Letflow.Entities.Record.Decimals
   alias Letflow.Entities.Record.Latest
@@ -269,6 +273,23 @@ defmodule Letflow.Modules.Exam.Router do
 
   authz_delete "/authoring/:entity_type/:record_id", :ExamAuthoringWrite do
     handle_authoring_delete(conn, conn.params["entity_type"], conn.params["record_id"])
+  end
+
+  # ── Exam assignments (T-3788, BP-EXAM-02): assign, list, withdraw ───────
+  #
+  # Gated by the same `:ExamAuthoringWrite` (TENANT_ADMIN only): no new permission atom. No
+  # `scope:` option (fail-closed `:tenant_wide`), no tenant parameter.
+
+  authz_post "/assignments", :ExamAuthoringWrite do
+    handle_create_assignment(conn)
+  end
+
+  authz_get "/assignments", :ExamAuthoringWrite do
+    handle_list_assignments(conn)
+  end
+
+  authz_delete "/assignments/:record_id", :ExamAuthoringWrite do
+    handle_withdraw_assignment(conn, conn.params["record_id"])
   end
 
   # ── Examiner grading queue, read half (GH #3324 / REQ-588 part A) ───────
@@ -1320,6 +1341,185 @@ defmodule Letflow.Modules.Exam.Router do
 
       {:error, :invalid_expected_seq} ->
         Response.bad_request(conn, "invalid expected_last_event_global_seq")
+    end
+  end
+
+  # ══ Assignments: POST/GET /assignments, DELETE /assignments/:record_id (T-3788) ═══
+  #
+  # `assigned_by` is the caller and `active` is true on create: neither is in the body. `assignee_id`
+  # is a UUID, required unless `assignee_type` is `all` and refused for `all`. A missing exam is
+  # the constant 404; an active twin (same exam, type and assignee) is 409. Withdraw sets `active`
+  # false (the record is kept) and answers the record; an unknown or malformed id is the constant 404.
+
+  @assignment_schema [
+    %FieldConstraint{name: "exam_id", required: true, type: :uuid},
+    %FieldConstraint{
+      name: "assignee_type",
+      required: true,
+      type: :string,
+      allowed_values: ["all", "user", "group", "org_unit"]
+    },
+    %FieldConstraint{name: "assignee_id", required: false, type: :uuid},
+    %FieldConstraint{name: "deadline", required: false, type: :string, max_length: 40},
+    %FieldConstraint{
+      name: "idempotency_key",
+      required: false,
+      type: :string,
+      reject_empty_string: true
+    }
+  ]
+
+  defp handle_create_assignment(conn) do
+    prefix = prefix!(conn)
+    actor_id = conn.assigns.auth_context.user_id
+
+    with {:open, restricted} <- Authoring.assignment_access(actor_id, prefix),
+         {:ok, body} <- object_body(conn),
+         {:ok, attrs} <- validate_schema(@assignment_schema, body),
+         {:ok, fields} <- assignment_fields(attrs, actor_id),
+         false <- RecordAccess.names_restricted?(fields, restricted),
+         {:ok, resolved} <- Idempotency.from_body(attrs, :rec, actor_id),
+         :ok <- if(Authoring.exam_exists?(fields["exam_id"], prefix), do: :ok, else: :no_exam) do
+      command = %{
+        entity_type: "exam_assignment",
+        field_values: fields,
+        actor_id: actor_id,
+        idempotency_key: resolved.key
+      }
+
+      case Authoring.create_assignment_unique(command, prefix) do
+        {:error, :duplicate} ->
+          Response.conflict(conn, "an active assignment for this exam and assignee exists")
+
+        result ->
+          with {:ok, %{record: record, is_duplicate: false}} <- result do
+            Letflow.Modules.Exam.Notifications.assigned(prefix, record)
+          end
+
+          render_authoring(conn, result, :created, restricted)
+      end
+    else
+      :hidden ->
+        render_authoring(
+          conn,
+          RecordAccess.hidden_result("exam_assignment"),
+          :created,
+          MapSet.new()
+        )
+
+      true ->
+        restricted_fields_refusal(conn)
+
+      :no_exam ->
+        Response.not_found(conn)
+
+      {:error, {:field, field, message}} ->
+        assignment_field_error(conn, field, message)
+
+      other ->
+        render_authoring_input_error(conn, other)
+    end
+  end
+
+  defp assignment_fields(attrs, actor_id) do
+    type = Map.fetch!(attrs, "assignee_type")
+    assignee_id = Map.get(attrs, "assignee_id")
+
+    cond do
+      type == "all" and assignee_id != nil ->
+        {:error, {:field, "assignee_id", "must be absent for assignee_type all"}}
+
+      type != "all" and assignee_id == nil ->
+        {:error, {:field, "assignee_id", "is required unless assignee_type is all"}}
+
+      not valid_deadline?(Map.get(attrs, "deadline")) ->
+        {:error, {:field, "deadline", "must be an ISO 8601 datetime with an offset"}}
+
+      true ->
+        {:ok,
+         %{
+           "exam_id" => canonical_uuid(Map.fetch!(attrs, "exam_id")),
+           "assignee_type" => type,
+           "assigned_by" => actor_id,
+           "active" => true
+         }
+         |> put_present("assignee_id", assignee_id && canonical_uuid(assignee_id))
+         |> put_present("deadline", Map.get(attrs, "deadline"))}
+    end
+  end
+
+  # Session compares assignee ids as stored strings, so store the lowercase form (T-3788).
+  defp canonical_uuid(raw) do
+    case Ecto.UUID.cast(raw) do
+      {:ok, uuid} -> uuid
+      :error -> raw
+    end
+  end
+
+  defp put_present(map, _key, nil), do: map
+  defp put_present(map, key, value), do: Map.put(map, key, value)
+
+  defp valid_deadline?(nil), do: true
+  defp valid_deadline?(raw), do: match?({:ok, _, _}, DateTime.from_iso8601(raw))
+
+  defp assignment_field_error(conn, field, message) do
+    error = %Validation.FieldError{field: field, constraint: "invalid", message: message}
+    Response.send_problem(conn, Validation.problem([error]))
+  end
+
+  defp handle_list_assignments(conn) do
+    conn = fetch_query_params(conn)
+    prefix = prefix!(conn)
+
+    case Authoring.assignment_access(conn.assigns.auth_context.user_id, prefix) do
+      :hidden ->
+        Response.not_found(conn)
+
+      {:open, restricted} ->
+        case Ecto.UUID.cast(Map.get(conn.query_params, "exam_id")) do
+          {:ok, exam_id} ->
+            %{items: items, truncated: truncated} = Authoring.list_assignments(exam_id, prefix)
+
+            Response.ok(conn, %{
+              "items" => Enum.map(items, &assignment_view(&1, restricted)),
+              "truncated" => truncated
+            })
+
+          :error ->
+            Response.bad_request(conn, "exam_id is required and must be a UUID")
+        end
+    end
+  end
+
+  defp assignment_view(row, restricted) do
+    %{
+      "record_id" => row.record_id,
+      "field_values" => FieldGrants.redact_field_values(row.field_values, restricted)
+    }
+  end
+
+  defp handle_withdraw_assignment(conn, raw_record_id) do
+    actor_id = conn.assigns.auth_context.user_id
+    prefix = prefix!(conn)
+
+    with {:open, restricted} <- Authoring.assignment_access(actor_id, prefix),
+         {:ok, record_id} <- cast_uuid(raw_record_id),
+         # withdraw writes `active` through Records, which does not check field grants
+         false <- MapSet.member?(restricted, "active") do
+      case Authoring.withdraw_assignment(record_id, actor_id, prefix) do
+        {:error, :not_found} ->
+          Response.not_found(conn)
+
+        {:ok, :already_withdrawn, row} ->
+          Response.ok(conn, assignment_view(row, restricted))
+
+        other ->
+          render_authoring(conn, other, :ok, restricted)
+      end
+    else
+      :hidden -> Response.not_found(conn)
+      :error -> Response.not_found(conn)
+      true -> restricted_fields_refusal(conn)
     end
   end
 

@@ -49,6 +49,7 @@ defmodule Letflow.Modules.Stock.VoicePost do
   alias Letflow.Modules.Stock.Documents.Posting
   alias Letflow.Modules.Stock.VoiceCommand
   alias Letflow.Modules.Stock.VoiceConfirmation
+  alias Letflow.Modules.Stock.VoicePostGuard
   alias Letflow.Modules.Stock.VoiceService
   alias Letflow.Repo
 
@@ -581,19 +582,27 @@ defmodule Letflow.Modules.Stock.VoicePost do
         finish(prefix, id, ctx, row, "issued_not_posted", "posting_not_started", true)
 
       task_id ->
-        attrs = %{
-          output_variables: %{},
-          actor_id: ctx.actor_id,
-          idempotency_key: "voice-post:" <> row.id
-        }
-
-        case Engine.complete_task(task_id, attrs, prefix: prefix, credential: ctx.credential) do
-          {:ok, _result} ->
-            read_back(prefix, id, ctx, row)
-
-          {:error, reason} ->
-            issued_not_posted(prefix, id, ctx, row, reason_code(reason, "posting_refused"))
+        # T-3581: the server's own checks first (own instance, no second person, the right).
+        case VoicePostGuard.check(prefix, id, task_id, ctx) do
+          :ok -> complete(prefix, id, ctx, row, task_id)
+          {:error, reason} -> issued_not_posted(prefix, id, ctx, row, reason)
         end
+    end
+  end
+
+  defp complete(prefix, id, ctx, row, task_id) do
+    attrs = %{
+      output_variables: %{},
+      actor_id: ctx.actor_id,
+      idempotency_key: "voice-post:" <> row.id
+    }
+
+    case Engine.complete_task(task_id, attrs, prefix: prefix, credential: ctx.credential) do
+      {:ok, _result} ->
+        read_back(prefix, id, ctx, row)
+
+      {:error, reason} ->
+        issued_not_posted(prefix, id, ctx, row, reason_code(reason, "posting_refused"))
     end
   end
 

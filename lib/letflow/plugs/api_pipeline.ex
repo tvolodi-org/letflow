@@ -310,6 +310,7 @@ defmodule Letflow.Plugs.ApiPipeline do
   forward("/onboarding", to: Letflow.Routers.Onboarding)
   forward("/solution-packs", to: Letflow.Routers.SolutionPacks)
   forward("/audit", to: Letflow.Routers.Audit)
+  forward("/process-metrics", to: Letflow.Routers.ProcessMetrics)
   forward("/dlq", to: Letflow.Routers.Dlq)
   forward("/webhooks", to: Letflow.Routers.Webhooks)
   forward("/services", to: Letflow.Routers.Services)
