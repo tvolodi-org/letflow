@@ -440,7 +440,7 @@
     "id": "BP-PROCUREMENT-06",
     "area": "procurement",
     "title": "SECURITY: permission matrix of the procurement routes",
-    "description": "Each of the 14 routes is guarded by one permission (Write: create, submit, revise, attach, replace; Read: get, line get, attachment list and download; Decide: decisions; LineRecord: officer, supplier, reference, cancel). The manifest has no role_grants, so only TENANT_ADMIN and PLATFORM_ADMIN hold them; every other role is refused with 403, a refusal writes no audit row and no decision. (no procurement screen exists in web/src (checked: no web/src/modules/procurement, no route in web/src/router.tsx): every task is an API call.) Not applicable to this area: old-address (legacy route) access, because the module has only the 14 routes under /api/v1/modules/procurement (router.ex authz routes) and no legacy path; voice and webhook inputs, because the module has no webhook, voice or other inbound-event handler (inventory lists routes only). CORE: platform security invariants, not a tenant choice. TENANT CUSTOMIZATION: none, by design (a tenant must not weaken isolation or separation of duties).",
+    "description": "Each of the 16 routes is guarded by one permission (Write: create, edit, submit, revise, attach, replace; Read: get, list, line get, attachment list and download; Decide: decisions; LineRecord: officer, supplier, reference, cancel). The manifest has no role_grants, so only TENANT_ADMIN and PLATFORM_ADMIN hold them; every other role is refused with 403, a refusal writes no audit row and no decision. (no procurement screen exists in web/src (checked: no web/src/modules/procurement, no route in web/src/router.tsx): every task is an API call.) Not applicable to this area: old-address (legacy route) access, because the module has only the 16 routes under /api/v1/modules/procurement (router.ex authz routes) and no legacy path; voice and webhook inputs, because the module has no webhook, voice or other inbound-event handler (inventory lists routes only). CORE: platform security invariants, not a tenant choice. TENANT CUSTOMIZATION: none, by design (a tenant must not weaken isolation or separation of duties).",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -507,7 +507,7 @@
       "403 per route"
     ],
     "refusals": [
-      "a role without the permission is 403 on every one of the 14 routes (router_test A1, C2, P2; line_routes_test)"
+      "a role without the permission is 403 on every one of the 16 routes (router_test A1, C2, P2; line_routes_test)"
     ],
     "scenario": "test/uat/processes/SEC-PROCUREMENT-02-permission-matrix.json",
     "status": "implemented",
@@ -968,7 +968,7 @@
     "id": "BP-PROCUREMENT-13",
     "area": "procurement",
     "title": "SECURITY: the module has no process to start from outside (start by name refused)",
-    "description": "Procurement declares no pack and no process definition (procurement.ex pack: nil); its operations run only through its 14 module routes. A tenant administrator who starts a process with a procurement-like name through the public start route gets the answer of an unknown process (404, same title and detail); the storekeeper, who does not hold the start permission, gets 403. Nothing is started. Sensitive-list files touched by the area the scenario probes: lib/letflow/engine (start route resolution, engine.ex resolve_definition), lib/letflow/routers/tasks.ex is not touched. CORE: platform security invariants, not a tenant choice. TENANT CUSTOMIZATION: none, by design (a tenant must not weaken isolation or separation of duties).",
+    "description": "Procurement declares no pack and no process definition (procurement.ex pack: nil); its operations run only through its 16 module routes. A tenant administrator who starts a process with a procurement-like name through the public start route gets the answer of an unknown process (404, same title and detail); the storekeeper, who does not hold the start permission, gets 403. Nothing is started. Sensitive-list files touched by the area the scenario probes: lib/letflow/engine (start route resolution, engine.ex resolve_definition), lib/letflow/routers/tasks.ex is not touched. CORE: platform security invariants, not a tenant choice. TENANT CUSTOMIZATION: none, by design (a tenant must not weaken isolation or separation of duties).",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -1042,7 +1042,7 @@
         ],
         "route": "POST /api/v1/modules/procurement/purchase-requests/:id/edit",
         "code_refs": [
-          "lib/letflow/modules/procurement/router.ex:98",
+          "lib/letflow/modules/procurement/router.ex:112",
           "lib/letflow/modules/procurement/purchase_requests.ex:64"
         ],
         "result": "200 with the same document_id, version_no 1, status draft and the recalculated content"

@@ -13,9 +13,11 @@ defmodule Letflow.Modules.Procurement.RouterTest do
 
   use Letflow.DataCase, async: false
 
+  import Ecto.Query
   import Plug.Conn
   import Plug.Test
 
+  alias Letflow.Documents.DocumentVersion
   alias Letflow.Modules.Procurement.Decision
   alias Letflow.Modules.Procurement.PurchaseRequests
   alias Letflow.Modules.Procurement.Router
@@ -69,6 +71,16 @@ defmodule Letflow.Modules.Procurement.RouterTest do
 
   defp rows(ctx), do: Repo.aggregate(Decision, :count, prefix: ctx.schema)
 
+  defp draft_content(tenant, document_id) do
+    Repo.one!(
+      from(v in DocumentVersion,
+        where: v.document_id == ^document_id and v.version_no == 1,
+        select: v.content
+      ),
+      prefix: tenant.schema
+    )
+  end
+
   test "create, read, submit and revise over HTTP", ctx do
     conn = call(:post, @base, ctx.admin, Fixture.params(ctx.a))
     assert conn.status == 201
@@ -117,6 +129,12 @@ defmodule Letflow.Modules.Procurement.RouterTest do
     assert conn.status == 200
     assert %{"document_id" => ^id, "version_no" => 1, "status" => "draft"} = json(conn)
     assert json(conn)["content"]["justification"] == "Edited"
+
+    invalid = Fixture.params(ctx.a, %{"department_id" => Ecto.UUID.generate()})
+    refused = call(:post, "#{@base}/#{id}/edit", ctx.admin, invalid)
+    assert refused.status == 422
+    assert json(refused)["reason"] == "validation"
+    assert draft_content(ctx.a, id)["justification"] == "Edited"
 
     assert call(:post, "#{@base}/#{id}/edit", ctx.worker, edit).status == 403
 

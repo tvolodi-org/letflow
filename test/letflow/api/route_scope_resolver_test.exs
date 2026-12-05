@@ -349,8 +349,9 @@ defmodule Letflow.Api.RouteScopeResolverTest do
       # T-3657 added POST /modules/stock/voice/transcribe (326 -> 327).
       # T-3839 added GET /modules/procurement/purchase-requests (327 -> 328).
       # T-3801 added GET /process-metrics/cycle-time (328 -> 329).
-      # T-3829 added POST /modules/procurement/purchase-requests/:id/edit (329 -> 330).
-      assert length(snapshot) == 330
+      assert length(snapshot) == 333
+      # T-3788 added three exam assignment routes (329 -> 332).
+      # T-3829 added POST /modules/procurement/purchase-requests/:id/edit (332 -> 333).
       # REQ-751 / REQ-752 (GH #3891, #3890) added the seven assets document lines (248 -> 255).
       # REQ-779 (GH #4017) added the codes label route line (255 -> 256).
 

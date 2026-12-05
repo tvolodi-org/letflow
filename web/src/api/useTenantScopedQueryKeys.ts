@@ -187,6 +187,10 @@ export function useTenantScopedQueryKeys() {
       all: () => queryKeys.ledgerSettings.all(tenantId),
       list: () => queryKeys.ledgerSettings.list(tenantId),
     },
+    numberSequences: {
+      all: () => queryKeys.numberSequences.all(tenantId),
+      list: () => queryKeys.numberSequences.list(tenantId),
+    },
     officialFormTemplates: {
       all: () => queryKeys.officialFormTemplates.all(tenantId),
       list: () => queryKeys.officialFormTemplates.list(tenantId),
