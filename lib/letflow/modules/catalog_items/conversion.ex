@@ -11,7 +11,7 @@ defmodule Letflow.Modules.CatalogItems.Conversion do
 
   A row is a map with string keys `"from_uom_id"`, `"to_uom_id"`, `"factor"` (a positive
   decimal or its string: 1 `from` = `factor` `to`), optional `"item_id"`, optional `"active"`
-  (false rows are ignored). Every row is usable both ways (the inverse is `1 / factor`).
+  (false rows are ignored), optional `"id"` (the record id, echoed in `via.row_id`). Every row is usable both ways (the inverse is `1 / factor`).
 
   Effective table: the general rows plus the item-specific rows of `:item_id`; an item-specific
   row replaces the general row of the same unit pair (either direction), so packaging rows of one
@@ -23,6 +23,10 @@ defmodule Letflow.Modules.CatalogItems.Conversion do
   only when no table path exists. `:dimensions` maps unit id to its U1 dimension ("mass",
   "volume", ...): `from` and `to` must be one mass and one volume unit and the two bridge units
   must be a mass and a volume unit, else `:dimension_mismatch`.
+
+  Refusal atoms (the plan's names in brackets): `:no_path` ["conversion_not_found"],
+  `:density_required` ["density_missing"], `:conversion_ambiguous`. The path cap is 4 rows (the
+  plan's 3 is an unconfirmed [G] assumption).
 
   The result is a map: `amount` (rounded half up to 9 decimals), `rounded` (true when rounding
   changed the value) and `via`, the steps used (`%{from, to, factor, row_id, inverse}`; the

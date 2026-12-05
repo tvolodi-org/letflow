@@ -144,6 +144,23 @@ defmodule Letflow.Modules.CatalogItems.ConversionTest do
     assert "6" = ok(Conversion.convert("1", "a", "c", good))
   end
 
+  test "a stored loop (a->b and b->a rows) is finite; inconsistent loops are refused" do
+    bad = [
+      %{"from_uom_id" => "a", "to_uom_id" => "b", "factor" => "2"},
+      %{"from_uom_id" => "b", "to_uom_id" => "a", "factor" => "3"}
+    ]
+
+    assert {:error, :conversion_ambiguous} = Conversion.convert("1", "a", "b", bad)
+    assert {:error, :conversion_ambiguous} = Conversion.convert("1", "b", "a", bad)
+
+    good = [
+      %{"from_uom_id" => "a", "to_uom_id" => "b", "factor" => "2"},
+      %{"from_uom_id" => "b", "to_uom_id" => "a", "factor" => "0.5"}
+    ]
+
+    assert "2" = ok(Conversion.convert("1", "a", "b", good))
+  end
+
   test "density refuses two mass units and unknown dimensions" do
     opts = [density_kg_per_l: "0.8", mass_unit: "kg", volume_unit: "l", dimensions: @dims]
     assert {:error, :dimension_mismatch} = Conversion.convert("1", "kg", "g", [], opts)
@@ -178,12 +195,9 @@ defmodule Letflow.Modules.CatalogItems.ConversionTest do
 
   test "the converter is not called from any posting path (source scan)" do
     hits =
-      [
-        "lib/letflow/modules/stock/**/*.ex",
-        "lib/letflow/ledger/**/*.ex",
-        "lib/letflow/engine/**/*.ex"
-      ]
-      |> Enum.flat_map(&Path.wildcard/1)
+      "lib/**/*.ex"
+      |> Path.wildcard()
+      |> Enum.reject(&(&1 == "lib/letflow/modules/catalog_items/conversion.ex"))
       |> Enum.filter(&(&1 |> File.read!() |> String.contains?("CatalogItems.Conversion")))
 
     assert hits == []
