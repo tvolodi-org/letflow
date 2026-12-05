@@ -1,6 +1,6 @@
 {
   "en": {
-    "entities.admin.landing.examAssignmentGap": "To assign an exam to candidates, open the exam builder and use the \"Assign this exam\" section of the exam.",
+    "entities.admin.landing.examAssignmentGap": "To assign an exam to candidates, open the exam in the exam builder and use its \"Assign this exam\" section.",
     "entities.admin.landing.intro": "Manage the question bank and exam configuration used by BilimBaga.",
     "entities.admin.landing.title": "Question Bank & Exams",
     "entities.crud.boolean.no": "No",

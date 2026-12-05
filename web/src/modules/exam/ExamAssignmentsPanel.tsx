@@ -9,10 +9,12 @@
 
 import { useState } from 'react'
 import { useIntl } from 'react-intl'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '@/auth/AuthContext'
 import { usersApi } from '@/api/identity'
 import { Button } from '@/components/ui/Button'
+import { DateTimeField } from '@/components/ui/DateField'
+import { formatDateTimeInZone } from '@/i18n/format'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { classifyError, type RendererState } from '@/utils/classifyError'
 import { examAssignmentsApi } from './exam.api'
@@ -20,6 +22,10 @@ import { builderQueryKeys } from './builderQueryKeys'
 import { SelectField, TextField } from './ExamBuilderFields'
 
 type Kind = 'all' | 'user'
+
+// The deadline is typed in the tenant zone (Asia/Almaty, UTC+05:00 all year, no DST) and sent with its offset.
+const TENANT_ZONE = 'Asia/Almaty'
+const TENANT_UTC_OFFSET = '+05:00'
 
 export function ExamAssignmentsPanel({ examId }: { examId: string }) {
   const intl = useIntl()
@@ -44,6 +50,15 @@ export function ExamAssignmentsPanel({ examId }: { examId: string }) {
     queryFn: async () => (await usersApi.list({ search: search.trim(), status: 'active', page_size: 10 }))?.items ?? [],
   })
 
+  // Readable names for the assigned users (never a raw id): one lookup per distinct assignee.
+  const assigneeIds = [...new Set((list.data ?? []).map((r) => r.field_values.assignee_id).filter((v): v is string => !!v))]
+  const assignees = useQueries({
+    queries: assigneeIds.map((id) => ({
+      queryKey: builderQueryKeys.assignee(tenantId, id),
+      queryFn: () => usersApi.get(id),
+    })),
+  })
+
   const fail = (err: unknown, fallback: string) => {
     const status = (err as { status?: number } | null)?.status
     setMessage({ id: status === 409 ? 'exam.assign.duplicate' : fallback, ok: false })
@@ -59,7 +74,7 @@ export function ExamAssignmentsPanel({ examId }: { examId: string }) {
         exam_id: examId,
         assignee_type: kind,
         ...(kind === 'user' ? { assignee_id: userId } : {}),
-        ...(deadline.trim() ? { deadline: deadline.trim() } : {}),
+        ...(deadline ? { deadline: `${deadline}:00${TENANT_UTC_OFFSET}` } : {}),
       }),
     onSuccess: () => done('exam.assign.assigned'),
     onError: (err) => fail(err, 'exam.assign.error'),
@@ -70,13 +85,14 @@ export function ExamAssignmentsPanel({ examId }: { examId: string }) {
     onError: (err) => fail(err, 'exam.assign.error'),
   })
 
-  const nameOf = (id?: string) => users.data?.find((u) => u.id === id)?.display_name ?? id ?? ''
+  const nameOf = (id?: string) =>
+    assignees.find((q) => q.data?.id === id)?.data?.display_name ?? users.data?.find((u) => u.id === id)?.display_name ?? ''
   const canAssign = kind === 'all' || userId !== ''
 
   return (
     <section data-testid="exam-assignments" aria-label={intl.formatMessage({ id: 'exam.assign.title' })}>
       <h2>{intl.formatMessage({ id: 'exam.assign.title' })}</h2>
-      <p style={{ color: 'var(--text-secondary)' }}>{intl.formatMessage({ id: 'exam.assign.lede' })}</p>
+      <p className="exam-assign-lede">{intl.formatMessage({ id: 'exam.assign.lede' })}</p>
 
       <QueryStateBoundary
         state={(list.isPending ? 'loading' : list.isError ? classifyError(list.error) : 'success') as RendererState}
@@ -89,7 +105,9 @@ export function ExamAssignmentsPanel({ examId }: { examId: string }) {
               {row.field_values.assignee_type === 'all'
                 ? intl.formatMessage({ id: 'exam.assign.everyone' })
                 : nameOf(row.field_values.assignee_id)}
-              {row.field_values.deadline ? ` — ${row.field_values.deadline}` : ''}{' '}
+              {row.field_values.deadline
+                ? ` — ${formatDateTimeInZone(row.field_values.deadline, { timeZone: TENANT_ZONE, locale: intl.locale })}`
+                : ''}{' '}
               <Button
                 variant="danger"
                 size="sm"
@@ -151,10 +169,11 @@ export function ExamAssignmentsPanel({ examId }: { examId: string }) {
           )}
         </>
       )}
-      <TextField
+      <DateTimeField
         id="exam-assign-deadline"
-        testId="exam-assign-deadline"
+        data-testid="exam-assign-deadline"
         label={intl.formatMessage({ id: 'exam.assign.deadline' })}
+        optional
         value={deadline}
         onChange={setDeadline}
       />

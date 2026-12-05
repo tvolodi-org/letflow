@@ -263,7 +263,7 @@ export const entitiesMessages: Record<EntitiesUiLocale, Record<string, string>> 
     'entities.admin.landing.intro':
       'Manage the question bank and exam configuration used by BilimBaga.',
     'entities.admin.landing.examAssignmentGap':
-      'To assign an exam to candidates, open the exam builder and use the "Assign this exam" section of the exam.',
+      'To assign an exam to candidates, open the exam in the exam builder and use its "Assign this exam" section.',
   },
   ru: {
     ...solutionOverridesMessages.ru,
