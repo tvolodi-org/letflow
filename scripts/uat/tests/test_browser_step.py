@@ -104,6 +104,27 @@ class BrowserStep(FakeServerCase):
         self.assertIn("driver_missing", str(c.exception))
         self.assertTrue(str(run.call_args[0][0][3]).endswith("browser_driver.py"))
 
+    def test_phone_device_is_passed_to_the_browser(self):
+        class DeviceBrowser(FakeBrowser):
+            def __call__(self, url, token, device=None):
+                self.device = device
+                return super().__call__(url, token)
+        b = DeviceBrowser(page={"elements": ["my-orders"], "text": "My work orders", "final_path": "/maintenance/my-orders"})
+        code, line = self.go(doc(screen="maintenance_my_orders", device="phone", elements=["my-orders"]), b)
+        self.assertEqual((0, "pass", "phone"), (code, line["verdict"], b.device))
+        self.assertTrue(b.calls[0][0].endswith("/maintenance/my-orders"))
+
+    def test_default_command_sets_the_device_env(self):
+        with mock.patch.object(runner.subprocess, "run") as run:
+            run.return_value = mock.Mock(returncode=0, stdout=json.dumps({"elements": []}))
+            runner.Runner._browser_command("https://qa.example/maintenance/my-orders", "T", device="phone")
+        self.assertEqual("phone", run.call_args[1]["env"]["BPM_BROWSER_DEVICE"])
+
+    def test_validation_refuses_an_unknown_device(self):
+        with self.assertRaises(runner.ConfigError):
+            runner.validate_step({"id": "s", "actor": "a", "do": {"browser": {"screen": "maintenance_my_orders", "device": "tablet"}}}, "t")
+        runner.validate_step({"id": "s", "actor": "a", "do": {"browser": {"screen": "maintenance_my_orders", "device": "phone"}}}, "t")
+
     def test_validation_refuses_a_bad_spec(self):
         with self.assertRaises(runner.ConfigError):
             runner.validate_step({"id": "s", "do": {"browser": {"screen": "x"}}}, "t")
@@ -149,6 +170,18 @@ class BundledDriver(unittest.TestCase):
         self.assertIn(json.dumps(json.dumps({"token": self.TOKEN, "display_name": "UAT actor"})), script)
         pw.chromium.launch.return_value.close.assert_called_once()
         self.assertNotIn(self.TOKEN, json.dumps(out))
+
+    def test_phone_opens_a_390_px_touch_context(self):
+        pw, _ = fake_playwright(["my-orders"], "My work orders", self.URL)
+        browser_driver.open_screen(self.URL, self.TOKEN, factory=fake_factory(pw), device="phone")
+        kwargs = pw.chromium.launch.return_value.new_context.call_args[1]
+        self.assertEqual(390, kwargs["viewport"]["width"])
+        self.assertTrue(kwargs["is_mobile"] and kwargs["has_touch"])
+        pw2, _ = fake_playwright()
+        self.open(pw2)
+        self.assertEqual({}, pw2.chromium.launch.return_value.new_context.call_args[1])
+        with self.assertRaisesRegex(browser_driver.DriverError, "device_unknown"):
+            browser_driver.open_screen(self.URL, self.TOKEN, factory=fake_factory(pw), device="tv")
 
     def test_refusals_without_a_token_or_with_a_bad_url(self):
         with self.assertRaisesRegex(browser_driver.DriverError, "no_token"):
