@@ -322,12 +322,24 @@ class _FormBody extends ConsumerWidget {
             child: Text(tr('stock.doc.save')),
           ),
           const SizedBox(height: 8),
-          FilledButton.tonal(
-            key: const Key('stock-doc-issue'),
-            onPressed: canSend ? () => unawaited(c.issue()) : null,
-            child: Text(tr('stock.doc.issue')),
-          ),
-          const SizedBox(height: 8),
+          if (c.showPost) ...[
+            FilledButton(
+              key: const Key('stock-doc-post'),
+              onPressed: canSend
+                  ? () => unawaited(_confirmPost(context))
+                  : null,
+              child: Text(tr('stock.doc.post')),
+            ),
+            const SizedBox(height: 8),
+          ],
+          if (c.showIssue) ...[
+            FilledButton.tonal(
+              key: const Key('stock-doc-issue'),
+              onPressed: canSend ? () => unawaited(c.issue()) : null,
+              child: Text(tr('stock.doc.issue')),
+            ),
+            const SizedBox(height: 8),
+          ],
           if (d.id != null)
             OutlinedButton(
               key: const Key('stock-doc-discard'),
@@ -404,6 +416,30 @@ class _FormBody extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  /// T-3625: the plain confirm of the one-tap "Провести"; the result line is
+  /// the controller's `message`.
+  Future<void> _confirmPost(BuildContext context) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        content: Text(tr('stock.doc.post.confirm')),
+        actions: [
+          TextButton(
+            key: const Key('stock-doc-post-no'),
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(tr('stock.doc.cancel')),
+          ),
+          FilledButton(
+            key: const Key('stock-doc-post-yes'),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(tr('stock.doc.post')),
+          ),
+        ],
+      ),
+    );
+    if (yes == true) unawaited(controller.post());
   }
 
   Future<void> _confirmDiscard(BuildContext context) async {

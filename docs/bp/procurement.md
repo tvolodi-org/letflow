@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `procurement` has 15 process(es): 14 implemented, 1 partial. Executed by: 15 direct, 0 definition.
+The area `procurement` has 16 process(es): 15 implemented, 1 partial. Executed by: 16 direct, 0 definition.
 
 ## The processes of the area
 
@@ -25,6 +25,7 @@ The area `procurement` has 15 process(es): 14 implemented, 1 partial. Executed b
 | BP-PROCUREMENT-12 | SECURITY: idempotent retry and concurrent decisions | A decision or a line event with the same idempotency key and the same body is returned again (replayed true) and writes nothing; the same... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-PROCUREMENT-13 | SECURITY: the module has no process to start from outside (start by name refused) | Procurement declares no pack and no process definition (procurement.ex pack: nil); its operations run only through its 16 module routes. | TENANT_ADMIN, STOREKEEPER | partial | direct | yes | yes | see report |
 | BP-PROCUREMENT-14 | Purchase request list and detail screen (read) | A person sees purchase requests and their state in the web app instead of calling the API: the list (newest first, status filter, load mo... | requester, approver | implemented | direct | no | no | see report |
+| BP-PROCUREMENT-17 | Officer, supplier, reference and cancel on a line (screen) | The procurement officer records the officer, the supplier, the order or contract reference and a cancellation with a reason on each line... | officer | implemented | direct | no | no | see report |
 | BP-PROCUREMENT-19 | Edit my draft purchase request before submit | The requester replaces the content of their own open draft (department, lines, justification, priority) before submitting it. | TENANT_ADMIN | implemented | direct | no | no | see report |
 
 ## BP-PROCUREMENT-01 -- Raise and submit a purchase request
@@ -548,6 +549,41 @@ A person sees purchase requests and their state in the web app instead of callin
 - UAT: planned -- no runner scenario yet.
 - security: no
 
+## BP-PROCUREMENT-17 -- Officer, supplier, reference and cancel on a line (screen)
+
+The procurement officer records the officer, the supplier, the order or contract reference and a cancellation with a reason on each line of an approved request, in the web app, and sees the line with its history (every event, in the order recorded). Practice: ISO 9001:2015 clause 8.4 (control of externally provided processes, products and services) and the requisition, sourcing and order sequence (Monczka, Handfield, Giunipero, Patterson, Purchasing and Supply Chain Management); sub-clause numbers UNVERIFIED. The line actions are shown only to a holder of ProcurementLineRecord; the action buttons and the form are off once the request is Closed or Cancelled, and the refusal is said in words. CORE: the four line events and their order, the line read with its history, the refusals in words. TENANT CUSTOMIZATION: who holds ProcurementLineRecord (role grant, no grant today); the supplier source (free text, no supplier master: BP-PROCUREMENT-22); the cancel-reason list (free text up to 500 characters, no tenant list). The officer id is typed (the server requires an existing tenant user); the reference kind is the core pair purchase_order | contract. The line is picked by its number 1..line_count, because no core read of the lines of a request exists yet (separate core item).
+
+**Actors and their permissions.**
+
+- `officer` -- ProcurementLineRecord (with ProcurementRequestRead)
+
+**Steps.**
+
+1. **officer**: call `GET /api/v1/modules/procurement/purchase-requests/:id/lines/:line_no`, `POST /api/v1/modules/procurement/purchase-requests/:id/lines/:line_no/officer`, `POST /api/v1/modules/procurement/purchase-requests/:id/lines/:line_no/supplier`, `POST /api/v1/modules/procurement/purchase-requests/:id/lines/:line_no/reference`, `POST /api/v1/modules/procurement/purchase-requests/:id/lines/:line_no/cancel`, function `Letflow.Modules.Procurement.LineEvents.record_officer`, `Letflow.Modules.Procurement.LineEvents.record_supplier`, `Letflow.Modules.Procurement.LineEvents.record_reference`, `Letflow.Modules.Procurement.LineEvents.cancel_line`, `Letflow.Modules.Procurement.LineEvents.line_view`
+   Result: the line shows its officer, supplier, reference, cancellation and history; a save sends one line event with its own idempotency key; closed or cancelled requests show the sentence and no action is offered
+
+**Refusals.**
+
+- a request not approved yet: 409 not_approved, said in words
+- a Closed or Cancelled request: 409 request_closed, said in words; the actions are off
+- a line the request does not have: 404
+- bad or missing fields: 422, the form names the field
+- a role without ProcurementLineRecord: the section is not shown
+
+**Tests.**
+
+- `web/src/modules/procurement/__tests__/purchaseRequestLines.test.tsx`
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `implemented`
+- UAT: planned -- no runner scenario yet.
+- security: no
+
 ## BP-PROCUREMENT-19 -- Edit my draft purchase request before submit
 
 The requester replaces the content of their own open draft (department, lines, justification, priority) before submitting it. The server recalculates totals and ignores the client's requester and id; the draft keeps its document id and version 1 and gets no number or hash until submit. A request already submitted is refused (a change after submission is a revision, BP-PROCUREMENT-01). Practice: a controlled draft before issue (ISO 9001 7.5, documented information); the preparer is the only editor, as the preparer/approver split of the request-to-pay chain. Customization points: the ProcurementRequestWrite grant per role and the tenant's approval process definition.
@@ -588,5 +624,5 @@ The orphan file of the area lists no orphan row (the file itself explains why: `
 
 ## Gaps of the area
 
-- 3 process(es) have no runner scenario: BP-PROCUREMENT-11, BP-PROCUREMENT-14, BP-PROCUREMENT-19
+- 4 process(es) have no runner scenario: BP-PROCUREMENT-11, BP-PROCUREMENT-14, BP-PROCUREMENT-17, BP-PROCUREMENT-19
 - 1 process(es) are not implemented: BP-PROCUREMENT-13
