@@ -300,6 +300,15 @@ this section was written. It covers the types `catalog_uom`, `catalog_item`, `ca
     (the second place) in `report.txt`. Items have no edit form on the web yet (no item write route): the place
     is set by import.
 
+25. **Conversion table (MES plan U2, `catalog_items` 0.6.0).** A fifth type `catalog_uom_conversion` holds one
+    ratio per row: 1 `from_uom_id` = `factor` `to_uom_id` (strict decimal, scale 9, positive), an optional
+    `item_id` (an item-specific row overrides the general one) and `active`. Rows are usable both ways. The pure
+    converter is `Letflow.Modules.CatalogItems.Conversion` (`lib/letflow/modules/catalog_items/conversion.ex`): paths
+    of up to four rows (the plan said three, an unconfirmed assumption), and the density path (mass unit, litre unit and the item's `density_kg_per_l`) only when no
+    direct path exists. Limits: there is no import function, route or screen for the table yet (U3), the type is
+    managed (the generic routes refuse it), and nothing applies a conversion at posting (a source scan of all of `lib/` guards it). Refusal atoms: `:no_path` (plan name conversion_not_found), `:density_required` (density_missing), `:conversion_ambiguous`, `:dimension_mismatch`, `:invalid_row`, `:invalid_amount`. Upgrade class A (new type,
+    no step needed, `min_upgradable_from` unchanged).
+
 ## Locations module limits
 
 Module `locations` (GH #3501 / REQ-625 skeleton, GH #3591 / REQ-645, decisions 0050 and 0066) as it

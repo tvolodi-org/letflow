@@ -211,6 +211,7 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
              {"POST", "/voice/transcribe", :StockPost},
              {"POST", "/voice/draft-text", :StockPost},
              {"POST", "/voice/documents/:id/post-intent", :StockPost},
+             {"POST", "/voice/documents/:id/post-direct", :StockPost},
              {"POST", "/voice/documents/:id/post-confirm", :StockPost}
            ]
 
