@@ -68,6 +68,7 @@ defmodule Letflow.Modules.Procurement do
       {"GET", "/purchase-requests", :ProcurementRequestRead},
       {"GET", "/purchase-requests/:id", :ProcurementRequestRead},
       {"POST", "/purchase-requests/:id/submit", :ProcurementRequestWrite},
+      {"POST", "/purchase-requests/:id/edit", :ProcurementRequestWrite},
       {"POST", "/purchase-requests/:id/revise", :ProcurementRequestWrite},
       {"POST", "/purchase-requests/:id/decisions", :ProcurementRequestDecide},
       {"GET", "/purchase-requests/:id/lines/:line_no", :ProcurementRequestRead},
