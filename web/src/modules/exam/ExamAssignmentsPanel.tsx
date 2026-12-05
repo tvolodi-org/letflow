@@ -1,6 +1,6 @@
 /** ExamAssignmentsPanel — E2 (T-3789), process BP-EXAM-02
  *
- *  The assign-exam part of the exam builder: lists the active assignments of one exam, assigns it to
+ *  The assign-exam part of the exam builder: lists the assignments of one exam (withdrawn ones are marked, not hidden), assigns it to
  *  everyone or to one candidate picked from the tenant's users (search by name), and withdraws an
  *  assignment. Routes: GET/POST/DELETE /modules/exam/assignments (T-3788), behind ExamAuthoringWrite;
  *  the server owns validation, the duplicate check (409) and the audit actor. Group and org-unit
@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/Button'
 import { Radio } from '@/components/ui/Checkbox'
 import { DateTimeField } from '@/components/ui/DateField'
 import { formatDateTimeInZone } from '@/i18n/format'
+import { StatusPill } from '@/components/ui/StatusPill'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { classifyError, type RendererState } from '@/utils/classifyError'
 import { examAssignmentsApi } from './exam.api'
@@ -45,7 +46,10 @@ export function ExamAssignmentsPanel({ examId }: { examId: string }) {
 
   const list = useQuery({
     queryKey: key,
-    queryFn: async () => (await examAssignmentsApi.list(examId))?.items ?? [],
+    queryFn: async () => {
+      const res = await examAssignmentsApi.list(examId)
+      return { items: res?.items ?? [], truncated: res?.truncated === true }
+    },
   })
   const users = useQuery({
     queryKey: builderQueryKeys.assigneeSearch(tenantId, examId, search),
@@ -54,7 +58,7 @@ export function ExamAssignmentsPanel({ examId }: { examId: string }) {
   })
 
   // Readable names for the assigned users (never a raw id): one lookup per distinct assignee.
-  const assigneeIds = [...new Set((list.data ?? []).map((r) => r.field_values.assignee_id).filter((v): v is string => !!v))]
+  const assigneeIds = [...new Set((list.data?.items ?? []).map((r) => r.field_values.assignee_id).filter((v): v is string => !!v))]
   const assignees = useQueries({
     queries: assigneeIds.map((id) => ({
       queryKey: builderQueryKeys.assignee(tenantId, id),
@@ -68,6 +72,7 @@ export function ExamAssignmentsPanel({ examId }: { examId: string }) {
   }
   const done = (id: string) => {
     setError(null)
+    setUserId('')
     toast.success(intl.formatMessage({ id }))
     void queryClient.invalidateQueries({ queryKey: key })
   }
@@ -90,7 +95,7 @@ export function ExamAssignmentsPanel({ examId }: { examId: string }) {
   })
 
   const nameOf = (id?: string) =>
-    assignees.find((q) => q.data?.id === id)?.data?.display_name ?? users.data?.find((u) => u.id === id)?.display_name ?? ''
+    assignees.find((q) => q.data?.id === id)?.data?.display_name ?? users.data?.find((u) => u.id === id)?.display_name ?? intl.formatMessage({ id: 'exam.assign.unknownUser' })
   const canAssign = kind === 'all' || userId !== ''
 
   return (
@@ -102,9 +107,9 @@ export function ExamAssignmentsPanel({ examId }: { examId: string }) {
         state={(list.isPending ? 'loading' : list.isError ? classifyError(list.error) : 'success') as RendererState}
         onRetry={() => void list.refetch()}
       >
-        {(list.data?.length ?? 0) === 0 && <p data-testid="exam-assignments-empty">{intl.formatMessage({ id: 'exam.assign.empty' })}</p>}
+        {(list.data?.items.length ?? 0) === 0 && <p data-testid="exam-assignments-empty">{intl.formatMessage({ id: 'exam.assign.empty' })}</p>}
         <ul data-testid="exam-assignments-list">
-          {(list.data ?? []).map((row) => (
+          {(list.data?.items ?? []).map((row) => (
             <li key={row.record_id} data-testid={`exam-assignment-${row.record_id}`}>
               {row.field_values.assignee_type === 'all'
                 ? intl.formatMessage({ id: 'exam.assign.everyone' })
@@ -112,11 +117,16 @@ export function ExamAssignmentsPanel({ examId }: { examId: string }) {
               {row.field_values.deadline
                 ? ` — ${formatDateTimeInZone(row.field_values.deadline, { timeZone: TENANT_ZONE, locale: intl.locale })}`
                 : ''}{' '}
+              {row.field_values.active === false && (
+                <StatusPill tone="neutral" glyph="dash" data-testid={`exam-assignment-${row.record_id}-state`}>
+                  {intl.formatMessage({ id: 'exam.assign.state.withdrawn' })}
+                </StatusPill>
+              )}{' '}
               <Button
                 variant="danger"
                 size="sm"
                 data-testid={`exam-assignment-${row.record_id}-withdraw`}
-                disabled={withdraw.isPending}
+                disabled={withdraw.isPending || row.field_values.active === false}
                 onClick={() => withdraw.mutate(row.record_id)}
               >
                 {intl.formatMessage({ id: 'exam.assign.withdraw' })}
@@ -124,6 +134,7 @@ export function ExamAssignmentsPanel({ examId }: { examId: string }) {
             </li>
           ))}
         </ul>
+        {list.data?.truncated && <p data-testid="exam-assignments-truncated">{intl.formatMessage({ id: 'exam.assign.truncated' })}</p>}
       </QueryStateBoundary>
 
       <SelectField
@@ -154,6 +165,14 @@ export function ExamAssignmentsPanel({ examId }: { examId: string }) {
               setUserId('')
             }}
           />
+          {users.isError && (
+            <p role="alert" data-testid="exam-assign-candidates-error">
+              {intl.formatMessage({ id: 'exam.assign.users.error' })}{' '}
+              <Button variant="secondary" size="sm" data-testid="exam-assign-candidates-retry" onClick={() => void users.refetch()}>
+                {intl.formatMessage({ id: 'exam.assign.users.retry' })}
+              </Button>
+            </p>
+          )}
           {(users.data ?? []).length > 0 && (
             <ul data-testid="exam-assign-candidates">
               {(users.data ?? []).map((u) => (

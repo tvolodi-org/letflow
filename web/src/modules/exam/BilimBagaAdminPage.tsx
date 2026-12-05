@@ -13,12 +13,10 @@
  *  identity subsystem — see
  *  priv/packs/bilimbaga/entity_definitions/README-constraints.md).
  *  Since REQ-582, `Session.check_assigned/3` enforces assignment: an exam
- *  with no active exam_assignment cannot be started by anyone. There is still
- *  no admin screen for "assign this exam to these candidates" (assignments
- *  are written only by the operator seed/release path); this note is the
- *  deliberate way of saying so rather
- *  than building a client-side polyfill (no fake assignment list backed by
- *  a made-up entity type exists anywhere in this requirement's diff).
+ *  with no active exam_assignment cannot be started by anyone. Assignments
+ *  are now managed in the exam builder (E2, T-3789), not on this page; the
+ *  original note was the deliberate way of saying the gap rather than
+ *  building a client-side polyfill.
  */
 
 import { useIntl } from 'react-intl'
