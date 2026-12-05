@@ -338,7 +338,11 @@ defmodule Letflow.Modules.Assets.Documents do
              Keyword.get(opts, :activator),
              Keyword.get(opts, :authorized)
            ) do
-      if Kinds.get(view.kind).posts?, do: start_posting(prefix, id, actor)
+      cond do
+        acquisition_flagged?(prefix, id) -> start_acquisition(prefix, id, actor, opts)
+        Kinds.get(view.kind).posts? -> start_posting(prefix, id, actor)
+        true -> :ok
+      end
 
       fetch(prefix, id, Keyword.get(opts, :authorized),
         stock_authorized: Keyword.get(opts, :stock_authorized)
@@ -461,6 +465,31 @@ defmodule Letflow.Modules.Assets.Documents do
     else
       other ->
         Logger.warning("assets posting not started after issue: #{inspect(start_tag(other))}")
+        :error
+    end
+  end
+
+  # T-2849: the commission carries the flag in its own issued header, so the decision is made once,
+  # at issue. A flagged commission starts NO posting instance of its own: the composite
+  # `assets_acquire` runs the request, the decision and the reception around its `commission` child.
+  defp acquisition_flagged?(prefix, id) do
+    case Posting.issued(prefix, id) do
+      %{content: %{"header" => %{"acquisition" => true}}} -> true
+      _other -> false
+    end
+  end
+
+  # A failed start after the issue committed is not an error (as `start_posting/3`): the document
+  # stays issued and the reason is logged by tag only.
+  defp start_acquisition(prefix, id, actor, opts) do
+    with {:ok, view} <- fetch(prefix, id),
+         %{} = version <- Posting.issued(prefix, id),
+         {:ok, _instance} <-
+           Posting.start_acquisition(prefix, view, version, actor, Keyword.get(opts, :activator)) do
+      :ok
+    else
+      other ->
+        Logger.warning("assets acquisition not started after issue: #{inspect(start_tag(other))}")
         :error
     end
   end
@@ -599,7 +628,13 @@ defmodule Letflow.Modules.Assets.Documents do
     :ok
   end
 
-  defp header_values(doc, document_id), do: Map.put(doc.header, "document_id", document_id)
+  defp header_values(doc, document_id) do
+    # T-2849: a kind's FLAGS are routing switches of the issue, not fields of the record (the entity
+    # definition refuses unknown keys); the issued content keeps them.
+    doc.header
+    |> Map.drop(Kinds.flags(doc.kind))
+    |> Map.put("document_id", document_id)
+  end
 
   defp line_values(line, header_id, unit),
     do: line |> Map.put("header_id", header_id) |> Map.put("org_unit_id", unit)
