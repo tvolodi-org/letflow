@@ -50,6 +50,7 @@ class VoiceDraft {
     this.transcript = '',
     this.notice,
     this.lineStatus,
+    this.command,
   });
 
   final String kind;
@@ -64,6 +65,11 @@ class VoiceDraft {
   /// a «добавь позицию» phrase asks for (`ok`, `choose`, `no_quantity`,
   /// `not_found`); null for an answer of the old shape.
   final String? lineStatus;
+
+  /// T-3582: `post` when the server heard the exact post command.
+  final String? command;
+
+  bool get isPostCommand => command == 'post';
 
   bool get addsLine => lineStatus != null;
 
@@ -95,6 +101,7 @@ class VoiceDraft {
       transcript: (transcript as String?) ?? '',
       notice: notice as String?,
       lineStatus: _lineStatus(body['lines']),
+      command: body['command'] is String ? body['command'] as String : null,
     );
   }
 
@@ -128,6 +135,25 @@ class VoiceDraft {
       id: raw['id'] as String,
       code: _text(raw['code']),
       name: _text(raw['name']),
+    );
+  }
+}
+
+/// T-3582 the answer of `post-intent`: the text to show and read, the one-time
+/// token (60 s) and nothing else; the summary comes from the STORED document.
+@immutable
+class PostIntent {
+  const PostIntent({required this.token, required this.spoken});
+  final String token;
+  final String spoken;
+
+  factory PostIntent.fromJson(Object? body) {
+    if (body is! Map || body['token'] is! String || body['spoken'] is! String) {
+      throw const MalformedStockAnswer();
+    }
+    return PostIntent(
+      token: body['token'] as String,
+      spoken: body['spoken'] as String,
     );
   }
 }

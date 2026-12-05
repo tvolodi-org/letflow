@@ -48,7 +48,12 @@ class VoiceController extends ChangeNotifier {
     this.appliedFields,
     this.needsChoice,
     this.platform = InstallPlatform.other,
+    this.onPostCommand,
   });
+
+  /// T-3582: the exact post command was heard (with its audio, for the
+  /// server to hear again); the post dialogue starts there.
+  final void Function(Uint8List audio, String lang)? onPostCommand;
 
   /// Picks the fix text of a refused microphone (iOS, Android, else the
   /// desktop Chrome or Edge text).
@@ -270,6 +275,9 @@ class VoiceController extends ChangeNotifier {
       return;
     }
     await _send(() => api.draftAudio(bytes, l, kind: _formKind));
+    if (!_disposed && _lastDraft?.isPostCommand == true && !training) {
+      onPostCommand?.call(bytes, l);
+    }
     await _offerPlaces(bytes, l);
   }
 
@@ -484,6 +492,10 @@ class VoiceController extends ChangeNotifier {
       return;
     }
     pendingDraft = null;
+    if (draft.isPostCommand && !training && onPostCommand != null) {
+      _show(VoiceStatus.ready, 'stock.voice.post.heard');
+      return;
+    }
     if (training &&
         (draft.items.isNotEmpty ||
             draft.location != null ||
