@@ -531,6 +531,7 @@ jobs:
           args=(--event "$EVENT_NAME" --kill-switch "$(bash scripts/ci_kill_switch.sh "${KILL:-}" "${PROBE:-}")" --plan-out "$RUNNER_TEMP/ci_plan.txt" --deferred-out "$RUNNER_TEMP/ci_deferred.txt")
           [ -n "$FORCE_FULL" ] && args+=(--force-full "$FORCE_FULL")
           if ! OUT=$(python3 -I scripts/ci_select_tests.py "${args[@]}" <<<"$CHANGED") ; then
+            echo "$OUT"
             fail "selection step failed (scripts/ci_select_tests.py)"
           fi
           mode=$(sed -n 's/^mode=\(selective\|full\)$/\1/p' <<<"$OUT")

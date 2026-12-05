@@ -27,6 +27,16 @@ const lineRoute: FixtureRoute = {
   match: (path, method) => /\/lines\/\d+$/.test(path) && method === 'GET',
   reply: () => ({ status: 200, body: LINE }),
 }
+// The line read fails (a 500 problem body): the section shows its load-error state with a retry.
+const lineErrorRoute: FixtureRoute = {
+  match: (path, method) => /\/lines\/\d+$/.test(path) && method === 'GET',
+  reply: () => ({ status: 500, body: { title: 'Fixture error', status: 500 } }),
+}
+// A line with no recorded event: the history block shows its 'no event yet' sentence.
+const noEventsRoute: FixtureRoute = {
+  match: (path, method) => /\/lines\/\d+$/.test(path) && method === 'GET',
+  reply: () => ({ status: 200, body: { ...LINE, officer: null, history: { officer: [], supplier: [], procurement_document: [] } } }),
+}
 const routes: FixtureRoute[] = [
   {
     match: (path, method) => path === '/api/v1/modules/procurement/purchase-requests' && method === 'GET',
@@ -70,4 +80,7 @@ export const procurementScreens: HarnessScreen[] = [
   { name: 'procurement-request', initialPath: '/d-5', routePattern: '/:id', routes, render: () => page() },
   { name: 'procurement-request-lines', initialPath: '/d-5', routePattern: '/:id', routes: withLines, render: () => page(['ProcurementRequestRead', 'ProcurementLineRecord']) },
   { name: 'procurement-request-lines-closed', initialPath: '/d-5', routePattern: '/:id', routes: closedRoutes, render: () => page(['ProcurementRequestRead', 'ProcurementLineRecord']) },
+  { name: 'procurement-request-lines-loading', initialPath: '/d-5', routePattern: '/:id', routes: [...routes, { ...lineRoute, pending: true }], render: () => page(['ProcurementRequestRead', 'ProcurementLineRecord']) },
+  { name: 'procurement-request-lines-error', initialPath: '/d-5', routePattern: '/:id', routes: [...routes, lineErrorRoute], render: () => page(['ProcurementRequestRead', 'ProcurementLineRecord']) },
+  { name: 'procurement-request-lines-no-events', initialPath: '/d-5', routePattern: '/:id', routes: [...routes, noEventsRoute], render: () => page(['ProcurementRequestRead', 'ProcurementLineRecord']) },
 ]

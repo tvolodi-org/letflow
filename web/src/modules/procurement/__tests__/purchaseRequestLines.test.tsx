@@ -12,6 +12,8 @@ expect.extend(jestDomMatchers)
 vi.mock('@/auth/AuthContext', () => ({
   useAuth: () => ({ session: { token: 'tok', tenant_id: 'tid-p' }, isAuthenticated: true }),
 }))
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() }))
+vi.mock('@/hooks/useToast', () => ({ useToast: () => toast }))
 const client = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
 vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), client }))
 
@@ -62,7 +64,7 @@ describe('purchase request line actions', () => {
     expect(save).toBeDisabled()
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'u-7' } })
     fireEvent.click(save)
-    await waitFor(() => expect(screen.getByTestId('pr-line-saved')).toBeInTheDocument())
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Saved.'))
     const [path, body] = client.post.mock.calls[0] as [string, Record<string, string>]
     expect(path).toBe(`${API}/d-1/lines/1/officer`)
     expect(body.officer_id).toBe('u-7')
@@ -101,6 +103,22 @@ describe('purchase request line actions', () => {
     expect(items).toHaveLength(2)
     expect(items[0]).toHaveTextContent('u-7')
     expect(items[1]).toHaveTextContent('u-9')
+  })
+
+  it('shows the reference kind in words, never as its code', async () => {
+    const ref = { performer: 'ann', recorded_at: '2026-12-02T10:00:00Z', version_no: 2, kind: 'contract', identifier: 'C-1' }
+    client.get.mockImplementation(async (path: string) => {
+      if (!path.startsWith(`${API}/`)) return { items: [ROW], next_cursor: null }
+      if (path.includes('/lines/')) return { ...LINE, procurement_document: ref, history: { ...NO_HISTORY, procurement_document: [ref] } }
+      return DETAIL
+    })
+    renderAt(['ProcurementRequestRead', 'ProcurementLineRecord'])
+    const current = await screen.findByTestId('pr-line-current')
+    expect(current).toHaveTextContent('Contract C-1')
+    expect(current).not.toHaveTextContent('contract')
+    expect(screen.getByTestId('pr-line-history')).toHaveTextContent('Reference · Version 2 · ann')
+    expect(screen.getByTestId('pr-line-history')).toHaveTextContent('Contract C-1')
+    expect(screen.getByTestId('pr-line-history')).not.toHaveTextContent('contract C-1')
   })
 
   it('switches the line actions off once the request is closed or cancelled', async () => {
