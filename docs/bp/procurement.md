@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `procurement` has 14 process(es): 13 implemented, 1 partial. Executed by: 14 direct, 0 definition.
+The area `procurement` has 15 process(es): 14 implemented, 1 partial. Executed by: 15 direct, 0 definition.
 
 ## The processes of the area
 
@@ -25,6 +25,7 @@ The area `procurement` has 14 process(es): 13 implemented, 1 partial. Executed b
 | BP-PROCUREMENT-12 | SECURITY: idempotent retry and concurrent decisions | A decision or a line event with the same idempotency key and the same body is returned again (replayed true) and writes nothing; the same... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-PROCUREMENT-13 | SECURITY: the module has no process to start from outside (start by name refused) | Procurement declares no pack and no process definition (procurement.ex pack: nil); its operations run only through its 14 module routes. | TENANT_ADMIN, STOREKEEPER | partial | direct | yes | yes | see report |
 | BP-PROCUREMENT-14 | Purchase request list and detail screen (read) | A person sees purchase requests and their state in the web app instead of calling the API: the list (newest first, status filter, load mo... | requester, approver | implemented | direct | no | no | see report |
+| BP-PROCUREMENT-16 | Approval screen: approve, reject, return on one version | The approver decides the exact issued version from the detail pane of the purchase request screen: approve, reject or return, bound to th... | approver | implemented | direct | no | no | see report |
 
 ## BP-PROCUREMENT-01 -- Raise and submit a purchase request
 
@@ -547,11 +548,44 @@ A person sees purchase requests and their state in the web app instead of callin
 - UAT: planned -- no runner scenario yet.
 - security: no
 
+## BP-PROCUREMENT-16 -- Approval screen: approve, reject, return on one version
+
+The approver decides the exact issued version from the detail pane of the purchase request screen: approve, reject or return, bound to the version number and its content hash. A requester who tries to decide their own request is told in words that another approver must. Practice: purchase requisition approval with segregation of duties (D-251, the first link of the three-way-match chain). Customization points: the ProcurementRequestDecide role grant per tenant and the tenant's approval process definition.
+
+**Actors and their permissions.**
+
+- `approver` -- ProcurementRequestRead + ProcurementRequestDecide
+
+**Steps.**
+
+1. **approver**: call `POST /api/v1/modules/procurement/purchase-requests/:id/decisions`, function `Letflow.Modules.Procurement.Decisions.record`
+   Result: the decision is recorded on that version; the list and the record are reloaded
+
+**Refusals.**
+
+- self_decision (403): the requester cannot decide their own request; the screen says so in words
+- version_closed (409): the version was already rejected or returned
+- no ProcurementRequestDecide: the buttons are not offered
+
+**Tests.**
+
+- `web/src/modules/procurement/__tests__/purchaseRequests.test.tsx`
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `implemented`
+- UAT: planned -- no runner scenario yet.
+- security: no
+
 ## Orphans (docs/bp/orphans-procurement.md)
 
 The orphan file of the area lists no orphan row (the file itself explains why: `docs/bp/orphans-procurement.md`).
 
 ## Gaps of the area
 
-- 2 process(es) have no runner scenario: BP-PROCUREMENT-11, BP-PROCUREMENT-14
+- 3 process(es) have no runner scenario: BP-PROCUREMENT-11, BP-PROCUREMENT-14, BP-PROCUREMENT-16
 - 1 process(es) are not implemented: BP-PROCUREMENT-13

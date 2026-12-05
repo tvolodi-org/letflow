@@ -33,13 +33,26 @@ export interface PurchaseRequestDecision {
 export interface PurchaseRequestDetail {
   document_id: string
   current_version_no: number
+  /** The hash of the issued version; null on a draft. A decision is bound to it. */
+  content_hash: string | null
   state: string
   approved: boolean
   decisions: PurchaseRequestDecision[]
   fulfilment_status: string | null
 }
 
+export type DecisionKind = 'approve' | 'reject' | 'return'
+
+/** `POST /purchase-requests/:id/decisions`: one decision on one exact issued version (REQ-544 part 2). */
+export interface DecisionInput {
+  version_no: number
+  content_hash: string
+  decision: DecisionKind
+  idempotency_key: string
+}
+
 export const procurementApi = {
+  decide: (id: string, body: DecisionInput) => client.post(`${BASE}/${encodeURIComponent(id)}/decisions`, body),
   list: (status: string, cursor?: string) => {
     const q = new URLSearchParams()
     if (status !== '') q.set('status', status)

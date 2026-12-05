@@ -19,7 +19,7 @@ vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<ob
 const API = '/api/v1/modules/procurement/purchase-requests'
 const ROW = { document_id: 'd-1', number: 'PR-1', status: 'submitted', requester: 'u-1', version_no: 2, line_count: 3, updated_at: '2026-12-01T09:30:00Z' }
 const DETAIL = {
-  document_id: 'd-1', current_version_no: 2, state: 'approved', approved: true, fulfilment_status: 'partial',
+  document_id: 'd-1', current_version_no: 2, state: 'approved', approved: true, content_hash: 'h'.repeat(64), fulfilment_status: 'partial',
   decisions: [{ decision: 'approve', version_no: 2, performer: 'u-9', decided_at: '2026-12-02T10:00:00Z' }],
 }
 
@@ -41,6 +41,7 @@ function renderAt(path: string, permissions = ['ProcurementRequestRead']) {
 
 beforeEach(() => {
   client.get.mockReset()
+  client.post.mockReset()
   client.get.mockImplementation(async (path: string) => (path.startsWith(`${API}/`) ? DETAIL : { items: [ROW], next_cursor: null }))
 })
 afterEach(cleanup)
@@ -96,5 +97,56 @@ describe('purchase requests screen', () => {
     expect(screen.queryByText('Purchase requests')).toBeNull()
     expect(client.get).not.toHaveBeenCalled()
     expect(procurementModuleDefinition.navItems[0]).toMatchObject({ to: '/admin/procurement/requests', permission: 'ProcurementRequestRead' })
+  })
+})
+
+describe('decision actions on one version', () => {
+  const SUBMITTED = { ...DETAIL, state: 'submitted', approved: false, decisions: [] }
+  const asDecider = (d: object = SUBMITTED) =>
+    client.get.mockImplementation(async (path: string) => (path.startsWith(`${API}/`) ? d : { items: [ROW], next_cursor: null }))
+  const DECIDE = ['ProcurementRequestRead', 'ProcurementRequestDecide']
+
+  it('sends approve, reject and return bound to the issued version and its hash', async () => {
+    for (const kind of ['approve', 'reject', 'return']) {
+      cleanup()
+      client.post.mockReset()
+      client.post.mockResolvedValue({})
+      asDecider()
+      renderAt('/admin/procurement/requests/d-1', DECIDE)
+      fireEvent.click(await screen.findByTestId(`pr-decide-${kind}`))
+      await waitFor(() => expect(client.post).toHaveBeenCalledTimes(1))
+      expect(client.post).toHaveBeenCalledWith(`${API}/d-1/decisions`, expect.objectContaining({ decision: kind, version_no: 2, content_hash: 'h'.repeat(64), idempotency_key: expect.any(String) }))
+    }
+  })
+
+  it('offers no action to a reader, nor on a request that is not submitted', async () => {
+    asDecider()
+    renderAt('/admin/procurement/requests/d-1')
+    await screen.findByTestId('pr-detail')
+    expect(screen.queryByTestId('pr-decide')).toBeNull()
+    cleanup()
+    asDecider(DETAIL)
+    renderAt('/admin/procurement/requests/d-1', DECIDE)
+    await screen.findByTestId('pr-detail')
+    expect(screen.queryByTestId('pr-decide')).toBeNull()
+  })
+
+  it('says in words that a requester cannot decide their own request', async () => {
+    client.post.mockRejectedValue({ status: 403, details: { reason: 'self_decision' } })
+    asDecider()
+    renderAt('/admin/procurement/requests/d-1', DECIDE)
+    fireEvent.click(await screen.findByTestId('pr-decide-approve'))
+    expect(await screen.findByTestId('pr-refusal')).toHaveTextContent('You raised this request, so you cannot decide it')
+  })
+
+  it('shows the closed-version refusal and a generic failure in words', async () => {
+    client.post.mockRejectedValueOnce({ status: 409, details: { reason: 'version_closed' } })
+    asDecider()
+    renderAt('/admin/procurement/requests/d-1', DECIDE)
+    fireEvent.click(await screen.findByTestId('pr-decide-reject'))
+    expect(await screen.findByTestId('pr-refusal')).toHaveTextContent('already rejected or returned')
+    client.post.mockRejectedValueOnce({ status: 500 })
+    fireEvent.click(screen.getByTestId('pr-decide-reject'))
+    await waitFor(() => expect(screen.getByTestId('pr-refusal')).toHaveTextContent('could not be saved'))
   })
 })

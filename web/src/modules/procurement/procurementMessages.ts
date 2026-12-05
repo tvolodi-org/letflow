@@ -39,6 +39,15 @@ const en: Record<string, string> = {
   'procurement.decision.approve': 'Approved',
   'procurement.decision.reject': 'Rejected',
   'procurement.decision.return': 'Returned',
+  'procurement.action.approve':'Approve version {n}',
+  'procurement.action.reject':'Reject version {n}',
+  'procurement.action.return':'Return version {n} to the requester',
+  'procurement.refusal.self_decision':'You raised this request, so you cannot decide it. Another approver must.',
+  'procurement.refusal.version_closed':'This version was already rejected or returned.',
+  'procurement.refusal.request_closed':'The request is closed.',
+  'procurement.refusal.idempotency_key_reused':'This decision was already sent. Reload the request.',
+  'procurement.refusal.forbidden':'You may not decide this request.',
+  'procurement.refusal.failed':'The decision could not be saved. Try again.',
 }
 
 const ru: Record<string, string> = {
@@ -79,6 +88,15 @@ const ru: Record<string, string> = {
   'procurement.decision.approve': 'Согласована',
   'procurement.decision.reject': 'Отклонена',
   'procurement.decision.return': 'Возвращена',
+  'procurement.action.approve':'Согласовать версию {n}',
+  'procurement.action.reject':'Отклонить версию {n}',
+  'procurement.action.return':'Вернуть версию {n} заявителю',
+  'procurement.refusal.self_decision':'Вы создали эту заявку и не можете решать по ней. Решение принимает другой согласующий.',
+  'procurement.refusal.version_closed':'Эта версия уже отклонена или возвращена.',
+  'procurement.refusal.request_closed':'Заявка закрыта.',
+  'procurement.refusal.idempotency_key_reused':'Это решение уже отправлено. Обновите заявку.',
+  'procurement.refusal.forbidden':'Вы не можете решать по этой заявке.',
+  'procurement.refusal.failed':'Решение не сохранено. Повторите.',
 }
 
 const kk: Record<string, string> = {
@@ -119,6 +137,15 @@ const kk: Record<string, string> = {
   'procurement.decision.approve': 'Келісілді',
   'procurement.decision.reject': 'Қабылданбады',
   'procurement.decision.return': 'Қайтарылды',
+  'procurement.action.approve':'{n}-нұсқаны келісу',
+  'procurement.action.reject':'{n}-нұсқаны қабылдамау',
+  'procurement.action.return':'{n}-нұсқаны өтінім берушіге қайтару',
+  'procurement.refusal.self_decision':'Бұл өтінімді сіз жасадыңыз, сондықтан шешім қабылдай алмайсыз. Басқа келісуші шешеді.',
+  'procurement.refusal.version_closed':'Бұл нұсқа бұрын қабылданбаған немесе қайтарылған.',
+  'procurement.refusal.request_closed':'Өтінім жабық.',
+  'procurement.refusal.idempotency_key_reused':'Бұл шешім жіберілді. Өтінімді жаңартыңыз.',
+  'procurement.refusal.forbidden':'Бұл өтінім бойынша шешім қабылдай алмайсыз.',
+  'procurement.refusal.failed':'Шешім сақталмады. Қайталаңыз.',
 }
 
 export const procurementMessages = { en, ru, kk }
