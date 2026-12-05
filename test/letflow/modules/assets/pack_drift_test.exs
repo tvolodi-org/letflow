@@ -99,7 +99,8 @@ defmodule Letflow.Modules.Assets.PackDriftTest do
                "assets_handover",
                "assets_writeoff",
                "assets_kind_change",
-               "assets_opening"
+               "assets_opening",
+               "assets_acquire"
              ]
 
     assert document["variable_schemas"] == []

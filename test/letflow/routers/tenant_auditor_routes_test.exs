@@ -9,10 +9,11 @@ defmodule Letflow.Routers.TenantAuditorRoutesTest do
       held), the inbox, audit, `POST /entities/query` (and aggregate), the attachment reads, and
       the read-class POSTs that persist nothing (validate, solution-packs export and
       update-review), the last three proved state-free by a whole-schema row-count snapshot.
-    * 403: one named write route per router mounted in `Letflow.Plugs.ApiPipeline` (31; the
+    * 403: one named write route per router mounted in `Letflow.Plugs.ApiPipeline` (53; the
       mounted set is parsed from the pipeline source so a new router fails this test until it is
-      named here); for the four read-only routers (Audit, Services, Help, Me) the named non-GET
-      probe, which is NOT a real route and answers 403 through the `:UnmatchedRoute` marker.
+      named here); for the five read-only routers (Audit, Services, Help, Me, ProcessMetrics) the
+      named non-GET probe, which is NOT a real route and answers 403 through the
+      `:UnmatchedRoute` marker.
     * `GET /promotions`, `GET /promotions/platform-events`: 200 (ISS-1109: `:PromotionsRead` is
       granted); every `:PromotionsManage` route stays 403 (the 403 body is asserted); a non-party
       auditor gets the same 404 on `GET /:id` and `GET /:id/context` as for a nonexistent id and
@@ -100,6 +101,11 @@ defmodule Letflow.Routers.TenantAuditorRoutesTest do
     {Letflow.Routers.Onboarding, "/onboarding", :post, "/", :route},
     {Letflow.Routers.SolutionPacks, "/solution-packs", :post, "/install", :route},
     {Letflow.Routers.Audit, "/audit", :post, "/", :probe},
+    # T-4116 (P-01): the process cycle-time read. Its ONLY route is a GET guarded by
+    # :AuditRead, which the auditor HOLDS (it may read the metrics), so the row cannot be a
+    # :route row; the named non-GET probe of the read-only router answers 403 through the
+    # :UnmatchedRoute marker.
+    {Letflow.Routers.ProcessMetrics, "/process-metrics", :post, "/cycle-time", :probe},
     {Letflow.Routers.Dlq, "/dlq", :post, "/:id/retry", :route},
     {Letflow.Routers.Webhooks, "/webhooks", :post, "/subscriptions", :route},
     {Letflow.Routers.Documents, "/documents", :post, "/:document_id/hold", :route},
@@ -746,7 +752,7 @@ defmodule Letflow.Routers.TenantAuditorRoutesTest do
   # --- AC2: 403 block --------------------------------------------------------------------------
 
   describe "AC2 completeness guards" do
-    test "the routers mounted in ApiPipeline are exactly the 50 named in the table: a new router fails here" do
+    test "the routers mounted in ApiPipeline are exactly the 53 named in the table: a new router fails here" do
       mounted = mounted_routers()
       named = Enum.map(@named_routes, &elem(&1, 0))
 
@@ -760,7 +766,8 @@ defmodule Letflow.Routers.TenantAuditorRoutesTest do
       # REQ-835: 50 with Letflow.Routers.LedgerSettings.
       # T-2588: 51 with Letflow.Routers.PlatformFunctions.
       # T-2597: 52 with Letflow.Routers.OutboundDestinations.
-      assert length(named) == 52
+      # T-4116: 53 with Letflow.Routers.ProcessMetrics.
+      assert length(named) == 53
     end
 
     test "every named :route exists in its router and the auditor does NOT hold its permission (a row cannot pass by naming a permitted route)" do
@@ -783,11 +790,15 @@ defmodule Letflow.Routers.TenantAuditorRoutesTest do
       end
     end
 
-    test "the four read-only routers declare only GET routes (so a non-GET probe is the only write-shaped request there)" do
+    test "the four GET-only read-only routers declare only GET routes (so a non-GET probe is the only write-shaped request there)" do
       for router <- [
             Letflow.Routers.Audit,
             Letflow.Routers.Services,
-            Letflow.Routers.Help
+            Letflow.Routers.Help,
+            # T-4116: the process cycle-time read is guarded by :AuditRead, which the auditor
+            # holds, so it is read-only for the auditor too (Me is the fifth read-only router
+            # and declares its three allowed writes below).
+            Letflow.Routers.ProcessMetrics
           ] do
         methods = router.__authz_routes__() |> Enum.map(&elem(&1, 0)) |> Enum.uniq()
         assert methods == ["GET"], inspect(router)
@@ -857,7 +868,7 @@ defmodule Letflow.Routers.TenantAuditorRoutesTest do
       assert_unchanged(before, ctx)
     end
 
-    test "through the full pipeline with a real auditor token, all 39 mounts (and the Modules router with the exam module installed)",
+    test "through the full pipeline with a real auditor token, all 53 mounts (and the Modules router with the exam module installed)",
          ctx do
       {:ok, _tenant_module} =
         Installs.install("exam", Ecto.UUID.generate(),
@@ -919,7 +930,7 @@ defmodule Letflow.Routers.TenantAuditorRoutesTest do
       assert_unchanged(before, ctx)
     end
 
-    test "the four probes: the verb is the only difference from an allowed GET, and the GET is not 403",
+    test "the five probes: the verb is the only difference from an allowed GET, and the GET is not 403",
          ctx do
       token = Fixture.mint_token!(ctx.a, @auditor)
 
@@ -927,7 +938,10 @@ defmodule Letflow.Routers.TenantAuditorRoutesTest do
             {"/api/v1/audit", ""},
             {"/api/v1/services", ""},
             {"/api/v1/help/resolved", "?screen_id=req448"},
-            {"/api/v1/me/memberships", ""}
+            {"/api/v1/me/memberships", ""},
+            # T-4116: the auditor may READ the process cycle time (:AuditRead), so the probe of
+            # this router is the non-GET path, which is no route at all.
+            {"/api/v1/process-metrics/cycle-time", ""}
           ] do
         get = api(:get, path <> query, ctx.a, token, nil)
         refute get.status == 403, "GET #{path}: #{get.status}"
