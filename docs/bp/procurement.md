@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `procurement` has 13 process(es): 12 implemented, 1 partial. Executed by: 13 direct, 0 definition.
+The area `procurement` has 14 process(es): 13 implemented, 1 partial. Executed by: 14 direct, 0 definition.
 
 ## The processes of the area
 
@@ -24,6 +24,7 @@ The area `procurement` has 13 process(es): 12 implemented, 1 partial. Executed b
 | BP-PROCUREMENT-11 | SECURITY: token and tenant lookup (no token, wrong, expired, other realm) | Every procurement route sits behind the authentication pipeline (Letflow.Plugs.AuthPipeline). | anonymous | implemented | direct | no | yes | see report |
 | BP-PROCUREMENT-12 | SECURITY: idempotent retry and concurrent decisions | A decision or a line event with the same idempotency key and the same body is returned again (replayed true) and writes nothing; the same... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-PROCUREMENT-13 | SECURITY: the module has no process to start from outside (start by name refused) | Procurement declares no pack and no process definition (procurement.ex pack: nil); its operations run only through its 14 module routes. | TENANT_ADMIN, STOREKEEPER | partial | direct | yes | yes | see report |
+| BP-PROCUREMENT-14 | Purchase request list and detail screen (read) | A person sees purchase requests and their state in the web app instead of calling the API: the list (newest first, status filter, load mo... | requester, approver | implemented | direct | no | no | see report |
 
 ## BP-PROCUREMENT-01 -- Raise and submit a purchase request
 
@@ -514,11 +515,43 @@ Procurement declares no pack and no process definition (procurement.ex pack: nil
 - security: yes
 - automation: scripted (creates nothing). Blocked on the dry run: dry_run.blocked_by module-not-installed-on-active-tenant (no active QA tenant of the roster has procurement installed; infra decides where to install it). Status partial: there is no ExUnit test of this exact refusal for procurement; the generic start refusal is tested for the other modules. Re-checked at origin/main 2026-12-03 (T-3735): still true. registration_test.exs asserts only manifest.pack == nil (line 30); procurement.ex:56 still declares pack: nil; no test under test/letflow names procurement with the start route (grep of InstancesStart, /instances, resolve_definition: only authorization_enforcement_test.exs, which lists the procurement router at lines 82-84 and 176 for route policies, not for a start refusal); the scenario SEC-PROCUREMENT-01 still carries dry_run.blocked_by module-not-installed-on-active-tenant. WAITING FOR: an ExUnit test of the 404/403 start refusal and the module installed on an active QA tenant.
 
+## BP-PROCUREMENT-14 -- Purchase request list and detail screen (read)
+
+A person sees purchase requests and their state in the web app instead of calling the API: the list (newest first, status filter, load more) with the record in the detail pane (state, version, decisions, fulfilment). Practice: requisition list with segregation of duties (D-251): a requester sees only their own requests, a holder of ProcurementRequestDecide sees the queue. Read only; customization point: the ProcurementRequestDecide role grant per tenant.
+
+**Actors and their permissions.**
+
+- `requester` -- ProcurementRequestRead (own requests only)
+- `approver` -- ProcurementRequestRead + ProcurementRequestDecide (all requests)
+
+**Steps.**
+
+1. **requester, approver**: call `GET /api/v1/modules/procurement/purchase-requests`, `GET /api/v1/modules/procurement/purchase-requests/:id`, function `Letflow.Modules.Procurement.RequestList.list`, `Letflow.Modules.Procurement.Decisions.status`
+   Result: the list and the record of a request are shown; a status the catalog does not know is shown as a dash
+
+**Refusals.**
+
+- no ProcurementRequestRead: the route and the menu entry are not offered
+
+**Tests.**
+
+- `web/src/modules/procurement/__tests__/purchaseRequests.test.tsx`
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `implemented`
+- UAT: planned -- no runner scenario yet.
+- security: no
+
 ## Orphans (docs/bp/orphans-procurement.md)
 
 The orphan file of the area lists no orphan row (the file itself explains why: `docs/bp/orphans-procurement.md`).
 
 ## Gaps of the area
 
-- 1 process(es) have no runner scenario: BP-PROCUREMENT-11
+- 2 process(es) have no runner scenario: BP-PROCUREMENT-11, BP-PROCUREMENT-14
 - 1 process(es) are not implemented: BP-PROCUREMENT-13
