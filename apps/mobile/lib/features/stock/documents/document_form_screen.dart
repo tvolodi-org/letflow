@@ -16,6 +16,7 @@ import '../../../i18n/i18n.dart';
 import '../../../renderers/renderer_state.dart';
 import '../../../renderers/renderer_state_view.dart';
 import '../../codes/codes_resolve.dart';
+import '../stock_bars.dart' show stockTrainingProvider;
 import 'document_draft.dart';
 import 'document_form_controller.dart';
 import 'document_kinds.dart';
@@ -28,6 +29,7 @@ import 'offline_providers.dart';
 import '../voice/field_voice.dart';
 import '../voice/post_voice_controller.dart';
 import '../voice/post_voice_page.dart';
+import '../voice/speech_out.dart';
 import '../voice/voice_api.dart';
 import '../voice/voice_panel.dart';
 import '../voice/voice_source.dart';
@@ -361,11 +363,17 @@ class _FormBody extends ConsumerWidget {
     Uint8List audio,
     String lang,
   ) async {
+    ref.read(speechPortProvider)?.prime(); // iPhone: unlock inside the press
     final pc = PostVoiceController(
       api: StockVoiceApi(ref.read(stockGatewayProvider)),
       source: ref.read(voiceSourceProvider),
       saveFirst: c.saveForVoice,
       lang: lang,
+      speech: ref.read(speechPortProvider),
+      cue: ref.read(cuePortProvider),
+      practiceSummary: ref.read(stockTrainingProvider)
+          ? tr('stock.voice.post.practiceSummary')
+          : null,
     );
     unawaited(pc.start(audio));
     await Navigator.of(context).push<void>(
