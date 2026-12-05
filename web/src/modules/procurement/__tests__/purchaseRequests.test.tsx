@@ -139,6 +139,17 @@ describe('decision actions on one version', () => {
     expect(await screen.findByTestId('pr-refusal')).toHaveTextContent('You raised this request, so you cannot decide it')
   })
 
+  it('clears a refusal when the user opens another request', async () => {
+    client.post.mockRejectedValue({ status: 403, details: { reason: 'self_decision' } })
+    client.get.mockImplementation(async (path: string) =>
+      path.startsWith(`${API}/`) ? SUBMITTED : { items: [ROW, { ...ROW, document_id: 'd-2', number: 'PR-2' }], next_cursor: null })
+    renderAt('/admin/procurement/requests/d-1', DECIDE)
+    fireEvent.click(await screen.findByTestId('pr-decide-approve'))
+    await screen.findByTestId('pr-refusal')
+    fireEvent.click(screen.getByText('PR-2'))
+    await waitFor(() => expect(screen.queryByTestId('pr-refusal')).toBeNull())
+  })
+
   it('shows the closed-version refusal and a generic failure in words', async () => {
     client.post.mockRejectedValueOnce({ status: 409, details: { reason: 'version_closed' } })
     asDecider()

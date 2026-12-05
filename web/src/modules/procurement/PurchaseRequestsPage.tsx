@@ -95,10 +95,12 @@ function PurchaseRequestsScreen() {
 
   const open = (id: string) => {
     setPicked(id)
+    setRefusal(null)
     navigate({ pathname: `/admin/procurement/requests/${id}`, search: search.toString() })
   }
   const close = () => {
     setPicked(null)
+    setRefusal(null)
     navigate({ pathname: '/admin/procurement/requests', search: search.toString() })
   }
   const setStatus = (value: string) => {
@@ -158,13 +160,14 @@ function PurchaseRequestsScreen() {
               </dd>
             </dl>
             {canDecide && d.state === 'submitted' && d.content_hash != null ? (
-              <div className="lf-actions" data-testid="pr-decide">
+              <div className="lf-btn-row" data-testid="pr-decide">
                 {DECISIONS.map((kind) => (
                   <Button
                     key={kind}
-                    variant={kind === 'approve' ? 'primary' : 'secondary'}
+                    variant={kind === 'approve' ? 'primary' : kind === 'reject' ? 'danger' : 'secondary'}
                     size="sm"
                     disabled={decide.isPending}
+                    loading={decide.isPending && decide.variables?.kind === kind}
                     onClick={() => decide.mutate({ kind, version_no: d.current_version_no, content_hash: d.content_hash as string })}
                     data-testid={`pr-decide-${kind}`}
                   >

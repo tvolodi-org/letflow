@@ -1,6 +1,6 @@
 /** Harness fixtures of the purchase request screen (BP-PROCUREMENT-14): the list with the record, the record by
  *  URL, the empty list. Invented data only. Own file (one registry line). */
-import type { ReactElement } from 'react'
+import { useEffect, type ReactElement } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { RequirePermission } from '@/auth/access'
@@ -29,6 +29,12 @@ const routes: FixtureRoute[] = [
     reply: () => ({ status: 200, body: DETAIL }),
   },
 ]
+const SUBMITTED = { ...DETAIL, state: 'submitted', approved: false, fulfilment_status: null, decisions: [], content_hash: 'a'.repeat(64) }
+const decideRoutes = (post: { status: number; body: object }): FixtureRoute[] => [
+  routes[0],
+  { match: (path, method) => /\/purchase-requests\/[^/]+$/.test(path) && method === 'GET', reply: () => ({ status: 200, body: SUBMITTED }) },
+  { match: (path, method) => /\/decisions$/.test(path) && method === 'POST', reply: () => post },
+]
 const loadingRoutes: FixtureRoute[] = [routes[0], { ...routes[1], pending: true }]
 const AUTH = { session: { token: 'harness', tenant_id: 'harness-tenant' } as unknown as UserSession, isAuthenticated: true } as unknown as AuthContextValue
 const ACCESS = { status: 'ready' as const, info: { roles: [], platform_tenant: false, permissions: ['ProcurementRequestRead'] } }
@@ -46,6 +52,24 @@ const page = (permissions = ['ProcurementRequestRead']): ReactElement => (
   </AuthContext.Provider>
 )
 
+/** Clicks one decision button once it renders, so the refusal that follows can be captured. */
+function Click({ kind, children }: { kind: string; children: ReactElement }) {
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const b = document.querySelector<HTMLButtonElement>(`[data-testid="pr-decide-${kind}"]`)
+      if (b) { window.clearInterval(id); b.click() }
+    }, 100)
+    return () => window.clearInterval(id)
+  }, [kind])
+  return children
+}
+const DECIDE = ['ProcurementRequestRead', 'ProcurementRequestDecide']
+const decideScreen = (name: string, post: { status: number; body: object } | null, kind?: string): HarnessScreen => ({
+  name, initialPath: '/d-4', routePattern: '/:id', routes: decideRoutes(post ?? { status: 200, body: {} }),
+  render: () => (kind ? <Click kind={kind}>{page(DECIDE)}</Click> : page(DECIDE)),
+})
+const refuse = (status: number, reason?: string) => ({ status, body: { title: 'Refused', status, ...(reason ? { reason } : {}) } })
+
 const listScreen = (name: string): HarnessScreen => ({ name, initialPath: '/requests', routePattern: '/requests', routes, render: () => page() })
 
 export const procurementScreens: HarnessScreen[] = [
@@ -56,4 +80,8 @@ export const procurementScreens: HarnessScreen[] = [
   { name: 'procurement-requests-denied', routes, render: () => page([]) },
   { name: 'procurement-request-loading', initialPath: '/d-5', routePattern: '/:id', routes: loadingRoutes, render: () => page() },
   { name: 'procurement-request', initialPath: '/d-5', routePattern: '/:id', routes, render: () => page() },
+  decideScreen('procurement-decide', null),
+  decideScreen('procurement-decide-self', refuse(403, 'self_decision'), 'approve'),
+  decideScreen('procurement-decide-closed', refuse(409, 'version_closed'), 'reject'),
+  decideScreen('procurement-decide-failed', refuse(500), 'return'),
 ]
