@@ -20,7 +20,12 @@ defmodule Letflow.Modules.Assets.AssetsApproveTasksTest do
 
   @pack "priv/modules/assets/pack.json"
 
-  defp definitions, do: @pack |> File.read!() |> Jason.decode!() |> Map.fetch!("definitions")
+  defp all_definitions, do: @pack |> File.read!() |> Jason.decode!() |> Map.fetch!("definitions")
+
+  # The post, reverse and approve processes: the ones with a module-write node. The composite
+  # `assets_acquire` (T-2849) has no module write (its commission child posts); its `decide` node
+  # is checked on its own in AA-1.
+  defp definitions, do: Enum.filter(all_definitions(), &approver_node/1)
 
   defp approver_node(definition) do
     definition["graph"]["nodes"]
@@ -75,6 +80,11 @@ defmodule Letflow.Modules.Assets.AssetsApproveTasksTest do
       assert {:ok, graph} = Graph.from_map(definition["graph"])
       assert %{valid: true} = Graph.validate_graph(graph), definition["process_key"]
     end
+
+    acquire = Enum.find(all_definitions(), &(&1["process_key"] == "assets_acquire"))
+    decide = Enum.find(acquire["graph"]["nodes"], &(&1["id"] == "decide"))
+    assert get_in(decide, ["attributes", "required_permission"]) == "AssetsApprove"
+    assert get_in(decide, ["attributes", "role"]) == "TENANT_ADMIN"
   end
 
   test "AA-2 AssetsPost does not let the storekeeper approve; the administrators hold AssetsApprove" do

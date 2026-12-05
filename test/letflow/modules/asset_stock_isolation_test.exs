@@ -69,6 +69,7 @@ defmodule Letflow.Modules.AssetStockIsolationTest do
     # POST BY VOICE (GH 5487): both handlers fetch the tenant document before the company switch and body checks.
     # The fixture's voice-post switch is off, so its own-tenant control is a real 422 rather than a 404.
     {:sdoc, "POST", "/voice/documents/:id/post-intent", :empty, :call},
+    {:sdoc, "POST", "/voice/documents/:id/post-direct", :empty, :call},
     {:sdoc, "POST", "/voice/documents/:id/post-confirm", :empty, :call},
     # REQ-816 (asset count K1): flag `count_enabled` is on in both tenants, so B's 404 is the cross-tenant one.
     {:acount, "PUT", "/counts/:id", :acount_put, :call},

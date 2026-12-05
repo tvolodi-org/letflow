@@ -5,7 +5,10 @@ defmodule Letflow.Modules.Stock.VoicePost do
 
   Two steps, both through the routes `POST /voice/documents/:id/post-intent` and
   `POST /voice/documents/:id/post-confirm` (the router calls this module; it reads the tenant only
-  through the `prefix` of the token, INV-1).
+  through the `prefix` of the token, INV-1). T-4084 adds a third, typed route,
+  `POST /voice/documents/:id/post-direct` (no audio, no token, no company switch): the same action,
+  the same guard and refusals, an audit entry with `command_transcript` "typed" and no confirmation
+  transcript; `by_of/1` answers "typed" for it.
 
   1. `intent/4` saves NOTHING. It transcribes the command again (closed grammar,
      `Letflow.Modules.Stock.VoiceCommand`), requires the caller to hold `StockApprove`, reads the OPEN
@@ -33,8 +36,8 @@ defmodule Letflow.Modules.Stock.VoicePost do
 
   The company switch is the single row of `stock_voice_setting` (`enabled?/1`, `put_enabled/2`); no row
   is OFF. The audit entry `stock.document.voice_post` carries actor, document, `by`, language, action,
-  content hash, outcome and, for a posted or issued-not-posted outcome only, the two transcripts (both
-  equal a grammar phrase); no audio is kept anywhere. Kazakh texts are machine drafts (D-234).
+  content hash, outcome and, for a posted or issued-not-posted outcome only, the transcripts (both
+  equal a grammar phrase; the typed route has only the typed marker); no audio is kept anywhere. Kazakh texts are machine drafts (D-234).
   """
 
   import Ecto.Query, only: [from: 2]
@@ -143,8 +146,10 @@ defmodule Letflow.Modules.Stock.VoicePost do
       else: refuse(422, "not_a_post_command")
   end
 
-  defp open_draft(prefix, id, ctx) do
-    with {:ok, view} <- fetch(prefix, id, ctx) do
+  defp open_draft(prefix, id, ctx), do: open_draft(prefix, id, ctx, nil)
+
+  defp open_draft(prefix, id, ctx, view) do
+    with {:ok, view} <- if(view, do: {:ok, view}, else: fetch(prefix, id, ctx)) do
       cond do
         view.state != "draft" -> refuse(422, "document_not_draft")
         view.kind not in @kinds -> refuse(422, "kind_not_voice_postable")
@@ -333,6 +338,79 @@ defmodule Letflow.Modules.Stock.VoicePost do
       ])
 
   defp hashed_key?(_), do: false
+
+  # -- the typed command (T-4084): the same action with no audio -----------------------------------
+
+  @doc """
+  T-4084: `POST /voice/documents/:id/post-direct`. The typed "Провести" of the mobile form: the same
+  code as the confirmed voice command (issue under the document lock, then the user's own `post` task
+  through `VoicePostGuard.check/4` and `Engine.complete_task/3`), with no audio and no token, and not
+  gated by the company voice switch. The refusals are those of the voice path (`post_not_permitted`,
+  the issue reasons, `issued_not_posted` with a reason for a four-eyes document). `idem_key` is the
+  caller's idempotency key (a minted one when the header is absent): the stored row of the key answers
+  a retry with the first outcome. The row keeps `by: "button"` (its check constraint) and marks the
+  command with `command_transcript: "typed"`; the body and the audit entry say `by: "typed"`.
+  """
+  @spec direct(String.t(), term(), ctx(), String.t()) :: {:ok, map()} | {:error, term()}
+  def direct(prefix, id, ctx, idem_key) when is_binary(idem_key) do
+    token = "direct:" <> to_string(ctx.actor_id) <> ":" <> idem_key
+
+    with {:ok, id} <- cast(id),
+         {:ok, view} <- fetch(prefix, id, ctx),
+         :ok <- if(ctx.can_approve == true, do: :ok, else: refuse(403, "post_not_permitted")),
+         {:ok, row} <- direct_row(prefix, id, ctx, view, token) do
+      resolve(prefix, id, ctx, row, :button, %{})
+    end
+  end
+
+  defp direct_row(prefix, id, ctx, view, token) do
+    case find(prefix, id, ctx.actor_id, token) do
+      {:ok, row} ->
+        {:ok, row}
+
+      {:error, :not_found} ->
+        with {:ok, view} <- open_draft(prefix, id, ctx, view),
+             :ok <- issue_check(prefix, id) do
+          at = now()
+
+          Repo.insert!(
+            %VoiceConfirmation{
+              id: Ecto.UUID.generate(),
+              user_id: ctx.actor_id,
+              document_id: id,
+              content_hash: content_hash(view),
+              action: "post",
+              lang: "ru",
+              token_hash: token_hash(token),
+              command_transcript: "typed",
+              expires_at: DateTime.add(at, @ttl_seconds, :second),
+              inserted_at: at
+            },
+            prefix: prefix,
+            on_conflict: :nothing
+          )
+
+          case find(prefix, id, ctx.actor_id, token) do
+            {:ok, row} -> {:ok, row}
+            _ -> refuse(409, "idempotency_key_reuse")
+          end
+        end
+    end
+  end
+
+  @doc """
+  T-4084: what the mobile form needs to show or hide "Выдать в работу" for the stored `view`:
+  `can_post` (the caller holds the approval right) and `four_eyes_on` (the `post` node of the kind's
+  active (else the latest stamped) definition names `distinct_from`, so the route never posts it; a graph that cannot be read is
+  ON, fail closed).
+  """
+  @spec capabilities(String.t(), map(), ctx()) :: %{atom() => boolean()}
+  def capabilities(prefix, view, ctx) do
+    %{
+      can_post: ctx.can_approve == true and Map.get(view, :kind) in @kinds,
+      four_eyes_on: VoicePostGuard.four_eyes_on?(prefix, Map.get(view, :kind))
+    }
+  end
 
   # -- step 2: the confirmation -------------------------------------------------------------------
 
@@ -569,7 +647,7 @@ defmodule Letflow.Modules.Stock.VoicePost do
     %{
       "outcome" => outcome,
       "reason" => reason,
-      "by" => row.by,
+      "by" => by_of(row),
       "document_id" => row.document_id
     }
   end
@@ -669,7 +747,7 @@ defmodule Letflow.Modules.Stock.VoicePost do
       resource_id: id,
       before_state: nil,
       after_state: %{
-        "by" => row.by,
+        "by" => by_of(row),
         "lang" => row.lang,
         "action" => row.action,
         "content_hash" => row.content_hash,
@@ -705,6 +783,9 @@ defmodule Letflow.Modules.Stock.VoicePost do
     do: reason |> elem(0) |> reason_code(default)
 
   defp reason_code(_reason, default), do: default
+
+  defp by_of(%VoiceConfirmation{command_transcript: "typed"}), do: "typed"
+  defp by_of(row), do: row.by
 
   defp now, do: DateTime.utc_now() |> DateTime.truncate(:microsecond)
 
