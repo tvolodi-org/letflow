@@ -1,0 +1,19 @@
+{
+  "name": "mes_batch_record",
+  "display_name": "Batch record",
+  "description": "MES M3. One batch produced under a work order: batch_no counts from 1 per work order, lot_code is the batch's lot text, quantity is decimal text above 0. The record is written once (ISO 9001 documented information) and never changed. work_order_id is promoted to a uuid column with ON DELETE RESTRICT.",
+  "fields": [
+    {"name": "work_order_id", "type": "string", "required": true, "queried": true},
+    {"name": "batch_no", "type": "integer", "required": true, "queried": true},
+    {"name": "lot_code", "type": "string", "required": true},
+    {"name": "quantity", "type": "string", "required": true},
+    {"name": "recorded_by", "type": "string", "required": true},
+    {"name": "recorded_at", "type": "datetime", "required": true}
+  ],
+  "foreign_keys": [
+    {"name": "fk_mes_batch_record_work_order_id", "field": "work_order_id", "references_entity": "mes_work_order"}
+  ],
+  "constraints": [
+    {"name": "uq_mes_batch_record_no", "type": "unique", "fields": ["work_order_id", "batch_no"]}
+  ]
+}
