@@ -82,6 +82,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/admin/approval-rules', group: 'tenantAdmin', label: 'Approval rules', permission: P.ApprovalRulesManage },
   { to: '/admin/scheduled-jobs', group: 'tenantAdmin', label: 'Scheduled jobs', permission: P.ScheduledJobsManage },
   { to: '/admin/ledger-settings', group: 'tenantAdmin', label: 'Negative balances', permission: P.LedgerSettingsManage },
+  { to: '/admin/number-sequences', group: 'tenantAdmin', label: 'Number sequences', permission: P.NumberSequencesManage },
   { to: '/admin/import', group: 'tenantAdmin', label: 'Import data', permission: P.EntitiesRecordsImport, needsImportTypes: true },
   { to: '/admin/module-lifecycle', group: 'tenantAdmin', label: 'Module lifecycle', permission: P.ModulesManage, enabled: isModulesUninstallEnabled },
   { to: '/admin/health', group: 'platform', label: 'Health', permission: P.TenantsManage, platformOnly: true },

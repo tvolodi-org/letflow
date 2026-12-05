@@ -140,6 +140,7 @@ import { pageHeaderNewMenuScreens } from './fixtures/pageHeaderNewMenu'
 import { myProblemReportsScreens } from './fixtures/myProblemReports'
 import { assetCardPhotosScreens } from './fixtures/assetCardPhotos'
 import { ledgerSettingsScreens } from './fixtures/ledgerSettings'
+import { numberSequencesScreens } from './fixtures/numberSequences'
 import { quickCountFormatScreens } from './fixtures/quickCountFormats'
 import { canvasPropertyPanelScreens } from './fixtures/canvasPropertyPanel'
 import { signupScreens } from './fixtures/signupScreens'
@@ -489,6 +490,7 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...stockSearchGridScreens,
     ...voiceModeScreens,
     ...fieldMicScreens,
+    ...numberSequencesScreens,
     ...integrationMappingsScreens,
     ...companyConfigScreens,
     ...scheduledJobsScreens,
