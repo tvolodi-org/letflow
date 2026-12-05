@@ -193,11 +193,51 @@ void main() {
         'kind': 'write_off',
       });
       expect(find.byKey(const Key('stock-doc-list-empty')), findsOneWidget);
+      // A kind is chosen (the filter): "New" opens that kind directly.
+      await _tap(tester, 'stock-doc-new');
+      expect(find.byKey(const Key('stock-doc-new-receipt')), findsNothing);
+      expect(find.byKey(const Key('stock-doc-form-screen')), findsOneWidget);
+      expect(find.byKey(const Key('stock-doc-new-opening')), findsNothing);
+    });
+
+    testWidgets('N1: no kind known: New asks the type once', (tester) async {
+      gw.on('GET', _docs, [
+        {'rows': [], 'next_cursor': null},
+      ]);
+      await _pump(tester, kStockDocumentsPath);
       await _tap(tester, 'stock-doc-new');
       for (final k in DocKind.values) {
         expect(find.byKey(Key('stock-doc-new-${k.wire}')), findsOneWidget);
       }
-      expect(find.byKey(const Key('stock-doc-new-opening')), findsNothing);
+    });
+
+    testWidgets('N2: list New with the filter opens the form, back = list', (
+      tester,
+    ) async {
+      gw.on('GET', _docs, [
+        {'rows': [], 'next_cursor': null},
+        {'rows': [], 'next_cursor': null},
+        {'rows': [], 'next_cursor': null},
+      ]);
+      await _pump(tester, kStockDocumentsPath);
+      await _tap(tester, 'stock-doc-filter-receipt');
+      await _tap(tester, 'stock-doc-new');
+      expect(find.byKey(const Key('stock-doc-form-screen')), findsOneWidget);
+      expect(find.byKey(const Key('stock-doc-new-receipt')), findsNothing);
+      tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('stock-doc-list-screen')), findsOneWidget);
+    });
+
+    testWidgets('N3: Stock home New receipt opens the form, back = home', (
+      tester,
+    ) async {
+      await _pump(tester, kStockHomePath);
+      await _tap(tester, 'stock-home-new-receipt');
+      expect(find.byKey(const Key('stock-doc-form-screen')), findsOneWidget);
+      tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('stock-home-screen')), findsOneWidget);
     });
 
     testWidgets('D4: a tapped row loads the document into the form', (

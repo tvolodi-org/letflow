@@ -1019,6 +1019,59 @@
     ]
   },
   {
+    "id": "BP-PROCUREMENT-14",
+    "area": "procurement",
+    "title": "Purchase request list and detail screen (read)",
+    "description": "A person sees purchase requests and their state in the web app instead of calling the API: the list (newest first, status filter, load more) with the record in the detail pane (state, version, decisions, fulfilment). Practice: requisition list with segregation of duties (D-251): a requester sees only their own requests, a holder of ProcurementRequestDecide sees the queue. Read only; customization point: the ProcurementRequestDecide role grant per tenant.",
+    "actors": [
+      {
+        "role": "requester",
+        "permission": "ProcurementRequestRead (own requests only)"
+      },
+      {
+        "role": "approver",
+        "permission": "ProcurementRequestRead + ProcurementRequestDecide (all requests)"
+      }
+    ],
+    "preconditions": [
+      "module procurement installed for the tenant"
+    ],
+    "tasks": [
+      {
+        "actor": "requester, approver",
+        "forms": [],
+        "functions": [
+          "Letflow.Modules.Procurement.RequestList.list",
+          "Letflow.Modules.Procurement.Decisions.status"
+        ],
+        "route": [
+          "GET /api/v1/modules/procurement/purchase-requests",
+          "GET /api/v1/modules/procurement/purchase-requests/:id"
+        ],
+        "code_refs": [
+          "web/src/modules/procurement/PurchaseRequestsPage.tsx:33",
+          "web/src/modules/procurement/procurement.api.ts:44",
+          "web/src/modules/procurement/procurementRoutes.tsx:15",
+          "web/src/modules/procurement/procurementRoutes.tsx:18"
+        ],
+        "result": "the list and the record of a request are shown; a status the catalog does not know is shown as a dash"
+      }
+    ],
+    "inputs": [],
+    "outputs": [
+      "list page",
+      "record pane"
+    ],
+    "refusals": [
+      "no ProcurementRequestRead: the route and the menu entry are not offered"
+    ],
+    "scenario": null,
+    "status": "implemented",
+    "tests": [
+      "web/src/modules/procurement/__tests__/purchaseRequests.test.tsx"
+    ]
+  },
+  {
     "id": "BP-PROCUREMENT-19",
     "area": "procurement",
     "title": "Edit my draft purchase request before submit",

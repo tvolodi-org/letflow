@@ -10,7 +10,7 @@ pack_dir = Path.join([File.cwd!(), "priv", "modules", "mes_core"])
 definitions_dir = Path.join(pack_dir, "entity_definitions")
 
 # The parent first: a foreign key needs its table.
-entity_types = ~w(mes_recipe mes_recipe_version mes_recipe_line mes_work_order mes_batch_record)
+entity_types = ~w(mes_recipe mes_recipe_version mes_recipe_line mes_work_order mes_batch_record mes_deviation mes_signature)
 
 # Whitelists mirror solution_pack.ex's atomize_definition_json/1, only to compute the logical-shape digest.
 keys = fn names -> Map.new(names, &{Atom.to_string(&1), &1}) end
@@ -73,7 +73,7 @@ packed =
 
 document = %{
   "pack_id" => "letflow-mes-core",
-  "version" => "0.3.0",
+  "version" => "0.4.0",
   "bpm_export_schema_version" => Letflow.Definitions.ExportImport.export_schema_version(),
   "exported_at" => "2026-12-03T00:00:00Z",
   "definitions" => [],
