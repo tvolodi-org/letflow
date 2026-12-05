@@ -93,6 +93,13 @@ defmodule Letflow.Modules.Assets do
   or backfill: these are optional fields in the managed record. Card writes and ДА-2 print accept
   them. Required-at-issue checks and screens ship together in a later slice.
 
+  **Fixed asset acquisition** (T-2849, version 0.32.0, owner D-205 / D-222): the pack ships the composite
+  process `assets_acquire` (`request`, `decide` kept apart by `distinct_from`, the `assets_commission`
+  child as a SUB_PROCESS, `receive`). A commission issued with the header flag `acquisition: true`
+  starts it INSTEAD of its own posting instance (the flag is kept in the issued content, never in the
+  header record). The parent is stamped `owner_module = assets`, so it may call the module-only child
+  (T-2444).
+
   **Approval permission** (T-2506, version 0.31.0, following decision 0093 F1/F2): `AssetsApprove`
   means "may approve, post or reverse an asset document that another person prepared". TENANT_ADMIN
   and PLATFORM_ADMIN hold it through their catch-alls; it is not in `role_grants` or the storekeeper
@@ -300,7 +307,7 @@ defmodule Letflow.Modules.Assets do
   @impl true
   defmanifest(
     id: "assets",
-    version: "0.31.0",
+    version: "0.32.0",
     # T-1860: step-less window; the plan's class rows still gate unsafe changes. Without it a bump strands every tenant.
     min_upgradable_from: "0.1.0",
     depends_on: ["catalog_items", "codes", "locations", "org", "stock"],
