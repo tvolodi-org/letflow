@@ -22,6 +22,7 @@ entry; they do not each need their own menu item.
 | `/admin/maintenance/orders/new` | New work order action on Maintenance orders, and Make work order on a request. |
 | `/admin/maintenance/requests/:id` | Selected request from Maintenance requests. |
 | `/admin/procurement/requests/:id` | Selected request from Purchase requests. |
+| `/admin/procurement/requests/new` | New purchase request action on Purchase requests. |
 | `/admin/maintenance/requests/new` | Report a problem action on Maintenance requests and on an asset card. |
 | `/admin/onboarding` | Alias of Register Tenant. |
 | `/admin/onboarding/:onboardingId/progress` | Registration progress after submission. |
