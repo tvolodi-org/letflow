@@ -4,14 +4,9 @@ defmodule Letflow.Modules.CatalogItems.ConvertRead do
   unit dimensions and the optional item density of one tenant (by `prefix` alone, INV-1) and hands
   them to the pure `Letflow.Modules.CatalogItems.Conversion`. It writes nothing and posts nothing.
 
-  Params (strings, as the router gets them): `"amount"`, `"from"`, `"to"` (unit record ids) and
-  optional `"item_id"`. Every text is bounded by bytes before any parse (SF-01). The density bridge
-  uses the active units coded `kg` and `l` (case-insensitive) when the tenant has them.
-
-  Answer: `{:ok, %{amount, rounded, via}}` with the amount as a plain decimal string, or
-  `{:error, reason}`: `:field_invalid`-style `{:field_invalid, name}`, the converter refusals
-  (`:no_path`, `:density_required`, `:conversion_ambiguous`, `:dimension_mismatch`) and
-  `:not_found` for a unit or item that is not a live record of this tenant.
+  Params: `"amount"`, `"from"`, `"to"` (unit record ids), optional `"item_id"`; bounded by bytes first
+  (SF-01). The density bridge uses the active units coded `kg` and `l`. Answer `{:ok, map}` or
+  `{:error, reason}` (the converter refusals, `{:field_invalid, name}`, `:not_found`).
   """
 
   alias Letflow.Modules.CatalogItems.Conversion
@@ -39,14 +34,9 @@ defmodule Letflow.Modules.CatalogItems.ConvertRead do
 
       rows = Enum.map(rows, &Map.put(&1, "id", &1["record_id"]))
 
-      with {:ok, %{amount: a, rounded: r, via: via}} <-
+      with {:ok, %{amount: a, rounded: r, via: v}} <-
              Conversion.convert(amount, from, to, rows, opts) do
-        {:ok,
-         %{
-           "amount" => a |> Decimal.normalize() |> Decimal.to_string(:normal),
-           "rounded" => r,
-           "via" => via(via)
-         }}
+        {:ok, %{"amount" => json(Decimal.normalize(a)), "rounded" => r, "via" => via(v)}}
       end
     end
   end
@@ -62,11 +52,9 @@ defmodule Letflow.Modules.CatalogItems.ConvertRead do
 
   defp uuid(params, key) do
     with {:ok, v} <- text(params, key),
-         {:ok, id} <- Ecto.UUID.cast(v) do
-      {:ok, id}
-    else
-      _ -> {:error, {:field_invalid, key}}
-    end
+         {:ok, id} <- Ecto.UUID.cast(v),
+         do: {:ok, id},
+         else: (_ -> {:error, {:field_invalid, key}})
   end
 
   defp optional_uuid(params, key),

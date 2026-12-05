@@ -9,13 +9,9 @@ defmodule Letflow.Modules.CatalogItems.Router do
   |---|---|---|---|
   | `POST /lots`, `PATCH /lots/:id`, `POST /lots/:id/retire` | `CatalogLotsWrite` | `create_lot/3`, `update_lot/4`, `retire_lot/3` | 201 / 200 / 200 |
 
-  `GET /convert?amount=&from=&to=[&item_id=]` (`CatalogConversionRead`, MES U3) answers "how much
-  is this in another unit" through `ConvertRead` and the pure `Conversion`: nothing is written or
-  posted. The permission has no `role_grants` (a baseline-role widening needs a signed decision,
-  0055 D7): TENANT_ADMIN and PLATFORM_ADMIN hold it, a tenant widens it per tenant. Refusals are 422
-  with a fixed `reason` (`conversion_not_found`, `density_missing`, `conversion_ambiguous`,
-  `dimension_mismatch`, `invalid_amount`, `field_invalid`); an unknown unit or item is the same 404
-  as another tenant's record (INV-5).
+  `GET /convert?amount=&from=&to=[&item_id=]` (`CatalogConversionRead`, MES U3) converts through
+  `ConvertRead`; nothing is written. No `role_grants` (0055 D7): TENANT_ADMIN and PLATFORM_ADMIN hold
+  it. Refusals are 422 with a fixed `reason`; an unknown unit or item is the 404 of INV-5.
 
   `CatalogLotsWrite` has no `role_grants`: only TENANT_ADMIN and PLATFORM_ADMIN hold it. The tenant is
   `conn.assigns.scoped_opts` and the actor `conn.assigns.auth_context.user_id` (INV-1, INV-10): no
