@@ -51,7 +51,7 @@ defmodule Letflow.Entities.RecordsScopeAllScanTest do
     "lib/letflow/modules/catalog_items/import.ex" => 1,
     "lib/letflow/modules/exam/anti_cheat.ex" => 1,
     # REQ-582 part B: create_assignment/2 is the exam module's own surface for the seed task
-    "lib/letflow/modules/exam/authoring.ex" => 4,
+    "lib/letflow/modules/exam/authoring.ex" => 5,
     "lib/letflow/modules/exam/certificate.ex" => 1,
     "lib/letflow/modules/exam/session.ex" => 5,
     "lib/letflow/modules/exam/snapshot.ex" => 1,
@@ -61,6 +61,8 @@ defmodule Letflow.Entities.RecordsScopeAllScanTest do
     "lib/letflow/modules/codes/writes.ex" => 2,
     # REQ-662: the link writers (create, update) of module locations
     "lib/letflow/modules/locations/links.ex" => 2,
+    # T-3795 (MES M2): the recipe writers (create, update) of module mes_core
+    "lib/letflow/modules/mes_core/recipes.ex" => 2,
     # REQ-750: the asset card writers (create, update) of module assets
     "lib/letflow/modules/assets/cards.ex" => 2,
     # REQ-894: the maintenance work request writers (create, update) of module maintenance

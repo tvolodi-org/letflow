@@ -22,7 +22,8 @@ defmodule Letflow.Entities.FieldValuesConsumersGuardTest do
   # statuses and a line number; record_triggers/apply.ex: field_values is the line write path, the dead-row
   # audit holds only ids, closed codes and run metadata; stock/documents/posting.ex (T-3459): field_values
   # appears only in the posting-mark query, the task.withdrawn audit state holds statuses, ids, a node id, a
-  # version number and the reason the author typed).
+  # version number and the reason the author typed; mes_core/recipes.ex (T-3795): the recipe audit state is the
+  # business fields of the recipe, version and line records: codes, ids, status, decimal quantities, no personal data).
   @audit_writers_mentioning_field_values [
     "letflow/modules/assets/cards.ex",
     "letflow/modules/assets/count_result.ex",
@@ -38,6 +39,7 @@ defmodule Letflow.Entities.FieldValuesConsumersGuardTest do
     "letflow/modules/locations/tree.ex",
     "letflow/modules/maintenance/orders.ex",
     "letflow/modules/maintenance/requests.ex",
+    "letflow/modules/mes_core/recipes.ex",
     "letflow/modules/org/masters.ex",
     "letflow/modules/stock/count_differences.ex",
     "letflow/modules/stock/count_sheet.ex",
