@@ -46,7 +46,9 @@ function renderPage() {
 
 describe('ProcessMetricsPage', () => {
   it('formats durations', () => {
-    expect([formatDuration(45), formatDuration(5400), formatDuration(90000)]).toEqual(['45 s', '1.5 h', '1 d'])
+    expect([formatDuration(45), formatDuration(5400), formatDuration(90000)]).toEqual(['45\u00A0s', '1.5\u00A0h', '1\u00A0d'])
+    const ru = { units: { s: 'с', min: 'мин', h: 'ч', d: 'сут' }, decimal: ',' }
+    expect(formatDuration(5400, ru)).toBe('1,5\u00A0ч')
   })
   it('lists the process with median and p90', async () => {
     renderPage()

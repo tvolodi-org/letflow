@@ -19,19 +19,25 @@ interface CycleRow { process: string; bucket_start: string; count: number; media
 const MESSAGES = {
   en: { title: 'Process metrics', period: 'Period', d7: 'Last 7 days', d30: 'Last 30 days', d90: 'Last 90 days',
     process: 'Process', from: 'Period start', count: 'Completed', median: 'Median', p90: '90th percentile',
-    empty: 'No process was completed in this period.' },
+    empty: 'No process was completed in this period.',
+    units: { s: 's', min: 'min', h: 'h', d: 'd' }, decimal: '.' },
   ru: { title: 'Метрики процессов', period: 'Период', d7: 'Последние 7 дней', d30: 'Последние 30 дней', d90: 'Последние 90 дней',
     process: 'Процесс', from: 'Начало периода', count: 'Завершено', median: 'Медиана', p90: '90-й процентиль',
-    empty: 'За этот период ни один процесс не завершён.' },
+    empty: 'За этот период ни один процесс не завершён.',
+    units: { s: 'с', min: 'мин', h: 'ч', d: 'сут' }, decimal: ',' },
   kk: { title: 'Процесс метрикалары', period: 'Кезең', d7: 'Соңғы 7 күн', d30: 'Соңғы 30 күн', d90: 'Соңғы 90 күн',
     process: 'Процесс', from: 'Кезең басы', count: 'Аяқталды', median: 'Медиана', p90: '90-шы процентиль',
-    empty: 'Бұл кезеңде бірде-бір процесс аяқталған жоқ.' },
+    empty: 'Бұл кезеңде бірде-бір процесс аяқталған жоқ.',
+    units: { s: 'с', min: 'мин', h: 'сағ', d: 'тәулік' }, decimal: ',' },
 } as const
 
-/** Seconds as the largest fitting unit (s, min, h, d), one decimal at most. */
-export function formatDuration(sec: number): string {
-  const [v, u] = sec < 60 ? [sec, 's'] : sec < 3600 ? [sec / 60, 'min'] : sec < 86400 ? [sec / 3600, 'h'] : [sec / 86400, 'd']
-  return `${Math.round(v * 10) / 10} ${u}`
+type DurationLabels = { units: { s: string; min: string; h: string; d: string }; decimal: string }
+const EN_DURATION: DurationLabels = MESSAGES.en
+
+/** Seconds as the largest fitting unit (s, min, h, d), one decimal at most; unit words and the decimal mark come from the locale. */
+export function formatDuration(sec: number, l: DurationLabels = EN_DURATION): string {
+  const [v, u] = sec < 60 ? [sec, l.units.s] : sec < 3600 ? [sec / 60, l.units.min] : sec < 86400 ? [sec / 3600, l.units.h] : [sec / 86400, l.units.d]
+  return `${String(Math.round(v * 10) / 10).replace('.', l.decimal)}\u00A0${u}`
 }
 
 export default function ProcessMetricsPage(): React.ReactElement {
@@ -48,8 +54,8 @@ export default function ProcessMetricsPage(): React.ReactElement {
     { id: 'process', header: m.process, accessor: (r) => r.process },
     { id: 'from', header: m.from, accessor: (r) => <span className="mono">{r.bucket_start.slice(0, 10)}</span> },
     { id: 'count', header: m.count, accessor: (r) => <span className="mono">{r.count}</span> },
-    { id: 'median', header: m.median, accessor: (r) => <span className="mono">{formatDuration(r.median_seconds)}</span> },
-    { id: 'p90', header: m.p90, accessor: (r) => <span className="mono">{formatDuration(r.p90_seconds)}</span> },
+    { id: 'median', header: m.median, accessor: (r) => <span className="mono">{formatDuration(r.median_seconds, m)}</span> },
+    { id: 'p90', header: m.p90, accessor: (r) => <span className="mono">{formatDuration(r.p90_seconds, m)}</span> },
   ]
   const state = q.isLoading ? 'loading' : q.isError ? classifyError(q.error) : 'success'
   return (
