@@ -106,7 +106,7 @@ suite, including exam and slow tests. Required check names stay
   The legacy `selective-probe/` PR prefix still ignores `CI_SELECTIVE=off`; both
   ordinary and probe PRs remain bounded.
 - Rollout order: bounded selection ships with the previous job limits (changes 10,
-  static 30, shards 45, aggregator 15, marker 10, frontend 30, mobile 45 minutes).
+  static 30, shards 45, aggregator 15, uat tooling 10, marker 10, frontend 30, mobile 45 minutes).
   Measure successful hosted stock-only, config-only and identity-only standard runs,
   recording execution and queue times separately. Only after all three finish within
   ten minutes, set repository variable `CI_TIMEOUT_MINUTES=10`. This activates

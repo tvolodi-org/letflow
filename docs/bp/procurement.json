@@ -24,7 +24,7 @@
         ],
         "route": "POST /api/v1/modules/procurement/purchase-requests",
         "code_refs": [
-          "lib/letflow/modules/procurement/router.ex:64",
+          "lib/letflow/modules/procurement/router.ex:65",
           "lib/letflow/modules/procurement/purchase_requests.ex:40",
           "lib/letflow/modules/procurement/purchase_request.ex:52"
         ],
@@ -38,7 +38,7 @@
         ],
         "route": "POST /api/v1/modules/procurement/purchase-requests/:id/submit",
         "code_refs": [
-          "lib/letflow/modules/procurement/router.ex:86",
+          "lib/letflow/modules/procurement/router.ex:87",
           "lib/letflow/modules/procurement/purchase_requests.ex:107"
         ],
         "result": "200 state submitted, the version number and content_hash of the submitted version; a retry of the same submit answers the first result with replayed true and writes nothing"
@@ -51,7 +51,7 @@
         ],
         "route": "POST /api/v1/modules/procurement/purchase-requests/:id/revise",
         "code_refs": [
-          "lib/letflow/modules/procurement/router.ex:97",
+          "lib/letflow/modules/procurement/router.ex:110",
           "lib/letflow/modules/procurement/purchase_requests.ex:205"
         ],
         "result": "200: a change after submission is a new version issued in the same transaction, with its own hash; the department cannot change; the earlier version is superseded and untouched"
@@ -114,7 +114,7 @@
         ],
         "route": "GET /api/v1/modules/procurement/purchase-requests/:id",
         "code_refs": [
-          "lib/letflow/modules/procurement/router.ex:69",
+          "lib/letflow/modules/procurement/router.ex:70",
           "lib/letflow/modules/procurement/decisions.ex:97",
           "lib/letflow/modules/procurement/decisions.ex:121",
           "lib/letflow/modules/procurement/line_events.ex:92"
@@ -129,7 +129,7 @@
         ],
         "route": "POST /api/v1/modules/procurement/purchase-requests/:id/decisions",
         "code_refs": [
-          "lib/letflow/modules/procurement/router.ex:104",
+          "lib/letflow/modules/procurement/router.ex:117",
           "lib/letflow/modules/procurement/decisions.ex:57"
         ],
         "result": "201 with the decision (server clock, performer from the token); the same idempotency_key with the same body is 200 replayed true"
@@ -189,7 +189,7 @@
         ],
         "route": "POST /api/v1/modules/procurement/purchase-requests/:id/lines/:line_no/officer",
         "code_refs": [
-          "lib/letflow/modules/procurement/router.ex:133",
+          "lib/letflow/modules/procurement/router.ex:146",
           "lib/letflow/modules/procurement/line_events.ex:69"
         ],
         "result": "201 officer event; replay with the same key 200"
@@ -202,7 +202,7 @@
         ],
         "route": "POST /api/v1/modules/procurement/purchase-requests/:id/lines/:line_no/supplier",
         "code_refs": [
-          "lib/letflow/modules/procurement/router.ex:137",
+          "lib/letflow/modules/procurement/router.ex:150",
           "lib/letflow/modules/procurement/line_events.ex:73"
         ],
         "result": "201 supplier event (no supplier master table: identifier is text)"
@@ -215,7 +215,7 @@
         ],
         "route": "POST /api/v1/modules/procurement/purchase-requests/:id/lines/:line_no/reference",
         "code_refs": [
-          "lib/letflow/modules/procurement/router.ex:141",
+          "lib/letflow/modules/procurement/router.ex:154",
           "lib/letflow/modules/procurement/line_events.ex:77"
         ],
         "result": "201 reference event of kind purchase_order or contract; may be recorded before a supplier"
@@ -229,7 +229,7 @@
         ],
         "route": "GET /api/v1/modules/procurement/purchase-requests/:id/lines/:line_no",
         "code_refs": [
-          "lib/letflow/modules/procurement/router.ex:119",
+          "lib/letflow/modules/procurement/router.ex:132",
           "lib/letflow/modules/procurement/line_events.ex:145",
           "lib/letflow/modules/procurement/fulfilment.ex:31"
         ],
@@ -294,7 +294,7 @@
         ],
         "route": "POST /api/v1/modules/procurement/purchase-requests/:id/lines/:line_no/cancel",
         "code_refs": [
-          "lib/letflow/modules/procurement/router.ex:145",
+          "lib/letflow/modules/procurement/router.ex:158",
           "lib/letflow/modules/procurement/line_events.ex:85",
           "lib/letflow/modules/procurement/fulfilment.ex:45"
         ],
@@ -308,7 +308,7 @@
         ],
         "route": "GET /api/v1/modules/procurement/purchase-requests/:id",
         "code_refs": [
-          "lib/letflow/modules/procurement/router.ex:69",
+          "lib/letflow/modules/procurement/router.ex:70",
           "lib/letflow/modules/procurement/line_events.ex:92"
         ],
         "result": "200 with fulfilment_status closed or cancelled"
@@ -364,7 +364,7 @@
         ],
         "route": "POST /api/v1/modules/procurement/purchase-requests/:id/attachments",
         "code_refs": [
-          "lib/letflow/modules/procurement/router.ex:149",
+          "lib/letflow/modules/procurement/router.ex:162",
           "lib/letflow/modules/procurement/attachments.ex:60"
         ],
         "result": "201 attachment view (slot id, name, type, size, version); on a submitted request a new version"
@@ -377,7 +377,7 @@
         ],
         "route": "POST /api/v1/modules/procurement/purchase-requests/:id/attachments/:attachment_id/replace",
         "code_refs": [
-          "lib/letflow/modules/procurement/router.ex:183",
+          "lib/letflow/modules/procurement/router.ex:196",
           "lib/letflow/modules/procurement/attachments.ex:64"
         ],
         "result": "201 replacement in the same slot (a linear chain)"
@@ -390,7 +390,7 @@
         ],
         "route": "GET /api/v1/modules/procurement/purchase-requests/:id/attachments",
         "code_refs": [
-          "lib/letflow/modules/procurement/router.ex:158",
+          "lib/letflow/modules/procurement/router.ex:171",
           "lib/letflow/modules/procurement/attachments.ex:71"
         ],
         "result": "200 list of the current files (optionally ?version_no=); the content hash never leaves the module"
@@ -403,9 +403,9 @@
         ],
         "route": "GET /api/v1/modules/procurement/purchase-requests/:id/attachments/:attachment_id/content",
         "code_refs": [
-          "lib/letflow/modules/procurement/router.ex:167",
+          "lib/letflow/modules/procurement/router.ex:180",
           "lib/letflow/modules/procurement/attachments.ex:88",
-          "lib/letflow/modules/procurement/router.ex:325"
+          "lib/letflow/modules/procurement/router.ex:338"
         ],
         "result": "200 file bytes with the stored allow-listed content type, Content-Disposition attachment, Cache-Control no-store, X-Content-Type-Options nosniff"
       }
@@ -440,7 +440,7 @@
     "id": "BP-PROCUREMENT-06",
     "area": "procurement",
     "title": "SECURITY: permission matrix of the procurement routes",
-    "description": "Each of the 14 routes is guarded by one permission (Write: create, submit, revise, attach, replace; Read: get, line get, attachment list and download; Decide: decisions; LineRecord: officer, supplier, reference, cancel). The manifest has no role_grants, so only TENANT_ADMIN and PLATFORM_ADMIN hold them; every other role is refused with 403, a refusal writes no audit row and no decision. (no procurement screen exists in web/src (checked: no web/src/modules/procurement, no route in web/src/router.tsx): every task is an API call.) Not applicable to this area: old-address (legacy route) access, because the module has only the 14 routes under /api/v1/modules/procurement (router.ex authz routes) and no legacy path; voice and webhook inputs, because the module has no webhook, voice or other inbound-event handler (inventory lists routes only). CORE: platform security invariants, not a tenant choice. TENANT CUSTOMIZATION: none, by design (a tenant must not weaken isolation or separation of duties).",
+    "description": "Each of the 16 routes is guarded by one permission (Write: create, edit, submit, revise, attach, replace; Read: get, list, line get, attachment list and download; Decide: decisions; LineRecord: officer, supplier, reference, cancel). The manifest has no role_grants, so only TENANT_ADMIN and PLATFORM_ADMIN hold them; every other role is refused with 403, a refusal writes no audit row and no decision. (no procurement screen exists in web/src (checked: no web/src/modules/procurement, no route in web/src/router.tsx): every task is an API call.) Not applicable to this area: old-address (legacy route) access, because the module has only the 16 routes under /api/v1/modules/procurement (router.ex authz routes) and no legacy path; voice and webhook inputs, because the module has no webhook, voice or other inbound-event handler (inventory lists routes only). CORE: platform security invariants, not a tenant choice. TENANT CUSTOMIZATION: none, by design (a tenant must not weaken isolation or separation of duties).",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -480,20 +480,20 @@
           "POST /api/v1/modules/procurement/purchase-requests/:id/attachments/:attachment_id/replace"
         ],
         "code_refs": [
-          "lib/letflow/modules/procurement/router.ex:64",
-          "lib/letflow/modules/procurement/router.ex:69",
-          "lib/letflow/modules/procurement/router.ex:86",
-          "lib/letflow/modules/procurement/router.ex:97",
-          "lib/letflow/modules/procurement/router.ex:104",
-          "lib/letflow/modules/procurement/router.ex:119",
-          "lib/letflow/modules/procurement/router.ex:133",
-          "lib/letflow/modules/procurement/router.ex:137",
-          "lib/letflow/modules/procurement/router.ex:141",
-          "lib/letflow/modules/procurement/router.ex:145",
-          "lib/letflow/modules/procurement/router.ex:149",
+          "lib/letflow/modules/procurement/router.ex:65",
+          "lib/letflow/modules/procurement/router.ex:70",
+          "lib/letflow/modules/procurement/router.ex:87",
+          "lib/letflow/modules/procurement/router.ex:110",
+          "lib/letflow/modules/procurement/router.ex:117",
+          "lib/letflow/modules/procurement/router.ex:132",
+          "lib/letflow/modules/procurement/router.ex:146",
+          "lib/letflow/modules/procurement/router.ex:150",
+          "lib/letflow/modules/procurement/router.ex:154",
           "lib/letflow/modules/procurement/router.ex:158",
-          "lib/letflow/modules/procurement/router.ex:167",
-          "lib/letflow/modules/procurement/router.ex:183",
+          "lib/letflow/modules/procurement/router.ex:162",
+          "lib/letflow/modules/procurement/router.ex:171",
+          "lib/letflow/modules/procurement/router.ex:180",
+          "lib/letflow/modules/procurement/router.ex:196",
           "lib/letflow/modules/procurement/procurement.ex:57",
           "lib/letflow/modules/procurement/procurement.ex:67"
         ],
@@ -507,7 +507,7 @@
       "403 per route"
     ],
     "refusals": [
-      "a role without the permission is 403 on every one of the 14 routes (router_test A1, C2, P2; line_routes_test)"
+      "a role without the permission is 403 on every one of the 16 routes (router_test A1, C2, P2; line_routes_test)"
     ],
     "scenario": "test/uat/processes/SEC-PROCUREMENT-02-permission-matrix.json",
     "status": "implemented",
@@ -558,14 +558,14 @@
           "GET /api/v1/modules/procurement/purchase-requests/:id/attachments/:attachment_id/content"
         ],
         "code_refs": [
-          "lib/letflow/modules/procurement/router.ex:69",
-          "lib/letflow/modules/procurement/router.ex:86",
-          "lib/letflow/modules/procurement/router.ex:97",
-          "lib/letflow/modules/procurement/router.ex:104",
-          "lib/letflow/modules/procurement/router.ex:119",
-          "lib/letflow/modules/procurement/router.ex:133",
-          "lib/letflow/modules/procurement/router.ex:158",
-          "lib/letflow/modules/procurement/router.ex:167",
+          "lib/letflow/modules/procurement/router.ex:70",
+          "lib/letflow/modules/procurement/router.ex:87",
+          "lib/letflow/modules/procurement/router.ex:110",
+          "lib/letflow/modules/procurement/router.ex:117",
+          "lib/letflow/modules/procurement/router.ex:132",
+          "lib/letflow/modules/procurement/router.ex:146",
+          "lib/letflow/modules/procurement/router.ex:171",
+          "lib/letflow/modules/procurement/router.ex:180",
           "lib/letflow/modules/procurement/decisions.ex:97"
         ],
         "result": "404 identical to an absent id; no decision, event or attachment row written in B"
@@ -621,7 +621,7 @@
         ],
         "route": "POST /api/v1/modules/procurement/purchase-requests/:id/decisions",
         "code_refs": [
-          "lib/letflow/modules/procurement/router.ex:104",
+          "lib/letflow/modules/procurement/router.ex:117",
           "lib/letflow/modules/procurement/decisions.ex:207"
         ],
         "result": "403 reason self_decision; no decision row"
@@ -639,10 +639,10 @@
           "POST /api/v1/modules/procurement/purchase-requests/:id/attachments/:attachment_id/replace"
         ],
         "code_refs": [
-          "lib/letflow/modules/procurement/router.ex:86",
-          "lib/letflow/modules/procurement/router.ex:97",
-          "lib/letflow/modules/procurement/router.ex:149",
-          "lib/letflow/modules/procurement/router.ex:183",
+          "lib/letflow/modules/procurement/router.ex:87",
+          "lib/letflow/modules/procurement/router.ex:110",
+          "lib/letflow/modules/procurement/router.ex:162",
+          "lib/letflow/modules/procurement/router.ex:196",
           "lib/letflow/modules/procurement/purchase_requests.ex:241"
         ],
         "result": "404 as if the request did not exist"
@@ -699,11 +699,11 @@
           "POST /api/v1/modules/procurement/purchase-requests/:id/revise"
         ],
         "code_refs": [
-          "lib/letflow/modules/procurement/router.ex:64",
-          "lib/letflow/modules/procurement/router.ex:97",
+          "lib/letflow/modules/procurement/router.ex:65",
+          "lib/letflow/modules/procurement/router.ex:110",
           "lib/letflow/modules/procurement/purchase_request.ex:52",
           "lib/letflow/modules/procurement/purchase_request.ex:240",
-          "lib/letflow/modules/procurement/router.ex:354"
+          "lib/letflow/modules/procurement/router.ex:367"
         ],
         "result": "extra keys, a client 'id' and a client 'requester' are ignored and never stored (the requester is the token user); only a client total or line total that differs from the calculated one is 422 mismatch (purchase_request.ex:240-256)"
       },
@@ -715,7 +715,7 @@
         ],
         "route": "POST /api/v1/modules/procurement/purchase-requests/:id/decisions",
         "code_refs": [
-          "lib/letflow/modules/procurement/router.ex:104",
+          "lib/letflow/modules/procurement/router.ex:117",
           "lib/letflow/modules/procurement/decisions.ex:219"
         ],
         "result": "a hash or version not equal to the issued one is 422 binding_refused, same answer for draft, superseded, cancelled and nonexistent versions"
@@ -775,8 +775,8 @@
           "POST /api/v1/modules/procurement/purchase-requests/:id/attachments/:attachment_id/replace"
         ],
         "code_refs": [
-          "lib/letflow/modules/procurement/router.ex:149",
-          "lib/letflow/modules/procurement/router.ex:183",
+          "lib/letflow/modules/procurement/router.ex:162",
+          "lib/letflow/modules/procurement/router.ex:196",
           "lib/letflow/modules/procurement/attachments.ex:129",
           "lib/letflow/modules/procurement/attachments.ex:160"
         ],
@@ -790,8 +790,8 @@
         ],
         "route": "GET /api/v1/modules/procurement/purchase-requests/:id/attachments/:attachment_id/content",
         "code_refs": [
-          "lib/letflow/modules/procurement/router.ex:167",
-          "lib/letflow/modules/procurement/router.ex:325"
+          "lib/letflow/modules/procurement/router.ex:180",
+          "lib/letflow/modules/procurement/router.ex:338"
         ],
         "result": "response headers content-disposition attachment, cache-control no-store, x-content-type-options nosniff"
       }
@@ -857,19 +857,19 @@
           "POST /api/v1/modules/procurement/purchase-requests/:id/attachments/:attachment_id/replace"
         ],
         "code_refs": [
-          "lib/letflow/modules/procurement/router.ex:69",
-          "lib/letflow/modules/procurement/router.ex:86",
-          "lib/letflow/modules/procurement/router.ex:97",
-          "lib/letflow/modules/procurement/router.ex:104",
-          "lib/letflow/modules/procurement/router.ex:119",
-          "lib/letflow/modules/procurement/router.ex:133",
-          "lib/letflow/modules/procurement/router.ex:137",
-          "lib/letflow/modules/procurement/router.ex:141",
-          "lib/letflow/modules/procurement/router.ex:145",
-          "lib/letflow/modules/procurement/router.ex:149",
+          "lib/letflow/modules/procurement/router.ex:70",
+          "lib/letflow/modules/procurement/router.ex:87",
+          "lib/letflow/modules/procurement/router.ex:110",
+          "lib/letflow/modules/procurement/router.ex:117",
+          "lib/letflow/modules/procurement/router.ex:132",
+          "lib/letflow/modules/procurement/router.ex:146",
+          "lib/letflow/modules/procurement/router.ex:150",
+          "lib/letflow/modules/procurement/router.ex:154",
           "lib/letflow/modules/procurement/router.ex:158",
-          "lib/letflow/modules/procurement/router.ex:167",
-          "lib/letflow/modules/procurement/router.ex:183",
+          "lib/letflow/modules/procurement/router.ex:162",
+          "lib/letflow/modules/procurement/router.ex:171",
+          "lib/letflow/modules/procurement/router.ex:180",
+          "lib/letflow/modules/procurement/router.ex:196",
           "lib/letflow/plugs/auth_pipeline.ex:213",
           "lib/letflow/plugs/auth_pipeline.ex:216",
           "lib/letflow/plugs/auth_pipeline.ex:219",
@@ -934,11 +934,11 @@
           "POST /api/v1/modules/procurement/purchase-requests/:id/lines/:line_no/cancel"
         ],
         "code_refs": [
-          "lib/letflow/modules/procurement/router.ex:104",
-          "lib/letflow/modules/procurement/router.ex:133",
-          "lib/letflow/modules/procurement/router.ex:137",
-          "lib/letflow/modules/procurement/router.ex:141",
-          "lib/letflow/modules/procurement/router.ex:145",
+          "lib/letflow/modules/procurement/router.ex:117",
+          "lib/letflow/modules/procurement/router.ex:146",
+          "lib/letflow/modules/procurement/router.ex:150",
+          "lib/letflow/modules/procurement/router.ex:154",
+          "lib/letflow/modules/procurement/router.ex:158",
           "lib/letflow/modules/procurement/decisions.ex:57",
           "lib/letflow/modules/procurement/line_events.ex:115"
         ],
@@ -968,7 +968,7 @@
     "id": "BP-PROCUREMENT-13",
     "area": "procurement",
     "title": "SECURITY: the module has no process to start from outside (start by name refused)",
-    "description": "Procurement declares no pack and no process definition (procurement.ex pack: nil); its operations run only through its 14 module routes. A tenant administrator who starts a process with a procurement-like name through the public start route gets the answer of an unknown process (404, same title and detail); the storekeeper, who does not hold the start permission, gets 403. Nothing is started. Sensitive-list files touched by the area the scenario probes: lib/letflow/engine (start route resolution, engine.ex resolve_definition), lib/letflow/routers/tasks.ex is not touched. CORE: platform security invariants, not a tenant choice. TENANT CUSTOMIZATION: none, by design (a tenant must not weaken isolation or separation of duties).",
+    "description": "Procurement declares no pack and no process definition (procurement.ex pack: nil); its operations run only through its 16 module routes. A tenant administrator who starts a process with a procurement-like name through the public start route gets the answer of an unknown process (404, same title and detail); the storekeeper, who does not hold the start permission, gets 403. Nothing is started. Sensitive-list files touched by the area the scenario probes: lib/letflow/engine (start route resolution, engine.ex resolve_definition), lib/letflow/routers/tasks.ex is not touched. CORE: platform security invariants, not a tenant choice. TENANT CUSTOMIZATION: none, by design (a tenant must not weaken isolation or separation of duties).",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -1116,6 +1116,60 @@
     "status": "implemented",
     "tests": [
       "web/src/modules/procurement/__tests__/purchaseRequests.test.tsx"
+    ]
+  },
+  {
+    "id": "BP-PROCUREMENT-19",
+    "area": "procurement",
+    "title": "Edit my draft purchase request before submit",
+    "description": "The requester replaces the content of their own open draft (department, lines, justification, priority) before submitting it. The server recalculates totals and ignores the client's requester and id; the draft keeps its document id and version 1 and gets no number or hash until submit. A request already submitted is refused (a change after submission is a revision, BP-PROCUREMENT-01). Practice: a controlled draft before issue (ISO 9001 7.5, documented information); the preparer is the only editor, as the preparer/approver split of the request-to-pay chain. Customization points: the ProcurementRequestWrite grant per role and the tenant's approval process definition.",
+    "actors": [
+      {
+        "role": "TENANT_ADMIN",
+        "permission": "ProcurementRequestWrite"
+      }
+    ],
+    "preconditions": [
+      "module procurement installed for the tenant (depends on org and catalog_items)",
+      "an open draft raised by the same user (BP-PROCUREMENT-01)"
+    ],
+    "tasks": [
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [
+          "Letflow.Modules.Procurement.PurchaseRequests.update_draft"
+        ],
+        "route": "POST /api/v1/modules/procurement/purchase-requests/:id/edit",
+        "code_refs": [
+          "lib/letflow/modules/procurement/router.ex:112",
+          "lib/letflow/modules/procurement/purchase_requests.ex:64"
+        ],
+        "result": "200 with the same document_id, version_no 1, status draft and the recalculated content"
+      }
+    ],
+    "inputs": [
+      "department_id",
+      "unit_id",
+      "lines",
+      "justification",
+      "required_date",
+      "priority"
+    ],
+    "outputs": [
+      "document_id",
+      "version_no"
+    ],
+    "refusals": [
+      "someone else's, an absent or another tenant's request id is 404, the same body (INV-5)",
+      "a request already submitted is 422",
+      "a role without ProcurementRequestWrite is 403"
+    ],
+    "scenario": null,
+    "status": "implemented",
+    "tests": [
+      "test/letflow/modules/procurement/router_test.exs",
+      "test/letflow/modules/procurement/purchase_requests_test.exs"
     ]
   }
 ]
