@@ -455,6 +455,9 @@ def impact_reader_candidates(root, all_tests):
 
 def impact_tests(changed, root, all_tests):
     """Select tests that open a changed repository data path."""
+    # The scan of the test sources is the cost: skip it when no changed path is governed.
+    if not any(path.startswith(IMPACT_ROOTS) for path in changed):
+        return set()
     readers = impact_reader_map(root, all_tests)
     selected = set()
     for path in changed:
