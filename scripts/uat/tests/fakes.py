@@ -92,6 +92,8 @@ class FakeStock:
         self.instances = {}  # instance id -> {"status", "variables"}
         self.instance_starts = False  # POST /api/v1/instances may start an instance
         self.instance_status = "ACTIVE"  # the status a started instance gets
+        # the roles whose instance read is refused (a storekeeper has no InstancesRead): the read answers 403
+        self.instance_read_forbidden_roles = set()
         self.lock = threading.Lock()
 
     def sha(self):
@@ -297,6 +299,8 @@ def make_handler(state):
                     items = [item for item in items if item.get("status") == status]
                 return self.reply(200, self.task_page(items))
             if method == "GET" and path.startswith("/api/v1/instances/"):
+                if who in state.instance_read_forbidden_roles:
+                    return self.reply(403, {"title": "Forbidden", "detail": "insufficient permissions"})
                 inst = path.rsplit("/", 1)[1]
                 if inst in state.instances:
                     row = state.instances[inst]
