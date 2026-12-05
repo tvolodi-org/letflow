@@ -1039,7 +1039,7 @@
     "tasks": [
       {
         "actor": "requester, approver",
-        "forms": [],
+        "forms": ["admin/procurement/requests", ":id"],
         "functions": [
           "Letflow.Modules.Procurement.RequestList.list",
           "Letflow.Modules.Procurement.Decisions.status"
@@ -1081,7 +1081,7 @@
     "tasks": [
       {
         "actor": "requester",
-        "forms": ["admin/procurement/requests/new"],
+        "forms": ["new"],
         "functions": ["Letflow.Modules.Procurement.PurchaseRequests.create", "Letflow.Modules.Procurement.PurchaseRequests.submit_for_bpm"],
         "route": ["POST /api/v1/modules/procurement/purchase-requests", "POST /api/v1/modules/procurement/purchase-requests/:id/submit"],
         "code_refs": ["web/src/modules/procurement/PurchaseRequestForm.tsx:58", "web/src/modules/procurement/procurement.api.ts:73"],

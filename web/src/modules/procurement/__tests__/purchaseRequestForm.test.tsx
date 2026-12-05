@@ -84,6 +84,19 @@ describe('purchase request form', () => {
     expect(await screen.findByText('Quantity: is not valid')).toBeInTheDocument()
   })
 
+  it('shows the load error of the reference lists and reads them again on retry', async () => {
+    let broken = true
+    client.post.mockImplementation(async (path: string, body: unknown) => {
+      if (path === ENTITIES && broken) throw { status: 500, message: 'the reference lists are down' }
+      return answer(path, body)
+    })
+    renderAt()
+    expect(await screen.findByText('Something went wrong loading this content.')).toBeInTheDocument()
+    broken = false
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByLabelText('Department')).toBeInTheDocument()
+  })
+
   it('submits the draft with its version, its hash and the same key when the submit is retried', async () => {
     let busy = true
     client.post.mockImplementation(async (path: string, body: unknown) => {

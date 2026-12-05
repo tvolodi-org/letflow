@@ -18,6 +18,7 @@ import { Select } from '@/components/ui/Select'
 import { useToast } from '@/hooks/useToast'
 import { loadPickerOptions } from '@/lib/entities/pickerOptions'
 import type { ReferenceType } from '@/lib/references/referenceLabel'
+import { classifyError } from '@/utils/classifyError'
 import { ProcurementIntlProvider } from './procurementMessages'
 import { procurementApi, procurementQueryKeys, type PurchaseRequestBody, type PurchaseRequestLine } from './procurement.api'
 
@@ -134,16 +135,19 @@ function RequestForm() {
     setProblems([])
     try {
       const done = await send.mutateAsync({ id: draft.id, version_no: draft.version_no, content_hash: draft.content_hash })
-      setIssued({ number: done.number, version_no: done.version_no })
+      setIssued({ number: done.number ?? null, version_no: done.version_no })
     } catch (err) {
       refuse(err)
     }
   }
   const setLine = (n: number, patch: Partial<Line>) => setLines((all) => all.map((l, i) => (i === n ? { ...l, ...patch } : l)))
+  /** The state of the reference lists: pending while they load, refused when the server cannot answer them. */
+  const failed = departments.isError ? departments.error : units.isError ? units.error : null
+  const optionsState = departments.isPending || units.isPending ? 'loading' : failed ? classifyError(failed) : 'success'
   return (
     <>
       <PageHeader eyebrow={t('procurement.eyebrow')} title={t('procurement.form.title')} />
-      <QueryStateBoundary state={departments.isPending || units.isPending ? 'loading' : 'success'} onRetry={() => void departments.refetch()}>
+      <QueryStateBoundary state={optionsState} onRetry={() => { void departments.refetch(); void units.refetch() }}>
         <form className="lf-card__body" onSubmit={(e) => { e.preventDefault(); void onRaise() }}>
           <div className="lf-form__row">
             {HEADER.map((s) => field(s, head[s.key] ?? '', (v) => setHead((h) => ({ ...h, [s.key]: v })), errorFor(s.key)))}

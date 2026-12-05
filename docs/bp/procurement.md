@@ -527,7 +527,7 @@ A person sees purchase requests and their state in the web app instead of callin
 
 **Steps.**
 
-1. **requester, approver**: call `GET /api/v1/modules/procurement/purchase-requests`, `GET /api/v1/modules/procurement/purchase-requests/:id`, function `Letflow.Modules.Procurement.RequestList.list`, `Letflow.Modules.Procurement.Decisions.status`
+1. **requester, approver**: screen `admin/procurement/requests`, `:id`, call `GET /api/v1/modules/procurement/purchase-requests`, `GET /api/v1/modules/procurement/purchase-requests/:id`, function `Letflow.Modules.Procurement.RequestList.list`, `Letflow.Modules.Procurement.Decisions.status`
    Result: the list and the record of a request are shown; a status the catalog does not know is shown as a dash
 
 **Refusals.**
@@ -558,7 +558,7 @@ A requester raises a purchase request with its lines in the web app and submits 
 
 **Steps.**
 
-1. **requester**: screen `admin/procurement/requests/new`, call `POST /api/v1/modules/procurement/purchase-requests`, `POST /api/v1/modules/procurement/purchase-requests/:id/submit`, function `Letflow.Modules.Procurement.PurchaseRequests.create`, `Letflow.Modules.Procurement.PurchaseRequests.submit_for_bpm`
+1. **requester**: screen `new`, call `POST /api/v1/modules/procurement/purchase-requests`, `POST /api/v1/modules/procurement/purchase-requests/:id/submit`, function `Letflow.Modules.Procurement.PurchaseRequests.create`, `Letflow.Modules.Procurement.PurchaseRequests.submit_for_bpm`
    Result: the form saves a draft and shows its version; the submit issues it and shows its number, its version and its hash; a retry of the submit carries the same idempotency key and issues nothing twice
 
 **Refusals.**
