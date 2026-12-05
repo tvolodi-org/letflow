@@ -1,12 +1,19 @@
 defmodule Letflow.Modules.MesCore do
   @moduledoc """
   Module `mes_core` (T-1841, MES phase 1 task M1; plan `docs/design/mes/13-phase1-plan.md` sections 3, 9
-  and 11; decision draft 0087): the empty shell of the manufacturing execution module.
+  and 11; decision draft 0087): the foundation of the manufacturing execution module (M1 shell, 0.1.0).
 
   It declares the id, the version, the dependencies (`catalog_items`, `locations`, `org`, `stock`: the
   item, lot, location, org and stock masters that M2..M4 build on) and an empty pack. It has no
   permissions, no role grants, no routes, no handlers, no ledger and no `on_install`. No tenant gets it
   installed by this change; installing it is a tenant admin's own act, as for every module.
+
+  M2 (T-3795, version 0.2.0) adds the recipe types `mes_recipe`, `mes_recipe_version` and `mes_recipe_line`
+  and their writers, `Letflow.Modules.MesCore.Recipes` (no route, no permission yet: the first caller
+  that exposes them brings its own). Types are managed: the generic entity routes answer 403.
+
+  M3 (version 0.3.0) adds `mes_work_order` and `mes_batch_record` and their writers,
+  `Letflow.Modules.MesCore.WorkOrders` (number scheme, status flow; no route, no permission yet).
 
   Every later MES task (M2..M11) extends this module and bumps `:version` (pack content is not part of
   the manifest hash, plan section 10).
@@ -16,10 +23,23 @@ defmodule Letflow.Modules.MesCore do
 
   import Letflow.Modules.Module, only: [defmanifest: 1]
 
+  alias Letflow.Modules.EntityActivation
+
+  # Must stay equal to `manages_entity_types` in the manifest (defmanifest takes literals).
+  @types [
+    "mes_recipe",
+    "mes_recipe_version",
+    "mes_recipe_line",
+    "mes_work_order",
+    "mes_batch_record"
+  ]
+
   @impl true
   defmanifest(
     id: "mes_core",
-    version: "0.1.0",
+    version: "0.3.0",
+    # 0.2.0 added the three recipe entity types, 0.3.0 the work order and batch record (class A: new types only).
+    min_upgradable_from: "0.1.0",
     depends_on: ["catalog_items", "locations", "org", "stock"],
     pack: "modules/mes_core/pack.json",
     permissions: [],
@@ -27,6 +47,32 @@ defmodule Letflow.Modules.MesCore do
     required_roles: [],
     settings_schema: nil,
     route_policies: [],
-    manages_entity_types: []
+    manages_entity_types: [
+      "mes_recipe",
+      "mes_recipe_version",
+      "mes_recipe_line",
+      "mes_work_order",
+      "mes_batch_record"
+    ],
+    scope_declarations: %{
+      "mes_recipe" => :tenant_wide,
+      "mes_recipe_version" => :tenant_wide,
+      "mes_recipe_line" => :tenant_wide,
+      "mes_work_order" => :tenant_wide,
+      "mes_batch_record" => :tenant_wide
+    }
   )
+
+  @impl true
+  def on_install(prefix, _settings, ctx),
+    do: EntityActivation.activate_and_promote(prefix, ctx, @types)
+
+  defdelegate create_recipe(prefix, attrs, opts), to: Letflow.Modules.MesCore.Recipes
+  defdelegate create_version(prefix, recipe_id, opts), to: Letflow.Modules.MesCore.Recipes
+  defdelegate add_line(prefix, version_id, attrs, opts), to: Letflow.Modules.MesCore.Recipes
+  defdelegate approve_version(prefix, version_id, opts), to: Letflow.Modules.MesCore.Recipes
+
+  defdelegate create_work_order(prefix, attrs, opts), to: Letflow.Modules.MesCore.WorkOrders
+  defdelegate transition(prefix, order_id, to, opts), to: Letflow.Modules.MesCore.WorkOrders
+  defdelegate record_batch(prefix, order_id, attrs, opts), to: Letflow.Modules.MesCore.WorkOrders
 end

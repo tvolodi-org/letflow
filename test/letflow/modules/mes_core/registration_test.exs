@@ -19,16 +19,25 @@ defmodule Letflow.Modules.MesCore.RegistrationTest do
   test "R-02: id, version, the four dependencies, and nothing else declared" do
     m = MesCore.manifest()
     assert m.id == "mes_core"
-    assert m.version == "0.1.0"
+    assert m.version == "0.3.0"
     assert Enum.sort(m.depends_on) == @deps
     assert m.permissions == []
     assert m.role_grants == %{}
     assert m.route_policies == []
-    assert m.manages_entity_types == []
+
+    assert m.manages_entity_types ==
+             [
+               "mes_recipe",
+               "mes_recipe_version",
+               "mes_recipe_line",
+               "mes_work_order",
+               "mes_batch_record"
+             ]
+
     assert m.pack == "modules/mes_core/pack.json"
     refute Map.get(m, :ledger)
     assert Map.get(m, :write_handlers, []) in [[], nil]
-    refute function_exported?(MesCore, :on_install, 3)
+    assert function_exported?(MesCore, :on_install, 3)
     refute function_exported?(MesCore, :on_install, 2)
     refute function_exported?(MesCore, :router, 0)
   end
