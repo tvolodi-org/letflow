@@ -111,6 +111,29 @@ defmodule Letflow.Modules.Stock.VoicePostTest do
       refute_received {:model, _, _}
     end
 
+    test "VS-1 T-3627 the whole save phrase answers command save; a note holding the word does not",
+         ctx do
+      for {text, cmd} <- [
+            {"Сохрани.", "save"},
+            {"сохранить черновик", "save"},
+            {"заметка: сохрани паспорт", nil}
+          ] do
+        body =
+          Plug.Test.conn(
+            :post,
+            S.base() <> "/voice/draft-text",
+            Jason.encode!(%{"text" => text})
+          )
+          |> Plug.Conn.put_req_header("content-type", "application/json")
+          |> Plug.Conn.put_req_header("authorization", "Bearer " <> ctx.tok_a)
+          |> call()
+          |> P.status!(200)
+
+        assert body["command"] == cmd, text
+        if cmd, do: assert(body["items"] == [])
+      end
+    end
+
     test "VP-DR-2 any other phrase carries no command key (old clients see no change)", ctx do
       body =
         Plug.Test.conn(

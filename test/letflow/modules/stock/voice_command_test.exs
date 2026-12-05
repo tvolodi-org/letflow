@@ -48,12 +48,36 @@ defmodule Letflow.Modules.Stock.VoiceCommandTest do
 
   test "VC-5 the lists are closed: no delete, cancel-document, reverse or approve command" do
     all = C.phrases() |> Map.values() |> List.flatten()
-    assert length(all) == 10
+    assert length(all) == 16
 
     for word <- ~w(удали удалить сторно реверс одобри согласуй аннулируй) do
       refute Enum.any?(all, &String.contains?(&1, word))
     end
 
     refute Enum.any?(C.phrases().confirm, &(&1 in C.phrases().post))
+  end
+
+  test "VC-6 T-3627 the save command: the whole phrase only" do
+    for text <- [
+          "Сохрани",
+          " сохрани   документ. ",
+          "СОХРАНИТЬ ЧЕРНОВИК!",
+          "Сақта",
+          "жобаны сақта"
+        ] do
+      assert C.classify(text) == :save, text
+    end
+
+    for text <- [
+          "сохрани документ и проведи документ",
+          "пожалуйста сохрани",
+          "заметка сохрани паспорт",
+          "сохранить",
+          "сохрани черновик"
+        ] do
+      assert C.classify(text) == :other, text
+    end
+
+    assert C.classify("проведи документ") == :post
   end
 end
