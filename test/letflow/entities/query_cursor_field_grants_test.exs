@@ -434,7 +434,9 @@ defmodule Letflow.Entities.QueryCursorFieldGrantsTest do
          %{cursor: cursor} do
       {:ok, raw} = Base.url_decode64(cursor, padding: false)
 
-      for needle <- ["SECRET-SORT-VALUE", "customer_name", "key"] do
+      # Only long needles: a 3-letter one such as "key" matches the random
+      # base64/MAC bytes by chance (flaky, T-4127).
+      for needle <- ["SECRET-SORT-VALUE", "customer_name"] do
         refute raw =~ needle
         refute cursor =~ needle
       end

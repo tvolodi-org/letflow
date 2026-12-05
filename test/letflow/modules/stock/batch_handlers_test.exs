@@ -76,4 +76,19 @@ defmodule Letflow.Modules.Stock.BatchHandlersTest do
       refute inspect(route) =~ "batch_"
     end
   end
+
+  test "T-MES-7 (D7): both batch heads post through the same run/7 path that IB-6 proves cross-tenant" do
+    source = File.read!("lib/letflow/modules/stock/handlers.ex")
+
+    for {head, cause} <- [
+          {"post_batch_consume", "batch_consume"},
+          {"post_batch_produce", "batch_produce"}
+        ] do
+      assert source =~
+               ~r/def #{head}\(multi, ctx, %\{"posting" => %\{"cause" => "#{cause}"\}\} = args\),\s+do: run\(multi, ctx, args, "posted", \[\], false\)/
+    end
+
+    # the cross-tenant negative test of that shared path (tenant B's masters, document and entry)
+    assert File.read!("test/letflow/modules/stock/instance_binding_test.exs") =~ "IB-6 tenant B"
+  end
 end

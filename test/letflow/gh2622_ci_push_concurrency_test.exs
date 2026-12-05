@@ -319,7 +319,8 @@ defmodule Letflow.Gh2622CiPushConcurrencyTest do
                "backend" => "Backend gate (mix letflow.check)",
                "frontend" => "Frontend gate (npm run check)",
                "mobile" => "Mobile gate (flutter analyze + test + build)",
-               "full_run_marker" => "Selective CI markers (main)"
+               "full_run_marker" => "Selective CI markers (main)",
+               "uat_tooling" => "UAT tooling tests"
              }
     end
   end
