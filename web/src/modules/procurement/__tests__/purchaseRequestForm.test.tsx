@@ -21,7 +21,8 @@ const ENTITIES = '/api/v1/entities/query'
 const DEPT = { record_id: 'd-1', entity_type: 'org_unit', deleted: false, field_values: { code: 'WH', name: 'Warehouse' } }
 const UNIT = { record_id: 'u-1', entity_type: 'catalog_uom', deleted: false, field_values: { code: 'pcs' } }
 const DETAIL = { document_id: 'doc-1', current_version_no: 1, content_hash: null, state: 'draft', approved: false, decisions: [], fulfilment_status: null }
-const DRAFT = { document_id: 'doc-1', version_no: 1, status: 'draft', content: {} }
+/** The answer of the raise: the server calculated the totals of the line and of the request. */
+const DRAFT = { document_id: 'doc-1', version_no: 1, status: 'draft', content: { total: '35.00', lines: [{ line_total: '35.00' }] } }
 const ISSUED = { document_id: 'doc-1', version_no: 1, content_hash: null, number: 'PR-1', state: 'submitted' }
 /** The fields the form is filled with: one material line. */
 const FILL = [['Department', 'd-1'], ['Justification', 'Paper for the office'], ['Required date', '2026-12-31'], ['Description', 'A4 paper'], ['Quantity', '10'], ['Unit', 'u-1'], ['Estimated unit cost', '3.50']]
@@ -71,17 +72,47 @@ describe('purchase request form', () => {
       department_id: 'd-1', justification: 'Paper for the office', required_date: '2026-12-31', priority: 'normal',
       lines: [{ kind: 'material', description: 'A4 paper', quantity: '10', unit_id: 'u-1', estimated_unit_cost: '3.50' }],
     })
+    // the totals are the ones the server calculated, not ones the form computed
+    expect(await screen.findByTestId('pr-total')).toHaveTextContent('35.00')
+    expect(screen.getByTestId('pr-line-total-0')).toHaveTextContent('35.00')
   })
 
   it('shows the refusal of the server in words next to the field', async () => {
     client.post.mockImplementation(async (path: string) => {
       if (path === ENTITIES) return { items: [], next_cursor: null }
-      throw { status: 422, message: 'Unprocessable Entity', details: [{ field: 'lines[0].quantity', code: 'invalid' }] }
+      // the paths the server answers with: the lines are numbered from 1
+      throw {
+        status: 422,
+        message: 'Unprocessable Entity',
+        details: [
+          { field: 'lines[1].quantity', code: 'invalid' },
+          { field: 'department_id', code: 'required' },
+          { field: 'lines', code: 'required' },
+        ],
+      }
     })
     renderAt()
     await screen.findByLabelText('Quantity')
     fireEvent.click(screen.getByRole('button', { name: 'Save the draft' }))
     expect(await screen.findByText('Quantity: is not valid')).toBeInTheDocument()
+    expect(screen.getByText('Department: is required')).toBeInTheDocument()
+    expect(screen.getByTestId('pr-lines-error')).toHaveTextContent('Lines: is required')
+  })
+
+  it('does not raise a second request and locks the saved draft', async () => {
+    renderAt()
+    await fill()
+    fireEvent.click(screen.getByRole('button', { name: 'Save the draft' }))
+    await screen.findByTestId('pr-draft')
+    expect(callsTo(API)).toHaveLength(1)
+    // the draft cannot be changed here: no route changes it yet
+    expect(screen.getByLabelText('Quantity')).toHaveAttribute('readonly')
+    expect(screen.getByLabelText('Description')).toHaveAttribute('readonly')
+    const save = screen.getByRole('button', { name: 'Save the draft' })
+    expect(save).toBeDisabled()
+    expect(screen.getByTestId('pr-hint')).toHaveTextContent('cannot be changed')
+    fireEvent.click(save)
+    expect(callsTo(API)).toHaveLength(1)
   })
 
   it('shows the load error of the reference lists and reads them again on retry', async () => {
@@ -108,6 +139,8 @@ describe('purchase request form', () => {
     await fill()
     fireEvent.click(screen.getByRole('button', { name: 'Save the draft' }))
     await screen.findByTestId('pr-draft')
+    // the form is locked, so the submit carries exactly the content that was saved
+    expect(screen.getByLabelText('Quantity')).toHaveAttribute('readonly')
     fireEvent.click(screen.getByTestId('pr-submit'))
     expect(await screen.findByText('The server is busy. Try again in a moment.')).toBeInTheDocument()
     busy = false

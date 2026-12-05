@@ -1074,8 +1074,8 @@
   {
     "id": "BP-PROCUREMENT-15",
     "area": "procurement",
-    "title": "Raise, submit and revise form",
-    "description": "A requester raises a purchase request with its lines in the web app and submits the draft for approval: the form, the exact totals the server calculates, the submit of the draft. Practice: a purchase requisition with line items, released after a check (D-251: Monczka/Handfield/Giunipero/Patterson, the requisition-approval-ordering sequence; ISO 9001 clause 8.4 on controlling what is bought before it is ordered). CORE: the form, the totals, the submit. TENANT CUSTOMIZATION: the priority and kind lists, the units and the departments, the approval path (a process definition owns it). The revise of an issued request is the second part of this item: no route returns the content of a request today.",
+    "title": "Raise and submit form",
+    "description": "A requester raises a purchase request with its lines in the web app and submits the draft for approval: the form, the exact totals the server calculates, the submit of the draft. Practice: a purchase requisition with line items, released after a check (D-251: Monczka/Handfield/Giunipero/Patterson, the requisition-approval-ordering sequence; ISO 9001 clause 8.4 on controlling what is bought before it is ordered). CORE: the form, the totals, the submit. TENANT CUSTOMIZATION: the priority and kind lists, the units and the departments, the approval path (a process definition owns it). The revise of an issued request is the second part of this item: no route returns the content of a request today, so this row covers the raise and the submit.",
     "actors": [{ "role": "requester", "permission": "ProcurementRequestWrite" }],
     "preconditions": ["module procurement installed for the tenant"],
     "tasks": [
@@ -1084,15 +1084,15 @@
         "forms": ["new"],
         "functions": ["Letflow.Modules.Procurement.PurchaseRequests.create", "Letflow.Modules.Procurement.PurchaseRequests.submit_for_bpm"],
         "route": ["POST /api/v1/modules/procurement/purchase-requests", "POST /api/v1/modules/procurement/purchase-requests/:id/submit"],
-        "code_refs": ["web/src/modules/procurement/PurchaseRequestForm.tsx:58", "web/src/modules/procurement/procurement.api.ts:73"],
-        "result": "the form saves a draft and shows its version; the submit issues it and shows its number, its version and its hash; a retry of the submit carries the same idempotency key and issues nothing twice"
+        "code_refs": ["web/src/modules/procurement/PurchaseRequestForm.tsx:63", "web/src/modules/procurement/procurement.api.ts:73"],
+        "result": "the form saves a draft, shows its version and the totals the server calculated, and locks the fields (no route changes a raised draft yet); the submit issues it and shows its number and its version; a retry of the submit carries the same idempotency key and issues nothing twice"
       }
     ],
     "inputs": ["department_id", "unit_id", "lines", "justification", "required_date", "priority"],
     "outputs": ["document_id", "version_no", "content_hash", "number"],
     "refusals": ["a wrong field is 422 and the form names every wrong field next to it", "a busy server is 503 and the form says to try again"],
     "scenario": null,
-    "status": "implemented",
+    "status": "partial",
     "tests": ["web/src/modules/procurement/__tests__/purchaseRequestForm.test.tsx"]
   }
 ]

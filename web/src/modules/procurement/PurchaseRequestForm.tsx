@@ -8,6 +8,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
+import { CheckCircle2, Trash2 } from 'lucide-react'
 import { useAuth } from '@/auth/AuthContext'
 import { Button } from '@/components/ui/Button'
 import { DateField } from '@/components/ui/DateField'
@@ -20,14 +21,14 @@ import { loadPickerOptions } from '@/lib/entities/pickerOptions'
 import type { ReferenceType } from '@/lib/references/referenceLabel'
 import { classifyError } from '@/utils/classifyError'
 import { ProcurementIntlProvider } from './procurementMessages'
-import { procurementApi, procurementQueryKeys, type PurchaseRequestBody, type PurchaseRequestLine } from './procurement.api'
+import { procurementApi, procurementQueryKeys, type PurchaseRequestAnswer, type PurchaseRequestBody, type PurchaseRequestLine } from './procurement.api'
 
 const PRIORITIES = ['low', 'normal', 'high', 'urgent']
 const KINDS = ['material', 'work', 'service']
 /** The codes the server answers a wrong field with, and the word of each (Letflow.Modules.Procurement.PurchaseRequest.build/3). */
 const CODE_WORD: Record<string, string> = { required: 'required', invalid: 'invalid', unknown: 'unavailable', retired: 'unavailable', mismatch: 'mismatch' }
 /** One field of the form: the key is the name the server uses, the label the message id of the field. */
-type Spec = { key: string; label: string; type: 'text' | 'area' | 'date' | 'select'; options?: string; width?: 's' | 'm' | 'l'; extra?: boolean }
+type Spec = { key: string; label: string; type: 'text' | 'area' | 'date' | 'select'; options?: string; width?: 's' | 'm' | 'l'; extra?: boolean; mono?: boolean }
 const HEADER: Spec[] = [
   { key: 'department_id', label: 'department', type: 'select', options: 'departments', width: 'm' },
   { key: 'priority', label: 'priority', type: 'select', options: 'priorities', width: 's' },
@@ -37,9 +38,9 @@ const HEADER: Spec[] = [
 const LINE: Spec[] = [
   { key: 'kind', label: 'kind', type: 'select', options: 'kinds', width: 's' },
   { key: 'description', label: 'description', type: 'text', width: 'l' },
-  { key: 'quantity', label: 'quantity', type: 'text', width: 's' },
+  { key: 'quantity', label: 'quantity', type: 'text', width: 's', mono: true },
   { key: 'unit_id', label: 'unit', type: 'select', options: 'units', width: 's' },
-  { key: 'estimated_unit_cost', label: 'unitCost', type: 'text', width: 's' },
+  { key: 'estimated_unit_cost', label: 'unitCost', type: 'text', width: 's', mono: true },
   { key: 'scope', label: 'scope', type: 'area', width: 'l', extra: true },
   { key: 'deliverables', label: 'deliverables', type: 'area', width: 'l', extra: true },
   { key: 'completion_date', label: 'completionDate', type: 'date', width: 's', extra: true },
@@ -55,6 +56,11 @@ function problemsOf(err: unknown): Problem[] {
   const details = (err as { details?: unknown } | null)?.details
   return Array.isArray(details) ? (details as Problem[]) : []
 }
+/** The totals the server calculated for the draft it answered with (exact decimals, never computed here). */
+function totalsOf(answer: PurchaseRequestAnswer): { total: string; lines: string[] } {
+  const content = (answer.content ?? {}) as { total?: string; lines?: { line_total?: string }[] }
+  return { total: content.total ?? '', lines: (content.lines ?? []).map((l) => l.line_total ?? '') }
+}
 export default function PurchaseRequestForm() {
   return <ProcurementIntlProvider><RequestForm /></ProcurementIntlProvider>
 }
@@ -66,40 +72,51 @@ function RequestForm() {
   const [head, setHead] = useState<Record<string, string>>({ priority: 'normal' })
   const [lines, setLines] = useState<Line[]>([{ ...EMPTY }])
   const [problems, setProblems] = useState<Problem[]>([])
-  const [draft, setDraft] = useState<{ id: string; version_no: number; content_hash: string | null } | null>(null)
+  const [draft, setDraft] = useState<{ id: string; version_no: number } | null>(null)
+  /** The totals the server calculated for the saved draft (exact decimals, never computed here). */
+  const [totals, setTotals] = useState<{ total: string; lines: string[] } | null>(null)
   const [issued, setIssued] = useState<{ number: string | null; version_no: number } | null>(null)
   // The key of this attempt stays the same when the submit is retried, so a retry cannot issue twice.
   const [submitKey] = useState(newKey)
   const departments = useOptions('org_unit', tenantId)
   const units = useOptions('catalog_uom', tenantId)
   const raise = useMutation({ mutationFn: (b: PurchaseRequestBody) => procurementApi.create(b) })
-  const send = useMutation({ mutationFn: (a: { id: string; version_no: number; content_hash: string | null }) => procurementApi.submit(a.id, { version_no: a.version_no, content_hash: a.content_hash, idempotency_key: submitKey }) })
+  const send = useMutation({ mutationFn: (a: { id: string; version_no: number }) => procurementApi.submit(a.id, { version_no: a.version_no, content_hash: null, idempotency_key: submitKey }) })
   const optionsOf = (name: string) =>
     name === 'departments' ? (departments.data ?? [])
     : name === 'units' ? (units.data ?? [])
     : name === 'kinds' ? KINDS.map((k) => ({ value: k, label: t(`procurement.form.kind.${k}`) }))
     : PRIORITIES.map((p) => ({ value: p, label: t(`procurement.form.priority.${p}`) }))
+  /** A raised draft is locked: no route changes it yet (the draft-edit route is not merged). */
+  const locked = draft != null
+  /** The word of the code the server refuses a value with. */
+  const wordOf = (code: string): string => {
+    const word = CODE_WORD[code]
+    return word ? t(`procurement.form.code.${word}`) : code
+  }
   /** The words of the field the server refused, next to that field. */
   const errorFor = (path: string): string | undefined => {
     const hit = problems.find((p) => p.field === path)
     if (!hit) return undefined
-    const key = path.includes('.') ? path.slice(path.lastIndexOf('.') + 1) : path
-    const word = CODE_WORD[hit.code]
-    return `${t(LABEL_OF[key] ?? key)}: ${word ? t(`procurement.form.code.${word}`) : hit.code}`
+    const key = path.slice(path.lastIndexOf('.') + 1)
+    return `${t(LABEL_OF[key] ?? key)}: ${wordOf(hit.code)}`
   }
+  /** A refusal the server names without a field of its own (the whole block of the lines). */
+  const blockProblem = problems.find((p) => p.field === 'lines' || /^lines\[\d+\]$/.test(p.field))
+  const blockError = blockProblem ? `${t('procurement.lines')}: ${wordOf(blockProblem.code)}` : undefined
   const field = (spec: Spec, value: string, onChange: (v: string) => void, error?: string) => {
     const label = t(`procurement.form.${spec.label}`)
     if (spec.type === 'select') {
       const picker = spec.options === 'departments' || spec.options === 'units'
-      return <Select name={spec.key} label={label} width={spec.width} value={value} options={optionsOf(spec.options ?? '')} placeholder={picker ? t('procurement.form.pick') : undefined} onChange={onChange} error={error} />
+      return <Select key={spec.key} name={spec.key} label={label} width={spec.width} value={value} options={optionsOf(spec.options ?? '')} placeholder={picker ? t('procurement.form.pick') : undefined} onChange={onChange} error={error} disabled={locked} />
     }
     if (spec.type === 'date') {
-      return <DateField label={label} value={value} onChange={onChange} error={error} />
+      return <DateField key={spec.key} label={label} value={value} onChange={onChange} error={error} disabled={locked} />
     }
     const control = spec.type === 'area'
       ? <textarea name={spec.key} rows={2} value={value} onChange={(e) => onChange(e.target.value)} />
       : <input name={spec.key} type="text" value={value} onChange={(e) => onChange(e.target.value)} />
-    return <Field label={label} width={spec.width} error={error}>{control}</Field>
+    return <Field key={spec.key} label={label} width={spec.width} error={error} mono={spec.mono} readOnly={locked}>{control}</Field>
   }
   const body = (): PurchaseRequestBody => ({
     department_id: head['department_id'] ?? '',
@@ -119,13 +136,12 @@ function RequestForm() {
     else toast.error(t('procurement.form.failed'))
   }
   const onRaise = async () => {
+    if (locked) return
     setProblems([])
     try {
       const saved = await raise.mutateAsync(body())
-      setDraft({ id: saved.document_id, version_no: saved.version_no, content_hash: null })
-      // The hash the server holds is what the submit must carry; a draft changed in the meantime is refused.
-      const detail = await procurementApi.get(saved.document_id)
-      setDraft({ id: saved.document_id, version_no: saved.version_no, content_hash: detail.content_hash ?? null })
+      setDraft({ id: saved.document_id, version_no: saved.version_no })
+      setTotals(totalsOf(saved))
     } catch (err) {
       refuse(err)
     }
@@ -134,7 +150,8 @@ function RequestForm() {
     if (!draft) return
     setProblems([])
     try {
-      const done = await send.mutateAsync({ id: draft.id, version_no: draft.version_no, content_hash: draft.content_hash })
+      // A draft was never issued: it carries no content hash, and the submit issues that exact version.
+      const done = await send.mutateAsync({ id: draft.id, version_no: draft.version_no })
       setIssued({ number: done.number ?? null, version_no: done.version_no })
     } catch (err) {
       refuse(err)
@@ -153,30 +170,37 @@ function RequestForm() {
             {HEADER.map((s) => field(s, head[s.key] ?? '', (v) => setHead((h) => ({ ...h, [s.key]: v })), errorFor(s.key)))}
           </div>
           <h2 className="lf-form__title">{t('procurement.lines')}</h2>
+          {blockError ? <p className="lf-error" data-testid="pr-lines-error">{blockError}</p> : null}
           {lines.map((line, n) => (
             <fieldset key={n} className="lf-form__section">
               <legend>{t('procurement.form.lineNo', { n: n + 1 })}</legend>
               <div className="lf-form__row">
                 {LINE.filter((s) => !s.extra || line.kind !== 'material').map((s) =>
-                  field(s, line[s.key as keyof Line] ?? '', (v) => setLine(n, { [s.key]: v }), errorFor(`lines[${n}].${s.key}`)),
+                  field(s, line[s.key as keyof Line] ?? '', (v) => setLine(n, { [s.key]: v }), errorFor(`lines[${n + 1}].${s.key}`)),
                 )}
               </div>
-              <Button variant="ghost" size="sm" onClick={() => setLines((all) => (all.length > 1 ? all.filter((_, i) => i !== n) : all))}>
-                {t('procurement.form.removeLine')}
-              </Button>
+              {totals?.lines[n] ? <p className="lf-hint mono" data-testid={`pr-line-total-${n}`}>{t('procurement.form.lineTotal', { total: totals.lines[n] })}</p> : null}
+              <Button variant="ghost" size="sm" iconOnly icon={<Trash2 className="lf-icon" aria-hidden="true" />} label={t('procurement.form.removeLineNo', { n: n + 1 })} disabled={locked} onClick={() => setLines((all) => (all.length > 1 ? all.filter((_, i) => i !== n) : all))} />
             </fieldset>
           ))}
-          <Button variant="secondary" size="sm" onClick={() => setLines((all) => [...all, { ...EMPTY }])}>
+          <Button variant="secondary" size="sm" disabled={locked} onClick={() => setLines((all) => [...all, { ...EMPTY }])}>
             {t('procurement.form.addLine')}
           </Button>
+          {totals?.total ? <p className="lf-hint mono" data-testid="pr-total">{t('procurement.form.total', { total: totals.total })}</p> : null}
           <div className="lf-form__actions">
-            <Button type="submit" variant="primary" loading={raise.isPending}>{t('procurement.form.save')}</Button>
+            <Button type="submit" variant="primary" loading={raise.isPending} disabled={locked}>{t('procurement.form.save')}</Button>
             <Button variant="secondary" disabled={draft == null} loading={send.isPending} onClick={() => void onSubmit()} data-testid="pr-submit">
               {t('procurement.form.submit')}
             </Button>
+            <span className="lf-hint" data-testid="pr-hint">{locked ? t('procurement.form.locked') : t('procurement.form.saveFirst')}</span>
           </div>
-          {draft ? <p className="lf-form__note" data-testid="pr-draft">{t('procurement.form.draft', { n: draft.version_no })}</p> : null}
-          {issued ? <p className="lf-form__note" data-testid="pr-issued">{t('procurement.form.issued', { number: issued.number ?? '-', n: issued.version_no })}</p> : null}
+          {draft ? <p className="lf-hint" data-testid="pr-draft">{t('procurement.form.draft', { n: draft.version_no })}</p> : null}
+          {issued ? (
+            <div className="lf-banner lf-banner--success" data-testid="pr-issued">
+              <CheckCircle2 className="lf-icon" aria-hidden="true" />
+              <span>{t('procurement.form.issued', { number: issued.number ?? '-', n: issued.version_no })}</span>
+            </div>
+          ) : null}
         </form>
       </QueryStateBoundary>
     </>
