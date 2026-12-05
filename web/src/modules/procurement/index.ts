@@ -2,7 +2,8 @@
  *  in web/src/modules/registry.ts): the read screen of the purchase requests (list, record in the detail pane).
  *  SPA paths: admin/procurement/requests and admin/procurement/requests/:id. No dependency on another module. */
 import type { ModuleDefinition } from '@/modules/types'
-import { PROCUREMENT_REQUEST_READ, procurementRouteObjects } from './procurementRoutes'
+import { PROCUREMENT_REQUEST_READ } from './procurementPermissions'
+import { procurementRouteObjects } from './procurementRoutes'
 
 export const procurementModuleDefinition: ModuleDefinition = {
   id: 'procurement',

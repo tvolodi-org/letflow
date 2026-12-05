@@ -1,0 +1,113 @@
+// @vitest-environment jsdom
+/** BP-PROCUREMENT-15: the form a requester raises a purchase request with, and the submit of the draft. */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter, useRoutes } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { AccessStateProvider } from '@/auth/access/AccessContext'
+import { ToastContainer } from '@/components/ui/Toast'
+import { procurementRouteObjects } from '../procurementRoutes'
+
+expect.extend(jestDomMatchers)
+vi.mock('@/auth/AuthContext', () => ({
+  useAuth: () => ({ session: { token: 'tok', tenant_id: 'tid-p' }, isAuthenticated: true }),
+}))
+const client = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
+vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), client }))
+
+const API = '/api/v1/modules/procurement/purchase-requests'
+const ENTITIES = '/api/v1/entities/query'
+const DEPT = { record_id: 'd-1', entity_type: 'org_unit', deleted: false, field_values: { code: 'WH', name: 'Warehouse' } }
+const UNIT = { record_id: 'u-1', entity_type: 'catalog_uom', deleted: false, field_values: { code: 'pcs' } }
+const DETAIL = { document_id: 'doc-1', current_version_no: 1, content_hash: null, state: 'draft', approved: false, decisions: [], fulfilment_status: null }
+const DRAFT = { document_id: 'doc-1', version_no: 1, status: 'draft', content: {} }
+const ISSUED = { document_id: 'doc-1', version_no: 1, content_hash: null, number: 'PR-1', state: 'submitted' }
+/** The fields the form is filled with: one material line. */
+const FILL = [['Department', 'd-1'], ['Justification', 'Paper for the office'], ['Required date', '2026-12-31'], ['Description', 'A4 paper'], ['Quantity', '10'], ['Unit', 'u-1'], ['Estimated unit cost', '3.50']]
+
+function Routes() {
+  return useRoutes(procurementRouteObjects)
+}
+function renderAt(permissions = ['ProcurementRequestWrite', 'ProcurementRequestRead']) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const state = { status: 'ready' as const, info: { roles: [], platform_tenant: false, permissions } }
+  return render(
+    <QueryClientProvider client={qc}>
+      <AccessStateProvider state={state}>
+        <MemoryRouter initialEntries={['/admin/procurement/requests/new']}><Routes /></MemoryRouter>
+      </AccessStateProvider>
+      <ToastContainer />
+    </QueryClientProvider>,
+  )
+}
+async function fill() {
+  await screen.findByLabelText('Department')
+  for (const [label, value] of FILL) fireEvent.change(screen.getByLabelText(label), { target: { value } })
+}
+const callsTo = (path: string) => client.post.mock.calls.filter((c) => c[0] === path)
+const answer = (path: string, body: unknown) => {
+  if (path === ENTITIES) return { items: (body as { entity_type?: string }).entity_type === 'org_unit' ? [DEPT] : [UNIT], next_cursor: null }
+  if (path === API) return DRAFT
+  if (path === `${API}/doc-1/submit`) return ISSUED
+  throw new Error(`unexpected call ${path}`)
+}
+
+beforeEach(() => {
+  client.get.mockReset()
+  client.post.mockReset()
+  client.get.mockImplementation(async () => DETAIL)
+  client.post.mockImplementation(async (path: string, body: unknown) => answer(path, body))
+})
+afterEach(cleanup)
+
+describe('purchase request form', () => {
+  it('raises a request with its lines and shows the version of the draft', async () => {
+    renderAt()
+    await fill()
+    fireEvent.click(screen.getByRole('button', { name: 'Save the draft' }))
+    expect(await screen.findByTestId('pr-draft')).toHaveTextContent('Version 1')
+    expect(callsTo(API)[0]?.[1]).toMatchObject({
+      department_id: 'd-1', justification: 'Paper for the office', required_date: '2026-12-31', priority: 'normal',
+      lines: [{ kind: 'material', description: 'A4 paper', quantity: '10', unit_id: 'u-1', estimated_unit_cost: '3.50' }],
+    })
+  })
+
+  it('shows the refusal of the server in words next to the field', async () => {
+    client.post.mockImplementation(async (path: string) => {
+      if (path === ENTITIES) return { items: [], next_cursor: null }
+      throw { status: 422, message: 'Unprocessable Entity', details: [{ field: 'lines[0].quantity', code: 'invalid' }] }
+    })
+    renderAt()
+    await screen.findByLabelText('Quantity')
+    fireEvent.click(screen.getByRole('button', { name: 'Save the draft' }))
+    expect(await screen.findByText('Quantity: is not valid')).toBeInTheDocument()
+  })
+
+  it('submits the draft with its version, its hash and the same key when the submit is retried', async () => {
+    let busy = true
+    client.post.mockImplementation(async (path: string, body: unknown) => {
+      if (path === ENTITIES) return { items: [], next_cursor: null }
+      if (path === `${API}/doc-1/submit` && busy) throw { status: 503, message: 'busy, retry shortly' }
+      return answer(path, body)
+    })
+    renderAt()
+    await fill()
+    fireEvent.click(screen.getByRole('button', { name: 'Save the draft' }))
+    await screen.findByTestId('pr-draft')
+    fireEvent.click(screen.getByTestId('pr-submit'))
+    expect(await screen.findByText('The server is busy. Try again in a moment.')).toBeInTheDocument()
+    busy = false
+    fireEvent.click(screen.getByTestId('pr-submit'))
+    expect(await screen.findByTestId('pr-issued')).toHaveTextContent('PR-1')
+    const submits = callsTo(`${API}/doc-1/submit`)
+    expect(submits).toHaveLength(2)
+    expect(submits[0]?.[1]).toMatchObject({ version_no: 1, content_hash: null })
+    expect((submits[0]?.[1] as { idempotency_key: string }).idempotency_key).toBe((submits[1]?.[1] as { idempotency_key: string }).idempotency_key)
+  })
+
+  it('renders no form without the write permission', () => {
+    renderAt(['ProcurementRequestRead'])
+    expect(screen.queryByRole('button', { name: 'Save the draft' })).toBeNull()
+  })
+})
