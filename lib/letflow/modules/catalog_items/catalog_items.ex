@@ -77,14 +77,15 @@ defmodule Letflow.Modules.CatalogItems do
     min_upgradable_from: "0.1.0",
     depends_on: [],
     pack: "modules/catalog_items/pack.json",
-    permissions: [:CatalogLotsWrite],
+    permissions: [:CatalogLotsWrite, :CatalogConversionRead],
     role_grants: %{},
     required_roles: [],
     settings_schema: nil,
     route_policies: [
       {"POST", "/lots", :CatalogLotsWrite},
       {"PATCH", "/lots/:id", :CatalogLotsWrite},
-      {"POST", "/lots/:id/retire", :CatalogLotsWrite}
+      {"POST", "/lots/:id/retire", :CatalogLotsWrite},
+      {"GET", "/convert", :CatalogConversionRead}
     ],
     manages_entity_types: [
       "catalog_uom",
