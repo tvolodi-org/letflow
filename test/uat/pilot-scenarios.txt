@@ -9,3 +9,7 @@ BP-PLATFORM-01
 BP-PLATFORM-02 planned
 BP-PLATFORM-24
 BP-DESIGNER-34
+# T-2850 (PILOT-SUB lane exit, D-205): the two composite scenarios. The smoke plays each on the tenant of its own dry_run block
+# (sss-rehearsal2, qoimeks-qa2) and prints one verdict line each; two runs on one QA build with 0 not run close the lane.
+BP-SUB-01
+BP-SUB-02

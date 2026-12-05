@@ -20,10 +20,31 @@ Children stay wrappers (D-204 conversion is not a condition of this lane).
 
 ## Defects found by the lane
 
-None are recorded by this task: no run of the exit proof has been read yet. Each defect the two runs show
-gets one small task of its own on the pilot track (D-178) and is listed here with its id.
+- Engine gap (found by this lane, class D-178, own p1 task on the pilot track, to be queued by the operator:
+  the id is not known when this file is written): the smoke of the task that wrote a scenario file did not
+  play that file. T-2848 (BP-SUB-01): `state/tasks/T-2848/runs/uat_smoke-1796389162.log` prints the pilot
+  change line and no `scenario change:` line. T-2849 (BP-SUB-02): `state/tasks/T-2849/runs/uat_smoke-1796474954.log`
+  skipped itself as a docs/lab-only diff although its merge changed `lib/letflow/modules/assets/*` and added the
+  scenario file. Consequence: no engine smoke had ever played either composite scenario, so the exit proof was
+  unreachable by the changed-scenario route.
+- Route chosen by this task: BP-SUB-01 and BP-SUB-02 are listed in `test/uat/pilot-scenarios.txt`, so the pilot
+  leg (`uat_smoke.sh`, list read from the merge commit) plays both on every smoke, each on the tenant of its own
+  `dry_run` block, with its own verdict line. Trade-off: neither scenario has ever been played, so the first
+  smoke can be red, and from then on every merge's smoke depends on both. A red is read by its class line first;
+  fix only what two runs show, one small task each.
+- Defects shown by the two runs: none read yet (the runs come after the merge).
 
 ## Exit proof (to fill from real output)
+
+Two blocks of the task text carry an exit condition, and both are live:
+
+1. D-205 (PM 26 Nov): the engine's smoke runs BP-SUB-01 and BP-SUB-02 TWICE in a row on ONE QA build with the
+   residue check, 0 steps not run; the verdict lines are quoted here and in the PR text. This is the table below.
+2. D-213/D-217 (PM 28 Nov): the QA proof on the REAL T-3096 stock bump (open work, plan and upgrade,
+   definition-health, rc-sss with 0 not run, sss-rehearsal2, ensure-seeds in the sequence if needed) is the
+   condition before the stock conversion reaches a PRODUCTION tenant, not before the go. "This QA proof is
+   T-2850's exit proof." Note: `test/uat/chains/rc-sss.json` carries BP-01..BP-09, not BP-SUB-01; the composite is
+   in `rc-stock-documents.json` and `rc-bp-assets.json`. No test-only stock bump goes to QA.
 
 | Run | QA build | Scenario | Verdict line | Not run |
 |---|---|---|---|---|
@@ -32,15 +53,15 @@ gets one small task of its own on the pilot track (D-178) and is listed here wit
 | 2 | | BP-SUB-01 | | |
 | 2 | | BP-SUB-02 | | |
 
-Both runs must carry the same build id and 0 steps not run. A merge that changes only docs does not call
-for the smoke; the smoke plays a scenario only when the merge changes its `test/uat/processes` file, so the
-runs need a merge that touches both scenario files (T-3312).
+Both runs must carry the same build id and 0 steps not run. Lines are quoted only from real
+`uat_smoke verdict:` output.
 
 ## Open owner questions
 
-- QA proof on the real T-3096 stock bump (D-213/D-217) is the condition before the stock conversion
-  reaches a production tenant, not before the go; it needs the bump itself, which no test-only change may
-  stand in for.
-- BP-SUB-01 and BP-SUB-02 sit on two different QA tenants (`sss-rehearsal2`, `qoimeks-qa2`);
-  `qoimeks-qa2` has a known tenant-state class (T-2982, a 409 on the stock leg). A red from that class is
-  not a scenario defect.
+- QA proof on the real T-3096 stock bump (block 2 above) needs the bump itself; no test-only change may stand
+  in for it. Which smoke carries it, and when, is the PM's call.
+- BP-SUB-01 and BP-SUB-02 sit on two different QA tenants (`sss-rehearsal2`, `qoimeks-qa2`). The known class
+  T-2982 (a `definition_not_active` 409 on `qoimeks-qa2`) was recorded on the STOCK leg only (BP-01 s2,
+  stock_receipt); BP-SUB-02 has assets legs, so a red there is not covered by that class until proven so.
+- Where the report lives: this file is in the product's `docs/bp/`. If the PM meant the team repository's
+  `project/` directory, the operator has to queue a lab task for a copy.

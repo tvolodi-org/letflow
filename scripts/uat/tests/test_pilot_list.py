@@ -29,7 +29,7 @@ class ReadList(unittest.TestCase):
         got = pilot_list.read_list(ROOT)
         self.assertEqual(
             ["BP-PLATFORM-25", "BP-PLATFORM-04-script-policy-process", "BP-PLATFORM-01", "BP-PLATFORM-02",
-             "BP-PLATFORM-24", "BP-DESIGNER-34"],
+             "BP-PLATFORM-24", "BP-DESIGNER-34", "BP-SUB-01", "BP-SUB-02"],
             [g[0] for g in got],
         )
         self.assertIsNotNone(got[0][1])
@@ -38,6 +38,8 @@ class ReadList(unittest.TestCase):
         self.assertIsNone(got[3][1])
         self.assertIsNotNone(got[4][1])
         self.assertIsNotNone(got[5][1])
+        self.assertIsNotNone(got[6][1])
+        self.assertIsNotNone(got[7][1])
 
     def test_planned_has_no_file_and_does_not_need_one(self):
         d = tree("# c\nBP-X-01 planned\n")
