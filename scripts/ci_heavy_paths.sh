@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # T-1139: which backend test files are "heavy" (exam tests and :slow-tagged files) and when
-# a pull request must run them. Two modes, one source of the heavy-file definition:
+# a pull request must run them. Three modes, one source of the heavy-file definition:
 #
 #   ci_heavy_paths.sh files   prints the heavy test files, one repo-relative path per line:
 #                             every *_test.exs under a modules/exam directory, every test file
@@ -34,7 +34,8 @@ fi
 # T-3710: `uat` mode, same stdin, prints `uat_tooling=true|false`: true when a changed path is
 # one the UAT-tooling suite (scripts/uat/tests) reads. Consumer: ci.yml job `uat_tooling`.
 if [ "${1:-}" = "uat" ]; then
-  if grep -qE '^(test/uat/|test/fixtures/uat/scenarios/|scripts/uat/)'; then
+  CHANGED=$(cat) || exit 1
+  if grep -qE '^(test/uat/|test/fixtures/uat/scenarios/|scripts/uat/|docs/bp/)' <<<"$CHANGED"; then
     echo "uat_tooling=true"
   else
     echo "uat_tooling=false"
