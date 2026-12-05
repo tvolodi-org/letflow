@@ -395,6 +395,9 @@ class _FormBody extends ConsumerWidget {
   /// The plain-words reason the draft cannot be saved now, null when it can.
   String? _saveRefusal(DocFormController c) {
     if (!c.editable) return tr('stock.doc.error.document_not_draft');
+    // The Save button's own guard (`canSend`): never claim a save not sent.
+    if (c.busy) return tr('stock.voice.status.stillWorking');
+    if (c.hasPendingVoiceChoice) return tr('stock.voice.status.choose');
     final problems = c.draft.problems();
     if (problems.isEmpty) return null;
     final p = problems.first;

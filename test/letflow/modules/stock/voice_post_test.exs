@@ -130,8 +130,18 @@ defmodule Letflow.Modules.Stock.VoicePostTest do
           |> P.status!(200)
 
         assert body["command"] == cmd, text
-        if cmd, do: assert(body["items"] == [])
+
+        if cmd do
+          assert body["items"] == []
+          refute_received {:model, _, _}
+        end
       end
+    end
+
+    test "VS-2 T-3627 the audio route answers command save before the model", ctx do
+      body = say(ctx.tok_a, "/voice/draft", "сохрани документ") |> P.status!(200)
+      assert body["command"] == "save" and body["items"] == []
+      refute_received {:model, _, _}
     end
 
     test "VP-DR-2 any other phrase carries no command key (old clients see no change)", ctx do
