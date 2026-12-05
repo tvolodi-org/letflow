@@ -1996,7 +1996,9 @@ A storekeeper creates a receipt flagged inspection and issues it (no posting of 
 
 ## Orphans (docs/bp/orphans-stock.md)
 
-The orphan file of the area lists no orphan row (the file itself explains why: `docs/bp/orphans-stock.md`).
+| function | file:line | what it does | history | why it exists | proposed action |
+|---|---|---|---|---|---|
+| Letflow.Modules.Stock.VoicePostGuard.check | lib/letflow/modules/stock/voice_post_guard.ex:40 | Server-side checks before a voice command completes the own pending post task (approval right, own instance, no second person needed) | feat(platform voice) POST BY VOICE part B (#5506), T-3581, owner D-232/D-234 | Voice must pass the same checks as the buttons | give a process |
 
 ## Gaps of the area
 
