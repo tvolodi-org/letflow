@@ -492,14 +492,14 @@ defmodule Letflow.Modules.Exam.ExamAuthoringTest do
       assert conn.status == 201
     end
 
-    test "T-14 manifest: the permission is declared and routed three times, with no role grant" do
+    test "T-14 manifest: the permission is declared and routed six times (three authoring, three assignment), with no role grant" do
       manifest = Exam.manifest()
       assert :ExamAuthoringWrite in manifest.permissions
 
       assert Enum.count(manifest.route_policies, fn {_m, _p, key} ->
                key == :ExamAuthoringWrite
              end) ==
-               3
+               6
 
       assert Map.keys(manifest.role_grants) == [:CANDIDATE]
       refute :ExamAuthoringWrite in manifest.role_grants[:CANDIDATE]
