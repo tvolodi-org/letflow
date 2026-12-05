@@ -78,7 +78,7 @@
       "id": "s4",
       "actor": "storekeeper",
       "do": {
-        "wait_task": {"for_document": "${doc_id}", "step": "submit", "within_s": 30},
+        "wait_task": {"for_document": "${doc_id}", "step": "submit", "within_s": 30, "read_instance_as": "admin"},
         "claim": true,
         "complete": {"body": {}}
       },

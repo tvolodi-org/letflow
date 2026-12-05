@@ -96,6 +96,8 @@ class DocDraft {
     this.number,
     this.header = const {},
     this.lines = const [DocLine()],
+    this.canPost,
+    this.fourEyesOn,
   });
 
   final DocKind kind;
@@ -105,6 +107,12 @@ class DocDraft {
   final String eventTime;
   final Map<String, String> header;
   final List<DocLine> lines;
+
+  /// T-3625: what the server said on `GET /documents/:id` about the caller
+  /// (`can_post`) and the document (`four_eyes_on`); null while unknown (a
+  /// save answer does not carry them).
+  final bool? canPost;
+  final bool? fourEyesOn;
 
   DocumentKindSpec get spec => documentKindSpecs[kind]!;
   bool get isDraft => state == 'draft';
@@ -116,6 +124,8 @@ class DocDraft {
     String? state,
     Map<String, String>? header,
     List<DocLine>? lines,
+    bool? canPost,
+    bool? fourEyesOn,
   }) => DocDraft(
     kind: kind,
     eventTime: eventTime,
@@ -124,6 +134,8 @@ class DocDraft {
     number: number,
     header: header ?? this.header,
     lines: lines ?? this.lines,
+    canPost: canPost ?? this.canPost,
+    fourEyesOn: fourEyesOn ?? this.fourEyesOn,
   );
 
   DocDraft withField(String key, String value) =>
@@ -157,7 +169,11 @@ class DocDraft {
           ((a['line_no'] as num?) ?? 0).compareTo((b['line_no'] as num?) ?? 0),
     );
     final number = body['number'];
+    final canPost = body['can_post'];
+    final fourEyes = body['four_eyes_on'];
     return DocDraft(
+      canPost: canPost is bool ? canPost : null,
+      fourEyesOn: fourEyes is bool ? fourEyes : null,
       kind: kind,
       id: id,
       state: text(body['state']).isEmpty ? 'draft' : text(body['state']),
