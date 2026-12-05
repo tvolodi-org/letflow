@@ -46,6 +46,15 @@ class Scenario(unittest.TestCase):
         self.assertEqual(self.steps["b5n"]["expect_refused"], {"status": 422, "code": "output_refused"})
         self.assertEqual(self.steps["s8"]["expect"]["status"], 404)
 
+    def test_the_storekeeper_steps_name_the_reader_of_the_instance(self):
+        """T-4131: a storekeeper has no InstancesRead, so the read that maps its task to the document
+        is made by an actor that may read it; the inbox, the claim and the complete stay with the storekeeper."""
+        actors = set(self.process["dry_run"]["actors"])
+        for sid in ("a5", "b5n", "b5"):
+            spec = self.steps[sid]["do"]["wait_task"]
+            self.assertEqual(spec.get("read_instance_as"), "admin", sid)
+            self.assertIn(spec["read_instance_as"], actors, sid)
+
     def test_chain_registers_it(self):
         self.assertIn("BP-SUB-01", json.loads(CHAIN.read_text())["processes"])
 
