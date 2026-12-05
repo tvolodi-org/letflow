@@ -51,8 +51,40 @@ export interface DecisionInput {
   idempotency_key: string
 }
 
+/** One recorded line event as the line view shows it (`LineEvents.item/1`); `performer` and `recorded_at` are always set. */
+export interface LineEventItem {
+  performer: string
+  recorded_at: string
+  version_no: number
+  user_id?: string
+  source_system?: string
+  identifier?: string
+  display_name?: string
+  kind?: string
+  reason?: string
+}
+
+/** `GET /purchase-requests/:id/lines/:line_no` (`LineEvents.line_view/3`). A line is `document_id` + `line_no`. */
+export interface PurchaseRequestLine {
+  line_no: number
+  quantity: string
+  fulfilled_quantity: string
+  status: string | null
+  officer: LineEventItem | null
+  supplier: LineEventItem | null
+  procurement_document: LineEventItem | null
+  cancelled: LineEventItem | null
+  /** Every event of each kind in the order it was recorded (`LineEvents.line_view/3`, `history`). */
+  history: { officer: LineEventItem[]; supplier: LineEventItem[]; procurement_document: LineEventItem[] }
+}
+
+export type LineAction = 'officer' | 'supplier' | 'reference' | 'cancel'
+
 export const procurementApi = {
   decide: (id: string, body: DecisionInput) => client.post(`${BASE}/${encodeURIComponent(id)}/decisions`, body),
+  line: (id: string, lineNo: number) => client.get<PurchaseRequestLine>(`${BASE}/${encodeURIComponent(id)}/lines/${lineNo}`),
+  lineAction: (id: string, lineNo: number, action: LineAction, body: Record<string, string>) =>
+    client.post<unknown>(`${BASE}/${encodeURIComponent(id)}/lines/${lineNo}/${action}`, body),
   list: (status: string, cursor?: string) => {
     const q = new URLSearchParams()
     if (status !== '') q.set('status', status)
@@ -67,4 +99,5 @@ export const procurementQueryKeys = {
   all: (tenantId: string) => ['procurement', tenantId] as const,
   list: (tenantId: string, status: string) => ['procurement', tenantId, 'requests', status] as const,
   request: (tenantId: string, id: string) => ['procurement', tenantId, 'request', id] as const,
+  line: (tenantId: string, id: string, lineNo: number) => ['procurement', tenantId, 'line', id, lineNo] as const,
 }
