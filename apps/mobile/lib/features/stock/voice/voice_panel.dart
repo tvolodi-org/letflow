@@ -1,10 +1,10 @@
 /// The voice block shared by the count screen and the stock document forms
-/// (REQ-747): a status line, a microphone button, the phrase language control
-/// (the choice is remembered on the device) and a typed-phrase field. It only
+/// (REQ-747): a status line, a microphone button and a typed-phrase field. It only
 /// reports the reviewed draft to [onDraft] on Apply; it saves nothing.
 library;
 
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/material.dart';
@@ -13,11 +13,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../api/api_client.dart' show PostCapableHttpGateway;
 import '../../../auth/auth.dart'
     show
-        readVoiceLangPref,
         readVoiceModePref,
         readVoicePausePref,
         writeVoicePausePref,
-        writeVoiceLangPref,
         writeVoiceModePref;
 import '../../../bootstrap/navigation_bootstrap.dart'
     show tenantTokenStoreProvider;
@@ -27,7 +25,7 @@ import '../../../renderers/renderer_state_view.dart';
 import '../../../offline/install_state.dart' show currentInstallPlatform;
 import 'voice_api.dart';
 import 'voice_controller.dart';
-import 'voice_help.dart';
+import '../stock_bars.dart';
 import 'voice_language.dart';
 import 'voice_models.dart';
 import 'voice_source.dart';
@@ -78,6 +76,7 @@ class VoicePanel extends ConsumerStatefulWidget {
     this.needsChoice,
     this.chosenEpoch = 0,
     this.onTrainingOn,
+    this.onPostCommand,
   });
 
   final PostCapableHttpGateway gateway;
@@ -91,6 +90,7 @@ class VoicePanel extends ConsumerStatefulWidget {
 
   final int chosenEpoch;
   final void Function()? onTrainingOn;
+  final void Function(Uint8List, String)? onPostCommand;
   final Duration maxRecording;
 
   @override
@@ -121,15 +121,16 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
       appliedFields: widget.appliedFields,
       needsChoice: widget.needsChoice,
       maxRecording: widget.maxRecording,
+      onPostCommand: widget.onPostCommand,
       platform: currentInstallPlatform(),
-      lang: defaultVoiceLang(ref.read(voiceUiLocaleProvider)),
+      lang: defaultVoiceLang(
+        userUiLocale.value ?? ref.read(voiceUiLocaleProvider),
+      ),
     )..addListener(_onChange);
     _c.onTrainingOn = () => widget.onTrainingOn?.call();
-    unawaited(
-      readVoiceLangPref(
-        ref.read(tenantTokenStoreProvider),
-      ).then(_c.restoreLang),
-    );
+    userUiLocale.addListener(_followGui);
+    _c.training = ref.read(stockTrainingProvider);
+    ref.listenManual(stockTrainingProvider, (_, on) => _c.setTraining(on));
     unawaited(
       readVoiceModePref(
         ref.read(tenantTokenStoreProvider),
@@ -249,37 +250,7 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
     ),
   );
 
-  /// The phrase language as one row that never wraps. A tap on the selected
-  /// segment (an empty selection) still counts as the user's choice.
-  Widget _langControl() => SegmentedButton<String>(
-    key: const Key('stock-voice-lang'),
-    showSelectedIcon: false,
-    emptySelectionAllowed: true,
-    style: const ButtonStyle(visualDensity: VisualDensity.compact),
-    segments: [
-      for (final lang in const ['ru', 'kk'])
-        ButtonSegment<String>(
-          value: lang,
-          label: Text(
-            tr('stock.voice.lang.$lang'),
-            key: Key('stock-voice-lang-$lang'),
-            maxLines: 1,
-            softWrap: false,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-    ],
-    selected: {_c.lang},
-    onSelectionChanged: _c.busy
-        ? null
-        : (picked) {
-            final lang = picked.isEmpty ? _c.lang : picked.single;
-            _c.chooseLang(lang);
-            unawaited(
-              writeVoiceLangPref(ref.read(tenantTokenStoreProvider), lang),
-            );
-          },
-  );
+  void _followGui() => _c.chooseLang(defaultVoiceLang());
 
   /// A word and an icon, read aloud on change; a renderer state replaces text.
   Widget _statusLine() {
@@ -341,6 +312,7 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
 
   @override
   void dispose() {
+    userUiLocale.removeListener(_followGui);
     _c
       ..removeListener(_onChange)
       ..dispose();
@@ -360,21 +332,6 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: SwitchListTile(
-                    key: const Key('stock-voice-training'),
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(tr('stock.voice.training')),
-                    value: c.training,
-                    onChanged: (v) => c.setTraining(v),
-                  ),
-                ),
-                VoiceHelpButton(lang: c.lang),
-              ],
-            ),
             _statusLine(),
             if (transcript != null)
               Padding(
@@ -492,12 +449,6 @@ class _VoicePanelState extends ConsumerState<VoicePanel> {
             const SizedBox(height: 8),
             _pauseControl(),
             const SizedBox(height: 8),
-            Text(
-              tr('stock.voice.lang.title'),
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            _langControl(),
-            const SizedBox(height: 4),
             // Every Kazakh text here is a machine draft (see app_kk.arb).
             if (c.lang == 'kk' ||
                 (ref.read(voiceUiLocaleProvider) ?? resolveUiLocale()) == 'kk')

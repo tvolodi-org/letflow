@@ -315,6 +315,12 @@ export const queryKeys = {
     list: (tenantId: string) => [...queryKeys.currencies.all(tenantId), 'list'] as const,
   },
 
+  /** BP-DESIGNER-19 — integration mappings admin screen. */
+  integrationMappings: {
+    all: (tenantId: string) => ['tenant', tenantId, 'integration-mappings'] as const,
+    list: (tenantId: string) => [...queryKeys.integrationMappings.all(tenantId), 'list'] as const,
+  },
+
   /** T-1989 — four-eyes switch (approval rules) admin screen. */
   approvalRules: {
     all: (tenantId: string) => ['tenant', tenantId, 'approval-rules'] as const,
@@ -333,6 +339,12 @@ export const queryKeys = {
     list: (tenantId: string) => [...queryKeys.ledgerSettings.all(tenantId), 'list'] as const,
   },
 
+  /** T-3813 — number sequence definitions (BP-TENANT-ADMIN-29). */
+  numberSequences: {
+    all: (tenantId: string) => ['tenant', tenantId, 'number-sequences'] as const,
+    list: (tenantId: string) => [...queryKeys.numberSequences.all(tenantId), 'list'] as const,
+  },
+
   /** T-2599 (pilot gap G5a) — the compiled platform function catalogue the designer's picker reads. Tenant-scoped:
    *  the platform family is visible only in the platform tenant (INV-10), so the answer differs per tenant. */
   platformFunctions: {
@@ -346,6 +358,7 @@ export const queryKeys = {
   notificationTemplates: {
     all: (tenantId: string) => ['tenant', tenantId, 'notification-templates'] as const,
     catalogue: (tenantId: string) => [...queryKeys.notificationTemplates.all(tenantId), 'catalogue'] as const,
+    list: (tenantId: string) => [...queryKeys.notificationTemplates.all(tenantId), 'list'] as const,
   },
 
   /** T-1983 — official-form templates admin screen. */

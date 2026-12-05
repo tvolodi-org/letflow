@@ -664,7 +664,7 @@ An administrator defines how external field names map to the tenant's field name
 
 **Steps.**
 
-1. **TENANT_ADMIN**: call `POST /api/v1/integration-mappings`, `GET /api/v1/integration-mappings`, `GET /api/v1/integration-mappings/:id`, `PUT /api/v1/integration-mappings/:id`, `DELETE /api/v1/integration-mappings/:id`
+1. **TENANT_ADMIN**: screen `admin/integration-mappings`, call `POST /api/v1/integration-mappings`, `GET /api/v1/integration-mappings`, `GET /api/v1/integration-mappings/:id`, `PUT /api/v1/integration-mappings/:id`, `DELETE /api/v1/integration-mappings/:id`
    Result: a mapping is created, listed, read, changed, deleted
 
 **Refusals.**

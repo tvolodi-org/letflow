@@ -50,11 +50,14 @@ import SolutionPackUpdateLauncherPage from '@/pages/solution-packs/SolutionPackU
 import SolutionPackUpdateReviewPage from '@/pages/solution-packs/SolutionPackUpdateReviewPage'
 import SolutionPackOverridesPage from '@/pages/solution-packs/SolutionPackOverridesPage'
 import EventRetentionPage from '@/pages/admin/event-retention/EventRetentionPage'
+import NotificationTemplatesPage from '@/pages/admin/NotificationTemplatesPage'
 import PrintTemplatesPage from '@/pages/admin/PrintTemplatesPage'
+import IntegrationMappingsPage from '@/pages/mappings/IntegrationMappingsPage'
 import CurrenciesPage from '@/pages/admin/currencies/CurrenciesPage'
 import ScheduledJobsPage from '@/pages/scheduledJobs/ScheduledJobsPage'
 import ApprovalRulesPage from '@/pages/admin/approval-rules/ApprovalRulesPage'
 import LedgerSettingsPage from '@/pages/admin/ledger-settings/LedgerSettingsPage'
+import NumberSequencesPage from '@/pages/admin/number-sequences/NumberSequencesPage'
 import OfficialFormTemplatesPage from '@/pages/admin/official-forms/OfficialFormTemplatesPage'
 import MasterDataImportPage from '@/pages/admin/import/MasterDataImportPage'
 import ModuleUninstallPage from '@/pages/admin/moduleLifecycle/ModuleUninstallPage'
@@ -166,12 +169,15 @@ export const appRoutes: RouteObject[] = [
       { path: 'admin/appearance', element: <AppearanceSettingsPage /> },
       { path: 'me/settings', element: <MySettingsPage /> },
       { path: 'me/problem-reports', element: <MyProblemReportsPage /> },
+      { path: 'admin/notification-templates', element: <RequirePermission permission={P.NotificationTemplatesManage}><NotificationTemplatesPage /></RequirePermission> },
       { path: 'admin/print-templates', element: <RequirePermission permission={P.DocumentPrintTemplatesManage}><PrintTemplatesPage /></RequirePermission> },
+      { path: 'admin/integration-mappings', element: <RequirePermission permission={P.IntegrationMappingsManage}><IntegrationMappingsPage /></RequirePermission> },
       { path: 'admin/currencies', element: <RequirePermission permission={P.CurrenciesManage}><CurrenciesPage /></RequirePermission> },
       { path: 'admin/official-forms', element: <RequirePermission permission={P.OfficialFormTemplatesManage}><OfficialFormTemplatesPage /></RequirePermission> },
       { path: 'admin/scheduled-jobs', element: <RequirePermission permission={P.ScheduledJobsManage}><ScheduledJobsPage /></RequirePermission> },
       { path: 'admin/approval-rules', element: <RequirePermission permission={P.ApprovalRulesManage}><ApprovalRulesPage /></RequirePermission> },
       { path: 'admin/ledger-settings', element: <RequirePermission permission={P.LedgerSettingsManage}><LedgerSettingsPage /></RequirePermission> },
+      { path: 'admin/number-sequences', element: <RequirePermission permission={P.NumberSequencesManage}><NumberSequencesPage /></RequirePermission> },
       { path: 'admin/import', element: <RequirePermission permission={P.EntitiesRecordsImport}><MasterDataImportPage /></RequirePermission> },
       { path: 'admin/module-lifecycle', element: <ModuleLifecycleRoute /> },
       { path: 'admin/health', element: platformPage(P.TenantsManage, <HealthDashboardPage />) },

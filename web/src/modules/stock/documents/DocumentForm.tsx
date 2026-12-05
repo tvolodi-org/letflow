@@ -21,6 +21,7 @@ import { Field } from '@/components/ui/Field'
 import { DateField, DateTimeField } from '@/components/ui/DateField'
 import { PermissionDenied } from '@/components/ui/PermissionDenied'
 import { Select } from '@/components/ui/Select'
+import { SearchSelect } from './SearchSelect'
 import { linkedEmployeeId } from '@/lib/references'
 import { usePickerOptions, usePickerState, anyPickerTruncated, listed, loadLast, saveLast } from '../register/stockPickers'
 import { TruncatedNotice } from '@/components/ui/TruncatedNotice'
@@ -298,7 +299,7 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
           ))}
           {!two && (<>
           <E full>
-            <Select
+            <SearchSelect
               label={t('stock.col.orgUnit')}
               value={form.orgUnitId}
               onChange={(orgUnitId) => patch({ orgUnitId })}
@@ -312,7 +313,7 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
           </E>
           {!opening && (<>
           <E full>
-            <Select
+            <SearchSelect
               label={t('stock.col.location')}
               value={form.locationId}
               onChange={(locationId) => patch({ locationId })}

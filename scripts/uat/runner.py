@@ -106,6 +106,8 @@ BROWSER_SCREENS = {
     "maintenance_order": ("/admin/maintenance/orders/{id}", True),
     "maintenance_my_orders": ("/maintenance/my-orders", False),
 }
+# T-3818 (M-5): the devices a `browser` step may open a screen on; "phone" is the phone/PWA viewport (390 px, touch).
+BROWSER_DEVICES = ("desktop", "phone")
 BROWSER_CMD_TIMEOUT_S = 90
 BROWSER_DRIVER = Path(__file__).resolve().with_name("browser_driver.py")
 BROWSER_LOGIN_PATHS = ("/login", "/auth", "/signin")
@@ -2175,12 +2177,13 @@ class Runner:
     # -- browser: a module screen opened in a browser (T-3827, M-4) ----------------------------
 
     @staticmethod
-    def _browser_command(url, token):
-        """Runs browser_driver.py for one URL; the token goes in BPM_BROWSER_TOKEN, never on the command line."""
+    def _browser_command(url, token, device=None):
+        """Runs browser_driver.py for one URL; the token goes in BPM_BROWSER_TOKEN, never on the command line.
+        The device (phone) goes in BPM_BROWSER_DEVICE."""
         try:
             done = subprocess.run([sys.executable, "-I", "-B", str(BROWSER_DRIVER), url], capture_output=True, text=True,
                                   timeout=BROWSER_CMD_TIMEOUT_S, stdin=subprocess.DEVNULL,
-                                  env=dict(os.environ, BPM_BROWSER_TOKEN=token))
+                                  env=dict(os.environ, BPM_BROWSER_TOKEN=token, BPM_BROWSER_DEVICE=device or "desktop"))
             page = json.loads(done.stdout or "")
         except (OSError, subprocess.TimeoutExpired, ValueError) as err:
             raise RunnerError(f"browser refused: driver_failed ({type(err).__name__})") from None
@@ -2210,7 +2213,11 @@ class Runner:
             raise RunnerError("browser refused: no_token")
         url = self.actor_base(role).rstrip("/") + path
         record.update(method="GET", path=path)
-        page = self.browser(url, self.token_for(role))
+        device = spec.get("device")
+        if device not in (None, *BROWSER_DEVICES):
+            raise RunnerError("browser refused: device_unknown")
+        # A fake or an own command that takes (url, token) keeps working: the device is passed only when named.
+        page = self.browser(url, self.token_for(role), device=device) if device else self.browser(url, self.token_for(role))
         final_path = str(page.get("final_path") or path)
         if final_path.startswith(BROWSER_LOGIN_PATHS):
             # The screen sent the actor to the sign-in page: the session was not taken (expired or not held).
@@ -4049,8 +4056,11 @@ def validate_step(step, where) -> None:
     elif kind == "browser":
         spec = do["browser"]
         if not isinstance(spec, dict) or spec.get("screen") not in BROWSER_SCREENS or \
-                set(spec) - {"screen", "id", "elements", "texts"}:
-            raise ConfigError(f"{where}: browser is {{screen: {'|'.join(BROWSER_SCREENS)}, id?, elements?, texts?}}")
+                set(spec) - {"screen", "id", "elements", "texts", "device"}:
+            raise ConfigError(f"{where}: browser is {{screen: {'|'.join(BROWSER_SCREENS)}, id?, elements?, texts?, "
+                              f"device?: {'|'.join(BROWSER_DEVICES)}}}")
+        if spec.get("device") is not None and spec["device"] not in BROWSER_DEVICES:
+            raise ConfigError(f"{where}: browser device must be one of {', '.join(BROWSER_DEVICES)}")
     elif kind == "module_installed":
         spec = do["module_installed"]
         if not isinstance(spec, dict) or not isinstance(spec.get("module"), str) or not MODULE_NAME_RE.fullmatch(spec["module"]):
