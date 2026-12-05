@@ -317,7 +317,7 @@ defmodule Letflow.Modules.Procurement.AttachmentRoutesTest do
     assert Enum.filter(policies, &String.contains?(elem(&1, 1), "attachments")) |> Enum.sort() ==
              Enum.sort(expected)
 
-    assert length(policies) == 15
+    assert length(policies) == 16
 
     routes = Router.__authz_routes__() |> inspect()
     refute routes =~ "hash"
