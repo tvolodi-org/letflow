@@ -21,7 +21,7 @@ import { loadPickerOptions } from '@/lib/entities/pickerOptions'
 import type { ReferenceType } from '@/lib/references/referenceLabel'
 import { classifyError } from '@/utils/classifyError'
 import { ProcurementIntlProvider } from './procurementMessages'
-import { procurementApi, procurementQueryKeys, type PurchaseRequestAnswer, type PurchaseRequestBody, type PurchaseRequestLine } from './procurement.api'
+import { procurementApi, procurementQueryKeys, type PurchaseRequestAnswer, type PurchaseRequestBody, type PurchaseRequestFormLine } from './procurement.api'
 
 const PRIORITIES = ['low', 'normal', 'high', 'urgent']
 const KINDS = ['material', 'work', 'service']
@@ -47,7 +47,7 @@ const LINE: Spec[] = [
 ]
 /** The label of a field of the server, taken from the same list the form renders. */
 const LABEL_OF: Record<string, string> = Object.fromEntries([...HEADER, ...LINE].map((s) => [s.key, `procurement.form.${s.label}`]))
-type Line = PurchaseRequestLine
+type Line = PurchaseRequestFormLine
 type Problem = { field: string; code: string }
 const EMPTY: Line = { kind: 'material', description: '', quantity: '', unit_id: '', estimated_unit_cost: '' }
 const newKey = (): string => globalThis.crypto?.randomUUID?.() ?? `k-${Date.now()}-${Math.random().toString(36).slice(2)}`

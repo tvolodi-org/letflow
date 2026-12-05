@@ -1084,7 +1084,7 @@
         "forms": ["new"],
         "functions": ["Letflow.Modules.Procurement.PurchaseRequests.create", "Letflow.Modules.Procurement.PurchaseRequests.submit_for_bpm"],
         "route": ["POST /api/v1/modules/procurement/purchase-requests", "POST /api/v1/modules/procurement/purchase-requests/:id/submit"],
-        "code_refs": ["web/src/modules/procurement/PurchaseRequestForm.tsx:151", "web/src/modules/procurement/procurement.api.ts:74"],
+        "code_refs": ["web/src/modules/procurement/PurchaseRequestForm.tsx:151", "web/src/modules/procurement/procurement.api.ts:106"],
         "result": "the form saves a draft, shows its version and the totals the server calculated, and locks the fields (a draft is changed on its own page, BP-PROCUREMENT-19); the submit issues it and shows its number and its version, then the submit action is closed and the row says why; a retry of the submit carries the same idempotency key and issues nothing twice"
       }
     ],
@@ -1094,6 +1094,78 @@
     "scenario": null,
     "status": "partial",
     "tests": ["web/src/modules/procurement/__tests__/purchaseRequestForm.test.tsx"]
+  },
+  {
+    "id": "BP-PROCUREMENT-17",
+    "area": "procurement",
+    "title": "Officer, supplier, reference and cancel on a line (screen)",
+    "description": "The procurement officer records the officer, the supplier, the order or contract reference and a cancellation with a reason on each line of an approved request, in the web app, and sees the line with its history (every event, in the order recorded). Practice: ISO 9001:2015 clause 8.4 (control of externally provided processes, products and services) and the requisition, sourcing and order sequence (Monczka, Handfield, Giunipero, Patterson, Purchasing and Supply Chain Management); sub-clause numbers UNVERIFIED. The line actions are shown only to a holder of ProcurementLineRecord; the action buttons and the form are off once the request is Closed or Cancelled, and the refusal is said in words. CORE: the four line events and their order, the line read with its history, the refusals in words. TENANT CUSTOMIZATION: who holds ProcurementLineRecord (role grant, no grant today); the supplier source (free text, no supplier master: BP-PROCUREMENT-22); the cancel-reason list (free text up to 500 characters, no tenant list). The officer id is typed (the server requires an existing tenant user); the reference kind is the core pair purchase_order | contract. The line is picked by its number 1..line_count, because no core read of the lines of a request exists yet (separate core item).",
+    "actors": [
+      {
+        "role": "officer",
+        "permission": "ProcurementLineRecord (with ProcurementRequestRead)"
+      }
+    ],
+    "preconditions": [
+      "module procurement installed for the tenant",
+      "an approved request with at least one line (the list and the record come from BP-PROCUREMENT-14)"
+    ],
+    "tasks": [
+      {
+        "actor": "officer",
+        "forms": [],
+        "functions": [
+          "Letflow.Modules.Procurement.LineEvents.record_officer",
+          "Letflow.Modules.Procurement.LineEvents.record_supplier",
+          "Letflow.Modules.Procurement.LineEvents.record_reference",
+          "Letflow.Modules.Procurement.LineEvents.cancel_line",
+          "Letflow.Modules.Procurement.LineEvents.line_view"
+        ],
+        "route": [
+          "GET /api/v1/modules/procurement/purchase-requests/:id/lines/:line_no",
+          "POST /api/v1/modules/procurement/purchase-requests/:id/lines/:line_no/officer",
+          "POST /api/v1/modules/procurement/purchase-requests/:id/lines/:line_no/supplier",
+          "POST /api/v1/modules/procurement/purchase-requests/:id/lines/:line_no/reference",
+          "POST /api/v1/modules/procurement/purchase-requests/:id/lines/:line_no/cancel"
+        ],
+        "code_refs": [
+          "web/src/modules/procurement/PurchaseRequestLines.tsx:56",
+          "web/src/modules/procurement/PurchaseRequestLines.tsx:138",
+          "web/src/modules/procurement/PurchaseRequestsPage.tsx:135",
+          "web/src/modules/procurement/procurement.api.ts:93",
+          "lib/letflow/modules/procurement/router.ex:133",
+          "lib/letflow/modules/procurement/router.ex:159",
+          "lib/letflow/modules/procurement/line_events.ex:145"
+        ],
+        "result": "the line shows its officer, supplier, reference, cancellation and history; a save sends one line event with its own idempotency key; closed or cancelled requests show the sentence and no action is offered"
+      }
+    ],
+    "inputs": [
+      "document_id",
+      "line_no",
+      "officer_id",
+      "source_system",
+      "identifier",
+      "display_name",
+      "kind",
+      "reason",
+      "idempotency_key"
+    ],
+    "outputs": [
+      "line section in the record pane"
+    ],
+    "refusals": [
+      "a request not approved yet: 409 not_approved, said in words",
+      "a Closed or Cancelled request: 409 request_closed, said in words; the actions are off",
+      "a line the request does not have: 404",
+      "bad or missing fields: 422, the form names the field",
+      "a role without ProcurementLineRecord: the section is not shown"
+    ],
+    "scenario": null,
+    "status": "implemented",
+    "tests": [
+      "web/src/modules/procurement/__tests__/purchaseRequestLines.test.tsx"
+    ]
   },
   {
     "id": "BP-PROCUREMENT-19",

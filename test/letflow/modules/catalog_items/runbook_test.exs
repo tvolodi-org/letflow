@@ -159,10 +159,19 @@ defmodule Letflow.Modules.CatalogItems.RunbookTest do
   end
 
   test "P4: item 24 names the usual place, its import errors and the version" do
-    {24, text} = List.last(items())
+    {24, text} = Enum.find(items(), &(elem(&1, 0) == 24))
 
     for word <-
           ~w(default_location_id 0.5.0 reference_not_found reference_inactive home_loc alt_loc) do
+      assert text =~ word, word
+    end
+  end
+
+  test "P5: item 25 names the conversion table, the converter and its limits" do
+    {25, text} = List.last(items())
+
+    for word <-
+          ~w(catalog_uom_conversion Conversion density_kg_per_l 0.6.0 MES U2) do
       assert text =~ word, word
     end
   end

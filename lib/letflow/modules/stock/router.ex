@@ -84,6 +84,7 @@ defmodule Letflow.Modules.Stock.Router do
   | `POST /voice/draft` (multipart `audio` m4a or WebM up to 10 MB, `lang` `ru` or `kk`, optional `kind` of the open form) | `StockPost` | 200 `kind, items, location, to_location, quantity, transcript, dropped` |
   | `POST /voice/transcribe` (T-3657; multipart `audio`, `lang` `ru` or `kk`, `target` `location`, `item`, `org_unit`, `responsible`, `supplier` or `note`; no model call, nothing kept) | `StockPost` | 200 `transcript, match` (`code`, `name`, `none`), `candidates` (at most 5: `id, code, name, score`, only records the caller may list) |
   | `POST /voice/documents/:id/post-intent` (T-3580, POST BY VOICE; multipart `audio`, `lang`; saves nothing; needs the company switch ON and `StockApprove`) | `StockPost` | 200 `action`, `summary` (from the stored draft), `spoken`, one-time `token`, `confirmation_id`, `expires_in` 60; 422 `voice_post_off`, `not_a_post_command`, `document_not_draft`, `too_many_lines`, the issue reasons; 403 `post_not_permitted` |
+  | `POST /voice/documents/:id/post-direct` (T-4084; typed "Провести", no audio, no token, no company switch; needs `StockApprove`; header `idempotency-key`) | `StockPost` | 200 `outcome` (`posted`, `issued_not_posted` with `reason`, e.g. `waits_for_approval` for a four-eyes document, `refused`), `by` `typed`; 403 `post_not_permitted`; 404; 422 `document_not_draft` |
   | `POST /voice/documents/:id/post-confirm` (T-3580; `token` and audio `audio`+`lang` or JSON `by: "button"`) | `StockPost` | 200 `outcome` (`posted`, `issued_not_posted`, `cancelled`, `refused`), `reason`, `by`; a repeat returns the first outcome; 404 for an unknown, foreign or other user's token; 422 `confirmation_expired` |
   | `POST /voice/draft-text` (JSON `text`, optional `lang`, optional `kind` of the open form) | `StockPost` | 200 the same body |
 
@@ -759,7 +760,15 @@ defmodule Letflow.Modules.Stock.Router do
   authz_get "/documents/:id", :StockRead do
     with_access(conn, :read, fn conn, access ->
       authorized = read_authorized(conn)
-      render_document(conn, Documents.fetch(access.prefix, conn.params["id"], authorized), 200)
+
+      case Documents.fetch(access.prefix, conn.params["id"], authorized) do
+        {:ok, view} ->
+          caps = VoicePost.capabilities(access.prefix, view, voice_post_ctx(conn, access))
+          render_document(conn, {:ok, Map.merge(view, caps)}, 200)
+
+        other ->
+          render_document(conn, other, 200)
+      end
     end)
   end
 
@@ -813,6 +822,27 @@ defmodule Letflow.Modules.Stock.Router do
           voice_params(conn)
         )
       )
+    end)
+  end
+
+  # T-4084: the typed "Провести" of the mobile form; the same action and refusals as the confirmed voice
+  # command, no audio, no token, no company switch (`VoicePost.direct/4`).
+  authz_post "/voice/documents/:id/post-direct", :StockPost,
+    scope: {:resolver, {Letflow.Modules.Stock.Access, :document_scope}} do
+    doc_write(conn, :post, :stored, fn conn, access ->
+      with {:ok, idem_key} <- action_key(conn, :stock_post, access) do
+        voice_render(
+          conn,
+          VoicePost.direct(
+            access.prefix,
+            conn.params["id"],
+            voice_post_ctx(conn, access),
+            idem_key
+          )
+        )
+      else
+        {:error, reason} -> refuse_action_key(conn, reason)
+      end
     end)
   end
 

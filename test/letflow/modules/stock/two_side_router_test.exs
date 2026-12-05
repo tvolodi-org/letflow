@@ -106,7 +106,10 @@ defmodule Letflow.Modules.Stock.TwoSideRouterTest do
              |> reason(422) == "sides_equal"
 
       assert counts(ctx) == mid and mid != before
-      assert D.request(:get, "/documents/#{doc["id"]}", ctx.tok_a) |> P.status!(200) == doc
+
+      assert D.request(:get, "/documents/#{doc["id"]}", ctx.tok_a)
+             |> P.status!(200)
+             |> Map.drop(["can_post", "four_eyes_on"]) == doc
     end
 
     test "SAV-7 sides that differ in one key only are accepted", ctx do

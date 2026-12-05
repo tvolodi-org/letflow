@@ -20,6 +20,7 @@ import { classifyError } from '@/utils/classifyError'
 import { ProcurementIntlProvider } from './procurementMessages'
 import { PROCUREMENT_REQUEST_WRITE } from './procurementPermissions'
 import { procurementApi, procurementQueryKeys, REQUEST_STATUSES, type PurchaseRequestRow } from './procurement.api'
+import { PurchaseRequestLines } from './PurchaseRequestLines'
 
 const TONES: Record<string, StatusTone> = {
   draft: 'neutral', submitted: 'info', approved: 'success', rejected: 'danger', returned: 'warning', cancelled: 'neutral',
@@ -131,6 +132,7 @@ function PurchaseRequestsScreen() {
               </dd>
             </dl>
           </div>
+          {row ? <PurchaseRequestLines documentId={d.document_id} lineCount={row.line_count} closed={d.fulfilment_status === 'closed' || d.fulfilment_status === 'cancelled'} /> : null}
         </div>
       ) : null}
     </QueryStateBoundary>
