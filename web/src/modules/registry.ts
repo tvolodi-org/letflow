@@ -15,6 +15,7 @@ import { catalogItemsModuleDefinition } from './catalog_items/index'
 import { stockModuleDefinition } from './stock/index'
 import { assetsModuleDefinition } from './assets/index'
 import { maintenanceModuleDefinition } from './maintenance/index'
+import { procurementModuleDefinition } from './procurement/index'
 import { ModuleGuard } from '@/components/routing/ModuleGuard'
 import type { RouteObject } from 'react-router-dom'
 
@@ -27,6 +28,7 @@ export const REGISTERED_MODULES: ModuleDefinition[] = [
   stockModuleDefinition,
   assetsModuleDefinition,
   maintenanceModuleDefinition,
+  procurementModuleDefinition,
 ]
 
 /** All registered module RouteObjects wrapped in ModuleGuard, for inclusion
