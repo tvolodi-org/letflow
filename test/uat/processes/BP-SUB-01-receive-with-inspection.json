@@ -160,7 +160,7 @@
         "wait_task": {
           "for_document": "${a_doc}",
           "step": "post",
-          "within_s": 60
+          "within_s": 30
         },
         "claim": true,
         "complete": {
@@ -178,7 +178,7 @@
         "wait_task": {
           "for_document": "${a_doc}",
           "step": "inspect",
-          "within_s": 60
+          "within_s": 30
         },
         "claim": true,
         "complete": {
@@ -305,7 +305,7 @@
         "wait_task": {
           "for_document": "${b_doc}",
           "step": "post",
-          "within_s": 60
+          "within_s": 30
         },
         "claim": true,
         "complete": {
@@ -323,7 +323,7 @@
         "wait_task": {
           "for_document": "${b_doc}",
           "step": "inspect",
-          "within_s": 60
+          "within_s": 30
         },
         "claim": true,
         "complete": {
@@ -352,7 +352,7 @@
         "wait_task": {
           "for_document": "${b_doc}",
           "step": "inspect",
-          "within_s": 60
+          "within_s": 30
         },
         "claim": true,
         "complete": {
@@ -385,7 +385,7 @@
         "wait_task": {
           "for_document": "${b_doc}",
           "step": "approve",
-          "within_s": 60
+          "within_s": 30
         },
         "claim": true,
         "complete": {
@@ -403,7 +403,7 @@
         "wait_task": {
           "for_document": "${wo_doc}",
           "step": "post",
-          "within_s": 60
+          "within_s": 30
         },
         "claim": true,
         "complete": {
@@ -531,7 +531,7 @@
         "wait_task": {
           "for_document": "${wo_doc}",
           "step": "reverse",
-          "within_s": 60
+          "within_s": 30
         },
         "claim": true,
         "complete": {
@@ -570,7 +570,7 @@
         "wait_task": {
           "for_document": "${b_doc}",
           "step": "reverse",
-          "within_s": 60
+          "within_s": 30
         },
         "claim": true,
         "complete": {
@@ -609,7 +609,7 @@
         "wait_task": {
           "for_document": "${a_doc}",
           "step": "reverse",
-          "within_s": 60
+          "within_s": 30
         },
         "claim": true,
         "complete": {
