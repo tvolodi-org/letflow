@@ -680,8 +680,9 @@ defmodule Letflow.Modules.Stock.MasterPostingTest do
       # T-3453: the two inspection entity types and their scope declarations, same version
       # T-3095 (0.26.0): the write handler prepare_writeoff
       # T-3096 (0.27.0): the version bump and the process `stock_receive_inspect` of the pack
+      # T-3820 (0.28.0): the causes batch_consume and batch_produce
       assert Catalog.manifest_hash("stock") ==
-               {:ok, "67813609b13a5acd4ca46ae6e4d82b8b487553dac29e612dd3ef903370a5b169"}
+               {:ok, "bd7385befdf6678321a6590cc91906ca3ff5e8ea62dbc689fe0378e9fe51d7ce"}
     end
   end
 

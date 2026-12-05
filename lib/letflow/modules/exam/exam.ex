@@ -106,6 +106,9 @@ defmodule Letflow.Modules.Exam do
       {"POST", "/authoring/:entity_type", :ExamAuthoringWrite},
       {"PUT", "/authoring/:entity_type/:record_id", :ExamAuthoringWrite},
       {"DELETE", "/authoring/:entity_type/:record_id", :ExamAuthoringWrite},
+      {"POST", "/assignments", :ExamAuthoringWrite},
+      {"GET", "/assignments", :ExamAuthoringWrite},
+      {"DELETE", "/assignments/:record_id", :ExamAuthoringWrite},
       {"GET", "/grading-queue", :ExamGradingRead},
       {"GET", "/grading-queue/:session_id/:question_id", :ExamGradingRead},
       {"POST", "/grading-queue/:session_id/:question_id/grade", :ExamGradingWrite}

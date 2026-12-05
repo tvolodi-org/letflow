@@ -1,0 +1,15 @@
+{
+  "name": "mes_recipe",
+  "display_name": "Recipe",
+  "description": "MES M2 (docs/design/mes/13-phase1-plan.md). The recipe of one product: one row per product (uq_mes_recipe_product, ISO 22400 style master data). product_item_id is the record_id of a catalog_item of module catalog_items (another pack, so no foreign key; the writer checks it). The content lives in mes_recipe_version rows. active false retires the recipe.",
+  "fields": [
+    {"name": "code", "type": "string", "required": true, "queried": true},
+    {"name": "name", "type": "string", "required": true},
+    {"name": "product_item_id", "type": "string", "required": true, "queried": true},
+    {"name": "active", "type": "boolean", "required": true, "queried": true}
+  ],
+  "constraints": [
+    {"name": "uq_mes_recipe_code", "type": "unique", "fields": ["code"]},
+    {"name": "uq_mes_recipe_product", "type": "unique", "fields": ["product_item_id"]}
+  ]
+}
