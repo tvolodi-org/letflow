@@ -490,3 +490,7 @@ samp {
 .lf-field-mic p { margin-block: 0; overflow-wrap: anywhere; }
 .lf-field-mic [role="group"] { display: flex; flex-wrap: wrap; gap: var(--space-2); flex-basis: 100%; }
 .lf-field-mic [role="group"] > p { flex-basis: 100%; }
+
+/* Purchase request decision row and refusal line (BP-PROCUREMENT-16): a top gap from the space tokens. */
+.lf-decide { margin-top: var(--space-4); }
+.lf-decide__refusal { margin-top: var(--space-2); }

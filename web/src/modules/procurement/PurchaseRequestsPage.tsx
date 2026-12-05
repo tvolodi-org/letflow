@@ -160,7 +160,7 @@ function PurchaseRequestsScreen() {
               </dd>
             </dl>
             {canDecide && d.state === 'submitted' && d.content_hash != null ? (
-              <div className="lf-btn-row" data-testid="pr-decide">
+              <div className="lf-btn-row lf-decide" data-testid="pr-decide">
                 {DECISIONS.map((kind) => (
                   <Button
                     key={kind}
@@ -176,7 +176,7 @@ function PurchaseRequestsScreen() {
                 ))}
               </div>
             ) : null}
-            {refusal ? <p role="alert" data-testid="pr-refusal">{refusal}</p> : null}
+            {refusal ? <p className="lf-error lf-decide__refusal" role="alert" data-testid="pr-refusal">{refusal}</p> : null}
           </div>
         </div>
       ) : null}
