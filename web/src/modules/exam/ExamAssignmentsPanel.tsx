@@ -14,6 +14,7 @@ import { useAuth } from '@/auth/AuthContext'
 import { useToast } from '@/hooks/useToast'
 import { usersApi } from '@/api/identity'
 import { Button } from '@/components/ui/Button'
+import { Radio } from '@/components/ui/Checkbox'
 import { DateTimeField } from '@/components/ui/DateField'
 import { formatDateTimeInZone } from '@/i18n/format'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
@@ -157,16 +158,13 @@ export function ExamAssignmentsPanel({ examId }: { examId: string }) {
             <ul data-testid="exam-assign-candidates">
               {(users.data ?? []).map((u) => (
                 <li key={u.id}>
-                  <label>
-                    <input
-                      type="radio"
-                      name="exam-assign-user"
-                      data-testid={`exam-assign-candidate-${u.id}`}
-                      checked={userId === u.id}
-                      onChange={() => setUserId(u.id)}
-                    />{' '}
-                    {u.display_name} ({u.email})
-                  </label>
+                  <Radio
+                    name="exam-assign-user"
+                    label={`${u.display_name} (${u.email})`}
+                    data-testid={`exam-assign-candidate-${u.id}`}
+                    checked={userId === u.id}
+                    onChange={() => setUserId(u.id)}
+                  />
                 </li>
               ))}
             </ul>
