@@ -202,6 +202,22 @@ describe('purchase request form', () => {
     expect((submits[0]?.[1] as { idempotency_key: string }).idempotency_key).toBe((submits[1]?.[1] as { idempotency_key: string }).idempotency_key)
   })
 
+  it('closes the submit after the request is issued and says why', async () => {
+    renderAt()
+    await fill()
+    fireEvent.click(screen.getByRole('button', { name: 'Save the draft' }))
+    await screen.findByTestId('pr-draft')
+    fireEvent.click(screen.getByTestId('pr-submit'))
+    await screen.findByTestId('pr-issued')
+    // the request is issued: the submit is closed and the row says why
+    const submit = screen.getByTestId('pr-submit')
+    expect(submit).toBeDisabled()
+    expect(screen.getByTestId('pr-hint')).toHaveTextContent('cannot be sent again')
+    // a second click sends nothing
+    fireEvent.click(submit)
+    expect(callsTo(`${API}/doc-1/submit`)).toHaveLength(1)
+  })
+
   it('renders no form without the write permission', () => {
     renderAt(['ProcurementRequestRead'])
     expect(screen.queryByRole('button', { name: 'Save the draft' })).toBeNull()

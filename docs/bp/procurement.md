@@ -560,7 +560,7 @@ A requester raises a purchase request with its lines in the web app and submits 
 **Steps.**
 
 1. **requester**: screen `new`, call `POST /api/v1/modules/procurement/purchase-requests`, `POST /api/v1/modules/procurement/purchase-requests/:id/submit`, function `Letflow.Modules.Procurement.PurchaseRequests.create`, `Letflow.Modules.Procurement.PurchaseRequests.submit_for_bpm`
-   Result: the form saves a draft, shows its version and the totals the server calculated, and locks the fields (no route changes a raised draft yet); the submit issues it and shows its number and its version; a retry of the submit carries the same idempotency key and issues nothing twice
+   Result: the form saves a draft, shows its version and the totals the server calculated, and locks the fields (a draft is changed on its own page, BP-PROCUREMENT-19); the submit issues it and shows its number and its version, then the submit action is closed and the row says why; a retry of the submit carries the same idempotency key and issues nothing twice
 
 **Refusals.**
 

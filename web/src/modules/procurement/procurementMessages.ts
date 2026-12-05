@@ -40,6 +40,7 @@ const en: Record<string, string> = {
   'procurement.decision.reject': 'Rejected',
   'procurement.decision.return': 'Returned',
   'procurement.form.title': 'New purchase request',
+  'procurement.form.lede': 'Raise a draft with its lines, then send it for approval.',
   'procurement.form.department': 'Department',
   'procurement.form.pick': 'Choose…',
   'procurement.form.priority': 'Priority',
@@ -66,6 +67,8 @@ const en: Record<string, string> = {
   'procurement.form.saveFirst': 'Save the draft first, then submit it for approval.',
   'procurement.form.locked':
     'The draft is saved and cannot be changed here. Submit it for approval, or raise a new request from the list.',
+  'procurement.form.issuedHint':
+    'The request is issued and cannot be sent again. A change after the submission is a new version, made from the page of the request.',
   'procurement.form.total': 'Total: {total}',
   'procurement.form.lineTotal': 'Line total: {total}',
   'procurement.form.code.required': 'is required',
@@ -120,6 +123,7 @@ const ru: Record<string, string> = {
   'procurement.decision.reject': 'Отклонена',
   'procurement.decision.return': 'Возвращена',
   'procurement.form.title': 'Новая заявка на закупку',
+  'procurement.form.lede': 'Создайте черновик с позициями и отправьте его на согласование.',
   'procurement.form.department': 'Подразделение',
   'procurement.form.pick': 'Выберите…',
   'procurement.form.priority': 'Приоритет',
@@ -146,6 +150,8 @@ const ru: Record<string, string> = {
   'procurement.form.saveFirst': 'Сначала сохраните черновик, затем отправьте его на согласование.',
   'procurement.form.locked':
     'Черновик сохранён, и изменить его здесь нельзя. Отправьте его на согласование или создайте новую заявку из списка.',
+  'procurement.form.issuedHint':
+    'Заявка выпущена, и отправить её ещё раз нельзя. Изменение после отправки — это новая версия, которую создают со страницы заявки.',
   'procurement.form.total': 'Итого: {total}',
   'procurement.form.lineTotal': 'Итого по строке: {total}',
   'procurement.form.code.required': 'обязательное поле',
@@ -200,6 +206,7 @@ const kk: Record<string, string> = {
   'procurement.decision.reject': 'Қабылданбады',
   'procurement.decision.return': 'Қайтарылды',
   'procurement.form.title': 'Жаңа сатып алу өтінімі',
+  'procurement.form.lede': 'Жолдары бар жобаны жасап, оны бектуге жіберіңіз.',
   'procurement.form.department': 'Бөлім',
   'procurement.form.pick': 'Таңдаңыз…',
   'procurement.form.priority': 'Басымдық',
@@ -226,6 +233,8 @@ const kk: Record<string, string> = {
   'procurement.form.saveFirst': 'Алдымен жобаны сақтап, содан кейін бектуге жіберіңіз.',
   'procurement.form.locked':
     'Жоба сақталды, оны мұнда өзгерту мүмкін емес. Бектуге жіберіңіз немесе тізімнен жаңа өтінім жасаңыз.',
+  'procurement.form.issuedHint':
+    'Өтінім шығарылды, оны қайта жіберуге болмайды. Жіберуден кейінгі өзгеріс — жаңа нұсқа, ол өтінім бетінен жасалады.',
   'procurement.form.total': 'Жалпы: {total}',
   'procurement.form.lineTotal': 'Жол бойынша: {total}',
   'procurement.form.code.required': 'толтырылуы тиіс',

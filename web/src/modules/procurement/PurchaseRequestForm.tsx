@@ -99,7 +99,8 @@ function RequestForm() {
     : name === 'units' ? (units.data ?? [])
     : name === 'kinds' ? KINDS.map((k) => ({ value: k, label: t(`procurement.form.kind.${k}`) }))
     : PRIORITIES.map((p) => ({ value: p, label: t(`procurement.form.priority.${p}`) }))
-  /** A raised draft is locked: no route changes it yet (the draft-edit route is not merged). */
+  /** A raised draft is locked here: this screen raises a draft and submits it; a draft is changed on its own page
+   *  (BP-PROCUREMENT-19, the draft-edit route). */
   const locked = draft != null
   /** The word of the code the server refuses a value with. */
   const wordOf = (code: string): string => {
@@ -159,7 +160,7 @@ function RequestForm() {
     }
   }
   const onSubmit = async () => {
-    if (!draft) return
+    if (!draft || issued) return
     setProblems([])
     try {
       // A draft was never issued: it carries no content hash, and the submit issues that exact version.
@@ -170,44 +171,54 @@ function RequestForm() {
     }
   }
   const setLine = (n: number, patch: Partial<Line>) => setLines((all) => all.map((l, i) => (i === n ? { ...l, ...patch } : l)))
+  /** The word that says why the actions of the row are closed: a disabled action always says why (owner checklist 13 and 23).
+   *  After the submit the request is issued, so it cannot be submitted again. */
+  const hint = issued ? t('procurement.form.issuedHint') : locked ? t('procurement.form.locked') : t('procurement.form.saveFirst')
   /** The state of the reference lists: pending while they load, refused when the server cannot answer them. */
   const failed = departments.isError ? departments.error : units.isError ? units.error : null
   const optionsState = departments.isPending || units.isPending ? 'loading' : failed ? classifyError(failed) : 'success'
   return (
     <>
-      <PageHeader eyebrow={t('procurement.eyebrow')} title={t('procurement.form.title')} />
+      <PageHeader eyebrow={t('procurement.eyebrow')} title={t('procurement.form.title')} lede={t('procurement.form.lede')} />
       <QueryStateBoundary state={optionsState} onRetry={() => { void departments.refetch(); void units.refetch() }}>
         <form className="lf-card__body" onSubmit={(e) => { e.preventDefault(); void onRaise() }}>
           <div className="lf-form__row">
             {HEADER.map((s) => field(s, head[s.key] ?? '', (v) => setHead((h) => ({ ...h, [s.key]: v })), errorFor(s.key)))}
           </div>
-          <h2 className="lf-form__title">{t('procurement.lines')}</h2>
-          {blockError ? <p className="lf-error" data-testid="pr-lines-error">{blockError}</p> : null}
-          {lines.map((line, n) => (
-            <fieldset key={n} className="lf-form__section">
-              <legend>{t('procurement.form.lineNo', { n: n + 1 })}</legend>
-              <div className="lf-form__row">
-                {LINE.filter((s) => !s.extra || line.kind !== 'material').map((s) =>
-                  field(s, line[s.key as keyof Line] ?? '', (v) => setLine(n, { [s.key]: v }), errorFor(`lines[${n + 1}].${s.key}`)),
-                )}
-              </div>
-              {totals?.lines[n] ? <p className="lf-hint mono" data-testid={`pr-line-total-${n}`}>{t('procurement.form.lineTotal', { total: totals.lines[n] })}</p> : null}
-              <Button variant="ghost" size="sm" iconOnly icon={<Trash2 className="lf-icon" aria-hidden="true" />} label={t('procurement.form.removeLineNo', { n: n + 1 })} disabled={locked} onClick={() => {
-                setProblems((all) => withoutLine(all, n))
-                setLines((all) => (all.length > 1 ? all.filter((_, i) => i !== n) : all))
-              }} />
-            </fieldset>
-          ))}
-          <Button variant="secondary" size="sm" disabled={locked} onClick={() => setLines((all) => [...all, { ...EMPTY }])}>
-            {t('procurement.form.addLine')}
-          </Button>
-          {totals?.total ? <p className="lf-hint mono" data-testid="pr-total">{t('procurement.form.total', { total: totals.total })}</p> : null}
+          {/* The lines are a titled section of the form (the design system's own markup: the title inside a
+              lf-form__section, which gives it the room above it and the rule that separates it from the fields). */}
+          <section className="lf-form__section">
+            <h2 className="lf-form__title">{t('procurement.lines')}</h2>
+            {blockError ? <p className="lf-error" data-testid="pr-lines-error">{blockError}</p> : null}
+            {lines.map((line, n) => (
+              <fieldset key={n} className="lf-form__section">
+                <legend>{t('procurement.form.lineNo', { n: n + 1 })}</legend>
+                <div className="lf-form__row">
+                  {LINE.filter((s) => !s.extra || line.kind !== 'material').map((s) =>
+                    field(s, line[s.key as keyof Line] ?? '', (v) => setLine(n, { [s.key]: v }), errorFor(`lines[${n + 1}].${s.key}`)),
+                  )}
+                </div>
+                {totals?.lines[n] ? <p className="lf-hint mono" data-testid={`pr-line-total-${n}`}>{t('procurement.form.lineTotal', { total: totals.lines[n] })}</p> : null}
+                <Button variant="ghost" size="sm" iconOnly icon={<Trash2 className="lf-icon" aria-hidden="true" />} label={t('procurement.form.removeLineNo', { n: n + 1 })} disabled={locked} onClick={() => {
+                  setProblems((all) => withoutLine(all, n))
+                  setLines((all) => (all.length > 1 ? all.filter((_, i) => i !== n) : all))
+                }} />
+              </fieldset>
+            ))}
+            {/* The button keeps its own width inside the grid of the section (a row of the form). */}
+            <div className="lf-form__row">
+              <Button variant="secondary" size="sm" disabled={locked} onClick={() => setLines((all) => [...all, { ...EMPTY }])}>
+                {t('procurement.form.addLine')}
+              </Button>
+            </div>
+            {totals?.total ? <p className="lf-hint mono" data-testid="pr-total">{t('procurement.form.total', { total: totals.total })}</p> : null}
+          </section>
           <div className="lf-form__actions">
             <Button type="submit" variant="primary" loading={raise.isPending} disabled={locked} data-testid="pr-save">{t('procurement.form.save')}</Button>
-            <Button variant="secondary" disabled={draft == null} loading={send.isPending} onClick={() => void onSubmit()} data-testid="pr-submit">
+            <Button variant="secondary" disabled={draft == null || issued != null} loading={send.isPending} onClick={() => void onSubmit()} data-testid="pr-submit" aria-describedby="pr-hint">
               {t('procurement.form.submit')}
             </Button>
-            <span className="lf-hint" data-testid="pr-hint">{locked ? t('procurement.form.locked') : t('procurement.form.saveFirst')}</span>
+            <span className="lf-hint" id="pr-hint" data-testid="pr-hint">{hint}</span>
           </div>
           {draft ? <p className="lf-hint" data-testid="pr-draft">{t('procurement.form.draft', { n: draft.version_no })}</p> : null}
           {issued ? (
