@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `procurement` has 16 process(es): 15 implemented, 1 partial. Executed by: 16 direct, 0 definition.
+The area `procurement` has 17 process(es): 15 implemented, 2 partial. Executed by: 17 direct, 0 definition.
 
 ## The processes of the area
 
@@ -25,6 +25,7 @@ The area `procurement` has 16 process(es): 15 implemented, 1 partial. Executed b
 | BP-PROCUREMENT-12 | SECURITY: idempotent retry and concurrent decisions | A decision or a line event with the same idempotency key and the same body is returned again (replayed true) and writes nothing; the same... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-PROCUREMENT-13 | SECURITY: the module has no process to start from outside (start by name refused) | Procurement declares no pack and no process definition (procurement.ex pack: nil); its operations run only through its 16 module routes. | TENANT_ADMIN, STOREKEEPER | partial | direct | yes | yes | see report |
 | BP-PROCUREMENT-14 | Purchase request list and detail screen (read) | A person sees purchase requests and their state in the web app instead of calling the API: the list (newest first, status filter, load mo... | requester, approver | implemented | direct | no | no | see report |
+| BP-PROCUREMENT-15 | Raise and submit form | A requester raises a purchase request with its lines in the web app and submits the draft for approval: the form, the exact totals the se... | requester | partial | direct | no | no | see report |
 | BP-PROCUREMENT-17 | Officer, supplier, reference and cancel on a line (screen) | The procurement officer records the officer, the supplier, the order or contract reference and a cancellation with a reason on each line... | officer | implemented | direct | no | no | see report |
 | BP-PROCUREMENT-19 | Edit my draft purchase request before submit | The requester replaces the content of their own open draft (department, lines, justification, priority) before submitting it. | TENANT_ADMIN | implemented | direct | no | no | see report |
 
@@ -528,7 +529,7 @@ A person sees purchase requests and their state in the web app instead of callin
 
 **Steps.**
 
-1. **requester, approver**: call `GET /api/v1/modules/procurement/purchase-requests`, `GET /api/v1/modules/procurement/purchase-requests/:id`, function `Letflow.Modules.Procurement.RequestList.list`, `Letflow.Modules.Procurement.Decisions.status`
+1. **requester, approver**: screen `admin/procurement/requests`, `:id`, call `GET /api/v1/modules/procurement/purchase-requests`, `GET /api/v1/modules/procurement/purchase-requests/:id`, function `Letflow.Modules.Procurement.RequestList.list`, `Letflow.Modules.Procurement.Decisions.status`
    Result: the list and the record of a request are shown; a status the catalog does not know is shown as a dash
 
 **Refusals.**
@@ -546,6 +547,38 @@ A person sees purchase requests and their state in the web app instead of callin
 **Status.**
 
 - implementation: `implemented`
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+## BP-PROCUREMENT-15 -- Raise and submit form
+
+A requester raises a purchase request with its lines in the web app and submits the draft for approval: the form, the exact totals the server calculates, the submit of the draft. Practice: a purchase requisition with line items, released after a check (D-251: Monczka/Handfield/Giunipero/Patterson, the requisition-approval-ordering sequence; ISO 9001 clause 8.4 on controlling what is bought before it is ordered). CORE: the form, the totals, the submit. TENANT CUSTOMIZATION: the priority and kind lists, the units and the departments, the approval path (a process definition owns it). The revise of an issued request is the second part of this item: no route returns the content of a request today, so this row covers the raise and the submit.
+
+**Actors and their permissions.**
+
+- `requester` -- ProcurementRequestWrite
+
+**Steps.**
+
+1. **requester**: screen `new`, call `POST /api/v1/modules/procurement/purchase-requests`, `POST /api/v1/modules/procurement/purchase-requests/:id/submit`, function `Letflow.Modules.Procurement.PurchaseRequests.create`, `Letflow.Modules.Procurement.PurchaseRequests.submit_for_bpm`
+   Result: the form saves a draft, shows its version and the totals the server calculated, and locks the fields (a draft is changed on its own page, BP-PROCUREMENT-19); the submit issues it and shows its number and its version, then the submit action is closed and the row says why; a retry of the submit carries the same idempotency key and issues nothing twice
+
+**Refusals.**
+
+- a wrong field is 422 and the form names every wrong field next to it
+- a busy server is 503 and the form says to try again
+
+**Tests.**
+
+- `web/src/modules/procurement/__tests__/purchaseRequestForm.test.tsx`
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `partial`
 - UAT: planned -- no runner scenario yet.
 - security: no
 
@@ -624,5 +657,5 @@ The orphan file of the area lists no orphan row (the file itself explains why: `
 
 ## Gaps of the area
 
-- 4 process(es) have no runner scenario: BP-PROCUREMENT-11, BP-PROCUREMENT-14, BP-PROCUREMENT-17, BP-PROCUREMENT-19
-- 1 process(es) are not implemented: BP-PROCUREMENT-13
+- 5 process(es) have no runner scenario: BP-PROCUREMENT-11, BP-PROCUREMENT-14, BP-PROCUREMENT-15, BP-PROCUREMENT-17, BP-PROCUREMENT-19
+- 2 process(es) are not implemented: BP-PROCUREMENT-13, BP-PROCUREMENT-15
