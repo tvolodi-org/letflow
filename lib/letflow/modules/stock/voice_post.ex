@@ -5,7 +5,10 @@ defmodule Letflow.Modules.Stock.VoicePost do
 
   Two steps, both through the routes `POST /voice/documents/:id/post-intent` and
   `POST /voice/documents/:id/post-confirm` (the router calls this module; it reads the tenant only
-  through the `prefix` of the token, INV-1).
+  through the `prefix` of the token, INV-1). T-4084 adds a third, typed route,
+  `POST /voice/documents/:id/post-direct` (no audio, no token, no company switch): the same action,
+  the same guard and refusals, an audit entry with `command_transcript` "typed" and no confirmation
+  transcript; `by_of/1` answers "typed" for it.
 
   1. `intent/4` saves NOTHING. It transcribes the command again (closed grammar,
      `Letflow.Modules.Stock.VoiceCommand`), requires the caller to hold `StockApprove`, reads the OPEN
@@ -33,8 +36,8 @@ defmodule Letflow.Modules.Stock.VoicePost do
 
   The company switch is the single row of `stock_voice_setting` (`enabled?/1`, `put_enabled/2`); no row
   is OFF. The audit entry `stock.document.voice_post` carries actor, document, `by`, language, action,
-  content hash, outcome and, for a posted or issued-not-posted outcome only, the two transcripts (both
-  equal a grammar phrase); no audio is kept anywhere. Kazakh texts are machine drafts (D-234).
+  content hash, outcome and, for a posted or issued-not-posted outcome only, the transcripts (both
+  equal a grammar phrase; the typed route has only the typed marker); no audio is kept anywhere. Kazakh texts are machine drafts (D-234).
   """
 
   import Ecto.Query, only: [from: 2]
@@ -404,7 +407,7 @@ defmodule Letflow.Modules.Stock.VoicePost do
   @spec capabilities(String.t(), map(), ctx()) :: %{atom() => boolean()}
   def capabilities(prefix, view, ctx) do
     %{
-      can_post: ctx.can_approve == true,
+      can_post: ctx.can_approve == true and Map.get(view, :kind) in @kinds,
       four_eyes_on: VoicePostGuard.four_eyes_on?(prefix, Map.get(view, :kind))
     }
   end

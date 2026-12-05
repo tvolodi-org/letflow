@@ -151,6 +151,9 @@ defmodule Letflow.Modules.Stock.VoicePostDirectTest do
 
     assert %{"can_post" => true, "four_eyes_on" => true} =
              D.request(:get, "/documents/#{doc["id"]}", ctx.tok_a) |> P.status!(200)
+
+    assert %{"can_post" => false, "four_eyes_on" => true} =
+             D.request(:get, "/documents/#{doc["id"]}", ctx.tok_keeper) |> P.status!(200)
   end
 
   test "PD-7 an already issued document is refused 422 document_not_draft", ctx do

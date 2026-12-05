@@ -112,5 +112,7 @@ defmodule Letflow.Modules.Stock.VoicePostGuard do
     else
       _ -> true
     end
+  rescue
+    _ -> true
   end
 end

@@ -22,9 +22,12 @@ defmodule Letflow.ModuleConnCase do
   @spec json(Plug.Conn.t()) :: term()
   def json(conn), do: Jason.decode!(conn.resp_body)
 
-  @doc "Drop the `\"trace_id\"` key from a decoded body map."
+  @doc """
+  Drop the `\"trace_id\"` key from a decoded body map, and the two read-only hints of the stock
+  document read (`can_post`, `four_eyes_on`, T-4084), which the create/issue/post bodies do not carry.
+  """
   @spec strip(map()) :: map()
-  def strip(body), do: Map.delete(body, "trace_id")
+  def strip(body), do: Map.drop(body, ["trace_id", "can_post", "four_eyes_on"])
 
   @doc "Decode `conn`'s JSON body and drop its `\"trace_id\"` key."
   @spec strip_conn(Plug.Conn.t()) :: map()
