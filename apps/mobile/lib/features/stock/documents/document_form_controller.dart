@@ -667,6 +667,8 @@ class DocFormController extends ChangeNotifier {
       draft = await api.fetch(id);
     } on ApiError {
       // The result line below still tells what happened.
+    } on MalformedDocumentAnswer {
+      // The read-back only refreshes the buttons.
     }
     _dirty = false;
     message = switch (result.outcome) {
@@ -675,6 +677,9 @@ class DocFormController extends ChangeNotifier {
         result.reason == 'waits_for_approval'
             ? tr('stock.doc.post.waits')
             : tr('stock.doc.post.issuedOnly'),
+      'refused' when result.reason == 'post_not_permitted' => tr(
+        'stock.doc.post.notPermitted',
+      ),
       _ => tr('stock.doc.post.refused'),
     };
   });
