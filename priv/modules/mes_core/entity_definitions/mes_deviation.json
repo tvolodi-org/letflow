@@ -1,0 +1,20 @@
+{
+  "name": "mes_deviation",
+  "display_name": "Deviation",
+  "description": "MES M9. An off-recipe event on a work order that is in progress. deviation_no counts from 1 per work order; category is one of process, material, equipment, other; description is text. status is open or closed; closing needs at least one signature (ISO 9001 clause 8.7 nonconforming outputs, ISA-88 batch exception). work_order_id is promoted to a uuid column with ON DELETE RESTRICT.",
+  "fields": [
+    {"name": "work_order_id", "type": "string", "required": true, "queried": true},
+    {"name": "deviation_no", "type": "integer", "required": true, "queried": true},
+    {"name": "category", "type": "enum", "required": true, "enum_values": ["process", "material", "equipment", "other"]},
+    {"name": "description", "type": "string", "required": true},
+    {"name": "status", "type": "enum", "required": true, "queried": true, "enum_values": ["open", "closed"]},
+    {"name": "raised_by", "type": "string", "required": true},
+    {"name": "raised_at", "type": "datetime", "required": true}
+  ],
+  "foreign_keys": [
+    {"name": "fk_mes_deviation_work_order_id", "field": "work_order_id", "references_entity": "mes_work_order"}
+  ],
+  "constraints": [
+    {"name": "uq_mes_deviation_no", "type": "unique", "fields": ["work_order_id", "deviation_no"]}
+  ]
+}
