@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `mes` has 5 process(es): 3 implemented, 1 partial, 1 planned. Executed by: 5 direct, 0 definition.
+The area `mes` has 6 process(es): 3 implemented, 2 partial, 1 planned. Executed by: 6 direct, 0 definition.
 
 ## The processes of the area
 
@@ -16,6 +16,7 @@ The area `mes` has 5 process(es): 3 implemented, 1 partial, 1 planned. Executed 
 | BP-MES-03 | Security: who may install or remove the module (permission matrix of the module-management routes) | Negative process (D-170). The module-management routes (install, settings, uninstall, reactivate, upgrade, rollback, ensure-seeds) need M... | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-MES-04 | Security: MES data paths (crafted writes, cross-company reads, token and host, uploads, webhooks, approval) -- not buildable yet | Negative processes required by D-170 for the MES data paths: crafted completion or start refused (write targets), a token of company A ag... | TENANT_ADMIN | planned | direct | no | yes | see report |
 | BP-MES-05 | Security: a module the catalog does not know is answered with one zero-detail 404 and nothing is written | Negative process (D-170). The tenant administrator asks for the upgrade plan and for the ensure-seeds repair of a module id that is in no... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
+| BP-MES-06 | Stock causes batch_consume and batch_produce: a batch takes ingredients out of and puts product into the stock ledger (MES-S1) | Engine process, no human actor (decision 0087). | engine | partial | direct | no | no | see report |
 
 ## BP-MES-01 -- Install the manufacturing module shell (mes_core) in a company
 
@@ -192,11 +193,44 @@ Negative process (D-170). The tenant administrator asks for the upgrade plan and
 
 - CORE / TENANT CUSTOMIZATION: CORE = a module id absent from the catalog is answered with one zero-detail 404 (INV-5). Not customizable by design.
 
+## BP-MES-06 -- Stock causes batch_consume and batch_produce: a batch takes ingredients out of and puts product into the stock ledger (MES-S1)
+
+Engine process, no human actor (decision 0087). The stock module registers two write handlers, stock.post_batch_consume and stock.post_batch_produce, and two ledger causes: batch_consume (-q at the from side) and batch_produce (+q at the to side), each carrying the batch reference (a uuid) as related_document_id. The handlers are thin: they run the same bookkeeping mark and master checks as the other posting handlers. No process definition names them yet; they are called by the mes_core batch processes in M4 (the per-cause cross-tenant test of decision 0087 D7 is due there). Follows the stock-ledger practice of double-entry style movement with a traceable batch reference (ISA-95 material consumed/produced, ISO 9001 8.5.2 traceability); customization points: the tenant negative-balance setting and the count-freeze guard apply unchanged.
+
+**Actors and their permissions.**
+
+- `engine` -- StockPost (cause independent)
+
+**Steps.**
+
+1. **engine**: function `stock.post_batch_consume`, `stock.post_batch_produce`
+   Result: one ledger entry with cause batch_consume (negative leg at from) or batch_produce (positive leg at to) carrying the batch reference, and one stock_posting_mark; a bad reference, a wrong side or an insufficient balance is refused and nothing is written
+
+**Refusals.**
+
+- no or malformed batch reference: invalid_arguments (422)
+- another cause than the handler's: invalid_arguments
+- insufficient balance: refused, nothing written
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `partial`
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+**Gaps.**
+
+- Unreachable until the mes_core batch processes (M4) call the handlers; covered meanwhile by batch_ledger_test.exs, batch_handlers_test.exs and ledger_policy_test.exs. One document id carries one posted mark, so a batch that both consumes and produces must give the two postings different document ids.
+
 ## Orphans (docs/bp/orphans-mes.md)
 
 The orphan file of the area lists no orphan row (the file itself explains why: `docs/bp/orphans-mes.md`).
 
 ## Gaps of the area
 
-- 3 process(es) have no runner scenario: BP-MES-01, BP-MES-02, BP-MES-04
-- 2 process(es) are not implemented: BP-MES-01, BP-MES-04
+- 4 process(es) have no runner scenario: BP-MES-01, BP-MES-02, BP-MES-04, BP-MES-06
+- 3 process(es) are not implemented: BP-MES-01, BP-MES-04, BP-MES-06

@@ -361,4 +361,38 @@ defmodule Letflow.Modules.Stock.LedgerPolicyTest do
       assert {:ok, %{related_document_id: "order-doc"}} = declare(reversal)
     end
   end
+
+  describe "MES-S1 batch causes" do
+    @batch "99999999-9999-4999-8999-999999999999"
+
+    test "T-MES-1: batch_consume takes from, batch_produce puts to, one leg each" do
+      assert {:ok, c} =
+               declare(cmd("batch_consume", [line(side(), nil)], %{related_document_id: @batch}))
+
+      assert [%{quantity: q}] = c.legs
+      assert Decimal.equal?(q, "-2.5")
+      assert c.related_document_id == @batch
+
+      assert {:ok, p} =
+               declare(cmd("batch_produce", [line(nil, side())], %{related_document_id: @batch}))
+
+      assert [%{quantity: pq}] = p.legs
+      assert Decimal.equal?(pq, "2.5")
+      assert p.cause == "batch_produce"
+    end
+
+    test "T-MES-2: no batch reference, a bad one or a wrong side is refused at leg 1" do
+      assert {:error, {:invalid_posting, %{leg_no: 1}}} =
+               refused(cmd("batch_consume", [line(side(), nil)]))
+
+      assert {:error, {:invalid_posting, %{leg_no: 1}}} =
+               refused(cmd("batch_produce", [line(nil, side())], %{related_document_id: "d1"}))
+
+      assert {:error, {:invalid_posting, %{leg_no: 1}}} =
+               refused(cmd("batch_consume", [line(nil, side())], %{related_document_id: @batch}))
+
+      assert {:error, {:invalid_posting, %{leg_no: 1}}} =
+               refused(cmd("batch_produce", [line(side(), nil)], %{related_document_id: @batch}))
+    end
+  end
 end

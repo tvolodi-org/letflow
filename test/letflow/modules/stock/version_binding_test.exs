@@ -99,7 +99,8 @@ defmodule Letflow.Modules.Stock.VersionBindingTest do
 
     assert handler.("post_document").reads_documents == true
 
-    for name <- ~w(post_count post_kind_change_out reverse_document) do
+    for name <-
+          ~w(post_count post_kind_change_out post_batch_consume post_batch_produce reverse_document) do
       refute Map.get(handler.(name), :reads_documents, false), "#{name} must not read documents"
     end
 
