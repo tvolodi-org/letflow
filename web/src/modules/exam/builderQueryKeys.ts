@@ -2,6 +2,10 @@
 export const builderQueryKeys = {
   list: (tenantId: string) => ['exam', 'builder', tenantId, 'list'] as const,
   exam: (tenantId: string, examId: string) => ['exam', 'builder', tenantId, 'exam', examId] as const,
+  assignments: (tenantId: string, examId: string) => ['exam', 'builder', tenantId, 'assignments', examId] as const,
+  assigneeSearch: (tenantId: string, examId: string, term: string) =>
+    ['exam', 'builder', tenantId, 'assignments', examId, 'users', term] as const,
+  assignee: (tenantId: string, userId: string) => ['exam', 'builder', tenantId, 'assignee', userId] as const,
 }
 
 /** Query keys of the question bank and editor (GH 3423 / REQ-612). Tenant-scoped. */

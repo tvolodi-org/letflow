@@ -22,8 +22,8 @@ import { BILIMBAGA_ENTITY_TYPES } from '@/config/bilimbagaEntities'
 
 afterEach(() => cleanup())
 
-describe('REQ-343 AC4 — exam_assignment gap note', () => {
-  it('renders a visible note that there is no assignment screen and that assignment is enforced (REQ-582)', () => {
+describe('REQ-343 AC4 / E2 — exam_assignment note points to the builder', () => {
+  it('renders a visible note that points to the assign section of the exam builder (E2)', () => {
     render(
       <MemoryRouter>
         <BilimBagaAdminPage />
@@ -32,11 +32,8 @@ describe('REQ-343 AC4 — exam_assignment gap note', () => {
 
     const note = screen.getByTestId('bilimbaga-exam-assignment-gap-note')
     expect(note).toBeInTheDocument()
-    // REQ-582 part B replaced the no-op check_assigned/3: the copy no longer
-    // cites the old FINDING section, it says assignment is enforced.
-    expect(note.textContent).toContain('no screen here to assign')
-    expect(note.textContent).toContain('REQ-582')
-    expect(note.textContent).toContain('cannot be started')
+    expect(note.textContent).toContain('Assign this exam')
+    expect(note.textContent).not.toContain('Known gap')
   })
 })
 

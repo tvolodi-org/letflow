@@ -10,6 +10,7 @@ defmodule Letflow.Modules.Stock.VoiceCommand do
   | Meaning | Russian | Kazakh (machine draft) |
   |---|---|---|
   | command: post | проведи документ; провести документ | құжатты өткіз |
+  | command: save the draft (T-3627) | сохрани; сохрани документ; сохранить черновик | сақта; құжатты сақта; жобаны сақта |
   | confirm | подтверждаю | растаймын |
   | cancel | отмена; нет | болдырмау; бас тарту; жоқ |
 
@@ -23,18 +24,32 @@ defmodule Letflow.Modules.Stock.VoiceCommand do
   @max_bytes 120
 
   @post ["проведи документ", "провести документ", "құжатты өткіз"]
+  @save [
+    "сохрани",
+    "сохрани документ",
+    "сохранить черновик",
+    "сақта",
+    "құжатты сақта",
+    "жобаны сақта"
+  ]
   @confirm ["подтверждаю", "растаймын"]
   @cancel ["отмена", "нет", "болдырмау", "бас тарту", "жоқ"]
 
   @doc "The closed lists, for the test that pins them."
-  @spec phrases() :: %{post: [String.t()], confirm: [String.t()], cancel: [String.t()]}
-  def phrases, do: %{post: @post, confirm: @confirm, cancel: @cancel}
+  @spec phrases() :: %{
+          post: [String.t()],
+          save: [String.t()],
+          confirm: [String.t()],
+          cancel: [String.t()]
+        }
+  def phrases, do: %{post: @post, save: @save, confirm: @confirm, cancel: @cancel}
 
-  @doc "`:post`, `:confirm`, `:cancel` or `:other` for a transcript."
-  @spec classify(term()) :: :post | :confirm | :cancel | :other
+  @doc "`:post`, `:save`, `:confirm`, `:cancel` or `:other` for a transcript."
+  @spec classify(term()) :: :post | :save | :confirm | :cancel | :other
   def classify(transcript) do
     case normalize(transcript) do
       {:ok, phrase} when phrase in @post -> :post
+      {:ok, phrase} when phrase in @save -> :save
       {:ok, phrase} when phrase in @confirm -> :confirm
       {:ok, phrase} when phrase in @cancel -> :cancel
       _ -> :other

@@ -2,11 +2,16 @@ defmodule Letflow.Modules.CatalogItems.Router do
   @moduledoc """
   GH #3610 / REQ-668: the lot write routes of module `catalog_items`, mounted by
   `Letflow.Routers.Modules` at `/api/v1/modules/catalog_items`. A thin layer over the lot writers of
-  `Letflow.Modules.CatalogItems` (REQ-664); no read routes (screens read through `POST /entities/query`).
+  `Letflow.Modules.CatalogItems` (REQ-664); the one read route is `GET /convert` (MES U3, below);
+  screens read records through `POST /entities/query`.
 
   | Route | Permission | Delegate | Ok |
   |---|---|---|---|
   | `POST /lots`, `PATCH /lots/:id`, `POST /lots/:id/retire` | `CatalogLotsWrite` | `create_lot/3`, `update_lot/4`, `retire_lot/3` | 201 / 200 / 200 |
+
+  `GET /convert?amount=&from=&to=[&item_id=]` (`CatalogConversionRead`, MES U3) converts through
+  `ConvertRead`; nothing is written. No `role_grants` (0055 D7): TENANT_ADMIN and PLATFORM_ADMIN hold
+  it. Refusals are 422 with a fixed `reason`; an unknown unit or item is the 404 of INV-5.
 
   `CatalogLotsWrite` has no `role_grants`: only TENANT_ADMIN and PLATFORM_ADMIN hold it. The tenant is
   `conn.assigns.scoped_opts` and the actor `conn.assigns.auth_context.user_id` (INV-1, INV-10): no
@@ -24,9 +29,10 @@ defmodule Letflow.Modules.CatalogItems.Router do
   use Letflow.Api.AuthorizedRouter
 
   alias Letflow.Modules.CatalogItems
+  alias Letflow.Modules.CatalogItems.ConvertRead
   alias Letflow.Modules.RouterKit
 
-  @not_found [:lot_not_found, :item_not_found]
+  @not_found [:lot_not_found, :item_not_found, :not_found]
 
   authz_post "/lots", :CatalogLotsWrite do
     create(conn, &CatalogItems.create_lot/3)
@@ -38,6 +44,17 @@ defmodule Letflow.Modules.CatalogItems.Router do
 
   authz_post "/lots/:id/retire", :CatalogLotsWrite do
     retire(conn, &CatalogItems.retire_lot/3)
+  end
+
+  authz_get "/convert", :CatalogConversionRead do
+    prefix = Keyword.fetch!(conn.assigns.scoped_opts, :prefix)
+
+    case ConvertRead.run(prefix, conn.query_params) do
+      {:error, :no_path} -> RouterKit.unprocessable(conn, "conversion_not_found", %{})
+      {:error, :density_required} -> RouterKit.unprocessable(conn, "density_missing", %{})
+      {:error, :invalid_row} -> RouterKit.unprocessable(conn, "invalid_conversion_row", %{})
+      result -> render(conn, result, 200)
+    end
   end
 
   authz_unmatched(:ordinary)

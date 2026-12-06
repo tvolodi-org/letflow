@@ -52,6 +52,7 @@ GET /modules/assets/documents/:id AssetsRead
 GET /modules/assets/documents/:id/print AssetsRead
 GET /modules/assets/movements AssetsRead
 GET /modules/assets/reconcile AssetsReconcile
+GET /modules/catalog_items/convert CatalogConversionRead
 GET /modules/exam/assignments ExamAuthoringWrite
 GET /modules/exam/exam-sessions/:id ExamSessionRead
 GET /modules/exam/exam-sessions/:id/certificate/download ExamCertificateIssue

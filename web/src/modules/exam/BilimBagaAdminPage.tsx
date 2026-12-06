@@ -6,18 +6,17 @@
  *  BilimBagaEntityRoute.tsx and web/src/router.tsx), plus the required,
  *  visible exam_assignment gap note (REQ-343 gap note 3).
  *
- *  THE exam_assignment GAP — STATED HERE, NOT SOLVED. REQ-327 deliberately
+ *  THE exam_assignment GAP — closed by E2 (T-3789): the exam builder carries the assign section
+ *  (ExamAssignmentsPanel); the note below now points there. History of the gap: REQ-327 deliberately
  *  authored no exam_assignment entity type (assignee_id is polymorphic
  *  across user/department/none, and no fk_def can express that or reach the
  *  identity subsystem — see
  *  priv/packs/bilimbaga/entity_definitions/README-constraints.md).
  *  Since REQ-582, `Session.check_assigned/3` enforces assignment: an exam
- *  with no active exam_assignment cannot be started by anyone. There is still
- *  no admin screen for "assign this exam to these candidates" (assignments
- *  are written only by the operator seed/release path); this note is the
- *  deliberate way of saying so rather
- *  than building a client-side polyfill (no fake assignment list backed by
- *  a made-up entity type exists anywhere in this requirement's diff).
+ *  with no active exam_assignment cannot be started by anyone. Assignments
+ *  are now managed in the exam builder (E2, T-3789), not on this page; the
+ *  original note was the deliberate way of saying the gap rather than
+ *  building a client-side polyfill.
  */
 
 import { useIntl } from 'react-intl'
