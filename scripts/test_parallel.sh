@@ -1614,15 +1614,19 @@ echo "test_parallel: phase elapsed=$((phase_end_epoch - phase_start_epoch))s"
 # it just wrote). Only if that rerun is clean (exit 0, at least as many tests passed as failed)
 # is the partition treated as passed, and every test that failed first goes in the flake ledger
 # TEST_PARALLEL_FLAKE_LEDGER (tab separated: utc time, shard, partition, test, first failure
-# line). A real failure fails twice: no ledger line, the partition stays red.
+# line). The rerun runs under `timeout` (partition bound). `mix test --failed` reads the partition's
+# own failure manifest (<build_path>/lib/letflow/.mix/.mix_test_failures). A real failure fails twice: no ledger line, the partition stays red.
 if [ "${TEST_PARALLEL_RETRY_FAILED:-0}" = "1" ]; then
   i="$FIRST"
   while [ "$i" -le "$LAST" ]; do
     log="$tmp_dir/partition-$i.log"
     if grep -qE '^Result: ' "$log" 2>/dev/null && grep -qE '^Failed: ' "$log" 2>/dev/null; then
-      n_failed=$(grep -cE '^[[:space:]]+[0-9]+\) (test|property) ' "$log")
+      n_failed=$(grep -cE '^[[:space:]]+[0-9]+\) (test|property|doctest) ' "$log")
       echo "test_parallel: retry: partition $i had $n_failed failed test(s); re-running once with --failed"
+      # Bounded like the first run: wall-clock limit with TERM, then KILL after the grace.
+      # A killed rerun exits 124/137, so the partition stays red (else branch below).
       MIX_TEST_PARTITION="$i" MIX_BUILD_PATH="_build/test-partition-$i" LETFLOW_SKIP_ECTO_SETUP=1 \
+        timeout -k "$partition_kill_grace_s" "$partition_timeout_s" \
         mix test --failed --no-color $high_pool_demand_exclude "$@" \
         > "$tmp_dir/partition-$i.retry.log" 2>&1
       retry_exit=$?
@@ -1632,7 +1636,7 @@ if [ "${TEST_PARALLEL_RETRY_FAILED:-0}" = "1" ]; then
          && [ "$retry_passed" -ge "$n_failed" ] && [ "$n_failed" -gt 0 ]; then
         now_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)
         ledger_lines=$(awk -v now="$now_utc" -v shard="${TEST_PARALLEL_SHARD:-1/1}" -v part="$i" '
-          /^[[:space:]]+[0-9]+\) (test|property) / { name=$0; sub(/^[[:space:]]+[0-9]+\) /, "", name); want=1; next }
+          /^[[:space:]]+[0-9]+\) (test|property|doctest) / { name=$0; sub(/^[[:space:]]+[0-9]+\) /, "", name); want=1; next }
           want && /^[[:space:]]*$/ { next }
           want && /^[[:space:]]+[^[:space:]]+:[0-9]+$/ { next }
           want { first=$0; sub(/^[[:space:]]+/, "", first); printf "%s\t%s\t%s\t%s\t%s\n", now, shard, part, name, first; want=0 }
@@ -1645,7 +1649,7 @@ if [ "${TEST_PARALLEL_RETRY_FAILED:-0}" = "1" ]; then
         grep -vE '^Failed: ' "$log" > "$log.clean" && mv "$log.clean" "$log"
         exits[$i]=0
       else
-        echo "test_parallel: retry: partition $i still failing on the rerun (exit $retry_exit); stays red, no ledger line"
+        echo "test_parallel: retry: partition $i not counted as green, no ledger line (rerun exit $retry_exit, passed $retry_passed, first-run failures identified $n_failed; exit 124/137 = rerun hit the time bound)"
       fi
     fi
     i=$((i + 1))

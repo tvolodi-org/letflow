@@ -34,12 +34,17 @@ defmodule Letflow.Scripts.TestParallelFlakeRetryTest do
         fi
         if [ "$part" = "1" ] && [ "$2" = "--failed" ]; then
           echo "$@" >> "$STUB_RETRY_LOG"
+          if [ "${STUB_RETRY_HANGS:-}" = "1" ]; then sleep 30; fi
           if [ "${STUB_RETRY_FAILS:-}" = "1" ]; then
             printf '  1) test flaky one (Stub.FlakyTest)\n     test/stub_test.exs:7\n     boom again\n\nResult: 0/1 passed\nFailed: 1 tests\n'
             exit 2
           fi
           echo "Result: 1 passed"
           exit 0
+        fi
+        if [ "$part" = "1" ] && [ "${STUB_DOCTEST:-}" = "1" ]; then
+          printf '  1) doctest Stub.Mod.f/1 (1) (Stub.Mod)\n     lib/stub.ex:7\n     doctest boom\n\nResult: 4/5 passed\nFailed: 1 doctest\n'
+          exit 2
         fi
         if [ "$part" = "1" ]; then
           printf '  1) test flaky one (Stub.FlakyTest)\n     test/stub_test.exs:7\n     Assertion with == failed\n     left: 1\n\nResult: 4/5 passed\nFailed: 1 tests\n'
@@ -108,8 +113,30 @@ defmodule Letflow.Scripts.TestParallelFlakeRetryTest do
       run_script(tmp, [{"TEST_PARALLEL_RETRY_FAILED", "1"}, {"STUB_RETRY_FAILS", "1"}])
 
     assert status == 1, out
-    assert out =~ "stays red, no ledger line"
+    assert out =~ "not counted as green, no ledger line"
     refute File.exists?(ledger) and File.read!(ledger) != ""
+  end
+
+  test "extended run: a doctest failure that passes on the retry gets a ledger line",
+       %{tmp_dir: tmp} do
+    {status, out, ledger} =
+      run_script(tmp, [{"TEST_PARALLEL_RETRY_FAILED", "1"}, {"STUB_DOCTEST", "1"}])
+
+    assert status == 0, out
+    assert ledger |> File.read!() =~ "doctest Stub.Mod.f/1 (1) (Stub.Mod)"
+  end
+
+  test "extended run: a rerun that hits the time bound stays red", %{tmp_dir: tmp} do
+    {status, out, ledger} =
+      run_script(tmp, [
+        {"TEST_PARALLEL_RETRY_FAILED", "1"},
+        {"STUB_RETRY_HANGS", "1"},
+        {"TEST_PARALLEL_PARTITION_TIMEOUT_S", "3"}
+      ])
+
+    assert status == 1, out
+    assert out =~ "rerun exit 124"
+    refute File.exists?(ledger)
   end
 
   test "push CI / PR checks (knob unset): no retry, a flake still fails", %{tmp_dir: tmp} do
