@@ -9,6 +9,7 @@ import { applyVoiceDraft, fillVoiceItem, type VoiceCatalog, type VoiceItem, type
 import { VOICE_EXAMPLES, voiceBrowser } from './voiceStrings'
 import { MicError, queryMicPermission, startRecording, type Recording } from './recorder'
 import { PAUSES_MS, createPauseDetector, loadVoiceSettings, saveVoiceSetting, type VoiceMode } from './voiceLevel'
+import { PostVoiceDialog } from './PostVoiceDialog'
 import { postVoiceAudio, postVoiceText, voiceErrorId, type VoiceDraft, type VoiceLang } from './voice.api'
 const LANG_KEY = 'letflow.voice_lang'
 const ICON = { ready: Mic, waiting: Loader2, listening: Mic, sending: Loader2, understood: Check, nothing: AlertTriangle, problem: AlertTriangle, blocked: MicOff }
@@ -22,8 +23,16 @@ export function defaultVoiceLang(locale: string): VoiceLang {
 }
 /** Kinds with a text in the document catalog; the server may also answer 'unknown' or 'count'. */
 const CATALOG_KINDS = ['receipt', 'issue', 'write_off', 'transfer', 'hand_over', 'return', 'opening', 'quick_count', 'inspection']
-interface Props { kind: string; form: FormState; onForm: (next: FormState) => void; catalog: VoiceCatalog }
-export function VoicePanel({ kind, form, onForm, catalog }: Props) {
+interface Props {
+  kind: string; form: FormState; onForm: (next: FormState) => void; catalog: VoiceCatalog
+  /** T-3584: the same path as the Save button (never posts): true = saved. Absent = no save command. */
+  onSave?: () => Promise<boolean>
+  /** T-3584: saves quietly and answers the document id (null = refused); absent = no posting by voice. */
+  saveFirst?: () => Promise<string | null>
+  /** The posting dialogue ended (the draft was saved first): the form moves on. */
+  onPostClosed?: () => void
+}
+export function VoicePanel({ kind, form, onForm, catalog, onSave, saveFirst, onPostClosed }: Props) {
   const intl = useIntl()
   const t = (id: string) => intl.formatMessage({ id: `stock.voice.${id}` })
   const [lang, setLang] = useState(() => defaultVoiceLang(intl.locale))
@@ -36,6 +45,8 @@ export function VoicePanel({ kind, form, onForm, catalog }: Props) {
   const quietSince = useRef(false) // speech was heard in this recording
   const [outcome, setOutcome] = useState<VoiceOutcome | null>(null)
   const [heard, setHeard] = useState('')
+  const [post, setPost] = useState<{ audio: Blob | null; practice?: string } | null>(null)
+  const lastAudio = useRef<Blob | null>(null)
   const [phrase, setPhrase] = useState('')
   const [missing, setMissing] = useState<VoicePlace[]>([])
   /** T-3630: the lines the phrases added in this panel, as the person heard them. */
@@ -64,6 +75,14 @@ export function VoicePanel({ kind, form, onForm, catalog }: Props) {
     setHeard(draft.transcript); setMissing([]); setOutcome(null); heardAdds.current = draft.lineStatus !== undefined
     if (draft.notice === 'llm_off') { setMessage('modelOff'); setStatus('problem'); return }
     setMessage(null)
+    if (draft.command === 'save') {
+      void (onSave?.() ?? Promise.resolve(false)).then((ok) => { setMessage(ok ? 'save.done' : 'save.failed'); setStatus(ok ? 'understood' : 'problem') })
+      return
+    }
+    if (draft.command === 'post') {
+      if (saveFirst && lastAudio.current) setPost({ audio: lastAudio.current }); else { setMessage('post.needsVoice'); setStatus('nothing') }
+      return
+    }
     const result = applyVoiceDraft(formRef.current, draft, catalog)
     if (result.form !== formRef.current) onForm(result.form)
     setOutcome(result.outcome); setMissing(result.missingPlaces ?? [])
@@ -90,6 +109,7 @@ export function VoicePanel({ kind, form, onForm, catalog }: Props) {
     active.current = true
     const mine = ++seq.current
     setStatus('sending'); setMessage(null); setSlow(false); setOutcome(null)
+    lastAudio.current = null
     void submit(mine, (signal) => postVoiceText(phrase.trim(), lang, signal, kind))
   }
   const chooseItem = (item: VoiceItem, quantity: string) => {
@@ -109,6 +129,7 @@ export function VoicePanel({ kind, form, onForm, catalog }: Props) {
     try {
       const audio = await r.stop()
       if (seq.current !== mine) return
+      lastAudio.current = audio
       await submit(mine, (signal) => postVoiceAudio(audio, phraseLang, signal, kind))
     } catch (e) {
       if (seq.current === mine) fail(e instanceof MicError ? 'mic.unavailable' : voiceErrorId(e))
@@ -185,6 +206,8 @@ export function VoicePanel({ kind, form, onForm, catalog }: Props) {
       {!hold && <div role="group" aria-label={t('pause')} className="lf-voice-panel__langs">
         {PAUSES_MS.map((ms) => <Button key={ms} variant="secondary" pressed={settings.pauseMs === ms} disabled={busy} onClick={() => pick({ pauseMs: ms })} data-testid={`voice-pause-${ms}`}>{`${ms / 1000} ${t('sec')}`}</Button>)}
       </div>}
+      {saveFirst && <Button variant="secondary" disabled={busy} onClick={() => setPost({ audio: null, practice: t('post.practiceText') })} data-testid="voice-train-post">{t('post.train')}</Button>}
+      {post && <PostVoiceDialog lang={lang} audio={post.audio} practice={post.practice} saveFirst={saveFirst ?? (() => Promise.resolve(null))} pauseMs={settings.pauseMs} onClose={() => { const real = post.practice === undefined; setPost(null); if (real) onPostClosed?.() }} />}
       {outcomeText && <p data-testid="voice-outcome">{outcomeText}</p>}
       {placeText && <p data-testid="voice-place-by-hand">{placeText}</p>}
       {outcome?.status === 'choose' && (
