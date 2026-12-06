@@ -21,6 +21,8 @@ import { REVERSE_REASONS, TEXT_MAX, actionsFor, documentErrorInfo, documentError
 function postResultId(r: PostDirectResult | undefined): string {
   if (r?.outcome === 'posted') return 'stock.doc.post.done'
   if (r?.outcome === 'issued_not_posted') return r.reason === 'waits_for_approval' ? 'stock.doc.post.waits' : 'stock.doc.post.issuedOnly'
+  if (r?.reason === 'post_not_permitted') return 'stock.doc.post.notPermitted'
+  if (r?.reason === 'document_changed') return 'stock.doc.post.changed'
   return 'stock.doc.post.refused'
 }
 

@@ -225,4 +225,16 @@ describe('T-3626 one-tap Post', () => {
     fireEvent.click(screen.getByTestId('confirm-dialog-confirm'))
     expect(await screen.findByTestId('post-result')).toHaveTextContent('Issued, but not posted: a second person is needed.')
   })
+  it.each([
+    ['document_changed', 'Not posted: the document was changed. Reload it and try again.'],
+    ['post_not_permitted', 'Not posted: you may not post this document.'],
+    ['something_else', 'Not posted: the server refused.'],
+  ])('a refused outcome with reason %s names the reason', async (reason, text) => {
+    fakeDocument(clientMock, stockDoc({ can_post: true, four_eyes_on: false }))
+    clientMock.postWithHeaders.mockResolvedValue({ outcome: 'refused', reason })
+    renderStock(VIEW, withPost)
+    fireEvent.click(await screen.findByRole('button', { name: 'Post' }))
+    fireEvent.click(screen.getByTestId('confirm-dialog-confirm'))
+    expect(await screen.findByTestId('post-result')).toHaveTextContent(text)
+  })
 })
