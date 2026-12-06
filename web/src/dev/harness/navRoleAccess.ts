@@ -4,7 +4,7 @@
 import { ACCESS_FIXTURES } from '@/auth/access/fixtures'
 
 export const MODULE_ATOMS_TENANT_ADMIN = [
-  'ApprovalRulesManage', 'AssetsApprove', 'AssetsCardWrite', 'AssetsCountOrder', 'AssetsCountRecord', 'AssetsPost', 'AssetsRead', 'AssetsReconcile', 'AssetsReverse', 'CatalogConversionRead', 'CatalogLotsWrite', 'CodesRead', 'CodesWrite', 'CurrenciesManage',
+  'ApprovalRulesManage', 'AssetsApprove', 'AssetsCardWrite', 'AssetsCountOrder', 'AssetsCountRecord', 'AssetsPost', 'AssetsRead', 'AssetsReconcile', 'AssetsReverse', 'CatalogConversionRead', 'CatalogLotQuality', 'CatalogLotsWrite', 'CodesRead', 'CodesWrite', 'CurrenciesManage',
   'DataExport', 'DocumentHold', 'DocumentsRetentionManage', 'EntitiesExtensionsManage', 'EntitiesRecordsImportAnyType', 'EntitiesViewsManage', 'ExamGradingRead', 'ExamGradingWrite',
   'IntegrationMappingsManage', 'LabelsManage', 'LedgerSettingsManage', 'LocationsWrite', 'MaintenanceOrderManage', 'MaintenanceRead', 'MaintenanceRequestCreate', 'NotificationTemplatesManage', 'NumberSequencesManage',
   'OfficialFormTemplatesManage', 'OrgEmployeesWrite', 'OrgStructureWrite', 'PhotosAdd', 'PhotosDelete', 'ProcurementLineRecord', 'ProcurementRequestDecide', 'ProcurementRequestRead',

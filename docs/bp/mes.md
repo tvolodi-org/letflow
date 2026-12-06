@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `mes` has 6 process(es): 3 implemented, 2 partial, 1 planned. Executed by: 6 direct, 0 definition.
+The area `mes` has 7 process(es): 4 implemented, 2 partial, 1 planned. Executed by: 7 direct, 0 definition.
 
 ## The processes of the area
 
@@ -17,6 +17,7 @@ The area `mes` has 6 process(es): 3 implemented, 2 partial, 1 planned. Executed 
 | BP-MES-04 | Security: MES data paths (crafted writes, cross-company reads, token and host, uploads, webhooks, approval) -- not buildable yet | Negative processes required by D-170 for the MES data paths: crafted completion or start refused (write targets), a token of company A ag... | TENANT_ADMIN | planned | direct | no | yes | see report |
 | BP-MES-05 | Security: a module the catalog does not know is answered with one zero-detail 404 and nothing is written | Negative process (D-170). The tenant administrator asks for the upgrade plan and for the ensure-seeds repair of a module id that is in no... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-MES-06 | Stock causes batch_consume and batch_produce: a batch takes ingredients out of and puts product into the stock ledger (MES-S1) | Engine process, no human actor (decision 0087). | engine | partial | direct | no | no | see report |
+| BP-MES-07 | Hold a lot in quarantine until quality releases or rejects it | A quality user sets the quality status of a lot (quarantine, released, rejected) through the one lot quality writer; every change is audi... | TENANT_ADMIN | implemented | direct | no | no | see report |
 
 ## BP-MES-01 -- Install the manufacturing module shell (mes_core) in a company
 
@@ -226,11 +227,48 @@ Engine process, no human actor (decision 0087). The stock module registers two w
 
 - Unreachable until the mes_core batch processes (M4) call the handlers; covered meanwhile by batch_ledger_test.exs, batch_handlers_test.exs and ledger_policy_test.exs. One document id carries one posted mark, so a batch that both consumes and produces must give the two postings different document ids.
 
+## BP-MES-07 -- Hold a lot in quarantine until quality releases or rejects it
+
+A quality user sets the quality status of a lot (quarantine, released, rejected) through the one lot quality writer; every change is audited. Lots made before the field existed read as released.
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- CatalogLotQuality
+
+**Steps.**
+
+1. **TENANT_ADMIN**: call `POST /api/v1/modules/catalog_items/lots/:id/quality`, function `Letflow.Modules.CatalogItems.set_lot_quality/4`
+   Result: the lot carries the new quality_status and one catalog_lot.quality_changed audit entry is written
+
+**Refusals.**
+
+- a move that is not allowed (rejected is final): 422
+- an unknown status: 422
+- an unknown lot or a lot of another company: 404
+
+**Tests.**
+
+- `test/letflow/modules/catalog_items/lot_writers_test.exs`
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `implemented`
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+**Gaps.**
+
+- COMMON PRACTICE AND SOURCES: ISO 9001 clause 8.7 (control of nonconforming outputs) and the quarantine/release/reject disposition of GMP-style batch records; clause numbers quoted from memory, UNVERIFIED. CORE / TENANT CUSTOMIZATION: CORE = the three statuses, the allowed moves and the audit entry. TENANT may change: which role holds CatalogLotQuality (a role grant by the tenant administrator). Posting guards that refuse a held lot are a later item.
+
 ## Orphans (docs/bp/orphans-mes.md)
 
 The orphan file of the area lists no orphan row (the file itself explains why: `docs/bp/orphans-mes.md`).
 
 ## Gaps of the area
 
-- 4 process(es) have no runner scenario: BP-MES-01, BP-MES-02, BP-MES-04, BP-MES-06
+- 5 process(es) have no runner scenario: BP-MES-01, BP-MES-02, BP-MES-04, BP-MES-06, BP-MES-07
 - 3 process(es) are not implemented: BP-MES-01, BP-MES-04, BP-MES-06

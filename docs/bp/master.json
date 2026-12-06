@@ -664,7 +664,7 @@
         "route": "POST /api/v1/modules/catalog_items/lots",
         "code_refs": [
           "lib/letflow/modules/catalog_items/router.ex:37",
-          "lib/letflow/modules/catalog_items/lots.ex:49"
+          "lib/letflow/modules/catalog_items/lots.ex:57"
         ],
         "result": "a lot of an active item (201); a retired item is refused (item_inactive); a second lot code for the item is refused (422 record_payload_invalid)"
       },
@@ -679,7 +679,7 @@
         "route": "PATCH /api/v1/modules/catalog_items/lots/:id",
         "code_refs": [
           "lib/letflow/modules/catalog_items/router.ex:41",
-          "lib/letflow/modules/catalog_items/lots.ex:66"
+          "lib/letflow/modules/catalog_items/lots.ex:74"
         ],
         "result": "producer, mark or expiry date (YYYY-MM-DD) corrected (200); the item and the code cannot change"
       },
@@ -694,7 +694,7 @@
         "route": "POST /api/v1/modules/catalog_items/lots/:id/retire",
         "code_refs": [
           "lib/letflow/modules/catalog_items/router.ex:45",
-          "lib/letflow/modules/catalog_items/lots.ex:83"
+          "lib/letflow/modules/catalog_items/lots.ex:91"
         ],
         "result": "the lot is inactive (200)"
       }
