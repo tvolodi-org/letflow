@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:letflow/features/stock/documents/documents_providers.dart';
 import 'package:letflow/features/stock/stock.dart';
+import 'package:letflow/features/stock/voice/speech_out.dart';
 import 'package:letflow/features/stock/voice/voice_source.dart';
 import 'package:letflow/i18n/i18n.dart';
 
@@ -48,7 +49,11 @@ void main() {
   setUp(() => setUserUiLocale('ru'));
   tearDown(() => setUserUiLocale(null));
 
-  Future<FakeWriteGateway> say(WidgetTester t, Map<String, Object?> doc) async {
+  Future<FakeWriteGateway> say(
+    WidgetTester t,
+    Map<String, Object?> doc,
+    _Speech speech,
+  ) async {
     t.view.physicalSize = const Size(390, 2600);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -72,6 +77,7 @@ void main() {
         overrides: [
           stockGatewayProvider.overrideWithValue(gw),
           voiceSourceProvider.overrideWithValue(FakeVoiceSource()),
+          speechPortProvider.overrideWithValue(speech),
         ],
         child: MaterialApp.router(routerConfig: router),
       ),
@@ -87,8 +93,10 @@ void main() {
   testWidgets('SS-1: a valid draft is saved by the Save path; no post', (
     t,
   ) async {
-    final gw = await say(t, _doc());
+    final speech = _Speech();
+    final gw = await say(t, _doc(), speech);
     expect(find.text(tr('stock.voice.save.done')), findsOneWidget);
+    expect(speech.said, [tr('stock.voice.save.done')]);
     expect(gw.callsTo('PUT', '$_docs/d1'), hasLength(1));
     final writes = _writes(gw);
     // The ONLY write is the draft save: no post, no issue, no new document.
@@ -98,12 +106,24 @@ void main() {
   testWidgets('SS-2: an empty required field is named; nothing is sent', (
     t,
   ) async {
-    final gw = await say(t, _doc(location: null));
+    final speech = _Speech();
+    final gw = await say(t, _doc(location: null), speech);
     final text = tr(
       'stock.voice.save.missing',
     ).replaceAll('{field}', tr('stock.doc.field.location_id'));
     expect(find.text(text), findsOneWidget);
+    expect(speech.said, [text]);
     expect(find.text(tr('stock.voice.save.done')), findsNothing);
     expect(_writes(gw).map((c) => c.key), isEmpty);
   });
+}
+
+class _Speech implements SpeechPort {
+  final List<String> said = [];
+  @override
+  Future<bool> hasVoice(String lang) async => true;
+  @override
+  Future<void> speak(String text, String lang) async => said.add(text);
+  @override
+  void prime() {}
 }

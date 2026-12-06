@@ -377,6 +377,8 @@ class _FormBody extends ConsumerWidget {
     WidgetRef ref,
     DocFormController c,
   ) async {
+    // Read before the await: `ref` is unusable once the form is left.
+    final speech = ref.read(speechPortProvider);
     final reason = _saveRefusal(c);
     if (reason == null) await c.save();
     final text =
@@ -389,7 +391,14 @@ class _FormBody extends ConsumerWidget {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
     }
-    unawaited(ref.read(speechPortProvider)?.speak(text, lang));
+    if (speech == null) return;
+    // Read aloud only where a voice for the language exists (never a Russian
+    // voice for Kazakh); a failure of speech never breaks the save.
+    try {
+      if (await speech.hasVoice(lang)) await speech.speak(text, lang);
+    } on Object {
+      // The SnackBar is the fallback.
+    }
   }
 
   /// The plain-words reason the draft cannot be saved now, null when it can.
