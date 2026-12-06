@@ -193,11 +193,19 @@ defmodule Letflow.Modules.CatalogItems.ConversionTest do
     assert [%{row_id: "r2"}, %{kind: :density}] = via
   end
 
+  # The rule is about POSTING paths (conversion is never applied at posting). The one allowed
+  # caller besides the converter is the read-only route's reader `convert_read.ex` (MES U3): it
+  # writes nothing, and `convert_route_test.exs` (C5) pins that.
   test "the converter is not called from any posting path (source scan)" do
     hits =
       "lib/**/*.ex"
       |> Path.wildcard()
-      |> Enum.reject(&(&1 == "lib/letflow/modules/catalog_items/conversion.ex"))
+      |> Enum.reject(
+        &(&1 in [
+            "lib/letflow/modules/catalog_items/conversion.ex",
+            "lib/letflow/modules/catalog_items/convert_read.ex"
+          ])
+      )
       |> Enum.filter(&(&1 |> File.read!() |> String.contains?("CatalogItems.Conversion")))
 
     assert hits == []

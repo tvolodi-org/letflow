@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `master` has 19 process(es): 16 implemented, 3 partial. Executed by: 19 direct, 0 definition.
+The area `master` has 20 process(es): 17 implemented, 3 partial. Executed by: 20 direct, 0 definition.
 
 ## The processes of the area
 
@@ -30,6 +30,7 @@ The area `master` has 19 process(es): 16 implemented, 3 partial. Executed by: 19
 | BP-MASTER-17 | Security: the master data modules have no process to start or complete | The four master data modules own no process definition, no task node and no write handler (inventory of the area: no pack node, no handler). | TENANT_ADMIN, STOREKEEPER | implemented | direct | yes | yes | see report |
 | BP-MASTER-18 | Security: a repeated write with the same key gives the same record | Every master data write carries an idempotency key. | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-MASTER-19 | Security: master data business rules hold (tree, codes) | Rules of the area, each refused with a fixed reason and nothing written: a location cannot be moved under its own descendant (cycle); a l... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
+| BP-MASTER-20 | Convert an amount between units of measure (read only) | A company administrator asks how much an amount in one unit is in another unit, for example how many kg is 3 t. | TENANT_ADMIN | implemented | direct | no | no | see report |
 
 ## BP-MASTER-01 -- Maintain legal entities and sites
 
@@ -283,7 +284,7 @@ The tenant administrator records a lot (batch) of an active item with a code, a 
 
 **Steps.**
 
-1. **TENANT_ADMIN**: screen `LotsPage`, `admin/catalog/lots`, call `POST /api/v1/modules/catalog_items/lots`, `GET /api/v1/modules/catalog_items/convert`, function `Letflow.Modules.CatalogItems.create_lot`
+1. **TENANT_ADMIN**: screen `LotsPage`, `admin/catalog/lots`, call `POST /api/v1/modules/catalog_items/lots`, function `Letflow.Modules.CatalogItems.create_lot`
    Result: a lot of an active item (201); a retired item is refused (item_inactive); a second lot code for the item is refused (422 record_payload_invalid)
 2. **TENANT_ADMIN**: screen `LotsPage`, call `PATCH /api/v1/modules/catalog_items/lots/:id`, function `Letflow.Modules.CatalogItems.update_lot`
    Result: producer, mark or expiry date (YYYY-MM-DD) corrected (200); the item and the code cannot change
@@ -658,10 +659,48 @@ Rules of the area, each refused with a fixed reason and nothing written: a locat
 - UAT: scripted -- the runner scenario above runs this process.
 - security: yes
 
+## BP-MASTER-20 -- Convert an amount between units of measure (read only)
+
+A company administrator asks how much an amount in one unit is in another unit, for example how many kg is 3 t. The answer uses the company's own conversion rows (an item-specific row first, then a general one) and, only between a mass and a volume unit, the item's density. Follows the SI unit relations of ISO 80000. Nothing is written or posted. Customisation: the company's conversion rows, the item-specific rows and the item density.
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- CatalogConversionRead
+
+**Steps.**
+
+1. **TENANT_ADMIN**: call `GET /api/v1/modules/catalog_items/convert`, function `Letflow.Modules.CatalogItems.ConvertRead.run/2`
+   Result: 200 {amount, rounded, via}; 404 unknown unit or item; 422 conversion_not_found, density_missing, conversion_ambiguous, dimension_mismatch, invalid_amount, invalid_conversion_row
+
+**Refusals.**
+
+- a caller without CatalogConversionRead: 403
+- an unknown unit or item, or one of another company: 404
+- no conversion row between the units: 422 conversion_not_found
+- mass to volume without an item density: 422 density_missing
+- two equal-rank rows: 422 conversion_ambiguous
+- units of other dimensions: 422 dimension_mismatch
+- a stored row with a factor that is not positive: 422 invalid_conversion_row
+
+**Tests.**
+
+- `test/letflow/modules/catalog_items/convert_route_test.exs`
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `implemented`
+- UAT: not automated yet (read-only route; no scenario)
+- security: no
+
 ## Orphans (docs/bp/orphans-master.md)
 
 The orphan file of the area lists no orphan row (the file itself explains why: `docs/bp/orphans-master.md`).
 
 ## Gaps of the area
 
+- 1 process(es) have no runner scenario: BP-MASTER-20
 - 3 process(es) are not implemented: BP-MASTER-14, BP-MASTER-15, BP-MASTER-16

@@ -11,8 +11,10 @@ defmodule Letflow.Modules.CatalogItems.ConvertRouteTest do
   alias Letflow.Identity
   alias Letflow.Identity.User
   alias Letflow.ModuleConnCase, as: M
+  alias Letflow.Entities.Record.Latest
   alias Letflow.Repo
 
+  import Ecto.Query, only: [from: 2]
   import Letflow.CatalogItemsFixture, except: [values: 3]
 
   @base "/api/v1/modules/catalog_items"
@@ -126,6 +128,25 @@ defmodule Letflow.Modules.CatalogItems.ConvertRouteTest do
 
       q = %{"amount" => "1", "from" => ctx.bag, "to" => ctx.l, "item_id" => ctx.item}
       assert body(get(ctx.admin, q), 422)["reason"] == "dimension_mismatch"
+    end
+
+    test "C2c a stored row with a non-positive factor is refused as invalid_conversion_row",
+         ctx do
+      row!(ctx.a.schema, %{record_id: ctx.kg}, %{record_id: ctx.bag}, "0")
+      q = %{"amount" => "1", "from" => ctx.t, "to" => ctx.kg}
+      assert body(get(ctx.admin, q), 422)["reason"] == "invalid_conversion_row"
+    end
+
+    test "C5 a successful conversion writes nothing (no event, no record)", ctx do
+      count = fn ->
+        {Repo.aggregate(from(e in "events", select: e.id), :count, prefix: ctx.a.schema),
+         Repo.aggregate(Latest, :count, prefix: ctx.a.schema)}
+      end
+
+      before = count.()
+      q = %{"amount" => "2.5", "from" => ctx.t, "to" => ctx.kg}
+      assert body(get(ctx.admin, q), 200)["amount"] == "2500"
+      assert count.() == before
     end
   end
 
