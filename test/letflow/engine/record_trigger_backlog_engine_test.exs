@@ -108,7 +108,15 @@ defmodule Letflow.Engine.RecordTriggerBacklogEngineTest do
       assert [entry] = Fx.dlq_entries(ctx.schema)
       assert entry.error_detail["code"] == "entity_write_contention"
       refute log =~ "failed internally"
-      refute log =~ "[error]"
+      # capture_log sees every concurrent test's output: only error lines naming THIS test's
+      # tenant schema or instance count (T-4153).
+      own_errors =
+        log
+        |> String.split("\n")
+        |> Enum.filter(&(&1 =~ "[error]"))
+        |> Enum.filter(&(&1 =~ ctx.schema or &1 =~ to_string(ctx.instance_id)))
+
+      assert own_errors == []
     end
 
     test "after the backlog drains the same apply commits" do
