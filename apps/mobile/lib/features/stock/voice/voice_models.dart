@@ -71,6 +71,9 @@ class VoiceDraft {
 
   bool get isPostCommand => command == 'post';
 
+  /// T-3627: `save` when the server heard the exact save phrase.
+  bool get isSaveCommand => command == 'save';
+
   bool get addsLine => lineStatus != null;
 
   bool get modelOff => notice == 'llm_off';
