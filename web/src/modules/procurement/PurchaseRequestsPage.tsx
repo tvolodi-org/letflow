@@ -30,7 +30,6 @@ const TONES: Record<string, StatusTone> = {
   draft: 'neutral', submitted: 'info', approved: 'success', rejected: 'danger', returned: 'warning', cancelled: 'neutral',
 }
 const tone = (s: string): StatusTone => TONES[s] ?? 'neutral'
-/** The words for a refused decision, by the server's `details.reason`; the self-decision gets its own sentence. */
 const REFUSALS = ['self_decision', 'version_closed', 'idempotency_key_reused'] as const
 const DECISIONS: DecisionKind[] = ['approve', 'reject', 'return']
 const when = (iso: string) => (Number.isNaN(new Date(iso).getTime()) ? iso : iso.slice(0, 16).replace('T', ' '))
@@ -50,7 +49,6 @@ function PurchaseRequestsScreen() {
   const known = (prefix: string, v: string | null) => (v != null && intl.messages[`${prefix}.${v}`] ? t(`${prefix}.${v}`) : t('procurement.dash'))
   const qc = useQueryClient()
   const toast = useToast()
-  // One key per (request, version, decision): a retry after a lost answer is the same event, replayed by the server.
   const attempt = useRef<{ sig: string; key: string } | null>(null)
   const canDecide = useAccess().can(PROCUREMENT_REQUEST_DECIDE)
   const tenantId = useAuth().session?.tenant_id ?? ''
@@ -92,15 +90,13 @@ function PurchaseRequestsScreen() {
       })
     },
     onSuccess: (_r, v) => {
-      attempt.current = null
-      setRefusal(null)
+      attempt.current = null; setRefusal(null)
       toast.success(t(`procurement.decided.${v.kind}`))
       void qc.invalidateQueries({ queryKey: procurementQueryKeys.all(tenantId) })
     },
     onError: (err) => {
-      // Show the true state of the record next to the refusal (a closed version stops offering the buttons).
       void qc.invalidateQueries({ queryKey: procurementQueryKeys.all(tenantId) })
-      const r = (err as { details?: { reason?: unknown } } | null)?.details?.reason
+      const r =(err as { details?: { reason?: unknown } } | null)?.details?.reason
       const status = (err as { status?: number } | null)?.status
       setRefusal(
         typeof r === 'string' && (REFUSALS as readonly string[]).includes(r)
