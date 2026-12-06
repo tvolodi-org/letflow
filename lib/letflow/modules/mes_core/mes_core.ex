@@ -18,6 +18,9 @@ defmodule Letflow.Modules.MesCore do
   M9 (version 0.4.0) adds `mes_deviation` and `mes_signature` (signer, time, meaning text) and their writers,
   `Letflow.Modules.MesCore.Deviations` (no route, no permission yet).
 
+  M6 (version 0.5.0) adds `mes_qc_sample` and `mes_qc_result` (limits per line) and their writers,
+  `Letflow.Modules.MesCore.Qc` (draw, record result, release / hold / reject; no route, no permission yet).
+
   Every later MES task (M2..M11) extends this module and bumps `:version` (pack content is not part of
   the manifest hash, plan section 10).
   """
@@ -36,13 +39,15 @@ defmodule Letflow.Modules.MesCore do
     "mes_work_order",
     "mes_batch_record",
     "mes_deviation",
-    "mes_signature"
+    "mes_signature",
+    "mes_qc_sample",
+    "mes_qc_result"
   ]
 
   @impl true
   defmanifest(
     id: "mes_core",
-    version: "0.4.0",
+    version: "0.5.0",
     # 0.4.0 added the deviation and signature types, 0.2.0 added the three recipe entity types, 0.3.0 the work order and batch record (class A: new types only).
     min_upgradable_from: "0.1.0",
     depends_on: ["catalog_items", "locations", "org", "stock"],
@@ -59,7 +64,9 @@ defmodule Letflow.Modules.MesCore do
       "mes_work_order",
       "mes_batch_record",
       "mes_deviation",
-      "mes_signature"
+      "mes_signature",
+      "mes_qc_sample",
+      "mes_qc_result"
     ],
     scope_declarations: %{
       "mes_recipe" => :tenant_wide,
@@ -68,7 +75,9 @@ defmodule Letflow.Modules.MesCore do
       "mes_work_order" => :tenant_wide,
       "mes_batch_record" => :tenant_wide,
       "mes_deviation" => :tenant_wide,
-      "mes_signature" => :tenant_wide
+      "mes_signature" => :tenant_wide,
+      "mes_qc_sample" => :tenant_wide,
+      "mes_qc_result" => :tenant_wide
     }
   )
 
@@ -90,4 +99,8 @@ defmodule Letflow.Modules.MesCore do
 
   defdelegate sign(prefix, deviation_id, attrs, opts), to: Letflow.Modules.MesCore.Deviations
   defdelegate close_deviation(prefix, deviation_id, opts), to: Letflow.Modules.MesCore.Deviations
+
+  defdelegate draw_sample(prefix, batch_id, attrs, opts), to: Letflow.Modules.MesCore.Qc
+  defdelegate add_result(prefix, sample_id, attrs, opts), to: Letflow.Modules.MesCore.Qc
+  defdelegate decide(prefix, sample_id, decision, attrs, opts), to: Letflow.Modules.MesCore.Qc
 end

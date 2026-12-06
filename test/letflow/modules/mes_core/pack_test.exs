@@ -6,7 +6,7 @@ defmodule Letflow.Modules.MesCore.PackTest do
 
   alias Letflow.Modules.MesCore
 
-  test "P-01: pack decodes, id and version match, seven types, no process content" do
+  test "P-01: pack decodes, id and version match, nine types, no process content" do
     pack =
       Path.join(["priv", MesCore.manifest().pack])
       |> File.read!()
@@ -24,7 +24,9 @@ defmodule Letflow.Modules.MesCore.PackTest do
                "mes_work_order",
                "mes_batch_record",
                "mes_deviation",
-               "mes_signature"
+               "mes_signature",
+               "mes_qc_sample",
+               "mes_qc_result"
              ]
 
     assert pack["service_catalog_entries"] == []
