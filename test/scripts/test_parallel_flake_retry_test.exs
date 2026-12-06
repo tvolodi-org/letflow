@@ -14,6 +14,8 @@ defmodule Letflow.Scripts.TestParallelFlakeRetryTest do
   @moduletag :tmp_dir
   @moduletag timeout: 300_000
 
+  alias Letflow.Test.TestParallelEnv
+
   defp bash, do: System.get_env("TEST_PARALLEL_BASH") || System.find_executable("bash")
   defp script, do: Path.expand("../../scripts/test_parallel.sh", __DIR__)
 
@@ -66,19 +68,20 @@ defmodule Letflow.Scripts.TestParallelFlakeRetryTest do
     ledger = Path.join(tmp, "ledger.tsv")
 
     env =
-      [
-        {"PATH", bin <> ":" <> System.get_env("PATH", "")},
-        {"TEST_PARALLEL_N", "4"},
-        {"TEST_POOL_SIZE", "4"},
-        {"TEST_PARALLEL_SHARD", "1/3"},
-        {"TEST_PARALLEL_PARTITION_TIMEOUT_S", "240"},
-        {"TEST_PARALLEL_PARTITION_KILL_GRACE_S", "1"},
-        {"TEST_PARALLEL_MAX_CONCURRENT_TEMPLATE_BUILDS", "4"},
-        {"TMPDIR", tmpdir},
-        {"LETFLOW_DB_PORT", "1"},
-        {"TEST_PARALLEL_FLAKE_LEDGER", ledger},
-        {"STUB_RETRY_LOG", Path.join(tmp, "retry.log")}
-      ] ++ extra_env
+      TestParallelEnv.scrubbed() ++
+        [
+          {"PATH", bin <> ":" <> System.get_env("PATH", "")},
+          {"TEST_PARALLEL_N", "4"},
+          {"TEST_POOL_SIZE", "4"},
+          {"TEST_PARALLEL_SHARD", "1/3"},
+          {"TEST_PARALLEL_PARTITION_TIMEOUT_S", "240"},
+          {"TEST_PARALLEL_PARTITION_KILL_GRACE_S", "1"},
+          {"TEST_PARALLEL_MAX_CONCURRENT_TEMPLATE_BUILDS", "4"},
+          {"TMPDIR", tmpdir},
+          {"LETFLOW_DB_PORT", "1"},
+          {"TEST_PARALLEL_FLAKE_LEDGER", ledger},
+          {"STUB_RETRY_LOG", Path.join(tmp, "retry.log")}
+        ] ++ extra_env
 
     {out, status} =
       System.cmd(bash(), [script()], cd: work, env: env, stderr_to_stdout: true)
