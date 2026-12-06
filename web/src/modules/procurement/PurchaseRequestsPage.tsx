@@ -6,6 +6,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthContext'
+import { useAccess } from '@/auth/access/useAccess'
 import { Button } from '@/components/ui/Button'
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
 import { DetailHeader } from '@/components/ui/DetailHeader'
@@ -17,7 +18,9 @@ import { Select } from '@/components/ui/Select'
 import { StatusPill, type StatusTone } from '@/components/ui/StatusPill'
 import { classifyError } from '@/utils/classifyError'
 import { ProcurementIntlProvider } from './procurementMessages'
+import { PROCUREMENT_REQUEST_WRITE } from './procurementPermissions'
 import { procurementApi, procurementQueryKeys, REQUEST_STATUSES, type PurchaseRequestRow } from './procurement.api'
+import { PurchaseRequestLines } from './PurchaseRequestLines'
 
 const TONES: Record<string, StatusTone> = {
   draft: 'neutral', submitted: 'info', approved: 'success', rejected: 'danger', returned: 'warning', cancelled: 'neutral',
@@ -39,6 +42,7 @@ function PurchaseRequestsScreen() {
   // A status the server sends that the catalog does not know is shown as the dash, never as a raw code.
   const known = (prefix: string, v: string | null) => (v != null && intl.messages[`${prefix}.${v}`] ? t(`${prefix}.${v}`) : t('procurement.dash'))
   const tenantId = useAuth().session?.tenant_id ?? ''
+  const { can } = useAccess()
   const navigate = useNavigate()
   const params = useParams<{ id?: string }>()
   const [search, setSearch] = useSearchParams()
@@ -128,6 +132,7 @@ function PurchaseRequestsScreen() {
               </dd>
             </dl>
           </div>
+          {row ? <PurchaseRequestLines documentId={d.document_id} lineCount={row.line_count} closed={d.fulfilment_status === 'closed' || d.fulfilment_status === 'cancelled'} /> : null}
         </div>
       ) : null}
     </QueryStateBoundary>
@@ -135,7 +140,14 @@ function PurchaseRequestsScreen() {
 
   return (
     <>
-      <PageHeader eyebrow={t('procurement.eyebrow')} title={t('procurement.title')} lede={t('procurement.lede')} />
+      <PageHeader
+        eyebrow={t('procurement.eyebrow')}
+        title={t('procurement.title')}
+        lede={t('procurement.lede')}
+        actions={can(PROCUREMENT_REQUEST_WRITE) ? (
+          <Button variant="primary" size="sm" onClick={() => navigate('/admin/procurement/requests/new')}>{t('procurement.form.title')}</Button>
+        ) : undefined}
+      />
       <QueryStateBoundary state={list.isError ? classifyError(list.error) : 'success'} onRetry={() => void list.refetch()}>
         <ListDetail
           screen="procurement.requests"
