@@ -499,7 +499,7 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...scheduledJobsScreens,
     ...procurementScreens,
     ...notificationTemplatesScreens,
-    ...processMetricsScreens,
     ...examAssignmentsScreens,
+    ...processMetricsScreens,
   ].map(s => [s.name, s]),
 )
