@@ -55,6 +55,21 @@ class Scenario(unittest.TestCase):
             self.assertEqual(spec.get("read_instance_as"), "admin", sid)
             self.assertIn(spec["read_instance_as"], actors, sid)
 
+    def test_the_balance_after_run_b_counts_run_a_too(self):
+        """T-4139: run A is posted and not reversed before run B starts (a6 expects before + 5), so after B
+        the balance is before + 5 + 3 = 48, not before + 3 (43)."""
+        for sid in ("b9", "s9"):
+            eq = self.steps[sid]["expect"]["json"]["$.rows[0].quantity"]["equals"]
+            self.assertEqual(eq, "${balance_before + quantity + net}", sid)
+
+    def test_cleanup_cancels_both_inspections(self):
+        """Residue: an inspection left `issued` is residue; the cleanup cancels both."""
+        cleanup = {s["id"]: s for s in self.process["cleanup"]}
+        for sid, var in (("c0a", "a_insp"), ("c0b", "b_insp")):
+            do = cleanup[sid]["do"]
+            self.assertEqual(do["path"], "/api/v1/modules/stock/documents/${%s}/cancel" % var)
+            self.assertEqual(cleanup[sid]["expect"]["json"]["state"], "cancelled")
+
     def test_chain_registers_it(self):
         self.assertIn("BP-SUB-01", json.loads(CHAIN.read_text())["processes"])
 
