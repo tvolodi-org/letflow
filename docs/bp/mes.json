@@ -225,5 +225,56 @@
     "scenario": "test/uat/processes/SEC-MES-01-unknown-module-uniform-404.json",
     "status": "implemented",
     "note": "CORE / TENANT CUSTOMIZATION: CORE = a module id absent from the catalog is answered with one zero-detail 404 (INV-5). Not customizable by design."
+  },
+  {
+    "id": "BP-MES-06",
+    "area": "mes",
+    "title": "Stock causes batch_consume and batch_produce: a batch takes ingredients out of and puts product into the stock ledger (MES-S1)",
+    "description": "Engine process, no human actor (decision 0087). The stock module registers two write handlers, stock.post_batch_consume and stock.post_batch_produce, and two ledger causes: batch_consume (-q at the from side) and batch_produce (+q at the to side), each carrying the batch reference (a uuid) as related_document_id. The handlers are thin: they run the same bookkeeping mark and master checks as the other posting handlers. No process definition names them yet; they are called by the mes_core batch processes in M4 (the per-cause cross-tenant test of decision 0087 D7 is due there). Follows the stock-ledger practice of double-entry style movement with a traceable batch reference (ISA-95 material consumed/produced, ISO 9001 8.5.2 traceability); customization points: the tenant negative-balance setting and the count-freeze guard apply unchanged.",
+    "actors": [
+      {
+        "role": "engine",
+        "permission": "StockPost (cause independent)"
+      }
+    ],
+    "preconditions": [
+      "the stock module 0.28.0 is installed",
+      "a module-owned process definition (M4) names the handler"
+    ],
+    "tasks": [
+      {
+        "actor": "engine",
+        "forms": [],
+        "functions": [
+          "stock.post_batch_consume",
+          "stock.post_batch_produce"
+        ],
+        "route": null,
+        "code_refs": [
+          "lib/letflow/modules/stock/stock.ex:722",
+          "lib/letflow/modules/stock/handlers.ex:171"
+        ],
+        "result": "one ledger entry with cause batch_consume (negative leg at from) or batch_produce (positive leg at to) carrying the batch reference, and one stock_posting_mark; a bad reference, a wrong side or an insufficient balance is refused and nothing is written"
+      }
+    ],
+    "inputs": [
+      "posting (cause, lines, related_document_id = batch uuid)",
+      "document_id",
+      "version_no",
+      "org_unit_id"
+    ],
+    "outputs": [
+      "the ledger entry of the batch movement"
+    ],
+    "refusals": [
+      "no or malformed batch reference: invalid_arguments (422)",
+      "another cause than the handler's: invalid_arguments",
+      "insufficient balance: refused, nothing written"
+    ],
+    "scenario": null,
+    "status": "partial",
+    "partial_reason": "Not scripted: no process definition or route reaches the two handlers until M4; covered by test/letflow/modules/stock/batch_ledger_test.exs and batch_handlers_test.exs.",
+    "gap": "Unreachable until the mes_core batch processes (M4) call the handlers; covered meanwhile by batch_ledger_test.exs, batch_handlers_test.exs and ledger_policy_test.exs. One document id carries one posted mark, so a batch that both consumes and produces must give the two postings different document ids.",
+    "note": ""
   }
 ]
