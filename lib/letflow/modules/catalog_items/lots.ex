@@ -214,6 +214,7 @@ defmodule Letflow.Modules.CatalogItems.Lots do
     with :ok <- ImportRow.check_keys(attrs, @create_keys),
          {:ok, item_id} <- check_item(prefix, Map.get(attrs, "item_id")),
          :ok <- check_code(Map.get(attrs, "code")),
+         :ok <- check_birth_status(Map.get(attrs, "quality_status")),
          {:ok, _} <- check_values(attrs) do
       fv =
         attrs
@@ -255,6 +256,11 @@ defmodule Letflow.Modules.CatalogItems.Lots do
       end
     end
   end
+
+  # A lot is born released or quarantine; rejected is terminal and never a birth state.
+  defp check_birth_status(nil), do: :ok
+  defp check_birth_status(s) when s in ["released", "quarantine"], do: :ok
+  defp check_birth_status(_), do: {:error, {:field_invalid, "quality_status"}}
 
   defp check_status(status) when status in @statuses, do: :ok
   defp check_status(_), do: {:error, {:field_invalid, "quality_status"}}

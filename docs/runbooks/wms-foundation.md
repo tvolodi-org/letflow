@@ -315,7 +315,8 @@ this section was written. It covers the types `catalog_uom`, `catalog_item`, `ca
     and PLATFORM_ADMIN; an installation grants it to its QC role). Moves: quarantine to released, quarantine to
     rejected, released to quarantine; `rejected` is final; the same status again is a no-op (no write, no audit);
     anything else is 422 `transition_not_allowed`. One audit entry `catalog_lot.quality_changed`. A new lot is
-    `released` unless `create_lot` is given `quarantine`. A lot made before 0.7.0 has no
+    `released` unless `create_lot` is given `quarantine`; any other birth status (`rejected` included) is
+    `field_invalid`. A lot made before 0.7.0 has no
     `quality_status` and reads as `released`; there is no data step, because a declarative backfill fails a tenant
     whose `catalog_lot` type has no instance yet. Nothing in stock reads the status yet.
 
