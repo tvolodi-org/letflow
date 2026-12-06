@@ -107,8 +107,17 @@ defmodule Letflow.Engine.RecordTriggerBacklogEngineTest do
       assert Fx.projection!(ctx.schema, ctx.instance_id).status == :error
       assert [entry] = Fx.dlq_entries(ctx.schema)
       assert entry.error_detail["code"] == "entity_write_contention"
-      refute log =~ "failed internally"
-      refute log =~ "[error]"
+      # capture_log sees every concurrent test's output, so a global substring refute is flaky
+      # (T-4153, CI run 47599936412: another tenant's "[error] Metadata load failed" line). The
+      # engine's error lines for this path name the dispatch id, so only lines naming THIS
+      # test's dispatch count.
+      own_errors =
+        log
+        |> String.split("\n")
+        |> Enum.filter(&(&1 =~ "dispatch_id=#{ctx.dispatch.id}"))
+        |> Enum.filter(&(&1 =~ "[error]" or &1 =~ "failed internally"))
+
+      assert own_errors == []
     end
 
     test "after the backlog drains the same apply commits" do
