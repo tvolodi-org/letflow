@@ -183,7 +183,7 @@ describe('REQ-848 AC2 — 409 idempotency_key_reuse shows the specialised messag
         return {}
       })
       renderStock(VIEW, withPost)
-      fireEvent.click(await screen.findByRole('button', { name: /^(Issue|Выпустить|Шығару)$/ }, { timeout: 15_000 }))
+      fireEvent.click(await screen.findByRole('button', { name: /^(Issue|Выпустить|Выдать в работу|Шығару)$/ }, { timeout: 15_000 }))
       fireEvent.click(screen.getByTestId('confirm-dialog-confirm'))
       const msg = stockMessages[locale]['stock.doc.error.idempotency_key_reuse']
       expect(msg).toBeTruthy()

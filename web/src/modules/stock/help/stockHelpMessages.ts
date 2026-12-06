@@ -17,7 +17,7 @@ const en: Topics = {
     purpose: 'Stock documents (receipt, issue, write off, transfer, hand over, return, opening balance) are the only way stock changes. A draft changes nothing until it is issued and posted.',
     tasks: [
       'Press "New document", choose the kind, fill the header and the lines, and save the draft.',
-      'Press "Issue" on a draft; the document is then posted to the stock register.',
+      '"Save draft" keeps a draft. "Issue" hands it to a second person to post. "Post" issues and posts in one tap; stock changes.',
       'Press "Reverse" on a posted document to undo it, then make a new document with the right data.',
     ],
     refusals: [
@@ -76,7 +76,7 @@ const ru: Topics = {
     purpose: 'Складские документы (поступление, выдача, списание, перемещение, передача, возврат, начальный остаток) — единственный способ изменить остатки. Черновик ничего не меняет, пока его не выпустят и не проведут.',
     tasks: [
       'Нажмите «Новый документ», выберите вид, заполните шапку и строки, сохраните черновик.',
-      'Нажмите «Выпустить» на черновике; документ будет проведён в складской регистр.',
+      '«Сохранить черновик» — черновик, остатки те же. «Выдать в работу» — передать другому на проведение. «Провести» — выдать и провести сразу, остатки меняются.',
       'Нажмите «Сторнировать» на проведённом документе, чтобы отменить его, и создайте новый с верными данными.',
     ],
     refusals: [
@@ -129,13 +129,14 @@ const ru: Topics = {
   },
 }
 
+// kk: machine draft (D-234), to be checked by a speaker.
 const kk: Topics = {
   documents: {
     title: 'Анықтама: қойма құжаттары',
     purpose: 'Қойма құжаттары (түсім, шығыс, есептен шығару, ауыстыру, тапсыру, қайтару, бастапқы қалдық) қалдықты өзгертудің жалғыз жолы. Жоба шығарылып, өткізілгенше ештеңені өзгертпейді.',
     tasks: [
       '«Жаңа құжат» батырмасын басып, түрін таңдап, тақырыбы мен жолдарын толтырып, жобаны сақтаңыз.',
-      'Жобада «Шығару» батырмасын басыңыз; құжат қойма тізіліміне өткізіледі.',
+      '«Жобаны сақтау» — жоба, қалдық өзгермейді. «Шығару» — өткізуге басқа адамға беру. «Жүргізу» — бірден шығарып өткізу, қалдық өзгереді.',
       'Өткізілген құжатты болдырмау үшін «Қайта жазу» батырмасын басып, дұрыс деректермен жаңасын жасаңыз.',
     ],
     refusals: [

@@ -168,6 +168,26 @@ export async function issueDocument(p: Page): Promise<void> {
   await expect(p.locator('.lf-doc__id')).toContainText(/Issued|Posted/i, { timeout: 30_000 })
 }
 
+/** T-3626: a stock document an administrator may post is posted by ONE tap (Post + confirm); Issue is hidden there.
+ *  Returns 'posted' on that path and 'issued' where the Issue button still exists (four-eyes ON, opening balance). */
+export async function issueOrPostDocument(p: Page): Promise<'posted' | 'issued'> {
+  const bar = p.getByTestId('document-actions')
+  const post = bar.getByRole('button', { name: 'Post', exact: true })
+  const issue = bar.getByRole('button', { name: 'Issue', exact: true })
+  await expect(post.or(issue).first()).toBeVisible({ timeout: 20_000 })
+  if (await post.isVisible()) {
+    await post.click()
+    await p.getByRole('dialog').getByRole('button', { name: 'Post', exact: true }).click()
+    // The server may issue without posting (outcome issued_not_posted, e.g. the post task waits for another person):
+    // the document then stays Issued and the caller finishes it the two-step way.
+    const id = p.locator('.lf-doc__id')
+    await expect(id).toContainText(/Posted|Issued/i, { timeout: 30_000 })
+    return /Posted/i.test((await id.textContent()) ?? '') ? 'posted' : 'issued'
+  }
+  await issueDocument(p)
+  return 'issued'
+}
+
 /** Claim then complete the task row that matches `hint` (document number or item name). */
 export async function claimAndComplete(p: Page, hint: string): Promise<void> {
   // The approval task of a freshly issued document is created after the issue call returns, so it can be missing from

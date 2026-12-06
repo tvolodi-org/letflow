@@ -9,7 +9,7 @@
  * ru as DD-MM-YYYY.
  * Every record made here carries E2E_RUN_TAG so reruns on one tenant do not collide.
  */
-import { addStockLine, headerNumber, saveDocument, issueDocument, claimAndComplete } from './support/gateB'
+import { addStockLine, headerNumber, saveDocument, issueDocument, issueOrPostDocument, claimAndComplete } from './support/gateB'
 import * as fs from 'node:fs'
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test'
 import { assertNoUuid } from './support/noUuid'
@@ -143,10 +143,11 @@ test('G2 S2 receipt issue claim complete', async () => {
   })
   await saveDocument(page)
   state.receiptUrl = page.url()
-  await issueDocument(page)
+  const how = await issueOrPostDocument(page)
   // a draft has no number: it is allocated at Issue (T-1964)
   state.receiptNumber = await headerNumber(page)
-  await claimAndComplete(page, state.receiptNumber)
+  // T-3626: the administrator's Post button issues and completes the own post task in one tap: no task left to claim
+  if (how === 'issued') await claimAndComplete(page, state.receiptNumber)
   // Posting follows the task completion. Navigate to the documents list and reopen the receipt each iteration so the
   // component remounts and React Query fetches the latest state rather than serving a cached pre-posting snapshot
   // (the same navigate-away pattern used in gate-b-stock-print's P1 toPass loop).

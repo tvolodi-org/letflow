@@ -40,7 +40,7 @@ async function issueRefused(err: unknown) {
     return {}
   })
   renderStock(VIEW, withPost)
-  fireEvent.click(await screen.findByRole('button', { name: /^(Issue|Выпустить|Шығару)$/ }, { timeout: 15_000 }))
+  fireEvent.click(await screen.findByRole('button', { name: /^(Issue|Выпустить|Выдать в работу|Шығару)$/ }, { timeout: 15_000 }))
   fireEvent.click(screen.getByTestId('confirm-dialog-confirm'))
 }
 

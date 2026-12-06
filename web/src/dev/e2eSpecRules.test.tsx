@@ -43,10 +43,10 @@ describe('GATE B e2e specs: rules that only fail in CI', () => {
       const ls = lines(f)
       ls.forEach((l, i) => {
         if (!/await headerNumber\(/.test(l)) return
-        // walk back to the nearest save/issue call in the same test: it must be issueDocument
+        // walk back to the nearest save/issue call in the same test: it must be issueDocument or issueOrPostDocument
         for (let j = i - 1; j >= 0; j -= 1) {
           if (/^test\(/.test(ls[j])) break
-          if (/await issueDocument\(/.test(ls[j])) return
+          if (/await (issueDocument|issueOrPostDocument)\(/.test(ls[j])) return
           if (/await saveDocument\(/.test(ls[j]) || /getByRole\('button', \{ name: 'Save'/.test(ls[j])) {
             bad.push(`${f}:${i + 1}: headerNumber after a save, before issueDocument`)
             return
