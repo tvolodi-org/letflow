@@ -30,7 +30,7 @@ defmodule Letflow.Scripts.TestParallelWatchdogOrphanTest do
   `Port.open/2` with `:exit_status` + `:stderr_to_stdout` -- exactly how
   `Mix.Tasks.Letflow.Check.Test` reads it -- and the primary assertion is the elapsed time
   until `{:exit_status, _}` arrives: seconds, versus the watchdog timeout (`@timeout_s`
-  = 900 s here; an orphaned sleep would hold the pipe that long).
+  = 240 s here; an orphaned sleep would hold the pipe that long).
 
   The script runs inside `bash -c "set -o pipefail; bash script | cat"`. On Linux the Port
   alone only reports the exit status at pipe EOF, but on Windows erts reports it from the
@@ -69,16 +69,21 @@ defmodule Letflow.Scripts.TestParallelWatchdogOrphanTest do
   alias Letflow.Test.TestParallelCapture
 
   @moduletag :tmp_dir
+  # The bound above (240 s) must be reachable: above ExUnit's 60 s default and the
+  # runner's 120 s per-file stall limit.
+  @moduletag timeout: 400_000
+  @moduletag file_stall_limit_s: 420
 
   # The watchdog's sleep length. Large on purpose: an orphan would hold the pipe this
   # long, which dwarfs the prompt-return bound below.
-  @timeout_s 900
-  # Prompt-return bound (ms). The run includes pre-compile and seeding of the partition
-  # databases, which a loaded runner stretches past 40 s (T-4151: loadavg 9.5 on 4 cpus).
-  # The bound is therefore wide, but still ~3.75x below the shortest watchdog sleep
-  # (@timeout_s + 1 s), so a regression of the orphaned-sleep kind cannot hide inside it;
-  # the orphan itself is also asserted directly by assert_no_orphan_sleep/1.
-  @prompt_ms 240_000
+  @timeout_s 240
+  # Prompt-return bound (ms), derived from the orphan itself and not from the speed of the
+  # machine: an orphaned watchdog sleep holds the pipe for at least @timeout_s + 1 s, so
+  # "the pipe was still held after @timeout_s" is the orphan signature, however slow the
+  # runner is (T-4151: a fixed 40 s wall bound went red on a loaded runner, loadavg 9.5 on
+  # 4 cpus). The primary check of every case is assert_no_orphan_sleep/1, which looks for
+  # the surviving `sleep` directly; this bound only keeps a stuck run from hanging.
+  @prompt_ms @timeout_s * 1000
 
   defp bash,
     do:
