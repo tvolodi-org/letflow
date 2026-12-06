@@ -54,7 +54,7 @@ export default function ProcessMetricsPage(): React.ReactElement {
   })
   const rows = q.data?.items ?? []
   const columns: DataTableColumn<CycleRow>[] = [
-    { id: 'process', header: m.process, accessor: (r) => r.process },
+    { id: 'process', header: m.process, mono: true, accessor: (r) => r.process },
     { id: 'from', header: m.from, accessor: (r) => <span className="mono">{r.bucket_start.slice(0, 10)}</span> },
     { id: 'count', header: m.count, accessor: (r) => <span className="mono">{r.count}</span> },
     { id: 'median', header: m.median, accessor: (r) => <span className="mono">{formatDuration(r.median_seconds, m)}</span> },
