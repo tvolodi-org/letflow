@@ -53,6 +53,12 @@ describe('post by voice dialogue (web)', () => {
     dlg(); await settle(); fireEvent.click(screen.getByText('Подтверждаю')); await settle()
     expect(status()).toHaveTextContent('Отправлено, не проведён: four_eyes')
   })
+  it('a known reason code is shown in words, not as the code', async () => {
+    rec.start.mockRejectedValue(new Error('no mic'))
+    clientMock.post.mockResolvedValueOnce(intent).mockResolvedValueOnce({ outcome: 'issued_not_posted', reason: 'interrupted' })
+    dlg(); await settle(); fireEvent.click(screen.getByText('Подтверждаю')); await settle()
+    expect(status()).toHaveTextContent('Отправлено, не проведён: Прервано до проведения')
+  })
   it('Cancel sends nothing and the token is dropped', async () => {
     rec.start.mockRejectedValue(new Error('no mic'))
     clientMock.post.mockResolvedValueOnce(intent)

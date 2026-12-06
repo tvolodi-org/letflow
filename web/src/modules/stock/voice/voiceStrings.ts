@@ -97,6 +97,8 @@ export const voiceEn: Record<string, string> = {
   'stock.voice.post.unknown': 'Result unknown: check the document',
   'stock.voice.post.needsVoice': 'Post by voice: say the command into the microphone or press the button',
   'stock.voice.save.done': 'Saved',
+  'stock.voice.post.reason.interrupted': 'Interrupted before posting',
+  'stock.voice.post.reason.posting_not_started': 'Posting did not start',
   'stock.voice.save.failed': 'Not saved: check the form fields',
   'stock.voice.post.practiceText': 'Post the document: receipt, one line. Say "Подтверждаю" to confirm.',
 }
@@ -198,6 +200,8 @@ export const voiceRu: Record<string, string> = {
   'stock.voice.post.unknown': 'Результат неизвестен: проверьте документ',
   'stock.voice.post.needsVoice': 'Проведение голосом: скажите команду микрофоном или нажмите кнопку',
   'stock.voice.save.done': 'Сохранено',
+  'stock.voice.post.reason.interrupted': 'Прервано до проведения',
+  'stock.voice.post.reason.posting_not_started': 'Проведение не началось',
   'stock.voice.save.failed': 'Не сохранено: проверьте поля формы',
   'stock.voice.post.practiceText': 'Провести документ: приход, одна строка. Скажите «Подтверждаю».',
 }
@@ -299,6 +303,8 @@ export const voiceKk: Record<string, string> = {
   'stock.voice.post.unknown': 'Нәтиже белгісіз: құжатты тексеріңіз',
   'stock.voice.post.needsVoice': 'Дауыспен өткізу: пәрменді микрофонға айтыңыз немесе батырманы басыңыз',
   'stock.voice.save.done': 'Сақталды',
+  'stock.voice.post.reason.interrupted': 'Жүргізуге дейін үзілді',
+  'stock.voice.post.reason.posting_not_started': 'Жүргізу басталмады',
   'stock.voice.save.failed': 'Сақталмады: форма өрістерін тексеріңіз',
   'stock.voice.post.practiceText': 'Құжатты өткізу: кіріс, бір жол. «Растаймын» деңіз.',
 }

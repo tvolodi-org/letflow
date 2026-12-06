@@ -49,6 +49,8 @@ const refusal = (e: unknown): string => {
 export function PostVoiceDialog({ lang, audio, saveFirst, practice, windowMs = 6000, pauseMs = 1500, onClose }: PostVoiceProps) {
   const intl = useIntl()
   const t = (id: string) => intl.formatMessage({ id: `stock.voice.post.${id}` })
+  /** The server sends a reason CODE: shown in words when the catalogue knows it, else as the code. */
+  const reasonText = (code: string) => (intl.messages[`stock.voice.post.reason.${code}`] ? t(`reason.${code}`) : code)
   const [phase, setPhase] = useState<Phase>('checking')
   const [msg, setMsg] = useState('checking')
   const [summary, setSummary] = useState('')
@@ -146,7 +148,7 @@ export function PostVoiceDialog({ lang, audio, saveFirst, practice, windowMs = 6
       onConfirm={() => (open ? void confirm() : onClose())} onCancel={cancel} isLoading={phase === 'checking' || phase === 'sending'}
       testId="post-voice-dialog">
       {summary && <p data-testid="post-voice-summary">{summary}</p>}
-      <p role="status" aria-live="assertive" data-testid="post-voice-status">{t(msg)}{reason ? `: ${reason}` : ''}</p>
+      <p role="status" aria-live="assertive" data-testid="post-voice-status">{t(msg)}{reason ? `: ${reasonText(reason)}` : ''}</p>
       {open && <p>{t('say')}</p>}
       {noVoice && <p data-testid="post-voice-novoice">{t('noVoice')}</p>}
       {practice !== undefined && <p>{t('practice')}</p>}
