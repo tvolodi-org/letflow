@@ -34,12 +34,22 @@ export interface PurchaseRequestDecision {
 export interface PurchaseRequestDetail {
   document_id: string
   current_version_no: number
-  /** The hash of the current version; null while the draft was never issued. */
-  content_hash?: string | null
+  /** The hash of the issued version; null on a draft. A decision is bound to it. */
+  content_hash: string | null
   state: string
   approved: boolean
   decisions: PurchaseRequestDecision[]
   fulfilment_status: string | null
+}
+
+export type DecisionKind = 'approve' | 'reject' | 'return'
+
+/** `POST /purchase-requests/:id/decisions`: one decision on one exact issued version (REQ-544 part 2). */
+export interface DecisionInput {
+  version_no: number
+  content_hash: string
+  decision: DecisionKind
+  idempotency_key: string
 }
 
 /** One line of the form (BP-PROCUREMENT-15). The server calculates the line total and the total itself. */
@@ -91,6 +101,7 @@ export interface PurchaseRequestLine {
 export type LineAction = 'officer' | 'supplier' | 'reference' | 'cancel'
 
 export const procurementApi = {
+  decide: (id: string, body: DecisionInput) => client.post(`${BASE}/${encodeURIComponent(id)}/decisions`, body),
   line: (id: string, lineNo: number) => client.get<PurchaseRequestLine>(`${BASE}/${encodeURIComponent(id)}/lines/${lineNo}`),
   lineAction: (id: string, lineNo: number, action: LineAction, body: Record<string, string>) =>
     client.post<unknown>(`${BASE}/${encodeURIComponent(id)}/lines/${lineNo}/${action}`, body),
@@ -110,6 +121,7 @@ export const procurementApi = {
 }
 
 export const procurementQueryKeys = {
+  all: (tenantId: string) => ['procurement', tenantId] as const,
   list: (tenantId: string, status: string) => ['procurement', tenantId, 'requests', status] as const,
   request: (tenantId: string, id: string) => ['procurement', tenantId, 'request', id] as const,
   options: (tenantId: string, type: string) => ['procurement', tenantId, 'options', type] as const,
