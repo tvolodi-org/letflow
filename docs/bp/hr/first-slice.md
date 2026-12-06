@@ -1,5 +1,7 @@
 # HR specification 7: first-slice proposal with sizes
 
+**V2 (7 Dec 2026, D-265): the owner ACCEPTED the first slice H1 to H4 and the design checks P-1 to P-3.** The build still waits for the owner's word. HR goes into a NEW tenant sss-co, created only when H1 is ready.
+
 **A proposal. Nothing is queued or built before the owner's word** (owner handoff D-261, answer to the question page). Sizes are
 the BA's estimate in units of "one change a developer finishes in one sitting"; S = 1, M = 2-3, L = 4-6 changes. They are guesses to
 be checked by the designer after the platform gaps are settled.
@@ -35,10 +37,9 @@ for the confirmed form; vacation (H5) is the second delivery because the dismiss
 H7 can be pulled in whenever the owner wishes (the director's view and the bonus order are small). The owner decides: this
 paragraph is a recommendation, "recommended, to confirm".
 
-## What the owner must answer before a build starts
+## What was answered (D-265) and what is still open
 
-1. The slice (the paragraph above), and the P-1 to P-3 option on the permission carve-out.
-2. His wife's open questions В1 to В11 (README table), at least В2 (the series), В4 (the timesheet form), В5 (days per year), В7
-   (hours) and В9 (retention). O-027 stays open; the specification already carries the assumption for each.
-3. The name of the director's role and whether the director must sign in the system.
-4. Where HR is installed (a new tenant or an existing one) and for which company: a deployment choice, not a module rule.
+1. Slice H1 to H4 and checks P-1 to P-3: **accepted**.
+2. The wife's В1 to В11: **answered 7 Dec 2026** (README table); В1 and В11 are readings to confirm; В2, В4, В5, В8 are flagged (README, "For the owner").
+3. The director's role: "Director" or "CEO" as a tenant title; he need not sign in the system; paper signature.
+4. Where HR is installed: a new tenant sss-co, not created before H1 is ready.

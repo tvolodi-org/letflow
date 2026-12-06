@@ -59,7 +59,7 @@ Principle (S5, S4, UNVERIFIED): keep what the personal sheet needs, nothing else
 | Own-data view | an employee sees only own data (2.8), masked; later slice (A-34) |
 | No scans | no copies of identity documents are stored (A-28) |
 | No export | no export except printing (A-28); an export for accounting is a later process |
-| After dismissal | card read-only; kept; a manual, logged "erase personal data" after the retention period; the period is UNVERIFIED (S1, S4, В9) |
+| After dismissal | card read-only; kept; **V2 (В9, 7 Dec 2026): no deletion for now, no erase function** (S1, S4, В9) |
 | Test and demo data | **invented only** (5 demo employees, A-33); the real example documents never enter the repository, a test, a screenshot, a log or a finding |
 | Printed registers | an order register shows number, date, kind and employee name, never an IIN or a document number |
 
