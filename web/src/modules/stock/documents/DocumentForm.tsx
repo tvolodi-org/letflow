@@ -161,7 +161,9 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
   const lastSaved = useRef<StockDocument | null>(null)
   const save = useMutation({
     mutationFn: (body: Record<string, unknown>) => {
-      if (doc) return documentsApi.replace(doc.id, body)
+      // A voice save keeps the form open: later saves of a created draft replace it (no second document).
+      const target = doc ?? lastSaved.current
+      if (target) return documentsApi.replace(target.id, body)
       const fingerprint = JSON.stringify(body)
       const key = createAttempt.current?.fingerprint === fingerprint ? createAttempt.current.key : crypto.randomUUID()
       createAttempt.current = { fingerprint, key }
@@ -272,9 +274,9 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
         {banner && <Banner tone="danger">{banner}</Banner>}
         {anyPickerTruncated(orgUnits, locations, employees, counterparties) && <TruncatedNotice messageId="stock.pickers.truncated" count={MAX_ROWS} />}
         {can(STOCK_POST) && ['receipt', 'issue', 'transfer'].includes(form.kind) && <VoicePanel key={form.kind} kind={form.kind} form={form} onForm={setForm} catalog={voiceCatalog}
-          onSave={async () => (await voiceSave(false)) !== null}
+          onSave={async () => (await voiceSave(true)) !== null}
           saveFirst={async () => (await voiceSave(true))?.id ?? null}
-          onPostClosed={() => { if (lastSaved.current) onDone(lastSaved.current) }} />}
+          onPostClosed={(done) => { if (done && lastSaved.current) onDone(lastSaved.current) }} />}
       </DocBar>
       <DocumentTabs lineCount={form.lines.length} problems={problemsByPane(errors)} />
       <DocCard area="header" title={t('stock.doc.header')} data-testid="document-form">

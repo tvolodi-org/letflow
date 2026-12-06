@@ -1,8 +1,8 @@
 /** T-3671 harness states: the voice panel hint per form kind and the blocked-microphone fix text. */
 import { useEffect, useState, type ReactElement } from 'react'
-import { useIntl } from 'react-intl'
 import { StockIntlProvider } from '@/modules/stock/StockIntlProvider'
 import { PostVoiceDialog } from '@/modules/stock/voice/PostVoiceDialog'
+import { POST_PRACTICE } from '@/modules/stock/voice/voiceStrings'
 import { VoicePanel } from '@/modules/stock/voice/VoicePanel'
 import { emptyForm, type DocKind } from '@/modules/stock/documents/documentsModel'
 import type { HarnessScreen } from '../types'
@@ -53,8 +53,7 @@ export const stockVoicePanelScreens: HarnessScreen[] = [
 ]
 
 function Training(): ReactElement {
-  const intl = useIntl()
-  return <PostVoiceDialog lang="ru" audio={null} saveFirst={async () => null} practice={intl.formatMessage({ id: 'stock.voice.post.practiceText' })} onClose={() => undefined} />
+  return <PostVoiceDialog lang="ru" audio={null} saveFirst={async () => null} practice={POST_PRACTICE.ru} onClose={() => undefined} />
 }
 
 /** T-3584: the confirmation dialogue in its training form (summary, question, large Confirm / Cancel). */

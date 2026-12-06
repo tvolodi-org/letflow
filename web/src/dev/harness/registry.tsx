@@ -487,7 +487,6 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...nodeDescriptionScreens,
     ...stockBusyScreens,
     ...stockVoicePanelScreens,
-    ...stockVoicePostScreens,
     ...stockSearchSelectScreens,
     ...stockSearchFormScreens,
     ...stockSearchGridScreens,
@@ -500,5 +499,6 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...procurementScreens,
     ...notificationTemplatesScreens,
     ...examAssignmentsScreens,
+    ...stockVoicePostScreens,
   ].map(s => [s.name, s]),
 )

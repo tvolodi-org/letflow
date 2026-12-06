@@ -20,7 +20,8 @@ export interface PostVoiceProps {
   /** No speech within this window = cancel (setting 3-10 s, default 6 s). */
   windowMs?: number
   pauseMs?: number
-  onClose: () => void
+  /** `done` = the dialogue ended with the document issued or posted (a cancel or a refusal is false). */
+  onClose: (done: boolean) => void
 }
 
 /** The browser's voice for the phrase language; none = the screen only. Kazakh is never read with a Russian voice. */
@@ -40,10 +41,12 @@ export function readAloud(text: string, lang: VoiceLang): Promise<boolean> {
   })
 }
 
-const refusal = (e: unknown): string => {
-  const x = e as { status?: number; code?: string } | null
-  if (x?.status === 403) return 'forbidden'
-  return x?.status === 422 && x.code === 'voice_post_off' ? 'off' : 'failed'
+/** The server's problem body carries the refusal reason as `reason` (the client keeps the body in `details`). */
+const refusal = (e: unknown): [string, string | null] => {
+  const x = e as { status?: number; details?: { reason?: unknown } } | null
+  if (x?.status === 403) return ['forbidden', null]
+  const why = typeof x?.details?.reason === 'string' ? x.details.reason : null
+  return x?.status === 422 && why === 'voice_post_off' ? ['off', null] : ['failed', why]
 }
 
 export function PostVoiceDialog({ lang, audio, saveFirst, practice, windowMs = 6000, pauseMs = 1500, onClose }: PostVoiceProps) {
@@ -80,7 +83,7 @@ export function PostVoiceDialog({ lang, audio, saveFirst, practice, windowMs = 6
       } catch (e) {
         // A lost answer: ask again once with the same token (the server returns the FIRST outcome); never assume.
         const status = (e as { status?: number } | null)?.status
-        if (typeof status === 'number' && status >= 400 && status < 500) return end('failed', refusal(e))
+        if (typeof status === 'number' && status >= 400 && status < 500) return end('failed', ...refusal(e))
       }
     }
     end('failed', 'unknown')
@@ -123,7 +126,7 @@ export function PostVoiceDialog({ lang, audio, saveFirst, practice, windowMs = 6
           const intent = await postVoiceIntent(id, audio, lang)
           if (c.dead) return
           c.token = intent.token; text = intent.spoken
-        } catch (e) { return end('failed', refusal(e)) }
+        } catch (e) { return end('failed', ...refusal(e)) }
       }
       setSummary(text)
       go('reading', 'reading')
@@ -141,11 +144,11 @@ export function PostVoiceDialog({ lang, audio, saveFirst, practice, windowMs = 6
   const cancel = () => {
     if (phase === 'sending') return
     if (open) return end('cancelled', 'cancelled')
-    onClose()
+    onClose(phase === 'done')
   }
   return (
-    <Dialog open size="l" title={t('title')} confirmText={open ? t('confirm') : t('close')} cancelText={t('cancel')}
-      onConfirm={() => (open ? void confirm() : onClose())} onCancel={cancel} isLoading={phase === 'checking' || phase === 'sending'}
+    <Dialog open size="l" bigButtons title={t('title')} confirmText={open ? t('confirm') : t('close')} cancelText={t('cancel')}
+      onConfirm={() => (open ? void confirm() : onClose(phase === 'done'))} onCancel={cancel} isLoading={phase === 'checking' || phase === 'sending'}
       testId="post-voice-dialog">
       {summary && <p data-testid="post-voice-summary">{summary}</p>}
       <p role="status" aria-live="assertive" data-testid="post-voice-status">{t(msg)}{reason ? `: ${reasonText(reason)}` : ''}</p>

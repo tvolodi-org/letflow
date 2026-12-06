@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/Button'
 import { Field } from '@/components/ui/Field'
 import type { FormState } from '../documents/documentsModel'
 import { applyVoiceDraft, fillVoiceItem, type VoiceCatalog, type VoiceItem, type VoiceOutcome, type VoicePlace } from './applyVoiceDraft'
-import { VOICE_EXAMPLES, voiceBrowser } from './voiceStrings'
+import { POST_PRACTICE, VOICE_EXAMPLES, voiceBrowser } from './voiceStrings'
 import { MicError, queryMicPermission, startRecording, type Recording } from './recorder'
 import { PAUSES_MS, createPauseDetector, loadVoiceSettings, saveVoiceSetting, type VoiceMode } from './voiceLevel'
 import { PostVoiceDialog } from './PostVoiceDialog'
@@ -30,7 +30,7 @@ interface Props {
   /** T-3584: saves quietly and answers the document id (null = refused); absent = no posting by voice. */
   saveFirst?: () => Promise<string | null>
   /** The posting dialogue ended (the draft was saved first): the form moves on. */
-  onPostClosed?: () => void
+  onPostClosed?: (done: boolean) => void
 }
 export function VoicePanel({ kind, form, onForm, catalog, onSave, saveFirst, onPostClosed }: Props) {
   const intl = useIntl()
@@ -206,8 +206,8 @@ export function VoicePanel({ kind, form, onForm, catalog, onSave, saveFirst, onP
       {!hold && <div role="group" aria-label={t('pause')} className="lf-voice-panel__langs">
         {PAUSES_MS.map((ms) => <Button key={ms} variant="secondary" pressed={settings.pauseMs === ms} disabled={busy} onClick={() => pick({ pauseMs: ms })} data-testid={`voice-pause-${ms}`}>{`${ms / 1000} ${t('sec')}`}</Button>)}
       </div>}
-      {saveFirst && <Button variant="secondary" disabled={busy} onClick={() => setPost({ audio: null, practice: t('post.practiceText') })} data-testid="voice-train-post">{t('post.train')}</Button>}
-      {post && <PostVoiceDialog lang={lang} audio={post.audio} practice={post.practice} saveFirst={saveFirst ?? (() => Promise.resolve(null))} pauseMs={settings.pauseMs} onClose={() => { const real = post.practice === undefined; setPost(null); if (real) onPostClosed?.() }} />}
+      {saveFirst && <Button variant="secondary" disabled={busy} onClick={() => setPost({ audio: null, practice: POST_PRACTICE[lang] })} data-testid="voice-train-post">{t('post.train')}</Button>}
+      {post && <PostVoiceDialog lang={lang} audio={post.audio} practice={post.practice} saveFirst={saveFirst ?? (() => Promise.resolve(null))} pauseMs={settings.pauseMs} onClose={(done) => { const real = post.practice === undefined; setPost(null); if (real) onPostClosed?.(done) }} />}
       {outcomeText && <p data-testid="voice-outcome">{outcomeText}</p>}
       {placeText && <p data-testid="voice-place-by-hand">{placeText}</p>}
       {outcome?.status === 'choose' && (

@@ -99,8 +99,18 @@ export const voiceEn: Record<string, string> = {
   'stock.voice.save.done': 'Saved',
   'stock.voice.post.reason.interrupted': 'Interrupted before posting',
   'stock.voice.post.reason.posting_not_started': 'Posting did not start',
+  'stock.voice.post.reason.not_a_post_command': 'Not a post command',
+  'stock.voice.post.reason.document_not_draft': 'The document is no longer a draft',
+  'stock.voice.post.reason.kind_not_voice_postable': 'This kind of document cannot be posted by voice',
+  'stock.voice.post.reason.no_lines': 'The document has no lines',
+  'stock.voice.post.reason.too_many_lines': 'Too many lines to read aloud',
+  'stock.voice.post.reason.not_posted_after_completion': 'Issued, posting did not happen',
+  'stock.voice.post.reason.waits_for_approval': 'Waits for a second person',
+  'stock.voice.post.reason.issue_refused': 'The issue was refused',
+  'stock.voice.post.reason.posting_refused': 'Posting was refused',
+  'stock.voice.post.reason.superseded': 'Replaced by a newer command',
+  'stock.voice.post.reason.confirmation_expired': 'The confirmation expired',
   'stock.voice.save.failed': 'Not saved: check the form fields',
-  'stock.voice.post.practiceText': 'Post the document: receipt, one line. Say "Подтверждаю" to confirm.',
 }
 export const voiceRu: Record<string, string> = {
   'stock.voice.title': 'Голосовой ввод',
@@ -202,8 +212,18 @@ export const voiceRu: Record<string, string> = {
   'stock.voice.save.done': 'Сохранено',
   'stock.voice.post.reason.interrupted': 'Прервано до проведения',
   'stock.voice.post.reason.posting_not_started': 'Проведение не началось',
+  'stock.voice.post.reason.not_a_post_command': 'Это не команда проведения',
+  'stock.voice.post.reason.document_not_draft': 'Документ уже не черновик',
+  'stock.voice.post.reason.kind_not_voice_postable': 'Этот вид документа нельзя провести голосом',
+  'stock.voice.post.reason.no_lines': 'В документе нет строк',
+  'stock.voice.post.reason.too_many_lines': 'Слишком много строк, чтобы прочитать вслух',
+  'stock.voice.post.reason.not_posted_after_completion': 'Отправлен, но проведение не состоялось',
+  'stock.voice.post.reason.waits_for_approval': 'Ждёт второго человека',
+  'stock.voice.post.reason.issue_refused': 'Отправка отклонена',
+  'stock.voice.post.reason.posting_refused': 'Проведение отклонено',
+  'stock.voice.post.reason.superseded': 'Заменено более новой командой',
+  'stock.voice.post.reason.confirmation_expired': 'Время подтверждения истекло',
   'stock.voice.save.failed': 'Не сохранено: проверьте поля формы',
-  'stock.voice.post.practiceText': 'Провести документ: приход, одна строка. Скажите «Подтверждаю».',
 }
 export const voiceKk: Record<string, string> = {
   'stock.voice.title': 'Дауыспен енгізу',
@@ -305,10 +325,25 @@ export const voiceKk: Record<string, string> = {
   'stock.voice.save.done': 'Сақталды',
   'stock.voice.post.reason.interrupted': 'Жүргізуге дейін үзілді',
   'stock.voice.post.reason.posting_not_started': 'Жүргізу басталмады',
+  'stock.voice.post.reason.not_a_post_command': 'Бұл өткізу пәрмені емес',
+  'stock.voice.post.reason.document_not_draft': 'Құжат енді жоба емес',
+  'stock.voice.post.reason.kind_not_voice_postable': 'Бұл құжат түрін дауыспен өткізуге болмайды',
+  'stock.voice.post.reason.no_lines': 'Құжатта жолдар жоқ',
+  'stock.voice.post.reason.too_many_lines': 'Дауыстап оқуға жол тым көп',
+  'stock.voice.post.reason.not_posted_after_completion': 'Жіберілді, бірақ өткізілмеді',
+  'stock.voice.post.reason.waits_for_approval': 'Екінші адамды күтеді',
+  'stock.voice.post.reason.issue_refused': 'Жіберу қабылданбады',
+  'stock.voice.post.reason.posting_refused': 'Өткізу қабылданбады',
+  'stock.voice.post.reason.superseded': 'Жаңа пәрменмен ауыстырылды',
+  'stock.voice.post.reason.confirmation_expired': 'Растау уақыты өтті',
   'stock.voice.save.failed': 'Сақталмады: форма өрістерін тексеріңіз',
-  'stock.voice.post.practiceText': 'Құжатты өткізу: кіріс, бір жол. «Растаймын» деңіз.',
 }
 /** The example follows the form kind and the phrase language (never the UI language) and never starts with the kind word. */
+/** The training text per PHRASE language (it is read aloud with that language's voice, never the UI language). */
+export const POST_PRACTICE: Record<'ru' | 'kk', string> = {
+  ru: 'Провести документ: приход, одна строка. Скажите «Подтверждаю».',
+  kk: 'Құжатты өткізу: кіріс, бір жол. «Растаймын» деңіз.',
+}
 export const VOICE_EXAMPLES: Record<'ru' | 'kk', Record<string, string>> = {
   ru: {
     receipt: 'место RA12, позиция краска-0364 15 штук, ответственный я',

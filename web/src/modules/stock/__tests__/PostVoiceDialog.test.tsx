@@ -45,7 +45,7 @@ describe('post by voice dialogue (web)', () => {
     expect(clientMock.post.mock.calls[1]![0]).toContain('/post-confirm')
     expect(clientMock.post.mock.calls[1]![1]).toEqual({ token: 'tok-1', by: 'button' })
     expect(status()).toHaveTextContent('Проведён')
-    fireEvent.click(screen.getByText('Закрыть')); expect(onClose).toHaveBeenCalled()
+    fireEvent.click(screen.getByText('Закрыть')); expect(onClose).toHaveBeenCalledWith(true)
   })
   it('a four-eyes document: issued but not posted, with the reason', async () => {
     rec.start.mockRejectedValue(new Error('no mic'))
@@ -62,9 +62,10 @@ describe('post by voice dialogue (web)', () => {
   it('Cancel sends nothing and the token is dropped', async () => {
     rec.start.mockRejectedValue(new Error('no mic'))
     clientMock.post.mockResolvedValueOnce(intent)
-    dlg(); await settle(); fireEvent.click(screen.getByText('Отмена')); await settle()
+    const { onClose } = dlg(); await settle(); fireEvent.click(screen.getByText('Отмена')); await settle()
     expect(status()).toHaveTextContent('Отменено')
     expect(clientMock.post).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByText('Закрыть')); expect(onClose).toHaveBeenCalledWith(false) // a cancel keeps the form open
   })
   it('a refused save ends the dialogue: no question, no server post call', async () => {
     dlg({ saveFirst: vi.fn().mockResolvedValue(null) }); await settle()
@@ -72,10 +73,12 @@ describe('post by voice dialogue (web)', () => {
     expect(clientMock.post).not.toHaveBeenCalled()
   })
   it('refusals: company switch off (422) and no right (403) show their own text', async () => {
-    clientMock.post.mockRejectedValueOnce({ status: 422, code: 'voice_post_off' }); dlg(); await settle()
+    clientMock.post.mockRejectedValueOnce({ status: 422, code: 'https://x/problems/unprocessable-entity', details: { reason: 'voice_post_off' } }); dlg(); await settle()
     expect(status()).toHaveTextContent('выключено'); cleanup()
     clientMock.post.mockRejectedValueOnce({ status: 403 }); dlg(); await settle()
-    expect(status()).toHaveTextContent('Нет права')
+    expect(status()).toHaveTextContent('Нет права'); cleanup()
+    clientMock.post.mockRejectedValueOnce({ status: 422, details: { reason: 'too_many_lines' } }); dlg(); await settle()
+    expect(status()).toHaveTextContent('Не удалось провести: Слишком много строк')
   })
   it('a lost answer asks once more with the same token', async () => {
     rec.start.mockRejectedValue(new Error('no mic'))
