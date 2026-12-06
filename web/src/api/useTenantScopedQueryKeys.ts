@@ -72,6 +72,7 @@ export function useTenantScopedQueryKeys() {
     admin: {
       // Tenant-scoped
       audit: queryKeys.admin.audit.bind(null, tenantId),
+      processMetrics: queryKeys.admin.processMetrics.bind(null, tenantId),
       groups: () => queryKeys.admin.groups(tenantId),
       groupMembers: queryKeys.admin.groupMembers.bind(null, tenantId),
       tokens: () => queryKeys.admin.tokens(tenantId),
