@@ -344,5 +344,52 @@
     "status": "partial",
     "partial_reason": "Not scripted: no route or screen reaches the writers yet; covered by test/letflow/modules/mes_core/qc_test.exs.",
     "gap": "OPEN PARTS: (1) A release or hold moves NO lot: the lot quality status (quarantine to released and back) does not exist in the product yet, because its prerequisite MES-L1 (task T-3819) was cancelled; the decision is recorded on the sample only, and the lot movement waits for MES-L1 to be rebuilt. (2) No releaser independence control: the same person may draw the sample and release it, and mes_core has settings_schema nil, so the tenant setting 'releaser must not be the batch producer' (default on, proposed in docs/bp/backlog-sharpened-mes.md) is not built; the four-eyes rule is an open owner question. (3) No route, permission or screen yet: who may draw, record or decide is the permission of the future route."
+  },
+  {
+    "id": "BP-MES-08",
+    "area": "mes",
+    "title": "Batch report: one printable record of a batch (work order, recipe version, QC results, deviations with signatures, decisions) (MES-M8)",
+    "description": "A QA releaser or an auditor reads the executed batch record as one document: the batch header, the work order, the recipe version it ran under, every QC sample with its result lines and decision, and every deviation with its signatures. Practice: 21 CFR 211.188 and 211.192 production record review, ISO 9001 clause 7.5 documented information, ISA-88 batch report. Customization points: the layout and the company header are the print form definition (not built yet); the meaning texts and deviation classes are the tenant's own. Consumed and produced stock lines are not in the report yet (MES-M4 postings are not joined). No print form, route or permission yet.",
+    "actors": [
+      {
+        "role": "QA releaser",
+        "permission": "none yet (read function only)"
+      },
+      {
+        "role": "auditor",
+        "permission": "none yet (read function only)"
+      }
+    ],
+    "preconditions": [
+      "mes_core 0.5.0 is installed",
+      "a batch record exists on a work order (the batch of the tenant)"
+    ],
+    "tasks": [
+      {
+        "actor": "auditor",
+        "forms": [],
+        "functions": [
+          "MesCore.BatchReport.read/2"
+        ],
+        "route": null,
+        "code_refs": [
+          "lib/letflow/modules/mes_core/batch_report.ex:35"
+        ],
+        "result": "the report map of one batch record of the tenant; an unknown or another tenant's batch is batch_not_found; an empty QC section means no sample was drawn, not a pass"
+      }
+    ],
+    "inputs": [
+      "batch record id"
+    ],
+    "outputs": [
+      "report map (batch, work_order, recipe_version, qc_samples, deviations)"
+    ],
+    "refusals": [
+      "unknown, malformed or another tenant's batch: batch_not_found"
+    ],
+    "scenario": null,
+    "status": "partial",
+    "partial_reason": "Not scripted and not printed: the report is a read model only; covered by test/letflow/modules/mes_core/batch_report_test.exs.",
+    "gap": "OPEN PARTS: (1) no print layout and no print route: a print form in the official registry (priv/print_forms) needs a fingerprint and key rules that only the official MinFin forms carry, so the renderer is a separate decision; (2) the page is en/ru/kk in the backlog row, but the print engine supports ru and kk only; (3) consumed and produced stock lines (MES-M4) are not in the report; (4) no permission and no screen."
   }
 ]
