@@ -178,8 +178,11 @@ export async function issueOrPostDocument(p: Page): Promise<'posted' | 'issued'>
   if (await post.isVisible()) {
     await post.click()
     await p.getByRole('dialog').getByRole('button', { name: 'Post', exact: true }).click()
-    await expect(p.locator('.lf-doc__id')).toContainText(/Posted/i, { timeout: 30_000 })
-    return 'posted'
+    // The server may issue without posting (outcome issued_not_posted, e.g. the post task waits for another person):
+    // the document then stays Issued and the caller finishes it the two-step way.
+    const id = p.locator('.lf-doc__id')
+    await expect(id).toContainText(/Posted|Issued/i, { timeout: 30_000 })
+    return /Posted/i.test((await id.textContent()) ?? '') ? 'posted' : 'issued'
   }
   await issueDocument(p)
   return 'issued'
