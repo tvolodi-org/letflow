@@ -30,7 +30,7 @@ defmodule Letflow.Scripts.TestParallelWatchdogOrphanTest do
   `Port.open/2` with `:exit_status` + `:stderr_to_stdout` -- exactly how
   `Mix.Tasks.Letflow.Check.Test` reads it -- and the primary assertion is the elapsed time
   until `{:exit_status, _}` arrives: seconds, versus the watchdog timeout (`@timeout_s`
-  = 240 s here; an orphaned sleep would hold the pipe that long).
+  = 900 s here; an orphaned sleep would hold the pipe that long).
 
   The script runs inside `bash -c "set -o pipefail; bash script | cat"`. On Linux the Port
   alone only reports the exit status at pipe EOF, but on Windows erts reports it from the
@@ -72,11 +72,13 @@ defmodule Letflow.Scripts.TestParallelWatchdogOrphanTest do
 
   # The watchdog's sleep length. Large on purpose: an orphan would hold the pipe this
   # long, which dwarfs the prompt-return bound below.
-  @timeout_s 240
-  # Prompt-return bound (ms). Generous for a loaded 4-vCPU runner and a slow Windows
-  # fork-heavy bash (observed ~2-6 s), but ~6x below @timeout_s, so a regression of the
-  # orphaned-sleep kind cannot hide inside it.
-  @prompt_ms 40_000
+  @timeout_s 900
+  # Prompt-return bound (ms). The run includes pre-compile and seeding of the partition
+  # databases, which a loaded runner stretches past 40 s (T-4151: loadavg 9.5 on 4 cpus).
+  # The bound is therefore wide, but still ~3.75x below the shortest watchdog sleep
+  # (@timeout_s + 1 s), so a regression of the orphaned-sleep kind cannot hide inside it;
+  # the orphan itself is also asserted directly by assert_no_orphan_sleep/1.
+  @prompt_ms 240_000
 
   defp bash,
     do:
