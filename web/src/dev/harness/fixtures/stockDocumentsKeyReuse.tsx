@@ -48,6 +48,24 @@ function OpenIssueDialog({ children }: { children: ReactElement }): ReactElement
   return children
 }
 
+/** Opens the Post confirm dialog (T-3626) for the screenshot. */
+function OpenPostDialog({ children }: { children: ReactElement }): ReactElement {
+  useEffect(() => {
+    const POST_LABELS = ['Post', 'Провести', 'Жүргізу']
+    const started = Date.now()
+    const id = window.setInterval(() => {
+      if (Date.now() - started > 6000) return window.clearInterval(id)
+      const btn = Array.from(document.querySelectorAll('button')).find((b) => POST_LABELS.includes(b.textContent?.trim() ?? ''))
+      if (btn) {
+        btn.click()
+        window.clearInterval(id)
+      }
+    }, 50)
+    return () => window.clearInterval(id)
+  }, [])
+  return children
+}
+
 export const stockDocumentsKeyReuseScreens: HarnessScreen[] = [
   {
     name: 'stock-document-key-reuse-error',
@@ -59,6 +77,18 @@ export const stockDocumentsKeyReuseScreens: HarnessScreen[] = [
         <OpenIssueDialog>
           <DocumentPage />
         </OpenIssueDialog>,
+      ),
+  },
+  {
+    name: 'stock-document-post-dialog',
+    routes: baseRoutes,
+    initialPath: '/doc-draft-post',
+    routePattern: '/:id',
+    render: (): ReactElement =>
+      withAuth(
+        <OpenPostDialog>
+          <DocumentPage />
+        </OpenPostDialog>,
       ),
   },
 ]
