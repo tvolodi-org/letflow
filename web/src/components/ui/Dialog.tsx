@@ -23,6 +23,8 @@ export interface DialogProps {
   onCancel: () => void
   isLoading?: boolean
   size?: 'm' | 'l'
+  /** Large footer buttons (voice confirmation fallback, twice the control height). */
+  bigButtons?: boolean
   /** Write error shown inside the body. */
   error?: string | null
   /** Disables the confirm button without a loading state (invalid form). */
@@ -46,6 +48,7 @@ export function Dialog(props: DialogProps): React.ReactElement | null {
     onCancel,
     isLoading = false,
     size = 'm',
+    bigButtons = false,
     error,
     confirmDisabled = false,
     testId = 'dialog',
@@ -127,7 +130,7 @@ export function Dialog(props: DialogProps): React.ReactElement | null {
     <div className="lf-scrim" data-testid={`${testId}-scrim`}>
       <div
         ref={dialogRef}
-        className={size === 'l' ? 'lf-dialog lf-dialog--l' : 'lf-dialog'}
+        className={`${size === 'l' ? 'lf-dialog lf-dialog--l' : 'lf-dialog'}${bigButtons ? ' lf-dialog--big' : ''}`}
         data-testid={testId}
         role="dialog"
         aria-modal="true"
