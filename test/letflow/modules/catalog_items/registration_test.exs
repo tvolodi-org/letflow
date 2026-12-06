@@ -30,9 +30,9 @@ defmodule Letflow.Modules.CatalogItems.RegistrationTest do
     assert manifest.depends_on == []
     assert Enum.sort(manifest.manages_entity_types) == @four
     assert manifest.pack == "modules/catalog_items/pack.json"
-    assert manifest.permissions == [:CatalogLotsWrite, :CatalogConversionRead, :CatalogLotQuality]
+    assert manifest.permissions == [:CatalogLotsWrite, :CatalogConversionRead]
     assert manifest.role_grants == %{}
-    assert manifest.version == "0.7.0"
+    assert manifest.version == "0.6.0"
     assert Letflow.Modules.CatalogItems.router() == Letflow.Modules.CatalogItems.Router
 
     assert Enum.sort(manifest.route_policies) ==
@@ -40,7 +40,6 @@ defmodule Letflow.Modules.CatalogItems.RegistrationTest do
                {"POST", "/lots", :CatalogLotsWrite},
                {"PATCH", "/lots/:id", :CatalogLotsWrite},
                {"POST", "/lots/:id/retire", :CatalogLotsWrite},
-               {"POST", "/lots/:id/quality", :CatalogLotQuality},
                {"GET", "/convert", :CatalogConversionRead}
              ])
   end
