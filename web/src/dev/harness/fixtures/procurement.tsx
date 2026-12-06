@@ -51,6 +51,29 @@ const routes: FixtureRoute[] = [
     reply: () => ({ status: 200, body: DETAIL }),
   },
 ]
+const SUBMITTED = { ...DETAIL, state: 'submitted', approved: false, fulfilment_status: null, decisions: [], content_hash: 'a'.repeat(64) }
+const DECIDED = { approve: 'approved', reject: 'rejected', return: 'returned' } as const
+// After a 2xx decision the record answers the new state and the recorded decision (the buttons are gone).
+const decideRoutes = (post: { status: number; body: object }): FixtureRoute[] => {
+  let after: string | null = null
+  return [
+    routes[0],
+    {
+      match: (path, method) => /\/purchase-requests\/[^/]+$/.test(path) && method === 'GET',
+      reply: () => ({
+        status: 200,
+        body: after === null ? SUBMITTED : { ...SUBMITTED, state: after, decisions: [{ decision: after === 'approved' ? 'approve' : after === 'rejected' ? 'reject' : 'return', version_no: 2, performer: 'cy', decided_at: '2026-12-05T10:00:00Z' }] },
+      }),
+    },
+    {
+      match: (path, method) => /\/decisions$/.test(path) && method === 'POST',
+      reply: (_s, _p, body) => {
+        if (post.status < 300) after = DECIDED[(body as { decision?: keyof typeof DECIDED } | undefined)?.decision ?? 'approve']
+        return post
+      },
+    },
+  ]
+}
 const loadingRoutes: FixtureRoute[] = [routes[0], { ...routes[1], pending: true }]
 /** The pickers of the form: the active org units and the active units of measure. */
 const UNIT = { record_id: 'u-1', entity_type: 'org_unit', deleted: false, field_values: { code: 'WH', name: 'Warehouse' } }
@@ -143,6 +166,24 @@ const page = (permissions = ['ProcurementRequestRead']): ReactElement => (
   </AuthContext.Provider>
 )
 
+/** Clicks one decision button once it renders, so the refusal that follows can be captured. */
+function Click({ kind, children }: { kind: string; children: ReactElement }) {
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const b = document.querySelector<HTMLButtonElement>(`[data-testid="pr-decide-${kind}"]`)
+      if (b) { window.clearInterval(id); b.click() }
+    }, 100)
+    return () => window.clearInterval(id)
+  }, [kind])
+  return children
+}
+const DECIDE = ['ProcurementRequestRead', 'ProcurementRequestDecide']
+const decideScreen = (name: string, post: { status: number; body: object } | null, kind?: string): HarnessScreen => ({
+  name, initialPath: '/d-4', routePattern: '/:id', routes: decideRoutes(post ?? { status: 200, body: {} }),
+  render: () => (kind ? <Click kind={kind}>{page(DECIDE)}</Click> : page(DECIDE)),
+})
+const refuse = (status: number, reason?: string) => ({ status, body: { title: 'Refused', status, ...(reason ? { reason } : {}) } })
+
 const listScreen = (name: string): HarnessScreen => ({ name, initialPath: '/requests', routePattern: '/requests', routes, render: () => page() })
 
 /** The form of a request (BP-PROCUREMENT-15): the page a requester raises a request with. */
@@ -175,6 +216,11 @@ export const procurementScreens: HarnessScreen[] = [
   formScreen('procurement-request-form-refused', refusedRoutes, REFUSED_FORM),
   formScreen('procurement-request-form-raised', raisedRoutes, RAISED_FORM),
   formScreen('procurement-request-form-submitted', submittedRoutes, SUBMITTED_FORM),
+  decideScreen('procurement-decide', null),
+  decideScreen('procurement-decide-self', refuse(403, 'self_decision'), 'approve'),
+  decideScreen('procurement-decide-closed', refuse(409, 'version_closed'), 'reject'),
+  decideScreen('procurement-decide-failed', refuse(500), 'return'),
+  decideScreen('procurement-decide-done', { status: 201, body: {} }, 'approve'),
   { name: 'procurement-request-lines', initialPath: '/d-5', routePattern: '/:id', routes: withLines, render: () => page(['ProcurementRequestRead', 'ProcurementLineRecord']) },
   { name: 'procurement-request-lines-closed', initialPath: '/d-5', routePattern: '/:id', routes: closedRoutes, render: () => page(['ProcurementRequestRead', 'ProcurementLineRecord']) },
   { name: 'procurement-request-lines-loading', initialPath: '/d-5', routePattern: '/:id', routes: [...routes, { ...lineRoute, pending: true }], render: () => page(['ProcurementRequestRead', 'ProcurementLineRecord']) },

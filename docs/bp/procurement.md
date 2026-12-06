@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `procurement` has 17 process(es): 15 implemented, 2 partial. Executed by: 17 direct, 0 definition.
+The area `procurement` has 18 process(es): 16 implemented, 2 partial. Executed by: 18 direct, 0 definition.
 
 ## The processes of the area
 
@@ -26,6 +26,7 @@ The area `procurement` has 17 process(es): 15 implemented, 2 partial. Executed b
 | BP-PROCUREMENT-13 | SECURITY: the module has no process to start from outside (start by name refused) | Procurement declares no pack and no process definition (procurement.ex pack: nil); its operations run only through its 16 module routes. | TENANT_ADMIN, STOREKEEPER | partial | direct | yes | yes | see report |
 | BP-PROCUREMENT-14 | Purchase request list and detail screen (read) | A person sees purchase requests and their state in the web app instead of calling the API: the list (newest first, status filter, load mo... | requester, approver | implemented | direct | no | no | see report |
 | BP-PROCUREMENT-15 | Raise and submit form | A requester raises a purchase request with its lines in the web app and submits the draft for approval: the form, the exact totals the se... | requester | partial | direct | no | no | see report |
+| BP-PROCUREMENT-16 | Approval screen: approve, reject, return on one version | The approver decides the exact issued version from the detail pane of the purchase request screen: approve, reject or return, bound to th... | approver | implemented | direct | no | no | see report |
 | BP-PROCUREMENT-17 | Officer, supplier, reference and cancel on a line (screen) | The procurement officer records the officer, the supplier, the order or contract reference and a cancellation with a reason on each line... | officer | implemented | direct | no | no | see report |
 | BP-PROCUREMENT-19 | Edit my draft purchase request before submit | The requester replaces the content of their own open draft (department, lines, justification, priority) before submitting it. | TENANT_ADMIN | implemented | direct | no | no | see report |
 
@@ -582,6 +583,39 @@ A requester raises a purchase request with its lines in the web app and submits 
 - UAT: planned -- no runner scenario yet.
 - security: no
 
+## BP-PROCUREMENT-16 -- Approval screen: approve, reject, return on one version
+
+The approver decides the exact issued version from the detail pane of the purchase request screen: approve, reject or return, bound to the version number and its content hash. A requester who tries to decide their own request is told in words that another approver must. Practice: purchase requisition approval with segregation of duties (D-251, the first link of the three-way-match chain). Customization points: the ProcurementRequestDecide role grant per tenant and the tenant's approval process definition.
+
+**Actors and their permissions.**
+
+- `approver` -- ProcurementRequestRead + ProcurementRequestDecide
+
+**Steps.**
+
+1. **approver**: call `POST /api/v1/modules/procurement/purchase-requests/:id/decisions`, function `Letflow.Modules.Procurement.Decisions.record`
+   Result: the decision is recorded on that version; the list and the record are reloaded
+
+**Refusals.**
+
+- self_decision (403): the requester cannot decide their own request; the screen says so in words
+- version_closed (409): the version was already rejected or returned
+- no ProcurementRequestDecide: the buttons are not offered
+
+**Tests.**
+
+- `web/src/modules/procurement/__tests__/purchaseRequests.test.tsx`
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `implemented`
+- UAT: planned -- no runner scenario yet.
+- security: no
+
 ## BP-PROCUREMENT-17 -- Officer, supplier, reference and cancel on a line (screen)
 
 The procurement officer records the officer, the supplier, the order or contract reference and a cancellation with a reason on each line of an approved request, in the web app, and sees the line with its history (every event, in the order recorded). Practice: ISO 9001:2015 clause 8.4 (control of externally provided processes, products and services) and the requisition, sourcing and order sequence (Monczka, Handfield, Giunipero, Patterson, Purchasing and Supply Chain Management); sub-clause numbers UNVERIFIED. The line actions are shown only to a holder of ProcurementLineRecord; the action buttons and the form are off once the request is Closed or Cancelled, and the refusal is said in words. CORE: the four line events and their order, the line read with its history, the refusals in words. TENANT CUSTOMIZATION: who holds ProcurementLineRecord (role grant, no grant today); the supplier source (free text, no supplier master: BP-PROCUREMENT-22); the cancel-reason list (free text up to 500 characters, no tenant list). The officer id is typed (the server requires an existing tenant user); the reference kind is the core pair purchase_order | contract. The line is picked by its number 1..line_count, because no core read of the lines of a request exists yet (separate core item).
@@ -657,5 +691,5 @@ The orphan file of the area lists no orphan row (the file itself explains why: `
 
 ## Gaps of the area
 
-- 5 process(es) have no runner scenario: BP-PROCUREMENT-11, BP-PROCUREMENT-14, BP-PROCUREMENT-15, BP-PROCUREMENT-17, BP-PROCUREMENT-19
+- 6 process(es) have no runner scenario: BP-PROCUREMENT-11, BP-PROCUREMENT-14, BP-PROCUREMENT-15, BP-PROCUREMENT-16, BP-PROCUREMENT-17, BP-PROCUREMENT-19
 - 2 process(es) are not implemented: BP-PROCUREMENT-13, BP-PROCUREMENT-15
