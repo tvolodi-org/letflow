@@ -11,7 +11,11 @@ defmodule Letflow.Modules.MesCore.QcTest do
 
   import Letflow.CatalogItemsFixture, only: [uom!: 2, item!: 3]
 
+  import Ecto.Query, only: [from: 2]
+
+  alias Letflow.Audit.Entry
   alias Letflow.LocationsFixture, as: Fx
+  alias Letflow.Repo
   alias Letflow.Modules.MesCore
 
   setup do
@@ -87,6 +91,12 @@ defmodule Letflow.Modules.MesCore.QcTest do
     assert {:ok, _} = MesCore.draw_sample(c.s, b, %{}, o())
   end
 
+  test "Q-01b: a sample of a batch whose order was cancelled is refused", c do
+    b = batch!(c)
+    {:ok, _} = MesCore.transition(c.s, c.w, "cancelled", o())
+    assert {:error, :order_not_sampleable} = MesCore.draw_sample(c.s, b, %{}, o())
+  end
+
   test "Q-02: a result line computes in_limits against the limits", c do
     s = sample!(c)
 
@@ -114,6 +124,17 @@ defmodule Letflow.Modules.MesCore.QcTest do
              res(c, s, %{"value" => "1", "limit_min" => "5", "limit_max" => "4"})
 
     assert {:error, :parameter_invalid} = res(c, s, %{"value" => "1", "parameter" => " "})
+
+    assert {:error, :parameter_invalid} =
+             res(c, s, %{"value" => "1", "parameter" => String.duplicate("x", 101)})
+
+    assert {:error, :unit_invalid} =
+             res(c, s, %{"value" => "1", "unit" => String.duplicate("u", 21)})
+
+    assert {:error, :limit_invalid} =
+             res(c, s, %{"value" => "1", "limit_max" => String.duplicate("9", 21)})
+
+    assert {:error, :value_invalid} = res(c, s, %{"value" => "999999999999999"})
     assert {:error, :sample_not_found} = MesCore.add_result(c.s, c.w, %{}, o())
   end
 
@@ -132,6 +153,13 @@ defmodule Letflow.Modules.MesCore.QcTest do
     {:ok, d} = MesCore.decide(c.s, s2["record_id"], "release", %{"note" => " ok "}, o(me))
     assert d["status"] == "released" and d["decided_by"] == me and d["decision_note"] == "ok"
     assert {:ok, _, _} = DateTime.from_iso8601(d["decided_at"])
+
+    # one audit entry per decision; the refused decisions above wrote none
+    entries =
+      Repo.all(from(e in Entry, where: e.action == "mes_qc_sample.release"), prefix: c.s)
+
+    assert [%{resource_id: rid, actor_id: ^me}] = entries
+    assert to_string(rid) == s2["record_id"]
   end
 
   test "Q-05: hold and reject need a note; hold can become release or reject; the rest is final",
@@ -142,6 +170,9 @@ defmodule Letflow.Modules.MesCore.QcTest do
     assert {:error, :note_invalid} = MesCore.decide(c.s, id, "hold", %{}, o())
     assert {:error, :note_invalid} = MesCore.decide(c.s, id, "reject", %{"note" => " "}, o())
     assert {:error, :decision_invalid} = MesCore.decide(c.s, id, "maybe", %{}, o())
+
+    assert {:error, :note_invalid} =
+             MesCore.decide(c.s, id, "hold", %{"note" => String.duplicate("n", 501)}, o())
 
     assert {:ok, %{"status" => "held"}} =
              MesCore.decide(c.s, id, "hold", %{"note" => "retest"}, o())

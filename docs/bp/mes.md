@@ -261,6 +261,10 @@ A QC analyst draws a sample of a batch record, records result lines (parameter, 
 - UAT: planned -- no runner scenario yet.
 - security: no
 
+**Gaps.**
+
+- OPEN PARTS: (1) A release or hold moves NO lot: the lot quality status (quarantine to released and back) does not exist in the product yet, because its prerequisite MES-L1 (task T-3819) was cancelled; the decision is recorded on the sample only, and the lot movement waits for MES-L1 to be rebuilt. (2) No releaser independence control: the same person may draw the sample and release it, and mes_core has settings_schema nil, so the tenant setting 'releaser must not be the batch producer' (default on, proposed in docs/bp/backlog-sharpened-mes.md) is not built; the four-eyes rule is an open owner question. (3) No route, permission or screen yet: who may draw, record or decide is the permission of the future route.
+
 ## Orphans (docs/bp/orphans-mes.md)
 
 The orphan file of the area lists no orphan row (the file itself explains why: `docs/bp/orphans-mes.md`).
