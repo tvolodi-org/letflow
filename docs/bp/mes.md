@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `mes` has 6 process(es): 3 implemented, 2 partial, 1 planned. Executed by: 6 direct, 0 definition.
+The area `mes` has 7 process(es): 3 implemented, 3 partial, 1 planned. Executed by: 7 direct, 0 definition.
 
 ## The processes of the area
 
@@ -17,10 +17,11 @@ The area `mes` has 6 process(es): 3 implemented, 2 partial, 1 planned. Executed 
 | BP-MES-04 | Security: MES data paths (crafted writes, cross-company reads, token and host, uploads, webhooks, approval) -- not buildable yet | Negative processes required by D-170 for the MES data paths: crafted completion or start refused (write targets), a token of company A ag... | TENANT_ADMIN | planned | direct | no | yes | see report |
 | BP-MES-05 | Security: a module the catalog does not know is answered with one zero-detail 404 and nothing is written | Negative process (D-170). The tenant administrator asks for the upgrade plan and for the ensure-seeds repair of a module id that is in no... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-MES-06 | Stock causes batch_consume and batch_produce: a batch takes ingredients out of and puts product into the stock ledger (MES-S1) | Engine process, no human actor (decision 0087). | engine | partial | direct | no | no | see report |
+| BP-MES-07 | QC sample, result lines with limits, and the release / hold / reject decision of a batch (MES-M6) | A QC analyst draws a sample of a batch record, records result lines (parameter, value, optional lower and upper limit, unit; the line is... | QC analyst, QA releaser | partial | direct | no | no | see report |
 
 ## BP-MES-01 -- Install the manufacturing module shell (mes_core) in a company
 
-A tenant administrator installs the mes_core module in their own company, with a written reason. The module brings the module record, its four dependencies check and (version 0.4.0, MES M2, M3 and M9) the three recipe record types, the work order and batch record types, the deviation and signature types, with their writers (no screen, route, permission, role or handler yet). Installing it is the tenant administrator's own act; no company gets it automatically.
+A tenant administrator installs the mes_core module in their own company, with a written reason. The module brings the module record, its four dependencies check and (version 0.5.0, MES M2, M3, M6 and M9) the three recipe record types, the work order and batch record types, the deviation and signature types, the QC sample and result types, with their writers (no screen, route, permission, role or handler yet). Installing it is the tenant administrator's own act; no company gets it automatically.
 
 **Actors and their permissions.**
 
@@ -29,7 +30,7 @@ A tenant administrator installs the mes_core module in their own company, with a
 **Steps.**
 
 1. **TENANT_ADMIN**: call `POST /api/v1/tenant/modules`
-   Result: the module record mes_core 0.4.0 is created in the company (201) with the recipe, work order, batch record, deviation and signature types; the company gets no new screen, route or permission
+   Result: the module record mes_core 0.5.0 is created in the company (201) with the recipe, work order, batch record, deviation, signature, QC sample and QC result types; the company gets no new screen, route or permission
 
 **Refusals.**
 
@@ -50,7 +51,7 @@ A tenant administrator installs the mes_core module in their own company, with a
 **Gaps.**
 
 - WHY PARTIAL (no runner scenario, T-2969): a walkthrough must restore the start state, and it cannot. Installing mes_core succeeds (201) and creates a module record; the uninstall route is switched off (config/config.exs:198 modules_uninstall_enabled=false, installs.ex), so cleanup is impossible on a shared QA company. The install route POST /api/v1/tenant/modules is also at the root of a two-part prefix that check_processes.py cannot match. Owner: operator (turn the uninstall flag on in the QA release) or PM (provide a disposable tenant); then a scenario can be written. Re-checked 3 Dec 2026 against origin/main (T-3734): still partial, nothing new is delivered (mes_core 0.1.0 at lib/letflow/modules/mes_core/mes_core.ex:22, permissions: [] at :25, no routes or handlers; the flag is still false at config/config.exs:198). Covered meanwhile by test/letflow/modules/mes_core/install_test.exs. The refusal side (storekeeper, seven sibling routes) is walked in SEC-MES-03.
-- COMMON PRACTICE AND SOURCES (area): the area follows the manufacturing-operations model of ISA-95 / IEC 62264 (what a MES does and which objects it exchanges with the ERP) and, for recipes, equipment and batch procedure, ISA-88 / IEC 61512; lot genealogy and records follow ISO 9001 documented-information practice (clause 7.5) and traceability (clause 8.5.2). Sources: (1) ANSI/ISA-95 = IEC 62264 series, parts and editions UNVERIFIED (catalogue check needed; docs/design/mes/06-market-and-standards-scan.md section 5 says the same); (2) ANSI/ISA-88 = IEC 61512 batch control, edition UNVERIFIED (same file, section 6); (3) ISO 9001 clause numbers quoted from memory, UNVERIFIED. Today mes_core 0.4.0 has the recipe, work order (number WO-year-6 digits, status flow draft-released-in_progress-completed or cancelled) and batch record types and their writers (lib/letflow/modules/mes_core/recipes.ex, work_orders.ex; deviation with signature (signer, time, meaning text) in deviations.ex, ISO 9001 8.7 and 21 CFR Part 11.50, the meaning text is the customization point; ISA-95 production order, ISA-88 batch record; the number prefix is the customization point) but still no permissions and no routes (lib/letflow/modules/mes_core/mes_core.ex: permissions: [], route_policies: []), so most MES functions the books describe exist only as a plan; the comparison is docs/design/mes/13-phase1-plan.md. || CORE / TENANT CUSTOMIZATION: CORE = install of a module with a written reason and dependency check (module management as in the platform, lib/letflow/routers/tenant_modules.ex:63). TENANT may change: which company installs it (its own administrator's act). mes_core has settings_schema: nil (mes_core.ex:26), so a tenant cannot change any module setting today. Cannot: uninstall (flag modules_uninstall_enabled=false, config/config.exs:198). Three options for a deviation that cannot live in a tenant: (a) a customization point, (b) a module setting, (c) a core change; flagged for the owner.
+- COMMON PRACTICE AND SOURCES (area): the area follows the manufacturing-operations model of ISA-95 / IEC 62264 (what a MES does and which objects it exchanges with the ERP) and, for recipes, equipment and batch procedure, ISA-88 / IEC 61512; lot genealogy and records follow ISO 9001 documented-information practice (clause 7.5) and traceability (clause 8.5.2). Sources: (1) ANSI/ISA-95 = IEC 62264 series, parts and editions UNVERIFIED (catalogue check needed; docs/design/mes/06-market-and-standards-scan.md section 5 says the same); (2) ANSI/ISA-88 = IEC 61512 batch control, edition UNVERIFIED (same file, section 6); (3) ISO 9001 clause numbers quoted from memory, UNVERIFIED. Today mes_core 0.5.0 has the recipe, work order (number WO-year-6 digits, status flow draft-released-in_progress-completed or cancelled) and batch record types and their writers (lib/letflow/modules/mes_core/recipes.ex, work_orders.ex; deviation with signature (signer, time, meaning text) in deviations.ex, ISO 9001 8.7 and 21 CFR Part 11.50, the meaning text is the customization point; ISA-95 production order, ISA-88 batch record; the number prefix is the customization point) but still no permissions and no routes (lib/letflow/modules/mes_core/mes_core.ex: permissions: [], route_policies: []), so most MES functions the books describe exist only as a plan; the comparison is docs/design/mes/13-phase1-plan.md. || CORE / TENANT CUSTOMIZATION: CORE = install of a module with a written reason and dependency check (module management as in the platform, lib/letflow/routers/tenant_modules.ex:63). TENANT may change: which company installs it (its own administrator's act). mes_core has settings_schema: nil (mes_core.ex:26), so a tenant cannot change any module setting today. Cannot: uninstall (flag modules_uninstall_enabled=false, config/config.exs:198). Three options for a deviation that cannot live in a tenant: (a) a customization point, (b) a module setting, (c) a core change; flagged for the owner.
 
 ## BP-MES-02 -- Security: the install of mes_core is refused without its dependencies and does not leak to another company
 
@@ -226,11 +227,49 @@ Engine process, no human actor (decision 0087). The stock module registers two w
 
 - Unreachable until the mes_core batch processes (M4) call the handlers; covered meanwhile by batch_ledger_test.exs, batch_handlers_test.exs and ledger_policy_test.exs. One document id carries one posted mark, so a batch that both consumes and produces must give the two postings different document ids.
 
+## BP-MES-07 -- QC sample, result lines with limits, and the release / hold / reject decision of a batch (MES-M6)
+
+A QC analyst draws a sample of a batch record, records result lines (parameter, value, optional lower and upper limit, unit; the line is marked in or out of limits), and a QA releaser decides: release (needs at least one line and every line in limits), hold (a note is required; a held sample can later be released or rejected) or reject (a note is required, final). Practice: ISO 9001 clause 8.6 release of products and 8.7 nonconforming outputs, certificate-of-analysis style limits. Customization points: parameter names, units and limits are the caller's data (a tenant's specification list in a later screen); who may draw, record or decide is the permission of the route that later calls the writers. No screen, route or permission yet.
+
+**Actors and their permissions.**
+
+- `QC analyst` -- none yet (writer functions only)
+- `QA releaser` -- none yet (writer functions only)
+
+**Steps.**
+
+1. **QC analyst**: function `MesCore.draw_sample/4`, `MesCore.add_result/4`
+   Result: an open sample numbered from 1 per batch record, and result lines numbered from 1 per sample with in_limits computed
+2. **QA releaser**: function `MesCore.decide/5`
+   Result: the sample becomes released, held or rejected with the deciding user, time and note stored
+
+**Refusals.**
+
+- order not in progress or completed: order_not_sampleable
+- result on a decided sample: sample_decided
+- limit_min above limit_max or a bad number: limit_invalid / value_invalid
+- release without lines: no_results; with a line out of limits: results_out_of_limits
+- hold or reject without a note: note_invalid
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `partial`
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+**Gaps.**
+
+- OPEN PARTS: (1) A release or hold moves NO lot: the lot quality status (quarantine to released and back) does not exist in the product yet, because its prerequisite MES-L1 (task T-3819) was cancelled; the decision is recorded on the sample only, and the lot movement waits for MES-L1 to be rebuilt. (2) No releaser independence control: the same person may draw the sample and release it, and mes_core has settings_schema nil, so the tenant setting 'releaser must not be the batch producer' (default on, proposed in docs/bp/backlog-sharpened-mes.md) is not built; the four-eyes rule is an open owner question. (3) No route, permission or screen yet: who may draw, record or decide is the permission of the future route.
+
 ## Orphans (docs/bp/orphans-mes.md)
 
 The orphan file of the area lists no orphan row (the file itself explains why: `docs/bp/orphans-mes.md`).
 
 ## Gaps of the area
 
-- 4 process(es) have no runner scenario: BP-MES-01, BP-MES-02, BP-MES-04, BP-MES-06
-- 3 process(es) are not implemented: BP-MES-01, BP-MES-04, BP-MES-06
+- 5 process(es) have no runner scenario: BP-MES-01, BP-MES-02, BP-MES-04, BP-MES-06, BP-MES-07
+- 4 process(es) are not implemented: BP-MES-01, BP-MES-04, BP-MES-06, BP-MES-07

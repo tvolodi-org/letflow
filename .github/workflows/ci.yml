@@ -1057,6 +1057,34 @@ jobs:
           # busiest one; 80 leaves room for growth. Recheck after --append or a rebuild.
           TEST_PARALLEL_EXTRA_ARGS: "--slowest 40 --slowest-modules 80"
           TEST_PARALLEL_PRINT_SLOWEST: 1
+          # T-4159: the EXTENDED run only (schedule / workflow_dispatch) re-runs a failed test once
+          # (`mix test --failed`) and writes every pass-on-retry to the flake ledger. Push CI, PR
+          # checks and the merge queue leave it empty, so a flake there still fails.
+          TEST_PARALLEL_RETRY_FAILED: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '1' || '' }}
+          TEST_PARALLEL_FLAKE_LEDGER: ${{ runner.temp }}/flake-ledger-shard-${{ matrix.shard }}.tsv
+
+      - name: Flake ledger
+        if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && steps.shard_start.outputs.ts != ''
+        shell: bash
+        run: |
+          ledger="$RUNNER_TEMP/flake-ledger-shard-${{ matrix.shard }}.tsv"
+          if [ -s "$ledger" ]; then
+            {
+              echo "### Flake ledger, shard ${{ matrix.shard }} (failed, then passed on the one retry)"
+              echo
+              echo "| time (UTC) | shard | partition | test | first failure line |"
+              echo "|---|---|---|---|---|"
+              awk -F'\t' 'NF >= 5 { gsub(/\|/, "\\|"); printf "| %s | %s | %s | %s | %s |\n", $1, $2, $3, $4, $5 }' "$ledger"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload flake ledger
+        if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        uses: actions/upload-artifact@v4
+        with:
+          if-no-files-found: ignore
+          name: flake-ledger-shard-${{ matrix.shard }}
+          path: ${{ runner.temp }}/flake-ledger-shard-${{ matrix.shard }}.tsv
 
       - name: Nightly selector misses
         if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
