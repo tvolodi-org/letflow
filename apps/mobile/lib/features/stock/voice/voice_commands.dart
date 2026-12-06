@@ -15,4 +15,5 @@ class VoiceCommand {
 const List<VoiceCommand> implementedVoiceCommands = [
   VoiceCommand('fill', 'stock.voice.help.cmd.fill'),
   VoiceCommand('line', 'stock.voice.help.cmd.line'),
+  VoiceCommand('save', 'stock.voice.help.cmd.save'),
 ];
