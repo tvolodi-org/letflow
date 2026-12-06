@@ -168,7 +168,7 @@ describe('AppShell nav groups from /me/access (GH 2238 slice 2b)', () => {
   it('auditor: read pages only (no write-surface entries, no Platform group)', () => {
     renderShell(accessState('auditor'))
     expect(linksIn(WORK)).toEqual(['Instances', 'My Tasks', 'Business processes', 'Reports'])
-    expect(linksIn(TENANT_ADMIN)).toEqual(['Promotion Reviews', 'Audit', 'Metrics'])
+    expect(linksIn(TENANT_ADMIN)).toEqual(['Promotion Reviews', 'Audit', 'Process metrics', 'Metrics'])
   })
 
   it('task worker: neither admin group', () => {

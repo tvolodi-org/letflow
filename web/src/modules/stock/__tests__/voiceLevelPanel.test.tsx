@@ -68,7 +68,7 @@ describe('voice panel modes', () => {
   it('the mode and the pause are remembered; hold has no auto-stop', async () => {
     setup(); const first = render(view())
     fireEvent.click(id('pause-2000')); fireEvent.click(id('mode-hold'))
-    expect(loadVoiceSettings()).toEqual({ mode: 'hold', pauseMs: 2000 })
+    expect(loadVoiceSettings()).toEqual({ mode: 'hold', pauseMs: 2000, windowMs: 6000 })
     first.unmount(); render(view())
     expect(id('mode-hold')).toHaveAttribute('aria-pressed', 'true'); expect(id('speak')).toHaveTextContent(voiceRu['stock.voice.holdToSpeak']!)
     expect(screen.queryByTestId('voice-pause-1500')).not.toBeInTheDocument()

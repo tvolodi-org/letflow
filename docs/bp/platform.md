@@ -1343,7 +1343,7 @@ A company administrator reads how long each process takes: for every process and
 
 **Steps.**
 
-1. **TENANT_ADMIN**: call `GET /api/v1/process-metrics/cycle-time`, function `Letflow.Engine.ProcessMetrics.cycle_times`
+1. **TENANT_ADMIN**: screen `web/src/pages/admin/ProcessMetricsPage.tsx (screen admin/process-metrics, period switch 7/30/90 days)`, call `GET /api/v1/process-metrics/cycle-time`, function `Letflow.Engine.ProcessMetrics.cycle_times`
    Result: 200 {days, bucket, items: [{process, bucket_start, count, median_seconds, p90_seconds}]}; 400 invalid days or invalid bucket
 
 **Refusals.**
@@ -1355,6 +1355,7 @@ A company administrator reads how long each process takes: for every process and
 **Tests.**
 
 - `test/letflow/engine/process_metrics_test.exs`
+- `web/src/pages/admin/__tests__/ProcessMetricsPage.test.tsx`
 
 **Runner scenario.**
 
