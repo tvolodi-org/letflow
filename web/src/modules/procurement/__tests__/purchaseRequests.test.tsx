@@ -137,6 +137,19 @@ describe('decision actions on one version', () => {
     }
   })
 
+  it('disables all three actions while a decision is pending and marks the pressed one as loading', async () => {
+    client.post.mockReset()
+    client.post.mockReturnValue(new Promise(() => {}))
+    asDecider()
+    renderAt('/admin/procurement/requests/d-1', DECIDE)
+    fireEvent.click(await screen.findByTestId('pr-decide-reject'))
+    await waitFor(() => expect(screen.getByTestId('pr-decide-approve')).toBeDisabled())
+    expect(screen.getByTestId('pr-decide-reject')).toBeDisabled()
+    expect(screen.getByTestId('pr-decide-return')).toBeDisabled()
+    expect(screen.getByTestId('pr-decide-reject')).toHaveAttribute('aria-busy', 'true')
+    expect(screen.getByTestId('pr-decide-approve')).not.toHaveAttribute('aria-busy')
+  })
+
   it('offers no action to a reader, nor on a request that is not submitted', async () => {
     asDecider()
     renderAt('/admin/procurement/requests/d-1')
