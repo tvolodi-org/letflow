@@ -411,8 +411,8 @@ defmodule Letflow.Modules.CatalogItems.LotTest do
   describe "criterion 8: no permission, route or grant" do
     test "L-17: the manifest adds one write permission, three route policies and no role grant" do
       manifest = CatalogItems.manifest()
-      assert manifest.permissions == [:CatalogLotsWrite]
-      assert length(manifest.route_policies) == 3
+      assert manifest.permissions == [:CatalogLotsWrite, :CatalogLotQuality]
+      assert length(manifest.route_policies) == 4
       assert manifest.role_grants == %{}
     end
   end

@@ -225,5 +225,52 @@
     "scenario": "test/uat/processes/SEC-MES-01-unknown-module-uniform-404.json",
     "status": "implemented",
     "note": "CORE / TENANT CUSTOMIZATION: CORE = a module id absent from the catalog is answered with one zero-detail 404 (INV-5). Not customizable by design."
+  },
+  {
+    "id": "BP-MES-06",
+    "area": "mes",
+    "title": "Hold a lot in quarantine until quality releases or rejects it",
+    "description": "A quality user sets the quality status of a lot (quarantine, released, rejected) through the one lot quality writer; every change is audited. Lots made before the field existed read as released.",
+    "actors": [
+      {
+        "role": "TENANT_ADMIN",
+        "permission": "CatalogLotQuality"
+      }
+    ],
+    "preconditions": [
+      "the catalog_items module is installed and the lot exists"
+    ],
+    "tasks": [
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [
+          "Letflow.Modules.CatalogItems.set_lot_quality/4"
+        ],
+        "route": "POST /api/v1/modules/catalog_items/lots/:id/quality",
+        "code_refs": [
+          "lib/letflow/modules/catalog_items/router.ex:44",
+          "lib/letflow/modules/catalog_items/lots.ex:105",
+          "test/letflow/modules/catalog_items/lot_writers_test.exs:363"
+        ],
+        "result": "the lot carries the new quality_status and one catalog_lot.quality_changed audit entry is written"
+      }
+    ],
+    "inputs": [
+      "lot id",
+      "quality_status (quarantine | released | rejected)",
+      "idempotency_key"
+    ],
+    "outputs": [
+      "the lot record with its quality_status"
+    ],
+    "refusals": [
+      "a move that is not allowed (rejected is final): 422",
+      "an unknown status: 422",
+      "an unknown lot or a lot of another company: 404"
+    ],
+    "scenario": null,
+    "status": "implemented",
+    "note": "COMMON PRACTICE AND SOURCES: ISO 9001 clause 8.7 (control of nonconforming outputs) and the quarantine/release/reject disposition of GMP-style batch records; clause numbers quoted from memory, UNVERIFIED. CORE / TENANT CUSTOMIZATION: CORE = the three statuses, the allowed moves and the audit entry. TENANT may change: which role holds CatalogLotQuality (a role grant by the tenant administrator). Posting guards that refuse a held lot are a later item."
   }
 ]

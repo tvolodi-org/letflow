@@ -264,7 +264,8 @@ defmodule Letflow.Modules.CatalogItems.InstallTest do
       assert {"catalog_counterparty", "tax_id"} in expected
       assert {"catalog_lot", "item_id"} in expected
       assert {"catalog_lot", "expiry_date"} in expected
-      assert length(for {"catalog_lot", _} <- expected, do: 1) == 8
+      assert {"catalog_lot", "quality_status"} in expected
+      assert length(for {"catalog_lot", _} <- expected, do: 1) == 9
       # `name` is not queried, so it has no column.
       refute {"catalog_item", "name"} in expected
       refute {"catalog_counterparty", "name"} in expected
