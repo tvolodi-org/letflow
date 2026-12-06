@@ -99,6 +99,28 @@ describe('post by voice dialogue (web)', () => {
     expect(kk).not.toHaveBeenCalled() // never Kazakh with a Russian voice
     expect(screen.getByTestId('post-voice-novoice')).toBeInTheDocument()
   })
+  it('the server reason codes of the confirm path are sentences, not codes', async () => {
+    rec.start.mockRejectedValue(new Error('no mic'))
+    clientMock.post.mockResolvedValueOnce(intent).mockResolvedValueOnce({ outcome: 'cancelled', reason: 'not_confirmed' })
+    dlg(); await settle(); fireEvent.click(screen.getByText('Подтверждаю')); await settle()
+    expect(status()).toHaveTextContent('Отменено: Не подтверждено')
+    const codes = ['cancel_word', 'document_changed', 'confirmation_in_progress', 'field_invalid', 'field_not_allowed']
+    for (const c of codes) expect(voiceRu[`stock.voice.post.reason.${c}`]).toBeTruthy()
+  })
+  it('the say line names the confirmation word of the PHRASE language, not of the UI language', async () => {
+    rec.start.mockRejectedValue(new Error('no mic'))
+    clientMock.post.mockResolvedValueOnce(intent); dlg({ lang: 'kk' }); await settle()
+    expect(screen.getByText(/Растаймын/)).toBeInTheDocument()
+  })
+  it('the listening window is rearmed on the first speech: a late speaker is not cut off', async () => {
+    const stop = vi.fn().mockResolvedValue(audio)
+    let level: (db: number) => void = () => {}
+    rec.start.mockImplementation(async (_s: unknown, cb: (db: number) => void) => { level = cb; return { stop, cancel: vi.fn() } })
+    clientMock.post.mockResolvedValueOnce(intent); dlg({ windowMs: 300 }); await act(async () => { await new Promise((r) => setTimeout(r, 450)) }) // reading ends, the window opens
+    act(() => { level(-60); level(-30); level(-30) }) // speech heard inside the 300 ms window
+    await act(async () => { await new Promise((r) => setTimeout(r, 500)) })
+    expect(stop).not.toHaveBeenCalled() // the first-window timer did not end the phrase mid-word
+  })
   it('training rehearses the whole dialogue and sends nothing', async () => {
     rec.start.mockRejectedValue(new Error('no mic'))
     const { saveFirst } = dlg({ practice: 'Тренировочный документ', audio: null }); await settle()
@@ -112,7 +134,7 @@ describe('post by voice dialogue (web)', () => {
 describe('the voice panel commands', () => {
   const panel = (extra: object = {}) => {
     rec.perm.mockResolvedValue('prompt')
-    const onSave = vi.fn().mockResolvedValue(true)
+    const onSave = vi.fn().mockResolvedValue('saved')
     render(<IntlProvider locale="ru" messages={voiceRu}><VoicePanel kind="receipt" form={emptyForm('receipt')} onForm={vi.fn()} catalog={{ baseUomId: () => undefined }} onSave={onSave} saveFirst={vi.fn().mockResolvedValue('d1')} {...extra} /></IntlProvider>)
     return { onSave }
   }
@@ -128,13 +150,25 @@ describe('the voice panel commands', () => {
     expect(screen.queryByTestId('post-voice-dialog')).toBeNull()
   })
   it('a refused save says why', async () => {
-    const { onSave } = panel(); onSave.mockResolvedValue(false); clientMock.post.mockResolvedValue(cmd('save')); await say('сохрани документ')
-    expect(screen.getByTestId('voice-status')).toHaveTextContent('Не сохранено')
+    const { onSave } = panel(); onSave.mockResolvedValue('refused'); clientMock.post.mockResolvedValue(cmd('save')); await say('сохрани документ')
+    expect(screen.getByTestId('voice-status')).toHaveTextContent('сервер отклонил')
   })
   it('a TYPED post command does not post: the server needs the audio of the command', async () => {
     panel(); clientMock.post.mockResolvedValue(cmd('post')); await say('проведи документ')
     expect(screen.getByTestId('voice-status')).toHaveTextContent('Проведение голосом')
     expect(screen.queryByTestId('post-voice-dialog')).toBeNull()
+  })
+  it('a SPOKEN post command opens the dialogue with the command audio and the confirmation sends it', async () => {
+    const spoken = new Blob(['cmd'], { type: 'audio/webm' })
+    rec.start.mockResolvedValueOnce({ stop: vi.fn().mockResolvedValue(spoken), cancel: vi.fn() }).mockRejectedValue(new Error('no mic'))
+    panel(); clientMock.post.mockResolvedValueOnce(cmd('post')).mockResolvedValueOnce(intent).mockResolvedValueOnce({ outcome: 'posted', reason: null })
+    fireEvent.click(screen.getByTestId('voice-speak')); await settle()
+    fireEvent.click(await screen.findByTestId('voice-stop')); await settle(); await settle()
+    expect(clientMock.post.mock.calls[1]![0]).toContain('/post-intent')
+    expect((clientMock.post.mock.calls[1]![1] as FormData).get('audio')).toBeInstanceOf(Blob)
+    fireEvent.click(await screen.findByText('Подтверждаю')); await settle()
+    expect(clientMock.post.mock.calls[2]![0]).toContain('/post-confirm')
+    expect(screen.getByTestId('post-voice-status')).toHaveTextContent('Проведён')
   })
   it('the training button opens the rehearsal without a server call', async () => {
     panel(); fireEvent.click(screen.getByTestId('voice-train-post')); await settle()

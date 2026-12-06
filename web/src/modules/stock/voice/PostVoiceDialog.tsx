@@ -53,6 +53,7 @@ export function PostVoiceDialog({ lang, audio, saveFirst, practice, windowMs = 6
   const intl = useIntl()
   const t = (id: string) => intl.formatMessage({ id: `stock.voice.post.${id}` })
   /** The server sends a reason CODE: shown in words when the catalogue knows it, else as the code. */
+  const word = lang === 'kk' ? 'Растаймын' : 'Подтверждаю' // the phrase language's word, not the UI language's
   const reasonText = (code: string) => (intl.messages[`stock.voice.post.reason.${code}`] ? t(`reason.${code}`) : code)
   const [phase, setPhase] = useState<Phase>('checking')
   const [msg, setMsg] = useState('checking')
@@ -103,7 +104,7 @@ export function PostVoiceDialog({ lang, audio, saveFirst, practice, windowMs = 6
     try {
       const r = await startRecording(undefined, (db) => {
         const s = detector.push(db)
-        if (s.heard) heard = true
+        if (s.heard && !heard) { heard = true; window.clearTimeout(c.timer); c.timer = window.setTimeout(() => void finish(), 15_000) } // first speech: the pause ends the phrase, 15 s cap
         if (s.stop) void finish()
       })
       if (c.dead || c.phase !== 'reading') { r.cancel(); return }
@@ -152,7 +153,7 @@ export function PostVoiceDialog({ lang, audio, saveFirst, practice, windowMs = 6
       testId="post-voice-dialog">
       {summary && <p data-testid="post-voice-summary">{summary}</p>}
       <p role="status" aria-live="assertive" data-testid="post-voice-status">{t(msg)}{reason ? `: ${reasonText(reason)}` : ''}</p>
-      {open && <p>{t('say')}</p>}
+      {open && <p>{intl.formatMessage({ id: `stock.voice.post.${phase === 'listening' ? 'listening' : 'say'}` }, { word })}</p>}
       {noVoice && <p data-testid="post-voice-novoice">{t('noVoice')}</p>}
       {practice !== undefined && <p>{t('practice')}</p>}
     </Dialog>

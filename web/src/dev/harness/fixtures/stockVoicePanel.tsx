@@ -30,7 +30,7 @@ function Host({ kind, blocked, save }: { kind: DocKind; blocked: boolean; save?:
   return (
     <StockIntlProvider>
       <div style={{ maxWidth: 720, padding: 16 }}>
-        <VoicePanel kind={kind} form={form} onForm={setForm} catalog={{ baseUomId: () => undefined }} onSave={async () => save !== false} saveFirst={async () => null} />
+        <VoicePanel kind={kind} form={form} onForm={setForm} catalog={{ baseUomId: () => undefined }} onSave={async () => (save !== false ? 'saved' : 'invalid')} saveFirst={async () => null} />
       </div>
     </StockIntlProvider>
   )

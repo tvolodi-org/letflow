@@ -159,6 +159,7 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
   /** T-3584: a save by voice for posting keeps the form open (the confirmation dialogue runs on it); onDone follows the dialogue. */
   const quietSave = useRef(false)
   const lastSaved = useRef<StockDocument | null>(null)
+  const saveFail = useRef<'invalid' | 'refused'>('invalid')
   const save = useMutation({
     mutationFn: (body: Record<string, unknown>) => {
       // A voice save keeps the form open: later saves of a created draft replace it (no second document).
@@ -209,9 +210,9 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
     setAttempted(true)
     const check = validateForm(form)
     setErrors(check.errors)
-    if (Object.keys(check.errors).length > 0) { focusInvalid(); return null }
+    if (Object.keys(check.errors).length > 0) { focusInvalid(); saveFail.current = 'invalid'; return null }
     quietSave.current = quiet
-    try { return await save.mutateAsync(buildBody(form)) } catch { return null } finally { quietSave.current = false }
+    try { return await save.mutateAsync(buildBody(form)) } catch { saveFail.current = 'refused'; return null } finally { quietSave.current = false }
   }
   const err = (key: string) => (errors[`header.${key}`] ? t(errors[`header.${key}`]) : undefined)
   const receipt = form.kind === 'receipt'
@@ -274,9 +275,14 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
         {banner && <Banner tone="danger">{banner}</Banner>}
         {anyPickerTruncated(orgUnits, locations, employees, counterparties) && <TruncatedNotice messageId="stock.pickers.truncated" count={MAX_ROWS} />}
         {can(STOCK_POST) && ['receipt', 'issue', 'transfer'].includes(form.kind) && <VoicePanel key={form.kind} kind={form.kind} form={form} onForm={setForm} catalog={voiceCatalog}
-          onSave={async () => (await voiceSave(true)) !== null}
+          onSave={async () => ((await voiceSave(true)) !== null ? 'saved' : saveFail.current)}
           saveFirst={async () => (await voiceSave(true))?.id ?? null}
-          onPostClosed={(done) => { if (done && lastSaved.current) onDone(lastSaved.current) }} />}
+          onPostClosed={(done) => {
+            const d = lastSaved.current
+            if (!done || !d) return
+            // A posted document: the detail and the list must show the new state, as the Issue/Post buttons do.
+            void Promise.all([qc.invalidateQueries({ queryKey: stockQueryKeys.document(tenantId, d.id) }), qc.invalidateQueries({ queryKey: stockQueryKeys.documentsAll(tenantId) })]).then(() => onDone(d))
+          }} />}
       </DocBar>
       <DocumentTabs lineCount={form.lines.length} problems={problemsByPane(errors)} />
       <DocCard area="header" title={t('stock.doc.header')} data-testid="document-form">
