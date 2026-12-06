@@ -142,7 +142,8 @@ defmodule Letflow.Api.TasksRouteClassesTest do
       # T-2506 added GET /modules/assets/approval-access (318 -> 319).
       # T-3453 added POST /modules/stock/inspections (325 -> 326).
       # T-3801 added GET /process-metrics/cycle-time (328 -> 329).
-      assert length(snapshot) == 333
+      # T-3794 added GET /modules/catalog_items/convert (333 -> 334).
+      assert length(snapshot) == 334
       # T-3788 added three exam assignment routes (329 -> 332).
       # T-3829 added POST /modules/procurement/purchase-requests/:id/edit (332 -> 333).
       # REQ-751 / REQ-752 (GH #3891, #3890) added the seven assets document lines (248 -> 255).

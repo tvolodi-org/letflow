@@ -663,7 +663,7 @@
         ],
         "route": "POST /api/v1/modules/catalog_items/lots",
         "code_refs": [
-          "lib/letflow/modules/catalog_items/router.ex:31",
+          "lib/letflow/modules/catalog_items/router.ex:37",
           "lib/letflow/modules/catalog_items/lots.ex:49"
         ],
         "result": "a lot of an active item (201); a retired item is refused (item_inactive); a second lot code for the item is refused (422 record_payload_invalid)"
@@ -678,7 +678,7 @@
         ],
         "route": "PATCH /api/v1/modules/catalog_items/lots/:id",
         "code_refs": [
-          "lib/letflow/modules/catalog_items/router.ex:35",
+          "lib/letflow/modules/catalog_items/router.ex:41",
           "lib/letflow/modules/catalog_items/lots.ex:66"
         ],
         "result": "producer, mark or expiry date (YYYY-MM-DD) corrected (200); the item and the code cannot change"
@@ -693,7 +693,7 @@
         ],
         "route": "POST /api/v1/modules/catalog_items/lots/:id/retire",
         "code_refs": [
-          "lib/letflow/modules/catalog_items/router.ex:39",
+          "lib/letflow/modules/catalog_items/router.ex:45",
           "lib/letflow/modules/catalog_items/lots.ex:83"
         ],
         "result": "the lot is inactive (200)"
@@ -937,7 +937,7 @@
         "code_refs": [
           "lib/letflow/modules/org/router.ex:44",
           "lib/letflow/modules/locations/router.ex:48",
-          "lib/letflow/modules/catalog_items/router.ex:31",
+          "lib/letflow/modules/catalog_items/router.ex:37",
           "lib/letflow/modules/codes/router.ex:59",
           "lib/letflow/modules/codes/codes.ex:110",
           "apps/mobile/lib/features/codes/codes_resolve.dart:17",
@@ -1198,7 +1198,9 @@
         "forms": [],
         "functions": [],
         "route": "POST /api/v1/entities/records/:entity_type/import",
-        "code_refs": ["lib/letflow/routers/entities/record_import.ex:148"],
+        "code_refs": [
+          "lib/letflow/routers/entities/record_import.ex:148"
+        ],
         "result": "413 for an oversized record batch; 422 for malformed CSV, unknown columns, unreadable xlsx or excessive expanded workbook size"
       }
     ],
@@ -1457,5 +1459,64 @@
         "scenario": "SEC-MASTER-05"
       }
     ]
+  },
+  {
+    "id": "BP-MASTER-20",
+    "area": "master",
+    "title": "Convert an amount between units of measure (read only)",
+    "description": "A company administrator asks how much an amount in one unit is in another unit, for example how many kg is 3 t. The answer uses the company's own conversion rows (an item-specific row first, then a general one) and, only between a mass and a volume unit, the item's density. Follows the SI unit relations of ISO 80000. Nothing is written or posted. Customisation: the company's conversion rows, the item-specific rows and the item density.",
+    "actors": [
+      {
+        "role": "TENANT_ADMIN",
+        "permission": "CatalogConversionRead"
+      }
+    ],
+    "preconditions": [
+      "module catalog_items installed",
+      "the company has conversion rows for the units asked (MES plan U2)"
+    ],
+    "tasks": [
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [
+          "Letflow.Modules.CatalogItems.ConvertRead.run/2"
+        ],
+        "route": [
+          "GET /api/v1/modules/catalog_items/convert"
+        ],
+        "code_refs": [
+          "lib/letflow/modules/catalog_items/router.ex:49",
+          "lib/letflow/modules/catalog_items/convert_read.ex:18"
+        ],
+        "result": "200 {amount, rounded, via}; 404 unknown unit or item; 422 conversion_not_found, density_missing, conversion_ambiguous, dimension_mismatch, invalid_amount, invalid_conversion_row"
+      }
+    ],
+    "inputs": [
+      "amount",
+      "from",
+      "to",
+      "item_id"
+    ],
+    "outputs": [
+      "amount",
+      "rounded",
+      "via"
+    ],
+    "refusals": [
+      "a caller without CatalogConversionRead: 403",
+      "an unknown unit or item, or one of another company: 404",
+      "no conversion row between the units: 422 conversion_not_found",
+      "mass to volume without an item density: 422 density_missing",
+      "two equal-rank rows: 422 conversion_ambiguous",
+      "units of other dimensions: 422 dimension_mismatch",
+      "a stored row with a factor that is not positive: 422 invalid_conversion_row"
+    ],
+    "tests": [
+      "test/letflow/modules/catalog_items/convert_route_test.exs"
+    ],
+    "scenario": null,
+    "uat": "not automated yet (read-only route; no scenario)",
+    "status": "implemented"
   }
 ]

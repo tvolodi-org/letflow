@@ -494,3 +494,4 @@ samp {
 /* Purchase request decision row and refusal line (BP-PROCUREMENT-16): a top gap from the space tokens. */
 .lf-decide { margin-top: var(--space-4); }
 .lf-decide__refusal { margin-top: var(--space-2); }
+.exam-assign-lede { margin: 0 0 var(--space-3); color: var(--ink-muted); font: var(--type-body-s); }

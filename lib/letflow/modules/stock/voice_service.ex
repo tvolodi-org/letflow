@@ -219,6 +219,9 @@ defmodule Letflow.Modules.Stock.VoiceService do
       VoiceCommand.classify(transcript) == :post ->
         {:ok, transcript |> model_off() |> Map.delete(:notice) |> Map.put(:command, "post")}
 
+      VoiceCommand.classify(transcript) == :save ->
+        {:ok, transcript |> model_off() |> Map.delete(:notice) |> Map.put(:command, "save")}
+
       VoiceLines.add_line?(transcript) ->
         with {:ok, items} <- items(prefix),
              do: {:ok, VoiceLines.draft(transcript, items, form_kind)}
