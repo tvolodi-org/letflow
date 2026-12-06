@@ -8,6 +8,7 @@ defmodule Letflow.Modules.CatalogItems.Router do
   | Route | Permission | Delegate | Ok |
   |---|---|---|---|
   | `POST /lots`, `PATCH /lots/:id`, `POST /lots/:id/retire` | `CatalogLotsWrite` | `create_lot/3`, `update_lot/4`, `retire_lot/3` | 201 / 200 / 200 |
+  | `POST /lots/:id/quality` | `CatalogLotQuality` | `set_lot_quality/4` | 200 |
 
   `GET /convert?amount=&from=&to=[&item_id=]` (`CatalogConversionRead`, MES U3) converts through
   `ConvertRead`; nothing is written. No `role_grants` (0055 D7): TENANT_ADMIN and PLATFORM_ADMIN hold
@@ -20,7 +21,7 @@ defmodule Letflow.Modules.CatalogItems.Router do
 
   Responses: `lot_not_found` and `item_not_found` are the same 404 as an unknown path id (INV-5, a
   record of another tenant included); `field_not_allowed` / `field_invalid` / `record_payload_invalid`
-  and other refusal atoms (`item_inactive`) are 422 with a fixed `reason` (field names only, never a
+  and other refusal atoms (`item_inactive`, `transition_not_allowed`) are 422 with a fixed `reason` (field names only, never a
   stored value); a reused idempotency key with another body is 409 `idempotency_key_reuse`;
   `audit_failed` is 500. The request plumbing (prefix, actor, idempotency key, body-key check) is
   `Letflow.Modules.RouterKit`; the reason table and `render/3` stay here.
@@ -44,6 +45,22 @@ defmodule Letflow.Modules.CatalogItems.Router do
 
   authz_post "/lots/:id/retire", :CatalogLotsWrite do
     retire(conn, &CatalogItems.retire_lot/3)
+  end
+
+  # MES-L1: body `quality_status` + `idempotency_key`; the writer owns the transition table.
+  authz_post "/lots/:id/quality", :CatalogLotQuality do
+    RouterKit.with_request(conn, &render/3, fn prefix, body, opts, conn ->
+      case RouterKit.check_keys(body, ["quality_status"]) do
+        :ok ->
+          result =
+            CatalogItems.set_lot_quality(prefix, conn.params["id"], body["quality_status"], opts)
+
+          render(conn, result, 200)
+
+        {:error, _} = error ->
+          render(conn, error, 200)
+      end
+    end)
   end
 
   authz_get "/convert", :CatalogConversionRead do
