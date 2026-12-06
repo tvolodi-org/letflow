@@ -34,14 +34,21 @@ defmodule Letflow.Modules.CatalogItems.ConvertRead do
 
       rows = Enum.map(rows, &Map.put(&1, "id", &1["record_id"]))
 
-      with {:ok, %{amount: a, rounded: r, via: v}} <-
-             Conversion.convert(amount, from, to, rows, opts) do
+      with {:ok, %{amount: a, rounded: r, via: v}} <- convert(amount, from, to, rows, opts) do
         {:ok, %{"amount" => json(Decimal.normalize(a)), "rounded" => r, "via" => via(v)}}
       end
     end
   end
 
   def run(_prefix, _params), do: {:error, :not_found}
+
+  # The converter raises Decimal.Error for an amount it cannot round (15+ significant digits, or an
+  # overflow): a caller error, so a typed 422 and never a 500 (INV-8).
+  defp convert(amount, from, to, rows, opts) do
+    Conversion.convert(amount, from, to, rows, opts)
+  rescue
+    Decimal.Error -> {:error, :invalid_amount}
+  end
 
   defp text(params, key) do
     case Map.get(params, key) do

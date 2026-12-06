@@ -350,6 +350,7 @@ defmodule Letflow.Api.RouteScopeResolverTest do
       # T-3657 added POST /modules/stock/voice/transcribe (326 -> 327).
       # T-3839 added GET /modules/procurement/purchase-requests (327 -> 328).
       # T-3801 added GET /process-metrics/cycle-time (328 -> 329).
+      # T-3794 added GET /modules/catalog_items/convert (333 -> 334).
       assert length(snapshot) == 334
       # T-3788 added three exam assignment routes (329 -> 332).
       # T-3829 added POST /modules/procurement/purchase-requests/:id/edit (332 -> 333).

@@ -103,6 +103,10 @@ defmodule Letflow.Modules.CatalogItems.ConvertRouteTest do
       assert reason.(Map.put(base, "item_id", ctx.plain), 422) == "density_missing"
       assert reason.(Map.put(base, "to", ctx.bag), 422) == "dimension_mismatch"
       assert reason.(Map.put(base, "amount", "abc"), 422) == "invalid_amount"
+      # the converter raises Decimal.Error for 15+ digits or an overflow: 422, never a 500
+      same = Map.put(base, "to", ctx.kg)
+      assert reason.(Map.put(same, "amount", "100000000000000"), 422) == "invalid_amount"
+      assert reason.(Map.put(same, "amount", "1E+6144"), 422) == "invalid_amount"
       assert reason.(Map.put(base, "from", "not-a-uuid"), 422) == "field_invalid"
       assert reason.(Map.put(base, "amount", String.duplicate("9", 65)), 422) == "field_invalid"
       assert reason.(Map.delete(base, "to"), 422) == "field_invalid"
