@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `mes` has 7 process(es): 3 implemented, 3 partial, 1 planned. Executed by: 7 direct, 0 definition.
+The area `mes` has 8 process(es): 3 implemented, 4 partial, 1 planned. Executed by: 8 direct, 0 definition.
 
 ## The processes of the area
 
@@ -18,6 +18,7 @@ The area `mes` has 7 process(es): 3 implemented, 3 partial, 1 planned. Executed 
 | BP-MES-05 | Security: a module the catalog does not know is answered with one zero-detail 404 and nothing is written | Negative process (D-170). The tenant administrator asks for the upgrade plan and for the ensure-seeds repair of a module id that is in no... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-MES-06 | Stock causes batch_consume and batch_produce: a batch takes ingredients out of and puts product into the stock ledger (MES-S1) | Engine process, no human actor (decision 0087). | engine | partial | direct | no | no | see report |
 | BP-MES-07 | QC sample, result lines with limits, and the release / hold / reject decision of a batch (MES-M6) | A QC analyst draws a sample of a batch record, records result lines (parameter, value, optional lower and upper limit, unit; the line is... | QC analyst, QA releaser | partial | direct | no | no | see report |
+| BP-MES-08 | Batch report: one printable record of a batch (work order, recipe version, QC results, deviations with signatures, decisions) (MES-M8) | A QA releaser or an auditor reads the executed batch record as one document: the batch header, the work order, the recipe version it ran... | QA releaser, auditor | partial | direct | no | no | see report |
 
 ## BP-MES-01 -- Install the manufacturing module shell (mes_core) in a company
 
@@ -265,11 +266,43 @@ A QC analyst draws a sample of a batch record, records result lines (parameter, 
 
 - OPEN PARTS: (1) A release or hold moves NO lot: the lot quality status (quarantine to released and back) does not exist in the product yet, because its prerequisite MES-L1 (task T-3819) was cancelled; the decision is recorded on the sample only, and the lot movement waits for MES-L1 to be rebuilt. (2) No releaser independence control: the same person may draw the sample and release it, and mes_core has settings_schema nil, so the tenant setting 'releaser must not be the batch producer' (default on, proposed in docs/bp/backlog-sharpened-mes.md) is not built; the four-eyes rule is an open owner question. (3) No route, permission or screen yet: who may draw, record or decide is the permission of the future route.
 
+## BP-MES-08 -- Batch report: one printable record of a batch (work order, recipe version, QC results, deviations with signatures, decisions) (MES-M8)
+
+A QA releaser or an auditor reads the executed batch record as one document: the batch header, the work order, the recipe version it ran under, every QC sample with its result lines and decision, and every deviation with its signatures. Practice: 21 CFR 211.188 and 211.192 production record review, ISO 9001 clause 7.5 documented information, ISA-88 batch report. Customization points: the layout and the company header are the print form definition (not built yet); the meaning texts and deviation classes are the tenant's own. Consumed and produced stock lines are not in the report yet (MES-M4 postings are not joined). No print form, route or permission yet.
+
+**Actors and their permissions.**
+
+- `QA releaser` -- none yet (read function only)
+- `auditor` -- none yet (read function only)
+
+**Steps.**
+
+1. **auditor**: function `MesCore.BatchReport.read/2`
+   Result: the report map of one batch record of the tenant; an unknown or another tenant's batch is batch_not_found; an empty QC section means no sample was drawn, not a pass
+
+**Refusals.**
+
+- unknown, malformed or another tenant's batch: batch_not_found
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `partial`
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+**Gaps.**
+
+- OPEN PARTS: (1) no print layout and no print route: a print form in the official registry (priv/print_forms) needs a fingerprint and key rules that only the official MinFin forms carry, so the renderer is a separate decision; (2) the page is en/ru/kk in the backlog row, but the print engine supports ru and kk only; (3) consumed and produced stock lines (MES-M4) are not in the report; (4) no permission and no screen.
+
 ## Orphans (docs/bp/orphans-mes.md)
 
 The orphan file of the area lists no orphan row (the file itself explains why: `docs/bp/orphans-mes.md`).
 
 ## Gaps of the area
 
-- 5 process(es) have no runner scenario: BP-MES-01, BP-MES-02, BP-MES-04, BP-MES-06, BP-MES-07
-- 4 process(es) are not implemented: BP-MES-01, BP-MES-04, BP-MES-06, BP-MES-07
+- 6 process(es) have no runner scenario: BP-MES-01, BP-MES-02, BP-MES-04, BP-MES-06, BP-MES-07, BP-MES-08
+- 5 process(es) are not implemented: BP-MES-01, BP-MES-04, BP-MES-06, BP-MES-07, BP-MES-08
