@@ -1,8 +1,8 @@
 /** PurchaseRequestsPage — BP-PROCUREMENT-14. The purchase requests (list, newest first) with the record in the
  *  detail pane (skill rule 2a). Read only: the list route filters by requester on the server, so a requester sees
  *  their own requests and a holder of ProcurementRequestDecide the whole queue. The status filter is server-side. */
-import { useState } from 'react'
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { useRef, useState } from 'react'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthContext'
@@ -16,16 +16,22 @@ import { PageHeader } from '@/components/ui/PageHeader'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Select } from '@/components/ui/Select'
 import { StatusPill, type StatusTone } from '@/components/ui/StatusPill'
+import { useToast } from '@/hooks/useToast'
 import { classifyError } from '@/utils/classifyError'
 import { ProcurementIntlProvider } from './procurementMessages'
 import { PROCUREMENT_REQUEST_WRITE } from './procurementPermissions'
-import { procurementApi, procurementQueryKeys, REQUEST_STATUSES, type PurchaseRequestRow } from './procurement.api'
+import { procurementApi, procurementQueryKeys, REQUEST_STATUSES, type DecisionKind, type PurchaseRequestRow } from './procurement.api'
 import { PurchaseRequestLines } from './PurchaseRequestLines'
+
+export const PROCUREMENT_REQUEST_DECIDE = 'ProcurementRequestDecide'
+const newKey = (): string => globalThis.crypto?.randomUUID?.() ?? `k-${Date.now()}-${Math.random().toString(36).slice(2)}`
 
 const TONES: Record<string, StatusTone> = {
   draft: 'neutral', submitted: 'info', approved: 'success', rejected: 'danger', returned: 'warning', cancelled: 'neutral',
 }
 const tone = (s: string): StatusTone => TONES[s] ?? 'neutral'
+const REFUSALS = ['self_decision', 'version_closed', 'idempotency_key_reused'] as const
+const DECISIONS: DecisionKind[] = ['approve', 'reject', 'return']
 const when = (iso: string) => (Number.isNaN(new Date(iso).getTime()) ? iso : iso.slice(0, 16).replace('T', ' '))
 
 export default function PurchaseRequestsPage() {
@@ -41,6 +47,10 @@ function PurchaseRequestsScreen() {
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   // A status the server sends that the catalog does not know is shown as the dash, never as a raw code.
   const known = (prefix: string, v: string | null) => (v != null && intl.messages[`${prefix}.${v}`] ? t(`${prefix}.${v}`) : t('procurement.dash'))
+  const qc = useQueryClient()
+  const toast = useToast()
+  const attempt = useRef<{ sig: string; key: string } | null>(null)
+  const canDecide = useAccess().can(PROCUREMENT_REQUEST_DECIDE)
   const tenantId = useAuth().session?.tenant_id ?? ''
   const { can } = useAccess()
   const navigate = useNavigate()
@@ -66,12 +76,44 @@ function PurchaseRequestsScreen() {
     retry: false,
   })
 
+  const d = record.data
+  const [refusal, setRefusal] = useState<string | null>(null)
+  const decide = useMutation({
+    mutationFn: (v: { kind: DecisionKind; version_no: number; content_hash: string }) => {
+      const sig = `${selectedId}:${v.version_no}:${v.kind}`
+      if (attempt.current?.sig !== sig) attempt.current = { sig, key: newKey() }
+      return procurementApi.decide(selectedId as string, {
+        version_no: v.version_no,
+        content_hash: v.content_hash,
+        decision: v.kind,
+        idempotency_key: attempt.current.key,
+      })
+    },
+    onSuccess: (_r, v) => {
+      attempt.current = null; setRefusal(null)
+      toast.success(t(`procurement.decided.${v.kind}`))
+      void qc.invalidateQueries({ queryKey: procurementQueryKeys.all(tenantId) })
+    },
+    onError: (err) => {
+      void qc.invalidateQueries({ queryKey: procurementQueryKeys.all(tenantId) })
+      const r =(err as { details?: { reason?: unknown } } | null)?.details?.reason
+      const status = (err as { status?: number } | null)?.status
+      setRefusal(
+        typeof r === 'string' && (REFUSALS as readonly string[]).includes(r)
+          ? t(`procurement.refusal.${r}`)
+          : status === 403 || status === 404 ? t('procurement.refusal.forbidden') : t('procurement.refusal.failed'),
+      )
+    },
+  })
+
   const open = (id: string) => {
     setPicked(id)
+    setRefusal(null)
     navigate({ pathname: `/admin/procurement/requests/${id}`, search: search.toString() })
   }
   const close = () => {
     setPicked(null)
+    setRefusal(null)
     navigate({ pathname: '/admin/procurement/requests', search: search.toString() })
   }
   const setStatus = (value: string) => {
@@ -97,7 +139,6 @@ function PurchaseRequestsScreen() {
     { key: 'updated', label: t('procurement.updated'), mono: true, render: (r) => when(r.updated_at) },
   ]
 
-  const d = record.data
   const detail = selectedId ? (
     <QueryStateBoundary
       state={record.isPending ? 'loading' : record.isError ? classifyError(record.error) : 'success'}
@@ -131,6 +172,24 @@ function PurchaseRequestsScreen() {
                 )}
               </dd>
             </dl>
+            {canDecide && d.state === 'submitted' && d.content_hash != null ? (
+              <div className="lf-btn-row lf-decide" data-testid="pr-decide">
+                {DECISIONS.map((kind) => (
+                  <Button
+                    key={kind}
+                    variant={kind === 'approve' ? 'primary' : kind === 'reject' ? 'danger' : 'secondary'}
+                    size="sm"
+                    disabled={decide.isPending}
+                    loading={decide.isPending && decide.variables?.kind === kind}
+                    onClick={() => decide.mutate({ kind, version_no: d.current_version_no, content_hash: d.content_hash as string })}
+                    data-testid={`pr-decide-${kind}`}
+                  >
+                    {t(`procurement.action.${kind}`, { n: d.current_version_no })}
+                  </Button>
+                ))}
+              </div>
+            ) : null}
+            {refusal ? <p className="lf-error lf-decide__refusal" role="alert" data-testid="pr-refusal">{refusal}</p> : null}
           </div>
           {row ? <PurchaseRequestLines documentId={d.document_id} lineCount={row.line_count} closed={d.fulfilment_status === 'closed' || d.fulfilment_status === 'cancelled'} /> : null}
         </div>
