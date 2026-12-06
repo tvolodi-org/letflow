@@ -146,6 +146,8 @@ export const queryKeys = {
     // Tenant-scoped admin sub-groups (per-tenant-schema/per-tenant-filtered data).
     audit: (tenantId: string, filters?: AdminAuditFilters) =>
       ['tenant', tenantId, 'admin', 'audit', filters ?? {}] as const,
+    processMetrics: (tenantId: string, days: number) =>
+      ['tenant', tenantId, 'admin', 'process-metrics', days] as const,
     groups: (tenantId: string) => ['tenant', tenantId, 'admin', 'groups'] as const,
     groupMembers: (tenantId: string, groupId: string) =>
       ['tenant', tenantId, 'admin', 'group-members', groupId] as const,
