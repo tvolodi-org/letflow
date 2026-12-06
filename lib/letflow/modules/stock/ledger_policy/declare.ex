@@ -19,7 +19,8 @@ defmodule Letflow.Modules.Stock.LedgerPolicy do
   | issue, write_off, kind_change_out | required | absent | `-q` at `from` |
   | transfer, hand_over, return | required | required, different from `from` in org_unit, location or responsible | `-q` at `from`, `+q` at `to` |
   | count_difference (REQ-718) | exactly one of the two | exactly one of the two | `+q` at `to` or `-q` at `from`; up to 200 lines (REQ-718) |
-  | batch_consume, batch_produce (MES-S1, decision 0087) | absent / required | required / absent | `-q` at `from` (consume) or `+q` at `to` (produce); `related_document_id` (the batch, a uuid) is required |
+  | batch_consume (MES-S1, decision 0087) | required | absent | `-q` at `from`; `related_document_id` (the batch, a uuid) is required |
+  | batch_produce (MES-S1, decision 0087) | absent | required | `+q` at `to`; `related_document_id` (the batch, a uuid) is required |
   | count_set (REQ-854) | exactly one of the two | exactly one of the two | 1 to 1000 lines, `+q` at `to` or `-q` at `from`; each line carries `expected_on_hand` (text, 9 decimals, may be negative: decision 0090), which the leg keeps (REQ-853). REQ-854 uses one line; REQ-885 (workbook load) uses one line per change, up to 1000 |
 
   The two legs of a line come from one `sku`, `lot`, `unit` and `quantity`: that keeps the lot and unit

@@ -183,6 +183,11 @@ defmodule Letflow.Modules.Stock.Handlers do
   def post_batch_produce(_multi, _ctx, _args), do: {:error, :invalid_arguments}
 
   @spec reverse_document(Ecto.Multi.t(), Letflow.Entities.HandlerContext.t(), map()) :: result()
+  # A batch posting is never reversed through this head (it would post a fresh batch entry).
+  def reverse_document(_multi, _ctx, %{"posting" => %{"cause" => cause}})
+      when cause in ["batch_consume", "batch_produce"],
+      do: {:error, :invalid_arguments}
+
   def reverse_document(multi, ctx, args),
     do: run(multi, ctx, args, "reversed", ["reason_code"], false)
 

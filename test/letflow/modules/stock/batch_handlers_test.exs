@@ -45,6 +45,13 @@ defmodule Letflow.Modules.Stock.BatchHandlersTest do
     assert Handlers.post_batch_produce(m, nil, %{}) == {:error, :invalid_arguments}
   end
 
+  test "T-MES-4b: reverse_document refuses a batch posting" do
+    for cause <- ["batch_consume", "batch_produce"] do
+      assert Handlers.reverse_document(Ecto.Multi.new(), nil, args(cause)) ==
+               {:error, :invalid_arguments}
+    end
+  end
+
   test "T-MES-5: without an instance start of its own context nothing is posted" do
     m = Ecto.Multi.new()
 
