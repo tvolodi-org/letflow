@@ -14,10 +14,17 @@ import { Dialog } from '@/components/ui/Dialog'
 import { Field } from '@/components/ui/Field'
 import { Select } from '@/components/ui/Select'
 import { stockQueryKeys } from '../register/stockQueryKeys'
-import { documentsApi, type StockDocument } from './documents.api'
+import { documentsApi, type PostDirectResult, type StockDocument } from './documents.api'
 import { REVERSE_REASONS, TEXT_MAX, actionsFor, documentErrorInfo, documentErrorMessageId, isOpening, reasonTextError } from './documentsModel'
 
-type Dlg = 'discard' | 'issue' | 'reverse' | 'cancel' | null
+/** T-3626: the plain line of the one-tap post result. */
+function postResultId(r: PostDirectResult | undefined): string {
+  if (r?.outcome === 'posted') return 'stock.doc.post.done'
+  if (r?.outcome === 'issued_not_posted') return r.reason === 'waits_for_approval' ? 'stock.doc.post.waits' : 'stock.doc.post.issuedOnly'
+  return 'stock.doc.post.refused'
+}
+
+type Dlg = 'discard' | 'issue' | 'post' | 'reverse' | 'cancel' | null
 
 export function DocumentActions({ doc, onEdit }: { doc: StockDocument; onEdit: () => void }) {
   const intl = useIntl()
@@ -32,10 +39,14 @@ export function DocumentActions({ doc, onEdit }: { doc: StockDocument; onEdit: (
   const [code, setCode] = useState('')
   const [text, setText] = useState('')
   const [touched, setTouched] = useState(false)
+  const [result, setResult] = useState<string | null>(null)
   const [checkMsgs, setCheckMsgs] = useState<string[] | null>(null)
   /** REQ-848: idempotency key for issue and post. Same document and action after a failure reuse the key; a different action gets a new one. */
   const actionAttempt = useRef<{ fingerprint: string; key: string } | null>(null)
   const acts = actionsFor(doc.state, can, doc.kind)
+  // T-3626: Post is offered where the server says the user may post and no second person is needed (unknown = not offered);
+  // the issue button is then hidden. The server stays the authority (the same refusals as post by voice).
+  const postNow = acts.issue && !isOpening(doc.kind) && doc.can_post === true && doc.four_eyes_on === false
 
   const close = () => {
     setDlg(null)
@@ -49,7 +60,7 @@ export function DocumentActions({ doc, onEdit }: { doc: StockDocument; onEdit: (
     await qc.invalidateQueries({ queryKey: stockQueryKeys.documentsAll(tenantId) })
   }
   const run = useMutation({
-    mutationFn: async (what: 'discard' | 'issue' | 'post' | 'reverse' | 'cancel') => {
+    mutationFn: async (what: 'discard' | 'issue' | 'post' | 'postNow' | 'reverse' | 'cancel') => {
       switch (what) {
         case 'discard': return documentsApi.discard(doc.id)
         case 'issue': {
@@ -64,13 +75,20 @@ export function DocumentActions({ doc, onEdit }: { doc: StockDocument; onEdit: (
           actionAttempt.current = { fingerprint, key }
           return documentsApi.post(doc.id, key)
         }
+        case 'postNow': {
+          const fingerprint = `${doc.id}:postNow`
+          const key = actionAttempt.current?.fingerprint === fingerprint ? actionAttempt.current.key : crypto.randomUUID()
+          actionAttempt.current = { fingerprint, key }
+          return documentsApi.postDirect(doc.id, key)
+        }
         case 'reverse': return documentsApi.reverse(doc.id, { reason_code: code, ...(text.trim() !== '' ? { reason_text: text } : {}) })
         case 'cancel': return documentsApi.cancel(doc.id, { reason: text.trim() })
       }
     },
     onSuccess: async (_d, what) => {
-      if (what === 'issue' || what === 'post') actionAttempt.current = null
+      if (what === 'issue' || what === 'post' || what === 'postNow') actionAttempt.current = null
       close()
+      if (what === 'postNow') setResult(postResultId(_d as PostDirectResult))
       if (what === 'discard') {
         await qc.invalidateQueries({ queryKey: stockQueryKeys.documentsAll(tenantId) })
         navigate('/admin/stock/documents')
@@ -122,7 +140,8 @@ export function DocumentActions({ doc, onEdit }: { doc: StockDocument; onEdit: (
           {t('stock.doc.action.check')}
         </Button>
       )}
-      {acts.issue && <Button variant="primary" onClick={() => setDlg('issue')}>{t('stock.doc.action.issue')}</Button>}
+      {postNow && <Button variant="primary" onClick={() => { setError(null); setResult(null); setDlg('post') }}>{t('stock.doc.action.post')}</Button>}
+      {acts.issue && !postNow && <Button variant="primary" onClick={() => setDlg('issue')}>{t('stock.doc.action.issue')}</Button>}
       {acts.discard && <Button variant="danger" onClick={() => setDlg('discard')}>{t('stock.doc.action.discard')}</Button>}
       {acts.retry && (
         <Button variant="secondary" loading={run.isPending && run.variables === 'post'} onClick={() => { setError(null); run.mutate('post') }}>
@@ -131,6 +150,7 @@ export function DocumentActions({ doc, onEdit }: { doc: StockDocument; onEdit: (
       )}
       {acts.reverse && <Button variant="danger" onClick={() => setDlg('reverse')}>{t('stock.doc.action.reverse')}</Button>}
       {acts.cancel && <Button variant="danger" onClick={() => setDlg('cancel')}>{t('stock.doc.action.cancel')}</Button>}
+      {result && <span role="status" data-testid="post-result">{t(result)}</span>}
       {error && dlg === null && <span role="alert" data-testid="action-error">{error}</span>}
       {checkMsgs !== null && (
         <div role="status" data-testid="check-result">
@@ -163,6 +183,17 @@ export function DocumentActions({ doc, onEdit }: { doc: StockDocument; onEdit: (
         isLoading={run.isPending}
         error={error}
         onConfirm={() => run.mutate('issue')}
+        onCancel={close}
+      />
+      <ConfirmDialog
+        open={dlg === 'post'}
+        title={t('stock.doc.post.title')}
+        body={t('stock.doc.post.body')}
+        confirmText={t('stock.doc.action.post')}
+        cancelText={t('stock.doc.dialog.back')}
+        isLoading={run.isPending}
+        error={error}
+        onConfirm={() => run.mutate('postNow')}
         onCancel={close}
       />
       <Dialog

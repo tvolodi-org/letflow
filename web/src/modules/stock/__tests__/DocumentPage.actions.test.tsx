@@ -191,3 +191,38 @@ describe('C4-e matrix', () => {
     }
   }
 })
+
+describe('T-3626 one-tap Post', () => {
+  const sees = (name: string) => screen.queryByRole('button', { name }) !== null
+  it('offered, Issue hidden, when the user may post and four-eyes is off; one call, plain result', async () => {
+    fakeDocument(clientMock, stockDoc({ can_post: true, four_eyes_on: false }))
+    clientMock.postWithHeaders.mockResolvedValue({ outcome: 'posted', reason: null })
+    renderStock(VIEW, withPost)
+    fireEvent.click(await screen.findByRole('button', { name: 'Post' }))
+    expect(sees('Issue')).toBe(false)
+    expect(screen.getByText('Post the document? Stock will change.')).toBeInTheDocument()
+    expect(postWithHeadersTo('d1/post')).toHaveLength(0)
+    fireEvent.click(screen.getByTestId('confirm-dialog-confirm'))
+    await waitFor(() => expect(clientMock.postWithHeaders.mock.calls.filter(([p]: string[]) => p.endsWith('/voice/documents/d1/post-direct'))).toHaveLength(1))
+    expect(await screen.findByTestId('post-result')).toHaveTextContent('Posted')
+  })
+  it('a four-eyes document: Issue stays, Post is absent', async () => {
+    fakeDocument(clientMock, stockDoc({ can_post: true, four_eyes_on: true }))
+    renderStock(VIEW, withPost)
+    await screen.findByRole('button', { name: 'Issue' })
+    expect(sees('Post')).toBe(false)
+  })
+  it('unknown capabilities fail closed: Issue only', async () => {
+    renderStock(VIEW, withPost)
+    await screen.findByRole('button', { name: 'Issue' })
+    expect(sees('Post')).toBe(false)
+  })
+  it('a refusal is said in plain words', async () => {
+    fakeDocument(clientMock, stockDoc({ can_post: true, four_eyes_on: false }))
+    clientMock.postWithHeaders.mockResolvedValue({ outcome: 'issued_not_posted', reason: 'waits_for_approval' })
+    renderStock(VIEW, withPost)
+    fireEvent.click(await screen.findByRole('button', { name: 'Post' }))
+    fireEvent.click(screen.getByTestId('confirm-dialog-confirm'))
+    expect(await screen.findByTestId('post-result')).toHaveTextContent('Issued, but not posted: a second person is needed.')
+  })
+})

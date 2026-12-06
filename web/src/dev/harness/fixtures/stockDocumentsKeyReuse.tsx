@@ -22,7 +22,7 @@ const keyReuseRoutes: FixtureRoute[] = [
 /** Programmatically clicks Issue → Confirm so the 409 error appears in the dialog for the screenshot. */
 function OpenIssueDialog({ children }: { children: ReactElement }): ReactElement {
   useEffect(() => {
-    const ISSUE_LABELS = ['Issue', 'Выпустить', 'Шығару']
+    const ISSUE_LABELS = ['Issue', 'Выпустить', 'Выдать в работу', 'Шығару']
     let stage = 0
     const started = Date.now()
     const id = window.setInterval(() => {
