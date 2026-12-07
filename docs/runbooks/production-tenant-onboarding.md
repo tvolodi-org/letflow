@@ -220,7 +220,7 @@ failing token means:
 | `role_groups_missing` | run the platform role-group check/backfill, then repeat this report |
 | `storekeeper_missing`, `storekeeper_link_missing` | give the storekeeper the STOREKEEPER group and an active employee link; a flat company sets the tenant setting `org.flat` = true instead (D-269) |
 | `place_link_missing`, `legal_entity_incomplete` | complete the named place/org-unit master data |
-| `active_employee_count`, `employee_user_link_missing` | leave exactly one active employee, linked to an active user (not for a tenant marked `org.flat`) |
+| `active_employee_count`, `employee_user_link_missing` | leave exactly one active employee, linked to an active user (a tenant marked `org.flat` is exempt from the count only, not from the user link) |
 | `app_name_missing` | set the tenant's application name in tenant settings |
 | `scope_enforcement_active` | when shared access is enabled, follow the scope-off procedure; never edit the row |
 | `host_missing`, `host_differs`, `host_multiple` | step 5 |

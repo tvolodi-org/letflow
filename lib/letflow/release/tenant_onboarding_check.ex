@@ -378,10 +378,19 @@ defmodule Letflow.Release.TenantOnboardingCheck do
   defp flat_aware_checks(true, schema, employees) do
     flat = fn name -> check(name, :info, "flat=true") end
 
-    [flat.("storekeeper users")] ++
-      Enum.map(employee_checks(schema, employees), fn
-        %{name: "active employees"} -> flat.("active employees")
+    storekeeper =
+      case storekeeper_check(schema, employees) do
+        %{result: {:fail, :storekeeper_missing}} -> flat.("storekeeper users")
         other -> other
+      end
+
+    [storekeeper] ++
+      Enum.map(employee_checks(schema, employees), fn
+        %{name: "active employees", result: {:fail, :active_employee_count}} ->
+          flat.("active employees")
+
+        other ->
+          other
       end)
   end
 
