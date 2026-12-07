@@ -1,0 +1,120 @@
+{
+  "id": "BP-PLATFORM-32-approval-route-one-stage",
+  "bp_entry": "BP-PLATFORM-32",
+  "title": "Approval route slice 1: one stage, N approvers, a no stops the route",
+  "description": "Walkthrough of the planned approval route, written for the build task and blocked until it merges. Invented example values only; every id is read at run time.",
+  "status": "planned",
+  "design_readiness": "DESIGN ONLY: the routes and bodies below are PROPOSED and must be confirmed against the merged build before the marker is lifted",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "preconditions": [
+    "a tenant with the module under test installed",
+    "a role with two named holders and a third person who is not a holder",
+    "no absolute document number or balance is asserted"
+  ],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {},
+    "blocked_by": "the build task of this slice (approval route) is not merged; lift the marker in that task, not here"
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "description": "Set the route of the module: one stage, role, how many = 2",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/approval-routes/stock",
+        "body": {
+          "stages": [
+            {
+              "who": {
+                "role": "TENANT_ADMIN"
+              },
+              "how_many": 2
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "storekeeper",
+      "description": "Submit a document; it waits at the stage",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents"
+      },
+      "expect": {
+        "status": 201
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "description": "The first approver approves; the stage stays open (read the task of THIS document)",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tasks/${task1}/complete",
+        "body": {
+          "decision": "approve"
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "description": "The same person tries to approve again; it does not count",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tasks/${task1}/complete"
+      },
+      "expect": {
+        "status": 409
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "storekeeper",
+      "description": "A role without the permission tries to change the route; refused, nothing changed",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/approval-routes/stock",
+        "body": {
+          "stages": []
+        }
+      },
+      "expect": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s6",
+      "actor": "admin",
+      "description": "A second administrator rejects: the route stops at once, no number is taken",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tasks/${task2}/complete",
+        "body": {
+          "decision": "reject"
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ],
+  "cleanup_note": "remove the route and the documents this walk created; restore the module's earlier setting",
+  "cleanup": [],
+  "outputs": []
+}
