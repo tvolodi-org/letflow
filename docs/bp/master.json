@@ -640,11 +640,15 @@
     "id": "BP-MASTER-08",
     "area": "master",
     "title": "Maintain lots of an item",
-    "description": "The tenant administrator records a lot (batch) of an active item with a code, a producer, a mark and an expiry date, corrects it and retires it. One item has one lot per code.",
+    "description": "The tenant administrator records a lot (batch) of an active item with a code, a producer, a mark, an expiry date and a quality status, corrects it and retires it, and holds, releases or rejects it. One item has one lot per code.",
     "actors": [
       {
         "role": "TENANT_ADMIN",
         "permission": "CatalogLotsWrite"
+      },
+      {
+        "role": "TENANT_ADMIN",
+        "permission": "CatalogLotQuality"
       }
     ],
     "preconditions": [
@@ -717,7 +721,8 @@
       "code",
       "producer",
       "mark",
-      "expiry_date"
+      "expiry_date",
+      "quality_status"
     ],
     "outputs": [
       "lot_id"

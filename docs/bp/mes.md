@@ -301,7 +301,7 @@ A QA releaser or an auditor reads the executed batch record as one document: the
 
 ## BP-MES-09 -- Hold a lot in quarantine until quality releases or rejects it (MES-L1)
 
-A quality user sets the quality status of a lot (quarantine, released, rejected) through the one lot quality writer; every change is audited. Lots made before the field existed read as released. The status is the disposition of a nonconforming or not-yet-released lot, so the quarantine is the default of a fresh batch and the release or the rejection is the quality decision on it.
+A quality user sets the quality status of a lot (quarantine, released, rejected) through the one lot quality writer; every change is audited. The product default is released: a lot created without `quality_status` stores no field and reads as released, and a batch is held only when it is created in quarantine or quarantined afterwards by the writer. Lots made before the field existed read as released as well. The status is the disposition of a nonconforming or not-yet-released lot; the ISO 9001 / EU GMP practice holds a batch until quality releases it, and the product ships the neutral default released for an installation that does not hold its own batches.
 
 **Actors and their permissions.**
 
@@ -323,6 +323,7 @@ A quality user sets the quality status of a lot (quarantine, released, rejected)
 **Tests.**
 
 - `test/letflow/modules/catalog_items/lot_writers_test.exs`
+- `test/letflow/modules/catalog_items/router_test.exs`
 
 **Runner scenario.**
 

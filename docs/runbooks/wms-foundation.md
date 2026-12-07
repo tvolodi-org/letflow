@@ -320,10 +320,10 @@ this section was written. It covers the types `catalog_uom`, `catalog_item`, `ca
     `quarantine`; any other birth status (`rejected` included) is `field_invalid`. A lot made before 0.7.0 has no
     `quality_status` and reads as `released`; there is no data step, because a declarative backfill fails a tenant
     whose `catalog_lot` type has no instance yet. Between deploy and the module upgrade a tenant's active definition
-    has no `quality_status`: creating a lot works, quarantining one is refused 422 `record_payload_invalid` until
-    the upgrade runs. The field is not queried, so the upgrade needs no table change. Nothing in stock reads the
-    status yet: the posting guard that refuses a held lot is a later item (MES-S2, setting `lot_hold_enabled`,
-    default off).
+    has no `quality_status`: creating a lot without `quality_status` works, while a lot created in `quarantine` and a
+    quarantine of an existing lot are refused 422 `record_payload_invalid` until the upgrade runs. The field is not
+    queried, so the upgrade needs no table change. Nothing in stock reads the status yet: the posting guard that
+    refuses a held lot is a later item (MES-S2, setting `lot_hold_enabled`, default off).
 
 ## Locations module limits
 
