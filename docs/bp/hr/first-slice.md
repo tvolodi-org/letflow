@@ -1,5 +1,7 @@
 # HR specification 7: first-slice proposal with sizes
 
+**V3 (7 Dec 2026, D-267):** the owner answered the six flagged points. H6 (timesheet) is now SPECIFIED below ("H6 timesheet, specified"); В1 closed; the list "still open for the owner" is at the end.
+
 **V2 (7 Dec 2026, D-265): the owner ACCEPTED the first slice H1 to H4 and the design checks P-1 to P-3.** The build still waits for the owner's word. HR goes into a NEW tenant sss-co, created only when H1 is ready.
 
 **A proposal. Nothing is queued or built before the owner's word** (owner handoff D-261, answer to the question page). Sizes are
@@ -25,7 +27,7 @@ If P-1 to P-3 need a core change, they come first and the owner sees them (D-253
 | H3 | Hiring process, 5 steps, with probation fields, the assignment register, contract register, personal sheet, tax-deduction statement; print filled and empty with our Russian templates | L | H2 |
 | H4 | Dismissal process, two types (by agreement; negative probation result with the employer's notice), compensation days proposed (needs the balance movement of H5, so the proposal can start with zero) | M | H3 |
 | H5 | Vacation: application, order, balance movements and balance on the card, three leave types | M | H3 |
-| H6 | Timesheet: time types, working calendar, month sheet derived from approved orders, close and reopen, weekend work, overtime, trip orders, print; **starts only after the owner's wife approves the form and codes (В4)** | L | H5 |
+| H6 | Timesheet: form as a tenant setting, codes as a tenant list with a legend, working calendar as a country-pack table, month sheet derived from approved orders, close and reopen, weekend work, overtime, trip orders, print; **V3: specified below; the build still waits for the owner's word and for the wife to see that her form matches the sample layout** | L | H5 |
 | H7 | The unlinked bonus order on the card; the director's read-only view; "my open processes" list | S | H2 |
 | H8 | Own-data view of an employee (later) | S | an employee login |
 
@@ -37,9 +39,43 @@ for the confirmed form; vacation (H5) is the second delivery because the dismiss
 H7 can be pulled in whenever the owner wishes (the director's view and the bonus order are small). The owner decides: this
 paragraph is a recommendation, "recommended, to confirm".
 
+## H6 timesheet, specified (V3, 7 Dec 2026, D-267)
+
+**Sources.** The owner's sample file (a workbook: one sheet of instructions, twelve month sheets, one sheet "holidays 2026"; it stays outside the repository, no names or numbers are copied here) and the page smena24.kz/blog/tabel-ucheta-rabochego-vremeni-2026 (read as a web page, 7 Dec 2026; a commercial blog, **not** an official source). Official text (adilet.zan.kz, Labour Code of 23 Nov 2015): tried 7 Dec 2026, the site returned only its header, **no article text was read**.
+
+**Legal claims, each marked** (READ = read in the official text; UNVERIFIED = not):
+
+| Claim | Mark |
+|---|---|
+| There is no mandatory timesheet form for a private company; the employer sets form and codes by its own act (the page cites Art. 79 point 3 of the Labour Code) | **UNVERIFIED**: stated by the blog page, not read in the official text. To verify: article, point, edition date |
+| The employer must keep records of hours actually worked (the page cites Art. 79 point 1) | **UNVERIFIED** (same) |
+| A form approved by the Ministry of Finance is mandatory for state institutions only (the page) | **UNVERIFIED** |
+| 2026 norm for a five-day, 40-hour week: 247 working days, 1,976 hours (the page; the owner's sample agrees) | **UNVERIFIED** (the page and the sample agree with each other, but neither is the official calendar) |
+| The list of 2026 holidays and transfers (the page and the sample) | **UNVERIFIED**; it is DATA in the country-pack table and a person checks it against the official calendar each year |
+
+**CORE (the books: S1 Labour Code of Kazakhstan, S6 handbook of HR practice, both UNVERIFIED):** working time is recorded per employee per day; the record derives from approved documents and the calendar; a closed month is signed.
+
+**TENANT CUSTOMIZATION (upgrade-safe):**
+
+1. **The form is a tenant setting.** Because no form is mandatory (UNVERIFIED), the tenant chooses the layout and the module ships one default, built on the sample's layout: one sheet per month; organisation, month and year in the header; the norm of days and hours under the title; per employee: full name, position, one cell per day, totals (days, hours, and per code О, Б, К, Н); two signature lines "prepared by" and "head"; weekends and holidays marked. The wife's own form may differ: see "still open".
+2. **Codes are a tenant list with a legend.** Default list = the sample's codes: hours as a number (8, 11, 4.5), В day off, П holiday, О annual paid leave, Б sick, К business trip, Н absence without good reason, ОЗ leave without pay. **Added by this specification, because the sample lacks them:** a code for night work, a code for overtime, a code for work on a holiday or day off (the letters are the tenant's choice; the three are only proposed kinds, no letter is fixed here). Each code has: letter or number rule, meaning, counts as worked time (yes/no), counts in the day and hour totals. The printed sheet carries the legend of the codes used (В6).
+3. **The working calendar is a COUNTRY-PACK table** (see localization-by-tenant-analysis.md, section 3: KZ data, a later UA tenant has its own): year, date, kind (holiday, transferred day off, transferred working day), norm of days and hours per month. Entered once a year by the Chief HR Officer from the official calendar; the 2026 list of the sample is the first content to check. The norm per month is computed from it and the tenant work schedule (A-11).
+4. **Rounding of hours** stays a tenant setting (В7).
+
+**Flow (unchanged from processes.md 2.2):** the month sheet is derived from the calendar and the approved orders (leave, trip, weekend work, overtime, dismissal); the officer corrects a day with a typed reason; closes the month; reopening needs a reason in the history; print for signature.
+
+**Check list for the designer (no code now):** (a) a code list per tenant with legend and the three added kinds; (b) a country-pack calendar table with the transfer kinds; (c) the form as a setting; (d) a print with the norm under the title and the totals per code.
+
 ## What was answered (D-265) and what is still open
 
 1. Slice H1 to H4 and checks P-1 to P-3: **accepted**.
-2. The wife's В1 to В11: **answered 7 Dec 2026** (README table); В1 and В11 are readings to confirm; В2, В4, В5, В8 are flagged (README, "For the owner").
+2. The wife's В1 to В11: **answered 7 Dec 2026** (README table). **V3 (D-267):** the owner answered the six flagged points (README, "Answered in V3"); В1 closed (the forms of the folder are enough; vacation schedule, salary-change order and employment certificate stay in the later list).
 3. The director's role: "Director" or "CEO" as a tenant title; he need not sign in the system; paper signature.
 4. Where HR is installed: a new tenant sss-co, not created before H1 is ready.
+
+## Still open for the owner (V3)
+
+1. Does the wife's own timesheet form match the sample layout and its codes? She sees the sample at the next review; H6 is built only after that.
+2. The legal claims marked UNVERIFIED (README, section "Legal claims"): a person opens the official text and gives article, paragraph and edition date. Until then no legal minimum is shipped as verified.
+3. The letters of the three added codes (night work, overtime, work on a holiday or day off): the tenant chooses; the wife may name hers.
+4. Who enters and checks the yearly working calendar (holidays and transfers): proposed, the Chief HR Officer, a person verifies it against the official calendar.

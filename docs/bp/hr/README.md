@@ -1,19 +1,21 @@
-# HR module (common): specification, V2 (7 Dec 2026)
+# HR module (common): specification, V3 (7 Dec 2026, D-267)
 
-## One-page summary (V2)
+**V3 (7 Dec 2026, D-267):** the owner answered the six points flagged in V2 (В2, В5, В8, В11, В4, В1). Applied in this page, controls.md and first-slice.md; the timesheet H6 is now specified (first-slice.md). Nothing is built.
+
+## One-page summary (V3)
+
+- **V3 = V2 plus the answers of D-267:** В2 a cancelled order's number returns only if it is the last of its series, else a logged gap; В5 24 calendar days is the KZ minimum (UNVERIFIED, see below), a tenant may not go below the legal minimum; В8 process signer = executor, printed signer = Director from the Company record; В11 deduction ticks stored on the card; В4 timesheet H6 specified; В1 the forms of the folder are enough.
 
 - **V2 = V1 plus the answers of D-265** (the wife's В1 to В11 and the owner's answers 1, 3, 4). Nothing else changed; nothing is built.
 - **Accepted by the owner:** the first slice H1 to H4 and the design checks P-1 to P-3 ([first-slice.md](first-slice.md)).
 - **Where it runs:** a NEW tenant named **sss-co** (sss-company), created only when H1 is ready, not before.
 - **Director:** the role is "Director" or "CEO" as a TENANT title; he need not sign in the system; the printed order is signed on
   paper; the Company signer with a date range stays for the print.
-- **Wife's answers:** all eleven are in the table below with status *answered, 7 Dec 2026*. Two are read by the PM and need a
-  confirmation (В1, В11). One reverses an assumption (В2: a cancelled order returns its number).
-- **Six points are flagged for the owner** (section "For the owner", below): В2, В5, В8, В11, В4, В1. The BA decides none of them.
-- **Not verified:** the Article of the Labour Code on leave days and the number of the Kazakhstan timesheet form. The official
-  database did not give its text to the BA's tools (details in the section).
+- **Wife's answers:** all eleven are in the table below with status *answered, 7 Dec 2026*. One reverses an assumption (В2: a cancelled order returns its number, V3: only if last of its series).
+- **The six flagged points are answered** (section "Answered in V3", below). The list "still open for the owner" is at the end of that section.
+- **Not verified:** every Labour Code article (leave days, timesheet). The official database (adilet.zan.kz) gave no article text to the BA's tools on 7 Dec 2026, so each legal claim is marked UNVERIFIED (section "Legal claims").
 
-Task T-4121 (owner handoff D-261), written 5 Dec 2026 by the business analyst; updated to V2 on 7 Dec 2026 (task T-4187, owner handoff D-265). **Documentation only.** Nothing here is built, no
+Task T-4121 (owner handoff D-261), written 5 Dec 2026 by the business analyst; updated to V2 on 7 Dec 2026 (task T-4187, owner handoff D-265) and to V3 the same day (task T-4195, owner handoff D-267). **Documentation only.** Nothing here is built, no
 tenant is created, no module is installed. The first slice H1 to H4 is accepted (D-265); the build waits for the owner's word.
 
 ## Pages
@@ -38,7 +40,7 @@ tenant is created, no module is installed. The first slice H1 to H4 is accepted 
 - **Payroll is out** of this specification (later). Orders may carry amounts typed by hand as text.
 - **Order numbers** keep prefix and suffix (for example "NN-K"). Numbering restarts every year **except** the personnel series
   "Л/С" (hiring, dismissal), which counts from the creation of the company. The last used Л/С number is **20**; the next order gets 21.
-  The officer can edit that counter (a setting; every edit writes an audit line).
+  The officer can edit that counter (a setting; every edit writes an audit line). **V3 (В2):** a cancelled order's number returns to its series only if it was the last of the series, otherwise it stays as a logged gap; a log line either way.
 - **Timesheet time types**: all that the standard Kazakhstan timesheet form and the examples need (page 2).
 - **Transfers between units or positions and change of salary**: the next stage, listed as later processes (processes.md, section 7).
 - **Probation is mandatory**: probation fields in hiring; dismissal type "negative probation result".
@@ -66,7 +68,7 @@ tenant is created, no module is installed. The first slice H1 to H4 is accepted 
 |---|---|---|---|
 | S1 | Labour Code of the Republic of Kazakhstan of 23 Nov 2015 (the date is quoted in the example orders; the number of the act is not quoted) | order kinds, contract, probation, dismissal grounds, leave, overtime, work on days off | the date *verified from the example*; every article number is UNVERIFIED |
 | S2 | Order of the Minister of Finance of the Republic of Kazakhstan of 1 Feb 2018 No. 102, annex 1: statement of an individual on tax deductions | the tax-deduction statement form | *verified from the example* (printed on the form); still in force: UNVERIFIED |
-| S3 | Standard Kazakhstan timesheet form with time-type codes; the Russian unified form T-13 is the family it is modelled on | time types and codes | UNVERIFIED (not opened) |
+| S3 | The owner's sample timesheet workbook (outside the repo) and the web page smena24.kz/blog/tabel-ucheta-rabochego-vremeni-2026 (read 7 Dec 2026, D-267); the Russian unified form T-13 is the family of forms | time types and codes, layout, 2026 calendar | the sample: *verified from the example*; the page: a blog, UNVERIFIED; no official text read |
 | S4 | Law of the Republic of Kazakhstan on personal data and its protection | personal data rules, retention | UNVERIFIED (not opened) |
 | S5 | EU General Data Protection Regulation, Article 5 (data minimisation, storage limitation) and Article 32 (security of processing) | modern Western default for data protection | UNVERIFIED (not opened); the articles are cited from memory |
 | S6 | A handbook of HR practice (for example Armstrong, *Handbook of Human Resource Management Practice*; edition not fixed) | employee life cycle: recruit, onboard, probation, leave, exit | UNVERIFIED (edition and chapters not opened) |
@@ -105,8 +107,8 @@ refer to `owner-questions.md`.
 | A-5 | Contract numbers are stored as numbers and printed with the same leading zeros everywhere; fixed-term and open-ended both; end date only for fixed-term | Q14, Q15 |
 | A-6 | The salary is typed once on the hiring step and reused by contract and order; words generated in Russian; tenge only | Q16, Q71 |
 | A-7 | Employee data is entered once on the card at the personal-sheet step | Q17 |
-| A-8 | ~~The tax-deduction statement is printed only, ticks not stored~~ **V2 (В11 "yes", read as: store the ticks, to confirm):** the ticks are stored on the card and printed | Q18, В11 |
-| A-9 | One employer signer in the Company record, with a validity date range; a change of signer is a change from a date. **V2:** it stays for the print (owner answer 3); the signer of the PROCESS is the executor (В8), a different thing | Q19, В8 |
+| A-8 | ~~The tax-deduction statement is printed only, ticks not stored~~ **V3 (В11, D-267):** the deduction ticks are stored on the employee card and printed | Q18, В11 |
+| A-9 | One employer signer in the Company record, with a validity date range; a change of signer is a change from a date. **V2:** it stays for the print (owner answer 3); the signer of the PROCESS is the executor; the PRINTED signer is the Director from the Company record (В8, confirmed D-267) | Q19, В8 |
 | A-10 | Timesheet is derived from approved orders and absences plus the working calendar; the officer corrects and closes the month; reopening needs a reason in the history | Q23, Q28 |
 | A-11 | One company work schedule (5 days, 8 hours, Mon-Fri); holidays and transfers entered once a year by the Chief HR Officer | Q24 |
 | A-12 | Hours stored as a number with two decimals; the meaning of "4,48" in the overtime example is asked of the owner's wife (В7) | Q25, В7 |
@@ -114,13 +116,13 @@ refer to `owner-questions.md`.
 | A-14 | Business trip: destination, purpose, dates, calendar days counted by the system, allowance rate typed; expense report is later | Q27 |
 | A-15 | Timesheet is printed for signature; file export later | Q29 |
 | A-16 | Vacation types in the first slice: annual paid leave, leave without pay, study leave | Q31 |
-| A-17 | Vacation counted in calendar days; accrual per working month; whether holidays inside leave are excluded is asked (В5) | Q33, В5 |
+| A-17 | Vacation counted in calendar days; accrual per working month; days per year are a tenant setting, 24 calendar days is the KZ minimum (UNVERIFIED) and a tenant may not go below the legal minimum (В5, D-267); whether holidays inside leave are excluded is not settled | Q33, В5 |
 | A-18 | Vacation overlap between employees: warning only | Q35 |
 | A-19 | The two dismissal example orders with one number are two variants of one order | Q37 |
 | A-20 | The compensation days are proposed from the balance; the amount is typed | Q39 |
 | A-21 | Dismissed employee: data kept, read-only. **V2 (В9):** no deletion for now; no erase function | Q40, В9 |
 | A-22 | The last working day is typed; the system does not compute a notice period | Q41 |
-| A-23 | A mistaken order is corrected by a new order that cancels it; the old one is kept, marked cancelled. **V2 (В2):** the cancelled order returns its number, with the case flagged for the owner | Q42, В2 |
+| A-23 | A mistaken order is corrected by a new order that cancels it; the old one is kept, marked cancelled. **V3 (В2, D-267):** the number returns only if the cancelled order is the last of its series, else a logged gap; a log line either way | Q42, В2 |
 | A-24 | Unlinked documents = the bonus order only; one bonus order lists several employees; basis is free text | Q43, Q45, Q46 |
 | A-25 | Our own templates, built from the examples, shown to the officer for approval; no upload of her own Word template | Q47 |
 | A-26 | A number is assigned at approval; a gap can be reserved with a reason; the printed signature and acquaintance lines are empty and handwritten | Q49, Q52, Q53 |
@@ -140,36 +142,43 @@ Status of every line: **answered, 7 Dec 2026**, in the words of D-265. "Read as"
 
 | Id | Her question (short) | Assumption written into the specification |
 |---|---|---|
-| В1 | Are the folder's forms the ones she needs, and are others missing (vacation schedule, salary-change order, employment certificate)? | **answered, 7 Dec 2026:** yes. Read as "the forms of the folder are enough": **to confirm**. Only the kinds in the folder; the rest later |
-| В2 | Are the three letter series separate or one counter; restart at 01 each year; what after a cancelled order? | **answered, 7 Dec 2026:** a cancelled order RETURNS its number (reverses the V1 assumption "stays used"). Three series (П, К, Л/С); П and К restart yearly; Л/С continuous. The case of a later order already numbered is **flagged for the owner** |
+| В1 | Are the folder's forms the ones she needs, and are others missing (vacation schedule, salary-change order, employment certificate)? | **answered, 7 Dec 2026; confirmed V3 (D-267):** the forms of the folder are enough. Vacation schedule, salary-change order and employment certificate stay in the later list |
+| В2 | Are the three letter series separate or one counter; restart at 01 each year; what after a cancelled order? | **answered, 7 Dec 2026:** **V3 (D-267):** the number returns ONLY if the cancelled order is the last of its series, otherwise a logged gap; a log line either way. Three series (П, К, Л/С); П and К restart yearly; Л/С continuous |
 | В3 | Which journals does she keep and who checks them? | **answered, 7 Dec 2026:** the journals are kept in 1C; ours are system registers (order register per series, contract register) |
-| В4 | Which timesheet form and codes does she use? | **answered, 7 Dec 2026:** the Kazakhstan timesheet form. The form number is **UNVERIFIED** and the sample file is asked of the owner (section "For the owner") |
-| В5 | Days of leave per year; accrual by day or month; calendar days; holidays inside leave; compensation | **answered, 7 Dec 2026:** days per year are a TENANT setting; Kazakhstan: calendar days, not less than 21, "better to check by the labour code". Calendar days and monthly accrual stay; **no default invented here**; the minimum is **UNVERIFIED** (section "For the owner") |
+| В4 | Which timesheet form and codes does she use? | **answered, 7 Dec 2026:** the Kazakhstan timesheet form. **V3 (D-267):** the owner gave a sample and a web page; no mandatory form for a private company (UNVERIFIED); H6 specified in first-slice.md |
+| В5 | Days of leave per year; accrual by day or month; calendar days; holidays inside leave; compensation | **answered, 7 Dec 2026:** days per year are a TENANT setting; the wife's "21" is DROPPED. **V3 (D-267):** 24 calendar days a year is the KZ minimum; days per year are a tenant setting and a tenant may NOT go below the legal minimum. Calendar days and monthly accrual stay; the legal claim is **UNVERIFIED** (section "Legal claims") |
 | В6 | Are the time codes (work, trip, annual leave, unpaid leave, sick, day off, holiday, weekend work, overtime, absence, study leave, downtime) enough? | **answered, 7 Dec 2026:** the codes are enough; the printed timesheet carries a legend of the codes |
 | В7 | "4,48 hours": 4h48 or decimal? | **answered, 7 Dec 2026:** round to hours; other tenants may differ, so the rounding is a tenant setting (replaces "decimal, two places") |
-| В8 | Who signs; deputy or proxy? | **answered, 7 Dec 2026:** the signer is the process executor. Not the same as the printed signer (section "For the owner") |
+| В8 | Who signs; deputy or proxy? | **answered, 7 Dec 2026:** **V3 (D-267):** the signer of the process is the executor; the signer printed on the order is the Director from the Company record |
 | В9 | What to keep after dismissal and for how long; delete after the term? | **answered, 7 Dec 2026:** no deletion for now; no erase function; the data of a dismissed employee is kept |
 | В10 | Is the probation notice a termination document, and is there a document for a passed probation? | **answered, 7 Dec 2026:** yes (probation notice is a termination document; no document for a passed probation, a mark on the card) |
-| В11 | Store the employee's deduction ticks or only print the form? | **answered, 7 Dec 2026:** "yes". Read as: store the deduction ticks, **to confirm** (replaces "print only") |
+| В11 | Store the employee's deduction ticks or only print the form? | **answered, 7 Dec 2026:** "yes". **V3 (D-267):** the deduction ticks are stored on the employee card (replaces "print only") |
 
-## For the owner (flagged, NOT decided by the BA)
+## Answered in V3 (7 Dec 2026, D-267)
 
-1. **В2, the number of a cancelled order returns.** What if a later order is already numbered? *BA proposal:* the number returns only
-   if the cancelled order is the LAST of its series; otherwise the number stays as a logged gap. Either way the system writes a log
-   line (number, order, who, when). Please confirm or change.
-2. **В5, days of leave per year.** A tenant setting; the Kazakhstan minimum is **UNVERIFIED**. The wife said 21; the PM recalls 24
-   (Article 88 of the Labour Code of 23 Nov 2015, No. 414-V), also not verified. The BA tried to read the official text
-   (adilet.zan.kz, 7 Dec 2026): the page gave no text to the tools, so **no article, paragraph or date is cited here**, and none is
-   invented. Needed: a person opens the official text and gives article, paragraph and edition date; until then no default is shipped.
-3. **В8, two different signers.** The signer of the PROCESS (who executes and approves the step in the system) is the executor. The
-   signer PRINTED on the order is the Director (a tenant title), signing on paper, taken from the Company signer with a date range.
-   They are two things; the specification keeps both. Please confirm.
-4. **В11, "yes" means store the ticks?** The BA reads it so (A-8 changed). Please confirm; if she meant "print it", A-8 goes back.
-5. **В4, the timesheet form.** The Kazakhstan timesheet form number and its approving order were NOT read from an official source
-   (same access problem): the number is **UNVERIFIED**. Please send the wife's sample file; H6 stays closed until the form and codes
-   are confirmed against it.
-6. **В1, confirm** that "yes" means the forms of the folder are enough (vacation schedule, salary-change order and employment
-   certificate stay in the later list).
+| Point | Owner's answer, applied |
+|---|---|
+| В2 | A cancelled order's number returns ONLY if it is the last of its series; otherwise it stays as a logged gap. A log line either way (series, number, order, who, when). Applied in controls.md, section 3 |
+| В5 | 24 calendar days a year is the KZ minimum; days per year are a tenant setting; a tenant may not go below the legal minimum; the wife's "21" is dropped. Legal mark below |
+| В8 | The signer of the PROCESS is the executor; the signer PRINTED on the order is the Director taken from the Company record. Applied in controls.md, section 4 |
+| В11 | The deduction ticks are stored on the employee card (and printed). Applied in controls.md, section 5 |
+| В4 | The timesheet is specified as H6: form as a tenant setting, codes as a tenant list with a legend (night work, overtime, work on a holiday added), working calendar as a country-pack table. See first-slice.md |
+| В1 | The forms of the folder are enough; the rest stays in the later list |
+
+### Legal claims (V3), each marked
+
+| Claim | Mark |
+|---|---|
+| Annual paid leave: not less than 24 calendar days (the owner says so; the PM recalled Art. 88 of the Labour Code of 23 Nov 2015, No. 414-V) | **UNVERIFIED**. The official text (adilet.zan.kz) was tried on 7 Dec 2026 and gave no article text; no article, paragraph or edition date is cited as READ. The rule "a tenant may not go below the legal minimum" is the owner's; the minimum number is shipped as a country-pack value that a person verifies |
+| No mandatory timesheet form for a private company; the employer sets form and codes by its own act (Art. 79 point 3, as the blog page says) | **UNVERIFIED** (blog page read; official text not read) |
+| 2026 working-time norm and holiday list with transfers | **UNVERIFIED** (blog page and the owner's sample, not the official calendar) |
+
+### Still open for the owner
+
+1. Does the wife's own timesheet form match the sample layout and codes? (She sees the sample at the next review; H6 waits.)
+2. A person opens the official Labour Code text and gives article, paragraph and edition date for the leave minimum and the timesheet rule (the marks above change to READ).
+3. The letters of the three added timesheet codes (night work, overtime, work on a holiday or day off).
+4. Whether holidays inside annual leave are excluded from the leave days: not answered, not settled here.
 
 **Two analysis notes of the owner (D-265, analysis only, no build):** (a) document approval is a standard feature for about 90 percent
 of processes: one approver, two, N, and for hard cases a fixed route (operator, specialist, boss); this is the per-module approval
