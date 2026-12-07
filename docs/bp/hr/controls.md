@@ -1,5 +1,7 @@
 # HR specification 3, 4, 5: document states, permissions, data protection
 
+**V3 (7 Dec 2026, D-267):** the owner answered the flagged points. Changed here: the number of a cancelled order (В2, state table and edges), the two signers (В8, rules of section 4), the deduction ticks on the card (В11, section 5).
+
 ## 3. Document states
 
 Applies to every order and every application. The state names are business words; the designer maps them to the platform.
@@ -11,7 +13,7 @@ Applies to every order and every application. The state names are business words
 | approved | accepted | approver | **log fact 2**: "approved by X at T"; the order **gets its number**; its records are written (assignment, timesheet, balance); editing stops |
 | printed | the prefilled print was made for signature | Chief HR Officer | the printed number cannot change; the document can only be cancelled |
 | closed | signed on paper and acquainted; the officer marks it | Chief HR Officer | the step is done; the next step is offered |
-| cancelled | replaced by a cancelling order (2.6) | Chief HR Officer | the number stays used; records reversed |
+| cancelled | replaced by a cancelling order (2.6) | Chief HR Officer | records reversed. **V3 (В2, D-267):** the number returns to its series ONLY if the cancelled order is the LAST number of that series; otherwise the number stays as a LOGGED GAP. Either way one log line is written (series, number, order, returned or gap, who, when) |
 
 Edges: draft to executed (or straight to approved in `one person` mode, one button, two log facts), executed to approved, approved to
 printed, printed to closed, approved or printed to cancelled. A draft can be deleted (it has no number). Printing the **empty** form
@@ -37,6 +39,7 @@ Rules:
 - **Platform gap, flagged (README, gap 1):** `docs/roles.md` shows a tenant-scope catch-all reaching TENANT_ADMIN; the HR permission
   needs a carve-out like `TasksWorkInScope`. Without it, the statement above fails. The designer must settle this before any build;
   a UAT step proves it (uat-outlines.md, U-13).
+- **Two signers, two meanings (V3, В8, D-267).** The signer of the PROCESS is the executor: the user who executes and approves the step in the system (log facts 1 and 2). The signer PRINTED on the order is the Director, read from the Company record with its date range; he signs on paper and need not sign in the system. The printed signer never follows the executor.
 - One person may hold both Chief HR Officer and a business role of another module (the Chief Accountant); the two sets of rights
   stay separate.
 - The module's setting `approval` = `by process roles` lets a company name an approver role per step; the first approver role of the
@@ -61,6 +64,7 @@ Principle (S5, S4, UNVERIFIED): keep what the personal sheet needs, nothing else
 | No export | no export except printing (A-28); an export for accounting is a later process |
 | After dismissal | card read-only; kept; **V2 (В9, 7 Dec 2026): no deletion for now, no erase function** (S1, S4, В9) |
 | Test and demo data | **invented only** (5 demo employees, A-33); the real example documents never enter the repository, a test, a screenshot, a log or a finding |
+| **Deduction ticks (V3, В11, D-267)** | the ticks of the tax-deduction statement are STORED on the employee card (so they print prefilled the next time); they are personal data: HR-only like every card field, changes in the change log (the fact, not the value) |
 | Printed registers | an order register shows number, date, kind and employee name, never an IIN or a document number |
 
 CORE: encryption, masking, the logs, the least-privilege rule. TENANT: the retention period, the masking length, who may print.
