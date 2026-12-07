@@ -1530,5 +1530,495 @@
     "security": true,
     "automation": "scenario_blocked",
     "automation_note": "Runner scenario written (T-2564, D-170) and kept out of the dry-run set by `dry_run.blocked_by: module-not-installed-on-active-tenant`: module maintenance is installed on no active roster tenant and the release flag is off on QA (every route answers 404). Infra decides where to install it and switch the flag on; the marker is then removed by that task."
+  },
+  {
+    "id": "BP-MAINTENANCE-24",
+    "area": "maintenance",
+    "title": "Equipment class and its period plan (class record, work types with periods, card link, order fields) - M-6",
+    "description": "A planner defines an equipment CLASS (for example 'conveyor' or 'forklift') once, and hangs ONE plan template on it; the 1000 items of Client 1 take the plan from their class, so one change fixes all of them (D-244 point 3); one item may carry an exception (its own period or 'excluded'). The plan template is a list of WORK TYPES, each with its own PERIOD (for example a check every month, a lubrication every 3 months, an overhaul every 12 months) and a checklist text (owner requirement D-269). The card gets one optional link to its class, the work order gets three optional fields (type corrective or preventive, plan, planned date). Common practice: preventive maintenance as planned, periodic work per equipment class (EN 13306:2017 terminology of preventive and planned maintenance; Moubray, Reliability-centered Maintenance, 2nd ed. 1997, grouping of tasks into one visit; clause and page numbers UNVERIFIED, not opened in this step). CORE: class, work types with periods, one order per due date, combine rule. TENANT CUSTOMIZATION: the classes, the work types and periods, the combine mode, the caps, the horizon. Side of the rule (D-223): a planner decides, so it is a business process; deriving the plan items of a class is a function. HOME OF THE CLASS (open owner question 2 of docs/backlog-candidates-master.md, which also offers it as M-21: ONE deliverable, queue it once): this page RECOMMENDS the maintenance module, because the class carries work types and periods and maintenance already depends on assets (maintenance.ex:90 region; the assets card knows nothing about maintenance, assets_card.json:8 kind is only fixed, low_value or intangible); the link card to class is then kept by maintenance (a link table keyed by card id), not as a column of the assets card. OPEN POINT: the owner confirms maintenance or assets. Reading of today: no class, no plan, no meter, no type on the order (the order has no status field; Orders.create at orders.ex:87 takes asset_card_id, description, urgency, request_id, assignee_user_id).",
+    "actors": [
+      {
+        "role": "TENANT_ADMIN (planner)",
+        "permission": "MaintenancePlanManage (new, planned; today only TENANT_ADMIN and PLATFORM_ADMIN would hold it, no role grant)"
+      }
+    ],
+    "preconditions": [
+      "the release flag `:maintenance_enabled` is on (false in config/config.exs:201; OFF on QA and production today; M-3 asks for a per-tenant flag)",
+      "module maintenance is installed for the tenant; version on main is 0.6.0 (lib/letflow/modules/maintenance/maintenance.ex:90), the build task of this row bumps it",
+      "the tenant's assets module has active cards (about 1000 for Client 1)",
+      "the PM's word on the first slice is given (D-244)"
+    ],
+    "tasks": [
+      {
+        "actor": "TENANT_ADMIN (planner)",
+        "forms": [
+          "admin/maintenance/classes (planned screen: class list and class form with the work-type table)",
+          "equipment card: section 'Maintenance class' (planned field)",
+          "admin/maintenance/orders: new Type, Plan and Planned date columns (web/src/modules/maintenance/MaintenanceOrdersPage.tsx, existing page)"
+        ],
+        "functions": [
+          "Letflow.Modules.Maintenance.Classes.create/update (new, planned: lib/letflow/modules/maintenance/classes.ex)",
+          "Letflow.Modules.Maintenance.Plans.derive_items (new, planned: one plan item per active card of the class)",
+          "Letflow.Modules.Maintenance.Orders.create (existing, gains type, plan_id, planned_date)"
+        ],
+        "route": [
+          "POST /api/v1/modules/maintenance/classes (planned)",
+          "PUT /api/v1/modules/maintenance/classes/:id (planned)",
+          "PUT /api/v1/modules/maintenance/cards/:id/class (planned)",
+          "POST /api/v1/modules/maintenance/orders (existing)"
+        ],
+        "code_refs": [
+          "lib/letflow/modules/maintenance/orders.ex:87",
+          "lib/letflow/modules/maintenance/router.ex:125",
+          "lib/letflow/modules/maintenance/maintenance.ex:96",
+          "web/src/modules/maintenance/maintenanceRoutes.tsx:25"
+        ],
+        "result": "a class with its work types and periods; the cards of the class carry derived plan items; a card may be set 'excluded' or given its own period; a card leaving the class loses its derived items, open orders stay; the order carries type, plan and planned date"
+      }
+    ],
+    "inputs": [
+      "class name and code",
+      "work types: name, period (days or months), checklist text",
+      "card to class link",
+      "per-card exception: own period or excluded"
+    ],
+    "outputs": [
+      "class id",
+      "plan template id",
+      "derived plan items",
+      "audit rows (who, when, old, new)"
+    ],
+    "refusals": [
+      "a caller without MaintenancePlanManage: 403 (no role grant by default)",
+      "one class per card: a second class for the same card is refused 409",
+      "a period of 0 or negative, a work type with no name: 422 with a fixed reason",
+      "a card that is inactive gets no derived item"
+    ],
+    "scenario": null,
+    "status": "planned",
+    "requirement": "no REQ entry on main yet: the requirement and the build task of M-6 are queued after this page merges (PM order 7 Dec 2026, D-269, D-244)",
+    "tests": [],
+    "automation": "scenario_blocked",
+    "automation_note": "Planned row (D-269, PM order 7 Dec 2026): no code yet; every file named under `new` is PLANNED, not on main. Sizes and order come from docs/backlog-candidates-maintenance.md (team repo). Rows read on main 7 Dec 2026. Pins that move: tenant table list, route_policies counts, permission matrix golden, pack.json version (about 15 pin files)."
+  },
+  {
+    "id": "BP-MAINTENANCE-25",
+    "area": "maintenance",
+    "title": "Company setting: how work of different periods combine on one date (ABSORB or ADD UP) - D-269",
+    "description": "A tenant administrator sets, for the company, how two works of a plan fall together when their due dates coincide: ABSORB (the work with the LONGER period includes the shorter one: ONE visit on the common date, one order) or ADD UP (both are done: one order per work). BOTH modes must be selectable by configuration (owner D-269, 7 Dec 2026). Example: a monthly check and a quarterly lubrication meet every third month; ABSORB makes one order for the lubrication whose checklist includes the check, ADD UP makes two orders. The setting is read by the sweep (BP-MAINTENANCE-27) and by the plan preview. Common practice: preventive maintenance as planned, periodic work per equipment class (EN 13306:2017 terminology of preventive and planned maintenance; Moubray, Reliability-centered Maintenance, 2nd ed. 1997, grouping of tasks into one visit; clause and page numbers UNVERIFIED, not opened in this step). CORE: class, work types with periods, one order per due date, combine rule. TENANT CUSTOMIZATION: the classes, the work types and periods, the combine mode, the caps, the horizon. Default: this page proposes ABSORB as the default of a new tenant (one visit per date is the usual practice of grouping tasks; UAT assumption, to be confirmed by the process owner). OPEN POINT for the owner: under ADD UP, are the two works two orders (this page's recommendation: one order per work type, so the unique due key, the caps and the closing of each stay per work) or one order with two checklists. A change of the mode applies to dates not yet generated; orders already made keep their shape. Where it lives: a module setting of maintenance (maintenance.ex:99 has `settings_schema: nil` today, so the build task adds the schema and bumps the version).",
+    "actors": [
+      {
+        "role": "TENANT_ADMIN",
+        "permission": "MaintenancePlanManage (new, planned)"
+      }
+    ],
+    "preconditions": [
+      "the release flag `:maintenance_enabled` is on (false in config/config.exs:201; OFF on QA and production today; M-3 asks for a per-tenant flag)",
+      "module maintenance is installed for the tenant; version on main is 0.6.0 (lib/letflow/modules/maintenance/maintenance.ex:90), the build task of this row bumps it"
+    ],
+    "tasks": [
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [
+          "admin/maintenance/settings (planned): the choice 'longer work absorbs the shorter' / 'both are done'"
+        ],
+        "functions": [
+          "maintenance module settings_schema (planned: combine_mode absorb | add_up)",
+          "Letflow.Modules.Maintenance.Plans.combine (new, planned: pure function, the same input and mode give the same list of due works)"
+        ],
+        "route": [
+          "PUT /api/v1/modules/maintenance/settings (planned)",
+          "GET /api/v1/modules/maintenance/settings (planned)"
+        ],
+        "code_refs": [
+          "lib/letflow/modules/maintenance/maintenance.ex:99"
+        ],
+        "result": "the mode is stored per company; the audit row names who changed it; the next sweep applies it to dates not yet generated"
+      }
+    ],
+    "inputs": [
+      "combine_mode: absorb or add_up"
+    ],
+    "outputs": [
+      "the stored mode",
+      "an audit row"
+    ],
+    "refusals": [
+      "a value other than absorb or add_up: 422 with a fixed reason",
+      "a caller without MaintenancePlanManage: 403"
+    ],
+    "scenario": null,
+    "status": "planned",
+    "requirement": "no REQ entry on main yet: this setting travels in the build task of M-6 (setting + class), the sweep of M-7 C reads it (D-269)",
+    "tests": [],
+    "automation": "scenario_blocked",
+    "automation_note": "Planned row (D-269, PM order 7 Dec 2026): no code yet; every file named under `new` is PLANNED, not on main. Sizes and order come from docs/backlog-candidates-maintenance.md (team repo). Rows read on main 7 Dec 2026."
+  },
+  {
+    "id": "BP-MAINTENANCE-26",
+    "area": "maintenance",
+    "title": "Period plans: ONE order per due period, caps and the last-period rule after a long stop - M-7 B",
+    "description": "The plan items of BP-MAINTENANCE-24 become work orders as their dates come: each due date (anchor + n x period, for each work type) inside the horizon gets ONE order, made only through Orders.create with a client key built from plan item and due date, so a retry or a second node makes nothing new (the same key and body is the same record, BP-MAINTENANCE-23). Caps (starting values from the T-3653 page, section 3.10, settings and not rules): 20 orders per class per run, 100 per tenant per run, horizon 30 days; over the cap waits for the next run and shows overdue. AFTER A LONG STOP (D-244 b) only the LAST period's order is made, the missed periods are skipped and ONE history row says 'skipped N periods (dates), made the order for <date>'; never a burst. Pause, resume (no catch-up burst), end, change period (applies to dates not yet generated). When two works share a date the combine mode of BP-MAINTENANCE-25 decides. Common practice: preventive maintenance as planned, periodic work per equipment class (EN 13306:2017 terminology of preventive and planned maintenance; Moubray, Reliability-centered Maintenance, 2nd ed. 1997, grouping of tasks into one visit; clause and page numbers UNVERIFIED, not opened in this step). CORE: class, work types with periods, one order per due date, combine rule. TENANT CUSTOMIZATION: the classes, the work types and periods, the combine mode, the caps, the horizon. Data (planned, T-3653 section 3.2): plan, plan item with an editable next_due, plan change history, plan due with a UNIQUE (plan item, due key). Side of the rule: the planner's actions (create, pause, end) are human; the making of orders is the sweep (BP-MAINTENANCE-27).",
+    "actors": [
+      {
+        "role": "TENANT_ADMIN (planner)",
+        "permission": "MaintenancePlanManage (new, planned; today only TENANT_ADMIN and PLATFORM_ADMIN would hold it, no role grant)"
+      }
+    ],
+    "preconditions": [
+      "the release flag `:maintenance_enabled` is on (false in config/config.exs:201; OFF on QA and production today; M-3 asks for a per-tenant flag)",
+      "module maintenance is installed for the tenant; version on main is 0.6.0 (lib/letflow/modules/maintenance/maintenance.ex:90), the build task of this row bumps it",
+      "BP-MAINTENANCE-24 done: a class with a plan and derived plan items",
+      "the flag of the plan sweep is on (own flag, off by default)"
+    ],
+    "tasks": [
+      {
+        "actor": "TENANT_ADMIN (planner)",
+        "forms": [
+          "admin/maintenance/plans (planned screen: plan list, pause, resume, end, change period)"
+        ],
+        "functions": [
+          "Letflow.Modules.Maintenance.Plans.pause/resume/end (new, planned)",
+          "Letflow.Modules.Maintenance.Plans.due_dates (new, planned: horizon, last-period rule, due key)",
+          "Letflow.Modules.Maintenance.Orders.create (existing, orders.ex:87: the only way a plan makes an order)"
+        ],
+        "route": [
+          "POST /api/v1/modules/maintenance/plans/:id/pause (planned)",
+          "POST /api/v1/modules/maintenance/plans/:id/resume (planned)",
+          "POST /api/v1/modules/maintenance/plans/:id/end (planned)"
+        ],
+        "code_refs": [
+          "lib/letflow/modules/maintenance/orders.ex:87",
+          "lib/letflow/modules/maintenance/router.ex:125"
+        ],
+        "result": "a paused plan makes no order; an ended plan is never deleted and its open orders finish; a changed period applies to dates not yet generated"
+      },
+      {
+        "actor": "system",
+        "forms": [],
+        "functions": [
+          "Letflow.Modules.Maintenance.Orders.create (existing)",
+          "plan due unique key (planned migration)"
+        ],
+        "route": [],
+        "code_refs": [
+          "lib/letflow/modules/maintenance/orders.ex:87"
+        ],
+        "result": "one order per (plan item, due date); a rerun creates nothing new; a long stop yields the last period's order and one history row"
+      }
+    ],
+    "inputs": [
+      "plan, work types and periods, horizon, caps",
+      "pause / resume / end"
+    ],
+    "outputs": [
+      "orders with type preventive, plan and planned date",
+      "plan history rows"
+    ],
+    "refusals": [
+      "a second order for the same plan item and due key: refused by the unique key, answers the existing order",
+      "a paused or ended plan: no order",
+      "over the cap: the date waits, no order, shown overdue"
+    ],
+    "scenario": null,
+    "status": "planned",
+    "requirement": "no REQ entry on main yet: build task M-7 B is queued after M-6 (PM order 7 Dec 2026, D-269: B then C)",
+    "tests": [],
+    "automation": "scenario_blocked",
+    "automation_note": "Planned row (D-269, PM order 7 Dec 2026): no code yet; every file named under `new` is PLANNED, not on main. Sizes and order come from docs/backlog-candidates-maintenance.md (team repo). Rows read on main 7 Dec 2026. First-day burst risk: spread the plan anchors; measure the sweep on a test tenant with 1000 seeded items (T-3653 section 6)."
+  },
+  {
+    "id": "BP-MAINTENANCE-27",
+    "area": "maintenance",
+    "title": "Daily sweep: the system makes the due orders (scheduled start path) - M-7 C",
+    "description": "Once a day per tenant, at a night hour, the system runs the sweep: it reads the plan items due inside the horizon, applies the combine mode of BP-MAINTENANCE-25 where two works share a date, takes the oldest next_due first and then round-robin over classes (so a big class cannot starve others), respects the caps, and makes the orders of BP-MAINTENANCE-26 as the explicit actor 'system' with the tenant schema prefix only (INV-1). Side of the rule (D-223): machine-only main path, so it is a function, listed as a process row because it needs an audit trail and a SECURITY REVIEW (a scheduled start path with no human caller); when it fails or skips it must tell a person (the plan history row; an alarm is an open point). Pattern to follow, not to reuse as is: the tenant scheduled jobs (lib/letflow/scheduler/scheduled_job_sweep.ex:77, called from the Poller at lib/letflow/scheduler/poller.ex:565, flag read fresh each tick) and the record deadline sweep (lib/letflow/scheduler/record_deadline_sweep.ex:161). A scheduled job per asset is NOT used (hundreds of jobs, TENANT_ADMIN-only, creator authority). Common practice: preventive maintenance as planned, periodic work per equipment class (EN 13306:2017 terminology of preventive and planned maintenance; Moubray, Reliability-centered Maintenance, 2nd ed. 1997, grouping of tasks into one visit; clause and page numbers UNVERIFIED, not opened in this step). CORE: class, work types with periods, one order per due date, combine rule. TENANT CUSTOMIZATION: the classes, the work types and periods, the combine mode, the caps, the horizon. Security points the review checks: no cross-tenant read or write; the system actor has no more than Orders.create; an exception in one tenant stops that tenant's run only; two nodes in parallel make no duplicate (unique key, not a check).",
+    "actors": [
+      {
+        "role": "system (the Poller tick; audit actor named 'system')",
+        "permission": "none: not a user; runs per tenant schema, behind its own flag"
+      }
+    ],
+    "preconditions": [
+      "the release flag `:maintenance_enabled` is on (false in config/config.exs:201; OFF on QA and production today; M-3 asks for a per-tenant flag)",
+      "module maintenance is installed for the tenant; version on main is 0.6.0 (lib/letflow/modules/maintenance/maintenance.ex:90), the build task of this row bumps it",
+      "BP-MAINTENANCE-26 data exists",
+      "the sweep flag is on (off by default)"
+    ],
+    "tasks": [
+      {
+        "actor": "system",
+        "forms": [],
+        "functions": [
+          "Letflow.Scheduler.MaintenancePlanSweep.run/1 (new, planned: lib/letflow/scheduler/maintenance_plan_sweep.ex)",
+          "Letflow.Modules.Maintenance.Plans.combine (new, planned)",
+          "Letflow.Modules.Maintenance.Orders.create (existing)",
+          "Letflow.Audit.insert_entry (existing, used at orders.ex:745)"
+        ],
+        "route": [],
+        "code_refs": [
+          "lib/letflow/scheduler/scheduled_job_sweep.ex:77",
+          "lib/letflow/scheduler/poller.ex:565",
+          "lib/letflow/scheduler/record_deadline_sweep.ex:161",
+          "lib/letflow/modules/maintenance/orders.ex:87",
+          "lib/letflow/modules/maintenance/orders.ex:745",
+          "lib/letflow/modules/maintenance/flag.ex:17"
+        ],
+        "result": "about 25 orders a day for the first client (cap 100 allows 4x); an audit row per run with the counts made, skipped, over cap; ABSORB makes one order for the longer work, ADD UP one per work"
+      }
+    ],
+    "inputs": [
+      "the combine mode",
+      "the caps and the horizon (settings)"
+    ],
+    "outputs": [
+      "orders",
+      "a run audit row"
+    ],
+    "refusals": [
+      "flag off: the tick does nothing",
+      "a tenant without the module installed: skipped",
+      "over the per-class or per-run cap: the rest waits for the next run",
+      "a tenant in error: its run stops, other tenants go on"
+    ],
+    "scenario": null,
+    "status": "planned",
+    "requirement": "no REQ entry on main yet: build task M-7 C is queued after M-7 B (PM order 7 Dec 2026, D-269; SECURITY-REVIEWER gate: scheduled start path)",
+    "tests": [],
+    "automation": "scenario_blocked",
+    "automation_note": "Planned row (D-269, PM order 7 Dec 2026): no code yet; every file named under `new` is PLANNED, not on main. Sizes and order come from docs/backlog-candidates-maintenance.md (team repo). Rows read on main 7 Dec 2026.",
+    "security": true
+  },
+  {
+    "id": "BP-MAINTENANCE-28",
+    "area": "maintenance",
+    "title": "Meter readings by hand on the phone (technician) - M-8",
+    "description": "A technician opens an equipment item on the phone or PWA, sees its meters (unit, last value, date, who) and enters ONE reading (meter, value, date default now, optional note). A value lower than the last one is refused with a plain message; a wrong reading is never edited, it is corrected by a NEW flagged reading. A device feed comes later (D-244 d). The technician holds ONLY the narrow atom MaintenanceMeterReadingEnter plus MaintenanceRead (owner D-269 answer 3: technicians only); no plan, template, next_due or order right. A planner sets up the meter of an item (unit, MaintenancePlanManage). A meter-triggered plan (due when last value >= last done value + every - lead, one order per crossing) is NOT in this row: this row records the reading; the meter plan itself is a later row. Common practice: preventive maintenance as planned, periodic work per equipment class (EN 13306:2017 terminology of preventive and planned maintenance; Moubray, Reliability-centered Maintenance, 2nd ed. 1997, grouping of tasks into one visit; clause and page numbers UNVERIFIED, not opened in this step). CORE: class, work types with periods, one order per due date, combine rule. TENANT CUSTOMIZATION: the classes, the work types and periods, the combine mode, the caps, the horizon. Today: no meter and no reading exist (docs/cmms-state-and-preventive-schedule.md section 2, re-read: apps/mobile/lib/features/maintenance/ holds work_orders_screen.dart, work_orders_controller.dart, maintenance_routes.dart only). A new permission atom shifts about 15 pin files (a build note, not a business rule); grants to roles are a tenant admin's choice (no role grant by default, maintenance.ex:96).",
+    "actors": [
+      {
+        "role": "technician (a user holding TASK_WORKER plus the two atoms)",
+        "permission": "MaintenanceRead + MaintenanceMeterReadingEnter (new, planned), nothing else"
+      },
+      {
+        "role": "TENANT_ADMIN (planner)",
+        "permission": "MaintenancePlanManage (sets up the meter)"
+      }
+    ],
+    "preconditions": [
+      "the release flag `:maintenance_enabled` is on (false in config/config.exs:201; OFF on QA and production today; M-3 asks for a per-tenant flag)",
+      "module maintenance is installed for the tenant; version on main is 0.6.0 (lib/letflow/modules/maintenance/maintenance.ex:90), the build task of this row bumps it",
+      "a meter exists for the item (set up by the planner)",
+      "the technician user holds the two atoms through a tenant-admin grant"
+    ],
+    "tasks": [
+      {
+        "actor": "technician",
+        "forms": [
+          "phone / PWA: 'Meter reading' sheet on the item log (new, planned; apps/mobile/lib/features/maintenance/ is extended)"
+        ],
+        "functions": [
+          "Letflow.Modules.Maintenance.Meters.enter_reading (new, planned: value must not go down; a correction is a new flagged reading)"
+        ],
+        "route": [
+          "POST /api/v1/modules/maintenance/meters/:id/readings (planned)",
+          "GET /api/v1/modules/maintenance/meters/:id/readings (planned)"
+        ],
+        "code_refs": [
+          "apps/mobile/lib/features/maintenance/work_orders_screen.dart:1",
+          "lib/letflow/modules/maintenance/maintenance.ex:96"
+        ],
+        "result": "one reading row (value, read_at, read_by); the meter's last value and date move; an audit row"
+      }
+    ],
+    "inputs": [
+      "meter, value, date, note",
+      "correction flag"
+    ],
+    "outputs": [
+      "the reading",
+      "the meter's last value"
+    ],
+    "refusals": [
+      "a user without MaintenanceMeterReadingEnter: 403 (a plan manager or order manager does not get it by that right)",
+      "a decreasing value: 422 with a plain reason, unless sent as a flagged correction",
+      "an API token or an org-scoped grant: the 404 of an unknown meter (as in the other maintenance routes)",
+      "editing or deleting a reading: no route exists"
+    ],
+    "scenario": null,
+    "status": "planned",
+    "requirement": "no REQ entry on main yet: build task M-8 is queued after M-7 (PM order 7 Dec 2026, D-269: narrow atom, technicians only)",
+    "tests": [],
+    "automation": "scenario_blocked",
+    "automation_note": "Planned row (D-269, PM order 7 Dec 2026): no code yet; every file named under `new` is PLANNED, not on main. Sizes and order come from docs/backlog-candidates-maintenance.md (team repo). Rows read on main 7 Dec 2026. The phone tier has no runner step kind; the walkthrough is API-level, the screen is proven by the Flutter widget test of the build task."
+  },
+  {
+    "id": "BP-MAINTENANCE-29",
+    "area": "maintenance",
+    "title": "The planner moves the next due date; the change is recorded - M-9",
+    "description": "A planner opens one plan item (or the order of that date) and moves its next due date with a date picker, with an optional reason. By default only THIS date moves; the series (the dates after it) moves only when the planner picks 'move the series' (then the anchor shifts) (D-243 point 4; open point 1 of T-3653 section 7: the owner confirms 'this date only' as the default). If the order for that date already exists it is re-dated, not duplicated (the due key stays the original). Every change writes a plan-change row: who, when, old value, new value, reason, scope. Common practice: preventive maintenance as planned, periodic work per equipment class (EN 13306:2017 terminology of preventive and planned maintenance; Moubray, Reliability-centered Maintenance, 2nd ed. 1997, grouping of tasks into one visit; clause and page numbers UNVERIFIED, not opened in this step). CORE: class, work types with periods, one order per due date, combine rule. TENANT CUSTOMIZATION: the classes, the work types and periods, the combine mode, the caps, the horizon. Side of the rule: a human decision, so a business process; the re-dating is a function. Uses the audit pattern of the order (Audit.insert_entry at lib/letflow/modules/maintenance/orders.ex:745).",
+    "actors": [
+      {
+        "role": "TENANT_ADMIN (planner)",
+        "permission": "MaintenancePlanManage (new, planned; today only TENANT_ADMIN and PLATFORM_ADMIN would hold it, no role grant)"
+      }
+    ],
+    "preconditions": [
+      "the release flag `:maintenance_enabled` is on (false in config/config.exs:201; OFF on QA and production today; M-3 asks for a per-tenant flag)",
+      "module maintenance is installed for the tenant; version on main is 0.6.0 (lib/letflow/modules/maintenance/maintenance.ex:90), the build task of this row bumps it",
+      "BP-MAINTENANCE-26 exists: a plan item with a next due date; optionally an order for that date"
+    ],
+    "tasks": [
+      {
+        "actor": "TENANT_ADMIN (planner)",
+        "forms": [
+          "admin/maintenance/orders/:id (existing page, web/src/modules/maintenance/maintenanceRoutes.tsx:27): 'Planned date' with a date picker (new field)",
+          "plan item detail (planned)"
+        ],
+        "functions": [
+          "Letflow.Modules.Maintenance.Plans.move_due (new, planned: this_date | series)",
+          "Letflow.Modules.Maintenance.Orders (existing, re-dating an order)",
+          "Letflow.Audit.insert_entry (existing)"
+        ],
+        "route": [
+          "PATCH /api/v1/modules/maintenance/plan-items/:id/next-due (planned)"
+        ],
+        "code_refs": [
+          "lib/letflow/modules/maintenance/orders.ex:745",
+          "web/src/modules/maintenance/maintenanceRoutes.tsx:27",
+          "web/src/components/ui/DateField.tsx:76"
+        ],
+        "result": "the date moved; this date only unless 'series'; the existing order re-dated; a history row with who, when, old, new, reason"
+      }
+    ],
+    "inputs": [
+      "plan item",
+      "new date",
+      "scope: this_date or series",
+      "reason (optional)"
+    ],
+    "outputs": [
+      "the moved date",
+      "a plan-change row"
+    ],
+    "refusals": [
+      "a caller without MaintenancePlanManage: 403",
+      "a date in the past or before the last done date: 422",
+      "a closed order is never re-dated (it is never changed, orders.ex moduledoc)"
+    ],
+    "scenario": null,
+    "status": "planned",
+    "requirement": "no REQ entry on main yet: build task M-9 is queued after M-7 (PM order 7 Dec 2026, D-269: yes, an audit row)",
+    "tests": [],
+    "automation": "scenario_blocked",
+    "automation_note": "Planned row (D-269, PM order 7 Dec 2026): no code yet; every file named under `new` is PLANNED, not on main. Sizes and order come from docs/backlog-candidates-maintenance.md (team repo). Rows read on main 7 Dec 2026."
+  },
+  {
+    "id": "BP-MAINTENANCE-30",
+    "area": "maintenance",
+    "title": "Calendar of due work (read-only) - M-10",
+    "description": "A planner (or anyone with MaintenanceRead) opens a month or week calendar of the work orders by planned date, plus the plan's NEXT DUE dates computed on the fly (not stored); overdue shows in its own state; a click opens the order. Everything on it is read-only; the page filters the order list by type, plan and planned-date range (the list route GET /orders gains these filters, router.ex:137). It is built on the shared calendar components of T-3652/T-3703 and queued AFTER M-7 so that it shows planned data. Common practice: preventive maintenance as planned, periodic work per equipment class (EN 13306:2017 terminology of preventive and planned maintenance; Moubray, Reliability-centered Maintenance, 2nd ed. 1997, grouping of tasks into one visit; clause and page numbers UNVERIFIED, not opened in this step). CORE: class, work types with periods, one order per due date, combine rule. TENANT CUSTOMIZATION: the classes, the work types and periods, the combine mode, the caps, the horizon. Today (re-read on main 7 Dec 2026): `git ls-files web/src | grep -i calendar` lists no shared calendar component; the only calendar in the tree is the date-picker popup (web/src/components/ui/DateField.tsx:76). The build task therefore first verifies that the shared component has merged (open point: T-3703 is reported merged by docs/backlog-ranked.md of the team repo; the tree of this branch does not show a calendar file, so UNVERIFIED here).",
+    "actors": [
+      {
+        "role": "TENANT_ADMIN (planner)",
+        "permission": "MaintenanceRead"
+      }
+    ],
+    "preconditions": [
+      "the release flag `:maintenance_enabled` is on (false in config/config.exs:201; OFF on QA and production today; M-3 asks for a per-tenant flag)",
+      "module maintenance is installed for the tenant; version on main is 0.6.0 (lib/letflow/modules/maintenance/maintenance.ex:90), the build task of this row bumps it",
+      "BP-MAINTENANCE-26 made planned orders",
+      "the shared calendar component is on main"
+    ],
+    "tasks": [
+      {
+        "actor": "TENANT_ADMIN (planner)",
+        "forms": [
+          "admin/maintenance/calendar (planned view; the route list is web/src/modules/maintenance/maintenanceRoutes.tsx:25)"
+        ],
+        "functions": [
+          "Letflow.Modules.Maintenance.Orders list with date filters (existing route router.ex:137, filters planned)",
+          "Letflow.Modules.Maintenance.Plans.next_due_dates (new, planned: computed, not stored)"
+        ],
+        "route": [
+          "GET /api/v1/modules/maintenance/orders (existing, new filters planned)",
+          "GET /api/v1/modules/maintenance/plan-items/due (planned)"
+        ],
+        "code_refs": [
+          "lib/letflow/modules/maintenance/router.ex:137",
+          "web/src/modules/maintenance/maintenanceRoutes.tsx:25",
+          "web/src/components/ui/DateField.tsx:76"
+        ],
+        "result": "orders and next due dates in a month or week grid; click opens the order; no write is possible from the view"
+      }
+    ],
+    "inputs": [
+      "month or week",
+      "filters: type, plan, class"
+    ],
+    "outputs": [
+      "a read-only grid"
+    ],
+    "refusals": [
+      "a user without MaintenanceRead: 403 / not found",
+      "no write route is called from the view"
+    ],
+    "scenario": null,
+    "status": "planned",
+    "requirement": "no REQ entry on main yet: build task M-10 is queued after M-7 and the shared calendar component (PM order 7 Dec 2026, D-269)",
+    "tests": [],
+    "automation": "scenario_blocked",
+    "automation_note": "Planned row (D-269, PM order 7 Dec 2026): no code yet; every file named under `new` is PLANNED, not on main. Sizes and order come from docs/backlog-candidates-maintenance.md (team repo). Rows read on main 7 Dec 2026."
+  },
+  {
+    "id": "BP-MAINTENANCE-31",
+    "area": "maintenance",
+    "title": "Security: tenant isolation, atoms, duplicates and caps of the preventive plan chain",
+    "description": "One security row for BP-MAINTENANCE-24..30: a class, plan, meter or reading of tenant A is never read or changed from tenant B (INV-1, INV-10: a cross-tenant negative test); a technician with only the meter atom cannot read plans or edit next_due; a planner without the meter atom cannot enter a reading; the sweep makes no duplicate under two parallel runs and no order past the caps; a decreasing reading is refused; the combine mode setting is refused for a non-admin. Atoms are checked by atom, never by role name. Today the closest rows are SEC-MAINTENANCE-03 (cross-tenant), -04 (permission matrix) and -08 (retries).",
+    "actors": [
+      {
+        "role": "TENANT_ADMIN",
+        "permission": "all maintenance atoms (catch-all)"
+      },
+      {
+        "role": "technician (a user holding TASK_WORKER plus the two atoms)",
+        "permission": "MaintenanceRead + MaintenanceMeterReadingEnter (new, planned), nothing else"
+      }
+    ],
+    "preconditions": [
+      "the release flag `:maintenance_enabled` is on (false in config/config.exs:201; OFF on QA and production today; M-3 asks for a per-tenant flag)",
+      "module maintenance is installed for the tenant; version on main is 0.6.0 (lib/letflow/modules/maintenance/maintenance.ex:90), the build task of this row bumps it",
+      "the chain BP-MAINTENANCE-24..30 is built"
+    ],
+    "tasks": [
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [
+          "Letflow.Modules.Maintenance.Access (existing guard)",
+          "Letflow.Modules.Maintenance.Plans / Meters / Classes (planned)"
+        ],
+        "route": [
+          "every planned route of BP-MAINTENANCE-24..30"
+        ],
+        "code_refs": [
+          "lib/letflow/modules/maintenance/access.ex:1",
+          "lib/letflow/modules/maintenance/maintenance.ex:96"
+        ],
+        "result": "403 or the not-found answer, identical for an unknown and a forbidden record; nothing changed"
+      }
+    ],
+    "inputs": [],
+    "outputs": [],
+    "refusals": [
+      "cross-tenant read or write: not found, nothing changed",
+      "wrong atom: 403",
+      "duplicate sweep run: no second order"
+    ],
+    "scenario": null,
+    "status": "planned",
+    "requirement": "no REQ entry on main yet: the cases ride in the build tasks of the chain (each adds its cases to the existing SEC-MAINTENANCE files)",
+    "tests": [],
+    "automation": "scenario_blocked",
+    "automation_note": "Planned row (D-269, PM order 7 Dec 2026): no code yet; every file named under `new` is PLANNED, not on main. Sizes and order come from docs/backlog-candidates-maintenance.md (team repo). Rows read on main 7 Dec 2026.",
+    "security": true
   }
 ]
