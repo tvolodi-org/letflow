@@ -2791,6 +2791,199 @@
     "status": "implemented"
   },
   {
+    "id": "BP-PLATFORM-32",
+    "area": "platform",
+    "title": "A cancelled document's number returns to its series only if it is the last of the series; otherwise a logged gap",
+    "description": "Common practice for numbered documents (gap-free series with an audited exception): a document is cancelled by a new document, the old one stays on file marked cancelled. If the cancelled document holds the LAST number of its series, that number is given back and the next document takes it again; if a later number already exists, the number stays used and the system records a GAP (series, period, number, who cancelled, when). A log line is written in both cases. The log is read by the tenant administrator and, for the HR series, the Chief HR Officer (CORE: the log and the rule; TENANT CUSTOMIZATION: which series use the rule, and who reads the log). Owner answer: D-267 В2, docs/bp/hr/README.md V3 and A-23. ALREADY TRUE IN THE CODE (READ, lib/letflow/number_sequences.ex at origin/main): allocate/6 only increments the counter and writes a row of number_sequence_numbers; there is NO return of a number after cancel, NO gap log and NO cancel hook. The only 'return' today is a rolled-back create: the counter increment is inside the create transaction, so a failed create gives the number back (moduledoc 'gap-free protocol of decision 0056 D2'). The route to read definitions exists (GET /api/v1/number-sequences); no route reads allocated numbers or a gap log. Sources: ISO 9001:2015 clause 7.5.3 (control of documented information, UNVERIFIED clause text); common accounting practice that a gap in a numbered series must be explained (UNVERIFIED, no standard text read).",
+    "actors": [
+      {
+        "role": "TENANT_ADMIN",
+        "permission": "NumberSequencesManage"
+      },
+      {
+        "role": "CHIEF_HR_OFFICER",
+        "permission": "to be named by the build task (read of the gap log)"
+      }
+    ],
+    "preconditions": [
+      "a number series exists for the document type (period year or none)",
+      "the document type has a cancel step (the HR order cancel is built later)"
+    ],
+    "tasks": [
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [],
+        "route": null,
+        "code_refs": [],
+        "result": "PLANNED: create two documents of one series (numbers n and n+1); cancel the LAST one: its number n+1 returns, the next new document gets n+1 again, and one log line says 'returned'"
+      },
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [],
+        "route": null,
+        "code_refs": [],
+        "result": "PLANNED: cancel the document with number n while n+1 exists: n stays used, the log has a GAP line (series, period, number, actor, time), the next document gets n+2"
+      },
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [],
+        "route": null,
+        "code_refs": [],
+        "result": "PLANNED: read the log: the two lines are listed; a user without the read permission is refused 403 and nothing is shown"
+      }
+    ],
+    "inputs": [
+      "series",
+      "period",
+      "document to cancel"
+    ],
+    "outputs": [
+      "returned number or gap line",
+      "log lines"
+    ],
+    "refusals": [
+      "a user without the log-read permission: 403 (not-found and forbidden indistinguishable, INV-5)",
+      "cancel of a document that is already cancelled: refused, no second log line",
+      "two cancels at once on the last number: row lock on the counter decides, only one returns the number (concurrency, decision 0061 lock order)"
+    ],
+    "tests": [],
+    "scenario": "test/uat/processes/BP-PLATFORM-32-number-return-or-gap.json",
+    "uat": "design written; blocked until the build task merges (walkthrough script is a blocked skeleton)",
+    "status": "planned",
+    "requirement": "no REQ entry on main yet: owner-approved core fix 3 (PM 7 Dec 2026, D-267 answer В2); the build task is queued after this map merges"
+  },
+  {
+    "id": "BP-PLATFORM-33",
+    "area": "platform",
+    "title": "The year in a document number follows the tenant time zone",
+    "description": "For a series that restarts every year the year (and so the 'first number of the year') is the year of the tenant's LOCAL date at the moment of numbering, not of UTC and not of the server. Edge case: a document created at 23:30 on 31 Dec in Asia/Almaty (UTC+5) is 18:30 UTC the same day and takes the OLD year; one created at 00:30 on 1 Jan local time is 19:30 UTC on 31 Dec and takes the NEW year and number 1; an administrator who changes the tenant zone does not renumber old documents, only later ones. ALREADY TRUE IN THE CODE (READ at origin/main): period_for/2 in lib/letflow/number_sequences.ex:239-240 takes the year from the UTC instant (the moduledoc 'Period and zone' says the zone is undecided, open point 11 of decision 0056); the tenant zone exists (Letflow.Identity.TenantTimezone.of/1, default Asia/Almaty, lib/letflow/identity/tenant_timezone.ex:27; set by PATCH /api/v1/tenant/settings, lib/letflow/routers/tenant_settings.ex:46) and local_time/2 (line 96) converts a UTC instant to local wall time through PostgreSQL, but nothing in number_sequences.ex reads it, so today a document made at 01:00 local on 1 Jan 2027 in Almaty (20:00 UTC on 31 Dec) is numbered in the old year (DEFECT against decision 0056 D2 line 65, which asks for the tenant zone). Fix point: period_for/2 is the one function to change; lock_counter/3 already passes the same period to allocate/6, so one boundary cannot lock one row and increment another. Common practice: ISO 8601 dates in a stated zone (UNVERIFIED clause), the zone of the legal entity for fiscal periods.",
+    "actors": [
+      {
+        "role": "TENANT_ADMIN",
+        "permission": "TenantSettingsManage"
+      }
+    ],
+    "preconditions": [
+      "a number series with period year",
+      "the tenant zone is set (default Asia/Almaty)"
+    ],
+    "tasks": [
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [
+          "tenant settings page (time zone field)"
+        ],
+        "functions": [],
+        "route": [
+          "GET /api/v1/tenant/settings",
+          "PATCH /api/v1/tenant/settings"
+        ],
+        "code_refs": [
+          "lib/letflow/routers/tenant_settings.ex:42",
+          "lib/letflow/routers/tenant_settings.ex:46",
+          "lib/letflow/identity/tenant_timezone.ex:27"
+        ],
+        "result": "the tenant zone is read and set (EXISTS today; 200 with the zone)"
+      },
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [],
+        "route": null,
+        "code_refs": [
+          "lib/letflow/number_sequences.ex:239"
+        ],
+        "result": "PLANNED: with the test clock at 18:30 UTC on 31 Dec the numbers carry the old year in Asia/Almaty and, at 19:30 UTC, the new year with number 1 (the clock is injected in tests; the QA walk compares the year of a number made now with the year of the local date read from the tenant zone, never a fixed date)"
+      }
+    ],
+    "inputs": [
+      "series",
+      "tenant zone"
+    ],
+    "outputs": [
+      "number with the year of the local date"
+    ],
+    "refusals": [
+      "an unknown zone name in the settings: refused (exists today, known_zone?/1)",
+      "a caller cannot supply the period or the year (exists today)"
+    ],
+    "tests": [],
+    "scenario": "test/uat/processes/BP-PLATFORM-33-number-year-tenant-zone.json",
+    "uat": "design written; blocked until the build task merges",
+    "status": "planned",
+    "requirement": "no REQ entry on main yet: owner-approved core fix 3 (PM 7 Dec 2026, D-267 answer В2); the build task is queued after this map merges"
+  },
+  {
+    "id": "BP-PLATFORM-34",
+    "area": "platform",
+    "title": "Working calendar: a per-country table of holidays and transfers, used by the timesheet and by working-day arithmetic",
+    "description": "A table per country and year: each row is a date and its kind (public holiday, working day moved to a day off, day off moved to a working day, short pre-holiday day) with a name. The timesheet and the working-day functions (count, next working day, add N working days) read it; a tenant may add rows for its own days (CORE: the table and the arithmetic; TENANT CUSTOMIZATION: extra company days, the 5-day or 6-day week). Seed: the Kazakhstan 2026 calendar from the owner's sample timesheet workbook (docs/bp/hr/README.md A-10, A-11, В4; read in place at /home/tvolodi/dev/ai-dala/sss/hr, never copied here; the dates are typed by the build task from the official calendar and checked against the sample; the 2026 holiday list is UNVERIFIED, the blog page and the sample are not the official calendar). The Chief HR Officer enters holidays and transfers once a year (A-11). ALREADY TRUE IN THE CODE (READ, grep -rniE 'holiday|working_calendar' lib at origin/main, no hit in a calendar sense): NO calendar table, route or function exists. Only the tenant time zone exists (TenantTimezone). Sources: Labour Code of the Republic of Kazakhstan, Government decree on transfers of working days (UNVERIFIED, no official text read); ISO 8601 week and date rules; common practice of production calendars (UNVERIFIED).",
+    "actors": [
+      {
+        "role": "CHIEF_HR_OFFICER",
+        "permission": "to be named by the build task (edit calendar)"
+      },
+      {
+        "role": "TENANT_ADMIN",
+        "permission": "to be named by the build task (read calendar)"
+      }
+    ],
+    "preconditions": [
+      "the country pack for the tenant country is installed",
+      "the tenant has a company work schedule (5 days, 8 hours)"
+    ],
+    "tasks": [
+      {
+        "actor": "CHIEF_HR_OFFICER",
+        "forms": [],
+        "functions": [],
+        "route": null,
+        "code_refs": [],
+        "result": "PLANNED: read the Kazakhstan 2026 table (seeded): holidays and transfers listed by date and kind"
+      },
+      {
+        "actor": "CHIEF_HR_OFFICER",
+        "forms": [],
+        "functions": [],
+        "route": null,
+        "code_refs": [],
+        "result": "PLANNED: add a company day off and then remove it; every change writes an audit line"
+      },
+      {
+        "actor": "CHIEF_HR_OFFICER",
+        "forms": [],
+        "functions": [],
+        "route": null,
+        "code_refs": [],
+        "result": "PLANNED: ask for the number of working days of one month and for the day after a holiday: the answers follow the table (a transferred working day counts as a day off, a worked-instead day counts as a working day); the numbers are compared with the table read at the start of the walk, never fixed"
+      }
+    ],
+    "inputs": [
+      "country",
+      "year",
+      "date",
+      "kind",
+      "name"
+    ],
+    "outputs": [
+      "calendar rows",
+      "working-day count"
+    ],
+    "refusals": [
+      "a user without the edit permission: 403, table unchanged",
+      "a duplicate date for one country and kind: refused 409/422 (the build task fixes the code)",
+      "a date outside the year: refused"
+    ],
+    "tests": [],
+    "scenario": "test/uat/processes/BP-PLATFORM-34-working-calendar.json",
+    "uat": "design written; blocked until the build task merges",
+    "status": "planned",
+    "requirement": "no REQ entry on main yet: owner-approved core fix 3 (PM 7 Dec 2026, D-267 answer В2); the build task is queued after this map merges"
+  },
+  {
     "id": "BP-PLATFORM-35",
     "area": "platform",
     "title": "Set the country of a company (default Kazakhstan; existing companies keep today's behaviour)",
