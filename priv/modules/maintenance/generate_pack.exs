@@ -9,8 +9,9 @@
 pack_dir = Path.join([File.cwd!(), "priv", "modules", "maintenance"])
 definitions_dir = Path.join(pack_dir, "entity_definitions")
 
-# The request first: the order's foreign key needs its table.
-entity_types = ~w(maintenance_work_request maintenance_work_order)
+# The request first: the order's foreign key needs its table; the class before the card link (M-6).
+entity_types =
+  ~w(maintenance_work_request maintenance_work_order maintenance_class maintenance_card_class)
 
 top_level_keys = %{
   "name" => :name,
@@ -37,10 +38,13 @@ field_types = %{
   "boolean" => :boolean,
   "date" => :date,
   "datetime" => :datetime,
-  "enum" => :enum
+  "enum" => :enum,
+  "json" => :json
 }
 
 index_keys = %{"name" => :name, "fields" => :fields, "unique" => :unique}
+
+constraint_keys = %{"name" => :name, "type" => :type, "fields" => :fields}
 
 fk_keys = %{
   "name" => :name,
@@ -69,9 +73,25 @@ atomize = fn raw ->
       :error -> top
     end
 
-  case Map.fetch(top, :foreign_keys) do
-    {:ok, fks} -> Map.put(top, :foreign_keys, Enum.map(fks, &translate.(&1, fk_keys)))
-    :error -> top
+  top =
+    case Map.fetch(top, :foreign_keys) do
+      {:ok, fks} -> Map.put(top, :foreign_keys, Enum.map(fks, &translate.(&1, fk_keys)))
+      :error -> top
+    end
+
+  case Map.fetch(top, :constraints) do
+    {:ok, cs} ->
+      Map.put(
+        top,
+        :constraints,
+        Enum.map(cs, fn c ->
+          c = translate.(c, constraint_keys)
+          Map.update!(c, :type, fn "unique" -> :unique end)
+        end)
+      )
+
+    :error ->
+      top
   end
 end
 
@@ -190,7 +210,7 @@ work_order_definition = %{
 
 document = %{
   "pack_id" => "letflow-maintenance",
-  "version" => "0.6.0",
+  "version" => "0.7.0",
   "bpm_export_schema_version" => Letflow.Definitions.ExportImport.export_schema_version(),
   "exported_at" => "2026-11-20T00:00:00Z",
   "definitions" => [work_order_definition],

@@ -17,6 +17,22 @@ defmodule Letflow.Modules.Maintenance.Router do
   | `POST /orders/:id/assign` (body `user_id`) (REQ-896) | `MaintenanceOrderManage` | `Orders.assign/4` | 200 order view |
   | `GET /orders` (`status`, `asset_card_id`, `limit`, `cursor`) (REQ-896) | `MaintenanceRead` | `Orders.list/2` | 200 `rows, next_cursor` |
   | `GET /orders/:id` (REQ-896; the done and close record of REQ-897 in the view) | `MaintenanceRead` | `Orders.get/2` | 200 order view |
+  | `POST /classes` (body `code`, `name`, `work_types`, `idempotency_key`) (M-6, REQ-914) | `MaintenancePlanManage` | `Classes.create/3` | 201 class view |
+  | `GET /classes` (`active`, `limit`, `cursor`) | `MaintenanceRead` | `Classes.list/2` | 200 `rows, next_cursor` |
+  | `GET /classes/:id` | `MaintenanceRead` | `Classes.get/2` | 200 class view with `card_count` |
+  | `PUT /classes/:id` (the whole document: `name`, `work_types`, `active`) | `MaintenancePlanManage` | `Classes.update/4` | 200 class view |
+  | `PUT /cards/:card_id/class` (body `class_id` or null, `exceptions`) | `MaintenancePlanManage` | `Classes.link_card/4` | 200 link view |
+  | `GET /cards/:card_id/plan` (`from`, `until`) | `MaintenanceRead` | `Classes.card_plan/3` | 200 plan |
+  | `GET /settings` | `MaintenanceRead` | `Settings.combine_mode/1` | 200 `combine_mode` |
+  | `PUT /settings` (body exactly `combine_mode`) | `MaintenancePlanManage` | `Settings.put_combine_mode/3` | 200 `combine_mode`, one audit entry |
+
+  M-6 notes: the setting is also accepted by the generic `PUT /api/v1/tenant/modules/maintenance/settings`
+  (same schema, `ModulesManage`), which writes no audit entry; this module's `PUT /settings` does.
+  Refusals of M-6: 409 `class_code_taken`, `card_has_class`, `definition_not_active` (not yet upgraded to
+  0.7.0); 422 `code_invalid`, `name_required`, `work_types_invalid`, `work_type_invalid`,
+  `work_type_key_duplicate`, `asset_card_not_found`, `asset_card_inactive`, `class_not_found`,
+  `class_inactive`, `exception_invalid`, `invalid_range`, `combine_mode_invalid`,
+  `invalid_order_type`, `invalid_planned_date`.
 
   Guards, in this order: the release flag (`Letflow.Modules.Maintenance.enabled?/0`; off answers the
   404 of an unknown path on every route, also for a tenant that installed the module while the flag
@@ -40,9 +56,11 @@ defmodule Letflow.Modules.Maintenance.Router do
   alias Letflow.Api.Response
   alias Letflow.Modules.Maintenance
   alias Letflow.Modules.Maintenance.Access
+  alias Letflow.Modules.Maintenance.Classes
   alias Letflow.Modules.Maintenance.Orders
   alias Letflow.Modules.Maintenance.Photos
   alias Letflow.Modules.Maintenance.Requests
+  alias Letflow.Modules.Maintenance.Settings
   alias Letflow.Modules.RouterKit
 
   @not_found [:not_found]
@@ -176,7 +194,107 @@ defmodule Letflow.Modules.Maintenance.Router do
     end)
   end
 
+  # M-6 (REQ-914): classes, card links, the derived plan and the combine setting.
+  authz_post "/classes", :MaintenancePlanManage do
+    guarded(conn, :plan, fn conn, access ->
+      case RouterKit.pop_key(conn.body_params) do
+        {:ok, key, attrs} ->
+          render(conn, Classes.create(access.prefix, attrs, plan_opts(access, key)), 201)
+
+        {:error, _} = error ->
+          render(conn, error, 201)
+      end
+    end)
+  end
+
+  authz_get "/classes", :MaintenanceRead do
+    if Maintenance.enabled?() do
+      case Access.check(conn, :read) do
+        {:ok, access} ->
+          params = Plug.Conn.fetch_query_params(conn).query_params
+          render(conn, Classes.list(access.prefix, params), 200)
+
+        :error ->
+          Response.send_json(conn, 200, %{rows: [], next_cursor: nil})
+      end
+    else
+      Response.not_found(conn)
+    end
+  end
+
+  authz_get "/classes/:id", :MaintenanceRead do
+    guarded(conn, :read, fn conn, access ->
+      render(conn, Classes.get(access.prefix, conn.params["id"]), 200)
+    end)
+  end
+
+  authz_put "/classes/:id", :MaintenancePlanManage do
+    guarded(conn, :plan, fn conn, access ->
+      with_map_body(conn, fn attrs ->
+        render(
+          conn,
+          Classes.update(access.prefix, conn.params["id"], attrs, plan_opts(access, nil)),
+          200
+        )
+      end)
+    end)
+  end
+
+  authz_put "/cards/:card_id/class", :MaintenancePlanManage do
+    guarded(conn, :plan, fn conn, access ->
+      with_map_body(conn, fn attrs ->
+        render(
+          conn,
+          Classes.link_card(access.prefix, conn.params["card_id"], attrs, plan_opts(access, nil)),
+          200
+        )
+      end)
+    end)
+  end
+
+  authz_get "/cards/:card_id/plan", :MaintenanceRead do
+    guarded(conn, :read, fn conn, access ->
+      params = Plug.Conn.fetch_query_params(conn).query_params
+      render(conn, Classes.card_plan(access.prefix, conn.params["card_id"], params), 200)
+    end)
+  end
+
+  authz_get "/settings", :MaintenanceRead do
+    guarded(conn, :read, fn conn, access ->
+      Response.send_json(conn, 200, %{"combine_mode" => Settings.combine_mode(access.prefix)})
+    end)
+  end
+
+  authz_put "/settings", :MaintenancePlanManage do
+    guarded(conn, :plan, fn conn, access ->
+      case conn.body_params do
+        %{"combine_mode" => mode} = body when map_size(body) == 1 ->
+          result = Settings.put_combine_mode(access.prefix, mode, access.actor_id)
+          render(conn, with({:ok, m} <- result, do: {:ok, %{"combine_mode" => m}}), 200)
+
+        %{} = body ->
+          case Enum.find(Map.keys(body), &(&1 != "combine_mode")) do
+            nil -> render(conn, {:error, :combine_mode_invalid}, 200)
+            key -> render(conn, {:error, {:field_not_allowed, key}}, 200)
+          end
+
+        _other ->
+          render(conn, {:error, :combine_mode_invalid}, 200)
+      end
+    end)
+  end
+
   authz_unmatched(:ordinary)
+
+  defp plan_opts(access, key), do: %{actor_id: access.actor_id, idempotency_key: key}
+
+  # INV-8: a non-object body is a 422, never a crash.
+  defp with_map_body(conn, fun) do
+    case conn.body_params do
+      %{} = attrs -> fun.(attrs)
+      _other -> render(conn, {:error, :work_types_invalid}, 200)
+    end
+  end
 
   defp order_opts(conn, access, key) do
     %{
@@ -225,7 +343,12 @@ defmodule Letflow.Modules.Maintenance.Router do
   end
 
   defp render(conn, {:error, reason}, _status)
-       when reason in [:definition_not_active, :order_not_assignable] do
+       when reason in [
+              :definition_not_active,
+              :order_not_assignable,
+              :class_code_taken,
+              :card_has_class
+            ] do
     problem = Error.conflict("request refused")
     Response.send_problem(conn, %{problem | extensions: %{"reason" => Atom.to_string(reason)}})
   end

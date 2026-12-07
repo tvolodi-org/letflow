@@ -12,16 +12,17 @@ defmodule Letflow.Modules.Maintenance.Access do
 
   alias Letflow.Api.ModuleGuard
 
-  @type purpose :: :create | :read | :manage
+  @type purpose :: :create | :read | :manage | :plan
 
   @doc "The permission atom of a purpose."
   @spec permission(purpose()) :: atom()
   def permission(:create), do: :MaintenanceRequestCreate
   def permission(:read), do: :MaintenanceRead
   def permission(:manage), do: :MaintenanceOrderManage
+  def permission(:plan), do: :MaintenancePlanManage
 
   @spec check(Plug.Conn.t(), purpose()) ::
           {:ok, %{prefix: String.t(), actor_id: String.t()}} | :error
-  def check(%Plug.Conn{} = conn, purpose) when purpose in [:create, :read, :manage],
+  def check(%Plug.Conn{} = conn, purpose) when purpose in [:create, :read, :manage, :plan],
     do: ModuleGuard.check(conn, permission(purpose))
 end

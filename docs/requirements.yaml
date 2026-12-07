@@ -58011,6 +58011,34 @@ requirements:
       - "7. Reassign and cancel: POST /orders/:id/assign moves an in-work order to another user (the new user gets a task_assigned delivery); an instance cancelled through the core cancel route shows status cancelled; GET /orders?status=in_work lists only in-work orders; status=active is 422 invalid_filter."
       - "8. Isolation and access: GET /orders/:id of another tenant's order and an unknown id answer 404 with the same body (INV-5, INV-10); PROCESS_OPERATOR and TENANT_AUDITOR get 403 on POST /orders and GET /orders; with the release flag off the four routes answer 404."
     depends_on: [REQ-894]
+  - id: REQ-914
+    title: "CMMS preventive plan M-6 part 1 (backend): equipment class with work types and periods, the card-to-class link with per-card exceptions, the order fields type, plan and planned date, and the company setting combine_mode absorb or add_up (BP-MAINTENANCE-24, BP-MAINTENANCE-25)"
+    owner: ELIXIR-DEV
+    status: pending
+    stage: S7
+    # impl_order: UNREGISTERED -- blocked-by: none -- reason: PM order 7 Dec 2026 (D-269, D-244, D-243), task T-4226; no GitHub issue is linked
+    # Source: task T-4226 design (state/tasks/T-4226/design.md), read on origin/main 305828443. The web half (classes screen, card section, order columns, combine-mode choice) is part 2 and is queued as its own task.
+    description: >
+      Why. Client 1 has about 1000 items; preventive work is planned once per equipment CLASS with a per-card
+      exception, and a plan holds DIFFERENT work types with DIFFERENT periods (owner D-269). Who benefits: the
+      planner. What. (1) Module maintenance version 0.7.0 adds the entity types maintenance_class (code unique,
+      name, work_types 1..20 each with key, name, period_value, period_unit day or month, checklist; active) and
+      maintenance_card_class (one per card, class_id, exceptions, linked_on). (2) The order gains type
+      (corrective default, preventive), plan_id (written only by the later plan sweep) and planned_date; the
+      order list filters by type. (3) The setting combine_mode (absorb default, add_up) with its own audited
+      routes. (4) A pure function derives the due dates of a card: absorb gives one entry per date led by the
+      longest work, add_up one entry per work. (5) One new atom MaintenancePlanManage, no role grant. Eight
+      routes under /api/v1/modules/maintenance: POST and GET /classes, GET and PUT /classes/:id,
+      PUT /cards/:card_id/class, GET /cards/:card_id/plan, GET and PUT /settings. A tenant that does nothing new
+      keeps today's behaviour.
+    acceptance_criteria:
+      - "1. A class with work types of different periods is created, read, replaced and ended (test/letflow/modules/maintenance/classes_router_test.exs CL-1..CL-5); a duplicate code is 409 class_code_taken."
+      - "2. A card is linked to a class with exceptions; a second class is 409 card_has_class until the card is unlinked (LK-1..LK-4)."
+      - "3. The order accepts type and planned_date, refuses plan_id, and the list filters by type (OF-1..OF-3)."
+      - "4. The combine mode absorb gives one entry per date led by the longer work, add_up one per work; both are set by configuration, the change is audited with before and after (combine_test.exs CB-1..CB-7, ST in classes_router_test.exs)."
+      - "5. Another tenant's class and card ids answer as unknown ids, roles without the atom get 403 on all eight routes, an API token 404, the flag off 404 (SC-1, SC-2, SC-4)."
+      - "6. An order made without the new keys reads type corrective and planned_date null; the upgrade path from 0.1.0 stays empty (registration_test.exs M-01, M-08)."
+    depends_on: [REQ-896]
   - id: REQ-897
     title: "CMMS slice 1 part 5: the work order keeps what was done: completing the work task stores the work done text and who and when, completing the close task stores who closed it and when, and a closed order is not changed"
     owner: ELIXIR-DEV
