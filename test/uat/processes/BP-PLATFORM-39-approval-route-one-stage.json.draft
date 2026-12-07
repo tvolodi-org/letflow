@@ -1,6 +1,6 @@
 {
-  "id": "BP-PLATFORM-32-approval-route-one-stage",
-  "bp_entry": "BP-PLATFORM-32",
+  "id": "BP-PLATFORM-39-approval-route-one-stage",
+  "bp_entry": "BP-PLATFORM-39",
   "title": "Approval route slice 1: one stage, N approvers, a no stops the route",
   "description": "Walkthrough of the planned approval route, written for the build task and blocked until it merges. Invented example values only; every id is read at run time.",
   "status": "planned",

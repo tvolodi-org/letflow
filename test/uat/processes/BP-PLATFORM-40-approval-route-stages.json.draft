@@ -1,6 +1,6 @@
 {
-  "id": "BP-PLATFORM-33-approval-route-stages",
-  "bp_entry": "BP-PLATFORM-33",
+  "id": "BP-PLATFORM-40-approval-route-stages",
+  "bp_entry": "BP-PLATFORM-40",
   "title": "Approval route slice 2: stages in order",
   "description": "Walkthrough of the planned approval route, written for the build task and blocked until it merges. Invented example values only; every id is read at run time.",
   "status": "planned",

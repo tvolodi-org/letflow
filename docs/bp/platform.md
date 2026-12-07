@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `platform` has 33 process(es): 23 implemented, 8 partial, 2 planned. Executed by: 30 direct, 0 definition, 3 n/a.
+The area `platform` has 37 process(es): 23 implemented, 8 partial, 6 planned. Executed by: 34 direct, 0 definition, 3 n/a.
 
 ## The processes of the area
 
@@ -42,8 +42,12 @@ The area `platform` has 33 process(es): 23 implemented, 8 partial, 2 planned. Ex
 | BP-PLATFORM-29 | SECURITY: idempotency and replay of the tenant registration (the same slug never creates a second tenant) | POST /api/v1/tenants starts the registration process with the slug as the start key: the same registration twice is a replay of the first... | PLATFORM_ADMIN (platform tenant only) | implemented | direct | yes | yes | see report |
 | BP-PLATFORM-30 | Roll the tenant registration process back to its previous version and forward again | The platform operator rolls the platform-seeded definition platform.register_tenant back from version 5 to version 3 in one call: the men... | PLATFORM_ADMIN (platform tenant only) | implemented | direct | yes | no | see report |
 | BP-PLATFORM-31 | Read the cycle time of the company's processes (median, p90, count) | A company administrator reads how long each process takes: for every process and every day or week bucket of the last 30 days (1 to 366),... | TENANT_ADMIN | implemented | direct | no | no | see report |
-| BP-PLATFORM-32 | Approval route, slice 1: one stage, one approver or N, a 'no' stops the route | The approval route, slice 1: ONE stage. An administrator sets, per module, who approves (a role or a named person) and how many must appr... | TENANT_ADMIN, TENANT_USER | planned | direct | no | no | see report |
-| BP-PLATFORM-33 | Approval route, slice 2: several stages in order, a 'no' stops the route | The approval route, slice 2: SEVERAL stages in order (for example operator, specialist, boss), each with its own who and how many; a 'no'... | TENANT_ADMIN, TENANT_USER | planned | direct | no | no | see report |
+| BP-PLATFORM-35 | Set the country of a company (default Kazakhstan; existing companies keep today's behaviour) | A COUNTRY field per tenant: an ISO 3166-1 alpha-2 code in the closed tenant settings list. | TENANT_ADMIN | planned | direct | yes | no | see report |
+| BP-PLATFORM-36 | Install the country data pack of a company (Kazakhstan first): default time zone and currency, holidays and transfers, legal minimum leave days, default print forms | When a company has a country, a pack LOADER writes the pack's tables as data in the company: (1) default time zone and currency (used onl... | TENANT_ADMIN, PLATFORM_ADMIN | planned | direct | yes | no | see report |
+| BP-PLATFORM-37 | Legal minimum of leave days: a company may raise it, never go below it | The pack carries, per leave type, the legal minimum number of days and the unit (Kazakhstan: calendar days; 24 days a year is the value o... | TENANT_ADMIN | planned | direct | yes | no | see report |
+| BP-PLATFORM-38 | Default print forms by country: the company copies a default template and edits its own | The pack lists default print forms for the country (Kazakhstan: the shipped official forms, priv/print_forms/, with ru and kk text in pri... | TENANT_ADMIN | planned | direct | yes | no | see report |
+| BP-PLATFORM-39 | Approval route, slice 1: one stage, one approver or N, a 'no' stops the route | The approval route, slice 1: ONE stage. An administrator sets, per module, who approves (a role or a named person) and how many must appr... | TENANT_ADMIN, TENANT_USER | planned | direct | no | no | see report |
+| BP-PLATFORM-40 | Approval route, slice 2: several stages in order, a 'no' stops the route | The approval route, slice 2: SEVERAL stages in order (for example operator, specialist, boss), each with its own who and how many; a 'no'... | TENANT_ADMIN, TENANT_USER | planned | direct | no | no | see report |
 
 ## BP-PLATFORM-01 -- Register a tenant (company) through the registration process and look it up
 
@@ -1369,7 +1373,143 @@ A company administrator reads how long each process takes: for every process and
 - UAT: not automated yet (read-only route; no scenario)
 - security: no
 
-## BP-PLATFORM-32 -- Approval route, slice 1: one stage, one approver or N, a 'no' stops the route
+## BP-PLATFORM-35 -- Set the country of a company (default Kazakhstan; existing companies keep today's behaviour)
+
+A COUNTRY field per tenant: an ISO 3166-1 alpha-2 code in the closed tenant settings list. A tenant without the key reads KZ, so every existing tenant behaves exactly as today with no data migration (the key is absent = KZ). Changing the country does not rewrite data already entered: it selects which country data pack is the source of defaults (BP-PLATFORM-36). HARD-WIRED TO KAZAKHSTAN TODAY (READ at origin/main, 7 Dec 2026): time zone default 'Asia/Almaty' lib/letflow/identity/tenant_timezone.ex:19; currency default 'KZT' lib/letflow/currencies/catalog.ex:30 and lib/letflow/modules/assets/settings.ex:18; order/document numbering year 'calendar year at UTC+5' lib/letflow/documents.ex:562 (the time-zone fix is BP-PLATFORM-33 of the sibling task, not repeated here); all shipped official print forms are Kazakh forms (priv/print_forms/da1.json..z7.json, currency words in lib/letflow/modules/assets/form_da1.ex:16 and count_sheet_print.ex:55); the closed settings list has no country key (lib/letflow/identity/tenant_settings.ex:35, @allowed_keys). CORE: the one new key and its check. TENANT CUSTOMIZATION: none for the key itself; every value the pack supplies stays editable. Sources: docs/bp/localization-by-tenant-analysis.md (section 2.2: data pack first); ISO 3166-1 country codes (clause UNVERIFIED); Unicode CLDR locale data (release UNVERIFIED); Labour Code of the Republic of Kazakhstan (UNVERIFIED, no official text read).
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- TenantSettingsManage (existing, routers/tenant_settings.ex:42,46)
+
+**Steps.**
+
+1. **TENANT_ADMIN**.
+   Result: PLANNED: read the settings: country is KZ for a tenant that never set it
+2. **TENANT_ADMIN**.
+   Result: PLANNED: set country to another code of the pack list; the answer shows it; the audit has a line
+3. **TENANT_ADMIN**.
+   Result: PLANNED: set the country back to KZ (cleanup)
+
+**Refusals.**
+
+- a code that is not two capital letters or has no pack: 422, setting unchanged
+- a caller without TenantSettingsManage: 403
+
+**Runner scenario.**
+
+- `test/uat/processes/BP-PLATFORM-35-country-setting.json` (runner id `BP-PLATFORM-35-country-setting`)
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry on main yet: owner-approved core change (PM 7 Dec 2026, decision 2 of proposals/hr-three-decisions-for-the-owner.md, D-253); the build task is queued after this map merges)
+- UAT: design written; blocked until the build task merges
+- security: no
+
+## BP-PLATFORM-36 -- Install the country data pack of a company (Kazakhstan first): default time zone and currency, holidays and transfers, legal minimum leave days, default print forms
+
+When a company has a country, a pack LOADER writes the pack's tables as data in the company: (1) default time zone and currency (used only when the company has not set its own); (2) the working calendar of holidays and transfers: the table and the arithmetic are BP-PLATFORM-34 (sibling task, the first table of this pack) and are NOT described again here, the pack only seeds its rows; (3) legal minimum leave days per leave type with the unit (BP-PLATFORM-37); (4) default print forms as templates (BP-PLATFORM-38). Legal rules never go into tenant-written scripts: they are rows of the pack. A NAMED SHIPPED RULE is allowed only where tables cannot express it: none is needed now; the first candidate is the leave over a holiday case (docs/bp/localization-by-tenant-analysis.md section 3.2), to be proven by a written case. Other countries come later as data only (a new pack, no new code). The loader is repeatable: a second run changes nothing and never overwrites a value the tenant edited. Carrier: the existing tenant config bundle and solution pack (lib/letflow/tenant_config_bundle.ex:89,174; lib/letflow/definitions/solution_pack.ex). CORE: the loader, the pack format, the minimum check. TENANT CUSTOMIZATION: extra rows, raised values, edited templates. Sources: docs/bp/localization-by-tenant-analysis.md (section 2.2: data pack first); ISO 3166-1 country codes (clause UNVERIFIED); Unicode CLDR locale data (release UNVERIFIED); Labour Code of the Republic of Kazakhstan (UNVERIFIED, no official text read).
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- TenantSettingsManage (existing, routers/tenant_settings.ex:42,46)
+- `PLATFORM_ADMIN` -- platform scope (to be named by the build task)
+
+**Steps.**
+
+1. **PLATFORM_ADMIN**.
+   Result: PLANNED: load the Kazakhstan pack into the company; the answer lists the tables and row counts
+2. **TENANT_ADMIN**.
+   Result: PLANNED: read each table of the pack: time zone and currency defaults, calendar rows, leave minimums, print templates
+3. **PLATFORM_ADMIN**.
+   Result: PLANNED: load the pack a second time: nothing changes, a value edited by the tenant is kept
+4. **PLATFORM_ADMIN**.
+   Result: PLANNED: remove the pack rows added by the walk (cleanup)
+
+**Refusals.**
+
+- a country with no pack: 422, nothing written
+- a caller without the pack permission: 403, nothing written
+- a pack row that is below a legal minimum or malformed: the whole load refused, nothing written
+
+**Runner scenario.**
+
+- `test/uat/processes/BP-PLATFORM-36-country-pack-load.json` (runner id `BP-PLATFORM-36-country-pack-load`)
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry on main yet: owner-approved core change (PM 7 Dec 2026, decision 2 of proposals/hr-three-decisions-for-the-owner.md, D-253); the build task is queued after this map merges)
+- UAT: design written; blocked until the build task merges
+- security: no
+
+## BP-PLATFORM-37 -- Legal minimum of leave days: a company may raise it, never go below it
+
+The pack carries, per leave type, the legal minimum number of days and the unit (Kazakhstan: calendar days; 24 days a year is the value of the HR specification, SECONDARY-READ, UNVERIFIED against the Labour Code text, a local expert confirms it before the pack ships: docs/bp/hr/README.md A-17, В5). The company has its own days-per-year setting. Saving a value below the pack minimum is refused; equal or higher is accepted. A company without a country reads the Kazakhstan pack, so the check holds for existing companies too. CORE: the check and the pack field. TENANT CUSTOMIZATION: the company value above the minimum. Sources: docs/bp/localization-by-tenant-analysis.md (section 2.2: data pack first); ISO 3166-1 country codes (clause UNVERIFIED); Unicode CLDR locale data (release UNVERIFIED); Labour Code of the Republic of Kazakhstan (UNVERIFIED, no official text read).
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- TenantSettingsManage (existing, routers/tenant_settings.ex:42,46)
+
+**Steps.**
+
+1. **TENANT_ADMIN**.
+   Result: PLANNED: read the minimum and the company value of annual leave days
+2. **TENANT_ADMIN**.
+   Result: PLANNED: raise the value by one: accepted
+3. **TENANT_ADMIN**.
+   Result: PLANNED: set the value one below the minimum: refused, the value stays
+4. **TENANT_ADMIN**.
+   Result: PLANNED: restore the value read at the start (cleanup)
+
+**Refusals.**
+
+- a value below the pack minimum: 422, value unchanged
+- a non-number or negative value: 422
+- a caller without the settings permission: 403
+
+**Runner scenario.**
+
+- `test/uat/processes/BP-PLATFORM-37-leave-minimum.json` (runner id `BP-PLATFORM-37-leave-minimum`)
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry on main yet: owner-approved core change (PM 7 Dec 2026, decision 2 of proposals/hr-three-decisions-for-the-owner.md, D-253); the build task is queued after this map merges)
+- UAT: design written; blocked until the build task merges
+- security: no
+
+## BP-PLATFORM-38 -- Default print forms by country: the company copies a default template and edits its own
+
+The pack lists default print forms for the country (Kazakhstan: the shipped official forms, priv/print_forms/, with ru and kk text in priv/print_forms/messages.json). A company COPIES a default into its own template and edits the copy; the default itself is never edited and never changed by the company (D-268). Existing mechanism: tenant templates per (form, locale) with draft, active, retired and rollback in lib/letflow/documents/official_form_templates.ex and lib/letflow/documents/form_template.ex; print override lib/letflow/documents/print_overrides.ex (knows only ru and kk; more locales for another country is a later core change, analysis C7). Until the company copies, printing uses the country default; a company without a country prints exactly as today. CORE: the list of defaults per country and the copy action. TENANT CUSTOMIZATION: the edited copy. Sources: docs/bp/localization-by-tenant-analysis.md (section 2.2: data pack first); ISO 3166-1 country codes (clause UNVERIFIED); Unicode CLDR locale data (release UNVERIFIED); Labour Code of the Republic of Kazakhstan (UNVERIFIED, no official text read).
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- TenantSettingsManage (existing, routers/tenant_settings.ex:42,46)
+
+**Steps.**
+
+1. **TENANT_ADMIN**.
+   Result: PLANNED: list the default print forms of the country
+2. **TENANT_ADMIN**.
+   Result: PLANNED: copy one default into the company's own template; the copy is a draft and the default is unchanged
+3. **TENANT_ADMIN**.
+   Result: PLANNED: edit and activate the copy; a print uses it; retire it and the print returns to the default (cleanup)
+
+**Refusals.**
+
+- editing the default itself: refused, default unchanged
+- copying a form the country has no default for: 404
+- a caller without the template permission: 403
+
+**Runner scenario.**
+
+- `test/uat/processes/BP-PLATFORM-38-country-print-defaults.json` (runner id `BP-PLATFORM-38-country-print-defaults`)
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry on main yet: owner-approved core change (PM 7 Dec 2026, decision 2 of proposals/hr-three-decisions-for-the-owner.md, D-253); the build task is queued after this map merges)
+- UAT: design written; blocked until the build task merges
+- security: no
+
+## BP-PLATFORM-39 -- Approval route, slice 1: one stage, one approver or N, a 'no' stops the route
 
 The approval route, slice 1: ONE stage. An administrator sets, per module, who approves (a role or a named person) and how many must approve (one or N). A 'no' stops the route. HR default: the Chief HR Officer, one approver; when the doer is that same person, doing and approving are one action with two logged facts. Side of the rule (D-223): a human decides, so it is a business process; the counting is an engine function. Common practice: workflow stage with N-of-M quorum and separation of duties (Workflow Patterns, van der Aalst et al.; ISO/IEC 27001 Annex A segregation of duties; clause numbers UNVERIFIED, see docs/bp/approval-route-analysis.md section 8). CORE: route, stage, counting, who-resolution at run time, one-action option. TENANT CUSTOMIZATION: which route a module uses, who, how many, the switch. Today (read on main 7 Dec 2026): a HUMAN_TASK addressed to a role (lib/letflow/definitions/graph.ex:1207, the CHK-09 block); distinct_from (lib/letflow/engine/separation_of_duties.ex:3); the four-eyes switch per process step (lib/letflow/approval_rules.ex, routes lib/letflow/routers/approval_rules.ex:32 and :38, screen admin/approval-rules); the approval gateway calls (lib/letflow/engine/approval_step.ex:84 four_eyes_required, :92 self_approval, :128 evidence). There is NO route or stage object and NO 'how many' (the parallel join is all-of-all); Letflow.RowApproval (lib/letflow/row_approval.ex:30) has two hard-coded names and no caller.
 
@@ -1408,9 +1548,9 @@ The approval route, slice 1: ONE stage. An administrator sets, per module, who a
 - UAT: planned -- no runner scenario yet.
 - security: no
 
-## BP-PLATFORM-33 -- Approval route, slice 2: several stages in order, a 'no' stops the route
+## BP-PLATFORM-40 -- Approval route, slice 2: several stages in order, a 'no' stops the route
 
-The approval route, slice 2: SEVERAL stages in order (for example operator, specialist, boss), each with its own who and how many; a 'no' at any stage stops the route. Adds the move of the hand-drawn approvals of stock, assets and procurement to routes, one module at a time. Builds on slice 1 (BP-PLATFORM-32). Return to an earlier stage is NOT in this slice (Q4 of the analysis is open). Practice and customization split as in BP-PLATFORM-32. Today (read on main 7 Dec 2026): a HUMAN_TASK addressed to a role (lib/letflow/definitions/graph.ex:1207, the CHK-09 block); distinct_from (lib/letflow/engine/separation_of_duties.ex:3); the four-eyes switch per process step (lib/letflow/approval_rules.ex, routes lib/letflow/routers/approval_rules.ex:32 and :38, screen admin/approval-rules); the approval gateway calls (lib/letflow/engine/approval_step.ex:84 four_eyes_required, :92 self_approval, :128 evidence). There is NO route or stage object and NO 'how many' (the parallel join is all-of-all); Letflow.RowApproval (lib/letflow/row_approval.ex:30) has two hard-coded names and no caller.
+The approval route, slice 2: SEVERAL stages in order (for example operator, specialist, boss), each with its own who and how many; a 'no' at any stage stops the route. Adds the move of the hand-drawn approvals of stock, assets and procurement to routes, one module at a time. Builds on slice 1 (BP-PLATFORM-39). Return to an earlier stage is NOT in this slice (Q4 of the analysis is open). Practice and customization split as in BP-PLATFORM-39. Today (read on main 7 Dec 2026): a HUMAN_TASK addressed to a role (lib/letflow/definitions/graph.ex:1207, the CHK-09 block); distinct_from (lib/letflow/engine/separation_of_duties.ex:3); the four-eyes switch per process step (lib/letflow/approval_rules.ex, routes lib/letflow/routers/approval_rules.ex:32 and :38, screen admin/approval-rules); the approval gateway calls (lib/letflow/engine/approval_step.ex:84 four_eyes_required, :92 self_approval, :128 evidence). There is NO route or stage object and NO 'how many' (the parallel join is all-of-all); Letflow.RowApproval (lib/letflow/row_approval.ex:30) has two hard-coded names and no caller.
 
 **Actors and their permissions.**
 
@@ -1454,5 +1594,5 @@ The approval route, slice 2: SEVERAL stages in order (for example operator, spec
 
 ## Gaps of the area
 
-- 3 process(es) have no runner scenario: BP-PLATFORM-31, BP-PLATFORM-32, BP-PLATFORM-33
-- 10 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-32, BP-PLATFORM-33
+- 3 process(es) have no runner scenario: BP-PLATFORM-31, BP-PLATFORM-39, BP-PLATFORM-40
+- 14 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-35, BP-PLATFORM-36, BP-PLATFORM-37, BP-PLATFORM-38, BP-PLATFORM-39, BP-PLATFORM-40
