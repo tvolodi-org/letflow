@@ -4316,7 +4316,7 @@
       },
       {
         "role": "TENANT_ADMIN",
-        "permission": "StockRead (read); the permission that sets a minimum is chosen by the build design"
+        "permission": "StockRead (read); StockPost (set or delete a minimum; the STOREKEEPER holds both)"
       }
     ],
     "preconditions": [
@@ -4325,16 +4325,37 @@
     ],
     "tasks": [
       {
-        "actor": "TENANT_ADMIN",
+        "actor": "STOREKEEPER",
         "forms": [],
         "functions": [
-          "minimum per item and place: a field of an item-place pair (planned, no min_stock, minStock or minimum_quantity name in lib or web today)"
+          "Letflow.Modules.Stock.Minimums.put",
+          "Letflow.Modules.Stock.Minimums.delete"
         ],
-        "route": null,
+        "route": [
+          "PUT /api/v1/modules/stock/minimums",
+          "DELETE /api/v1/modules/stock/minimums/:id"
+        ],
         "code_refs": [
-          "lib/letflow/modules/stock/router.ex:230"
+          "lib/letflow/modules/stock/router.ex:448",
+          "lib/letflow/modules/stock/router.ex:462",
+          "lib/letflow/modules/stock/minimums.ex:33"
         ],
-        "result": "today nothing stores a minimum; planned: a tenant migration and one write route; the build is split server first, web second (backlog page rule)"
+        "result": "the minimum of one (item, place) pair is set or replaced (200) or deleted (204); stored in the tenant table stock_minimum (one row per pair, quantity in the item's base unit); tenant-wide callers only"
+      },
+      {
+        "actor": "STOREKEEPER",
+        "forms": [],
+        "functions": [
+          "Letflow.Modules.Stock.Minimums.list"
+        ],
+        "route": [
+          "GET /api/v1/modules/stock/minimums?below=true"
+        ],
+        "code_refs": [
+          "lib/letflow/modules/stock/router.ex:434",
+          "lib/letflow/modules/stock/minimums.ex:66"
+        ],
+        "result": "the pairs with a minimum, each with on_hand (ledger balance summed per item and place), shortfall and below; ?below=true keeps only the pairs under their minimum; a pair without a minimum is never listed"
       },
       {
         "actor": "STOREKEEPER",
@@ -4351,7 +4372,7 @@
           "lib/letflow/modules/stock/router.ex:230",
           "web/src/modules/stock/stockRoutes.tsx:41"
         ],
-        "result": "today the balances list: zero rows out, no minimum and no below-minimum filter; planned: a read route (or filter) that lists the pairs below their minimum, and a list screen with its own menu item"
+        "result": "planned (NEW-STK-01b, the web half): a list screen with its own menu item over GET /minimums; today the balances list has no minimum filter"
       }
     ],
     "inputs": [
@@ -4369,8 +4390,8 @@
       "a pair with no minimum is not listed (not an error)"
     ],
     "scenario": null,
-    "uat": "not walkable until the build lands; the build task writes the runner script (set minimum, receive below it, read the list, clean up). Count pins the build moves: route-count pins, nav pins, permission matrix, tenant table list (see docs of the stock area).",
-    "requirement": "no REQ entry on main yet: build tasks 'feat(stock): low-stock minimum per item and place, server part (NEW-STK-01a)' then 'feat(stock): low-stock list screen (NEW-STK-01b)'; owner answer D-269 item 4",
-    "status": "planned"
+    "uat": "not walkable until the screen lands (NEW-STK-01b); that task writes the runner script (set minimum, receive below it, read the list, clean up).",
+    "requirement": "server part delivered by T-4225 (NEW-STK-01a, Refs); remainder: 'feat(stock): low-stock list screen (NEW-STK-01b)' (list screen, nav entry, messages en/ru/kk); owner answer D-269 item 4",
+    "status": "partial"
   }
 ]

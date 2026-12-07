@@ -112,6 +112,8 @@ defmodule Letflow.Modules.Stock.Router do
   | `POST /stock-workbook/apply?org_unit_id=` (REQ-885; loads the checked workbook, writes a stock_quick_count document; `StockWorkbookImport.check_for_apply/3`, `Documents.workbook_apply/6`; `docs/runbooks/stock-workbook-import.md`) | `StockWorkbookApply` (T-2239: administrators only, not the storekeeper) | 201 `document_id, number, lines, remarks, approve_task_id`, 200 `applied false, changes 0, remarks` when no change, 404 for a scoped reader, 422 `org_unit_required`, `org_unit_not_found`, `invalid_filter`, `xlsx_unreadable`, `header_missing`, `workbook_too_large`, `too_many_changes`, `count_in_progress`, 409 `definition_not_active` (also a missing document type on a pre-0.20 install), 413 over the 2 MiB body |
   | `GET /stock-workbook/imports` (REQ-886; lists the last 50 workbook loads, `Documents.workbook_imports/2`, no query key) | `StockRead` | 200 `rows` (each `document_id, number, created_at, created_by, created_by_label, file_name, sheet, lines, remarks_count, state, reversal_pending`), 404 for a scoped reader, 422 `invalid_filter` (any query key) |
   | `POST /stock-workbook/imports/:id/cancel` (REQ-886; cancels or starts the reversal of a workbook load, `Documents.workbook_cancel/7`; body `{reason: text}`) | `StockReverse` | 200 `{action: "cancelled", lines: N}` (before approval) or `{action: "reverse_pending", lines: N}` (after posting), 404 for unknown/non-workbook/cross-tenant id, 409 `reversal_pending`, 422 `import_already_cancelled`, `reason_required`, `reason_too_long` |
+  | `GET /minimums` (T-4225, BP-STOCK-56, D-269; the minimum per item and place with `on_hand`, `shortfall`, `below`; `?below=true` keeps the pairs under their minimum; `Minimums.list/2`; tenant-wide only) | `StockRead` | 200 `rows, cutoff_seq, count`, 404 for a scoped reader, 422 `invalid_filter` |
+  | `PUT /minimums` (T-4225; body `{sku, location, minimum}`, upsert of the pair, `Minimums.put/3`) and `DELETE /minimums/:id` | `StockPost` | 200 the row / 204, 404 for a scoped caller, an unknown id or an item or place of another company, 422 `field_invalid`, `minimum_invalid`, `master_inactive`, `too_many_minimums` |
   | `GET /stock-workbook` (REQ-865; the whole current stock in the Qoimeks import layout, `Letflow.Modules.Stock.StockWorkbook.build/1`; no query key accepted) | `StockRead` | 200 `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` `stock-YYYY-MM-DD.xlsx`, 404 when the caller is a scoped reader (a full tenant-wide reader is required; a hidden unit's stock would otherwise appear as zero), 422 `invalid_filter` (any query key), `workbook_too_large` (more than 10 000 data rows) |
   | `GET /counts/:id/print/:kind[?lang=ru\|kk\|en]` (REQ-736; `kind` as above, `lang` default `ru`; with `form=inv18` on `differences` or `form=inv10` on `sheet` and `format=pdf\|docx&lang=ru\|kk` the official form Inv-18 / Tug-18 or Inv-10 / Tug-10, T-1418) | `StockRead` | 200 `application/pdf` (or `.docx`) of the issued document, 422 `invalid_lang`, `invalid_form`, `invalid_format`, `document_not_issued`, `print_too_large`, `print_unsupported_character`, `form_template_outdated` (docx with a company template, 0089 S3; print: `FormPrint.build/5 (tenant:)`); T-1905: `kind` `worksheet` (also on `paperwork/:kind`, xlsx) with `expected=0\|1` prints the count worksheet of an `ordered` or `counting` order, 422 `worksheet_not_available`, `invalid_expected`, `ledger_read_not_allowed`, `ledger_read_failed`, `count_too_large` |
 
@@ -200,6 +202,7 @@ defmodule Letflow.Modules.Stock.Router do
   alias Letflow.Modules.Stock.FormZ5
   alias Letflow.Modules.Stock.FormZ6
   alias Letflow.Modules.Stock.FormZ7
+  alias Letflow.Modules.Stock.Minimums
   alias Letflow.Modules.Stock.PostingRules
   alias Letflow.Modules.Stock.VoicePost
   alias Letflow.Modules.Stock.StockCardSource
@@ -424,6 +427,45 @@ defmodule Letflow.Modules.Stock.Router do
 
         {:error, reason} ->
           refuse_document(conn, reason)
+      end
+    end)
+  end
+
+  # T-4225 / BP-STOCK-56 / D-269: the minimum quantity per item and place, and the low-stock list.
+  # Tenant-wide holders only (the rows carry no org-unit scope): a scoped caller gets the uniform 404.
+  authz_get "/minimums", :StockRead do
+    with_read(conn, fn conn, authorized ->
+      with :ok <- full_reader(authorized),
+           {:ok, below?} <- minimums_filter(conn),
+           {:ok, answer} <- Minimums.list(authorized, below?) do
+        Response.ok(conn, answer)
+      else
+        {:error, :not_found} -> Response.not_found(conn)
+        {:error, :invalid_filter} -> refuse(conn, :invalid_filter)
+        {:error, _} -> Response.internal_error(conn)
+      end
+    end)
+  end
+
+  authz_put "/minimums", :StockPost do
+    with_access(conn, :post, fn conn, access ->
+      case Minimums.put(access.prefix, body(conn), access.actor_id) do
+        {:ok, row} -> Response.ok(conn, row)
+        {:error, :not_found} -> Response.not_found(conn)
+        {:error, :field_invalid} -> unprocessable(conn, "field_invalid")
+        {:error, :minimum_invalid} -> unprocessable(conn, "minimum_invalid")
+        {:error, :master_inactive} -> unprocessable(conn, "master_inactive")
+        {:error, :too_many_minimums} -> unprocessable(conn, "too_many_minimums")
+        {:error, _} -> Response.internal_error(conn)
+      end
+    end)
+  end
+
+  authz_delete "/minimums/:id", :StockPost do
+    with_access(conn, :post, fn conn, access ->
+      case Minimums.delete(access.prefix, conn.params["id"]) do
+        :ok -> Response.no_content(conn)
+        {:error, :not_found} -> Response.not_found(conn)
       end
     end)
   end
@@ -1873,6 +1915,15 @@ defmodule Letflow.Modules.Stock.Router do
   end
 
   # Refuses any query key: used by routes that take no query parameters.
+  defp minimums_filter(conn) do
+    case list_params(conn) do
+      params when params == %{} -> {:ok, false}
+      %{"below" => "true"} = p when map_size(p) == 1 -> {:ok, true}
+      %{"below" => "false"} = p when map_size(p) == 1 -> {:ok, false}
+      _ -> {:error, :invalid_filter}
+    end
+  end
+
   defp no_params(conn) do
     if Plug.Conn.fetch_query_params(conn).query_params == %{},
       do: {:ok, %{}},

@@ -1378,7 +1378,10 @@ defmodule Letflow.TenantProvisioning do
     # T-3580 (POST BY VOICE, part A): the company switch for voice posting (default OFF) and the
     # one-time confirmations of a voice post. New tables; no existing row is altered.
     {20_261_202_120_001, Letflow.Repo.Migrations.CreateStockVoicePosting,
-     "20261202120001_create_stock_voice_posting.exs"}
+     "20261202120001_create_stock_voice_posting.exs"},
+    # T-4225 (BP-STOCK-56, D-269): the minimum quantity per item and place. New table; no existing row is altered.
+    {20_261_207_120_001, Letflow.Repo.Migrations.CreateStockMinimum,
+     "20261207120001_create_stock_minimum.exs"}
   ]
 
   @doc """

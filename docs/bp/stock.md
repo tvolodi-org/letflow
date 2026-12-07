@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `stock` has 56 process(es): 51 implemented, 2 partial, 3 planned. Executed by: 56 direct, 0 definition.
+The area `stock` has 56 process(es): 51 implemented, 3 partial, 2 planned. Executed by: 56 direct, 0 definition.
 
 ## The processes of the area
 
@@ -66,7 +66,7 @@ The area `stock` has 56 process(es): 51 implemented, 2 partial, 3 planned. Execu
 | BP-STOCK-53 | Units and ids shown by code and name, never a raw UUID (sweep) | Built (#5321 mobile, #5327 server): a line's unit and every id of the stock document print and export (server) and of the document form (... | STOREKEEPER | implemented | direct | no | no | see report |
 | BP-STOCK-54 | Voice on the web document form and the home-screen voice entry | Partial/planned: the web form shows only a hint with a link to the mobile app (#5303, DocumentForm.tsx:254-256); the web recorder (record... | STOREKEEPER | planned | direct | no | no | see report |
 | BP-STOCK-55 | Receive with inspection: the composite stock_receive_inspect | A storekeeper creates a receipt flagged inspection and issues it (no posting of its own). | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
-| BP-STOCK-56 | Low-stock list: items below their minimum at a place | A storekeeper or administrator opens a list of what to reorder: every item and place pair whose balance is below the minimum set for that... | STOREKEEPER, TENANT_ADMIN | planned | direct | no | no | see report |
+| BP-STOCK-56 | Low-stock list: items below their minimum at a place | A storekeeper or administrator opens a list of what to reorder: every item and place pair whose balance is below the minimum set for that... | STOREKEEPER, TENANT_ADMIN | partial | direct | no | no | see report |
 
 ## BP-STOCK-01 -- Receive goods
 
@@ -2002,14 +2002,16 @@ A storekeeper or administrator opens a list of what to reorder: every item and p
 **Actors and their permissions.**
 
 - `STOREKEEPER` -- StockRead
-- `TENANT_ADMIN` -- StockRead (read); the permission that sets a minimum is chosen by the build design
+- `TENANT_ADMIN` -- StockRead (read); StockPost (set or delete a minimum; the STOREKEEPER holds both)
 
 **Steps.**
 
-1. **TENANT_ADMIN**: function `minimum per item and place: a field of an item-place pair (planned, no min_stock, minStock or minimum_quantity name in lib or web today)`
-   Result: today nothing stores a minimum; planned: a tenant migration and one write route; the build is split server first, web second (backlog page rule)
-2. **STOREKEEPER**: screen `admin/stock/balances`, call `GET /api/v1/modules/stock/balances`, function `BalancesPage`
-   Result: today the balances list: zero rows out, no minimum and no below-minimum filter; planned: a read route (or filter) that lists the pairs below their minimum, and a list screen with its own menu item
+1. **STOREKEEPER**: call `PUT /api/v1/modules/stock/minimums`, `DELETE /api/v1/modules/stock/minimums/:id`, function `Letflow.Modules.Stock.Minimums.put`, `Letflow.Modules.Stock.Minimums.delete`
+   Result: the minimum of one (item, place) pair is set or replaced (200) or deleted (204); stored in the tenant table stock_minimum (one row per pair, quantity in the item's base unit); tenant-wide callers only
+2. **STOREKEEPER**: call `GET /api/v1/modules/stock/minimums?below=true`, function `Letflow.Modules.Stock.Minimums.list`
+   Result: the pairs with a minimum, each with on_hand (ledger balance summed per item and place), shortfall and below; ?below=true keeps only the pairs under their minimum; a pair without a minimum is never listed
+3. **STOREKEEPER**: screen `admin/stock/balances`, call `GET /api/v1/modules/stock/balances`, function `BalancesPage`
+   Result: planned (NEW-STK-01b, the web half): a list screen with its own menu item over GET /minimums; today the balances list has no minimum filter
 
 **Refusals.**
 
@@ -2024,8 +2026,8 @@ A storekeeper or administrator opens a list of what to reorder: every item and p
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry on main yet: build tasks 'feat(stock): low-stock minimum per item and place, server part (NEW-STK-01a)' then 'feat(stock): low-stock list screen (NEW-STK-01b)'; owner answer D-269 item 4)
-- UAT: not walkable until the build lands; the build task writes the runner script (set minimum, receive below it, read the list, clean up). Count pins the build moves: route-count pins, nav pins, permission matrix, tenant table list (see docs of the stock area).
+- implementation: `partial` (requirement: server part delivered by T-4225 (NEW-STK-01a, Refs); remainder: 'feat(stock): low-stock list screen (NEW-STK-01b)' (list screen, nav entry, messages en/ru/kk); owner answer D-269 item 4)
+- UAT: not walkable until the screen lands (NEW-STK-01b); that task writes the runner script (set minimum, receive below it, read the list, clean up).
 - security: no
 
 ## Orphans (docs/bp/orphans-stock.md)
