@@ -211,7 +211,8 @@ defmodule Letflow.Modules.Stock.MinimumsTest do
     foreign = req(:delete, "/minimums/#{id}", ctx.tok_b)
     unknown = req(:delete, "/minimums/#{Ecto.UUID.generate()}", ctx.tok_b)
     assert foreign.status == 404 and unknown.status == 404
-    assert foreign.resp_body == unknown.resp_body
+    strip = fn b -> b |> Jason.decode!() |> Map.delete("trace_id") end
+    assert strip.(foreign.resp_body) == strip.(unknown.resp_body)
     assert count(ctx.schema) == 1
   end
 
