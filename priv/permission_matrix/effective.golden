@@ -1,10 +1,10 @@
 # letflow effective permission matrix
 # format: 1
 # regenerate: MIX_ENV=dev mix letflow.permission_matrix --write
-# modules: assets@0.32.0,catalog_items@0.6.0,codes@0.7.0,exam@0.1.0,locations@0.5.0,maintenance@0.6.0,mes_core@0.5.0,org@0.3.0,procurement@0.1.0,stock@0.28.0
+# modules: assets@0.32.0,catalog_items@0.7.0,codes@0.7.0,exam@0.1.0,locations@0.5.0,maintenance@0.6.0,mes_core@0.5.0,org@0.3.0,procurement@0.1.0,stock@0.28.0
 # roles: 9
-# permissions: 113
-# rows: 1017
+# permissions: 114
+# rows: 1026
 # columns: role permission allowed owner via
 AGENT_RUNNER ApprovalRulesManage false core -
 AGENT_RUNNER AssetsApprove false module:assets -
@@ -20,6 +20,7 @@ AGENT_RUNNER AttachmentsManage false core -
 AGENT_RUNNER AttachmentsRead false core -
 AGENT_RUNNER AuditRead false core -
 AGENT_RUNNER CatalogConversionRead false module:catalog_items -
+AGENT_RUNNER CatalogLotQuality false module:catalog_items -
 AGENT_RUNNER CatalogLotsWrite false module:catalog_items -
 AGENT_RUNNER CodesRead false module:codes -
 AGENT_RUNNER CodesWrite false module:codes -
@@ -133,6 +134,7 @@ CANDIDATE AttachmentsManage false core -
 CANDIDATE AttachmentsRead false core -
 CANDIDATE AuditRead false core -
 CANDIDATE CatalogConversionRead false module:catalog_items -
+CANDIDATE CatalogLotQuality false module:catalog_items -
 CANDIDATE CatalogLotsWrite false module:catalog_items -
 CANDIDATE CodesRead false module:codes -
 CANDIDATE CodesWrite false module:codes -
@@ -246,6 +248,7 @@ PLATFORM_ADMIN AttachmentsManage true core core
 PLATFORM_ADMIN AttachmentsRead true core core
 PLATFORM_ADMIN AuditRead true core core
 PLATFORM_ADMIN CatalogConversionRead true module:catalog_items core
+PLATFORM_ADMIN CatalogLotQuality true module:catalog_items core
 PLATFORM_ADMIN CatalogLotsWrite true module:catalog_items core
 PLATFORM_ADMIN CodesRead true module:codes core
 PLATFORM_ADMIN CodesWrite true module:codes core
@@ -359,6 +362,7 @@ PROCESS_DESIGNER AttachmentsManage false core -
 PROCESS_DESIGNER AttachmentsRead true core core
 PROCESS_DESIGNER AuditRead false core -
 PROCESS_DESIGNER CatalogConversionRead false module:catalog_items -
+PROCESS_DESIGNER CatalogLotQuality false module:catalog_items -
 PROCESS_DESIGNER CatalogLotsWrite false module:catalog_items -
 PROCESS_DESIGNER CodesRead false module:codes -
 PROCESS_DESIGNER CodesWrite false module:codes -
@@ -472,6 +476,7 @@ PROCESS_OPERATOR AttachmentsManage true core core
 PROCESS_OPERATOR AttachmentsRead true core core
 PROCESS_OPERATOR AuditRead true core core
 PROCESS_OPERATOR CatalogConversionRead false module:catalog_items -
+PROCESS_OPERATOR CatalogLotQuality false module:catalog_items -
 PROCESS_OPERATOR CatalogLotsWrite false module:catalog_items -
 PROCESS_OPERATOR CodesRead false module:codes -
 PROCESS_OPERATOR CodesWrite false module:codes -
@@ -585,6 +590,7 @@ STOREKEEPER AttachmentsManage false core -
 STOREKEEPER AttachmentsRead false core -
 STOREKEEPER AuditRead false core -
 STOREKEEPER CatalogConversionRead false module:catalog_items -
+STOREKEEPER CatalogLotQuality false module:catalog_items -
 STOREKEEPER CatalogLotsWrite false module:catalog_items -
 STOREKEEPER CodesRead true module:codes grant
 STOREKEEPER CodesWrite false module:codes -
@@ -698,6 +704,7 @@ TASK_WORKER AttachmentsManage false core -
 TASK_WORKER AttachmentsRead true core core
 TASK_WORKER AuditRead false core -
 TASK_WORKER CatalogConversionRead false module:catalog_items -
+TASK_WORKER CatalogLotQuality false module:catalog_items -
 TASK_WORKER CatalogLotsWrite false module:catalog_items -
 TASK_WORKER CodesRead false module:codes -
 TASK_WORKER CodesWrite false module:codes -
@@ -811,6 +818,7 @@ TENANT_ADMIN AttachmentsManage true core core
 TENANT_ADMIN AttachmentsRead true core core
 TENANT_ADMIN AuditRead true core core
 TENANT_ADMIN CatalogConversionRead true module:catalog_items core
+TENANT_ADMIN CatalogLotQuality true module:catalog_items core
 TENANT_ADMIN CatalogLotsWrite true module:catalog_items core
 TENANT_ADMIN CodesRead true module:codes core
 TENANT_ADMIN CodesWrite true module:codes core
@@ -924,6 +932,7 @@ TENANT_AUDITOR AttachmentsManage false core -
 TENANT_AUDITOR AttachmentsRead true core core
 TENANT_AUDITOR AuditRead true core core
 TENANT_AUDITOR CatalogConversionRead false module:catalog_items -
+TENANT_AUDITOR CatalogLotQuality false module:catalog_items -
 TENANT_AUDITOR CatalogLotsWrite false module:catalog_items -
 TENANT_AUDITOR CodesRead false module:codes -
 TENANT_AUDITOR CodesWrite false module:codes -

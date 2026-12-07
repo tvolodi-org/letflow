@@ -359,4 +359,107 @@ defmodule Letflow.Modules.CatalogItems.LotWritersTest do
     assert_raise ArgumentError, fn -> CatalogItems.create_lot(ctx.schema, %{}, %{}) end
     assert {:error, {:field_invalid, "attrs"}} = CatalogItems.create_lot(ctx.schema, "x", opts())
   end
+
+  describe "MES-L1 quality status" do
+    defp qlot!(ctx, code, extra \\ %{}) do
+      attrs = Map.merge(%{"item_id" => ctx.item.record_id, "code" => code}, extra)
+      {:ok, lot} = CatalogItems.create_lot(ctx.schema, attrs, opts())
+      lot
+    end
+
+    test "Q-01 a new lot is released unless created in quarantine", ctx do
+      assert Map.get(qlot!(ctx, "Q1"), "quality_status", "released") == "released"
+
+      assert qlot!(ctx, "Q1B", %{"quality_status" => "quarantine"})["quality_status"] ==
+               "quarantine"
+    end
+
+    test "Q-02 allowed moves write one audit entry each, the same status is a no-op", ctx do
+      id = qlot!(ctx, "Q2")["record_id"]
+      set = &CatalogItems.set_lot_quality(ctx.schema, id, &1, opts())
+
+      assert {:ok, %{"quality_status" => "quarantine"}} = set.("quarantine")
+      assert length(audit_rows(ctx.schema)) == 2
+      assert {:ok, %{"quality_status" => "quarantine"}} = set.("quarantine")
+      assert length(audit_rows(ctx.schema)) == 2
+      assert {:ok, %{"quality_status" => "released"}} = set.("released")
+      assert {:ok, %{"quality_status" => "quarantine"}} = set.("quarantine")
+      assert {:ok, %{"quality_status" => "rejected"}} = set.("rejected")
+
+      entry =
+        audit_rows(ctx.schema)
+        |> Enum.filter(&(&1.action == "catalog_lot.quality_changed"))
+        |> List.last()
+
+      assert entry.before_state["quality_status"] == "quarantine"
+      assert entry.after_state["quality_status"] == "rejected"
+    end
+
+    test "Q-03 rejected is final, a released lot cannot go straight to rejected", ctx do
+      id = qlot!(ctx, "Q3")["record_id"]
+
+      assert_refused(ctx, {:error, :transition_not_allowed}, fn ->
+        CatalogItems.set_lot_quality(ctx.schema, id, "rejected", opts())
+      end)
+
+      {:ok, _} = CatalogItems.set_lot_quality(ctx.schema, id, "quarantine", opts())
+      {:ok, _} = CatalogItems.set_lot_quality(ctx.schema, id, "rejected", opts())
+
+      assert_refused(ctx, {:error, :transition_not_allowed}, fn ->
+        CatalogItems.set_lot_quality(ctx.schema, id, "released", opts())
+      end)
+    end
+
+    test "Q-04 unknown status, unknown lot, bad create value and update key", ctx do
+      id = qlot!(ctx, "Q4")["record_id"]
+
+      assert_refused(ctx, {:error, {:field_invalid, "quality_status"}}, fn ->
+        CatalogItems.set_lot_quality(ctx.schema, id, "bogus", opts())
+      end)
+
+      assert_refused(ctx, {:error, :lot_not_found}, fn ->
+        CatalogItems.set_lot_quality(ctx.schema, Ecto.UUID.generate(), "quarantine", opts())
+      end)
+
+      assert {:error, _} =
+               CatalogItems.create_lot(
+                 ctx.schema,
+                 %{"item_id" => ctx.item.record_id, "code" => "Q4B", "quality_status" => "x"},
+                 opts()
+               )
+
+      assert {:error, {:field_not_allowed, "quality_status"}} =
+               CatalogItems.update_lot(ctx.schema, id, %{"quality_status" => "rejected"}, opts())
+    end
+
+    test "Q-05 a lot stored with no quality_status reads as released and can be quarantined",
+         ctx do
+      old = lot!(ctx.schema, ctx.item.record_id, "Q5")
+      refute Map.has_key?(old.field_values, "quality_status")
+
+      assert {:ok, %{"quality_status" => "quarantine"}} =
+               CatalogItems.set_lot_quality(ctx.schema, old.record_id, "quarantine", opts())
+
+      old2 = lot!(ctx.schema, ctx.item.record_id, "Q5B")
+
+      assert {:ok, _} =
+               CatalogItems.set_lot_quality(ctx.schema, old2.record_id, "released", opts())
+
+      assert_refused(ctx, {:error, :transition_not_allowed}, fn ->
+        CatalogItems.set_lot_quality(ctx.schema, old2.record_id, "rejected", opts())
+      end)
+    end
+
+    test "Q-06 a lot is never born rejected, an unknown birth status is field_invalid", ctx do
+      for bad <- ["rejected", "x"] do
+        assert_refused(ctx, {:error, {:field_invalid, "quality_status"}}, fn ->
+          CatalogItems.create_lot(
+            ctx.schema,
+            %{"item_id" => ctx.item.record_id, "code" => "Q6", "quality_status" => bad},
+            opts()
+          )
+        end)
+      end
+    end
+  end
 end
