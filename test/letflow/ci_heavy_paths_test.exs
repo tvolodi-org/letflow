@@ -85,6 +85,10 @@ defmodule Letflow.CiHeavyPathsTest do
     assert ci =~
              "TEST_PARALLEL_SKIP_HEAVY: ${{ needs.changes.outputs.heavy == 'false' && '1' || '' }}"
 
+    # T-4159: the flake retry is EXTENDED-run only (never push CI / PR checks / merge queue).
+    assert ci =~
+             "TEST_PARALLEL_RETRY_FAILED: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '1' || '' }}"
+
     assert ci =~ "name: Backend gate (mix letflow.check)"
     assert ci =~ "name: Frontend gate (npm run check)"
   end
