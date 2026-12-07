@@ -441,51 +441,60 @@ defmodule Letflow.NumberSequences do
         definition = Repo.get!(Definition, row.sequence_id, prefix: prefix)
         counter = lock_row(Repo, definition, row.period, prefix)
 
-        outcome =
-          if counter.counter == row.number do
-            {:ok, _} = Repo.query("SELECT set_config('letflow.number_return', 'on', true)")
+        # A concurrent cancel of the same record may have committed while this one waited for
+        # the counter lock: re-check under the lock, the pre-lock check above cannot see it.
+        if logged?(entity_type, record_id, prefix) do
+          {:error, :already_cancelled}
+        else
+          finish_cancel(entity_type, record_id, actor_id, prefix, definition, row, counter)
+        end
+    end
+  end
 
-            Repo.delete_all(
-              from(n in Number,
-                where:
-                  n.entity_type == ^entity_type and n.record_id == type(^record_id, Ecto.UUID)
-              ),
-              prefix: prefix
-            )
+  defp finish_cancel(entity_type, record_id, actor_id, prefix, definition, row, counter) do
+    outcome =
+      if counter.counter == row.number do
+        {:ok, _} = Repo.query("SELECT set_config('letflow.number_return', 'on', true)")
 
-            Repo.update_all(
-              from(c in Counter,
-                where: c.sequence_id == ^definition.id and c.period == ^row.period
-              ),
-              [inc: [counter: -1]],
-              prefix: prefix
-            )
-
-            {:ok, _} = Repo.query("SELECT set_config('letflow.number_return', 'off', true)")
-            "returned"
-          else
-            "gap"
-          end
-
-        Repo.insert!(
-          %GapLog{
-            id: Ecto.UUID.generate(),
-            tenant_id: definition.tenant_id,
-            sequence_id: definition.id,
-            period: row.period,
-            number: row.number,
-            formatted: row.formatted,
-            entity_type: entity_type,
-            record_id: record_id,
-            outcome: outcome,
-            actor_id: actor_id,
-            inserted_at: DateTime.utc_now()
-          },
+        Repo.delete_all(
+          from(n in Number,
+            where: n.entity_type == ^entity_type and n.record_id == type(^record_id, Ecto.UUID)
+          ),
           prefix: prefix
         )
 
-        {:ok, %{outcome: outcome, number: row.number, formatted: row.formatted}}
-    end
+        Repo.update_all(
+          from(c in Counter,
+            where: c.sequence_id == ^definition.id and c.period == ^row.period
+          ),
+          [inc: [counter: -1]],
+          prefix: prefix
+        )
+
+        {:ok, _} = Repo.query("SELECT set_config('letflow.number_return', 'off', true)")
+        "returned"
+      else
+        "gap"
+      end
+
+    Repo.insert!(
+      %GapLog{
+        id: Ecto.UUID.generate(),
+        tenant_id: definition.tenant_id,
+        sequence_id: definition.id,
+        period: row.period,
+        number: row.number,
+        formatted: row.formatted,
+        entity_type: entity_type,
+        record_id: record_id,
+        outcome: outcome,
+        actor_id: actor_id,
+        inserted_at: DateTime.utc_now()
+      },
+      prefix: prefix
+    )
+
+    {:ok, %{outcome: outcome, number: row.number, formatted: row.formatted}}
   end
 
   defp logged?(entity_type, record_id, prefix) do

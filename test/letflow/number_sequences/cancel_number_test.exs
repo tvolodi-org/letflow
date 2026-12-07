@@ -101,6 +101,22 @@ defmodule Letflow.NumberSequences.CancelNumberTest do
     assert counter(s) == 1
   end
 
+  test "two concurrent cancels of the last number: one returns it, one is refused", %{s: s} do
+    a = create(s)
+
+    results =
+      1..2
+      |> Enum.map(fn _ ->
+        Task.async(fn -> NumberSequences.cancel_number("ns_order", a.record_id, nil, s) end)
+      end)
+      |> Task.await_many(30_000)
+
+    assert Enum.count(results, &match?({:ok, %{outcome: "returned"}}, &1)) == 1
+    assert Enum.count(results, &match?({:error, :already_cancelled}, &1)) == 1
+    assert length(NumberSequences.list_gap_log(s)) == 1
+    assert counter(s) == 0
+  end
+
   test "a record without a number answers :unnumbered", %{s: s} do
     assert {:ok, :unnumbered} =
              NumberSequences.cancel_number("ns_order", Ecto.UUID.generate(), nil, s)
