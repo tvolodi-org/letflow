@@ -18,7 +18,7 @@ The area `master` has 20 process(es): 17 implemented, 3 partial. Executed by: 20
 | BP-MASTER-05 | Link org units to locations | The tenant administrator says which places an org unit works at, so that a unit's people see only their places. | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-MASTER-06 | Load the catalog (units, items, counterparties) from a file | Items, units of measure and counterparties are not typed in on a screen: the tenant administrator loads them from a CSV or Excel file wit... | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-MASTER-07 | Load org units, locations and codes from a file | To seed a new tenant the administrator loads units, location nodes, code tags and code assignments with the same generic import, in depen... | TENANT_ADMIN | implemented | direct | yes | no | see report |
-| BP-MASTER-08 | Maintain lots of an item | The tenant administrator records a lot (batch) of an active item with a code, a producer, a mark and an expiry date, corrects it and reti... | TENANT_ADMIN | implemented | direct | yes | no | see report |
+| BP-MASTER-08 | Maintain lots of an item | The tenant administrator records a lot (batch) of an active item with a code, a producer, a mark, an expiry date and a quality status, co... | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-MASTER-09 | Receive, assign, release and retire a code | Barcodes, QR codes and RFID tags are first received into the tenant (a batch of values with a kind), then assigned to one place, item or... | TENANT_ADMIN, STOREKEEPER | implemented | direct | yes | no | see report |
 | BP-MASTER-10 | Print code labels | A tenant administrator picks up to 1000 received codes on the Codes screen and prints their labels as one PDF (a Code 128 label each, in... | TENANT_ADMIN, STOREKEEPER | implemented | direct | yes | no | see report |
 | BP-MASTER-11 | Security: permission matrix of the master data routes | Who may do what in org, locations, catalog lots and codes, and who is refused. | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | yes | see report |
@@ -276,11 +276,12 @@ To seed a new tenant the administrator loads units, location nodes, code tags an
 
 ## BP-MASTER-08 -- Maintain lots of an item
 
-The tenant administrator records a lot (batch) of an active item with a code, a producer, a mark and an expiry date, corrects it and retires it. One item has one lot per code.
+The tenant administrator records a lot (batch) of an active item with a code, a producer, a mark, an expiry date and a quality status, corrects it and retires it, and holds, releases or rejects it. One item has one lot per code.
 
 **Actors and their permissions.**
 
 - `TENANT_ADMIN` -- CatalogLotsWrite
+- `TENANT_ADMIN` -- CatalogLotQuality
 
 **Steps.**
 
@@ -290,7 +291,7 @@ The tenant administrator records a lot (batch) of an active item with a code, a 
    Result: producer, mark or expiry date (YYYY-MM-DD) corrected (200); the item and the code cannot change
 3. **TENANT_ADMIN**: screen `LotsPage`, call `POST /api/v1/modules/catalog_items/lots/:id/retire`, function `Letflow.Modules.CatalogItems.retire_lot`
    Result: the lot is inactive (200)
-4. **TENANT_ADMIN**: screen `LotsPage`, call `POST /api/v1/modules/catalog_items/lots/:id/quality`, function `Letflow.Modules.CatalogItems.set_lot_quality`
+4. **TENANT_ADMIN**: call `POST /api/v1/modules/catalog_items/lots/:id/quality`, function `Letflow.Modules.CatalogItems.set_lot_quality`
    Result: the lot quality status is changed by the transition table (200); needs CatalogLotQuality
 
 **Refusals.**

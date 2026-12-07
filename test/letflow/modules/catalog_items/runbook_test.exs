@@ -168,11 +168,36 @@ defmodule Letflow.Modules.CatalogItems.RunbookTest do
   end
 
   test "P5: item 25 names the conversion table, the converter and its limits" do
-    {25, text} = List.last(items())
+    {25, text} = Enum.find(items(), &(elem(&1, 0) == 25))
 
     for word <-
           ~w(catalog_uom_conversion Conversion density_kg_per_l 0.6.0 MES U2) do
       assert text =~ word, word
     end
+  end
+
+  test "P6: item 26 names the status, the writer, the permission and the version" do
+    {26, text} = Enum.find(items(), &(elem(&1, 0) == 26))
+
+    for word <-
+          ~w(quality_status set_lot_quality CatalogLotQuality quality_changed transition_not_allowed 0.7.0) do
+      assert text =~ word, word
+    end
+  end
+
+  test "P7: item 26 states the shipped default and the deploy-before-upgrade window" do
+    {26, text} = Enum.find(items(), &(elem(&1, 0) == 26))
+
+    # The shipped default is `released`: a lot born without the field stores no field and reads as
+    # released (`create_lot/3` stores the field only for a lot born `quarantine`). The paragraph must
+    # not claim the opposite (a fresh batch held by default).
+    assert text =~ "stores no field (reads `released`)"
+    refute text =~ "creating a lot works"
+
+    # Between the deploy and the module upgrade the tenant's active definition has no field: a
+    # create without it works, a create in quarantine is refused 422 record_payload_invalid
+    # (the definition is closed: `additionalProperties` is false).
+    assert text =~ "creating a lot without `quality_status` works"
+    assert text =~ "record_payload_invalid"
   end
 end

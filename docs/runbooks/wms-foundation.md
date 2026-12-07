@@ -308,6 +308,22 @@ this section was written. It covers the types `catalog_uom`, `catalog_item`, `ca
     direct path exists. Limits: there is no import function, route or screen for the table yet (U3), the type is
     managed (the generic routes refuse it), and nothing applies a conversion at posting (a source scan of all of `lib/` guards it). Refusal atoms: `:no_path` (plan name conversion_not_found), `:density_required` (density_missing), `:conversion_ambiguous`, `:dimension_mismatch`, `:invalid_row`, `:invalid_amount`. Upgrade class A (new type,
     no step needed, `min_upgradable_from` unchanged).
+26. **Lot quality status (MES-L1, `catalog_items` 0.7.0; ISO 9001:2015 clause 8.6 release of products and 8.7 control of nonconforming output; 21 CFR 211.84 and 211.165; EU GMP Part I chapter 5 -- clause numbers quoted from memory, UNVERIFIED).**
+    `catalog_lot` has one optional enum `quality_status` (`quarantine`, `released`, `rejected`); absent reads as
+    `released`. The one writer of a CHANGE is `Letflow.Modules.CatalogItems.set_lot_quality/4`
+    (`lib/letflow/modules/catalog_items/lots.ex`), reached by `POST /api/v1/modules/catalog_items/lots/:id/quality`
+    (body `quality_status`, `idempotency_key`) behind the permission `CatalogLotQuality` (no `role_grants`: TENANT_ADMIN
+    and PLATFORM_ADMIN; an installation grants it to its QC role by role grant). Moves: quarantine to released,
+    quarantine to rejected, released to quarantine; `rejected` is final; the same status again is a no-op (no write,
+    no audit); anything else is 422 `transition_not_allowed`; an unknown status is 422 `field_invalid`. One audit
+    entry `catalog_lot.quality_changed`. A new lot stores no field (reads `released`) unless `create_lot` is given
+    `quarantine`; any other birth status (`rejected` included) is `field_invalid`. A lot made before 0.7.0 has no
+    `quality_status` and reads as `released`; there is no data step, because a declarative backfill fails a tenant
+    whose `catalog_lot` type has no instance yet. Between deploy and the module upgrade a tenant's active definition
+    has no `quality_status`: creating a lot without `quality_status` works, while a lot created in `quarantine` and a
+    quarantine of an existing lot are refused 422 `record_payload_invalid` until the upgrade runs. The field is not
+    queried, so the upgrade needs no table change. Nothing in stock reads the status yet: the posting guard that
+    refuses a held lot is a later item (MES-S2, setting `lot_hold_enabled`, default off).
 
 ## Locations module limits
 
