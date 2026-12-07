@@ -497,4 +497,66 @@ defmodule Letflow.Release.TenantOnboardingCheckTest do
     assert List.last(lines) =~ "employee user links"
     refute Enum.join(lines, "\n") =~ "Second Private Employee"
   end
+
+  test "T-4224 F1: a tenant marked flat needs no storekeeper and any employee count; a tenant not marked flat stays strict" do
+    {tenant, realm} = tenant!()
+    h = host()
+    add_host!(tenant, h)
+    ready = ready!(tenant)
+
+    # No storekeeper member left, and a second active, linked employee: both strict rules fire.
+    role =
+      Repo.get_by!(TenantRole, [name: "STOREKEEPER", kind: :platform_role],
+        prefix: tenant.schema_name
+      )
+
+    Repo.delete_all(
+      from(gm in Letflow.Identity.GroupMember, where: gm.group_id == ^role.group_id),
+      prefix: tenant.schema_name
+    )
+
+    user2 =
+      %User{}
+      |> User.create_changeset(%{
+        "username" => "flat-second-#{System.unique_integer([:positive])}",
+        "display_name" => "Flat Second",
+        "email" => "flat-second@example.test"
+      })
+      |> Repo.insert!(prefix: tenant.schema_name)
+
+    {:ok, _} =
+      Org.create_employee(
+        tenant.schema_name,
+        %{
+          "code" => "FLAT-EMPLOYEE-2",
+          "full_name" => "Flat Employee Two",
+          "org_unit_id" => ready.unit,
+          "user_id" => user2.id
+        },
+        write_opts()
+      )
+
+    assert {:error, strict} = Check.run(tenant.slug, realm: realm, host: h, date: @date)
+    res = results(strict)
+    assert elem(res["storekeeper users"], 0) == {:fail, :storekeeper_missing}
+    assert elem(res["active employees"], 0) == {:fail, :active_employee_count}
+
+    {:ok, _} =
+      Identity.update_tenant_settings(tenant.slug, %{
+        settings: %{"app_name" => "Private app name", "org.flat" => true}
+      })
+
+    assert {:ok, flat} = Check.run(tenant.slug, realm: realm, host: h, date: @date)
+    refute Enum.any?(flat.checks, &match?({:fail, _}, &1.result))
+    res = results(flat)
+    assert res["storekeeper users"] == {:info, "flat=true"}
+    assert res["active employees"] == {:info, "flat=true"}
+
+    {:ok, _} =
+      Identity.update_tenant_settings(tenant.slug, %{
+        settings: %{"app_name" => "Private app name", "org.flat" => false}
+      })
+
+    assert {:error, _} = Check.run(tenant.slug, realm: realm, host: h, date: @date)
+  end
 end

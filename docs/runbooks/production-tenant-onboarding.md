@@ -184,7 +184,7 @@ checks and `status` (`ready` or `red`). Both forms are read-only.
 The report covers the tenant, realm, host row, modules at the build's versions, all ten stock process definitions
 (ACTIVE and not needing reactivation), platform role groups including STOREKEEPER, active STOREKEEPER users and
 their employee links, every stock document type and entity table, place-to-org-unit links, org units' legal entity
-name and BIN, exactly one active employee and its active user link, `app_name`, shared stock access and scope
+name and BIN, exactly one active employee and its active user link (a tenant marked flat with the setting `org.flat` = true is exempt from the storekeeper and the exactly-one-employee rules, D-269), `app_name`, shared stock access and scope
 enforcement. Shared access is information; when it is enabled, scope enforcement must be `off`. Negative balances
 and four-eyes are information, not readiness gates: the count rule is decided at step 20, after this report runs
 (a new tenant has it OFF by default, owner decision D-165), and its value is read from the `four-eyes` line there.
@@ -218,9 +218,9 @@ failing token means:
 | `reactivation_required` | reactivate the definition through the normal definition path |
 | `document_type_missing`, `document_type_not_stock`, `table_missing` | stop and report; never create by hand |
 | `role_groups_missing` | run the platform role-group check/backfill, then repeat this report |
-| `storekeeper_missing`, `storekeeper_link_missing` | give the storekeeper the STOREKEEPER group and an active employee link |
+| `storekeeper_missing`, `storekeeper_link_missing` | give the storekeeper the STOREKEEPER group and an active employee link; a flat company sets the tenant setting `org.flat` = true instead (D-269) |
 | `place_link_missing`, `legal_entity_incomplete` | complete the named place/org-unit master data |
-| `active_employee_count`, `employee_user_link_missing` | leave exactly one active employee, linked to an active user |
+| `active_employee_count`, `employee_user_link_missing` | leave exactly one active employee, linked to an active user (not for a tenant marked `org.flat`) |
 | `app_name_missing` | set the tenant's application name in tenant settings |
 | `scope_enforcement_active` | when shared access is enabled, follow the scope-off procedure; never edit the row |
 | `host_missing`, `host_differs`, `host_multiple` | step 5 |

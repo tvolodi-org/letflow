@@ -75,6 +75,14 @@ defmodule Letflow.Identity.Tenant do
 
   @primary_key {:id, :binary_id, autogenerate: true}
 
+  # T-4224 (D-269): the tenant is marked flat; absent or nil = not flat.
+  defp validate_org_flat(errors, %{"org.flat" => v}) when v in [true, false, nil], do: errors
+
+  defp validate_org_flat(errors, %{"org.flat" => _v}),
+    do: [{:settings, "org.flat must be true or false"} | errors]
+
+  defp validate_org_flat(errors, _settings), do: errors
+
   # T-2592 (pilot gap G4): the platform CEILING of the tenant's outbound send
   # cap -- the most sends a tenant may make on one channel in an hour and in a
   # day. A tenant may lower its own cap with the two settings; it may never
@@ -375,6 +383,7 @@ defmodule Letflow.Identity.Tenant do
     |> validate_timezone(settings)
     |> validate_document_layout_default(settings)
     |> validate_email_copy(settings)
+    |> validate_org_flat(settings)
     |> validate_module_upgrade_window(settings)
     |> validate_outbound_caps(settings)
   end

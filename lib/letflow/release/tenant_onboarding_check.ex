@@ -199,7 +199,11 @@ defmodule Letflow.Release.TenantOnboardingCheck do
       {:ok, {:ok, schema}} ->
         base ++
           [check("schema", :ok, nil)] ++
-          schema_checks(schema, Keyword.get(opts, :modules, @default_modules))
+          schema_checks(
+            schema,
+            Keyword.get(opts, :modules, @default_modules),
+            get_in(tenant.settings || %{}, ["org.flat"]) == true
+          )
 
       _ ->
         base ++ [check("schema", {:fail, :schema_not_registered}, nil)]
@@ -260,7 +264,7 @@ defmodule Letflow.Release.TenantOnboardingCheck do
     ]
   end
 
-  defp schema_checks(schema, expected) do
+  defp schema_checks(schema, expected, flat?) do
     installed =
       case guarded(fn -> Installs.list_installed(prefix: schema) end) do
         {:ok, rows} -> Map.new(rows, &{&1.module_id, &1.version})
@@ -268,7 +272,7 @@ defmodule Letflow.Release.TenantOnboardingCheck do
       end
 
     module_checks(installed, expected) ++
-      [role_groups_check(schema)] ++ stock_checks(schema, "stock" in expected)
+      [role_groups_check(schema)] ++ stock_checks(schema, "stock" in expected, flat?)
   end
 
   defp module_checks(:read_failed, expected),
@@ -347,9 +351,9 @@ defmodule Letflow.Release.TenantOnboardingCheck do
     end
   end
 
-  defp stock_checks(_schema, false), do: []
+  defp stock_checks(_schema, false, _flat?), do: []
 
-  defp stock_checks(schema, true) do
+  defp stock_checks(schema, true, flat?) do
     processes = guarded(&process_definitions/0)
     documents = guarded(&document_types/0)
     tables = guarded(&tables/0)
@@ -363,11 +367,26 @@ defmodule Letflow.Release.TenantOnboardingCheck do
     process_checks(schema, processes) ++
       document_checks(schema, documents) ++
       table_checks(schema, tables) ++
-      [storekeeper_check(schema, employees)] ++
-      employee_checks(schema, employees) ++
+      flat_aware_checks(flat?, schema, employees) ++
       [place_links_check(schema), legal_entities_check(schema)] ++
       [ledger_settings_check(schema), four_eyes_check(schema, processes)]
   end
+
+  # T-4224 / D-269: a tenant marked flat (settings "org.flat" true) has no storekeeper
+  # requirement and any number of employees; every other check stays. A tenant not marked
+  # flat keeps the strict rules exactly.
+  defp flat_aware_checks(true, schema, employees) do
+    flat = fn name -> check(name, :info, "flat=true") end
+
+    [flat.("storekeeper users")] ++
+      Enum.map(employee_checks(schema, employees), fn
+        %{name: "active employees"} -> flat.("active employees")
+        other -> other
+      end)
+  end
+
+  defp flat_aware_checks(false, schema, employees),
+    do: [storekeeper_check(schema, employees)] ++ employee_checks(schema, employees)
 
   defp process_checks(schema, {:ok, names}) do
     Enum.map(names, fn name ->
