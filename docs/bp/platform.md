@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `platform` has 38 process(es): 23 implemented, 8 partial, 7 planned. Executed by: 35 direct, 0 definition, 3 n/a.
+The area `platform` has 40 process(es): 23 implemented, 8 partial, 9 planned. Executed by: 37 direct, 0 definition, 3 n/a.
 
 ## The processes of the area
 
@@ -49,6 +49,8 @@ The area `platform` has 38 process(es): 23 implemented, 8 partial, 7 planned. Ex
 | BP-PLATFORM-36 | Install the country data pack of a company (Kazakhstan first): default time zone and currency, holidays and transfers, legal minimum leave days, default print forms | When a company has a country, a pack LOADER writes the pack's tables as data in the company: (1) default time zone and currency (used onl... | TENANT_ADMIN, PLATFORM_ADMIN | planned | direct | yes | no | see report |
 | BP-PLATFORM-37 | Legal minimum of leave days: a company may raise it, never go below it | The pack carries, per leave type, the legal minimum number of days and the unit (Kazakhstan: calendar days; 24 days a year is the value o... | TENANT_ADMIN | planned | direct | yes | no | see report |
 | BP-PLATFORM-38 | Default print forms by country: the company copies a default template and edits its own | The pack lists default print forms for the country (Kazakhstan: the shipped official forms, priv/print_forms/, with ru and kk text in pri... | TENANT_ADMIN | planned | direct | yes | no | see report |
+| BP-PLATFORM-39 | Approval route, slice 1: one stage, one approver or N, a 'no' stops the route | The approval route, slice 1: ONE stage. An administrator sets, per module, who approves (a role or a named person) and how many must appr... | TENANT_ADMIN, TENANT_USER | planned | direct | no | no | see report |
+| BP-PLATFORM-40 | Approval route, slice 2: several stages in order, a 'no' stops the route | The approval route, slice 2: SEVERAL stages in order (for example operator, specialist, boss), each with its own who and how many; a 'no'... | TENANT_ADMIN, TENANT_USER | planned | direct | no | no | see report |
 
 ## BP-PLATFORM-01 -- Register a tenant (company) through the registration process and look it up
 
@@ -1608,6 +1610,83 @@ The pack lists default print forms for the country (Kazakhstan: the shipped offi
 - UAT: design written; blocked until the build task merges
 - security: no
 
+## BP-PLATFORM-39 -- Approval route, slice 1: one stage, one approver or N, a 'no' stops the route
+
+The approval route, slice 1: ONE stage. An administrator sets, per module, who approves (a role or a named person) and how many must approve (one or N). A 'no' stops the route. HR default: the Chief HR Officer, one approver; when the doer is that same person, doing and approving are one action with two logged facts. Side of the rule (D-223): a human decides, so it is a business process; the counting is an engine function. Common practice: workflow stage with N-of-M quorum and separation of duties (Workflow Patterns, van der Aalst et al.; ISO/IEC 27001 Annex A segregation of duties; clause numbers UNVERIFIED, see docs/bp/approval-route-analysis.md section 8). CORE: route, stage, counting, who-resolution at run time, one-action option. TENANT CUSTOMIZATION: which route a module uses, who, how many, the switch. Today (read on main 7 Dec 2026): a HUMAN_TASK addressed to a role (lib/letflow/definitions/graph.ex:1207, the CHK-09 block); distinct_from (lib/letflow/engine/separation_of_duties.ex:3); the four-eyes switch per process step (lib/letflow/approval_rules.ex, routes lib/letflow/routers/approval_rules.ex:32 and :38, screen admin/approval-rules); the approval gateway calls (lib/letflow/engine/approval_step.ex:84 four_eyes_required, :92 self_approval, :128 evidence). There is NO route or stage object and NO 'how many' (the parallel join is all-of-all); Letflow.RowApproval (lib/letflow/row_approval.ex:30) has two hard-coded names and no caller.
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- ApprovalRoutesManage (new, planned)
+- `TENANT_USER` -- the module's own write permission (starts the document)
+
+**Steps.**
+
+1. **TENANT_ADMIN**: screen `admin/approval-routes (planned screen: pick the route of a module, set who and how many)`, call `PUT /api/v1/approval-routes/:module (planned)`, function `Letflow.Approval.Routes.put_route (planned)`
+   Result: the route of the module has ONE stage: who = a role or a named person, how many = 1 or N, and the switch 'the person who did it may also approve, in one action'; an audit row is written
+2. **TENANT_USER**: screen `the document form of the module (its own screen)`, call `the module's own submit route (planned: it calls the route)`, function `Letflow.Approval.Routes.start_stage (planned)`
+   Result: the document goes to the stage; when the doer is an allowed approver and the switch is on, the doer's one action records TWO facts (done by X, approved by X) and the stage is complete at once
+3. **TENANT_ADMIN**: screen `My Tasks (existing task screen)`, call `POST /api/v1/tasks/:id/complete (existing route; the counting behind it is planned)`, function `Letflow.Approval.Routes.decide (planned)`
+   Result: each approver is a different person; the stage is complete when N different people approved; ONE 'no' stops the route at once and the later steps never run
+4. **TENANT_ADMIN**: function `Letflow.NumberSequences.allocate (existing, lib/letflow/number_sequences.ex:302)`
+   Result: only after the stage is complete does the document take its number (HR rule A-26: a number is assigned at approval); a stopped route takes no number
+
+**Refusals.**
+
+- a caller without ApprovalRoutesManage may not change a route: 403
+- N approvals by the SAME person count once (assumption Q2 of the analysis: different people)
+- a 'no' stops the stage at once (assumption Q3); later steps do not run
+- a service, script or timer never self-approves (the fence of approval_step.ex stays)
+- a route that names a role nobody holds, or N larger than the people who hold it: refused when saved, 422
+- one-action self-approval writes both facts to the log (the audit row task.self_approved stays)
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry on main yet: the build task of this slice is queued after this page merges (owner OK, PM 7 Dec 2026, option B of docs/bp/approval-route-analysis.md, D-253 core change))
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+## BP-PLATFORM-40 -- Approval route, slice 2: several stages in order, a 'no' stops the route
+
+The approval route, slice 2: SEVERAL stages in order (for example operator, specialist, boss), each with its own who and how many; a 'no' at any stage stops the route. Adds the move of the hand-drawn approvals of stock, assets and procurement to routes, one module at a time. Builds on slice 1 (BP-PLATFORM-39). Return to an earlier stage is NOT in this slice (Q4 of the analysis is open). Practice and customization split as in BP-PLATFORM-39. Today (read on main 7 Dec 2026): a HUMAN_TASK addressed to a role (lib/letflow/definitions/graph.ex:1207, the CHK-09 block); distinct_from (lib/letflow/engine/separation_of_duties.ex:3); the four-eyes switch per process step (lib/letflow/approval_rules.ex, routes lib/letflow/routers/approval_rules.ex:32 and :38, screen admin/approval-rules); the approval gateway calls (lib/letflow/engine/approval_step.ex:84 four_eyes_required, :92 self_approval, :128 evidence). There is NO route or stage object and NO 'how many' (the parallel join is all-of-all); Letflow.RowApproval (lib/letflow/row_approval.ex:30) has two hard-coded names and no caller.
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- ApprovalRoutesManage (new, planned)
+- `TENANT_USER` -- the module's own write permission (starts the document)
+
+**Steps.**
+
+1. **TENANT_ADMIN**: screen `admin/approval-routes (planned: add, order and remove stages)`, call `PUT /api/v1/approval-routes/:module (planned)`, function `Letflow.Approval.Routes.put_route (planned, several stages)`
+   Result: the route is an ordered list of stages, each with who and how many; the order is kept
+2. **TENANT_USER**: screen `the document form of the module`, call `the module's own submit route (planned)`, function `Letflow.Approval.Routes.start_stage (planned)`
+   Result: the document enters stage 1 only; stage 2 has no task for it yet
+3. **TENANT_ADMIN**: screen `My Tasks`, call `POST /api/v1/tasks/:id/complete (existing)`, function `Letflow.Approval.Routes.decide (planned)`, `Letflow.Approval.Routes.advance (planned)`
+   Result: when stage 1 is complete the document moves to stage 2 (a task for its approvers); a 'no' at any stage stops the whole route and later stages never get a task
+4. **TENANT_ADMIN**: screen `admin/approval-routes`, function `Letflow.Approval.Routes.migrate_module (planned)`
+   Result: stock and assets move from their drawn pictures to routes one module at a time; instances already running finish on the picture they started with
+
+**Refusals.**
+
+- a stage is never skipped and never done out of order
+- a 'no' at stage k: stages after k get no task
+- the same person may not approve two stages of one document when the route says so (distinct_from kept)
+- a running instance is not changed by a route edit
+- a caller without ApprovalRoutesManage: 403
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry on main yet: the build task of this slice is queued after this page merges (owner OK, PM 7 Dec 2026, option B of docs/bp/approval-route-analysis.md, D-253 core change))
+- UAT: planned -- no runner scenario yet.
+- security: no
+
 ## Orphans (docs/bp/orphans-platform.md)
 
 | function | file:line | what it does | history | why it exists | proposed action |
@@ -1616,5 +1695,5 @@ The pack lists default print forms for the country (Kazakhstan: the shipped offi
 
 ## Gaps of the area
 
-- 1 process(es) have no runner scenario: BP-PLATFORM-31
-- 15 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-32, BP-PLATFORM-33, BP-PLATFORM-34, BP-PLATFORM-35, BP-PLATFORM-36, BP-PLATFORM-37, BP-PLATFORM-38
+- 3 process(es) have no runner scenario: BP-PLATFORM-31, BP-PLATFORM-39, BP-PLATFORM-40
+- 17 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-32, BP-PLATFORM-33, BP-PLATFORM-34, BP-PLATFORM-35, BP-PLATFORM-36, BP-PLATFORM-37, BP-PLATFORM-38, BP-PLATFORM-39, BP-PLATFORM-40
