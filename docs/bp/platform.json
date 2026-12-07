@@ -3240,5 +3240,201 @@
     "uat": "design written; blocked until the build task merges",
     "status": "planned",
     "requirement": "no REQ entry on main yet: owner-approved core change (PM 7 Dec 2026, decision 2 of proposals/hr-three-decisions-for-the-owner.md, D-253); the build task is queued after this map merges"
+  },
+  {
+    "id": "BP-PLATFORM-39",
+    "area": "platform",
+    "title": "Approval route, slice 1: one stage, one approver or N, a 'no' stops the route",
+    "description": "The approval route, slice 1: ONE stage. An administrator sets, per module, who approves (a role or a named person) and how many must approve (one or N). A 'no' stops the route. HR default: the Chief HR Officer, one approver; when the doer is that same person, doing and approving are one action with two logged facts. Side of the rule (D-223): a human decides, so it is a business process; the counting is an engine function. Common practice: workflow stage with N-of-M quorum and separation of duties (Workflow Patterns, van der Aalst et al.; ISO/IEC 27001 Annex A segregation of duties; clause numbers UNVERIFIED, see docs/bp/approval-route-analysis.md section 8). CORE: route, stage, counting, who-resolution at run time, one-action option. TENANT CUSTOMIZATION: which route a module uses, who, how many, the switch. Today (read on main 7 Dec 2026): a HUMAN_TASK addressed to a role (lib/letflow/definitions/graph.ex:1207, the CHK-09 block); distinct_from (lib/letflow/engine/separation_of_duties.ex:3); the four-eyes switch per process step (lib/letflow/approval_rules.ex, routes lib/letflow/routers/approval_rules.ex:32 and :38, screen admin/approval-rules); the approval gateway calls (lib/letflow/engine/approval_step.ex:84 four_eyes_required, :92 self_approval, :128 evidence). There is NO route or stage object and NO 'how many' (the parallel join is all-of-all); Letflow.RowApproval (lib/letflow/row_approval.ex:30) has two hard-coded names and no caller.",
+    "actors": [
+      {
+        "role": "TENANT_ADMIN",
+        "permission": "ApprovalRoutesManage (new, planned)"
+      },
+      {
+        "role": "TENANT_USER",
+        "permission": "the module's own write permission (starts the document)"
+      }
+    ],
+    "preconditions": [
+      "a module that submits documents for approval is installed",
+      "the role named in a stage has at least one holder"
+    ],
+    "tasks": [
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [
+          "admin/approval-routes (planned screen: pick the route of a module, set who and how many)"
+        ],
+        "functions": [
+          "Letflow.Approval.Routes.put_route (planned)"
+        ],
+        "route": [
+          "PUT /api/v1/approval-routes/:module (planned)"
+        ],
+        "code_refs": [],
+        "result": "the route of the module has ONE stage: who = a role or a named person, how many = 1 or N, and the switch 'the person who did it may also approve, in one action'; an audit row is written"
+      },
+      {
+        "actor": "TENANT_USER",
+        "forms": [
+          "the document form of the module (its own screen)"
+        ],
+        "functions": [
+          "Letflow.Approval.Routes.start_stage (planned)"
+        ],
+        "route": [
+          "the module's own submit route (planned: it calls the route)"
+        ],
+        "code_refs": [],
+        "result": "the document goes to the stage; when the doer is an allowed approver and the switch is on, the doer's one action records TWO facts (done by X, approved by X) and the stage is complete at once"
+      },
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [
+          "My Tasks (existing task screen)"
+        ],
+        "functions": [
+          "Letflow.Approval.Routes.decide (planned)"
+        ],
+        "route": [
+          "POST /api/v1/tasks/:id/complete (existing route; the counting behind it is planned)"
+        ],
+        "code_refs": [],
+        "result": "each approver is a different person; the stage is complete when N different people approved; ONE 'no' stops the route at once and the later steps never run"
+      },
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [
+          "Letflow.NumberSequences.allocate (existing, lib/letflow/number_sequences.ex:302)"
+        ],
+        "route": null,
+        "code_refs": [],
+        "result": "only after the stage is complete does the document take its number (HR rule A-26: a number is assigned at approval); a stopped route takes no number"
+      }
+    ],
+    "inputs": [
+      "module",
+      "role or person",
+      "how many (1..N)",
+      "one-action switch",
+      "the document"
+    ],
+    "outputs": [
+      "stage result: approved or rejected",
+      "the log of who did and who approved",
+      "the document number (only on approval)"
+    ],
+    "refusals": [
+      "a caller without ApprovalRoutesManage may not change a route: 403",
+      "N approvals by the SAME person count once (assumption Q2 of the analysis: different people)",
+      "a 'no' stops the stage at once (assumption Q3); later steps do not run",
+      "a service, script or timer never self-approves (the fence of approval_step.ex stays)",
+      "a route that names a role nobody holds, or N larger than the people who hold it: refused when saved, 422",
+      "one-action self-approval writes both facts to the log (the audit row task.self_approved stays)"
+    ],
+    "status": "planned",
+    "requirement": "no REQ entry on main yet: the build task of this slice is queued after this page merges (owner OK, PM 7 Dec 2026, option B of docs/bp/approval-route-analysis.md, D-253 core change)",
+    "executed_by": "direct",
+    "scenario": null
+  },
+  {
+    "id": "BP-PLATFORM-40",
+    "area": "platform",
+    "title": "Approval route, slice 2: several stages in order, a 'no' stops the route",
+    "description": "The approval route, slice 2: SEVERAL stages in order (for example operator, specialist, boss), each with its own who and how many; a 'no' at any stage stops the route. Adds the move of the hand-drawn approvals of stock, assets and procurement to routes, one module at a time. Builds on slice 1 (BP-PLATFORM-39). Return to an earlier stage is NOT in this slice (Q4 of the analysis is open). Practice and customization split as in BP-PLATFORM-39. Today (read on main 7 Dec 2026): a HUMAN_TASK addressed to a role (lib/letflow/definitions/graph.ex:1207, the CHK-09 block); distinct_from (lib/letflow/engine/separation_of_duties.ex:3); the four-eyes switch per process step (lib/letflow/approval_rules.ex, routes lib/letflow/routers/approval_rules.ex:32 and :38, screen admin/approval-rules); the approval gateway calls (lib/letflow/engine/approval_step.ex:84 four_eyes_required, :92 self_approval, :128 evidence). There is NO route or stage object and NO 'how many' (the parallel join is all-of-all); Letflow.RowApproval (lib/letflow/row_approval.ex:30) has two hard-coded names and no caller.",
+    "actors": [
+      {
+        "role": "TENANT_ADMIN",
+        "permission": "ApprovalRoutesManage (new, planned)"
+      },
+      {
+        "role": "TENANT_USER",
+        "permission": "the module's own write permission (starts the document)"
+      }
+    ],
+    "preconditions": [
+      "a module that submits documents for approval is installed",
+      "the role named in a stage has at least one holder"
+    ],
+    "tasks": [
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [
+          "admin/approval-routes (planned: add, order and remove stages)"
+        ],
+        "functions": [
+          "Letflow.Approval.Routes.put_route (planned, several stages)"
+        ],
+        "route": [
+          "PUT /api/v1/approval-routes/:module (planned)"
+        ],
+        "code_refs": [],
+        "result": "the route is an ordered list of stages, each with who and how many; the order is kept"
+      },
+      {
+        "actor": "TENANT_USER",
+        "forms": [
+          "the document form of the module"
+        ],
+        "functions": [
+          "Letflow.Approval.Routes.start_stage (planned)"
+        ],
+        "route": [
+          "the module's own submit route (planned)"
+        ],
+        "code_refs": [],
+        "result": "the document enters stage 1 only; stage 2 has no task for it yet"
+      },
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [
+          "My Tasks"
+        ],
+        "functions": [
+          "Letflow.Approval.Routes.decide (planned)",
+          "Letflow.Approval.Routes.advance (planned)"
+        ],
+        "route": [
+          "POST /api/v1/tasks/:id/complete (existing)"
+        ],
+        "code_refs": [],
+        "result": "when stage 1 is complete the document moves to stage 2 (a task for its approvers); a 'no' at any stage stops the whole route and later stages never get a task"
+      },
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [
+          "admin/approval-routes"
+        ],
+        "functions": [
+          "Letflow.Approval.Routes.migrate_module (planned)"
+        ],
+        "route": null,
+        "code_refs": [],
+        "result": "stock and assets move from their drawn pictures to routes one module at a time; instances already running finish on the picture they started with"
+      }
+    ],
+    "inputs": [
+      "module",
+      "ordered list of stages (who, how many)",
+      "the document"
+    ],
+    "outputs": [
+      "result stage by stage",
+      "the log of every decision",
+      "the document number (after the last stage)"
+    ],
+    "refusals": [
+      "a stage is never skipped and never done out of order",
+      "a 'no' at stage k: stages after k get no task",
+      "the same person may not approve two stages of one document when the route says so (distinct_from kept)",
+      "a running instance is not changed by a route edit",
+      "a caller without ApprovalRoutesManage: 403"
+    ],
+    "status": "planned",
+    "requirement": "no REQ entry on main yet: the build task of this slice is queued after this page merges (owner OK, PM 7 Dec 2026, option B of docs/bp/approval-route-analysis.md, D-253 core change)",
+    "executed_by": "direct",
+    "scenario": null
   }
 ]
