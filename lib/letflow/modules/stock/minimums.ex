@@ -4,8 +4,8 @@ defmodule Letflow.Modules.Stock.Minimums do
 
   The minimum is master data of the pair `(item, place)` in the per-tenant table `stock_minimum`; it is
   in the item's base unit. Nothing is posted: the on-hand quantity is only READ from the stock ledger
-  (all balance pages at one cutoff, summed per pair over org unit, responsible and lot, as
-  `Letflow.Modules.Stock.StockWorkbook` does). A pair without a row has no minimum and is never listed.
+  (all balance pages at one cutoff, summed per pair over org unit, responsible and lot; the sum is
+  unit-agnostic: a pair held in more than one unit sums the quantities as they are booked). A pair without a row has no minimum and is never listed.
 
   All queries are schemaless Ecto with `prefix:` (INV-1); no SQL string is built. The routes serve
   tenant-wide holders only (the rows carry no org-unit scope).
@@ -36,9 +36,12 @@ defmodule Letflow.Modules.Stock.Minimums do
          {:ok, loc_id} <- uuid(Map.get(body, "location")),
          {:ok, minimum} <- parse_minimum(Map.get(body, "minimum")),
          :ok <- masters(prefix, item_id, loc_id),
-         {:ok, id} <- upsert(prefix, item_id, loc_id, minimum, actor_id) do
-      {:ok,
-       prefix |> view(row(prefix, id), nil, %{}) |> Map.drop(["on_hand", "shortfall", "below"])}
+         {:ok, id} <- upsert(prefix, item_id, loc_id, minimum, actor_id),
+         %{} = stored <- row(prefix, id) do
+      {:ok, prefix |> view(stored, nil, %{}) |> Map.drop(["on_hand", "shortfall", "below"])}
+    else
+      nil -> {:error, :not_found}
+      other -> other
     end
   end
 
@@ -63,7 +66,7 @@ defmodule Letflow.Modules.Stock.Minimums do
   minimum. `authorized` is the tenant-wide ledger read authorization.
   """
   @spec list(map(), boolean()) :: {:ok, map()} | {:error, atom()}
-  def list(%{prefix: prefix} = authorized, below_only?) do
+  def list(%{prefix: prefix, scope: :all} = authorized, below_only?) do
     with {:ok, cutoff, raw} <- StockWorkbook.read_all_balances(authorized) do
       on_hand = on_hand_by_pair(raw)
 
@@ -87,6 +90,8 @@ defmodule Letflow.Modules.Stock.Minimums do
     end
   end
 
+  def list(_authorized, _below_only?), do: {:error, :not_found}
+
   # --- validation -------------------------------------------------------------------------------
 
   defp keys_ok(body),
@@ -101,7 +106,10 @@ defmodule Letflow.Modules.Stock.Minimums do
 
   defp uuid(_), do: {:error, :field_invalid}
 
-  defp parse_minimum(v) when is_integer(v), do: check_decimal(Decimal.new(v))
+  defp parse_minimum(v) when is_integer(v) and v >= 0 and v < 1_000_000_000_000,
+    do: check_decimal(Decimal.new(v))
+
+  defp parse_minimum(v) when is_integer(v), do: {:error, :minimum_invalid}
 
   defp parse_minimum(v) when is_float(v), do: parse_minimum(Float.to_string(v))
 
@@ -222,7 +230,7 @@ defmodule Letflow.Modules.Stock.Minimums do
         updated_at: m.updated_at
       }
     )
-    |> Repo.one!(prefix: prefix)
+    |> Repo.one(prefix: prefix)
   end
 
   # --- views ------------------------------------------------------------------------------------

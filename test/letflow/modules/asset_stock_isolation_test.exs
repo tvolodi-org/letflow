@@ -118,7 +118,7 @@ defmodule Letflow.Modules.AssetStockIsolationTest do
     {:count, "GET", "/counts/:id/print/:kind", nil, :call},
     # REQ-886 (G8): cancel or start the reversal of a workbook load.
     {:swb, "POST", "/stock-workbook/imports/:id/cancel", :cancel, :call},
-    # NEW-STK-01a (T-4225): delete one minimum; the cross-tenant case is in minimums_test.exs.
+    # NEW-STK-01a (T-4225): delete one minimum; inventory only here, the cross-tenant case is M18 in stock/minimums_test.exs.
     {:min, "DELETE", "/minimums/:id", nil, :none}
   ]
 
