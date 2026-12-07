@@ -1,5 +1,7 @@
 # HR specification 3, 4, 5: document states, permissions, data protection
 
+**V4 (7 Dec 2026, D-268):** time types in settings are the translation table (kind -> tenant code), see first-slice.md; the printed order and timesheet come from tenant-editable templates (entities.md 1.12). Permissions and states unchanged; the rest is V3.
+
 **V3 (7 Dec 2026, D-267):** the owner answered the flagged points. Changed here: the number of a cancelled order (В2, state table and edges), the two signers (В8, rules of section 4), the deduction ticks on the card (В11, section 5).
 
 ## 3. Document states
@@ -30,7 +32,7 @@ history because both facts are always recorded (owner answer 9). Compare the pla
 | **Chief HR Officer** | the Chief Accountant in this company (an extra role of that person) | everything in HR: cards, processes, orders, timesheet, vacation, calendar, numbering counter setting, print, reveal of protected values (logged), cancel orders, erase personal data (logged) | accounting actions (not in this system yet); administer the tenant |
 | **Director (HR read-only)** (proposed name, A-35) | the company director | read the orders waiting for signature and print them; read the director's own timesheet line | change anything; see personal sheet fields; reveal protected values |
 | **Employee (own data)**, later | an employee with a login | read own card, orders, timesheet, balance, masked | anything else |
-| Tenant administrator | the tenant admin | install and configure the module (setting `approval`, role names, time types) **without the HR data rights** | read personal data or reveal protected values: **a tenant administrator does NOT get the Chief HR Officer permission** (owner answer, D-239, D-245) |
+| Tenant administrator | the tenant admin | install and configure the module (setting `approval`, role names, the time-code table, print templates) **without the HR data rights** | read personal data or reveal protected values: **a tenant administrator does NOT get the Chief HR Officer permission** (owner answer, D-239, D-245) |
 | Any other role | | nothing | everything |
 
 Rules:

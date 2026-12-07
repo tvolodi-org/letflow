@@ -1,5 +1,7 @@
 # HR specification 7: first-slice proposal with sizes
 
+**V4 (7 Dec 2026, D-268):** the timesheet codes are a TRANSLATION TABLE and the print forms are tenant-editable templates (see H6 below and entities.md 1.12); the open point "the letters of the three codes" is removed; the leave minimum is SECONDARY-READ (README). The rest is V3.
+
 **V3 (7 Dec 2026, D-267):** the owner answered the six flagged points. H6 (timesheet) is now SPECIFIED below ("H6 timesheet, specified"); В1 closed; the list "still open for the owner" is at the end.
 
 **V2 (7 Dec 2026, D-265): the owner ACCEPTED the first slice H1 to H4 and the design checks P-1 to P-3.** The build still waits for the owner's word. HR goes into a NEW tenant sss-co, created only when H1 is ready.
@@ -58,13 +60,13 @@ paragraph is a recommendation, "recommended, to confirm".
 **TENANT CUSTOMIZATION (upgrade-safe):**
 
 1. **The form is a tenant setting.** Because no form is mandatory (UNVERIFIED), the tenant chooses the layout and the module ships one default, built on the sample's layout: one sheet per month; organisation, month and year in the header; the norm of days and hours under the title; per employee: full name, position, one cell per day, totals (days, hours, and per code О, Б, К, Н); two signature lines "prepared by" and "head"; weekends and holidays marked. The wife's own form may differ: see "still open".
-2. **Codes are a tenant list with a legend.** Default list = the sample's codes: hours as a number (8, 11, 4.5), В day off, П holiday, О annual paid leave, Б sick, К business trip, Н absence without good reason, ОЗ leave without pay. **Added by this specification, because the sample lacks them:** a code for night work, a code for overtime, a code for work on a holiday or day off (the letters are the tenant's choice; the three are only proposed kinds, no letter is fixed here). Each code has: letter or number rule, meaning, counts as worked time (yes/no), counts in the day and hour totals. The printed sheet carries the legend of the codes used (В6).
+2. **Codes are a TRANSLATION TABLE (V4, D-268).** The system has fixed KINDS of time: worked day, night work, overtime, work on a holiday or day off, day off, public holiday, annual paid leave, additional leave, leave without pay, study leave, maternity or child-care leave, sick leave, business trip, downtime, absence without good reason, shortened day. The documents, the timesheet screen and the printed form always work with the KIND; the TENANT sets in settings a table kind -> code (with a legend text per row) and every screen and print shows the code through that table. Two tenants may print different codes for the same kind; a tenant may change a code later and old prints are not changed. Starting content for KZ (from the sample, invented values where the sample has none): hours as a number (8, 11, 4.5) for worked time, В day off, П holiday, О annual paid leave, Б sick, К business trip, Н absence without good reason, ОЗ leave without pay; night work, overtime and work on a holiday get the tenant's own codes (no letter is fixed here). A kind with no code in the table is flagged at the month close. Each row: kind, code, meaning, counts as worked time (yes/no), counts in the totals. The printed sheet carries the legend of the codes used (В6).
 3. **The working calendar is a COUNTRY-PACK table** (see localization-by-tenant-analysis.md, section 3: KZ data, a later UA tenant has its own): year, date, kind (holiday, transferred day off, transferred working day), norm of days and hours per month. Entered once a year by the Chief HR Officer from the official calendar; the 2026 list of the sample is the first content to check. The norm per month is computed from it and the tenant work schedule (A-11).
 4. **Rounding of hours** stays a tenant setting (В7).
 
 **Flow (unchanged from processes.md 2.2):** the month sheet is derived from the calendar and the approved orders (leave, trip, weekend work, overtime, dismissal); the officer corrects a day with a typed reason; closes the month; reopening needs a reason in the history; print for signature.
 
-**Check list for the designer (no code now):** (a) a code list per tenant with legend and the three added kinds; (b) a country-pack calendar table with the transfer kinds; (c) the form as a setting; (d) a print with the norm under the title and the totals per code.
+**Check list for the designer (no code now):** (a) the kind -> code table per tenant with legend, and every screen and print going through it; (b) a country-pack calendar table with the transfer kinds; (c) the form as a setting; (d) a print with the norm under the title and the totals per code.
 
 ## What was answered (D-265) and what is still open
 
@@ -76,6 +78,6 @@ paragraph is a recommendation, "recommended, to confirm".
 ## Still open for the owner (V3)
 
 1. Does the wife's own timesheet form match the sample layout and its codes? She sees the sample at the next review; H6 is built only after that.
-2. The legal claims marked UNVERIFIED (README, section "Legal claims"): a person opens the official text and gives article, paragraph and edition date. Until then no legal minimum is shipped as verified.
-3. The letters of the three added codes (night work, overtime, work on a holiday or day off): the tenant chooses; the wife may name hers.
+2. The legal claims (README, section "Legal claims"): the leave minimum of 24 calendar days is SECONDARY-READ (Art. 88, read on prg.kz and two more sites); a person checks adilet.zan.kz and gives article, paragraph and edition date; the timesheet rule stays UNVERIFIED. Until then the minimum is shipped as a country-pack value marked secondary-read.
+3. ~~The letters of the three added codes~~ **REMOVED in V4 (D-268):** closed by the translation table.
 4. Who enters and checks the yearly working calendar (holidays and transfers): proposed, the Chief HR Officer, a person verifies it against the official calendar.
