@@ -4303,5 +4303,74 @@
     ],
     "scenario": "test/uat/processes/BP-SUB-01-receive-with-inspection.json",
     "requirement": "PILOT-SUB lane (T-2848, D-205, D-222 option B)"
+  },
+  {
+    "id": "BP-STOCK-56",
+    "area": "stock",
+    "title": "Low-stock list: items below their minimum at a place",
+    "description": "A storekeeper or administrator opens a list of what to reorder: every item and place pair whose balance is below the minimum set for that item AND that place (D-269: ONE MINIMUM PER ITEM AND PLACE; there is no single minimum per item). An administrator or storekeeper with the write permission sets the minimum of a pair; a pair with no minimum is never on the list. The list is read-only and posts nothing. It is also the base for spare parts of the maintenance module (design later). Common practice: reorder-point inventory control, where the reorder point is held per stock-keeping location (Silver, Pyke, Thomas, Inventory and Production Management in Supply Chains, 4th ed., ch. on reorder point systems; APICS CPIM learning system, inventory control) (UNVERIFIED chapter numbers). CORE: the minimum per item and place, the below-minimum list. TENANT CUSTOMIZATION: the minimums themselves (data), later a safety-stock or lead-time rule.",
+    "actors": [
+      {
+        "role": "STOREKEEPER",
+        "permission": "StockRead"
+      },
+      {
+        "role": "TENANT_ADMIN",
+        "permission": "StockRead (read); the permission that sets a minimum is chosen by the build design"
+      }
+    ],
+    "preconditions": [
+      "module stock installed",
+      "items and places exist and the balances route answers for them"
+    ],
+    "tasks": [
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [
+          "minimum per item and place: a field of an item-place pair (planned, no min_stock, minStock or minimum_quantity name in lib or web today)"
+        ],
+        "route": null,
+        "code_refs": [
+          "lib/letflow/modules/stock/router.ex:230"
+        ],
+        "result": "today nothing stores a minimum; planned: a tenant migration and one write route; the build is split server first, web second (backlog page rule)"
+      },
+      {
+        "actor": "STOREKEEPER",
+        "forms": [
+          "admin/stock/balances"
+        ],
+        "functions": [
+          "BalancesPage"
+        ],
+        "route": [
+          "GET /api/v1/modules/stock/balances"
+        ],
+        "code_refs": [
+          "lib/letflow/modules/stock/router.ex:230",
+          "web/src/modules/stock/stockRoutes.tsx:41"
+        ],
+        "result": "today the balances list: zero rows out, no minimum and no below-minimum filter; planned: a read route (or filter) that lists the pairs below their minimum, and a list screen with its own menu item"
+      }
+    ],
+    "inputs": [
+      "item",
+      "place",
+      "minimum quantity"
+    ],
+    "outputs": [
+      "the list of item, place, balance, minimum, shortfall"
+    ],
+    "refusals": [
+      "a role without StockRead: 403",
+      "an item or place of another company: 404 (uniform, INV-5)",
+      "a negative or non-numeric minimum: 422",
+      "a pair with no minimum is not listed (not an error)"
+    ],
+    "scenario": null,
+    "uat": "not walkable until the build lands; the build task writes the runner script (set minimum, receive below it, read the list, clean up). Count pins the build moves: route-count pins, nav pins, permission matrix, tenant table list (see docs of the stock area).",
+    "requirement": "no REQ entry on main yet: build tasks 'feat(stock): low-stock minimum per item and place, server part (NEW-STK-01a)' then 'feat(stock): low-stock list screen (NEW-STK-01b)'; owner answer D-269 item 4",
+    "status": "planned"
   }
 ]
