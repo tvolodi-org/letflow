@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `platform` has 34 process(es): 23 implemented, 8 partial, 3 planned. Executed by: 31 direct, 0 definition, 3 n/a.
+The area `platform` has 38 process(es): 23 implemented, 8 partial, 7 planned. Executed by: 35 direct, 0 definition, 3 n/a.
 
 ## The processes of the area
 
@@ -45,6 +45,10 @@ The area `platform` has 34 process(es): 23 implemented, 8 partial, 3 planned. Ex
 | BP-PLATFORM-32 | A cancelled document's number returns to its series only if it is the last of the series; otherwise a logged gap | Common practice for numbered documents (gap-free series with an audited exception): a document is cancelled by a new document, the old on... | TENANT_ADMIN, CHIEF_HR_OFFICER | planned | direct | yes | no | see report |
 | BP-PLATFORM-33 | The year in a document number follows the tenant time zone | For a series that restarts every year the year (and so the 'first number of the year') is the year of the tenant's LOCAL date at the mome... | TENANT_ADMIN | planned | direct | yes | no | see report |
 | BP-PLATFORM-34 | Working calendar: a per-country table of holidays and transfers, used by the timesheet and by working-day arithmetic | A table per country and year: each row is a date and its kind (public holiday, working day moved to a day off, day off moved to a working... | CHIEF_HR_OFFICER, TENANT_ADMIN | planned | direct | yes | no | see report |
+| BP-PLATFORM-35 | Set the country of a company (default Kazakhstan; existing companies keep today's behaviour) | A COUNTRY field per tenant: an ISO 3166-1 alpha-2 code in the closed tenant settings list. | TENANT_ADMIN | planned | direct | yes | no | see report |
+| BP-PLATFORM-36 | Install the country data pack of a company (Kazakhstan first): default time zone and currency, holidays and transfers, legal minimum leave days, default print forms | When a company has a country, a pack LOADER writes the pack's tables as data in the company: (1) default time zone and currency (used onl... | TENANT_ADMIN, PLATFORM_ADMIN | planned | direct | yes | no | see report |
+| BP-PLATFORM-37 | Legal minimum of leave days: a company may raise it, never go below it | The pack carries, per leave type, the legal minimum number of days and the unit (Kazakhstan: calendar days; 24 days a year is the value o... | TENANT_ADMIN | planned | direct | yes | no | see report |
+| BP-PLATFORM-38 | Default print forms by country: the company copies a default template and edits its own | The pack lists default print forms for the country (Kazakhstan: the shipped official forms, priv/print_forms/, with ru and kk text in pri... | TENANT_ADMIN | planned | direct | yes | no | see report |
 
 ## BP-PLATFORM-01 -- Register a tenant (company) through the registration process and look it up
 
@@ -1468,6 +1472,142 @@ A table per country and year: each row is a date and its kind (public holiday, w
 - UAT: design written; blocked until the build task merges
 - security: no
 
+## BP-PLATFORM-35 -- Set the country of a company (default Kazakhstan; existing companies keep today's behaviour)
+
+A COUNTRY field per tenant: an ISO 3166-1 alpha-2 code in the closed tenant settings list. A tenant without the key reads KZ, so every existing tenant behaves exactly as today with no data migration (the key is absent = KZ). Changing the country does not rewrite data already entered: it selects which country data pack is the source of defaults (BP-PLATFORM-36). HARD-WIRED TO KAZAKHSTAN TODAY (READ at origin/main, 7 Dec 2026): time zone default 'Asia/Almaty' lib/letflow/identity/tenant_timezone.ex:19; currency default 'KZT' lib/letflow/currencies/catalog.ex:30 and lib/letflow/modules/assets/settings.ex:18; order/document numbering year 'calendar year at UTC+5' lib/letflow/documents.ex:562 (the time-zone fix is BP-PLATFORM-33 of the sibling task, not repeated here); all shipped official print forms are Kazakh forms (priv/print_forms/da1.json..z7.json, currency words in lib/letflow/modules/assets/form_da1.ex:16 and count_sheet_print.ex:55); the closed settings list has no country key (lib/letflow/identity/tenant_settings.ex:35, @allowed_keys). CORE: the one new key and its check. TENANT CUSTOMIZATION: none for the key itself; every value the pack supplies stays editable. Sources: docs/bp/localization-by-tenant-analysis.md (section 2.2: data pack first); ISO 3166-1 country codes (clause UNVERIFIED); Unicode CLDR locale data (release UNVERIFIED); Labour Code of the Republic of Kazakhstan (UNVERIFIED, no official text read).
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- TenantSettingsManage (existing, routers/tenant_settings.ex:42,46)
+
+**Steps.**
+
+1. **TENANT_ADMIN**.
+   Result: PLANNED: read the settings: country is KZ for a tenant that never set it
+2. **TENANT_ADMIN**.
+   Result: PLANNED: set country to another code of the pack list; the answer shows it; the audit has a line
+3. **TENANT_ADMIN**.
+   Result: PLANNED: set the country back to KZ (cleanup)
+
+**Refusals.**
+
+- a code that is not two capital letters or has no pack: 422, setting unchanged
+- a caller without TenantSettingsManage: 403
+
+**Runner scenario.**
+
+- `test/uat/processes/BP-PLATFORM-35-country-setting.json` (runner id `BP-PLATFORM-35-country-setting`)
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry on main yet: owner-approved core change (PM 7 Dec 2026, decision 2 of proposals/hr-three-decisions-for-the-owner.md, D-253); the build task is queued after this map merges)
+- UAT: design written; blocked until the build task merges
+- security: no
+
+## BP-PLATFORM-36 -- Install the country data pack of a company (Kazakhstan first): default time zone and currency, holidays and transfers, legal minimum leave days, default print forms
+
+When a company has a country, a pack LOADER writes the pack's tables as data in the company: (1) default time zone and currency (used only when the company has not set its own); (2) the working calendar of holidays and transfers: the table and the arithmetic are BP-PLATFORM-34 (sibling task, the first table of this pack) and are NOT described again here, the pack only seeds its rows; (3) legal minimum leave days per leave type with the unit (BP-PLATFORM-37); (4) default print forms as templates (BP-PLATFORM-38). Legal rules never go into tenant-written scripts: they are rows of the pack. A NAMED SHIPPED RULE is allowed only where tables cannot express it: none is needed now; the first candidate is the leave over a holiday case (docs/bp/localization-by-tenant-analysis.md section 3.2), to be proven by a written case. Other countries come later as data only (a new pack, no new code). The loader is repeatable: a second run changes nothing and never overwrites a value the tenant edited. Carrier: the existing tenant config bundle and solution pack (lib/letflow/tenant_config_bundle.ex:89,174; lib/letflow/definitions/solution_pack.ex). CORE: the loader, the pack format, the minimum check. TENANT CUSTOMIZATION: extra rows, raised values, edited templates. Sources: docs/bp/localization-by-tenant-analysis.md (section 2.2: data pack first); ISO 3166-1 country codes (clause UNVERIFIED); Unicode CLDR locale data (release UNVERIFIED); Labour Code of the Republic of Kazakhstan (UNVERIFIED, no official text read).
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- TenantSettingsManage (existing, routers/tenant_settings.ex:42,46)
+- `PLATFORM_ADMIN` -- platform scope (to be named by the build task)
+
+**Steps.**
+
+1. **PLATFORM_ADMIN**.
+   Result: PLANNED: load the Kazakhstan pack into the company; the answer lists the tables and row counts
+2. **TENANT_ADMIN**.
+   Result: PLANNED: read each table of the pack: time zone and currency defaults, calendar rows, leave minimums, print templates
+3. **PLATFORM_ADMIN**.
+   Result: PLANNED: load the pack a second time: nothing changes, a value edited by the tenant is kept
+4. **PLATFORM_ADMIN**.
+   Result: PLANNED: remove the pack rows added by the walk (cleanup)
+
+**Refusals.**
+
+- a country with no pack: 422, nothing written
+- a caller without the pack permission: 403, nothing written
+- a pack row that is below a legal minimum or malformed: the whole load refused, nothing written
+
+**Runner scenario.**
+
+- `test/uat/processes/BP-PLATFORM-36-country-pack-load.json` (runner id `BP-PLATFORM-36-country-pack-load`)
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry on main yet: owner-approved core change (PM 7 Dec 2026, decision 2 of proposals/hr-three-decisions-for-the-owner.md, D-253); the build task is queued after this map merges)
+- UAT: design written; blocked until the build task merges
+- security: no
+
+## BP-PLATFORM-37 -- Legal minimum of leave days: a company may raise it, never go below it
+
+The pack carries, per leave type, the legal minimum number of days and the unit (Kazakhstan: calendar days; 24 days a year is the value of the HR specification, SECONDARY-READ, UNVERIFIED against the Labour Code text, a local expert confirms it before the pack ships: docs/bp/hr/README.md A-17, В5). The company has its own days-per-year setting. Saving a value below the pack minimum is refused; equal or higher is accepted. A company without a country reads the Kazakhstan pack, so the check holds for existing companies too. CORE: the check and the pack field. TENANT CUSTOMIZATION: the company value above the minimum. Sources: docs/bp/localization-by-tenant-analysis.md (section 2.2: data pack first); ISO 3166-1 country codes (clause UNVERIFIED); Unicode CLDR locale data (release UNVERIFIED); Labour Code of the Republic of Kazakhstan (UNVERIFIED, no official text read).
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- TenantSettingsManage (existing, routers/tenant_settings.ex:42,46)
+
+**Steps.**
+
+1. **TENANT_ADMIN**.
+   Result: PLANNED: read the minimum and the company value of annual leave days
+2. **TENANT_ADMIN**.
+   Result: PLANNED: raise the value by one: accepted
+3. **TENANT_ADMIN**.
+   Result: PLANNED: set the value one below the minimum: refused, the value stays
+4. **TENANT_ADMIN**.
+   Result: PLANNED: restore the value read at the start (cleanup)
+
+**Refusals.**
+
+- a value below the pack minimum: 422, value unchanged
+- a non-number or negative value: 422
+- a caller without the settings permission: 403
+
+**Runner scenario.**
+
+- `test/uat/processes/BP-PLATFORM-37-leave-minimum.json` (runner id `BP-PLATFORM-37-leave-minimum`)
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry on main yet: owner-approved core change (PM 7 Dec 2026, decision 2 of proposals/hr-three-decisions-for-the-owner.md, D-253); the build task is queued after this map merges)
+- UAT: design written; blocked until the build task merges
+- security: no
+
+## BP-PLATFORM-38 -- Default print forms by country: the company copies a default template and edits its own
+
+The pack lists default print forms for the country (Kazakhstan: the shipped official forms, priv/print_forms/, with ru and kk text in priv/print_forms/messages.json). A company COPIES a default into its own template and edits the copy; the default itself is never edited and never changed by the company (D-268). Existing mechanism: tenant templates per (form, locale) with draft, active, retired and rollback in lib/letflow/documents/official_form_templates.ex and lib/letflow/documents/form_template.ex; print override lib/letflow/documents/print_overrides.ex (knows only ru and kk; more locales for another country is a later core change, analysis C7). Until the company copies, printing uses the country default; a company without a country prints exactly as today. CORE: the list of defaults per country and the copy action. TENANT CUSTOMIZATION: the edited copy. Sources: docs/bp/localization-by-tenant-analysis.md (section 2.2: data pack first); ISO 3166-1 country codes (clause UNVERIFIED); Unicode CLDR locale data (release UNVERIFIED); Labour Code of the Republic of Kazakhstan (UNVERIFIED, no official text read).
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- TenantSettingsManage (existing, routers/tenant_settings.ex:42,46)
+
+**Steps.**
+
+1. **TENANT_ADMIN**.
+   Result: PLANNED: list the default print forms of the country
+2. **TENANT_ADMIN**.
+   Result: PLANNED: copy one default into the company's own template; the copy is a draft and the default is unchanged
+3. **TENANT_ADMIN**.
+   Result: PLANNED: edit and activate the copy; a print uses it; retire it and the print returns to the default (cleanup)
+
+**Refusals.**
+
+- editing the default itself: refused, default unchanged
+- copying a form the country has no default for: 404
+- a caller without the template permission: 403
+
+**Runner scenario.**
+
+- `test/uat/processes/BP-PLATFORM-38-country-print-defaults.json` (runner id `BP-PLATFORM-38-country-print-defaults`)
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry on main yet: owner-approved core change (PM 7 Dec 2026, decision 2 of proposals/hr-three-decisions-for-the-owner.md, D-253); the build task is queued after this map merges)
+- UAT: design written; blocked until the build task merges
+- security: no
+
 ## Orphans (docs/bp/orphans-platform.md)
 
 | function | file:line | what it does | history | why it exists | proposed action |
@@ -1477,4 +1617,4 @@ A table per country and year: each row is a date and its kind (public holiday, w
 ## Gaps of the area
 
 - 1 process(es) have no runner scenario: BP-PLATFORM-31
-- 11 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-32, BP-PLATFORM-33, BP-PLATFORM-34
+- 15 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-32, BP-PLATFORM-33, BP-PLATFORM-34, BP-PLATFORM-35, BP-PLATFORM-36, BP-PLATFORM-37, BP-PLATFORM-38
