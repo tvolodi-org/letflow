@@ -1398,6 +1398,10 @@ Common practice for numbered documents (gap-free series with an audited exceptio
 - cancel of a document that is already cancelled: refused, no second log line
 - two cancels at once on the last number: row lock on the counter decides, only one returns the number (concurrency, decision 0061 lock order)
 
+**Tests.**
+
+- `test/letflow/number_sequences/cancel_number_test.exs`
+
 **Runner scenario.**
 
 - `test/uat/processes/BP-PLATFORM-32-number-return-or-gap.json` (runner id `BP-PLATFORM-32-number-return-or-gap`)
