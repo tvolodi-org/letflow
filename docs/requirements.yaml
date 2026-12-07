@@ -58016,7 +58016,7 @@ requirements:
     owner: ELIXIR-DEV
     status: pending
     stage: S7
-    # impl_order: UNREGISTERED -- blocked-by: none -- reason: PM order 7 Dec 2026 (D-269, D-244, D-243), task T-4226; no GitHub issue is linked
+    # impl_order: UNREGISTERED -- blocked-by: REQ-896 -- the order fields extend the work order of REQ-896; PM order 7 Dec 2026 (D-269, D-244, D-243), task T-4226 carries no GitHub issue
     # Source: task T-4226 design (state/tasks/T-4226/design.md), read on origin/main 305828443. The web half (classes screen, card section, order columns, combine-mode choice) is part 2 and is queued as its own task.
     description: >
       Why. Client 1 has about 1000 items; preventive work is planned once per equipment CLASS with a per-card
