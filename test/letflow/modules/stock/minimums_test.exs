@@ -41,7 +41,7 @@ defmodule Letflow.Modules.Stock.MinimumsTest do
     conn
   end
 
-  defp put_min(ctx, tok, m, extra \\ %{}) do
+  defp put_min(_ctx, tok, m, extra \\ %{}) do
     body = Map.merge(%{"sku" => m.item, "location" => m.location, "minimum" => "5"}, extra)
     req(:put, "/minimums", tok, body)
   end
