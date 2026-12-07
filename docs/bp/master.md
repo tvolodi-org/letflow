@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `master` has 20 process(es): 17 implemented, 3 partial. Executed by: 20 direct, 0 definition.
+The area `master` has 21 process(es): 17 implemented, 3 partial, 1 planned. Executed by: 21 direct, 0 definition.
 
 ## The processes of the area
 
@@ -31,6 +31,7 @@ The area `master` has 20 process(es): 17 implemented, 3 partial. Executed by: 20
 | BP-MASTER-18 | Security: a repeated write with the same key gives the same record | Every master data write carries an idempotency key. | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-MASTER-19 | Security: master data business rules hold (tree, codes) | Rules of the area, each refused with a fixed reason and nothing written: a location cannot be moved under its own descendant (cycle); a l... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-MASTER-20 | Convert an amount between units of measure (read only) | A company administrator asks how much an amount in one unit is in another unit, for example how many kg is 3 t. | TENANT_ADMIN | implemented | direct | no | no | see report |
+| BP-MASTER-21 | Go-live check accepts a flat company (tenant marked flat) | Before a production tenant is used, infra runs the onboarding check (step 8 of the production onboarding runbook). | TENANT_ADMIN, PLATFORM_ADMIN | planned | direct | no | no | see report |
 
 ## BP-MASTER-01 -- Maintain legal entities and sites
 
@@ -699,11 +700,46 @@ A company administrator asks how much an amount in one unit is in another unit, 
 - UAT: not automated yet (read-only route; no scenario)
 - security: no
 
+## BP-MASTER-21 -- Go-live check accepts a flat company (tenant marked flat)
+
+Before a production tenant is used, infra runs the onboarding check (step 8 of the production onboarding runbook). Today it goes RED for a company that has no storekeeper group member and exactly one employee linked to that person, and for any number of active employees other than one. D-269 (7 Dec 2026, the PM default of item 4): a flat company is allowed when the tenant is marked flat. A flat company is a small company where one person does all the roles (all administrators, no separate storekeeper, one organisation unit). The tenant administrator marks the tenant flat in the tenant settings; the check then reads the mark and does not raise the storekeeper and active-employee-count reds for it. Tenants without the mark keep the present rules unchanged. Common practice: a go-live readiness check is a set of tenant-configurable gates (ITIL 4 release/deployment readiness criteria; ISO/IEC 20000-1:2018 clause 8.5 release and deployment management), so the gate follows the tenant's declared organisation shape (UNVERIFIED clause number; sources to be cited by the design). CORE: the check and its reds. TENANT CUSTOMIZATION: the flat mark (a tenant setting, upgrade-safe).
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- TenantSettingsManage
+- `PLATFORM_ADMIN` -- release eval (infra, no HTTP permission)
+
+**Steps.**
+
+1. **TENANT_ADMIN**: call `PATCH /api/v1/tenant/settings`, function `tenant setting: flat company mark (planned: a new key of the closed list, name chosen by the design)`
+   Result: today the closed list of keys has no flat mark and the PATCH refuses an unknown key; planned: the mark is accepted, a boolean, absent = not flat
+2. **PLATFORM_ADMIN**: function `Letflow.Release.tenant_onboarding_check/2`
+   Result: the report for the tenant, the final line READY or RED
+3. **PLATFORM_ADMIN**: function `Letflow.Release.TenantOnboardingCheck.run/2`
+   Result: today: storekeeper_missing / storekeeper_link_missing when no active STOREKEEPER member linked to an employee (line 455 onward), active_employee_count when the count is not exactly 1 (line 503 onward); planned: for a tenant marked flat neither is raised (the line shows INFO with the counts), employee user links stay checked
+
+**Refusals.**
+
+- a tenant NOT marked flat keeps the reds storekeeper_missing, storekeeper_link_missing and active_employee_count as today
+- a caller without the tenant settings permission cannot set the mark: 403
+- a non-boolean mark is refused 422 like any bad setting value
+- the check stays read-only and never prints ids, names or e-mail addresses (its own moduledoc rule)
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry on main yet: build task 'feat(master): onboarding check accepts a flat company marked flat (M-20)' of docs/backlog-ranked.md section 5; owner answer D-269 item 4)
+- UAT: not walkable on the runner: the check is a release eval run by infra, not an HTTP route; proof is the unit test of the check (test/letflow/release/tenant_onboarding_check_test.exs, the build task adds the flat cases). UAT assumption, to be confirmed by the process owner: the mark is a tenant setting; the owner's answer (D-269) names only 'marked flat'.
+- security: no
+
 ## Orphans (docs/bp/orphans-master.md)
 
 The orphan file of the area lists no orphan row (the file itself explains why: `docs/bp/orphans-master.md`).
 
 ## Gaps of the area
 
-- 1 process(es) have no runner scenario: BP-MASTER-20
-- 3 process(es) are not implemented: BP-MASTER-14, BP-MASTER-15, BP-MASTER-16
+- 2 process(es) have no runner scenario: BP-MASTER-20, BP-MASTER-21
+- 4 process(es) are not implemented: BP-MASTER-14, BP-MASTER-15, BP-MASTER-16, BP-MASTER-21

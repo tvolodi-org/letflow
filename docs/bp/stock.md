@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `stock` has 55 process(es): 51 implemented, 2 partial, 2 planned. Executed by: 55 direct, 0 definition.
+The area `stock` has 56 process(es): 51 implemented, 2 partial, 3 planned. Executed by: 56 direct, 0 definition.
 
 ## The processes of the area
 
@@ -66,6 +66,7 @@ The area `stock` has 55 process(es): 51 implemented, 2 partial, 2 planned. Execu
 | BP-STOCK-53 | Units and ids shown by code and name, never a raw UUID (sweep) | Built (#5321 mobile, #5327 server): a line's unit and every id of the stock document print and export (server) and of the document form (... | STOREKEEPER | implemented | direct | no | no | see report |
 | BP-STOCK-54 | Voice on the web document form and the home-screen voice entry | Partial/planned: the web form shows only a hint with a link to the mobile app (#5303, DocumentForm.tsx:254-256); the web recorder (record... | STOREKEEPER | planned | direct | no | no | see report |
 | BP-STOCK-55 | Receive with inspection: the composite stock_receive_inspect | A storekeeper creates a receipt flagged inspection and issues it (no posting of its own). | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
+| BP-STOCK-56 | Low-stock list: items below their minimum at a place | A storekeeper or administrator opens a list of what to reorder: every item and place pair whose balance is below the minimum set for that... | STOREKEEPER, TENANT_ADMIN | planned | direct | no | no | see report |
 
 ## BP-STOCK-01 -- Receive goods
 
@@ -1994,11 +1995,44 @@ A storekeeper creates a receipt flagged inspection and issues it (no posting of 
 - UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
+## BP-STOCK-56 -- Low-stock list: items below their minimum at a place
+
+A storekeeper or administrator opens a list of what to reorder: every item and place pair whose balance is below the minimum set for that item AND that place (D-269: ONE MINIMUM PER ITEM AND PLACE; there is no single minimum per item). An administrator or storekeeper with the write permission sets the minimum of a pair; a pair with no minimum is never on the list. The list is read-only and posts nothing. It is also the base for spare parts of the maintenance module (design later). Common practice: reorder-point inventory control, where the reorder point is held per stock-keeping location (Silver, Pyke, Thomas, Inventory and Production Management in Supply Chains, 4th ed., ch. on reorder point systems; APICS CPIM learning system, inventory control) (UNVERIFIED chapter numbers). CORE: the minimum per item and place, the below-minimum list. TENANT CUSTOMIZATION: the minimums themselves (data), later a safety-stock or lead-time rule.
+
+**Actors and their permissions.**
+
+- `STOREKEEPER` -- StockRead
+- `TENANT_ADMIN` -- StockRead (read); the permission that sets a minimum is chosen by the build design
+
+**Steps.**
+
+1. **TENANT_ADMIN**: function `minimum per item and place: a field of an item-place pair (planned, no min_stock, minStock or minimum_quantity name in lib or web today)`
+   Result: today nothing stores a minimum; planned: a tenant migration and one write route; the build is split server first, web second (backlog page rule)
+2. **STOREKEEPER**: screen `admin/stock/balances`, call `GET /api/v1/modules/stock/balances`, function `BalancesPage`
+   Result: today the balances list: zero rows out, no minimum and no below-minimum filter; planned: a read route (or filter) that lists the pairs below their minimum, and a list screen with its own menu item
+
+**Refusals.**
+
+- a role without StockRead: 403
+- an item or place of another company: 404 (uniform, INV-5)
+- a negative or non-numeric minimum: 422
+- a pair with no minimum is not listed (not an error)
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry on main yet: build tasks 'feat(stock): low-stock minimum per item and place, server part (NEW-STK-01a)' then 'feat(stock): low-stock list screen (NEW-STK-01b)'; owner answer D-269 item 4)
+- UAT: not walkable until the build lands; the build task writes the runner script (set minimum, receive below it, read the list, clean up). Count pins the build moves: route-count pins, nav pins, permission matrix, tenant table list (see docs of the stock area).
+- security: no
+
 ## Orphans (docs/bp/orphans-stock.md)
 
 This area has no orphan file (`docs/bp/orphans-stock.md` does not exist).
 
 ## Gaps of the area
 
-- 11 process(es) have no runner scenario: BP-STOCK-17, BP-STOCK-22, BP-STOCK-24, BP-STOCK-47, BP-STOCK-48, BP-STOCK-49, BP-STOCK-50, BP-STOCK-51, BP-STOCK-52, BP-STOCK-53, BP-STOCK-54
-- 4 process(es) are not implemented: BP-STOCK-46, BP-STOCK-48, BP-STOCK-49, BP-STOCK-54
+- 12 process(es) have no runner scenario: BP-STOCK-17, BP-STOCK-22, BP-STOCK-24, BP-STOCK-47, BP-STOCK-48, BP-STOCK-49, BP-STOCK-50, BP-STOCK-51, BP-STOCK-52, BP-STOCK-53, BP-STOCK-54, BP-STOCK-56
+- 5 process(es) are not implemented: BP-STOCK-46, BP-STOCK-48, BP-STOCK-49, BP-STOCK-54, BP-STOCK-56
