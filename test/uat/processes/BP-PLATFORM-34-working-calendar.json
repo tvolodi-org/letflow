@@ -1,0 +1,87 @@
+{
+  "id": "BP-PLATFORM-34-working-calendar",
+  "bp_entry": "BP-PLATFORM-34",
+  "title": "Working calendar of holidays and transfers",
+  "description": "Walk: read the seeded Kazakhstan 2026 table, add one company day off, ask for working days of that month and see it counted as off, remove the day (cleanup), and a user without the edit permission is refused. Counts are compared with the table read at the start.",
+  "status": "planned",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {},
+    "blocked_by": "PLANNED: the build task of this fix has not merged; no route or function to call yet. Lift this marker in the build task, then write the real request and answer from the code"
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "description": "Read the calendar rows of country KZ, year 2026 (record the count and the holidays of one month).",
+      "blocked_by": "PLANNED: the build task of this fix has not merged; no route or function to call yet. Lift this marker in the build task, then write the real request and answer from the code",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenant/settings"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "description": "Add a company day off on a weekday of the month; the row appears.",
+      "blocked_by": "PLANNED: the build task of this fix has not merged; no route or function to call yet. Lift this marker in the build task, then write the real request and answer from the code",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenant/settings"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "description": "Ask for the working days of that month: equal to the first count minus one.",
+      "blocked_by": "PLANNED: the build task of this fix has not merged; no route or function to call yet. Lift this marker in the build task, then write the real request and answer from the code",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenant/settings"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "description": "Remove the added row: the count returns to the start value.",
+      "blocked_by": "PLANNED: the build task of this fix has not merged; no route or function to call yet. Lift this marker in the build task, then write the real request and answer from the code",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenant/settings"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "storekeeper",
+      "description": "A role without the edit permission tries to add a row: refused 403, the table is unchanged.",
+      "blocked_by": "PLANNED: the build task of this fix has not merged; no route or function to call yet. Lift this marker in the build task, then write the real request and answer from the code",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenant/settings"
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ],
+  "cleanup": [],
+  "outputs": {}
+}

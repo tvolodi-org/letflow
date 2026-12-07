@@ -1,0 +1,74 @@
+{
+  "id": "BP-PLATFORM-33-number-year-tenant-zone",
+  "bp_entry": "BP-PLATFORM-33",
+  "title": "Year of a number follows the tenant time zone",
+  "description": "Walk: read the tenant zone, create one document of a yearly series, and compare the year in its number with the year of the LOCAL date (now in the tenant zone). Midnight edge is proved by the unit test with the injected clock (18:30 and 19:30 UTC on 31 Dec for Asia/Almaty), not by the QA walk, because QA cannot set the clock.",
+  "status": "planned",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {},
+    "blocked_by": "PLANNED: the build task of this fix has not merged; no route or function to call yet. Lift this marker in the build task, then write the real request and answer from the code"
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "description": "Read the tenant settings: the zone name (record it).",
+      "blocked_by": "PLANNED: the build task of this fix has not merged; no route or function to call yet. Lift this marker in the build task, then write the real request and answer from the code",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenant/settings"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "description": "Create one document of the yearly series; read its number.",
+      "blocked_by": "PLANNED: the build task of this fix has not merged; no route or function to call yet. Lift this marker in the build task, then write the real request and answer from the code",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenant/settings"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "description": "Compare the year inside the number with the year of the local date in the saved zone: equal.",
+      "blocked_by": "PLANNED: the build task of this fix has not merged; no route or function to call yet. Lift this marker in the build task, then write the real request and answer from the code",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenant/settings"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "description": "Send a settings change with an unknown zone name: refused, the zone is unchanged.",
+      "blocked_by": "PLANNED: the build task of this fix has not merged; no route or function to call yet. Lift this marker in the build task, then write the real request and answer from the code",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenant/settings"
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ],
+  "cleanup": [],
+  "outputs": {}
+}

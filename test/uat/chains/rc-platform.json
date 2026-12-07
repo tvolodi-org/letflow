@@ -403,6 +403,18 @@
     {
       "process": "SEC-PLATFORM-08-provisioner-credential-class",
       "dry_run": true
+    },
+    {
+      "process": "BP-PLATFORM-32-number-return-or-gap",
+      "dry_run": true
+    },
+    {
+      "process": "BP-PLATFORM-33-number-year-tenant-zone",
+      "dry_run": true
+    },
+    {
+      "process": "BP-PLATFORM-34-working-calendar",
+      "dry_run": true
     }
   ],
   "pass": {}
