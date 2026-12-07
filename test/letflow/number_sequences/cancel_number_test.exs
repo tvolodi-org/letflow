@@ -108,6 +108,11 @@ defmodule Letflow.NumberSequences.CancelNumberTest do
 
   test "outside a returning transaction the guards still refuse", %{s: s} do
     a = create(s)
+    b = create(s)
+
+    # a is not the last: the cancel keeps its number and writes a gap row, so both tables hold rows
+    {:ok, _} = NumberSequences.cancel_number("ns_order", a.record_id, nil, s)
+    assert b.record_id
 
     assert {:error, %Postgrex.Error{postgres: %{code: :restrict_violation}}} =
              Repo.query(~s(UPDATE "#{s}".number_sequence_counters SET counter = counter - 1))
