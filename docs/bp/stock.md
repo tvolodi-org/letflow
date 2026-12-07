@@ -2008,7 +2008,7 @@ A storekeeper or administrator opens a list of what to reorder: every item and p
 
 1. **STOREKEEPER**: call `PUT /api/v1/modules/stock/minimums`, `DELETE /api/v1/modules/stock/minimums/:id`, function `Letflow.Modules.Stock.Minimums.put`, `Letflow.Modules.Stock.Minimums.delete`
    Result: the minimum of one (item, place) pair is set or replaced (200) or deleted (204); stored in the tenant table stock_minimum (one row per pair, quantity in the item's base unit); tenant-wide callers only
-2. **STOREKEEPER**: call `GET /api/v1/modules/stock/minimums?below=true`, function `Letflow.Modules.Stock.Minimums.list`
+2. **STOREKEEPER**: call `GET /api/v1/modules/stock/minimums`, function `Letflow.Modules.Stock.Minimums.list`
    Result: the pairs with a minimum, each with on_hand (ledger balance summed per item and place), shortfall and below; ?below=true keeps only the pairs under their minimum; a pair without a minimum is never listed
 3. **STOREKEEPER**: screen `admin/stock/balances`, call `GET /api/v1/modules/stock/balances`, function `BalancesPage`
    Result: planned (NEW-STK-01b, the web half): a list screen with its own menu item over GET /minimums; today the balances list has no minimum filter
