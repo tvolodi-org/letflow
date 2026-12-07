@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `platform` has 35 process(es): 23 implemented, 8 partial, 4 planned. Executed by: 32 direct, 0 definition, 3 n/a.
+The area `platform` has 38 process(es): 23 implemented, 8 partial, 7 planned. Executed by: 35 direct, 0 definition, 3 n/a.
 
 ## The processes of the area
 
@@ -42,6 +42,9 @@ The area `platform` has 35 process(es): 23 implemented, 8 partial, 4 planned. Ex
 | BP-PLATFORM-29 | SECURITY: idempotency and replay of the tenant registration (the same slug never creates a second tenant) | POST /api/v1/tenants starts the registration process with the slug as the start key: the same registration twice is a replay of the first... | PLATFORM_ADMIN (platform tenant only) | implemented | direct | yes | yes | see report |
 | BP-PLATFORM-30 | Roll the tenant registration process back to its previous version and forward again | The platform operator rolls the platform-seeded definition platform.register_tenant back from version 5 to version 3 in one call: the men... | PLATFORM_ADMIN (platform tenant only) | implemented | direct | yes | no | see report |
 | BP-PLATFORM-31 | Read the cycle time of the company's processes (median, p90, count) | A company administrator reads how long each process takes: for every process and every day or week bucket of the last 30 days (1 to 366),... | TENANT_ADMIN | implemented | direct | no | no | see report |
+| BP-PLATFORM-32 | A cancelled document's number returns to its series only if it is the last of the series; otherwise a logged gap | Common practice for numbered documents (gap-free series with an audited exception): a document is cancelled by a new document, the old on... | TENANT_ADMIN, CHIEF_HR_OFFICER | planned | direct | yes | no | see report |
+| BP-PLATFORM-33 | The year in a document number follows the tenant time zone | For a series that restarts every year the year (and so the 'first number of the year') is the year of the tenant's LOCAL date at the mome... | TENANT_ADMIN | planned | direct | yes | no | see report |
+| BP-PLATFORM-34 | Working calendar: a per-country table of holidays and transfers, used by the timesheet and by working-day arithmetic | A table per country and year: each row is a date and its kind (public holiday, working day moved to a day off, day off moved to a working... | CHIEF_HR_OFFICER, TENANT_ADMIN | planned | direct | yes | no | see report |
 | BP-PLATFORM-35 | Set the country of a company (default Kazakhstan; existing companies keep today's behaviour) | A COUNTRY field per tenant: an ISO 3166-1 alpha-2 code in the closed tenant settings list. | TENANT_ADMIN | planned | direct | yes | no | see report |
 | BP-PLATFORM-36 | Install the country data pack of a company (Kazakhstan first): default time zone and currency, holidays and transfers, legal minimum leave days, default print forms | When a company has a country, a pack LOADER writes the pack's tables as data in the company: (1) default time zone and currency (used onl... | TENANT_ADMIN, PLATFORM_ADMIN | planned | direct | yes | no | see report |
 | BP-PLATFORM-37 | Legal minimum of leave days: a company may raise it, never go below it | The pack carries, per leave type, the legal minimum number of days and the unit (Kazakhstan: calendar days; 24 days a year is the value o... | TENANT_ADMIN | planned | direct | yes | no | see report |
@@ -1371,6 +1374,104 @@ A company administrator reads how long each process takes: for every process and
 - UAT: not automated yet (read-only route; no scenario)
 - security: no
 
+## BP-PLATFORM-32 -- A cancelled document's number returns to its series only if it is the last of the series; otherwise a logged gap
+
+Common practice for numbered documents (gap-free series with an audited exception): a document is cancelled by a new document, the old one stays on file marked cancelled. If the cancelled document holds the LAST number of its series, that number is given back and the next document takes it again; if a later number already exists, the number stays used and the system records a GAP (series, period, number, who cancelled, when). A log line is written in both cases. The log is read by the tenant administrator and, for the HR series, the Chief HR Officer (CORE: the log and the rule; TENANT CUSTOMIZATION: which series use the rule, and who reads the log). Owner answer: D-267 В2, docs/bp/hr/README.md V3 and A-23. ALREADY TRUE IN THE CODE (READ, lib/letflow/number_sequences.ex at origin/main): allocate/6 only increments the counter and writes a row of number_sequence_numbers; there is NO return of a number after cancel, NO gap log and NO cancel hook. The only 'return' today is a rolled-back create: the counter increment is inside the create transaction, so a failed create gives the number back (moduledoc 'gap-free protocol of decision 0056 D2'). The route to read definitions exists (GET /api/v1/number-sequences); no route reads allocated numbers or a gap log. Sources: ISO 9001:2015 clause 7.5.3 (control of documented information, UNVERIFIED clause text); common accounting practice that a gap in a numbered series must be explained (UNVERIFIED, no standard text read).
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- NumberSequencesManage
+- `CHIEF_HR_OFFICER` -- to be named by the build task (read of the gap log)
+
+**Steps.**
+
+1. **TENANT_ADMIN**.
+   Result: PLANNED: create two documents of one series (numbers n and n+1); cancel the LAST one: its number n+1 returns, the next new document gets n+1 again, and one log line says 'returned'
+2. **TENANT_ADMIN**.
+   Result: PLANNED: cancel the document with number n while n+1 exists: n stays used, the log has a GAP line (series, period, number, actor, time), the next document gets n+2
+3. **TENANT_ADMIN**.
+   Result: PLANNED: read the log: the two lines are listed; a user without the read permission is refused 403 and nothing is shown
+
+**Refusals.**
+
+- a user without the log-read permission: 403 (not-found and forbidden indistinguishable, INV-5)
+- cancel of a document that is already cancelled: refused, no second log line
+- two cancels at once on the last number: row lock on the counter decides, only one returns the number (concurrency, decision 0061 lock order)
+
+**Runner scenario.**
+
+- `test/uat/processes/BP-PLATFORM-32-number-return-or-gap.json` (runner id `BP-PLATFORM-32-number-return-or-gap`)
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry on main yet: owner-approved core fix 3 (PM 7 Dec 2026, D-267 answer В2); the build task is queued after this map merges)
+- UAT: design written; blocked until the build task merges (walkthrough script is a blocked skeleton)
+- security: no
+
+## BP-PLATFORM-33 -- The year in a document number follows the tenant time zone
+
+For a series that restarts every year the year (and so the 'first number of the year') is the year of the tenant's LOCAL date at the moment of numbering, not of UTC and not of the server. Edge case: a document created at 23:30 on 31 Dec in Asia/Almaty (UTC+5) is 18:30 UTC the same day and takes the OLD year; one created at 00:30 on 1 Jan local time is 19:30 UTC on 31 Dec and takes the NEW year and number 1; an administrator who changes the tenant zone does not renumber old documents, only later ones. ALREADY TRUE IN THE CODE (READ at origin/main): period_for/2 in lib/letflow/number_sequences.ex:239-240 takes the year from the UTC instant (the moduledoc 'Period and zone' says the zone is undecided, open point 11 of decision 0056); the tenant zone exists (Letflow.Identity.TenantTimezone.of/1, default Asia/Almaty, lib/letflow/identity/tenant_timezone.ex:27; set by PATCH /api/v1/tenant/settings, lib/letflow/routers/tenant_settings.ex:46) and local_time/2 (line 96) converts a UTC instant to local wall time through PostgreSQL, but nothing in number_sequences.ex reads it, so today a document made at 01:00 local on 1 Jan 2027 in Almaty (20:00 UTC on 31 Dec) is numbered in the old year (DEFECT against decision 0056 D2 line 65, which asks for the tenant zone). Fix point: period_for/2 is the one function to change; lock_counter/3 already passes the same period to allocate/6, so one boundary cannot lock one row and increment another. Common practice: ISO 8601 dates in a stated zone (UNVERIFIED clause), the zone of the legal entity for fiscal periods.
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- TenantSettingsManage
+
+**Steps.**
+
+1. **TENANT_ADMIN**: screen `tenant settings page (time zone field)`, call `GET /api/v1/tenant/settings`, `PATCH /api/v1/tenant/settings`
+   Result: the tenant zone is read and set (EXISTS today; 200 with the zone)
+2. **TENANT_ADMIN**.
+   Result: PLANNED: with the test clock at 18:30 UTC on 31 Dec the numbers carry the old year in Asia/Almaty and, at 19:30 UTC, the new year with number 1 (the clock is injected in tests; the QA walk compares the year of a number made now with the year of the local date read from the tenant zone, never a fixed date)
+
+**Refusals.**
+
+- an unknown zone name in the settings: refused (exists today, known_zone?/1)
+- a caller cannot supply the period or the year (exists today)
+
+**Runner scenario.**
+
+- `test/uat/processes/BP-PLATFORM-33-number-year-tenant-zone.json` (runner id `BP-PLATFORM-33-number-year-tenant-zone`)
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry on main yet: owner-approved core fix 3 (PM 7 Dec 2026, D-267 answer В2); the build task is queued after this map merges)
+- UAT: design written; blocked until the build task merges
+- security: no
+
+## BP-PLATFORM-34 -- Working calendar: a per-country table of holidays and transfers, used by the timesheet and by working-day arithmetic
+
+A table per country and year: each row is a date and its kind (public holiday, working day moved to a day off, day off moved to a working day, short pre-holiday day) with a name. The timesheet and the working-day functions (count, next working day, add N working days) read it; a tenant may add rows for its own days (CORE: the table and the arithmetic; TENANT CUSTOMIZATION: extra company days, the 5-day or 6-day week). Seed: the Kazakhstan 2026 calendar from the owner's sample timesheet workbook (docs/bp/hr/README.md A-10, A-11, В4; read in place at /home/tvolodi/dev/ai-dala/sss/hr, never copied here; the dates are typed by the build task from the official calendar and checked against the sample; the 2026 holiday list is UNVERIFIED, the blog page and the sample are not the official calendar). The Chief HR Officer enters holidays and transfers once a year (A-11). ALREADY TRUE IN THE CODE (READ, grep -rniE 'holiday|working_calendar' lib at origin/main, no hit in a calendar sense): NO calendar table, route or function exists. Only the tenant time zone exists (TenantTimezone). Sources: Labour Code of the Republic of Kazakhstan, Government decree on transfers of working days (UNVERIFIED, no official text read); ISO 8601 week and date rules; common practice of production calendars (UNVERIFIED).
+
+**Actors and their permissions.**
+
+- `CHIEF_HR_OFFICER` -- to be named by the build task (edit calendar)
+- `TENANT_ADMIN` -- to be named by the build task (read calendar)
+
+**Steps.**
+
+1. **CHIEF_HR_OFFICER**.
+   Result: PLANNED: read the Kazakhstan 2026 table (seeded): holidays and transfers listed by date and kind
+2. **CHIEF_HR_OFFICER**.
+   Result: PLANNED: add a company day off and then remove it; every change writes an audit line
+3. **CHIEF_HR_OFFICER**.
+   Result: PLANNED: ask for the number of working days of one month and for the day after a holiday: the answers follow the table (a transferred working day counts as a day off, a worked-instead day counts as a working day); the numbers are compared with the table read at the start of the walk, never fixed
+
+**Refusals.**
+
+- a user without the edit permission: 403, table unchanged
+- a duplicate date for one country and kind: refused 409/422 (the build task fixes the code)
+- a date outside the year: refused
+
+**Runner scenario.**
+
+- `test/uat/processes/BP-PLATFORM-34-working-calendar.json` (runner id `BP-PLATFORM-34-working-calendar`)
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry on main yet: owner-approved core fix 3 (PM 7 Dec 2026, D-267 answer В2); the build task is queued after this map merges)
+- UAT: design written; blocked until the build task merges
+- security: no
+
 ## BP-PLATFORM-35 -- Set the country of a company (default Kazakhstan; existing companies keep today's behaviour)
 
 A COUNTRY field per tenant: an ISO 3166-1 alpha-2 code in the closed tenant settings list. A tenant without the key reads KZ, so every existing tenant behaves exactly as today with no data migration (the key is absent = KZ). Changing the country does not rewrite data already entered: it selects which country data pack is the source of defaults (BP-PLATFORM-36). HARD-WIRED TO KAZAKHSTAN TODAY (READ at origin/main, 7 Dec 2026): time zone default 'Asia/Almaty' lib/letflow/identity/tenant_timezone.ex:19; currency default 'KZT' lib/letflow/currencies/catalog.ex:30 and lib/letflow/modules/assets/settings.ex:18; order/document numbering year 'calendar year at UTC+5' lib/letflow/documents.ex:562 (the time-zone fix is BP-PLATFORM-33 of the sibling task, not repeated here); all shipped official print forms are Kazakh forms (priv/print_forms/da1.json..z7.json, currency words in lib/letflow/modules/assets/form_da1.ex:16 and count_sheet_print.ex:55); the closed settings list has no country key (lib/letflow/identity/tenant_settings.ex:35, @allowed_keys). CORE: the one new key and its check. TENANT CUSTOMIZATION: none for the key itself; every value the pack supplies stays editable. Sources: docs/bp/localization-by-tenant-analysis.md (section 2.2: data pack first); ISO 3166-1 country codes (clause UNVERIFIED); Unicode CLDR locale data (release UNVERIFIED); Labour Code of the Republic of Kazakhstan (UNVERIFIED, no official text read).
@@ -1516,4 +1617,4 @@ The pack lists default print forms for the country (Kazakhstan: the shipped offi
 ## Gaps of the area
 
 - 1 process(es) have no runner scenario: BP-PLATFORM-31
-- 12 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-35, BP-PLATFORM-36, BP-PLATFORM-37, BP-PLATFORM-38
+- 15 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-32, BP-PLATFORM-33, BP-PLATFORM-34, BP-PLATFORM-35, BP-PLATFORM-36, BP-PLATFORM-37, BP-PLATFORM-38

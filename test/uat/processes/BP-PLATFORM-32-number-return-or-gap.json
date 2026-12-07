@@ -1,0 +1,100 @@
+{
+  "id": "BP-PLATFORM-32-number-return-or-gap",
+  "bp_entry": "BP-PLATFORM-32",
+  "title": "Cancelled number returns only if last, else a logged gap",
+  "description": "Walk of the rule: two documents of one series, cancel the last (number returns, one log line), create a third, cancel a middle one (gap line, number not reused), read the log, and a user without the log permission is refused. Every number is read at run time from the answers; nothing is fixed.",
+  "status": "planned",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {},
+    "blocked_by": "PLANNED: the build task of this fix has not merged; no route or function to call yet. Lift this marker in the build task, then write the real request and answer from the code"
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "description": "Read the series and the last allocated number of the document type (record it as n).",
+      "blocked_by": "PLANNED: the build task of this fix has not merged; no route or function to call yet. Lift this marker in the build task, then write the real request and answer from the code",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/number-sequences"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "description": "Create two documents; they carry n+1 and n+2.",
+      "blocked_by": "PLANNED: the build task of this fix has not merged; no route or function to call yet. Lift this marker in the build task, then write the real request and answer from the code",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/number-sequences"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "description": "Cancel the document n+2 (the last): the log has one line 'returned' for n+2; create another document: it carries n+2 again.",
+      "blocked_by": "PLANNED: the build task of this fix has not merged; no route or function to call yet. Lift this marker in the build task, then write the real request and answer from the code",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/number-sequences"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "description": "Cancel the document n+1 while n+2 exists: the log has one GAP line for n+1; create another document: it carries n+3, not n+1.",
+      "blocked_by": "PLANNED: the build task of this fix has not merged; no route or function to call yet. Lift this marker in the build task, then write the real request and answer from the code",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/number-sequences"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "admin",
+      "description": "Read the log: it holds exactly the two lines of this walk (filter by the document ids saved above).",
+      "blocked_by": "PLANNED: the build task of this fix has not merged; no route or function to call yet. Lift this marker in the build task, then write the real request and answer from the code",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/number-sequences"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s6",
+      "actor": "storekeeper",
+      "description": "A role without the log-read permission asks for the log: refused 403, same answer as for an unknown log, nothing changed.",
+      "blocked_by": "PLANNED: the build task of this fix has not merged; no route or function to call yet. Lift this marker in the build task, then write the real request and answer from the code",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/number-sequences"
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ],
+  "cleanup": [],
+  "outputs": {}
+}
