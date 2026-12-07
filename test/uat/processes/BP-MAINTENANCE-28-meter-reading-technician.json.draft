@@ -1,0 +1,90 @@
+{
+  "id": "BP-MAINTENANCE-28-meter-reading-technician",
+  "bp_entry": "BP-MAINTENANCE-28",
+  "title": "A technician enters a reading; a lower value is refused",
+  "description": "Walkthrough for M-8: the narrow atom; the planner cannot enter a reading without it. Invented example values only; every id is read at run time; no absolute number or balance is asserted.",
+  "status": "planned",
+  "design_readiness": "DESIGN ONLY: routes and bodies are PROPOSED (docs/bp/maintenance.json rows) and must be confirmed against the merged build before the marker is lifted",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "preconditions": [
+    "a tenant with module maintenance installed and the flag on",
+    "an active asset card with an org unit, read at run time"
+  ],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin"
+    },
+    "inputs": {},
+    "blocked_by": "DESIGN ONLY: the build task of this row is not merged, the maintenance flag is off on QA; lift the marker in the build task, not here"
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "description": "Set up a meter on the card (unit hours)",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/meters",
+        "body": {
+          "asset_card_id": "${card}",
+          "unit": "hours"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "meter": "$.id"
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "technician",
+      "description": "Enter a reading",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/meters/${meter}/readings",
+        "body": {
+          "value": "100"
+        }
+      },
+      "expect": {
+        "status": 201
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "technician",
+      "description": "A lower value is refused",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/meters/${meter}/readings",
+        "body": {
+          "value": "90"
+        }
+      },
+      "expect_refused": true,
+      "expect": {
+        "status": 422
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "technician",
+      "description": "The technician cannot read plans",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/maintenance/plans"
+      },
+      "expect_refused": true,
+      "expect": {
+        "status": 403
+      }
+    }
+  ],
+  "cleanup_note": "every object the steps create is removed or ended in the cleanup; a plan is ended, never deleted",
+  "cleanup": [],
+  "outputs": []
+}
