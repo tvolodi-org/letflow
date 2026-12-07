@@ -1,10 +1,14 @@
-# HR module (common): specification, V3 (7 Dec 2026, D-267)
+# HR module (common): specification, V4 (7 Dec 2026, D-268)
+
+**V4 (7 Dec 2026, D-268):** timesheet codes are a TRANSLATION TABLE (system kind of time to the tenant's own code); print forms are templates the tenant edits, with a default per country (KZ now); the leave minimum of 24 calendar days is marked SECONDARY-READ; the open point "the letters of the three codes" is removed (closed by the table). Applied in this page, controls.md, first-slice.md and entities.md. Nothing is built. The rest is V3.
 
 **V3 (7 Dec 2026, D-267):** the owner answered the six points flagged in V2 (В2, В5, В8, В11, В4, В1). Applied in this page, controls.md and first-slice.md; the timesheet H6 is now specified (first-slice.md). Nothing is built.
 
-## One-page summary (V3)
+## One-page summary (V4)
 
-- **V3 = V2 plus the answers of D-267:** В2 a cancelled order's number returns only if it is the last of its series, else a logged gap; В5 24 calendar days is the KZ minimum (UNVERIFIED, see below), a tenant may not go below the legal minimum; В8 process signer = executor, printed signer = Director from the Company record; В11 deduction ticks stored on the card; В4 timesheet H6 specified; В1 the forms of the folder are enough.
+- **V4 = V3 plus D-268:** (1) codes are a table kind -> code set by each tenant, shown and printed through it; (2) print forms are tenant-editable templates with a default per country; (3) leave minimum 24 calendar days, SECONDARY-READ; (4) the open point about the code letters is removed.
+
+- **V3 = V2 plus the answers of D-267:** В2 a cancelled order's number returns only if it is the last of its series, else a logged gap; В5 24 calendar days is the KZ minimum (SECONDARY-READ, see below), a tenant may not go below the legal minimum; В8 process signer = executor, printed signer = Director from the Company record; В11 deduction ticks stored on the card; В4 timesheet H6 specified; В1 the forms of the folder are enough.
 
 - **V2 = V1 plus the answers of D-265** (the wife's В1 to В11 and the owner's answers 1, 3, 4). Nothing else changed; nothing is built.
 - **Accepted by the owner:** the first slice H1 to H4 and the design checks P-1 to P-3 ([first-slice.md](first-slice.md)).
@@ -116,7 +120,7 @@ refer to `owner-questions.md`.
 | A-14 | Business trip: destination, purpose, dates, calendar days counted by the system, allowance rate typed; expense report is later | Q27 |
 | A-15 | Timesheet is printed for signature; file export later | Q29 |
 | A-16 | Vacation types in the first slice: annual paid leave, leave without pay, study leave | Q31 |
-| A-17 | Vacation counted in calendar days; accrual per working month; days per year are a tenant setting, 24 calendar days is the KZ minimum (UNVERIFIED) and a tenant may not go below the legal minimum (В5, D-267); whether holidays inside leave are excluded is not settled | Q33, В5 |
+| A-17 | Vacation counted in calendar days; accrual per working month; days per year are a tenant setting, 24 calendar days is the KZ minimum (SECONDARY-READ) and a tenant may not go below the legal minimum (В5, D-267); whether holidays inside leave are excluded is not settled | Q33, В5 |
 | A-18 | Vacation overlap between employees: warning only | Q35 |
 | A-19 | The two dismissal example orders with one number are two variants of one order | Q37 |
 | A-20 | The compensation days are proposed from the balance; the amount is typed | Q39 |
@@ -146,7 +150,7 @@ Status of every line: **answered, 7 Dec 2026**, in the words of D-265. "Read as"
 | В2 | Are the three letter series separate or one counter; restart at 01 each year; what after a cancelled order? | **answered, 7 Dec 2026:** **V3 (D-267):** the number returns ONLY if the cancelled order is the last of its series, otherwise a logged gap; a log line either way. Three series (П, К, Л/С); П and К restart yearly; Л/С continuous |
 | В3 | Which journals does she keep and who checks them? | **answered, 7 Dec 2026:** the journals are kept in 1C; ours are system registers (order register per series, contract register) |
 | В4 | Which timesheet form and codes does she use? | **answered, 7 Dec 2026:** the Kazakhstan timesheet form. **V3 (D-267):** the owner gave a sample and a web page; no mandatory form for a private company (UNVERIFIED); H6 specified in first-slice.md |
-| В5 | Days of leave per year; accrual by day or month; calendar days; holidays inside leave; compensation | **answered, 7 Dec 2026:** days per year are a TENANT setting; the wife's "21" is DROPPED. **V3 (D-267):** 24 calendar days a year is the KZ minimum; days per year are a tenant setting and a tenant may NOT go below the legal minimum. Calendar days and monthly accrual stay; the legal claim is **UNVERIFIED** (section "Legal claims") |
+| В5 | Days of leave per year; accrual by day or month; calendar days; holidays inside leave; compensation | **answered, 7 Dec 2026:** days per year are a TENANT setting; the wife's "21" is DROPPED. **V3 (D-267):** 24 calendar days a year is the KZ minimum; days per year are a tenant setting and a tenant may NOT go below the legal minimum. Calendar days and monthly accrual stay; the legal claim is **SECONDARY-READ** (section "Legal claims") |
 | В6 | Are the time codes (work, trip, annual leave, unpaid leave, sick, day off, holiday, weekend work, overtime, absence, study leave, downtime) enough? | **answered, 7 Dec 2026:** the codes are enough; the printed timesheet carries a legend of the codes |
 | В7 | "4,48 hours": 4h48 or decimal? | **answered, 7 Dec 2026:** round to hours; other tenants may differ, so the rounding is a tenant setting (replaces "decimal, two places") |
 | В8 | Who signs; deputy or proxy? | **answered, 7 Dec 2026:** **V3 (D-267):** the signer of the process is the executor; the signer printed on the order is the Director from the Company record |
@@ -165,19 +169,19 @@ Status of every line: **answered, 7 Dec 2026**, in the words of D-265. "Read as"
 | В4 | The timesheet is specified as H6: form as a tenant setting, codes as a tenant list with a legend (night work, overtime, work on a holiday added), working calendar as a country-pack table. See first-slice.md |
 | В1 | The forms of the folder are enough; the rest stays in the later list |
 
-### Legal claims (V3), each marked
+### Legal claims (V4), each marked
 
 | Claim | Mark |
 |---|---|
-| Annual paid leave: not less than 24 calendar days (the owner says so; the PM recalled Art. 88 of the Labour Code of 23 Nov 2015, No. 414-V) | **UNVERIFIED**. The official text (adilet.zan.kz) was tried on 7 Dec 2026 and gave no article text; no article, paragraph or edition date is cited as READ. The rule "a tenant may not go below the legal minimum" is the owner's; the minimum number is shipped as a country-pack value that a person verifies |
+| Annual paid leave: not less than 24 calendar days of main leave "if more is not set by the Code or other acts" (Art. 88 of the Labour Code of the Republic of Kazakhstan of 23 Nov 2015, as the PM read it on 7 Dec 2026, D-268) | **SECONDARY-READ**: the text of Art. 88 was read on prg.kz and in two other secondary sources (pro1c.kz, wageindicator); the official check on adilet.zan.kz is still open. Not READ, not UNVERIFIED. The rule "a tenant may not go below the legal minimum" is the owner's; the number is a country-pack value, 24 for KZ |
 | No mandatory timesheet form for a private company; the employer sets form and codes by its own act (Art. 79 point 3, as the blog page says) | **UNVERIFIED** (blog page read; official text not read) |
 | 2026 working-time norm and holiday list with transfers | **UNVERIFIED** (blog page and the owner's sample, not the official calendar) |
 
 ### Still open for the owner
 
 1. Does the wife's own timesheet form match the sample layout and codes? (She sees the sample at the next review; H6 waits.)
-2. A person opens the official Labour Code text and gives article, paragraph and edition date for the leave minimum and the timesheet rule (the marks above change to READ).
-3. The letters of the three added timesheet codes (night work, overtime, work on a holiday or day off).
+2. A person checks the official Labour Code text (adilet.zan.kz) and gives article, paragraph and edition date for the leave minimum (SECONDARY-READ becomes READ) and the timesheet rule (UNVERIFIED becomes READ).
+3. ~~The letters of the three added timesheet codes~~ **REMOVED in V4 (D-268):** closed by the translation table; each tenant assigns its own code to each kind.
 4. Whether holidays inside annual leave are excluded from the leave days: not answered, not settled here.
 
 **Two analysis notes of the owner (D-265, analysis only, no build):** (a) document approval is a standard feature for about 90 percent
