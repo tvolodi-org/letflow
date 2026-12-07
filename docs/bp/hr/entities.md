@@ -1,5 +1,7 @@
 # HR specification 1: entities
 
+**V4 (7 Dec 2026, D-268):** 1.9 time types become the kind -> code translation table; 1.12 print forms are tenant-editable templates with a default per country. The rest is V3.
+
 Mined from the 15 example documents (read in place, by kind; nothing copied). Values below are invented. Marks: CORE = as the
 books and the law ask; TENANT = a company can change it by configuration, template or setting (D-252, D-253).
 "Register" follows D-225: a **ledger** is an accounting register (stock, assets, payable, receivable); the registers below are **not
@@ -105,7 +107,7 @@ re-read** when the print form is built (UNVERIFIED).
 
 ## 1.9 Timesheet
 
-- **Time type** (list, TENANT editable, codes UNVERIFIED until the form is opened, S3). All that the standard Kazakhstan form and the
+- **Time kind and code table (V4, D-268).** The system KINDS are fixed; the TENANT maps each kind to its own code in settings (table kind -> code, with a legend); documents, the timesheet screen and the print show the code through the table. All that the standard Kazakhstan form and the
   examples need: working day; night work; overtime; work on a day off or holiday; day off; public holiday; annual paid leave;
   additional leave; leave without pay; study leave; maternity or child-care leave; sick leave; business trip; downtime; absence without reason;
   shortened day. (Maternity and child-care leave exist as time types even though the first slice issues no order for them.)
@@ -127,8 +129,6 @@ re-read** when the print form is built (UNVERIFIED).
 Every change to an HR record (who, when, record, field, old value, new value) and every **reveal of a protected value** (who, when,
 which employee, which field). Kept for the life of the record. See controls.md section 5.
 
-## 1.12 Print form
+## 1.12 Print form (V4, D-268)
 
-One template per document kind, with a prefilled print and an empty print (A-4). Our own templates (A-25), TENANT-overridable through
-the platform's official-form template route (`OfficialFormTemplatesManage`, `docs/roles.md`, T-2003; verified present on main as a
-permission name, the fit for HR to be checked by the designer).
+A print form is a TEMPLATE that the tenant edits and prints as it wishes. The module ships a DEFAULT template per country (KZ now) per document kind, each with a prefilled print and an empty print (A-4); the tenant copies the default and changes its copy; the default itself is not changed by the tenant. The template can reach: the fields of the document, the fields of the employee card, and the fields of the Company record (the Director and his title, the company name and details); the time codes come through the translation table (1.9). What stays FIXED: the numbering (the number is assigned by the system at approval) and the data of the document (the template shows it, it cannot change it). Our own templates (A-25) are the defaults. Through the platform's official-form template route (`OfficialFormTemplatesManage`, `docs/roles.md`, T-2003; verified present on main as a permission name, the fit for HR to be checked by the designer).
