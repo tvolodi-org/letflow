@@ -27,7 +27,8 @@ Where the code follows it (read from code):
   (BP-MASTER-19).
 - Identifiers as codes: kinds `barcode qr epc tid`, bulk receive of at most 1000 (`codes/writes.ex:43,45`);
   labels are Code 128 or QR (`codes/labels.ex:94-112`, `codes/code128.ex`).
-- Lots: code, producer, mark, expiry date `YYYY-MM-DD` (`catalog_items/lots.ex:31-32,260`).
+- Lots: code, producer, mark, expiry date `YYYY-MM-DD`, quality status (`catalog_items/lots.ex`, `@create_keys` and
+  `@update_keys`; after birth only `Lots.set_lot_quality/4` changes the status).
 - Stewardship: writes need a named permission (`OrgStructureWrite`, `CatalogLotsWrite`), see BP-MASTER-11.
 
 Not claimed: no GS1 check-digit validation, no ISO 8000 conformance, no duplicate matching beyond the BIN
@@ -46,7 +47,7 @@ options: (a) a customization point, (b) a module setting, (c) a core change; it 
 | BP-MASTER-02/03 org units, positions, employees | tree of units, positions, employees, transfer | its own tree and posts (data) | no custom fields on these types found in the files read (UNVERIFIED beyond `org/people.ex:1-5`): options (a) or (c) |
 | BP-MASTER-04/05 locations and links | free level names, unbounded depth, optional address segment (`locations/locations.ex:8-12`) | level names (`node_kind` is free text), segment, tree shape | the scannable address composition is fixed at create; changing it afterwards: option (c) |
 | BP-MASTER-06/07 file loads | generic import with dependency order | the file content | the loadable types are a closed list in the import (`catalog_items/import.ex`, `org/import.ex`, `locations/import.ex`, `codes/import.ex`): a new type is option (c) |
-| BP-MASTER-08 lots | code, producer, mark, expiry | values of its lots | the key lists are fixed (`catalog_items/lots.ex:31-32`): an extra lot attribute is option (a) or (c) |
+| BP-MASTER-08 lots | code, producer, mark, expiry, quality status | values of its lots | the key lists are fixed (`@create_keys`, `@update_keys` in `catalog_items/lots.ex`): an extra lot attribute is option (a) or (c) |
 | BP-MASTER-09/10 codes and labels | kinds, assign, release, retire, Code 128 / QR labels | which codes it receives (up to 1000 per batch) | kinds list fixed (`codes/writes.ex:43`), label formats fixed (`codes/labels.ex:94`): a new kind or label layout is option (b) or (c) |
 | BP-MASTER-11..19 security | role matrix, uniform 404, idempotency | roles granted to its users (tenant roles, never PLATFORM_ADMIN) | the permission atoms are core; a new permission is option (c) |
 

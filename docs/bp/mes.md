@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `mes` has 8 process(es): 3 implemented, 4 partial, 1 planned. Executed by: 8 direct, 0 definition.
+The area `mes` has 9 process(es): 4 implemented, 4 partial, 1 planned. Executed by: 9 direct, 0 definition.
 
 ## The processes of the area
 
@@ -19,6 +19,7 @@ The area `mes` has 8 process(es): 3 implemented, 4 partial, 1 planned. Executed 
 | BP-MES-06 | Stock causes batch_consume and batch_produce: a batch takes ingredients out of and puts product into the stock ledger (MES-S1) | Engine process, no human actor (decision 0087). | engine | partial | direct | no | no | see report |
 | BP-MES-07 | QC sample, result lines with limits, and the release / hold / reject decision of a batch (MES-M6) | A QC analyst draws a sample of a batch record, records result lines (parameter, value, optional lower and upper limit, unit; the line is... | QC analyst, QA releaser | partial | direct | no | no | see report |
 | BP-MES-08 | Batch report: one printable record of a batch (work order, recipe version, QC results, deviations with signatures, decisions) (MES-M8) | A QA releaser or an auditor reads the executed batch record as one document: the batch header, the work order, the recipe version it ran... | QA releaser, auditor | partial | direct | no | no | see report |
+| BP-MES-09 | Hold a lot in quarantine until quality releases or rejects it (MES-L1) | A quality user sets the quality status of a lot (quarantine, released, rejected) through the one lot quality writer; every change is audi... | TENANT_ADMIN | implemented | direct | no | no | see report |
 
 ## BP-MES-01 -- Install the manufacturing module shell (mes_core) in a company
 
@@ -264,7 +265,7 @@ A QC analyst draws a sample of a batch record, records result lines (parameter, 
 
 **Gaps.**
 
-- OPEN PARTS: (1) A release or hold moves NO lot: the lot quality status (quarantine to released and back) does not exist in the product yet, because its prerequisite MES-L1 (task T-3819) was cancelled; the decision is recorded on the sample only, and the lot movement waits for MES-L1 to be rebuilt. (2) No releaser independence control: the same person may draw the sample and release it, and mes_core has settings_schema nil, so the tenant setting 'releaser must not be the batch producer' (default on, proposed in docs/bp/backlog-sharpened-mes.md) is not built; the four-eyes rule is an open owner question. (3) No route, permission or screen yet: who may draw, record or decide is the permission of the future route.
+- OPEN PARTS: (1) A release or hold moves NO lot: the lot quality status now exists (MES-L1, merged as T-4169 and T-4170: quarantine, released and rejected, one writer `Lots.set_lot_quality/4` behind `CatalogLotQuality`, its own route `POST /lots/:id/quality`), but the QC decision does not change it and nothing in stock reads it; the link from the sample decision to the lot status, and the posting guard that refuses a held lot, are later items (MES-S2). (2) No releaser independence control: the same person may draw the sample and release it, and mes_core has settings_schema nil, so the tenant setting 'releaser must not be the batch producer' (default on, proposed in docs/bp/backlog-sharpened-mes.md) is not built; the four-eyes rule is an open owner question. (3) No route, permission or screen yet: who may draw, record or decide is the permission of the future route.
 
 ## BP-MES-08 -- Batch report: one printable record of a batch (work order, recipe version, QC results, deviations with signatures, decisions) (MES-M8)
 
@@ -298,11 +299,50 @@ A QA releaser or an auditor reads the executed batch record as one document: the
 
 - OPEN PARTS: (1) no print layout and no print route: a print form in the official registry (priv/print_forms) needs a fingerprint and key rules that only the official MinFin forms carry, so the renderer is a separate decision; (2) the page is en/ru/kk in the backlog row, but the print engine supports ru and kk only; (3) consumed and produced stock lines (MES-M4) are not in the report; (4) no permission and no screen.
 
+## BP-MES-09 -- Hold a lot in quarantine until quality releases or rejects it (MES-L1)
+
+A quality user sets the quality status of a lot (quarantine, released, rejected) through the one lot quality writer; every change is audited. Lots made before the field existed read as released. The status is the disposition of a nonconforming or not-yet-released lot, so the quarantine is the default of a fresh batch and the release or the rejection is the quality decision on it.
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- CatalogLotQuality
+
+**Steps.**
+
+1. **TENANT_ADMIN**: call `POST /api/v1/modules/catalog_items/lots/:id/quality`, function `Letflow.Modules.CatalogItems.set_lot_quality/4`
+   Result: the lot carries the new quality_status and one catalog_lot.quality_changed audit entry is written
+
+**Refusals.**
+
+- a move that is not allowed (rejected is final): 422 transition_not_allowed
+- an unknown status: 422 field_invalid
+- a key that is not allowed beside quality_status: 422 field_not_allowed
+- a role without CatalogLotQuality (every role but TENANT_ADMIN and PLATFORM_ADMIN): 403
+- an unknown lot or a lot of another company: 404
+
+**Tests.**
+
+- `test/letflow/modules/catalog_items/lot_writers_test.exs`
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `implemented`
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+**Gaps.**
+
+- COMMON PRACTICE AND SOURCES: ISO 9001:2015 clause 8.6 (release of products) and 8.7 (control of nonconforming outputs); 21 CFR Part 211 (211.84 testing and approval or rejection of components, 211.165 release testing); EU GMP Part I chapter 5 (quarantine status); ISA-95 (material lot with a quality status). The clause numbers are quoted from memory and UNVERIFIED. CORE / TENANT CUSTOMIZATION: CORE = the three statuses, the allowed moves (quarantine to released or rejected, released to quarantine, rejected is final), the one writer, the one audit entry and the permission atom. TENANT may change: who holds CatalogLotQuality (a role grant by the tenant administrator, no code fork) and the lot data itself. DEVIATION from docs/bp/backlog-sharpened-mes.md (the T-3819 note): the plan wanted a required reason for a quarantine or a rejection and a backfill step of the old lots as released; the merged code has neither -- the writer takes no reason, and a lot born before the field reads as released because there is no data step (a declarative backfill fails a tenant whose catalog_lot type has no instance yet). A posting that refuses a held lot is a later item (MES-S2, setting lot_hold_enabled, default off); nothing in stock reads the status yet.
+
 ## Orphans (docs/bp/orphans-mes.md)
 
 The orphan file of the area lists no orphan row (the file itself explains why: `docs/bp/orphans-mes.md`).
 
 ## Gaps of the area
 
-- 6 process(es) have no runner scenario: BP-MES-01, BP-MES-02, BP-MES-04, BP-MES-06, BP-MES-07, BP-MES-08
+- 7 process(es) have no runner scenario: BP-MES-01, BP-MES-02, BP-MES-04, BP-MES-06, BP-MES-07, BP-MES-08, BP-MES-09
 - 5 process(es) are not implemented: BP-MES-01, BP-MES-04, BP-MES-06, BP-MES-07, BP-MES-08
