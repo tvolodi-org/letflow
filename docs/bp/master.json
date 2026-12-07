@@ -697,6 +697,21 @@
           "lib/letflow/modules/catalog_items/lots.ex:83"
         ],
         "result": "the lot is inactive (200)"
+      },
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [
+          "LotsPage"
+        ],
+        "functions": [
+          "Letflow.Modules.CatalogItems.set_lot_quality"
+        ],
+        "route": "POST /api/v1/modules/catalog_items/lots/:id/quality",
+        "code_refs": [
+          "lib/letflow/modules/catalog_items/router.ex:51",
+          "lib/letflow/modules/catalog_items/lots.ex:66"
+        ],
+        "result": "the lot quality status is changed by the transition table (200); needs CatalogLotQuality"
       }
     ],
     "inputs": [

@@ -290,6 +290,8 @@ The tenant administrator records a lot (batch) of an active item with a code, a 
    Result: producer, mark or expiry date (YYYY-MM-DD) corrected (200); the item and the code cannot change
 3. **TENANT_ADMIN**: screen `LotsPage`, call `POST /api/v1/modules/catalog_items/lots/:id/retire`, function `Letflow.Modules.CatalogItems.retire_lot`
    Result: the lot is inactive (200)
+4. **TENANT_ADMIN**: screen `LotsPage`, call `POST /api/v1/modules/catalog_items/lots/:id/quality`, function `Letflow.Modules.CatalogItems.set_lot_quality`
+   Result: the lot quality status is changed by the transition table (200); needs CatalogLotQuality
 
 **Refusals.**
 
