@@ -88,10 +88,15 @@ defmodule Letflow.NumberSequences.CancelNumberTest do
     a = create(s)
     b = create(s)
     {:ok, _} = NumberSequences.cancel_number("ns_order", a.record_id, nil, s)
-    assert {:error, :already_cancelled} = NumberSequences.cancel_number("ns_order", a.record_id, nil, s)
+
+    assert {:error, :already_cancelled} =
+             NumberSequences.cancel_number("ns_order", a.record_id, nil, s)
 
     {:ok, _} = NumberSequences.cancel_number("ns_order", b.record_id, nil, s)
-    assert {:error, :already_cancelled} = NumberSequences.cancel_number("ns_order", b.record_id, nil, s)
+
+    assert {:error, :already_cancelled} =
+             NumberSequences.cancel_number("ns_order", b.record_id, nil, s)
+
     assert length(NumberSequences.list_gap_log(s)) == 2
     assert counter(s) == 1
   end

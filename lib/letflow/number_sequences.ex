@@ -431,10 +431,11 @@ defmodule Letflow.NumberSequences do
       )
 
     cond do
+      logged?(entity_type, record_id, prefix) ->
+        {:error, :already_cancelled}
+
       is_nil(row) ->
-        if logged?(entity_type, record_id, prefix),
-          do: {:error, :already_cancelled},
-          else: {:ok, :unnumbered}
+        {:ok, :unnumbered}
 
       true ->
         definition = Repo.get!(Definition, row.sequence_id, prefix: prefix)

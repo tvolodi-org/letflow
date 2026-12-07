@@ -88,7 +88,7 @@ defmodule Letflow.Repo.Migrations.CreateNumberGapLog do
       if with_return? do
         """
         IF TG_OP = 'DELETE' AND TG_TABLE_NAME = 'number_sequence_numbers'
-           AND current_setting('letflow.number_return', true) = 'on' THEN
+           AND coalesce(current_setting('letflow.number_return', true), '') = 'on' THEN
           RETURN OLD;
         END IF;
         """
@@ -111,7 +111,7 @@ defmodule Letflow.Repo.Migrations.CreateNumberGapLog do
   defp counter_guard_function(schema, with_return?) do
     lowered =
       if with_return? do
-        "IF NEW.counter < OLD.counter AND NOT (NEW.counter = OLD.counter - 1 AND current_setting('letflow.number_return', true) = 'on') THEN"
+        "IF NEW.counter < OLD.counter AND NOT (NEW.counter = OLD.counter - 1 AND coalesce(current_setting('letflow.number_return', true), '') = 'on') THEN"
       else
         "IF NEW.counter < OLD.counter THEN"
       end
