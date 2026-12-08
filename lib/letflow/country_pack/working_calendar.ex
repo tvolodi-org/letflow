@@ -1,0 +1,119 @@
+defmodule Letflow.CountryPack.WorkingCalendar do
+  @moduledoc """
+  The working calendar of a country: holidays and transfers (BP-PLATFORM-34), the first table of
+  the country data pack (BP-PLATFORM-36).
+
+  The rows are platform data, the same for every tenant, so INV-1 does not apply to them: they
+  are read at compile time from `priv/country_pack/<COUNTRY>/working_calendar_<YEAR>.json` (the
+  way `Letflow.Currencies.Catalog` reads its file). A new country or year is a new file, not new
+  code. Each row is `%{date, kind, name}` with `kind` one of:
+
+    * `public_holiday` - a day off by law (also when it falls on a weekend);
+    * `day_off_moved` - a weekday that is a day off because a holiday was transferred to it;
+    * `worked_instead` - a weekend day that is a working day in exchange for a moved day off;
+    * `short_day` - a working day shortened before a holiday (still a working day).
+
+  A day is a working day when it is Monday to Friday (the 5-day week) unless a row makes it a
+  day off, or it is a weekend day with a `worked_instead` row. Tenant extra days and the 6-day
+  week are tenant customization and are not part of this module yet.
+  """
+
+  @kinds ~w(public_holiday day_off_moved worked_instead short_day)
+
+  @dir Path.expand("../../../priv/country_pack", __DIR__)
+  @files Path.wildcard(Path.join(@dir, "*/working_calendar_*.json"))
+  for f <- @files, do: @external_resource(f)
+
+  @rows @files
+        |> Enum.flat_map(fn f ->
+          doc = f |> File.read!() |> Jason.decode!()
+          country = Map.fetch!(doc, "country")
+          year = Map.fetch!(doc, "year")
+
+          for e <- Map.fetch!(doc, "days") do
+            date = Date.from_iso8601!(Map.fetch!(e, "date"))
+            kind = Map.fetch!(e, "kind")
+
+            if kind not in @kinds, do: raise("working calendar: unknown kind #{inspect(kind)}")
+
+            if date.year != year,
+              do: raise("working calendar: #{e["date"]} is outside the year #{year}")
+
+            %{
+              country: country,
+              date: date,
+              kind: String.to_atom(kind),
+              name: Map.fetch!(e, "name")
+            }
+          end
+        end)
+        |> Enum.sort_by(&{&1.country, &1.date, &1.kind})
+
+  dups = Enum.frequencies_by(@rows, &{&1.country, &1.date, &1.kind})
+
+  if Enum.any?(dups, fn {_k, n} -> n > 1 end),
+    do: raise("working calendar: a duplicate date and kind for one country")
+
+  @type kind :: :public_holiday | :day_off_moved | :worked_instead | :short_day
+  @type row :: %{country: String.t(), date: Date.t(), kind: kind(), name: String.t()}
+
+  @doc "The row kinds, as atoms."
+  @spec kinds() :: [kind()]
+  def kinds, do: Enum.map(@kinds, &String.to_atom/1)
+
+  @doc "Countries that have a calendar."
+  @spec countries() :: [String.t()]
+  def countries, do: @rows |> Enum.map(& &1.country) |> Enum.uniq()
+
+  @doc "Rows of one country and year, ordered by date."
+  @spec rows(String.t(), integer()) :: [row()]
+  def rows(country, year),
+    do: Enum.filter(@rows, &(&1.country == country and &1.date.year == year))
+
+  @doc "True when the country has rows for the year."
+  @spec covers?(String.t(), integer()) :: boolean()
+  def covers?(country, year), do: rows(country, year) != []
+
+  @doc "True when `date` is a working day of `country` (5-day week plus the table)."
+  @spec working_day?(String.t(), Date.t()) :: boolean()
+  def working_day?(country, %Date{} = date) do
+    kinds = for r <- @rows, r.country == country, r.date == date, do: r.kind
+
+    cond do
+      :worked_instead in kinds -> true
+      :public_holiday in kinds or :day_off_moved in kinds -> false
+      true -> Date.day_of_week(date) <= 5
+    end
+  end
+
+  @doc "Number of working days from `from` to `to`, both included."
+  @spec working_days_between(String.t(), Date.t(), Date.t()) :: non_neg_integer()
+  def working_days_between(country, %Date{} = from, %Date{} = to) do
+    if Date.compare(from, to) == :gt do
+      0
+    else
+      from |> Date.range(to) |> Enum.count(&working_day?(country, &1))
+    end
+  end
+
+  @doc "Number of working days in a month."
+  @spec working_days_in_month(String.t(), integer(), 1..12) :: non_neg_integer()
+  def working_days_in_month(country, year, month) do
+    first = Date.new!(year, month, 1)
+    working_days_between(country, first, Date.end_of_month(first))
+  end
+
+  @doc "The first working day strictly after `date`."
+  @spec next_working_day(String.t(), Date.t()) :: Date.t()
+  def next_working_day(country, %Date{} = date) do
+    next = Date.add(date, 1)
+    if working_day?(country, next), do: next, else: next_working_day(country, next)
+  end
+
+  @doc "`date` moved forward by `n >= 0` working days (`n = 0` returns `date` itself)."
+  @spec add_working_days(String.t(), Date.t(), non_neg_integer()) :: Date.t()
+  def add_working_days(_country, %Date{} = date, 0), do: date
+
+  def add_working_days(country, %Date{} = date, n) when is_integer(n) and n > 0,
+    do: add_working_days(country, next_working_day(country, date), n - 1)
+end

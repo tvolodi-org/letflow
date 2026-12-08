@@ -2942,9 +2942,14 @@
       {
         "actor": "CHIEF_HR_OFFICER",
         "forms": [],
-        "functions": [],
+        "functions": [
+          "Letflow.CountryPack.WorkingCalendar.rows/2"
+        ],
         "route": null,
-        "code_refs": [],
+        "code_refs": [
+          "lib/letflow/country_pack/working_calendar.ex:70",
+          "priv/country_pack/KZ/working_calendar_2026.json:1"
+        ],
         "result": "PLANNED: read the Kazakhstan 2026 table (seeded): holidays and transfers listed by date and kind"
       },
       {
@@ -2958,9 +2963,16 @@
       {
         "actor": "CHIEF_HR_OFFICER",
         "forms": [],
-        "functions": [],
+        "functions": [
+          "Letflow.CountryPack.WorkingCalendar.working_days_in_month/3",
+          "Letflow.CountryPack.WorkingCalendar.add_working_days/3"
+        ],
         "route": null,
-        "code_refs": [],
+        "code_refs": [
+          "lib/letflow/country_pack/working_calendar.ex:79",
+          "lib/letflow/country_pack/working_calendar.ex:101",
+          "lib/letflow/country_pack/working_calendar.ex:115"
+        ],
         "result": "PLANNED: ask for the number of working days of one month and for the day after a holiday: the answers follow the table (a transferred working day counts as a day off, a worked-instead day counts as a working day); the numbers are compared with the table read at the start of the walk, never fixed"
       }
     ],
@@ -2980,11 +2992,13 @@
       "a duplicate date for one country and kind: refused 409/422 (the build task fixes the code)",
       "a date outside the year: refused"
     ],
-    "tests": [],
+    "tests": [
+      "test/letflow/country_pack/working_calendar_test.exs"
+    ],
     "scenario": "test/uat/processes/BP-PLATFORM-34-working-calendar.json",
     "uat": "design written; blocked until the build task merges",
     "status": "planned",
-    "requirement": "no REQ entry on main yet: owner-approved core fix 3 (PM 7 Dec 2026, D-267 answer В2); the build task is queued after this map merges"
+    "requirement": "no REQ entry on main yet: owner-approved core fix 3 (PM 7 Dec 2026, D-267 answer В2); the build task is queued after this map merges. SLICE 1 DELIVERED (T-4217): the Kazakhstan 2026 table as platform data and the read and arithmetic functions; REMAINDER: tenant extra days with the edit permission, routes, audit, 6-day week, the scenario"
   },
   {
     "id": "BP-PLATFORM-35",

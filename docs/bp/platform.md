@@ -1455,11 +1455,11 @@ A table per country and year: each row is a date and its kind (public holiday, w
 
 **Steps.**
 
-1. **CHIEF_HR_OFFICER**.
+1. **CHIEF_HR_OFFICER**: function `Letflow.CountryPack.WorkingCalendar.rows/2`
    Result: PLANNED: read the Kazakhstan 2026 table (seeded): holidays and transfers listed by date and kind
 2. **CHIEF_HR_OFFICER**.
    Result: PLANNED: add a company day off and then remove it; every change writes an audit line
-3. **CHIEF_HR_OFFICER**.
+3. **CHIEF_HR_OFFICER**: function `Letflow.CountryPack.WorkingCalendar.working_days_in_month/3`, `Letflow.CountryPack.WorkingCalendar.add_working_days/3`
    Result: PLANNED: ask for the number of working days of one month and for the day after a holiday: the answers follow the table (a transferred working day counts as a day off, a worked-instead day counts as a working day); the numbers are compared with the table read at the start of the walk, never fixed
 
 **Refusals.**
@@ -1468,13 +1468,17 @@ A table per country and year: each row is a date and its kind (public holiday, w
 - a duplicate date for one country and kind: refused 409/422 (the build task fixes the code)
 - a date outside the year: refused
 
+**Tests.**
+
+- `test/letflow/country_pack/working_calendar_test.exs`
+
 **Runner scenario.**
 
 - `test/uat/processes/BP-PLATFORM-34-working-calendar.json` (runner id `BP-PLATFORM-34-working-calendar`)
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry on main yet: owner-approved core fix 3 (PM 7 Dec 2026, D-267 answer В2); the build task is queued after this map merges)
+- implementation: `planned` (requirement: no REQ entry on main yet: owner-approved core fix 3 (PM 7 Dec 2026, D-267 answer В2); the build task is queued after this map merges. SLICE 1 DELIVERED (T-4217): the Kazakhstan 2026 table as platform data and the read and arithmetic functions; REMAINDER: tenant extra days with the edit permission, routes, audit, 6-day week, the scenario)
 - UAT: design written; blocked until the build task merges
 - security: no
 
