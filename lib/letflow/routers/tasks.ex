@@ -470,13 +470,17 @@ defmodule Letflow.Routers.Tasks do
     do: Response.redacted_value_submitted(conn, keys)
 
   # T-4268: closed field + code, no value echoed; the task is still pending.
-  defp handle_complete_result({:error, {field, code}}, conn)
-       when is_binary(field) and is_atom(code) do
-    Response.unprocessable_with(conn, "the form was refused", %{
-      "error" => "tenant_data_refused",
-      "field" => field,
-      "code" => Atom.to_string(code)
-    })
+  defp handle_complete_result({:error, {:tenant_data_refused, field, code, extra}}, conn)
+       when is_binary(field) and is_atom(code) and is_map(extra) do
+    Response.unprocessable_with(
+      conn,
+      "the form was refused",
+      Map.merge(extra, %{
+        "error" => "tenant_data_refused",
+        "field" => field,
+        "code" => Atom.to_string(code)
+      })
+    )
   end
 
   defp handle_complete_result({:error, :invalid_task_id}, conn) do
@@ -616,7 +620,8 @@ defmodule Letflow.Routers.Tasks do
   end
 
   # An internal fault of a line step: the step atom is logged by the engine, never rendered.
-  defp handle_complete_result({:error, {:entity_write_failed, _index, _step}}, conn) do
+  defp handle_complete_result({:error, {:entity_write_failed, _index, step}} = result, conn) do
+    log_complete_500(conn, elem(result, 1), step)
     Response.internal_error(conn)
   end
 
@@ -633,33 +638,61 @@ defmodule Letflow.Routers.Tasks do
   # guarantees it never raises, so this is a typed-tuple match, not a bare
   # pattern that can raise (INV-8).
   defp handle_complete_result({:error, reason}, conn) do
-    # T-4268: the failing step (never a value of the form) and the request trace go to the log.
-    Logger.error("task complete failed: " <> failure_label(reason) <> " trace=" <> trace_id(conn))
-
+    log_complete_500(conn, reason, nil)
     Response.internal_error(conn)
   end
 
-  # T-4268: the name of the failing step, from the closed shapes of the engine's refusals.
-  defp failure_label({:platform_call_unresolved, node_id, reason}) when is_binary(node_id),
-    do: "platform register_tenant step=" <> node_id <> " reason=" <> safe_atom(reason)
+  @doc false
+  # One closed-vocabulary line for every 500 of POST /tasks/:id/complete: the trace id of the
+  # conn, the failing step or node id when the reason carries one, and the tag of the reason.
+  # Never an inspect of the reason: only atoms and short sanitised ids reach the line.
+  @spec log_complete_500(Plug.Conn.t(), term(), term()) :: :ok
+  def log_complete_500(conn, reason, step) do
+    require Logger
 
-  defp failure_label({tag, node_id, _detail}) when is_atom(tag) and is_binary(node_id),
-    do: Atom.to_string(tag) <> " step=" <> node_id
+    {tag, node, code} = complete_500_parts(reason)
 
-  defp failure_label({tag, _detail}) when is_atom(tag), do: Atom.to_string(tag)
-  defp failure_label(tag) when is_atom(tag), do: Atom.to_string(tag)
-  defp failure_label(_other), do: "unknown"
-
-  defp safe_atom(reason) when is_atom(reason), do: Atom.to_string(reason)
-  defp safe_atom(_reason), do: "unknown"
-
-  defp trace_id(conn) do
-    case Logger.metadata()[:request_id] ||
-           List.first(Plug.Conn.get_resp_header(conn, "x-request-id")) do
-      id when is_binary(id) -> id
-      _none -> "none"
-    end
+    Logger.error(
+      "task_complete_500 trace=#{log_id(conn.assigns[:trace_id])} " <>
+        "step=#{log_id(step || node)} reason=#{log_id(tag)}" <>
+        if(code, do: " code=#{log_id(code)}", else: "")
+    )
   end
+
+  defp complete_500_parts({:transition_failed, inner}) do
+    {:transition_failed, inner_node(inner), find_platform_code(inner)}
+  end
+
+  defp complete_500_parts({tag, _}) when is_atom(tag), do: {tag, nil, nil}
+  defp complete_500_parts({tag, _, _}) when is_atom(tag), do: {tag, nil, nil}
+  defp complete_500_parts(tag) when is_atom(tag), do: {tag, nil, nil}
+  defp complete_500_parts(_), do: {:unknown, nil, nil}
+
+  defp inner_node({_tag, node_id}) when is_binary(node_id), do: node_id
+  defp inner_node({_tag, node_id, _}) when is_binary(node_id), do: node_id
+  defp inner_node({_tag, _type, node_id}) when is_binary(node_id), do: node_id
+  defp inner_node(_), do: nil
+
+  defp find_platform_code(term) when is_atom(term) do
+    if String.starts_with?(Atom.to_string(term), "platform_call_"), do: term
+  end
+
+  defp find_platform_code(term) when is_tuple(term),
+    do: term |> Tuple.to_list() |> find_platform_code()
+
+  defp find_platform_code(term) when is_list(term),
+    do: Enum.find_value(term, &find_platform_code/1)
+
+  defp find_platform_code(_), do: nil
+
+  # Atoms and short identifier-shaped strings only; anything else is "-".
+  defp log_id(v) when is_atom(v) and not is_nil(v), do: log_id(Atom.to_string(v))
+
+  defp log_id(v) when is_binary(v) and byte_size(v) <= 80 do
+    if Regex.match?(~r/\A[A-Za-z0-9_.:-]+\z/, v), do: v, else: "-"
+  end
+
+  defp log_id(_), do: "-"
 
   # ── POST /tasks/:id/claim (REQ-085 design §5.3) ─────────────────────────
 

@@ -1,0 +1,136 @@
+/** T-4272 (pilot, BP-PLATFORM-01 steps W1/W2 in the browser): on a real build (QA) a signed-in platform administrator
+ *  opens the Register tenant task, fills EVERY field of the start form, tenant type and language included, submits it
+ *  and gets either success or a READABLE refusal. The old step A6 only looked at the form and cancelled it, so the
+ *  path the owner hit (a 500 shown as "The action failed. Try again.", problem reports SR-9 and SR-10) was never run.
+ *
+ *  The spec passes when the server answers 200 (the tenant is made and then deactivated and purged again) or a
+ *  closed 4xx refusal whose toast is a sentence of the platform, never the generic "The action failed". A 500 FAILS
+ *  it: that is the defect, KNOWN RED until T-4268 (readable refusal) and T-4271 (logged cause) land. Do not loosen it.
+ *
+ *  Needs a saved browser state (the identity provider's session of a platform administrator):
+ *
+ *    QA_STORAGE_STATE=/abs/path/state.json E2E_NO_WEBSERVER=1 \
+ *      npx playwright test tests/e2e/pilot-register-tenant-full-form-qa.e2e.spec.ts --config=playwright.config.ts
+ *
+ *  QA_BASE_URL (default https://qa.bizdala.com), QA_REALM as in pilot-register-tenant-start-qa.e2e.spec.ts.
+ *  Without QA_STORAGE_STATE the spec is skipped. NO CI JOB RUNS THIS SPEC (the stock e2e job runs a fixed list of
+ *  specs); the part that runs in CI is the vitest web/src/pages/tasks/__tests__/TaskDetail.registerPayload.test.tsx,
+ *  which pins the exact payload the form builds. No credential is in this file or in the repository.
+ */
+import { expect, test, type Page, type Response } from '@playwright/test'
+
+const state = process.env.QA_STORAGE_STATE
+const base = process.env.QA_BASE_URL || 'https://qa.bizdala.com'
+const realm = process.env.QA_REALM
+
+const PROCESS = 'platform.register_tenant'
+const ENTRY_LABEL = 'Register tenant'
+const GENERIC = /The action failed/i
+
+interface Variant {
+  name: string
+  tenantType: string
+  language: string
+}
+const VARIANTS: Variant[] = [
+  { name: 'production, language en', tenantType: 'production', language: 'en' },
+  { name: 'test, language ru', tenantType: 'test', language: 'ru' },
+]
+
+const created: { slug: string; authorization: string }[] = []
+const instances: { id: string; authorization: string }[] = []
+
+async function startForm(page: Page): Promise<{ instanceId: string; authorization: string }> {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.addInitScript(() => window.localStorage.setItem('lf-locale', 'en'))
+  const menu = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/v1/definitions/startable', { timeout: 60_000 })
+  await page.goto(realm ? `/?realm=${encodeURIComponent(realm)}` : '/')
+  const answer = await menu
+  expect(answer.status(), 'GET /definitions/startable').toBe(200)
+  await expect(page.getByTestId('nav-group-platform')).toBeVisible()
+  const { items } = (await answer.json()) as { items: { name: string }[] }
+  test.skip(!items.some((e) => e.name === PROCESS), 'the menu carries no Start entry of platform.register_tenant')
+
+  const post = page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/v1/instances')
+  await page.getByTestId('nav-group-platform').getByRole('link', { name: ENTRY_LABEL, exact: true }).click()
+  const response = await post
+  expect(response.status(), 'start of the process').toBe(201)
+  const out = {
+    instanceId: ((await response.json()) as { instance_id: string }).instance_id,
+    authorization: (await response.request().allHeaders())['authorization'],
+  }
+  instances.push({ id: out.instanceId, authorization: out.authorization })
+  await expect(page).toHaveURL(/\/tasks\?task=/)
+  await expect(page.getByTestId('task-detail-panel').getByTestId('form-field-slug')).toBeVisible()
+  return out
+}
+
+test.describe('BP-PLATFORM-01 W: the FULL tenant registration form on QA', () => {
+  test.skip(!state, 'QA_STORAGE_STATE is not set')
+  test.use({ storageState: state, baseURL: base })
+  test.describe.configure({ timeout: 180_000 })
+
+  test.beforeEach(() => {
+    created.length = 0
+    instances.length = 0
+  })
+
+  // A registration the test made is deactivated and purged again; a form left open is cancelled.
+  test.afterEach(async ({ request }) => {
+    for (const t of created) {
+      const headers = { authorization: t.authorization }
+      await request.post(new URL(`/api/v1/tenants/${t.slug}/deactivate`, base).toString(), { headers, data: {} })
+      await request.post(new URL(`/api/v1/tenants/${t.slug}/purge`, base).toString(), { headers, data: {} })
+    }
+    for (const i of instances) {
+      await request.post(new URL(`/api/v1/instances/${encodeURIComponent(i.id)}/cancel`, base).toString(), {
+        headers: { authorization: i.authorization },
+        data: {},
+      })
+    }
+  })
+
+  for (const v of VARIANTS) {
+    test(`every field filled (${v.name}): success or a readable refusal, never "The action failed"`, async ({ page }) => {
+      const { authorization } = await startForm(page)
+      const panel = page.getByTestId('task-detail-panel')
+      const id = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e4).toString(36)}`
+      const slug = `uat-tmp-e2e-${id}`
+      const values: Record<string, string> = {
+        slug,
+        name: `UAT e2e registration ${id}`,
+        hostname: `${slug}.letflow.qa.bizdala.com`,
+        realm_id: '',
+        admin_email: `reg-${id}@uat.letflow.internal`,
+        tenant_type: v.tenantType,
+        language: v.language,
+      }
+      for (const [field, value] of Object.entries(values)) {
+        const input = panel.getByTestId(`form-field-${field}`)
+        await input.fill(value)
+        await expect(input).toHaveValue(value)
+      }
+
+      const complete = page.waitForResponse(
+        (r: Response) => r.request().method() === 'POST' && /\/api\/v1\/tasks\/[^/]+\/complete$/.test(new URL(r.url()).pathname),
+      )
+      await panel.getByTestId('task-complete-button').click()
+      const response = await complete
+      expect(response.request().postDataJSON()).toEqual({ output_variables: values })
+
+      const status = response.status()
+      expect(status, 'a 500 is the defect of SR-9 / SR-10 (T-4268, T-4271)').toBeLessThan(500)
+      const toast = page.getByTestId('toast-item').first()
+      await expect(toast).toBeVisible()
+      const text = (await toast.innerText()).trim()
+      if (status < 300) {
+        created.push({ slug, authorization })
+      } else {
+        // A closed refusal: a sentence the owner can act on, shown to the owner, never the generic text.
+        expect(text, 'the refusal text').not.toMatch(GENERIC)
+        expect(text.length, 'the refusal text is a sentence').toBeGreaterThan(15)
+      }
+      await expect(page.getByTestId('error-boundary-panel')).toHaveCount(0)
+    })
+  }
+})
