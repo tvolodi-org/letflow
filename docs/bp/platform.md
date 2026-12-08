@@ -1954,7 +1954,7 @@ Owner order (PM 8 Dec 2026). CORE: the picture is drawn at the click, before the
 
 ## BP-PLATFORM-48 -- The UAT runner walks an owner-facing screen like an end user (browser scenario)
 
-OWNER (PM 8 Dec 2026): 'UAT is the UAT runner, a robot, testing like an end user in the browser, automatic.' A browser scenario is ONE file (test/uat/browser/<BP-ID>-<name>.json, planned, not yet on main): API steps for setup and cleanup, and UI steps made of verbs (open, fill, select, click, check, expect_text, expect_row, expect_readable_refusal, screenshot, save) that find a field or button by the text the user sees, in the language the scenario names, and wait only for something a user sees. A screenshot is kept after every step (secrets masked) and the failure line names the step, the verb, what was expected and the text the user saw. The format page is docs/uat-browser-scenario-format.md (this task, T-4278). TODAY (READ): the browser leg project/scripts/uat_browser.sh plays ONE hand-written Playwright spec (UAT_BROWSER_SPEC, line 158), for example web/tests/e2e/pilot-register-tenant-full-form-qa.e2e.spec.ts; there is no scenario-file driver. FINDING: the registration form draws Tenant type and Invitation language as plain text boxes (web/src/pages/tasks/TaskDetail.tsx:321-340) although the definition lists their values (lib/letflow/platform_processes/definition_v4.ex:52-53). PLANNED build tasks, in order: the generic driver spec and its guard; the leg change (a file or a list); scenario 1 tenant registration; scenario 2 maintenance request; scenario 3 approval route; the catalog field browser_scenario; real drop-downs for the two fields. Every owner-facing screen row of the BP docs gets the field browser_scenario (no, or yes plus the file); platform rows are filled, other areas are 'no' by default.
+OWNER (PM 8 Dec 2026): 'UAT is the UAT runner, a robot, testing like an end user in the browser, automatic.' A browser scenario is ONE file (test/uat/browser/<BP-ID>-<name>.json, planned, not yet on main): API steps for setup and cleanup, and UI steps made of verbs (open, fill, select, click, check, expect_text, expect_row, expect_readable_refusal, screenshot, save) that find a field or button by the text the user sees, in the language the scenario names, and wait only for something a user sees. A screenshot is kept after every step (secrets masked) and the failure line names the step, the verb, what was expected and the text the user saw. The format page is docs/bp/uat-browser-scenario-format.md (this task, T-4278). TODAY (READ): the browser leg project/scripts/uat_browser.sh plays ONE hand-written Playwright spec (UAT_BROWSER_SPEC, line 158), for example web/tests/e2e/pilot-register-tenant-full-form-qa.e2e.spec.ts; there is no scenario-file driver. FINDING: the registration form draws Tenant type and Invitation language as plain text boxes (web/src/pages/tasks/TaskDetail.tsx:321-340) although the definition lists their values (lib/letflow/platform_processes/definition_v4.ex:52-53). PLANNED build tasks, in order: the generic driver spec and its guard; the leg change (a file or a list); scenario 1 tenant registration; scenario 2 maintenance request; scenario 3 approval route; the catalog field browser_scenario; real drop-downs for the two fields. Every owner-facing screen row of the BP docs gets the field browser_scenario (no, or yes plus the file); platform rows are filled, other areas are 'no' by default.
 
 **Actors and their permissions.**
 
@@ -1962,7 +1962,7 @@ OWNER (PM 8 Dec 2026): 'UAT is the UAT runner, a robot, testing like an end user
 
 **Steps.**
 
-1. **business analyst**: screen `docs/uat-browser-scenario-format.md (planned shape of test/uat/browser/*.json)`, call `none (a document)`, function `none yet (the scenario file is read by the planned driver)`
+1. **business analyst**: screen `docs/bp/uat-browser-scenario-format.md (planned shape of test/uat/browser/*.json)`, call `none (a document)`, function `none yet (the scenario file is read by the planned driver)`
    Result: one file: API steps for data, UI steps for what the user does, cleanup that restores the start state
 2. **UAT runner (platform administrator)**: screen `Register tenant menu entry and start form (task screen), Tenants list`, call `POST /api/v1/instances`, `POST /api/v1/tasks/:id/complete`, `GET /api/v1/tenants`, function `Letflow.Engine.complete_task (through the form)`
    Result: PLANNED: the robot opens Register tenant by its menu label, fills the labelled fields, clicks Complete, sees the success text, finds the new row in Tenants, a picture per step; a failure is one line with the text the user saw
@@ -1985,7 +1985,7 @@ OWNER (PM 8 Dec 2026): 'UAT is the UAT runner, a robot, testing like an end user
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry on main yet: the build tasks are queued after this page merges (docs/uat-browser-scenario-format.md section 8))
+- implementation: `planned` (requirement: no REQ entry on main yet: the build tasks are queued after this page merges (docs/bp/uat-browser-scenario-format.md section 8))
 - UAT: planned -- no runner scenario yet.
 - security: no
 
