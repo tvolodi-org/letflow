@@ -1266,7 +1266,11 @@ defmodule Mix.Tasks.Letflow.CheckDeferralStalenessTest do
       # counted.
       assert Enum.all?(result.deferrals, &(&1.verdict == :legitimate))
 
-      assert result.deferrals |> Enum.map(& &1.id) |> Enum.sort() == ["REQ-914", "REQ-915", "REQ-916"]
+      assert result.deferrals |> Enum.map(& &1.id) |> Enum.sort() == [
+               "REQ-914",
+               "REQ-915",
+               "REQ-916"
+             ]
     end
 
     test "T-REG-STILL-GREEN -- the bounded `status` addition kept ISS-0231 green" do
