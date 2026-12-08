@@ -50,6 +50,7 @@ defmodule Letflow.Documents do
   alias Letflow.Documents.PrintOverride
   alias Letflow.Documents.PrintOverrides
   alias Letflow.Documents.Renderers
+  alias Letflow.Identity.TenantTimezone
   alias Letflow.Modules.Catalog
   alias Letflow.Repo
   alias Letflow.Repository
@@ -559,7 +560,8 @@ defmodule Letflow.Documents do
       server clock and a content hash that has the number as an input, and `current_version`
       moves to it; `document.superseded` and `document.issued` are audited without field values.
 
-  The period year is the calendar year at UTC+5 (decision 0056 open point 11, Asia/Almaty).
+  The period year is the calendar year of the tenant's local date (the tenant time zone, default
+  Asia/Almaty; BP-PLATFORM-33).
   After the other refusals and before the number, the tenant's active print override for the type
   (REQ-624: the draft's `locale` when `ru` or `kk`, else `default`, else the default-locale row) is
   resolved and its layout re-validated; a layout that no longer validates is
@@ -783,7 +785,7 @@ defmodule Letflow.Documents do
     do: {number, period}
 
   defp number_of!(prefix, document, type) do
-    period = period_of(type.numbering_scope)
+    period = period_of(type.numbering_scope, document.tenant_id)
     key = document.legal_entity_id || Canonical.legal_entity_sentinel()
     {allocate_number!(prefix, document.tenant_id, type.key, key, period), period}
   end
@@ -825,10 +827,20 @@ defmodule Letflow.Documents do
     number
   end
 
-  defp period_of(:none), do: "none"
+  defp period_of(:none, _tenant_id), do: "none"
 
-  defp period_of(:year),
-    do: now() |> DateTime.add(5 * 3600, :second) |> Map.fetch!(:year) |> Integer.to_string()
+  # The year of the tenant's LOCAL date (BP-PLATFORM-33), not a fixed UTC+5.
+  defp period_of(:year, tenant_id) do
+    zone = TenantTimezone.of_tenant_id(tenant_id)
+
+    year =
+      case TenantTimezone.year_at(now(), zone) do
+        {:ok, year} -> year
+        {:error, _} -> elem(TenantTimezone.year_at(now(), TenantTimezone.default()), 1)
+      end
+
+    Integer.to_string(year)
+  end
 
   defp superseded_version(_prefix, %{current_version: nil}), do: nil
 

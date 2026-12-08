@@ -1427,7 +1427,7 @@ For a series that restarts every year the year (and so the 'first number of the 
 1. **TENANT_ADMIN**: screen `tenant settings page (time zone field)`, call `GET /api/v1/tenant/settings`, `PATCH /api/v1/tenant/settings`
    Result: the tenant zone is read and set (EXISTS today; 200 with the zone)
 2. **TENANT_ADMIN**.
-   Result: PLANNED: with the test clock at 18:30 UTC on 31 Dec the numbers carry the old year in Asia/Almaty and, at 19:30 UTC, the new year with number 1 (the clock is injected in tests; the QA walk compares the year of a number made now with the year of the local date read from the tenant zone, never a fixed date)
+   Result: BUILT (T-4216; period_for/3 and Documents.period_of/2 read the tenant zone; unit test A4/A4a with the injected clock): with the test clock at 18:30 UTC on 31 Dec the numbers carry the old year in Asia/Almaty and, at 19:30 UTC, the new year with number 1 (the clock is injected in tests; the QA walk compares the year of a number made now with the year of the local date read from the tenant zone, never a fixed date)
 
 **Refusals.**
 
