@@ -21,6 +21,9 @@ name: CD (QA)
 # unstable tip, or an unreadable tip run is RED; a run that is not the tip while the tip's own
 # push run is not green is a SKIP; only after those, the QA /health signal decides (unknown,
 # unresolvable or non-ancestor QA sha -> deploy; QA at the tip -> skip; QA behind -> deploy).
+# T-4284 (QA ONLY; production CD, if it ever exists, does NOT inherit it): a tip whose own push run
+# is not green yet is still deployed when the newest code commit not yet on QA has a green push run
+# and every later commit touches only the exact docs allow-list (docs/qa-lag runbook, section 8).
 # Every reason is logged as a `cd-qa:` line and in the step summary.
 #
 # Concurrency is job-level on `deploy` (group cd-qa, never cancel in progress). A queued run
@@ -93,6 +96,15 @@ jobs:
             fi
           fi
 
+          # T-4284 docs-tail rule input: the latest push CI run per commit (QA CD only). Written to
+          # a file (never to $GITHUB_OUTPUT); scripts/cd_qa_decide.sh validates every line.
+          : > "$RUNNER_TEMP/sha_runs"
+          if [[ $TIP =~ ^[0-9a-f]{40}$ ]] && [ "$RUN_SHA" != "$TIP" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=push&branch=main&per_page=100" \
+              --jq '[.workflow_runs[]] | sort_by(.created_at) | group_by(.head_sha) | map(last) | .[] | "\(.head_sha) \(if .status == "completed" then (.conclusion // "none") else .status end)"' \
+              > "$RUNNER_TEMP/sha_runs" 2>/dev/null || : > "$RUNNER_TEMP/sha_runs"
+          fi
+
           body="$RUNNER_TEMP/qa_health.body"
           curl -sf -m 10 --max-filesize 65536 "$QA_URL/health" -o "$body" 2>/dev/null || : > "$body"
 
@@ -113,6 +125,8 @@ jobs:
           export LC_ALL=C
           QA_HEALTH=$(cat "$RUNNER_TEMP/qa_health.body" 2>/dev/null) || QA_HEALTH=""
           export QA_HEALTH
+          SHA_RUNS=$(cat "$RUNNER_TEMP/sha_runs" 2>/dev/null) || SHA_RUNS=""
+          export SHA_RUNS
           rc=0
           OUT=$(bash scripts/cd_qa_decide.sh) || rc=$?
           line1=$(printf '%s\n' "$OUT" | sed -n 1p)
