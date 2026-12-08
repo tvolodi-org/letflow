@@ -34,7 +34,7 @@ defmodule Letflow.CreateOutboundDestinationsTest do
     schema = fx.schema_name
 
     assert {@version, CreateOutboundDestinations} =
-             Enum.at(TenantProvisioning.tenant_scoped_migrations(), -4)
+             Enum.at(TenantProvisioning.tenant_scoped_migrations(), -5)
 
     assert :ok =
              Ecto.Migrator.down(Repo, @version, CreateOutboundDestinations,

@@ -7,6 +7,7 @@ DELETE /modules/assets/cards/:id/photos/:photo_id AssetsRead
 DELETE /modules/assets/documents/:id AssetsPost
 DELETE /modules/exam/assignments/:record_id ExamAuthoringWrite
 DELETE /modules/exam/authoring/:entity_type/:record_id ExamAuthoringWrite
+DELETE /modules/stock/minimums/:id StockPost
 DELETE /onboarding/:id/pending-admins/:grant_id TenantsManage
 DELETE /outbound-destinations OutboundDestinationsManage
 DELETE /record-trigger-bindings/:entity_type/:event RecordTriggerBindingsManage
@@ -95,6 +96,7 @@ GET /modules/stock/documents StockRead
 GET /modules/stock/documents/:id StockRead
 GET /modules/stock/documents/:id/print StockRead
 GET /modules/stock/frozen-locations StockRead
+GET /modules/stock/minimums StockRead
 GET /modules/stock/movements StockRead
 GET /modules/stock/posting-rules StockRead
 GET /modules/stock/reconcile StockReconcile
@@ -335,6 +337,7 @@ PUT /modules/maintenance/classes/:id/plan MaintenancePlanManage
 PUT /modules/maintenance/settings MaintenancePlanManage
 PUT /modules/stock/counts/:id StockCountOrder
 PUT /modules/stock/counts/:id/lines/:line_no/count StockCountRecord
+PUT /modules/stock/minimums StockPost
 PUT /record-trigger-bindings/:entity_type/:event RecordTriggerBindingsManage
 PUT /script-policy/kill-switch ScriptPolicyManage
 PUT /script-policy/readable-masters/:entity_type ScriptPolicyManage
