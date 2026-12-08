@@ -19,6 +19,8 @@ export function tenantDataRefusal(err: unknown, m: TaskMessages): { field: strin
   const d = (err as { details?: Record<string, unknown> } | null)?.details
   if (!d || d['error'] !== 'tenant_data_refused') return undefined
   const field = d['field']
-  const text = (m.tenantDataRefusals as Record<string, string>)[String(d['code'])]
+  const raw = (m.tenantDataRefusals as Record<string, string>)[String(d['code'])]
+  const list = Array.isArray(d['suffixes']) ? (d['suffixes'] as unknown[]).filter((x): x is string => typeof x === 'string') : []
+  const text = raw?.replace('{suffixes}', list.map((x) => '.' + x.replace(/^\./, '')).join(m.tenantDataOr))
   return typeof field === 'string' && text ? { field, text } : undefined
 }

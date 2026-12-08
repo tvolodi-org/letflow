@@ -31,6 +31,7 @@ defmodule Letflow.PlatformProcesses.TenantDataPrecheck do
 
   @node "tenant_data"
   @max_email_bytes 254
+  @max_slug_bytes 255
 
   @type field :: String.t()
   @type code ::
@@ -40,6 +41,8 @@ defmodule Letflow.PlatformProcesses.TenantDataPrecheck do
           | :slug_purged
           | :name_invalid
           | :hostname_invalid
+          | :hostname_suffix
+          | :hostname_no_suffix
           | :hostname_taken
           | :email_invalid
           | :provisioner_not_configured
@@ -49,13 +52,20 @@ defmodule Letflow.PlatformProcesses.TenantDataPrecheck do
   def node_id, do: @node
 
   @doc """
-  `:ok` when the task is not that form or the values pass, else `{:error, {field, code}}`.
-  `body` is the completion body (the output variables, or a map holding them under `output_variables`).
+  `:ok` when the task is not that form or the values pass, else
+  `{:error, {:tenant_data_refused, field, code, extra}}` (a tag no other error of the engine
+  carries; `extra` is a map of closed, non-secret facts: the allowed hostname suffixes for a
+  hostname refusal, else empty). `body` is the completion body (the output variables, or a map
+  holding them under `output_variables`).
   """
-  @spec check(term(), String.t(), term()) :: :ok | {:error, {field(), code()}}
+  @spec check(term(), String.t(), term()) ::
+          :ok | {:error, {:tenant_data_refused, field(), code(), map()}}
   def check(task_id, prefix, body) when is_binary(prefix) and is_binary(task_id) do
     if PlatformTenant.platform_prefix?(prefix) and register_tenant_form?(task_id, prefix) do
-      check_values(values(body))
+      case check_values(values(body)) do
+        :ok -> :ok
+        {:error, {field, code}} -> {:error, {:tenant_data_refused, field, code, extra(code)}}
+      end
     else
       :ok
     end
@@ -76,6 +86,12 @@ defmodule Letflow.PlatformProcesses.TenantDataPrecheck do
       check_provisioner(Map.get(values, "admin_email"), Map.get(values, "realm_id"))
     end
   end
+
+  # The allowed suffixes are configuration, not secret: the form names them to the person.
+  defp extra(code) when code in [:hostname_suffix, :hostname_no_suffix],
+    do: %{"suffixes" => TenantProvisioner.Config.allowed_hostname_suffixes()}
+
+  defp extra(_code), do: %{}
 
   defp values(%{"output_variables" => %{} = nested}), do: nested
   defp values(%{} = body), do: body
@@ -108,9 +124,15 @@ defmodule Letflow.PlatformProcesses.TenantDataPrecheck do
 
   defp check_slug(slug, name) do
     cond do
-      not is_binary(slug) -> {:error, {"slug", :slug_invalid}}
-      Tenant.reserved_slug?(slug) -> {:error, {"slug", :slug_reserved}}
-      true -> validate_slug(slug, name)
+      # Byte bound first: no per-character work on an oversized value (the step bounds it again).
+      not is_binary(slug) or byte_size(slug) > @max_slug_bytes ->
+        {:error, {"slug", :slug_invalid}}
+
+      Tenant.reserved_slug?(slug) ->
+        {:error, {"slug", :slug_reserved}}
+
+      true ->
+        validate_slug(slug, name)
     end
   end
 
@@ -145,15 +167,18 @@ defmodule Letflow.PlatformProcesses.TenantDataPrecheck do
     end
   end
 
-  # With no allowed suffix configured the shape rule is not applied (the step records the host as
-  # given); with a list the provisioner's own rule is the one that decides, so it is the one used.
+  # The same rule as the API door (`TenantProvisioner.Request.hostname/2`): with no allowed suffix
+  # configured every hostname is refused, as the door does.
   defp check_hostname_shape(host, slug) do
-    suffixes = TenantProvisioner.Config.allowed_hostname_suffixes()
+    case TenantProvisioner.Config.allowed_hostname_suffixes() do
+      [] ->
+        {:error, {"hostname", :hostname_no_suffix}}
 
-    case suffixes == [] or TenantProvisioner.Request.hostname(host, suffixes) do
-      true -> hostname_free(host, slug)
-      {:ok, _normal} -> hostname_free(host, slug)
-      {:error, _field} -> {:error, {"hostname", :hostname_invalid}}
+      suffixes ->
+        case TenantProvisioner.Request.hostname(host, suffixes) do
+          {:ok, _normal} -> hostname_free(host, slug)
+          {:error, _field} -> {:error, {"hostname", :hostname_suffix}}
+        end
     end
   end
 

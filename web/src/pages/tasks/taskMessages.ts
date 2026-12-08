@@ -89,11 +89,13 @@ export interface TaskMessages {
   tenantDataHints: Record<'slug' | 'name' | 'hostname' | 'realm_id' | 'admin_email' | 'tenant_type' | 'language', string>
   /** T-4268: the sentence under the field when the server refuses the tenant-creation form (closed codes of TenantDataPrecheck). */
   tenantDataRefusals: Record<TenantDataRefusalCode, string>
+  /** joins the allowed address suffixes in the hostname refusal ('or' in the UI language) */
+  tenantDataOr: string
 }
 
 export type TenantDataRefusalCode =
   | 'slug_invalid' | 'slug_reserved' | 'slug_taken' | 'slug_purged' | 'name_invalid'
-  | 'hostname_invalid' | 'hostname_taken' | 'email_invalid' | 'provisioner_not_configured'
+  | 'hostname_invalid' | 'hostname_suffix' | 'hostname_no_suffix' | 'hostname_taken' | 'email_invalid' | 'provisioner_not_configured'
 
 export const TASK_MESSAGES: Record<UiLocale, TaskMessages> = {
   en: {
@@ -156,10 +158,13 @@ export const TASK_MESSAGES: Record<UiLocale, TaskMessages> = {
       slug_purged: 'This id belonged to a company that was deleted and cannot be used again. Choose another one.',
       name_invalid: 'This name cannot be used. Check its length.',
       hostname_invalid: 'This address is not allowed. It must be one label in front of an allowed suffix, and the label must not be reserved.',
+      hostname_suffix: 'The address must end with {suffixes}, with one label in front that is not reserved.',
+      hostname_no_suffix: 'No company address is allowed on this server yet.',
       hostname_taken: 'This address already belongs to another company. Choose another one.',
       email_invalid: 'This is not a valid e-mail address.',
       provisioner_not_configured: 'A realm cannot be made automatically here yet. Fill in the existing realm id, or leave the e-mail empty.',
     },
+    tenantDataOr: ' or ',
   },
   ru: {
     title: 'Мои задачи', close: 'Закрыть', eyebrow: 'Работа', lede: 'Документы, которые ждут проведения, утверждения или сторнирования.', listPane: 'Задачи',
@@ -221,10 +226,13 @@ export const TASK_MESSAGES: Record<UiLocale, TaskMessages> = {
       slug_purged: 'Этот идентификатор принадлежал удалённой компании и не может использоваться снова. Выберите другой.',
       name_invalid: 'Это название использовать нельзя. Проверьте длину.',
       hostname_invalid: 'Этот адрес не разрешён. Это должна быть одна метка перед разрешённым суффиксом, и метка не должна быть зарезервирована.',
+      hostname_suffix: 'Адрес должен заканчиваться на {suffixes}, перед ним одна метка, не зарезервированная.',
+      hostname_no_suffix: 'На этом сервере пока не разрешён ни один адрес компании.',
       hostname_taken: 'Этот адрес уже принадлежит другой компании. Выберите другой.',
       email_invalid: 'Это не похоже на адрес e-mail.',
       provisioner_not_configured: 'Автоматически создать realm здесь пока нельзя. Укажите идентификатор существующего realm или оставьте e-mail пустым.',
     },
+    tenantDataOr: ' или ',
   },
   kk: {
     title: 'Менің тапсырмаларым', close: 'Жабу', eyebrow: 'Жұмыс', lede: 'Өткізуді, бекітуді немесе сторнолауды күтетін құжаттар.', listPane: 'Тапсырмалар',
@@ -286,9 +294,12 @@ export const TASK_MESSAGES: Record<UiLocale, TaskMessages> = {
       slug_purged: 'Бұл идентификатор жойылған компанияға тиесілі болған, оны қайта пайдалану мүмкін емес. Басқасын таңдаңыз.',
       name_invalid: 'Бұл атауды пайдалану мүмкін емес. Ұзындығын тексеріңіз.',
       hostname_invalid: 'Бұл мекенжайға рұқсат жоқ. Рұқсат етілген жұрнақтың алдында бір белгі болуы керек, белгі резервте болмауы керек.',
+      hostname_suffix: 'Мекенжай {suffixes} болып аяқталуы керек, алдында бір резервтелмеген белгі болуы тиіс.',
+      hostname_no_suffix: 'Бұл серверде компания мекенжайына әзірге рұқсат жоқ.',
       hostname_taken: 'Бұл мекенжай басқа компанияға тиесілі. Басқасын таңдаңыз.',
       email_invalid: 'Бұл жарамды e-mail мекенжайы емес.',
       provisioner_not_configured: 'Мұнда realm-ді автоматты түрде жасау әзірге мүмкін емес. Бар realm идентификаторын көрсетіңіз немесе e-mail өрісін бос қалдырыңыз.',
     },
+    tenantDataOr: ' немесе ',
   },
 }

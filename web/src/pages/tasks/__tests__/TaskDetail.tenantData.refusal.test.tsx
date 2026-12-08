@@ -16,6 +16,7 @@ import { TASK_MESSAGES } from '../taskMessages'
 expect.extend(jestDomMatchers)
 
 const ME = 'user-me'
+const SUFFIXES = ['letflow.qa.bizdala.com', 'x.test']
 
 const auth = {
   session: { tenant_id: 't1', token: 't', display_name: 'Test User', loginSource: null, tenant_slug: 'demo', tenant_display_name: 'Demo', tenant_type: 'production' },
@@ -52,7 +53,7 @@ beforeEach(() => {
     else if (path === '/api/v1/tasks/inbox') body = { items: [currentTask], next_cursor: null }
     else if (path === '/api/v1/tasks/task-1/complete' && method === 'POST') {
       status = 422
-      body = { type: 'about:blank', title: 'Unprocessable', status: 422, error: 'tenant_data_refused', field: completeField, code: completeCode }
+      body = { type: 'about:blank', title: 'Unprocessable', status: 422, error: 'tenant_data_refused', field: completeField, code: completeCode, suffixes: SUFFIXES }
     }
     return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
   }))
@@ -86,7 +87,7 @@ function mount(access: AccessState) {
 
 const CASES: Array<[string, string]> = [
   ['slug', 'slug_invalid'], ['slug', 'slug_reserved'], ['slug', 'slug_taken'], ['slug', 'slug_purged'],
-  ['name', 'name_invalid'], ['hostname', 'hostname_invalid'], ['hostname', 'hostname_taken'],
+  ['name', 'name_invalid'], ['hostname', 'hostname_invalid'], ['hostname', 'hostname_suffix'], ['hostname', 'hostname_no_suffix'], ['hostname', 'hostname_taken'],
   ['admin_email', 'email_invalid'], ['admin_email', 'provisioner_not_configured'],
 ]
 
@@ -100,8 +101,11 @@ describe('T-4268 refusal of the tenant-creation form', () => {
         mount(accessState('operator', ME))
         await screen.findByTestId('form-field-slug')
         fireEvent.click(await screen.findByTestId('task-complete-button'))
-        const text = (TASK_MESSAGES[locale].tenantDataRefusals as Record<string, string>)[code]
+        const m = TASK_MESSAGES[locale]
+        const text = (m.tenantDataRefusals as Record<string, string>)[code]
+          .replace('{suffixes}', SUFFIXES.map((x) => '.' + x).join(m.tenantDataOr))
         expect(text.length).toBeGreaterThan(10)
+        if (code === 'hostname_suffix') expect(text).toContain(`.letflow.qa.bizdala.com${m.tenantDataOr}.x.test`)
         const el = await screen.findByText(text)
         expect(el.closest('.lf-field')).toContainElement(screen.getByTestId(`form-field-${field}`))
         await waitFor(() => expect(screen.queryByTestId('task-error')).toBeNull())

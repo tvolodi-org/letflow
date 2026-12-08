@@ -59,11 +59,34 @@ defmodule Letflow.PlatformProcesses.TenantDataPrecheckTest do
   end
 
   test "P3 a hostname outside the allowed suffixes, a bare suffix, two labels or a reserved label" do
-    for host <- ["shop.other.test", "example.test", "a.b.example.test", "www.example.test", 7] do
-      assert {:error, {"hostname", :hostname_invalid}} =
+    for host <- ["shop.other.test", "example.test", "a.b.example.test", "www.example.test"] do
+      assert {:error, {"hostname", :hostname_suffix}} =
                TenantDataPrecheck.check_values(form(%{"hostname" => host})),
              "host #{inspect(host)}"
     end
+
+    assert {:error, {"hostname", :hostname_invalid}} =
+             TenantDataPrecheck.check_values(form(%{"hostname" => 7}))
+  end
+
+  test "P3b with no allowed suffix configured every hostname is refused, as the API door does" do
+    previous = Application.get_env(:letflow, Letflow.TenantProvisioner)
+
+    Application.put_env(
+      :letflow,
+      Letflow.TenantProvisioner,
+      Keyword.put(previous || [], :allowed_hostname_suffixes, [])
+    )
+
+    assert {:error, {"hostname", :hostname_no_suffix}} =
+             TenantDataPrecheck.check_values(form(%{"hostname" => "shop.example.test"}))
+
+    assert :ok = TenantDataPrecheck.check_values(form(%{"hostname" => ""}))
+  end
+
+  test "P3c the oversized slug is refused before any per-character work" do
+    assert {:error, {"slug", :slug_invalid}} =
+             TenantDataPrecheck.check_values(form(%{"slug" => String.duplicate("a", 5000)}))
   end
 
   test "P4 a hostname of another tenant is hostname_taken, the own one is not" do
