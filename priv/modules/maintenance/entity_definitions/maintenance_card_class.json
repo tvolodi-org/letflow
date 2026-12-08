@@ -1,0 +1,45 @@
+{
+  "name": "maintenance_card_class",
+  "display_name": "Maintenance card class link",
+  "description": "M-6 (REQ-914, BP-MAINTENANCE-24). The link of one assets_card to one maintenance_class, with the per-card exceptions (a work type excluded, or the card's own period). asset_card_id is a declarative record id of an assets_card checked in code (decision 0076); one record per card. class_id null = unlinked. The foreign_keys entry promotes class_id to a uuid column with ON DELETE RESTRICT.",
+  "fields": [
+    {
+      "name": "asset_card_id",
+      "type": "string",
+      "required": true,
+      "queried": true
+    },
+    {
+      "name": "class_id",
+      "type": "string",
+      "required": false,
+      "queried": true
+    },
+    {
+      "name": "exceptions",
+      "type": "json",
+      "required": false
+    },
+    {
+      "name": "linked_on",
+      "type": "date",
+      "required": false
+    }
+  ],
+  "foreign_keys": [
+    {
+      "name": "fk_maintenance_card_class_class_id",
+      "field": "class_id",
+      "references_entity": "maintenance_class"
+    }
+  ],
+  "constraints": [
+    {
+      "name": "uq_maintenance_card_class_card",
+      "type": "unique",
+      "fields": [
+        "asset_card_id"
+      ]
+    }
+  ]
+}

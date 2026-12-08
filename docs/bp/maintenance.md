@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `maintenance` has 31 process(es): 19 implemented, 4 partial, 8 planned. Executed by: 31 direct, 0 definition.
+The area `maintenance` has 31 process(es): 19 implemented, 6 partial, 6 planned. Executed by: 31 direct, 0 definition.
 
 ## The processes of the area
 
@@ -34,8 +34,8 @@ The area `maintenance` has 31 process(es): 19 implemented, 4 partial, 8 planned.
 | BP-MAINTENANCE-21 | Security: inputs that do not exist in this area (recorded, not applicable) | The operator asked for voice, webhook and old-address inputs. | TENANT_ADMIN | partial | direct | no | yes | see report |
 | BP-MAINTENANCE-22 | Security: the work order process cannot be started from outside | The work order process (maintenance_work_order) reads its write targets from its start values, so only the module may start it. | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-MAINTENANCE-23 | Security: retries and malformed inputs on the creating routes | A request or an order created with the same client key and the same body is the same record (no second number, no second process); the sa... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
-| BP-MAINTENANCE-24 | Equipment class and its period plan (class record, work types with periods, card link, order fields) - M-6 | A planner defines an equipment CLASS (for example 'conveyor' or 'forklift') once, and hangs ONE plan template on it; the 1000 items of Cl... | TENANT_ADMIN (planner) | planned | direct | no | no | see report |
-| BP-MAINTENANCE-25 | Company setting: how work of different periods combine on one date (ABSORB or ADD UP) - D-269 | A tenant administrator sets, for the company, how two works of a plan fall together when their due dates coincide: ABSORB (the work with... | TENANT_ADMIN | planned | direct | no | no | see report |
+| BP-MAINTENANCE-24 | Equipment class and its period plan (class record, work types with periods, card link, order fields) - M-6 | A planner defines an equipment CLASS (for example 'conveyor' or 'forklift') once, and hangs ONE plan template on it; the 1000 items of Cl... | TENANT_ADMIN (planner) | partial | direct | no | no | see report |
+| BP-MAINTENANCE-25 | Company setting: how work of different periods combine on one date (ABSORB or ADD UP) - D-269 | A tenant administrator sets, for the company, how two works of a plan fall together when their due dates coincide: ABSORB (the work with... | TENANT_ADMIN | partial | direct | no | no | see report |
 | BP-MAINTENANCE-26 | Period plans: ONE order per due period, caps and the last-period rule after a long stop - M-7 B | The plan items of BP-MAINTENANCE-24 become work orders as their dates come: each due date (anchor + n x period, for each work type) insid... | TENANT_ADMIN (planner) | planned | direct | no | no | see report |
 | BP-MAINTENANCE-27 | Daily sweep: the system makes the due orders (scheduled start path) - M-7 C | Once a day per tenant, at a night hour, the system runs the sweep: it reads the plan items due inside the horizon, applies the combine mo... | system (the Poller tick; audit actor named 'system') | planned | direct | no | yes | see report |
 | BP-MAINTENANCE-28 | Meter readings by hand on the phone (technician) - M-8 | A technician opens an equipment item on the phone or PWA, sees its meters (unit, last value, date, who) and enters ONE reading (meter, va... | technician (a user holding TASK_WORKER plus the two atoms), TENANT_ADMIN (planner) | planned | direct | no | no | see report |
@@ -876,8 +876,16 @@ A planner defines an equipment CLASS (for example 'conveyor' or 'forklift') once
 
 **Steps.**
 
-1. **TENANT_ADMIN (planner)**: screen `admin/maintenance/classes (planned screen: class list and class form with the work-type table)`, `equipment card: section 'Maintenance class' (planned field)`, `admin/maintenance/orders: new Type, Plan and Planned date columns (web/src/modules/maintenance/MaintenanceOrdersPage.tsx, existing page)`, call `POST /api/v1/modules/maintenance/classes (planned)`, `PUT /api/v1/modules/maintenance/classes/:id (planned)`, `PUT /api/v1/modules/maintenance/cards/:id/class (planned)`, `POST /api/v1/modules/maintenance/orders (existing)`, function `Letflow.Modules.Maintenance.Classes.create/update (new, planned: lib/letflow/modules/maintenance/classes.ex)`, `Letflow.Modules.Maintenance.Plans.derive_items (new, planned: one plan item per active card of the class)`, `Letflow.Modules.Maintenance.Orders.create (existing, gains type, plan_id, planned_date)`
-   Result: a class with its work types and periods; the cards of the class carry derived plan items; a card may be set 'excluded' or given its own period; a card leaving the class loses its derived items, open orders stay; the order carries type, plan and planned date
+1. **TENANT_ADMIN (planner)**: call `POST /api/v1/modules/maintenance/classes`, `PUT /api/v1/modules/maintenance/classes/:id`, function `Letflow.Modules.Maintenance.Classes.create`, `Letflow.Modules.Maintenance.Classes.update`
+   Result: a class with work types of different periods (201 / 200 class view); a duplicate code is 409 class_code_taken; a period of 0 or a blank name is 422
+2. **TENANT_ADMIN (planner)**: call `GET /api/v1/modules/maintenance/classes`, `GET /api/v1/modules/maintenance/classes/:id`, function `Letflow.Modules.Maintenance.Classes.list`, `Letflow.Modules.Maintenance.Classes.get`
+   Result: 200 with the classes sorted by code, or one class with the number of linked cards
+3. **TENANT_ADMIN (planner)**: call `PUT /api/v1/modules/maintenance/cards/:card_id/class`, function `Letflow.Modules.Maintenance.Classes.link_card`
+   Result: the card is linked to one class with its exceptions (excluded, or its own period); a second class is 409 card_has_class; class_id null unlinks
+4. **TENANT_ADMIN (planner)**: call `GET /api/v1/modules/maintenance/cards/:card_id/plan`, function `Letflow.Modules.Maintenance.Classes.card_plan`, `Letflow.Modules.Maintenance.Combine.due`
+   Result: the effective works of the card and the due dates combined by the company mode (derived on read, not stored; stored plan items are M-7)
+5. **TENANT_ADMIN (planner)**: screen `web/src/modules/maintenance/MaintenanceOrdersPage.tsx (part 2: columns Type and Planned date)`, call `POST /api/v1/modules/maintenance/orders`, function `Letflow.Modules.Maintenance.Orders.create`
+   Result: the order carries type (corrective default, preventive), planned_date and plan_id (null; written by the later sweep)
 
 **Refusals.**
 
@@ -886,13 +894,18 @@ A planner defines an equipment CLASS (for example 'conveyor' or 'forklift') once
 - a period of 0 or negative, a work type with no name: 422 with a fixed reason
 - a card that is inactive gets no derived item
 
+**Tests.**
+
+- `test/letflow/modules/maintenance/classes_router_test.exs`
+- `test/letflow/modules/maintenance/combine_test.exs`
+
 **Runner scenario.**
 
 - none yet
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry on main yet: the requirement and the build task of M-6 are queued after this page merges (PM order 7 Dec 2026, D-269, D-244))
+- implementation: `partial` (requirement: REQ-914 (docs/requirements.yaml): the backend, built by task T-4226; the screens (admin/maintenance/classes, the card section, the order columns, the combine-mode choice) are part 2)
 - UAT: planned -- no runner scenario yet.
 - security: no
 - automation: scenario_blocked
@@ -907,13 +920,20 @@ A tenant administrator sets, for the company, how two works of a plan fall toget
 
 **Steps.**
 
-1. **TENANT_ADMIN**: screen `admin/maintenance/settings (planned): the choice 'longer work absorbs the shorter' / 'both are done'`, call `PUT /api/v1/modules/maintenance/settings (planned)`, `GET /api/v1/modules/maintenance/settings (planned)`, function `maintenance module settings_schema (planned: combine_mode absorb | add_up)`, `Letflow.Modules.Maintenance.Plans.combine (new, planned: pure function, the same input and mode give the same list of due works)`
-   Result: the mode is stored per company; the audit row names who changed it; the next sweep applies it to dates not yet generated
+1. **TENANT_ADMIN**: call `PUT /api/v1/modules/maintenance/settings`, function `Letflow.Modules.Maintenance.Settings.put_combine_mode`
+   Result: the mode is stored per company; one audit row names who changed it with the value before and after; any other value is 422 combine_mode_invalid
+2. **TENANT_ADMIN**: call `GET /api/v1/modules/maintenance/settings`, function `Letflow.Modules.Maintenance.Settings.combine_mode`
+   Result: 200 with combine_mode (absorb when unset)
 
 **Refusals.**
 
 - a value other than absorb or add_up: 422 with a fixed reason
 - a caller without MaintenancePlanManage: 403
+
+**Tests.**
+
+- `test/letflow/modules/maintenance/classes_router_test.exs`
+- `test/letflow/modules/maintenance/combine_test.exs`
 
 **Runner scenario.**
 
@@ -921,7 +941,7 @@ A tenant administrator sets, for the company, how two works of a plan fall toget
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry on main yet: this setting travels in the build task of M-6 (setting + class), the sweep of M-7 C reads it (D-269))
+- implementation: `partial` (requirement: REQ-914 (docs/requirements.yaml): the backend, built by task T-4226; the screens (admin/maintenance/classes, the card section, the order columns, the combine-mode choice) are part 2)
 - UAT: planned -- no runner scenario yet.
 - security: no
 - automation: scenario_blocked
