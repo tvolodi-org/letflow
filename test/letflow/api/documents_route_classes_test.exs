@@ -32,6 +32,7 @@ defmodule Letflow.Api.DocumentsRouteClassesTest do
     {"GET", "/documents/official-form-templates/:id/download"},
     {"GET", "/documents/official-form-templates/:id/preview"},
     {"POST", "/documents/official-form-templates"},
+    {"POST", "/documents/official-form-templates/defaults/:form/copy"},
     {"POST", "/documents/official-form-templates/:id/activate"},
     {"POST", "/documents/official-form-templates/:id/retire"},
     {"POST", "/documents/official-form-templates/:id/rollback"}
@@ -123,7 +124,7 @@ defmodule Letflow.Api.DocumentsRouteClassesTest do
     end
 
     test "exactly seventeen routes, all declared and none admin-plane", %{doc_routes: rows} do
-      assert length(rows) == 17
+      assert length(rows) == 18
       assert Enum.all?(rows, &(&1.source == :declared))
       refute Enum.any?(rows, &(&1.class == :admin_plane))
     end
@@ -156,7 +157,7 @@ defmodule Letflow.Api.DocumentsRouteClassesTest do
       templates =
         Enum.filter(rows, &String.starts_with?(&1.path, "/documents/official-form-templates"))
 
-      assert length(templates) == 9
+      assert length(templates) == 10
 
       assert templates |> Enum.map(&{&1.method, &1.path}) |> Enum.sort() ==
                Enum.sort(@template_paths)

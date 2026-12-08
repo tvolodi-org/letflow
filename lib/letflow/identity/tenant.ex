@@ -384,11 +384,53 @@ defmodule Letflow.Identity.Tenant do
     |> validate_document_layout_default(settings)
     |> validate_email_copy(settings)
     |> validate_org_flat(settings)
+    |> validate_country(settings)
+    |> validate_leave_days(settings)
     |> validate_module_upgrade_window(settings)
     |> validate_outbound_caps(settings)
   end
 
   defp validate_settings_value(:settings, _nil_or_other), do: []
+
+  # T-4218 (BP-PLATFORM-35): the company country is a code that has a data pack; nil clears it (reads KZ).
+  defp validate_country(errors, %{"country" => nil}), do: errors
+
+  defp validate_country(errors, %{"country" => v}) do
+    if is_binary(v) and v in Letflow.CountryPack.countries() do
+      errors
+    else
+      codes = Enum.join(Letflow.CountryPack.countries(), ", ")
+      [{:settings, "country must be the code of a country with a data pack (#{codes})"} | errors]
+    end
+  end
+
+  defp validate_country(errors, _settings), do: errors
+
+  # T-4218 (BP-PLATFORM-37): annual leave days a company may raise above the legal minimum of its
+  # country but never go below. The check reads the merged settings, so a changed country is judged too.
+  defp validate_leave_days(errors, %{"leave.days_per_year" => nil}), do: errors
+
+  defp validate_leave_days(errors, %{"leave.days_per_year" => v} = settings) do
+    country = Letflow.CountryPack.country_of(settings)
+    min = Letflow.CountryPack.leave_minimum(country, "annual")
+
+    cond do
+      not (is_integer(v) and v in 1..366) ->
+        [{:settings, "leave.days_per_year must be a whole number from 1 to 366"} | errors]
+
+      min != nil and v < min.days ->
+        [
+          {:settings,
+           "leave.days_per_year must not be below the legal minimum of #{min.days} #{min.unit} for #{country}"}
+          | errors
+        ]
+
+      true ->
+        errors
+    end
+  end
+
+  defp validate_leave_days(errors, _settings), do: errors
 
   defp validate_timezone(errors, %{"timezone" => nil}), do: errors
 
