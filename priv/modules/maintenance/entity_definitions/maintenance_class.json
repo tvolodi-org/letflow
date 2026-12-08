@@ -1,0 +1,38 @@
+{
+  "name": "maintenance_class",
+  "display_name": "Maintenance class",
+  "description": "M-6 (REQ-914, BP-MAINTENANCE-24). An equipment class with the template of its preventive work types, each with its own period (D-269). work_types is an ordered list of {key, name, period_value, period_unit day|month, checklist}, checked by the writer (Letflow.Modules.Maintenance.Classes). code is unique per tenant and never changes; active false ends the class (never deleted).",
+  "fields": [
+    {
+      "name": "code",
+      "type": "string",
+      "required": true,
+      "queried": true
+    },
+    {
+      "name": "name",
+      "type": "string",
+      "required": true
+    },
+    {
+      "name": "work_types",
+      "type": "json",
+      "required": true
+    },
+    {
+      "name": "active",
+      "type": "boolean",
+      "required": true,
+      "queried": true
+    }
+  ],
+  "constraints": [
+    {
+      "name": "uq_maintenance_class_code",
+      "type": "unique",
+      "fields": [
+        "code"
+      ]
+    }
+  ]
+}

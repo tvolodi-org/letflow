@@ -61,6 +61,9 @@ GET /modules/exam/exam-sessions/mine ExamSessionRead
 GET /modules/exam/grading-queue ExamGradingRead
 GET /modules/exam/grading-queue/:session_id/:question_id ExamGradingRead
 GET /modules/fixture/items/:id FixtureRead
+GET /modules/maintenance/cards/:card_id/plan MaintenanceRead
+GET /modules/maintenance/classes MaintenanceRead
+GET /modules/maintenance/classes/:id MaintenanceRead
 GET /modules/maintenance/orders MaintenanceRead
 GET /modules/maintenance/orders/:id MaintenanceRead
 GET /modules/maintenance/requests MaintenanceRead
@@ -68,6 +71,7 @@ GET /modules/maintenance/requests/:id MaintenanceRead
 GET /modules/maintenance/requests/:id/photos MaintenanceRead
 GET /modules/maintenance/requests/:id/photos/:photo_id/original MaintenanceRead
 GET /modules/maintenance/requests/:id/photos/:photo_id/thumbnail MaintenanceRead
+GET /modules/maintenance/settings MaintenanceRead
 GET /modules/procurement/purchase-requests ProcurementRequestRead
 GET /modules/procurement/purchase-requests/:id ProcurementRequestRead
 GET /modules/procurement/purchase-requests/:id/attachments ProcurementRequestRead
@@ -210,6 +214,7 @@ POST /modules/locations/links/retire LocationsWrite
 POST /modules/locations/nodes LocationsWrite
 POST /modules/locations/nodes/:id/move LocationsWrite
 POST /modules/locations/nodes/:id/retire LocationsWrite
+POST /modules/maintenance/classes MaintenancePlanManage
 POST /modules/maintenance/orders MaintenanceOrderManage
 POST /modules/maintenance/orders/:id/assign MaintenanceOrderManage
 POST /modules/maintenance/requests MaintenanceRequestCreate
@@ -321,6 +326,9 @@ PUT /modules/assets/counts/:id/result/lines/:line_no AssetsRead
 PUT /modules/assets/documents/:id AssetsPost
 PUT /modules/exam/authoring/:entity_type/:record_id ExamAuthoringWrite
 PUT /modules/exam/exam-sessions/:id/answers/:question_id ExamSessionSave
+PUT /modules/maintenance/cards/:card_id/class MaintenancePlanManage
+PUT /modules/maintenance/classes/:id MaintenancePlanManage
+PUT /modules/maintenance/settings MaintenancePlanManage
 PUT /modules/stock/counts/:id StockCountOrder
 PUT /modules/stock/counts/:id/lines/:line_no/count StockCountRecord
 PUT /record-trigger-bindings/:entity_type/:event RecordTriggerBindingsManage

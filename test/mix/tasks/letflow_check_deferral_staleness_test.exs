@@ -1250,7 +1250,10 @@ defmodule Mix.Tasks.Letflow.CheckDeferralStalenessTest do
       # so the history lives in git (`git log -p -S"UPDATE (T-" -- <this file>`). Do NOT append a new
       # UPDATE line for a task that merely adds a requirement; edit this block only when the count
       # itself changes.
-      assert result.deferral_count == 0
+      # UPDATE (T-4226, 2026-12-08): REQ-914 is a pilot-task requirement with no GitHub issue, so
+      # the engine's register step gives it no gh number; its `blocked-by: REQ-896` marker (REQ-896
+      # is pending) is a legitimate deferral and counts as 1. It drops to 0 when REQ-914 is registered.
+      assert result.deferral_count == 1
       assert result.stale_count == 0
 
       # The substance, not just the count: every deferral present is
@@ -1259,7 +1262,7 @@ defmodule Mix.Tasks.Letflow.CheckDeferralStalenessTest do
       # counted.
       assert Enum.all?(result.deferrals, &(&1.verdict == :legitimate))
 
-      assert Enum.map(result.deferrals, & &1.id) == []
+      assert Enum.map(result.deferrals, & &1.id) == ["REQ-914"]
     end
 
     test "T-REG-STILL-GREEN -- the bounded `status` addition kept ISS-0231 green" do

@@ -1,10 +1,10 @@
 # letflow effective permission matrix
 # format: 1
 # regenerate: MIX_ENV=dev mix letflow.permission_matrix --write
-# modules: assets@0.32.0,catalog_items@0.7.0,codes@0.7.0,exam@0.1.0,locations@0.5.0,maintenance@0.6.0,mes_core@0.5.0,org@0.3.0,procurement@0.1.0,stock@0.28.0
+# modules: assets@0.32.0,catalog_items@0.7.0,codes@0.7.0,exam@0.1.0,locations@0.5.0,maintenance@0.7.0,mes_core@0.5.0,org@0.3.0,procurement@0.1.0,stock@0.28.0
 # roles: 9
-# permissions: 114
-# rows: 1026
+# permissions: 115
+# rows: 1035
 # columns: role permission allowed owner via
 AGENT_RUNNER ApprovalRulesManage false core -
 AGENT_RUNNER AssetsApprove false module:assets -
@@ -66,6 +66,7 @@ AGENT_RUNNER LabelsManage false core -
 AGENT_RUNNER LedgerSettingsManage false core -
 AGENT_RUNNER LocationsWrite false module:locations -
 AGENT_RUNNER MaintenanceOrderManage false module:maintenance -
+AGENT_RUNNER MaintenancePlanManage false module:maintenance -
 AGENT_RUNNER MaintenanceRead false module:maintenance -
 AGENT_RUNNER MaintenanceRequestCreate false module:maintenance -
 AGENT_RUNNER MembershipsRead true core core
@@ -180,6 +181,7 @@ CANDIDATE LabelsManage false core -
 CANDIDATE LedgerSettingsManage false core -
 CANDIDATE LocationsWrite false module:locations -
 CANDIDATE MaintenanceOrderManage false module:maintenance -
+CANDIDATE MaintenancePlanManage false module:maintenance -
 CANDIDATE MaintenanceRead false module:maintenance -
 CANDIDATE MaintenanceRequestCreate false module:maintenance -
 CANDIDATE MembershipsRead false core -
@@ -294,6 +296,7 @@ PLATFORM_ADMIN LabelsManage true core core
 PLATFORM_ADMIN LedgerSettingsManage false core -
 PLATFORM_ADMIN LocationsWrite true module:locations core
 PLATFORM_ADMIN MaintenanceOrderManage true module:maintenance core
+PLATFORM_ADMIN MaintenancePlanManage true module:maintenance core
 PLATFORM_ADMIN MaintenanceRead true module:maintenance core
 PLATFORM_ADMIN MaintenanceRequestCreate true module:maintenance core
 PLATFORM_ADMIN MembershipsRead true core core
@@ -408,6 +411,7 @@ PROCESS_DESIGNER LabelsManage false core -
 PROCESS_DESIGNER LedgerSettingsManage false core -
 PROCESS_DESIGNER LocationsWrite false module:locations -
 PROCESS_DESIGNER MaintenanceOrderManage false module:maintenance -
+PROCESS_DESIGNER MaintenancePlanManage false module:maintenance -
 PROCESS_DESIGNER MaintenanceRead false module:maintenance -
 PROCESS_DESIGNER MaintenanceRequestCreate false module:maintenance -
 PROCESS_DESIGNER MembershipsRead true core core
@@ -522,6 +526,7 @@ PROCESS_OPERATOR LabelsManage false core -
 PROCESS_OPERATOR LedgerSettingsManage false core -
 PROCESS_OPERATOR LocationsWrite false module:locations -
 PROCESS_OPERATOR MaintenanceOrderManage false module:maintenance -
+PROCESS_OPERATOR MaintenancePlanManage false module:maintenance -
 PROCESS_OPERATOR MaintenanceRead false module:maintenance -
 PROCESS_OPERATOR MaintenanceRequestCreate false module:maintenance -
 PROCESS_OPERATOR MembershipsRead true core core
@@ -636,6 +641,7 @@ STOREKEEPER LabelsManage false core -
 STOREKEEPER LedgerSettingsManage false core -
 STOREKEEPER LocationsWrite false module:locations -
 STOREKEEPER MaintenanceOrderManage false module:maintenance -
+STOREKEEPER MaintenancePlanManage false module:maintenance -
 STOREKEEPER MaintenanceRead false module:maintenance -
 STOREKEEPER MaintenanceRequestCreate false module:maintenance -
 STOREKEEPER MembershipsRead true core core
@@ -750,6 +756,7 @@ TASK_WORKER LabelsManage false core -
 TASK_WORKER LedgerSettingsManage false core -
 TASK_WORKER LocationsWrite false module:locations -
 TASK_WORKER MaintenanceOrderManage false module:maintenance -
+TASK_WORKER MaintenancePlanManage false module:maintenance -
 TASK_WORKER MaintenanceRead false module:maintenance -
 TASK_WORKER MaintenanceRequestCreate false module:maintenance -
 TASK_WORKER MembershipsRead true core core
@@ -864,6 +871,7 @@ TENANT_ADMIN LabelsManage true core core
 TENANT_ADMIN LedgerSettingsManage true core core
 TENANT_ADMIN LocationsWrite true module:locations core
 TENANT_ADMIN MaintenanceOrderManage true module:maintenance core
+TENANT_ADMIN MaintenancePlanManage true module:maintenance core
 TENANT_ADMIN MaintenanceRead true module:maintenance core
 TENANT_ADMIN MaintenanceRequestCreate true module:maintenance core
 TENANT_ADMIN MembershipsRead true core core
@@ -978,6 +986,7 @@ TENANT_AUDITOR LabelsManage false core -
 TENANT_AUDITOR LedgerSettingsManage false core -
 TENANT_AUDITOR LocationsWrite false module:locations -
 TENANT_AUDITOR MaintenanceOrderManage false module:maintenance -
+TENANT_AUDITOR MaintenancePlanManage false module:maintenance -
 TENANT_AUDITOR MaintenanceRead false module:maintenance -
 TENANT_AUDITOR MaintenanceRequestCreate false module:maintenance -
 TENANT_AUDITOR MembershipsRead true core core
