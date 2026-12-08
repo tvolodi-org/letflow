@@ -1,0 +1,89 @@
+{
+  "id": "BP-PLATFORM-43-hostname-derived",
+  "bp_entry": "BP-PLATFORM-43",
+  "title": "Registration with an empty hostname: the host becomes the short name, a dot and the first allowed suffix",
+  "description": "DRAFT for the build task (owner D-270), not run: it needs the build (the new process version) and a throwaway tenant. Values are read at run time: the slug is made by the run, the first suffix is read from the onboarding record, never typed here. The empty-suffix-list case is a unit test of the build, not a QA step.",
+  "status": "planned",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "bpm-default",
+    "actors": {
+      "platform-admin": {
+        "user": "admin-user",
+        "tenant": "bpm-default",
+        "base_url": "https://qa.bizdala.com"
+      }
+    },
+    "inputs": {},
+    "blocked_by": "the build task of D-270 (process version v6, optional hostname on the operator route) is not merged; lift the marker in that task, not here"
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "platform-admin",
+      "description": "register a company with a fresh slug and NO hostname",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/onboarding",
+        "body": {
+          "slug": "uat-d270-${run_id}",
+          "display_name": "UAT derived host"
+        }
+      },
+      "expect": {
+        "status": 202
+      },
+      "save": {
+        "onb": "$.instance_id"
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "platform-admin",
+      "description": "wait for the instance to finish, then read the record: the host is the slug plus a dot plus the first allowed suffix, marked derived",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/onboarding?hostname=uat-d270-${run_id}.${first_suffix}"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "platform-admin",
+      "description": "a RESERVED slug with no hostname is refused on the field hostname, like an explicit reserved host; nothing is written",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/onboarding",
+        "body": {
+          "slug": "admin",
+          "display_name": "UAT reserved"
+        }
+      },
+      "expect": {
+        "status": 422
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "platform-admin",
+      "description": "an EXPLICIT hostname still goes through the old checks: a host outside the allowed suffixes is refused",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/onboarding",
+        "body": {
+          "slug": "uat-d270b-${run_id}",
+          "display_name": "UAT explicit",
+          "hostname": "uat-d270b.invalid.example"
+        }
+      },
+      "expect": {
+        "status": 422
+      }
+    }
+  ],
+  "cleanup": [],
+  "outputs": {}
+}
