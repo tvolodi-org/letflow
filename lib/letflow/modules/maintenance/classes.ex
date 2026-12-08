@@ -676,6 +676,8 @@ defmodule Letflow.Modules.Maintenance.Classes do
       "code" => fv["code"],
       "name" => fv["name"],
       "active" => fv["active"],
+      "plan_status" => Map.get(fv, "plan_status", "active"),
+      "plan_resumed_on" => fv["plan_resumed_on"],
       "work_types" => fv["work_types"],
       "created_at" => DateTime.to_iso8601(row.inserted_at)
     }
