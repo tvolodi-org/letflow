@@ -3480,7 +3480,7 @@
       "one-action self-approval writes both facts to the log (the audit row task.self_approved stays)"
     ],
     "status": "partial",
-    "requirement": "REQ-916",
+    "requirement": "REQ-917",
     "executed_by": "direct",
     "scenario": "test/uat/processes/BP-PLATFORM-39-approval-route-one-stage.json",
     "browser_scenario": "no"

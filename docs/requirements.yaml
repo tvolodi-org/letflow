@@ -58972,7 +58972,7 @@ requirements:
       - "5. A caller without TenantSettingsManage or OfficialFormTemplatesManage gets 403 on the new routes (country_pack_routes_test.exs R-4; documents_official_form_templates_test.exs C-3)."
       - "6. The copy of a default is a draft equal to the starter, a form with no default is 404, a bad locale 422, and a default has no write path (documents_official_form_templates_test.exs C-1, C-2, C-4)."
       - "7. The four walkthroughs BP-PLATFORM-35..38 are runnable (scripts/uat/check_processes.py is green)."
-  - id: REQ-916
+  - id: REQ-917
     title: "Approval route, slice 1: one stage, who and how many per module, a 'no' stops the route (BP-PLATFORM-39)"
     owner: ELIXIR-DEV
     status: pending

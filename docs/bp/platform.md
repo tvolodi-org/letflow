@@ -1680,7 +1680,7 @@ The approval route, slice 1: ONE stage. An administrator sets, per module, who a
 
 **Status.**
 
-- implementation: `partial` (requirement: REQ-916)
+- implementation: `partial` (requirement: REQ-917)
 - UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
