@@ -236,7 +236,7 @@ are all set, so typed and scanned entry work with none of them.
   `bin/letflow rpc 'IO.inspect(Letflow.PlatformProcesses.BootSeed.check())'`. The printed result of the first command
   and the check cover platform.register_tenant only; read the outcome of the two other definitions in the log.
 * **`LETFLOW_SEED_REGISTER_TENANT_V4`** is read at the app's BOOT from the container environment. Setting it writes
-  nothing by itself: the seed that writes v5 is a forced seed run AFTER that boot.
+  nothing by itself: the seed that writes v6 is a forced seed run AFTER that boot.
 * **Unsetting it never puts v3 back:** the seed never replaces a newer active version. The way back is the definition
   rollback, `POST /api/v1/definitions/platform.register_tenant/rollback` with the body `{"target_version": "3"}`,
   allowed for the platform administrator (it needs a v3 that was active before on that environment).

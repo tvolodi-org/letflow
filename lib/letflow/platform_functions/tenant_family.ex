@@ -44,6 +44,7 @@ defmodule Letflow.PlatformFunctions.TenantFamily do
   def entries do
     [
       validate(),
+      derive_hostname(),
       create(),
       provision(),
       provision_realm_and_invite(),
@@ -80,6 +81,33 @@ defmodule Letflow.PlatformFunctions.TenantFamily do
       side_effects: [
         %SideEffect{
           text: "reads the tenant registry and answers whether the slug is free",
+          class: :read
+        }
+      ],
+      idempotency_key: ["slug"],
+      platform_tenant_only: true
+    }
+  end
+
+  # D-270 (BP-PLATFORM-43): v6 of `platform.register_tenant` gives an empty hostname the short name,
+  # a dot and the first allowed suffix. A step of its own, so v2..v5 keep their graphs byte for byte.
+  defp derive_hostname do
+    %Entry{
+      name: "tenant.derive_hostname",
+      family: :platform,
+      version: @version,
+      inputs: [
+        %Input{name: "slug", type: :string, required: true, source_class: :start},
+        %Input{name: "hostname", type: :string, required: false, source_class: :start}
+      ],
+      outputs: [
+        %Output{name: "hostname", type: :string},
+        %Output{name: "hostname_derived", type: :boolean}
+      ],
+      permission: @permission,
+      side_effects: [
+        %SideEffect{
+          text: "reads the allowed hostname suffixes and answers the effective hostname",
           class: :read
         }
       ],

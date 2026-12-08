@@ -61,13 +61,16 @@ defmodule Letflow.PlatformProcesses.TenantDataPrecheck do
   @spec check(term(), String.t(), term()) ::
           :ok | {:error, {:tenant_data_refused, field(), code(), map()}}
   def check(task_id, prefix, body) when is_binary(prefix) and is_binary(task_id) do
-    if PlatformTenant.platform_prefix?(prefix) and register_tenant_form?(task_id, prefix) do
-      case check_values(values(body)) do
+    with true <- PlatformTenant.platform_prefix?(prefix),
+         {:ok, nodes} <- register_tenant_form(task_id, prefix) do
+      derive? = Enum.any?(nodes, &calls?(&1, "tenant.derive_hostname"))
+
+      case check_values(values(body), derive?) do
         :ok -> :ok
         {:error, {field, code}} -> {:error, {:tenant_data_refused, field, code, extra(code)}}
       end
     else
-      :ok
+      _not_the_form -> :ok
     end
   rescue
     # INV-8: a lookup that fails is not a refusal of the person; the step answers as before.
@@ -76,12 +79,16 @@ defmodule Letflow.PlatformProcesses.TenantDataPrecheck do
 
   def check(_task_id, _prefix, _body), do: :ok
 
-  @doc "The same rules over the values of the form (a map of field name to value)."
-  @spec check_values(map()) :: :ok | {:error, {field(), code()}}
-  def check_values(values) when is_map(values) do
+  @doc """
+  The same rules over the values of the form (a map of field name to value). `derive?` is true when
+  the definition of the instance derives an empty hostname (v6, D-270): the derived value is then
+  judged like a typed one; a v5 instance leaves an empty hostname empty.
+  """
+  @spec check_values(map(), boolean()) :: :ok | {:error, {field(), code()}}
+  def check_values(values, derive? \\ true) when is_map(values) do
     with :ok <- check_slug(Map.get(values, "slug"), Map.get(values, "name")),
          :ok <- check_name(Map.get(values, "name")),
-         :ok <- check_hostname(Map.get(values, "hostname"), Map.get(values, "slug")),
+         :ok <- check_hostname(Map.get(values, "hostname"), Map.get(values, "slug"), derive?),
          :ok <- check_email(Map.get(values, "admin_email")) do
       check_provisioner(Map.get(values, "admin_email"), Map.get(values, "realm_id"))
     end
@@ -97,24 +104,22 @@ defmodule Letflow.PlatformProcesses.TenantDataPrecheck do
   defp values(%{} = body), do: body
   defp values(_other), do: %{}
 
-  defp register_tenant_form?(task_id, prefix) do
+  defp register_tenant_form(task_id, prefix) do
     with {:ok, id} <- Ecto.UUID.cast(task_id),
          %Task{node_id: @node, instance_id: instance_id} <- Repo.get(Task, id, prefix: prefix),
          %InstanceDefinitionSnapshot{graph: raw} <-
            Repo.get(InstanceDefinitionSnapshot, instance_id, prefix: prefix),
          {:ok, %Graph{nodes: nodes}} <- Graph.from_map(raw) do
-      Enum.any?(nodes, &calls_validate?/1)
+      if Enum.any?(nodes, &calls?(&1, "tenant.validate")), do: {:ok, nodes}, else: :error
     else
-      _other -> false
+      _other -> :error
     end
   end
 
-  defp calls_validate?(%Graph.Node{
-         attributes: %{"platform_call" => %{"function" => "tenant.validate"}}
-       }),
-       do: true
+  defp calls?(%Graph.Node{attributes: %{"platform_call" => %{"function" => function}}}, name),
+    do: function == name
 
-  defp calls_validate?(_node), do: false
+  defp calls?(_node, _name), do: false
 
   defp absent?(nil), do: true
   defp absent?(value) when is_binary(value), do: String.trim(value) == ""
@@ -159,8 +164,9 @@ defmodule Letflow.PlatformProcesses.TenantDataPrecheck do
 
   defp check_name(_other), do: {:error, {"name", :name_invalid}}
 
-  defp check_hostname(host, slug) do
+  defp check_hostname(host, slug, derive?) do
     cond do
+      absent?(host) and derive? -> check_derived_hostname(slug)
       absent?(host) -> :ok
       not is_binary(host) or byte_size(host) > 253 -> {:error, {"hostname", :hostname_invalid}}
       true -> check_hostname_shape(host, slug)
@@ -181,6 +187,22 @@ defmodule Letflow.PlatformProcesses.TenantDataPrecheck do
         end
     end
   end
+
+  # D-270: an EMPTY hostname becomes the short name, a dot and the first allowed suffix
+  # (`derive_hostname` step of v6); the derived value is judged like a typed one. No allowed suffix:
+  # the hostname stays empty and nothing is judged.
+  defp check_derived_hostname(slug) when is_binary(slug) do
+    case TenantProvisioner.Request.derive_hostname(
+           slug,
+           TenantProvisioner.Config.allowed_hostname_suffixes()
+         ) do
+      :none -> :ok
+      {:ok, derived} -> hostname_free(derived, slug)
+      {:error, _field} -> {:error, {"hostname", :hostname_invalid}}
+    end
+  end
+
+  defp check_derived_hostname(_slug), do: :ok
 
   defp hostname_free(host, slug) do
     case Identity.safe_get_tenant_by_hostname(host, "tenant_data_precheck") do

@@ -147,4 +147,36 @@ defmodule Letflow.PlatformProcesses.TenantDataPrecheckTest do
 
     assert TenantDataPrecheck.node_id() == "tenant_data"
   end
+
+  describe "D-270 an empty hostname is judged as the derived one" do
+    test "P5 empty hostname + a free derived host passes; a reserved or invalid label is refused" do
+      assert :ok = TenantDataPrecheck.check_values(form(%{"hostname" => ""}))
+      assert :ok = TenantDataPrecheck.check_values(form(%{"hostname" => "  "}))
+
+      # the slug of 64 characters passes the slug rule; the derived label is not a DNS label
+      long = String.duplicate("a", 64)
+
+      assert {:error, {"hostname", :hostname_invalid}} =
+               TenantDataPrecheck.check_values(form(%{"slug" => long}))
+    end
+
+    test "P6 a derived host bound to another tenant is hostname_taken" do
+      {:ok, tenant} =
+        Identity.create_tenant(%{"slug" => "t4283-other", "display_name" => "Other"})
+
+      {:ok, _} =
+        Identity.create_onboarding(%{
+          tenant_id: tenant.id,
+          slug: tenant.slug,
+          hostname: "#{@slug}.example.test"
+        })
+
+      assert {:error, {"hostname", :hostname_taken}} = TenantDataPrecheck.check_values(form())
+    end
+
+    test "P7 a definition that does not derive (v5) leaves an empty hostname empty" do
+      long = String.duplicate("a", 64)
+      assert :ok = TenantDataPrecheck.check_values(form(%{"slug" => long}), false)
+    end
+  end
 end
