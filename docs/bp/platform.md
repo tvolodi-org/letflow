@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `platform` has 42 process(es): 27 implemented, 9 partial, 6 planned. Executed by: 39 direct, 0 definition, 3 n/a.
+The area `platform` has 48 process(es): 27 implemented, 9 partial, 12 planned. Executed by: 45 direct, 0 definition, 3 n/a.
 
 ## The processes of the area
 
@@ -53,6 +53,12 @@ The area `platform` has 42 process(es): 27 implemented, 9 partial, 6 planned. Ex
 | BP-PLATFORM-40 | Approval route, slice 2: several stages in order, a 'no' stops the route | The approval route, slice 2: SEVERAL stages in order (for example operator, specialist, boss), each with its own who and how many; a 'no'... | TENANT_ADMIN, TENANT_USER | planned | direct | no | no | see report |
 | BP-PLATFORM-41 | Print-template editor: the company edits its own copy of a form template, inserts known fields from a picker, and may reset the copy to the country default | OWNER D-268 point 5: print forms are templates the company edits as it wishes; the country default (BP-PLATFORM-38) stays untouched. | TENANT_ADMIN | planned | direct | no | no | see report |
 | BP-PLATFORM-42 | Print-template preview with a sample document and print as the company edited it (the document data and the numbering stay fixed) | After editing (BP-PLATFORM-41) the administrator checks the result before it goes live and the company then prints real documents with th... | TENANT_ADMIN, STOREKEEPER | planned | direct | no | no | see report |
+| BP-PLATFORM-43 | Registration form: an empty hostname becomes the short name, a dot and the first allowed suffix (owner D-270) | OWNER D-270 (PM 8 Dec 2026), a CORE change (D-253): in the tenant registration (process platform.register_tenant, user task tenant_data;... | PLATFORM_ADMIN (platform tenant only) | planned | direct | no | no | see report |
+| BP-PLATFORM-44 | A problem report carries the non-secret values of the open form, as the form owner allowed | Owner order (PM 8 Dec 2026): a report should reach the team with what diagnosis needs, without pasting text. | any signed-in user, PLATFORM owner (platform company) | planned | direct | no | no | see report |
+| BP-PLATFORM-45 | The server adds the kept error line of every failed request (5xx) of 'Last requests' when a report is received | Owner order (PM 8 Dec 2026). CORE: the report already lists up to 10 'Last requests' with method, normalised path, status, trace id and e... | any signed-in user, PLATFORM owner (platform company) | planned | direct | no | no | see report |
+| BP-PLATFORM-46 | The team's problem-report export carries the new text fields, the number of images and whether the automatic picture is among them (no bytes) | Owner order (PM 8 Dec 2026). CORE: the read-only export GET /maintenance/v1/problem-reports (token ReportExportAuth, not a user permissio... | team forwarder (read-only export credential) | planned | direct | no | no | see report |
+| BP-PLATFORM-47 | When the automatic picture of the page could not be taken, the dialog says so in one line (en, ru, kk) | Owner order (PM 8 Dec 2026). CORE: the picture is drawn at the click, before the dialog opens, and any failure gives NO picture silently. | any signed-in user | planned | direct | no | no | see report |
+| BP-PLATFORM-48 | The UAT runner walks an owner-facing screen like an end user (browser scenario) | OWNER (PM 8 Dec 2026): 'UAT is the UAT runner, a robot, testing like an end user in the browser, automatic.' A browser scenario is ONE fi... | business analyst (writes the file); the UAT runner (plays it as the platform administrator of the dry_run block) | planned | direct | no | no | see report |
 
 ## BP-PLATFORM-01 -- Register a tenant (company) through the registration process and look it up
 
@@ -1186,7 +1192,7 @@ The platform administrator (and the provisioner and a sign-up visitor) can ask f
 
 **Gaps.**
 
-- route 3 is now played (T-3804: steps R3a/R3b with the provisioner credential by name, cleanup c5/c6) and needs the QA provisioner configuration confirmed by infra (a run before that fails naming the variable); route 4 needs the mailed verify link; 'no tenant row before the first step is armed' is proved in code only [T-3692 refresh 2026-12-02 against origin/main: still partial, but one reason of R3a is out of date: the runner now has platform_route steps for /admin/v1/ paths (scripts/uat/check_processes.py line 516, T-3108) and BP-QOIMEKS-REHEARSAL-03 creates a tenant through POST /admin/v1/tenants (merge #5216), so 'cannot call a path outside /api/' no longer holds. What remains for R3a is the provisioner credential in the run environment and the QA provisioner configuration (not confirmed deployed: WAITING FOR the QA provisioner config, infra), and the R3a blocked_by text in the scenario file should be reworded by the UAT design task of the area (this task changes the map only). R4a unchanged (the runner has no step that follows the mailed link: grep of scripts/uat/runner.py).]
+- route 3 is now played (T-3804: steps R3a/R3b with the provisioner credential by name, cleanup c5/c6) and needs the QA provisioner configuration confirmed by infra (a run before that fails naming the variable); route 4 needs the mailed verify link; 'no tenant row before the first step is armed' is proved in code only [T-3692 refresh 2026-12-02 against origin/main: still partial, but one reason of R3a is out of date: the runner now has platform_route steps for /admin/v1/ paths (scripts/uat/check_processes.py line 516, T-3108) and BP-QOIMEKS-REHEARSAL-03 creates a tenant through POST /admin/v1/tenants (merge #5216), so 'cannot call a path outside /api/' no longer holds. What remains for R3a is the provisioner credential in the run environment and the QA provisioner configuration (not confirmed deployed: WAITING FOR the QA provisioner config, infra), and the R3a blocked_by text in the scenario file should be reworded by the API scenario test design task of the area (this task changes the map only). R4a unchanged (the runner has no step that follows the mailed link: grep of scripts/uat/runner.py).]
 - CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide.
 
 ## BP-PLATFORM-27 -- SECURITY: the platform registration process cannot be started from a company (start routes refused)
@@ -1789,6 +1795,200 @@ After editing (BP-PLATFORM-41) the administrator checks the result before it goe
 - UAT: planned -- no runner scenario yet.
 - security: no
 
+## BP-PLATFORM-43 -- Registration form: an empty hostname becomes the short name, a dot and the first allowed suffix (owner D-270)
+
+OWNER D-270 (PM 8 Dec 2026), a CORE change (D-253): in the tenant registration (process platform.register_tenant, user task tenant_data; BP-PLATFORM-01 and -05) an EMPTY hostname becomes the slug + '.' + the FIRST allowed suffix. READ at origin/main, 8 Dec 2026, today: (a) the hostname is an optional start input of the process (definition_v5.ex:71, hostname false); the step record_onboarding 'without a hostname does nothing' (definition_v5.ex:49; tenant_record_onboarding.ex:9, :47-48: an empty or absent hostname is a no-op); (b) the operator door POST /api/v1/onboarding REFUSES an empty hostname: the field is required, reject_empty_string (routers/onboarding.ex:228-233, hostname_present :494-497, 422 'field is required'); (c) the hostname rule is Request.hostname/2 (tenant_provisioner/request.ex:96-117: one label, in front of the LONGEST matching allowed suffix, the label matches the DNS label pattern :26, not a reserved slug via Tenant.reserved_slug?, at most 253 bytes; any failure answers {:error, "hostname"}); (d) the suffix list is Config.allowed_hostname_suffixes/0 (tenant_provisioner/config.ex:148-153, the order of the list is the order of the environment variable; an invalid entry makes the whole list [] at read time); (e) the hostname assignment route and the sign-up read the same rule (tenant_hosts.ex:39 normalize/1 answers :required for blank, :reserved_hostname, :invalid_hostname; signup/provisioning.ex:215); (f) the check of the hostname typed in the tenant_data form is NOT found in the process path: validate_registration checks slug, name and e-mail only (impl/validate_registration.ex moduledoc 'The rules'), record_onboarding checks only the byte bound (tenant_record_onboarding.ex:15,:23) - so today a process start from the menu with an invalid host is NOT refused by Request.hostname (READ of the two function files; the engine path of the form completion UNVERIFIED beyond them: the build task must confirm it with a test). THE RULES the build must make true (owner D-270): (1) an EXPLICIT hostname keeps working and goes through the SAME checks as today (Request.hostname/2 with Config.allowed_hostname_suffixes/0: suffix, one label, not reserved) - on EVERY door, including the menu form where the check was not found. (2) EMPTY hostname (absent, '', or blanks) and AT LEAST ONE allowed suffix: hostname = slug + '.' + the FIRST suffix of the list (the list order is the environment order, not sorted), and the derived value goes through the SAME Request.hostname/2 check: a reserved slug or a slug that is not a valid label (for example a 64-character slug: the label pattern allows 63) is REFUSED with the same error the explicit host gives (field hostname, 422 on the API door; the task is not completed on the form), never silently skipped and never stored. A derived host that is already bound to another tenant answers the same 409 'hostname already bound' as an explicit one (routers/onboarding.ex:444-445; tenant_record_onboarding.ex:79 platform_call_hostname_taken for the process). (3) EMPTY hostname and an EMPTY suffix list: the hostname stays empty as today, no record is written, no error; the form hint says so. (4) WHERE: on the SERVER, in the process, so the API door and the form give the same result: the recommended shape is that platform.validate_registration (no side effect) takes the hostname as an input and returns the EFFECTIVE hostname as an output, and tenant.record_onboarding reads the effective value (the design chooses the exact function; the BEHAVIOUR above is the requirement). A web-form-only fill is NOT enough. The operator route POST /api/v1/onboarding then makes hostname OPTIONAL (today required, routers/onboarding.ex:228-233) and passes the same derivation, so the two doors agree. A NEW PROCESS VERSION is needed (v6 of platform.register_tenant: the node inputs and the description change, as every earlier change did: v2..v5 are separate shipped modules, definition_v5.ex @version "5"). Running instances of v5 are not touched: they finish on the version they started on (UNVERIFIED in the engine; the build test must start an instance on v5, publish v6, and complete the instance - a v5 instance with an empty hostname keeps today's no-op). The migration step is the one the existing version rows use: the boot seed (BootSeed / Seed, switch LETFLOW_SEED_REGISTER_TENANT_V4) writes the newest shipped document as the next version, never overwrites a newer one, deprecates the older shipped one (seed.ex:21-25 'v4 the seed wrote gets v5 at its next seed, and v4 is deprecated'); the new version is written the same way and the doc of the switch is updated. A tenant that already exists and has no host is NOT changed by this rule (set it through the host-name process BP-PLATFORM-03). (5) FORM HINT of the hostname field after the change (plain words; the three languages live in the task page catalog, web/src/pages/tasks/taskMessages.ts:140 en, :194 ru, :248 kk, today 'The web address of the company; it must end with one of the allowed suffixes, and its DNS and TLS must exist or the address will not open.'): en: 'The web address of the company. Leave it empty and the address becomes the short name, a dot and the first allowed ending. If no ending is allowed on this installation, it stays empty. If you type it, it must end with an allowed ending, and its DNS and TLS must exist or the address will not open.' ru: 'Веб-адрес компании. Если оставить пустым, адрес станет коротким именем, точкой и первым разрешённым окончанием. Если на этой установке нет разрешённых окончаний, адрес останется пустым. Если вы вводите его сами, он должен заканчиваться разрешённым окончанием, а DNS и TLS должны быть настроены, иначе адрес не откроется.' kk: 'Компанияның веб-мекенжайы. Бос қалдырсаңыз, мекенжай қысқа атау, нүкте және бірінші рұқсат етілген жалғау болады. Бұл орнатуда рұқсат етілген жалғау болмаса, мекенжай бос қалады. Өзіңіз енгізсеңіз, ол рұқсат етілген жалғаумен аяқталуы керек, ал DNS пен TLS болмаса мекенжай ашылмайды.' (the kk text is a draft for the owner's language check, UNVERIFIED by a native reader; the hint is one line under the field, so the build may shorten it but must keep the three facts: empty = derived, no allowed ending = stays empty, typed = must end with an allowed ending). (6) WHAT THE RECORD AND THE AUDIT SHOW: the onboarding record (GET /api/v1/onboarding/:id and ?hostname=) shows the hostname as stored; the process instance shows the derived value in the step output of the step that derives it and MARKS it as derived (an output flag, for example hostname_derived true; explicit false), so a reader of the instance timeline can tell a typed host from a derived one; the registration mask (registration_mask.ex:33 masks hostname like the e-mail and realm) applies to the derived value as well; nothing is added to the audit log beyond what the existing record_onboarding step writes. COMMON PRACTICE AND SOURCES (D-251/D-252): a tenant address derived from the tenant's short name under the operator's domain is the standard subdomain-per-tenant practice of multi-tenant SaaS: (1) RFC 1035 section 2.3.1 and RFC 1123 section 2.1 (host label syntax: letters, digits, hyphen, at most 63 characters per label; section numbers UNVERIFIED); (2) Microsoft Azure Architecture Center, 'Multitenancy and Azure DNS / tenant identification: subdomains' guidance (page title as remembered, UNVERIFIED); (3) The Twelve-Factor App (Wiggins, 2011), factor III, the allowed suffixes come from the environment. CORE = the derivation rule and its checks; TENANT CUSTOMIZATION = none: the list of suffixes is the installation's environment setting (LETFLOW_* variable read by Config), set by the operator, not by a company; the owner decided the first suffix wins, a per-company choice of suffix is not offered.
+
+**Actors and their permissions.**
+
+- `PLATFORM_ADMIN (platform tenant only)` -- TenantsManage (the same as BP-PLATFORM-01 and -05)
+
+**Steps.**
+
+1. **PLATFORM_ADMIN**: screen `My tasks: the form of the task tenant_data (hostname field and its hint)`, `admin/onboarding/new`, call `POST /api/v1/onboarding (hostname becomes optional)`, `POST /api/v1/tasks/:id/complete (the form completion)`, function `Letflow.PlatformProcesses.register_tenant_variables/1 (start variables)`, `Letflow.TenantProvisioner.Request.hostname/2 (the hostname rule)`, `Letflow.TenantProvisioner.Config.allowed_hostname_suffixes/0 (the suffix list)`, `platform.validate_registration (planned: also returns the effective hostname)`, `platform.tenant.record_onboarding (planned: reads the effective hostname)`
+   Result: PLANNED: with the hostname empty and a suffix list, the instance stores the host short-name.first-suffix, marked derived; with an explicit host the same checks as today; with a refused derived host the start or the form completion is refused with the hostname field error and nothing is written; with no suffix the host stays empty
+
+**Refusals.**
+
+- a derived host that is reserved or not a valid label: 422 on the field hostname, the same error as an explicit one, nothing written
+- a derived or explicit host already bound to another tenant: 409 hostname already bound
+- a non-operator: 403 on every route (unchanged)
+- the validation errors never echo the received value (unchanged)
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry on main yet: the build task is queued after this page merges (owner D-270, PM order 8 Dec 2026))
+- UAT: The walkthrough test/uat/processes/BP-PLATFORM-43-hostname-derived.json.draft is a DRAFT (planned, not run): it is a skeleton for the build task and needs a throwaway tenant, so it follows the owner order that only BP-PLATFORM-01 creates tenants until the build merges. Steps: (1) start the registration with a fresh slug and NO hostname; (2) read the onboarding record: hostname = slug + first suffix, derived flag true; (3) an explicit host on a second fresh slug: stored as typed; (4) a reserved slug with no hostname: refused 422 field hostname; (5) cleanup: NOT yet written in the draft (cleanup is empty); the build adds it, removing the tenants the way BP-PLATFORM-01 removes its own (suspend then purge; QA purge needs retention 0). The empty-suffix-list case is NOT automated on QA (the list is an installation setting); the build covers it with a unit test.
+- security: no
+
+## BP-PLATFORM-44 -- A problem report carries the non-secret values of the open form, as the form owner allowed
+
+Owner order (PM 8 Dec 2026): a report should reach the team with what diagnosis needs, without pasting text. CORE: when the user ticks the consent box (existing) the report also carries the VALUES of the form that is open on the screen, but only the fields the form's owner declared as allowed, by field name, per form (example: for the tenant-creation form tenant_data: slug, hostname, tenant_type, language). The values are stored with the report (context) and shown in the platform inbox; the user sees them in the preview before sending, as for every other part of the report. NEVER carried: a password, token, key or secret input, an input marked data-secret, an e-mail (not even its local part), and any field that is not on the allow-list; a form with no declared list sends nothing. READ today (origin/main, 8 Dec 2026): (a) the report context has a closed whitelist of keys (lib/letflow/problem_reports/capture.ex:127 parse_context: route, entity_ids, browser, ui_language, actions, requests, crash); there is NO key for form values, and an unknown key is dropped silently, so a client that sent them today would lose them; (b) the browser builds the body in web/src/lib/problemReport/payload.ts:47 buildReportBody and takes the preview from the same function, so the user sees what is sent; (c) there is no registry of allowed fields per form anywhere in web/src or lib (git grep for an allow-list of report fields: none). BUILD (product only, no engine part): (1) context key form_values, a map form id -> field name -> short text, caps (count of fields, bytes per value) set at build; the server keeps only names that match the closed name shape and runs the existing text mask (capture.ex mask/1) and Redaction as the floor; (2) the web registry: each form declares its allowed names next to the form (an owner-declared list; the build starts with tenant_data of platform.register_tenant); a form with no entry sends nothing; (3) the inbox page shows the values (web/src/pages/admin/problem-reports). PERMISSION: none new (submit stays MyPreferencesSet, read stays ProblemReportsManage); AUDIT: none new (the report row is the record; submit writes no extra audit row today beyond the image attachment rows, problem_reports.ex moduledoc). TENANT ISOLATION (INV-1): the values are stored in the platform schema with the report, as the rest of the context; the reader is the platform owner only. OPEN QUESTION for the owner, FLAGGED: the values can still hold personal data typed in an allowed field (a company name, a host name): the allow-list is the control, so the form owner must choose names with that in mind; this row proposes no free-text field on the list. COMMON PRACTICE AND SOURCES (D-251/D-252): a problem report is a diagnostic bundle sent with consent; it follows (1) OWASP Logging Cheat Sheet and OWASP ASVS V7 (error handling and logging: never log or send secrets, record a correlation id), edition and chapter numbers UNVERIFIED, not opened; (2) GDPR Art. 5(1)(c) data minimisation and Art. 25 data protection by default (a field is sent only when the form owner allowed it), article numbers quoted from memory, UNVERIFIED; (3) Beyer et al., Site Reliability Engineering (O'Reilly, 2016), chapters on monitoring and on effective troubleshooting (correlate a user report to a trace), chapter numbers UNVERIFIED. CORE = a report carries what diagnosis needs and no secret. TENANT CUSTOMIZATION = none: the platform company reads the reports, a tenant can only choose to send or not; no per-tenant switch exists or is proposed. WALKTHROUGH: none yet; scenario null until the build exists (no request body to confirm against the code).
+
+**Actors and their permissions.**
+
+- `any signed-in user` -- MyPreferencesSet (existing; POST /me/problem-reports)
+- `PLATFORM owner (platform company)` -- ProblemReportsManage (existing)
+
+**Steps.**
+
+1. **any signed-in user**: screen `Report a problem dialog: consent box and preview (existing, ReportProblemDialog.tsx:312); form values block in the preview (planned)`, call `POST /api/v1/me/problem-reports`, function `buildReportBody (web/src/lib/problemReport/payload.ts:47)`, `per-form allow-list registry (planned)`
+   Result: EXISTING: the body carries text, consent true and the context without form values. PLANNED: the body also carries the allowed non-secret values of the open form
+2. **system**: screen `none`, call `POST /api/v1/me/problem-reports`, function `Letflow.ProblemReports.Capture.parse/1`, `parse_context/1 (planned key form_values)`, `Letflow.ProblemReports.submit/4`
+   Result: EXISTING: unknown context keys are dropped; consent must be the JSON boolean true (problem_reports.ex:81). PLANNED: form_values kept after the name shape check, caps and mask; a name or value that fails is dropped, never masked into a different meaning
+3. **PLATFORM owner**: screen `admin/problem-reports: report detail (existing); form values block (planned)`, call `GET /api/v1/platform-problem-reports/:id`, function `Letflow.ProblemReports.Inbox.get/1`
+   Result: PLANNED: the detail shows the stored form values beside the context
+
+**Refusals.**
+
+- a field not on the allow-list is not sent and not stored
+- a password, token, key, secret input or e-mail is never sent, even if its name were listed (the browser skips secret inputs; the server masks e-mail and secret assignments)
+- no consent: nothing is written (consent_required, existing, problem_reports.ex:81)
+- a user cannot read another company's report; only the platform owner reads (ProblemReportsManage)
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry on main yet: the build task is queued after this page merges (owner order PM 8 Dec 2026))
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+## BP-PLATFORM-45 -- The server adds the kept error line of every failed request (5xx) of 'Last requests' when a report is received
+
+Owner order (PM 8 Dec 2026). CORE: the report already lists up to 10 'Last requests' with method, normalised path, status, trace id and error code, taken by the browser (capture.ex:215 requests). The browser cannot know WHY a 5xx happened. NEW: when the report is received, for each listed request with status 5xx the server looks up the error line it kept for that trace id and adds it to the stored report (field error_line of that request): the failing step name or the closed error tag (a code name from a closed list), never a value of any request, never a message text with data. A trace id with nothing kept adds nothing. READ today (origin/main, 8 Dec 2026): (a) the trace id is assigned to every API request (lib/letflow/api/context.ex:160 assign_trace_id) and returned in the response header and in a 500 problem document; (b) the catch-all of the task completion route answers 500 and logs nothing (lib/letflow/routers/tasks.ex:618 handle_complete_result({:error, _reason}); T-4268 adds the log line and is NOT merged at this reading); (c) Letflow.ErrorCapture (lib/letflow/error_capture.ex:92 record_response, :66 record_exception) keeps per SIGNATURE (method, route template, error type, top frame, status) a count and a ring of 5 samples, platform-wide, and only when LETFLOW_ERROR_CAPTURE_ENABLED=true (OFF by default); it is read by GET /maintenance/v1/error-groups (maintenance_v1.ex); there is NO lookup by trace id and no per-tenant ring. So today the team cannot go from a trace id in a report to a reason. BUILD (product only): a small bounded store of error lines by trace id: an in-memory ring (ETS) filled where a 5xx is sent (the same hook as ErrorCapture, lib/letflow/plugs/error_capture.ex) and at the catch-all of the routes that name a step; BOUND: at most 500 entries per company and 5000 in all, oldest dropped first, each entry kept 24 hours (UAT assumption, to be confirmed by the process owner; no source fixes the numbers); entry = tenant id, trace id, status, method, route TEMPLATE, closed error tag or step name; no request body, no variable, no header, no query string, no e-mail. TENANT SCOPE (INV-1, INV-5): the lookup at receipt takes the REPORTER's company id from the auth context and returns an entry only if the entry's tenant id equals it; an entry of another company is never returned and looks like 'nothing kept'. It does not survive a restart (accepted: a report about an older 500 simply carries no line; the text says so in the platform inbox as 'no line kept'). WHY NOT the database: a table needs a migration, a purge job and a tenant-table pin for a 24-hour diagnostic aid; the ring needs none (flagged to the owner as an option: a table if lines must survive a restart). COMMON PRACTICE AND SOURCES (D-251/D-252): a problem report is a diagnostic bundle sent with consent; it follows (1) OWASP Logging Cheat Sheet and OWASP ASVS V7 (error handling and logging: never log or send secrets, record a correlation id), edition and chapter numbers UNVERIFIED, not opened; (2) GDPR Art. 5(1)(c) data minimisation and Art. 25 data protection by default (a field is sent only when the form owner allowed it), article numbers quoted from memory, UNVERIFIED; (3) Beyer et al., Site Reliability Engineering (O'Reilly, 2016), chapters on monitoring and on effective troubleshooting (correlate a user report to a trace), chapter numbers UNVERIFIED. CORE = a report carries what diagnosis needs and no secret. TENANT CUSTOMIZATION = none: the platform company reads the reports, a tenant can only choose to send or not; no per-tenant switch exists or is proposed. WALKTHROUGH: none yet; scenario null. Needs a deliberate 500 on QA, which no scenario may cause (rule: do not probe to break); the build proves it with a unit test that sends the 5xx to the ring and posts a report.
+
+**Actors and their permissions.**
+
+- `any signed-in user` -- MyPreferencesSet (existing; POST /me/problem-reports)
+- `PLATFORM owner (platform company)` -- ProblemReportsManage (existing)
+
+**Steps.**
+
+1. **system**: screen `none`, call `any /api/v1 route answering 5xx`, function `Letflow.Plugs.ErrorCapture before_send hook (existing)`, `error-line ring keyed by trace id (planned)`, `Letflow.Api.Context.assign_trace_id/1`
+   Result: PLANNED: a 5xx writes (company, trace id, status, route template, error tag or step name) into the ring
+2. **any signed-in user**: screen `Report a problem dialog (existing); preview lists the failed requests (existing)`, call `POST /api/v1/me/problem-reports`, function `Letflow.ProblemReports.Capture.parse/1 (requests/1)`, `Letflow.ProblemReports.submit/4 (planned: add error_line per 5xx request, same company only)`
+   Result: PLANNED: each stored request with status 5xx and a kept entry of the reporter's company gets error_line; others unchanged
+3. **PLATFORM owner**: screen `admin/problem-reports: report detail, 'Last requests' (existing); error line per failed request (planned)`, call `GET /api/v1/platform-problem-reports/:id`, function `Letflow.ProblemReports.Inbox.get/1`
+   Result: PLANNED: the detail shows the line next to the failed request, or 'no line kept'
+
+**Refusals.**
+
+- no request value, header, body or query string is ever kept or shown
+- an entry of another company is never returned (identical to 'nothing kept')
+- a client-sent error_line is dropped: only the server adds it
+- a trace id outside the existing shape is not looked up (capture.ex:226)
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry on main yet: the build task is queued after this page merges; depends on T-4268 for the routes whose catch-all logs nothing today)
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+## BP-PLATFORM-46 -- The team's problem-report export carries the new text fields, the number of images and whether the automatic picture is among them (no bytes)
+
+Owner order (PM 8 Dec 2026). CORE: the read-only export GET /maintenance/v1/problem-reports (token ReportExportAuth, not a user permission) returns the reports to the team's forwarder. READ today (origin/main, 8 Dec 2026): export_map (lib/letflow/problem_reports.ex:309) holds number, received_at, reporter (ids, names, roles, permissions), text, context, server_version, trace_id. It holds NO image bytes and NO image count, so the team cannot tell whether a report had a picture. The server does not know which image is the automatic one: the browser names it screen.jpg (screenShot.ts encode) but the server ignores names (capture.ex moduledoc: declared content type accepted and ignored). BUILD (product only for the fields; the forwarder that reads them is the engine's, separate): (1) form_values and the per-request error_line (BP-PLATFORM-44, 45) are inside context, so the export carries them with no change of the export code; (2) new export fields images (integer, the number of images stored for the report, 0..3) and auto_picture (boolean); to set auto_picture the browser sends context.auto_picture true only when image 1 is the automatic one and the user did not remove it before sending (the server stores the flag after the strict boolean check; a client may lie, which only misleads the team's own reading, it grants nothing: stated); (3) no bytes in the export (INV-2: the export map is built by hand). PERMISSION and AUDIT: none new; the export credential is unchanged (ReportExportAuth, platform tenant only). ENGINE PART: the forwarder that copies the new fields into the team's own record (T-4269 class) is separate and not part of this row; this row is the product side only. COMMON PRACTICE AND SOURCES (D-251/D-252): a problem report is a diagnostic bundle sent with consent; it follows (1) OWASP Logging Cheat Sheet and OWASP ASVS V7 (error handling and logging: never log or send secrets, record a correlation id), edition and chapter numbers UNVERIFIED, not opened; (2) GDPR Art. 5(1)(c) data minimisation and Art. 25 data protection by default (a field is sent only when the form owner allowed it), article numbers quoted from memory, UNVERIFIED; (3) Beyer et al., Site Reliability Engineering (O'Reilly, 2016), chapters on monitoring and on effective troubleshooting (correlate a user report to a trace), chapter numbers UNVERIFIED. CORE = a report carries what diagnosis needs and no secret. TENANT CUSTOMIZATION = none: the platform company reads the reports, a tenant can only choose to send or not; no per-tenant switch exists or is proposed. WALKTHROUGH: none: the export credential is not in the runner's roster and the export read is not callable by the static check (same reason as GET /metrics in the gap list).
+
+**Actors and their permissions.**
+
+- `team forwarder (read-only export credential)` -- export token (ReportExportAuth), not a role
+
+**Steps.**
+
+1. **team forwarder**: screen `none (HTTP client)`, call `GET /maintenance/v1/problem-reports?after=&limit=`, function `Letflow.ProblemReports.list_after/3`, `export_map/1 (planned: images, auto_picture)`
+   Result: EXISTING: reports with context, no image information. PLANNED: also images (count) and auto_picture (boolean), no bytes
+
+**Refusals.**
+
+- no or wrong export token: refused by ReportExportAuth (existing)
+- 503 unavailable when no platform company is configured (existing)
+- image bytes are never part of the export
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry on main yet: the build task is queued after this page merges; the forwarder is the engine's separate task (T-4269 class))
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+## BP-PLATFORM-47 -- When the automatic picture of the page could not be taken, the dialog says so in one line (en, ru, kk)
+
+Owner order (PM 8 Dec 2026). CORE: the picture is drawn at the click, before the dialog opens, and any failure gives NO picture silently. READ today (origin/main, 8 Dec 2026): web/src/components/layout/ReportProblemButton.tsx:18 openDialog calls takeScreenshot and passes null on any failure; web/src/lib/problemReport/screenShot.ts:60 returns null for a secret screen (isSecretScreen), no 2D canvas, a 2000 ms timeout, a path change while drawing, an encoding that never fits 400000 bytes, or any exception; the dialog then shows nothing about the picture: the note and the open button appear only when a picture exists (ReportProblemDialog.tsx:248). A crash panel takes none by design (ReportProblemButton.tsx:22) and is NOT a failure. BUILD (product only): takeScreenshot returns a reason with null (closed list: secret_screen, timeout, error, too_large, moved), the button passes it to the dialog, and the dialog shows ONE line under the pictures heading when the reason is set: en 'No picture of the page was taken. Attach one if you can.'; ru 'Снимок страницы не сделан. Приложите его, если можете.'; kk 'Бет суреті түсірілген жоқ. Мүмкін болса, өзіңіз қосыңыз.' (wording proposed by the BA, to be confirmed by the owner; the kk line needs a native check, UNVERIFIED). The line names no technical reason to the user. For a secret screen the line is the same (the user is not told why; the privacy view shotNote is unchanged). The catalogue keys are new (no key exists: git grep of 'No picture' in web/src finds none) and the catalogue-completeness test needs the three languages. The existing 'Add screenshot' button (imagesPickButton, reportProblemMessages.ts) stays the way to attach one. SERVER: none; auto_picture (BP-PLATFORM-46) is false in this case. PERMISSION and AUDIT: none. COMMON PRACTICE AND SOURCES (D-251/D-252): a problem report is a diagnostic bundle sent with consent; it follows (1) OWASP Logging Cheat Sheet and OWASP ASVS V7 (error handling and logging: never log or send secrets, record a correlation id), edition and chapter numbers UNVERIFIED, not opened; (2) GDPR Art. 5(1)(c) data minimisation and Art. 25 data protection by default (a field is sent only when the form owner allowed it), article numbers quoted from memory, UNVERIFIED; (3) Beyer et al., Site Reliability Engineering (O'Reilly, 2016), chapters on monitoring and on effective troubleshooting (correlate a user report to a trace), chapter numbers UNVERIFIED. CORE = a report carries what diagnosis needs and no secret. TENANT CUSTOMIZATION = none: the platform company reads the reports, a tenant can only choose to send or not; no per-tenant switch exists or is proposed. WALKTHROUGH: none: a browser check (the runner has no step for a failed canvas); the build proves it with a component test per reason.
+
+**Actors and their permissions.**
+
+- `any signed-in user` -- MyPreferencesSet (existing)
+
+**Steps.**
+
+1. **any signed-in user**: screen `Report a problem button (existing, ReportProblemButton.tsx)`, `Report a problem dialog: pictures block (existing); one-line notice (planned)`, call `none (browser only)`, function `takeScreenshot (web/src/lib/problemReport/screenShot.ts:60)`, `isSecretScreen`
+   Result: EXISTING: no picture, no word about it. PLANNED: one line in en, ru or kk (the language of the UI) and the attach button still offered
+
+**Refusals.**
+
+- a secret screen still takes no picture (unchanged)
+- the notice is not shown when a picture exists, or for the crash panel
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry on main yet: the build task is queued after this page merges)
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+## BP-PLATFORM-48 -- The UAT runner walks an owner-facing screen like an end user (browser scenario)
+
+OWNER (PM 8 Dec 2026): 'UAT is the UAT runner, a robot, testing like an end user in the browser, automatic.' A browser scenario is ONE file (test/uat/browser/<BP-ID>-<name>.json, planned, not yet on main): API steps for setup and cleanup, and UI steps made of verbs (open, fill, select, click, check, expect_text, expect_row, expect_readable_refusal, screenshot, save) that find a field or button by the text the user sees, in the language the scenario names, and wait only for something a user sees. A screenshot is kept after every step (secrets masked) and the failure line names the step, the verb, what was expected and the text the user saw. The format page is docs/bp/uat-browser-scenario-format.md (this task, T-4278). TODAY (READ): the browser leg project/scripts/uat_browser.sh plays ONE hand-written Playwright spec (UAT_BROWSER_SPEC, line 158), for example web/tests/e2e/pilot-register-tenant-full-form-qa.e2e.spec.ts; there is no scenario-file driver. FINDING: the registration form draws Tenant type and Invitation language as plain text boxes (web/src/pages/tasks/TaskDetail.tsx:321-340) although the definition lists their values (lib/letflow/platform_processes/definition_v4.ex:52-53). PLANNED build tasks, in order: the generic driver spec and its guard; the leg change (a file or a list); scenario 1 tenant registration; scenario 2 maintenance request; scenario 3 approval route; the catalog field browser_scenario; real drop-downs for the two fields. Every owner-facing screen row of the BP docs gets the field browser_scenario (no, or yes plus the file); platform rows are filled, other areas are 'no' by default.
+
+**Actors and their permissions.**
+
+- `business analyst (writes the file); the UAT runner (plays it as the platform administrator of the dry_run block)` -- TenantsManage for the registration example
+
+**Steps.**
+
+1. **business analyst**: screen `docs/bp/uat-browser-scenario-format.md (planned shape of test/uat/browser/*.json)`, call `none (a document)`, function `none yet (the scenario file is read by the planned driver)`
+   Result: one file: API steps for data, UI steps for what the user does, cleanup that restores the start state
+2. **UAT runner (platform administrator)**: screen `Register tenant menu entry and start form (task screen), Tenants list`, call `POST /api/v1/instances`, `POST /api/v1/tasks/:id/complete`, `GET /api/v1/tenants`, function `Letflow.Engine.complete_task (through the form)`
+   Result: PLANNED: the robot opens Register tenant by its menu label, fills the labelled fields, clicks Complete, sees the success text, finds the new row in Tenants, a picture per step; a failure is one line with the text the user saw
+
+**Refusals.**
+
+- a verb outside the list, a sleep, or a label absent from the catalogue: the guard refuses the file
+- not a QA host: the leg refuses before any login (uat_browser.sh header)
+- a password or token never appears in a picture, a saved value or the failure line
+
+**Tests.**
+
+- `test/uat/processes/BP-PLATFORM-01-register-tenant.json`
+- `web/src/pages/tasks/__tests__/TaskDetail.registerPayload.test.tsx`
+- `web/tests/e2e/pilot-register-tenant-full-form-qa.e2e.spec.ts`
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry on main yet: the build tasks are queued after this page merges (docs/bp/uat-browser-scenario-format.md section 8))
+- UAT: planned -- no runner scenario yet.
+- security: no
+
 ## Orphans (docs/bp/orphans-platform.md)
 
 | function | file:line | what it does | history | why it exists | proposed action |
@@ -1797,5 +1997,5 @@ After editing (BP-PLATFORM-41) the administrator checks the result before it goe
 
 ## Gaps of the area
 
-- 4 process(es) have no runner scenario: BP-PLATFORM-31, BP-PLATFORM-40, BP-PLATFORM-41, BP-PLATFORM-42
-- 15 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-32, BP-PLATFORM-33, BP-PLATFORM-34, BP-PLATFORM-39, BP-PLATFORM-40, BP-PLATFORM-41, BP-PLATFORM-42
+- 10 process(es) have no runner scenario: BP-PLATFORM-31, BP-PLATFORM-40, BP-PLATFORM-41, BP-PLATFORM-42, BP-PLATFORM-43, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48
+- 21 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-32, BP-PLATFORM-33, BP-PLATFORM-34, BP-PLATFORM-39, BP-PLATFORM-40, BP-PLATFORM-41, BP-PLATFORM-42, BP-PLATFORM-43, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48

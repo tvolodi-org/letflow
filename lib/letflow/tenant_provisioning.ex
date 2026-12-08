@@ -1383,6 +1383,9 @@ defmodule Letflow.TenantProvisioning do
     # inside a returning transaction. New table; no existing row is altered.
     {20_261_207_120_001, Letflow.Repo.Migrations.CreateNumberGapLog,
      "20261207120001_create_number_gap_log.exs"},
+    # T-4225 (BP-STOCK-56, D-269): the minimum quantity per item and place. New table; no existing row is altered.
+    {20_261_208_020_001, Letflow.Repo.Migrations.CreateStockMinimum,
+     "20261208020001_create_stock_minimum.exs"},
     # T-4219 (BP-PLATFORM-39 part A): approval_routes, one route per module. Created empty; no row =
     # today's behaviour; nothing reads it at run time yet.
     {20_261_208_100_001, Letflow.Repo.Migrations.CreateApprovalRoutes,
