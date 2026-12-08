@@ -58039,7 +58039,7 @@ requirements:
       - "5. Another tenant's class and card ids answer as unknown ids, roles without the atom get 403 on all eight routes, an API token 404, the flag off 404 (SC-1, SC-2, SC-4)."
       - "6. An order made without the new keys reads type corrective and planned_date null; the upgrade path from 0.1.0 stays empty (registration_test.exs M-01, M-08)."
     depends_on: [REQ-896]
-  - id: REQ-915
+  - id: REQ-916
     title: "CMMS preventive plan M-7 B (backend): the plan engine makes one order per due period of a class plan, with caps, the combine mode and the last-period rule after a long stop; pause, resume and end (BP-MAINTENANCE-26)"
     owner: ELIXIR-DEV
     status: pending
@@ -58946,3 +58946,29 @@ requirements:
       - "8. Unchanged elsewhere: the switch-OFF tests of REQ-912 and the receipt, issue, transfer and reverse tests of test/letflow/routers/shared_stock_access_writes_test.exs pass unchanged, except the REQ-912 criterion 5 test (400 invalid kind with the switch ON), which this entry replaces by criterion 1; no test expectation outside the old-address router tests and the old-app builder tests changes."
       - "9. Documents: the moduledocs of Letflow.Modules.Stock.OldAppWrites and Letflow.Routers.SharedStockAccess describe the waiting answer, the id bound to the waiting count and the three repeat answers of point (2)."
     depends_on: [REQ-912, REQ-909, REQ-854, REQ-860]
+  - id: REQ-915
+    title: "Company country and the country data pack: the country setting, the pack loader, the legal leave minimum and the copy of a default print form, Kazakhstan pack first (BP-PLATFORM-35, BP-PLATFORM-36, BP-PLATFORM-37, BP-PLATFORM-38)"
+    owner: ELIXIR-DEV
+    status: pending
+    stage: S7
+    # impl_order: UNREGISTERED -- blocked-by: REQ-914 -- no GitHub issue exists yet, the engine registers it (the lint needs a live open entry of the same unregistered batch); BP-PLATFORM-35..38, owner OK PM 7 Dec 2026 (D-253), task T-4218 carries no GitHub issue
+    # Source: task T-4218 design (state/tasks/T-4218/design.md). Core change (D-253).
+    description: >
+      Why. Letflow is hard-wired to Kazakhstan; the owner approved a country per company and a country data pack
+      (D-253). Who benefits: every company, and the later HR module. What. (1) Two keys in the closed tenant settings
+      list: country (a code that has a pack; absent reads KZ) and leave.days_per_year (a whole number never below the
+      pack minimum of the country). (2) The pack is platform data priv/country_pack/<CC>/pack.json read at compile
+      time (default time zone and currency, legal leave minimums, default print forms); the working calendar of
+      BP-PLATFORM-34 is its first table. (3) GET /tenant/settings/country-pack and POST
+      /tenant/settings/country-pack/load (TenantSettingsManage, own tenant only): the load writes only absent values,
+      is repeatable and writes one audit line. (4) POST /documents/official-form-templates/defaults/:form/copy copies a
+      shipped default into the company's own draft template. Legal rules are rows and checks of core code, never tenant
+      scripts. A tenant that does nothing new keeps today's behaviour; no migration, no new permission, no flag.
+    acceptance_criteria:
+      - "1. A tenant without the key reads country KZ, time zone Asia/Almaty and the KZ leave minimum (test/letflow/country_pack_test.exs D-1, Z-1; test/letflow/routers/country_pack_routes_test.exs R-1)."
+      - "2. Country accepts only a code with a pack or null; the leave days setting refuses a value below the minimum or a non-integer and keeps the old value (tenant_test.exs T-4218; country_pack_routes_test.exs R-2, R-6)."
+      - "3. The pack is checked at compile time; a bad pack is refused (country_pack_test.exs D-2, D-3, D-4)."
+      - "4. The load writes the absent values, is repeatable, keeps a company value, sets the currency only when the company has none, and a bad pack value writes nothing (country_pack_routes_test.exs L-1..L-5)."
+      - "5. A caller without TenantSettingsManage or OfficialFormTemplatesManage gets 403 on the new routes (country_pack_routes_test.exs R-4; documents_official_form_templates_test.exs C-3)."
+      - "6. The copy of a default is a draft equal to the starter, a form with no default is 404, a bad locale 422, and a default has no write path (documents_official_form_templates_test.exs C-1, C-2, C-4)."
+      - "7. The four walkthroughs BP-PLATFORM-35..38 are runnable (scripts/uat/check_processes.py is green)."

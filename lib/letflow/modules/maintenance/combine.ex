@@ -66,7 +66,7 @@ defmodule Letflow.Modules.Maintenance.Combine do
   end
 
   @doc """
-  M-7 B (REQ-915, BP-MAINTENANCE-26, D-244 b): the entries the plan engine still has to make.
+  M-7 B (REQ-916, BP-MAINTENANCE-26, D-244 b): the entries the plan engine still has to make.
   `ctx`: `anchor`, `start` (the first date that may be made: the link or the last resume), `today`,
   `until`, and `frontier` (work key => the last date already made for that work).
 

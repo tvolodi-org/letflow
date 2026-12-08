@@ -133,6 +133,7 @@ GET /services ServicesRead
 GET /solution-packs/:pack_id/overrides DefinitionsRead
 GET /tenant/config-bundle TenantSettingsManage
 GET /tenant/settings TenantSettingsManage
+GET /tenant/settings/country-pack TenantSettingsManage
 GET /tenants TenantsManage
 GET /tenants/:slug TenantsManage
 GET /tenants/:slug/script-policy TenantsManage
@@ -310,6 +311,7 @@ POST /tenant/modules/:module_id/rollback ModulesManage
 POST /tenant/modules/:module_id/uninstall ModulesManage
 POST /tenant/modules/:module_id/upgrade ModulesManage
 POST /tenant/modules/:module_id/upgrade/plan ModulesManage
+POST /tenant/settings/country-pack/load TenantSettingsManage
 POST /tenant/solutions ModulesManage
 POST /tenants TenantsManage
 POST /tenants/:slug/deactivate TenantsManage

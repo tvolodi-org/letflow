@@ -437,6 +437,7 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  {"GET", "/official-form-templates/:id/download", :tenant_wide},
                  {"GET", "/official-form-templates/:id/preview", :tenant_wide},
                  {"POST", "/official-form-templates", :tenant_wide},
+                 {"POST", "/official-form-templates/defaults/:form/copy", :tenant_wide},
                  {"POST", "/official-form-templates/:id/activate", :tenant_wide},
                  {"POST", "/official-form-templates/:id/retire", :tenant_wide},
                  {"POST", "/official-form-templates/:id/rollback", :tenant_wide},

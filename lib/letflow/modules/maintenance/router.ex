@@ -21,7 +21,7 @@ defmodule Letflow.Modules.Maintenance.Router do
   | `GET /classes` (`active`, `limit`, `cursor`) | `MaintenanceRead` | `Classes.list/2` | 200 `rows, next_cursor` |
   | `GET /classes/:id` | `MaintenanceRead` | `Classes.get/2` | 200 class view with `card_count` |
   | `PUT /classes/:id` (the whole document: `name`, `work_types`, `active`) | `MaintenancePlanManage` | `Classes.update/4` | 200 class view |
-  | `PUT /classes/:id/plan` (body exactly `status`: `active`, `paused` or `ended`) (M-7 B, REQ-915) | `MaintenancePlanManage` | `Plans.set_status/4` | 200 class view with `plan_status`; 409 `plan_ended` |
+  | `PUT /classes/:id/plan` (body exactly `status`: `active`, `paused` or `ended`) (M-7 B, REQ-916) | `MaintenancePlanManage` | `Plans.set_status/4` | 200 class view with `plan_status`; 409 `plan_ended` |
   | `POST /plans/run` (no body; the caller also needs `MaintenanceOrderManage`, else 403) (M-7 B) | `MaintenancePlanManage` | `Plans.run/2` | 200 run result |
   | `PUT /cards/:card_id/class` (body `class_id` or null, `exceptions`) | `MaintenancePlanManage` | `Classes.link_card/4` | 200 link view |
   | `GET /cards/:card_id/plan` (`from`, `until`) | `MaintenanceRead` | `Classes.card_plan/3` | 200 plan |

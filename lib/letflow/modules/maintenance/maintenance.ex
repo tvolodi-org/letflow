@@ -21,7 +21,7 @@ defmodule Letflow.Modules.Maintenance do
   (`maintenance_card_class`), the order fields `type`, `plan_id` and `planned_date`, the setting
   `combine_mode` (`absorb` | `add_up`) and the atom `MaintenancePlanManage`; the code is in
   `Classes`, `Combine` and `Settings`. All of it is additive, so the upgrade window is unchanged.
-  Version 0.8.0 (M-7 B, REQ-915, BP-MAINTENANCE-26) adds the plan engine (`Plans`): the type
+  Version 0.8.0 (M-7 B, REQ-916, BP-MAINTENANCE-26) adds the plan engine (`Plans`): the type
   `maintenance_plan_due` (one row per work per due date turned into an order), the class fields
   `plan_status` and `plan_resumed_on`, the settings `plan_horizon_days`, `plan_cap_per_class` and
   `plan_cap_per_run`, and two routes (`PUT /classes/:id/plan`, `POST /plans/run`), no new atom.

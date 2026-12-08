@@ -408,11 +408,30 @@ defmodule Letflow.Identity.TenantTest do
       assert %{settings: [_]} = errors_on(changeset)
     end
 
-    test "REQ-595 A1 / REQ-703 TZ-1 / T-1640 W1: the closed vocabulary is exactly the thirteen keys" do
+    test "REQ-595 A1 / REQ-703 TZ-1 / T-1640 W1: the closed vocabulary is exactly the sixteen keys" do
       assert Enum.sort(Letflow.Identity.TenantSettings.allowed_keys()) ==
                Enum.sort(
-                 ~w(app_name logo_url brand_colors locales default_locale signatory_name signatory_title timezone ui.document_layout_default notifications.email_copy module_upgrade.window notifications.outbound_cap_per_hour notifications.outbound_cap_per_day org.flat)
+                 ~w(app_name logo_url brand_colors locales default_locale signatory_name signatory_title timezone ui.document_layout_default notifications.email_copy module_upgrade.window notifications.outbound_cap_per_hour notifications.outbound_cap_per_day org.flat country leave.days_per_year)
                )
+    end
+
+    test "T-4218 T-1..T-4: country is a code with a pack; leave days never below the minimum" do
+      tenant = insert_tenant!()
+      ok = fn st -> Tenant.settings_changeset(tenant, %{"settings" => st}).valid? end
+
+      assert ok.(%{"country" => "KZ"})
+      assert ok.(%{"country" => nil})
+      for bad <- ["UZ", "kz", "KAZ", 7], do: refute(ok.(%{"country" => bad}))
+
+      assert ok.(%{"leave.days_per_year" => 24})
+      assert ok.(%{"leave.days_per_year" => 25})
+      assert ok.(%{"leave.days_per_year" => nil})
+      for bad <- [23, "24", 24.0, -1, 0, 367], do: refute(ok.(%{"leave.days_per_year" => bad}))
+      # a company without a country reads the KZ minimum
+      refute ok.(%{"leave.days_per_year" => 23})
+
+      cs = Tenant.settings_changeset(tenant, %{"settings" => %{"leave.days_per_year" => 23}})
+      assert inspect(errors_on(cs)) =~ "legal minimum of 24 calendar_days for KZ"
     end
 
     test "T-2592 CAP-1: a tenant may LOWER its own outbound send cap" do

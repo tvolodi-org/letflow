@@ -44,7 +44,7 @@ defmodule Letflow.Modules.Maintenance.Settings do
   }
 
   @doc """
-  M-7 B (REQ-915): the plan engine settings read once: `combine_mode`, `horizon_days` (30),
+  M-7 B (REQ-916): the plan engine settings read once: `combine_mode`, `horizon_days` (30),
   `cap_per_class` (20) and `cap_per_run` (100). An unset, unreadable or out-of-range value reads as
   its default.
   """

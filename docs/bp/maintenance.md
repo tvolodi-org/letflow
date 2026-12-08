@@ -978,7 +978,7 @@ The plan items of BP-MAINTENANCE-24 become work orders as their dates come: each
 
 **Status.**
 
-- implementation: `partial` (requirement: REQ-915 (docs/requirements.yaml): the engine, built by task T-4227; the plans screen, the run button and the caps settings screen are part 2; the daily sweep is BP-MAINTENANCE-27 (M-7 C))
+- implementation: `partial` (requirement: REQ-916 (docs/requirements.yaml): the engine, built by task T-4227; the plans screen, the run button and the caps settings screen are part 2; the daily sweep is BP-MAINTENANCE-27 (M-7 C))
 - UAT: planned -- no runner scenario yet.
 - security: no
 - automation: scenario_blocked

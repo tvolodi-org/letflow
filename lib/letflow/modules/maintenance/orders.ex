@@ -197,7 +197,7 @@ defmodule Letflow.Modules.Maintenance.Orders do
     end
   end
 
-  # M-7 B (REQ-915): the plan engine passes the class id as an internal option; the body key stays refused.
+  # M-7 B (REQ-916): the plan engine passes the class id as an internal option; the body key stays refused.
   defp put_plan_id(fv, %{plan_id: id}) when is_binary(id), do: Map.put(fv, "plan_id", id)
   defp put_plan_id(fv, _opts), do: fv
 

@@ -1,9 +1,8 @@
 {
   "id": "BP-PLATFORM-36-country-pack-load",
   "bp_entry": "BP-PLATFORM-36",
-  "title": "Install the country data pack of a company (Kazakhstan first): default time zone and currency, holidays and transfers, l",
-  "description": "Walk of BP-PLATFORM-36: load the Kazakhstan pack into the company; the answer lists the tables and row counts; read each table of the pack: time zone and currency defaults, calendar rows, leave minimums, print templates; load the pack a second time: nothing changes, a value edited by the tenant is kept; remove the pack rows added by the walk (cleanup). Values are compared with what was read at the start.",
-  "status": "planned",
+  "title": "Load the country data pack (defaults, calendar, leave minimums, print forms) into a company",
+  "description": "Walk of BP-PLATFORM-36: the administrator reads the tables of the pack, loads it (only absent values are written; a value the company set stays), a user without the permission is refused, and the cleanup clears the keys. The first load may write the time zone the company already read (Asia/Almaty), so it leaves no visible residue.",
   "tenant": "${tenant}",
   "inputs": [],
   "dry_run": {
@@ -12,44 +11,56 @@
       "admin": "qoimeks-qa2-admin",
       "storekeeper": "qoimeks-qa2-storekeeper"
     },
-    "inputs": {},
-    "blocked_by": "PLANNED: the build task of this fix has not merged; no route or function to call yet. Lift this marker in the build task, then write the real request and answer from the code"
+    "inputs": {}
   },
   "steps": [
     {
       "id": "s1",
       "actor": "admin",
-      "description": "load the Kazakhstan pack into the company; the answer lists the tables and row counts",
-      "blocked_by": "PLANNED: the build task of this fix has not merged; no route or function to call yet. Lift this marker in the build task, then write the real request and answer from the code",
+      "description": "load the pack: 200 with the country and the table counts",
       "do": {
-        "api": "GET",
-        "path": "/api/v1/tenant/settings"
+        "api": "POST",
+        "path": "/api/v1/tenant/settings/country-pack/load",
+        "body": {}
       },
       "expect": {
-        "status": 200
+        "status": 200,
+        "json": {
+          "$.country": "KZ",
+          "$.tables.print_forms": {
+            "exists": true
+          }
+        }
       }
     },
     {
       "id": "s2",
       "actor": "admin",
-      "description": "read each table of the pack: time zone and currency defaults, calendar rows, leave minimums, print templates",
-      "blocked_by": "PLANNED: the build task of this fix has not merged; no route or function to call yet. Lift this marker in the build task, then write the real request and answer from the code",
+      "description": "read the tables of the pack: time zone, annual leave minimum (by type), print forms",
       "do": {
         "api": "GET",
-        "path": "/api/v1/tenant/settings"
+        "path": "/api/v1/tenant/settings/country-pack"
       },
       "expect": {
-        "status": 200
+        "status": 200,
+        "json": {
+          "$.defaults.timezone": "Asia/Almaty",
+          "$.defaults.currency": "KZT",
+          "$.leave_minimums[?type=annual].days": 24,
+          "$.print_forms[?form=z1].form": "z1"
+        }
       }
     },
     {
       "id": "s3",
       "actor": "admin",
-      "description": "load the pack a second time: nothing changes, a value edited by the tenant is kept",
-      "blocked_by": "PLANNED: the build task of this fix has not merged; no route or function to call yet. Lift this marker in the build task, then write the real request and answer from the code",
+      "description": "the company raises its leave days to 30",
       "do": {
-        "api": "GET",
-        "path": "/api/v1/tenant/settings"
+        "api": "PATCH",
+        "path": "/api/v1/tenant/settings",
+        "body": {
+          "leave.days_per_year": 30
+        }
       },
       "expect": {
         "status": 200
@@ -58,28 +69,64 @@
     {
       "id": "s4",
       "actor": "admin",
-      "description": "remove the pack rows added by the walk (cleanup)",
-      "blocked_by": "PLANNED: the build task of this fix has not merged; no route or function to call yet. Lift this marker in the build task, then write the real request and answer from the code",
+      "description": "load again: nothing is written and the 30 stays",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenant/settings/country-pack/load",
+        "body": {}
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.written": []
+        }
+      }
+    },
+    {
+      "id": "s4b",
+      "actor": "admin",
+      "description": "the settings still read 30",
       "do": {
         "api": "GET",
         "path": "/api/v1/tenant/settings"
       },
       "expect": {
-        "status": 200
+        "status": 200,
+        "json": {
+          "$.leave.days_per_year": 30
+        }
       }
     },
     {
       "id": "s5",
       "actor": "storekeeper",
-      "description": "A user without the permission tries the change: refused, nothing changed.",
-      "blocked_by": "PLANNED: the build task of this fix has not merged; no route or function to call yet. Lift this marker in the build task, then write the real request and answer from the code",
+      "description": "a user without the permission cannot load the pack",
       "do": {
-        "api": "GET",
-        "path": "/api/v1/tenant/settings"
+        "api": "POST",
+        "path": "/api/v1/tenant/settings/country-pack/load",
+        "body": {}
+      },
+      "expect": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s6",
+      "actor": "admin",
+      "description": "cleanup: clear the keys the walk set",
+      "do": {
+        "api": "PATCH",
+        "path": "/api/v1/tenant/settings",
+        "body": {
+          "country": null,
+          "leave.days_per_year": null
+        }
       },
       "expect": {
         "status": 200
       }
     }
-  ]
+  ],
+  "cleanup": [],
+  "outputs": {}
 }

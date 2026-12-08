@@ -163,7 +163,7 @@ defmodule Letflow.Modules.Maintenance.RegistrationTest do
     text = File.read!("docs/roles.md")
 
     assert text =~
-             "Module `maintenance` (REQ-893, CMMS slice 1 part 1; REQ-894, part 2; REQ-895, part 3; REQ-896, part 4; REQ-897, part 5; M-6, REQ-914, version 0.7.0; M-7 B, REQ-915, version 0.8.0;"
+             "Module `maintenance` (REQ-893, CMMS slice 1 part 1; REQ-894, part 2; REQ-895, part 3; REQ-896, part 4; REQ-897, part 5; M-6, REQ-914, version 0.7.0; M-7 B, REQ-916, version 0.8.0;"
 
     for atom <- [
           "MaintenanceRequestCreate",

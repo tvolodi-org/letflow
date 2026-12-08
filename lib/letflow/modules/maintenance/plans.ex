@@ -1,6 +1,6 @@
 defmodule Letflow.Modules.Maintenance.Plans do
   @moduledoc """
-  M-7 B (REQ-915, BP-MAINTENANCE-26, owner D-269/D-244/D-243): the period-plan engine of module
+  M-7 B (REQ-916, BP-MAINTENANCE-26, owner D-269/D-244/D-243): the period-plan engine of module
   `maintenance`, without the daily sweep (that is M-7 C, BP-MAINTENANCE-27).
 
   `run/2` turns the due dates of every active class plan into ONE preventive order per due period

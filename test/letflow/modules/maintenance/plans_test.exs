@@ -3,7 +3,7 @@ Code.require_file("../assets/assets_fixture.exs", __DIR__)
 
 defmodule Letflow.Modules.Maintenance.PlansTest do
   @moduledoc """
-  M-7 B (REQ-915, BP-MAINTENANCE-26): the plan engine `Plans.run/2` and `Plans.set_status/4`, and the two
+  M-7 B (REQ-916, BP-MAINTENANCE-26): the plan engine `Plans.run/2` and `Plans.set_status/4`, and the two
   routes. PL-1..PL-11 call the engine as a function (the clock is the `:today` option); RT-* go through the
   full `Letflow.Router` with real OIDC bearer tokens. `async: false`, committed tenants.
   """

@@ -311,7 +311,7 @@
             "type": "unique"
           }
         ],
-        "description": "M-6 (REQ-914, BP-MAINTENANCE-24). An equipment class with the template of its preventive work types, each with its own period (D-269). work_types is an ordered list of {key, name, period_value, period_unit day|month, checklist}, checked by the writer (Letflow.Modules.Maintenance.Classes). code is unique per tenant and never changes; active false ends the class (never deleted). M-7 B (REQ-915): plan_status (active, paused or ended; absent reads active) and plan_resumed_on (the date of the last resume) belong to the plan engine.",
+        "description": "M-6 (REQ-914, BP-MAINTENANCE-24). An equipment class with the template of its preventive work types, each with its own period (D-269). work_types is an ordered list of {key, name, period_value, period_unit day|month, checklist}, checked by the writer (Letflow.Modules.Maintenance.Classes). code is unique per tenant and never changes; active false ends the class (never deleted). M-7 B (REQ-916): plan_status (active, paused or ended; absent reads active) and plan_resumed_on (the date of the last resume) belong to the plan engine.",
         "display_name": "Maintenance class",
         "fields": [
           {
@@ -420,7 +420,7 @@
             "type": "unique"
           }
         ],
-        "description": "M-7 B (REQ-915, BP-MAINTENANCE-26). The record that one due date of one work of one card has been turned into a work order by the plan engine (Letflow.Modules.Maintenance.Plans). plan_id is the class record id (the plan of a card is the template of its class). One row per work covered: a visit that absorbs a shorter work writes a lead row and an included row with the same order_id. The unique key (asset_card_id, plan_id, work_key, due_date) arbitrates duplicates. skipped_dates lists the missed dates of this work the last-period rule skipped.",
+        "description": "M-7 B (REQ-916, BP-MAINTENANCE-26). The record that one due date of one work of one card has been turned into a work order by the plan engine (Letflow.Modules.Maintenance.Plans). plan_id is the class record id (the plan of a card is the template of its class). One row per work covered: a visit that absorbs a shorter work writes a lead row and an included row with the same order_id. The unique key (asset_card_id, plan_id, work_key, due_date) arbitrates duplicates. skipped_dates lists the missed dates of this work the last-period rule skipped.",
         "display_name": "Maintenance plan due period",
         "fields": [
           {

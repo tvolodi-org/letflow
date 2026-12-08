@@ -3019,25 +3019,39 @@
         "actor": "TENANT_ADMIN",
         "forms": [],
         "functions": [],
-        "route": null,
-        "code_refs": [],
-        "result": "PLANNED: read the settings: country is KZ for a tenant that never set it"
+        "route": [
+          "GET /api/v1/tenant/settings"
+        ],
+        "code_refs": [
+          "lib/letflow/routers/tenant_settings.ex:78",
+          "lib/letflow/country_pack.ex:109"
+        ],
+        "result": "BUILT (T-4218): the settings answer shows country KZ for a tenant that never set it"
       },
       {
         "actor": "TENANT_ADMIN",
         "forms": [],
         "functions": [],
-        "route": null,
-        "code_refs": [],
-        "result": "PLANNED: set country to another code of the pack list; the answer shows it; the audit has a line"
+        "route": [
+          "PATCH /api/v1/tenant/settings"
+        ],
+        "code_refs": [
+          "lib/letflow/identity/tenant.ex:396",
+          "lib/letflow/identity/tenant_settings.ex:37"
+        ],
+        "result": "BUILT (T-4218): set country KZ (the only pack today); a code with no pack is 422 and the setting stays; one tenant_settings.updated audit line per change"
       },
       {
         "actor": "TENANT_ADMIN",
         "forms": [],
         "functions": [],
-        "route": null,
-        "code_refs": [],
-        "result": "PLANNED: set the country back to KZ (cleanup)"
+        "route": [
+          "PATCH /api/v1/tenant/settings"
+        ],
+        "code_refs": [
+          "lib/letflow/identity/tenant.ex:396"
+        ],
+        "result": "BUILT (T-4218): set the country back to null (cleanup), it reads KZ again"
       }
     ],
     "inputs": [
@@ -3051,11 +3065,15 @@
       "a code that is not two capital letters or has no pack: 422, setting unchanged",
       "a caller without TenantSettingsManage: 403"
     ],
-    "tests": [],
+    "tests": [
+      "test/letflow/country_pack_test.exs",
+      "test/letflow/identity/tenant_test.exs",
+      "test/letflow/routers/country_pack_routes_test.exs"
+    ],
     "scenario": "test/uat/processes/BP-PLATFORM-35-country-setting.json",
-    "uat": "design written; blocked until the build task merges",
-    "status": "planned",
-    "requirement": "no REQ entry on main yet: owner-approved core change (PM 7 Dec 2026, decision 2 of proposals/hr-three-decisions-for-the-owner.md, D-253); the build task is queued after this map merges"
+    "uat": "walkthrough test/uat/processes/BP-PLATFORM-35-country-setting.json runnable (check_processes green); QA run after the merge",
+    "status": "implemented",
+    "requirement": "REQ-915 (task T-4218; owner OK PM 7 Dec 2026, D-253; no GitHub issue)"
   },
   {
     "id": "BP-PLATFORM-36",
@@ -3065,11 +3083,7 @@
     "actors": [
       {
         "role": "TENANT_ADMIN",
-        "permission": "TenantSettingsManage (existing, routers/tenant_settings.ex:42,46)"
-      },
-      {
-        "role": "PLATFORM_ADMIN",
-        "permission": "platform scope (to be named by the build task)"
+        "permission": "TenantSettingsManage (existing)"
       }
     ],
     "preconditions": [
@@ -3078,36 +3092,60 @@
     ],
     "tasks": [
       {
-        "actor": "PLATFORM_ADMIN",
+        "actor": "TENANT_ADMIN",
         "forms": [],
-        "functions": [],
-        "route": null,
-        "code_refs": [],
-        "result": "PLANNED: load the Kazakhstan pack into the company; the answer lists the tables and row counts"
+        "functions": [
+          "Letflow.CountryPack.Loader.load/3"
+        ],
+        "route": [
+          "POST /api/v1/tenant/settings/country-pack/load"
+        ],
+        "code_refs": [
+          "lib/letflow/country_pack/loader.ex:23",
+          "lib/letflow/routers/tenant_settings.ex:109"
+        ],
+        "result": "BUILT (T-4218): load the pack into the company's own tenant (TenantSettingsManage, not PLATFORM_ADMIN: the load writes only absent values of the caller's own tenant); the answer lists the tables and row counts"
+      },
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [
+          "Letflow.CountryPack.summary/1"
+        ],
+        "route": [
+          "GET /api/v1/tenant/settings/country-pack"
+        ],
+        "code_refs": [
+          "lib/letflow/country_pack.ex:137",
+          "priv/country_pack/KZ/pack.json:1"
+        ],
+        "result": "BUILT (T-4218): read each table of the pack: defaults, calendar rows, leave minimums, print forms"
+      },
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [
+          "Letflow.CountryPack.Loader.load/3"
+        ],
+        "route": [
+          "POST /api/v1/tenant/settings/country-pack/load"
+        ],
+        "code_refs": [
+          "lib/letflow/country_pack/loader.ex:68"
+        ],
+        "result": "BUILT (T-4218): load a second time: nothing changes, a value the company set is kept"
       },
       {
         "actor": "TENANT_ADMIN",
         "forms": [],
         "functions": [],
-        "route": null,
-        "code_refs": [],
-        "result": "PLANNED: read each table of the pack: time zone and currency defaults, calendar rows, leave minimums, print templates"
-      },
-      {
-        "actor": "PLATFORM_ADMIN",
-        "forms": [],
-        "functions": [],
-        "route": null,
-        "code_refs": [],
-        "result": "PLANNED: load the pack a second time: nothing changes, a value edited by the tenant is kept"
-      },
-      {
-        "actor": "PLATFORM_ADMIN",
-        "forms": [],
-        "functions": [],
-        "route": null,
-        "code_refs": [],
-        "result": "PLANNED: remove the pack rows added by the walk (cleanup)"
+        "route": [
+          "PATCH /api/v1/tenant/settings"
+        ],
+        "code_refs": [
+          "lib/letflow/identity/tenant_settings.ex:37"
+        ],
+        "result": "BUILT (T-4218): cleanup clears the keys the walk set (country, leave.days_per_year)"
       }
     ],
     "inputs": [
@@ -3123,11 +3161,14 @@
       "a caller without the pack permission: 403, nothing written",
       "a pack row that is below a legal minimum or malformed: the whole load refused, nothing written"
     ],
-    "tests": [],
+    "tests": [
+      "test/letflow/country_pack_test.exs",
+      "test/letflow/routers/country_pack_routes_test.exs"
+    ],
     "scenario": "test/uat/processes/BP-PLATFORM-36-country-pack-load.json",
-    "uat": "design written; blocked until the build task merges",
-    "status": "planned",
-    "requirement": "no REQ entry on main yet: owner-approved core change (PM 7 Dec 2026, decision 2 of proposals/hr-three-decisions-for-the-owner.md, D-253); the build task is queued after this map merges"
+    "uat": "walkthrough test/uat/processes/BP-PLATFORM-36-country-pack-load.json runnable (check_processes green); QA run after the merge",
+    "status": "implemented",
+    "requirement": "REQ-915 (task T-4218; owner OK PM 7 Dec 2026, D-253; no GitHub issue)"
   },
   {
     "id": "BP-PLATFORM-37",
@@ -3147,34 +3188,53 @@
       {
         "actor": "TENANT_ADMIN",
         "forms": [],
-        "functions": [],
-        "route": null,
-        "code_refs": [],
-        "result": "PLANNED: read the minimum and the company value of annual leave days"
+        "functions": [
+          "Letflow.CountryPack.leave_minimum/2"
+        ],
+        "route": [
+          "GET /api/v1/tenant/settings/country-pack",
+          "GET /api/v1/tenant/settings"
+        ],
+        "code_refs": [
+          "lib/letflow/country_pack.ex:122"
+        ],
+        "result": "BUILT (T-4218): read the minimum (24 calendar days, UNVERIFIED) and the company value of annual leave days"
       },
       {
         "actor": "TENANT_ADMIN",
         "forms": [],
         "functions": [],
-        "route": null,
-        "code_refs": [],
-        "result": "PLANNED: raise the value by one: accepted"
+        "route": [
+          "PATCH /api/v1/tenant/settings"
+        ],
+        "code_refs": [
+          "lib/letflow/identity/tenant.ex:411"
+        ],
+        "result": "BUILT (T-4218): raise the value: accepted"
       },
       {
         "actor": "TENANT_ADMIN",
         "forms": [],
         "functions": [],
-        "route": null,
-        "code_refs": [],
-        "result": "PLANNED: set the value one below the minimum: refused, the value stays"
+        "route": [
+          "PATCH /api/v1/tenant/settings"
+        ],
+        "code_refs": [
+          "lib/letflow/identity/tenant.ex:411"
+        ],
+        "result": "BUILT (T-4218): a value below the minimum is 422 and the stored value stays"
       },
       {
         "actor": "TENANT_ADMIN",
         "forms": [],
         "functions": [],
-        "route": null,
-        "code_refs": [],
-        "result": "PLANNED: restore the value read at the start (cleanup)"
+        "route": [
+          "PATCH /api/v1/tenant/settings"
+        ],
+        "code_refs": [
+          "lib/letflow/identity/tenant.ex:411"
+        ],
+        "result": "BUILT (T-4218): clear the value (cleanup)"
       }
     ],
     "inputs": [
@@ -3190,11 +3250,14 @@
       "a non-number or negative value: 422",
       "a caller without the settings permission: 403"
     ],
-    "tests": [],
+    "tests": [
+      "test/letflow/identity/tenant_test.exs",
+      "test/letflow/routers/country_pack_routes_test.exs"
+    ],
     "scenario": "test/uat/processes/BP-PLATFORM-37-leave-minimum.json",
-    "uat": "design written; blocked until the build task merges",
-    "status": "planned",
-    "requirement": "no REQ entry on main yet: owner-approved core change (PM 7 Dec 2026, decision 2 of proposals/hr-three-decisions-for-the-owner.md, D-253); the build task is queued after this map merges"
+    "uat": "walkthrough test/uat/processes/BP-PLATFORM-37-leave-minimum.json runnable (check_processes green); QA run after the merge",
+    "status": "implemented",
+    "requirement": "REQ-915 (task T-4218; owner OK PM 7 Dec 2026, D-253; no GitHub issue)"
   },
   {
     "id": "BP-PLATFORM-38",
@@ -3214,26 +3277,44 @@
       {
         "actor": "TENANT_ADMIN",
         "forms": [],
-        "functions": [],
-        "route": null,
-        "code_refs": [],
-        "result": "PLANNED: list the default print forms of the country"
+        "functions": [
+          "Letflow.CountryPack.print_forms/1"
+        ],
+        "route": [
+          "GET /api/v1/tenant/settings/country-pack"
+        ],
+        "code_refs": [
+          "lib/letflow/country_pack.ex:133"
+        ],
+        "result": "BUILT (T-4218): list the default print forms of the country"
+      },
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [
+          "Letflow.Documents.OfficialFormTemplates.copy_default/5"
+        ],
+        "route": [
+          "POST /api/v1/documents/official-form-templates/defaults/:form/copy"
+        ],
+        "code_refs": [
+          "lib/letflow/documents/official_form_templates.ex:77",
+          "lib/letflow/routers/documents.ex:364"
+        ],
+        "result": "BUILT (T-4218): copy one default into the company's own template; the copy is a draft and the default is unchanged"
       },
       {
         "actor": "TENANT_ADMIN",
         "forms": [],
         "functions": [],
-        "route": null,
-        "code_refs": [],
-        "result": "PLANNED: copy one default into the company's own template; the copy is a draft and the default is unchanged"
-      },
-      {
-        "actor": "TENANT_ADMIN",
-        "forms": [],
-        "functions": [],
-        "route": null,
-        "code_refs": [],
-        "result": "PLANNED: edit and activate the copy; a print uses it; retire it and the print returns to the default (cleanup)"
+        "route": [
+          "POST /api/v1/documents/official-form-templates/:id/activate",
+          "POST /api/v1/documents/official-form-templates/:id/retire"
+        ],
+        "code_refs": [
+          "lib/letflow/routers/documents.ex:465"
+        ],
+        "result": "BUILT (T-4218): activate the copy (existing life cycle); retire it and the print returns to the default. The template EDITOR is a later task"
       }
     ],
     "inputs": [
@@ -3249,11 +3330,13 @@
       "copying a form the country has no default for: 404",
       "a caller without the template permission: 403"
     ],
-    "tests": [],
+    "tests": [
+      "test/letflow/routers/documents_official_form_templates_test.exs"
+    ],
     "scenario": "test/uat/processes/BP-PLATFORM-38-country-print-defaults.json",
-    "uat": "design written; blocked until the build task merges",
-    "status": "planned",
-    "requirement": "no REQ entry on main yet: owner-approved core change (PM 7 Dec 2026, decision 2 of proposals/hr-three-decisions-for-the-owner.md, D-253); the build task is queued after this map merges"
+    "uat": "walkthrough test/uat/processes/BP-PLATFORM-38-country-print-defaults.json runnable (check_processes green); QA run after the merge",
+    "status": "implemented",
+    "requirement": "REQ-915 (task T-4218; owner OK PM 7 Dec 2026, D-253; no GitHub issue)"
   },
   {
     "id": "BP-PLATFORM-39",
