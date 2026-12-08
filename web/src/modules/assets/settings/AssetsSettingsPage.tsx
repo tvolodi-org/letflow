@@ -12,6 +12,7 @@ import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { Field } from '@/components/ui/Field'
+import { FormActions, FormSection } from '@/components/ui/FormSection'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { useToast } from '@/hooks/useToast'
@@ -103,16 +104,15 @@ function SettingsInner() {
         title={t('assets.settings.title')}
         lede={t('assets.settings.lede')}
         actions={
-          <Button
-            variant="primary"
-            size="md"
-            onClick={() => void save()}
-            disabled={!dirty || saving || notInstalled}
-            title={!dirty ? t('assets.settings.noChanges') : undefined}
-            data-testid="settings-save"
-          >
-            {t('assets.settings.save')}
-          </Button>
+          <FormActions
+            dirty={dirty}
+            saving={saving}
+            primary={
+              <Button variant="primary" size="md" onClick={() => void save()} disabled={!dirty || saving || notInstalled} data-testid="settings-save">
+                {t('assets.settings.save')}
+              </Button>
+            }
+          />
         }
       />
       {notInstalled ? (
@@ -125,7 +125,7 @@ function SettingsInner() {
             <div className="lf-card" data-testid="settings-form">
               <div className="lf-card__body">
                 {banner && <Banner tone="danger">{banner}</Banner>}
-                <h2 className="lf-h3">{t('assets.settings.reminders')}</h2>
+                <FormSection title={t('assets.settings.reminders')}>
                 <Checkbox
                   label={t('assets.settings.remindOn')}
                   checked={form.remindOn}
@@ -137,7 +137,8 @@ function SettingsInner() {
                     <input inputMode="numeric" value={form.leadDays} onChange={(e) => edit({ leadDays: e.target.value }, 'leadDays')} />
                   </Field>
                 )}
-                <h2 className="lf-h3">{t('assets.settings.counts')}</h2>
+                </FormSection>
+                <FormSection title={t('assets.settings.counts')}>
                 <Checkbox
                   label={t('assets.settings.countEnabled')}
                   checked={form.countEnabled}
@@ -150,7 +151,8 @@ function SettingsInner() {
                 <Field label={t('assets.settings.freeze')} hint={t('assets.settings.freezeHint')} mono width="s" optional error={err('freeze')}>
                   <input inputMode="numeric" placeholder="120" value={form.freeze} onChange={(e) => edit({ freeze: e.target.value }, 'freeze')} />
                 </Field>
-                <h2 className="lf-h3">{t('assets.settings.elsewhere')}</h2>
+                </FormSection>
+                <FormSection title={t('assets.settings.elsewhere')}>
                 <p>
                   <strong>{t('assets.settings.currency')}</strong>: <span className="mono" data-testid="settings-currency">{effectiveCurrency}</span>
                 </p>
@@ -168,6 +170,7 @@ function SettingsInner() {
                   {t('assets.settings.grantsText')}{' '}
                   {can('UsersGroupsRolesManage') && <Link to="/admin/groups">{t('assets.settings.grantsLink')}</Link>}
                 </p>
+                </FormSection>
               </div>
             </div>
           )}
