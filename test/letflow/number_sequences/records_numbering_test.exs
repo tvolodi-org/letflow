@@ -377,8 +377,8 @@ defmodule Letflow.NumberSequences.RecordsNumberingTest do
       :counters.add(reads, 1, 1)
 
       if :counters.get(reads, 1) == 1,
-        do: ~U[2026-12-31 23:59:59Z],
-        else: ~U[2027-01-01 00:00:00Z]
+        do: ~U[2026-12-31 18:59:59Z],
+        else: ~U[2026-12-31 19:00:00Z]
     end)
 
     # the pre-lock step of a real engine path computes the period once and passes it on

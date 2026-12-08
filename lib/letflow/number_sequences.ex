@@ -29,11 +29,10 @@ defmodule Letflow.NumberSequences do
 
   ## Period and zone
 
-  `period_for/2` is the one place where the year boundary is computed, from the server clock in
-  UTC (`now/0`; tests inject a clock through `:number_sequences_clock`). The project carries no
-  time-zone database and decision 0056 open point 11 (the zone of a document period) is
-  undecided; this follows whatever it decides, and changing the zone is a change of this one
-  function. The first number after a year change is 1 (a new counter row); the previous year's
+  `period_for/3` is the one place where the year boundary is computed: the year of the server
+  clock instant (`now/0`; tests inject a clock through `:number_sequences_clock`) on a wall clock
+  in the TENANT zone (`Letflow.Identity.TenantTimezone`, default Asia/Almaty; PostgreSQL decides
+  the offset, BP-PLATFORM-33), not UTC. Changing a tenant's zone renumbers nothing already issued. The first number after a year change is 1 (a new counter row); the previous year's
   row is not touched.
 
   ## Lock position (decision 0061)
@@ -69,6 +68,7 @@ defmodule Letflow.NumberSequences do
   alias Letflow.Audit
   alias Letflow.Entities.Definitions
   alias Letflow.Entities.EntityDefinition
+  alias Letflow.Identity.TenantTimezone
   alias Letflow.NumberSequences.Counter
   alias Letflow.NumberSequences.Definition
   alias Letflow.NumberSequences.GapLog
@@ -244,15 +244,31 @@ defmodule Letflow.NumberSequences do
 
   @doc """
   The period key of a definition at the UTC instant `now`: `"none"` for period none, else the
-  calendar year of `now` as text. The one named function of the year boundary.
+  calendar year of `now` on a wall clock in `zone` (the tenant zone, BP-PLATFORM-33) as text.
+  The one named function of the year boundary. An unusable zone falls back to the default zone.
   """
-  @spec period_for(Definition.t(), DateTime.t()) :: String.t()
-  def period_for(%Definition{period: "none"}, %DateTime{}), do: "none"
-  def period_for(%Definition{period: "year"}, %DateTime{year: year}), do: Integer.to_string(year)
+  @spec period_for(Definition.t(), DateTime.t(), String.t()) :: String.t()
+  def period_for(%Definition{period: "none"}, %DateTime{}, _zone), do: "none"
 
-  @doc "`period_for/2` at the server clock."
+  def period_for(%Definition{period: "year"}, %DateTime{} = now, zone) do
+    case TenantTimezone.year_at(now, zone) do
+      {:ok, year} -> Integer.to_string(year)
+      {:error, _} -> default_zone_year(now)
+    end
+  end
+
+  defp default_zone_year(now) do
+    {:ok, year} = TenantTimezone.year_at(now, TenantTimezone.default())
+    Integer.to_string(year)
+  end
+
+  @doc "`period_for/3` at the server clock, in the zone of the definition's tenant."
   @spec current_period(Definition.t()) :: String.t()
-  def current_period(%Definition{} = definition), do: period_for(definition, now())
+  def current_period(%Definition{period: "none"} = definition),
+    do: period_for(definition, now(), TenantTimezone.default())
+
+  def current_period(%Definition{tenant_id: tenant_id} = definition),
+    do: period_for(definition, now(), TenantTimezone.of_tenant_id(tenant_id))
 
   # Test-only injectable clock (`:number_sequences_clock`, zero-arity fun returning a DateTime).
   defp now do

@@ -1427,7 +1427,7 @@ For a series that restarts every year the year (and so the 'first number of the 
 1. **TENANT_ADMIN**: screen `tenant settings page (time zone field)`, call `GET /api/v1/tenant/settings`, `PATCH /api/v1/tenant/settings`
    Result: the tenant zone is read and set (EXISTS today; 200 with the zone)
 2. **TENANT_ADMIN**.
-   Result: PLANNED: with the test clock at 18:30 UTC on 31 Dec the numbers carry the old year in Asia/Almaty and, at 19:30 UTC, the new year with number 1 (the clock is injected in tests; the QA walk compares the year of a number made now with the year of the local date read from the tenant zone, never a fixed date)
+   Result: BUILT (T-4216; period_for/3 and Documents.period_of/2 read the tenant zone; unit test A4/A4a with the injected clock): with the test clock at 18:30 UTC on 31 Dec the numbers carry the old year in Asia/Almaty and, at 19:30 UTC, the new year with number 1 (the clock is injected in tests; the QA walk compares the year of a number made now with the year of the local date read from the tenant zone, never a fixed date)
 
 **Refusals.**
 
@@ -1631,7 +1631,7 @@ The approval route, slice 1: ONE stage. An administrator sets, per module, who a
    Result: the document goes to the stage; when the doer is an allowed approver and the switch is on, the doer's one action records TWO facts (done by X, approved by X) and the stage is complete at once
 3. **TENANT_ADMIN**: screen `My Tasks (existing task screen)`, call `POST /api/v1/tasks/:id/complete (existing route; the counting behind it is planned)`, function `Letflow.Approval.Routes.decide (planned)`
    Result: each approver is a different person; the stage is complete when N different people approved; ONE 'no' stops the route at once and the later steps never run
-4. **TENANT_ADMIN**: function `Letflow.NumberSequences.allocate (existing, lib/letflow/number_sequences.ex:302)`
+4. **TENANT_ADMIN**: function `Letflow.NumberSequences.allocate (existing, lib/letflow/number_sequences.ex:329)`
    Result: only after the stage is complete does the document take its number (HR rule A-26: a number is assigned at approval); a stopped route takes no number
 
 **Refusals.**
