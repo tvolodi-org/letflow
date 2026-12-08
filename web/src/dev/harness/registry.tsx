@@ -152,6 +152,7 @@ import { subProcessPickerScreens } from './fixtures/subProcessPicker'
 import { starterAssigneeScreens } from './fixtures/starterAssignee'
 import { startFormScreens } from './fixtures/startForm'
 import { taskStarterCancelScreens } from './fixtures/taskStarterCancel'
+import { taskTenantDataHintsScreens } from './fixtures/taskTenantDataHints'
 
 const verifyCertificate: HarnessScreen = {
   name: 'verify-certificate',
@@ -504,5 +505,6 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...stockVoicePostScreens,
     ...processMetricsScreens,
     ...assetsSettingsScreens,
+    ...taskTenantDataHintsScreens,
   ].map(s => [s.name, s]),
 )

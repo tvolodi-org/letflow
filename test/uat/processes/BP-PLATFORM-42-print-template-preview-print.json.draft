@@ -1,0 +1,96 @@
+{
+  "id": "BP-PLATFORM-42-print-template-preview-print",
+  "bp_entry": "BP-PLATFORM-42",
+  "title": "Preview a template with the sample and print a document with the active template",
+  "description": "Walkthrough of preview and print as edited, blocked until the build merges. The print step needs an issued stock document of form z1: the issuing and the My Tasks claim by an administrator are part of the build's walkthrough and are NOT scripted here; no document number or balance is asserted. Values are read at run time.",
+  "status": "planned",
+  "design_readiness": "DESIGN ONLY: the on-screen preview and the document preview are PROPOSED",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "preconditions": [
+    "an active company template of z1 (BP-PLATFORM-41)",
+    "one issued receipt on the tenant, read at the start; the walk records nothing about its number"
+  ],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {},
+    "blocked_by": "the build task of the template editor is not merged and the print step needs a data generator task for an issued z1 document; lift the marker in that task, not here"
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "description": "copy and activate a template of z1 (setup)",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/documents/official-form-templates/defaults/z1/copy",
+        "body": {
+          "locale": "ru"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "copy": "$.id"
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "description": "preview in ru",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/documents/official-form-templates/${copy}/preview?lang=ru"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "description": "preview in kk of a ru template: refused, the lang must match",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/documents/official-form-templates/${copy}/preview?lang=kk"
+      },
+      "expect": {
+        "status": 422
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "storekeeper",
+      "description": "a storekeeper cannot preview a template",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/documents/official-form-templates/${copy}/preview?lang=ru"
+      },
+      "expect": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "admin",
+      "description": "cleanup: retire the copy",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/documents/official-form-templates/${copy}/retire",
+        "body": {
+          "reason_code": "cleanup"
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ],
+  "cleanup": [],
+  "outputs": {}
+}
