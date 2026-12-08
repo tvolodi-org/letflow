@@ -40,7 +40,7 @@ Rules:
   can be installed in any tenant (README, owner answer 1).
 - **Platform gap, flagged (README, gap 1):** `docs/roles.md` shows a tenant-scope catch-all reaching TENANT_ADMIN; the HR permission
   needs a carve-out like `TasksWorkInScope`. Without it, the statement above fails. The designer must settle this before any build;
-  a UAT step proves it (uat-outlines.md, U-13).
+  an API scenario test step proves it (uat-outlines.md, U-13).
 - **Two signers, two meanings (V3, В8, D-267).** The signer of the PROCESS is the executor: the user who executes and approves the step in the system (log facts 1 and 2). The signer PRINTED on the order is the Director, read from the Company record with its date range; he signs on paper and need not sign in the system. The printed signer never follows the executor.
 - One person may hold both Chief HR Officer and a business role of another module (the Chief Accountant); the two sets of rights
   stay separate.
