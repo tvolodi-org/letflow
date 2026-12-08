@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `stock` has 56 process(es): 51 implemented, 3 partial, 2 planned. Executed by: 56 direct, 0 definition.
+The area `stock` has 56 process(es): 52 implemented, 2 partial, 2 planned. Executed by: 56 direct, 0 definition.
 
 ## The processes of the area
 
@@ -66,7 +66,7 @@ The area `stock` has 56 process(es): 51 implemented, 3 partial, 2 planned. Execu
 | BP-STOCK-53 | Units and ids shown by code and name, never a raw UUID (sweep) | Built (#5321 mobile, #5327 server): a line's unit and every id of the stock document print and export (server) and of the document form (... | STOREKEEPER | implemented | direct | no | no | see report |
 | BP-STOCK-54 | Voice on the web document form and the home-screen voice entry | Partial/planned: the web form shows only a hint with a link to the mobile app (#5303, DocumentForm.tsx:254-256); the web recorder (record... | STOREKEEPER | planned | direct | no | no | see report |
 | BP-STOCK-55 | Receive with inspection: the composite stock_receive_inspect | A storekeeper creates a receipt flagged inspection and issues it (no posting of its own). | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
-| BP-STOCK-56 | Low-stock list: items below their minimum at a place | A storekeeper or administrator opens a list of what to reorder: every item and place pair whose balance is below the minimum set for that... | STOREKEEPER, TENANT_ADMIN | partial | direct | no | no | see report |
+| BP-STOCK-56 | Low-stock list: items below their minimum at a place | A storekeeper or administrator opens a list of what to reorder: every item and place pair whose balance is below the minimum set for that... | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
 
 ## BP-STOCK-01 -- Receive goods
 
@@ -2010,8 +2010,8 @@ A storekeeper or administrator opens a list of what to reorder: every item and p
    Result: the minimum of one (item, place) pair is set or replaced (200) or deleted (204); stored in the tenant table stock_minimum (one row per pair, quantity in the item's base unit); tenant-wide callers only
 2. **STOREKEEPER**: call `GET /api/v1/modules/stock/minimums`, function `Letflow.Modules.Stock.Minimums.list`
    Result: the pairs with a minimum, each with on_hand (ledger balance summed per item and place), shortfall and below; ?below=true keeps only the pairs under their minimum; a pair without a minimum is never listed
-3. **STOREKEEPER**: screen `admin/stock/balances`, call `GET /api/v1/modules/stock/balances`, function `BalancesPage`
-   Result: planned (NEW-STK-01b, the web half): a list screen with its own menu item over GET /minimums; today the balances list has no minimum filter
+3. **STOREKEEPER**: screen `admin/stock/low-stock`, call `GET /api/v1/modules/stock/minimums`, `PUT /api/v1/modules/stock/minimums`, `DELETE /api/v1/modules/stock/minimums/:id`, function `LowStockPage`
+   Result: the low-stock screen (menu Low stock, StockRead): the set minimums with the below-minimum rows marked, the filter Below minimum only (on by default), a StockPost holder sets, replaces and deletes a minimum per item and place; a scoped reader gets the "not available to you" state. Not walked in a browser yet
 
 **Refusals.**
 
@@ -2022,12 +2022,12 @@ A storekeeper or administrator opens a list of what to reorder: every item and p
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-STOCK-56-low-stock-minimum.json` (runner id `BP-STOCK-56`)
 
 **Status.**
 
-- implementation: `partial` (requirement: server part delivered by T-4225 (NEW-STK-01a, Refs); remainder: 'feat(stock): low-stock list screen (NEW-STK-01b)' (list screen, nav entry, messages en/ru/kk); owner answer D-269 item 4)
-- UAT: not walkable until the screen lands (NEW-STK-01b); that task writes the runner script (set minimum, receive below it, read the list, clean up).
+- implementation: `implemented` (requirement: server part delivered by T-4225 (NEW-STK-01a); screen by T-4287 (NEW-STK-01b); owner answer D-269 item 4)
+- UAT: API scenario test test/uat/processes/BP-STOCK-56-low-stock-minimum.json (set a minimum, read the below list, replace, refuse a negative, delete). The screen itself is NOT walked in a browser: the runner browser driver has no low-stock screen.
 - security: no
 
 ## Orphans (docs/bp/orphans-stock.md)
@@ -2036,5 +2036,5 @@ This area has no orphan file (`docs/bp/orphans-stock.md` does not exist).
 
 ## Gaps of the area
 
-- 12 process(es) have no runner scenario: BP-STOCK-17, BP-STOCK-22, BP-STOCK-24, BP-STOCK-47, BP-STOCK-48, BP-STOCK-49, BP-STOCK-50, BP-STOCK-51, BP-STOCK-52, BP-STOCK-53, BP-STOCK-54, BP-STOCK-56
-- 5 process(es) are not implemented: BP-STOCK-46, BP-STOCK-48, BP-STOCK-49, BP-STOCK-54, BP-STOCK-56
+- 11 process(es) have no runner scenario: BP-STOCK-17, BP-STOCK-22, BP-STOCK-24, BP-STOCK-47, BP-STOCK-48, BP-STOCK-49, BP-STOCK-50, BP-STOCK-51, BP-STOCK-52, BP-STOCK-53, BP-STOCK-54
+- 4 process(es) are not implemented: BP-STOCK-46, BP-STOCK-48, BP-STOCK-49, BP-STOCK-54

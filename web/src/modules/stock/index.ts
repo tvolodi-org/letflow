@@ -24,6 +24,7 @@ export const stockModuleDefinition: ModuleDefinition = {
     { to: '/admin/stock/balances', label: 'Balances', permission: STOCK_READ },
     { to: '/admin/stock/movements', label: 'Movements', permission: STOCK_READ },
     { to: '/admin/stock/counts', label: 'Counts', permission: STOCK_READ },
+    { to: '/admin/stock/low-stock', label: 'Low stock', permission: STOCK_READ },
     { to: '/admin/stock/quick-count', label: 'Quick count', permission: STOCK_QUICK_COUNT },
   ],
 }
