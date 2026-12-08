@@ -265,7 +265,7 @@ defmodule Letflow.Routers.TenantModulesSettingsTest do
       assert conn.status == 200
       assert json(conn) == %{"module_id" => "fixture", "settings" => %{}}
       [after_row] = Installs.list_installed(prefix: prefix)
-      assert after_row.updated_at == before_row.updated_at
+      assert after_row == before_row
 
       assert put_settings(tenant_id, ["TENANT_ADMIN"], "fixture", %{"greeting" => "hi"}).status ==
                200
