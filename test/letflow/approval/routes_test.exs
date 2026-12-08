@@ -211,7 +211,9 @@ defmodule Letflow.Approval.RoutesTest do
 
     Repo.update_all(
       from(m in TenantModule, where: m.module_id == "assets"),
-      [set: [status: :uninstalled]], prefix: t.schema_name)
+      [set: [status: :uninstalled]],
+      prefix: t.schema_name
+    )
 
     list = Routes.list(t.schema_name)
     assert %{installed: false, stages: [_]} = Enum.find(list, &(&1.module_id == "assets"))
