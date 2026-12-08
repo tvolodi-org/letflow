@@ -132,6 +132,7 @@ GET /script-rules/:key/versions/:version/audit ScriptRulesAuditRead
 GET /services ServicesRead
 GET /solution-packs/:pack_id/overrides DefinitionsRead
 GET /tenant/config-bundle TenantSettingsManage
+GET /tenant/modules/:module_id/settings ModulesManage
 GET /tenant/settings TenantSettingsManage
 GET /tenants TenantsManage
 GET /tenants/:slug TenantsManage

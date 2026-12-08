@@ -2787,6 +2787,11 @@ defmodule Letflow.Api.AuthorizationTest do
       assert Authorization.required_permission(:MyModulesRead) == :MyModulesRead
     end
 
+    test "endpoint_policy_key/2 resolves GET /tenant/modules/:module_id/settings to :ModulesManage (T-4249)" do
+      assert Authorization.endpoint_policy_key("GET", "/tenant/modules/:module_id/settings") ==
+               :ModulesManage
+    end
+
     test "endpoint_policy_key/2 resolves POST /tenant/modules to :ModulesManage, and required_permission/1 is the identity clause" do
       assert Authorization.endpoint_policy_key("POST", "/tenant/modules") == :ModulesManage
       assert Authorization.required_permission(:ModulesManage) == :ModulesManage
