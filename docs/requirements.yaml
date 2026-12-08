@@ -58920,7 +58920,7 @@ requirements:
     owner: FRONTEND-DEV
     status: pending
     stage: S7
-    # impl_order: UNREGISTERED -- blocked-by: none -- PM order 8 Dec 2026 (D-269, backlog A9), task T-4249 carries no GitHub issue
+    # impl_order: UNREGISTERED -- blocked-by: REQ-896 -- no code dependency; the marker only needs a live pending anchor because the task has no GitHub issue; PM order 8 Dec 2026 (D-269, backlog A9), task T-4249 carries no GitHub issue
     description: >
       Why. Today the six settings of the assets module can only be changed by a raw PUT. Who benefits: the
       company administrator (whoever holds ModulesManage, D-269). What. A page under web/src/modules/assets/settings
