@@ -1914,7 +1914,7 @@ defmodule Letflow.Modules.Stock.Router do
       else: {:error, :invalid_filter}
   end
 
-  # Refuses any query key: used by routes that take no query parameters.
+  # The only query key of the minimums list is `below=true|false`; anything else is refused.
   defp minimums_filter(conn) do
     case list_params(conn) do
       params when params == %{} -> {:ok, false}
@@ -1924,6 +1924,7 @@ defmodule Letflow.Modules.Stock.Router do
     end
   end
 
+  # Refuses any query key: used by routes that take no query parameters.
   defp no_params(conn) do
     if Plug.Conn.fetch_query_params(conn).query_params == %{},
       do: {:ok, %{}},
