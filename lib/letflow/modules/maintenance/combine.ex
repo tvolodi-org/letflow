@@ -17,6 +17,8 @@ defmodule Letflow.Modules.Maintenance.Combine do
     ones are in `includes` (position order). Equal periods: the earlier position leads.
   - `"add_up"`: one entry per work per date, `includes` empty.
 
+  `pending/3` (M-7 B) is the same arithmetic with a per-work frontier and the last-period rule.
+
   "Longer" compares periods in days with a month counted as 30.4375 days (in integers).
   """
 
@@ -61,6 +63,62 @@ defmodule Letflow.Modules.Maintenance.Combine do
     |> Enum.flat_map(fn {date, group} ->
       entries(date, Enum.sort_by(group, & &1["position"]), mode)
     end)
+  end
+
+  @doc """
+  M-7 B (REQ-916, BP-MAINTENANCE-26, D-244 b): the entries the plan engine still has to make.
+  `ctx`: `anchor`, `start` (the first date that may be made: the link or the last resume), `today`,
+  `until`, and `frontier` (work key => the last date already made for that work).
+
+  Per work only dates after its frontier, from `start` and up to `until` count. The last-period rule
+  works per work: of the dates before `today` only the LAST is kept; the earlier ones are listed in
+  the entry's `"skipped"` (work key => ISO dates). Dates from `today` on are all kept. Then the mode
+  groups them as `due/3` does. Each entry also carries `"skipped"` (empty map when nothing skipped);
+  the skipped dates of a work are named once, on the first entry that covers that work.
+  """
+  @spec pending([work()], String.t(), map()) :: [entry()]
+  def pending(works, mode, %{anchor: anchor, start: start, today: today, until: until} = ctx)
+      when mode in ["absorb", "add_up"] do
+    frontier = Map.get(ctx, :frontier, %{})
+
+    {kept, skipped} =
+      Enum.reduce(works, {[], %{}}, fn work, {kept_acc, skipped_acc} ->
+        key = work["key"]
+        floor = Map.get(frontier, key)
+
+        dates =
+          work
+          |> dates(anchor, until)
+          |> Enum.filter(&(Date.compare(&1, start) != :lt))
+          |> Enum.filter(&(floor == nil or Date.compare(&1, floor) == :gt))
+
+        {past, future} = Enum.split_with(dates, &(Date.compare(&1, today) == :lt))
+        {skip, keep_past} = Enum.split(past, max(length(past) - 1, 0))
+
+        skipped_acc =
+          if skip == [],
+            do: skipped_acc,
+            else: Map.put(skipped_acc, key, Enum.map(skip, &Date.to_iso8601/1))
+
+        {kept_acc ++ Enum.map(keep_past ++ future, &{&1, work}), skipped_acc}
+      end)
+
+    entries =
+      kept
+      |> Enum.group_by(fn {date, _} -> date end, fn {_, work} -> work end)
+      |> Enum.sort_by(fn {date, _} -> Date.to_gregorian_days(date) end)
+      |> Enum.flat_map(fn {date, group} ->
+        entries(date, Enum.sort_by(group, & &1["position"]), mode)
+      end)
+
+    # The skipped dates of a work are named once: on the first entry that covers the work.
+    {entries, _left} =
+      Enum.map_reduce(entries, skipped, fn entry, left ->
+        keys = [entry["work_key"] | entry["includes"]]
+        {Map.put(entry, "skipped", Map.take(left, keys)), Map.drop(left, keys)}
+      end)
+
+    entries
   end
 
   defp entries(date, group, "add_up") do

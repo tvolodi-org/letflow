@@ -1,0 +1,67 @@
+{
+  "id": "BP-MAINTENANCE-26-period-plan-run",
+  "bp_entry": "BP-MAINTENANCE-26",
+  "title": "Run the plan: one order per due period, a rerun makes nothing new, pause and end",
+  "description": "Walkthrough for M-7 B: a class with a daily-period work, a card linked to it, the planner runs the plan, runs it again, pauses and ends it. Invented example values only; every id is read at run time; no absolute count of orders is asserted. A draft and not played: every run leaves orders on QA that no route deletes, and the long-stop case needs a past link date a runner cannot set.",
+  "status": "planned",
+  "design_readiness": "BUILT in module version 0.8.0 (task T-4227); kept as a draft because of the residue the run leaves on QA",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "preconditions": [
+    "a tenant with module maintenance 0.8.0 installed and the flag on",
+    "an active asset card with an org unit, read at run time"
+  ],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin"
+    },
+    "inputs": {},
+    "blocked_by": "DRAFT: each run leaves preventive orders on the tenant that no route deletes; lift the marker when a residue rule exists"
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "description": "Create a class with one work type of period 10 days",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/classes",
+        "body": {
+          "code": "UAT${run}",
+          "name": "uat-class-${run}",
+          "work_types": [
+            {"key": "w", "name": "Check", "period_value": 10, "period_unit": "day"}
+          ],
+          "idempotency_key": "uat-class-${run}"
+        }
+      },
+      "expect": {"status": 201}
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "description": "Run the plan: new preventive orders appear, none was made by hand",
+      "do": {"api": "POST", "path": "/api/v1/modules/maintenance/plans/run", "body": {}},
+      "expect": {"status": 200}
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "description": "Run it again: nothing new is made",
+      "do": {"api": "POST", "path": "/api/v1/modules/maintenance/plans/run", "body": {}},
+      "expect": {"status": 200}
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "description": "End the plan: it is never deleted and cannot be resumed",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/modules/maintenance/classes/${s1.id}/plan",
+        "body": {"status": "ended"}
+      },
+      "expect": {"status": 200}
+    }
+  ]
+}

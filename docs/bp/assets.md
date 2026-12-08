@@ -723,7 +723,7 @@ A person who holds the permission to manage modules (ModulesManage; in the produ
 
 **Status.**
 
-- implementation: `implemented` (requirement: REQ-916 (owner order of 8 Dec 2026, backlog item A9, D-269))
+- implementation: `implemented` (requirement: REQ-917 (owner order of 8 Dec 2026, backlog item A9, D-269))
 - UAT: scripted -- the runner scenario above runs this process.
 - security: no
 

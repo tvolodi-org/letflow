@@ -1253,11 +1253,12 @@ defmodule Mix.Tasks.Letflow.CheckDeferralStalenessTest do
       # UPDATE (T-4226, 2026-12-08): REQ-914 is a pilot-task requirement with no GitHub issue, so
       # the engine's register step gives it no gh number; its `blocked-by: REQ-896` marker (REQ-896
       # is pending) is a legitimate deferral and counts as 1. It drops to 0 when REQ-914 is registered.
+      # UPDATE (T-4227, 2026-12-08): REQ-916 (M-7 B) is the same shape, blocked-by REQ-914: count 3.
       # UPDATE (T-4218, 2026-12-08): REQ-915 (country pack, BP-PLATFORM-35..38) is the same case,
       # `blocked-by: REQ-914`; the count is 2 until both are registered.
-      # UPDATE (T-4249, 2026-12-08): REQ-916 (assets settings screen, BP-ASSETS-19) is the same case,
-      # `blocked-by: REQ-915`; the count is 3 until all are registered.
-      assert result.deferral_count == 3
+      # UPDATE (T-4249, 2026-12-08): REQ-917 (assets settings screen, BP-ASSETS-19) is the same case,
+      # `blocked-by: REQ-915`; the count is 4 until all are registered.
+      assert result.deferral_count == 4
       assert result.stale_count == 0
 
       # The substance, not just the count: every deferral present is
@@ -1269,7 +1270,8 @@ defmodule Mix.Tasks.Letflow.CheckDeferralStalenessTest do
       assert result.deferrals |> Enum.map(& &1.id) |> Enum.sort() == [
                "REQ-914",
                "REQ-915",
-               "REQ-916"
+               "REQ-916",
+               "REQ-917"
              ]
     end
 
