@@ -1,0 +1,148 @@
+{
+  "id": "BP-ASSETS-19-module-settings-screen",
+  "bp_entry": "BP-ASSETS-19",
+  "title": "The company administrator sets the six settings of the assets module",
+  "description": "Walk of BP-ASSETS-19 (DESIGN ONLY, NOT RUN, D-194: no manual probes). The administrator reads the stored six settings and records them at the start of the run (read at the start, never hard-coded); saves a complete map that changes the expiry reminder lead days and the count freeze limit (the write replaces the whole map, so every key is sent back; the answer shows the stored values); a value outside the schema (lead days 0, a currency of two letters, the grant AssetsApprove, an unknown key) is refused with 422 and the stored values stay as in the previous step; the storekeeper is refused 403 and nothing changes; cleanup puts back the values read at the start. Expiry reminders on or off is the value of expiry_reminder_lead_days that the company sets, not a build decision. Practice: tenant self-service configuration of a module (separation of the configuring role from the operating role). Expectations follow lib/letflow/routers/tenant_modules.ex:398-412 (200 with settings, 422 with the failed fields, 404 module not installed) and the schema at lib/letflow/modules/assets/assets.ex:327-343. Checks: 1. Scope: qoimeks-qa2 exists (dry_run tenant). 2. Actors: admin = TENANT_ADMIN and storekeeper = STOREKEEPER of qoimeks-qa2 are in the roster (test/fixtures/uat/actors.yaml); not verified by a login in this task. 3. Host and screens: the write route is READ in the router; the settings screen and the read route do NOT exist on main (the steps wait). 4. Data: the assets module installed on qoimeks-qa2 (UAT assumption, to be confirmed); the six values are read at the start. 5. Executable: HTTP only; every step carries blocked_by until the build task merges. 6. Dry run: not run (design only, blocked_by on every step). EXPECTATION CORRECTIONS: 2 (the read is not GET /me/modules, which drops the settings; the storekeeper refusal is the route's own ModulesManage 403, not a body check).",
+  "status": "planned",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {},
+    "blocked_by": "PLANNED: the build task (settings screen of the assets module and a route that returns the stored settings) has not merged; the write PUT /api/v1/tenant/modules/assets/settings exists but replaces the whole map and nothing returns the stored values to restore them. Lift this marker in the build task, then write the real request and answer from the code"
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "description": "read the stored six settings and record them (start values)",
+      "blocked_by": "PLANNED: the build task (settings screen of the assets module and a route that returns the stored settings) has not merged; the write PUT /api/v1/tenant/modules/assets/settings exists but replaces the whole map and nothing returns the stored values to restore them. Lift this marker in the build task, then write the real request and answer from the code",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/me/modules"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "description": "save a complete map with the expiry lead days and the freeze limit changed; the answer shows the stored values",
+      "blocked_by": "PLANNED: the build task (settings screen of the assets module and a route that returns the stored settings) has not merged; the write PUT /api/v1/tenant/modules/assets/settings exists but replaces the whole map and nothing returns the stored values to restore them. Lift this marker in the build task, then write the real request and answer from the code",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/tenant/modules/assets/settings",
+        "body": {
+          "currency": "KZT",
+          "expiry_reminder_lead_days": 30,
+          "count_enabled": true,
+          "count_signer_role": "accountant",
+          "count_freeze_limit_minutes": 120,
+          "storekeeper_grants": [
+            "AssetsRead"
+          ]
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "description": "lead days 0 is refused, nothing stored",
+      "blocked_by": "PLANNED: the build task (settings screen of the assets module and a route that returns the stored settings) has not merged; the write PUT /api/v1/tenant/modules/assets/settings exists but replaces the whole map and nothing returns the stored values to restore them. Lift this marker in the build task, then write the real request and answer from the code",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/tenant/modules/assets/settings",
+        "body": {
+          "currency": "KZT",
+          "expiry_reminder_lead_days": 0,
+          "count_enabled": true,
+          "count_signer_role": "accountant",
+          "count_freeze_limit_minutes": 120,
+          "storekeeper_grants": [
+            "AssetsRead"
+          ]
+        }
+      },
+      "expect": {
+        "status": 422
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "description": "the grant AssetsApprove is refused, nothing stored",
+      "blocked_by": "PLANNED: the build task (settings screen of the assets module and a route that returns the stored settings) has not merged; the write PUT /api/v1/tenant/modules/assets/settings exists but replaces the whole map and nothing returns the stored values to restore them. Lift this marker in the build task, then write the real request and answer from the code",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/tenant/modules/assets/settings",
+        "body": {
+          "currency": "KZT",
+          "expiry_reminder_lead_days": 30,
+          "count_enabled": true,
+          "count_signer_role": "accountant",
+          "count_freeze_limit_minutes": 120,
+          "storekeeper_grants": [
+            "AssetsApprove"
+          ]
+        }
+      },
+      "expect": {
+        "status": 422
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "storekeeper",
+      "description": "the storekeeper tries the change: refused 403, nothing changed",
+      "blocked_by": "PLANNED: the build task (settings screen of the assets module and a route that returns the stored settings) has not merged; the write PUT /api/v1/tenant/modules/assets/settings exists but replaces the whole map and nothing returns the stored values to restore them. Lift this marker in the build task, then write the real request and answer from the code",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/tenant/modules/assets/settings",
+        "body": {
+          "currency": "KZT",
+          "expiry_reminder_lead_days": 30,
+          "count_enabled": true,
+          "count_signer_role": "accountant",
+          "count_freeze_limit_minutes": 120,
+          "storekeeper_grants": [
+            "AssetsRead"
+          ]
+        }
+      },
+      "expect": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s6",
+      "actor": "admin",
+      "description": "cleanup: put back the values read at the start",
+      "blocked_by": "PLANNED: the build task (settings screen of the assets module and a route that returns the stored settings) has not merged; the write PUT /api/v1/tenant/modules/assets/settings exists but replaces the whole map and nothing returns the stored values to restore them. Lift this marker in the build task, then write the real request and answer from the code",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/tenant/modules/assets/settings",
+        "body": {
+          "currency": "KZT",
+          "expiry_reminder_lead_days": 30,
+          "count_enabled": true,
+          "count_signer_role": "accountant",
+          "count_freeze_limit_minutes": 120,
+          "storekeeper_grants": [
+            "AssetsRead"
+          ]
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ]
+}

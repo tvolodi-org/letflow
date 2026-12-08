@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `assets` has 18 process(es): 18 implemented. Executed by: 18 direct, 0 definition.
+The area `assets` has 19 process(es): 18 implemented, 1 planned. Executed by: 19 direct, 0 definition.
 
 ## The processes of the area
 
@@ -29,6 +29,7 @@ The area `assets` has 18 process(es): 18 implemented. Executed by: 18 direct, 0 
 | BP-ASSETS-16 | Photo upload types and limits (security) | Only allowed image types up to the attachment limit are stored; a wrong type or an oversized file is 422 and nothing is stored; the galle... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-ASSETS-17 | Crafted completion or start refused (write targets) (security) | Completing an asset post, reverse or opening task with a body that overwrites a write target, or starting an assets process by POST /inst... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-ASSETS-18 | Fixed asset acquisition: the composite assets_acquire | A commission issued with the flag acquisition starts the composite: the issuing administrator's request, the decision of a second adminis... | TENANT_ADMIN | implemented | direct | yes | no | see report |
+| BP-ASSETS-19 | The company administrator sets the six settings of the assets module on one screen | A person who holds the permission to manage modules (ModulesManage; in the product TENANT_ADMIN and PLATFORM_ADMIN hold it, the storekeep... | TENANT_ADMIN, PLATFORM_ADMIN | planned | direct | yes | no | see report |
 
 ## BP-ASSETS-01 -- Register, correct and retire an asset card
 
@@ -691,6 +692,41 @@ A commission issued with the flag acquisition starts the composite: the issuing 
 - UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
+## BP-ASSETS-19 -- The company administrator sets the six settings of the assets module on one screen
+
+A person who holds the permission to manage modules (ModulesManage; in the product TENANT_ADMIN and PLATFORM_ADMIN hold it, the storekeeper and every other role do not: priv/permission_matrix/effective.golden:880, :650) opens one settings screen of the assets module and sets: the currency (3 letters), the expiry reminder lead time in days (1..3650; absent = no reminder), the count switch (off = the whole count area answers as a tenant without the module), the role that signs a count sheet (default accountant), the count freeze limit in minutes (1..5760; default 120) and the grants of the storekeeper (any of AssetsRead, AssetsPost; AssetsApprove, AssetsReverse, AssetsReconcile and AssetsCardWrite are never grantable). The write path exists today (PUT /api/v1/tenant/modules/assets/settings answers 200 with the stored settings, 422 with the failed fields, 404 when the module is not installed) and replaces the WHOLE settings map, so the screen must read the stored values first and send every key back; the screen, its route, nav entry and ru/kk/en strings do not exist yet (web/src/modules/assets/assetsRoutes.tsx has cards, documents, counts, help and no settings route). TENANT SETTING, NOT A BUILD DECISION: whether expiry reminders are on or off for a company (for Client 1 too) is the value of expiry_reminder_lead_days that the company administrator sets here; the product ships no default (absent = no reminder, lib/letflow/modules/assets/assets.ex:182-183) and the build must not hard-code on or off. Owner rule D-269 (A9): whoever holds ModulesManage may use the screen. Two gaps the build task must close or flag, both READ in code: (1) there is no route that returns the stored module settings (GET /me/modules lists module_id and version only; no GET under /tenant/modules), so the screen has no source for the current values until one is added; (2) currency and storekeeper_grants each have a second writer: the currency directory (PUT /currencies/:code, CurrenciesManage, tenant currency wins over the module setting: lib/letflow/modules/assets/settings.ex:33-52) and PUT /tenant/role-grants (RoleGrantsManage, lib/letflow/api/tenant_grants.ex:106), so the screen shows the effective currency read-only or via the directory, and the grants control must not diverge from the role-grants route. Practice followed: configuration of a module by the tenant administrator without a developer (tenant customization of a SaaS product), ISO 55000 asset register verification and EN 13306-style planned reminders as the reasons for the count and expiry settings; sources: ISO 55000:2014 clause 7.5 (information requirements, UNVERIFIED clause), IAS 16 (periodic physical verification of items, UNVERIFIED paragraph). CORE: the six keys of the closed settings schema. TENANT CUSTOMIZATION: every value of the six.
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- ModulesManage
+- `PLATFORM_ADMIN` -- ModulesManage (platform tenant only)
+
+**Steps.**
+
+1. **TENANT_ADMIN**: screen `planned screen: assets module settings (not on main; web/src/modules/assets/ has no settings page)`, call `PUT /api/v1/tenant/modules/assets/settings`, function `Installs.put_settings/3`, `JsonSchema.validate (settings_schema of the assets manifest)`
+   Result: the six settings are saved as one whole map; 200 with the stored settings, or 422 with the failed fields
+2. **TENANT_ADMIN**: screen `planned screen: assets module settings (read of the current values; needs a read route that does not exist)`, call `GET /api/v1/me/modules (module_id and version only: no settings)`, function `Installs.list_installed/1 (returns the rows with settings; today /me/modules drops them)`
+   Result: GAP: the screen cannot show the stored values until a read route returns them; the build task adds it or names another source
+3. **SYSTEM**: function `Assets.Settings.currency/1`, `Assets.Settings.expiry_lead_days/1`, `Assets.Settings.count_enabled?/1`, `Assets.Settings.count_signer_role/1`, `Assets.Settings.count_freeze_limit_minutes/1`, `TenantGrants.overlay_from_settings/1`
+   Result: the saved values take effect: the reminder runs only when the lead days are set, the count routes answer 404 while count_enabled is off, the signer role and freeze limit default to accountant and 120
+
+**Refusals.**
+
+- a role without ModulesManage (storekeeper) is refused 403 before the body is read
+- a value outside the schema (currency of 2 letters, lead days 0 or 3651, freeze limit 5761, a grant AssetsApprove, an unknown key) is 422 with the failed fields and nothing is stored
+- the module not installed is 404
+- a request with no credential or a credential of another tenant is refused and changes nothing
+
+**Runner scenario.**
+
+- `test/uat/processes/BP-ASSETS-19-module-settings-screen.json` (runner id `BP-ASSETS-19-module-settings-screen`)
+
+**Status.**
+
+- implementation: `planned` (requirement: owner order of 8 Dec 2026 (backlog item A9, D-269); no REQ yet. docs/backlog-ranked.md and docs/backlog-candidates-assets.md were NOT found on origin/main (git ls-tree), so the backlog text is UNVERIFIED; the code is READ)
+- UAT: scripted -- the runner scenario above runs this process.
+- security: no
+
 ## Orphans (docs/bp/orphans-assets.md)
 
 This area has no orphan file (`docs/bp/orphans-assets.md` does not exist).
@@ -698,3 +734,4 @@ This area has no orphan file (`docs/bp/orphans-assets.md` does not exist).
 ## Gaps of the area
 
 - 2 process(es) have no runner scenario: BP-ASSETS-07, BP-ASSETS-10
+- 1 process(es) are not implemented: BP-ASSETS-19
