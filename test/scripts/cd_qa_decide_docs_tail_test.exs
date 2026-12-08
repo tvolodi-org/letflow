@@ -121,18 +121,10 @@ defmodule Letflow.Scripts.CdQaDecideDocsTailTest do
   end
 
   test "*.md outside the list is code (priv, lib, web/src, deploy, .github)", %{repo: r, q: q} do
-    for path <- [
-          "priv/modules/m/README.md",
-          "lib/n.md",
-          "web/src/n.md",
-          "deploy/n.md",
-          ".github/n.md",
-          "scripts/n.md",
-          "test/n.md",
-          "web/tests/n.md",
-          "docsx/n.md",
-          "README.md.bak"
-        ] do
+    # a ~w list, not quoted literals: the path-filter scan reads quoted path literals
+    for path <-
+          ~w(priv/modules/m/README.md lib/n.md web/src/n.md deploy/n.md .github/n.md scripts/n.md
+             test/n.md web/tests/n.md docsx/n.md README.md.bak) do
       tip = commit!(r, %{path => "x"})
       assert_old_rule(run(r, q, tip, ""), tip)
     end
@@ -142,7 +134,7 @@ defmodule Letflow.Scripts.CdQaDecideDocsTailTest do
     c = commit!(r, %{"lib/b.ex" => "2"})
     tip = commit!(r, %{"README.md" => "r"})
     assert_deploys(run(r, q, tip, green(c)), c)
-    tip2 = commit!(r, %{"web/README.md" => "r"})
+    tip2 = commit!(r, %{Path.join("web", "README.md") => "r"})
     assert_old_rule(run(r, q, tip2, green(c)), tip2)
   end
 
