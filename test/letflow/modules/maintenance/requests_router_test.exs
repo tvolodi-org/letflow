@@ -423,7 +423,7 @@ defmodule Letflow.Modules.Maintenance.RequestsRouterTest do
              MaintenanceRequestCreate: 2,
              MaintenanceRead: 11,
              MaintenanceOrderManage: 3,
-             MaintenancePlanManage: 4
+             MaintenancePlanManage: 6
            }
 
     golden = File.read!("priv/permission_matrix/effective.golden") |> String.split("\n")

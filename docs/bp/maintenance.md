@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `maintenance` has 31 process(es): 19 implemented, 6 partial, 6 planned. Executed by: 31 direct, 0 definition.
+The area `maintenance` has 31 process(es): 19 implemented, 7 partial, 5 planned. Executed by: 31 direct, 0 definition.
 
 ## The processes of the area
 
@@ -36,7 +36,7 @@ The area `maintenance` has 31 process(es): 19 implemented, 6 partial, 6 planned.
 | BP-MAINTENANCE-23 | Security: retries and malformed inputs on the creating routes | A request or an order created with the same client key and the same body is the same record (no second number, no second process); the sa... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-MAINTENANCE-24 | Equipment class and its period plan (class record, work types with periods, card link, order fields) - M-6 | A planner defines an equipment CLASS (for example 'conveyor' or 'forklift') once, and hangs ONE plan template on it; the 1000 items of Cl... | TENANT_ADMIN (planner) | partial | direct | no | no | see report |
 | BP-MAINTENANCE-25 | Company setting: how work of different periods combine on one date (ABSORB or ADD UP) - D-269 | A tenant administrator sets, for the company, how two works of a plan fall together when their due dates coincide: ABSORB (the work with... | TENANT_ADMIN | partial | direct | no | no | see report |
-| BP-MAINTENANCE-26 | Period plans: ONE order per due period, caps and the last-period rule after a long stop - M-7 B | The plan items of BP-MAINTENANCE-24 become work orders as their dates come: each due date (anchor + n x period, for each work type) insid... | TENANT_ADMIN (planner) | planned | direct | no | no | see report |
+| BP-MAINTENANCE-26 | Period plans: ONE order per due period, caps and the last-period rule after a long stop - M-7 B | The plan items of BP-MAINTENANCE-24 become work orders as their dates come: each due date (anchor + n x period, for each work type) insid... | TENANT_ADMIN (planner) | partial | direct | no | no | see report |
 | BP-MAINTENANCE-27 | Daily sweep: the system makes the due orders (scheduled start path) - M-7 C | Once a day per tenant, at a night hour, the system runs the sweep: it reads the plan items due inside the horizon, applies the combine mo... | system (the Poller tick; audit actor named 'system') | planned | direct | no | yes | see report |
 | BP-MAINTENANCE-28 | Meter readings by hand on the phone (technician) - M-8 | A technician opens an equipment item on the phone or PWA, sees its meters (unit, last value, date, who) and enters ONE reading (meter, va... | technician (a user holding TASK_WORKER plus the two atoms), TENANT_ADMIN (planner) | planned | direct | no | no | see report |
 | BP-MAINTENANCE-29 | The planner moves the next due date; the change is recorded - M-9 | A planner opens one plan item (or the order of that date) and moves its next due date with a date picker, with an optional reason. | TENANT_ADMIN (planner) | planned | direct | no | no | see report |
@@ -948,18 +948,18 @@ A tenant administrator sets, for the company, how two works of a plan fall toget
 
 ## BP-MAINTENANCE-26 -- Period plans: ONE order per due period, caps and the last-period rule after a long stop - M-7 B
 
-The plan items of BP-MAINTENANCE-24 become work orders as their dates come: each due date (anchor + n x period, for each work type) inside the horizon gets ONE order, made only through Orders.create with a client key built from plan item and due date, so a retry or a second node makes nothing new (the same key and body is the same record, BP-MAINTENANCE-23). Caps (starting values from the T-3653 page, section 3.10, settings and not rules): 20 orders per class per run, 100 per tenant per run, horizon 30 days; over the cap waits for the next run and shows overdue. AFTER A LONG STOP (D-244 b) only the LAST period's order is made, the missed periods are skipped and ONE history row says 'skipped N periods (dates), made the order for <date>'; never a burst. Pause, resume (no catch-up burst), end, change period (applies to dates not yet generated). When two works share a date the combine mode of BP-MAINTENANCE-25 decides. Common practice: preventive maintenance as planned, periodic work per equipment class (EN 13306:2017 terminology of preventive and planned maintenance; Moubray, Reliability-centered Maintenance, 2nd ed. 1997, grouping of tasks into one visit; clause and page numbers UNVERIFIED, not opened in this step). CORE: class, work types with periods, one order per due date, combine rule. TENANT CUSTOMIZATION: the classes, the work types and periods, the combine mode, the caps, the horizon. Data (planned, T-3653 section 3.2): plan, plan item with an editable next_due, plan change history, plan due with a UNIQUE (plan item, due key). Side of the rule: the planner's actions (create, pause, end) are human; the making of orders is the sweep (BP-MAINTENANCE-27).
+The plan items of BP-MAINTENANCE-24 become work orders as their dates come: each due date (anchor + n x period, for each work type) inside the horizon gets ONE order, made only through Orders.create with a client key built from plan item and due date, so a retry or a second node makes nothing new (the same key and body is the same record, BP-MAINTENANCE-23). Caps (starting values from the T-3653 page, section 3.10, settings and not rules): 20 orders per class per run, 100 per tenant per run, horizon 30 days; over the cap waits for the next run and shows overdue. AFTER A LONG STOP (D-244 b) only the LAST period's order is made, the missed periods are skipped and ONE history row says 'skipped N periods (dates), made the order for <date>'; never a burst. Pause, resume (no catch-up burst), end, change period (applies to dates not yet generated). When two works share a date the combine mode of BP-MAINTENANCE-25 decides. Common practice: preventive maintenance as planned, periodic work per equipment class (EN 13306:2017 terminology of preventive and planned maintenance; Moubray, Reliability-centered Maintenance, 2nd ed. 1997, grouping of tasks into one visit; clause and page numbers UNVERIFIED, not opened in this step). CORE: class, work types with periods, one order per due date, combine rule. TENANT CUSTOMIZATION: the classes, the work types and periods, the combine mode, the caps, the horizon. Data (built): maintenance_plan_due, one row per work per due date, UNIQUE (card, class, work, date); the plan of a card is the template of its class (class fields plan_status and plan_resumed_on). Side of the rule: the planner's actions (pause, resume, end, run now) are human single actions; Plans.run/2 is a function that starts only the existing order process, one per order; the nightly call is the sweep (BP-MAINTENANCE-27).
 
 **Actors and their permissions.**
 
-- `TENANT_ADMIN (planner)` -- MaintenancePlanManage (new, planned; today only TENANT_ADMIN and PLATFORM_ADMIN would hold it, no role grant)
+- `TENANT_ADMIN (planner)` -- MaintenancePlanManage (built in M-6, no role grant: only TENANT_ADMIN and PLATFORM_ADMIN hold it); the run also needs MaintenanceOrderManage
 
 **Steps.**
 
-1. **TENANT_ADMIN (planner)**: screen `admin/maintenance/plans (planned screen: plan list, pause, resume, end, change period)`, call `POST /api/v1/modules/maintenance/plans/:id/pause (planned)`, `POST /api/v1/modules/maintenance/plans/:id/resume (planned)`, `POST /api/v1/modules/maintenance/plans/:id/end (planned)`, function `Letflow.Modules.Maintenance.Plans.pause/resume/end (new, planned)`, `Letflow.Modules.Maintenance.Plans.due_dates (new, planned: horizon, last-period rule, due key)`, `Letflow.Modules.Maintenance.Orders.create (existing, orders.ex:87: the only way a plan makes an order)`
-   Result: a paused plan makes no order; an ended plan is never deleted and its open orders finish; a changed period applies to dates not yet generated
-2. **system**: function `Letflow.Modules.Maintenance.Orders.create (existing)`, `plan due unique key (planned migration)`
-   Result: one order per (plan item, due date); a rerun creates nothing new; a long stop yields the last period's order and one history row
+1. **TENANT_ADMIN (planner)**: call `PUT /api/v1/modules/maintenance/classes/:id/plan (body: status active, paused or ended)`, function `Letflow.Modules.Maintenance.Plans.set_status`
+   Result: a paused plan makes no order; resume makes none for the paused dates; an ended plan is never deleted, cannot be resumed (409 plan_ended) and its open orders finish; a changed period applies to dates not yet generated
+2. **TENANT_ADMIN (planner)**: call `POST /api/v1/modules/maintenance/plans/run (no body)`, function `Letflow.Modules.Maintenance.Plans.run`, `Letflow.Modules.Maintenance.Combine.pending`, `Letflow.Modules.Maintenance.Orders.create (the only way a plan makes an order)`
+   Result: one preventive order per due period inside the horizon (key = hash of card, class, lead work, date), caps per class and per run, the combine mode of BP-MAINTENANCE-25, the last past period only after a long stop with ONE maintenance_plan.periods_skipped audit row; the answer counts made, existing, waiting, skipped periods and failed entries
 
 **Refusals.**
 
@@ -967,13 +967,18 @@ The plan items of BP-MAINTENANCE-24 become work orders as their dates come: each
 - a paused or ended plan: no order
 - over the cap: the date waits, no order, shown overdue
 
+**Tests.**
+
+- `test/letflow/modules/maintenance/combine_test.exs`
+- `test/letflow/modules/maintenance/plans_test.exs`
+
 **Runner scenario.**
 
 - none yet
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry on main yet: build task M-7 B is queued after M-6 (PM order 7 Dec 2026, D-269: B then C))
+- implementation: `partial` (requirement: REQ-916 (docs/requirements.yaml): the engine, built by task T-4227; the plans screen, the run button and the caps settings screen are part 2; the daily sweep is BP-MAINTENANCE-27 (M-7 C))
 - UAT: planned -- no runner scenario yet.
 - security: no
 - automation: scenario_blocked
