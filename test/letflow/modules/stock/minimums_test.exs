@@ -172,7 +172,10 @@ defmodule Letflow.Modules.Stock.MinimumsTest do
     req(:delete, "/minimums/#{Ecto.UUID.generate()}", tok) |> status!(403)
   end
 
-  test "M14 a scoped caller gets the uniform 404 on GET and PUT", ctx do
+  # Not covered by a test: two concurrent PUTs of the same NEW (item, place) pair. A sequential test cannot
+  # force that race; the arbiter is the unique index with `ON CONFLICT ... DO UPDATE` in `Minimums.put/3`
+  # (the later writer wins, no unique_violation escapes), and the returned-id path is run by M2/M15/M18.
+  test "M14 a scoped caller gets the uniform 404 on GET, PUT and DELETE", ctx do
     s = S.tenant!("stk-ms", ctx.names.s)
     node = RSG.node!(s.schema_name)
     tok = S.token(ctx, :s, ["TENANT_ADMIN"], sub: "min-scoped")
@@ -196,9 +199,11 @@ defmodule Letflow.Modules.Stock.MinimumsTest do
       "minimum" => 1
     })
     |> status!(404)
+
+    req(:delete, "/minimums/#{Ecto.UUID.generate()}", tok) |> status!(404)
   end
 
-  test "M15 delete removes the row; unknown and non-uuid ids are 404", ctx do
+  test "M15delete removes the row; unknown and non-uuid ids are 404", ctx do
     id = put_min(ctx, ctx.tok_a, ctx.ma) |> status!(200) |> S.json() |> Map.fetch!("id")
     req(:delete, "/minimums/#{id}", ctx.tok_a) |> status!(204)
     assert count(ctx.schema) == 0 and rows(ctx) == []

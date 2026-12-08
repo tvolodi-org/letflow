@@ -79,6 +79,10 @@ defmodule Letflow.Modules.Stock.Minimums do
             minimum: m.minimum,
             updated_at: m.updated_at
           },
+          # `on_hand` comes from the ledger, so `below` cannot be filtered in SQL. The table never holds
+          # more than @max_rows rows (`put/3` refuses a new pair at the cap), so this limit is a safety
+          # bound that is not reached; the order makes any truncation deterministic.
+          order_by: [m.item_id, m.location_id, m.id],
           limit: ^@max_rows
         )
         |> Repo.all(prefix: prefix)
