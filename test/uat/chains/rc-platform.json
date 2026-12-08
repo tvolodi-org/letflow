@@ -431,6 +431,10 @@
     {
       "process": "BP-PLATFORM-38-country-print-defaults",
       "dry_run": true
+    },
+    {
+      "process": "BP-PLATFORM-39-approval-route-one-stage",
+      "dry_run": true
     }
   ],
   "pass": {}

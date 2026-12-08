@@ -58941,3 +58941,28 @@ requirements:
       - "5. A caller without TenantSettingsManage or OfficialFormTemplatesManage gets 403 on the new routes (country_pack_routes_test.exs R-4; documents_official_form_templates_test.exs C-3)."
       - "6. The copy of a default is a draft equal to the starter, a form with no default is 404, a bad locale 422, and a default has no write path (documents_official_form_templates_test.exs C-1, C-2, C-4)."
       - "7. The four walkthroughs BP-PLATFORM-35..38 are runnable (scripts/uat/check_processes.py is green)."
+  - id: REQ-916
+    title: "Approval route, slice 1: one stage, who and how many per module, a 'no' stops the route (BP-PLATFORM-39)"
+    owner: ELIXIR-DEV
+    status: pending
+    stage: S7
+    # impl_order: UNREGISTERED -- blocked-by: REQ-915 -- no GitHub issue exists yet, the engine registers it (the lint needs a live open entry of the same unregistered batch)
+    # Source: task T-4219 design (state/tasks/T-4219/design.md). Core change (D-253). Delivered in three parts A, B, C; part A is T-4219.
+    description: >
+      Why. About 90 percent of document processes need approval by one, two or N people (owner D-265). The platform has
+      a role-addressed human task, distinct_from and the per-step four-eyes switch, but no object that says, per module,
+      who approves and how many. What. Part A: a tenant table approval_routes (one route per module, one stage:
+      who = a role or a person, how_many 1..20, one_action), the context Letflow.Approval.Routes with the pure counting
+      rule, the permission ApprovalRoutesManage (TENANT_ADMIN only) and GET /approval-routes and PUT /approval-routes/:module.
+      Part B: the run-time stage. Part C: the settings screen. A tenant that does nothing new keeps today's behaviour.
+    acceptance_criteria:
+      - "1. (A) A route per module with one stage, who = a role or a person, how many 1..20, a one-action switch, saved by PUT /approval-routes/:module and listed by GET /approval-routes (test/letflow/approval/routes_test.exs C-1..C-3; test/letflow/routers/approval_routes_test.exs R-1, R-2)."
+      - "2. (A) Refused at save with nothing written: unknown module, role or person, more than one stage, N above the holders of the role (routes_test.exs C-4, C-5; approval_routes_test.exs R-5)."
+      - "3. (A) Only an interactive TENANT_ADMIN holding ApprovalRoutesManage may read or change a route; the platform tenant's PLATFORM_ADMIN does not hold it (approval_routes_test.exs R-3, R-4; test/letflow/api/approval_routes_manage_test.exs)."
+      - "4. (A) Every change writes one audit entry; an equal PUT writes none; a clear deletes the row; tenant isolation holds (routes_test.exs C-6, C-7, C-10; approval_routes_test.exs R-7)."
+      - "5. (B) A stage completes when N different people approved; the same person counts once; one 'no' stops the route and the later steps never run; no number is allocated before completion (the counting function is routes_test.exs C-9)."
+      - "6. (B) With one_action on, the doer who is an allowed approver records two facts in one action; a service, script or timer never self-approves."
+      - "7. (B) A tenant without a route keeps today's behaviour."
+      - "8. (C) The settings screen admin/approval-routes, en/ru/kk, reachable from the menu."
+      - "9. (A..C) The walkthrough BP-PLATFORM-39 is runnable (scripts/uat/check_processes.py green); its steps go live as each part lands (part A: s0, s1, s1b, s1c, s5, cleanup)."
+    depends_on: [REQ-915]

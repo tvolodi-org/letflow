@@ -278,6 +278,7 @@ LabelsManage                    yes            no               no              
 DataExport                      yes            no               no               no          no           no        yes          no             no            tenant
 CurrenciesManage                yes            no               no               no          no           no        yes          no             no            tenant
 ApprovalRulesManage            no             no               no               no          no           no        yes          no             no             tenant
+ApprovalRoutesManage            no             no               no               no          no           no        yes          no             no             tenant
 LedgerSettingsManage            no             no               no               no          no           no        yes          no             no             tenant
 EntitiesViewsManage            yes            no               no               no          no           no        yes          no             no            tenant
 NotificationTemplatesManage     yes            no               no               no          no           no        yes          no             no            tenant

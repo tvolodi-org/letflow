@@ -1382,7 +1382,11 @@ defmodule Letflow.TenantProvisioning do
     # T-4215 (BP-PLATFORM-32): the gap log of cancelled numbers; the counter lowers by one only
     # inside a returning transaction. New table; no existing row is altered.
     {20_261_207_120_001, Letflow.Repo.Migrations.CreateNumberGapLog,
-     "20261207120001_create_number_gap_log.exs"}
+     "20261207120001_create_number_gap_log.exs"},
+    # T-4219 (BP-PLATFORM-39 part A): approval_routes, one route per module. Created empty; no row =
+    # today's behaviour; nothing reads it at run time yet.
+    {20_261_208_100_001, Letflow.Repo.Migrations.CreateApprovalRoutes,
+     "20261208100001_create_approval_routes.exs"}
   ]
 
   @doc """

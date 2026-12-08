@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `platform` has 40 process(es): 27 implemented, 8 partial, 5 planned. Executed by: 37 direct, 0 definition, 3 n/a.
+The area `platform` has 40 process(es): 27 implemented, 9 partial, 4 planned. Executed by: 37 direct, 0 definition, 3 n/a.
 
 ## The processes of the area
 
@@ -49,7 +49,7 @@ The area `platform` has 40 process(es): 27 implemented, 8 partial, 5 planned. Ex
 | BP-PLATFORM-36 | Install the country data pack of a company (Kazakhstan first): default time zone and currency, holidays and transfers, legal minimum leave days, default print forms | When a company has a country, a pack LOADER writes the pack's tables as data in the company: (1) default time zone and currency (used onl... | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-PLATFORM-37 | Legal minimum of leave days: a company may raise it, never go below it | The pack carries, per leave type, the legal minimum number of days and the unit (Kazakhstan: calendar days; 24 days a year is the value o... | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-PLATFORM-38 | Default print forms by country: the company copies a default template and edits its own | The pack lists default print forms for the country (Kazakhstan: the shipped official forms, priv/print_forms/, with ru and kk text in pri... | TENANT_ADMIN | implemented | direct | yes | no | see report |
-| BP-PLATFORM-39 | Approval route, slice 1: one stage, one approver or N, a 'no' stops the route | The approval route, slice 1: ONE stage. An administrator sets, per module, who approves (a role or a named person) and how many must appr... | TENANT_ADMIN, TENANT_USER | planned | direct | no | no | see report |
+| BP-PLATFORM-39 | Approval route, slice 1: one stage, one approver or N, a 'no' stops the route | The approval route, slice 1: ONE stage. An administrator sets, per module, who approves (a role or a named person) and how many must appr... | TENANT_ADMIN, TENANT_USER | partial | direct | yes | no | see report |
 | BP-PLATFORM-40 | Approval route, slice 2: several stages in order, a 'no' stops the route | The approval route, slice 2: SEVERAL stages in order (for example operator, specialist, boss), each with its own who and how many; a 'no'... | TENANT_ADMIN, TENANT_USER | planned | direct | no | no | see report |
 
 ## BP-PLATFORM-01 -- Register a tenant (company) through the registration process and look it up
@@ -1643,12 +1643,12 @@ The approval route, slice 1: ONE stage. An administrator sets, per module, who a
 
 **Actors and their permissions.**
 
-- `TENANT_ADMIN` -- ApprovalRoutesManage (new, planned)
+- `TENANT_ADMIN` -- ApprovalRoutesManage
 - `TENANT_USER` -- the module's own write permission (starts the document)
 
 **Steps.**
 
-1. **TENANT_ADMIN**: screen `admin/approval-routes (planned screen: pick the route of a module, set who and how many)`, call `PUT /api/v1/approval-routes/:module (planned)`, function `Letflow.Approval.Routes.put_route (planned)`
+1. **TENANT_ADMIN**: screen `admin/approval-routes (planned screen: pick the route of a module, set who and how many)`, call `PUT /api/v1/approval-routes/:module`, `GET /api/v1/approval-routes`, function `Letflow.Approval.Routes.put_route (lib/letflow/approval/routes.ex)`
    Result: the route of the module has ONE stage: who = a role or a named person, how many = 1 or N, and the switch 'the person who did it may also approve, in one action'; an audit row is written
 2. **TENANT_USER**: screen `the document form of the module (its own screen)`, call `the module's own submit route (planned: it calls the route)`, function `Letflow.Approval.Routes.start_stage (planned)`
    Result: the document goes to the stage; when the doer is an allowed approver and the switch is on, the doer's one action records TWO facts (done by X, approved by X) and the stage is complete at once
@@ -1668,12 +1668,12 @@ The approval route, slice 1: ONE stage. An administrator sets, per module, who a
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-PLATFORM-39-approval-route-one-stage.json` (runner id `BP-PLATFORM-39-approval-route-one-stage`)
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry on main yet: the build task of this slice is queued after this page merges (owner OK, PM 7 Dec 2026, option B of docs/bp/approval-route-analysis.md, D-253 core change))
-- UAT: planned -- no runner scenario yet.
+- implementation: `partial` (requirement: REQ-916)
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-PLATFORM-40 -- Approval route, slice 2: several stages in order, a 'no' stops the route
@@ -1722,5 +1722,5 @@ The approval route, slice 2: SEVERAL stages in order (for example operator, spec
 
 ## Gaps of the area
 
-- 3 process(es) have no runner scenario: BP-PLATFORM-31, BP-PLATFORM-39, BP-PLATFORM-40
+- 2 process(es) have no runner scenario: BP-PLATFORM-31, BP-PLATFORM-40
 - 13 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-32, BP-PLATFORM-33, BP-PLATFORM-34, BP-PLATFORM-39, BP-PLATFORM-40
