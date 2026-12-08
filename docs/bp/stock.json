@@ -1367,7 +1367,7 @@
         "route": "POST /api/v1/modules/stock/stock-workbook/check",
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:74",
-          "lib/letflow/modules/stock/router.ex:450"
+          "lib/letflow/modules/stock/router.ex:491"
         ],
         "result": "per-row Russian remarks and the changes a load would make against one org unit; writes no record, entry or number"
       },
@@ -2089,7 +2089,7 @@
         ],
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:74",
-          "lib/letflow/modules/stock/router.ex:450",
+          "lib/letflow/modules/stock/router.ex:491",
           "lib/letflow/modules/stock/router.ex:763",
           "test/letflow/modules/stock/stock_workbook_import_test.exs:1",
           "test/letflow/modules/stock/voice_audio_regression_test.exs:1"
@@ -3475,7 +3475,7 @@
         "code_refs": [
           "lib/letflow/modules/stock/router.ex:425",
           "lib/letflow/modules/stock/router.ex:371",
-          "lib/letflow/modules/stock/router.ex:450",
+          "lib/letflow/modules/stock/router.ex:491",
           "lib/letflow/modules/stock/router.ex:489",
           "lib/letflow/modules/stock/router.ex:1716",
           "priv/permission_matrix/effective.golden:650",
@@ -4336,8 +4336,8 @@
           "DELETE /api/v1/modules/stock/minimums/:id"
         ],
         "code_refs": [
-          "lib/letflow/modules/stock/router.ex:450",
-          "lib/letflow/modules/stock/router.ex:464",
+          "lib/letflow/modules/stock/router.ex:451",
+          "lib/letflow/modules/stock/router.ex:465",
           "lib/letflow/modules/stock/minimums.ex:33"
         ],
         "result": "the minimum of one (item, place) pair is set or replaced (200) or deleted (204); stored in the tenant table stock_minimum (one row per pair, quantity in the item's base unit); tenant-wide callers only"
