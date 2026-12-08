@@ -37,6 +37,7 @@ defmodule Letflow.Entities.FieldValuesConsumersGuardTest do
     "letflow/modules/exam/snapshot.ex",
     "letflow/modules/locations/links.ex",
     "letflow/modules/locations/tree.ex",
+    "letflow/modules/maintenance/classes.ex",
     "letflow/modules/maintenance/orders.ex",
     "letflow/modules/maintenance/requests.ex",
     "letflow/modules/mes_core/recipes.ex",

@@ -15,17 +15,32 @@ defmodule Letflow.Modules.Maintenance.RegistrationTest do
     m = Maintenance.manifest()
     assert Catalog.validate(m) == :ok
     assert m.id == "maintenance"
-    assert m.version == "0.6.0"
+    assert m.version == "0.7.0"
     assert m.depends_on == ["assets"]
-    assert m.permissions == [:MaintenanceRequestCreate, :MaintenanceRead, :MaintenanceOrderManage]
+
+    assert m.permissions == [
+             :MaintenanceRequestCreate,
+             :MaintenanceRead,
+             :MaintenanceOrderManage,
+             :MaintenancePlanManage
+           ]
+
     assert m.role_grants == %{}
     assert m.required_roles == []
-    assert length(m.route_policies) == 12
-    assert m.manages_entity_types == ["maintenance_work_request", "maintenance_work_order"]
+    assert length(m.route_policies) == 20
+
+    assert m.manages_entity_types == [
+             "maintenance_work_request",
+             "maintenance_work_order",
+             "maintenance_class",
+             "maintenance_card_class"
+           ]
 
     assert m.scope_declarations == %{
              "maintenance_work_request" => {:column, "org_unit_id"},
-             "maintenance_work_order" => {:column, "org_unit_id"}
+             "maintenance_work_order" => {:column, "org_unit_id"},
+             "maintenance_class" => :tenant_wide,
+             "maintenance_card_class" => :tenant_wide
            }
 
     # REQ-897: the two write handlers, each with its own fields of the order type
@@ -138,9 +153,14 @@ defmodule Letflow.Modules.Maintenance.RegistrationTest do
     text = File.read!("docs/roles.md")
 
     assert text =~
-             "Module `maintenance` (REQ-893, CMMS slice 1 part 1; REQ-894, part 2; REQ-895, part 3; REQ-896, part 4; REQ-897, part 5, version 0.6.0;"
+             "Module `maintenance` (REQ-893, CMMS slice 1 part 1; REQ-894, part 2; REQ-895, part 3; REQ-896, part 4; REQ-897, part 5; M-6, REQ-914, version 0.7.0;"
 
-    for atom <- ["MaintenanceRequestCreate", "MaintenanceRead", "MaintenanceOrderManage"],
+    for atom <- [
+          "MaintenanceRequestCreate",
+          "MaintenanceRead",
+          "MaintenanceOrderManage",
+          "MaintenancePlanManage"
+        ],
         do: assert(text =~ "`#{atom}`")
 
     assert text =~ "It declares no `role_grants`"

@@ -256,6 +256,26 @@
             "name": "closed_at",
             "required": false,
             "type": "datetime"
+          },
+          {
+            "enum_values": [
+              "corrective",
+              "preventive"
+            ],
+            "name": "type",
+            "required": false,
+            "type": "enum"
+          },
+          {
+            "name": "plan_id",
+            "queried": true,
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "planned_date",
+            "required": false,
+            "type": "date"
           }
         ],
         "foreign_keys": [
@@ -277,8 +297,103 @@
       },
       "display_name": "Maintenance work order",
       "entity_definition_id": "8c94976c-b6fe-6162-336d-3052e628ab4b",
-      "logical_shape_version": "4c3b3801fd06ff0d84c5ebbc1c810aff15bcdab0b00a92702e67624b7e2d5d79",
+      "logical_shape_version": "9534907aa066614a47f2b9949d12f80934fed8475530717cd8a8ae72d615f013",
       "name": "maintenance_work_order"
+    },
+    {
+      "definition_json": {
+        "constraints": [
+          {
+            "fields": [
+              "code"
+            ],
+            "name": "uq_maintenance_class_code",
+            "type": "unique"
+          }
+        ],
+        "description": "M-6 (REQ-914, BP-MAINTENANCE-24). An equipment class with the template of its preventive work types, each with its own period (D-269). work_types is an ordered list of {key, name, period_value, period_unit day|month, checklist}, checked by the writer (Letflow.Modules.Maintenance.Classes). code is unique per tenant and never changes; active false ends the class (never deleted).",
+        "display_name": "Maintenance class",
+        "fields": [
+          {
+            "name": "code",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "name",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "work_types",
+            "required": true,
+            "type": "json"
+          },
+          {
+            "name": "active",
+            "queried": true,
+            "required": true,
+            "type": "boolean"
+          }
+        ],
+        "name": "maintenance_class"
+      },
+      "display_name": "Maintenance class",
+      "entity_definition_id": "39922b67-4727-3ce7-af6a-c95b4606e68d",
+      "logical_shape_version": "07bdcfd6efc560efcd8cd507b55dce96b5e2191f1203e8d5ade390336d94b338",
+      "name": "maintenance_class"
+    },
+    {
+      "definition_json": {
+        "constraints": [
+          {
+            "fields": [
+              "asset_card_id"
+            ],
+            "name": "uq_maintenance_card_class_card",
+            "type": "unique"
+          }
+        ],
+        "description": "M-6 (REQ-914, BP-MAINTENANCE-24). The link of one assets_card to one maintenance_class, with the per-card exceptions (a work type excluded, or the card's own period). asset_card_id is a declarative record id of an assets_card checked in code (decision 0076); one record per card. class_id null = unlinked. The foreign_keys entry promotes class_id to a uuid column with ON DELETE RESTRICT.",
+        "display_name": "Maintenance card class link",
+        "fields": [
+          {
+            "name": "asset_card_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "class_id",
+            "queried": true,
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "exceptions",
+            "required": false,
+            "type": "json"
+          },
+          {
+            "name": "linked_on",
+            "required": false,
+            "type": "date"
+          }
+        ],
+        "foreign_keys": [
+          {
+            "field": "class_id",
+            "name": "fk_maintenance_card_class_class_id",
+            "references_entity": "maintenance_class"
+          }
+        ],
+        "name": "maintenance_card_class"
+      },
+      "display_name": "Maintenance card class link",
+      "entity_definition_id": "41965e7c-e2c7-a1fb-0a65-8b49e8fc05d6",
+      "logical_shape_version": "d89e3ffc09837b82f4259468abd3023ae7ba0e83d88d21339b6b8d616621eb7b",
+      "name": "maintenance_card_class"
     }
   ],
   "exported_at": "2026-11-20T00:00:00Z",
@@ -288,5 +403,5 @@
   "pack_id": "letflow-maintenance",
   "service_catalog_entries": [],
   "variable_schemas": [],
-  "version": "0.6.0"
+  "version": "0.7.0"
 }

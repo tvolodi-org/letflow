@@ -69,7 +69,8 @@ defmodule Letflow.Modules.Maintenance.Orders do
   @definition "maintenance_work_order"
   @work_node "maintenance_work"
   @close_node "maintenance_close"
-  @allowed ~w(request_id asset_card_id description urgency assignee_user_id)
+  @allowed ~w(request_id asset_card_id description urgency assignee_user_id type planned_date)
+  @order_types ~w(corrective preventive)
   @statuses ~w(open in_work done closed cancelled)
   @default_limit 50
   @max_limit 200
@@ -93,7 +94,9 @@ defmodule Letflow.Modules.Maintenance.Orders do
          {:ok, assignee} <- check_assignee(prefix, Map.get(attrs, "assignee_user_id")) do
       replay? = replay?(prefix, key)
 
-      with {:ok, fv} <- build_fields(prefix, source, attrs, actor, replay?) do
+      with {:ok, fv} <- build_fields(prefix, source, attrs, actor, replay?),
+           {:ok, extra} <- order_extras(attrs),
+           fv = Map.merge(fv, extra) do
         result =
           if replay?,
             do: replay(prefix, fv, actor, key),
@@ -181,6 +184,31 @@ defmodule Letflow.Modules.Maintenance.Orders do
        }}
     end
   end
+
+  # M-6 (REQ-914): the optional order fields. `type` defaults to `corrective`; `planned_date` is an
+  # ISO date or absent. `plan_id` is not a body key: only the plan sweep (M-7) writes it.
+  defp order_extras(attrs) do
+    with {:ok, type} <- check_order_type(Map.get(attrs, "type", "corrective")),
+         {:ok, planned} <- check_planned_date(Map.get(attrs, "planned_date")) do
+      # An absent date is not written at all (a null is not a date); the view reads it as null.
+      {:ok,
+       Map.merge(%{"type" => type}, if(planned, do: %{"planned_date" => planned}, else: %{}))}
+    end
+  end
+
+  defp check_order_type(type) when type in @order_types, do: {:ok, type}
+  defp check_order_type(_other), do: {:error, :invalid_order_type}
+
+  defp check_planned_date(nil), do: {:ok, nil}
+
+  defp check_planned_date(text) when is_binary(text) and byte_size(text) <= 10 do
+    case Date.from_iso8601(text) do
+      {:ok, date} -> {:ok, Date.to_iso8601(date)}
+      _ -> {:error, :invalid_planned_date}
+    end
+  end
+
+  defp check_planned_date(_other), do: {:error, :invalid_planned_date}
 
   defp find_card(prefix, id) do
     case ReadApi.lookup(prefix, id, ["assets_card"]) do
@@ -488,6 +516,7 @@ defmodule Letflow.Modules.Maintenance.Orders do
         limit: @chunk
       )
       |> where_card(filter.asset_card_id)
+      |> where_type(filter.type)
       |> where_cursor(cursor)
       |> Repo.all(prefix: prefix)
 
@@ -520,12 +549,13 @@ defmodule Letflow.Modules.Maintenance.Orders do
   defp render_rows(prefix, pairs), do: Enum.map(pairs, fn {row, st} -> view(prefix, row, st) end)
 
   defp list_params(params) do
-    with :ok <- only_keys(params, ~w(status asset_card_id limit cursor)),
+    with :ok <- only_keys(params, ~w(status asset_card_id type limit cursor)),
          {:ok, status} <- status_param(params),
+         {:ok, type} <- type_param(params),
          {:ok, card} <- card_param(params),
          {:ok, limit} <- limit_param(params),
          {:ok, cursor} <- cursor_param(params) do
-      {:ok, %{status: status, asset_card_id: card, limit: limit, cursor: cursor}}
+      {:ok, %{status: status, asset_card_id: card, type: type, limit: limit, cursor: cursor}}
     end
   end
 
@@ -537,6 +567,14 @@ defmodule Letflow.Modules.Maintenance.Orders do
     case Map.fetch(params, "status") do
       :error -> {:ok, nil}
       {:ok, status} when status in @statuses -> {:ok, status}
+      _ -> {:error, :invalid_filter}
+    end
+  end
+
+  defp type_param(params) do
+    case Map.fetch(params, "type") do
+      :error -> {:ok, nil}
+      {:ok, type} when type in @order_types -> {:ok, type}
       _ -> {:error, :invalid_filter}
     end
   end
@@ -592,6 +630,15 @@ defmodule Letflow.Modules.Maintenance.Orders do
         {:error, :invalid_filter}
     end
   end
+
+  # A record made before 0.7.0 has no `type` and counts as corrective.
+  defp where_type(q, nil), do: q
+
+  defp where_type(q, type),
+    do:
+      from(l in q,
+        where: fragment("coalesce(?->>'type', 'corrective') = ?", l.field_values, ^type)
+      )
 
   defp where_card(q, nil), do: q
 
@@ -775,6 +822,10 @@ defmodule Letflow.Modules.Maintenance.Orders do
       "request" => request_ref(prefix, fv["request_id"]),
       "description" => fv["description"],
       "urgency" => fv["urgency"],
+      # M-6 (REQ-914): records made before 0.7.0 have none of the three and read as corrective.
+      "type" => fv["type"] || "corrective",
+      "plan_id" => fv["plan_id"],
+      "planned_date" => fv["planned_date"],
       # REQ-897: what was done and who closed the order. The five fields are null until the
       # task that fills them is completed; the handlers of the module write them on the record.
       "work_done" => fv["work_done"],

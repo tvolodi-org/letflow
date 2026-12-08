@@ -1551,29 +1551,83 @@
     "tasks": [
       {
         "actor": "TENANT_ADMIN (planner)",
-        "forms": [
-          "admin/maintenance/classes (planned screen: class list and class form with the work-type table)",
-          "equipment card: section 'Maintenance class' (planned field)",
-          "admin/maintenance/orders: new Type, Plan and Planned date columns (web/src/modules/maintenance/MaintenanceOrdersPage.tsx, existing page)"
-        ],
+        "forms": [],
         "functions": [
-          "Letflow.Modules.Maintenance.Classes.create/update (new, planned: lib/letflow/modules/maintenance/classes.ex)",
-          "Letflow.Modules.Maintenance.Plans.derive_items (new, planned: one plan item per active card of the class)",
-          "Letflow.Modules.Maintenance.Orders.create (existing, gains type, plan_id, planned_date)"
+          "Letflow.Modules.Maintenance.Classes.create",
+          "Letflow.Modules.Maintenance.Classes.update"
         ],
         "route": [
-          "POST /api/v1/modules/maintenance/classes (planned)",
-          "PUT /api/v1/modules/maintenance/classes/:id (planned)",
-          "PUT /api/v1/modules/maintenance/cards/:id/class (planned)",
-          "POST /api/v1/modules/maintenance/orders (existing)"
+          "POST /api/v1/modules/maintenance/classes",
+          "PUT /api/v1/modules/maintenance/classes/:id"
         ],
         "code_refs": [
-          "lib/letflow/modules/maintenance/orders.ex:87",
-          "lib/letflow/modules/maintenance/router.ex:125",
-          "lib/letflow/modules/maintenance/maintenance.ex:96",
-          "web/src/modules/maintenance/maintenanceRoutes.tsx:25"
+          "lib/letflow/modules/maintenance/router.ex:198",
+          "lib/letflow/modules/maintenance/router.ex:231",
+          "lib/letflow/modules/maintenance/classes.ex:55",
+          "lib/letflow/modules/maintenance/classes.ex:76"
         ],
-        "result": "a class with its work types and periods; the cards of the class carry derived plan items; a card may be set 'excluded' or given its own period; a card leaving the class loses its derived items, open orders stay; the order carries type, plan and planned date"
+        "result": "a class with work types of different periods (201 / 200 class view); a duplicate code is 409 class_code_taken; a period of 0 or a blank name is 422"
+      },
+      {
+        "actor": "TENANT_ADMIN (planner)",
+        "forms": [],
+        "functions": [
+          "Letflow.Modules.Maintenance.Classes.list",
+          "Letflow.Modules.Maintenance.Classes.get"
+        ],
+        "route": [
+          "GET /api/v1/modules/maintenance/classes",
+          "GET /api/v1/modules/maintenance/classes/:id"
+        ],
+        "code_refs": [
+          "lib/letflow/modules/maintenance/router.ex:210",
+          "lib/letflow/modules/maintenance/router.ex:225",
+          "lib/letflow/modules/maintenance/classes.ex:112",
+          "lib/letflow/modules/maintenance/classes.ex:105"
+        ],
+        "result": "200 with the classes sorted by code, or one class with the number of linked cards"
+      },
+      {
+        "actor": "TENANT_ADMIN (planner)",
+        "forms": [],
+        "functions": [
+          "Letflow.Modules.Maintenance.Classes.link_card"
+        ],
+        "route": "PUT /api/v1/modules/maintenance/cards/:card_id/class",
+        "code_refs": [
+          "lib/letflow/modules/maintenance/router.ex:243",
+          "lib/letflow/modules/maintenance/classes.ex:187"
+        ],
+        "result": "the card is linked to one class with its exceptions (excluded, or its own period); a second class is 409 card_has_class; class_id null unlinks"
+      },
+      {
+        "actor": "TENANT_ADMIN (planner)",
+        "forms": [],
+        "functions": [
+          "Letflow.Modules.Maintenance.Classes.card_plan",
+          "Letflow.Modules.Maintenance.Combine.due"
+        ],
+        "route": "GET /api/v1/modules/maintenance/cards/:card_id/plan",
+        "code_refs": [
+          "lib/letflow/modules/maintenance/router.ex:255",
+          "lib/letflow/modules/maintenance/classes.ex:278",
+          "lib/letflow/modules/maintenance/combine.ex:50"
+        ],
+        "result": "the effective works of the card and the due dates combined by the company mode (derived on read, not stored; stored plan items are M-7)"
+      },
+      {
+        "actor": "TENANT_ADMIN (planner)",
+        "forms": [
+          "web/src/modules/maintenance/MaintenanceOrdersPage.tsx (part 2: columns Type and Planned date)"
+        ],
+        "functions": [
+          "Letflow.Modules.Maintenance.Orders.create"
+        ],
+        "route": "POST /api/v1/modules/maintenance/orders",
+        "code_refs": [
+          "lib/letflow/modules/maintenance/orders.ex:190"
+        ],
+        "result": "the order carries type (corrective default, preventive), planned_date and plan_id (null; written by the later sweep)"
       }
     ],
     "inputs": [
@@ -1595,11 +1649,14 @@
       "a card that is inactive gets no derived item"
     ],
     "scenario": null,
-    "status": "planned",
-    "requirement": "no REQ entry on main yet: the requirement and the build task of M-6 are queued after this page merges (PM order 7 Dec 2026, D-269, D-244)",
-    "tests": [],
+    "status": "partial",
+    "requirement": "REQ-914 (docs/requirements.yaml): the backend, built by task T-4226; the screens (admin/maintenance/classes, the card section, the order columns, the combine-mode choice) are part 2",
+    "tests": [
+      "test/letflow/modules/maintenance/classes_router_test.exs",
+      "test/letflow/modules/maintenance/combine_test.exs"
+    ],
     "automation": "scenario_blocked",
-    "automation_note": "Planned row (D-269, PM order 7 Dec 2026): no code yet; every file named under `new` is PLANNED, not on main. Sizes and order come from docs/backlog-candidates-maintenance.md (team repo). Rows read on main 7 Dec 2026. Pins that move: tenant table list, route_policies counts, permission matrix golden, pack.json version (about 15 pin files)."
+    "automation_note": "Backend built in module version 0.7.0 (lib/letflow/modules/maintenance/classes.ex, combine.ex, settings.ex, router.ex); the screens are part 2, so the row is partial. Tests: test/letflow/modules/maintenance/classes_router_test.exs, combine_test.exs."
   },
   {
     "id": "BP-MAINTENANCE-25",
@@ -1619,21 +1676,30 @@
     "tasks": [
       {
         "actor": "TENANT_ADMIN",
-        "forms": [
-          "admin/maintenance/settings (planned): the choice 'longer work absorbs the shorter' / 'both are done'"
-        ],
+        "forms": [],
         "functions": [
-          "maintenance module settings_schema (planned: combine_mode absorb | add_up)",
-          "Letflow.Modules.Maintenance.Plans.combine (new, planned: pure function, the same input and mode give the same list of due works)"
+          "Letflow.Modules.Maintenance.Settings.put_combine_mode"
         ],
-        "route": [
-          "PUT /api/v1/modules/maintenance/settings (planned)",
-          "GET /api/v1/modules/maintenance/settings (planned)"
-        ],
+        "route": "PUT /api/v1/modules/maintenance/settings",
         "code_refs": [
-          "lib/letflow/modules/maintenance/maintenance.ex:99"
+          "lib/letflow/modules/maintenance/router.ex:268",
+          "lib/letflow/modules/maintenance/settings.ex:42",
+          "lib/letflow/modules/maintenance/maintenance.ex:114"
         ],
-        "result": "the mode is stored per company; the audit row names who changed it; the next sweep applies it to dates not yet generated"
+        "result": "the mode is stored per company; one audit row names who changed it with the value before and after; any other value is 422 combine_mode_invalid"
+      },
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [
+          "Letflow.Modules.Maintenance.Settings.combine_mode"
+        ],
+        "route": "GET /api/v1/modules/maintenance/settings",
+        "code_refs": [
+          "lib/letflow/modules/maintenance/router.ex:262",
+          "lib/letflow/modules/maintenance/settings.ex:30"
+        ],
+        "result": "200 with combine_mode (absorb when unset)"
       }
     ],
     "inputs": [
@@ -1648,11 +1714,14 @@
       "a caller without MaintenancePlanManage: 403"
     ],
     "scenario": null,
-    "status": "planned",
-    "requirement": "no REQ entry on main yet: this setting travels in the build task of M-6 (setting + class), the sweep of M-7 C reads it (D-269)",
-    "tests": [],
+    "status": "partial",
+    "requirement": "REQ-914 (docs/requirements.yaml): the backend, built by task T-4226; the screens (admin/maintenance/classes, the card section, the order columns, the combine-mode choice) are part 2",
+    "tests": [
+      "test/letflow/modules/maintenance/classes_router_test.exs",
+      "test/letflow/modules/maintenance/combine_test.exs"
+    ],
     "automation": "scenario_blocked",
-    "automation_note": "Planned row (D-269, PM order 7 Dec 2026): no code yet; every file named under `new` is PLANNED, not on main. Sizes and order come from docs/backlog-candidates-maintenance.md (team repo). Rows read on main 7 Dec 2026."
+    "automation_note": "Backend built in module version 0.7.0 (lib/letflow/modules/maintenance/classes.ex, combine.ex, settings.ex, router.ex); the screens are part 2, so the row is partial. Tests: test/letflow/modules/maintenance/classes_router_test.exs, combine_test.exs."
   },
   {
     "id": "BP-MAINTENANCE-26",
