@@ -129,6 +129,8 @@ defmodule Letflow.Routers.Tasks do
 
   use Letflow.Api.AuthorizedRouter
 
+  require Logger
+
   alias Letflow.Api.ScopeGate
   alias Letflow.Tasks.ScopeResolver
 
@@ -142,6 +144,7 @@ defmodule Letflow.Routers.Tasks do
   alias Letflow.Engine
   alias Letflow.Entities.HiddenLabels
   alias Letflow.PlatformProcesses.ScriptPolicyApproval
+  alias Letflow.PlatformProcesses.TenantDataPrecheck
   alias Letflow.Tasks
 
   # REQ-518 PR 2d (AC 20, design 7.1 T1-T7): the two list routes are `:filter` (the handler passes
@@ -422,6 +425,10 @@ defmodule Letflow.Routers.Tasks do
              Keyword.fetch!(opts, :prefix),
              Map.get(conn.assigns.auth_context, :credential)
            ),
+         # T-4268: a refusal of the tenant-creation form a person can fix is answered here, before
+         # anything is written, so the task stays pending and the form can be sent again.
+         :ok <-
+           TenantDataPrecheck.check(id, Keyword.fetch!(opts, :prefix), conn.body_params),
          {:ok, hidden} <- hidden_labels(conn) do
       output_variables = conn.body_params
       idempotency_key = Ecto.UUID.generate()
@@ -461,6 +468,20 @@ defmodule Letflow.Routers.Tasks do
   # restricted variable it cannot read. Nothing was written; key names only.
   defp handle_complete_result({:error, {:redacted_value_submitted, keys}}, conn),
     do: Response.redacted_value_submitted(conn, keys)
+
+  # T-4268: closed field + code, no value echoed; the task is still pending.
+  defp handle_complete_result({:error, {:tenant_data_refused, field, code, extra}}, conn)
+       when is_binary(field) and is_atom(code) and is_map(extra) do
+    Response.unprocessable_with(
+      conn,
+      "the form was refused",
+      Map.merge(extra, %{
+        "error" => "tenant_data_refused",
+        "field" => field,
+        "code" => Atom.to_string(code)
+      })
+    )
+  end
 
   defp handle_complete_result({:error, :invalid_task_id}, conn) do
     Response.bad_request(conn, "task_id is not a valid UUID")
