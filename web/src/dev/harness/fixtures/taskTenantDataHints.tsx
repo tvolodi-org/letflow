@@ -1,5 +1,5 @@
 /** Harness fixture of T-4263: the My tasks form of the tenant_data task with a hint under every field. Invented data. */
-import { type ReactElement } from 'react'
+import { useEffect, type ReactElement } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import TaskInboxPage from '@/pages/tasks/TaskInboxPage'
@@ -58,6 +58,23 @@ function Frame({ children }: { children: ReactElement }): ReactElement {
   )
 }
 
+const REFUSAL_ROUTE: FixtureRoute = {
+  match: (p, m) => /^\/api\/v1\/tasks\/[^/]+\/complete$/.test(p) && m === 'POST',
+  reply: () => ({ status: 422, body: { type: 'about:blank', title: 'Unprocessable', status: 422, error: 'tenant_data_refused', field: 'slug', code: 'slug_taken' } }),
+}
+
+/** T-4268: presses Complete once the form is shown, so the refusal (slug taken) appears under its field. */
+function AutoComplete({ children }: { children: ReactElement }): ReactElement {
+  useEffect(() => {
+    const t = setInterval(() => {
+      const b = document.querySelector<HTMLButtonElement>('[data-testid="task-complete-button"]')
+      if (b) { clearInterval(t); b.click() }
+    }, 100)
+    return () => clearInterval(t)
+  }, [])
+  return children
+}
+
 export const taskTenantDataHintsScreens: HarnessScreen[] = [
   {
     name: 'tasks-tenant-data-hints',
@@ -66,6 +83,18 @@ export const taskTenantDataHintsScreens: HarnessScreen[] = [
     render: () => (
       <Frame>
         <TaskInboxPage />
+      </Frame>
+    ),
+  },
+  {
+    name: 'tasks-tenant-data-refused',
+    routes: [REFUSAL_ROUTE, ...ROUTES],
+    initialPath: `/?task=${T1}`,
+    render: () => (
+      <Frame>
+        <AutoComplete>
+          <TaskInboxPage />
+        </AutoComplete>
       </Frame>
     ),
   },
