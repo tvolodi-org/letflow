@@ -17,7 +17,7 @@ back per test, not a mock). No in-memory fake, no stubbed `Repo`. `@tag :skip` d
 constitute a passing test — a requirement whose test cases are entirely skipped stays
 `in_progress`, not `done`.
 
-**DIRECTIVE T-2 — No mocked HTTP for integration/UAT-level tests.** Where a test drives
+**DIRECTIVE T-2 — No mocked HTTP for integration-level and API scenario tests.** Where a test drives
 the system through its HTTP surface (`Letflow.Router`) or `web/`'s integration against
 it, it sends a real request to a real running server backed by a real database. Unit
 tests of a single pure function are the exception — those legitimately test one

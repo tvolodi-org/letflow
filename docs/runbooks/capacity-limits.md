@@ -1,6 +1,6 @@
 # Capacity limits: how the admission gates are sized
 
-Why this exists: QA answered `503 server at capacity, retry shortly` when two UAT runner runs
+Why this exists: QA answered `503 server at capacity, retry shortly` when two API scenario test runner runs
 overlapped (T-2923 BP-07 s7, T-2918 SEC-ID-03 s21). This runbook says what each limit counts, how to
 size it, which settings change it, and what a user sees. It documents the current behaviour only;
 no default is changed here.
@@ -72,7 +72,7 @@ number of requests *in flight at the same instant*, not the number of users.
   same second is about 50 requests at the same moment, which exceeds the global cap of 28.
   Real users spread over time, so a tenant with 10-20 occasional users rarely sees more than 10
   requests at once.
-- Clients that fire many requests together (the UAT runner's barrier steps,
+- Clients that fire many requests together (the API scenario test runner's barrier steps,
   `scripts/uat/runner.py`, fire N requests at once; bulk imports; the mobile app syncing) can exceed the
   limit on their own when other tenants are active. Two runner runs against different tenants at the same time also share
   the global 28.
@@ -110,7 +110,7 @@ The node publishes its admission counters, so a refusal can be explained without
 | the log line `admission_stale` | one line per admission held longer than `MAX_INFLIGHT_AGE_MS`: its route class and its age | the node's own log |
 
 The route class is the route PATTERN (`/api/v1/instances`), never the request path: the counters and
-the lines name the class of a request, not its ids. The UAT runner saves the counters of the node in
+the lines name the class of a request, not its ids. The API scenario test runner saves the counters of the node in
 the run dir (`admission_counter_start.json` at the start of every tenant's leg -- a further tenant of
 the run gets `admission_counter_start_2.json` -- and `admission_counter_503_<n>.json` at every 503
 whose body says capacity) and prints the paths in `summary.md`. A read that fails is a note in the
@@ -162,7 +162,7 @@ every tenant) or the global cap (`POOL_SIZE` and the database limits).
   as an error. React Query is configured with `retry: 0` (`web/src/main.tsx`). So the screen shows its
   load-error banner with the retry action (`QueryStateBoundary`), and the user presses it; a write
   that was refused shows its form error. `Retry-After` is not honoured by the SPA.
-- Scripts and the UAT runner see a plain 503; a runner step that expects 2xx fails. Re-run the step
+- Scripts and the API scenario test runner see a plain 503; a runner step that expects 2xx fails. Re-run the step
   when no other run is using the host, or lower the barrier width.
 
 ## Diagnosis
@@ -180,6 +180,6 @@ every tenant) or the global cap (`POOL_SIZE` and the database limits).
    refusal.
 4. For a tenant refusal, compare `cap - in_use` with the floors owed to the other active tenants
    (the table above).
-5. Check for a concurrent heavy client (a second UAT run, an import, the Poller).
+5. Check for a concurrent heavy client (a second API scenario test run, an import, the Poller).
 6. Only then change `POOL_SIZE` / `RESERVED_HEADROOM`, restart the app, and confirm
    the PostgreSQL `max_connections` still has room.

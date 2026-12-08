@@ -348,7 +348,7 @@ not a DRAFT ("dead-newest"); the stock routes then answer 409 `definition_not_ac
 
 Production: `LETFLOW_MODULE_UPGRADE_ON_BOOT` stays unset (false). The module upgrade is an explicit, logged deploy step,
 not a boot side effect; step 2 is the repair path when it did not run or did not reach the tenant. On the QA tenants
-named in `REPAIR_TENANTS` of `scripts/uat/runner.py` the UAT runner does step 2 itself, once, only when the report
+named in `REPAIR_TENANTS` of `scripts/uat/runner.py` the API scenario test runner does step 2 itself, once, only when the report
 after a deploy still shows dead-newest, and prints `fixture repair: ensure-seeds applied: ...`.
 
 ## Open owner questions

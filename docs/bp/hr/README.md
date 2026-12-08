@@ -30,7 +30,7 @@ tenant is created, no module is installed. The first slice H1 to H4 is accepted 
 | [entities.md](entities.md) | 1. entities mined from the example documents, order kinds, numbering, registers |
 | [processes.md](processes.md) | 2. processes (hiring, timesheet, vacation, dismissal, unlinked documents), later processes |
 | [controls.md](controls.md) | 3. document states, 4. permissions, 5. data protection |
-| [uat-outlines.md](uat-outlines.md) | 6. UAT outlines per process (invented data) |
+| [uat-outlines.md](uat-outlines.md) | 6. scenario outlines per process (API scenario tests and browser UAT) (invented data) |
 | [first-slice.md](first-slice.md) | 7. first-slice proposal with sizes |
 | owner-questions.md (not linked) | the round-1 question page (T-4120); on main when that task merges |
 
@@ -57,8 +57,12 @@ tenant is created, no module is installed. The first slice H1 to H4 is accepted 
   this is stated here on purpose.
 - Personal data is HR-only; the IIN and document numbers are encrypted and masked; every change is logged; the own-data view for an
   employee is specified, delivered in a later slice (controls.md).
-- The 15 example documents were read where they lie and are never copied. This specification, the tests and the UAT outlines use
+- The 15 example documents were read where they lie and are never copied. This specification, the tests and the scenario outlines use
   invented names and numbers ("Employee A", personnel number 000000).
+
+## Requirement: browser UAT for every HR screen (owner definition, 8 Dec 2026)
+
+- Every HR form and screen gets a browser UAT (a Playwright spec that opens the screen and fills and clicks every required field) from the first slice (H1 screens); an API scenario test alone does not close an HR row.
 
 ## Design rules applied (D-251, D-252, D-253)
 
