@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `platform` has 47 process(es): 27 implemented, 8 partial, 12 planned. Executed by: 44 direct, 0 definition, 3 n/a.
+The area `platform` has 48 process(es): 27 implemented, 8 partial, 13 planned. Executed by: 45 direct, 0 definition, 3 n/a.
 
 ## The processes of the area
 
@@ -58,6 +58,7 @@ The area `platform` has 47 process(es): 27 implemented, 8 partial, 12 planned. E
 | BP-PLATFORM-45 | The server adds the kept error line of every failed request (5xx) of 'Last requests' when a report is received | Owner order (PM 8 Dec 2026). CORE: the report already lists up to 10 'Last requests' with method, normalised path, status, trace id and e... | any signed-in user, PLATFORM owner (platform company) | planned | direct | no | no | see report |
 | BP-PLATFORM-46 | The team's problem-report export carries the new text fields, the number of images and whether the automatic picture is among them (no bytes) | Owner order (PM 8 Dec 2026). CORE: the read-only export GET /maintenance/v1/problem-reports (token ReportExportAuth, not a user permissio... | team forwarder (read-only export credential) | planned | direct | no | no | see report |
 | BP-PLATFORM-47 | When the automatic picture of the page could not be taken, the dialog says so in one line (en, ru, kk) | Owner order (PM 8 Dec 2026). CORE: the picture is drawn at the click, before the dialog opens, and any failure gives NO picture silently. | any signed-in user | planned | direct | no | no | see report |
+| BP-PLATFORM-48 | The UAT runner walks an owner-facing screen like an end user (browser scenario) | OWNER (PM 8 Dec 2026): 'UAT is the UAT runner, a robot, testing like an end user in the browser, automatic.' A browser scenario is ONE fi... | business analyst (writes the file); the UAT runner (plays it as the platform administrator of the dry_run block) | planned | direct | no | no | see report |
 
 ## BP-PLATFORM-01 -- Register a tenant (company) through the registration process and look it up
 
@@ -1951,6 +1952,43 @@ Owner order (PM 8 Dec 2026). CORE: the picture is drawn at the click, before the
 - UAT: planned -- no runner scenario yet.
 - security: no
 
+## BP-PLATFORM-48 -- The UAT runner walks an owner-facing screen like an end user (browser scenario)
+
+OWNER (PM 8 Dec 2026): 'UAT is the UAT runner, a robot, testing like an end user in the browser, automatic.' A browser scenario is ONE file (test/uat/browser/<BP-ID>-<name>.json, planned, not yet on main): API steps for setup and cleanup, and UI steps made of verbs (open, fill, select, click, check, expect_text, expect_row, expect_readable_refusal, screenshot, save) that find a field or button by the text the user sees, in the language the scenario names, and wait only for something a user sees. A screenshot is kept after every step (secrets masked) and the failure line names the step, the verb, what was expected and the text the user saw. The format page is docs/bp/uat-browser-scenario-format.md (this task, T-4278). TODAY (READ): the browser leg project/scripts/uat_browser.sh plays ONE hand-written Playwright spec (UAT_BROWSER_SPEC, line 158), for example web/tests/e2e/pilot-register-tenant-full-form-qa.e2e.spec.ts; there is no scenario-file driver. FINDING: the registration form draws Tenant type and Invitation language as plain text boxes (web/src/pages/tasks/TaskDetail.tsx:321-340) although the definition lists their values (lib/letflow/platform_processes/definition_v4.ex:52-53). PLANNED build tasks, in order: the generic driver spec and its guard; the leg change (a file or a list); scenario 1 tenant registration; scenario 2 maintenance request; scenario 3 approval route; the catalog field browser_scenario; real drop-downs for the two fields. Every owner-facing screen row of the BP docs gets the field browser_scenario (no, or yes plus the file); platform rows are filled, other areas are 'no' by default.
+
+**Actors and their permissions.**
+
+- `business analyst (writes the file); the UAT runner (plays it as the platform administrator of the dry_run block)` -- TenantsManage for the registration example
+
+**Steps.**
+
+1. **business analyst**: screen `docs/bp/uat-browser-scenario-format.md (planned shape of test/uat/browser/*.json)`, call `none (a document)`, function `none yet (the scenario file is read by the planned driver)`
+   Result: one file: API steps for data, UI steps for what the user does, cleanup that restores the start state
+2. **UAT runner (platform administrator)**: screen `Register tenant menu entry and start form (task screen), Tenants list`, call `POST /api/v1/instances`, `POST /api/v1/tasks/:id/complete`, `GET /api/v1/tenants`, function `Letflow.Engine.complete_task (through the form)`
+   Result: PLANNED: the robot opens Register tenant by its menu label, fills the labelled fields, clicks Complete, sees the success text, finds the new row in Tenants, a picture per step; a failure is one line with the text the user saw
+
+**Refusals.**
+
+- a verb outside the list, a sleep, or a label absent from the catalogue: the guard refuses the file
+- not a QA host: the leg refuses before any login (uat_browser.sh header)
+- a password or token never appears in a picture, a saved value or the failure line
+
+**Tests.**
+
+- `test/uat/processes/BP-PLATFORM-01-register-tenant.json`
+- `web/src/pages/tasks/__tests__/TaskDetail.registerPayload.test.tsx`
+- `web/tests/e2e/pilot-register-tenant-full-form-qa.e2e.spec.ts`
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry on main yet: the build tasks are queued after this page merges (docs/bp/uat-browser-scenario-format.md section 8))
+- UAT: planned -- no runner scenario yet.
+- security: no
+
 ## Orphans (docs/bp/orphans-platform.md)
 
 | function | file:line | what it does | history | why it exists | proposed action |
@@ -1959,5 +1997,5 @@ Owner order (PM 8 Dec 2026). CORE: the picture is drawn at the click, before the
 
 ## Gaps of the area
 
-- 10 process(es) have no runner scenario: BP-PLATFORM-31, BP-PLATFORM-39, BP-PLATFORM-40, BP-PLATFORM-41, BP-PLATFORM-42, BP-PLATFORM-43, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47
-- 20 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-32, BP-PLATFORM-33, BP-PLATFORM-34, BP-PLATFORM-39, BP-PLATFORM-40, BP-PLATFORM-41, BP-PLATFORM-42, BP-PLATFORM-43, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47
+- 11 process(es) have no runner scenario: BP-PLATFORM-31, BP-PLATFORM-39, BP-PLATFORM-40, BP-PLATFORM-41, BP-PLATFORM-42, BP-PLATFORM-43, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48
+- 21 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-32, BP-PLATFORM-33, BP-PLATFORM-34, BP-PLATFORM-39, BP-PLATFORM-40, BP-PLATFORM-41, BP-PLATFORM-42, BP-PLATFORM-43, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48
