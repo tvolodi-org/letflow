@@ -203,6 +203,7 @@ defmodule Letflow.TenantFixture do
     "movement_int_ids",
     "number_sequence_counters",
     "number_sequence_definitions",
+    "number_sequence_gap_log",
     "number_sequence_numbers",
     "notification_deliveries",
     "notification_files",
