@@ -29,11 +29,10 @@ defmodule Letflow.NumberSequences do
 
   ## Period and zone
 
-  `period_for/2` is the one place where the year boundary is computed, from the server clock in
-  UTC (`now/0`; tests inject a clock through `:number_sequences_clock`). The project carries no
-  time-zone database and decision 0056 open point 11 (the zone of a document period) is
-  undecided; this follows whatever it decides, and changing the zone is a change of this one
-  function. The first number after a year change is 1 (a new counter row); the previous year's
+  `period_for/3` is the one place where the year boundary is computed: the year of the server
+  clock instant (`now/0`; tests inject a clock through `:number_sequences_clock`) on a wall clock
+  in the TENANT zone (`Letflow.Identity.TenantTimezone`, default Asia/Almaty; PostgreSQL decides
+  the offset, BP-PLATFORM-33), not UTC. Changing a tenant's zone renumbers nothing already issued. The first number after a year change is 1 (a new counter row); the previous year's
   row is not touched.
 
   ## Lock position (decision 0061)
@@ -43,6 +42,16 @@ defmodule Letflow.NumberSequences do
   takes it right after the type's sequence row in the type-lock step; `allocate/6` then increments
   the row that is already held. The step writes an empty counter row at most (insert-if-absent),
   no event, audit row or sequence number.
+
+  ## Cancel: return or gap (T-4215, BP-PLATFORM-32)
+
+  `cancel_number/4` is the one writer for a cancelled numbered record. Under the counter's row
+  lock: if the record holds the LAST number of its (series, period) the number goes back (the
+  allocation row is deleted, the counter lowered by one, the next record takes it again) and a
+  `"returned"` line is logged; otherwise the number stays used and a `"gap"` line is logged. Both
+  trigger exceptions this needs are opened only by the transaction-local setting
+  `letflow.number_return`, set here and nowhere else. A second cancel of the same record is
+  refused (`{:error, :already_cancelled}`) and writes nothing. `list_gap_log/2` reads the log.
 
   ## Tenant scoping (INV-1, INV-6)
 
@@ -59,8 +68,10 @@ defmodule Letflow.NumberSequences do
   alias Letflow.Audit
   alias Letflow.Entities.Definitions
   alias Letflow.Entities.EntityDefinition
+  alias Letflow.Identity.TenantTimezone
   alias Letflow.NumberSequences.Counter
   alias Letflow.NumberSequences.Definition
+  alias Letflow.NumberSequences.GapLog
   alias Letflow.NumberSequences.Number
   alias Letflow.Repo
   alias Letflow.TenantProvisioning
@@ -233,15 +244,31 @@ defmodule Letflow.NumberSequences do
 
   @doc """
   The period key of a definition at the UTC instant `now`: `"none"` for period none, else the
-  calendar year of `now` as text. The one named function of the year boundary.
+  calendar year of `now` on a wall clock in `zone` (the tenant zone, BP-PLATFORM-33) as text.
+  The one named function of the year boundary. An unusable zone falls back to the default zone.
   """
-  @spec period_for(Definition.t(), DateTime.t()) :: String.t()
-  def period_for(%Definition{period: "none"}, %DateTime{}), do: "none"
-  def period_for(%Definition{period: "year"}, %DateTime{year: year}), do: Integer.to_string(year)
+  @spec period_for(Definition.t(), DateTime.t(), String.t()) :: String.t()
+  def period_for(%Definition{period: "none"}, %DateTime{}, _zone), do: "none"
 
-  @doc "`period_for/2` at the server clock."
+  def period_for(%Definition{period: "year"}, %DateTime{} = now, zone) do
+    case TenantTimezone.year_at(now, zone) do
+      {:ok, year} -> Integer.to_string(year)
+      {:error, _} -> default_zone_year(now)
+    end
+  end
+
+  defp default_zone_year(now) do
+    {:ok, year} = TenantTimezone.year_at(now, TenantTimezone.default())
+    Integer.to_string(year)
+  end
+
+  @doc "`period_for/3` at the server clock, in the zone of the definition's tenant."
   @spec current_period(Definition.t()) :: String.t()
-  def current_period(%Definition{} = definition), do: period_for(definition, now())
+  def current_period(%Definition{period: "none"} = definition),
+    do: period_for(definition, now(), TenantTimezone.default())
+
+  def current_period(%Definition{tenant_id: tenant_id} = definition),
+    do: period_for(definition, now(), TenantTimezone.of_tenant_id(tenant_id))
 
   # Test-only injectable clock (`:number_sequences_clock`, zero-arity fun returning a DateTime).
   defp now do
@@ -388,5 +415,130 @@ defmodule Letflow.NumberSequences do
       prefix: schema_prefix
     )
     |> Map.new()
+  end
+
+  @doc """
+  Cancels the number of record `record_id` of `entity_type` (see "Cancel: return or gap").
+  `actor_id` is the person who cancelled, or nil for a system path. Opens its own transaction
+  (nests inside the caller's). Answers `{:ok, %{outcome: "returned" | "gap", number: n,
+  formatted: text}}`, `{:ok, :unnumbered}` when the record holds no number, or
+  `{:error, :already_cancelled}`.
+  """
+  @spec cancel_number(String.t(), String.t(), String.t() | nil, schema_prefix :: String.t()) ::
+          {:ok, map() | :unnumbered} | {:error, :already_cancelled}
+  def cancel_number(entity_type, record_id, actor_id, schema_prefix)
+      when is_binary(entity_type) and is_binary(record_id) and is_binary(schema_prefix) do
+    {:ok, result} =
+      Repo.transaction(
+        fn -> do_cancel(entity_type, record_id, actor_id, schema_prefix) end,
+        prefix: schema_prefix
+      )
+
+    result
+  end
+
+  defp do_cancel(entity_type, record_id, actor_id, prefix) do
+    row =
+      Repo.one(
+        from(n in Number,
+          where: n.entity_type == ^entity_type and n.record_id == type(^record_id, Ecto.UUID)
+        ),
+        prefix: prefix
+      )
+
+    cond do
+      logged?(entity_type, record_id, prefix) ->
+        {:error, :already_cancelled}
+
+      is_nil(row) ->
+        {:ok, :unnumbered}
+
+      true ->
+        definition = Repo.get!(Definition, row.sequence_id, prefix: prefix)
+        counter = lock_row(Repo, definition, row.period, prefix)
+
+        # A concurrent cancel of the same record may have committed while this one waited for
+        # the counter lock: re-check under the lock, the pre-lock check above cannot see it.
+        if logged?(entity_type, record_id, prefix) do
+          {:error, :already_cancelled}
+        else
+          finish_cancel(entity_type, record_id, actor_id, prefix, definition, row, counter)
+        end
+    end
+  end
+
+  defp finish_cancel(entity_type, record_id, actor_id, prefix, definition, row, counter) do
+    outcome =
+      if counter.counter == row.number do
+        {:ok, _} = Repo.query("SELECT set_config('letflow.number_return', 'on', true)")
+
+        Repo.delete_all(
+          from(n in Number,
+            where: n.entity_type == ^entity_type and n.record_id == type(^record_id, Ecto.UUID)
+          ),
+          prefix: prefix
+        )
+
+        Repo.update_all(
+          from(c in Counter,
+            where: c.sequence_id == ^definition.id and c.period == ^row.period
+          ),
+          [inc: [counter: -1]],
+          prefix: prefix
+        )
+
+        {:ok, _} = Repo.query("SELECT set_config('letflow.number_return', 'off', true)")
+        "returned"
+      else
+        "gap"
+      end
+
+    Repo.insert!(
+      %GapLog{
+        id: Ecto.UUID.generate(),
+        tenant_id: definition.tenant_id,
+        sequence_id: definition.id,
+        period: row.period,
+        number: row.number,
+        formatted: row.formatted,
+        entity_type: entity_type,
+        record_id: record_id,
+        outcome: outcome,
+        actor_id: actor_id,
+        inserted_at: DateTime.utc_now()
+      },
+      prefix: prefix
+    )
+
+    {:ok, %{outcome: outcome, number: row.number, formatted: row.formatted}}
+  end
+
+  defp logged?(entity_type, record_id, prefix) do
+    Repo.exists?(
+      from(g in GapLog,
+        where: g.entity_type == ^entity_type and g.record_id == type(^record_id, Ecto.UUID)
+      ),
+      prefix: prefix
+    )
+  end
+
+  @doc """
+  The gap-log lines of the tenant, oldest first. Option `:record_ids` narrows the read to those
+  records. Read-only; the route and its permission are the next slice.
+  """
+  @spec list_gap_log(schema_prefix :: String.t(), keyword()) :: [%GapLog{}]
+  def list_gap_log(schema_prefix, opts \\ []) when is_binary(schema_prefix) do
+    base = from(g in GapLog, order_by: [asc: g.inserted_at, asc: g.number])
+
+    query =
+      case Keyword.get(opts, :record_ids) do
+        ids when is_list(ids) ->
+          from(g in base, where: g.record_id in type(^ids, {:array, Ecto.UUID}))
+
+        _ ->
+          base
+      end
+
+    Repo.all(query, prefix: schema_prefix)
   end
 end

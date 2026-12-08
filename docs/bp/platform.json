@@ -2849,10 +2849,13 @@
       "cancel of a document that is already cancelled: refused, no second log line",
       "two cancels at once on the last number: row lock on the counter decides, only one returns the number (concurrency, decision 0061 lock order)"
     ],
-    "tests": [],
+    "tests": [
+      "test/letflow/number_sequences/cancel_number_test.exs"
+    ],
     "scenario": "test/uat/processes/BP-PLATFORM-32-number-return-or-gap.json",
     "uat": "design written; blocked until the build task merges (walkthrough script is a blocked skeleton)",
     "status": "planned",
+    "build_note": "PART 1 BUILT (T-4215): Letflow.NumberSequences.cancel_number/4 (return or gap under the counter row lock), the gap log table number_sequence_gap_log and list_gap_log/2. NOT BUILT: the read route and its permission, the cancel call from a document type (the HR order cancel); queued as the remainder",
     "requirement": "no REQ entry on main yet: owner-approved core fix 3 (PM 7 Dec 2026, D-267 answer В2); the build task is queued after this map merges"
   },
   {
@@ -2894,9 +2897,9 @@
         "functions": [],
         "route": null,
         "code_refs": [
-          "lib/letflow/number_sequences.ex:239"
+          "lib/letflow/number_sequences.ex:253"
         ],
-        "result": "PLANNED: with the test clock at 18:30 UTC on 31 Dec the numbers carry the old year in Asia/Almaty and, at 19:30 UTC, the new year with number 1 (the clock is injected in tests; the QA walk compares the year of a number made now with the year of the local date read from the tenant zone, never a fixed date)"
+        "result": "BUILT (T-4216; period_for/3 and Documents.period_of/2 read the tenant zone; unit test A4/A4a with the injected clock): with the test clock at 18:30 UTC on 31 Dec the numbers carry the old year in Asia/Almaty and, at 19:30 UTC, the new year with number 1 (the clock is injected in tests; the QA walk compares the year of a number made now with the year of the local date read from the tenant zone, never a fixed date)"
       }
     ],
     "inputs": [
@@ -3304,7 +3307,7 @@
         "actor": "TENANT_ADMIN",
         "forms": [],
         "functions": [
-          "Letflow.NumberSequences.allocate (existing, lib/letflow/number_sequences.ex:302)"
+          "Letflow.NumberSequences.allocate (existing, lib/letflow/number_sequences.ex:329)"
         ],
         "route": null,
         "code_refs": [],

@@ -184,25 +184,30 @@ defmodule Letflow.Modules.Stock.Minimums do
           Repo.rollback(:too_many_minimums)
 
         true ->
-          id = Ecto.UUID.generate()
+          # A concurrent PUT of the same new pair finds no row to lock above; the unique index
+          # arbitrates and the later writer updates the winner's row (INV-8: no 500).
+          {_n, [%{id: row_id}]} =
+            Repo.insert_all(
+              "stock_minimum",
+              [
+                %{
+                  id: Ecto.UUID.dump!(Ecto.UUID.generate()),
+                  item_id: Ecto.UUID.dump!(item_id),
+                  location_id: Ecto.UUID.dump!(loc_id),
+                  minimum: minimum,
+                  updated_by: Ecto.UUID.dump!(actor),
+                  inserted_at: now,
+                  updated_at: now
+                }
+              ],
+              prefix: prefix,
+              on_conflict: {:replace, [:minimum, :updated_by, :updated_at]},
+              conflict_target: [:item_id, :location_id],
+              returning: [:id]
+            )
 
-          Repo.insert_all(
-            "stock_minimum",
-            [
-              %{
-                id: Ecto.UUID.dump!(id),
-                item_id: Ecto.UUID.dump!(item_id),
-                location_id: Ecto.UUID.dump!(loc_id),
-                minimum: minimum,
-                updated_by: Ecto.UUID.dump!(actor),
-                inserted_at: now,
-                updated_at: now
-              }
-            ],
-            prefix: prefix
-          )
-
-          id
+          {:ok, row_uuid} = Ecto.UUID.load(row_id)
+          row_uuid
       end
     end)
     |> case do
