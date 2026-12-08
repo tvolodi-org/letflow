@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `mes` has 9 process(es): 4 implemented, 4 partial, 1 planned. Executed by: 9 direct, 0 definition.
+The area `mes` has 10 process(es): 4 implemented, 4 partial, 2 planned. Executed by: 10 direct, 0 definition.
 
 ## The processes of the area
 
@@ -20,6 +20,7 @@ The area `mes` has 9 process(es): 4 implemented, 4 partial, 1 planned. Executed 
 | BP-MES-07 | QC sample, result lines with limits, and the release / hold / reject decision of a batch (MES-M6) | A QC analyst draws a sample of a batch record, records result lines (parameter, value, optional lower and upper limit, unit; the line is... | QC analyst, QA releaser | partial | direct | no | no | see report |
 | BP-MES-08 | Batch report: one printable record of a batch (work order, recipe version, QC results, deviations with signatures, decisions) (MES-M8) | A QA releaser or an auditor reads the executed batch record as one document: the batch header, the work order, the recipe version it ran... | QA releaser, auditor | partial | direct | no | no | see report |
 | BP-MES-09 | Hold a lot in quarantine until quality releases or rejects it (MES-L1) | A quality user sets the quality status of a lot (quarantine, released, rejected) through the one lot quality writer; every change is audi... | TENANT_ADMIN | implemented | direct | no | no | see report |
+| BP-MES-10 | Refuse to move a lot that quality has not released: the composed posting guard, freeze first and then the lot rule, behind the stock setting lot_hold_enabled (MES-S2) | A stock posting is checked by ONE guard inside the posting transaction. | TENANT_ADMIN, STOREKEEPER | planned | direct | no | no | see report |
 
 ## BP-MES-01 -- Install the manufacturing module shell (mes_core) in a company
 
@@ -339,11 +340,55 @@ A quality user sets the quality status of a lot (quarantine, released, rejected)
 
 - COMMON PRACTICE AND SOURCES: ISO 9001:2015 clause 8.6 (release of products) and 8.7 (control of nonconforming outputs); 21 CFR Part 211 (211.84 testing and approval or rejection of components, 211.165 release testing); EU GMP Part I chapter 5 (quarantine status); ISA-95 (material lot with a quality status). The clause numbers are quoted from memory and UNVERIFIED. CORE / TENANT CUSTOMIZATION: CORE = the three statuses, the allowed moves (quarantine to released or rejected, released to quarantine, rejected is final), the one writer, the one audit entry and the permission atom. TENANT may change: who holds CatalogLotQuality (a role grant by the tenant administrator, no code fork) and the lot data itself. DEVIATION from docs/bp/backlog-sharpened-mes.md (the T-3819 note): the plan wanted a required reason for a quarantine or a rejection and a backfill step of the old lots as released; the merged code has neither -- the writer takes no reason, and a lot born before the field reads as released because there is no data step (a declarative backfill fails a tenant whose catalog_lot type has no instance yet). A posting that refuses a held lot is a later item (MES-S2, setting lot_hold_enabled, default off); nothing in stock reads the status yet.
 
+## BP-MES-10 -- Refuse to move a lot that quality has not released: the composed posting guard, freeze first and then the lot rule, behind the stock setting lot_hold_enabled (MES-S2)
+
+A stock posting is checked by ONE guard inside the posting transaction. The guard asks the count freeze first (a frozen place refuses the posting, as today) and only then the lot rule. The lot rule is off for every company until the company administrator switches the stock setting lot_hold_enabled on (default false); with it off the guard behaves exactly as the freeze guard of today. With it on, a lot whose quality status is not released cannot go out of stock: it is refused when it would be issued, handed over, consumed by a batch, taken out by a change of kind, or transferred to a place marked as a customer location. Moving a held lot between the company's own places, receiving it, counting it and reversing an earlier posting stay allowed. The refusal is a real HTTP 409 when the posting task is completed, nothing is written, and an audit entry ledger.posting_held is written. Quality releases the lot (BP-MES-09) and the same posting then goes through. Status: PLANNED, nothing of the lot rule exists on main (read: freeze_guard.ex has no lot read, the stock settings_schema has no lot_hold_enabled).
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- ModulesManage (switch the setting); StockPost completes the posting task
+- `STOREKEEPER` -- StockPost (starts the issue, hand-over and transfer documents)
+- `TENANT_ADMIN` -- CatalogLotQuality (release or reject the lot, BP-MES-09)
+
+**Steps.**
+
+1. **TENANT_ADMIN**: screen `Modules screen -> stock settings (web/src); NOT VERIFIED that the screen lists the new key: the settings form is generated from the module settings schema, read at build time`, call `PUT /api/v1/tenant/modules/stock/settings`, function `Letflow.Modules.Installs.put_settings/3 (the settings write; the new key lot_hold_enabled is added to the stock settings_schema by the build)`
+   Result: with the key absent or false the lot rule is skipped for every posting; with true it is applied. Today the schema refuses any key but count_freeze_limit_minutes (additionalProperties false at stock.ex:496), so the switch is the first thing the build adds. A role without ModulesManage gets 403; a non-boolean value is refused by the schema (422).
+2. **STOREKEEPER**: screen `stock document forms (issue, hand-over, transfer) -> web/src stock documents; the batch consume is started by the mes_core batch process (MES-S1), not by a form`, call `POST /api/v1/modules/stock/documents (start the issue, hand-over or transfer document; posting is not done yet)`, function `Letflow.Modules.Stock.Documents (document start)`
+   Result: the document is saved and the posting task is addressed to the administrator role; nothing is checked against the lot yet (the guard runs at completion, inside the posting transaction)
+3. **TENANT_ADMIN**: screen `My Tasks screen -> claim and complete the posting task`, call `POST /api/v1/tasks/:id/complete`, function `Letflow.Engine.complete_task/3`, `Letflow.Ledger.HandlerPost.run_guard/1 (shared hold lock, then the guard once with the tenant prefix and the summary: ledger id, cause, document type and id, balance keys)`, `Letflow.Modules.Stock.FreezeGuard.check/2 (today the whole guard; the build moves it behind the composed PostingGuard)`, `Letflow.Modules.Stock.PostingGuard (new, composed: freeze first, then the lot rule)`, `Letflow.Engine.record_posting_held_audit/4 (writes ledger.posting_held)`
+   Result: order of the rules: (1) the count freeze (and the quick-count hold) decides first; a frozen place is refused and the lot rule is not read. (2) Only if the freeze lets it pass and lot_hold_enabled is true: for the causes issue, hand_over, batch_consume (the consume of MES-S1) and kind_change_out every balance key with a lot slot is read; a lot whose status is quarantine or rejected refuses the posting with the label lot-quarantine or lot-rejected; for the cause transfer the posting is refused only when the to-side place carries customer_location true. (3) The refusal is HTTP 409 posting_held, details held_by = the label; nothing is written; the audit entry ledger.posting_held is written. A lot of another company is never read (the read is by tenant prefix only). A missing column or a failed read fails closed: the posting is refused with the guard failure, nothing posted.
+4. **TENANT_ADMIN**: screen `Lots screen -> set quality (BP-MES-09)`, call `POST /api/v1/modules/catalog_items/lots/:id/quality`, function `Letflow.Modules.CatalogItems.set_lot_quality/4`
+   Result: the lot is released; the same posting task completed again is no longer held by the lot rule and posts. Reversals and receipts of a held lot, and a transfer between two own places, were never held.
+
+**Refusals.**
+
+- freeze before lot: a posting on a frozen place of a held lot is refused by the freeze with the freeze label (the count number); the lot label is not shown
+- lot_hold_enabled false: no lot is ever refused by quality (the guard is the freeze guard of today)
+- role without ModulesManage cannot switch the setting: 403
+- a lot of another company is not held by this company's status
+- the unauthorized-access check: a caller without a credential, or a role without StockPost, gets the same refusal as for any stock route and nothing changes
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: none yet: MES-S2 (docs/design/mes/13-phase1-plan.md section S2, line 44) has no REQ entry in docs/requirements.yaml; the build task names it)
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+**Gaps.**
+
+- DEFECTS AND DECISIONS FOR THE BUILD (found by reading main on 2026-12-08). (1) WIRE CODE: the stock registration aliases posting_held to location_frozen (stock.ex:814; aliased/2 in handler_post.ex:398 looks the alias up by the core code only). So today every guard refusal of stock, a held lot included, would answer 409 location_frozen, which names a frozen place and misleads the user. The task and decision 0087 ask for a typed 409 posting_held for a lot. The build must choose one: (a) drop the alias and update every freeze test and text that asserts location_frozen (count_freeze_test, quick_count_test, old_app_writes.ex:166), or (b) keep location_frozen for the freeze and give the lot rule its own core code. Recommendation (a) only if the old application client can be moved; otherwise (b). Owner decision, flagged. (2) NO STATUS = RELEASED, NOT HELD: the plan (13-phase1-plan.md:140, 173) and the owner answer A.1 say a lot with no status is held when lot_hold_enabled is on. The merged writer stores a lot born released with NO field (lots.ex:235 drop_released) and reads a missing status as released (lots.ex:252), so a rule 'no status means held' would hold every normal lot and every released lot. This process expects: absent = released (as merged); held = quarantine or rejected only. Incoming goods that must wait for release are born quarantine (lots.ex:220). Owner to confirm. (3) NO DIRECTION IN THE GUARD SUMMARY: the summary lists balance keys without from and to (handler_post.ex:347-361; doc 09 section 5 point 3). Issue, consume and kind change go out by their cause alone, but 'transfer to a customer location' cannot be told from 'transfer from a customer location' by the keys. The build either adds the sign or the leg direction to the guard summary (a small core change in handler_post.ex, which the stock lane does not own) or refuses a transfer when ANY key is a customer place and a held lot is on it (stricter than the list: a held lot cannot be returned from a customer by transfer either). Recommendation: add the leg sign to the summary. Flagged. (4) the reason text of a quarantine is not in the merged writer, so the label cannot carry one: the label is lot-quarantine or lot-rejected (matches the label pattern handler_post.ex @held_by). (5) THE LIST IS A GUESS: issue, hand_over, consume, kind_change_out, transfer to a customer location is the starting list as written (D-269, doc 12 row 7, 09 section 5); the owner may change it; the build keeps the list in one place. The write path of the setting for the install of mes_core (MES-M5) is the same PUT route.
+- COMMON PRACTICE AND SOURCES: ISO 9001:2015 clause 8.7 (control of nonconforming outputs: identify and segregate so it is not delivered or used unintentionally) and 8.6 (release only after the planned checks); EU GMP Part I chapter 5 (quarantine status, a batch is not used or shipped until released); ISA-95 (material lot with a quality status). Clause wording is UNVERIFIED (quoted from memory, not opened). CORE / TENANT CUSTOMIZATION: CORE = the guard order (freeze first, then the lot rule), the held states (quarantine, rejected), the five movements of the starting list, the 409 refusal, the audit entry. TENANT: the switch lot_hold_enabled (upgrade-safe module setting), who holds CatalogLotQuality, and the customer_location marker of each place. Any other list of held movements is a core change, flagged. WALKTHROUGH SCRIPT: not written. The route, the setting key and the refusal code do not exist on main, so no request body or answer can be confirmed from the code (rule: do not guess); the build task delivers test/uat/processes/BP-MES-10.json (steps: switch the setting off, post a quarantined lot's issue: passes; switch on, post: 409; transfer to marked and to unmarked place; release the lot, post: passes; cleanup: switch the setting off, restore the balance) and the status moves to implemented only then. STOCK LANE: the build edits stock.ex, freeze_guard.ex (or a new posting_guard.ex) and handler_post.ex and moves route-count and golden pins, so it waits for every open stock-lane task that touches stock.ex or the posting path, first of all the low-stock task T-4225 (named by the PM; its state was not read), and runs alone in the lane.
+
 ## Orphans (docs/bp/orphans-mes.md)
 
 The orphan file of the area lists no orphan row (the file itself explains why: `docs/bp/orphans-mes.md`).
 
 ## Gaps of the area
 
-- 7 process(es) have no runner scenario: BP-MES-01, BP-MES-02, BP-MES-04, BP-MES-06, BP-MES-07, BP-MES-08, BP-MES-09
-- 5 process(es) are not implemented: BP-MES-01, BP-MES-04, BP-MES-06, BP-MES-07, BP-MES-08
+- 8 process(es) have no runner scenario: BP-MES-01, BP-MES-02, BP-MES-04, BP-MES-06, BP-MES-07, BP-MES-08, BP-MES-09, BP-MES-10
+- 6 process(es) are not implemented: BP-MES-01, BP-MES-04, BP-MES-06, BP-MES-07, BP-MES-08, BP-MES-10

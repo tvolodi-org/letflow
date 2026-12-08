@@ -59,6 +59,10 @@
       "dry_run": true
     },
     {
+      "process": "BP-ASSETS-19-module-settings-screen",
+      "dry_run": true
+    },
+    {
       "process": "BP-SUB-02",
       "dry_run": true
     }
