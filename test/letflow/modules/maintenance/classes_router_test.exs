@@ -14,7 +14,6 @@ defmodule Letflow.Modules.Maintenance.ClassesRouterTest do
 
   alias Letflow.AssetsFixture, as: A
   alias Letflow.Audit.Entry
-  alias Letflow.ModuleConnCase, as: M
   alias Letflow.Modules.Installs
   alias Letflow.StockFixture, as: S
 
@@ -53,7 +52,7 @@ defmodule Letflow.Modules.Maintenance.ClassesRouterTest do
     t
   end
 
-  defp req(method, path, token, body \\ nil) do
+  defp req(method, path, token, body) do
     conn =
       case body do
         nil -> Plug.Test.conn(method, path)
