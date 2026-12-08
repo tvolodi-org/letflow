@@ -1,9 +1,8 @@
 {
   "id": "BP-PLATFORM-38-country-print-defaults",
   "bp_entry": "BP-PLATFORM-38",
-  "title": "Default print forms by country: the company copies a default template and edits its own",
-  "description": "Walk of BP-PLATFORM-38: list the default print forms of the country; copy one default into the company's own template; the copy is a draft and the default is unchanged; edit and activate the copy; a print uses it; retire it and the print returns to the default (cleanup). Values are compared with what was read at the start.",
-  "status": "planned",
+  "title": "Copy a default print form of the country into the company's own template",
+  "description": "Walk of BP-PLATFORM-38: the pack lists z1 among its default forms; the administrator copies it (a draft, locale ru), activates and retires the copy (the print returns to the default); a form the country has no default for is 404; a default has no write path (no route exists, so the scenario cannot name one: the unit test C-4 proves it); a user without the permission is refused. A print that uses the activated copy is proven by the unit tests (form_print_company_template_test and the copy tests); the scenario prints no document because that needs a document of the form on the tenant.",
   "tenant": "${tenant}",
   "inputs": [],
   "dry_run": {
@@ -12,31 +11,53 @@
       "admin": "qoimeks-qa2-admin",
       "storekeeper": "qoimeks-qa2-storekeeper"
     },
-    "inputs": {},
-    "blocked_by": "PLANNED: the build task of this fix has not merged; no route or function to call yet. Lift this marker in the build task, then write the real request and answer from the code"
+    "inputs": {}
   },
   "steps": [
     {
       "id": "s1",
       "actor": "admin",
-      "description": "list the default print forms of the country",
-      "blocked_by": "PLANNED: the build task of this fix has not merged; no route or function to call yet. Lift this marker in the build task, then write the real request and answer from the code",
+      "description": "the pack lists z1 among its default forms",
       "do": {
         "api": "GET",
-        "path": "/api/v1/tenant/settings"
+        "path": "/api/v1/tenant/settings/country-pack"
       },
       "expect": {
-        "status": 200
+        "status": 200,
+        "json": {
+          "$.print_forms[?form=z1].form": "z1"
+        }
       }
     },
     {
       "id": "s2",
       "actor": "admin",
-      "description": "copy one default into the company's own template; the copy is a draft and the default is unchanged",
-      "blocked_by": "PLANNED: the build task of this fix has not merged; no route or function to call yet. Lift this marker in the build task, then write the real request and answer from the code",
+      "description": "copy the default z1 for locale ru: a draft is stored",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/documents/official-form-templates/defaults/z1/copy",
+        "body": {
+          "locale": "ru"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "$.status": "draft",
+          "$.form": "z1"
+        }
+      },
+      "save": {
+        "copy": "$.id"
+      }
+    },
+    {
+      "id": "s2b",
+      "actor": "admin",
+      "description": "the default itself is untouched (the starter still downloads)",
       "do": {
         "api": "GET",
-        "path": "/api/v1/tenant/settings"
+        "path": "/api/v1/documents/official-form-templates/starter/z1"
       },
       "expect": {
         "status": 200
@@ -45,11 +66,31 @@
     {
       "id": "s3",
       "actor": "admin",
-      "description": "edit and activate the copy; a print uses it; retire it and the print returns to the default (cleanup)",
-      "blocked_by": "PLANNED: the build task of this fix has not merged; no route or function to call yet. Lift this marker in the build task, then write the real request and answer from the code",
+      "description": "activate the copy",
       "do": {
-        "api": "GET",
-        "path": "/api/v1/tenant/settings"
+        "api": "POST",
+        "path": "/api/v1/documents/official-form-templates/${copy}/activate",
+        "body": {
+          "reason_code": "go_live"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.status": "active"
+        }
+      }
+    },
+    {
+      "id": "s3b",
+      "actor": "admin",
+      "description": "retire the copy (cleanup: the print returns to the default)",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/documents/official-form-templates/${copy}/retire",
+        "body": {
+          "reason_code": "go_live"
+        }
       },
       "expect": {
         "status": 200
@@ -57,16 +98,31 @@
     },
     {
       "id": "s4",
-      "actor": "storekeeper",
-      "description": "A user without the permission tries the change: refused, nothing changed.",
-      "blocked_by": "PLANNED: the build task of this fix has not merged; no route or function to call yet. Lift this marker in the build task, then write the real request and answer from the code",
+      "actor": "admin",
+      "description": "a form the country has no default for: 404",
       "do": {
-        "api": "GET",
-        "path": "/api/v1/tenant/settings"
+        "api": "POST",
+        "path": "/api/v1/documents/official-form-templates/defaults/nosuchform/copy",
+        "body": {}
       },
       "expect": {
-        "status": 200
+        "status": 404
+      }
+    },
+    {
+      "id": "s6",
+      "actor": "storekeeper",
+      "description": "a user without the permission cannot copy",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/documents/official-form-templates/defaults/z1/copy",
+        "body": {}
+      },
+      "expect": {
+        "status": 403
       }
     }
-  ]
+  ],
+  "cleanup": [],
+  "outputs": {}
 }

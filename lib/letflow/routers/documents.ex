@@ -19,6 +19,7 @@ defmodule Letflow.Routers.Documents do
   | `GET /official-form-templates/:id/download` | `:OfficialFormTemplatesManage` | `:tenant_wide` |
   | `GET /official-form-templates/:id/preview` | `:OfficialFormTemplatesManage` | `:tenant_wide` |
   | `POST /official-form-templates` | `:OfficialFormTemplatesManage` | `:tenant_wide` |
+  | `POST /official-form-templates/defaults/:form/copy` | `:OfficialFormTemplatesManage` | `:tenant_wide` |
   | `POST /official-form-templates/:id/activate` | `:OfficialFormTemplatesManage` | `:tenant_wide` |
   | `POST /official-form-templates/:id/retire` | `:OfficialFormTemplatesManage` | `:tenant_wide` |
   | `POST /official-form-templates/:id/rollback` | `:OfficialFormTemplatesManage` | `:tenant_wide` |
@@ -126,6 +127,12 @@ defmodule Letflow.Routers.Documents do
 
   authz_post "/official-form-templates", :OfficialFormTemplatesManage, scope: :tenant_wide do
     handle_template_upload(conn)
+  end
+
+  # T-4218 (BP-PLATFORM-38): copy a shipped default into the company's own draft template.
+  authz_post "/official-form-templates/defaults/:form/copy", :OfficialFormTemplatesManage,
+    scope: :tenant_wide do
+    handle_template_copy_default(conn, conn.params["form"])
   end
 
   authz_post "/official-form-templates/:id/activate", :OfficialFormTemplatesManage,
@@ -351,6 +358,22 @@ defmodule Letflow.Routers.Documents do
 
       _ ->
         Response.internal_error(conn)
+    end
+  end
+
+  defp handle_template_copy_default(conn, form) do
+    body = body(conn)
+    locale = Map.get(body, "locale", "default")
+
+    country =
+      case Letflow.Identity.get_tenant(conn.assigns.auth_context.tenant_id) do
+        {:ok, tenant} -> Letflow.CountryPack.country_of(tenant.settings)
+        _ -> Letflow.CountryPack.default_country()
+      end
+
+    case guarded(fn -> OFT.copy_default(prefix(conn), form, locale, actor_id(conn), country) end) do
+      {:ok, row} -> Response.created(conn, render_template_meta(row))
+      other -> reply_template_error(conn, other)
     end
   end
 

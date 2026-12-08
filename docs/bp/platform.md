@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `platform` has 40 process(es): 23 implemented, 8 partial, 9 planned. Executed by: 37 direct, 0 definition, 3 n/a.
+The area `platform` has 42 process(es): 27 implemented, 8 partial, 7 planned. Executed by: 39 direct, 0 definition, 3 n/a.
 
 ## The processes of the area
 
@@ -45,12 +45,14 @@ The area `platform` has 40 process(es): 23 implemented, 8 partial, 9 planned. Ex
 | BP-PLATFORM-32 | A cancelled document's number returns to its series only if it is the last of the series; otherwise a logged gap | Common practice for numbered documents (gap-free series with an audited exception): a document is cancelled by a new document, the old on... | TENANT_ADMIN, CHIEF_HR_OFFICER | planned | direct | yes | no | see report |
 | BP-PLATFORM-33 | The year in a document number follows the tenant time zone | For a series that restarts every year the year (and so the 'first number of the year') is the year of the tenant's LOCAL date at the mome... | TENANT_ADMIN | planned | direct | yes | no | see report |
 | BP-PLATFORM-34 | Working calendar: a per-country table of holidays and transfers, used by the timesheet and by working-day arithmetic | A table per country and year: each row is a date and its kind (public holiday, working day moved to a day off, day off moved to a working... | CHIEF_HR_OFFICER, TENANT_ADMIN | planned | direct | yes | no | see report |
-| BP-PLATFORM-35 | Set the country of a company (default Kazakhstan; existing companies keep today's behaviour) | A COUNTRY field per tenant: an ISO 3166-1 alpha-2 code in the closed tenant settings list. | TENANT_ADMIN | planned | direct | yes | no | see report |
-| BP-PLATFORM-36 | Install the country data pack of a company (Kazakhstan first): default time zone and currency, holidays and transfers, legal minimum leave days, default print forms | When a company has a country, a pack LOADER writes the pack's tables as data in the company: (1) default time zone and currency (used onl... | TENANT_ADMIN, PLATFORM_ADMIN | planned | direct | yes | no | see report |
-| BP-PLATFORM-37 | Legal minimum of leave days: a company may raise it, never go below it | The pack carries, per leave type, the legal minimum number of days and the unit (Kazakhstan: calendar days; 24 days a year is the value o... | TENANT_ADMIN | planned | direct | yes | no | see report |
-| BP-PLATFORM-38 | Default print forms by country: the company copies a default template and edits its own | The pack lists default print forms for the country (Kazakhstan: the shipped official forms, priv/print_forms/, with ru and kk text in pri... | TENANT_ADMIN | planned | direct | yes | no | see report |
+| BP-PLATFORM-35 | Set the country of a company (default Kazakhstan; existing companies keep today's behaviour) | A COUNTRY field per tenant: an ISO 3166-1 alpha-2 code in the closed tenant settings list. | TENANT_ADMIN | implemented | direct | yes | no | see report |
+| BP-PLATFORM-36 | Install the country data pack of a company (Kazakhstan first): default time zone and currency, holidays and transfers, legal minimum leave days, default print forms | When a company has a country, a pack LOADER writes the pack's tables as data in the company: (1) default time zone and currency (used onl... | TENANT_ADMIN | implemented | direct | yes | no | see report |
+| BP-PLATFORM-37 | Legal minimum of leave days: a company may raise it, never go below it | The pack carries, per leave type, the legal minimum number of days and the unit (Kazakhstan: calendar days; 24 days a year is the value o... | TENANT_ADMIN | implemented | direct | yes | no | see report |
+| BP-PLATFORM-38 | Default print forms by country: the company copies a default template and edits its own | The pack lists default print forms for the country (Kazakhstan: the shipped official forms, priv/print_forms/, with ru and kk text in pri... | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-PLATFORM-39 | Approval route, slice 1: one stage, one approver or N, a 'no' stops the route | The approval route, slice 1: ONE stage. An administrator sets, per module, who approves (a role or a named person) and how many must appr... | TENANT_ADMIN, TENANT_USER | planned | direct | no | no | see report |
 | BP-PLATFORM-40 | Approval route, slice 2: several stages in order, a 'no' stops the route | The approval route, slice 2: SEVERAL stages in order (for example operator, specialist, boss), each with its own who and how many; a 'no'... | TENANT_ADMIN, TENANT_USER | planned | direct | no | no | see report |
+| BP-PLATFORM-41 | Print-template editor: the company edits its own copy of a form template, inserts known fields from a picker, and may reset the copy to the country default | OWNER D-268 point 5: print forms are templates the company edits as it wishes; the country default (BP-PLATFORM-38) stays untouched. | TENANT_ADMIN | planned | direct | no | no | see report |
+| BP-PLATFORM-42 | Print-template preview with a sample document and print as the company edited it (the document data and the numbering stay fixed) | After editing (BP-PLATFORM-41) the administrator checks the result before it goes live and the company then prints real documents with th... | TENANT_ADMIN, STOREKEEPER | planned | direct | no | no | see report |
 
 ## BP-PLATFORM-01 -- Register a tenant (company) through the registration process and look it up
 
@@ -1455,11 +1457,11 @@ A table per country and year: each row is a date and its kind (public holiday, w
 
 **Steps.**
 
-1. **CHIEF_HR_OFFICER**.
+1. **CHIEF_HR_OFFICER**: function `Letflow.CountryPack.WorkingCalendar.rows/2`
    Result: PLANNED: read the Kazakhstan 2026 table (seeded): holidays and transfers listed by date and kind
 2. **CHIEF_HR_OFFICER**.
    Result: PLANNED: add a company day off and then remove it; every change writes an audit line
-3. **CHIEF_HR_OFFICER**.
+3. **CHIEF_HR_OFFICER**: function `Letflow.CountryPack.WorkingCalendar.working_days_in_month/3`, `Letflow.CountryPack.WorkingCalendar.add_working_days/3`
    Result: PLANNED: ask for the number of working days of one month and for the day after a holiday: the answers follow the table (a transferred working day counts as a day off, a worked-instead day counts as a working day); the numbers are compared with the table read at the start of the walk, never fixed
 
 **Refusals.**
@@ -1468,13 +1470,17 @@ A table per country and year: each row is a date and its kind (public holiday, w
 - a duplicate date for one country and kind: refused 409/422 (the build task fixes the code)
 - a date outside the year: refused
 
+**Tests.**
+
+- `test/letflow/country_pack/working_calendar_test.exs`
+
 **Runner scenario.**
 
 - `test/uat/processes/BP-PLATFORM-34-working-calendar.json` (runner id `BP-PLATFORM-34-working-calendar`)
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry on main yet: owner-approved core fix 3 (PM 7 Dec 2026, D-267 answer В2); the build task is queued after this map merges)
+- implementation: `planned` (requirement: no REQ entry on main yet: owner-approved core fix 3 (PM 7 Dec 2026, D-267 answer В2); the build task is queued after this map merges. SLICE 1 DELIVERED (T-4217): the Kazakhstan 2026 table as platform data and the read and arithmetic functions; REMAINDER: tenant extra days with the edit permission, routes, audit, 6-day week, the scenario)
 - UAT: design written; blocked until the build task merges
 - security: no
 
@@ -1488,17 +1494,23 @@ A COUNTRY field per tenant: an ISO 3166-1 alpha-2 code in the closed tenant sett
 
 **Steps.**
 
-1. **TENANT_ADMIN**.
-   Result: PLANNED: read the settings: country is KZ for a tenant that never set it
-2. **TENANT_ADMIN**.
-   Result: PLANNED: set country to another code of the pack list; the answer shows it; the audit has a line
-3. **TENANT_ADMIN**.
-   Result: PLANNED: set the country back to KZ (cleanup)
+1. **TENANT_ADMIN**: call `GET /api/v1/tenant/settings`
+   Result: BUILT (T-4218): the settings answer shows country KZ for a tenant that never set it
+2. **TENANT_ADMIN**: call `PATCH /api/v1/tenant/settings`
+   Result: BUILT (T-4218): set country KZ (the only pack today); a code with no pack is 422 and the setting stays; one tenant_settings.updated audit line per change
+3. **TENANT_ADMIN**: call `PATCH /api/v1/tenant/settings`
+   Result: BUILT (T-4218): set the country back to null (cleanup), it reads KZ again
 
 **Refusals.**
 
 - a code that is not two capital letters or has no pack: 422, setting unchanged
 - a caller without TenantSettingsManage: 403
+
+**Tests.**
+
+- `test/letflow/country_pack_test.exs`
+- `test/letflow/identity/tenant_test.exs`
+- `test/letflow/routers/country_pack_routes_test.exs`
 
 **Runner scenario.**
 
@@ -1506,8 +1518,8 @@ A COUNTRY field per tenant: an ISO 3166-1 alpha-2 code in the closed tenant sett
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry on main yet: owner-approved core change (PM 7 Dec 2026, decision 2 of proposals/hr-three-decisions-for-the-owner.md, D-253); the build task is queued after this map merges)
-- UAT: design written; blocked until the build task merges
+- implementation: `implemented` (requirement: REQ-915 (task T-4218; owner OK PM 7 Dec 2026, D-253; no GitHub issue))
+- UAT: walkthrough test/uat/processes/BP-PLATFORM-35-country-setting.json runnable (check_processes green); QA run after the merge
 - security: no
 
 ## BP-PLATFORM-36 -- Install the country data pack of a company (Kazakhstan first): default time zone and currency, holidays and transfers, legal minimum leave days, default print forms
@@ -1516,19 +1528,18 @@ When a company has a country, a pack LOADER writes the pack's tables as data in 
 
 **Actors and their permissions.**
 
-- `TENANT_ADMIN` -- TenantSettingsManage (existing, routers/tenant_settings.ex:42,46)
-- `PLATFORM_ADMIN` -- platform scope (to be named by the build task)
+- `TENANT_ADMIN` -- TenantSettingsManage (existing)
 
 **Steps.**
 
-1. **PLATFORM_ADMIN**.
-   Result: PLANNED: load the Kazakhstan pack into the company; the answer lists the tables and row counts
-2. **TENANT_ADMIN**.
-   Result: PLANNED: read each table of the pack: time zone and currency defaults, calendar rows, leave minimums, print templates
-3. **PLATFORM_ADMIN**.
-   Result: PLANNED: load the pack a second time: nothing changes, a value edited by the tenant is kept
-4. **PLATFORM_ADMIN**.
-   Result: PLANNED: remove the pack rows added by the walk (cleanup)
+1. **TENANT_ADMIN**: call `POST /api/v1/tenant/settings/country-pack/load`, function `Letflow.CountryPack.Loader.load/3`
+   Result: BUILT (T-4218): load the pack into the company's own tenant (TenantSettingsManage, not PLATFORM_ADMIN: the load writes only absent values of the caller's own tenant); the answer lists the tables and row counts
+2. **TENANT_ADMIN**: call `GET /api/v1/tenant/settings/country-pack`, function `Letflow.CountryPack.summary/1`
+   Result: BUILT (T-4218): read each table of the pack: defaults, calendar rows, leave minimums, print forms
+3. **TENANT_ADMIN**: call `POST /api/v1/tenant/settings/country-pack/load`, function `Letflow.CountryPack.Loader.load/3`
+   Result: BUILT (T-4218): load a second time: nothing changes, a value the company set is kept
+4. **TENANT_ADMIN**: call `PATCH /api/v1/tenant/settings`
+   Result: BUILT (T-4218): cleanup clears the keys the walk set (country, leave.days_per_year)
 
 **Refusals.**
 
@@ -1536,14 +1547,19 @@ When a company has a country, a pack LOADER writes the pack's tables as data in 
 - a caller without the pack permission: 403, nothing written
 - a pack row that is below a legal minimum or malformed: the whole load refused, nothing written
 
+**Tests.**
+
+- `test/letflow/country_pack_test.exs`
+- `test/letflow/routers/country_pack_routes_test.exs`
+
 **Runner scenario.**
 
 - `test/uat/processes/BP-PLATFORM-36-country-pack-load.json` (runner id `BP-PLATFORM-36-country-pack-load`)
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry on main yet: owner-approved core change (PM 7 Dec 2026, decision 2 of proposals/hr-three-decisions-for-the-owner.md, D-253); the build task is queued after this map merges)
-- UAT: design written; blocked until the build task merges
+- implementation: `implemented` (requirement: REQ-915 (task T-4218; owner OK PM 7 Dec 2026, D-253; no GitHub issue))
+- UAT: walkthrough test/uat/processes/BP-PLATFORM-36-country-pack-load.json runnable (check_processes green); QA run after the merge
 - security: no
 
 ## BP-PLATFORM-37 -- Legal minimum of leave days: a company may raise it, never go below it
@@ -1556,14 +1572,14 @@ The pack carries, per leave type, the legal minimum number of days and the unit 
 
 **Steps.**
 
-1. **TENANT_ADMIN**.
-   Result: PLANNED: read the minimum and the company value of annual leave days
-2. **TENANT_ADMIN**.
-   Result: PLANNED: raise the value by one: accepted
-3. **TENANT_ADMIN**.
-   Result: PLANNED: set the value one below the minimum: refused, the value stays
-4. **TENANT_ADMIN**.
-   Result: PLANNED: restore the value read at the start (cleanup)
+1. **TENANT_ADMIN**: call `GET /api/v1/tenant/settings/country-pack`, `GET /api/v1/tenant/settings`, function `Letflow.CountryPack.leave_minimum/2`
+   Result: BUILT (T-4218): read the minimum (24 calendar days, UNVERIFIED) and the company value of annual leave days
+2. **TENANT_ADMIN**: call `PATCH /api/v1/tenant/settings`
+   Result: BUILT (T-4218): raise the value: accepted
+3. **TENANT_ADMIN**: call `PATCH /api/v1/tenant/settings`
+   Result: BUILT (T-4218): a value below the minimum is 422 and the stored value stays
+4. **TENANT_ADMIN**: call `PATCH /api/v1/tenant/settings`
+   Result: BUILT (T-4218): clear the value (cleanup)
 
 **Refusals.**
 
@@ -1571,14 +1587,19 @@ The pack carries, per leave type, the legal minimum number of days and the unit 
 - a non-number or negative value: 422
 - a caller without the settings permission: 403
 
+**Tests.**
+
+- `test/letflow/identity/tenant_test.exs`
+- `test/letflow/routers/country_pack_routes_test.exs`
+
 **Runner scenario.**
 
 - `test/uat/processes/BP-PLATFORM-37-leave-minimum.json` (runner id `BP-PLATFORM-37-leave-minimum`)
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry on main yet: owner-approved core change (PM 7 Dec 2026, decision 2 of proposals/hr-three-decisions-for-the-owner.md, D-253); the build task is queued after this map merges)
-- UAT: design written; blocked until the build task merges
+- implementation: `implemented` (requirement: REQ-915 (task T-4218; owner OK PM 7 Dec 2026, D-253; no GitHub issue))
+- UAT: walkthrough test/uat/processes/BP-PLATFORM-37-leave-minimum.json runnable (check_processes green); QA run after the merge
 - security: no
 
 ## BP-PLATFORM-38 -- Default print forms by country: the company copies a default template and edits its own
@@ -1591,12 +1612,12 @@ The pack lists default print forms for the country (Kazakhstan: the shipped offi
 
 **Steps.**
 
-1. **TENANT_ADMIN**.
-   Result: PLANNED: list the default print forms of the country
-2. **TENANT_ADMIN**.
-   Result: PLANNED: copy one default into the company's own template; the copy is a draft and the default is unchanged
-3. **TENANT_ADMIN**.
-   Result: PLANNED: edit and activate the copy; a print uses it; retire it and the print returns to the default (cleanup)
+1. **TENANT_ADMIN**: call `GET /api/v1/tenant/settings/country-pack`, function `Letflow.CountryPack.print_forms/1`
+   Result: BUILT (T-4218): list the default print forms of the country
+2. **TENANT_ADMIN**: call `POST /api/v1/documents/official-form-templates/defaults/:form/copy`, function `Letflow.Documents.OfficialFormTemplates.copy_default/5`
+   Result: BUILT (T-4218): copy one default into the company's own template; the copy is a draft and the default is unchanged
+3. **TENANT_ADMIN**: call `POST /api/v1/documents/official-form-templates/:id/activate`, `POST /api/v1/documents/official-form-templates/:id/retire`
+   Result: BUILT (T-4218): activate the copy (existing life cycle); retire it and the print returns to the default. The template EDITOR is a later task
 
 **Refusals.**
 
@@ -1604,14 +1625,18 @@ The pack lists default print forms for the country (Kazakhstan: the shipped offi
 - copying a form the country has no default for: 404
 - a caller without the template permission: 403
 
+**Tests.**
+
+- `test/letflow/routers/documents_official_form_templates_test.exs`
+
 **Runner scenario.**
 
 - `test/uat/processes/BP-PLATFORM-38-country-print-defaults.json` (runner id `BP-PLATFORM-38-country-print-defaults`)
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry on main yet: owner-approved core change (PM 7 Dec 2026, decision 2 of proposals/hr-three-decisions-for-the-owner.md, D-253); the build task is queued after this map merges)
-- UAT: design written; blocked until the build task merges
+- implementation: `implemented` (requirement: REQ-915 (task T-4218; owner OK PM 7 Dec 2026, D-253; no GitHub issue))
+- UAT: walkthrough test/uat/processes/BP-PLATFORM-38-country-print-defaults.json runnable (check_processes green); QA run after the merge
 - security: no
 
 ## BP-PLATFORM-39 -- Approval route, slice 1: one stage, one approver or N, a 'no' stops the route
@@ -1691,6 +1716,79 @@ The approval route, slice 2: SEVERAL stages in order (for example operator, spec
 - UAT: planned -- no runner scenario yet.
 - security: no
 
+## BP-PLATFORM-41 -- Print-template editor: the company edits its own copy of a form template, inserts known fields from a picker, and may reset the copy to the country default
+
+OWNER D-268 point 5: print forms are templates the company edits as it wishes; the country default (BP-PLATFORM-38) stays untouched. This process is the EDITOR on top of the copy action. CORE (as in the books: a document template with merge fields over a closed field list, the engine fills data and never runs template code): a copy of a default is a draft; the administrator edits the draft, inserts fields ONLY from a picker of the known names of that form (document fields, table columns, totals, and the company fields), saves a new draft version, and activates it; the check on save is the existing one and runs again at activation and at every print. ALLOWED MARKUP (the sanitizer, lib/letflow/documents/form_template/sanitizer.ex:63-135): a Word package with the kept parts document, styles, settings, font table, numbering, theme, headers and footers, and PNG or JPEG images; REFUSED: macros, ActiveX, OLE objects, embeddings, any .bin part, custom XML, embedded fonts, alternate-content chunks, any other image type, a DOCTYPE, external relationships, field codes, tracked changes, data binding, a placeholder inside a header, footer or text box, an unknown or malformed {{name}}; DROPPED silently: document properties, web settings, footnotes, endnotes and comments. No script, no formula, no expression: a name is looked up in the closed list and replaced by plain text (never XML). NOT EDITABLE, by design: the legal text (locked names), the document data and the document numbering (they come from the posted document at print time). RESET: the company retires its copy and the print returns to the default; a rollback to an earlier version of the copy is the existing rollback. AUDIT: every save, activation, retirement and rollback writes one audit row (document.official_form_template_uploaded, _activated, _retired, _rolled_back, official_form_templates.ex:510) with actor, form, locale, version number and the SHA-256 of the file, never the text. PERMISSION: no new atom. OfficialFormTemplatesManage (lib/letflow/api/authorization.ex:644) already guards every template route; TENANT_ADMIN holds it through the derived rule, PLATFORM_ADMIN through the catch-all, it is non-assignable. PIN IMPACT: a new permission atom is NOT needed, so the permission-matrix golden (priv/permission_matrix/effective.golden:81,196,311,426,541) and the 15 position pins do not move; each NEW ROUTE the build adds under the same atom moves the route-count pins (grep 'length(snapshot) ==' and '__authz_routes__' in test/, test/letflow/api/documents_route_classes_test.exs, the tenant-admin route-count pin) and the web nav is unchanged (the page admin/official-forms exists, router.tsx:177, AppShell.tsx:80). WHAT IS HARD-WIRED TODAY (READ at origin/main, 8 Dec 2026): (a) there is NO in-app editor: a company copy is a stored Word file (.docx); the way to edit it is the round trip copy, download, edit in Word, upload as a new draft, preview, activate (routes lib/letflow/routers/documents.ex:109-143; screen web/src/pages/admin/official-forms/OfficialFormDetail.tsx, header comment line 1-2: starter, upload, refusal list, version history); (b) the field vocabulary is CLOSED per form and derived from the shipped layout (lib/letflow/documents/form_template/keys.ex:1-20): legal text (headings, captions, stamps, column titles) is locked as 'legal.*' names and a company never types a legal word; the editable names are the data fields of the form, the table columns, the totals and one company-record name, the logo ('tenant.logo', keys.ex:20); the organisation name and BIN are ordinary data fields of the form ('org_name', 'org_bin', lib/letflow/modules/stock/form_count.ex:64), filled at print time from the legal entity of the document's org unit, not from a company record; (c) there is no picker: the administrator writes {{name}} by hand in Word; an unknown or malformed name is refused (lib/letflow/documents/form_template/check.ex:18, run_join.ex:122); (d) the preview fills the template with a SYNTHETIC sample (names in square brackets, two table lines) and answers a downloaded .docx, not a screen (lib/letflow/documents/form_template/sample.ex:1-9; lib/letflow/routers/documents.ex:386-425); (e) a print uses the edited template ONLY as .docx; the PDF is always the platform layout (lib/letflow/documents/form_print.ex:55-62); (f) only languages ru and kk are filled (lib/letflow/documents/form_template.ex:77); (g) the country default is compiled data (priv/print_forms/*.json) with no write path; the copy action exists (BP-PLATFORM-38, official_form_templates.ex:77); (h) 'reset to the default' exists only as retire: retiring the active copy makes the print return to the default (BP-PLATFORM-38 step 3). WHAT THE BUILD MUST MOVE (slice 1, recommended by the BA): (1) a FIELD PICKER on the template screen: a read route that lists, for one form, the closed names in groups (document fields, table columns, totals, the logo and the company fields) with a plain-language caption each, taken from Keys.for_form so the list cannot drift from the check; (2) COMPANY FIELDS: today only the logo is a company-record name; the legal-entity name and BIN are document data. To 'insert fields from the Company record' the build adds a small closed set of company names (for example the legal name and the BIN of the tenant's own legal entity) to the vocabulary and to the filler, read from the tenant's own record only (INV-1), with the test that a name outside the set stays refused; the exact set is an OWNER decision (flag below); (3) an EDIT ACTION: 'edit the copy' downloads the copy and a 'save as new draft' takes the edited file (the upload route already does this); the screen explains every refusal in plain words (RefusalList exists, web/src/pages/admin/official-forms/RefusalList.tsx); (4) a RESET button wired to retire with an explanatory dialog (the reason dialog exists, ReasonDialog.tsx). FLAGGED TO THE OWNER (deviation or open choice, with options): OPTION A (recommended, slice 1) the Word round trip plus the picker, because the whole safety chain (sanitizer, closed list, re-check at print) already exists for .docx and a company already owns Word; OPTION B a rich-text editor in the browser that writes the .docx itself: nicer for the user, but a new editor component, a new docx writer path and a second set of markup rules to keep equal to the sanitizer; decide before it is queued; OPTION C HTML templates: a different engine, it would leave the official-form check of 0089 and is NOT recommended. Sources: ECMA-376 / ISO/IEC 29500 (Office Open XML, WordprocessingML; clause numbers UNVERIFIED, not opened); OWASP File Upload Cheat Sheet and OWASP Server-Side Template Injection guidance (edition UNVERIFIED); docs/migration/decisions/0089 (company templates of official forms, D1-D5; the decision file was not re-read in this task, the module docs of lib/letflow/documents/form_template.ex and official_form_templates.ex quote it); owner D-268 point 5 (PM order 8 Dec 2026). WALKTHROUGH: test/uat/processes/BP-PLATFORM-41-print-template-editor.json.draft (draft, blocked until the build merges; the file upload step is a runner gap: the runner has no multipart file body).
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- OfficialFormTemplatesManage (existing, lib/letflow/api/authorization.ex:644; non-assignable)
+
+**Steps.**
+
+1. **TENANT_ADMIN**: screen `admin/official-forms (existing screen: list of forms and detail, web/src/pages/admin/official-forms/OfficialFormTemplatesPage.tsx)`, call `POST /api/v1/documents/official-form-templates/defaults/:form/copy`, function `Letflow.Documents.OfficialFormTemplates.copy_default/5`
+   Result: EXISTING (BP-PLATFORM-38): the default of the country is copied into the company's own draft; the default is unchanged
+2. **TENANT_ADMIN**: screen `admin/official-forms detail: the field picker (planned)`, call `GET /api/v1/documents/official-form-templates/fields/:form (planned)`, function `Letflow.Documents.FormTemplate.Keys.for_form/1 (existing, the source of the list)`, `Letflow.Documents.OfficialFormTemplates.field_catalog/1 (planned)`
+   Result: PLANNED: the closed list of names of the form in groups with a caption each, including the company fields; nothing outside this list can be inserted
+3. **TENANT_ADMIN**: screen `admin/official-forms detail: download, upload with the refusal list (existing)`, call `GET /api/v1/documents/official-form-templates/:id/download`, `POST /api/v1/documents/official-form-templates`, function `Letflow.Documents.OfficialFormTemplates.upload/4`, `Letflow.Documents.FormTemplate.check/3`, `Letflow.Documents.FormTemplate.Sanitizer.run/2`
+   Result: EXISTING: the edited file is checked (allowed markup, closed names, legal fields present) and stored as a NEW draft version; a refusal stores nothing and lists the codes with places, never the company text; one audit row on success
+4. **TENANT_ADMIN**: screen `admin/official-forms detail: activate, retire (reset), rollback (existing)`, call `POST /api/v1/documents/official-form-templates/:id/activate`, `POST /api/v1/documents/official-form-templates/:id/retire`, `POST /api/v1/documents/official-form-templates/:id/rollback`, function `Letflow.Documents.OfficialFormTemplates.activate/5`, `Letflow.Documents.OfficialFormTemplates.retire/4`, `Letflow.Documents.OfficialFormTemplates.rollback/5`
+   Result: EXISTING: the new version becomes the one active copy (the previous one is retired in the same step); retiring the active copy resets the print to the country default; one audit row each
+
+**Refusals.**
+
+- a file with a macro, an embedded object, a field code, a tracked change or an unknown or malformed {{name}}: 422 with the codes and places, nothing stored
+- a caller without OfficialFormTemplatesManage: 403, nothing changed
+- the country default cannot be edited: it has no write route
+- a template of another company: 404, identical to an absent id (INV-5)
+- a template that a later release made outdated cannot be activated and is refused at print (never replaced silently by the standard form)
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry on main yet: the build task is queued after this page merges (owner D-268 point 5, PM order 8 Dec 2026); picker and company fields are the new part, the rest exists (T-1982, T-2003, T-4218))
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+## BP-PLATFORM-42 -- Print-template preview with a sample document and print as the company edited it (the document data and the numbering stay fixed)
+
+After editing (BP-PLATFORM-41) the administrator checks the result before it goes live and the company then prints real documents with the active template. CORE: (1) PREVIEW with a SAMPLE: the template is filled with the synthetic sample of its form (bracketed names, two table lines, no company data), in ru or kk, and shown as a download today; the build adds an on-screen result. (2) PRINT AS EDITED: the print routes of the modules (stock, assets) pick the company's ACTIVE template (language row before 'default') and fill it from the posted document; the data and the document number come from the document and are NOT editable in the template; the print re-runs the whole check and answers 422 form_template_outdated when the template no longer passes, never falling back to the standard form silently. AUDIT: a preview and a print are reads and write no audit row (official_form_templates.ex:241-246 doc). PERMISSION: preview needs OfficialFormTemplatesManage (existing); a print needs the read permission of the module of the document (StockRead, AssetsRead), unchanged. No new atom, no matrix pin moves. WHAT IS HARD-WIRED TODAY (READ at origin/main, 8 Dec 2026): (a) there is NO in-app editor: a company copy is a stored Word file (.docx); the way to edit it is the round trip copy, download, edit in Word, upload as a new draft, preview, activate (routes lib/letflow/routers/documents.ex:109-143; screen web/src/pages/admin/official-forms/OfficialFormDetail.tsx, header comment line 1-2: starter, upload, refusal list, version history); (b) the field vocabulary is CLOSED per form and derived from the shipped layout (lib/letflow/documents/form_template/keys.ex:1-20): legal text (headings, captions, stamps, column titles) is locked as 'legal.*' names and a company never types a legal word; the editable names are the data fields of the form, the table columns, the totals and one company-record name, the logo ('tenant.logo', keys.ex:20); the organisation name and BIN are ordinary data fields of the form ('org_name', 'org_bin', lib/letflow/modules/stock/form_count.ex:64), filled at print time from the legal entity of the document's org unit, not from a company record; (c) there is no picker: the administrator writes {{name}} by hand in Word; an unknown or malformed name is refused (lib/letflow/documents/form_template/check.ex:18, run_join.ex:122); (d) the preview fills the template with a SYNTHETIC sample (names in square brackets, two table lines) and answers a downloaded .docx, not a screen (lib/letflow/documents/form_template/sample.ex:1-9; lib/letflow/routers/documents.ex:386-425); (e) a print uses the edited template ONLY as .docx; the PDF is always the platform layout (lib/letflow/documents/form_print.ex:55-62); (f) only languages ru and kk are filled (lib/letflow/documents/form_template.ex:77); (g) the country default is compiled data (priv/print_forms/*.json) with no write path; the copy action exists (BP-PLATFORM-38, official_form_templates.ex:77); (h) 'reset to the default' exists only as retire: retiring the active copy makes the print return to the default (BP-PLATFORM-38 step 3). WHAT THE BUILD MUST MOVE: (1) PREVIEW ON SCREEN: today the preview is a downloaded .docx; the build adds a rendered view (the platform has no docx-to-image renderer, so the options are: show the filled text and table in a plain on-screen view built from the same filler output, or keep the download; the BA recommends the on-screen text view plus the download); (2) PREVIEW WITH A REAL DOCUMENT (the owner asked for a 'sample document'): optional second mode, the administrator picks one posted document of the tenant and sees the template filled with it; this crosses into the module's data, so it needs the module read permission of the caller as well as OfficialFormTemplatesManage and a cross-module negative test; treat it as slice 2 and FLAG it to the owner; (3) PDF: a print as PDF ignores the company template today (form_print.ex:61-62). To print an EDITED template as PDF the product needs a docx-to-PDF path, which it does not have and which needs a new dependency or an external converter; OPTIONS: keep Word (.docx) as the only way to print an edited template and say so on the screen (recommended for slice 1, no new dependency); build a converter later with the owner's approval; (4) LANGUAGES: only ru and kk are filled; a country with another language (a later pack) needs a core change (analysis C7 of docs/bp/localization-by-tenant-analysis.md) and is not part of this slice. Sources: ECMA-376 / ISO/IEC 29500 (Office Open XML, WordprocessingML; clause numbers UNVERIFIED, not opened); OWASP File Upload Cheat Sheet and OWASP Server-Side Template Injection guidance (edition UNVERIFIED); docs/migration/decisions/0089 (company templates of official forms, D1-D5; the decision file was not re-read in this task, the module docs of lib/letflow/documents/form_template.ex and official_form_templates.ex quote it); owner D-268 point 5 (PM order 8 Dec 2026). WALKTHROUGH: test/uat/processes/BP-PLATFORM-42-print-template-preview-print.json.draft (draft, blocked until the build merges; the file upload step is a runner gap: the runner has no multipart file body).
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- OfficialFormTemplatesManage (existing; preview)
+- `STOREKEEPER` -- StockRead (existing; prints a stock document)
+
+**Steps.**
+
+1. **TENANT_ADMIN**: screen `admin/official-forms detail: preview ru / kk buttons (existing, OfficialFormDetail.tsx); on-screen preview (planned)`, call `GET /api/v1/documents/official-form-templates/:id/preview`, function `Letflow.Documents.FormTemplate.preview/4`, `Letflow.Documents.FormTemplate.Sample.data/1`
+   Result: EXISTING: the template filled with the synthetic sample, as a .docx download, lang ru or kk (a lang that differs from the locale of the template: 422). PLANNED: the same result on screen
+2. **STOREKEEPER**: screen `the print button of a stock document (existing)`, call `GET /api/v1/modules/stock/documents/:id/print?form=z1&format=docx&lang=ru`, function `Letflow.Documents.FormPrint.build/5`, `Letflow.Documents.OfficialFormTemplates.print_docx/5`, `Letflow.Documents.OfficialFormTemplates.active_for_print/3`
+   Result: EXISTING: with an active company template the .docx is the edited template filled with the document's data and number; without one, the platform form; a template that fails the check: 422 form_template_outdated
+3. **TENANT_ADMIN**: screen `admin/official-forms detail: preview with a real document (planned, slice 2)`, call `GET /api/v1/documents/official-form-templates/:id/preview?document=<id> (planned)`, function `Letflow.Documents.OfficialFormTemplates.preview_with_document/4 (planned)`
+   Result: PLANNED (slice 2, owner decision): the template filled with one real document the caller may read; nothing stored; a document the caller may not read looks the same as an absent one
+
+**Refusals.**
+
+- a caller without OfficialFormTemplatesManage cannot preview: 403
+- lang different from the template's own locale: 422
+- a template that fails the check at print: 422 form_template_outdated, no silent fallback
+- PDF with an edited template: not offered; the platform PDF is printed (stated on the screen by the build)
+- a template of another company: 404 identical to an absent id
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry on main yet: the build task is queued after this page merges (owner D-268 point 5, PM order 8 Dec 2026); the existing preview and print are delivered (T-1985, T-2004))
+- UAT: planned -- no runner scenario yet.
+- security: no
+
 ## Orphans (docs/bp/orphans-platform.md)
 
 | function | file:line | what it does | history | why it exists | proposed action |
@@ -1699,5 +1797,5 @@ The approval route, slice 2: SEVERAL stages in order (for example operator, spec
 
 ## Gaps of the area
 
-- 3 process(es) have no runner scenario: BP-PLATFORM-31, BP-PLATFORM-39, BP-PLATFORM-40
-- 17 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-32, BP-PLATFORM-33, BP-PLATFORM-34, BP-PLATFORM-35, BP-PLATFORM-36, BP-PLATFORM-37, BP-PLATFORM-38, BP-PLATFORM-39, BP-PLATFORM-40
+- 5 process(es) have no runner scenario: BP-PLATFORM-31, BP-PLATFORM-39, BP-PLATFORM-40, BP-PLATFORM-41, BP-PLATFORM-42
+- 15 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-32, BP-PLATFORM-33, BP-PLATFORM-34, BP-PLATFORM-39, BP-PLATFORM-40, BP-PLATFORM-41, BP-PLATFORM-42
