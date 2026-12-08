@@ -59,12 +59,6 @@ Items 1 to 16 keep that text and its numbers. Items 17 to 20 and 23 come from th
 
 
 
-### Definition of done for owner-facing screens (next to item 24)
-
-Owner definition (8 Dec 2026): UAT means a visual test through the browser, filling and clicking the required fields on the screen. A test that calls the API is an API scenario test, not UAT.
-
-- Every HR form and screen gets a browser UAT (a Playwright spec that opens the screen and fills and clicks every required field) from the first slice (H1 screens); an API scenario test alone does not close an HR row.
-
 ### Menu discovery (lab checklist item 22; product item 25)
 
 Every built feature must be reachable from the UI menu under a plain name. The

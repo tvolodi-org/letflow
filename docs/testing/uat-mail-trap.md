@@ -1,6 +1,6 @@
-# Mail for API scenario tests and browser UAT through the QA mail trap
+# UAT mail through the QA mail trap
 
-T-1254 (D-088). QA Keycloak sends all mail to a Mailpit trap; nothing leaves the host. API scenario tests and browser UAT that
+T-1254 (D-088). QA Keycloak sends all mail to a Mailpit trap; nothing leaves the host. UAT scenarios that
 need mail (invite a user, verify e-mail, reset password) read it from the trap API, never from a human
 mailbox (no Gmail in the main test chain).
 
