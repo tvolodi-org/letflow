@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `platform` has 40 process(es): 23 implemented, 8 partial, 9 planned. Executed by: 37 direct, 0 definition, 3 n/a.
+The area `platform` has 40 process(es): 27 implemented, 8 partial, 5 planned. Executed by: 37 direct, 0 definition, 3 n/a.
 
 ## The processes of the area
 
@@ -45,10 +45,10 @@ The area `platform` has 40 process(es): 23 implemented, 8 partial, 9 planned. Ex
 | BP-PLATFORM-32 | A cancelled document's number returns to its series only if it is the last of the series; otherwise a logged gap | Common practice for numbered documents (gap-free series with an audited exception): a document is cancelled by a new document, the old on... | TENANT_ADMIN, CHIEF_HR_OFFICER | planned | direct | yes | no | see report |
 | BP-PLATFORM-33 | The year in a document number follows the tenant time zone | For a series that restarts every year the year (and so the 'first number of the year') is the year of the tenant's LOCAL date at the mome... | TENANT_ADMIN | planned | direct | yes | no | see report |
 | BP-PLATFORM-34 | Working calendar: a per-country table of holidays and transfers, used by the timesheet and by working-day arithmetic | A table per country and year: each row is a date and its kind (public holiday, working day moved to a day off, day off moved to a working... | CHIEF_HR_OFFICER, TENANT_ADMIN | planned | direct | yes | no | see report |
-| BP-PLATFORM-35 | Set the country of a company (default Kazakhstan; existing companies keep today's behaviour) | A COUNTRY field per tenant: an ISO 3166-1 alpha-2 code in the closed tenant settings list. | TENANT_ADMIN | planned | direct | yes | no | see report |
-| BP-PLATFORM-36 | Install the country data pack of a company (Kazakhstan first): default time zone and currency, holidays and transfers, legal minimum leave days, default print forms | When a company has a country, a pack LOADER writes the pack's tables as data in the company: (1) default time zone and currency (used onl... | TENANT_ADMIN, PLATFORM_ADMIN | planned | direct | yes | no | see report |
-| BP-PLATFORM-37 | Legal minimum of leave days: a company may raise it, never go below it | The pack carries, per leave type, the legal minimum number of days and the unit (Kazakhstan: calendar days; 24 days a year is the value o... | TENANT_ADMIN | planned | direct | yes | no | see report |
-| BP-PLATFORM-38 | Default print forms by country: the company copies a default template and edits its own | The pack lists default print forms for the country (Kazakhstan: the shipped official forms, priv/print_forms/, with ru and kk text in pri... | TENANT_ADMIN | planned | direct | yes | no | see report |
+| BP-PLATFORM-35 | Set the country of a company (default Kazakhstan; existing companies keep today's behaviour) | A COUNTRY field per tenant: an ISO 3166-1 alpha-2 code in the closed tenant settings list. | TENANT_ADMIN | implemented | direct | yes | no | see report |
+| BP-PLATFORM-36 | Install the country data pack of a company (Kazakhstan first): default time zone and currency, holidays and transfers, legal minimum leave days, default print forms | When a company has a country, a pack LOADER writes the pack's tables as data in the company: (1) default time zone and currency (used onl... | TENANT_ADMIN | implemented | direct | yes | no | see report |
+| BP-PLATFORM-37 | Legal minimum of leave days: a company may raise it, never go below it | The pack carries, per leave type, the legal minimum number of days and the unit (Kazakhstan: calendar days; 24 days a year is the value o... | TENANT_ADMIN | implemented | direct | yes | no | see report |
+| BP-PLATFORM-38 | Default print forms by country: the company copies a default template and edits its own | The pack lists default print forms for the country (Kazakhstan: the shipped official forms, priv/print_forms/, with ru and kk text in pri... | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-PLATFORM-39 | Approval route, slice 1: one stage, one approver or N, a 'no' stops the route | The approval route, slice 1: ONE stage. An administrator sets, per module, who approves (a role or a named person) and how many must appr... | TENANT_ADMIN, TENANT_USER | planned | direct | no | no | see report |
 | BP-PLATFORM-40 | Approval route, slice 2: several stages in order, a 'no' stops the route | The approval route, slice 2: SEVERAL stages in order (for example operator, specialist, boss), each with its own who and how many; a 'no'... | TENANT_ADMIN, TENANT_USER | planned | direct | no | no | see report |
 
@@ -1492,17 +1492,23 @@ A COUNTRY field per tenant: an ISO 3166-1 alpha-2 code in the closed tenant sett
 
 **Steps.**
 
-1. **TENANT_ADMIN**.
-   Result: PLANNED: read the settings: country is KZ for a tenant that never set it
-2. **TENANT_ADMIN**.
-   Result: PLANNED: set country to another code of the pack list; the answer shows it; the audit has a line
-3. **TENANT_ADMIN**.
-   Result: PLANNED: set the country back to KZ (cleanup)
+1. **TENANT_ADMIN**: call `GET /api/v1/tenant/settings`
+   Result: BUILT (T-4218): the settings answer shows country KZ for a tenant that never set it
+2. **TENANT_ADMIN**: call `PATCH /api/v1/tenant/settings`
+   Result: BUILT (T-4218): set country KZ (the only pack today); a code with no pack is 422 and the setting stays; one tenant_settings.updated audit line per change
+3. **TENANT_ADMIN**: call `PATCH /api/v1/tenant/settings`
+   Result: BUILT (T-4218): set the country back to null (cleanup), it reads KZ again
 
 **Refusals.**
 
 - a code that is not two capital letters or has no pack: 422, setting unchanged
 - a caller without TenantSettingsManage: 403
+
+**Tests.**
+
+- `test/letflow/country_pack_test.exs`
+- `test/letflow/identity/tenant_test.exs`
+- `test/letflow/routers/country_pack_routes_test.exs`
 
 **Runner scenario.**
 
@@ -1510,8 +1516,8 @@ A COUNTRY field per tenant: an ISO 3166-1 alpha-2 code in the closed tenant sett
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry on main yet: owner-approved core change (PM 7 Dec 2026, decision 2 of proposals/hr-three-decisions-for-the-owner.md, D-253); the build task is queued after this map merges)
-- UAT: design written; blocked until the build task merges
+- implementation: `implemented` (requirement: REQ-915 (task T-4218; owner OK PM 7 Dec 2026, D-253; no GitHub issue))
+- UAT: walkthrough test/uat/processes/BP-PLATFORM-35-country-setting.json runnable (check_processes green); QA run after the merge
 - security: no
 
 ## BP-PLATFORM-36 -- Install the country data pack of a company (Kazakhstan first): default time zone and currency, holidays and transfers, legal minimum leave days, default print forms
@@ -1520,19 +1526,18 @@ When a company has a country, a pack LOADER writes the pack's tables as data in 
 
 **Actors and their permissions.**
 
-- `TENANT_ADMIN` -- TenantSettingsManage (existing, routers/tenant_settings.ex:42,46)
-- `PLATFORM_ADMIN` -- platform scope (to be named by the build task)
+- `TENANT_ADMIN` -- TenantSettingsManage (existing)
 
 **Steps.**
 
-1. **PLATFORM_ADMIN**.
-   Result: PLANNED: load the Kazakhstan pack into the company; the answer lists the tables and row counts
-2. **TENANT_ADMIN**.
-   Result: PLANNED: read each table of the pack: time zone and currency defaults, calendar rows, leave minimums, print templates
-3. **PLATFORM_ADMIN**.
-   Result: PLANNED: load the pack a second time: nothing changes, a value edited by the tenant is kept
-4. **PLATFORM_ADMIN**.
-   Result: PLANNED: remove the pack rows added by the walk (cleanup)
+1. **TENANT_ADMIN**: call `POST /api/v1/tenant/settings/country-pack/load`, function `Letflow.CountryPack.Loader.load/3`
+   Result: BUILT (T-4218): load the pack into the company's own tenant (TenantSettingsManage, not PLATFORM_ADMIN: the load writes only absent values of the caller's own tenant); the answer lists the tables and row counts
+2. **TENANT_ADMIN**: call `GET /api/v1/tenant/settings/country-pack`, function `Letflow.CountryPack.summary/1`
+   Result: BUILT (T-4218): read each table of the pack: defaults, calendar rows, leave minimums, print forms
+3. **TENANT_ADMIN**: call `POST /api/v1/tenant/settings/country-pack/load`, function `Letflow.CountryPack.Loader.load/3`
+   Result: BUILT (T-4218): load a second time: nothing changes, a value the company set is kept
+4. **TENANT_ADMIN**: call `PATCH /api/v1/tenant/settings`
+   Result: BUILT (T-4218): cleanup clears the keys the walk set (country, leave.days_per_year)
 
 **Refusals.**
 
@@ -1540,14 +1545,19 @@ When a company has a country, a pack LOADER writes the pack's tables as data in 
 - a caller without the pack permission: 403, nothing written
 - a pack row that is below a legal minimum or malformed: the whole load refused, nothing written
 
+**Tests.**
+
+- `test/letflow/country_pack_test.exs`
+- `test/letflow/routers/country_pack_routes_test.exs`
+
 **Runner scenario.**
 
 - `test/uat/processes/BP-PLATFORM-36-country-pack-load.json` (runner id `BP-PLATFORM-36-country-pack-load`)
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry on main yet: owner-approved core change (PM 7 Dec 2026, decision 2 of proposals/hr-three-decisions-for-the-owner.md, D-253); the build task is queued after this map merges)
-- UAT: design written; blocked until the build task merges
+- implementation: `implemented` (requirement: REQ-915 (task T-4218; owner OK PM 7 Dec 2026, D-253; no GitHub issue))
+- UAT: walkthrough test/uat/processes/BP-PLATFORM-36-country-pack-load.json runnable (check_processes green); QA run after the merge
 - security: no
 
 ## BP-PLATFORM-37 -- Legal minimum of leave days: a company may raise it, never go below it
@@ -1560,14 +1570,14 @@ The pack carries, per leave type, the legal minimum number of days and the unit 
 
 **Steps.**
 
-1. **TENANT_ADMIN**.
-   Result: PLANNED: read the minimum and the company value of annual leave days
-2. **TENANT_ADMIN**.
-   Result: PLANNED: raise the value by one: accepted
-3. **TENANT_ADMIN**.
-   Result: PLANNED: set the value one below the minimum: refused, the value stays
-4. **TENANT_ADMIN**.
-   Result: PLANNED: restore the value read at the start (cleanup)
+1. **TENANT_ADMIN**: call `GET /api/v1/tenant/settings/country-pack`, `GET /api/v1/tenant/settings`, function `Letflow.CountryPack.leave_minimum/2`
+   Result: BUILT (T-4218): read the minimum (24 calendar days, UNVERIFIED) and the company value of annual leave days
+2. **TENANT_ADMIN**: call `PATCH /api/v1/tenant/settings`
+   Result: BUILT (T-4218): raise the value: accepted
+3. **TENANT_ADMIN**: call `PATCH /api/v1/tenant/settings`
+   Result: BUILT (T-4218): a value below the minimum is 422 and the stored value stays
+4. **TENANT_ADMIN**: call `PATCH /api/v1/tenant/settings`
+   Result: BUILT (T-4218): clear the value (cleanup)
 
 **Refusals.**
 
@@ -1575,14 +1585,19 @@ The pack carries, per leave type, the legal minimum number of days and the unit 
 - a non-number or negative value: 422
 - a caller without the settings permission: 403
 
+**Tests.**
+
+- `test/letflow/identity/tenant_test.exs`
+- `test/letflow/routers/country_pack_routes_test.exs`
+
 **Runner scenario.**
 
 - `test/uat/processes/BP-PLATFORM-37-leave-minimum.json` (runner id `BP-PLATFORM-37-leave-minimum`)
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry on main yet: owner-approved core change (PM 7 Dec 2026, decision 2 of proposals/hr-three-decisions-for-the-owner.md, D-253); the build task is queued after this map merges)
-- UAT: design written; blocked until the build task merges
+- implementation: `implemented` (requirement: REQ-915 (task T-4218; owner OK PM 7 Dec 2026, D-253; no GitHub issue))
+- UAT: walkthrough test/uat/processes/BP-PLATFORM-37-leave-minimum.json runnable (check_processes green); QA run after the merge
 - security: no
 
 ## BP-PLATFORM-38 -- Default print forms by country: the company copies a default template and edits its own
@@ -1595,12 +1610,12 @@ The pack lists default print forms for the country (Kazakhstan: the shipped offi
 
 **Steps.**
 
-1. **TENANT_ADMIN**.
-   Result: PLANNED: list the default print forms of the country
-2. **TENANT_ADMIN**.
-   Result: PLANNED: copy one default into the company's own template; the copy is a draft and the default is unchanged
-3. **TENANT_ADMIN**.
-   Result: PLANNED: edit and activate the copy; a print uses it; retire it and the print returns to the default (cleanup)
+1. **TENANT_ADMIN**: call `GET /api/v1/tenant/settings/country-pack`, function `Letflow.CountryPack.print_forms/1`
+   Result: BUILT (T-4218): list the default print forms of the country
+2. **TENANT_ADMIN**: call `POST /api/v1/documents/official-form-templates/defaults/:form/copy`, function `Letflow.Documents.OfficialFormTemplates.copy_default/5`
+   Result: BUILT (T-4218): copy one default into the company's own template; the copy is a draft and the default is unchanged
+3. **TENANT_ADMIN**: call `POST /api/v1/documents/official-form-templates/:id/activate`, `POST /api/v1/documents/official-form-templates/:id/retire`
+   Result: BUILT (T-4218): activate the copy (existing life cycle); retire it and the print returns to the default. The template EDITOR is a later task
 
 **Refusals.**
 
@@ -1608,14 +1623,18 @@ The pack lists default print forms for the country (Kazakhstan: the shipped offi
 - copying a form the country has no default for: 404
 - a caller without the template permission: 403
 
+**Tests.**
+
+- `test/letflow/routers/documents_official_form_templates_test.exs`
+
 **Runner scenario.**
 
 - `test/uat/processes/BP-PLATFORM-38-country-print-defaults.json` (runner id `BP-PLATFORM-38-country-print-defaults`)
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry on main yet: owner-approved core change (PM 7 Dec 2026, decision 2 of proposals/hr-three-decisions-for-the-owner.md, D-253); the build task is queued after this map merges)
-- UAT: design written; blocked until the build task merges
+- implementation: `implemented` (requirement: REQ-915 (task T-4218; owner OK PM 7 Dec 2026, D-253; no GitHub issue))
+- UAT: walkthrough test/uat/processes/BP-PLATFORM-38-country-print-defaults.json runnable (check_processes green); QA run after the merge
 - security: no
 
 ## BP-PLATFORM-39 -- Approval route, slice 1: one stage, one approver or N, a 'no' stops the route
@@ -1704,4 +1723,4 @@ The approval route, slice 2: SEVERAL stages in order (for example operator, spec
 ## Gaps of the area
 
 - 3 process(es) have no runner scenario: BP-PLATFORM-31, BP-PLATFORM-39, BP-PLATFORM-40
-- 17 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-32, BP-PLATFORM-33, BP-PLATFORM-34, BP-PLATFORM-35, BP-PLATFORM-36, BP-PLATFORM-37, BP-PLATFORM-38, BP-PLATFORM-39, BP-PLATFORM-40
+- 13 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-32, BP-PLATFORM-33, BP-PLATFORM-34, BP-PLATFORM-39, BP-PLATFORM-40

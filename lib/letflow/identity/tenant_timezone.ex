@@ -26,8 +26,12 @@ defmodule Letflow.Identity.TenantTimezone do
   @spec of(Tenant.t()) :: String.t()
   def of(%Tenant{settings: settings}) do
     case settings do
-      %{"timezone" => zone} when is_binary(zone) -> zone
-      _ -> default()
+      %{"timezone" => zone} when is_binary(zone) ->
+        zone
+
+      _ ->
+        Letflow.CountryPack.default_timezone(Letflow.CountryPack.country_of(settings)) ||
+          default()
     end
   end
 

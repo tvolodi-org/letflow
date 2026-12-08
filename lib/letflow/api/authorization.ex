@@ -1097,6 +1097,9 @@ defmodule Letflow.Api.Authorization do
   def endpoint_policy_key("PATCH", "/tenant/settings"), do: :TenantSettingsManage
   # T-2403 -- the effective app_name and timezone, same permission as the write.
   def endpoint_policy_key("GET", "/tenant/settings"), do: :TenantSettingsManage
+  # T-4218 (BP-PLATFORM-36) -- the country data pack of the caller's own tenant.
+  def endpoint_policy_key("GET", "/tenant/settings/country-pack"), do: :TenantSettingsManage
+  def endpoint_policy_key("POST", "/tenant/settings/country-pack/load"), do: :TenantSettingsManage
 
   # REQ-552 -- tenant configuration bundle (Letflow.Routers.TenantConfigBundle), own tenant only.
   def endpoint_policy_key("GET", "/tenant/config-bundle"), do: :TenantSettingsManage
@@ -1479,6 +1482,10 @@ defmodule Letflow.Api.Authorization do
     do: :OfficialFormTemplatesManage
 
   def endpoint_policy_key("POST", "/documents/official-form-templates"),
+    do: :OfficialFormTemplatesManage
+
+  # T-4218 (BP-PLATFORM-38) -- copy a shipped default into the company's own draft.
+  def endpoint_policy_key("POST", "/documents/official-form-templates/defaults/:form/copy"),
     do: :OfficialFormTemplatesManage
 
   def endpoint_policy_key("POST", "/documents/official-form-templates/:id/activate"),

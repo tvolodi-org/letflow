@@ -535,7 +535,7 @@ defmodule Letflow.Routers.DocumentsOfficialFormTemplatesTest do
         Letflow.Support.RouteInventory.routes()
         |> Enum.filter(&String.contains?(&1.path, "official-form-templates"))
 
-      assert length(rows) == 9
+      assert length(rows) == 10
       refute Enum.any?(rows, &String.contains?(&1.path, "tenant"))
 
       assert upload(fx, tmp, %{"tenant_id" => other.tenant_id}).status == 201
@@ -674,6 +674,49 @@ defmodule Letflow.Routers.DocumentsOfficialFormTemplatesTest do
       assert row_count(fx) == rows
       {:ok, stored} = OFT.get(fx.schema_name, draft["id"])
       assert stored.status == "draft"
+    end
+  end
+
+  describe "copy default (T-4218, BP-PLATFORM-38)" do
+    test "C-1 a copy is a draft of the starter, the default stays, activate and retire work", %{
+      fx: fx
+    } do
+      {:ok, before_bytes} = FormTemplate.starter("da1")
+      conn = call(fx, :post, "/defaults/da1/copy", %{"locale" => "ru"})
+      assert conn.status == 201
+      meta = json(conn)
+      assert meta["status"] == "draft"
+      assert meta["form"] == "da1"
+      assert meta["locale"] == "ru"
+      {:ok, stored} = OFT.get(fx.schema_name, meta["id"])
+      assert stored.content == before_bytes
+      assert {:ok, ^before_bytes} = FormTemplate.starter("da1")
+      assert act(fx, meta["id"], "activate").status == 200
+      assert act(fx, meta["id"], "retire").status == 200
+    end
+
+    test "C-2 a form the country has no default for is 404, a bad locale 422", %{fx: fx} do
+      assert call(fx, :post, "/defaults/nosuchform/copy", %{}).status == 404
+      assert call(fx, :post, "/defaults/da1/copy", %{"locale" => "xx"}).status == 422
+      assert row_count(fx) == 0
+
+      assert {:error, :not_found} =
+               OFT.copy_default(fx.schema_name, "da1", "ru", fx.admin.id, "XX")
+    end
+
+    test "C-3 the auditor and the worker get 403", %{fx: fx} do
+      for role <- ["TENANT_AUDITOR", "TASK_WORKER"] do
+        assert call(fx, :post, "/defaults/da1/copy", %{}, roles: [role]).status == 403
+      end
+
+      assert row_count(fx) == 0
+    end
+
+    test "C-4 a default has no write path", %{fx: fx} do
+      {:ok, bytes} = FormTemplate.starter("da1")
+      assert call(fx, :put, "/starter/da1", %{}).status in [403, 404, 405]
+      assert call(fx, :post, "/starter/da1", %{}).status in [403, 404, 405]
+      assert {:ok, ^bytes} = FormTemplate.starter("da1")
     end
   end
 end
