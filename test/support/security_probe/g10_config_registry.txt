@@ -285,6 +285,7 @@ app_env|:letflow:stock_count_max_lines|stock|module|runtime|plain|none|no|none|U
 app_env|:letflow:stock_documents_clock|stock|module|runtime|plain|none|no|none|Clock the stock documents are stamped with.
 app_env|:letflow:stock_freeze_test_hook|stock|test|runtime|plain|none|no|none|Seam that lets a test freeze a stock period.
 app_env|:letflow:stock_post_start_fail?|stock|module|runtime|plain|none|no|none|Seam that lets a test make the stock document posting fail.
+app_env|:letflow:stock_minimum_cap|stock|module|runtime|plain|none|no|none|Upper bound on the minimum quantities one tenant may hold.
 app_env|:letflow:stock_reconcile_statement_timeout_ms|stock|module|runtime|plain|none|no|none|Milliseconds a stock reconciliation waits for its statement.
 app_env|:letflow:stock_workbook_balance_page|stock|module|runtime|plain|none|no|none|Number of rows one page of the stock workbook balance holds.
 app_env|:letflow:stock_workbook_import_max_changes|stock|module|runtime|plain|none|no|none|Upper bound on the changes one workbook import may write.

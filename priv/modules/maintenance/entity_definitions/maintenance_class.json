@@ -1,7 +1,7 @@
 {
   "name": "maintenance_class",
   "display_name": "Maintenance class",
-  "description": "M-6 (REQ-914, BP-MAINTENANCE-24). An equipment class with the template of its preventive work types, each with its own period (D-269). work_types is an ordered list of {key, name, period_value, period_unit day|month, checklist}, checked by the writer (Letflow.Modules.Maintenance.Classes). code is unique per tenant and never changes; active false ends the class (never deleted).",
+  "description": "M-6 (REQ-914, BP-MAINTENANCE-24). An equipment class with the template of its preventive work types, each with its own period (D-269). work_types is an ordered list of {key, name, period_value, period_unit day|month, checklist}, checked by the writer (Letflow.Modules.Maintenance.Classes). code is unique per tenant and never changes; active false ends the class (never deleted). M-7 B (REQ-915): plan_status (active, paused or ended; absent reads active) and plan_resumed_on (the date of the last resume) belong to the plan engine.",
   "fields": [
     {
       "name": "code",
@@ -24,6 +24,17 @@
       "type": "boolean",
       "required": true,
       "queried": true
+    },
+    {
+      "name": "plan_status",
+      "type": "string",
+      "required": false,
+      "queried": true
+    },
+    {
+      "name": "plan_resumed_on",
+      "type": "date",
+      "required": false
     }
   ],
   "constraints": [

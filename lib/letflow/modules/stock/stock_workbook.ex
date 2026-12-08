@@ -98,7 +98,11 @@ defmodule Letflow.Modules.Stock.StockWorkbook do
 
   # Reads all balance pages at one cutoff.  The first page is read at :latest, which returns
   # the cutoff_seq N; every later page is read at N.  Returns {:ok, n, [row]} or :error.
-  defp read_all_balances(authorized) do
+  @doc """
+  All current balance rows at one cutoff (every page); `{:ok, cutoff_seq, rows}` or `{:error, :ledger_read_failed}`.
+  Also read by `Letflow.Modules.Stock.Minimums` (T-4225).
+  """
+  def read_all_balances(authorized) do
     case read_pages(authorized, nil, nil, []) do
       {:ok, nil, rows} -> {:ok, 0, rows}
       other -> other
