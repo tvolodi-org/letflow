@@ -311,7 +311,7 @@
             "type": "unique"
           }
         ],
-        "description": "M-6 (REQ-914, BP-MAINTENANCE-24). An equipment class with the template of its preventive work types, each with its own period (D-269). work_types is an ordered list of {key, name, period_value, period_unit day|month, checklist}, checked by the writer (Letflow.Modules.Maintenance.Classes). code is unique per tenant and never changes; active false ends the class (never deleted).",
+        "description": "M-6 (REQ-914, BP-MAINTENANCE-24). An equipment class with the template of its preventive work types, each with its own period (D-269). work_types is an ordered list of {key, name, period_value, period_unit day|month, checklist}, checked by the writer (Letflow.Modules.Maintenance.Classes). code is unique per tenant and never changes; active false ends the class (never deleted). M-7 B (REQ-916): plan_status (active, paused or ended; absent reads active) and plan_resumed_on (the date of the last resume) belong to the plan engine.",
         "display_name": "Maintenance class",
         "fields": [
           {
@@ -335,13 +335,24 @@
             "queried": true,
             "required": true,
             "type": "boolean"
+          },
+          {
+            "name": "plan_status",
+            "queried": true,
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "plan_resumed_on",
+            "required": false,
+            "type": "date"
           }
         ],
         "name": "maintenance_class"
       },
       "display_name": "Maintenance class",
       "entity_definition_id": "39922b67-4727-3ce7-af6a-c95b4606e68d",
-      "logical_shape_version": "07bdcfd6efc560efcd8cd507b55dce96b5e2191f1203e8d5ade390336d94b338",
+      "logical_shape_version": "89b6ff4603f40a33600754caaf572c8049e459312e159f6e41311d2c9e03b1cd",
       "name": "maintenance_class"
     },
     {
@@ -394,6 +405,77 @@
       "entity_definition_id": "41965e7c-e2c7-a1fb-0a65-8b49e8fc05d6",
       "logical_shape_version": "d89e3ffc09837b82f4259468abd3023ae7ba0e83d88d21339b6b8d616621eb7b",
       "name": "maintenance_card_class"
+    },
+    {
+      "definition_json": {
+        "constraints": [
+          {
+            "fields": [
+              "asset_card_id",
+              "plan_id",
+              "work_key",
+              "due_date"
+            ],
+            "name": "uq_maintenance_plan_due_key",
+            "type": "unique"
+          }
+        ],
+        "description": "M-7 B (REQ-916, BP-MAINTENANCE-26). The record that one due date of one work of one card has been turned into a work order by the plan engine (Letflow.Modules.Maintenance.Plans). plan_id is the class record id (the plan of a card is the template of its class). One row per work covered: a visit that absorbs a shorter work writes a lead row and an included row with the same order_id. The unique key (asset_card_id, plan_id, work_key, due_date) arbitrates duplicates. skipped_dates lists the missed dates of this work the last-period rule skipped.",
+        "display_name": "Maintenance plan due period",
+        "fields": [
+          {
+            "name": "asset_card_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "plan_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "work_key",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "due_date",
+            "queried": true,
+            "required": true,
+            "type": "date"
+          },
+          {
+            "name": "order_id",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "role",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "skipped_dates",
+            "required": false,
+            "type": "json"
+          }
+        ],
+        "foreign_keys": [
+          {
+            "field": "plan_id",
+            "name": "fk_maintenance_plan_due_plan_id",
+            "references_entity": "maintenance_class"
+          }
+        ],
+        "name": "maintenance_plan_due"
+      },
+      "display_name": "Maintenance plan due period",
+      "entity_definition_id": "e448279c-2661-c7f9-7a5d-7e5fee029c34",
+      "logical_shape_version": "90aeeb48dabeda4782903105f26f1029ac45c379ed92a50280f087e6da0e7def",
+      "name": "maintenance_plan_due"
     }
   ],
   "exported_at": "2026-11-20T00:00:00Z",
@@ -403,5 +485,5 @@
   "pack_id": "letflow-maintenance",
   "service_catalog_entries": [],
   "variable_schemas": [],
-  "version": "0.7.0"
+  "version": "0.8.0"
 }

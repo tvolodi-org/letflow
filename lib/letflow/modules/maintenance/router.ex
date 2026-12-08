@@ -21,6 +21,8 @@ defmodule Letflow.Modules.Maintenance.Router do
   | `GET /classes` (`active`, `limit`, `cursor`) | `MaintenanceRead` | `Classes.list/2` | 200 `rows, next_cursor` |
   | `GET /classes/:id` | `MaintenanceRead` | `Classes.get/2` | 200 class view with `card_count` |
   | `PUT /classes/:id` (the whole document: `name`, `work_types`, `active`) | `MaintenancePlanManage` | `Classes.update/4` | 200 class view |
+  | `PUT /classes/:id/plan` (body exactly `status`: `active`, `paused` or `ended`) (M-7 B, REQ-916) | `MaintenancePlanManage` | `Plans.set_status/4` | 200 class view with `plan_status`; 409 `plan_ended` |
+  | `POST /plans/run` (no body; the caller also needs `MaintenanceOrderManage`, else 403) (M-7 B) | `MaintenancePlanManage` | `Plans.run/2` | 200 run result |
   | `PUT /cards/:card_id/class` (body `class_id` or null, `exceptions`) | `MaintenancePlanManage` | `Classes.link_card/4` | 200 link view |
   | `GET /cards/:card_id/plan` (`from`, `until`) | `MaintenanceRead` | `Classes.card_plan/3` | 200 plan |
   | `GET /settings` | `MaintenanceRead` | `Settings.combine_mode/1` | 200 `combine_mode` |
@@ -59,6 +61,7 @@ defmodule Letflow.Modules.Maintenance.Router do
   alias Letflow.Modules.Maintenance.Classes
   alias Letflow.Modules.Maintenance.Orders
   alias Letflow.Modules.Maintenance.Photos
+  alias Letflow.Modules.Maintenance.Plans
   alias Letflow.Modules.Maintenance.Requests
   alias Letflow.Modules.Maintenance.Settings
   alias Letflow.Modules.RouterKit
@@ -252,6 +255,33 @@ defmodule Letflow.Modules.Maintenance.Router do
     end)
   end
 
+  authz_put "/classes/:id/plan", :MaintenancePlanManage do
+    guarded(conn, :plan, fn conn, access ->
+      with_status_body(conn, fn status ->
+        render(
+          conn,
+          Plans.set_status(access.prefix, conn.params["id"], status, plan_opts(access, nil)),
+          200
+        )
+      end)
+    end)
+  end
+
+  authz_post "/plans/run", :MaintenancePlanManage do
+    guarded(conn, :plan, fn conn, access ->
+      with {:ok, _} <- Access.check(conn, :manage),
+           :ok <- empty_body(conn.body_params) do
+        render(conn, Plans.run(access.prefix, order_opts(conn, access, nil)), 200)
+      else
+        :error ->
+          Response.forbidden(conn, "permission MaintenanceOrderManage required")
+
+        {:error, _} = error ->
+          render(conn, error, 200)
+      end
+    end)
+  end
+
   authz_get "/cards/:card_id/plan", :MaintenanceRead do
     guarded(conn, :read, fn conn, access ->
       params = Plug.Conn.fetch_query_params(conn).query_params
@@ -295,6 +325,31 @@ defmodule Letflow.Modules.Maintenance.Router do
       _other -> render(conn, {:error, :work_types_invalid}, 200)
     end
   end
+
+  # `PUT /classes/:id/plan`: the body is exactly `{"status": ...}`.
+  defp with_status_body(conn, fun) do
+    case conn.body_params do
+      %{"status" => status} = body when map_size(body) == 1 ->
+        fun.(status)
+
+      %{} = body ->
+        case Enum.find(Map.keys(body), &(&1 != "status")) do
+          nil -> render(conn, {:error, :plan_status_invalid}, 200)
+          key -> render(conn, {:error, {:field_not_allowed, key}}, 200)
+        end
+
+      _other ->
+        render(conn, {:error, :plan_status_invalid}, 200)
+    end
+  end
+
+  # `POST /plans/run` takes no body: any key is refused.
+  defp empty_body(body) when body == %{}, do: :ok
+
+  defp empty_body(%{} = body),
+    do: {:error, {:field_not_allowed, body |> Map.keys() |> Enum.sort() |> hd() |> to_string()}}
+
+  defp empty_body(_other), do: :ok
 
   defp order_opts(conn, access, key) do
     %{
@@ -347,7 +402,8 @@ defmodule Letflow.Modules.Maintenance.Router do
               :definition_not_active,
               :order_not_assignable,
               :class_code_taken,
-              :card_has_class
+              :card_has_class,
+              :plan_ended
             ] do
     problem = Error.conflict("request refused")
     Response.send_problem(conn, %{problem | extensions: %{"reason" => Atom.to_string(reason)}})
