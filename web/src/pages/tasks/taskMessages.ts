@@ -85,6 +85,8 @@ export interface TaskMessages {
   cancelConfirm: string
   cancelDone: string
   cancelFailed: string
+  /** One-line hints under the fields of the tenant-creation form (task node tenant_data), keyed by field name. */
+  tenantDataHints: Record<'slug' | 'name' | 'hostname' | 'realm_id' | 'admin_email' | 'tenant_type' | 'language', string>
 }
 
 export const TASK_MESSAGES: Record<UiLocale, TaskMessages> = {
@@ -132,6 +134,15 @@ export const TASK_MESSAGES: Record<UiLocale, TaskMessages> = {
     cancel: 'Cancel start', cancelTitle: 'Cancel this start?', cancelConfirm: 'Cancel the instance',
     cancelBody: 'This cancels the instance you started from this task. The task and everything the process started will end. This cannot be undone.',
     cancelDone: 'The instance is cancelled.', cancelFailed: 'The instance could not be cancelled.',
+    tenantDataHints: {
+      slug: 'A short lowercase id; it becomes the sign-in realm. It stays taken for good, even after the tenant is deactivated, and some names (admin, api, www, demo…) are reserved.',
+      name: 'The display name of the company.',
+      hostname: 'The web address of the company; it must end with one of the allowed suffixes, and its DNS and TLS must exist or the address will not open.',
+      realm_id: 'Leave empty when an administrator e-mail is given (the process makes the realm and mails the invitation); fill it only for a realm that already exists.',
+      admin_email: 'The first administrator of the company; this address gets the invitation.',
+      tenant_type: 'production = a real company; test = a rehearsal.',
+      language: 'The default language of the tenant and of the invitation; empty = English.',
+    },
   },
   ru: {
     title: 'Мои задачи', close: 'Закрыть', eyebrow: 'Работа', lede: 'Документы, которые ждут проведения, утверждения или сторнирования.', listPane: 'Задачи',
@@ -177,6 +188,15 @@ export const TASK_MESSAGES: Record<UiLocale, TaskMessages> = {
     cancel: 'Отменить запуск', cancelTitle: 'Отменить этот запуск?', cancelConfirm: 'Отменить экземпляр',
     cancelBody: 'Это отменит экземпляр, который вы запустили из этой задачи. Задача и всё, что запустил процесс, будут завершены. Отменить это нельзя.',
     cancelDone: 'Экземпляр отменён.', cancelFailed: 'Не удалось отменить экземпляр.',
+    tenantDataHints: {
+      slug: 'Короткий идентификатор из строчных букв; он становится именем realm для входа. Остаётся занятым навсегда, даже после деактивации компании; часть имён (admin, api, www, demo…) зарезервирована.',
+      name: 'Отображаемое название компании.',
+      hostname: 'Веб-адрес компании; должен заканчиваться одним из разрешённых суффиксов, а DNS и TLS должны быть настроены, иначе адрес не откроется.',
+      realm_id: 'Оставьте пустым, если указан e-mail администратора (процесс создаст realm и отправит приглашение); заполняйте только для уже существующего realm.',
+      admin_email: 'Первый администратор компании; на этот адрес придёт приглашение.',
+      tenant_type: 'production — настоящая компания; test — репетиция.',
+      language: 'Язык компании по умолчанию и язык приглашения; пусто — английский.',
+    },
   },
   kk: {
     title: 'Менің тапсырмаларым', close: 'Жабу', eyebrow: 'Жұмыс', lede: 'Өткізуді, бекітуді немесе сторнолауды күтетін құжаттар.', listPane: 'Тапсырмалар',
@@ -222,5 +242,14 @@ export const TASK_MESSAGES: Record<UiLocale, TaskMessages> = {
     cancel: 'Бастауды бас тарту', cancelTitle: 'Осы бастауды бас тартасыз ба?', cancelConfirm: 'Экземплярды бас тарту',
     cancelBody: 'Бұл осы тапсырмадан бастаған экземплярды бас тартады. Тапсырма және процестің бастаған барлығы тоқтайды. Оны кері қайтару мүмкін емес.',
     cancelDone: 'Экземпляр бас тартылды.', cancelFailed: 'Экземплярды бас тарту мүмкін болмады.',
+    tenantDataHints: {
+      slug: 'Кіші әріптерден тұратын қысқа идентификатор; ол кіру realm атына айналады. Компания өшірілгеннен кейін де мәңгі бос емес болып қалады; кейбір атаулар (admin, api, www, demo…) резервте.',
+      name: 'Компанияның көрсетілетін атауы.',
+      hostname: 'Компанияның веб-мекенжайы; рұқсат етілген жұрнақтардың біреуімен аяқталуы керек, DNS пен TLS болмаса мекенжай ашылмайды.',
+      realm_id: 'Әкімшінің e-mail мекенжайы берілсе, бос қалдырыңыз (процесс realm жасап, шақыру жібереді); тек бұрыннан бар realm үшін толтырыңыз.',
+      admin_email: 'Компанияның бірінші әкімшісі; шақыру осы мекенжайға келеді.',
+      tenant_type: 'production — нақты компания; test — жаттығу.',
+      language: 'Компанияның және шақырудың әдепкі тілі; бос болса — ағылшын тілі.',
+    },
   },
 }
