@@ -2947,7 +2947,7 @@
         ],
         "route": null,
         "code_refs": [
-          "lib/letflow/country_pack/working_calendar.ex:70",
+          "lib/letflow/country_pack/working_calendar.ex:76",
           "priv/country_pack/KZ/working_calendar_2026.json:1"
         ],
         "result": "PLANNED: read the Kazakhstan 2026 table (seeded): holidays and transfers listed by date and kind"
@@ -2969,9 +2969,9 @@
         ],
         "route": null,
         "code_refs": [
-          "lib/letflow/country_pack/working_calendar.ex:79",
-          "lib/letflow/country_pack/working_calendar.ex:101",
-          "lib/letflow/country_pack/working_calendar.ex:115"
+          "lib/letflow/country_pack/working_calendar.ex:85",
+          "lib/letflow/country_pack/working_calendar.ex:107",
+          "lib/letflow/country_pack/working_calendar.ex:121"
         ],
         "result": "PLANNED: ask for the number of working days of one month and for the day after a holiday: the answers follow the table (a transferred working day counts as a day off, a worked-instead day counts as a working day); the numbers are compared with the table read at the start of the walk, never fixed"
       }

@@ -18,7 +18,13 @@ defmodule Letflow.CountryPack.WorkingCalendar do
   week are tenant customization and are not part of this module yet.
   """
 
-  @kinds ~w(public_holiday day_off_moved worked_instead short_day)
+  @kind_atoms %{
+    "public_holiday" => :public_holiday,
+    "day_off_moved" => :day_off_moved,
+    "worked_instead" => :worked_instead,
+    "short_day" => :short_day
+  }
+  @kinds Map.keys(@kind_atoms)
 
   @dir Path.expand("../../../priv/country_pack", __DIR__)
   @files Path.wildcard(Path.join(@dir, "*/working_calendar_*.json"))
@@ -42,7 +48,7 @@ defmodule Letflow.CountryPack.WorkingCalendar do
             %{
               country: country,
               date: date,
-              kind: String.to_atom(kind),
+              kind: Map.fetch!(@kind_atoms, kind),
               name: Map.fetch!(e, "name")
             }
           end
@@ -59,7 +65,7 @@ defmodule Letflow.CountryPack.WorkingCalendar do
 
   @doc "The row kinds, as atoms."
   @spec kinds() :: [kind()]
-  def kinds, do: Enum.map(@kinds, &String.to_atom/1)
+  def kinds, do: Map.values(@kind_atoms)
 
   @doc "Countries that have a calendar."
   @spec countries() :: [String.t()]
