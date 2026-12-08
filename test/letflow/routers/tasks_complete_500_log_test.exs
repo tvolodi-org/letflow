@@ -49,4 +49,11 @@ defmodule Letflow.Routers.TasksComplete500LogTest do
     assert line({:error, @secret}, nil) =~ "reason=error"
     refute line({:error, @secret}, nil) =~ @secret
   end
+
+  test "T-4296 an unresolved platform step logs its node and its closed reason atom" do
+    log = line({:platform_call_unresolved, "n_validate", :platform_step_arm_failed}, nil)
+
+    assert log =~
+             "step=n_validate reason=platform_call_unresolved code=platform_step_arm_failed"
+  end
 end

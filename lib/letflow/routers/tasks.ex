@@ -410,6 +410,8 @@ defmodule Letflow.Routers.Tasks do
 
     # REQ-518 PR 2d: the scope gate comes first; an out-of-scope task answers like a nonexistent
     # one, and the routing-role errors below stay as they were (AC 14).
+    output_variables = unwrap_output_variables(conn.body_params)
+
     with :ok <- Tasks.in_scope(id, scope, opts),
          :ok <-
            Tasks.authorize_completion(
@@ -428,9 +430,8 @@ defmodule Letflow.Routers.Tasks do
          # T-4268: a refusal of the tenant-creation form a person can fix is answered here, before
          # anything is written, so the task stays pending and the form can be sent again.
          :ok <-
-           TenantDataPrecheck.check(id, Keyword.fetch!(opts, :prefix), conn.body_params),
+           TenantDataPrecheck.check(id, Keyword.fetch!(opts, :prefix), output_variables),
          {:ok, hidden} <- hidden_labels(conn) do
-      output_variables = conn.body_params
       idempotency_key = Ecto.UUID.generate()
 
       attrs = %{
@@ -457,6 +458,15 @@ defmodule Letflow.Routers.Tasks do
         handle_complete_result({:error, reason}, conn)
     end
   end
+
+  # T-4296: the web form posts `{"output_variables": {...}}`; the API doors and the UAT runner post the
+  # variables flat. A body whose ONLY key is `output_variables` holding an object is the wrapped form;
+  # without this the wrapper itself became a variable and the next step found no `slug` (a 500).
+  defp unwrap_output_variables(%{"output_variables" => %{} = inner} = body)
+       when map_size(body) == 1,
+       do: inner
+
+  defp unwrap_output_variables(body), do: body
 
   defp handle_complete_result({:ok, result}, conn, hidden) do
     Response.ok(conn, complete_result_map(result, hidden))
@@ -662,6 +672,11 @@ defmodule Letflow.Routers.Tasks do
   defp complete_500_parts({:transition_failed, inner}) do
     {:transition_failed, inner_node(inner), find_platform_code(inner)}
   end
+
+  # T-4296: an unresolved platform step names its node and its closed reason atom.
+  defp complete_500_parts({:platform_call_unresolved, node_id, reason})
+       when is_binary(node_id) and is_atom(reason),
+       do: {:platform_call_unresolved, node_id, reason}
 
   defp complete_500_parts({tag, _}) when is_atom(tag), do: {tag, nil, nil}
   defp complete_500_parts({tag, _, _}) when is_atom(tag), do: {tag, nil, nil}
