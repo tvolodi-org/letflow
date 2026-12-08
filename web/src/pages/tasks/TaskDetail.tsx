@@ -321,7 +321,7 @@ export function TaskDetail({ taskId, onClose, m, locale, userId }: {
                   <Field
                     key={name}
                     label={required.includes(name) ? `${fieldTitle} *` : fieldTitle}
-                    hint={tenantDataHint(task.node_id, name, locale)}
+                    hint={tenantDataHint(task.node_id, name, m)}
                   >
                     <input
                       data-testid={`form-field-${name}`}

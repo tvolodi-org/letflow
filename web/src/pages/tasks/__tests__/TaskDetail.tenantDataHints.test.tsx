@@ -12,7 +12,8 @@ import type { AccessState } from '@/auth/access/types'
 import { AppShell } from '@/components/layout/AppShell'
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import { appRoutes } from '@/router'
-import { TENANT_DATA_FIELDS, TENANT_DATA_HINTS } from '../tenantDataHints'
+import { TENANT_DATA_FIELDS } from '../tenantDataHints'
+import { TASK_MESSAGES } from '../taskMessages'
 expect.extend(jestDomMatchers)
 
 const ME = 'user-me'
@@ -90,7 +91,7 @@ describe('T-4263 hints on the tenant-creation form', () => {
       mount(accessState('operator', ME))
       await screen.findByTestId('form-field-slug')
       for (const f of TENANT_DATA_FIELDS) {
-        const hint = TENANT_DATA_HINTS[locale][f]
+        const hint = TASK_MESSAGES[locale].tenantDataHints[f]
         expect(hint.length).toBeGreaterThan(10)
         expect(screen.getByText(hint)).toBeInTheDocument()
       }
@@ -98,14 +99,14 @@ describe('T-4263 hints on the tenant-creation form', () => {
   }
 
   it('the allowed tenant types are exactly the server list', () => {
-    expect(TENANT_DATA_HINTS.en.tenant_type).toContain('production')
-    expect(TENANT_DATA_HINTS.en.tenant_type).toContain('test')
+    expect(TASK_MESSAGES.en.tenantDataHints.tenant_type).toContain('production')
+    expect(TASK_MESSAGES.en.tenantDataHints.tenant_type).toContain('test')
   })
 
   it('another task node gets no hints', async () => {
     currentTask = task({ node_id: 'form' })
     mount(accessState('operator', ME))
     await screen.findByTestId('form-field-slug')
-    expect(screen.queryByText(TENANT_DATA_HINTS.en.name)).toBeNull()
+    expect(screen.queryByText(TASK_MESSAGES.en.tenantDataHints.name)).toBeNull()
   })
 })
