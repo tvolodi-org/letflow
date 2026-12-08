@@ -290,7 +290,7 @@ defmodule Letflow.Modules.Maintenance.RequestPhotosRouterTest do
     end
   end
 
-  test "P-06: no new atom, no baseline role widened; photo policies reuse the existing atoms" do
+  test "P-06: no photo atom, no baseline role widened; photo policies reuse the existing atoms" do
     manifest = Letflow.Modules.Maintenance.manifest()
 
     # The point: the PHOTO policies add no atom of their own. :MaintenancePlanManage

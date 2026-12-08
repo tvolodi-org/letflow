@@ -220,6 +220,7 @@ POST /modules/locations/nodes/:id/retire LocationsWrite
 POST /modules/maintenance/classes MaintenancePlanManage
 POST /modules/maintenance/orders MaintenanceOrderManage
 POST /modules/maintenance/orders/:id/assign MaintenanceOrderManage
+POST /modules/maintenance/plans/run MaintenancePlanManage
 POST /modules/maintenance/requests MaintenanceRequestCreate
 POST /modules/maintenance/requests/:id/photos MaintenanceRequestCreate
 POST /modules/maintenance/requests/:id/reject MaintenanceOrderManage
@@ -332,6 +333,7 @@ PUT /modules/exam/authoring/:entity_type/:record_id ExamAuthoringWrite
 PUT /modules/exam/exam-sessions/:id/answers/:question_id ExamSessionSave
 PUT /modules/maintenance/cards/:card_id/class MaintenancePlanManage
 PUT /modules/maintenance/classes/:id MaintenancePlanManage
+PUT /modules/maintenance/classes/:id/plan MaintenancePlanManage
 PUT /modules/maintenance/settings MaintenancePlanManage
 PUT /modules/stock/counts/:id StockCountOrder
 PUT /modules/stock/counts/:id/lines/:line_no/count StockCountRecord
