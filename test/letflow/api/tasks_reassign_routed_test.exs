@@ -72,6 +72,7 @@ defmodule Letflow.Api.TasksReassignRoutedTest do
               :TenantSecurityManage,
               @perm,
               :ApprovalRulesManage,
+              :ApprovalRoutesManage,
               :LedgerSettingsManage
             ] do
       assert Authorization.role_allows?(:PLATFORM_ADMIN, p), inspect(p)

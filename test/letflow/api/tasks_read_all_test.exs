@@ -155,6 +155,7 @@ defmodule Letflow.Api.TasksReadAllTest do
               :TenantSecurityManage,
               :TasksReassignRouted,
               :ApprovalRulesManage,
+              :ApprovalRoutesManage,
               :LedgerSettingsManage
             ] do
       assert Authorization.role_allows?(:PLATFORM_ADMIN, p), inspect(p)
