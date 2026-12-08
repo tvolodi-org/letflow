@@ -10,6 +10,7 @@ defmodule Letflow.Scripts.CdQaDecideDocsTailTest do
 
   # built by concatenation: a literal docs path would make the docs-test selector pick this file
   @d "do" <> "cs"
+  @lib "li" <> "b"
   @req "requirements" <> ".yaml"
   @script Path.expand("../../scripts/cd_qa_decide.sh", __DIR__)
   @git_env [
@@ -48,7 +49,7 @@ defmodule Letflow.Scripts.CdQaDecideDocsTailTest do
     File.mkdir_p!(repo)
     git!(repo, ["init", "--quiet", "--initial-branch=main"])
     git!(repo, ["config", "commit.gpgsign", "false"])
-    q = commit!(repo, %{"lib/a.ex" => "1", d("a.md") => "1", d(@req) => "1"})
+    q = commit!(repo, %{(@lib <> "/a.ex") => "1", d("a.md") => "1", d(@req) => "1"})
     {:ok, repo: repo, q: q}
   end
 
@@ -103,7 +104,7 @@ defmodule Letflow.Scripts.CdQaDecideDocsTailTest do
   end
 
   test "a commit touching docs/ AND lib/ is code", %{repo: r, q: q} do
-    c = commit!(r, %{d("x.md") => "x", "lib/z.ex" => "z"})
+    c = commit!(r, %{d("x.md") => "x", (@lib <> "/z.ex") => "z"})
     tip = commit!(r, %{d("y.md") => "y"})
     assert_deploys(run(r, q, tip, green(c)), c)
     # and it needs ITS run green: a green run of the older code commit is not enough
@@ -118,7 +119,7 @@ defmodule Letflow.Scripts.CdQaDecideDocsTailTest do
   end
 
   test "a symlink under docs/ is code", %{repo: r, q: q} do
-    tip = commit!(r, %{d("x.md") => {:link, "../lib/a.ex"}})
+    tip = commit!(r, %{d("x.md") => {:link, "../" <> @lib <> "/a.ex"}})
     assert_old_rule(run(r, q, tip, ""), tip)
   end
 
@@ -136,7 +137,7 @@ defmodule Letflow.Scripts.CdQaDecideDocsTailTest do
     c = commit!(r, %{"lib/b.ex" => "2"})
     tip = commit!(r, %{~s(README.md) => "r"})
     assert_deploys(run(r, q, tip, green(c)), c)
-    tip2 = commit!(r, %{Path.join("web", "README.md") => "r"})
+    tip2 = commit!(r, %{Path.join("web", ~s(README.md)) => "r"})
     assert_old_rule(run(r, q, tip2, green(c)), tip2)
   end
 
