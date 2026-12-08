@@ -1570,5 +1570,111 @@
     ],
     "scenario": "test/uat/processes/BP-SUB-02-fixed-asset-acquisition.json",
     "requirement": "PILOT-SUB lane (T-2849, D-205, D-222 option B)"
+  },
+  {
+    "id": "BP-ASSETS-19",
+    "area": "assets",
+    "title": "The company administrator sets the six settings of the assets module on one screen",
+    "description": "A person who holds the permission to manage modules (ModulesManage; in the product TENANT_ADMIN and PLATFORM_ADMIN hold it, the storekeeper and every other role do not: priv/permission_matrix/effective.golden:880, :650) opens one settings screen of the assets module and sets: the currency (3 letters), the expiry reminder lead time in days (1..3650; absent = no reminder), the count switch (off = the whole count area answers as a tenant without the module), the role that signs a count sheet (default accountant), the count freeze limit in minutes (1..5760; default 120) and the grants of the storekeeper (any of AssetsRead, AssetsPost; AssetsApprove, AssetsReverse, AssetsReconcile and AssetsCardWrite are never grantable). The write path exists today (PUT /api/v1/tenant/modules/assets/settings answers 200 with the stored settings, 422 with the failed fields, 404 when the module is not installed) and replaces the WHOLE settings map, so the screen must read the stored values first and send every key back; the screen, its route, nav entry and ru/kk/en strings do not exist yet (web/src/modules/assets/assetsRoutes.tsx has cards, documents, counts, help and no settings route). TENANT SETTING, NOT A BUILD DECISION: whether expiry reminders are on or off for a company (for Client 1 too) is the value of expiry_reminder_lead_days that the company administrator sets here; the product ships no default (absent = no reminder, lib/letflow/modules/assets/assets.ex:182-183) and the build must not hard-code on or off. Owner rule D-269 (A9): whoever holds ModulesManage may use the screen. Two gaps the build task must close or flag, both READ in code: (1) there is no route that returns the stored module settings (GET /me/modules lists module_id and version only; no GET under /tenant/modules), so the screen has no source for the current values until one is added; (2) currency and storekeeper_grants each have a second writer: the currency directory (PUT /currencies/:code, CurrenciesManage, tenant currency wins over the module setting: lib/letflow/modules/assets/settings.ex:33-52) and PUT /tenant/role-grants (RoleGrantsManage, lib/letflow/api/tenant_grants.ex:106), so the screen shows the effective currency read-only or via the directory, and the grants control must not diverge from the role-grants route. Practice followed: configuration of a module by the tenant administrator without a developer (tenant customization of a SaaS product), ISO 55000 asset register verification and EN 13306-style planned reminders as the reasons for the count and expiry settings; sources: ISO 55000:2014 clause 7.5 (information requirements, UNVERIFIED clause), IAS 16 (periodic physical verification of items, UNVERIFIED paragraph). CORE: the six keys of the closed settings schema. TENANT CUSTOMIZATION: every value of the six.",
+    "actors": [
+      {
+        "role": "TENANT_ADMIN",
+        "permission": "ModulesManage"
+      },
+      {
+        "role": "PLATFORM_ADMIN",
+        "permission": "ModulesManage (platform tenant only)"
+      }
+    ],
+    "preconditions": [
+      "module assets installed and active in the tenant (otherwise the write answers 404)",
+      "the person is signed in with a role that holds ModulesManage"
+    ],
+    "inputs": [
+      "currency (3 letters)",
+      "expiry_reminder_lead_days (1..3650)",
+      "count_enabled (on/off)",
+      "count_signer_role (1..128 characters)",
+      "count_freeze_limit_minutes (1..5760)",
+      "storekeeper_grants (subset of AssetsRead, AssetsPost)"
+    ],
+    "outputs": [
+      "the stored settings of the module, returned by the write",
+      "the readers of the settings use them at once: reminders, count area, count signing, freeze limit, storekeeper permissions"
+    ],
+    "refusals": [
+      "a role without ModulesManage (storekeeper) is refused 403 before the body is read",
+      "a value outside the schema (currency of 2 letters, lead days 0 or 3651, freeze limit 5761, a grant AssetsApprove, an unknown key) is 422 with the failed fields and nothing is stored",
+      "the module not installed is 404",
+      "a request with no credential or a credential of another tenant is refused and changes nothing"
+    ],
+    "status": "planned",
+    "tasks": [
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [
+          "planned screen: assets module settings (not on main; web/src/modules/assets/ has no settings page)"
+        ],
+        "functions": [
+          "Installs.put_settings/3",
+          "JsonSchema.validate (settings_schema of the assets manifest)"
+        ],
+        "route": [
+          "PUT /api/v1/tenant/modules/assets/settings"
+        ],
+        "code_refs": [
+          "lib/letflow/modules/assets/assets.ex:327",
+          "lib/letflow/routers/tenant_modules.ex:67",
+          "lib/letflow/routers/tenant_modules.ex:398",
+          "lib/letflow/modules/installs.ex:845",
+          "lib/letflow/modules/installs.ex:919",
+          "lib/letflow/api/authorization.ex:1593"
+        ],
+        "result": "the six settings are saved as one whole map; 200 with the stored settings, or 422 with the failed fields"
+      },
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [
+          "planned screen: assets module settings (read of the current values; needs a read route that does not exist)"
+        ],
+        "functions": [
+          "Installs.list_installed/1 (returns the rows with settings; today /me/modules drops them)"
+        ],
+        "route": [
+          "GET /api/v1/me/modules (module_id and version only: no settings)"
+        ],
+        "code_refs": [
+          "lib/letflow/routers/me.ex:30",
+          "lib/letflow/routers/me.ex:353",
+          "lib/letflow/modules/installs.ex:133"
+        ],
+        "result": "GAP: the screen cannot show the stored values until a read route returns them; the build task adds it or names another source"
+      },
+      {
+        "actor": "SYSTEM",
+        "forms": [],
+        "functions": [
+          "Assets.Settings.currency/1",
+          "Assets.Settings.expiry_lead_days/1",
+          "Assets.Settings.count_enabled?/1",
+          "Assets.Settings.count_signer_role/1",
+          "Assets.Settings.count_freeze_limit_minutes/1",
+          "TenantGrants.overlay_from_settings/1"
+        ],
+        "route": [],
+        "code_refs": [
+          "lib/letflow/modules/assets/settings.ex:33",
+          "lib/letflow/modules/assets/settings.ex:60",
+          "lib/letflow/modules/assets/settings.ex:76",
+          "lib/letflow/modules/assets/settings.ex:82",
+          "lib/letflow/modules/assets/settings.ex:94",
+          "lib/letflow/api/tenant_grants.ex:58",
+          "lib/letflow/modules/assets/reminders.ex:70"
+        ],
+        "result": "the saved values take effect: the reminder runs only when the lead days are set, the count routes answer 404 while count_enabled is off, the signer role and freeze limit default to accountant and 120"
+      }
+    ],
+    "scenario": "test/uat/processes/BP-ASSETS-19-module-settings-screen.json",
+    "requirement": "owner order of 8 Dec 2026 (backlog item A9, D-269); no REQ yet. docs/backlog-ranked.md and docs/backlog-candidates-assets.md were NOT found on origin/main (git ls-tree), so the backlog text is UNVERIFIED; the code is READ"
   }
 ]
