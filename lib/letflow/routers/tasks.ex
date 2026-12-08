@@ -673,6 +673,11 @@ defmodule Letflow.Routers.Tasks do
     {:transition_failed, inner_node(inner), find_platform_code(inner)}
   end
 
+  # T-4296: an unresolved platform step names its node and its closed reason atom.
+  defp complete_500_parts({:platform_call_unresolved, node_id, reason})
+       when is_binary(node_id) and is_atom(reason),
+       do: {:platform_call_unresolved, node_id, reason}
+
   defp complete_500_parts({tag, _}) when is_atom(tag), do: {tag, nil, nil}
   defp complete_500_parts({tag, _, _}) when is_atom(tag), do: {tag, nil, nil}
   defp complete_500_parts(tag) when is_atom(tag), do: {tag, nil, nil}
