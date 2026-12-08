@@ -292,7 +292,7 @@
       },
       {
         "n": 3,
-        "item": "A test script for the UAT runner, readable scenario JSON",
+        "item": "A test script for the API scenario test runner, readable scenario JSON",
         "today": "PARTIAL: step A of test/uat/processes/BP-PLATFORM-01-register-tenant.json is runnable and read-only; T-2608 adds the execution, mail, retry, edit and rollback steps B..n",
         "target": "test/uat/processes/BP-PLATFORM-01-register-tenant.json covers items 2, 6, 7 and 8",
         "proof": "step A of the scenario file plus scripts/uat/tests/test_bp_platform_01.py and python3 scripts/uat/check_processes.py on it; the coverage of items 2, 6, 7 and 8 remains pending T-2608 steps B..n",
@@ -2484,7 +2484,7 @@
     "scenario": "test/uat/processes/BP-PLATFORM-26-no-bypass.json",
     "uat": "runner scenario BP-PLATFORM-26 (routes 1 and 2 run; 3 and 4 blocked_by with an owner); a proof experiment, not a business process of a tenant",
     "status": "partial",
-    "gap": "route 3 is now played (T-3804: steps R3a/R3b with the provisioner credential by name, cleanup c5/c6) and needs the QA provisioner configuration confirmed by infra (a run before that fails naming the variable); route 4 needs the mailed verify link; 'no tenant row before the first step is armed' is proved in code only [T-3692 refresh 2026-12-02 against origin/main: still partial, but one reason of R3a is out of date: the runner now has platform_route steps for /admin/v1/ paths (scripts/uat/check_processes.py line 516, T-3108) and BP-QOIMEKS-REHEARSAL-03 creates a tenant through POST /admin/v1/tenants (merge #5216), so 'cannot call a path outside /api/' no longer holds. What remains for R3a is the provisioner credential in the run environment and the QA provisioner configuration (not confirmed deployed: WAITING FOR the QA provisioner config, infra), and the R3a blocked_by text in the scenario file should be reworded by the UAT design task of the area (this task changes the map only). R4a unchanged (the runner has no step that follows the mailed link: grep of scripts/uat/runner.py).]",
+    "gap": "route 3 is now played (T-3804: steps R3a/R3b with the provisioner credential by name, cleanup c5/c6) and needs the QA provisioner configuration confirmed by infra (a run before that fails naming the variable); route 4 needs the mailed verify link; 'no tenant row before the first step is armed' is proved in code only [T-3692 refresh 2026-12-02 against origin/main: still partial, but one reason of R3a is out of date: the runner now has platform_route steps for /admin/v1/ paths (scripts/uat/check_processes.py line 516, T-3108) and BP-QOIMEKS-REHEARSAL-03 creates a tenant through POST /admin/v1/tenants (merge #5216), so 'cannot call a path outside /api/' no longer holds. What remains for R3a is the provisioner credential in the run environment and the QA provisioner configuration (not confirmed deployed: WAITING FOR the QA provisioner config, infra), and the R3a blocked_by text in the scenario file should be reworded by the API scenario test design task of the area (this task changes the map only). R4a unchanged (the runner has no step that follows the mailed link: grep of scripts/uat/runner.py).]",
     "executed_by": "n/a",
     "note": "CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide."
   },
@@ -3745,6 +3745,300 @@
     ],
     "status": "planned",
     "requirement": "no REQ entry on main yet: the build task is queued after this page merges (owner D-268 point 5, PM order 8 Dec 2026); the existing preview and print are delivered (T-1985, T-2004)",
+    "executed_by": "direct",
+    "scenario": null
+  },
+  {
+    "id": "BP-PLATFORM-44",
+    "area": "platform",
+    "title": "A problem report carries the non-secret values of the open form, as the form owner allowed",
+    "description": "Owner order (PM 8 Dec 2026): a report should reach the team with what diagnosis needs, without pasting text. CORE: when the user ticks the consent box (existing) the report also carries the VALUES of the form that is open on the screen, but only the fields the form's owner declared as allowed, by field name, per form (example: for the tenant-creation form tenant_data: slug, hostname, tenant_type, language). The values are stored with the report (context) and shown in the platform inbox; the user sees them in the preview before sending, as for every other part of the report. NEVER carried: a password, token, key or secret input, an input marked data-secret, an e-mail (not even its local part), and any field that is not on the allow-list; a form with no declared list sends nothing. READ today (origin/main, 8 Dec 2026): (a) the report context has a closed whitelist of keys (lib/letflow/problem_reports/capture.ex:127 parse_context: route, entity_ids, browser, ui_language, actions, requests, crash); there is NO key for form values, and an unknown key is dropped silently, so a client that sent them today would lose them; (b) the browser builds the body in web/src/lib/problemReport/payload.ts:47 buildReportBody and takes the preview from the same function, so the user sees what is sent; (c) there is no registry of allowed fields per form anywhere in web/src or lib (git grep for an allow-list of report fields: none). BUILD (product only, no engine part): (1) context key form_values, a map form id -> field name -> short text, caps (count of fields, bytes per value) set at build; the server keeps only names that match the closed name shape and runs the existing text mask (capture.ex mask/1) and Redaction as the floor; (2) the web registry: each form declares its allowed names next to the form (an owner-declared list; the build starts with tenant_data of platform.register_tenant); a form with no entry sends nothing; (3) the inbox page shows the values (web/src/pages/admin/problem-reports). PERMISSION: none new (submit stays MyPreferencesSet, read stays ProblemReportsManage); AUDIT: none new (the report row is the record; submit writes no extra audit row today beyond the image attachment rows, problem_reports.ex moduledoc). TENANT ISOLATION (INV-1): the values are stored in the platform schema with the report, as the rest of the context; the reader is the platform owner only. OPEN QUESTION for the owner, FLAGGED: the values can still hold personal data typed in an allowed field (a company name, a host name): the allow-list is the control, so the form owner must choose names with that in mind; this row proposes no free-text field on the list. COMMON PRACTICE AND SOURCES (D-251/D-252): a problem report is a diagnostic bundle sent with consent; it follows (1) OWASP Logging Cheat Sheet and OWASP ASVS V7 (error handling and logging: never log or send secrets, record a correlation id), edition and chapter numbers UNVERIFIED, not opened; (2) GDPR Art. 5(1)(c) data minimisation and Art. 25 data protection by default (a field is sent only when the form owner allowed it), article numbers quoted from memory, UNVERIFIED; (3) Beyer et al., Site Reliability Engineering (O'Reilly, 2016), chapters on monitoring and on effective troubleshooting (correlate a user report to a trace), chapter numbers UNVERIFIED. CORE = a report carries what diagnosis needs and no secret. TENANT CUSTOMIZATION = none: the platform company reads the reports, a tenant can only choose to send or not; no per-tenant switch exists or is proposed. WALKTHROUGH: none yet; scenario null until the build exists (no request body to confirm against the code).",
+    "actors": [
+      {
+        "role": "any signed-in user",
+        "permission": "MyPreferencesSet (existing; POST /me/problem-reports)"
+      },
+      {
+        "role": "PLATFORM owner (platform company)",
+        "permission": "ProblemReportsManage (existing)"
+      }
+    ],
+    "preconditions": [
+      "a signed-in user with a form open whose owner declared allowed fields",
+      "the consent box ticked"
+    ],
+    "tasks": [
+      {
+        "actor": "any signed-in user",
+        "forms": [
+          "Report a problem dialog: consent box and preview (existing, ReportProblemDialog.tsx:312); form values block in the preview (planned)"
+        ],
+        "functions": [
+          "buildReportBody (web/src/lib/problemReport/payload.ts:47)",
+          "per-form allow-list registry (planned)"
+        ],
+        "route": [
+          "POST /api/v1/me/problem-reports"
+        ],
+        "code_refs": [
+          "web/src/lib/problemReport/payload.ts:47",
+          "web/src/components/layout/ReportProblemDialog.tsx:312",
+          "lib/letflow/routers/me.ex:145"
+        ],
+        "result": "EXISTING: the body carries text, consent true and the context without form values. PLANNED: the body also carries the allowed non-secret values of the open form"
+      },
+      {
+        "actor": "system",
+        "forms": [
+          "none"
+        ],
+        "functions": [
+          "Letflow.ProblemReports.Capture.parse/1",
+          "parse_context/1 (planned key form_values)",
+          "Letflow.ProblemReports.submit/4"
+        ],
+        "route": [
+          "POST /api/v1/me/problem-reports"
+        ],
+        "code_refs": [
+          "lib/letflow/problem_reports/capture.ex:62",
+          "lib/letflow/problem_reports/capture.ex:127",
+          "lib/letflow/problem_reports.ex:69"
+        ],
+        "result": "EXISTING: unknown context keys are dropped; consent must be the JSON boolean true (problem_reports.ex:81). PLANNED: form_values kept after the name shape check, caps and mask; a name or value that fails is dropped, never masked into a different meaning"
+      },
+      {
+        "actor": "PLATFORM owner",
+        "forms": [
+          "admin/problem-reports: report detail (existing); form values block (planned)"
+        ],
+        "functions": [
+          "Letflow.ProblemReports.Inbox.get/1"
+        ],
+        "route": [
+          "GET /api/v1/platform-problem-reports/:id"
+        ],
+        "code_refs": [
+          "lib/letflow/routers/platform_problem_reports.ex:22",
+          "lib/letflow/problem_reports/inbox.ex:141"
+        ],
+        "result": "PLANNED: the detail shows the stored form values beside the context"
+      }
+    ],
+    "inputs": [
+      "the allowed field names of each form (declared by the form owner)",
+      "the values the user typed"
+    ],
+    "outputs": [
+      "context.form_values stored with the report",
+      "the values shown in the platform inbox"
+    ],
+    "refusals": [
+      "a field not on the allow-list is not sent and not stored",
+      "a password, token, key, secret input or e-mail is never sent, even if its name were listed (the browser skips secret inputs; the server masks e-mail and secret assignments)",
+      "no consent: nothing is written (consent_required, existing, problem_reports.ex:81)",
+      "a user cannot read another company's report; only the platform owner reads (ProblemReportsManage)"
+    ],
+    "status": "planned",
+    "requirement": "no REQ entry on main yet: the build task is queued after this page merges (owner order PM 8 Dec 2026)",
+    "executed_by": "direct",
+    "scenario": null
+  },
+  {
+    "id": "BP-PLATFORM-45",
+    "area": "platform",
+    "title": "The server adds the kept error line of every failed request (5xx) of 'Last requests' when a report is received",
+    "description": "Owner order (PM 8 Dec 2026). CORE: the report already lists up to 10 'Last requests' with method, normalised path, status, trace id and error code, taken by the browser (capture.ex:215 requests). The browser cannot know WHY a 5xx happened. NEW: when the report is received, for each listed request with status 5xx the server looks up the error line it kept for that trace id and adds it to the stored report (field error_line of that request): the failing step name or the closed error tag (a code name from a closed list), never a value of any request, never a message text with data. A trace id with nothing kept adds nothing. READ today (origin/main, 8 Dec 2026): (a) the trace id is assigned to every API request (lib/letflow/api/context.ex:160 assign_trace_id) and returned in the response header and in a 500 problem document; (b) the catch-all of the task completion route answers 500 and logs nothing (lib/letflow/routers/tasks.ex:618 handle_complete_result({:error, _reason}); T-4268 adds the log line and is NOT merged at this reading); (c) Letflow.ErrorCapture (lib/letflow/error_capture.ex:92 record_response, :66 record_exception) keeps per SIGNATURE (method, route template, error type, top frame, status) a count and a ring of 5 samples, platform-wide, and only when LETFLOW_ERROR_CAPTURE_ENABLED=true (OFF by default); it is read by GET /maintenance/v1/error-groups (maintenance_v1.ex); there is NO lookup by trace id and no per-tenant ring. So today the team cannot go from a trace id in a report to a reason. BUILD (product only): a small bounded store of error lines by trace id: an in-memory ring (ETS) filled where a 5xx is sent (the same hook as ErrorCapture, lib/letflow/plugs/error_capture.ex) and at the catch-all of the routes that name a step; BOUND: at most 500 entries per company and 5000 in all, oldest dropped first, each entry kept 24 hours (UAT assumption, to be confirmed by the process owner; no source fixes the numbers); entry = tenant id, trace id, status, method, route TEMPLATE, closed error tag or step name; no request body, no variable, no header, no query string, no e-mail. TENANT SCOPE (INV-1, INV-5): the lookup at receipt takes the REPORTER's company id from the auth context and returns an entry only if the entry's tenant id equals it; an entry of another company is never returned and looks like 'nothing kept'. It does not survive a restart (accepted: a report about an older 500 simply carries no line; the text says so in the platform inbox as 'no line kept'). WHY NOT the database: a table needs a migration, a purge job and a tenant-table pin for a 24-hour diagnostic aid; the ring needs none (flagged to the owner as an option: a table if lines must survive a restart). COMMON PRACTICE AND SOURCES (D-251/D-252): a problem report is a diagnostic bundle sent with consent; it follows (1) OWASP Logging Cheat Sheet and OWASP ASVS V7 (error handling and logging: never log or send secrets, record a correlation id), edition and chapter numbers UNVERIFIED, not opened; (2) GDPR Art. 5(1)(c) data minimisation and Art. 25 data protection by default (a field is sent only when the form owner allowed it), article numbers quoted from memory, UNVERIFIED; (3) Beyer et al., Site Reliability Engineering (O'Reilly, 2016), chapters on monitoring and on effective troubleshooting (correlate a user report to a trace), chapter numbers UNVERIFIED. CORE = a report carries what diagnosis needs and no secret. TENANT CUSTOMIZATION = none: the platform company reads the reports, a tenant can only choose to send or not; no per-tenant switch exists or is proposed. WALKTHROUGH: none yet; scenario null. Needs a deliberate 500 on QA, which no scenario may cause (rule: do not probe to break); the build proves it with a unit test that sends the 5xx to the ring and posts a report.",
+    "actors": [
+      {
+        "role": "any signed-in user",
+        "permission": "MyPreferencesSet (existing; POST /me/problem-reports)"
+      },
+      {
+        "role": "PLATFORM owner (platform company)",
+        "permission": "ProblemReportsManage (existing)"
+      }
+    ],
+    "preconditions": [
+      "a 5xx answered to the reporter's company within the last 24 hours",
+      "T-4268 merged (the catch-all logs its cause), otherwise the line of that route is only the closed tag 'internal'"
+    ],
+    "tasks": [
+      {
+        "actor": "system",
+        "forms": [
+          "none"
+        ],
+        "functions": [
+          "Letflow.Plugs.ErrorCapture before_send hook (existing)",
+          "error-line ring keyed by trace id (planned)",
+          "Letflow.Api.Context.assign_trace_id/1"
+        ],
+        "route": [
+          "any /api/v1 route answering 5xx"
+        ],
+        "code_refs": [
+          "lib/letflow/plugs/error_capture.ex:17",
+          "lib/letflow/api/context.ex:160",
+          "lib/letflow/routers/tasks.ex:618"
+        ],
+        "result": "PLANNED: a 5xx writes (company, trace id, status, route template, error tag or step name) into the ring"
+      },
+      {
+        "actor": "any signed-in user",
+        "forms": [
+          "Report a problem dialog (existing); preview lists the failed requests (existing)"
+        ],
+        "functions": [
+          "Letflow.ProblemReports.Capture.parse/1 (requests/1)",
+          "Letflow.ProblemReports.submit/4 (planned: add error_line per 5xx request, same company only)"
+        ],
+        "route": [
+          "POST /api/v1/me/problem-reports"
+        ],
+        "code_refs": [
+          "lib/letflow/problem_reports/capture.ex:215",
+          "lib/letflow/problem_reports.ex:69"
+        ],
+        "result": "PLANNED: each stored request with status 5xx and a kept entry of the reporter's company gets error_line; others unchanged"
+      },
+      {
+        "actor": "PLATFORM owner",
+        "forms": [
+          "admin/problem-reports: report detail, 'Last requests' (existing); error line per failed request (planned)"
+        ],
+        "functions": [
+          "Letflow.ProblemReports.Inbox.get/1"
+        ],
+        "route": [
+          "GET /api/v1/platform-problem-reports/:id"
+        ],
+        "code_refs": [
+          "lib/letflow/problem_reports/inbox.ex:141"
+        ],
+        "result": "PLANNED: the detail shows the line next to the failed request, or 'no line kept'"
+      }
+    ],
+    "inputs": [
+      "the trace ids of the requests in the report",
+      "the reporter's company id (from the token)"
+    ],
+    "outputs": [
+      "error_line on each 5xx request of the stored report",
+      "a bounded in-memory ring of error lines"
+    ],
+    "refusals": [
+      "no request value, header, body or query string is ever kept or shown",
+      "an entry of another company is never returned (identical to 'nothing kept')",
+      "a client-sent error_line is dropped: only the server adds it",
+      "a trace id outside the existing shape is not looked up (capture.ex:226)"
+    ],
+    "status": "planned",
+    "requirement": "no REQ entry on main yet: the build task is queued after this page merges; depends on T-4268 for the routes whose catch-all logs nothing today",
+    "executed_by": "direct",
+    "scenario": null
+  },
+  {
+    "id": "BP-PLATFORM-46",
+    "area": "platform",
+    "title": "The team's problem-report export carries the new text fields, the number of images and whether the automatic picture is among them (no bytes)",
+    "description": "Owner order (PM 8 Dec 2026). CORE: the read-only export GET /maintenance/v1/problem-reports (token ReportExportAuth, not a user permission) returns the reports to the team's forwarder. READ today (origin/main, 8 Dec 2026): export_map (lib/letflow/problem_reports.ex:309) holds number, received_at, reporter (ids, names, roles, permissions), text, context, server_version, trace_id. It holds NO image bytes and NO image count, so the team cannot tell whether a report had a picture. The server does not know which image is the automatic one: the browser names it screen.jpg (screenShot.ts encode) but the server ignores names (capture.ex moduledoc: declared content type accepted and ignored). BUILD (product only for the fields; the forwarder that reads them is the engine's, separate): (1) form_values and the per-request error_line (BP-PLATFORM-44, 45) are inside context, so the export carries them with no change of the export code; (2) new export fields images (integer, the number of images stored for the report, 0..3) and auto_picture (boolean); to set auto_picture the browser sends context.auto_picture true only when image 1 is the automatic one and the user did not remove it before sending (the server stores the flag after the strict boolean check; a client may lie, which only misleads the team's own reading, it grants nothing: stated); (3) no bytes in the export (INV-2: the export map is built by hand). PERMISSION and AUDIT: none new; the export credential is unchanged (ReportExportAuth, platform tenant only). ENGINE PART: the forwarder that copies the new fields into the team's own record (T-4269 class) is separate and not part of this row; this row is the product side only. COMMON PRACTICE AND SOURCES (D-251/D-252): a problem report is a diagnostic bundle sent with consent; it follows (1) OWASP Logging Cheat Sheet and OWASP ASVS V7 (error handling and logging: never log or send secrets, record a correlation id), edition and chapter numbers UNVERIFIED, not opened; (2) GDPR Art. 5(1)(c) data minimisation and Art. 25 data protection by default (a field is sent only when the form owner allowed it), article numbers quoted from memory, UNVERIFIED; (3) Beyer et al., Site Reliability Engineering (O'Reilly, 2016), chapters on monitoring and on effective troubleshooting (correlate a user report to a trace), chapter numbers UNVERIFIED. CORE = a report carries what diagnosis needs and no secret. TENANT CUSTOMIZATION = none: the platform company reads the reports, a tenant can only choose to send or not; no per-tenant switch exists or is proposed. WALKTHROUGH: none: the export credential is not in the runner's roster and the export read is not callable by the static check (same reason as GET /metrics in the gap list).",
+    "actors": [
+      {
+        "role": "team forwarder (read-only export credential)",
+        "permission": "export token (ReportExportAuth), not a role"
+      }
+    ],
+    "preconditions": [
+      "the export token configured on the environment (LETFLOW problem-report export settings, lib/letflow/problem_reports/export_config.ex)"
+    ],
+    "tasks": [
+      {
+        "actor": "team forwarder",
+        "forms": [
+          "none (HTTP client)"
+        ],
+        "functions": [
+          "Letflow.ProblemReports.list_after/3",
+          "export_map/1 (planned: images, auto_picture)"
+        ],
+        "route": [
+          "GET /maintenance/v1/problem-reports?after=&limit="
+        ],
+        "code_refs": [
+          "lib/letflow/routers/maintenance_v1.ex:34",
+          "lib/letflow/problem_reports.ex:249",
+          "lib/letflow/problem_reports.ex:309"
+        ],
+        "result": "EXISTING: reports with context, no image information. PLANNED: also images (count) and auto_picture (boolean), no bytes"
+      }
+    ],
+    "inputs": [
+      "after (cursor), limit 1..100"
+    ],
+    "outputs": [
+      "reports[] with images and auto_picture",
+      "next_after"
+    ],
+    "refusals": [
+      "no or wrong export token: refused by ReportExportAuth (existing)",
+      "503 unavailable when no platform company is configured (existing)",
+      "image bytes are never part of the export"
+    ],
+    "status": "planned",
+    "requirement": "no REQ entry on main yet: the build task is queued after this page merges; the forwarder is the engine's separate task (T-4269 class)",
+    "executed_by": "direct",
+    "scenario": null
+  },
+  {
+    "id": "BP-PLATFORM-47",
+    "area": "platform",
+    "title": "When the automatic picture of the page could not be taken, the dialog says so in one line (en, ru, kk)",
+    "description": "Owner order (PM 8 Dec 2026). CORE: the picture is drawn at the click, before the dialog opens, and any failure gives NO picture silently. READ today (origin/main, 8 Dec 2026): web/src/components/layout/ReportProblemButton.tsx:18 openDialog calls takeScreenshot and passes null on any failure; web/src/lib/problemReport/screenShot.ts:60 returns null for a secret screen (isSecretScreen), no 2D canvas, a 2000 ms timeout, a path change while drawing, an encoding that never fits 400000 bytes, or any exception; the dialog then shows nothing about the picture: the note and the open button appear only when a picture exists (ReportProblemDialog.tsx:248). A crash panel takes none by design (ReportProblemButton.tsx:22) and is NOT a failure. BUILD (product only): takeScreenshot returns a reason with null (closed list: secret_screen, timeout, error, too_large, moved), the button passes it to the dialog, and the dialog shows ONE line under the pictures heading when the reason is set: en 'No picture of the page was taken. Attach one if you can.'; ru 'Снимок страницы не сделан. Приложите его, если можете.'; kk 'Бет суреті түсірілген жоқ. Мүмкін болса, өзіңіз қосыңыз.' (wording proposed by the BA, to be confirmed by the owner; the kk line needs a native check, UNVERIFIED). The line names no technical reason to the user. For a secret screen the line is the same (the user is not told why; the privacy view shotNote is unchanged). The catalogue keys are new (no key exists: git grep of 'No picture' in web/src finds none) and the catalogue-completeness test needs the three languages. The existing 'Add screenshot' button (imagesPickButton, reportProblemMessages.ts) stays the way to attach one. SERVER: none; auto_picture (BP-PLATFORM-46) is false in this case. PERMISSION and AUDIT: none. COMMON PRACTICE AND SOURCES (D-251/D-252): a problem report is a diagnostic bundle sent with consent; it follows (1) OWASP Logging Cheat Sheet and OWASP ASVS V7 (error handling and logging: never log or send secrets, record a correlation id), edition and chapter numbers UNVERIFIED, not opened; (2) GDPR Art. 5(1)(c) data minimisation and Art. 25 data protection by default (a field is sent only when the form owner allowed it), article numbers quoted from memory, UNVERIFIED; (3) Beyer et al., Site Reliability Engineering (O'Reilly, 2016), chapters on monitoring and on effective troubleshooting (correlate a user report to a trace), chapter numbers UNVERIFIED. CORE = a report carries what diagnosis needs and no secret. TENANT CUSTOMIZATION = none: the platform company reads the reports, a tenant can only choose to send or not; no per-tenant switch exists or is proposed. WALKTHROUGH: none: a browser check (the runner has no step for a failed canvas); the build proves it with a component test per reason.",
+    "actors": [
+      {
+        "role": "any signed-in user",
+        "permission": "MyPreferencesSet (existing)"
+      }
+    ],
+    "preconditions": [
+      "a screen on which the picture fails (a secret screen such as the tokens page, or a drawing over 2 s)"
+    ],
+    "tasks": [
+      {
+        "actor": "any signed-in user",
+        "forms": [
+          "Report a problem button (existing, ReportProblemButton.tsx)",
+          "Report a problem dialog: pictures block (existing); one-line notice (planned)"
+        ],
+        "functions": [
+          "takeScreenshot (web/src/lib/problemReport/screenShot.ts:60)",
+          "isSecretScreen"
+        ],
+        "route": [
+          "none (browser only)"
+        ],
+        "code_refs": [
+          "web/src/components/layout/ReportProblemButton.tsx:18",
+          "web/src/lib/problemReport/screenShot.ts:60",
+          "web/src/components/layout/ReportProblemDialog.tsx:248",
+          "web/src/components/layout/reportProblemMessages.ts:55"
+        ],
+        "result": "EXISTING: no picture, no word about it. PLANNED: one line in en, ru or kk (the language of the UI) and the attach button still offered"
+      }
+    ],
+    "inputs": [
+      "the failure reason of the drawing"
+    ],
+    "outputs": [
+      "a one-line notice in the dialog"
+    ],
+    "refusals": [
+      "a secret screen still takes no picture (unchanged)",
+      "the notice is not shown when a picture exists, or for the crash panel"
+    ],
+    "status": "planned",
+    "requirement": "no REQ entry on main yet: the build task is queued after this page merges",
     "executed_by": "direct",
     "scenario": null
   },
