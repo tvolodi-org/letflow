@@ -12,3 +12,13 @@ export function tenantDataHint(nodeId: string | undefined, field: string, m: Tas
   if (nodeId !== TENANT_DATA_NODE_ID) return undefined
   return (m.tenantDataHints as Record<string, string>)[field]
 }
+
+/** T-4268: the refusal of the form the server answers (422 `tenant_data_refused`: a field name and a closed code), as the
+ *  sentence in the UI language and the field it belongs to; `undefined` for any other error. */
+export function tenantDataRefusal(err: unknown, m: TaskMessages): { field: string; text: string } | undefined {
+  const d = (err as { details?: Record<string, unknown> } | null)?.details
+  if (!d || d['error'] !== 'tenant_data_refused') return undefined
+  const field = d['field']
+  const text = (m.tenantDataRefusals as Record<string, string>)[String(d['code'])]
+  return typeof field === 'string' && text ? { field, text } : undefined
+}

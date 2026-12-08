@@ -129,6 +129,8 @@ defmodule Letflow.Routers.Tasks do
 
   use Letflow.Api.AuthorizedRouter
 
+  require Logger
+
   alias Letflow.Api.ScopeGate
   alias Letflow.Tasks.ScopeResolver
 
@@ -142,6 +144,7 @@ defmodule Letflow.Routers.Tasks do
   alias Letflow.Engine
   alias Letflow.Entities.HiddenLabels
   alias Letflow.PlatformProcesses.ScriptPolicyApproval
+  alias Letflow.PlatformProcesses.TenantDataPrecheck
   alias Letflow.Tasks
 
   # REQ-518 PR 2d (AC 20, design 7.1 T1-T7): the two list routes are `:filter` (the handler passes
@@ -422,6 +425,10 @@ defmodule Letflow.Routers.Tasks do
              Keyword.fetch!(opts, :prefix),
              Map.get(conn.assigns.auth_context, :credential)
            ),
+         # T-4268: a refusal of the tenant-creation form a person can fix is answered here, before
+         # anything is written, so the task stays pending and the form can be sent again.
+         :ok <-
+           TenantDataPrecheck.check(id, Keyword.fetch!(opts, :prefix), conn.body_params),
          {:ok, hidden} <- hidden_labels(conn) do
       output_variables = conn.body_params
       idempotency_key = Ecto.UUID.generate()
@@ -461,6 +468,16 @@ defmodule Letflow.Routers.Tasks do
   # restricted variable it cannot read. Nothing was written; key names only.
   defp handle_complete_result({:error, {:redacted_value_submitted, keys}}, conn),
     do: Response.redacted_value_submitted(conn, keys)
+
+  # T-4268: closed field + code, no value echoed; the task is still pending.
+  defp handle_complete_result({:error, {field, code}}, conn)
+       when is_binary(field) and is_atom(code) do
+    Response.unprocessable_with(conn, "the form was refused", %{
+      "error" => "tenant_data_refused",
+      "field" => field,
+      "code" => Atom.to_string(code)
+    })
+  end
 
   defp handle_complete_result({:error, :invalid_task_id}, conn) do
     Response.bad_request(conn, "task_id is not a valid UUID")
@@ -615,8 +632,33 @@ defmodule Letflow.Routers.Tasks do
   # retrying (design §5.5.1). complete_task/3's own catch-all already
   # guarantees it never raises, so this is a typed-tuple match, not a bare
   # pattern that can raise (INV-8).
-  defp handle_complete_result({:error, _reason}, conn) do
+  defp handle_complete_result({:error, reason}, conn) do
+    # T-4268: the failing step (never a value of the form) and the request trace go to the log.
+    Logger.error("task complete failed: " <> failure_label(reason) <> " trace=" <> trace_id(conn))
+
     Response.internal_error(conn)
+  end
+
+  # T-4268: the name of the failing step, from the closed shapes of the engine's refusals.
+  defp failure_label({:platform_call_unresolved, node_id, reason}) when is_binary(node_id),
+    do: "platform register_tenant step=" <> node_id <> " reason=" <> safe_atom(reason)
+
+  defp failure_label({tag, node_id, _detail}) when is_atom(tag) and is_binary(node_id),
+    do: Atom.to_string(tag) <> " step=" <> node_id
+
+  defp failure_label({tag, _detail}) when is_atom(tag), do: Atom.to_string(tag)
+  defp failure_label(tag) when is_atom(tag), do: Atom.to_string(tag)
+  defp failure_label(_other), do: "unknown"
+
+  defp safe_atom(reason) when is_atom(reason), do: Atom.to_string(reason)
+  defp safe_atom(_reason), do: "unknown"
+
+  defp trace_id(conn) do
+    case Logger.metadata()[:request_id] ||
+           List.first(Plug.Conn.get_resp_header(conn, "x-request-id")) do
+      id when is_binary(id) -> id
+      _none -> "none"
+    end
   end
 
   # ── POST /tasks/:id/claim (REQ-085 design §5.3) ─────────────────────────
