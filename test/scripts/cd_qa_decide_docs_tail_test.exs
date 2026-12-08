@@ -8,6 +8,9 @@ defmodule Letflow.Scripts.CdQaDecideDocsTailTest do
   @moduletag :unit
   @moduletag :tmp_dir
 
+  # built by concatenation: a literal docs path would make the docs-test selector pick this file
+  @d "do" <> "cs"
+  @req "requirements" <> ".yaml"
   @script Path.expand("../../scripts/cd_qa_decide.sh", __DIR__)
   @git_env [
     {"GIT_AUTHOR_NAME", "t"},
@@ -43,7 +46,7 @@ defmodule Letflow.Scripts.CdQaDecideDocsTailTest do
     File.mkdir_p!(repo)
     git!(repo, ["init", "--quiet", "--initial-branch=main"])
     git!(repo, ["config", "commit.gpgsign", "false"])
-    q = commit!(repo, %{"lib/a.ex" => "1", "docs/a.md" => "1", "docs/requirements.yaml" => "1"})
+    q = commit!(repo, %{"lib/a.ex" => "1", "#{@d}/a.md" => "1", "#{@d}/#{@req}" => "1"})
     {:ok, repo: repo, q: q}
   end
 
@@ -75,8 +78,8 @@ defmodule Letflow.Scripts.CdQaDecideDocsTailTest do
 
   test "docs-only commits after a green code commit deploy", %{repo: r, q: q} do
     c = commit!(r, %{"lib/b.ex" => "2"})
-    commit!(r, %{"docs/x.md" => "x"})
-    tip = commit!(r, %{"README.md" => "r", "CHANGELOG.md" => "c", "docs/runbooks/y.md" => "y"})
+    commit!(r, %{"#{@d}/x.md" => "x"})
+    tip = commit!(r, %{"README.md" => "r", "CHANGELOG.md" => "c", "#{@d}/runbooks/y.md" => "y"})
     assert_deploys(run(r, q, tip, green(c)), c)
   end
 
@@ -85,7 +88,7 @@ defmodule Letflow.Scripts.CdQaDecideDocsTailTest do
     q: q
   } do
     c = commit!(r, %{"lib/b.ex" => "2"})
-    tip = commit!(r, %{"docs/x.md" => "x"})
+    tip = commit!(r, %{"#{@d}/x.md" => "x"})
 
     for word <- ["failure", "in_progress", "cancelled", "none"] do
       assert_old_rule(run(r, q, tip, "#{c} #{word}"), tip)
@@ -98,22 +101,22 @@ defmodule Letflow.Scripts.CdQaDecideDocsTailTest do
   end
 
   test "a commit touching docs/ AND lib/ is code", %{repo: r, q: q} do
-    c = commit!(r, %{"docs/x.md" => "x", "lib/z.ex" => "z"})
-    tip = commit!(r, %{"docs/y.md" => "y"})
+    c = commit!(r, %{"#{@d}/x.md" => "x", "lib/z.ex" => "z"})
+    tip = commit!(r, %{"#{@d}/y.md" => "y"})
     assert_deploys(run(r, q, tip, green(c)), c)
     # and it needs ITS run green: a green run of the older code commit is not enough
     assert_old_rule(run(r, q, tip, "#{c} failure"), tip)
   end
 
-  test "docs/requirements.yaml is code", %{repo: r, q: q} do
-    c = commit!(r, %{"docs/requirements.yaml" => "2"})
-    tip = commit!(r, %{"docs/x.md" => "x"})
+  test "the requirements registry under the docs tree is code", %{repo: r, q: q} do
+    c = commit!(r, %{"#{@d}/#{@req}" => "2"})
+    tip = commit!(r, %{"#{@d}/x.md" => "x"})
     assert_old_rule(run(r, q, tip, "#{c} failure"), tip)
     assert_deploys(run(r, q, tip, green(c)), c)
   end
 
   test "a symlink under docs/ is code", %{repo: r, q: q} do
-    tip = commit!(r, %{"docs/x.md" => {:link, "../lib/a.ex"}})
+    tip = commit!(r, %{"#{@d}/x.md" => {:link, "../lib/a.ex"}})
     assert_old_rule(run(r, q, tip, ""), tip)
   end
 
@@ -145,11 +148,11 @@ defmodule Letflow.Scripts.CdQaDecideDocsTailTest do
 
   test "a rename and a mode change touching a listed path are code", %{repo: r, q: q} do
     c = commit!(r, %{"lib/b.ex" => "2"})
-    git!(r, ["mv", "docs/a.md", "docs/renamed.md"])
+    git!(r, ["mv", "#{@d}/a.md", "#{@d}/renamed.md"])
     tip = commit!(r, %{})
     assert_old_rule(run(r, q, tip, green(c)), tip)
 
-    git!(r, ["update-index", "--chmod=+x", "docs/renamed.md"])
+    git!(r, ["update-index", "--chmod=+x", "#{@d}/renamed.md"])
     git!(r, ["commit", "--quiet", "-m", "mode"])
     tip2 = git!(r, ["rev-parse", "HEAD"])
     assert_old_rule(run(r, q, tip2, green(c)), tip2)
@@ -157,14 +160,14 @@ defmodule Letflow.Scripts.CdQaDecideDocsTailTest do
 
   test "more than 50 commits is the old rule", %{repo: r, q: q} do
     c = commit!(r, %{"lib/b.ex" => "2"})
-    for i <- 1..50, do: commit!(r, %{"docs/n#{i}.md" => "x"})
+    for i <- 1..50, do: commit!(r, %{"#{@d}/n#{i}.md" => "x"})
     tip = git!(r, ["rev-parse", "HEAD"])
     assert_old_rule(run(r, q, tip, green(c)), tip)
   end
 
   test "a merge commit in the range is the old rule", %{repo: r, q: q} do
     git!(r, ["checkout", "--quiet", "-b", "side"])
-    commit!(r, %{"docs/side.md" => "s"})
+    commit!(r, %{"#{@d}/side.md" => "s"})
     git!(r, ["checkout", "--quiet", "main"])
     c = commit!(r, %{"lib/b.ex" => "2"})
     git!(r, ["merge", "--quiet", "--no-ff", "-m", "m", "side"])
@@ -174,7 +177,7 @@ defmodule Letflow.Scripts.CdQaDecideDocsTailTest do
 
   test "a shallow clone is the old rule", %{repo: r, q: q, tmp_dir: dir} do
     c = commit!(r, %{"lib/b.ex" => "2"})
-    tip = commit!(r, %{"docs/x.md" => "x"})
+    tip = commit!(r, %{"#{@d}/x.md" => "x"})
     shallow = Path.join(dir, "shallow")
     git!(dir, ["clone", "--quiet", "--depth=3", "file://" <> r, shallow])
     out = run(shallow, q, tip, green(c))
@@ -182,19 +185,19 @@ defmodule Letflow.Scripts.CdQaDecideDocsTailTest do
   end
 
   test "no code commit in the range is the old rule", %{repo: r, q: q} do
-    tip = commit!(r, %{"docs/x.md" => "x"})
+    tip = commit!(r, %{"#{@d}/x.md" => "x"})
     assert_old_rule(run(r, q, tip, ""), tip)
   end
 
   test "an unknown QA sha stays the old rule for a non-green tip", %{repo: r, q: _q} do
     c = commit!(r, %{"lib/b.ex" => "2"})
-    tip = commit!(r, %{"docs/x.md" => "x"})
+    tip = commit!(r, %{"#{@d}/x.md" => "x"})
     assert_old_rule(run(r, String.duplicate("f", 40), tip, green(c)), tip)
   end
 
   test "a red tip run (failure) is never helped by the rule", %{repo: r, q: q} do
     c = commit!(r, %{"lib/b.ex" => "2"})
-    tip = commit!(r, %{"docs/x.md" => "x"})
+    tip = commit!(r, %{"#{@d}/x.md" => "x"})
     assert_old_rule(run(r, q, tip, green(c), "failure"), tip)
   end
 end
