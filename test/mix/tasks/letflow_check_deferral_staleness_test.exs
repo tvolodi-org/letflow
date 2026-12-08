@@ -1255,7 +1255,9 @@ defmodule Mix.Tasks.Letflow.CheckDeferralStalenessTest do
       # is pending) is a legitimate deferral and counts as 1. It drops to 0 when REQ-914 is registered.
       # UPDATE (T-4218, 2026-12-08): REQ-915 (country pack, BP-PLATFORM-35..38) is the same case,
       # `blocked-by: REQ-914`; the count is 2 until both are registered.
-      assert result.deferral_count == 2
+      # UPDATE (T-4249, 2026-12-08): REQ-916 (assets settings screen, BP-ASSETS-19) is the same case,
+      # `blocked-by: REQ-915`; the count is 3 until all are registered.
+      assert result.deferral_count == 3
       assert result.stale_count == 0
 
       # The substance, not just the count: every deferral present is
@@ -1264,7 +1266,7 @@ defmodule Mix.Tasks.Letflow.CheckDeferralStalenessTest do
       # counted.
       assert Enum.all?(result.deferrals, &(&1.verdict == :legitimate))
 
-      assert result.deferrals |> Enum.map(& &1.id) |> Enum.sort() == ["REQ-914", "REQ-915"]
+      assert result.deferrals |> Enum.map(& &1.id) |> Enum.sort() == ["REQ-914", "REQ-915", "REQ-916"]
     end
 
     test "T-REG-STILL-GREEN -- the bounded `status` addition kept ISS-0231 green" do
