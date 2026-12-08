@@ -1,10 +1,10 @@
 # letflow effective permission matrix
 # format: 1
 # regenerate: MIX_ENV=dev mix letflow.permission_matrix --write
-# modules: assets@0.32.0,catalog_items@0.7.0,codes@0.7.0,exam@0.1.0,locations@0.5.0,maintenance@0.7.0,mes_core@0.5.0,org@0.3.0,procurement@0.1.0,stock@0.28.0
+# modules: assets@0.33.0,catalog_items@0.7.0,codes@0.7.0,exam@0.1.0,locations@0.5.0,maintenance@0.7.0,mes_core@0.5.0,org@0.3.0,procurement@0.1.0,stock@0.28.0
 # roles: 9
-# permissions: 115
-# rows: 1035
+# permissions: 116
+# rows: 1044
 # columns: role permission allowed owner via
 AGENT_RUNNER ApprovalRulesManage false core -
 AGENT_RUNNER AssetsApprove false module:assets -
@@ -15,6 +15,7 @@ AGENT_RUNNER AssetsPost false module:assets -
 AGENT_RUNNER AssetsRead false module:assets -
 AGENT_RUNNER AssetsReconcile false module:assets -
 AGENT_RUNNER AssetsReverse false module:assets -
+AGENT_RUNNER AssetsWithdraw false module:assets -
 AGENT_RUNNER AttachmentLinksIssue false core -
 AGENT_RUNNER AttachmentsManage false core -
 AGENT_RUNNER AttachmentsRead false core -
@@ -130,6 +131,7 @@ CANDIDATE AssetsPost false module:assets -
 CANDIDATE AssetsRead false module:assets -
 CANDIDATE AssetsReconcile false module:assets -
 CANDIDATE AssetsReverse false module:assets -
+CANDIDATE AssetsWithdraw false module:assets -
 CANDIDATE AttachmentLinksIssue false core -
 CANDIDATE AttachmentsManage false core -
 CANDIDATE AttachmentsRead false core -
@@ -245,6 +247,7 @@ PLATFORM_ADMIN AssetsPost true module:assets core
 PLATFORM_ADMIN AssetsRead true module:assets core
 PLATFORM_ADMIN AssetsReconcile true module:assets core
 PLATFORM_ADMIN AssetsReverse true module:assets core
+PLATFORM_ADMIN AssetsWithdraw true module:assets core
 PLATFORM_ADMIN AttachmentLinksIssue true core core
 PLATFORM_ADMIN AttachmentsManage true core core
 PLATFORM_ADMIN AttachmentsRead true core core
@@ -360,6 +363,7 @@ PROCESS_DESIGNER AssetsPost false module:assets -
 PROCESS_DESIGNER AssetsRead false module:assets -
 PROCESS_DESIGNER AssetsReconcile false module:assets -
 PROCESS_DESIGNER AssetsReverse false module:assets -
+PROCESS_DESIGNER AssetsWithdraw false module:assets -
 PROCESS_DESIGNER AttachmentLinksIssue true core core
 PROCESS_DESIGNER AttachmentsManage false core -
 PROCESS_DESIGNER AttachmentsRead true core core
@@ -475,6 +479,7 @@ PROCESS_OPERATOR AssetsPost false module:assets -
 PROCESS_OPERATOR AssetsRead false module:assets -
 PROCESS_OPERATOR AssetsReconcile false module:assets -
 PROCESS_OPERATOR AssetsReverse false module:assets -
+PROCESS_OPERATOR AssetsWithdraw false module:assets -
 PROCESS_OPERATOR AttachmentLinksIssue true core core
 PROCESS_OPERATOR AttachmentsManage true core core
 PROCESS_OPERATOR AttachmentsRead true core core
@@ -590,6 +595,7 @@ STOREKEEPER AssetsPost false module:assets -
 STOREKEEPER AssetsRead false module:assets -
 STOREKEEPER AssetsReconcile false module:assets -
 STOREKEEPER AssetsReverse false module:assets -
+STOREKEEPER AssetsWithdraw false module:assets -
 STOREKEEPER AttachmentLinksIssue false core -
 STOREKEEPER AttachmentsManage false core -
 STOREKEEPER AttachmentsRead false core -
@@ -705,6 +711,7 @@ TASK_WORKER AssetsPost false module:assets -
 TASK_WORKER AssetsRead false module:assets -
 TASK_WORKER AssetsReconcile false module:assets -
 TASK_WORKER AssetsReverse false module:assets -
+TASK_WORKER AssetsWithdraw false module:assets -
 TASK_WORKER AttachmentLinksIssue true core core
 TASK_WORKER AttachmentsManage false core -
 TASK_WORKER AttachmentsRead true core core
@@ -820,6 +827,7 @@ TENANT_ADMIN AssetsPost true module:assets core
 TENANT_ADMIN AssetsRead true module:assets core
 TENANT_ADMIN AssetsReconcile true module:assets core
 TENANT_ADMIN AssetsReverse true module:assets core
+TENANT_ADMIN AssetsWithdraw true module:assets core
 TENANT_ADMIN AttachmentLinksIssue true core core
 TENANT_ADMIN AttachmentsManage true core core
 TENANT_ADMIN AttachmentsRead true core core
@@ -935,6 +943,7 @@ TENANT_AUDITOR AssetsPost false module:assets -
 TENANT_AUDITOR AssetsRead false module:assets -
 TENANT_AUDITOR AssetsReconcile false module:assets -
 TENANT_AUDITOR AssetsReverse false module:assets -
+TENANT_AUDITOR AssetsWithdraw false module:assets -
 TENANT_AUDITOR AttachmentLinksIssue false core -
 TENANT_AUDITOR AttachmentsManage false core -
 TENANT_AUDITOR AttachmentsRead true core core
