@@ -1,0 +1,65 @@
+{
+  "name": "maintenance_plan_due",
+  "display_name": "Maintenance plan due period",
+  "description": "M-7 B (REQ-915, BP-MAINTENANCE-26). The record that one due date of one work of one card has been turned into a work order by the plan engine (Letflow.Modules.Maintenance.Plans). plan_id is the class record id (the plan of a card is the template of its class). One row per work covered: a visit that absorbs a shorter work writes a lead row and an included row with the same order_id. The unique key (asset_card_id, plan_id, work_key, due_date) arbitrates duplicates. skipped_dates lists the missed dates of this work the last-period rule skipped.",
+  "fields": [
+    {
+      "name": "asset_card_id",
+      "type": "string",
+      "required": true,
+      "queried": true
+    },
+    {
+      "name": "plan_id",
+      "type": "string",
+      "required": true,
+      "queried": true
+    },
+    {
+      "name": "work_key",
+      "type": "string",
+      "required": true,
+      "queried": true
+    },
+    {
+      "name": "due_date",
+      "type": "date",
+      "required": true,
+      "queried": true
+    },
+    {
+      "name": "order_id",
+      "type": "string",
+      "required": true
+    },
+    {
+      "name": "role",
+      "type": "string",
+      "required": true
+    },
+    {
+      "name": "skipped_dates",
+      "type": "json",
+      "required": false
+    }
+  ],
+  "foreign_keys": [
+    {
+      "name": "fk_maintenance_plan_due_plan_id",
+      "field": "plan_id",
+      "references_entity": "maintenance_class"
+    }
+  ],
+  "constraints": [
+    {
+      "name": "uq_maintenance_plan_due_key",
+      "type": "unique",
+      "fields": [
+        "asset_card_id",
+        "plan_id",
+        "work_key",
+        "due_date"
+      ]
+    }
+  ]
+}

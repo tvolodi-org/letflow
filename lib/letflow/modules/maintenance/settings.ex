@@ -36,6 +36,42 @@ defmodule Letflow.Modules.Maintenance.Settings do
     _ -> @default
   end
 
+  @plan_defaults %{horizon_days: 30, cap_per_class: 20, cap_per_run: 100}
+  @plan_keys %{
+    horizon_days: {"plan_horizon_days", 1..365},
+    cap_per_class: {"plan_cap_per_class", 1..1000},
+    cap_per_run: {"plan_cap_per_run", 1..5000}
+  }
+
+  @doc """
+  M-7 B (REQ-915): the plan engine settings read once: `combine_mode`, `horizon_days` (30),
+  `cap_per_class` (20) and `cap_per_run` (100). An unset, unreadable or out-of-range value reads as
+  its default.
+  """
+  @spec plan_settings(String.t()) :: %{atom() => term()}
+  def plan_settings(prefix) when is_binary(prefix) do
+    settings =
+      case Repo.get_by(TenantModule, [module_id: "maintenance", status: :active], prefix: prefix) do
+        %TenantModule{settings: %{} = current} -> current
+        _ -> %{}
+      end
+
+    Enum.reduce(@plan_keys, %{combine_mode: combine_mode_of(settings)}, fn {name, {key, range}},
+                                                                           acc ->
+      value = Map.get(settings, key)
+
+      value =
+        if is_integer(value) and value in range, do: value, else: Map.fetch!(@plan_defaults, name)
+
+      Map.put(acc, name, value)
+    end)
+  rescue
+    _ -> Map.put(@plan_defaults, :combine_mode, @default)
+  end
+
+  defp combine_mode_of(%{"combine_mode" => mode}) when mode in @modes, do: mode
+  defp combine_mode_of(_settings), do: @default
+
   @doc "Sets the mode and audits the change. `{:error, :combine_mode_invalid}` for any other value."
   @spec put_combine_mode(String.t(), term(), String.t()) ::
           {:ok, String.t()} | {:error, term()}

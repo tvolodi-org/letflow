@@ -58039,6 +58039,37 @@ requirements:
       - "5. Another tenant's class and card ids answer as unknown ids, roles without the atom get 403 on all eight routes, an API token 404, the flag off 404 (SC-1, SC-2, SC-4)."
       - "6. An order made without the new keys reads type corrective and planned_date null; the upgrade path from 0.1.0 stays empty (registration_test.exs M-01, M-08)."
     depends_on: [REQ-896]
+  - id: REQ-915
+    title: "CMMS preventive plan M-7 B (backend): the plan engine makes one order per due period of a class plan, with caps, the combine mode and the last-period rule after a long stop; pause, resume and end (BP-MAINTENANCE-26)"
+    owner: ELIXIR-DEV
+    status: pending
+    stage: S7
+    # impl_order: UNREGISTERED -- blocked-by: REQ-914 -- the engine reads the classes, links, combine mode and order fields of REQ-914; PM order 7 Dec 2026 (D-269, D-244, D-243), task T-4227 carries no GitHub issue
+    # Source: task T-4227 design (state/tasks/T-4227/design.md), read on origin/main a30d35b6f. The daily sweep is M-7 C (BP-MAINTENANCE-27); the screens are part 2.
+    description: >
+      Why. The due dates of a class plan were only derived on read (REQ-914); nothing turned them into work.
+      Client 1 has about 1000 items planned per class. Who benefits: the planner. What. Module maintenance
+      version 0.8.0: (1) the entity type maintenance_plan_due, one row per work per due date turned into an order,
+      unique on card, class, work and date; (2) the class fields plan_status (active, paused, ended) and
+      plan_resumed_on; (3) the settings plan_horizon_days (30), plan_cap_per_class (20) and plan_cap_per_run (100);
+      (4) Plans.run/2 makes ONE preventive order per due period through Orders.create/3 with a deterministic
+      key, honours the combine mode (absorb: one order led by the longer work; add_up: one order per work),
+      caps fair across classes, and after a long stop makes only the LAST past order of each work and writes
+      one audit row naming the skipped dates; (5) Plans.set_status/4 pauses, resumes (no catch-up) and ends a plan.
+      Two routes: PUT /classes/:id/plan and POST /plans/run (both MaintenancePlanManage; the run also needs
+      MaintenanceOrderManage). No new atom. A tenant that does nothing new keeps today's behaviour.
+    acceptance_criteria:
+      - "1. Each due date inside today..today+horizon becomes one preventive order with planned_date and plan_id (plans_test.exs PL-1)."
+      - "2. A rerun, a retry or an order already made with the entry key makes nothing new (PL-2, PL-3)."
+      - "3. Both combine modes: absorb gives one order whose description names both works, add_up one per work (combine_test.exs P-4, PL-4, PL-4b)."
+      - "4. Caps per class and per run, the rest waits for a later run (PL-5)."
+      - "5. After a long stop only the last past order per work is made and one audit row names the skipped dates (combine_test.exs P-2, P-3, P-5, PL-6)."
+      - "6. Pause makes no order, resume makes none for the paused dates, end is final and cannot be resumed (PL-7, RT-3)."
+      - "7. Excluded work, inactive class: no order (PL-8)."
+      - "8. Tenant isolation and access: another tenant's class answers as an unknown id, roles without the atom get 403, the flag off 404 (PL-9, RT-2, RT-2b)."
+      - "9. A tenant with no class gets a run of zeros and the settings read their defaults (PL-10, ST-1)."
+      - "10. Version 0.8.0 upgrades step-less; maintenance_plan_due is a managed tenant-wide type (registration_test.exs M-01, M-08, M-09)."
+    depends_on: [REQ-914]
   - id: REQ-897
     title: "CMMS slice 1 part 5: the work order keeps what was done: completing the work task stores the work done text and who and when, completing the close task stores who closed it and when, and a closed order is not changed"
     owner: ELIXIR-DEV

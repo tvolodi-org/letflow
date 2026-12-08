@@ -96,7 +96,8 @@ defmodule Letflow.Modules.Maintenance.Orders do
 
       with {:ok, fv} <- build_fields(prefix, source, attrs, actor, replay?),
            {:ok, extra} <- order_extras(attrs),
-           fv = Map.merge(fv, extra) do
+           fv = Map.merge(fv, extra),
+           fv = put_plan_id(fv, opts) do
         result =
           if replay?,
             do: replay(prefix, fv, actor, key),
@@ -186,7 +187,7 @@ defmodule Letflow.Modules.Maintenance.Orders do
   end
 
   # M-6 (REQ-914): the optional order fields. `type` defaults to `corrective`; `planned_date` is an
-  # ISO date or absent. `plan_id` is not a body key: only the plan sweep (M-7) writes it.
+  # ISO date or absent. `plan_id` is not a body key: only the plan engine (M-7 B) writes it, through `opts[:plan_id]`.
   defp order_extras(attrs) do
     with {:ok, type} <- check_order_type(Map.get(attrs, "type", "corrective")),
          {:ok, planned} <- check_planned_date(Map.get(attrs, "planned_date")) do
@@ -195,6 +196,10 @@ defmodule Letflow.Modules.Maintenance.Orders do
        Map.merge(%{"type" => type}, if(planned, do: %{"planned_date" => planned}, else: %{}))}
     end
   end
+
+  # M-7 B (REQ-915): the plan engine passes the class id as an internal option; the body key stays refused.
+  defp put_plan_id(fv, %{plan_id: id}) when is_binary(id), do: Map.put(fv, "plan_id", id)
+  defp put_plan_id(fv, _opts), do: fv
 
   defp check_order_type(type) when type in @order_types, do: {:ok, type}
   defp check_order_type(_other), do: {:error, :invalid_order_type}
