@@ -29,6 +29,7 @@ import { TASKS_TIME_ZONE } from './taskTimeZone'
 import { actionKind, classify } from './taskInboxModel'
 import { fromSide, hasTwoSides, sumQuantities, toSide } from './taskParties'
 import { taskErrorText } from './taskErrors'
+import { tenantDataHint } from './tenantDataHints'
 import type { TaskMessages } from './taskMessages'
 import { useTaskContexts, type TaskDoc } from './useTaskDocument'
 import type { UiLocale } from '@/i18n/uiLocaleStore'
@@ -320,6 +321,7 @@ export function TaskDetail({ taskId, onClose, m, locale, userId }: {
                   <Field
                     key={name}
                     label={required.includes(name) ? `${fieldTitle} *` : fieldTitle}
+                    hint={tenantDataHint(task.node_id, name, m)}
                   >
                     <input
                       data-testid={`form-field-${name}`}
