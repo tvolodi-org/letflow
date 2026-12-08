@@ -1378,7 +1378,11 @@ defmodule Letflow.TenantProvisioning do
     # T-3580 (POST BY VOICE, part A): the company switch for voice posting (default OFF) and the
     # one-time confirmations of a voice post. New tables; no existing row is altered.
     {20_261_202_120_001, Letflow.Repo.Migrations.CreateStockVoicePosting,
-     "20261202120001_create_stock_voice_posting.exs"}
+     "20261202120001_create_stock_voice_posting.exs"},
+    # T-4215 (BP-PLATFORM-32): the gap log of cancelled numbers; the counter lowers by one only
+    # inside a returning transaction. New table; no existing row is altered.
+    {20_261_207_120_001, Letflow.Repo.Migrations.CreateNumberGapLog,
+     "20261207120001_create_number_gap_log.exs"}
   ]
 
   @doc """

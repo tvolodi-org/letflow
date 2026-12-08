@@ -26,7 +26,8 @@ defmodule Letflow.Entities.ManagedTypes.StampOpenerScanTest do
        MAP, and there only with a LITERAL setting name (`set_config('name', ...)`, never
        `set_config($1, ...)`) that is in THAT FILE's entry. The map is minimal (exactly the names each
        file sets today, not a union): `letflow.managed_by_stamp` only in `stamp.ex`, the timeouts
-       elsewhere, and `scope_enforcement.ex` (the GH #2883 break-glass) may set ONLY `lock_timeout`
+       elsewhere, `number_sequences.ex` (the transaction-local `letflow.number_return` window of a
+       cancelled document's number return, BP-PLATFORM-32), and `scope_enforcement.ex` (the GH #2883 break-glass) may set ONLY `lock_timeout`
        (auditor ruling on PR #2894: an allow-listed file may not set a name outside its entry).
     4. `Stamp.run/1` and `Stamp.run_tenant/2` are referenced (call, capture, `apply`) only from
        `lib/letflow/release/managed_types.ex` and the two Mix tasks.
@@ -131,7 +132,8 @@ defmodule Letflow.Entities.ManagedTypes.StampOpenerScanTest do
     @snapshot_rollout => ~w(lock_timeout statement_timeout),
     @contention => ~w(lock_timeout),
     @scope_enforcement => ~w(lock_timeout),
-    "lib/letflow/ledger/reconcile.ex" => ~w(statement_timeout)
+    "lib/letflow/ledger/reconcile.ex" => ~w(statement_timeout),
+    "lib/letflow/number_sequences.ex" => ~w(letflow.number_return)
   }
   # Assertion 4
   @stamp_callers [@release, @mix_stamp, @mix_inventory]
