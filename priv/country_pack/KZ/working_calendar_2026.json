@@ -1,0 +1,107 @@
+{
+  "country": "KZ",
+  "year": 2026,
+  "source": "UNVERIFIED: typed by the build task BP-PLATFORM-34 from the public production calendar; not the official government decree and not yet checked against the owner's sample timesheet workbook (docs/bp/hr/README.md A-10, A-11)",
+  "days": [
+    {
+      "date": "2026-01-01",
+      "kind": "public_holiday",
+      "name": "New Year"
+    },
+    {
+      "date": "2026-01-02",
+      "kind": "public_holiday",
+      "name": "New Year (second day)"
+    },
+    {
+      "date": "2026-01-07",
+      "kind": "public_holiday",
+      "name": "Orthodox Christmas"
+    },
+    {
+      "date": "2026-03-08",
+      "kind": "public_holiday",
+      "name": "International Women's Day"
+    },
+    {
+      "date": "2026-03-09",
+      "kind": "day_off_moved",
+      "name": "Day off moved from Sunday 8 March"
+    },
+    {
+      "date": "2026-03-21",
+      "kind": "public_holiday",
+      "name": "Nauryz"
+    },
+    {
+      "date": "2026-03-22",
+      "kind": "public_holiday",
+      "name": "Nauryz"
+    },
+    {
+      "date": "2026-03-23",
+      "kind": "public_holiday",
+      "name": "Nauryz"
+    },
+    {
+      "date": "2026-05-01",
+      "kind": "public_holiday",
+      "name": "Unity Day"
+    },
+    {
+      "date": "2026-05-07",
+      "kind": "public_holiday",
+      "name": "Defender of the Fatherland Day"
+    },
+    {
+      "date": "2026-05-09",
+      "kind": "public_holiday",
+      "name": "Victory Day"
+    },
+    {
+      "date": "2026-05-11",
+      "kind": "day_off_moved",
+      "name": "Day off moved from Saturday 9 May"
+    },
+    {
+      "date": "2026-05-27",
+      "kind": "public_holiday",
+      "name": "Eid al-Adha (Kurban Ait)"
+    },
+    {
+      "date": "2026-07-06",
+      "kind": "public_holiday",
+      "name": "Capital Day"
+    },
+    {
+      "date": "2026-08-30",
+      "kind": "public_holiday",
+      "name": "Constitution Day"
+    },
+    {
+      "date": "2026-08-31",
+      "kind": "day_off_moved",
+      "name": "Day off moved from Sunday 30 August"
+    },
+    {
+      "date": "2026-10-25",
+      "kind": "public_holiday",
+      "name": "Republic Day"
+    },
+    {
+      "date": "2026-10-26",
+      "kind": "day_off_moved",
+      "name": "Day off moved from Sunday 25 October"
+    },
+    {
+      "date": "2026-12-16",
+      "kind": "public_holiday",
+      "name": "Independence Day"
+    },
+    {
+      "date": "2026-12-17",
+      "kind": "public_holiday",
+      "name": "Independence Day (second day)"
+    }
+  ]
+}
