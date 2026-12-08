@@ -221,6 +221,14 @@ defmodule Letflow.Modules.Stock.MinimumsTest do
     assert count(ctx.schema) == 1
   end
 
+  test "M19 the list of one company never carries another company's minimum", ctx do
+    id = put_min(ctx, ctx.tok_a, ctx.ma) |> status!(200) |> S.json() |> Map.fetch!("id")
+    other = req(:get, "/minimums", ctx.tok_b) |> status!(200) |> S.json() |> Map.fetch!("rows")
+    assert other == []
+    refute Enum.any?(other, &(&1["id"] == id))
+    assert [%{"id" => ^id}] = rows(ctx)
+  end
+
   test "M16 the cap: a new pair over the cap is 422, replacing an existing pair is 200", ctx do
     Application.put_env(:letflow, :stock_minimum_cap, 1)
     put_min(ctx, ctx.tok_a, ctx.ma) |> status!(200)

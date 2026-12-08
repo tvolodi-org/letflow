@@ -442,6 +442,7 @@ defmodule Letflow.Modules.Stock.Router do
       else
         {:error, :not_found} -> Response.not_found(conn)
         {:error, :invalid_filter} -> refuse(conn, :invalid_filter)
+        {:error, :ledger_read_failed} -> unprocessable(conn, "ledger_read_failed")
         {:error, _} -> Response.internal_error(conn)
       end
     end)
