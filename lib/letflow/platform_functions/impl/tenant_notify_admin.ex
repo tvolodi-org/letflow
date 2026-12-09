@@ -34,7 +34,8 @@ defmodule Letflow.PlatformFunctions.Impl.TenantNotifyAdmin do
       is NOT a required step. The tenant is usable once realm, binding, admins
       and modules are done, so a notice that was refused (`notify_refused`) or
       failed (`notify_failed`) must not end the instance in ERROR. The warning is
-      a `Logger.warning` line that carries the stable code and the next step in
+      `Logger.warning` line AND the row's `last_failure_kind` (so the timeline shows
+      the code on the completed notify step); it carries the stable code and the next step in
       plain words, never the address; a missing mail destination for the
       admin's domain is NOT created here (the recipient domain is a human
       decision of the platform administrator, G14): the next step named is to
@@ -75,7 +76,7 @@ defmodule Letflow.PlatformFunctions.Impl.TenantNotifyAdmin do
   Runs the step. `context` carries the resolved `inputs` and the `dispatch`
   (the instance id is the delivery row's trigger reference).
   """
-  @spec run(map()) :: {:ok, map()} | {:error, refusal()}
+  @spec run(map()) :: {:ok, map()} | {:ok, map(), {:warning, refusal()}} | {:error, refusal()}
   def run(%{inputs: inputs, dispatch: %{instance_id: instance_id}}) when is_map(inputs) do
     with {:ok, _tenant_id} <- cast_uuid(Map.get(inputs, "tenant_id")),
          {:ok, trigger_ref} <- cast_uuid(instance_id),
@@ -114,7 +115,10 @@ defmodule Letflow.PlatformFunctions.Impl.TenantNotifyAdmin do
   # Non-fatal (T-4343): the code and the next step, never the address (INV-4).
   defp warn(code, next_step) do
     Logger.warning("tenant.notify_admin: welcome notice not sent (#{code}); #{next_step}")
-    {:ok, %{}}
+
+    # The warning is carried to the step row of the instance: the dispatcher stores the code as the
+    # row's `last_failure_kind`, which the timeline shows on the (completed) notify step.
+    {:ok, %{}, {:warning, code}}
   end
 
   # The byte bound comes first (SF-01); the dispatcher checks the address itself.

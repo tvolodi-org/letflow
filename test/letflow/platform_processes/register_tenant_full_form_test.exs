@@ -226,6 +226,21 @@ defmodule Letflow.PlatformProcesses.RegisterTenantFullFormTest do
     end)
 
     assert instance.status in [:completed, "COMPLETED"]
+
+    # the warning is ON THE INSTANCE: the completed notify step of the timeline carries the stable
+    # code (no address, no text), the other steps carry none
+    {:ok, steps} =
+      Letflow.Instances.StepLog.steps(instance.instance_id, prefix: ctx.platform.schema_name)
+
+    notify = Enum.find(steps, &(&1.node_id == "notify"))
+    assert notify.result == "completed"
+    assert notify.last_failure_kind == "platform_call_notify_refused"
+
+    assert steps
+           |> Enum.reject(&(&1.node_id == "notify"))
+           |> Enum.all?(&is_nil(&1.last_failure_kind))
+
+    refute inspect(steps) =~ "reg-#{slug}@example.test"
     assert log =~ "welcome notice not sent (platform_call_notify_refused)"
     refute log =~ "reg-#{slug}@example.test"
     refute log =~ ~s(failure_kind="platform_call_notify_refused")

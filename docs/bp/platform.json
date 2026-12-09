@@ -86,7 +86,7 @@
           "type": "EXCLUSIVE_GATEWAY"
         },
         {
-          "description": "Sends the tenant_registered notice to the administrator's e-mail address.",
+          "description": "Sends the tenant_registered notice to the administrator's e-mail address. The notice is NOT a required step (T-4343): if it is refused (the mail domain is not on the platform tenant's outbound destinations) or fails, the step still completes, the instance COMPLETES and the step of the timeline carries the warning code platform_call_notify_refused or platform_call_notify_failed. The notice is not re-sent by a DLQ retry (no entry is made); the platform administrator adds the domain under the outbound destinations of the platform tenant. The destination is not created automatically: the recipient domain is a human decision.",
           "id": "notify",
           "type": "SERVICE_TASK"
         },
