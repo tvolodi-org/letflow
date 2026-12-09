@@ -423,6 +423,15 @@ describe('W-1 field picker (T-4258)', () => {
   })
 })
 
+describe('W-1b copy button name (T-4258)', () => {
+  it('each Copy button names its placeholder for a screen reader', async () => {
+    await ready()
+    const picker = await screen.findByTestId('official-forms-fields')
+    await within(picker).findByText('{{org_name}}')
+    expect(within(picker).getByRole('button', { name: 'Copy org_name' })).toBeInTheDocument()
+  })
+})
+
 describe('W-3 copy the standard form (T-4258)', () => {
   it('posts the locale to defaults/z1/copy and toasts the new draft', async () => {
     postReply = () => json(201, tpl(9, { status: 'draft', locale: 'default' }))

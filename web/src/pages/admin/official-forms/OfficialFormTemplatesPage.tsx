@@ -52,6 +52,10 @@ export interface OfficialFormTemplatesPageProps {
   /** Harness only. */
   initialUploadOpen?: boolean
   /** Harness only. */
+  initialCopyOpen?: boolean
+  /** Harness only. */
+  initialCopyError?: string
+  /** Harness only. */
   initialFile?: File
   /** Harness only. */
   submitUploadOnMount?: boolean
@@ -230,6 +234,8 @@ function OfficialFormTemplatesInner(props: OfficialFormTemplatesPageProps) {
       onUpload={(locale, file) => doUpload(selected.id, locale, file)}
       onCopyDefault={(locale) => doCopyDefault(selected.id, locale)}
       initialUploadOpen={props.initialUploadOpen}
+      initialCopyOpen={props.initialCopyOpen}
+      initialCopyError={props.initialCopyError}
       initialFile={props.initialFile}
       submitUploadOnMount={props.submitUploadOnMount}
     />

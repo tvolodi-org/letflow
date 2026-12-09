@@ -173,6 +173,10 @@ export const officialFormTemplatesScreens: HarnessScreen[] = [
     post: { status: 409, body: { status: 409, detail: 'only a retired template that was once active can be rolled back to' } },
     props: { initialSelectedKey: 'z1', initialDialog: { action: 'rollback', id: ID(2) }, initialReason: 'new_version_wrong', submitDialogOnMount: true },
   }),
+  mkScreen('official-forms-copy-dialog', { props: { initialSelectedKey: 'z1', initialCopyOpen: true } }),
+  mkScreen('official-forms-copy-error', {
+    props: { initialSelectedKey: 'z1', initialCopyOpen: true, initialCopyError: 'officialForms.error.generic' },
+  }),
   mkScreen('official-forms-loading', { get: 'pending' }),
   mkScreen('official-forms-error', { get: { status: 500 } }),
   mkScreen('official-forms-denied', { denied: true }),

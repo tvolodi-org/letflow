@@ -67,6 +67,7 @@ export function FieldPicker({ form }: { form: string }) {
                   )}{' '}
                   <Button variant="ghost" size="sm" onClick={() => void copy(e.placeholder)} data-testid={`official-forms-field-copy-${e.name}`}>
                     {t('officialForms.fields.copy')}
+                    <span className="sr-only"> {e.name}</span>
                   </Button>
                 </li>
               ))}

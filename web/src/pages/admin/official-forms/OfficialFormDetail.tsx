@@ -45,6 +45,8 @@ interface Props {
   onCopyDefault: (locale: TemplateLocale) => Promise<CopyResult>
   /** Harness only. */
   initialUploadOpen?: boolean
+  initialCopyOpen?: boolean
+  initialCopyError?: string
   initialFile?: File
   submitUploadOnMount?: boolean
 }
@@ -63,9 +65,9 @@ export function OfficialFormDetail(props: Props) {
   const [uploadLocale, setUploadLocale] = useState<TemplateLocale>('default')
   const [uploading, setUploading] = useState(false)
   const [result, setResult] = useState<UploadResult | null>(null)
-  const [copyOpen, setCopyOpen] = useState(false)
+  const [copyOpen, setCopyOpen] = useState(props.initialCopyOpen ?? false)
   const [copying, setCopying] = useState(false)
-  const [copyError, setCopyError] = useState<string | null>(null)
+  const [copyError, setCopyError] = useState<string | null>(props.initialCopyError ?? null)
 
   const submit = async (f: File) => {
     setUploading(true)

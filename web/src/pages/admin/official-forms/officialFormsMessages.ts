@@ -79,7 +79,6 @@ const UI: Record<string, Triple> = {
     'Для этой формы в стандарте вашей страны нет формы по умолчанию.',
     'Бұл нысан үшін еліңіздің стандартында әдепкі нысан жоқ.',
   ],
-  'officialForms.copy.failed': ['The copy was not made. Try again.', 'Копия не создана. Повторите.', 'Көшірме жасалмады. Қайталаңыз.'],
   'officialForms.toast.copied': ['Copy made: draft v{n}', 'Копия создана: черновик v{n}', 'Көшірме жасалды: v{n} жобасы'],
   'officialForms.howto.title': ['How to edit', 'Как изменить', 'Қалай өзгерту'],
   'officialForms.howto.1': ['Copy the standard form.', 'Скопируйте стандартную форму.', 'Стандартты нысанды көшіріңіз.'],
