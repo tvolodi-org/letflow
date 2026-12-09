@@ -102,6 +102,44 @@
       }
     },
     {
+      "id": "s1d",
+      "actor": "admin",
+      "description": "The role list the screen offers in its Role picker is readable",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/identity/roles"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s1e",
+      "actor": "admin",
+      "description": "A named person approves once: the screen fixes How many at 1, the server refuses 2, nothing written",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/approval-routes/stock",
+        "body": {
+          "stages": [
+            {
+              "who": {
+                "user_id": "${admin_id}"
+              },
+              "how_many": 2
+            }
+          ],
+          "reason": "UAT BP-PLATFORM-39"
+        }
+      },
+      "expect": {
+        "status": 422,
+        "json": {
+          "$.detail": "invalid_how_many"
+        }
+      }
+    },
+    {
       "id": "s2",
       "actor": "storekeeper",
       "description": "Submit a document; it waits at the stage",
@@ -158,6 +196,18 @@
           "stages": [],
           "reason": "UAT BP-PLATFORM-39"
         }
+      },
+      "expect": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s5b",
+      "actor": "storekeeper",
+      "description": "Without the permission the screen's list read is refused (the menu item is hidden)",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/approval-routes"
       },
       "expect": {
         "status": 403
