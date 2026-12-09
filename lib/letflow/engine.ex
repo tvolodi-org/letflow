@@ -4245,16 +4245,25 @@ defmodule Letflow.Engine do
       # ({:ambiguous_task_node, "provision_realm"}).
       %{task: event_task, snapshot_and_state: %{graph: event_graph}} = changes
 
+      # The same map the live merge builds (corrected values, then derived, then the approval
+      # stage's outcomes), so the event and the live state cannot diverge.
+      corrected_variables =
+        case changes do
+          %{form_expression_reevaluation: {:ok, %{output_variables: corrected}}} -> corrected
+          _other -> output_variables
+        end
+
       event_output_variables =
-        Map.merge(
-          output_variables,
+        corrected_variables
+        |> Map.merge(
           StartFormAuthority.derive_variables(
             event_graph,
             event_task.node_id,
-            output_variables,
+            corrected_variables,
             prefix
           )
         )
+        |> Map.merge(ApprovalStage.outcome_variables(event_graph, event_task, prefix))
 
       build_complete_task_tail_multi(
         changes,

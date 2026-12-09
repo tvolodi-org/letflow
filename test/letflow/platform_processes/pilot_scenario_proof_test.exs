@@ -390,10 +390,22 @@ defmodule Letflow.PlatformProcesses.PilotScenarioProofTest do
 
     # the replay folds only the events: without provision_realm in TASK_COMPLETED it ends
     # {:replay_failed, {:ambiguous_task_node, "provision_realm"}}
-    assert {:ok, _result} =
+    assert {:ok, %{instance_state: replayed}} =
              Letflow.Engine.Reconstruction.reconstruct_instance(instance_id,
                prefix: platform.schema_name
              )
+
+    # the replayed state carries what the live state carries, and neither is an error state
+    assert replayed.variables["provision_realm"] == true
+    refute replayed.status == :error
+
+    live =
+      Repo.get_by!(Letflow.EventStore.InstanceProjection, [instance_id: instance_id],
+        prefix: platform.schema_name
+      )
+
+    assert live.variables["provision_realm"] == true
+    refute live.status == :error
   end
 
   test "Q1w T-4296 the full web-form payload (realm_id and language typed and cleared) is 200 or a typed 422",
