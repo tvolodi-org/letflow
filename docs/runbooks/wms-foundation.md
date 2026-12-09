@@ -325,7 +325,7 @@ this section was written. It covers the types `catalog_uom`, `catalog_item`, `ca
     queried, so the upgrade needs no table change. Stock reads the status only through the lot hold of item 27 below
     (MES-S2, setting `lot_hold_enabled`, default off).
 
-27. **Lot hold (MES-S2, `stock` 0.29.0, REQ-919, decision 0087).** The stock posting guard is `Letflow.Modules.Stock.PostingGuard`:
+27. **Lot hold (MES-S2, `stock` 0.29.0, REQ-919, decision 0087).** The stock posting guard is `Letflow.Modules.Stock.PostingGuard` (`lib/letflow/modules/stock/posting_guard.ex`):
     the count freeze first (`location_frozen`, unchanged), then the lot rule, only when the stock setting `lot_hold_enabled`
     is `true` (absent means false). Switch it with `PUT /api/v1/tenant/modules/stock/settings`; that PUT replaces the WHOLE
     settings document, so send `count_freeze_limit_minutes` back too. A lot with `quality_status` `quarantine` or `rejected`
