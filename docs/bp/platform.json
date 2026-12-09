@@ -1702,11 +1702,19 @@
     "id": "BP-PLATFORM-14",
     "area": "platform",
     "title": "Promote a tested process definition into the production tenant",
-    "description": "A tenant administrator (or the platform operator) promotes the active version of a process definition from a test tenant into the caller's own tenant. The destination is always the caller's own tenant; the source may be only the caller's own tenant unless the caller is the platform-tenant operator.",
+    "description": "A tenant administrator (or the platform operator) promotes the active version of a process definition from a test tenant into the caller's own tenant. The destination is always the caller's own tenant; the source may be only the caller's own tenant unless the caller is the platform-tenant operator. As the platform process platform.promote_definition (BP-PLATFORM-14, PROMOTE-3) the approval step is a stage of the approval route of module platform (BP-PLATFORM-39): who approves and how many approvers are set by the tenant administrator on that route, not drawn in the process; a no on the route stops the promotion.",
     "actors": [
       {
         "role": "TENANT_ADMIN",
         "permission": "PromotionsManage (own tenant)"
+      },
+      {
+        "role": "TENANT_ADMIN",
+        "permission": "ApprovalRoutesManage (sets the approval route of module platform: the stage, who approves, how many)"
+      },
+      {
+        "role": "the approver role(s) the route of module platform names",
+        "permission": "decides the HUMAN_TASK stage of the route (yes or no)"
       },
       {
         "role": "PLATFORM_ADMIN (platform tenant)",
@@ -1714,7 +1722,8 @@
       }
     ],
     "preconditions": [
-      "the source tenant has an active definition with that process key"
+      "the source tenant has an active definition with that process key",
+      "an approval route row exists for module platform (BP-PLATFORM-39), set by a TENANT_ADMIN with ApprovalRoutesManage"
     ],
     "tasks": [
       {
@@ -1744,7 +1753,9 @@
     ],
     "refusals": [
       "a source id of another tenant, a malformed or unknown id: identical 404, before any read",
-      "the target tenant is never a request value"
+      "the target tenant is never a request value",
+      "no route row for module platform = the promotion is not started (422 approval_route_missing)",
+      "a no on the approval route stage stops the promotion: nothing is promoted"
     ],
     "tests": [
       "test/letflow/routers/tenants_test.exs",

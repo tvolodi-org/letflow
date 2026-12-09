@@ -24,7 +24,7 @@ The area `platform` has 48 process(es): 28 implemented, 10 partial, 10 planned. 
 | BP-PLATFORM-11 | Maintain the global service catalogue (register, rescope, publish version, retire, delete) | The operator lists every service of the global catalogue, registers a service, changes its scope or owner, publishes a new version, retir... | PLATFORM_ADMIN (platform tenant only) | implemented | direct | yes | no | see report |
 | BP-PLATFORM-12 | Platform owner handles problem reports from companies | The owner of the platform company reads the inbox of problem reports and review items, opens one with its thread and screenshots, decides... | PLATFORM_ADMIN (platform tenant only) | implemented | direct | yes | no | see report |
 | BP-PLATFORM-13 | A new company signs up; a user finds the company by e-mail | Off by default. A visitor reads the sign-up configuration, submits a sign-up request (always a neutral 202 for a well-formed request) and... | anyone (no login) | implemented | direct | yes | no | see report |
-| BP-PLATFORM-14 | Promote a tested process definition into the production tenant | A tenant administrator (or the platform operator) promotes the active version of a process definition from a test tenant into the caller'... | TENANT_ADMIN, PLATFORM_ADMIN (platform tenant) | partial | direct | yes | no | see report |
+| BP-PLATFORM-14 | Promote a tested process definition into the production tenant | A tenant administrator (or the platform operator) promotes the active version of a process definition from a test tenant into the caller'... | TENANT_ADMIN, the approver role(s) the route of module platform names, PLATFORM_ADMIN (platform tenant) | partial | direct | yes | no | see report |
 | BP-PLATFORM-15 | Prove a module's runtime is alive (runtime demo ping) | A holder of RuntimeDemoRead calls the demo module's ping and gets the module's release version: the platform's proof that an installed mo... | any role holding RuntimeDemoRead | partial | direct | yes | no | see report |
 | BP-PLATFORM-16 | SECURITY: the permission matrix of the platform routes (who may, who gets 403) | Every platform route (tenants, onboarding, platform migrations, module rollouts, event retention, backup status, service catalogue, probl... | TENANT_ADMIN, PLATFORM_ADMIN (platform tenant only) | implemented | direct | yes | yes | see report |
 | BP-PLATFORM-17 | SECURITY: cross-tenant naming refused with a uniform 404 (promotion source, other company's slug) | A token of tenant A that names tenant B's id as the promotion source gets the zero-detail 404, byte-identical to a source that does not e... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
@@ -691,11 +691,13 @@ Off by default. A visitor reads the sign-up configuration, submits a sign-up req
 
 ## BP-PLATFORM-14 -- Promote a tested process definition into the production tenant
 
-A tenant administrator (or the platform operator) promotes the active version of a process definition from a test tenant into the caller's own tenant. The destination is always the caller's own tenant; the source may be only the caller's own tenant unless the caller is the platform-tenant operator.
+A tenant administrator (or the platform operator) promotes the active version of a process definition from a test tenant into the caller's own tenant. The destination is always the caller's own tenant; the source may be only the caller's own tenant unless the caller is the platform-tenant operator. As the platform process platform.promote_definition (BP-PLATFORM-14, PROMOTE-3) the approval step is a stage of the approval route of module platform (BP-PLATFORM-39): who approves and how many approvers are set by the tenant administrator on that route, not drawn in the process; a no on the route stops the promotion.
 
 **Actors and their permissions.**
 
 - `TENANT_ADMIN` -- PromotionsManage (own tenant)
+- `TENANT_ADMIN` -- ApprovalRoutesManage (sets the approval route of module platform: the stage, who approves, how many)
+- `the approver role(s) the route of module platform names` -- decides the HUMAN_TASK stage of the route (yes or no)
 - `PLATFORM_ADMIN (platform tenant)` -- PromotionsManage (may name another tenant as source)
 
 **Steps.**
@@ -707,6 +709,8 @@ A tenant administrator (or the platform operator) promotes the active version of
 
 - a source id of another tenant, a malformed or unknown id: identical 404, before any read
 - the target tenant is never a request value
+- no route row for module platform = the promotion is not started (422 approval_route_missing)
+- a no on the approval route stage stops the promotion: nothing is promoted
 
 **Tests.**
 
