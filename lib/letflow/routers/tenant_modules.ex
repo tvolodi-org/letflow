@@ -12,7 +12,8 @@ defmodule Letflow.Routers.TenantModules do
 
   Routes, all gated by `:ModulesManage` (tenant scope: `TENANT_ADMIN`, and the platform tenant's
   `PLATFORM_ADMIN`, per the roles matrix): `POST /` (full path `POST /api/v1/tenant/modules`),
-  `PUT /:module_id/settings`, and (REQ-578) `POST /:module_id/uninstall` and
+  `PUT /:module_id/settings`, (T-4249, BP-ASSETS-19) `GET /:module_id/settings` (the stored settings map, so a
+  screen can send every key back to the whole-map PUT), and (REQ-578) `POST /:module_id/uninstall` and
   `POST /:module_id/reactivate`. (REQ-768) `POST /:module_id/upgrade/plan` is the read-only upgrade plan report
   (`Letflow.Modules.UpgradePlan`). (Rollback slice, decision 0055 D9) `POST /:module_id/rollback` returns the module to its previous applied version
   (`Letflow.ModuleUpgrade.Rollback`; body `rationale`, `target_version`, optional `dry_run`).
@@ -62,6 +63,10 @@ defmodule Letflow.Routers.TenantModules do
 
   authz_post "/", :ModulesManage do
     handle_install(conn)
+  end
+
+  authz_get "/:module_id/settings", :ModulesManage do
+    handle_get_settings(conn, conn.params["module_id"])
   end
 
   authz_put "/:module_id/settings", :ModulesManage do
@@ -393,6 +398,21 @@ defmodule Letflow.Routers.TenantModules do
   end
 
   # ── PUT /:module_id/settings (REQ-414) ──────────────────────────────────
+
+  # T-4249 (BP-ASSETS-19): the stored settings map, so a settings screen can send every key back to
+  # the whole-map PUT. Prefix only from `scoped_opts` (INV-1); unknown, not installed and uninstalled
+  # answer one 404 (INV-5).
+  @spec handle_get_settings(Plug.Conn.t(), term()) :: Plug.Conn.t()
+  defp handle_get_settings(conn, module_id) when is_binary(module_id) do
+    prefix = Keyword.fetch!(conn.assigns.scoped_opts, :prefix)
+
+    case Enum.find(Installs.list_installed(prefix: prefix), &(&1.module_id == module_id)) do
+      nil -> Response.not_found(conn)
+      row -> Response.ok(conn, %{"module_id" => module_id, "settings" => row.settings || %{}})
+    end
+  end
+
+  defp handle_get_settings(conn, _module_id), do: Response.not_found(conn)
 
   @spec handle_put_settings(Plug.Conn.t(), String.t()) :: Plug.Conn.t()
   defp handle_put_settings(conn, module_id) when is_binary(module_id) do

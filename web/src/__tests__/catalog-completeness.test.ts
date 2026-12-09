@@ -112,6 +112,11 @@ import {
   cardActionsRu,
   cardActionsKk,
 } from '@/modules/assets/cardActionsMessages'
+import {
+  settingsEn as assetsSettingsEn,
+  settingsRu as assetsSettingsRu,
+  settingsKk as assetsSettingsKk,
+} from '@/modules/assets/settings/assetsSettingsMessages'
 import { formMessages } from '@/components/ui/formMessages'
 import { layoutMessages } from '@/components/ui/layout/layoutMessages'
 import { installHintMessages } from '@/components/layout/installHintMessages'
@@ -470,6 +475,10 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
 
   it('assetsMessages: all en keys in ru/kk, no empty values', () => {
     checkFlatCatalog('assets', assetsMessages)
+  })
+
+  it('assetsSettingsMessages: all en keys in ru/kk, no empty values', () => {
+    checkFlatCatalog('assetsSettings', { en: assetsSettingsEn, ru: assetsSettingsRu, kk: assetsSettingsKk })
   })
 
   it('assetCountsMessages: all en keys in ru/kk, no empty values', () => {

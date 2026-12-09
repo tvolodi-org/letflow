@@ -59071,3 +59071,24 @@ requirements:
       - "4. Receipt, opening, write_off, return, counts, batch_produce, reversals and transfers that do not go to a customer place stay allowed (PG4)."
       - "5. A lot of another tenant is not held, and an unknown stored status fails closed (PG6, PG7)."
       - "6. A guard may answer {:held, label, :unaliased} and the wire code is posting_held; the guard summary carries in_keys (test/letflow/ledger/posting_guard_test.exs G1, G3, G9, H6, H7)."
+  - id: REQ-921
+    title: "The company administrator sets the six settings of the assets module on one screen: the settings page at /admin/assets/settings, a read route for the stored settings, nav entry and ru/kk/en strings (BP-ASSETS-19, backlog A9)"
+    owner: FRONTEND-DEV
+    status: pending
+    stage: S7
+    # impl_order: UNREGISTERED -- blocked-by: REQ-915 -- no code dependency; the marker only needs a live pending anchor because the task has no GitHub issue; PM order 8 Dec 2026 (D-269, backlog A9), task T-4249 carries no GitHub issue
+    description: >
+      Why. Today the six settings of the assets module can only be changed by a raw PUT. Who benefits: the
+      company administrator (whoever holds ModulesManage, D-269). What. A page under web/src/modules/assets/settings
+      at /admin/assets/settings with a nav item "Asset settings". It edits the expiry reminder lead days (a checkbox
+      plus days; the build sets no default, on or off is the company's value), the count switch, the count signer
+      role and the count freeze limit; it shows the currency and the storekeeper grants read-only with links to the
+      currency directory and Users and groups. One new read route GET /api/v1/tenant/modules/:module_id/settings
+      (ModulesManage) returns the stored map, because the PUT replaces the whole map and the screen must send every
+      key back. A tenant that does nothing keeps today's behaviour.
+    acceptance_criteria:
+      - "1. GET /api/v1/tenant/modules/assets/settings answers 200 with the stored map for ModulesManage, {} for a never-configured module, one 404 for a module not installed or unknown, 403 for a storekeeper, and never another tenant's map (tenant_modules_settings_test.exs T-4249 G1..G5)."
+      - "2. The page shows the stored values and saves the whole map: only changed keys are overwritten, grants and currency are sent back as stored, and the latest map is re-read before the save (AssetsSettingsPage.test.tsx W1..W3)."
+      - "3. Expiry reminders: an absent key shows off and sends no number; turning on leaves the days empty and required; turning off removes the key (W4, W4b); nothing edited sends no PUT (W5)."
+      - "4. Errors show next to the field and the not-installed and load-error states exist (W8, W9); the strings exist in en, ru and kk (assetsSettingsModel.test.ts, W6)."
+      - "5. The nav item shows only with ModulesManage and the route is refused without it (assetsModule.nav.test.tsx, navVisibility.test.ts, navRoleWalk.test.tsx)."
