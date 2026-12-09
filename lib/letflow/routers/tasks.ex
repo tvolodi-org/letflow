@@ -468,6 +468,17 @@ defmodule Letflow.Routers.Tasks do
 
   defp unwrap_output_variables(body), do: body
 
+  # T-4304: an approval route stage that stays open or stopped the route answers its own small body.
+  defp handle_complete_result({:ok, %{approval: approval} = result}, conn, _hidden) do
+    Response.ok(conn, %{
+      "task_id" => result.task_id,
+      "instance_id" => result.instance_id,
+      "instance_status" => Atom.to_string(result.instance_status),
+      "task_status" => Atom.to_string(result.task_status),
+      "approval" => approval
+    })
+  end
+
   defp handle_complete_result({:ok, result}, conn, hidden) do
     Response.ok(conn, complete_result_map(result, hidden))
   end
@@ -508,6 +519,25 @@ defmodule Letflow.Routers.Tasks do
   defp handle_complete_result({:error, {:task_not_pending, _status}}, conn) do
     Response.conflict(conn, "task is not pending")
   end
+
+  # T-4304 (BP-PLATFORM-39 part B1): fixed texts, the input is never echoed.
+  defp handle_complete_result({:error, :approval_already_decided}, conn),
+    do: Response.conflict(conn, "approval_already_decided")
+
+  defp handle_complete_result({:error, :approval_route_changed}, conn),
+    do: Response.conflict(conn, "approval_route_changed")
+
+  defp handle_complete_result({:error, :approval_route_not_approver}, conn),
+    do: Response.forbidden(conn, "approval_route_not_approver")
+
+  defp handle_complete_result({:error, :approval_route_starter}, conn),
+    do: Response.forbidden(conn, "approval_route_starter")
+
+  defp handle_complete_result({:error, :approval_route_interactive_only}, conn),
+    do: Response.forbidden(conn, "approval_route_interactive_only")
+
+  defp handle_complete_result({:error, :invalid_decision}, conn),
+    do: Response.unprocessable(conn, "invalid_decision")
 
   # ISS-0944: the owning InstanceProjection is no longer :active (it is
   # :completed, :cancelled, or :error -- see Engine.complete_error/0's

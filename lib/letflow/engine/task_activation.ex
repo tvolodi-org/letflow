@@ -264,16 +264,21 @@ defmodule Letflow.Engine.TaskActivation do
         {assignee_type, assignee_ref} = resolve_assignee(node)
         node_name = node.label || node.id
 
-        {:ok,
-         %{
-           instance_id: instance_id,
-           token_id: token_record_id,
-           node_id: token.node_id,
-           node_name: node_name,
-           assignee_type: assignee_type,
-           assignee_ref: assignee_ref,
-           form_schema: form_schema
-         }}
+        attrs = %{
+          instance_id: instance_id,
+          token_id: token_record_id,
+          node_id: token.node_id,
+          node_name: node_name,
+          assignee_type: assignee_type,
+          assignee_ref: assignee_ref,
+          form_schema: form_schema
+        }
+
+        # T-4304: a route stage carries its attribute to `insert_task_row/4` (never cast into the row).
+        case node.attributes do
+          %{"approval_route" => route} -> {:ok, Map.put(attrs, :approval_route, route)}
+          _no_route -> {:ok, attrs}
+        end
 
       {:error, reason} ->
         {:error, {:invalid_form_schema, node.id, reason}}
@@ -515,6 +520,8 @@ defmodule Letflow.Engine.TaskActivation do
           prefix :: String.t()
         ) :: {:ok, Task.t()} | {:error, Ecto.Changeset.t()}
   def insert_task_row(repo, attrs, scope_node_id, prefix) do
+    attrs = Letflow.Approval.Stage.address(attrs, prefix)
+
     %Task{scope_node_id: scope_node_id, starter_id: starter_id(repo, attrs, prefix)}
     |> Task.insert_changeset(attrs)
     |> repo.insert(prefix: prefix)

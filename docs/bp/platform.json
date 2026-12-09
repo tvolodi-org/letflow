@@ -3436,14 +3436,15 @@
           "My Tasks (existing task screen)"
         ],
         "functions": [
-          "Letflow.Approval.Routes.decide (planned)"
+          "Letflow.Approval.Stage.decide (B1, T-4304: decision row, counting, reject cancels)"
         ],
         "route": [
-          "POST /api/v1/tasks/:id/complete (existing route; the counting behind it is planned)"
+          "POST /api/v1/tasks/:id/complete (existing route; the counting behind it is built in part B1, T-4304; not walked in a browser or by the UAT runner)"
         ],
         "result": "each approver is a different person; the stage is complete when N different people approved; ONE 'no' stops the route at once and the later steps never run",
         "code_refs": [
-          "lib/letflow/approval/routes.ex:62"
+          "lib/letflow/approval/routes.ex:62",
+          "lib/letflow/approval/stage.ex:121"
         ]
       },
       {

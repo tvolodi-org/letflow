@@ -3,7 +3,7 @@ defmodule Letflow.Approval.Routes do
   T-4219 (BP-PLATFORM-39 part A, owner OK D-253): the admin context behind `GET /approval-routes` and
   `PUT /approval-routes/:module`. One route per installed module; a route has 0 or 1 stage; a stage names
   WHO approves (a bound role or an active person), HOW MANY different people (1..20) and the one-action
-  option. No row is no route: today's behaviour. Nothing reads the route at run time in this part (part B).
+  option. No row is no route: today's behaviour. The route is read at run time by `Letflow.Approval.Stage` (T-4304, part B1).
 
   `put_route/4` validates in this order and writes nothing before the last step: body, reason, module,
   stage shape, who-resolution (a role must be bound and have at least `how_many` holders; a person must be

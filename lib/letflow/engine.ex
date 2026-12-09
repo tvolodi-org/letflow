@@ -517,6 +517,7 @@ defmodule Letflow.Engine do
   alias Letflow.Audit
   alias Letflow.Definitions
   alias Letflow.Definitions.ActivatedBy
+  alias Letflow.Approval.Stage, as: ApprovalStage
   alias Letflow.Definitions.Graph
   alias Letflow.Definitions.InstanceDefinitionSnapshot
   alias Letflow.Definitions.ModuleCalls
@@ -3545,18 +3546,45 @@ defmodule Letflow.Engine do
       actor_id = Map.get(attrs, :actor_id)
       idempotency_key = Map.get(attrs, :idempotency_key)
       completed_at = DateTime.utc_now() |> DateTime.truncate(:microsecond)
+      credential = Keyword.get(opts, :credential)
 
-      run_complete_task(
-        task_id,
-        output_variables,
-        actor_id,
-        idempotency_key,
-        completed_at,
-        prefix,
-        Keyword.get(opts, :f1, :off),
-        hidden_check(opts),
-        Keyword.get(opts, :credential)
-      )
+      # T-4304: an approval route stage records the decision first (open and rejected end here).
+      case approval_route_phase(task_id, output_variables, actor_id, credential, prefix) do
+        {:done, result} ->
+          result
+
+        :go ->
+          run_complete_task(
+            task_id,
+            output_variables,
+            actor_id,
+            idempotency_key,
+            completed_at,
+            prefix,
+            Keyword.get(opts, :f1, :off),
+            hidden_check(opts),
+            credential
+          )
+      end
+    end
+  end
+
+  # T-4304 (`Letflow.Approval.Stage`): a node without the `approval_route` attribute costs one read and
+  # no transaction, and completes as today.
+  defp approval_route_phase(task_id, output_variables, actor_id, credential, prefix) do
+    with %Task{} = task <- Repo.get(Task, task_id, prefix: prefix),
+         {:ok, graph} <- fetch_graph(task.instance_id, prefix),
+         true <- ApprovalStage.stage_node?(graph, task.node_id) do
+      attrs = %{actor_id: actor_id, output_variables: output_variables}
+
+      case ApprovalStage.decide(task, graph, attrs, credential, prefix) do
+        :passthrough -> :go
+        :complete -> :go
+        {:ok, result} -> {:done, {:ok, result}}
+        {:error, _reason} = error -> {:done, error}
+      end
+    else
+      _not_a_stage -> :go
     end
   end
 
@@ -4146,8 +4174,8 @@ defmodule Letflow.Engine do
           # registration's `notify_admin` and `provision_realm`) are the server's, not the
           # person's: a submitted value of either name is overwritten here, before the merge.
           output_variables =
-            Map.merge(
-              corrected_output_variables,
+            corrected_output_variables
+            |> Map.merge(
               StartFormAuthority.derive_variables(
                 graph,
                 task.node_id,
@@ -4155,6 +4183,7 @@ defmodule Letflow.Engine do
                 prefix
               )
             )
+            |> Map.merge(ApprovalStage.outcome_variables(graph, task, prefix))
 
           projection
           |> merge_output_variables(
@@ -9523,6 +9552,15 @@ defmodule Letflow.Engine do
     # T-3301 (decision 0094 (b)): FIRST, the completer of a start form whose values reach a
     # platform call must hold that call's permission NOW; anyone else gets the missing task.
     with :ok <- StartFormAuthority.check_completer(graph, task.node_id, actor_id, prefix),
+         :ok <-
+           ApprovalStage.record_completion(
+             graph,
+             task,
+             output_variables,
+             actor_id,
+             Map.get(sod_context, :credential),
+             prefix
+           ),
          {:ok, _passed} = passed <-
            existing_completion_guards(
              repo,
