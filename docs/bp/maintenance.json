@@ -1751,8 +1751,8 @@
           "PUT /api/v1/modules/maintenance/classes/:id/plan (body: status active, paused or ended)"
         ],
         "code_refs": [
-          "lib/letflow/modules/maintenance/plans.ex:398",
-          "lib/letflow/modules/maintenance/router.ex:258"
+          "lib/letflow/modules/maintenance/plans.ex:852",
+          "lib/letflow/modules/maintenance/router.ex:269"
         ],
         "result": "a paused plan makes no order; resume makes none for the paused dates; an ended plan is never deleted, cannot be resumed (409 plan_ended) and its open orders finish; a changed period applies to dates not yet generated"
       },
@@ -1768,9 +1768,9 @@
           "POST /api/v1/modules/maintenance/plans/run"
         ],
         "code_refs": [
-          "lib/letflow/modules/maintenance/plans.ex:63",
-          "lib/letflow/modules/maintenance/combine.ex:48",
-          "lib/letflow/modules/maintenance/router.ex:280"
+          "lib/letflow/modules/maintenance/plans.ex:69",
+          "lib/letflow/modules/maintenance/combine.ex:112",
+          "lib/letflow/modules/maintenance/router.ex:281"
         ],
         "result": "one preventive order per due period inside the horizon (key = hash of card, class, lead work, date), caps per class and per run, the combine mode of BP-MAINTENANCE-25, the last past period only after a long stop with ONE maintenance_plan.periods_skipped audit row; the answer counts made, existing, waiting, skipped periods and failed entries"
       }
