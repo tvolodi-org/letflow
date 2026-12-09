@@ -35,7 +35,8 @@ defmodule Letflow.Modules.Assets.LedgerRegistrationTest do
              :AssetsReconcile,
              :AssetsCountOrder,
              :AssetsCountRecord,
-             :AssetsApprove
+             :AssetsApprove,
+             :AssetsWithdraw
            ]
 
     assert m.role_grants == %{}
