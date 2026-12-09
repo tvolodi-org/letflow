@@ -68,7 +68,7 @@ function describeError(detail: unknown): string {
   return text.slice(0, 400)
 }
 
-const created: { slug: string; authorization: string }[] = []
+const created: { slug: string; authorization: string; tenantType: string }[] = []
 const instances: { id: string; authorization: string }[] = []
 
 async function startForm(page: Page): Promise<{ instanceId: string; authorization: string }> {
@@ -114,7 +114,12 @@ test.describe('BP-PLATFORM-01 W: the FULL tenant registration form on QA', () =>
       const purge = await request.post(new URL(`/api/v1/tenants/${t.slug}/purge`, base).toString(), { headers, data: {} })
       // T-4330: the answers are the only trace of a tenant that stays behind (a purge 409 on QA was never read).
       const purgeBody = purge.ok() ? '' : ` ${(await purge.text()).slice(0, 200)}`
-      const sentence = `cleanup of ${t.slug}: deactivate ${deactivate.status()}, purge ${purge.status()}${purgeBody}`
+      // T-4330: the 409 of the purge is the RULE, not a fault of the instance: Letflow.TenantPurge refuses a
+      // production tenant outright (purge_unprovisioned/5 and eligible?/3, lib/letflow/tenant_purge.ex), and the QA
+      // sweep calls the same rule, so a PRODUCTION registration of this spec stays behind (deactivated) for good.
+      // An ERROR instance does not block the purge. Only the "test" variant is purgeable.
+      const why = !purge.ok() && t.tenantType === 'production' ? ' (a production tenant is refused by the purge rule; left deactivated)' : ''
+      const sentence = `cleanup of ${t.slug} (${t.tenantType}): deactivate ${deactivate.status()}, purge ${purge.status()}${purgeBody}${why}`
       console.log(`[cleanup] ${sentence}`)
       test.info().annotations.push({ type: 'cleanup', description: sentence })
     }
@@ -166,7 +171,7 @@ test.describe('BP-PLATFORM-01 W: the FULL tenant registration form on QA', () =>
       }
       expect(status, 'a 500 is the defect of SR-9 / SR-10 (T-4268, T-4271)').toBeLessThan(500)
       if (status < 300) {
-        created.push({ slug, authorization })
+        created.push({ slug, authorization, tenantType: v.tenantType })
         const get = async () => {
           const r = await request.get(new URL(`/api/v1/instances/${encodeURIComponent(instanceId)}`, base).toString(), {
             headers: { authorization },
