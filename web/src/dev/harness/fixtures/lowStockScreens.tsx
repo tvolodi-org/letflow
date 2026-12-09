@@ -62,7 +62,7 @@ const put: FixtureRoute = {
 }
 const wrap = (access: typeof POST, el: React.ReactElement) => (
   <AuthContext.Provider value={SESSION}>
-    <AccessStateProvider state={access}>{el}</AccessStateProvider>
+    <AccessStateProvider state={access}><div className="lf-host">{el}</div></AccessStateProvider>
   </AuthContext.Provider>
 )
 // the page opens with "below only" on, so the list state shows the below rows; the harness answers the same rows to both

@@ -204,7 +204,7 @@ function LowStockInner({ initialSelectedId = null, initialCreating = false }: { 
           path={rowLabel(selectedRow.location_code, selectedRow.location_name)}
           status={selectedRow.below ? <StatusPill tone="warning" glyph="triangle">{t('stock.low.status.below')}</StatusPill> : <StatusPill tone="success" glyph="dot">{t('stock.low.status.ok')}</StatusPill>}
         />
-        <dl className="lf-facts">
+        <dl className="lf-dl">
           <dt>{t('stock.low.col.onHand')}</dt>
           <dd className="mono">{formatQuantity(selectedRow.on_hand)}</dd>
           <dt>{t('stock.low.col.shortfall')}</dt>
