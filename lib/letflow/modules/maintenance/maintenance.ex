@@ -25,6 +25,9 @@ defmodule Letflow.Modules.Maintenance do
   `maintenance_plan_due` (one row per work per due date turned into an order), the class fields
   `plan_status` and `plan_resumed_on`, the settings `plan_horizon_days`, `plan_cap_per_class` and
   `plan_cap_per_run`, and two routes (`PUT /classes/:id/plan`, `POST /plans/run`), no new atom.
+  Version 0.9.0 (M-8, REQ-923, BP-MAINTENANCE-28) adds the meters of an item and their hand-entered
+  readings (`Meters`; types `maintenance_meter`, `maintenance_meter_reading`), four routes and the
+  narrow atom `MaintenanceMeterReadingEnter`, granted to no role.
   The manifest has no
   `role_grants`, so the only holders are the two administrator catch-alls (decision 0055 D7).
 
@@ -67,7 +70,9 @@ defmodule Letflow.Modules.Maintenance do
     "maintenance_work_order",
     "maintenance_class",
     "maintenance_card_class",
-    "maintenance_plan_due"
+    "maintenance_plan_due",
+    "maintenance_meter",
+    "maintenance_meter_reading"
   ]
 
   @document_types [
@@ -102,7 +107,7 @@ defmodule Letflow.Modules.Maintenance do
   @impl true
   defmanifest(
     id: "maintenance",
-    version: "0.8.0",
+    version: "0.9.0",
     # T-2400: step-less window from 0.1.0 (the entity types and the pack process of 0.2.0..0.5.0 are
     # additive); the plan's class rows still gate unsafe changes. Without it a bump strands every tenant.
     min_upgradable_from: "0.1.0",
@@ -112,7 +117,8 @@ defmodule Letflow.Modules.Maintenance do
       :MaintenanceRequestCreate,
       :MaintenanceRead,
       :MaintenanceOrderManage,
-      :MaintenancePlanManage
+      :MaintenancePlanManage,
+      :MaintenanceMeterReadingEnter
     ],
     role_grants: %{},
     required_roles: [],
@@ -148,21 +154,29 @@ defmodule Letflow.Modules.Maintenance do
       {"GET", "/settings", :MaintenanceRead},
       {"PUT", "/settings", :MaintenancePlanManage},
       {"PUT", "/classes/:id/plan", :MaintenancePlanManage},
-      {"POST", "/plans/run", :MaintenancePlanManage}
+      {"POST", "/plans/run", :MaintenancePlanManage},
+      {"POST", "/meters", :MaintenancePlanManage},
+      {"GET", "/cards/:card_id/meters", :MaintenanceRead},
+      {"POST", "/meters/:id/readings", :MaintenanceMeterReadingEnter},
+      {"GET", "/meters/:id/readings", :MaintenanceRead}
     ],
     manages_entity_types: [
       "maintenance_work_request",
       "maintenance_work_order",
       "maintenance_class",
       "maintenance_card_class",
-      "maintenance_plan_due"
+      "maintenance_plan_due",
+      "maintenance_meter",
+      "maintenance_meter_reading"
     ],
     scope_declarations: %{
       "maintenance_work_request" => {:column, "org_unit_id"},
       "maintenance_work_order" => {:column, "org_unit_id"},
       "maintenance_class" => :tenant_wide,
       "maintenance_card_class" => :tenant_wide,
-      "maintenance_plan_due" => :tenant_wide
+      "maintenance_plan_due" => :tenant_wide,
+      "maintenance_meter" => :tenant_wide,
+      "maintenance_meter_reading" => :tenant_wide
     },
     write_handlers: [
       %Letflow.Modules.WriteHandlerSpec{

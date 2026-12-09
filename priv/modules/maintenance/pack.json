@@ -311,7 +311,7 @@
             "type": "unique"
           }
         ],
-        "description": "M-6 (REQ-914, BP-MAINTENANCE-24). An equipment class with the template of its preventive work types, each with its own period (D-269). work_types is an ordered list of {key, name, period_value, period_unit day|month, checklist}, checked by the writer (Letflow.Modules.Maintenance.Classes). code is unique per tenant and never changes; active false ends the class (never deleted). M-7 B (REQ-916): plan_status (active, paused or ended; absent reads active) and plan_resumed_on (the date of the last resume) belong to the plan engine.",
+        "description": "M-6 (REQ-914, BP-MAINTENANCE-24). An equipment class with the template of its preventive work types, each with its own period (D-269). work_types is an ordered list of {key, name, period_value, period_unit day|month, checklist}, checked by the writer (Letflow.Modules.Maintenance.Classes). code is unique per tenant and never changes; active false ends the class (never deleted). M-7 B (REQ-915): plan_status (active, paused or ended; absent reads active) and plan_resumed_on (the date of the last resume) belong to the plan engine.",
         "display_name": "Maintenance class",
         "fields": [
           {
@@ -476,6 +476,113 @@
       "entity_definition_id": "e448279c-2661-c7f9-7a5d-7e5fee029c34",
       "logical_shape_version": "90aeeb48dabeda4782903105f26f1029ac45c379ed92a50280f087e6da0e7def",
       "name": "maintenance_plan_due"
+    },
+    {
+      "definition_json": {
+        "constraints": [
+          {
+            "fields": [
+              "asset_card_id",
+              "code"
+            ],
+            "name": "uq_maintenance_meter_card_code",
+            "type": "unique"
+          }
+        ],
+        "description": "M-8 (REQ-923, BP-MAINTENANCE-28). A meter of one assets_card (hours, km, cycles). asset_card_id is a declarative record id of an assets_card checked in code (decision 0076). code is unique per card and never changes; at most 20 meters per card (checked by Letflow.Modules.Maintenance.Meters). The last value is derived from the readings, never stored here.",
+        "display_name": "Maintenance meter",
+        "fields": [
+          {
+            "name": "asset_card_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "code",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "name",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "unit",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "active",
+            "required": true,
+            "type": "boolean"
+          }
+        ],
+        "name": "maintenance_meter"
+      },
+      "display_name": "Maintenance meter",
+      "entity_definition_id": "0ae44755-35c7-bafe-679d-c38bbd63f946",
+      "logical_shape_version": "016a5b2a6bd92f44ee549831e3f59dc2c2b6322d4542cd50826442980a947080",
+      "name": "maintenance_meter"
+    },
+    {
+      "definition_json": {
+        "description": "M-8 (REQ-923, BP-MAINTENANCE-28). One reading of a maintenance_meter, append-only: a reading is never edited or deleted, a correction is a new flagged reading with a note. value is canonical decimal text. read_by is the token user, never a body value. previous_value is the last value at entry time (null for the first reading).",
+        "display_name": "Maintenance meter reading",
+        "fields": [
+          {
+            "name": "meter_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "value",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "read_at",
+            "queried": true,
+            "required": true,
+            "type": "datetime"
+          },
+          {
+            "name": "read_by",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "note",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "correction",
+            "required": true,
+            "type": "boolean"
+          },
+          {
+            "name": "previous_value",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "foreign_keys": [
+          {
+            "field": "meter_id",
+            "name": "fk_maintenance_meter_reading_meter_id",
+            "references_entity": "maintenance_meter"
+          }
+        ],
+        "name": "maintenance_meter_reading"
+      },
+      "display_name": "Maintenance meter reading",
+      "entity_definition_id": "674cc4ed-d528-80b4-82c1-117f8954c921",
+      "logical_shape_version": "469da37e457f759ecc6ca3c4d95b69140aa2cc87eef63a7121689a3a89369fe5",
+      "name": "maintenance_meter_reading"
     }
   ],
   "exported_at": "2026-11-20T00:00:00Z",
@@ -485,5 +592,5 @@
   "pack_id": "letflow-maintenance",
   "service_catalog_entries": [],
   "variable_schemas": [],
-  "version": "0.8.0"
+  "version": "0.9.0"
 }

@@ -6,7 +6,7 @@ import { ACCESS_FIXTURES } from '@/auth/access/fixtures'
 export const MODULE_ATOMS_TENANT_ADMIN = [
   'ApprovalRoutesManage', 'ApprovalRulesManage', 'AssetsApprove', 'AssetsCardWrite', 'AssetsCountOrder', 'AssetsCountRecord', 'AssetsPost', 'AssetsRead', 'AssetsReconcile', 'AssetsReverse', 'AssetsWithdraw', 'CatalogConversionRead', 'CatalogLotQuality', 'CatalogLotsWrite', 'CodesRead', 'CodesWrite', 'CurrenciesManage',
   'DataExport', 'DocumentHold', 'DocumentsRetentionManage', 'EntitiesExtensionsManage', 'EntitiesRecordsImportAnyType', 'EntitiesViewsManage', 'ExamGradingRead', 'ExamGradingWrite',
-  'IntegrationMappingsManage', 'LabelsManage', 'LedgerSettingsManage', 'LocationsWrite', 'MaintenanceOrderManage', 'MaintenancePlanManage', 'MaintenanceRead', 'MaintenanceRequestCreate', 'NotificationTemplatesManage', 'NumberSequencesManage',
+  'IntegrationMappingsManage', 'LabelsManage', 'LedgerSettingsManage', 'LocationsWrite', 'MaintenanceMeterReadingEnter', 'MaintenanceOrderManage', 'MaintenancePlanManage', 'MaintenanceRead', 'MaintenanceRequestCreate', 'NotificationTemplatesManage', 'NumberSequencesManage',
   'OfficialFormTemplatesManage', 'OrgEmployeesWrite', 'OrgStructureWrite', 'PhotosAdd', 'PhotosDelete', 'ProcurementLineRecord', 'ProcurementRequestDecide', 'ProcurementRequestRead',
   'ProcurementRequestWrite', 'ScheduledJobsManage', 'StockApprove', 'StockCountOrder', 'StockCountRecord', 'StockInspect', 'StockPost', 'StockQuickCount', 'StockRead', 'StockReconcile',
   'StockReverse', 'StockWithdraw', 'StockWorkbookApply', 'TasksReadAll', 'TasksReassignRouted', 'TenantSecurityManage',

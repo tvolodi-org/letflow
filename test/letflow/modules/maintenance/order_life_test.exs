@@ -512,6 +512,7 @@ defmodule Letflow.Modules.Maintenance.OrderLifeTest do
     atoms = Enum.map(Maintenance.manifest().permissions, &Atom.to_string/1)
 
     assert Enum.sort(atoms) == [
+             "MaintenanceMeterReadingEnter",
              "MaintenanceOrderManage",
              "MaintenancePlanManage",
              "MaintenanceRead",
@@ -525,10 +526,12 @@ defmodule Letflow.Modules.Maintenance.OrderLifeTest do
           do: {role, atom}
 
     assert Enum.sort(holders) == [
+             {"PLATFORM_ADMIN", "MaintenanceMeterReadingEnter"},
              {"PLATFORM_ADMIN", "MaintenanceOrderManage"},
              {"PLATFORM_ADMIN", "MaintenancePlanManage"},
              {"PLATFORM_ADMIN", "MaintenanceRead"},
              {"PLATFORM_ADMIN", "MaintenanceRequestCreate"},
+             {"TENANT_ADMIN", "MaintenanceMeterReadingEnter"},
              {"TENANT_ADMIN", "MaintenanceOrderManage"},
              {"TENANT_ADMIN", "MaintenancePlanManage"},
              {"TENANT_ADMIN", "MaintenanceRead"},

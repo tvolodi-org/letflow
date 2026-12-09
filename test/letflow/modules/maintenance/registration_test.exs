@@ -15,26 +15,29 @@ defmodule Letflow.Modules.Maintenance.RegistrationTest do
     m = Maintenance.manifest()
     assert Catalog.validate(m) == :ok
     assert m.id == "maintenance"
-    assert m.version == "0.8.0"
+    assert m.version == "0.9.0"
     assert m.depends_on == ["assets"]
 
     assert m.permissions == [
              :MaintenanceRequestCreate,
              :MaintenanceRead,
              :MaintenanceOrderManage,
-             :MaintenancePlanManage
+             :MaintenancePlanManage,
+             :MaintenanceMeterReadingEnter
            ]
 
     assert m.role_grants == %{}
     assert m.required_roles == []
-    assert length(m.route_policies) == 22
+    assert length(m.route_policies) == 26
 
     assert m.manages_entity_types == [
              "maintenance_work_request",
              "maintenance_work_order",
              "maintenance_class",
              "maintenance_card_class",
-             "maintenance_plan_due"
+             "maintenance_plan_due",
+             "maintenance_meter",
+             "maintenance_meter_reading"
            ]
 
     assert m.scope_declarations == %{
@@ -42,7 +45,9 @@ defmodule Letflow.Modules.Maintenance.RegistrationTest do
              "maintenance_work_order" => {:column, "org_unit_id"},
              "maintenance_class" => :tenant_wide,
              "maintenance_card_class" => :tenant_wide,
-             "maintenance_plan_due" => :tenant_wide
+             "maintenance_plan_due" => :tenant_wide,
+             "maintenance_meter" => :tenant_wide,
+             "maintenance_meter_reading" => :tenant_wide
            }
 
     # REQ-897: the two write handlers, each with its own fields of the order type
@@ -151,6 +156,18 @@ defmodule Letflow.Modules.Maintenance.RegistrationTest do
              order["definition_json"]["foreign_keys"]
   end
 
+  test "M-10: the meter types are managed, tenant-wide, and the reading route has the narrow atom (M-8)" do
+    m = Maintenance.manifest()
+    assert m.version == "0.9.0"
+
+    for t <- ["maintenance_meter", "maintenance_meter_reading"] do
+      assert t in m.manages_entity_types
+      assert m.scope_declarations[t] == :tenant_wide
+    end
+
+    assert {"POST", "/meters/:id/readings", :MaintenanceMeterReadingEnter} in m.route_policies
+  end
+
   test "M-09: maintenance_plan_due is a managed, tenant-wide type of the module (M-7 B)" do
     m = Maintenance.manifest()
     assert "maintenance_plan_due" in m.manages_entity_types
@@ -169,7 +186,8 @@ defmodule Letflow.Modules.Maintenance.RegistrationTest do
           "MaintenanceRequestCreate",
           "MaintenanceRead",
           "MaintenanceOrderManage",
-          "MaintenancePlanManage"
+          "MaintenancePlanManage",
+          "MaintenanceMeterReadingEnter"
         ],
         do: assert(text =~ "`#{atom}`")
 

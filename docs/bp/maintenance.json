@@ -1884,28 +1884,43 @@
     ],
     "preconditions": [
       "the release flag `:maintenance_enabled` is on (false in config/config.exs:201; OFF on QA and production today; M-3 asks for a per-tenant flag)",
-      "module maintenance is installed for the tenant; version on main is 0.6.0 (lib/letflow/modules/maintenance/maintenance.ex:90), the build task of this row bumps it",
+      "module maintenance is installed for the tenant; version 0.9.0 carries the meters (lib/letflow/modules/maintenance/maintenance.ex)",
       "a meter exists for the item (set up by the planner)",
-      "the technician user holds the two atoms through a tenant-admin grant"
+      "the technician user holds the two atoms: TODAY only TENANT_ADMIN and PLATFORM_ADMIN hold MaintenanceMeterReadingEnter (no role grant; decision D open)"
     ],
     "tasks": [
       {
         "actor": "technician",
         "forms": [
-          "phone / PWA: 'Meter reading' sheet on the item log (new, planned; apps/mobile/lib/features/maintenance/ is extended)"
+          "phone / PWA: 'Meter reading' sheet on the item log (NOT built: parts 2 and 3)"
         ],
         "functions": [
-          "Letflow.Modules.Maintenance.Meters.enter_reading (new, planned: value must not go down; a correction is a new flagged reading)"
+          "Letflow.Modules.Maintenance.Meters.enter_reading"
         ],
         "route": [
-          "POST /api/v1/modules/maintenance/meters/:id/readings (planned)",
-          "GET /api/v1/modules/maintenance/meters/:id/readings (planned)"
+          "POST /api/v1/modules/maintenance/meters/:id/readings",
+          "GET /api/v1/modules/maintenance/meters/:id/readings",
+          "GET /api/v1/modules/maintenance/cards/:card_id/meters"
         ],
         "code_refs": [
-          "apps/mobile/lib/features/maintenance/work_orders_screen.dart:1",
-          "lib/letflow/modules/maintenance/maintenance.ex:96"
+          "lib/letflow/modules/maintenance/meters.ex:127",
+          "lib/letflow/modules/maintenance/router.ex:346",
+          "lib/letflow/modules/maintenance/maintenance.ex:121"
         ],
         "result": "one reading row (value, read_at, read_by); the meter's last value and date move; an audit row"
+      },
+      {
+        "actor": "TENANT_ADMIN (planner)",
+        "forms": [],
+        "functions": [
+          "Letflow.Modules.Maintenance.Meters.create"
+        ],
+        "route": "POST /api/v1/modules/maintenance/meters",
+        "code_refs": [
+          "lib/letflow/modules/maintenance/meters.ex:56",
+          "lib/letflow/modules/maintenance/router.ex:328"
+        ],
+        "result": "201 with the meter view (code unique per card, at most 20 per card, unit); one audit row maintenance_meter.created"
       }
     ],
     "inputs": [
@@ -1923,11 +1938,15 @@
       "editing or deleting a reading: no route exists"
     ],
     "scenario": null,
-    "status": "planned",
-    "requirement": "no REQ entry on main yet: build task M-8 is queued after M-7 (PM order 7 Dec 2026, D-269: narrow atom, technicians only)",
-    "tests": [],
+    "status": "partial",
+    "requirement": "REQ-923 (docs/requirements.yaml): the backend (atom, two types, `Meters`, four routes), built by task T-4229 (version 0.9.0). Remainder, to queue: the Flutter meter-reading sheet (part 2), the web/PWA meters tab (part 3), and the owner decision on how a non-admin technician gets the atom (decision D: signed grants widening, per-tenant overlay, or tenant-defined roles)",
+    "tests": [
+      "test/letflow/modules/maintenance/meters_router_test.exs MT-1..MT-12",
+      "test/letflow/modules/maintenance/registration_test.exs M-10",
+      "test/letflow/modules/maintenance/requests_router_test.exs R-07"
+    ],
     "automation": "scenario_blocked",
-    "automation_note": "Planned row (D-269, PM order 7 Dec 2026): no code yet; every file named under `new` is PLANNED, not on main. Sizes and order come from docs/backlog-candidates-maintenance.md (team repo). Rows read on main 7 Dec 2026. The phone tier has no runner step kind; the walkthrough is API-level, the screen is proven by the Flutter widget test of the build task."
+    "automation_note": "Backend built in T-4229 (REQ-923); the phone sheet, the web tab and the technician grant are not. The walkthrough stays a draft (test/uat/processes/BP-MAINTENANCE-28-meter-reading-technician.json.draft) and is blocked: the flag is off on QA and no technician login holds only the atom."
   },
   {
     "id": "BP-MAINTENANCE-29",

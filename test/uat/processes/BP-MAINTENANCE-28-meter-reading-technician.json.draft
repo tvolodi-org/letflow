@@ -4,7 +4,7 @@
   "title": "A technician enters a reading; a lower value is refused",
   "description": "Walkthrough for M-8: the narrow atom; the planner cannot enter a reading without it. Invented example values only; every id is read at run time; no absolute number or balance is asserted.",
   "status": "planned",
-  "design_readiness": "DESIGN ONLY: routes and bodies are PROPOSED (docs/bp/maintenance.json rows) and must be confirmed against the merged build before the marker is lifted",
+  "design_readiness": "Routes and bodies follow the backend of T-4229 (REQ-923, meters_router_test.exs); still blocked: no technician login holds only the atom (decision D) and the flag is off on QA",
   "tenant": "${tenant}",
   "inputs": [],
   "preconditions": [
@@ -29,6 +29,7 @@
         "path": "/api/v1/modules/maintenance/meters",
         "body": {
           "asset_card_id": "${card}",
+          "code": "H1",
           "unit": "hours"
         }
       },
@@ -73,10 +74,13 @@
     {
       "id": "s4",
       "actor": "technician",
-      "description": "The technician cannot read plans",
+      "description": "The technician cannot change the plan settings (PUT /settings is MaintenancePlanManage)",
       "do": {
-        "api": "GET",
-        "path": "/api/v1/modules/maintenance/plans"
+        "api": "PUT",
+        "path": "/api/v1/modules/maintenance/settings",
+        "body": {
+          "combine_mode": "absorb"
+        }
       },
       "expect_refused": true,
       "expect": {

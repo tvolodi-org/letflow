@@ -28,6 +28,15 @@ defmodule Letflow.Modules.Maintenance.Router do
   | `GET /settings` | `MaintenanceRead` | `Settings.combine_mode/1` | 200 `combine_mode` |
   | `PUT /settings` (body exactly `combine_mode`) | `MaintenancePlanManage` | `Settings.put_combine_mode/3` | 200 `combine_mode`, one audit entry |
 
+  | `POST /meters` (body `asset_card_id`, `code`, `unit`, `name`, `idempotency_key`) (M-8, REQ-923) | `MaintenancePlanManage` | `Meters.create/3` | 201 meter view |
+  | `GET /cards/:card_id/meters` | `MaintenanceRead` | `Meters.list_for_card/2` | 200 `card, meters` |
+  | `POST /meters/:id/readings` (body `value`, `read_at`, `note`, `correction`, `idempotency_key`) | `MaintenanceMeterReadingEnter` | `Meters.enter_reading/4` | 201 reading view |
+  | `GET /meters/:id/readings` (`limit`, `cursor`) | `MaintenanceRead` | `Meters.readings/3` | 200 `rows, next_cursor` |
+
+  M-8 refusals: 409 `meter_code_taken`, `meter_limit_reached`; 422 `meter_code_invalid`, `unit_invalid`,
+  `value_invalid`, `value_below_last`, `read_at_invalid`, `read_at_in_future`, `read_at_before_last`,
+  `note_required`, `note_too_long`.
+
   M-6 notes: the setting is also accepted by the generic `PUT /api/v1/tenant/modules/maintenance/settings`
   (same schema, `ModulesManage`), which writes no audit entry; this module's `PUT /settings` does.
   Refusals of M-6: 409 `class_code_taken`, `card_has_class`, `definition_not_active` (not yet upgraded to
@@ -59,6 +68,7 @@ defmodule Letflow.Modules.Maintenance.Router do
   alias Letflow.Modules.Maintenance
   alias Letflow.Modules.Maintenance.Access
   alias Letflow.Modules.Maintenance.Classes
+  alias Letflow.Modules.Maintenance.Meters
   alias Letflow.Modules.Maintenance.Orders
   alias Letflow.Modules.Maintenance.Photos
   alias Letflow.Modules.Maintenance.Plans
@@ -314,6 +324,48 @@ defmodule Letflow.Modules.Maintenance.Router do
     end)
   end
 
+  # M-8 (REQ-923): meters and hand-entered readings. The reading route is checked by the narrow atom.
+  authz_post "/meters", :MaintenancePlanManage do
+    guarded(conn, :plan, fn conn, access ->
+      case RouterKit.pop_key(conn.body_params) do
+        {:ok, key, attrs} ->
+          render(conn, Meters.create(access.prefix, attrs, plan_opts(access, key)), 201)
+
+        {:error, _} = error ->
+          render(conn, error, 201)
+      end
+    end)
+  end
+
+  authz_get "/cards/:card_id/meters", :MaintenanceRead do
+    guarded(conn, :read, fn conn, access ->
+      render(conn, Meters.list_for_card(access.prefix, conn.params["card_id"]), 200)
+    end)
+  end
+
+  authz_post "/meters/:id/readings", :MaintenanceMeterReadingEnter do
+    guarded(conn, :meter_reading, fn conn, access ->
+      case RouterKit.pop_key(conn.body_params) do
+        {:ok, key, attrs} ->
+          render(
+            conn,
+            Meters.enter_reading(access.prefix, conn.params["id"], attrs, plan_opts(access, key)),
+            201
+          )
+
+        {:error, _} = error ->
+          render(conn, error, 201)
+      end
+    end)
+  end
+
+  authz_get "/meters/:id/readings", :MaintenanceRead do
+    guarded(conn, :read, fn conn, access ->
+      params = Plug.Conn.fetch_query_params(conn).query_params
+      render(conn, Meters.readings(access.prefix, conn.params["id"], params), 200)
+    end)
+  end
+
   authz_unmatched(:ordinary)
 
   defp plan_opts(access, key), do: %{actor_id: access.actor_id, idempotency_key: key}
@@ -402,6 +454,8 @@ defmodule Letflow.Modules.Maintenance.Router do
               :definition_not_active,
               :order_not_assignable,
               :class_code_taken,
+              :meter_code_taken,
+              :meter_limit_reached,
               :card_has_class,
               :plan_ended
             ] do

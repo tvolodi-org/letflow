@@ -595,7 +595,7 @@ defmodule Letflow.Api.RouteScopeSelfServiceTest do
       # T-4218 (country pack) added two routes (343 -> 345).
       # T-3663 added POST /modules/assets/documents/:id/withdraw (350 -> 351).
       # T-4249 added GET /tenant/modules/:module_id/settings (351 -> 352).
-      assert length(snapshot) == 352
+      assert length(snapshot) == 356
       # T-3788 added three exam assignment routes (329 -> 332).
       # T-3829 added POST /modules/procurement/purchase-requests/:id/edit (332 -> 333).
       # T-3819 added POST /modules/catalog_items/lots/:id/quality (334 -> 335).

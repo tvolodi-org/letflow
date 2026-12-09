@@ -299,7 +299,8 @@ defmodule Letflow.Modules.Maintenance.RequestPhotosRouterTest do
              :MaintenanceRequestCreate,
              :MaintenanceRead,
              :MaintenanceOrderManage,
-             :MaintenancePlanManage
+             :MaintenancePlanManage,
+             :MaintenanceMeterReadingEnter
            ]
 
     assert manifest.role_grants == %{}
