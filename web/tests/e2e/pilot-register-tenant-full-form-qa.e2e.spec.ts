@@ -54,7 +54,21 @@ function recordOutcome(sentence: string): void {
   console.log(`[outcome] ${test.info().title}: ${sentence}`)
 }
 
-const created: { slug: string; authorization: string }[] = []
+/** The part of GET /api/v1/instances/:id the spec reads; `error_detail` names the failed step of an ERROR instance. */
+interface InstanceRead {
+  status?: string
+  variables?: Record<string, unknown>
+  error_detail?: unknown
+}
+
+/** The error of an instance as one short line (the failed function and its kind; no variables, so no secret). */
+function describeError(detail: unknown): string {
+  if (detail === null || detail === undefined) return 'no error_detail'
+  const text = typeof detail === 'string' ? detail : JSON.stringify(detail)
+  return text.slice(0, 400)
+}
+
+const created: { slug: string; authorization: string; tenantType: string }[] = []
 const instances: { id: string; authorization: string }[] = []
 
 async function startForm(page: Page): Promise<{ instanceId: string; authorization: string }> {
@@ -96,8 +110,18 @@ test.describe('BP-PLATFORM-01 W: the FULL tenant registration form on QA', () =>
   test.afterEach(async ({ request }) => {
     for (const t of created) {
       const headers = { authorization: t.authorization }
-      await request.post(new URL(`/api/v1/tenants/${t.slug}/deactivate`, base).toString(), { headers, data: {} })
-      await request.post(new URL(`/api/v1/tenants/${t.slug}/purge`, base).toString(), { headers, data: {} })
+      const deactivate = await request.post(new URL(`/api/v1/tenants/${t.slug}/deactivate`, base).toString(), { headers, data: {} })
+      const purge = await request.post(new URL(`/api/v1/tenants/${t.slug}/purge`, base).toString(), { headers, data: {} })
+      // T-4330: the answers are the only trace of a tenant that stays behind (a purge 409 on QA was never read).
+      const purgeBody = purge.ok() ? '' : ` ${(await purge.text()).slice(0, 200)}`
+      // T-4330: the 409 of the purge is the RULE, not a fault of the instance: Letflow.TenantPurge refuses a
+      // production tenant outright (purge_unprovisioned/5 and eligible?/3, lib/letflow/tenant_purge.ex), and the QA
+      // sweep calls the same rule, so a PRODUCTION registration of this spec stays behind (deactivated) for good.
+      // An ERROR instance does not block the purge. Only the "test" variant is purgeable.
+      const why = !purge.ok() && t.tenantType === 'production' ? ' (a production tenant is refused by the purge rule; left deactivated)' : ''
+      const sentence = `cleanup of ${t.slug} (${t.tenantType}): deactivate ${deactivate.status()}, purge ${purge.status()}${purgeBody}${why}`
+      console.log(`[cleanup] ${sentence}`)
+      test.info().annotations.push({ type: 'cleanup', description: sentence })
     }
     for (const i of instances) {
       await request.post(new URL(`/api/v1/instances/${encodeURIComponent(i.id)}/cancel`, base).toString(), {
@@ -147,15 +171,15 @@ test.describe('BP-PLATFORM-01 W: the FULL tenant registration form on QA', () =>
       }
       expect(status, 'a 500 is the defect of SR-9 / SR-10 (T-4268, T-4271)').toBeLessThan(500)
       if (status < 300) {
-        created.push({ slug, authorization })
+        created.push({ slug, authorization, tenantType: v.tenantType })
         const get = async () => {
           const r = await request.get(new URL(`/api/v1/instances/${encodeURIComponent(instanceId)}`, base).toString(), {
             headers: { authorization },
           })
-          return r.ok() ? ((await r.json()) as { status?: string; variables?: Record<string, unknown> }) : {}
+          return r.ok() ? ((await r.json()) as InstanceRead) : {}
         }
         let last = 'unknown'
-        let doneState: { status?: string; variables?: Record<string, unknown> } = {}
+        let doneState: InstanceRead = {}
         const deadline = Date.now() + 120_000
         while (Date.now() < deadline) {
           doneState = await get()
@@ -165,7 +189,8 @@ test.describe('BP-PLATFORM-01 W: the FULL tenant registration form on QA', () =>
         }
         const provisioning = last === 'COMPLETED' ? 'done' : `not done in 120 s (last state ${last})`
         const host = typeof doneState.variables?.hostname === 'string' ? doneState.variables.hostname : ''
-        recordOutcome(`${status} created tenant ${slug}; provisioning ${provisioning}; hostname ${host || '(none)'}`)
+        const failure = last === 'ERROR' ? `; error_detail ${describeError(doneState.error_detail)}` : ''
+        recordOutcome(`${status} created tenant ${slug}; provisioning ${provisioning}; hostname ${host || '(none)'}${failure}`)
         expect(last, `provisioning of ${slug} after a ${status}`).toBe('COMPLETED')
         if (v.hostname === 'empty') {
           expect(host, 'the derived hostname (slug + first allowed suffix)').toBe(`${slug}.${SUFFIX}`)
