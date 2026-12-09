@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `platform` has 42 process(es): 27 implemented, 8 partial, 7 planned. Executed by: 39 direct, 0 definition, 3 n/a.
+The area `platform` has 42 process(es): 29 implemented, 8 partial, 5 planned. Executed by: 39 direct, 0 definition, 3 n/a.
 
 ## The processes of the area
 
@@ -51,8 +51,8 @@ The area `platform` has 42 process(es): 27 implemented, 8 partial, 7 planned. Ex
 | BP-PLATFORM-38 | Default print forms by country: the company copies a default template and edits its own | The pack lists default print forms for the country (Kazakhstan: the shipped official forms, priv/print_forms/, with ru and kk text in pri... | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-PLATFORM-39 | Approval route, slice 1: one stage, one approver or N, a 'no' stops the route | The approval route, slice 1: ONE stage. An administrator sets, per module, who approves (a role or a named person) and how many must appr... | TENANT_ADMIN, TENANT_USER | planned | direct | no | no | see report |
 | BP-PLATFORM-40 | Approval route, slice 2: several stages in order, a 'no' stops the route | The approval route, slice 2: SEVERAL stages in order (for example operator, specialist, boss), each with its own who and how many; a 'no'... | TENANT_ADMIN, TENANT_USER | planned | direct | no | no | see report |
-| BP-PLATFORM-41 | Print-template editor: the company edits its own copy of a form template, inserts known fields from a picker, and may reset the copy to the country default | OWNER D-268 point 5: print forms are templates the company edits as it wishes; the country default (BP-PLATFORM-38) stays untouched. | TENANT_ADMIN | planned | direct | no | no | see report |
-| BP-PLATFORM-42 | Print-template preview with a sample document and print as the company edited it (the document data and the numbering stay fixed) | After editing (BP-PLATFORM-41) the administrator checks the result before it goes live and the company then prints real documents with th... | TENANT_ADMIN, STOREKEEPER | planned | direct | no | no | see report |
+| BP-PLATFORM-41 | Print-template editor: the company edits its own copy of a form template, inserts known fields from a picker, and may reset the copy to the country default | OWNER D-268 point 5: print forms are templates the company edits as it wishes; the country default (BP-PLATFORM-38) stays untouched. | TENANT_ADMIN | implemented | direct | yes | no | see report |
+| BP-PLATFORM-42 | Print-template preview with a sample document and print as the company edited it (the document data and the numbering stay fixed) | After editing (BP-PLATFORM-41) the administrator checks the result before it goes live and the company then prints real documents with th... | TENANT_ADMIN, STOREKEEPER | implemented | direct | yes | no | see report |
 
 ## BP-PLATFORM-01 -- Register a tenant (company) through the registration process and look it up
 
@@ -1728,8 +1728,8 @@ OWNER D-268 point 5: print forms are templates the company edits as it wishes; t
 
 1. **TENANT_ADMIN**: screen `admin/official-forms (existing screen: list of forms and detail, web/src/pages/admin/official-forms/OfficialFormTemplatesPage.tsx)`, call `POST /api/v1/documents/official-form-templates/defaults/:form/copy`, function `Letflow.Documents.OfficialFormTemplates.copy_default/5`
    Result: EXISTING (BP-PLATFORM-38): the default of the country is copied into the company's own draft; the default is unchanged
-2. **TENANT_ADMIN**: screen `admin/official-forms detail: the field picker (planned)`, call `GET /api/v1/documents/official-form-templates/fields/:form (planned)`, function `Letflow.Documents.FormTemplate.Keys.for_form/1 (existing, the source of the list)`, `Letflow.Documents.OfficialFormTemplates.field_catalog/1 (planned)`
-   Result: PLANNED: the closed list of names of the form in groups with a caption each, including the company fields; nothing outside this list can be inserted
+2. **TENANT_ADMIN**: screen `admin/official-forms detail: the field picker (web/src/pages/admin/official-forms/FieldPicker.tsx)`, call `GET /api/v1/documents/official-form-templates/fields/:form`, function `Letflow.Documents.FormTemplate.Keys.for_form/1 (existing, the source of the list)`, `Letflow.Documents.OfficialFormTemplates.field_catalog/1`
+   Result: The closed list of names of the form in groups with a caption each, including the company fields; nothing outside this list can be inserted
 3. **TENANT_ADMIN**: screen `admin/official-forms detail: download, upload with the refusal list (existing)`, call `GET /api/v1/documents/official-form-templates/:id/download`, `POST /api/v1/documents/official-form-templates`, function `Letflow.Documents.OfficialFormTemplates.upload/4`, `Letflow.Documents.FormTemplate.check/3`, `Letflow.Documents.FormTemplate.Sanitizer.run/2`
    Result: EXISTING: the edited file is checked (allowed markup, closed names, legal fields present) and stored as a NEW draft version; a refusal stores nothing and lists the codes with places, never the company text; one audit row on success
 4. **TENANT_ADMIN**: screen `admin/official-forms detail: activate, retire (reset), rollback (existing)`, call `POST /api/v1/documents/official-form-templates/:id/activate`, `POST /api/v1/documents/official-form-templates/:id/retire`, `POST /api/v1/documents/official-form-templates/:id/rollback`, function `Letflow.Documents.OfficialFormTemplates.activate/5`, `Letflow.Documents.OfficialFormTemplates.retire/4`, `Letflow.Documents.OfficialFormTemplates.rollback/5`
@@ -1745,12 +1745,12 @@ OWNER D-268 point 5: print forms are templates the company edits as it wishes; t
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-PLATFORM-41-print-template-editor.json` (runner id `BP-PLATFORM-41-print-template-editor`)
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry on main yet: the build task is queued after this page merges (owner D-268 point 5, PM order 8 Dec 2026); picker and company fields are the new part, the rest exists (T-1982, T-2003, T-4218))
-- UAT: planned -- no runner scenario yet.
+- implementation: `implemented` (requirement: REQ-918 slice 1 (T-4258): field picker (GET .../fields/:form, OfficialFormTemplates.field_catalog/1, web FieldPicker), copy of the standard form from the screen, the edit steps. Company fields = org_name and org_bin (the closed vocabulary is not widened; more names are an owner choice); tenant.logo is left out of the picker (the filler prints it blank).)
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-PLATFORM-42 -- Print-template preview with a sample document and print as the company edited it (the document data and the numbering stay fixed)
@@ -1764,12 +1764,10 @@ After editing (BP-PLATFORM-41) the administrator checks the result before it goe
 
 **Steps.**
 
-1. **TENANT_ADMIN**: screen `admin/official-forms detail: preview ru / kk buttons (existing, OfficialFormDetail.tsx); on-screen preview (planned)`, call `GET /api/v1/documents/official-form-templates/:id/preview`, function `Letflow.Documents.FormTemplate.preview/4`, `Letflow.Documents.FormTemplate.Sample.data/1`
+1. **TENANT_ADMIN**: screen `admin/official-forms detail: preview ru / kk buttons (existing, OfficialFormDetail.tsx); on-screen preview`, call `GET /api/v1/documents/official-form-templates/:id/preview`, function `Letflow.Documents.FormTemplate.preview/4`, `Letflow.Documents.FormTemplate.Sample.data/1`
    Result: EXISTING: the template filled with the synthetic sample, as a .docx download, lang ru or kk (a lang that differs from the locale of the template: 422). PLANNED: the same result on screen
 2. **STOREKEEPER**: screen `the print button of a stock document (existing)`, call `GET /api/v1/modules/stock/documents/:id/print?form=z1&format=docx&lang=ru`, function `Letflow.Documents.FormPrint.build/5`, `Letflow.Documents.OfficialFormTemplates.print_docx/5`, `Letflow.Documents.OfficialFormTemplates.active_for_print/3`
    Result: EXISTING: with an active company template the .docx is the edited template filled with the document's data and number; without one, the platform form; a template that fails the check: 422 form_template_outdated
-3. **TENANT_ADMIN**: screen `admin/official-forms detail: preview with a real document (planned, slice 2)`, call `GET /api/v1/documents/official-form-templates/:id/preview?document=<id> (planned)`, function `Letflow.Documents.OfficialFormTemplates.preview_with_document/4 (planned)`
-   Result: PLANNED (slice 2, owner decision): the template filled with one real document the caller may read; nothing stored; a document the caller may not read looks the same as an absent one
 
 **Refusals.**
 
@@ -1781,12 +1779,12 @@ After editing (BP-PLATFORM-41) the administrator checks the result before it goe
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-PLATFORM-42-print-template-preview-print.json` (runner id `BP-PLATFORM-42-print-template-preview-print`)
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry on main yet: the build task is queued after this page merges (owner D-268 point 5, PM order 8 Dec 2026); the existing preview and print are delivered (T-1985, T-2004))
-- UAT: planned -- no runner scenario yet.
+- implementation: `implemented` (requirement: REQ-918 slice 1 (T-4258): preview = the synthetic-sample .docx download (existing); the on-screen preview and the preview with a real document stay PLANNED (slice 2); PDF of an edited template is not offered and the screen says so. Slice 2 (planned, not in this row): the preview with a real posted document (owner decision, cross-module negative test).)
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## Orphans (docs/bp/orphans-platform.md)
@@ -1797,5 +1795,5 @@ After editing (BP-PLATFORM-41) the administrator checks the result before it goe
 
 ## Gaps of the area
 
-- 5 process(es) have no runner scenario: BP-PLATFORM-31, BP-PLATFORM-39, BP-PLATFORM-40, BP-PLATFORM-41, BP-PLATFORM-42
-- 15 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-32, BP-PLATFORM-33, BP-PLATFORM-34, BP-PLATFORM-39, BP-PLATFORM-40, BP-PLATFORM-41, BP-PLATFORM-42
+- 3 process(es) have no runner scenario: BP-PLATFORM-31, BP-PLATFORM-39, BP-PLATFORM-40
+- 13 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-32, BP-PLATFORM-33, BP-PLATFORM-34, BP-PLATFORM-39, BP-PLATFORM-40

@@ -433,6 +433,7 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  # T-2003/T-2004/T-1983: the nine official-form-template routes are all tenant-wide
                  {"GET", "/official-form-templates", :tenant_wide},
                  {"GET", "/official-form-templates/starter/:form", :tenant_wide},
+                 {"GET", "/official-form-templates/fields/:form", :tenant_wide},
                  {"GET", "/official-form-templates/:id", :tenant_wide},
                  {"GET", "/official-form-templates/:id/download", :tenant_wide},
                  {"GET", "/official-form-templates/:id/preview", :tenant_wide},

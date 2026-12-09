@@ -195,6 +195,7 @@ export function useTenantScopedQueryKeys() {
     officialFormTemplates: {
       all: () => queryKeys.officialFormTemplates.all(tenantId),
       list: () => queryKeys.officialFormTemplates.list(tenantId),
+      fields: (form: string) => queryKeys.officialFormTemplates.fields(tenantId, form),
     },
     // NOT tenant-scoped — passed through unchanged.
     onboarding: queryKeys.onboarding,

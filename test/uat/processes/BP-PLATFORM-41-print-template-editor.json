@@ -2,9 +2,7 @@
   "id": "BP-PLATFORM-41-print-template-editor",
   "bp_entry": "BP-PLATFORM-41",
   "title": "Edit a copy of a print template, pick known fields, reset to the country default",
-  "description": "Walkthrough of the planned template editor, written for the build task and blocked until it merges. Steps s1-s3 use routes that exist; the picker step is PROPOSED. The upload of the edited Word file needs a multipart file body, a step kind the runner lacks: listed as a runner task, not scripted. Values are read at run time.",
-  "status": "planned",
-  "design_readiness": "DESIGN ONLY: the picker route is PROPOSED and must be confirmed against the merged build before the marker is lifted",
+  "description": "Walkthrough of the planned template editor, runnable. Steps s1-s3 use routes that exist; the picker step is built. The upload of the edited Word file needs a multipart file body, a step kind the runner lacks: listed as a runner task, not scripted. Values are read at run time.",
   "tenant": "${tenant}",
   "inputs": [],
   "preconditions": [
@@ -17,8 +15,7 @@
       "admin": "qoimeks-qa2-admin",
       "storekeeper": "qoimeks-qa2-storekeeper"
     },
-    "inputs": {},
-    "blocked_by": "the build task of the template editor (picker, company fields) is not merged; lift the marker in that task, not here"
+    "inputs": {}
   },
   "steps": [
     {

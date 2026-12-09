@@ -48,6 +48,13 @@ function tpl(n: number, over: Partial<OfficialFormTemplateMeta>): OfficialFormTe
     inserted_at: '2026-11-01T09:00:00Z', updated_at: '2026-11-01T09:00:00Z', ...over,
   }
 }
+const FIELDS = {
+  form: 'z1',
+  groups: [
+    { group: 'company', table: null, entries: [{ name: 'org_name', placeholder: '{{org_name}}', caption: { ru: 'Организация', kk: 'Ұйым' }, required: 'at_least_once' }] },
+    { group: 'legal', table: null, entries: [{ name: 'legal.title', placeholder: '{{legal.title}}', caption: null, required: 'once' }] },
+  ],
+}
 const V4 = tpl(4, { status: 'draft' })
 const V3 = tpl(3, { status: 'active', activated_at: '2026-11-10T09:00:00Z', reason_code: 'layout_change' })
 const V2 = tpl(2, { activated_at: '2026-11-05T09:00:00Z', retired_at: '2026-11-10T09:00:00Z', reason_code: 'superseded' })
@@ -87,6 +94,7 @@ beforeEach(() => {
     const body = init?.body && !isForm ? (JSON.parse(init.body as string) as unknown) : undefined
     calls.push({ method, url, body, form: isForm ? (init!.body as FormData) : undefined })
     if (method === 'GET' && url.endsWith('/official-form-templates')) return getReply ? getReply() : json(200, { templates: rows })
+    if (method === 'GET' && url.includes('/fields/')) return json(200, FIELDS)
     if (method === 'GET') {
       const name = url.includes('/starter/') ? 'z1-starter.docx' : url.includes('/preview') ? 'z1-ru-v3-preview-ru.docx' : 'z1-ru-v3.docx'
       return docx(name)
@@ -387,5 +395,61 @@ describe('W11 load states', () => {
     vi.mocked(window.fetch).mockImplementationOnce(() => new Promise<Response>(() => undefined))
     render()
     await waitFor(() => expect(document.querySelector('[aria-busy="true"]')).not.toBeNull())
+  })
+})
+
+describe('W-1 field picker (T-4258)', () => {
+  it('groups render, search filters, Copy writes the placeholder and toasts', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    await ready()
+    const picker = await screen.findByTestId('official-forms-fields')
+    await within(picker).findByText('{{org_name}}')
+    expect(within(picker).getByText('{{legal.title}}')).toBeInTheDocument()
+    fireEvent.change(within(picker).getByLabelText('Search'), { target: { value: 'org_' } })
+    expect(within(picker).queryByText('{{legal.title}}')).toBeNull()
+    fireEvent.click(screen.getByTestId('official-forms-field-copy-org_name'))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('{{org_name}}'))
+    fireEvent.change(within(picker).getByLabelText('Search'), { target: { value: 'zzzz' } })
+    expect(within(picker).getByText('No field matches')).toBeInTheDocument()
+  })
+
+  it('a rejecting clipboard shows the manual text', async () => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn().mockRejectedValue(new Error('no')) }, configurable: true })
+    await ready()
+    await screen.findByText('{{org_name}}')
+    fireEvent.click(screen.getByTestId('official-forms-field-copy-org_name'))
+    await waitFor(() => expect(getToastSnapshot().some((e) => /by hand/.test(JSON.stringify(e)))).toBe(true))
+  })
+})
+
+describe('W-3 copy the standard form (T-4258)', () => {
+  it('posts the locale to defaults/z1/copy and toasts the new draft', async () => {
+    postReply = () => json(201, tpl(9, { status: 'draft', locale: 'default' }))
+    await ready()
+    fireEvent.click(screen.getByTestId('official-forms-copy-default'))
+    const dialog = await screen.findByTestId('official-forms-copy-dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Copy' }))
+    await waitFor(() => expect(posts()).toHaveLength(1))
+    expect(posts()[0].url).toMatch(/defaults\/z1\/copy$/)
+    expect(posts()[0].body).toEqual({ locale: 'default' })
+    await waitFor(() => expect(screen.queryByTestId('official-forms-copy-dialog')).toBeNull())
+  })
+
+  it('a 404 shows the no-default banner inside the dialog', async () => {
+    postReply = () => json(404, { detail: 'not found' })
+    await ready()
+    fireEvent.click(screen.getByTestId('official-forms-copy-default'))
+    const dialog = await screen.findByTestId('official-forms-copy-dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Copy' }))
+    await within(dialog).findByText(/has no default for this form/)
+  })
+})
+
+describe('W-4 edit steps and the docx-only line (T-4258)', () => {
+  it('renders the how-to list and the pdfEdited line', async () => {
+    await ready()
+    expect(screen.getByTestId('official-forms-howto').querySelectorAll('li')).toHaveLength(6)
+    expect(screen.getByText(/An edited template prints as Word/)).toBeInTheDocument()
   })
 })

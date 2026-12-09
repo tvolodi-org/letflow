@@ -25,13 +25,14 @@ import { StatusPill } from '@/components/ui/StatusPill'
 import {
   useOfficialFormTemplateTransition,
   useOfficialFormTemplatesList,
+  useCopyOfficialFormDefault,
   useUploadOfficialFormTemplate,
 } from '@/hooks/useOfficialFormTemplates'
 import { useToast } from '@/hooks/useToast'
 import { saveBlob } from '@/lib/saveBlob'
 import { classifyError } from '@/utils/classifyError'
 import type { UiLocale } from '@/i18n/uiLocaleStore'
-import { OfficialFormDetail, type UploadResult } from './OfficialFormDetail'
+import { OfficialFormDetail, type CopyResult, type UploadResult } from './OfficialFormDetail'
 import { OfficialFormsIntlProvider } from './OfficialFormsIntlProvider'
 import { ReasonDialog } from './ReasonDialog'
 import {
@@ -84,6 +85,7 @@ function OfficialFormTemplatesInner(props: OfficialFormTemplatesPageProps) {
   const toast = useToast()
   const list = useOfficialFormTemplatesList()
   const upload = useUploadOfficialFormTemplate()
+  const copyDefault = useCopyOfficialFormDefault()
   const transition = useOfficialFormTemplateTransition()
   const sel = useListSelection(props.initialSelectedKey ?? null)
   const [dialog, setDialog] = useState<DialogState | null>(
@@ -172,6 +174,18 @@ function OfficialFormTemplatesInner(props: OfficialFormTemplatesPageProps) {
     }
   }
 
+  const doCopyDefault = async (form: string, locale: TemplateLocale): Promise<CopyResult> => {
+    try {
+      const row = await copyDefault.mutateAsync({ form, locale })
+      toast.success(t('officialForms.toast.copied', { n: row.version_no }))
+      sel.saved({ kind: 'edit' })
+      return { ok: true, errorKey: null }
+    } catch (err) {
+      const status = (err as { status?: unknown } | null)?.status
+      return { ok: false, errorKey: status === 404 ? 'officialForms.copy.noDefault' : conflictKey(err) }
+    }
+  }
+
   const confirm = async () => {
     if (!dialog || !dialogRow || dialog.reason === '') return
     try {
@@ -214,6 +228,7 @@ function OfficialFormTemplatesInner(props: OfficialFormTemplatesPageProps) {
         setDialog({ action, id: r.id, reason: '', errorKey: null, refusals: null })
       }}
       onUpload={(locale, file) => doUpload(selected.id, locale, file)}
+      onCopyDefault={(locale) => doCopyDefault(selected.id, locale)}
       initialUploadOpen={props.initialUploadOpen}
       initialFile={props.initialFile}
       submitUploadOnMount={props.submitUploadOnMount}

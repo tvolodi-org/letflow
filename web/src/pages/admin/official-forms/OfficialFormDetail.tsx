@@ -14,8 +14,15 @@ import { FormSection } from '@/components/ui/FormSection'
 import { Select } from '@/components/ui/Select'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { formatDate } from '@/i18n/format'
+import { CopyDefaultDialog } from './CopyDefaultDialog'
+import { FieldPicker } from './FieldPicker'
 import { RefusalList } from './RefusalList'
 import { TEMPLATE_LOCALES, formState, knownReasonId, rollbackable, rowsOf } from './officialFormsModel'
+
+export interface CopyResult {
+  ok: boolean
+  errorKey: string | null
+}
 
 export interface UploadResult {
   ok: boolean
@@ -35,6 +42,7 @@ interface Props {
   onPreview: (row: OfficialFormTemplateMeta, lang: 'ru' | 'kk') => void
   onAction: (row: OfficialFormTemplateMeta, action: TemplateAction) => void
   onUpload: (locale: TemplateLocale, file: File) => Promise<UploadResult>
+  onCopyDefault: (locale: TemplateLocale) => Promise<CopyResult>
   /** Harness only. */
   initialUploadOpen?: boolean
   initialFile?: File
@@ -44,7 +52,7 @@ interface Props {
 const TONE = { draft: ['info', 'ring'], active: ['success', 'dot'], retired: ['neutral', 'dash'] } as const
 
 export function OfficialFormDetail(props: Props) {
-  const { form, rows, busy, loading, onClose, onStarter, onDownload, onPreview, onAction, onUpload } = props
+  const { form, rows, busy, loading, onClose, onStarter, onDownload, onPreview, onAction, onUpload, onCopyDefault } = props
   const intl = useIntl()
   const locale = intl.locale
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
@@ -55,6 +63,9 @@ export function OfficialFormDetail(props: Props) {
   const [uploadLocale, setUploadLocale] = useState<TemplateLocale>('default')
   const [uploading, setUploading] = useState(false)
   const [result, setResult] = useState<UploadResult | null>(null)
+  const [copyOpen, setCopyOpen] = useState(false)
+  const [copying, setCopying] = useState(false)
+  const [copyError, setCopyError] = useState<string | null>(null)
 
   const submit = async (f: File) => {
     setUploading(true)
@@ -202,6 +213,9 @@ export function OfficialFormDetail(props: Props) {
             <Button variant="secondary" size="sm" disabled={busy} onClick={onStarter} data-testid="official-forms-starter">
               {t('officialForms.action.downloadStarter')}
             </Button>
+            <Button variant="secondary" size="sm" disabled={busy} onClick={() => { setCopyError(null); setCopyOpen(true) }} data-testid="official-forms-copy-default">
+              {t('officialForms.action.copyDefault')}
+            </Button>
             <Button variant="primary" size="sm" onClick={() => setOpen((o) => !o)} data-testid="official-forms-upload-toggle">
               {t('officialForms.action.upload')}
             </Button>
@@ -224,6 +238,19 @@ export function OfficialFormDetail(props: Props) {
             })}
           </ul>
           <p className="caption lf-faint">{t('officialForms.current.pdf')}</p>
+          <p className="caption lf-faint">{t('officialForms.current.pdfEdited')}</p>
+        </FormSection>
+
+        <FormSection title={t('officialForms.howto.title')}>
+          <ol data-testid="official-forms-howto">
+            {[1, 2, 3, 4, 5, 6].map((n) => (
+              <li key={n}>{t(`officialForms.howto.${n}`)}</li>
+            ))}
+          </ol>
+        </FormSection>
+
+        <FormSection title={t('officialForms.fields.title')}>
+          <FieldPicker form={form} />
         </FormSection>
 
         {open && (
@@ -278,6 +305,22 @@ export function OfficialFormDetail(props: Props) {
           />
         </FormSection>
       </div>
+      {copyOpen && (
+        <CopyDefaultDialog
+          loading={copying}
+          errorKey={copyError}
+          onCancel={() => setCopyOpen(false)}
+          onConfirm={(l) => {
+            setCopying(true)
+            setCopyError(null)
+            void onCopyDefault(l).then((r) => {
+              setCopying(false)
+              if (r.ok) setCopyOpen(false)
+              else setCopyError(r.errorKey)
+            })
+          }}
+        />
+      )}
     </>
   )
 }

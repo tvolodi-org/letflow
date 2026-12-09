@@ -431,6 +431,14 @@
     {
       "process": "BP-PLATFORM-38-country-print-defaults",
       "dry_run": true
+    },
+    {
+      "process": "BP-PLATFORM-41-print-template-editor",
+      "dry_run": true
+    },
+    {
+      "process": "BP-PLATFORM-42-print-template-preview-print",
+      "dry_run": true
     }
   ],
   "pass": {}
