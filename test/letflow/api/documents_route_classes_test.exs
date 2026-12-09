@@ -90,7 +90,7 @@ defmodule Letflow.Api.DocumentsRouteClassesTest do
       end
     end
 
-    test "the seventeen routes resolve their policy keys" do
+    test "the nineteen routes resolve their policy keys" do
       assert Authorization.endpoint_policy_key("PUT", "/documents/types/:key/retention") ==
                :DocumentsRetentionManage
 
