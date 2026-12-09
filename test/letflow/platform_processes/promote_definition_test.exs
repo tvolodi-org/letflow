@@ -111,7 +111,10 @@ defmodule Letflow.PlatformProcesses.PromoteDefinitionTest do
       approve = Enum.find(graph["nodes"], &(&1["id"] == "approve"))
       assert approve["node_type"] == "HUMAN_TASK"
       # a string, not `true`: a seeded definition has no owner module (see the moduledoc)
-      assert approve["attributes"] == %{"approval_route" => "platform"}
+      assert approve["attributes"] == %{
+               "approval_route" => "platform",
+               "role" => "PLATFORM_ADMIN"
+             }
 
       calls =
         for %{"attributes" => %{"platform_call" => c}} <- graph["nodes"], do: c["function"]
@@ -183,7 +186,7 @@ defmodule Letflow.PlatformProcesses.PromoteDefinitionTest do
 
       assert {:error, :approval_route_missing} = start(ctx, form(ctx))
 
-      assert Repo.all(from(i in Letflow.EventStore.InstanceProjection, select: i.id),
+      assert Repo.all(from(i in Letflow.EventStore.InstanceProjection, select: i.instance_id),
                prefix: ctx.p.schema_name
              ) == []
     end
@@ -203,9 +206,9 @@ defmodule Letflow.PlatformProcesses.PromoteDefinitionTest do
       seed!(ctx)
       route!(ctx)
 
-      assert {:error, :not_found} = start(ctx, form(ctx), ["TENANT_ADMIN"])
+      assert {:error, :definition_not_found} = start(ctx, form(ctx), ["TENANT_ADMIN"])
 
-      assert Repo.all(from(i in Letflow.EventStore.InstanceProjection, select: i.id),
+      assert Repo.all(from(i in Letflow.EventStore.InstanceProjection, select: i.instance_id),
                prefix: ctx.p.schema_name
              ) == []
     end

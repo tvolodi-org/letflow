@@ -102,13 +102,15 @@ defmodule Letflow.PlatformProcesses.PromoteDefinition do
   end
 
   # The route stage: the role and the number come from the route row at run time. The task
-  # declares no completer input (the decision is not a variable of the process).
+  # declares no completer input (the decision is not a variable of the process). The graph check
+  # (CHK-09) wants a `role` on every HUMAN_TASK: it is only the fallback, `Approval.Stage.address/2`
+  # replaces the assignee with the route's role or person when the task is opened.
   defp approve_node do
     %{
       "id" => "approve",
       "node_type" => "HUMAN_TASK",
       "label" => "Approve the promotion",
-      "attributes" => %{"approval_route" => @route_module}
+      "attributes" => %{"approval_route" => @route_module, "role" => "PLATFORM_ADMIN"}
     }
   end
 
