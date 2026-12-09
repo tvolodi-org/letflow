@@ -56,6 +56,7 @@ defmodule Letflow.Modules.AssetStockIsolationTest do
     {:adoc, "POST", "/documents/:id/issue", nil, :call},
     {:adoc, "POST", "/documents/:id/check", nil, :call},
     {:adoc, "POST", "/documents/:id/reverse", :reverse, :call},
+    {:adoc, "POST", "/documents/:id/withdraw", :cancel, :call},
     {:sdoc, "PUT", "/documents/:id", :sdoc_put, :call},
     {:sdoc, "DELETE", "/documents/:id", nil, :call},
     {:sdoc, "GET", "/documents/:id", nil, :call},

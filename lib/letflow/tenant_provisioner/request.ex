@@ -113,6 +113,25 @@ defmodule Letflow.TenantProvisioner.Request do
 
   def hostname(_raw, _suffixes), do: {:error, "hostname"}
 
+  @doc """
+  D-270: the hostname a registration gets when the typed one is EMPTY: the short name, a dot and the
+  FIRST of the allowed suffixes (the list keeps the order of the environment variable), checked by
+  `hostname/2` like a typed one. `:none` when `suffixes` is empty (the hostname stays empty);
+  `{:error, "hostname"}` when the derived value is refused (a reserved short name, a label that is not
+  a DNS label). Pure; never raises.
+  """
+  @spec derive_hostname(term(), [String.t()]) :: {:ok, String.t()} | :none | {:error, String.t()}
+  def derive_hostname(_slug, []), do: :none
+
+  def derive_hostname(slug, [first | _rest] = suffixes) when is_binary(slug) do
+    # Byte bound first: no per-character work on an oversized short name.
+    if byte_size(slug) in 1..253,
+      do: hostname(slug <> "." <> first, suffixes),
+      else: {:error, "hostname"}
+  end
+
+  def derive_hostname(_slug, _suffixes), do: {:error, "hostname"}
+
   defp suffixes, do: Letflow.TenantProvisioner.Config.allowed_hostname_suffixes()
 
   defp known_keys(body),
