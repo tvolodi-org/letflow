@@ -116,7 +116,10 @@ test.describe('BP-PLATFORM-01 W: the FULL tenant registration form on QA', () =>
       )
       await panel.getByTestId('task-complete-button').click()
       const response = await complete
-      expect(response.request().postDataJSON()).toEqual({ output_variables: values })
+      // An empty field is never typed into, so the form leaves its key out of output_variables
+      // (TaskDetail only sets a key on a change event); the payload is the filled fields only.
+      const sent = Object.fromEntries(Object.entries(values).filter(([, value]) => value !== ''))
+      expect(response.request().postDataJSON()).toEqual({ output_variables: sent })
 
       const status = response.status()
       expect(status, 'a 500 is the defect of SR-9 / SR-10 (T-4268, T-4271)').toBeLessThan(500)
