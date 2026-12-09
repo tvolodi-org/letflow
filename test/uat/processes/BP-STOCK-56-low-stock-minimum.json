@@ -1,0 +1,173 @@
+{
+  "id": "BP-STOCK-56",
+  "bp_entry": "BP-STOCK-56",
+  "title": "Low-stock list: set a minimum for an item at a place, read the below list, replace it, delete it",
+  "description": "Follows reorder-point inventory control, where the reorder point is held per item and stocking place (D-269: one minimum per item AND place). The storekeeper checks the pair has no minimum yet (the scenario never overwrites one it did not create), sets a minimum far above any stock (the pair is below it and appears in the below list), an administrator replaces it with 0 (the same row is replaced, the pair leaves the below list), a negative minimum is refused (422 minimum_invalid), and the storekeeper deletes the row. No receipt is posted: no ledger write and no approval task. The screen of this row (menu Low stock) is NOT walked in a browser by this scenario; the runner's browser driver has no stock low-stock screen. PRECONDITIONS: the stock module is installed; the item and the place are active and the pair has no minimum. UNDO: the cleanup deletes the row.",
+  "tenant": "${tenant}",
+  "inputs": [
+    "item",
+    "place"
+  ],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {
+      "item": "005fb8be-cf30-4e8f-a113-acd5abf7f9b4",
+      "place": "fb5ba528-6d0c-4298-aec7-b8ee58e3a9f2"
+    }
+  },
+  "steps": [
+    {
+      "id": "s0",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/minimums"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.rows[?sku=${item}&location=${place}]": {
+            "absent": true
+          }
+        }
+      }
+    },
+    {
+      "id": "s1",
+      "actor": "storekeeper",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/modules/stock/minimums",
+        "body": {
+          "sku": "${item}",
+          "location": "${place}",
+          "minimum": "999999999"
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "min_id": {
+          "pick": "$.id"
+        }
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/minimums?below=true"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.rows[?id=${min_id}].below": true
+        }
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/modules/stock/minimums",
+        "body": {
+          "sku": "${item}",
+          "location": "${place}",
+          "minimum": "0"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.id": "${min_id}"
+        }
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/minimums?below=true"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.rows[?id=${min_id}]": {
+            "absent": true
+          }
+        }
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "storekeeper",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/modules/stock/minimums",
+        "body": {
+          "sku": "${item}",
+          "location": "${place}",
+          "minimum": "-1"
+        }
+      },
+      "expect": {
+        "status": 422
+      }
+    },
+    {
+      "id": "s6",
+      "actor": "storekeeper",
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/modules/stock/minimums/${min_id}"
+      },
+      "expect": {
+        "status": 204
+      }
+    },
+    {
+      "id": "s7",
+      "actor": "storekeeper",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/minimums"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.rows[?id=${min_id}]": {
+            "absent": true
+          }
+        }
+      }
+    }
+  ],
+  "outputs": [],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "storekeeper",
+      "requires": [
+        "min_id"
+      ],
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/modules/stock/minimums/${min_id}"
+      },
+      "expect": {
+        "status": [
+          204,
+          404
+        ]
+      }
+    }
+  ]
+}

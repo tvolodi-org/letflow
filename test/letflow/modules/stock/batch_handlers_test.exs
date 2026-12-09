@@ -75,6 +75,7 @@ defmodule Letflow.Modules.Stock.BatchHandlersTest do
     assert hits == [
              "lib/letflow/modules/stock/handlers.ex",
              "lib/letflow/modules/stock/ledger_policy/declare.ex",
+             "lib/letflow/modules/stock/posting_guard.ex",
              "lib/letflow/modules/stock/stock.ex"
            ]
 

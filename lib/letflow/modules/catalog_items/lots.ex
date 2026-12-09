@@ -129,6 +129,10 @@ defmodule Letflow.Modules.CatalogItems.Lots do
       end
     else
       Repo.transaction(fn ->
+        # MES-S2 (decision 0087): a quality change serialises with the stock postings.
+        if action == "catalog_lot.quality_changed",
+          do: Letflow.Ledger.hold_exclusive!(prefix, "stock")
+
         lock!(prefix)
 
         case prepare.() do

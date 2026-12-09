@@ -59046,3 +59046,28 @@ requirements:
       - "8. (2E) Stock moves to routes the same way."
       - "9. (2A..2E) The walkthrough BP-PLATFORM-40 is runnable (check_processes green); 2A: s0, s1, s1b, s1c, s1d, s5, cleanup."
     depends_on: [REQ-917]
+  - id: REQ-920
+    title: "The composed stock posting guard: a lot that quality has not released cannot be issued, handed over, consumed, kind-changed or sent to a customer place; freeze first, then the lot rule, behind the setting lot_hold_enabled, default false (BP-MES-10, MES-S2)"
+    owner: ELIXIR-DEV
+    status: pending
+    stage: S7
+    # impl_order: UNREGISTERED -- blocked-by: REQ-914 -- no GitHub issue exists yet, the engine registers it (the lint needs a live open entry of the same unregistered batch); BP-MES-10, D-269, task T-4250 carries no GitHub issue
+    # Source: task T-4250 design (state/tasks/T-4250/design.md), D-269, BP-MES-10, docs/design/mes/13-phase1-plan.md section S2, decision 0087.
+    description: >
+      Why. Quality can set a lot to quarantine or rejected (MES-L1), but nothing stops a held lot from leaving stock.
+      What. The one posting-guard slot of the stock registration is filled by Letflow.Modules.Stock.PostingGuard: the count
+      freeze first (unchanged), then the lot rule, only when the stock setting lot_hold_enabled is true (boolean, absent =
+      false, nothing stored by default). A lot with quality_status quarantine or rejected is refused when issued, handed
+      over, batch-consumed, kind-changed out, or transferred to a place marked customer_location; a lot with no stored
+      status counts as released. The refusal is HTTP 409 posting_held (held_by lot-quarantine or lot-rejected), nothing is
+      written, and the platform writes its ledger.posting_held audit entry. The core guard summary gains in_keys and a guard
+      may answer an unaliased hold. The quality writer takes the exclusive hold of the stock ledger so a status change and a
+      posting serialise. With the setting off nothing changes.
+    depends_on: [REQ-915]
+    acceptance_criteria:
+      - "1. The setting lot_hold_enabled exists, is boolean, defaults off (posting_guard_test.exs LH1b)."
+      - "2. With the setting off or absent the composed guard answers as the freeze guard (posting_guard_test.exs PG1)."
+      - "3. With it on, a quarantined or rejected lot cannot be issued, handed over, consumed, kind-changed or transferred to a customer place; released and no-status lots can (PG2, PG3)."
+      - "4. Receipt, opening, write_off, return, counts, batch_produce, reversals and transfers that do not go to a customer place stay allowed (PG4)."
+      - "5. A lot of another tenant is not held, and an unknown stored status fails closed (PG6, PG7)."
+      - "6. A guard may answer {:held, label, :unaliased} and the wire code is posting_held; the guard summary carries in_keys (test/letflow/ledger/posting_guard_test.exs G1, G3, G9, H6, H7)."
