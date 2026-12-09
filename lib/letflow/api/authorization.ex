@@ -152,6 +152,10 @@ defmodule Letflow.Api.Authorization do
     scope-enforcement mode. Held by TENANT_ADMIN only (derived tenant-scope rule); an explicit `false`
     clause keeps the platform tenant's PLATFORM_ADMIN out; non-assignable: not in `grantable/0`,
     modules cannot grant core permissions.
+  * `:ApprovalRoutesManage` (T-4219, BP-PLATFORM-39, D-253) — route-level on `GET /approval-routes` and
+    `PUT /approval-routes/:module`, also read in-handler with `Letflow.Api.Scope.require_tenant_wide/2`.
+    Held by TENANT_ADMIN only (derived tenant-scope rule); an explicit `false` clause keeps the platform
+    tenant's PLATFORM_ADMIN out; non-assignable: not in `grantable/0`.
   * `:OfficialFormTemplatesManage` (T-2003, decision 0089 D5) — route-level on the nine routes
     under `/documents/official-form-templates`; TENANT_ADMIN by the derived tenant-scope rule,
     PLATFORM_ADMIN by the catch-all (no false clause, unlike `:ApprovalRulesManage`); not in
@@ -434,6 +438,7 @@ defmodule Letflow.Api.Authorization do
           | :PhotosAdd
           | :PhotosDelete
           | :OutboundDestinationsManage
+          | :ApprovalRoutesManage
 
   @type access_decision_kind :: :Allow | :Deny403 | :AllowWithRowFilter
 
@@ -652,7 +657,9 @@ defmodule Letflow.Api.Authorization do
     # and PLATFORM_ADMIN through the derived rule and the catch-all; NOT a PROCESS_DESIGNER
     # permission (decision record G2 (c): the person who draws the process is not the person
     # who opens the door).
-    :OutboundDestinationsManage
+    :OutboundDestinationsManage,
+    # T-4219 approval route (BP-PLATFORM-39, D-253): set who and how many approve per module. Tenant scope; TENANT_ADMIN only (explicit false clause for PLATFORM_ADMIN); non-assignable.
+    :ApprovalRoutesManage
   ]
 
   # ISS-0993 section 5: every core permission has exactly one scope. A test
@@ -680,7 +687,7 @@ defmodule Letflow.Api.Authorization do
   def roles, do: @roles
 
   @doc """
-  All seventy-one core `Permission` values — R-Co's fourteen, plus REQ-075's
+  All seventy-two core `Permission` values — R-Co's fourteen, plus REQ-075's
   `:TenantsManage`, plus REQ-076's `:RolesManage`, plus REQ-212's
   `:AttachmentsManage`/`:AttachmentsRead`, plus ISS-0389's
   `:InstancesAdvanceTimer`, plus REQ-309's four entity-subsystem permissions
@@ -1548,6 +1555,10 @@ defmodule Letflow.Api.Authorization do
   def endpoint_policy_key("POST", "/outbound-destinations"), do: :OutboundDestinationsManage
   def endpoint_policy_key("DELETE", "/outbound-destinations"), do: :OutboundDestinationsManage
 
+  # T-4219: the approval route per module (BP-PLATFORM-39).
+  def endpoint_policy_key("GET", "/approval-routes"), do: :ApprovalRoutesManage
+  def endpoint_policy_key("PUT", "/approval-routes/:module"), do: :ApprovalRoutesManage
+
   # T-1986: the four-eyes switch (docs/design/four-eyes-switch.md).
   def endpoint_policy_key("GET", "/approval-rules"), do: :ApprovalRulesManage
 
@@ -1945,6 +1956,7 @@ defmodule Letflow.Api.Authorization do
   # T-2597 (pilot gap G14): the narrow atom of the outbound allow-list.
   def required_permission(:OutboundDestinationsManage), do: :OutboundDestinationsManage
   def required_permission(:ApprovalRulesManage), do: :ApprovalRulesManage
+  def required_permission(:ApprovalRoutesManage), do: :ApprovalRoutesManage
   def required_permission(:LedgerSettingsManage), do: :LedgerSettingsManage
   def required_permission(:NotificationTemplatesManage), do: :NotificationTemplatesManage
   def required_permission(:NumberSequencesManage), do: :NumberSequencesManage
@@ -2163,6 +2175,9 @@ defmodule Letflow.Api.Authorization do
 
   # T-1986, ruling 2: the four-eyes switch is a tenant administrator's control, not the platform's.
   defp core_role_allows?(:PLATFORM_ADMIN, :ApprovalRulesManage), do: false
+
+  # T-4219: the approval route is a tenant administrator's control, not the platform's.
+  defp core_role_allows?(:PLATFORM_ADMIN, :ApprovalRoutesManage), do: false
 
   # REQ-835 (decision 0090 section 5.3): the negative balance switch is a tenant administrator's control.
   defp core_role_allows?(:PLATFORM_ADMIN, :LedgerSettingsManage), do: false

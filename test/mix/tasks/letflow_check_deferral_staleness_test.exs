@@ -1256,9 +1256,13 @@ defmodule Mix.Tasks.Letflow.CheckDeferralStalenessTest do
       # UPDATE (T-4227, 2026-12-08): REQ-916 (M-7 B) is the same shape, blocked-by REQ-914: count 3.
       # UPDATE (T-4218, 2026-12-08): REQ-915 (country pack, BP-PLATFORM-35..38) is the same case,
       # `blocked-by: REQ-914`; the count is 2 until both are registered.
-      # UPDATE (T-4249, 2026-12-08): REQ-917 (assets settings screen, BP-ASSETS-19) is the same case,
-      # `blocked-by: REQ-915`; the count is 4 until all are registered.
-      assert result.deferral_count == 4
+      # UPDATE (T-4219, 2026-12-08): REQ-917 (approval route, BP-PLATFORM-39) is the same case,
+      # `blocked-by: REQ-915`: count 4 until the engine registers it.
+      # UPDATE (T-4220, 2026-12-09): REQ-918 (approval route slice 2, BP-PLATFORM-40) is the same case,
+      # `blocked-by: REQ-917`: count 5 until the engine registers it.
+      # UPDATE (T-4249, 2026-12-09): REQ-919 (assets settings screen, BP-ASSETS-19) is the same case,
+      # `blocked-by: REQ-915`: count 6 until all are registered.
+      assert result.deferral_count == 6
       assert result.stale_count == 0
 
       # The substance, not just the count: every deferral present is
@@ -1271,7 +1275,9 @@ defmodule Mix.Tasks.Letflow.CheckDeferralStalenessTest do
                "REQ-914",
                "REQ-915",
                "REQ-916",
-               "REQ-917"
+               "REQ-917",
+               "REQ-918",
+               "REQ-919"
              ]
     end
 
