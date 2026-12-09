@@ -34,6 +34,7 @@ import { reportProblemMessages } from '@/components/layout/reportProblemMessages
 import { currenciesMessages } from '@/i18n/currenciesMessages'
 import { scheduledJobsMessages } from '@/pages/scheduledJobs/scheduledJobsMessages'
 import { approvalRulesMessages } from '@/pages/admin/approval-rules/approvalRulesMessages'
+import { approvalRoutesMessages } from '@/pages/admin/approval-routes/approvalRoutesMessages'
 import { numberSequencesMessages } from '@/pages/admin/number-sequences/numberSequencesMessages'
 import { ledgerSettingsMessages } from '@/pages/admin/ledger-settings/ledgerSettingsMessages'
 import { officialFormsMessages } from '@/pages/admin/official-forms/officialFormsMessages'
@@ -451,6 +452,10 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
     checkFlatCatalog('approvalRules', approvalRulesMessages)
   })
 
+  it('approvalRoutesMessages: all en keys in ru/kk, no empty values', () => {
+    checkFlatCatalog('approvalRoutes', approvalRoutesMessages)
+  })
+
   it('ledgerSettingsMessages: all en keys in ru/kk, no empty values', () => {
     checkFlatCatalog('ledgerSettings', ledgerSettingsMessages)
   })
@@ -653,6 +658,7 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
       ['currencies', currenciesMessages],
       ['integrationMappings', integrationMappingsMessages],
       ['approvalRules', approvalRulesMessages],
+      ['approvalRoutes', approvalRoutesMessages],
       ['scheduledJobs', scheduledJobsMessages],
       ['ledgerSettings', ledgerSettingsMessages],
       ['numberSequences', numberSequencesMessages],

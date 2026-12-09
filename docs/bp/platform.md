@@ -1661,7 +1661,7 @@ The approval route, slice 1: ONE stage. An administrator sets, per module, who a
 
 **Steps.**
 
-1. **TENANT_ADMIN**: screen `admin/approval-routes (planned screen: pick the route of a module, set who and how many)`, call `PUT /api/v1/approval-routes/:module`, `GET /api/v1/approval-routes`, function `Letflow.Approval.Routes.put_route (lib/letflow/approval/routes.ex)`
+1. **TENANT_ADMIN**: screen `admin/approval-routes (web/src/pages/admin/approval-routes/ApprovalRoutesPage.tsx: pick the route of a module, set who and how many)`, call `PUT /api/v1/approval-routes/:module`, `GET /api/v1/approval-routes`, function `Letflow.Approval.Routes.put_route (lib/letflow/approval/routes.ex)`
    Result: the route of the module has ONE stage: who = a role or a named person, how many = 1 or N, and the switch 'the person who did it may also approve, in one action'; an audit row is written
 2. **TENANT_USER**: screen `the document form of the module (its own screen)`, call `the module's own submit route (planned: it calls the route)`, function `Letflow.Approval.Routes.start_stage (planned)`
    Result: the document goes to the stage; when the doer is an allowed approver and the switch is on, the doer's one action records TWO facts (done by X, approved by X) and the stage is complete at once

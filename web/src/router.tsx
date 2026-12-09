@@ -57,6 +57,7 @@ import IntegrationMappingsPage from '@/pages/mappings/IntegrationMappingsPage'
 import CurrenciesPage from '@/pages/admin/currencies/CurrenciesPage'
 import ScheduledJobsPage from '@/pages/scheduledJobs/ScheduledJobsPage'
 import ApprovalRulesPage from '@/pages/admin/approval-rules/ApprovalRulesPage'
+import ApprovalRoutesPage from '@/pages/admin/approval-routes/ApprovalRoutesPage'
 import LedgerSettingsPage from '@/pages/admin/ledger-settings/LedgerSettingsPage'
 import NumberSequencesPage from '@/pages/admin/number-sequences/NumberSequencesPage'
 import OfficialFormTemplatesPage from '@/pages/admin/official-forms/OfficialFormTemplatesPage'
@@ -177,6 +178,7 @@ export const appRoutes: RouteObject[] = [
       { path: 'admin/official-forms', element: <RequirePermission permission={P.OfficialFormTemplatesManage}><OfficialFormTemplatesPage /></RequirePermission> },
       { path: 'admin/scheduled-jobs', element: <RequirePermission permission={P.ScheduledJobsManage}><ScheduledJobsPage /></RequirePermission> },
       { path: 'admin/approval-rules', element: <RequirePermission permission={P.ApprovalRulesManage}><ApprovalRulesPage /></RequirePermission> },
+      { path: 'admin/approval-routes', element: <RequirePermission permission={P.ApprovalRoutesManage}><ApprovalRoutesPage /></RequirePermission> },
       { path: 'admin/ledger-settings', element: <RequirePermission permission={P.LedgerSettingsManage}><LedgerSettingsPage /></RequirePermission> },
       { path: 'admin/number-sequences', element: <RequirePermission permission={P.NumberSequencesManage}><NumberSequencesPage /></RequirePermission> },
       { path: 'admin/import', element: <RequirePermission permission={P.EntitiesRecordsImport}><MasterDataImportPage /></RequirePermission> },
