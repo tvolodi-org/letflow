@@ -25,6 +25,7 @@ FILE = HERE.parents[2] / "test" / "uat" / "processes" / "BP-PLATFORM-01-register
 # the realm sit between record_onboarding and bind_realm.
 CALLS = {
     "validate": "tenant.validate",
+    "derive_hostname": "tenant.derive_hostname",
     "create": "tenant.create",
     "provision": "tenant.provision",
     "record_lifecycle": "tenant.record_lifecycle",
@@ -35,11 +36,12 @@ CALLS = {
     "install_default_modules": "tenant.install_default_modules",
     "notify": "tenant.notify_admin",
 }
-V4 = ["start", "form_gate", "tenant_data", "validate", "create", "provision", "record_lifecycle",
-      "record_onboarding", "realm_gate", "provision_realm", "bind_realm", "grant_first_admins",
+V4 = ["start", "form_gate", "tenant_data", "validate", "derive_hostname", "create", "provision",
+      "record_lifecycle", "record_onboarding", "realm_gate", "provision_realm", "bind_realm", "grant_first_admins",
       "install_default_modules", "notify_gate", "notify", "end"]
 EDGES = [("start", "form_gate"), ("form_gate", "validate"), ("form_gate", "tenant_data"),
-         ("tenant_data", "validate"), ("validate", "create"), ("create", "provision"), ("provision", "record_lifecycle"),
+         ("tenant_data", "validate"), ("validate", "derive_hostname"), ("derive_hostname", "create"),
+         ("create", "provision"), ("provision", "record_lifecycle"),
          ("record_lifecycle", "record_onboarding"), ("record_onboarding", "realm_gate"),
          ("realm_gate", "provision_realm"), ("realm_gate", "bind_realm"), ("provision_realm", "bind_realm"),
          ("bind_realm", "grant_first_admins"), ("grant_first_admins", "install_default_modules"),
@@ -57,6 +59,7 @@ FUNCTIONS = [
     "platform.validate_registration",
     "tenant.bind_realm",
     "tenant.create",
+    "tenant.derive_hostname",
     "tenant.grant_first_admins",
     "tenant.install_default_modules",
     "tenant.notify_admin",
@@ -199,7 +202,7 @@ class StepA(unittest.TestCase):
         """T-3105: the catalogue is compiled and grows; an assertion by position goes red for
         a reason that has nothing to do with the scenario (a new entry shifts every index)."""
         catalogue = registry()
-        self.assertEqual(17, len(catalogue["items"]))  # the compiled catalogue of today
+        self.assertEqual(18, len(catalogue["items"]))  # the compiled catalogue of today
         self.assertTrue(self.verdict("A3a", catalogue))
         # the order of the catalogue is no part of the answer
         self.assertTrue(self.verdict("A3a", {"items": list(reversed(catalogue["items"]))}))
