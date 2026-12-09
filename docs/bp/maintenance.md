@@ -958,7 +958,7 @@ The plan items of BP-MAINTENANCE-24 become work orders as their dates come: each
 
 1. **TENANT_ADMIN (planner)**: call `PUT /api/v1/modules/maintenance/classes/:id/plan (body: status active, paused or ended)`, function `Letflow.Modules.Maintenance.Plans.set_status`
    Result: a paused plan makes no order; resume makes none for the paused dates; an ended plan is never deleted, cannot be resumed (409 plan_ended) and its open orders finish; a changed period applies to dates not yet generated
-2. **TENANT_ADMIN (planner)**: call `POST /api/v1/modules/maintenance/plans/run (no body)`, function `Letflow.Modules.Maintenance.Plans.run`, `Letflow.Modules.Maintenance.Combine.pending`, `Letflow.Modules.Maintenance.Orders.create (the only way a plan makes an order)`
+2. **TENANT_ADMIN (planner)**: call `POST /api/v1/modules/maintenance/plans/run`, function `Letflow.Modules.Maintenance.Plans.run`, `Letflow.Modules.Maintenance.Combine.pending`, `Letflow.Modules.Maintenance.Orders.create (the only way a plan makes an order)`
    Result: one preventive order per due period inside the horizon (key = hash of card, class, lead work, date), caps per class and per run, the combine mode of BP-MAINTENANCE-25, the last past period only after a long stop with ONE maintenance_plan.periods_skipped audit row; the answer counts made, existing, waiting, skipped periods and failed entries
 
 **Refusals.**

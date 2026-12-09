@@ -1765,12 +1765,12 @@
           "Letflow.Modules.Maintenance.Orders.create (the only way a plan makes an order)"
         ],
         "route": [
-          "POST /api/v1/modules/maintenance/plans/run (no body)"
+          "POST /api/v1/modules/maintenance/plans/run"
         ],
         "code_refs": [
           "lib/letflow/modules/maintenance/plans.ex:63",
           "lib/letflow/modules/maintenance/combine.ex:48",
-          "lib/letflow/modules/maintenance/router.ex:270"
+          "lib/letflow/modules/maintenance/router.ex:280"
         ],
         "result": "one preventive order per due period inside the horizon (key = hash of card, class, lead work, date), caps per class and per run, the combine mode of BP-MAINTENANCE-25, the last past period only after a long stop with ONE maintenance_plan.periods_skipped audit row; the answer counts made, existing, waiting, skipped periods and failed entries"
       }
