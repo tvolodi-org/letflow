@@ -344,6 +344,58 @@ defmodule Letflow.PlatformProcesses.PilotScenarioProofTest do
     assert length(Stub.posts(stub)) == 1
   end
 
+  test "Q1r T-4330 the registration instance replays through provision_realm (the form's derived variables are in the event)",
+       %{platform: platform} do
+    scenario = @scenario |> File.read!() |> Jason.decode!()
+    steps = Map.new(scenario["steps"], &{&1["id"], &1})
+
+    ctx =
+      scenario["defaults"]
+      |> Map.put("run_id", "t4330-#{System.unique_integer([:positive])}")
+      |> Map.merge(Map.new(1..5, &{"uuid#{&1}", Ecto.UUID.generate()}))
+
+    slugs = Enum.map(1..4, &"uat-tmp-#{ctx["uuid#{&1}"]}")
+
+    on_exit(fn ->
+      Letflow.Test.SandboxAutoMode.enter_auto_mode!(Repo)
+      for slug <- slugs, tenant = Repo.get_by(Tenant, slug: slug), do: drop_tenant!(tenant.id)
+    end)
+
+    env = %{
+      platform: platform,
+      token: administrator_token!(platform),
+      new_admin: fn _ctx -> "" end
+    }
+
+    {_, after_form} =
+      capture_log(fn ->
+        send(
+          self(),
+          {:state,
+           Enum.reduce(
+             ~w(A1 A2 A3a B0a B0b B0c B1 B1t B1f B1v B2 B3 C1 C2 C3),
+             {steps, ctx},
+             &play(&1, &2, env)
+           )}
+        )
+      end)
+      |> then(fn _log ->
+        receive do
+          {:state, state} -> state
+        end
+      end)
+
+    instance_id = after_form["instance_id1"]
+    assert is_binary(instance_id)
+
+    # the replay folds only the events: without provision_realm in TASK_COMPLETED it ends
+    # {:replay_failed, {:ambiguous_task_node, "provision_realm"}}
+    assert {:ok, _result} =
+             Letflow.Engine.Reconstruction.reconstruct_instance(instance_id,
+               prefix: platform.schema_name
+             )
+  end
+
   test "Q1w T-4296 the full web-form payload (realm_id and language typed and cleared) is 200 or a typed 422",
        %{platform: platform} do
     scenario = @scenario |> File.read!() |> Jason.decode!()

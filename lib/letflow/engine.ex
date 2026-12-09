@@ -4238,10 +4238,28 @@ defmodule Letflow.Engine do
     # skipped on either execution error, so a failed completion writes no record.
     |> maybe_entity_writes(plan, actor_id, prefix, entity_write_credential(credential))
     |> Multi.merge(fn changes ->
+      # T-4330: the variables a start-form completion DERIVES (notify_admin, provision_realm)
+      # are merged into the live state above, so the TASK_COMPLETED event must carry them too:
+      # replay folds only the event's output_variables, and without them realm_gate takes the
+      # other branch and the later provision_realm completion finds no token there
+      # ({:ambiguous_task_node, "provision_realm"}).
+      %{task: event_task, snapshot_and_state: %{graph: event_graph}} = changes
+
+      event_output_variables =
+        Map.merge(
+          output_variables,
+          StartFormAuthority.derive_variables(
+            event_graph,
+            event_task.node_id,
+            output_variables,
+            prefix
+          )
+        )
+
       build_complete_task_tail_multi(
         changes,
         actor_id,
-        output_variables,
+        event_output_variables,
         completed_at,
         idempotency_key,
         plan,
