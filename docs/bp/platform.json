@@ -3641,26 +3641,28 @@
         ],
         "code_refs": [
           "lib/letflow/documents/official_form_templates.ex:77",
-          "lib/letflow/routers/documents.ex:133"
+          "lib/letflow/routers/documents.ex:140"
         ],
         "result": "EXISTING (BP-PLATFORM-38): the default of the country is copied into the company's own draft; the default is unchanged"
       },
       {
         "actor": "TENANT_ADMIN",
         "forms": [
-          "admin/official-forms detail: the field picker (planned)"
+          "admin/official-forms detail: the field picker (web/src/pages/admin/official-forms/FieldPicker.tsx)"
         ],
         "functions": [
           "Letflow.Documents.FormTemplate.Keys.for_form/1 (existing, the source of the list)",
-          "Letflow.Documents.OfficialFormTemplates.field_catalog/1 (planned)"
+          "Letflow.Documents.OfficialFormTemplates.field_catalog/1"
         ],
         "route": [
-          "GET /api/v1/documents/official-form-templates/fields/:form (planned)"
+          "GET /api/v1/documents/official-form-templates/fields/:form"
         ],
         "code_refs": [
-          "lib/letflow/documents/form_template/keys.ex:15"
+          "lib/letflow/documents/form_template/fields.ex:19",
+          "lib/letflow/documents/official_form_templates.ex:311",
+          "lib/letflow/routers/documents.ex:116"
         ],
-        "result": "PLANNED: the closed list of names of the form in groups with a caption each, including the company fields; nothing outside this list can be inserted"
+        "result": "The closed list of names of the form in groups with a caption each, including the company fields; nothing outside this list can be inserted"
       },
       {
         "actor": "TENANT_ADMIN",
@@ -3677,8 +3679,8 @@
           "POST /api/v1/documents/official-form-templates"
         ],
         "code_refs": [
-          "lib/letflow/routers/documents.ex:118",
-          "lib/letflow/routers/documents.ex:128",
+          "lib/letflow/routers/documents.ex:125",
+          "lib/letflow/routers/documents.ex:135",
           "lib/letflow/documents/official_form_templates.ex:94",
           "lib/letflow/documents/form_template.ex:52",
           "lib/letflow/documents/form_template/sanitizer.ex:63"
@@ -3701,7 +3703,7 @@
           "POST /api/v1/documents/official-form-templates/:id/rollback"
         ],
         "code_refs": [
-          "lib/letflow/routers/documents.ex:143",
+          "lib/letflow/routers/documents.ex:145",
           "lib/letflow/documents/official_form_templates.ex:155",
           "lib/letflow/documents/official_form_templates.ex:175"
         ],
@@ -3726,11 +3728,10 @@
       "a template of another company: 404, identical to an absent id (INV-5)",
       "a template that a later release made outdated cannot be activated and is refused at print (never replaced silently by the standard form)"
     ],
-    "status": "planned",
-    "requirement": "no REQ entry on main yet: the build task is queued after this page merges (owner D-268 point 5, PM order 8 Dec 2026); picker and company fields are the new part, the rest exists (T-1982, T-2003, T-4218)",
+    "status": "implemented",
+    "requirement": "REQ-919 slice 1 (T-4258): field picker (GET .../fields/:form, OfficialFormTemplates.field_catalog/1, web FieldPicker), copy of the standard form from the screen, the edit steps. Company fields = org_name and org_bin (the closed vocabulary is not widened; more names are an owner choice); tenant.logo is left out of the picker (the filler prints it blank).",
     "executed_by": "direct",
-    "scenario": null,
-    "browser_scenario": "no"
+    "scenario": "test/uat/processes/BP-PLATFORM-41-print-template-editor.json"
   },
   {
     "id": "BP-PLATFORM-42",
@@ -3755,7 +3756,7 @@
       {
         "actor": "TENANT_ADMIN",
         "forms": [
-          "admin/official-forms detail: preview ru / kk buttons (existing, OfficialFormDetail.tsx); on-screen preview (planned)"
+          "admin/official-forms detail: preview ru / kk buttons (existing, OfficialFormDetail.tsx); on-screen preview"
         ],
         "functions": [
           "Letflow.Documents.FormTemplate.preview/4",
@@ -3765,7 +3766,7 @@
           "GET /api/v1/documents/official-form-templates/:id/preview"
         ],
         "code_refs": [
-          "lib/letflow/routers/documents.ex:123",
+          "lib/letflow/routers/documents.ex:130",
           "lib/letflow/documents/form_template.ex:88",
           "lib/letflow/documents/form_template/sample.ex:9"
         ],
@@ -3790,20 +3791,6 @@
           "lib/letflow/modules/stock/router.ex:107"
         ],
         "result": "EXISTING: with an active company template the .docx is the edited template filled with the document's data and number; without one, the platform form; a template that fails the check: 422 form_template_outdated"
-      },
-      {
-        "actor": "TENANT_ADMIN",
-        "forms": [
-          "admin/official-forms detail: preview with a real document (planned, slice 2)"
-        ],
-        "functions": [
-          "Letflow.Documents.OfficialFormTemplates.preview_with_document/4 (planned)"
-        ],
-        "route": [
-          "GET /api/v1/documents/official-form-templates/:id/preview?document=<id> (planned)"
-        ],
-        "code_refs": [],
-        "result": "PLANNED (slice 2, owner decision): the template filled with one real document the caller may read; nothing stored; a document the caller may not read looks the same as an absent one"
       }
     ],
     "inputs": [
@@ -3822,11 +3809,10 @@
       "PDF with an edited template: not offered; the platform PDF is printed (stated on the screen by the build)",
       "a template of another company: 404 identical to an absent id"
     ],
-    "status": "planned",
-    "requirement": "no REQ entry on main yet: the build task is queued after this page merges (owner D-268 point 5, PM order 8 Dec 2026); the existing preview and print are delivered (T-1985, T-2004)",
+    "status": "implemented",
+    "requirement": "REQ-919 slice 1 (T-4258): preview = the synthetic-sample .docx download (existing); the on-screen preview and the preview with a real document stay PLANNED (slice 2); PDF of an edited template is not offered and the screen says so. Slice 2 (planned, not in this row): the preview with a real posted document (owner decision, cross-module negative test).",
     "executed_by": "direct",
-    "scenario": null,
-    "browser_scenario": "no"
+    "scenario": "test/uat/processes/BP-PLATFORM-42-print-template-preview-print.json"
   },
   {
     "id": "BP-PLATFORM-44",

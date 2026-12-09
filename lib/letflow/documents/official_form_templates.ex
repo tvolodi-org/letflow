@@ -304,6 +304,12 @@ defmodule Letflow.Documents.OfficialFormTemplates do
     end
   end
 
+  @doc """
+  The names a company may insert into its copy of a form (the field picker): compiled platform
+  data from `FormTemplate.Fields.catalog/1`, tenant-free.
+  """
+  defdelegate field_catalog(form), to: FormTemplate.Fields, as: :catalog
+
   @doc "The fixed 409 text of a context-level conflict reason."
   @spec conflict_reason(:not_a_draft | :not_retirable | :not_rollbackable) :: String.t()
   def conflict_reason(:not_a_draft), do: "template is not a draft"

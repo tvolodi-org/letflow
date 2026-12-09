@@ -342,7 +342,7 @@ A quality user sets the quality status of a lot (quarantine, released, rejected)
 
 ## BP-MES-10 -- Refuse to move a lot that quality has not released: the composed posting guard, freeze first and then the lot rule, behind the stock setting lot_hold_enabled (MES-S2)
 
-A stock posting is checked by ONE guard inside the posting transaction. The guard asks the count freeze first (a frozen place refuses the posting, as today) and only then the lot rule. The lot rule is off for every company until the company administrator switches the stock setting lot_hold_enabled on (default false); with it off the guard behaves exactly as the freeze guard of today. With it on, a lot whose quality status is not released cannot go out of stock: it is refused when it would be issued, handed over, consumed by a batch, taken out by a change of kind, or transferred to a place marked as a customer location. Moving a held lot between the company's own places, receiving it, counting it and reversing an earlier posting stay allowed. The refusal is a real HTTP 409 when the posting task is completed, nothing is written, and an audit entry ledger.posting_held is written. Quality releases the lot (BP-MES-09) and the same posting then goes through. Status: IMPLEMENTED (T-4250, REQ-919): PostingGuard composes the freeze and the lot rule.
+A stock posting is checked by ONE guard inside the posting transaction. The guard asks the count freeze first (a frozen place refuses the posting, as today) and only then the lot rule. The lot rule is off for every company until the company administrator switches the stock setting lot_hold_enabled on (default false); with it off the guard behaves exactly as the freeze guard of today. With it on, a lot whose quality status is not released cannot go out of stock: it is refused when it would be issued, handed over, consumed by a batch, taken out by a change of kind, or transferred to a place marked as a customer location. Moving a held lot between the company's own places, receiving it, counting it and reversing an earlier posting stay allowed. The refusal is a real HTTP 409 when the posting task is completed, nothing is written, and an audit entry ledger.posting_held is written. Quality releases the lot (BP-MES-09) and the same posting then goes through. Status: IMPLEMENTED (T-4250, REQ-920): PostingGuard composes the freeze and the lot rule.
 
 **Actors and their permissions.**
 
@@ -375,7 +375,7 @@ A stock posting is checked by ONE guard inside the posting transaction. The guar
 
 **Status.**
 
-- implementation: `implemented` (requirement: REQ-919)
+- implementation: `implemented` (requirement: REQ-920)
 - UAT: planned -- no runner scenario yet.
 - security: no
 

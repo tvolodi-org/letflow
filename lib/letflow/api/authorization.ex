@@ -1479,6 +1479,9 @@ defmodule Letflow.Api.Authorization do
   def endpoint_policy_key("GET", "/documents/official-form-templates/starter/:form"),
     do: :OfficialFormTemplatesManage
 
+  def endpoint_policy_key("GET", "/documents/official-form-templates/fields/:form"),
+    do: :OfficialFormTemplatesManage
+
   def endpoint_policy_key("GET", "/documents/official-form-templates/:id"),
     do: :OfficialFormTemplatesManage
 

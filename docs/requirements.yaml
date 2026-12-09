@@ -58972,6 +58972,29 @@ requirements:
       - "5. A caller without TenantSettingsManage or OfficialFormTemplatesManage gets 403 on the new routes (country_pack_routes_test.exs R-4; documents_official_form_templates_test.exs C-3)."
       - "6. The copy of a default is a draft equal to the starter, a form with no default is 404, a bad locale 422, and a default has no write path (documents_official_form_templates_test.exs C-1, C-2, C-4)."
       - "7. The four walkthroughs BP-PLATFORM-35..38 are runnable (scripts/uat/check_processes.py is green)."
+  - id: REQ-919
+    title: "Print-template editor slice 1: field picker, copy of the standard form from the screen, the edit steps and the docx-only print stated (BP-PLATFORM-41, BP-PLATFORM-42)"
+    owner: ELIXIR-DEV
+    status: pending
+    stage: S7
+    # impl_order: UNREGISTERED -- blocked-by: REQ-915 -- no GitHub issue exists yet, the engine registers it; owner D-268 point 5, task T-4258 carries no GitHub issue
+    # Source: task T-4258 design (state/tasks/T-4258/design.md). Core-adjacent change (D-253).
+    description: >
+      Why. A company edits its own copy of a print form and prints as it wishes (owner D-268 point 5); the editor
+      is the Word round trip, and the administrator needs the list of names that may be inserted. What. A pure
+      function FormTemplate.Fields.catalog/1 (names only from Keys.for_form/1, grouped, with ru/kk captions),
+      OfficialFormTemplates.field_catalog/1, GET /documents/official-form-templates/fields/:form
+      (OfficialFormTemplatesManage, no new permission), and on the Official forms screen a copy-the-standard-form
+      dialog, the edit steps, the field picker with search and copy, and a line that an edited template prints as
+      .docx only. The vocabulary, the sanitizer and the filler are unchanged; tenant.logo is not offered.
+    depends_on: [REQ-915]
+    acceptance_criteria:
+      - "1. The picker lists exactly the closed names of a form minus the logo, grouped, each with its placeholder (test/letflow/documents/form_template/fields_test.exs F-1..F-4, F-6)."
+      - "2. A name of the picker is accepted by the template check (fields_test.exs F-7)."
+      - "3. GET /documents/official-form-templates/fields/:form: 200 for the admin, 403 for the auditor and the worker, 422 for an unknown form without echo, no audit row, /:id still reachable (documents_official_form_templates_test.exs F-R1, F-R3, F-R4, F-5, P2)."
+      - "4. The screen has the copy dialog, the edit steps, the picker and the docx-only line in en, ru and kk (web FieldPicker.test.tsx, OfficialFormTemplatesPage.test.tsx)."
+      - "5. A tenant that does not edit prints exactly as today (form_print_company_template_test.exs P1 re-run)."
+      - "6. Both walkthroughs run and the two BP rows are marked implemented (BP-PLATFORM-41, BP-PLATFORM-42)."
   - id: REQ-917
     title: "Approval route, slice 1: one stage, who and how many per module, a 'no' stops the route (BP-PLATFORM-39)"
     owner: ELIXIR-DEV
@@ -59023,7 +59046,7 @@ requirements:
       - "8. (2E) Stock moves to routes the same way."
       - "9. (2A..2E) The walkthrough BP-PLATFORM-40 is runnable (check_processes green); 2A: s0, s1, s1b, s1c, s1d, s5, cleanup."
     depends_on: [REQ-917]
-  - id: REQ-919
+  - id: REQ-920
     title: "The composed stock posting guard: a lot that quality has not released cannot be issued, handed over, consumed, kind-changed or sent to a customer place; freeze first, then the lot rule, behind the setting lot_hold_enabled, default false (BP-MES-10, MES-S2)"
     owner: ELIXIR-DEV
     status: pending

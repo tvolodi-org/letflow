@@ -15,6 +15,7 @@ defmodule Letflow.Routers.Documents do
   | `POST /print-overrides/:id/retire` | `:DocumentPrintTemplatesManage` | `:tenant_wide` |
   | `GET /official-form-templates` | `:OfficialFormTemplatesManage` | `:tenant_wide` |
   | `GET /official-form-templates/starter/:form` | `:OfficialFormTemplatesManage` | `:tenant_wide` |
+  | `GET /official-form-templates/fields/:form` | `:OfficialFormTemplatesManage` | `:tenant_wide` |
   | `GET /official-form-templates/:id` | `:OfficialFormTemplatesManage` | `:tenant_wide` |
   | `GET /official-form-templates/:id/download` | `:OfficialFormTemplatesManage` | `:tenant_wide` |
   | `GET /official-form-templates/:id/preview` | `:OfficialFormTemplatesManage` | `:tenant_wide` |
@@ -109,6 +110,12 @@ defmodule Letflow.Routers.Documents do
   authz_get "/official-form-templates/starter/:form", :OfficialFormTemplatesManage,
     scope: :tenant_wide do
     handle_template_starter(conn, conn.params["form"])
+  end
+
+  # The names the picker offers for a form; declared before `/:id` for the same reason (T-4258).
+  authz_get "/official-form-templates/fields/:form", :OfficialFormTemplatesManage,
+    scope: :tenant_wide do
+    handle_template_fields(conn, conn.params["form"])
   end
 
   authz_get "/official-form-templates/:id", :OfficialFormTemplatesManage, scope: :tenant_wide do
@@ -358,6 +365,13 @@ defmodule Letflow.Routers.Documents do
 
       _ ->
         Response.internal_error(conn)
+    end
+  end
+
+  defp handle_template_fields(conn, form) do
+    case OFT.field_catalog(form) do
+      {:ok, catalog} -> Response.ok(conn, catalog)
+      :error -> reply_template_error(conn, {:error, {:unprocessable, :unknown_form}})
     end
   end
 

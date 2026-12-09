@@ -455,7 +455,7 @@ it posts it, after its approval. Because it takes one write per damaged line, an
 47 damaged lines is refused when it is saved; a larger write-off needs a bulk record write in the platform,
 which is not decided.
 
-## Amended by REQ-919 (MES-S2: unaliased hold, in_keys; T-4250, 2026-12-08)
+## Amended by REQ-920 (MES-S2: unaliased hold, in_keys; T-4250, 2026-12-08)
 
 The posting guard may answer a third form, `{:held, label, :unaliased}` (the same label pattern as `{:held, label}`). It
 refuses as `posting_held` and the wire code is the core code: the registration's `error_aliases` entry for `posting_held`
