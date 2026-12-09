@@ -112,7 +112,7 @@
       "expect": {
         "status": 201
       },
-      "blocked_by": "part B of BP-PLATFORM-39 (the run-time stage) is not built; lift the marker in that task",
+      "blocked_by": "part B2 of BP-PLATFORM-39: the run-time stage is built (B1, T-4304) but the stock definitions carry no approval_route (slice 2 ports modules); B2 rewrites this step against a test definition with approval_route and lifts the marker",
       "save": {
         "task1": "$.task_id",
         "task2": "$.task_id_2"
@@ -132,7 +132,7 @@
       "expect": {
         "status": 200
       },
-      "blocked_by": "part B of BP-PLATFORM-39 (the run-time stage) is not built; lift the marker in that task"
+      "blocked_by": "part B2 of BP-PLATFORM-39: the run-time stage is built (B1, T-4304) but the stock definitions carry no approval_route (slice 2 ports modules); B2 rewrites this step against a test definition with approval_route and lifts the marker"
     },
     {
       "id": "s4",
@@ -145,7 +145,7 @@
       "expect": {
         "status": 409
       },
-      "blocked_by": "part B of BP-PLATFORM-39 (the run-time stage) is not built; lift the marker in that task"
+      "blocked_by": "part B2 of BP-PLATFORM-39: the run-time stage is built (B1, T-4304) but the stock definitions carry no approval_route (slice 2 ports modules); B2 rewrites this step against a test definition with approval_route and lifts the marker"
     },
     {
       "id": "s5",
@@ -177,7 +177,7 @@
       "expect": {
         "status": 200
       },
-      "blocked_by": "part B of BP-PLATFORM-39 (the run-time stage) is not built; lift the marker in that task"
+      "blocked_by": "part B2 of BP-PLATFORM-39: the run-time stage is built (B1, T-4304) but the stock definitions carry no approval_route (slice 2 ports modules); B2 rewrites this step against a test definition with approval_route and lifts the marker"
     }
   ],
   "cleanup_note": "clear the route of the module (a PUT with no stages deletes it)",

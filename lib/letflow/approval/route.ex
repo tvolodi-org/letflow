@@ -4,7 +4,7 @@ defmodule Letflow.Approval.Route do
   `approval_routes`. `stages` holds 1..5 ordered stages (a row with an empty list is never stored); a stage is
   `%{"who" => %{"role" => name} | %{"user_id" => id}, "how_many" => 1..20, "one_action" => boolean,
   "distinct_from_earlier" => boolean}` (T-4220; a slice-1 row may lack the last key: read as false).
-  Written only by `Letflow.Approval.Routes`; nothing reads it at run time in this part.
+  Written only by `Letflow.Approval.Routes`; read at run time by `Letflow.Approval.Stage` (T-4304, part B1; first stage only until 2B).
   """
 
   use Ecto.Schema

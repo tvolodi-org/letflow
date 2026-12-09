@@ -1389,7 +1389,11 @@ defmodule Letflow.TenantProvisioning do
     # T-4219 (BP-PLATFORM-39 part A): approval_routes, one route per module. Created empty; no row =
     # today's behaviour; nothing reads it at run time yet.
     {20_261_208_100_001, Letflow.Repo.Migrations.CreateApprovalRoutes,
-     "20261208100001_create_approval_routes.exs"}
+     "20261208100001_create_approval_routes.exs"},
+    # T-4304 (BP-PLATFORM-39 part B1): approval_decisions, one row per decision at a route stage.
+    # Created empty; a node that is no route stage never writes here.
+    {20_261_209_010_001, Letflow.Repo.Migrations.CreateApprovalDecisions,
+     "20261209010001_create_approval_decisions.exs"}
   ]
 
   @doc """

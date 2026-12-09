@@ -173,6 +173,7 @@ defmodule Letflow.SecurityProbe.G02WriterStartInventoryTest do
     {"lib/letflow/platform_processes.ex", "Letflow.Engine", :create, :call},
     {"lib/letflow/platform_processes.ex", "Letflow.Engine", :create, :call},
     {"lib/letflow/platform_processes.ex", "Letflow.Engine", :create, :call},
+    {"lib/letflow/platform_processes.ex", "Letflow.Engine", :create, :call},
     {"lib/letflow/routers/instances.ex", "Letflow.Engine", :create, :call},
     {"lib/letflow/scheduler/scheduled_job_sweep.ex", "Letflow.Engine", :create, :capture},
     {"lib/letflow/scheduler/scheduled_job_sweep.ex", "Letflow.Engine", :create, :capture},
