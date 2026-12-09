@@ -1611,6 +1611,8 @@ defmodule Letflow.Api.Authorization do
   def endpoint_policy_key("DELETE", "/entity-views/:id"), do: :EntitiesViewsManage
 
   # REQ-414 — settings write for an installed module.
+  # T-4249 (BP-ASSETS-19) — settings read for the settings screen.
+  def endpoint_policy_key("GET", "/tenant/modules/:module_id/settings"), do: :ModulesManage
   def endpoint_policy_key("PUT", "/tenant/modules/:module_id/settings"), do: :ModulesManage
 
   # REQ-578 — soft uninstall and reactivate (behind :modules_uninstall_enabled).

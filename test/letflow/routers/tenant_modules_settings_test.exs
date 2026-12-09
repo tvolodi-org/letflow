@@ -233,4 +233,89 @@ defmodule Letflow.Routers.TenantModulesSettingsTest do
       assert installed_b.settings == %{}
     end
   end
+
+  # ═══════════════════════════════════════════════════════════════════════
+  # T-4249 (BP-ASSETS-19) — GET returns the stored map
+  # ═══════════════════════════════════════════════════════════════════════
+
+  defp get_settings(tenant_id, roles, module_id) do
+    conn(:get, "/#{module_id}/settings")
+    |> assign(:auth_context, %{
+      user_id: Ecto.UUID.generate(),
+      tenant_id: tenant_id,
+      roles: roles
+    })
+    |> assign(:trace_id, "t4249-tenant-modules-settings-get-trace-id")
+    |> Letflow.Routers.TenantModules.call(@opts)
+  end
+
+  describe "T-4249 GET /:module_id/settings" do
+    test "G1/G2: returns the stored map; a never-configured module answers {} and writes nothing" do
+      %{tenant_id: tenant_id, schema_name: prefix} =
+        TenantFixture.provisioned_tenant!(slug_prefix: "t4249-g1")
+
+      {:ok, _} =
+        Installs.install("fixture", Ecto.UUID.generate(),
+          prefix: prefix,
+          rationale: "test: module install"
+        )
+
+      [before_row] = Installs.list_installed(prefix: prefix)
+      conn = get_settings(tenant_id, ["TENANT_ADMIN"], "fixture")
+      assert conn.status == 200
+      assert json(conn) == %{"module_id" => "fixture", "settings" => %{}}
+      [after_row] = Installs.list_installed(prefix: prefix)
+      assert after_row == before_row
+
+      assert put_settings(tenant_id, ["TENANT_ADMIN"], "fixture", %{"greeting" => "hi"}).status ==
+               200
+
+      conn = get_settings(tenant_id, ["TENANT_ADMIN"], "fixture")
+      assert json(conn)["settings"] == %{"greeting" => "hi"}
+    end
+
+    test "G3: not installed and unknown module answer the same 404" do
+      %{tenant_id: tenant_id} = TenantFixture.provisioned_tenant!(slug_prefix: "t4249-g3")
+      a = get_settings(tenant_id, ["TENANT_ADMIN"], "fixture")
+      b = get_settings(tenant_id, ["TENANT_ADMIN"], "no_such_module")
+      assert a.status == 404
+      assert b.status == 404
+      assert a.resp_body == b.resp_body
+    end
+
+    test "G4: roles without ModulesManage are refused" do
+      %{tenant_id: tenant_id} = TenantFixture.provisioned_tenant!(slug_prefix: "t4249-g4")
+
+      for role <- ["STOREKEEPER", "TENANT_AUDITOR"] do
+        assert get_settings(tenant_id, [role], "fixture").status == 403
+      end
+    end
+
+    test "G5: tenant A reads only tenant A's map" do
+      %{tenant_id: ta, schema_name: pa} =
+        TenantFixture.provisioned_tenant!(slug_prefix: "t4249-a")
+
+      %{tenant_id: tb, schema_name: pb} =
+        TenantFixture.provisioned_tenant!(slug_prefix: "t4249-b")
+
+      for p <- [pa, pb],
+          do:
+            {:ok, _} =
+              Installs.install("fixture", Ecto.UUID.generate(),
+                prefix: p,
+                rationale: "test: module install"
+              )
+
+      assert put_settings(ta, ["TENANT_ADMIN"], "fixture", %{"greeting" => "a"}).status == 200
+      assert put_settings(tb, ["TENANT_ADMIN"], "fixture", %{"greeting" => "b"}).status == 200
+
+      assert json(get_settings(ta, ["TENANT_ADMIN"], "fixture"))["settings"] == %{
+               "greeting" => "a"
+             }
+
+      assert json(get_settings(tb, ["TENANT_ADMIN"], "fixture"))["settings"] == %{
+               "greeting" => "b"
+             }
+    end
+  end
 end
