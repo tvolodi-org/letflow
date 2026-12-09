@@ -59020,3 +59020,29 @@ requirements:
       - "8. (C) The settings screen admin/approval-routes, en/ru/kk, reachable from the menu."
       - "9. (A..C) The walkthrough BP-PLATFORM-39 is runnable (scripts/uat/check_processes.py green); its steps go live as each part lands (part A: s0, s1, s1b, s1c, s5, cleanup)."
     depends_on: [REQ-915]
+
+  - id: REQ-918
+    title: "Approval route, slice 2: several stages in order, a 'no' at any stage stops the route, assets moves first (BP-PLATFORM-40)"
+    owner: ELIXIR-DEV
+    status: pending
+    stage: S7
+    # impl_order: UNREGISTERED -- blocked-by: REQ-917 -- no GitHub issue exists yet, the engine registers it
+    # Source: task T-4220 design (state/tasks/T-4220/design.md). Core change (D-253). Delivered in parts 2A..2E; part 2A is T-4220.
+    description: >
+      Why. A real approval is often several people in a fixed order (operator, specialist, boss), each stage with its own who
+      and how many, and a 'no' anywhere stops it (owner D-265). What. Part 2A: the stored route holds 1..5 ordered stages, each
+      with who, how_many, one_action and distinct_from_earlier; a save is refused with stage_conflict when a stage that must
+      differ names a person an earlier stage names; the pure rule Routes.route_state/2. Part 2B: the run-time for N stages.
+      Part 2C: the first module port, assets. Part 2D: the settings screen. Part 2E: the stock port. A tenant that does nothing
+      new keeps today's behaviour.
+    acceptance_criteria:
+      - "1. (2A) A route stores 1..5 stages in order, each with who, how_many, one_action, distinct_from_earlier (routes_test.exs C-11, C-20; approval_routes_test.exs R-8)."
+      - "2. (2A) Refused with nothing written: six stages, any invalid stage, a person repeated with distinct_from_earlier on (routes_test.exs C-13..C-16; approval_routes_test.exs R-8)."
+      - "3. (2A) The progress rule: stages in order, N different people per stage, one 'no' at stage k stops the route, later stages are not counted (routes_test.exs C-18, C-19)."
+      - "4. (2B) At run time stage k+1 gets a task only when stage k is complete; a 'no' stops the instance; no number before the last stage."
+      - "5. (2B) A tenant without a route keeps today's behaviour."
+      - "6. (2C) The assets approvals run by the assets route when one is set; running instances finish on their drawing."
+      - "7. (2D) The settings screen adds, orders and removes stages, en/ru/kk."
+      - "8. (2E) Stock moves to routes the same way."
+      - "9. (2A..2E) The walkthrough BP-PLATFORM-40 is runnable (check_processes green); 2A: s0, s1, s1b, s1c, s1d, s5, cleanup."
+    depends_on: [REQ-917]

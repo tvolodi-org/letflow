@@ -1,8 +1,9 @@
 defmodule Letflow.Approval.Route do
   @moduledoc """
   T-4219 (BP-PLATFORM-39 part A): one stored approval route per module in the tenant schema table
-  `approval_routes`. `stages` holds 0 or 1 stage (a row with an empty list is never stored); a stage is
-  `%{"who" => %{"role" => name} | %{"user_id" => id}, "how_many" => 1..20, "one_action" => boolean}`.
+  `approval_routes`. `stages` holds 1..5 ordered stages (a row with an empty list is never stored); a stage is
+  `%{"who" => %{"role" => name} | %{"user_id" => id}, "how_many" => 1..20, "one_action" => boolean,
+  "distinct_from_earlier" => boolean}` (T-4220; a slice-1 row may lack the last key: read as false).
   Written only by `Letflow.Approval.Routes`; nothing reads it at run time in this part.
   """
 
