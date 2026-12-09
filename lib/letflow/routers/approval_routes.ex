@@ -1,12 +1,12 @@
 defmodule Letflow.Routers.ApprovalRoutes do
   @moduledoc """
   The approval route routes, mounted at `/approval-routes` by `Letflow.Plugs.ApiPipeline`
-  (T-4219, BP-PLATFORM-39 part A, owner OK D-253).
+  (T-4219, BP-PLATFORM-39 part A, owner OK D-253; T-4220: `stages` holds 0..5 ordered stages).
 
   | Route | Policy key -> permission | Scope class | Answers |
   |---|---|---|---|
   | `GET /` | `:ApprovalRoutesManage` | `:tenant_wide` | 200 `{"items": [...]}` |
-  | `PUT /:module` (body `stages` list, `reason` string; replaces the whole route) | `:ApprovalRoutesManage` | `:tenant_wide` | 200 item; 422 `invalid_body` / `invalid_reason` / `unknown_module` / `too_many_stages` / `invalid_stage` / `invalid_how_many` / `unknown_role` / `not_enough_holders` / `unknown_user`; 409 `concurrent_change`; 500 |
+  | `PUT /:module` (body `stages` list, `reason` string; replaces the whole route) | `:ApprovalRoutesManage` | `:tenant_wide` | 200 item; 422 `invalid_body` / `invalid_reason` / `unknown_module` / `too_many_stages` / `stage_conflict` / `invalid_stage` / `invalid_how_many` / `unknown_role` / `not_enough_holders` / `unknown_user`; 409 `concurrent_change`; 500 |
 
   Each item is exactly `module_id`, `installed`, `stages`, `changed_by`, `changed_by_name`, `changed_at`,
   `reason`. The handler checks, first, an interactive credential (`:oidc`) and `:ApprovalRoutesManage`
@@ -66,6 +66,7 @@ defmodule Letflow.Routers.ApprovalRoutes do
     :invalid_reason,
     :unknown_module,
     :too_many_stages,
+    :stage_conflict,
     :invalid_stage,
     :invalid_how_many,
     :unknown_role,

@@ -1,9 +1,12 @@
 defmodule Letflow.Approval.Routes do
   @moduledoc """
   T-4219 (BP-PLATFORM-39 part A, owner OK D-253): the admin context behind `GET /approval-routes` and
-  `PUT /approval-routes/:module`. One route per installed module; a route has 0 or 1 stage; a stage names
-  WHO approves (a bound role or an active person), HOW MANY different people (1..20) and the one-action
-  option. No row is no route: today's behaviour. Nothing reads the route at run time in this part (part B).
+  `PUT /approval-routes/:module`. One route per installed module; a route has 0..5 ordered stages (T-4220,
+  BP-PLATFORM-40 part 2A); a stage names WHO approves (a bound role or an active person), HOW MANY different
+  people (1..20), the one-action option and `distinct_from_earlier` (people who approved an earlier stage do
+  not count here; default false). A save is refused with `stage_conflict` when a stage with that option names
+  the same person as an earlier stage. No row is no route: today's behaviour. Nothing reads the route at run
+  time until part 2B.
 
   `put_route/4` validates in this order and writes nothing before the last step: body, reason, module,
   stage shape, who-resolution (a role must be bound and have at least `how_many` holders; a person must be
@@ -12,8 +15,8 @@ defmodule Letflow.Approval.Routes do
   row. A PUT equal to the stored value writes nothing. The tenant comes only from `prefix` (INV-1); names
   are bound parameters (INV-7); only counts of role holders are read, never their names (INV-2).
 
-  `stage_complete?/2` is the pure counting rule part B calls: N DIFFERENT people approve, one reject stops
-  the stage at once.
+  `stage_complete?/2` is the pure counting rule of one stage: N DIFFERENT people approve, one reject stops
+  the stage at once. `route_state/2` walks all stages in order over the decisions (pure; part 2B calls it).
   """
 
   import Ecto.Query
@@ -29,6 +32,7 @@ defmodule Letflow.Approval.Routes do
   alias Letflow.TenantProvisioning
 
   @max_how_many 20
+  @max_stages 5
 
   @type item :: %{
           module_id: String.t(),
@@ -78,12 +82,51 @@ defmodule Letflow.Approval.Routes do
     end
   end
 
+  @doc """
+  Where a document stands on the route. Stages are walked in order; decisions of a stage after the first open
+  one, and decisions of an unknown stage, are ignored; a stage with `distinct_from_earlier` drops the
+  decisions of people who approved an earlier stage; one reject at stage k stops the route.
+  """
+  @spec route_state([map()], [
+          %{stage: non_neg_integer(), user_id: term(), decision: :approve | :reject}
+        ]) ::
+          :no_route | {:at_stage, non_neg_integer()} | :complete | {:rejected, non_neg_integer()}
+  def route_state([], _decisions), do: :no_route
+
+  def route_state(stages, decisions) when is_list(stages) and is_list(decisions) do
+    walk(Enum.with_index(stages), decisions, MapSet.new())
+  end
+
+  defp walk([], _decisions, _earlier), do: :complete
+
+  defp walk([{stage, k} | rest], decisions, earlier) do
+    here = Enum.filter(decisions, &(&1.stage == k))
+
+    counted =
+      if Map.get(stage, "distinct_from_earlier", false),
+        do: Enum.reject(here, &MapSet.member?(earlier, &1.user_id)),
+        else: here
+
+    case stage_complete?(stage, counted) do
+      :rejected ->
+        {:rejected, k}
+
+      :open ->
+        {:at_stage, k}
+
+      :complete ->
+        approvers = for d <- here, d.decision == :approve, do: d.user_id
+        walk(rest, decisions, MapSet.union(earlier, MapSet.new(approvers)))
+    end
+  end
+
   @doc "Sets, replaces or (with an empty `stages` list) clears the route of one module."
   @spec put_route(String.t(), String.t(), term(), actor()) :: {:ok, item()} | {:error, atom()}
   def put_route(prefix, module_id, body, %{user_id: _} = actor) when is_binary(module_id) do
     with {:ok, stages, reason} <- fetch_body(body),
          :ok <- check_module(prefix, module_id),
          {:ok, stages} <- check_stages(stages),
+         :ok <- check_conflicts(stages),
          :ok <- resolve_who(prefix, stages),
          {:ok, item} <- do_put(prefix, module_id, stages, reason, actor) do
       {:ok, hd(with_names([item], prefix))}
@@ -110,20 +153,75 @@ defmodule Letflow.Approval.Routes do
   end
 
   defp check_stages([]), do: {:ok, []}
-  defp check_stages([stage]), do: with({:ok, s} <- check_stage(stage), do: {:ok, [s]})
-  defp check_stages(list) when is_list(list), do: {:error, :too_many_stages}
+
+  defp check_stages(list) when is_list(list) and length(list) > @max_stages,
+    do: {:error, :too_many_stages}
+
+  defp check_stages(list) when is_list(list) do
+    Enum.reduce_while(list, {:ok, []}, fn stage, {:ok, acc} ->
+      case check_stage(stage) do
+        {:ok, s} -> {:cont, {:ok, [s | acc]}}
+        {:error, _} = err -> {:halt, err}
+      end
+    end)
+    |> case do
+      {:ok, acc} -> {:ok, Enum.reverse(acc)}
+      err -> err
+    end
+  end
+
+  # A stage that must differ from the earlier ones cannot name a person an earlier stage already names.
+  defp check_conflicts(stages) do
+    stages
+    |> Enum.with_index()
+    |> Enum.any?(fn {stage, k} ->
+      with true <- stage["distinct_from_earlier"],
+           %{"user_id" => u} <- stage["who"] do
+        stages
+        |> Enum.take(k)
+        |> Enum.any?(fn e -> person(e["who"]) == person(%{"user_id" => u}) end)
+      else
+        _ -> false
+      end
+    end)
+    |> if(do: {:error, :stage_conflict}, else: :ok)
+  end
+
+  defp person(%{"user_id" => u}) when is_binary(u), do: String.downcase(u)
+  defp person(_), do: nil
 
   defp check_stage(%{"who" => who, "how_many" => n} = stage) when is_map(who) do
-    allowed = Map.keys(stage) -- ["who", "how_many", "one_action"]
+    allowed = Map.keys(stage) -- ["who", "how_many", "one_action", "distinct_from_earlier"]
     one_action = Map.get(stage, "one_action", false)
+    distinct = Map.get(stage, "distinct_from_earlier", false)
 
     cond do
-      allowed != [] -> {:error, :invalid_stage}
-      not is_boolean(one_action) -> {:error, :invalid_stage}
-      not valid_who?(who) -> {:error, :invalid_stage}
-      not (is_integer(n) and n >= 1 and n <= @max_how_many) -> {:error, :invalid_how_many}
-      Map.has_key?(who, "user_id") and n != 1 -> {:error, :invalid_how_many}
-      true -> {:ok, %{"who" => who, "how_many" => n, "one_action" => one_action}}
+      allowed != [] ->
+        {:error, :invalid_stage}
+
+      not is_boolean(one_action) ->
+        {:error, :invalid_stage}
+
+      not is_boolean(distinct) ->
+        {:error, :invalid_stage}
+
+      not valid_who?(who) ->
+        {:error, :invalid_stage}
+
+      not (is_integer(n) and n >= 1 and n <= @max_how_many) ->
+        {:error, :invalid_how_many}
+
+      Map.has_key?(who, "user_id") and n != 1 ->
+        {:error, :invalid_how_many}
+
+      true ->
+        {:ok,
+         %{
+           "who" => who,
+           "how_many" => n,
+           "one_action" => one_action,
+           "distinct_from_earlier" => distinct
+         }}
     end
   end
 
@@ -133,9 +231,16 @@ defmodule Letflow.Approval.Routes do
   defp valid_who?(%{"user_id" => u} = who) when map_size(who) == 1, do: is_binary(u)
   defp valid_who?(_), do: false
 
-  defp resolve_who(_prefix, []), do: :ok
+  defp resolve_who(prefix, stages) do
+    Enum.reduce_while(stages, :ok, fn stage, :ok ->
+      case resolve_stage(prefix, stage) do
+        :ok -> {:cont, :ok}
+        err -> {:halt, err}
+      end
+    end)
+  end
 
-  defp resolve_who(prefix, [%{"who" => %{"role" => role}, "how_many" => n}]) do
+  defp resolve_stage(prefix, %{"who" => %{"role" => role}, "how_many" => n}) do
     cond do
       not MapSet.member?(RoleBinding.bound_role_names(prefix: prefix), role) ->
         {:error, :unknown_role}
@@ -148,7 +253,7 @@ defmodule Letflow.Approval.Routes do
     end
   end
 
-  defp resolve_who(prefix, [%{"who" => %{"user_id" => uid}}]) do
+  defp resolve_stage(prefix, %{"who" => %{"user_id" => uid}}) do
     with {:ok, id} <- Ecto.UUID.cast(uid),
          true <-
            Repo.exists?(from(u in User, where: u.id == ^id and u.status == :active),
