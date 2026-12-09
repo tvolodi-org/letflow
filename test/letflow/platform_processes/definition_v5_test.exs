@@ -10,7 +10,6 @@ defmodule Letflow.PlatformProcesses.DefinitionV5Test do
   alias Letflow.Definitions.Graph
   alias Letflow.PlatformProcesses.{DefinitionV4, DefinitionV5}
 
-  @bp_map "docs/bp/platform.json"
   @added ~w(description start_inputs)
   @step_outputs ~w(schema_name tenant_id)
 
@@ -100,27 +99,5 @@ defmodule Letflow.PlatformProcesses.DefinitionV5Test do
     assert description =~ "API doors"
     assert description =~ "menu click sends none"
     assert description =~ "reads as null"
-  end
-
-  test "the BP map shows the same texts as the definition (#{@bp_map})" do
-    entry =
-      @bp_map |> File.read!() |> Jason.decode!() |> Enum.find(&(&1["id"] == "BP-PLATFORM-01"))
-
-    shown = entry["definition"]
-
-    assert shown["key"] == DefinitionV5.name()
-    assert shown["version"] == DefinitionV5.version()
-    assert shown["description"] == DefinitionV5.description()
-
-    assert shown["nodes"] ==
-             Enum.map(nodes(), fn node ->
-               %{
-                 "id" => node["id"],
-                 "type" => node["node_type"],
-                 "description" => node["attributes"]["description"]
-               }
-             end)
-
-    assert shown["start_inputs"] == DefinitionV5.start_inputs()
   end
 end

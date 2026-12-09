@@ -142,6 +142,7 @@ defmodule Letflow.TenantFixture do
     "alert_trigger_state",
     "api_tokens",
     "approval_rule_defaults",
+    "approval_decisions",
     "approval_routes",
     "approval_rule_settings",
     "artifact_activation_groups",
