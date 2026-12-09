@@ -58,10 +58,17 @@ defmodule Letflow.Modules.Maintenance.Plans do
   @doc """
   Runs the plans of the tenant once. `opts`: `:actor_id` (required), `:activator`, `:actor_roles`
   (passed to `Orders.create/3`), `:today` (a `Date`, only tests pass it).
+
+  M-7 C (the daily sweep) adds three OPTIONAL keys; the manual route passes none of them and keeps
+  today's behaviour: `:actor_kind` (`"system"` writes the audit rows with no actor, decision 0094 (d)),
+  `:trigger` (`"sweep"`; absent reads `"manual"`, written into the run summary) and `:budget`
+  (`%{limit: n, used_by_class: %{class_id => n}}`: what the day's earlier batches already made, so the
+  caps hold per tenant day across batches).
   """
   @spec run(String.t(), map()) :: {:ok, map()}
   def run(prefix, opts) when is_binary(prefix) and is_map(opts) do
     actor = Map.fetch!(opts, :actor_id)
+    kind = Map.get(opts, :actor_kind)
     today = Map.get(opts, :today) || today(prefix)
     settings = Settings.plan_settings(prefix)
     until = Date.shift(today, day: settings.horizon_days)
@@ -78,7 +85,7 @@ defmodule Letflow.Modules.Maintenance.Plans do
         card_entries(link, class, ctx)
       end)
 
-    {selected, waiting} = select(candidates, settings)
+    {selected, waiting, held} = select(candidates, settings, Map.get(opts, :budget))
 
     {results, cards} =
       Enum.map_reduce(selected, %{}, fn cand, cards ->
@@ -87,9 +94,77 @@ defmodule Letflow.Modules.Maintenance.Plans do
       end)
 
     _ = cards
-    summary = summarize(results, length(waiting), today, until, settings.combine_mode)
-    audit_run(prefix, actor, summary)
+
+    summary =
+      results
+      |> summarize(length(waiting), today, until, settings.combine_mode)
+      |> Map.put("trigger", Map.get(opts, :trigger, "manual"))
+      |> put_held(opts, length(held))
+
+    audit_run(prefix, actor, kind, summary)
     {:ok, summary}
+  end
+
+  @doc """
+  M-7 C: does the tenant have anything to sweep -- an active class plan AND a linked card? Two bound
+  reads; a tenant without a plan is skipped and writes nothing.
+  """
+  @spec planned?(String.t()) :: boolean()
+  def planned?(prefix) when is_binary(prefix) do
+    classes = active_classes(prefix)
+
+    classes != %{} and links_of(prefix, Map.keys(classes)) != []
+  rescue
+    _ -> false
+  end
+
+  @doc "M-7 C: the per-tenant-day cap of orders (`plan_cap_per_run`)."
+  @spec cap_per_run(String.t()) :: pos_integer()
+  def cap_per_run(prefix) when is_binary(prefix), do: Settings.plan_settings(prefix).cap_per_run
+
+  @doc """
+  M-7 C: today's state of the sweep for the tenant day `today` in `zone`: `used_by_class` (lead due rows
+  made today, one per order, by anybody), `used_total`, and `done?` (the newest system run of today left
+  nothing waiting, or the per-tenant cap is reached). Fails closed: unreadable state reads as done.
+  """
+  @spec sweep_day(String.t(), Date.t(), String.t()) :: map()
+  def sweep_day(prefix, %Date{} = today, zone) when is_binary(prefix) and is_binary(zone) do
+    {:ok, day_start} = TenantTimezone.start_of_next_day(Date.add(today, -1), zone)
+
+    used_by_class =
+      from(l in Latest,
+        where:
+          l.entity_type == @due_type and not l.deleted and l.inserted_at >= ^day_start and
+            fragment("?->>'role' = 'lead'", l.field_values),
+        group_by: fragment("?->>'plan_id'", l.field_values),
+        select: {fragment("?->>'plan_id'", l.field_values), count(l.record_id)}
+      )
+      |> Repo.all(prefix: prefix)
+      |> Map.new()
+
+    used_total = used_by_class |> Map.values() |> Enum.sum()
+    iso = Date.to_iso8601(today)
+
+    last =
+      from(a in Audit.Entry,
+        where:
+          a.action == "maintenance_plan.run" and a.actor_kind == "system" and
+            fragment("?->>'run_on' = ?", a.after_state, ^iso),
+        order_by: [desc: a.timestamp],
+        limit: 1,
+        select: fragment("coalesce(?->>'held', ?->>'waiting')", a.after_state, a.after_state)
+      )
+      |> Repo.one(prefix: prefix)
+
+    cap = Settings.plan_settings(prefix).cap_per_run
+
+    %{
+      done?: last == "0" or used_total >= cap,
+      used_total: used_total,
+      used_by_class: used_by_class
+    }
+  rescue
+    _ -> %{done?: true, used_total: 0, used_by_class: %{}}
   end
 
   @doc "The order key of one entry (bounded, deterministic): a retry replays the same order."
@@ -194,7 +269,14 @@ defmodule Letflow.Modules.Maintenance.Plans do
   defp latest(date, _other), do: date
 
   # Fair caps: the rank inside the class first, then date, class code, card, work.
-  defp select(candidates, settings) do
+  defp select(candidates, settings, budget) do
+    used = if is_map(budget), do: Map.get(budget, :used_by_class, %{}), else: %{}
+
+    per_run =
+      if is_map(budget),
+        do: min(settings.cap_per_run, Map.get(budget, :limit, settings.cap_per_run)),
+        else: settings.cap_per_run
+
     ranked =
       candidates
       |> Enum.group_by(& &1.class.record_id)
@@ -205,7 +287,11 @@ defmodule Letflow.Modules.Maintenance.Plans do
         |> Enum.map(fn {cand, rank} -> Map.put(cand, :rank, rank) end)
       end)
 
-    {within, over} = Enum.split_with(ranked, &(&1.rank < settings.cap_per_class))
+    {within, over} =
+      Enum.split_with(ranked, fn cand ->
+        left = max(settings.cap_per_class - Map.get(used, cand.class.record_id, 0), 0)
+        cand.rank < left
+      end)
 
     ordered =
       Enum.sort_by(
@@ -214,9 +300,14 @@ defmodule Letflow.Modules.Maintenance.Plans do
          &1.entry["work_key"]}
       )
 
-    {selected, held} = Enum.split(ordered, settings.cap_per_run)
-    {selected, held ++ over}
+    {selected, held} = Enum.split(ordered, per_run)
+    {selected, held ++ over, held}
   end
+
+  # Only a sweep run (it has a budget) records `held`: the entries the batch limit left for the next
+  # tick. Entries over the class cap wait for a later day and do not keep today's sweep open.
+  defp put_held(summary, %{budget: _}, held), do: Map.put(summary, "held", held)
+  defp put_held(summary, _opts, _held), do: summary
 
   defp card_of(prefix, card_id, cards) do
     case Map.fetch(cards, card_id) do
@@ -254,11 +345,12 @@ defmodule Letflow.Modules.Maintenance.Plans do
 
     order_opts =
       opts
-      |> Map.take([:actor_id, :activator, :actor_roles])
+      |> Map.take([:actor_id, :activator, :actor_roles, :actor_kind])
       |> Map.merge(%{plan_id: class.record_id, idempotency_key: key})
 
     with {:ok, order} <- Orders.create(prefix, attrs, order_opts),
-         {:ok, :written} <- write_due(prefix, cand, order["id"], opts.actor_id) do
+         {:ok, :written} <-
+           write_due(prefix, cand, order["id"], opts.actor_id, Map.get(opts, :actor_kind)) do
       {if(existing?, do: :existing, else: :made), cand}
     else
       {:ok, :duplicate} -> {:duplicate, cand}
@@ -284,7 +376,7 @@ defmodule Letflow.Modules.Maintenance.Plans do
     String.slice(text, 0, @max_description)
   end
 
-  defp write_due(prefix, cand, order_id, actor) do
+  defp write_due(prefix, cand, order_id, actor, kind) do
     %{entry: entry, class: class, card_id: card_id} = cand
     skipped = entry["skipped"] || %{}
 
@@ -317,7 +409,7 @@ defmodule Letflow.Modules.Maintenance.Plans do
           end)
 
         if skipped != %{} do
-          :ok = audit_skipped(prefix, actor, hd(ids), cand, skipped)
+          :ok = audit_skipped(prefix, actor, kind, hd(ids), cand, skipped)
         end
 
         :written
@@ -475,6 +567,7 @@ defmodule Letflow.Modules.Maintenance.Plans do
     audit(
       prefix,
       actor,
+      nil,
       "maintenance_plan.status_changed",
       @class_type,
       class_id,
@@ -483,7 +576,7 @@ defmodule Letflow.Modules.Maintenance.Plans do
     )
   end
 
-  defp audit_skipped(prefix, actor, lead_row_id, cand, skipped) do
+  defp audit_skipped(prefix, actor, kind, lead_row_id, cand, skipped) do
     listed = Map.new(skipped, fn {key, dates} -> {key, Enum.take(dates, @max_listed)} end)
 
     after_state = %{
@@ -497,6 +590,7 @@ defmodule Letflow.Modules.Maintenance.Plans do
     audit(
       prefix,
       actor,
+      kind,
       "maintenance_plan.periods_skipped",
       @due_type,
       lead_row_id,
@@ -505,10 +599,11 @@ defmodule Letflow.Modules.Maintenance.Plans do
     )
   end
 
-  defp audit_run(prefix, actor, summary) do
+  defp audit_run(prefix, actor, kind, summary) do
     audit(
       prefix,
       actor,
+      kind,
       "maintenance_plan.run",
       "maintenance_plan",
       "run",
@@ -517,15 +612,32 @@ defmodule Letflow.Modules.Maintenance.Plans do
     )
   end
 
-  defp audit(prefix, actor, action, type, resource_id, before_state, after_state) do
-    entry = %{
-      actor_id: actor,
-      action: action,
-      resource_type: type,
-      resource_id: resource_id,
-      before_state: before_state,
-      after_state: after_state
-    }
+  # A system run (the M-7 C sweep) names NO actor (decision 0094 (d)); a person's row is unchanged.
+  # Both shapes are whole literal maps: the G-05 probe reads the literal.
+  defp audit(prefix, actor, kind, action, type, resource_id, before_state, after_state) do
+    entry =
+      case kind do
+        "system" ->
+          %{
+            actor_id: nil,
+            actor_kind: "system",
+            action: action,
+            resource_type: type,
+            resource_id: resource_id,
+            before_state: before_state,
+            after_state: after_state
+          }
+
+        _ ->
+          %{
+            actor_id: actor,
+            action: action,
+            resource_type: type,
+            resource_id: resource_id,
+            before_state: before_state,
+            after_state: after_state
+          }
+      end
 
     case Audit.insert_entry(Repo, entry, prefix) do
       {:ok, _} -> :ok

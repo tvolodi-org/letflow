@@ -32,7 +32,7 @@ BP-MAINTENANCE-27 and shown in the plan preview).
 | BP-MAINTENANCE-24 | M-6 class + plan template + card link + order fields | human (planner) | one deliverable with M-21 of the master page |
 | BP-MAINTENANCE-25 | D-269 combine setting | human (admin) | travels in the M-6 build |
 | BP-MAINTENANCE-26 | M-7 B period plans, caps, last-period rule | human actions + function | one order per period; the long-stop rule (D-244 b); built in T-4227 (REQ-916): `Plans.run/2`, `POST /plans/run`, `PUT /classes/:id/plan`
-| BP-MAINTENANCE-27 | M-7 C daily sweep | machine, listed for audit and security | scheduled start path, SECURITY-REVIEWER gate |
+| BP-MAINTENANCE-27 | M-7 C daily sweep | machine, listed for audit and security | scheduled start path, SECURITY-REVIEWER gate; built in T-4228 (REQ-922): `MaintenancePlanSweep.run/2` |
 | BP-MAINTENANCE-28 | M-8 meter reading on the phone | human (technician) | narrow atom `MaintenanceMeterReadingEnter` |
 | BP-MAINTENANCE-29 | M-9 planner moves the due date | human (planner) | audit row, this date only by default |
 | BP-MAINTENANCE-30 | M-10 calendar of due work | human (read-only) | after M-7 and the shared calendar component |

@@ -276,6 +276,70 @@ defmodule Letflow.Modules.Maintenance.PlansTest do
       assert length(due_rows(ctx, card)) == 4
     end
 
+    test "PL-12 a budget holds the per-class and per-run caps across batches", ctx do
+      card = card!(ctx.a.schema_name, ctx.unit_a)
+
+      c =
+        class!(ctx, [%{"key" => "w", "name" => "W", "period_value" => 1, "period_unit" => "day"}])
+
+      anchor = link!(ctx, card, c)
+      opts = %{actor_id: @actor, today: anchor}
+
+      # 19 of the 20 per-class orders were made earlier today: one more fits, the rest waits.
+      budget = %{limit: 5, used_by_class: %{c["id"] => 19}}
+
+      assert {:ok, %{"made" => 1, "waiting" => waiting}} =
+               Plans.run(ctx.a.schema_name, Map.put(opts, :budget, budget))
+
+      assert waiting > 0
+
+      # The per-run limit of the batch holds when the class has room.
+      assert {:ok, %{"made" => 2}} =
+               Plans.run(
+                 ctx.a.schema_name,
+                 Map.put(opts, :budget, %{limit: 2, used_by_class: %{}})
+               )
+    end
+
+    test "PL-13 the manual run keeps its audit shape: a person, trigger manual", ctx do
+      card = card!(ctx.a.schema_name, ctx.unit_a)
+      c = class!(ctx, [hd(@wts)])
+      link!(ctx, card, c)
+      ok!(mnt(ctx.tok_a, :post, "/plans/run", %{}), 200)
+
+      assert [row | _] = audits(ctx, "maintenance_plan.run")
+      assert row.actor_kind == "user"
+      assert is_binary(row.actor_id)
+      assert row.after_state["trigger"] == "manual"
+    end
+
+    test "PL-14 a system run names no actor in the run row nor in the order rows", ctx do
+      card = card!(ctx.a.schema_name, ctx.unit_a)
+
+      c =
+        class!(ctx, [%{"key" => "w", "name" => "W", "period_value" => 10, "period_unit" => "day"}])
+
+      anchor = link!(ctx, card, c)
+
+      assert {:ok, %{"made" => 3}} =
+               Plans.run(ctx.a.schema_name, %{
+                 actor_id: Letflow.EventStore.platform_actor_id(),
+                 actor_kind: "system",
+                 trigger: "sweep",
+                 today: anchor
+               })
+
+      assert [row] =
+               audits(ctx, "maintenance_plan.run") |> Enum.filter(&(&1.actor_kind == "system"))
+
+      assert is_nil(row.actor_id) and row.after_state["trigger"] == "sweep"
+
+      created =
+        audits(ctx, "maintenance_work_order.created") |> Enum.filter(&(&1.actor_kind == "system"))
+
+      assert length(created) == 3 and Enum.all?(created, &is_nil(&1.actor_id))
+    end
+
     test "PL-6 a long stop makes only the last past order and names the skipped ones", ctx do
       card = card!(ctx.a.schema_name, ctx.unit_a)
       c = class!(ctx, [hd(@wts)])
