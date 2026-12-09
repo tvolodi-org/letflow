@@ -120,6 +120,7 @@ const FLUID_PATHS = [
   '/admin/stock/balances',
   '/admin/stock/documents',
   '/admin/stock/counts',
+  '/admin/stock/low-stock',
   '/admin/assets/documents',
   '/admin/assets/counts',
   '/admin/problem-reports',

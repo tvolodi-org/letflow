@@ -10,6 +10,7 @@
     "BP-STOCK-07",
     {"process": "BP-STOCK-11", "dry_run": true},
     "BP-STOCK-46",
+    "BP-STOCK-56",
     "BP-SUB-01"
   ],
   "fixtures": [

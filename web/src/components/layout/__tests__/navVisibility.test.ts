@@ -63,7 +63,7 @@ describe('role-based sidebar (golden-backed)', () => {
     expect(v.labels).toEqual([
       'Instances', 'My Tasks', 'Business processes', 'Reports', 'Exams', 'Question Bank', 'Grading', 'Exam builder',
       'Legal companies', 'Sites', 'Org units', 'Positions', 'Employees', 'Locations', 'Location links',
-      'Codes', 'Items', 'Lots', 'Stock documents', 'Balances', 'Movements', 'Counts', 'Quick count',
+      'Codes', 'Items', 'Lots', 'Stock documents', 'Balances', 'Movements', 'Counts', 'Low stock', 'Quick count',
       'Asset cards', 'Asset documents', 'Asset balances', 'Asset movements', 'Asset counts',
       'Maintenance requests', 'Maintenance orders', 'My maintenance orders',
       'Purchase requests',
@@ -81,7 +81,7 @@ describe('role-based sidebar (golden-backed)', () => {
     const v = view(setFor('storekeeper'))
     expect(v.groups).toEqual(['work', 'tenantAdmin'])
     // T-2239: Quick count is a storekeeper entry (StockQuickCount), the Excel load is not (StockWorkbookApply)
-    expect(v.labels).toEqual(['My Tasks', 'Reports', 'Items', 'Stock documents', 'Balances', 'Movements', 'Counts', 'Quick count', 'My maintenance orders', 'Import data'])
+    expect(v.labels).toEqual(['My Tasks', 'Reports', 'Items', 'Stock documents', 'Balances', 'Movements', 'Counts', 'Low stock', 'Quick count', 'My maintenance orders', 'Import data'])
     expect(v.importTypes).toEqual(['stock_opening_line'])
   })
 
@@ -102,7 +102,7 @@ describe('role-based sidebar (golden-backed)', () => {
     expect(view(new Set(['TasksRead', 'TasksComplete', 'EntitiesQuery'])).labels).toEqual(['My Tasks', 'Reports', 'My maintenance orders'])
     // T-1874: the Reports entry is permission-based: without EntitiesQuery it is absent
     expect(view(new Set(['TasksRead'])).labels).not.toContain('Reports')
-    expect(view(new Set(['StockRead'])).labels).toEqual(['Items', 'Stock documents', 'Balances', 'Movements', 'Counts'])
+    expect(view(new Set(['StockRead'])).labels).toEqual(['Items', 'Stock documents', 'Balances', 'Movements', 'Counts', 'Low stock'])
     expect(view(new Set()).labels).toEqual([])
   })
 

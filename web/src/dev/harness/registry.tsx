@@ -25,6 +25,7 @@ import { stockSearchSelectScreens, stockSearchFormScreens, stockSearchGridScreen
 import { quickCountScreens } from './fixtures/quickCountScreens'
 import { quickCountDocumentScreens } from './fixtures/quickCountDocumentScreens'
 import { workbookImportScreens } from './fixtures/workbookImportScreens'
+import { lowStockScreens } from './fixtures/lowStockScreens'
 import { tokensT2187Screens } from './fixtures/tokensT2187'
 import { companyNotFoundScreens } from './fixtures/companyNotFound'
 import { locationsScreens, locationsDataRoutes } from './fixtures/locations'
@@ -506,5 +507,6 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...processMetricsScreens,
     ...taskTenantDataHintsScreens,
     ...approvalRoutesScreens,
+    ...lowStockScreens,
   ].map(s => [s.name, s]),
 )
