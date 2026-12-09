@@ -407,12 +407,13 @@ defmodule Letflow.Modules.Maintenance.RequestsRouterTest do
     end
   end
 
-  test "R-07: four atoms, no role grant, only the two administrator catch-alls hold them" do
+  test "R-07: five atoms, no role grant, only the two administrator catch-alls hold them" do
     atoms = [
       :MaintenanceRequestCreate,
       :MaintenanceRead,
       :MaintenanceOrderManage,
-      :MaintenancePlanManage
+      :MaintenancePlanManage,
+      :MaintenanceMeterReadingEnter
     ]
 
     manifest = Maintenance.manifest()
@@ -421,9 +422,10 @@ defmodule Letflow.Modules.Maintenance.RequestsRouterTest do
 
     assert manifest.route_policies |> Enum.map(&elem(&1, 2)) |> Enum.frequencies() == %{
              MaintenanceRequestCreate: 2,
-             MaintenanceRead: 11,
+             MaintenanceRead: 13,
              MaintenanceOrderManage: 3,
-             MaintenancePlanManage: 6
+             MaintenancePlanManage: 7,
+             MaintenanceMeterReadingEnter: 1
            }
 
     golden = File.read!("priv/permission_matrix/effective.golden") |> String.split("\n")

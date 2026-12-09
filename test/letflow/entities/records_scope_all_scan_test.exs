@@ -71,6 +71,8 @@ defmodule Letflow.Entities.RecordsScopeAllScanTest do
     "lib/letflow/modules/maintenance/orders.ex" => 2,
     # M-6: the equipment class writers (create, update) of module maintenance
     "lib/letflow/modules/maintenance/classes.ex" => 2,
+    # M-8: the meter writers (create, and the reading entry with its retry replay) of module maintenance
+    "lib/letflow/modules/maintenance/meters.ex" => 2,
     # M-7 B: the plan engine writers (the due rows, the class plan status) of module maintenance
     "lib/letflow/modules/maintenance/plans.ex" => 2,
     # REQ-825: the currency migration release task rewrites a card currency (one update)

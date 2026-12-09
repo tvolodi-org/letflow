@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `maintenance` has 31 process(es): 20 implemented, 7 partial, 4 planned. Executed by: 31 direct, 0 definition.
+The area `maintenance` has 31 process(es): 20 implemented, 8 partial, 3 planned. Executed by: 31 direct, 0 definition.
 
 ## The processes of the area
 
@@ -38,7 +38,7 @@ The area `maintenance` has 31 process(es): 20 implemented, 7 partial, 4 planned.
 | BP-MAINTENANCE-25 | Company setting: how work of different periods combine on one date (ABSORB or ADD UP) - D-269 | A tenant administrator sets, for the company, how two works of a plan fall together when their due dates coincide: ABSORB (the work with... | TENANT_ADMIN | partial | direct | no | no | see report |
 | BP-MAINTENANCE-26 | Period plans: ONE order per due period, caps and the last-period rule after a long stop - M-7 B | The plan items of BP-MAINTENANCE-24 become work orders as their dates come: each due date (anchor + n x period, for each work type) insid... | TENANT_ADMIN (planner) | partial | direct | no | no | see report |
 | BP-MAINTENANCE-27 | Daily sweep: the system makes the due orders (scheduled start path) - M-7 C | Once a day per tenant, at a night hour, the system runs the sweep: it reads the plan items due inside the horizon, applies the combine mo... | system (the Poller tick; audit actor named 'system') | implemented | direct | no | yes | see report |
-| BP-MAINTENANCE-28 | Meter readings by hand on the phone (technician) - M-8 | A technician opens an equipment item on the phone or PWA, sees its meters (unit, last value, date, who) and enters ONE reading (meter, va... | technician (a user holding TASK_WORKER plus the two atoms), TENANT_ADMIN (planner) | planned | direct | no | no | see report |
+| BP-MAINTENANCE-28 | Meter readings by hand on the phone (technician) - M-8 | A technician opens an equipment item on the phone or PWA, sees its meters (unit, last value, date, who) and enters ONE reading (meter, va... | technician (a user holding TASK_WORKER plus the two atoms), TENANT_ADMIN (planner) | partial | direct | no | no | see report |
 | BP-MAINTENANCE-29 | The planner moves the next due date; the change is recorded - M-9 | A planner opens one plan item (or the order of that date) and moves its next due date with a date picker, with an optional reason. | TENANT_ADMIN (planner) | planned | direct | no | no | see report |
 | BP-MAINTENANCE-30 | Calendar of due work (read-only) - M-10 | A planner (or anyone with MaintenanceRead) opens a month or week calendar of the work orders by planned date, plus the plan's NEXT DUE da... | TENANT_ADMIN (planner) | planned | direct | no | no | see report |
 | BP-MAINTENANCE-31 | Security: tenant isolation, atoms, duplicates and caps of the preventive plan chain | One security row for BP-MAINTENANCE-24..30: a class, plan, meter or reading of tenant A is never read or changed from tenant B (INV-1, IN... | TENANT_ADMIN, technician (a user holding TASK_WORKER plus the two atoms) | planned | direct | no | yes | see report |
@@ -958,7 +958,7 @@ The plan items of BP-MAINTENANCE-24 become work orders as their dates come: each
 
 1. **TENANT_ADMIN (planner)**: call `PUT /api/v1/modules/maintenance/classes/:id/plan (body: status active, paused or ended)`, function `Letflow.Modules.Maintenance.Plans.set_status`
    Result: a paused plan makes no order; resume makes none for the paused dates; an ended plan is never deleted, cannot be resumed (409 plan_ended) and its open orders finish; a changed period applies to dates not yet generated
-2. **TENANT_ADMIN (planner)**: call `POST /api/v1/modules/maintenance/plans/run (no body)`, function `Letflow.Modules.Maintenance.Plans.run`, `Letflow.Modules.Maintenance.Combine.pending`, `Letflow.Modules.Maintenance.Orders.create (the only way a plan makes an order)`
+2. **TENANT_ADMIN (planner)**: call `POST /api/v1/modules/maintenance/plans/run`, function `Letflow.Modules.Maintenance.Plans.run`, `Letflow.Modules.Maintenance.Combine.pending`, `Letflow.Modules.Maintenance.Orders.create (the only way a plan makes an order)`
    Result: one preventive order per due period inside the horizon (key = hash of card, class, lead work, date), caps per class and per run, the combine mode of BP-MAINTENANCE-25, the last past period only after a long stop with ONE maintenance_plan.periods_skipped audit row; the answer counts made, existing, waiting, skipped periods and failed entries
 
 **Refusals.**
@@ -1034,8 +1034,10 @@ A technician opens an equipment item on the phone or PWA, sees its meters (unit,
 
 **Steps.**
 
-1. **technician**: screen `phone / PWA: 'Meter reading' sheet on the item log (new, planned; apps/mobile/lib/features/maintenance/ is extended)`, call `POST /api/v1/modules/maintenance/meters/:id/readings (planned)`, `GET /api/v1/modules/maintenance/meters/:id/readings (planned)`, function `Letflow.Modules.Maintenance.Meters.enter_reading (new, planned: value must not go down; a correction is a new flagged reading)`
+1. **technician**: screen `phone / PWA: 'Meter reading' sheet on the item log (NOT built: parts 2 and 3)`, call `POST /api/v1/modules/maintenance/meters/:id/readings`, `GET /api/v1/modules/maintenance/meters/:id/readings`, `GET /api/v1/modules/maintenance/cards/:card_id/meters`, function `Letflow.Modules.Maintenance.Meters.enter_reading`
    Result: one reading row (value, read_at, read_by); the meter's last value and date move; an audit row
+2. **TENANT_ADMIN (planner)**: call `POST /api/v1/modules/maintenance/meters`, function `Letflow.Modules.Maintenance.Meters.create`
+   Result: 201 with the meter view (code unique per card, at most 20 per card, unit); one audit row maintenance_meter.created
 
 **Refusals.**
 
@@ -1044,13 +1046,19 @@ A technician opens an equipment item on the phone or PWA, sees its meters (unit,
 - an API token or an org-scoped grant: the 404 of an unknown meter (as in the other maintenance routes)
 - editing or deleting a reading: no route exists
 
+**Tests.**
+
+- `test/letflow/modules/maintenance/meters_router_test.exs MT-1..MT-12`
+- `test/letflow/modules/maintenance/registration_test.exs M-10`
+- `test/letflow/modules/maintenance/requests_router_test.exs R-07`
+
 **Runner scenario.**
 
 - none yet
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry on main yet: build task M-8 is queued after M-7 (PM order 7 Dec 2026, D-269: narrow atom, technicians only))
+- implementation: `partial` (requirement: REQ-923 (docs/requirements.yaml): the backend (atom, two types, `Meters`, four routes), built by task T-4229 (version 0.9.0). Remainder, to queue: the Flutter meter-reading sheet (part 2), the web/PWA meters tab (part 3), and the owner decision on how a non-admin technician gets the atom (decision D: signed grants widening, per-tenant overlay, or tenant-defined roles))
 - UAT: planned -- no runner scenario yet.
 - security: no
 - automation: scenario_blocked

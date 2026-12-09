@@ -58094,6 +58094,33 @@ requirements:
       - "6. The audit rows of a sweep name no actor and the manual run keeps its shape (SW-4, plans_test.exs PL-13, PL-14)."
       - "7. The system never activates the order process (SW-8); no cross-tenant write (SW-9); two checks at once make no duplicate (SW-10); an exception in one tenant stops that tenant only (PO-2)."
     depends_on: [REQ-916]
+  - id: REQ-923
+    title: "CMMS preventive plan M-8 (backend): meters of an item and readings entered by hand, narrow atom MaintenanceMeterReadingEnter (BP-MAINTENANCE-28)"
+    owner: ELIXIR-DEV
+    status: pending
+    stage: S7
+    # impl_order: UNREGISTERED -- blocked-by: REQ-922 -- M-8 follows the M-7 chain; PM order 7 Dec 2026 (D-269), task T-4229 carries no GitHub issue
+    # Source: task T-4229 design (state/tasks/T-4229/design.md), read on origin/main 82e24305b. Part 1 of 3: the phone sheet (part 2), the web/PWA tab (part 3) and the grant of the atom to a non-admin technician (decision D) are not in this entry.
+    description: >
+      Why. A technician must record the value of a meter (hours, km, cycles) of an item from the phone, so that
+      meter-based maintenance can follow (D-244 d); owner D-269: technicians only, the narrow atom. What. Module
+      maintenance 0.9.0 adds the atom MaintenanceMeterReadingEnter (no role grant), the module-managed types
+      maintenance_meter (unique per card and code, at most 20 per card) and maintenance_meter_reading
+      (append-only), the context Letflow.Modules.Maintenance.Meters and four routes: POST /meters
+      (MaintenancePlanManage), GET /cards/:card_id/meters and GET /meters/:id/readings (MaintenanceRead),
+      POST /meters/:id/readings (the new atom). The last value is derived from the readings. Entries on one
+      meter are serialised by a transaction advisory lock. A tenant that does nothing new keeps today's behaviour.
+    acceptance_criteria:
+      - "1. A planner sets up a meter on an active card; the code is unique per card; at most 20 per card (meters_router_test.exs MT-1)."
+      - "2. The atom holder enters one reading; read_by is the token user; read_at defaults to now (MT-2); the card shows unit, last value, date and who (MT-3)."
+      - "3. A lower value is refused with value_below_last, an equal one is allowed, nothing is written (MT-4)."
+      - "4. A wrong reading is never edited: a correction is a new flagged reading with a note and may be lower; no update or delete route exists (MT-5)."
+      - "5. Input rules: value format, read_at in the future or before the last, note length, unknown key, non-object body (MT-6); history paged newest first (MT-7)."
+      - "6. Narrow atom: a role without it gets 403; the manifest grants it to no role; only the two administrator catch-alls hold it (MT-8, requests_router_test.exs R-07, order_life_test.exs D-05)."
+      - "7. Tenant isolation: another tenant's meter, an unknown and a malformed id answer the same 404 (MT-9); flag off answers 404 on all four routes (MT-10)."
+      - "8. Two entries at once never leave a lower last value (MT-11); a retried idempotency key answers the original, another body is 409 (MT-12)."
+      - "9. Version 0.9.0, both types managed and tenant-wide (registration_test.exs M-01, M-10, previous_pack_test.exs)."
+    depends_on: [REQ-922]
   - id: REQ-897
     title: "CMMS slice 1 part 5: the work order keeps what was done: completing the work task stores the work done text and who and when, completing the close task stores who closed it and when, and a closed order is not changed"
     owner: ELIXIR-DEV
