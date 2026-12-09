@@ -79,7 +79,7 @@ expected_outcomes:
     description: The group Tenant administration holds the entries the administrator may use.
     verification:
       method: gui_screen
-      detail: In the menu screen the group Tenant administration lists Promotion Reviews, DLQ, Webhooks, Users, Groups, Tokens, Audit, Print Templates, Metrics and Solution Packs, and Number sequences when the administrator holds the permission to manage number sequences.
+      detail: In the menu screen the group Tenant administration lists Promotion Reviews, DLQ, Webhooks, Users, Groups, Tokens, Audit, Print Templates, Metrics and Solution Packs, and Number sequences when the administrator holds the permission to manage number sequences, and Approval routes when the administrator holds the permission to manage approval routes.
       evidence: menu_screen.
     on_fail:
       severity: MAJOR
@@ -91,7 +91,7 @@ expected_outcomes:
       method: gui_screen
       detail: >
         Every entry in the menu screen is one of three kinds and nothing else. (a) The thirteen core entries Instances, My Tasks, Definitions, Promotion Reviews, DLQ,
-        Webhooks, Users, Groups, Tokens, Audit, Print Templates, Metrics and Solution Packs; all thirteen are present. (b) The conditional entries Number sequences (only when the administrator holds the permission to manage number sequences), Import data (only when the
+        Webhooks, Users, Groups, Tokens, Audit, Print Templates, Metrics and Solution Packs; all thirteen are present. (b) The conditional entries Number sequences (only when the administrator holds the permission to manage number sequences), Approval routes (only when the administrator holds the permission to manage approval routes), Import data (only when the
         company has at least one list type it may import) and Module lifecycle (only when its feature switch is on, default off); with the switch off Module lifecycle is absent.
         (c) Module entries, only for modules installed in SwiftRoute, drawn from this closed list: Items, Lots, Codes, Locations, Location links, Legal companies, Sites, Org units, Positions, Employees, Stock documents, Balances, Movements, Counts, Asset cards, Asset documents, Asset balances, Asset movements, Exams, Question Bank, Grading and Exam builder, all listed under the group Work. Positive presence: for every module on the recorded installed list, all entries of that module are present under the group Work (module table: Catalog items = Items, Lots; Codes = Codes; Locations = Locations, Location links; Org = Legal companies, Sites, Org units, Positions, Employees; Stock = Stock documents, Balances, Movements, Counts; Assets = Asset cards, Asset documents, Asset balances, Asset movements; Exam = Exams, Question Bank, Grading, Exam builder); Import data is present when the company has an importable list type and absent otherwise; Module lifecycle is present when its switch is on. An entry named outside (a), (b) and (c),
         or a module entry of a module that is not installed, fails the outcome.
