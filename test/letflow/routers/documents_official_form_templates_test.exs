@@ -535,7 +535,7 @@ defmodule Letflow.Routers.DocumentsOfficialFormTemplatesTest do
         Letflow.Support.RouteInventory.routes()
         |> Enum.filter(&String.contains?(&1.path, "official-form-templates"))
 
-      assert length(rows) == 10
+      assert length(rows) == 11
       refute Enum.any?(rows, &String.contains?(&1.path, "tenant"))
 
       assert upload(fx, tmp, %{"tenant_id" => other.tenant_id}).status == 201
