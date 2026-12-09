@@ -453,7 +453,7 @@ defmodule Letflow.Modules.Stock do
   @impl true
   defmanifest(
     id: "stock",
-    version: "0.28.0",
+    version: "0.29.0",
     # REQ-770: a step-less module that declares a window upgrades from any version in it (no data steps).
     min_upgradable_from: "0.10.0",
     depends_on: ["catalog_items", "codes", "locations", "org"],
@@ -492,7 +492,8 @@ defmodule Letflow.Modules.Stock do
     settings_schema: %{
       "type" => "object",
       "properties" => %{
-        "count_freeze_limit_minutes" => %{"type" => "integer", "minimum" => 1, "maximum" => 5760}
+        "count_freeze_limit_minutes" => %{"type" => "integer", "minimum" => 1, "maximum" => 5760},
+        "lot_hold_enabled" => %{"type" => "boolean"}
       },
       "additionalProperties" => false
     },
@@ -811,7 +812,7 @@ defmodule Letflow.Modules.Stock do
         },
         scope_slot: "org_unit",
         max_event_lateness_hours: 96,
-        posting_guard: {Letflow.Modules.Stock.FreezeGuard, :check},
+        posting_guard: {Letflow.Modules.Stock.PostingGuard, :check},
         error_aliases: %{
           "insufficient_balance" => "insufficient_stock",
           "posting_held" => "location_frozen",
