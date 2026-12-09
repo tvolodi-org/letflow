@@ -2244,7 +2244,7 @@
       "requires": [
         "slug_w1"
       ],
-      "says": "T-4272: purge it (404 when none was made).",
+      "says": "T-4272: purge it (404 when none was made). W1 registers tenant_type 'production' (the full web payload), and TenantPurge refuses a production tenant by design (lib/letflow/tenant_purge.ex, eligible?: 409 not_eligible), so 409 is the product's answer here, not a cleanup fault (T-4345).",
       "do": {
         "api": "POST",
         "path": "/api/v1/tenants/${slug_w1}/purge",
@@ -2253,7 +2253,8 @@
       "expect": {
         "status": [
           200,
-          404
+          404,
+          409
         ]
       }
     },
