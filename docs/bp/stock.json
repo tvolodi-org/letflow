@@ -4360,19 +4360,21 @@
       {
         "actor": "STOREKEEPER",
         "forms": [
-          "admin/stock/balances"
+          "admin/stock/low-stock"
         ],
         "functions": [
-          "BalancesPage"
+          "LowStockPage"
         ],
         "route": [
-          "GET /api/v1/modules/stock/balances"
+          "GET /api/v1/modules/stock/minimums",
+          "PUT /api/v1/modules/stock/minimums",
+          "DELETE /api/v1/modules/stock/minimums/:id"
         ],
         "code_refs": [
-          "lib/letflow/modules/stock/router.ex:230",
-          "web/src/modules/stock/stockRoutes.tsx:41"
+          "web/src/modules/stock/stockRoutes.tsx:83",
+          "web/src/modules/stock/lowStock/LowStockPage.tsx:283"
         ],
-        "result": "planned (NEW-STK-01b, the web half): a list screen with its own menu item over GET /minimums; today the balances list has no minimum filter"
+        "result": "the low-stock screen (menu Low stock, StockRead): the set minimums with the below-minimum rows marked, the filter Below minimum only (on by default), a StockPost holder sets, replaces and deletes a minimum per item and place; a scoped reader gets the \"not available to you\" state. Not walked in a browser yet"
       }
     ],
     "inputs": [
@@ -4389,9 +4391,9 @@
       "a negative or non-numeric minimum: 422",
       "a pair with no minimum is not listed (not an error)"
     ],
-    "scenario": null,
-    "uat": "not walkable until the screen lands (NEW-STK-01b); that task writes the runner script (set minimum, receive below it, read the list, clean up).",
-    "requirement": "server part delivered by T-4225 (NEW-STK-01a, Refs); remainder: 'feat(stock): low-stock list screen (NEW-STK-01b)' (list screen, nav entry, messages en/ru/kk); owner answer D-269 item 4",
-    "status": "partial"
+    "scenario": "test/uat/processes/BP-STOCK-56-low-stock-minimum.json",
+    "uat": "API scenario test test/uat/processes/BP-STOCK-56-low-stock-minimum.json (set a minimum, read the below list, replace, refuse a negative, delete). The screen itself is NOT walked in a browser: the runner browser driver has no low-stock screen.",
+    "requirement": "server part delivered by T-4225 (NEW-STK-01a); screen by T-4287 (NEW-STK-01b); owner answer D-269 item 4",
+    "status": "implemented"
   }
 ]

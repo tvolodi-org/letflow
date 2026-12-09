@@ -34,6 +34,7 @@ defmodule Letflow.Modules.FixtureLedgerPost.PostingGuard do
     case :persistent_term.get({__MODULE__, :mode, prefix}, :ok) do
       :ok -> :ok
       {:held, _label} = held -> held
+      {:held, _label, _how} = held -> held
       :other -> :nope
       :raise -> raise "secret guard text"
       :throw -> throw(:secret_guard_text)

@@ -83,12 +83,14 @@ describe('N1 definition', () => {
       'admin/stock/help/:topic',
       'admin/stock/quick-count',
       'admin/stock/workbook-import',
+      'admin/stock/low-stock',
     ])
     expect(stockModuleDefinition.navItems.map((n) => [n.label, n.to, n.permission])).toEqual([
       ['Stock documents', '/admin/stock/documents', 'StockRead'],
       ['Balances', '/admin/stock/balances', 'StockRead'],
       ['Movements', '/admin/stock/movements', 'StockRead'],
       ['Counts', '/admin/stock/counts', 'StockRead'],
+      ['Low stock', '/admin/stock/low-stock', 'StockRead'],
       ['Quick count', '/admin/stock/quick-count', 'StockQuickCount'],
     ])
   })
