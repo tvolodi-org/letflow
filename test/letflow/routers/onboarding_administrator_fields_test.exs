@@ -379,9 +379,15 @@ defmodule Letflow.Routers.OnboardingAdministratorFieldsTest do
     assert platform_entry.trace_id == "t-router-7"
   end
 
-  test "POST /onboarding with a whitespace-only hostname answers 422 and creates no tenant",
+  # D-270 (BP-PLATFORM-43): a hostname is optional; a whitespace-only one is an EMPTY one, no longer
+  # refused as "required" (the process derives it from the short name and the first allowed suffix).
+  test "POST /onboarding with a whitespace-only hostname is not refused as a missing hostname",
        ctx do
-    refused!(ctx, %{"hostname" => "   "}, 422)
+    conn = call(ctx, :post, "/api/v1/onboarding", new_body(%{"hostname" => "   "}))
+
+    refute field_error?(conn, "hostname", "required"), conn.resp_body
+    refute field_error_on?(conn, "hostname"), conn.resp_body
+    assert Repo.get_by(OnboardingRecord, hostname: "   ") == nil
   end
 
   # The hostname is trimmed before the duplicate pre-check, so a padded value that matches a bound hostname is
