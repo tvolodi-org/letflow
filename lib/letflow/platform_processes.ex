@@ -192,6 +192,77 @@ defmodule Letflow.PlatformProcesses do
     end
   end
 
+  @doc "The key of the promotion definition, in the platform tenant (T-3031, BP-PLATFORM-14)."
+  @spec promote_definition_definition_name() :: String.t()
+  def promote_definition_definition_name, do: Letflow.PlatformProcesses.PromoteDefinition.name()
+
+  @doc """
+  The idempotency key of a promotion start: the three values that make the same promotion the same
+  request (source, target, process key). A repeat is a replay of the first start.
+  """
+  @spec promote_definition_start_key(map()) :: String.t()
+  def promote_definition_start_key(form) when is_map(form) do
+    "promote-definition:" <>
+      Enum.map_join([:source_tenant_id, :target_tenant_id, :process_key], ":", fn key ->
+        to_string(Map.get(form, key))
+      end)
+  end
+
+  @doc """
+  Starts the active `platform.promote_definition` in the PLATFORM tenant (T-3031, BP-PLATFORM-14
+  PROMOTE-3).
+
+  `form` carries `source_tenant_id`, `target_tenant_id` and `process_key` (strings). The start
+  permission (`:PromotionsManage`, platform scope) is checked by `Letflow.Engine.create/2`: a
+  non-holder gets the answer of an unknown definition and nothing is written.
+
+  The approval of the promotion is the approval route of module `platform`. A platform tenant with
+  NO route row (or a route with no stage) refuses the start with `{:error, :approval_route_missing}`
+  before anything is written, so a promotion never runs unapproved. `opts` as for
+  `start_register_tenant/2` (`:actor_id`, `:idempotency_key` -- default: the start key of the form --
+  and `:auth_context`). Never raises: a malformed form is `{:error, :invalid_request}`.
+  """
+  @spec start_promote_definition(map(), keyword()) ::
+          {:ok, Engine.create_result()} | {:error, term()}
+  def start_promote_definition(form, opts) when is_map(form) and is_list(opts) do
+    keys = [:source_tenant_id, :target_tenant_id, :process_key]
+
+    with {:ok, actor_id} <- fetch_opt(opts, :actor_id),
+         true <- Enum.all?(keys, &present?(Map.get(form, &1))) or {:error, :invalid_request},
+         {:ok, platform_prefix} <- platform_prefix_or_error(),
+         :ok <- require_approval_route(platform_prefix) do
+      Engine.create(
+        %{
+          definition_name: promote_definition_definition_name(),
+          initial_variables: Map.new(keys, &{Atom.to_string(&1), Map.get(form, &1)}),
+          actor_id: actor_id,
+          idempotency_key:
+            Keyword.get(opts, :idempotency_key) || promote_definition_start_key(form)
+        },
+        prefix: platform_prefix,
+        auth_context: Keyword.get(opts, :auth_context)
+      )
+    end
+  end
+
+  defp platform_prefix_or_error do
+    case PlatformTenant.platform_prefix() do
+      {:ok, prefix} -> {:ok, prefix}
+      :error -> {:error, :platform_tenant_not_configured}
+    end
+  end
+
+  # No route row (or one with no stage) = the stage would read as "no route" and the task would be
+  # completed on one click: refuse the start instead (Letflow.Approval.Stage.route_for/3).
+  defp require_approval_route(prefix) do
+    module_id = Letflow.PlatformProcesses.PromoteDefinition.route_module()
+
+    case Letflow.Repo.get_by(Letflow.Approval.Route, [module_id: module_id], prefix: prefix) do
+      %{stages: [_ | _]} -> :ok
+      _none -> {:error, :approval_route_missing}
+    end
+  end
+
   @doc """
   Starts the active version of the registration definition in the PLATFORM
   tenant.

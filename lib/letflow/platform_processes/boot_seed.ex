@@ -5,7 +5,8 @@ defmodule Letflow.PlatformProcesses.BootSeed do
 
   No new way to create anything: this only seeds the SHIPPED platform definitions
   (`platform.register_tenant`, then `platform.tenant_lifecycle`,
-  `platform.set_script_policy` and `platform.handle_problem_report`) through the same
+  `platform.set_script_policy`, `platform.handle_problem_report` and
+  `platform.promote_definition`) through the same
   idempotent seed the mix task uses.
 
   Two callers:
@@ -39,7 +40,8 @@ defmodule Letflow.PlatformProcesses.BootSeed do
   @other_definitions [
     Letflow.PlatformProcesses.TenantLifecycleDefinition,
     Letflow.PlatformProcesses.ScriptPolicyDefinition,
-    Letflow.PlatformProcesses.ProblemReportDefinition
+    Letflow.PlatformProcesses.ProblemReportDefinition,
+    Letflow.PlatformProcesses.PromoteDefinition
   ]
 
   @doc "True only when the setting is exactly `true`."
