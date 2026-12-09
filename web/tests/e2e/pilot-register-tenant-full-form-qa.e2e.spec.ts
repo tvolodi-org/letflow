@@ -70,6 +70,8 @@ function describeError(detail: unknown): string {
 
 const created: { slug: string; authorization: string; tenantType: string }[] = []
 const instances: { id: string; authorization: string }[] = []
+/** T-4339: the mail destinations THIS run opened (never one that was already there). */
+const doors: { domain: string; authorization: string }[] = []
 
 async function startForm(page: Page): Promise<{ instanceId: string; authorization: string }> {
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -104,6 +106,7 @@ test.describe('BP-PLATFORM-01 W: the FULL tenant registration form on QA', () =>
   test.beforeEach(() => {
     created.length = 0
     instances.length = 0
+    doors.length = 0
   })
 
   // A registration the test made is deactivated and purged again; a form left open is cancelled.
@@ -120,6 +123,16 @@ test.describe('BP-PLATFORM-01 W: the FULL tenant registration form on QA', () =>
       // An ERROR instance does not block the purge. Only the "test" variant is purgeable.
       const why = !purge.ok() && t.tenantType === 'production' ? ' (a production tenant is refused by the purge rule; left deactivated)' : ''
       const sentence = `cleanup of ${t.slug} (${t.tenantType}): deactivate ${deactivate.status()}, purge ${purge.status()}${purgeBody}${why}`
+      console.log(`[cleanup] ${sentence}`)
+      test.info().annotations.push({ type: 'cleanup', description: sentence })
+    }
+    // T-4339: close the door this run opened, and only that one (the pinned scenario's own entry stays).
+    for (const d of doors) {
+      const del = await request.delete(
+        new URL(`/api/v1/outbound-destinations?channel=email&destination=${encodeURIComponent(d.domain)}`, base).toString(),
+        { headers: { authorization: d.authorization } },
+      )
+      const sentence = `cleanup of the mail destination ${d.domain}: delete ${del.status()}`
       console.log(`[cleanup] ${sentence}`)
       test.info().annotations.push({ type: 'cleanup', description: sentence })
     }
@@ -150,6 +163,21 @@ test.describe('BP-PLATFORM-01 W: the FULL tenant registration form on QA', () =>
         const input = panel.getByTestId(`form-field-${field}`)
         await input.fill(value)
         await expect(input).toHaveValue(value)
+      }
+
+      // T-4339: the notice is sent through the dispatcher, which re-reads the platform tenant's closed outbound
+      // allow-list; open the mail destination of this registration's recipient domain before the form is submitted.
+      const domain = values.admin_email.split('@')[1]
+      const listUrl = new URL('/api/v1/outbound-destinations', base).toString()
+      const listed = await request.get(listUrl, { headers: { authorization } })
+      const already = listed.ok() && (await listed.text()).includes(domain)
+      if (already) {
+        recordOutcome(`mail destination ${domain} was already open (not opened by this run, left alone)`)
+      } else {
+        const door = await request.post(listUrl, { headers: { authorization }, data: { channel: 'email', destination: domain } })
+        if (door.ok()) doors.push({ domain, authorization })
+        recordOutcome(`opened mail destination ${domain}: POST ${door.status()}`)
+        expect(door.ok(), `POST /outbound-destinations for ${domain}`).toBe(true)
       }
 
       const complete = page.waitForResponse(
