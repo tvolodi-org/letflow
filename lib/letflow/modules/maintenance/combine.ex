@@ -17,6 +17,9 @@ defmodule Letflow.Modules.Maintenance.Combine do
     ones are in `includes` (position order). Equal periods: the earlier position leads.
   - `"add_up"`: one entry per work per date, `includes` empty.
 
+  M-9 (REQ-924): a work may carry its own `"anchor"` (`with_anchors/2`, a planner's series move); it
+  replaces the shared anchor for that work only. Without one nothing changes.
+
   `pending/3` (M-7 B) is the same arithmetic with a per-work frontier and the last-period rule.
 
   "Longer" compares periods in days with a month counted as 30.4375 days (in integers).
@@ -44,6 +47,35 @@ defmodule Letflow.Modules.Maintenance.Combine do
           [Map.put(wt, "position", index)]
       end
     end)
+  end
+
+  @doc """
+  M-9 (REQ-924): puts `"anchor"` (a `Date`) on each work whose key is in `anchors` (work key => ISO
+  date, a planner's series move). A bad value is ignored, never raised.
+  """
+  @spec with_anchors([work()], term()) :: [work()]
+  def with_anchors(works, anchors) when is_list(works) and is_map(anchors) do
+    Enum.map(works, fn work ->
+      with text when is_binary(text) <- Map.get(anchors, work["key"]),
+           true <- byte_size(text) <= 10,
+           {:ok, date} <- Date.from_iso8601(text) do
+        Map.put(work, "anchor", date)
+      else
+        _ -> work
+      end
+    end)
+  end
+
+  def with_anchors(works, _anchors) when is_list(works), do: works
+
+  @doc "M-9: the first date of the series of `work` (shared `anchor` unless it has its own) after `after_date`."
+  @spec next_date(work(), Date.t(), Date.t()) :: Date.t() | nil
+  def next_date(work, anchor, %Date{} = after_date) do
+    until = Date.shift(after_date, year: 5)
+
+    work
+    |> dates(anchor, until)
+    |> Enum.find(&(Date.compare(&1, after_date) == :gt))
   end
 
   @doc "Due entries of `works` between `from` and `until` (both included), sorted by date then position."
@@ -145,8 +177,10 @@ defmodule Letflow.Modules.Maintenance.Combine do
   defp span(%{"period_value" => v, "period_unit" => "day"}), do: v * 10_000
   defp span(%{"period_value" => v, "period_unit" => "month"}), do: v * 304_375
 
-  defp dates(%{"period_value" => v, "period_unit" => unit}, anchor, until)
+  defp dates(%{"period_value" => v, "period_unit" => unit} = work, anchor, until)
        when is_integer(v) and v > 0 do
+    anchor = Map.get(work, "anchor", anchor)
+
     1
     |> Stream.iterate(&(&1 + 1))
     |> Stream.map(&shift(anchor, &1 * v, unit))

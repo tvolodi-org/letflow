@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `maintenance` has 31 process(es): 20 implemented, 8 partial, 3 planned. Executed by: 31 direct, 0 definition.
+The area `maintenance` has 31 process(es): 20 implemented, 9 partial, 2 planned. Executed by: 31 direct, 0 definition.
 
 ## The processes of the area
 
@@ -39,7 +39,7 @@ The area `maintenance` has 31 process(es): 20 implemented, 8 partial, 3 planned.
 | BP-MAINTENANCE-26 | Period plans: ONE order per due period, caps and the last-period rule after a long stop - M-7 B | The plan items of BP-MAINTENANCE-24 become work orders as their dates come: each due date (anchor + n x period, for each work type) insid... | TENANT_ADMIN (planner) | partial | direct | no | no | see report |
 | BP-MAINTENANCE-27 | Daily sweep: the system makes the due orders (scheduled start path) - M-7 C | Once a day per tenant, at a night hour, the system runs the sweep: it reads the plan items due inside the horizon, applies the combine mo... | system (the Poller tick; audit actor named 'system') | implemented | direct | no | yes | see report |
 | BP-MAINTENANCE-28 | Meter readings by hand on the phone (technician) - M-8 | A technician opens an equipment item on the phone or PWA, sees its meters (unit, last value, date, who) and enters ONE reading (meter, va... | technician (a user holding TASK_WORKER plus the two atoms), TENANT_ADMIN (planner) | partial | direct | no | no | see report |
-| BP-MAINTENANCE-29 | The planner moves the next due date; the change is recorded - M-9 | A planner opens one plan item (or the order of that date) and moves its next due date with a date picker, with an optional reason. | TENANT_ADMIN (planner) | planned | direct | no | no | see report |
+| BP-MAINTENANCE-29 | The planner moves the next due date; the change is recorded - M-9 | A planner opens one plan item (or the order of that date) and moves its next due date with a date picker, with an optional reason. | TENANT_ADMIN (planner) | partial | direct | no | no | see report |
 | BP-MAINTENANCE-30 | Calendar of due work (read-only) - M-10 | A planner (or anyone with MaintenanceRead) opens a month or week calendar of the work orders by planned date, plus the plan's NEXT DUE da... | TENANT_ADMIN (planner) | planned | direct | no | no | see report |
 | BP-MAINTENANCE-31 | Security: tenant isolation, atoms, duplicates and caps of the preventive plan chain | One security row for BP-MAINTENANCE-24..30: a class, plan, meter or reading of tenant A is never read or changed from tenant B (INV-1, IN... | TENANT_ADMIN, technician (a user holding TASK_WORKER plus the two atoms) | planned | direct | no | yes | see report |
 
@@ -1065,22 +1065,30 @@ A technician opens an equipment item on the phone or PWA, sees its meters (unit,
 
 ## BP-MAINTENANCE-29 -- The planner moves the next due date; the change is recorded - M-9
 
-A planner opens one plan item (or the order of that date) and moves its next due date with a date picker, with an optional reason. By default only THIS date moves; the series (the dates after it) moves only when the planner picks 'move the series' (then the anchor shifts) (D-243 point 4; open point 1 of T-3653 section 7: the owner confirms 'this date only' as the default). If the order for that date already exists it is re-dated, not duplicated (the due key stays the original). Every change writes a plan-change row: who, when, old value, new value, reason, scope. Common practice: preventive maintenance as planned, periodic work per equipment class (EN 13306:2017 terminology of preventive and planned maintenance; Moubray, Reliability-centered Maintenance, 2nd ed. 1997, grouping of tasks into one visit; clause and page numbers UNVERIFIED, not opened in this step). CORE: class, work types with periods, one order per due date, combine rule. TENANT CUSTOMIZATION: the classes, the work types and periods, the combine mode, the caps, the horizon. Side of the rule: a human decision, so a business process; the re-dating is a function. Uses the audit pattern of the order (Audit.insert_entry at lib/letflow/modules/maintenance/orders.ex:745).
+A planner opens one plan item (or the order of that date) and moves its next due date with a date picker, with an optional reason. By default only THIS date moves; the series (the dates after it) moves only when the planner picks 'move the series' (then the anchor shifts) (D-243 point 4; open point 1 of T-3653 section 7: the owner confirms 'this date only' as the default). If the order for that date already exists it is re-dated, not duplicated (the due key stays the original). Every change writes a plan-change row: who, when, old value, new value, reason, scope. Common practice: preventive maintenance as planned, periodic work per equipment class (EN 13306:2017 terminology of preventive and planned maintenance; Moubray, Reliability-centered Maintenance, 2nd ed. 1997, grouping of tasks into one visit; clause and page numbers UNVERIFIED, not opened in this step). CORE: class, work types with periods, one order per due date, combine rule. TENANT CUSTOMIZATION: the classes, the work types and periods, the combine mode, the caps, the horizon. Side of the rule: a human decision, so a business process; the re-dating is a function. Built in T-4230 (REQ-924, module 0.10.0): the backend; the screen is part 2. The plan item is card + work (no plan-item record).
 
 **Actors and their permissions.**
 
-- `TENANT_ADMIN (planner)` -- MaintenancePlanManage (new, planned; today only TENANT_ADMIN and PLATFORM_ADMIN would hold it, no role grant)
+- `TENANT_ADMIN (planner)` -- MaintenancePlanManage and MaintenanceOrderManage (existing atoms, no new atom)
 
 **Steps.**
 
-1. **TENANT_ADMIN (planner)**: screen `admin/maintenance/orders/:id (existing page, web/src/modules/maintenance/maintenanceRoutes.tsx:27): 'Planned date' with a date picker (new field)`, `plan item detail (planned)`, call `PATCH /api/v1/modules/maintenance/plan-items/:id/next-due (planned)`, function `Letflow.Modules.Maintenance.Plans.move_due (new, planned: this_date | series)`, `Letflow.Modules.Maintenance.Orders (existing, re-dating an order)`, `Letflow.Audit.insert_entry (existing)`
-   Result: the date moved; this date only unless 'series'; the existing order re-dated; a history row with who, when, old, new, reason
+1. **TENANT_ADMIN (planner)**: screen `screen not built (part 2): 'Planned date' date picker on the order page and the card plan section`, call `POST /api/v1/modules/maintenance/cards/:card_id/plan/move`, function `Letflow.Modules.Maintenance.Plans.move_due`, `Letflow.Modules.Maintenance.Orders.redate`, `Letflow.Audit.insert_entry (through Plans.audit/8)`
+   Result: 200 with the move view; this date only unless scope series; the existing order re-dated, or the next order made on the new date; one audit row maintenance_plan.due_moved
 
 **Refusals.**
 
-- a caller without MaintenancePlanManage: 403
-- a date in the past or before the last done date: 422
-- a closed order is never re-dated (it is never changed, orders.ex moduledoc)
+- a caller without MaintenancePlanManage or MaintenanceOrderManage: 403
+- new_date in the past, over 730 days, before the last done date or at/after the next date of the series (this_date): 422 new_date_in_past, new_date_out_of_range, new_date_before_last, new_date_after_next
+- a date that is not the work's next due date and has no order: 422 due_date_not_next
+- a done, closed or cancelled order: 409 order_not_redatable; a paused or ended plan: 409 plan_not_active
+- unknown work, bad scope, long reason, unknown key: 422
+
+**Tests.**
+
+- `test/letflow/modules/maintenance/combine_test.exs CB-M1, CB-M2`
+- `test/letflow/modules/maintenance/plan_move_test.exs MV-1..MV-10`
+- `test/letflow/modules/maintenance/registration_test.exs M-09`
 
 **Runner scenario.**
 
@@ -1088,7 +1096,7 @@ A planner opens one plan item (or the order of that date) and moves its next due
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry on main yet: build task M-9 is queued after M-7 (PM order 7 Dec 2026, D-269: yes, an audit row))
+- implementation: `partial` (requirement: REQ-924 (the backend, built by T-4230, module 0.10.0). Remainder, to queue: the screen part (date picker on the order page and the card plan section).)
 - UAT: planned -- no runner scenario yet.
 - security: no
 - automation: scenario_blocked

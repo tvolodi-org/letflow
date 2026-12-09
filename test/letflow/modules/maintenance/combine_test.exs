@@ -142,4 +142,29 @@ defmodule Letflow.Modules.Maintenance.CombineTest do
       assert Enum.map(list2, & &1["date"]) == ["2026-07-15", "2026-09-15"]
     end
   end
+
+  describe "M-9 per-work anchors" do
+    test "CB-M1 a work with its own anchor counts from it, a bad value is ignored" do
+      works =
+        @types
+        |> Combine.effective_works(%{})
+        |> Combine.with_anchors(%{"check" => "2026-01-20", "lubrication" => "nope", "x" => 5})
+
+      assert hd(works)["anchor"] == ~D[2026-01-20]
+      refute Map.has_key?(List.last(works), "anchor")
+      assert Combine.with_anchors(works, :bad) == works
+
+      list = Combine.due(works, "add_up", %{@range | until: ~D[2026-04-30]})
+      checks = for e <- list, e["work_key"] == "check", do: e["date"]
+      assert checks == ["2026-02-20", "2026-03-20", "2026-04-20"]
+      lubes = for e <- list, e["work_key"] == "lubrication", do: e["date"]
+      assert lubes == ["2026-04-15"]
+    end
+
+    test "CB-M2 next_date is the first date after, with month-end anchors" do
+      w = wt("w", 1, "month")
+      assert Combine.next_date(w, ~D[2026-01-31], ~D[2026-02-28]) == ~D[2026-03-31]
+      assert Combine.next_date(w, ~D[2026-01-31], ~D[2026-01-31]) == ~D[2026-02-28]
+    end
+  end
 end

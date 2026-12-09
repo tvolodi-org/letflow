@@ -226,6 +226,7 @@ POST /modules/maintenance/meters MaintenancePlanManage
 POST /modules/maintenance/meters/:id/readings MaintenanceMeterReadingEnter
 POST /modules/maintenance/orders MaintenanceOrderManage
 POST /modules/maintenance/orders/:id/assign MaintenanceOrderManage
+POST /modules/maintenance/cards/:card_id/plan/move MaintenancePlanManage
 POST /modules/maintenance/plans/run MaintenancePlanManage
 POST /modules/maintenance/requests MaintenanceRequestCreate
 POST /modules/maintenance/requests/:id/photos MaintenanceRequestCreate

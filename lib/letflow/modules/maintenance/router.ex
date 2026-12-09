@@ -24,6 +24,7 @@ defmodule Letflow.Modules.Maintenance.Router do
   | `PUT /classes/:id/plan` (body exactly `status`: `active`, `paused` or `ended`) (M-7 B, REQ-916) | `MaintenancePlanManage` | `Plans.set_status/4` | 200 class view with `plan_status`; 409 `plan_ended` |
   | `POST /plans/run` (no body; the caller also needs `MaintenanceOrderManage`, else 403) (M-7 B) | `MaintenancePlanManage` | `Plans.run/2` | 200 run result |
   | `PUT /cards/:card_id/class` (body `class_id` or null, `exceptions`) | `MaintenancePlanManage` | `Classes.link_card/4` | 200 link view |
+  | `POST /cards/:card_id/plan/move` (body `work_key`, `due_date`, `new_date`, optional `scope` `this_date`/`series` and `reason`; the caller also needs `MaintenanceOrderManage`) (M-9, REQ-924) | `MaintenancePlanManage` | `Plans.move_due/4` | 200 move view; 409 `plan_not_active`, `order_not_redatable`; 422 `new_date_in_past`, `new_date_before_last`, `new_date_after_next`, `due_date_not_next`, `work_key_unknown` |
   | `GET /cards/:card_id/plan` (`from`, `until`) | `MaintenanceRead` | `Classes.card_plan/3` | 200 plan |
   | `GET /settings` | `MaintenanceRead` | `Settings.combine_mode/1` | 200 `combine_mode` |
   | `PUT /settings` (body exactly `combine_mode`) | `MaintenancePlanManage` | `Settings.put_combine_mode/3` | 200 `combine_mode`, one audit entry |
@@ -292,6 +293,25 @@ defmodule Letflow.Modules.Maintenance.Router do
     end)
   end
 
+  authz_post "/cards/:card_id/plan/move", :MaintenancePlanManage do
+    guarded(conn, :plan, fn conn, access ->
+      with {:ok, _} <- Access.check(conn, :manage) do
+        render(
+          conn,
+          Plans.move_due(
+            access.prefix,
+            conn.params["card_id"],
+            conn.body_params,
+            order_opts(conn, access, nil)
+          ),
+          200
+        )
+      else
+        :error -> Response.forbidden(conn, "permission MaintenanceOrderManage required")
+      end
+    end)
+  end
+
   authz_get "/cards/:card_id/plan", :MaintenanceRead do
     guarded(conn, :read, fn conn, access ->
       params = Plug.Conn.fetch_query_params(conn).query_params
@@ -457,7 +477,9 @@ defmodule Letflow.Modules.Maintenance.Router do
               :meter_code_taken,
               :meter_limit_reached,
               :card_has_class,
-              :plan_ended
+              :plan_ended,
+              :plan_not_active,
+              :order_not_redatable
             ] do
     problem = Error.conflict("request refused")
     Response.send_problem(conn, %{problem | extensions: %{"reason" => Atom.to_string(reason)}})

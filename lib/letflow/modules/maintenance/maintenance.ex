@@ -28,6 +28,8 @@ defmodule Letflow.Modules.Maintenance do
   Version 0.9.0 (M-8, REQ-923, BP-MAINTENANCE-28) adds the meters of an item and their hand-entered
   readings (`Meters`; types `maintenance_meter`, `maintenance_meter_reading`), four routes and the
   narrow atom `MaintenanceMeterReadingEnter`, granted to no role.
+  Version 0.10.0 (M-9, REQ-924, BP-MAINTENANCE-29) adds the planner's move of a due date
+  (`POST /cards/:card_id/plan/move`, `Plans.move_due/4`) and the link field `work_anchors`, no new atom.
   The manifest has no
   `role_grants`, so the only holders are the two administrator catch-alls (decision 0055 D7).
 
@@ -107,7 +109,7 @@ defmodule Letflow.Modules.Maintenance do
   @impl true
   defmanifest(
     id: "maintenance",
-    version: "0.9.0",
+    version: "0.10.0",
     # T-2400: step-less window from 0.1.0 (the entity types and the pack process of 0.2.0..0.5.0 are
     # additive); the plan's class rows still gate unsafe changes. Without it a bump strands every tenant.
     min_upgradable_from: "0.1.0",
@@ -155,6 +157,7 @@ defmodule Letflow.Modules.Maintenance do
       {"PUT", "/settings", :MaintenancePlanManage},
       {"PUT", "/classes/:id/plan", :MaintenancePlanManage},
       {"POST", "/plans/run", :MaintenancePlanManage},
+      {"POST", "/cards/:card_id/plan/move", :MaintenancePlanManage},
       {"POST", "/meters", :MaintenancePlanManage},
       {"GET", "/cards/:card_id/meters", :MaintenanceRead},
       {"POST", "/meters/:id/readings", :MaintenanceMeterReadingEnter},

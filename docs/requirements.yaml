@@ -58121,6 +58121,30 @@ requirements:
       - "8. Two entries at once never leave a lower last value (MT-11); a retried idempotency key answers the original, another body is 409 (MT-12)."
       - "9. Version 0.9.0, both types managed and tenant-wide (registration_test.exs M-01, M-10, previous_pack_test.exs)."
     depends_on: [REQ-922]
+  - id: REQ-924
+    title: "CMMS preventive plan M-9 (backend): the planner moves a due date, this date only by default, the series on request, one audit row (BP-MAINTENANCE-29)"
+    owner: ELIXIR-DEV
+    status: pending
+    stage: S7
+    # impl_order: UNREGISTERED -- blocked-by: REQ-923 -- M-9 follows the M-8 chain; PM order 7 Dec 2026 (D-269), task T-4230 carries no GitHub issue
+    # Source: task T-4230 design (state/tasks/T-4230/design.md), read on origin/main 16e3c8d30. Part 1: the screen (date picker on the order page and the card plan section) is part 2 and is not in this entry.
+    description: >
+      Why. A planner must move one due date (a holiday, a shutdown) without moving the whole series, and every
+      change must be traceable. What. Module maintenance 0.10.0 adds POST /cards/:card_id/plan/move
+      (MaintenancePlanManage plus MaintenanceOrderManage checked in code, no new atom), Plans.move_due/4 and
+      Orders.redate/4, and the link field work_anchors. An existing open or in-work order is re-dated, never
+      duplicated; with no order the next due entry is made at once on the new date. One audit row
+      maintenance_plan.due_moved per change. A tenant that does nothing new keeps today's behaviour.
+    acceptance_criteria:
+      - "1. This date only by default: the order is made or re-dated, never duplicated, a retry is a no-op (plan_move_test.exs MV-1, MV-2)."
+      - "2. The series moves only with scope series (MV-3)."
+      - "3. One audit row with who, when, old and new date, reason and scope (MV-1)."
+      - "4. Refusals: past date, out of range, after the next date, not the next due date, unknown work, bad input, paused plan (MV-6, MV-8)."
+      - "5. Tenant isolation: another tenant's, unknown and malformed card ids answer 404 (MV-10)."
+      - "6. Both combine modes keep working (combine_test.exs CB-M1, plans_test.exs unchanged)."
+      - "7. The link keeps the series anchors on a re-link to the same class (MV-3)."
+      - "8. Version 0.10.0, route registered (registration_test.exs, previous_pack_test.exs)."
+    depends_on: [REQ-916]
   - id: REQ-897
     title: "CMMS slice 1 part 5: the work order keeps what was done: completing the work task stores the work done text and who and when, completing the close task stores who closed it and when, and a closed order is not changed"
     owner: ELIXIR-DEV

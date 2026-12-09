@@ -211,7 +211,7 @@ work_order_definition = %{
 
 document = %{
   "pack_id" => "letflow-maintenance",
-  "version" => "0.9.0",
+  "version" => "0.10.0",
   "bpm_export_schema_version" => Letflow.Definitions.ExportImport.export_schema_version(),
   "exported_at" => "2026-11-20T00:00:00Z",
   "definitions" => [work_order_definition],

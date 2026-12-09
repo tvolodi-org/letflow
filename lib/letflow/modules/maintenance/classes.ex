@@ -248,6 +248,7 @@ defmodule Letflow.Modules.Maintenance.Classes do
       %{"asset_card_id" => card_record_id, "exceptions" => ex}
       |> then(&if(class_id, do: Map.put(&1, "class_id", class_id), else: &1))
       |> then(&if(linked_on, do: Map.put(&1, "linked_on", linked_on), else: &1))
+      |> keep_anchors(existing, class_id)
 
     result =
       case existing do
@@ -262,6 +263,19 @@ defmodule Letflow.Modules.Maintenance.Classes do
       {:ok, link_view_of(row)}
     end
   end
+
+  # M-9 (REQ-924): a planner's series anchors survive a re-link to the SAME class; any other change drops them.
+  defp keep_anchors(fv, %Latest{field_values: old}, class_id) when is_binary(class_id) do
+    case old do
+      %{"class_id" => ^class_id, "work_anchors" => %{} = anchors} when anchors != %{} ->
+        Map.put(fv, "work_anchors", anchors)
+
+      _ ->
+        fv
+    end
+  end
+
+  defp keep_anchors(fv, _existing, _class_id), do: fv
 
   defp link_view(prefix, card_record_id) do
     {:ok,
@@ -279,7 +293,8 @@ defmodule Letflow.Modules.Maintenance.Classes do
       "card_id" => fv["asset_card_id"],
       "class_id" => fv["class_id"],
       "exceptions" => fv["exceptions"] || %{},
-      "linked_on" => fv["linked_on"]
+      "linked_on" => fv["linked_on"],
+      "work_anchors" => fv["work_anchors"] || %{}
     }
   end
 
@@ -307,7 +322,11 @@ defmodule Letflow.Modules.Maintenance.Classes do
            date_param(params, "from", lfv["linked_on"] || Date.to_iso8601(today(prefix))),
          {:ok, until} <- date_param(params, "until", Date.to_iso8601(Date.shift(from, day: 365))),
          :ok <- check_range(from, until) do
-      works = Combine.effective_works(class.field_values["work_types"], lfv["exceptions"] || %{})
+      works =
+        class.field_values["work_types"]
+        |> Combine.effective_works(lfv["exceptions"] || %{})
+        |> Combine.with_anchors(lfv["work_anchors"] || %{})
+
       anchor = anchor(lfv, from)
 
       {:ok,
