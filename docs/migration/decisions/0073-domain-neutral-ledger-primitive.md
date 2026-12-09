@@ -455,6 +455,15 @@ it posts it, after its approval. Because it takes one write per damaged line, an
 47 damaged lines is refused when it is saved; a larger write-off needs a bulk record write in the platform,
 which is not decided.
 
+## Amended by REQ-919 (MES-S2: unaliased hold, in_keys; T-4250, 2026-12-08)
+
+The posting guard may answer a third form, `{:held, label, :unaliased}` (the same label pattern as `{:held, label}`). It
+refuses as `posting_held` and the wire code is the core code: the registration's `error_aliases` entry for `posting_held`
+is NOT applied, so one registration can alias the freeze refusal (stock: `location_frozen`) and still answer a typed
+`posting_held` for another rule (the stock lot hold). `{:held, label}` is unchanged. The neutral guard summary gains
+`in_keys`: the balance keys of the legs with a positive quantity (`[]` for a reversal), so a guard can tell the to-side
+of a transfer. The audit entry `ledger.posting_held` is written for both forms.
+
 ## Waived for a one-site customer (owner/PM 2026-11-19)
 
 Two items are WAIVED for the one-site pilot. REQ-901..906 (L7 part 2) specify `expected_document_version`, the binding of a posting to the issued document version and the typed `master_inactive` refusal, and exclude these two:

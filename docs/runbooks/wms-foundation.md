@@ -322,8 +322,19 @@ this section was written. It covers the types `catalog_uom`, `catalog_item`, `ca
     whose `catalog_lot` type has no instance yet. Between deploy and the module upgrade a tenant's active definition
     has no `quality_status`: creating a lot without `quality_status` works, while a lot created in `quarantine` and a
     quarantine of an existing lot are refused 422 `record_payload_invalid` until the upgrade runs. The field is not
-    queried, so the upgrade needs no table change. Nothing in stock reads the status yet: the posting guard that
-    refuses a held lot is a later item (MES-S2, setting `lot_hold_enabled`, default off).
+    queried, so the upgrade needs no table change. Stock reads the status only through the lot hold of item 27 below
+    (MES-S2, setting `lot_hold_enabled`, default off).
+
+27. **Lot hold (MES-S2, `stock` 0.29.0, REQ-919, decision 0087).** The stock posting guard is `Letflow.Modules.Stock.PostingGuard`:
+    the count freeze first (`location_frozen`, unchanged), then the lot rule, only when the stock setting `lot_hold_enabled`
+    is `true` (absent means false). Switch it with `PUT /api/v1/tenant/modules/stock/settings`; that PUT replaces the WHOLE
+    settings document, so send `count_freeze_limit_minutes` back too. A lot with `quality_status` `quarantine` or `rejected`
+    is then refused when it is issued, handed over, consumed by a batch (`batch_consume`), taken out by a kind change, or
+    transferred INTO a place with `customer_location` true: `409 posting_held`, `held_by` `lot-quarantine` or
+    `lot-rejected`, nothing written, audit `ledger.posting_held`. Receipt, opening, write-off, return, counts, batch
+    produce, reversals and transfers between the company's own places stay allowed. A lot with no stored status counts as
+    released. To release: `POST .../catalog_items/lots/:id/quality` (item 26), then complete the posting task again. The
+    quality writer takes the exclusive hold of the stock ledger, so a status change and a posting never interleave.
 
 ## Locations module limits
 

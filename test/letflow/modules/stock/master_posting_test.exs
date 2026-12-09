@@ -674,7 +674,7 @@ defmodule Letflow.Modules.Stock.MasterPostingTest do
   describe "MI-MAN REQ-904 criterion 5: the manifest is unchanged" do
     test "MI-MAN-1 the stock manifest hash and version equal the pinned values" do
       m = Stock.manifest()
-      assert m.version == "0.28.0"
+      assert m.version == "0.29.0"
 
       # REQ-904 changed no declaration; re-pinned at 0.25.0 (T-3459: the StockWithdraw permission and route)
       # T-3453: the two inspection entity types and their scope declarations, same version

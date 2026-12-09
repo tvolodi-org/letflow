@@ -51,7 +51,7 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
       "posting_held" => "location_frozen",
       "balance_changed" => "quick_count_stale"
     },
-    posting_guard: %{module: Letflow.Modules.Stock.FreezeGuard, function: :check},
+    posting_guard: %{module: Letflow.Modules.Stock.PostingGuard, function: :check},
     policy: %{module: Letflow.Modules.Stock.LedgerPolicy, function: :declare}
   }
 
@@ -59,7 +59,7 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
     m = Stock.manifest()
     assert Catalog.validate(m) == :ok
     assert m.id == "stock"
-    assert m.version == "0.28.0"
+    assert m.version == "0.29.0"
     assert m.depends_on == ["catalog_items", "codes", "locations", "org"]
     assert m.pack == "modules/stock/pack.json"
 
@@ -266,7 +266,7 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
              "balance_changed" => "quick_count_stale"
            }
 
-    assert r.posting_guard == %{module: Letflow.Modules.Stock.FreezeGuard, function: :check}
+    assert r.posting_guard == %{module: Letflow.Modules.Stock.PostingGuard, function: :check}
     assert r.policy == %{module: Letflow.Modules.Stock.LedgerPolicy, function: :declare}
   end
 
