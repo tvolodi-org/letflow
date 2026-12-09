@@ -145,3 +145,20 @@ property test, against a real Postgres container).
 never a paraphrase like "tests passed." `RELEASE-VALIDATOR` independently re-runs the
 suite rather than trusting this report alone (see `core-directives.md`), so an honest,
 complete report matters more than a persuasive one.
+
+## 8. A field added to a process form is added to the UAT payload (T-4272)
+
+Rule: **a form field added to a process form gets the same field in the UAT payload of its BP row
+(`test/uat/processes/<BP>.json`), with the value the web form really sends, empty included.**
+
+Why: BP-PLATFORM-01 step B1f completed the register-tenant form with four fields only (slug, name,
+hostname, admin_email) while the web form sends more (`realm_id`, `tenant_type`, `language`). The
+payload the owner's browser built was never run, and it returned a 500 on QA (problem reports SR-9 and
+SR-10).
+
+How to find the real shape: read `web/src/pages/tasks/TaskDetail.tsx` (`doComplete` posts
+`{output_variables: formValues}`). `formValues` starts empty and gets a key only when the user types in
+a field, so an untouched field is **absent** and a field typed in and cleared is the **empty string**.
+Every property renders as a text input (an `enum` is typed by hand, not picked), so cover: the field
+absent, the field empty, and each enum value. Keep the step red when the product is red; mark it with the
+task id of the fix instead of loosening the expectation.

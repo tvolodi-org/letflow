@@ -344,6 +344,34 @@ defmodule Letflow.PlatformProcesses.PilotScenarioProofTest do
     assert length(Stub.posts(stub)) == 1
   end
 
+  test "Q1w T-4296 the full web-form payload (realm_id and language typed and cleared) is 200 or a typed 422",
+       %{platform: platform} do
+    scenario = @scenario |> File.read!() |> Jason.decode!()
+    steps = Map.new(scenario["steps"], &{&1["id"], &1})
+
+    ctx =
+      scenario["defaults"]
+      |> Map.put("run_id", "t4296-#{System.unique_integer([:positive])}")
+      |> Map.merge(Map.new(1..7, &{"uuid#{&1}", Ecto.UUID.generate()}))
+
+    slugs = Enum.map(1..7, &"uat-tmp-#{ctx["uuid#{&1}"]}")
+
+    on_exit(fn ->
+      Letflow.Test.SandboxAutoMode.enter_auto_mode!(Repo)
+      for slug <- slugs, tenant = Repo.get_by(Tenant, slug: slug), do: drop_tenant!(tenant.id)
+    end)
+
+    env = %{
+      platform: platform,
+      token: administrator_token!(platform),
+      new_admin: fn _ctx -> "" end
+    }
+
+    capture_log(fn ->
+      Enum.reduce(~w(W1 W1t W1f), {steps, ctx}, &play(&1, &2, env))
+    end)
+  end
+
   test "Q2 route 4 (sign-up): realm, one credential mail, first sign-in, a stock call",
        %{platform: platform, stub: stub} do
     tenant_id = Ecto.UUID.generate()

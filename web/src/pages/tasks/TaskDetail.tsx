@@ -29,6 +29,7 @@ import { TASKS_TIME_ZONE } from './taskTimeZone'
 import { actionKind, classify } from './taskInboxModel'
 import { fromSide, hasTwoSides, sumQuantities, toSide } from './taskParties'
 import { taskErrorText } from './taskErrors'
+import { tenantDataHint, tenantDataRefusal } from './tenantDataHints'
 import type { TaskMessages } from './taskMessages'
 import { useTaskContexts, type TaskDoc } from './useTaskDocument'
 import type { UiLocale } from '@/i18n/uiLocaleStore'
@@ -184,6 +185,7 @@ export function TaskDetail({ taskId, onClose, m, locale, userId }: {
   const pending = task.status === 'PENDING'
   const actionWord = kind === 'other' ? m.complete : m.actions[kind]
   const failure = claim.error ?? complete.error
+  const refusal = tenantDataRefusal(failure, m)
   const issuedByMe = !!ctx?.issuerId && ctx.issuerId === userId
   const title = kind === 'other' ? task.node_name : m.actions[kind]
 
@@ -197,7 +199,7 @@ export function TaskDetail({ taskId, onClose, m, locale, userId }: {
       { id: taskId, body: { output_variables: formValues } },
       {
         onSuccess: () => toast.success(m.done[kind] ?? m.done['other']),
-        onError: (e) => toast.error(taskErrorText(e, kind, m)),
+        onError: (e) => { if (!tenantDataRefusal(e, m)) toast.error(taskErrorText(e, kind, m)) },
       },
     )
 
@@ -236,7 +238,7 @@ export function TaskDetail({ taskId, onClose, m, locale, userId }: {
       <div className="lf-card__body lf-form">
       <span data-testid="task-detail-title" className="sr-only">{task.node_name}</span>
 
-      {failure != null && (
+      {failure != null && !refusal && (
         <Banner tone="danger">
           <span data-testid={isSeparationOfDuties(failure) ? 'task-sod-error' : 'task-error'} role="alert">{taskErrorText(failure, kind, m)}</span>
         </Banner>
@@ -320,6 +322,8 @@ export function TaskDetail({ taskId, onClose, m, locale, userId }: {
                   <Field
                     key={name}
                     label={required.includes(name) ? `${fieldTitle} *` : fieldTitle}
+                    hint={tenantDataHint(task.node_id, name, m)}
+                    error={refusal?.field === name ? refusal.text : undefined}
                   >
                     <input
                       data-testid={`form-field-${name}`}

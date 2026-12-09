@@ -23,7 +23,7 @@ defmodule Letflow.Api.TasksWorkInScopeTest do
   @perm :TasksWorkInScope
 
   test "W1 fourth-to-last core permission, tenant scope, resolves to itself, no route gates on it" do
-    assert Authorization.core_permissions() |> Enum.take(-12) |> hd() == @perm
+    assert Authorization.core_permissions() |> Enum.take(-13) |> hd() == @perm
     assert Authorization.permission_scope(@perm) == :tenant
     assert Authorization.required_permission(@perm) == @perm
 
@@ -62,6 +62,7 @@ defmodule Letflow.Api.TasksWorkInScopeTest do
               :TenantSecurityManage,
               :TasksReassignRouted,
               :ApprovalRulesManage,
+              :ApprovalRoutesManage,
               :LedgerSettingsManage
             ] do
       assert Authorization.role_allows?(:PLATFORM_ADMIN, p), inspect(p)

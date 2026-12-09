@@ -142,6 +142,7 @@ defmodule Letflow.TenantFixture do
     "alert_trigger_state",
     "api_tokens",
     "approval_rule_defaults",
+    "approval_routes",
     "approval_rule_settings",
     "artifact_activation_groups",
     "artifact_activation_history",
@@ -244,6 +245,8 @@ defmodule Letflow.TenantFixture do
     # REQ-846: stock document create idempotency table.
     "stock_create_idempotency",
     # T-3580: the company switch of voice posting and the one-time voice confirmations.
+    # T-4225: the minimum quantity per item and place.
+    "stock_minimum",
     "stock_voice_confirmation",
     "stock_voice_setting",
     "tasks",

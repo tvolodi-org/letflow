@@ -1727,62 +1727,62 @@
     "id": "BP-MAINTENANCE-26",
     "area": "maintenance",
     "title": "Period plans: ONE order per due period, caps and the last-period rule after a long stop - M-7 B",
-    "description": "The plan items of BP-MAINTENANCE-24 become work orders as their dates come: each due date (anchor + n x period, for each work type) inside the horizon gets ONE order, made only through Orders.create with a client key built from plan item and due date, so a retry or a second node makes nothing new (the same key and body is the same record, BP-MAINTENANCE-23). Caps (starting values from the T-3653 page, section 3.10, settings and not rules): 20 orders per class per run, 100 per tenant per run, horizon 30 days; over the cap waits for the next run and shows overdue. AFTER A LONG STOP (D-244 b) only the LAST period's order is made, the missed periods are skipped and ONE history row says 'skipped N periods (dates), made the order for <date>'; never a burst. Pause, resume (no catch-up burst), end, change period (applies to dates not yet generated). When two works share a date the combine mode of BP-MAINTENANCE-25 decides. Common practice: preventive maintenance as planned, periodic work per equipment class (EN 13306:2017 terminology of preventive and planned maintenance; Moubray, Reliability-centered Maintenance, 2nd ed. 1997, grouping of tasks into one visit; clause and page numbers UNVERIFIED, not opened in this step). CORE: class, work types with periods, one order per due date, combine rule. TENANT CUSTOMIZATION: the classes, the work types and periods, the combine mode, the caps, the horizon. Data (planned, T-3653 section 3.2): plan, plan item with an editable next_due, plan change history, plan due with a UNIQUE (plan item, due key). Side of the rule: the planner's actions (create, pause, end) are human; the making of orders is the sweep (BP-MAINTENANCE-27).",
+    "description": "The plan items of BP-MAINTENANCE-24 become work orders as their dates come: each due date (anchor + n x period, for each work type) inside the horizon gets ONE order, made only through Orders.create with a client key built from plan item and due date, so a retry or a second node makes nothing new (the same key and body is the same record, BP-MAINTENANCE-23). Caps (starting values from the T-3653 page, section 3.10, settings and not rules): 20 orders per class per run, 100 per tenant per run, horizon 30 days; over the cap waits for the next run and shows overdue. AFTER A LONG STOP (D-244 b) only the LAST period's order is made, the missed periods are skipped and ONE history row says 'skipped N periods (dates), made the order for <date>'; never a burst. Pause, resume (no catch-up burst), end, change period (applies to dates not yet generated). When two works share a date the combine mode of BP-MAINTENANCE-25 decides. Common practice: preventive maintenance as planned, periodic work per equipment class (EN 13306:2017 terminology of preventive and planned maintenance; Moubray, Reliability-centered Maintenance, 2nd ed. 1997, grouping of tasks into one visit; clause and page numbers UNVERIFIED, not opened in this step). CORE: class, work types with periods, one order per due date, combine rule. TENANT CUSTOMIZATION: the classes, the work types and periods, the combine mode, the caps, the horizon. Data (built): maintenance_plan_due, one row per work per due date, UNIQUE (card, class, work, date); the plan of a card is the template of its class (class fields plan_status and plan_resumed_on). Side of the rule: the planner's actions (pause, resume, end, run now) are human single actions; Plans.run/2 is a function that starts only the existing order process, one per order; the nightly call is the sweep (BP-MAINTENANCE-27).",
     "actors": [
       {
         "role": "TENANT_ADMIN (planner)",
-        "permission": "MaintenancePlanManage (new, planned; today only TENANT_ADMIN and PLATFORM_ADMIN would hold it, no role grant)"
+        "permission": "MaintenancePlanManage (built in M-6, no role grant: only TENANT_ADMIN and PLATFORM_ADMIN hold it); the run also needs MaintenanceOrderManage"
       }
     ],
     "preconditions": [
-      "the release flag `:maintenance_enabled` is on (false in config/config.exs:201; OFF on QA and production today; M-3 asks for a per-tenant flag)",
-      "module maintenance is installed for the tenant; version on main is 0.6.0 (lib/letflow/modules/maintenance/maintenance.ex:90), the build task of this row bumps it",
-      "BP-MAINTENANCE-24 done: a class with a plan and derived plan items",
-      "the flag of the plan sweep is on (own flag, off by default)"
+      "the release flag `:maintenance_enabled` is on (false in config/config.exs; OFF on QA and production today; M-3 asks for a per-tenant flag)",
+      "module maintenance is installed for the tenant at version 0.8.0 (lib/letflow/modules/maintenance/maintenance.ex, built by task T-4227)",
+      "BP-MAINTENANCE-24 done: a class with a plan and a card linked to it",
+      "the order process is active for the tenant (the first order activates it)"
     ],
     "tasks": [
       {
         "actor": "TENANT_ADMIN (planner)",
-        "forms": [
-          "admin/maintenance/plans (planned screen: plan list, pause, resume, end, change period)"
-        ],
-        "functions": [
-          "Letflow.Modules.Maintenance.Plans.pause/resume/end (new, planned)",
-          "Letflow.Modules.Maintenance.Plans.due_dates (new, planned: horizon, last-period rule, due key)",
-          "Letflow.Modules.Maintenance.Orders.create (existing, orders.ex:87: the only way a plan makes an order)"
-        ],
-        "route": [
-          "POST /api/v1/modules/maintenance/plans/:id/pause (planned)",
-          "POST /api/v1/modules/maintenance/plans/:id/resume (planned)",
-          "POST /api/v1/modules/maintenance/plans/:id/end (planned)"
-        ],
-        "code_refs": [
-          "lib/letflow/modules/maintenance/orders.ex:87",
-          "lib/letflow/modules/maintenance/router.ex:125"
-        ],
-        "result": "a paused plan makes no order; an ended plan is never deleted and its open orders finish; a changed period applies to dates not yet generated"
-      },
-      {
-        "actor": "system",
         "forms": [],
         "functions": [
-          "Letflow.Modules.Maintenance.Orders.create (existing)",
-          "plan due unique key (planned migration)"
+          "Letflow.Modules.Maintenance.Plans.set_status"
         ],
-        "route": [],
+        "route": [
+          "PUT /api/v1/modules/maintenance/classes/:id/plan (body: status active, paused or ended)"
+        ],
         "code_refs": [
-          "lib/letflow/modules/maintenance/orders.ex:87"
+          "lib/letflow/modules/maintenance/plans.ex:398",
+          "lib/letflow/modules/maintenance/router.ex:258"
         ],
-        "result": "one order per (plan item, due date); a rerun creates nothing new; a long stop yields the last period's order and one history row"
+        "result": "a paused plan makes no order; resume makes none for the paused dates; an ended plan is never deleted, cannot be resumed (409 plan_ended) and its open orders finish; a changed period applies to dates not yet generated"
+      },
+      {
+        "actor": "TENANT_ADMIN (planner)",
+        "forms": [],
+        "functions": [
+          "Letflow.Modules.Maintenance.Plans.run",
+          "Letflow.Modules.Maintenance.Combine.pending",
+          "Letflow.Modules.Maintenance.Orders.create (the only way a plan makes an order)"
+        ],
+        "route": [
+          "POST /api/v1/modules/maintenance/plans/run (no body)"
+        ],
+        "code_refs": [
+          "lib/letflow/modules/maintenance/plans.ex:63",
+          "lib/letflow/modules/maintenance/combine.ex:48",
+          "lib/letflow/modules/maintenance/router.ex:270"
+        ],
+        "result": "one preventive order per due period inside the horizon (key = hash of card, class, lead work, date), caps per class and per run, the combine mode of BP-MAINTENANCE-25, the last past period only after a long stop with ONE maintenance_plan.periods_skipped audit row; the answer counts made, existing, waiting, skipped periods and failed entries"
       }
     ],
     "inputs": [
-      "plan, work types and periods, horizon, caps",
-      "pause / resume / end"
+      "class plan status (active, paused, ended)",
+      "settings plan_horizon_days (30), plan_cap_per_class (20), plan_cap_per_run (100) through the generic tenant-modules settings route"
     ],
     "outputs": [
-      "orders with type preventive, plan and planned date",
-      "plan history rows"
+      "orders with type preventive, plan_id (the class id) and planned_date",
+      "maintenance_plan_due rows (one per work per due date)",
+      "audit rows maintenance_plan.run, maintenance_plan.periods_skipped, maintenance_plan.status_changed"
     ],
     "refusals": [
       "a second order for the same plan item and due key: refused by the unique key, answers the existing order",
@@ -1790,11 +1790,14 @@
       "over the cap: the date waits, no order, shown overdue"
     ],
     "scenario": null,
-    "status": "planned",
-    "requirement": "no REQ entry on main yet: build task M-7 B is queued after M-6 (PM order 7 Dec 2026, D-269: B then C)",
-    "tests": [],
+    "status": "partial",
+    "requirement": "REQ-916 (docs/requirements.yaml): the engine, built by task T-4227; the plans screen, the run button and the caps settings screen are part 2; the daily sweep is BP-MAINTENANCE-27 (M-7 C)",
+    "tests": [
+      "test/letflow/modules/maintenance/plans_test.exs",
+      "test/letflow/modules/maintenance/combine_test.exs"
+    ],
     "automation": "scenario_blocked",
-    "automation_note": "Planned row (D-269, PM order 7 Dec 2026): no code yet; every file named under `new` is PLANNED, not on main. Sizes and order come from docs/backlog-candidates-maintenance.md (team repo). Rows read on main 7 Dec 2026. First-day burst risk: spread the plan anchors; measure the sweep on a test tenant with 1000 seeded items (T-3653 section 6)."
+    "automation_note": "Backend built in module version 0.8.0 (lib/letflow/modules/maintenance/plans.ex, combine.ex pending/3, router.ex). The planner starts the run by hand; nothing runs by itself until the sweep (BP-MAINTENANCE-27). The walkthrough test/uat/processes/BP-MAINTENANCE-26-period-plan-run.json.draft is a draft and not played: every run leaves orders on QA that no route deletes (orders are never deleted, REQ-897) and the long-stop case needs a past link date a runner cannot set. First-day burst risk: spread the plan anchors; measure the sweep on a test tenant with 1000 seeded items (T-3653 section 6)."
   },
   {
     "id": "BP-MAINTENANCE-27",
