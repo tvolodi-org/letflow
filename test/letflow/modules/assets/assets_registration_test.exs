@@ -18,7 +18,7 @@ defmodule Letflow.Modules.Assets.RegistrationTest do
     m = Assets.manifest()
 
     assert m.id == "assets"
-    assert m.version == "0.32.0"
+    assert m.version == "0.33.0"
     assert m.depends_on == ["catalog_items", "codes", "locations", "org", "stock"]
     assert m.pack == "modules/assets/pack.json"
 
@@ -30,7 +30,8 @@ defmodule Letflow.Modules.Assets.RegistrationTest do
              :AssetsReconcile,
              :AssetsCountOrder,
              :AssetsCountRecord,
-             :AssetsApprove
+             :AssetsApprove,
+             :AssetsWithdraw
            ]
 
     assert m.role_grants == %{}
@@ -59,6 +60,7 @@ defmodule Letflow.Modules.Assets.RegistrationTest do
              {"POST", "/documents/:id/issue", :AssetsPost},
              {"POST", "/documents/:id/check", :AssetsPost},
              {"POST", "/documents/:id/reverse", :AssetsReverse},
+             {"POST", "/documents/:id/withdraw", :AssetsWithdraw},
              {"GET", "/documents", :AssetsRead},
              {"GET", "/documents/:id", :AssetsRead},
              {"GET", "/documents/:id/print", :AssetsRead},

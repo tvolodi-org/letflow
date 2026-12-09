@@ -1676,5 +1676,53 @@
     ],
     "scenario": "test/uat/processes/BP-ASSETS-19-module-settings-screen.json",
     "requirement": "owner order of 8 Dec 2026 (backlog item A9, D-269); no REQ yet. docs/backlog-ranked.md and docs/backlog-candidates-assets.md were NOT found on origin/main (git ls-tree), so the backlog text is UNVERIFIED; the code is READ"
+  },
+  {
+    "id": "BP-ASSETS-20",
+    "area": "assets",
+    "title": "The author withdraws their own pending posting request",
+    "description": "Stage 1 of owner decision D-224: the person who issued an asset document and so started its posting request takes it back before it is approved. The pending instance and the issued document are cancelled in one transaction, nothing is posted, one audit row task.withdrawn is written. Nobody else may, an administrator included (the override is stage 2, not built).",
+    "actors": [
+      {
+        "role": "TENANT_ADMIN",
+        "permission": "AssetsWithdraw"
+      }
+    ],
+    "preconditions": [
+      "module assets 0.33.0 installed or upgraded on the tenant",
+      "an issued document whose post task is still pending, issued by the caller"
+    ],
+    "inputs": [
+      "document id",
+      "reason (required, at most 500 characters)"
+    ],
+    "outputs": [
+      "the document in state cancelled",
+      "the posting instance cancelled",
+      "audit row task.withdrawn"
+    ],
+    "refusals": [
+      "another person, an administrator included, is 403 not_request_author",
+      "a posted or reversed document is 409 document_posted (use a reversal)",
+      "a draft or cancelled document is 409 document_not_issued",
+      "a fixed-asset acquisition request is 409 request_not_pending"
+    ],
+    "status": "implemented",
+    "tasks": [
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [],
+        "route": "POST /api/v1/modules/assets/documents/:id/withdraw",
+        "code_refs": [
+          "lib/letflow/modules/assets/router.ex:417",
+          "lib/letflow/modules/assets/documents/withdraw.ex:51"
+        ],
+        "result": "the pending posting request and the issued document are cancelled"
+      }
+    ],
+    "note": "Tested by test/letflow/modules/assets/withdraw_request_test.exs (WT-1..WT-7). No UAT scenario yet; the storekeeper cannot hold the permission in this stage.",
+    "requirement": "T-3663, D-224 stage 1 (the assets half of T-3459)",
+    "scenario": null
   }
 ]

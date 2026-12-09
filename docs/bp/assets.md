@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `assets` has 19 process(es): 18 implemented, 1 planned. Executed by: 19 direct, 0 definition.
+The area `assets` has 20 process(es): 19 implemented, 1 planned. Executed by: 20 direct, 0 definition.
 
 ## The processes of the area
 
@@ -30,6 +30,7 @@ The area `assets` has 19 process(es): 18 implemented, 1 planned. Executed by: 19
 | BP-ASSETS-17 | Crafted completion or start refused (write targets) (security) | Completing an asset post, reverse or opening task with a body that overwrites a write target, or starting an assets process by POST /inst... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-ASSETS-18 | Fixed asset acquisition: the composite assets_acquire | A commission issued with the flag acquisition starts the composite: the issuing administrator's request, the decision of a second adminis... | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-ASSETS-19 | The company administrator sets the six settings of the assets module on one screen | A person who holds the permission to manage modules (ModulesManage; in the product TENANT_ADMIN and PLATFORM_ADMIN hold it, the storekeep... | TENANT_ADMIN, PLATFORM_ADMIN | planned | direct | yes | no | see report |
+| BP-ASSETS-20 | The author withdraws their own pending posting request | Stage 1 of owner decision D-224: the person who issued an asset document and so started its posting request takes it back before it is ap... | TENANT_ADMIN | implemented | direct | no | no | see report |
 
 ## BP-ASSETS-01 -- Register, correct and retire an asset card
 
@@ -727,11 +728,45 @@ A person who holds the permission to manage modules (ModulesManage; in the produ
 - UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
+## BP-ASSETS-20 -- The author withdraws their own pending posting request
+
+Stage 1 of owner decision D-224: the person who issued an asset document and so started its posting request takes it back before it is approved. The pending instance and the issued document are cancelled in one transaction, nothing is posted, one audit row task.withdrawn is written. Nobody else may, an administrator included (the override is stage 2, not built).
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- AssetsWithdraw
+
+**Steps.**
+
+1. **TENANT_ADMIN**: call `POST /api/v1/modules/assets/documents/:id/withdraw`
+   Result: the pending posting request and the issued document are cancelled
+
+**Refusals.**
+
+- another person, an administrator included, is 403 not_request_author
+- a posted or reversed document is 409 document_posted (use a reversal)
+- a draft or cancelled document is 409 document_not_issued
+- a fixed-asset acquisition request is 409 request_not_pending
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `implemented` (requirement: T-3663, D-224 stage 1 (the assets half of T-3459))
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+**Gaps.**
+
+- Tested by test/letflow/modules/assets/withdraw_request_test.exs (WT-1..WT-7). No UAT scenario yet; the storekeeper cannot hold the permission in this stage.
+
 ## Orphans (docs/bp/orphans-assets.md)
 
 This area has no orphan file (`docs/bp/orphans-assets.md` does not exist).
 
 ## Gaps of the area
 
-- 2 process(es) have no runner scenario: BP-ASSETS-07, BP-ASSETS-10
+- 3 process(es) have no runner scenario: BP-ASSETS-07, BP-ASSETS-10, BP-ASSETS-20
 - 1 process(es) are not implemented: BP-ASSETS-19

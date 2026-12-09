@@ -100,6 +100,13 @@ defmodule Letflow.Modules.Assets do
   header record). The parent is stamped `owner_module = assets`, so it may call the module-only child
   (T-2444).
 
+  **Withdrawal by the author** (T-3663, version 0.33.0, stage 1 of owner decision D-224, the assets half of
+  T-3459): `AssetsWithdraw` means "may withdraw one's OWN pending posting request"
+  (`POST /documents/:id/withdraw`, `Letflow.Modules.Assets.Documents.Withdraw`). TENANT_ADMIN and
+  PLATFORM_ADMIN hold it through their catch-alls; it is not in `role_grants` and not grantable through
+  `storekeeper_grants` (that overlay stays `AssetsRead` and `AssetsPost`). The permission opens the route only:
+  the route refuses everybody who did not start the request, an administrator included.
+
   **Approval permission** (T-2506, version 0.31.0, following decision 0093 F1/F2): `AssetsApprove`
   means "may approve, post or reverse an asset document that another person prepared". TENANT_ADMIN
   and PLATFORM_ADMIN hold it through their catch-alls; it is not in `role_grants` or the storekeeper
@@ -307,7 +314,7 @@ defmodule Letflow.Modules.Assets do
   @impl true
   defmanifest(
     id: "assets",
-    version: "0.32.0",
+    version: "0.33.0",
     # T-1860: step-less window; the plan's class rows still gate unsafe changes. Without it a bump strands every tenant.
     min_upgradable_from: "0.1.0",
     depends_on: ["catalog_items", "codes", "locations", "org", "stock"],
@@ -320,7 +327,8 @@ defmodule Letflow.Modules.Assets do
       :AssetsReconcile,
       :AssetsCountOrder,
       :AssetsCountRecord,
-      :AssetsApprove
+      :AssetsApprove,
+      :AssetsWithdraw
     ],
     role_grants: %{},
     required_roles: [],
@@ -365,6 +373,7 @@ defmodule Letflow.Modules.Assets do
       {"POST", "/documents/:id/issue", :AssetsPost},
       {"POST", "/documents/:id/check", :AssetsPost},
       {"POST", "/documents/:id/reverse", :AssetsReverse},
+      {"POST", "/documents/:id/withdraw", :AssetsWithdraw},
       {"GET", "/documents", :AssetsRead},
       {"GET", "/documents/:id", :AssetsRead},
       {"GET", "/documents/:id/print", :AssetsRead},
