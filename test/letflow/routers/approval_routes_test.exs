@@ -147,4 +147,39 @@ defmodule Letflow.Routers.ApprovalRoutesTest do
     assert c.status == 422 and c.resp_body =~ "invalid_body"
     assert rows(b) == []
   end
+
+  test "R-8 three ordered stages save; stage_conflict and six stages answer 422, route unchanged" do
+    t = tenant!()
+    [u1, u2] = for i <- 1..2, do: S.insert_user!(t.schema_name, "p#{i}")
+    st = fn u, extra -> Map.merge(%{"who" => %{"user_id" => u.id}, "how_many" => 1}, extra) end
+
+    three = %{
+      "stages" => [st.(u1, %{}), st.(u2, %{}), st.(u1, %{"one_action" => true})],
+      "reason" => "UAT"
+    }
+
+    c = put(t, "stock", three)
+    assert c.status == 200
+
+    assert %{"stages" => [%{"who" => %{"user_id" => id}} | _] = stages} =
+             Jason.decode!(c.resp_body)
+
+    assert id == u1.id and length(stages) == 3
+    assert Enum.all?(stages, &Map.has_key?(&1, "distinct_from_earlier"))
+
+    conflict = %{
+      "stages" => [st.(u1, %{}), st.(u1, %{"distinct_from_earlier" => true})],
+      "reason" => "UAT"
+    }
+
+    c = put(t, "stock", conflict)
+    assert c.status == 422 and c.resp_body =~ "stage_conflict"
+
+    six = %{"stages" => List.duplicate(st.(u1, %{}), 6), "reason" => "UAT"}
+    c = put(t, "stock", six)
+    assert c.status == 422 and c.resp_body =~ "too_many_stages"
+
+    assert [%Route{stages: stages}] = rows(t)
+    assert length(stages) == 3
+  end
 end
