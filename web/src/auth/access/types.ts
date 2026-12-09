@@ -42,6 +42,7 @@ export const P = {
   CurrenciesManage: 'CurrenciesManage',
   IntegrationMappingsManage: 'IntegrationMappingsManage',
   ApprovalRulesManage: 'ApprovalRulesManage',
+  ApprovalRoutesManage: 'ApprovalRoutesManage',
   ScheduledJobsManage: 'ScheduledJobsManage',
   LedgerSettingsManage: 'LedgerSettingsManage',
   NumberSequencesManage: 'NumberSequencesManage',

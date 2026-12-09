@@ -6,154 +6,159 @@
     "title": "Register a tenant (company) through the registration process and look it up",
     "description": "The platform operator starts the registration process of the platform tenant from the menu entry, fills its start form (the first task of the instance) and the process creates the tenant, its schema, its realm and its first administrator; the operator then lists all tenants, opens one and edits its settings. Only the operator of the platform tenant may do this; no tenant carve-out for its own record. The menu entry and the start form come with the register-tenant definition v4 and its successor v5 (v4 with descriptions), which the platform seed writes only when LETFLOW_SEED_REGISTER_TENANT_V4=true (off by default, T-3302).",
     "definition": {
+      "description": "Registers a new tenant (organisation): creates it and its database schema, records it, sets up its sign-in realm and first administrator, installs the default modules and sends the notice. An empty hostname becomes the short name, a dot and the first allowed hostname ending. It starts from the menu entry, where a form asks for the data, or from the API doors, which send the data with the start request.",
       "key": "platform.register_tenant",
-      "version": "5",
-      "module": "lib/letflow/platform_processes/definition_v5.ex",
-      "description": "Registers a new tenant (organisation): creates it and its database schema, records it, sets up its sign-in realm and first administrator, installs the default modules and sends the notice. It starts from the menu entry, where a form asks for the data, or from the API doors, which send the data with the start request.",
+      "module": "lib/letflow/platform_processes/definition_v6.ex",
       "nodes": [
         {
+          "description": "The process starts here with the start inputs listed below. The API doors (the operator route, the tenant provisioner, the self-service sign-up) send them in the start request; a menu click sends none, and an absent variable reads as null.",
           "id": "start",
-          "type": "START",
-          "description": "The process starts here with the start inputs listed below. The API doors (the operator route, the tenant provisioner, the self-service sign-up) send them in the start request; a menu click sends none, and an absent variable reads as null."
+          "type": "START"
         },
         {
+          "description": "Tests variables.slug != null: a start that brought a slug (an API door) goes straight to validation. A start without a slug (the menu entry) goes to the tenant data form first, which is shown only in this case.",
           "id": "form_gate",
-          "type": "EXCLUSIVE_GATEWAY",
-          "description": "Tests variables.slug != null: a start that brought a slug (an API door) goes straight to validation. A start without a slug (the menu entry) goes to the tenant data form first, which is shown only in this case."
+          "type": "EXCLUSIVE_GATEWAY"
         },
         {
+          "description": "The person who started the process (or a holder of PLATFORM_ADMIN) fills in the tenant data; slug and name are required. On completion the server derives notify_admin and provision_realm from the values.",
           "id": "tenant_data",
-          "type": "HUMAN_TASK",
-          "description": "The person who started the process (or a holder of PLATFORM_ADMIN) fills in the tenant data; slug and name are required. On completion the server derives notify_admin and provision_realm from the values."
+          "type": "HUMAN_TASK"
         },
         {
+          "description": "Checks, without writing anything, that the slug and the name are acceptable and that the slug is not reserved or taken by another tenant.",
           "id": "validate",
-          "type": "SERVICE_TASK",
-          "description": "Checks, without writing anything, that the slug and the name are acceptable and that the slug is not reserved or taken by another tenant."
+          "type": "SERVICE_TASK"
         },
         {
+          "description": "Gives an empty hostname its value: the short name, a dot and the first allowed hostname ending, checked like a typed one (a reserved or invalid short name is refused). A typed hostname is left as it is; with no allowed ending the hostname stays empty. Writes hostname and hostname_derived (true when derived).",
+          "id": "derive_hostname",
+          "type": "SERVICE_TASK"
+        },
+        {
+          "description": "Creates the tenant in the tenant registry and returns its id (tenant_id).",
           "id": "create",
-          "type": "SERVICE_TASK",
-          "description": "Creates the tenant in the tenant registry and returns its id (tenant_id)."
+          "type": "SERVICE_TASK"
         },
         {
+          "description": "Creates the tenant's database schema, runs its migrations and activates the tenant; returns the schema name (schema_name).",
           "id": "provision",
-          "type": "SERVICE_TASK",
-          "description": "Creates the tenant's database schema, runs its migrations and activates the tenant; returns the schema name (schema_name)."
+          "type": "SERVICE_TASK"
         },
         {
+          "description": "Writes the lifecycle record of a tenant that came from the provisioner or the sign-up; for an operator-made tenant it does nothing.",
           "id": "record_lifecycle",
-          "type": "SERVICE_TASK",
-          "description": "Writes the lifecycle record of a tenant that came from the provisioner or the sign-up; for an operator-made tenant it does nothing."
+          "type": "SERVICE_TASK"
         },
         {
+          "description": "Records the tenant's hostname in its onboarding record; without a hostname it does nothing.",
           "id": "record_onboarding",
-          "type": "SERVICE_TASK",
-          "description": "Records the tenant's hostname in its onboarding record; without a hostname it does nothing."
+          "type": "SERVICE_TASK"
         },
         {
+          "description": "Tests variables.provision_realm == true: if no realm was given and there is an administrator to invite, the process makes the realm; otherwise it goes straight to binding.",
           "id": "realm_gate",
-          "type": "EXCLUSIVE_GATEWAY",
-          "description": "Tests variables.provision_realm == true: if no realm was given and there is an administrator to invite, the process makes the realm; otherwise it goes straight to binding."
+          "type": "EXCLUSIVE_GATEWAY"
         },
         {
+          "description": "Asks the tenant provisioner to make the sign-in realm and the first administrator, mails the invitation once and returns the realm id (realm_id).",
           "id": "provision_realm",
-          "type": "SERVICE_TASK",
-          "description": "Asks the tenant provisioner to make the sign-in realm and the first administrator, mails the invitation once and returns the realm id (realm_id)."
+          "type": "SERVICE_TASK"
         },
         {
+          "description": "Binds the sign-in realm to the tenant; without a realm id it does nothing.",
           "id": "bind_realm",
-          "type": "SERVICE_TASK",
-          "description": "Binds the sign-in realm to the tenant; without a realm id it does nothing."
+          "type": "SERVICE_TASK"
         },
         {
+          "description": "Stores the pending administrator grant for admin_email, which takes effect at that person's first sign-in; without an address it does nothing.",
           "id": "grant_first_admins",
-          "type": "SERVICE_TASK",
-          "description": "Stores the pending administrator grant for admin_email, which takes effect at that person's first sign-in; without an address it does nothing."
+          "type": "SERVICE_TASK"
         },
         {
+          "description": "Installs the platform's default modules (and what they depend on) into the new tenant.",
           "id": "install_default_modules",
-          "type": "SERVICE_TASK",
-          "description": "Installs the platform's default modules (and what they depend on) into the new tenant."
+          "type": "SERVICE_TASK"
         },
         {
+          "description": "Tests variables.notify_admin == true: the notice step runs only when it is true, otherwise the process ends at once.",
           "id": "notify_gate",
-          "type": "EXCLUSIVE_GATEWAY",
-          "description": "Tests variables.notify_admin == true: the notice step runs only when it is true, otherwise the process ends at once."
+          "type": "EXCLUSIVE_GATEWAY"
         },
         {
+          "description": "Sends the tenant_registered notice to the administrator's e-mail address.",
           "id": "notify",
-          "type": "SERVICE_TASK",
-          "description": "Sends the tenant_registered notice to the administrator's e-mail address."
+          "type": "SERVICE_TASK"
         },
         {
+          "description": "The registration is complete and the instance ends.",
           "id": "end",
-          "type": "END",
-          "description": "The registration is complete and the instance ends."
+          "type": "END"
         }
       ],
       "start_inputs": [
         {
           "name": "slug",
-          "type": "string",
           "required": true,
-          "source": "API door (start request; the provisioner and the sign-up make it from the tenant id) or the start form"
+          "source": "API door (start request; the provisioner and the sign-up make it from the tenant id) or the start form",
+          "type": "string"
         },
         {
           "name": "name",
-          "type": "string",
           "required": true,
-          "source": "API door (start request) or the start form"
+          "source": "API door (start request) or the start form",
+          "type": "string"
         },
         {
           "name": "hostname",
-          "type": "string",
           "required": false,
-          "source": "API door (start request) or the start form"
+          "source": "API door (start request) or the start form; empty: the derive_hostname step makes it from the short name and the first allowed ending",
+          "type": "string"
         },
         {
           "name": "realm_id",
-          "type": "string",
           "required": false,
-          "source": "API door (start request) or the start form; otherwise written by the provision_realm step"
+          "source": "API door (start request) or the start form; otherwise written by the provision_realm step",
+          "type": "string"
         },
         {
           "name": "admin_email",
-          "type": "string",
           "required": false,
-          "source": "API door (start request) or the start form"
+          "source": "API door (start request) or the start form",
+          "type": "string"
         },
         {
           "name": "tenant_type",
-          "type": "string",
           "required": false,
-          "source": "API door (operator route) or the start form"
+          "source": "API door (operator route) or the start form",
+          "type": "string"
         },
         {
           "name": "language",
-          "type": "string",
           "required": false,
-          "source": "API door (provisioner or sign-up) or the start form; absent means English"
+          "source": "API door (provisioner or sign-up) or the start form; absent means English",
+          "type": "string"
         },
         {
           "name": "requested_tenant_id",
-          "type": "string",
           "required": false,
-          "source": "API door only (provisioner or sign-up)"
+          "source": "API door only (provisioner or sign-up)",
+          "type": "string"
         },
         {
           "name": "notify_admin",
-          "type": "boolean",
           "required": false,
-          "source": "derived by the server: set by the API door, or from the start form (true when an administrator address is given)"
+          "source": "derived by the server: set by the API door, or from the start form (true when an administrator address is given)",
+          "type": "boolean"
         },
         {
           "name": "provision_realm",
-          "type": "boolean",
           "required": false,
-          "source": "derived by the server: set by the API door, or from the start form (true when there is an administrator address and no realm)"
+          "source": "derived by the server: set by the API door, or from the start form (true when there is an administrator address and no realm)",
+          "type": "boolean"
         }
-      ]
+      ],
+      "version": "6"
     },
     "actors": [
       {
@@ -1697,11 +1702,19 @@
     "id": "BP-PLATFORM-14",
     "area": "platform",
     "title": "Promote a tested process definition into the production tenant",
-    "description": "A tenant administrator (or the platform operator) promotes the active version of a process definition from a test tenant into the caller's own tenant. The destination is always the caller's own tenant; the source may be only the caller's own tenant unless the caller is the platform-tenant operator.",
+    "description": "A tenant administrator (or the platform operator) promotes the active version of a process definition from a test tenant into the caller's own tenant. The destination is always the caller's own tenant; the source may be only the caller's own tenant unless the caller is the platform-tenant operator. As the platform process platform.promote_definition (BP-PLATFORM-14, PROMOTE-3) the approval step is a stage of the approval route of module platform (BP-PLATFORM-39): who approves and how many approvers are set by the tenant administrator on that route, not drawn in the process; a no on the route stops the promotion.",
     "actors": [
       {
         "role": "TENANT_ADMIN",
         "permission": "PromotionsManage (own tenant)"
+      },
+      {
+        "role": "TENANT_ADMIN",
+        "permission": "ApprovalRoutesManage (sets the approval route of module platform: the stage, who approves, how many)"
+      },
+      {
+        "role": "the approver role(s) the route of module platform names",
+        "permission": "decides the HUMAN_TASK stage of the route (yes or no)"
       },
       {
         "role": "PLATFORM_ADMIN (platform tenant)",
@@ -1709,7 +1722,8 @@
       }
     ],
     "preconditions": [
-      "the source tenant has an active definition with that process key"
+      "the source tenant has an active definition with that process key",
+      "an approval route row exists for module platform (BP-PLATFORM-39), set by a TENANT_ADMIN with ApprovalRoutesManage"
     ],
     "tasks": [
       {
@@ -1739,7 +1753,9 @@
     ],
     "refusals": [
       "a source id of another tenant, a malformed or unknown id: identical 404, before any read",
-      "the target tenant is never a request value"
+      "the target tenant is never a request value",
+      "no route row for module platform = the promotion is not started (422 approval_route_missing)",
+      "a no on the approval route stage stops the promotion: nothing is promoted"
     ],
     "tests": [
       "test/letflow/routers/tenants_test.exs",
@@ -3399,7 +3415,7 @@
       {
         "actor": "TENANT_ADMIN",
         "forms": [
-          "admin/approval-routes (planned screen: pick the route of a module, set who and how many)"
+          "admin/approval-routes (web/src/pages/admin/approval-routes/ApprovalRoutesPage.tsx: pick the route of a module, set who and how many)"
         ],
         "functions": [
           "Letflow.Approval.Routes.put_route (lib/letflow/approval/routes.ex)"
@@ -3410,7 +3426,8 @@
         ],
         "code_refs": [
           "lib/letflow/approval/routes.ex:125",
-          "lib/letflow/routers/approval_routes.ex:30"
+          "lib/letflow/routers/approval_routes.ex:30",
+          "web/src/pages/admin/approval-routes/ApprovalRoutesPage.tsx:33"
         ],
         "result": "the route of the module has ONE stage: who = a role or a named person, how many = 1 or N, and the switch 'the person who did it may also approve, in one action'; an audit row is written"
       },
@@ -3436,14 +3453,15 @@
           "My Tasks (existing task screen)"
         ],
         "functions": [
-          "Letflow.Approval.Routes.decide (planned)"
+          "Letflow.Approval.Stage.decide (B1, T-4304: decision row, counting, reject cancels)"
         ],
         "route": [
-          "POST /api/v1/tasks/:id/complete (existing route; the counting behind it is planned)"
+          "POST /api/v1/tasks/:id/complete (existing route; the counting behind it is built in part B1, T-4304; not walked in a browser or by the UAT runner)"
         ],
         "result": "each approver is a different person; the stage is complete when N different people approved; ONE 'no' stops the route at once and the later steps never run",
         "code_refs": [
-          "lib/letflow/approval/routes.ex:66"
+          "lib/letflow/approval/routes.ex:66",
+          "lib/letflow/approval/stage.ex:121"
         ]
       },
       {
@@ -4099,7 +4117,7 @@
     "area": "platform",
     "title": "Registration form: an empty hostname becomes the short name, a dot and the first allowed suffix (owner D-270)",
     "description": "OWNER D-270 (PM 8 Dec 2026), a CORE change (D-253): in the tenant registration (process platform.register_tenant, user task tenant_data; BP-PLATFORM-01 and -05) an EMPTY hostname becomes the slug + '.' + the FIRST allowed suffix. READ at origin/main, 8 Dec 2026, today: (a) the hostname is an optional start input of the process (definition_v5.ex:71, hostname false); the step record_onboarding 'without a hostname does nothing' (definition_v5.ex:49; tenant_record_onboarding.ex:9, :47-48: an empty or absent hostname is a no-op); (b) the operator door POST /api/v1/onboarding REFUSES an empty hostname: the field is required, reject_empty_string (routers/onboarding.ex:228-233, hostname_present :494-497, 422 'field is required'); (c) the hostname rule is Request.hostname/2 (tenant_provisioner/request.ex:96-117: one label, in front of the LONGEST matching allowed suffix, the label matches the DNS label pattern :26, not a reserved slug via Tenant.reserved_slug?, at most 253 bytes; any failure answers {:error, \"hostname\"}); (d) the suffix list is Config.allowed_hostname_suffixes/0 (tenant_provisioner/config.ex:148-153, the order of the list is the order of the environment variable; an invalid entry makes the whole list [] at read time); (e) the hostname assignment route and the sign-up read the same rule (tenant_hosts.ex:39 normalize/1 answers :required for blank, :reserved_hostname, :invalid_hostname; signup/provisioning.ex:215); (f) the check of the hostname typed in the tenant_data form is NOT found in the process path: validate_registration checks slug, name and e-mail only (impl/validate_registration.ex moduledoc 'The rules'), record_onboarding checks only the byte bound (tenant_record_onboarding.ex:15,:23) - so today a process start from the menu with an invalid host is NOT refused by Request.hostname (READ of the two function files; the engine path of the form completion UNVERIFIED beyond them: the build task must confirm it with a test). THE RULES the build must make true (owner D-270): (1) an EXPLICIT hostname keeps working and goes through the SAME checks as today (Request.hostname/2 with Config.allowed_hostname_suffixes/0: suffix, one label, not reserved) - on EVERY door, including the menu form where the check was not found. (2) EMPTY hostname (absent, '', or blanks) and AT LEAST ONE allowed suffix: hostname = slug + '.' + the FIRST suffix of the list (the list order is the environment order, not sorted), and the derived value goes through the SAME Request.hostname/2 check: a reserved slug or a slug that is not a valid label (for example a 64-character slug: the label pattern allows 63) is REFUSED with the same error the explicit host gives (field hostname, 422 on the API door; the task is not completed on the form), never silently skipped and never stored. A derived host that is already bound to another tenant answers the same 409 'hostname already bound' as an explicit one (routers/onboarding.ex:444-445; tenant_record_onboarding.ex:79 platform_call_hostname_taken for the process). (3) EMPTY hostname and an EMPTY suffix list: the hostname stays empty as today, no record is written, no error; the form hint says so. (4) WHERE: on the SERVER, in the process, so the API door and the form give the same result: the recommended shape is that platform.validate_registration (no side effect) takes the hostname as an input and returns the EFFECTIVE hostname as an output, and tenant.record_onboarding reads the effective value (the design chooses the exact function; the BEHAVIOUR above is the requirement). A web-form-only fill is NOT enough. The operator route POST /api/v1/onboarding then makes hostname OPTIONAL (today required, routers/onboarding.ex:228-233) and passes the same derivation, so the two doors agree. A NEW PROCESS VERSION is needed (v6 of platform.register_tenant: the node inputs and the description change, as every earlier change did: v2..v5 are separate shipped modules, definition_v5.ex @version \"5\"). Running instances of v5 are not touched: they finish on the version they started on (UNVERIFIED in the engine; the build test must start an instance on v5, publish v6, and complete the instance - a v5 instance with an empty hostname keeps today's no-op). The migration step is the one the existing version rows use: the boot seed (BootSeed / Seed, switch LETFLOW_SEED_REGISTER_TENANT_V4) writes the newest shipped document as the next version, never overwrites a newer one, deprecates the older shipped one (seed.ex:21-25 'v4 the seed wrote gets v5 at its next seed, and v4 is deprecated'); the new version is written the same way and the doc of the switch is updated. A tenant that already exists and has no host is NOT changed by this rule (set it through the host-name process BP-PLATFORM-03). (5) FORM HINT of the hostname field after the change (plain words; the three languages live in the task page catalog, web/src/pages/tasks/taskMessages.ts:140 en, :194 ru, :248 kk, today 'The web address of the company; it must end with one of the allowed suffixes, and its DNS and TLS must exist or the address will not open.'): en: 'The web address of the company. Leave it empty and the address becomes the short name, a dot and the first allowed ending. If no ending is allowed on this installation, it stays empty. If you type it, it must end with an allowed ending, and its DNS and TLS must exist or the address will not open.' ru: 'Веб-адрес компании. Если оставить пустым, адрес станет коротким именем, точкой и первым разрешённым окончанием. Если на этой установке нет разрешённых окончаний, адрес останется пустым. Если вы вводите его сами, он должен заканчиваться разрешённым окончанием, а DNS и TLS должны быть настроены, иначе адрес не откроется.' kk: 'Компанияның веб-мекенжайы. Бос қалдырсаңыз, мекенжай қысқа атау, нүкте және бірінші рұқсат етілген жалғау болады. Бұл орнатуда рұқсат етілген жалғау болмаса, мекенжай бос қалады. Өзіңіз енгізсеңіз, ол рұқсат етілген жалғаумен аяқталуы керек, ал DNS пен TLS болмаса мекенжай ашылмайды.' (the kk text is a draft for the owner's language check, UNVERIFIED by a native reader; the hint is one line under the field, so the build may shorten it but must keep the three facts: empty = derived, no allowed ending = stays empty, typed = must end with an allowed ending). (6) WHAT THE RECORD AND THE AUDIT SHOW: the onboarding record (GET /api/v1/onboarding/:id and ?hostname=) shows the hostname as stored; the process instance shows the derived value in the step output of the step that derives it and MARKS it as derived (an output flag, for example hostname_derived true; explicit false), so a reader of the instance timeline can tell a typed host from a derived one; the registration mask (registration_mask.ex:33 masks hostname like the e-mail and realm) applies to the derived value as well; nothing is added to the audit log beyond what the existing record_onboarding step writes. COMMON PRACTICE AND SOURCES (D-251/D-252): a tenant address derived from the tenant's short name under the operator's domain is the standard subdomain-per-tenant practice of multi-tenant SaaS: (1) RFC 1035 section 2.3.1 and RFC 1123 section 2.1 (host label syntax: letters, digits, hyphen, at most 63 characters per label; section numbers UNVERIFIED); (2) Microsoft Azure Architecture Center, 'Multitenancy and Azure DNS / tenant identification: subdomains' guidance (page title as remembered, UNVERIFIED); (3) The Twelve-Factor App (Wiggins, 2011), factor III, the allowed suffixes come from the environment. CORE = the derivation rule and its checks; TENANT CUSTOMIZATION = none: the list of suffixes is the installation's environment setting (LETFLOW_* variable read by Config), set by the operator, not by a company; the owner decided the first suffix wins, a per-company choice of suffix is not offered.",
-    "definition": "platform.register_tenant (the new version v6 is built by the build task; v5 is the version on main today)",
+    "definition": "platform.register_tenant v6 (lib/letflow/platform_processes/definition_v6.ex: v5 plus the step derive_hostname after validate); v5 stays as shipped and its running instances finish on it",
     "actors": [
       {
         "role": "PLATFORM_ADMIN (platform tenant only)",
@@ -4114,32 +4132,35 @@
       {
         "actor": "PLATFORM_ADMIN",
         "forms": [
-          "My tasks: the form of the task tenant_data (hostname field and its hint)",
+          "My tasks: the form of the task tenant_data (hostname field and its hint, web/src/pages/tasks/taskMessages.ts)",
           "admin/onboarding/new"
         ],
         "functions": [
           "Letflow.PlatformProcesses.register_tenant_variables/1 (start variables)",
-          "Letflow.TenantProvisioner.Request.hostname/2 (the hostname rule)",
+          "Letflow.TenantProvisioner.Request.derive_hostname/2 (the derivation) and hostname/2 (the hostname rule)",
           "Letflow.TenantProvisioner.Config.allowed_hostname_suffixes/0 (the suffix list)",
-          "platform.validate_registration (planned: also returns the effective hostname)",
-          "platform.tenant.record_onboarding (planned: reads the effective hostname)"
+          "tenant.derive_hostname (Letflow.PlatformFunctions.Impl.TenantDeriveHostname: writes hostname and hostname_derived)",
+          "tenant.record_onboarding (reads the effective hostname variable, unchanged)",
+          "Letflow.PlatformProcesses.TenantDataPrecheck (the form refuses a derived host that is invalid or taken, before the completion)"
         ],
         "route": [
-          "POST /api/v1/onboarding (hostname becomes optional)",
+          "POST /api/v1/onboarding (hostname optional; a derived host that is refused answers 422 on hostname, a bound one 409)",
           "POST /api/v1/tasks/:id/complete (the form completion)"
         ],
         "code_refs": [
-          "lib/letflow/platform_processes/definition_v5.ex:71",
-          "lib/letflow/platform_processes/definition_v5.ex:49",
+          "lib/letflow/platform_processes/definition_v6.ex:49",
+          "lib/letflow/platform_functions/impl/tenant_derive_hostname.ex:27",
+          "lib/letflow/platform_functions/tenant_family.ex:94",
+          "lib/letflow/tenant_provisioner/request.ex:124",
           "lib/letflow/tenant_provisioner/request.ex:96",
-          "lib/letflow/tenant_provisioner/config.ex:148",
+          "lib/letflow/tenant_provisioner/config.ex:149",
           "lib/letflow/platform_functions/impl/tenant_record_onboarding.ex:47",
-          "lib/letflow/routers/onboarding.ex:228",
-          "lib/letflow/routers/onboarding.ex:494",
-          "lib/letflow/tenant_hosts.ex:39",
-          "web/src/pages/tasks/taskMessages.ts:140"
+          "lib/letflow/routers/onboarding.ex:234",
+          "lib/letflow/routers/onboarding.ex:510",
+          "lib/letflow/platform_processes/tenant_data_precheck.ex:194",
+          "web/src/pages/tasks/taskMessages.ts:148"
         ],
-        "result": "PLANNED: with the hostname empty and a suffix list, the instance stores the host short-name.first-suffix, marked derived; with an explicit host the same checks as today; with a refused derived host the start or the form completion is refused with the hostname field error and nothing is written; with no suffix the host stays empty"
+        "result": "With the hostname empty and an allowed suffix, the instance stores the host short-name.first-suffix and writes hostname_derived true; with an explicit host the same checks as before and hostname_derived false; a derived host that is refused (reserved or not a valid label) is refused on the hostname field of the form (422 tenant_data_refused) or of the operator route, nothing is written; with no suffix the host stays empty. A v5 instance is not touched."
       }
     ],
     "inputs": [
@@ -4160,11 +4181,17 @@
       "a non-operator: 403 on every route (unchanged)",
       "the validation errors never echo the received value (unchanged)"
     ],
-    "tests": [],
+    "tests": [
+      "test/letflow/platform_functions/impl/tenant_derive_hostname_test.exs",
+      "test/letflow/platform_processes/definition_v6_test.exs",
+      "test/letflow/platform_processes/tenant_data_precheck_test.exs",
+      "test/letflow/routers/onboarding_test.exs",
+      "web/src/pages/tasks/__tests__/TaskDetail.tenantDataHints.test.tsx"
+    ],
     "scenario": null,
-    "uat": "The walkthrough test/uat/processes/BP-PLATFORM-43-hostname-derived.json.draft is a DRAFT (planned, not run): it is a skeleton for the build task and needs a throwaway tenant, so it follows the owner order that only BP-PLATFORM-01 creates tenants until the build merges. Steps: (1) start the registration with a fresh slug and NO hostname; (2) read the onboarding record: hostname = slug + first suffix, derived flag true; (3) an explicit host on a second fresh slug: stored as typed; (4) a reserved slug with no hostname: refused 422 field hostname; (5) cleanup: NOT yet written in the draft (cleanup is empty); the build adds it, removing the tenants the way BP-PLATFORM-01 removes its own (suspend then purge; QA purge needs retention 0). The empty-suffix-list case is NOT automated on QA (the list is an installation setting); the build covers it with a unit test.",
-    "status": "planned",
-    "requirement": "no REQ entry on main yet: the build task is queued after this page merges (owner D-270, PM order 8 Dec 2026)",
+    "uat": "API step: test/uat/processes/BP-PLATFORM-05-onboarding-records.json step s2b (creates nothing): a form with a reserved slug and NO hostname is refused 422 on the slug, so the optional hostname does not open a hole. The derived value itself is proved by the server tests (tenant_derive_hostname_test: explicit unchanged, empty + one suffix, empty + two suffixes takes the first, empty + no suffix, reserved or invalid label refused; definition_v6_test: a v6 instance writes hostname and hostname_derived, a v5 instance is untouched; onboarding_test: the operator door). BP-PLATFORM-01 A2/C2/G5 now name the derive_hostname node and its edges. The tenant-creating walkthrough test/uat/processes/BP-PLATFORM-43-hostname-derived.json.draft stays a DRAFT (the owner order that only BP-PLATFORM-01 creates tenants); NOT WALKED in the browser until the Playwright spec of T-4272 runs it. The empty-suffix-list case is an installation setting and is a unit test, not a QA step. Known gap: on the operator route the slug rules (3..63, reserved) answer before the hostname rule, so a derived-host refusal on that route is a second line of defence, not the first answer.",
+    "status": "implemented",
+    "requirement": "D-270 (owner, PM 8 Dec 2026); no REQ entry",
     "executed_by": "direct",
     "acceptance": [
       "empty hostname + a suffix list: stored host = slug + '.' + the first suffix of the list, flag derived true",

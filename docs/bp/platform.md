@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `platform` has 48 process(es): 29 implemented, 10 partial, 9 planned. Executed by: 45 direct, 0 definition, 3 n/a.
+The area `platform` has 48 process(es): 30 implemented, 10 partial, 8 planned. Executed by: 45 direct, 0 definition, 3 n/a.
 
 ## The processes of the area
 
@@ -24,7 +24,7 @@ The area `platform` has 48 process(es): 29 implemented, 10 partial, 9 planned. E
 | BP-PLATFORM-11 | Maintain the global service catalogue (register, rescope, publish version, retire, delete) | The operator lists every service of the global catalogue, registers a service, changes its scope or owner, publishes a new version, retir... | PLATFORM_ADMIN (platform tenant only) | implemented | direct | yes | no | see report |
 | BP-PLATFORM-12 | Platform owner handles problem reports from companies | The owner of the platform company reads the inbox of problem reports and review items, opens one with its thread and screenshots, decides... | PLATFORM_ADMIN (platform tenant only) | implemented | direct | yes | no | see report |
 | BP-PLATFORM-13 | A new company signs up; a user finds the company by e-mail | Off by default. A visitor reads the sign-up configuration, submits a sign-up request (always a neutral 202 for a well-formed request) and... | anyone (no login) | implemented | direct | yes | no | see report |
-| BP-PLATFORM-14 | Promote a tested process definition into the production tenant | A tenant administrator (or the platform operator) promotes the active version of a process definition from a test tenant into the caller'... | TENANT_ADMIN, PLATFORM_ADMIN (platform tenant) | partial | direct | yes | no | see report |
+| BP-PLATFORM-14 | Promote a tested process definition into the production tenant | A tenant administrator (or the platform operator) promotes the active version of a process definition from a test tenant into the caller'... | TENANT_ADMIN, the approver role(s) the route of module platform names, PLATFORM_ADMIN (platform tenant) | partial | direct | yes | no | see report |
 | BP-PLATFORM-15 | Prove a module's runtime is alive (runtime demo ping) | A holder of RuntimeDemoRead calls the demo module's ping and gets the module's release version: the platform's proof that an installed mo... | any role holding RuntimeDemoRead | partial | direct | yes | no | see report |
 | BP-PLATFORM-16 | SECURITY: the permission matrix of the platform routes (who may, who gets 403) | Every platform route (tenants, onboarding, platform migrations, module rollouts, event retention, backup status, service catalogue, probl... | TENANT_ADMIN, PLATFORM_ADMIN (platform tenant only) | implemented | direct | yes | yes | see report |
 | BP-PLATFORM-17 | SECURITY: cross-tenant naming refused with a uniform 404 (promotion source, other company's slug) | A token of tenant A that names tenant B's id as the promotion source gets the zero-detail 404, byte-identical to a source that does not e... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
@@ -53,7 +53,7 @@ The area `platform` has 48 process(es): 29 implemented, 10 partial, 9 planned. E
 | BP-PLATFORM-40 | Approval route, slice 2: several stages in order, a 'no' stops the route | The approval route, slice 2: SEVERAL stages in order (for example operator, specialist, boss), each with its own who and how many; a 'no'... | TENANT_ADMIN, TENANT_USER | partial | direct | yes | no | see report |
 | BP-PLATFORM-41 | Print-template editor: the company edits its own copy of a form template, inserts known fields from a picker, and may reset the copy to the country default | OWNER D-268 point 5: print forms are templates the company edits as it wishes; the country default (BP-PLATFORM-38) stays untouched. | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-PLATFORM-42 | Print-template preview with a sample document and print as the company edited it (the document data and the numbering stay fixed) | After editing (BP-PLATFORM-41) the administrator checks the result before it goes live and the company then prints real documents with th... | TENANT_ADMIN, STOREKEEPER | implemented | direct | yes | no | see report |
-| BP-PLATFORM-43 | Registration form: an empty hostname becomes the short name, a dot and the first allowed suffix (owner D-270) | OWNER D-270 (PM 8 Dec 2026), a CORE change (D-253): in the tenant registration (process platform.register_tenant, user task tenant_data;... | PLATFORM_ADMIN (platform tenant only) | planned | direct | no | no | see report |
+| BP-PLATFORM-43 | Registration form: an empty hostname becomes the short name, a dot and the first allowed suffix (owner D-270) | OWNER D-270 (PM 8 Dec 2026), a CORE change (D-253): in the tenant registration (process platform.register_tenant, user task tenant_data;... | PLATFORM_ADMIN (platform tenant only) | implemented | direct | no | no | see report |
 | BP-PLATFORM-44 | A problem report carries the non-secret values of the open form, as the form owner allowed | Owner order (PM 8 Dec 2026): a report should reach the team with what diagnosis needs, without pasting text. | any signed-in user, PLATFORM owner (platform company) | planned | direct | no | no | see report |
 | BP-PLATFORM-45 | The server adds the kept error line of every failed request (5xx) of 'Last requests' when a report is received | Owner order (PM 8 Dec 2026). CORE: the report already lists up to 10 'Last requests' with method, normalised path, status, trace id and e... | any signed-in user, PLATFORM owner (platform company) | planned | direct | no | no | see report |
 | BP-PLATFORM-46 | The team's problem-report export carries the new text fields, the number of images and whether the automatic picture is among them (no bytes) | Owner order (PM 8 Dec 2026). CORE: the read-only export GET /maintenance/v1/problem-reports (token ReportExportAuth, not a user permissio... | team forwarder (read-only export credential) | planned | direct | no | no | see report |
@@ -68,7 +68,7 @@ The platform operator starts the registration process of the platform tenant fro
 
 - `PLATFORM_ADMIN (platform tenant only)` -- TenantsManage
 
-**The definition `platform.register_tenant`, version 5.** Registers a new tenant (organisation): creates it and its database schema, records it, sets up its sign-in realm and first administrator, installs the default modules and sends the notice. It starts from the menu entry, where a form asks for the data, or from the API doors, which send the data with the start request.
+**The definition `platform.register_tenant`, version 6.** Registers a new tenant (organisation): creates it and its database schema, records it, sets up its sign-in realm and first administrator, installs the default modules and sends the notice. An empty hostname becomes the short name, a dot and the first allowed hostname ending. It starts from the menu entry, where a form asks for the data, or from the API doors, which send the data with the start request.
 
 | node | type | what it does |
 |---|---|---|
@@ -76,6 +76,7 @@ The platform operator starts the registration process of the platform tenant fro
 | `form_gate` | EXCLUSIVE_GATEWAY | Tests variables.slug != null: a start that brought a slug (an API door) goes straight to validation. A start without a slug (the menu entry) goes to the tenant data form first, which is shown only in this case. |
 | `tenant_data` | HUMAN_TASK | The person who started the process (or a holder of PLATFORM_ADMIN) fills in the tenant data; slug and name are required. On completion the server derives notify_admin and provision_realm from the values. |
 | `validate` | SERVICE_TASK | Checks, without writing anything, that the slug and the name are acceptable and that the slug is not reserved or taken by another tenant. |
+| `derive_hostname` | SERVICE_TASK | Gives an empty hostname its value: the short name, a dot and the first allowed hostname ending, checked like a typed one (a reserved or invalid short name is refused). A typed hostname is left as it is; with no allowed ending the hostname stays empty. Writes hostname and hostname_derived (true when derived). |
 | `create` | SERVICE_TASK | Creates the tenant in the tenant registry and returns its id (tenant_id). |
 | `provision` | SERVICE_TASK | Creates the tenant's database schema, runs its migrations and activates the tenant; returns the schema name (schema_name). |
 | `record_lifecycle` | SERVICE_TASK | Writes the lifecycle record of a tenant that came from the provisioner or the sign-up; for an operator-made tenant it does nothing. |
@@ -95,7 +96,7 @@ The platform operator starts the registration process of the platform tenant fro
 |---|---|---|---|
 | `slug` | string | yes | API door (start request; the provisioner and the sign-up make it from the tenant id) or the start form |
 | `name` | string | yes | API door (start request) or the start form |
-| `hostname` | string | no | API door (start request) or the start form |
+| `hostname` | string | no | API door (start request) or the start form; empty: the derive_hostname step makes it from the short name and the first allowed ending |
 | `realm_id` | string | no | API door (start request) or the start form; otherwise written by the provision_realm step |
 | `admin_email` | string | no | API door (start request) or the start form |
 | `tenant_type` | string | no | API door (operator route) or the start form |
@@ -690,11 +691,13 @@ Off by default. A visitor reads the sign-up configuration, submits a sign-up req
 
 ## BP-PLATFORM-14 -- Promote a tested process definition into the production tenant
 
-A tenant administrator (or the platform operator) promotes the active version of a process definition from a test tenant into the caller's own tenant. The destination is always the caller's own tenant; the source may be only the caller's own tenant unless the caller is the platform-tenant operator.
+A tenant administrator (or the platform operator) promotes the active version of a process definition from a test tenant into the caller's own tenant. The destination is always the caller's own tenant; the source may be only the caller's own tenant unless the caller is the platform-tenant operator. As the platform process platform.promote_definition (BP-PLATFORM-14, PROMOTE-3) the approval step is a stage of the approval route of module platform (BP-PLATFORM-39): who approves and how many approvers are set by the tenant administrator on that route, not drawn in the process; a no on the route stops the promotion.
 
 **Actors and their permissions.**
 
 - `TENANT_ADMIN` -- PromotionsManage (own tenant)
+- `TENANT_ADMIN` -- ApprovalRoutesManage (sets the approval route of module platform: the stage, who approves, how many)
+- `the approver role(s) the route of module platform names` -- decides the HUMAN_TASK stage of the route (yes or no)
 - `PLATFORM_ADMIN (platform tenant)` -- PromotionsManage (may name another tenant as source)
 
 **Steps.**
@@ -706,6 +709,8 @@ A tenant administrator (or the platform operator) promotes the active version of
 
 - a source id of another tenant, a malformed or unknown id: identical 404, before any read
 - the target tenant is never a request value
+- no route row for module platform = the promotion is not started (422 approval_route_missing)
+- a no on the approval route stage stops the promotion: nothing is promoted
 
 **Tests.**
 
@@ -715,6 +720,7 @@ A tenant administrator (or the platform operator) promotes the active version of
 **Runner scenario.**
 
 - `test/uat/processes/BP-PLATFORM-14-promote-definition.json` (runner id `BP-PLATFORM-14-promote-definition`)
+- `test/uat/processes/BP-PLATFORM-14-promote-process.json` (runner id `BP-PLATFORM-14-promote-process`)
 
 **Status.**
 
@@ -1656,11 +1662,11 @@ The approval route, slice 1: ONE stage. An administrator sets, per module, who a
 
 **Steps.**
 
-1. **TENANT_ADMIN**: screen `admin/approval-routes (planned screen: pick the route of a module, set who and how many)`, call `PUT /api/v1/approval-routes/:module`, `GET /api/v1/approval-routes`, function `Letflow.Approval.Routes.put_route (lib/letflow/approval/routes.ex)`
+1. **TENANT_ADMIN**: screen `admin/approval-routes (web/src/pages/admin/approval-routes/ApprovalRoutesPage.tsx: pick the route of a module, set who and how many)`, call `PUT /api/v1/approval-routes/:module`, `GET /api/v1/approval-routes`, function `Letflow.Approval.Routes.put_route (lib/letflow/approval/routes.ex)`
    Result: the route of the module has ONE stage: who = a role or a named person, how many = 1 or N, and the switch 'the person who did it may also approve, in one action'; an audit row is written
 2. **TENANT_USER**: screen `the document form of the module (its own screen)`, call `the module's own submit route (planned: it calls the route)`, function `Letflow.Approval.Routes.start_stage (planned)`
    Result: the document goes to the stage; when the doer is an allowed approver and the switch is on, the doer's one action records TWO facts (done by X, approved by X) and the stage is complete at once
-3. **TENANT_ADMIN**: screen `My Tasks (existing task screen)`, call `POST /api/v1/tasks/:id/complete (existing route; the counting behind it is planned)`, function `Letflow.Approval.Routes.decide (planned)`
+3. **TENANT_ADMIN**: screen `My Tasks (existing task screen)`, call `POST /api/v1/tasks/:id/complete (existing route; the counting behind it is built in part B1, T-4304; not walked in a browser or by the UAT runner)`, function `Letflow.Approval.Stage.decide (B1, T-4304: decision row, counting, reject cancels)`
    Result: each approver is a different person; the stage is complete when N different people approved; ONE 'no' stops the route at once and the later steps never run
 4. **TENANT_ADMIN**: function `Letflow.NumberSequences.allocate (existing, lib/letflow/number_sequences.ex:329)`
    Result: only after the stage is complete does the document take its number (HR rule A-26: a number is assigned at approval); a stopped route takes no number
@@ -1803,8 +1809,8 @@ OWNER D-270 (PM 8 Dec 2026), a CORE change (D-253): in the tenant registration (
 
 **Steps.**
 
-1. **PLATFORM_ADMIN**: screen `My tasks: the form of the task tenant_data (hostname field and its hint)`, `admin/onboarding/new`, call `POST /api/v1/onboarding (hostname becomes optional)`, `POST /api/v1/tasks/:id/complete (the form completion)`, function `Letflow.PlatformProcesses.register_tenant_variables/1 (start variables)`, `Letflow.TenantProvisioner.Request.hostname/2 (the hostname rule)`, `Letflow.TenantProvisioner.Config.allowed_hostname_suffixes/0 (the suffix list)`, `platform.validate_registration (planned: also returns the effective hostname)`, `platform.tenant.record_onboarding (planned: reads the effective hostname)`
-   Result: PLANNED: with the hostname empty and a suffix list, the instance stores the host short-name.first-suffix, marked derived; with an explicit host the same checks as today; with a refused derived host the start or the form completion is refused with the hostname field error and nothing is written; with no suffix the host stays empty
+1. **PLATFORM_ADMIN**: screen `My tasks: the form of the task tenant_data (hostname field and its hint, web/src/pages/tasks/taskMessages.ts)`, `admin/onboarding/new`, call `POST /api/v1/onboarding (hostname optional; a derived host that is refused answers 422 on hostname, a bound one 409)`, `POST /api/v1/tasks/:id/complete (the form completion)`, function `Letflow.PlatformProcesses.register_tenant_variables/1 (start variables)`, `Letflow.TenantProvisioner.Request.derive_hostname/2 (the derivation) and hostname/2 (the hostname rule)`, `Letflow.TenantProvisioner.Config.allowed_hostname_suffixes/0 (the suffix list)`, `tenant.derive_hostname (Letflow.PlatformFunctions.Impl.TenantDeriveHostname: writes hostname and hostname_derived)`, `tenant.record_onboarding (reads the effective hostname variable, unchanged)`, `Letflow.PlatformProcesses.TenantDataPrecheck (the form refuses a derived host that is invalid or taken, before the completion)`
+   Result: With the hostname empty and an allowed suffix, the instance stores the host short-name.first-suffix and writes hostname_derived true; with an explicit host the same checks as before and hostname_derived false; a derived host that is refused (reserved or not a valid label) is refused on the hostname field of the form (422 tenant_data_refused) or of the operator route, nothing is written; with no suffix the host stays empty. A v5 instance is not touched.
 
 **Refusals.**
 
@@ -1813,14 +1819,22 @@ OWNER D-270 (PM 8 Dec 2026), a CORE change (D-253): in the tenant registration (
 - a non-operator: 403 on every route (unchanged)
 - the validation errors never echo the received value (unchanged)
 
+**Tests.**
+
+- `test/letflow/platform_functions/impl/tenant_derive_hostname_test.exs`
+- `test/letflow/platform_processes/definition_v6_test.exs`
+- `test/letflow/platform_processes/tenant_data_precheck_test.exs`
+- `test/letflow/routers/onboarding_test.exs`
+- `web/src/pages/tasks/__tests__/TaskDetail.tenantDataHints.test.tsx`
+
 **Runner scenario.**
 
 - none yet
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry on main yet: the build task is queued after this page merges (owner D-270, PM order 8 Dec 2026))
-- UAT: The walkthrough test/uat/processes/BP-PLATFORM-43-hostname-derived.json.draft is a DRAFT (planned, not run): it is a skeleton for the build task and needs a throwaway tenant, so it follows the owner order that only BP-PLATFORM-01 creates tenants until the build merges. Steps: (1) start the registration with a fresh slug and NO hostname; (2) read the onboarding record: hostname = slug + first suffix, derived flag true; (3) an explicit host on a second fresh slug: stored as typed; (4) a reserved slug with no hostname: refused 422 field hostname; (5) cleanup: NOT yet written in the draft (cleanup is empty); the build adds it, removing the tenants the way BP-PLATFORM-01 removes its own (suspend then purge; QA purge needs retention 0). The empty-suffix-list case is NOT automated on QA (the list is an installation setting); the build covers it with a unit test.
+- implementation: `implemented` (requirement: D-270 (owner, PM 8 Dec 2026); no REQ entry)
+- UAT: API step: test/uat/processes/BP-PLATFORM-05-onboarding-records.json step s2b (creates nothing): a form with a reserved slug and NO hostname is refused 422 on the slug, so the optional hostname does not open a hole. The derived value itself is proved by the server tests (tenant_derive_hostname_test: explicit unchanged, empty + one suffix, empty + two suffixes takes the first, empty + no suffix, reserved or invalid label refused; definition_v6_test: a v6 instance writes hostname and hostname_derived, a v5 instance is untouched; onboarding_test: the operator door). BP-PLATFORM-01 A2/C2/G5 now name the derive_hostname node and its edges. The tenant-creating walkthrough test/uat/processes/BP-PLATFORM-43-hostname-derived.json.draft stays a DRAFT (the owner order that only BP-PLATFORM-01 creates tenants); NOT WALKED in the browser until the Playwright spec of T-4272 runs it. The empty-suffix-list case is an installation setting and is a unit test, not a QA step. Known gap: on the operator route the slug rules (3..63, reserved) answer before the hostname rule, so a derived-host refusal on that route is a second line of defence, not the first answer.
 - security: no
 
 ## BP-PLATFORM-44 -- A problem report carries the non-secret values of the open form, as the form owner allowed
@@ -1996,4 +2010,4 @@ OWNER (PM 8 Dec 2026): 'UAT is the UAT runner, a robot, testing like an end user
 ## Gaps of the area
 
 - 7 process(es) have no runner scenario: BP-PLATFORM-31, BP-PLATFORM-43, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48
-- 19 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-32, BP-PLATFORM-33, BP-PLATFORM-34, BP-PLATFORM-39, BP-PLATFORM-40, BP-PLATFORM-43, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48
+- 18 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-32, BP-PLATFORM-33, BP-PLATFORM-34, BP-PLATFORM-39, BP-PLATFORM-40, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48

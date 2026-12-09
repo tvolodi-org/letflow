@@ -143,7 +143,7 @@ class Definition(ToolCase):
 
     def test_the_committed_platform_page_shows_the_registration_definition(self):
         text = (ROOT / "docs/bp/platform.md").read_text(encoding="utf-8")
-        self.assertIn("**The definition `platform.register_tenant`, version 5.**", text)
+        self.assertIn("**The definition `platform.register_tenant`, version 6.**", text)
         for node in ("start", "form_gate", "tenant_data", "validate", "end"):
             self.assertIn(f"| `{node}` | ", text)
         self.assertIn("| `slug` | string | yes | ", text)
