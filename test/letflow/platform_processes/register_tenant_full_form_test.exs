@@ -194,7 +194,7 @@ defmodule Letflow.PlatformProcesses.RegisterTenantFullFormTest do
     refute log =~ "reg-#{slug}@example.test"
   end
 
-  test "F3 a recipient domain off the allow-list ends in ERROR with platform_call_notify_refused",
+  test "F3 a recipient domain off the allow-list ends COMPLETED with a warning (T-4343)",
        ctx do
     slug = "ff#{System.unique_integer([:positive])}"
     stub = Stub.start!([{201, {:reply, fn body -> Stub.created(body["tenant_id"]) end}}])
@@ -225,8 +225,9 @@ defmodule Letflow.PlatformProcesses.RegisterTenantFullFormTest do
       end
     end)
 
-    assert instance.status in [:error, "ERROR"]
-    assert log =~ ~s(function="tenant.notify_admin")
-    assert log =~ ~s(failure_kind="platform_call_notify_refused")
+    assert instance.status in [:completed, "COMPLETED"]
+    assert log =~ "welcome notice not sent (platform_call_notify_refused)"
+    refute log =~ "reg-#{slug}@example.test"
+    refute log =~ ~s(failure_kind="platform_call_notify_refused")
   end
 end

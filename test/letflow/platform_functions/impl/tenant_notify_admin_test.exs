@@ -97,21 +97,35 @@ defmodule Letflow.PlatformFunctions.Impl.TenantNotifyAdminTest do
     assert length(rows(fx, id)) == 1
   end
 
-  test "NA3 a domain not on the allow-list is refused before the send", %{fx: fx} do
+  test "NA3 a domain not on the allow-list is a warning, not an error, and no address is logged",
+       %{fx: fx} do
     id = Ecto.UUID.generate()
 
-    assert {:error, :platform_call_notify_refused} =
-             TenantNotifyAdmin.run(context(id, %{"admin_email" => "owner@not-listed.test"}))
+    log =
+      ExUnit.CaptureLog.capture_log(fn ->
+        assert {:ok, %{}} =
+                 TenantNotifyAdmin.run(context(id, %{"admin_email" => "owner@not-listed.test"}))
+      end)
+
+    assert log =~ "platform_call_notify_refused"
+    assert log =~ "outbound destinations of the platform tenant"
+    refute log =~ "owner@not-listed.test"
+    refute log =~ "not-listed.test"
 
     refute_receive {:deliver_message, _message}, 200
     assert rows(fx, id) == []
   end
 
-  test "NA4 a failed send is retryable and the retry sends once", %{fx: fx} do
+  test "NA4 a failed send is a warning and a later run sends once", %{fx: fx} do
     id = Ecto.UUID.generate()
     Double.set_behaviour(:error)
 
-    assert {:error, :platform_call_notify_failed} = TenantNotifyAdmin.run(context(id))
+    log =
+      ExUnit.CaptureLog.capture_log(fn ->
+        assert {:ok, %{}} = TenantNotifyAdmin.run(context(id))
+      end)
+
+    assert log =~ "platform_call_notify_failed"
     assert [%{status: "failed"}] = rows(fx, id)
 
     Double.set_behaviour(:ok)
