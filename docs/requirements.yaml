@@ -58070,7 +58070,7 @@ requirements:
       - "9. A tenant with no class gets a run of zeros and the settings read their defaults (PL-10, ST-1)."
       - "10. Version 0.8.0 upgrades step-less; maintenance_plan_due is a managed tenant-wide type (registration_test.exs M-01, M-08, M-09)."
     depends_on: [REQ-914]
-  - id: REQ-917
+  - id: REQ-922
     title: "CMMS preventive plan M-7 C (backend): the daily sweep makes the due orders of the class plans as the system, behind a flag off by default (BP-MAINTENANCE-27)"
     owner: ELIXIR-DEV
     status: pending

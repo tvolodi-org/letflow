@@ -1858,13 +1858,13 @@
     ],
     "scenario": null,
     "status": "implemented",
-    "requirement": "REQ-917 (docs/requirements.yaml): the daily sweep, built by task T-4228; config :letflow, :maintenance_plan_sweep (enabled false by default, hour 2, interval_minutes 15, batch 20)",
+    "requirement": "REQ-922 (docs/requirements.yaml): the daily sweep, built by task T-4228; config :letflow, :maintenance_plan_sweep (enabled false by default, hour 2, interval_minutes 15, batch 20)",
     "tests": [
       "test/letflow/scheduler/maintenance_plan_sweep_test.exs SW-1..SW-12, PO-1/PO-2",
       "test/letflow/modules/maintenance/plans_test.exs PL-12, PL-13, PL-14"
     ],
     "automation": "scenario_blocked",
-    "automation_note": "Built (T-4228, REQ-917). The tick cannot be driven over HTTP and a test hook route is refused (a second, wider authority path): the API scenario uses POST /plans/run, the same engine; the walkthrough draft stays blocked while the maintenance flag is off on QA. Known limit: the engine instance.create row of a system-made order names the platform sentinel as a user. Left out: a per-tenant opt-in switch and an alarm to a person.",
+    "automation_note": "Built (T-4228, REQ-922). The tick cannot be driven over HTTP and a test hook route is refused (a second, wider authority path): the API scenario uses POST /plans/run, the same engine; the walkthrough draft stays blocked while the maintenance flag is off on QA. Known limit: the engine instance.create row of a system-made order names the platform sentinel as a user. Left out: a per-tenant opt-in switch and an alarm to a person.",
     "security": true
   },
   {

@@ -1,6 +1,6 @@
 defmodule Letflow.Scheduler.MaintenancePlanSweep do
   @moduledoc """
-  M-7 C (REQ-917, BP-MAINTENANCE-27, owner D-269): the DAILY SWEEP of the maintenance period plans. Once a
+  M-7 C (REQ-922, BP-MAINTENANCE-27, owner D-269): the DAILY SWEEP of the maintenance period plans. Once a
   day per tenant, from a night hour of the tenant's own zone, the system runs the same engine a planner
   runs by hand (`Letflow.Modules.Maintenance.Plans.run/2`) and so makes the due preventive orders.
 

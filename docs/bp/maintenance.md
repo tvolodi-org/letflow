@@ -1018,7 +1018,7 @@ Once a day per tenant, at a night hour, the system runs the sweep: it reads the 
 
 **Status.**
 
-- implementation: `implemented` (requirement: REQ-917 (docs/requirements.yaml): the daily sweep, built by task T-4228; config :letflow, :maintenance_plan_sweep (enabled false by default, hour 2, interval_minutes 15, batch 20))
+- implementation: `implemented` (requirement: REQ-922 (docs/requirements.yaml): the daily sweep, built by task T-4228; config :letflow, :maintenance_plan_sweep (enabled false by default, hour 2, interval_minutes 15, batch 20))
 - UAT: planned -- no runner scenario yet.
 - security: yes
 - automation: scenario_blocked

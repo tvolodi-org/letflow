@@ -3,7 +3,7 @@ Code.require_file("../modules/assets/assets_fixture.exs", __DIR__)
 
 defmodule Letflow.Scheduler.MaintenancePlanSweepTest do
   @moduledoc """
-  M-7 C (REQ-917, BP-MAINTENANCE-27): the daily sweep `MaintenancePlanSweep.run/2` on committed tenants, the
+  M-7 C (REQ-922, BP-MAINTENANCE-27): the daily sweep `MaintenancePlanSweep.run/2` on committed tenants, the
   Poller tick, and the config switches. `async: false`; the clock is the `:now` option.
   """
 
