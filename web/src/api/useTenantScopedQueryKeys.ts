@@ -180,6 +180,12 @@ export function useTenantScopedQueryKeys() {
       all: () => queryKeys.approvalRules.all(tenantId),
       list: () => queryKeys.approvalRules.list(tenantId),
     },
+    approvalRoutes: {
+      all: () => queryKeys.approvalRoutes.all(tenantId),
+      list: () => queryKeys.approvalRoutes.list(tenantId),
+      userSearch: (search: string) => queryKeys.approvalRoutes.userSearch(tenantId, search),
+      user: (id: string) => queryKeys.approvalRoutes.user(tenantId, id),
+    },
     scheduledJobs: {
       all: () => queryKeys.scheduledJobs.all(tenantId),
       list: () => queryKeys.scheduledJobs.list(tenantId),
@@ -195,6 +201,7 @@ export function useTenantScopedQueryKeys() {
     officialFormTemplates: {
       all: () => queryKeys.officialFormTemplates.all(tenantId),
       list: () => queryKeys.officialFormTemplates.list(tenantId),
+      fields: (form: string) => queryKeys.officialFormTemplates.fields(tenantId, form),
     },
     // NOT tenant-scoped — passed through unchanged.
     onboarding: queryKeys.onboarding,

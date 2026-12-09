@@ -11,7 +11,7 @@ definitions_dir = Path.join(pack_dir, "entity_definitions")
 
 # The request first: the order's foreign key needs its table; the class before the card link (M-6).
 entity_types =
-  ~w(maintenance_work_request maintenance_work_order maintenance_class maintenance_card_class)
+  ~w(maintenance_work_request maintenance_work_order maintenance_class maintenance_card_class maintenance_plan_due)
 
 top_level_keys = %{
   "name" => :name,
@@ -210,7 +210,7 @@ work_order_definition = %{
 
 document = %{
   "pack_id" => "letflow-maintenance",
-  "version" => "0.7.0",
+  "version" => "0.8.0",
   "bpm_export_schema_version" => Letflow.Definitions.ExportImport.export_schema_version(),
   "exported_at" => "2026-11-20T00:00:00Z",
   "definitions" => [work_order_definition],

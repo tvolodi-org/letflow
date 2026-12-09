@@ -9,7 +9,7 @@ defmodule Letflow.Routers.TenantAuditorRoutesTest do
       held), the inbox, audit, `POST /entities/query` (and aggregate), the attachment reads, and
       the read-class POSTs that persist nothing (validate, solution-packs export and
       update-review), the last three proved state-free by a whole-schema row-count snapshot.
-    * 403: one named write route per router mounted in `Letflow.Plugs.ApiPipeline` (53; the
+    * 403: one named write route per router mounted in `Letflow.Plugs.ApiPipeline` (54; the
       mounted set is parsed from the pipeline source so a new router fails this test until it is
       named here); for the five read-only routers (Audit, Services, Help, Me, ProcessMetrics) the
       named non-GET probe, which is NOT a real route and answers 403 through the
@@ -77,6 +77,7 @@ defmodule Letflow.Routers.TenantAuditorRoutesTest do
     {Letflow.Routers.Currencies, "/currencies", :put, "/:code", :route},
     {Letflow.Routers.ApprovalRules, "/approval-rules", :put, "/:definition_name/:node_id",
      :route},
+    {Letflow.Routers.ApprovalRoutes, "/approval-routes", :put, "/:module", :route},
     {Letflow.Routers.LedgerSettings, "/ledger-settings", :put, "/:registration", :route},
     # T-2588 (pilot gap G2): the COMPILED platform function catalogue (platform scope).
     {Letflow.Routers.PlatformFunctions, "/platform-functions", :get, "/", :route},
@@ -752,7 +753,7 @@ defmodule Letflow.Routers.TenantAuditorRoutesTest do
   # --- AC2: 403 block --------------------------------------------------------------------------
 
   describe "AC2 completeness guards" do
-    test "the routers mounted in ApiPipeline are exactly the 53 named in the table: a new router fails here" do
+    test "the routers mounted in ApiPipeline are exactly the 54 named in the table: a new router fails here" do
       mounted = mounted_routers()
       named = Enum.map(@named_routes, &elem(&1, 0))
 
@@ -767,7 +768,8 @@ defmodule Letflow.Routers.TenantAuditorRoutesTest do
       # T-2588: 51 with Letflow.Routers.PlatformFunctions.
       # T-2597: 52 with Letflow.Routers.OutboundDestinations.
       # T-4116: 53 with Letflow.Routers.ProcessMetrics.
-      assert length(named) == 53
+      # T-4219: 54 with Letflow.Routers.ApprovalRoutes.
+      assert length(named) == 54
     end
 
     test "every named :route exists in its router and the auditor does NOT hold its permission (a row cannot pass by naming a permitted route)" do
@@ -868,7 +870,7 @@ defmodule Letflow.Routers.TenantAuditorRoutesTest do
       assert_unchanged(before, ctx)
     end
 
-    test "through the full pipeline with a real auditor token, all 53 mounts (and the Modules router with the exam module installed)",
+    test "through the full pipeline with a real auditor token, all 54 mounts (and the Modules router with the exam module installed)",
          ctx do
       {:ok, _tenant_module} =
         Installs.install("exam", Ecto.UUID.generate(),

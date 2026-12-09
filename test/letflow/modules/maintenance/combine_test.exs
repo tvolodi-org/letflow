@@ -85,4 +85,61 @@ defmodule Letflow.Modules.Maintenance.CombineTest do
     works = Combine.effective_works(@types, %{})
     assert Combine.due(works, "absorb", @range) == Combine.due(works, "absorb", @range)
   end
+
+  describe "M-7 B pending/3" do
+    @ctx %{
+      anchor: ~D[2026-01-15],
+      start: ~D[2026-01-15],
+      today: ~D[2026-07-20],
+      until: ~D[2026-08-20]
+    }
+    defp works, do: Combine.effective_works(@types, %{})
+
+    test "P-1 the frontier drops the dates up to it" do
+      list =
+        Combine.pending(works(), "add_up", Map.put(@ctx, :frontier, %{"check" => ~D[2026-07-15]}))
+
+      assert Enum.filter(list, &(&1["work_key"] == "check")) |> Enum.map(& &1["date"]) ==
+               ["2026-08-15"]
+    end
+
+    test "P-2/P-3 only the last past date is kept; one past date skips nothing" do
+      [past | future] = Combine.pending([hd(works())], "absorb", @ctx)
+      assert past["date"] == "2026-07-15"
+      assert past["skipped"] == %{"check" => for(m <- 2..6, do: "2026-0#{m}-15")}
+      assert Enum.map(future, & &1["date"]) == ["2026-08-15"]
+      assert future |> hd() |> Map.fetch!("skipped") == %{}
+
+      one = Combine.pending([hd(works())], "absorb", %{@ctx | start: ~D[2026-07-01]})
+      assert Enum.all?(one, &(&1["skipped"] == %{}))
+    end
+
+    test "P-4/P-5 absorb leads by the longest present; add_up per work; skipped per work" do
+      ctx = %{@ctx | today: ~D[2026-04-15], until: ~D[2026-04-15]}
+
+      [apr] = Combine.pending(works(), "absorb", %{ctx | today: ~D[2026-05-01]})
+      assert apr["work_key"] == "lubrication" and apr["includes"] == ["check"]
+      assert apr["skipped"] == %{"check" => ["2026-02-15", "2026-03-15"]}
+
+      add = Combine.pending(works(), "add_up", %{ctx | today: ~D[2026-04-16]})
+      keys = for e <- add, do: {e["date"], e["work_key"]}
+      assert {"2026-04-15", "check"} in keys and {"2026-04-15", "lubrication"} in keys
+      # at most one past entry per work
+      assert length(add) == 2
+    end
+
+    test "P-6 start drops earlier dates without listing them" do
+      list = Combine.pending([hd(works())], "absorb", %{@ctx | start: ~D[2026-07-20]})
+      assert Enum.map(list, & &1["date"]) == ["2026-08-15"]
+      assert Enum.all?(list, &(&1["skipped"] == %{}))
+    end
+
+    test "P-7 a changed period applies to the dates after the frontier" do
+      works = Combine.effective_works([wt("w", 2, "month")], %{})
+      list = Combine.pending(works, "absorb", Map.put(@ctx, :frontier, %{"w" => ~D[2026-07-15]}))
+      assert list == []
+      list2 = Combine.pending(works, "absorb", %{@ctx | until: ~D[2026-09-30]})
+      assert Enum.map(list2, & &1["date"]) == ["2026-07-15", "2026-09-15"]
+    end
+  end
 end

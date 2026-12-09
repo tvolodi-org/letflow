@@ -152,6 +152,26 @@
       }
     },
     {
+      "id": "s2b",
+      "actor": "platform-admin",
+      "says": "D-270: the hostname is optional on the operator route, so a form with a reserved slug and NO hostname is refused on the slug (422, field slug, constraint reserved), never accepted and never answered 'hostname is required'; no registration starts and no tenant is made.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/onboarding",
+        "body": {
+          "slug": "admin",
+          "display_name": "UAT refused ${run_id}"
+        }
+      },
+      "expect": {
+        "status": 422,
+        "json": {
+          "$.errors[0].field": "slug",
+          "$.errors[0].constraint": "reserved"
+        }
+      }
+    },
+    {
       "id": "s3",
       "actor": "platform-admin",
       "says": "A reserved host label is refused: 422, field hostname, constraint reserved.",

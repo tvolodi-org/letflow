@@ -6,154 +6,159 @@
     "title": "Register a tenant (company) through the registration process and look it up",
     "description": "The platform operator starts the registration process of the platform tenant from the menu entry, fills its start form (the first task of the instance) and the process creates the tenant, its schema, its realm and its first administrator; the operator then lists all tenants, opens one and edits its settings. Only the operator of the platform tenant may do this; no tenant carve-out for its own record. The menu entry and the start form come with the register-tenant definition v4 and its successor v5 (v4 with descriptions), which the platform seed writes only when LETFLOW_SEED_REGISTER_TENANT_V4=true (off by default, T-3302).",
     "definition": {
+      "description": "Registers a new tenant (organisation): creates it and its database schema, records it, sets up its sign-in realm and first administrator, installs the default modules and sends the notice. An empty hostname becomes the short name, a dot and the first allowed hostname ending. It starts from the menu entry, where a form asks for the data, or from the API doors, which send the data with the start request.",
       "key": "platform.register_tenant",
-      "version": "5",
-      "module": "lib/letflow/platform_processes/definition_v5.ex",
-      "description": "Registers a new tenant (organisation): creates it and its database schema, records it, sets up its sign-in realm and first administrator, installs the default modules and sends the notice. It starts from the menu entry, where a form asks for the data, or from the API doors, which send the data with the start request.",
+      "module": "lib/letflow/platform_processes/definition_v6.ex",
       "nodes": [
         {
+          "description": "The process starts here with the start inputs listed below. The API doors (the operator route, the tenant provisioner, the self-service sign-up) send them in the start request; a menu click sends none, and an absent variable reads as null.",
           "id": "start",
-          "type": "START",
-          "description": "The process starts here with the start inputs listed below. The API doors (the operator route, the tenant provisioner, the self-service sign-up) send them in the start request; a menu click sends none, and an absent variable reads as null."
+          "type": "START"
         },
         {
+          "description": "Tests variables.slug != null: a start that brought a slug (an API door) goes straight to validation. A start without a slug (the menu entry) goes to the tenant data form first, which is shown only in this case.",
           "id": "form_gate",
-          "type": "EXCLUSIVE_GATEWAY",
-          "description": "Tests variables.slug != null: a start that brought a slug (an API door) goes straight to validation. A start without a slug (the menu entry) goes to the tenant data form first, which is shown only in this case."
+          "type": "EXCLUSIVE_GATEWAY"
         },
         {
+          "description": "The person who started the process (or a holder of PLATFORM_ADMIN) fills in the tenant data; slug and name are required. On completion the server derives notify_admin and provision_realm from the values.",
           "id": "tenant_data",
-          "type": "HUMAN_TASK",
-          "description": "The person who started the process (or a holder of PLATFORM_ADMIN) fills in the tenant data; slug and name are required. On completion the server derives notify_admin and provision_realm from the values."
+          "type": "HUMAN_TASK"
         },
         {
+          "description": "Checks, without writing anything, that the slug and the name are acceptable and that the slug is not reserved or taken by another tenant.",
           "id": "validate",
-          "type": "SERVICE_TASK",
-          "description": "Checks, without writing anything, that the slug and the name are acceptable and that the slug is not reserved or taken by another tenant."
+          "type": "SERVICE_TASK"
         },
         {
+          "description": "Gives an empty hostname its value: the short name, a dot and the first allowed hostname ending, checked like a typed one (a reserved or invalid short name is refused). A typed hostname is left as it is; with no allowed ending the hostname stays empty. Writes hostname and hostname_derived (true when derived).",
+          "id": "derive_hostname",
+          "type": "SERVICE_TASK"
+        },
+        {
+          "description": "Creates the tenant in the tenant registry and returns its id (tenant_id).",
           "id": "create",
-          "type": "SERVICE_TASK",
-          "description": "Creates the tenant in the tenant registry and returns its id (tenant_id)."
+          "type": "SERVICE_TASK"
         },
         {
+          "description": "Creates the tenant's database schema, runs its migrations and activates the tenant; returns the schema name (schema_name).",
           "id": "provision",
-          "type": "SERVICE_TASK",
-          "description": "Creates the tenant's database schema, runs its migrations and activates the tenant; returns the schema name (schema_name)."
+          "type": "SERVICE_TASK"
         },
         {
+          "description": "Writes the lifecycle record of a tenant that came from the provisioner or the sign-up; for an operator-made tenant it does nothing.",
           "id": "record_lifecycle",
-          "type": "SERVICE_TASK",
-          "description": "Writes the lifecycle record of a tenant that came from the provisioner or the sign-up; for an operator-made tenant it does nothing."
+          "type": "SERVICE_TASK"
         },
         {
+          "description": "Records the tenant's hostname in its onboarding record; without a hostname it does nothing.",
           "id": "record_onboarding",
-          "type": "SERVICE_TASK",
-          "description": "Records the tenant's hostname in its onboarding record; without a hostname it does nothing."
+          "type": "SERVICE_TASK"
         },
         {
+          "description": "Tests variables.provision_realm == true: if no realm was given and there is an administrator to invite, the process makes the realm; otherwise it goes straight to binding.",
           "id": "realm_gate",
-          "type": "EXCLUSIVE_GATEWAY",
-          "description": "Tests variables.provision_realm == true: if no realm was given and there is an administrator to invite, the process makes the realm; otherwise it goes straight to binding."
+          "type": "EXCLUSIVE_GATEWAY"
         },
         {
+          "description": "Asks the tenant provisioner to make the sign-in realm and the first administrator, mails the invitation once and returns the realm id (realm_id).",
           "id": "provision_realm",
-          "type": "SERVICE_TASK",
-          "description": "Asks the tenant provisioner to make the sign-in realm and the first administrator, mails the invitation once and returns the realm id (realm_id)."
+          "type": "SERVICE_TASK"
         },
         {
+          "description": "Binds the sign-in realm to the tenant; without a realm id it does nothing.",
           "id": "bind_realm",
-          "type": "SERVICE_TASK",
-          "description": "Binds the sign-in realm to the tenant; without a realm id it does nothing."
+          "type": "SERVICE_TASK"
         },
         {
+          "description": "Stores the pending administrator grant for admin_email, which takes effect at that person's first sign-in; without an address it does nothing.",
           "id": "grant_first_admins",
-          "type": "SERVICE_TASK",
-          "description": "Stores the pending administrator grant for admin_email, which takes effect at that person's first sign-in; without an address it does nothing."
+          "type": "SERVICE_TASK"
         },
         {
+          "description": "Installs the platform's default modules (and what they depend on) into the new tenant.",
           "id": "install_default_modules",
-          "type": "SERVICE_TASK",
-          "description": "Installs the platform's default modules (and what they depend on) into the new tenant."
+          "type": "SERVICE_TASK"
         },
         {
+          "description": "Tests variables.notify_admin == true: the notice step runs only when it is true, otherwise the process ends at once.",
           "id": "notify_gate",
-          "type": "EXCLUSIVE_GATEWAY",
-          "description": "Tests variables.notify_admin == true: the notice step runs only when it is true, otherwise the process ends at once."
+          "type": "EXCLUSIVE_GATEWAY"
         },
         {
+          "description": "Sends the tenant_registered notice to the administrator's e-mail address.",
           "id": "notify",
-          "type": "SERVICE_TASK",
-          "description": "Sends the tenant_registered notice to the administrator's e-mail address."
+          "type": "SERVICE_TASK"
         },
         {
+          "description": "The registration is complete and the instance ends.",
           "id": "end",
-          "type": "END",
-          "description": "The registration is complete and the instance ends."
+          "type": "END"
         }
       ],
       "start_inputs": [
         {
           "name": "slug",
-          "type": "string",
           "required": true,
-          "source": "API door (start request; the provisioner and the sign-up make it from the tenant id) or the start form"
+          "source": "API door (start request; the provisioner and the sign-up make it from the tenant id) or the start form",
+          "type": "string"
         },
         {
           "name": "name",
-          "type": "string",
           "required": true,
-          "source": "API door (start request) or the start form"
+          "source": "API door (start request) or the start form",
+          "type": "string"
         },
         {
           "name": "hostname",
-          "type": "string",
           "required": false,
-          "source": "API door (start request) or the start form"
+          "source": "API door (start request) or the start form; empty: the derive_hostname step makes it from the short name and the first allowed ending",
+          "type": "string"
         },
         {
           "name": "realm_id",
-          "type": "string",
           "required": false,
-          "source": "API door (start request) or the start form; otherwise written by the provision_realm step"
+          "source": "API door (start request) or the start form; otherwise written by the provision_realm step",
+          "type": "string"
         },
         {
           "name": "admin_email",
-          "type": "string",
           "required": false,
-          "source": "API door (start request) or the start form"
+          "source": "API door (start request) or the start form",
+          "type": "string"
         },
         {
           "name": "tenant_type",
-          "type": "string",
           "required": false,
-          "source": "API door (operator route) or the start form"
+          "source": "API door (operator route) or the start form",
+          "type": "string"
         },
         {
           "name": "language",
-          "type": "string",
           "required": false,
-          "source": "API door (provisioner or sign-up) or the start form; absent means English"
+          "source": "API door (provisioner or sign-up) or the start form; absent means English",
+          "type": "string"
         },
         {
           "name": "requested_tenant_id",
-          "type": "string",
           "required": false,
-          "source": "API door only (provisioner or sign-up)"
+          "source": "API door only (provisioner or sign-up)",
+          "type": "string"
         },
         {
           "name": "notify_admin",
-          "type": "boolean",
           "required": false,
-          "source": "derived by the server: set by the API door, or from the start form (true when an administrator address is given)"
+          "source": "derived by the server: set by the API door, or from the start form (true when an administrator address is given)",
+          "type": "boolean"
         },
         {
           "name": "provision_realm",
-          "type": "boolean",
           "required": false,
-          "source": "derived by the server: set by the API door, or from the start form (true when there is an administrator address and no realm)"
+          "source": "derived by the server: set by the API door, or from the start form (true when there is an administrator address and no realm)",
+          "type": "boolean"
         }
-      ]
+      ],
+      "version": "6"
     },
     "actors": [
       {
@@ -407,7 +412,8 @@
         "becomes": "kept as a direct call, with a stated reason: it runs before any definition can exist and Mix tasks are not in the release; test fixtures in test/support also stay",
         "source": "project/pilot-register-tenant-design.md section 2.j (grep on d888b6d5e)"
       }
-    ]
+    ],
+    "browser_scenario": "no (today the browser leg is the Playwright specs; the file of BP-PLATFORM-48 is planned)"
   },
   {
     "id": "BP-PLATFORM-02",
@@ -501,7 +507,8 @@
     "scenario": "test/uat/processes/BP-PLATFORM-02-tenant-lifecycle.json",
     "uat": "ALSO as a definition-driven process (T-2972): the seeded definition platform.tenant_lifecycle (action suspend, reactivate, purge; catalogue entries tenant.suspend, tenant.reactivate, tenant.purge; the purge is guarded: a confirmation equal to the slug, a suspended tenant, never a production tenant, then the retention rule of TenantPurge) is run by test/uat/processes/BP-PLATFORM-02-tenant-lifecycle-process.json on a throwaway tenant the registration process creates; its G5 step (409 after a real purge) is blocked_by qa-retention-days-zero. Route-level, automated by the runner on the fixed throwaway tenant uat-tmp-fixture (create-or-reuse, never purged, never residue, left active): deactivate, no-op repeat, reactivate, unknown slug 404, company-administrator refusals; the cleanup reactivates it. The fixture does not exist on QA yet (404 on 2026-11-25): until a run with --allow-create creates it the fixture steps are skipped with 'requires fixture_id' and say nothing. NOT automated, with reasons: the deactivate of the platform tenant (a failing guard would take the platform down; covered by test/letflow/routers/tenants_test.exs), the tenant_inactive refusal of the deactivated tenant's users (the fixture has no user), and the purge steps (not runnable on QA: no lifecycle row for uat-tmp tenants, infra 2026-11-21; the step is written blocked_by qa-provisioner-config until the provisioner window)",
     "status": "implemented",
-    "note": "CORE / TENANT CUSTOMIZATION: CORE = suspend, reactivate, purge after retention (data kept before destruction). Retention is a setting: Letflow.TenantProvisioner.Config.retention_days (lib/letflow/tenant_provisioner/config.ex:37 default 30, reader :194). A tenant cannot choose its own retention. Options: customization point = per-tenant retention override; module setting = the existing global setting; core change = none needed. Flagged for the owner if per-tenant retention is wanted."
+    "note": "CORE / TENANT CUSTOMIZATION: CORE = suspend, reactivate, purge after retention (data kept before destruction). Retention is a setting: Letflow.TenantProvisioner.Config.retention_days (lib/letflow/tenant_provisioner/config.ex:37 default 30, reader :194). A tenant cannot choose its own retention. Options: customization point = per-tenant retention override; module setting = the existing global setting; core change = none needed. Flagged for the owner if per-tenant retention is wanted.",
+    "browser_scenario": "no"
   },
   {
     "id": "BP-PLATFORM-03",
@@ -575,7 +582,8 @@
     "scenario": "test/uat/processes/BP-PLATFORM-03-host-name.json",
     "uat": "automated on uat-tmp-fixture: clean start, set (changed true), repeat (changed false), host outside the suffixes 422 format, reserved label 422, missing value 422, unknown slug 404, company-administrator refusals, remove, remove again; the cleanup removes the host. Fixture steps are skipped ('requires fixture_id') while the fixture is missing on QA. NOT automated: the 409 'hostname already bound' (needs a second tenant holding the host; covered by test/letflow/routers/tenants_hostname_test.exs)",
     "status": "implemented",
-    "note": "CORE / TENANT CUSTOMIZATION: CORE = one host name per company, set or removed by the operator. A tenant cannot change its host (it is the identity door); the operator does it by this process. Options: customization point none; module setting none; core change none needed."
+    "note": "CORE / TENANT CUSTOMIZATION: CORE = one host name per company, set or removed by the operator. A tenant cannot change its host (it is the identity door); the operator does it by this process. Options: customization point none; module setting none; core change none needed.",
+    "browser_scenario": "no"
   },
   {
     "id": "BP-PLATFORM-04",
@@ -657,7 +665,8 @@
     "scenario": "test/uat/processes/BP-PLATFORM-04-script-policy-process.json",
     "uat": "ALSO as a definition-driven process (T-3026, G4): the seeded definition platform.set_script_policy (the catalogue entry tenant.set_script_policy; a tightening needs no approval, a loosening waits for the approval of a second TenantsManage holder) is run by test/uat/processes/BP-PLATFORM-04-script-policy-process.json on the fixed fixture tenant uat-tmp-fixture (T-3504: a play creates no tenant; the call key of tenant.set_script_policy is scoped to the instance, so the same change can be asked for again, which the file proves) and is listed in the pilot list of the engine smoke (test/uat/pilot-scenarios.txt): the definition is ACTIVE and carries the two human tasks of the approval, a tightening COMPLETES (the step log names the node and the function, the outputs land in the variables of the instance) and the platform chain of the audit names the starter of the instance as the operator, a non-boolean value is refused at the start (422, nothing started), an empty reason and an unknown target fail the step (the instance ERRORs with platform_call_arg_invalid / platform_call_tenant_not_found, nothing written), a company administrator may not start the definition (404), and a loosening change waits for the approval: the request of the starter, then the approval task, and the person who confirmed the request may not approve it (403, the four-eyes rule) so nothing is loosened. The two PUT routes are used only to put the fixture into its known state before the run and to leave it there after it. NOT automated, with the reason: the solo-audit flag ALLOWED and the tenant that DECLARED sod: solo_audited (a loosening change, it waits for the approval; a tenant's own sod is read through the tenant's own route, which the platform administrator may not call), the second holder that would approve (the platform tenant of QA has one administrator; the four-eyes switch that would let one person do both is a tenant setting of a TENANT_ADMIN, and the platform tenant has none), and the forced failure of the call (a policy row that is missing is a provisioning defect; covered by test/letflow/platform_functions/impl/tenant_set_script_policy_test.exs). Route-level, automated on uat-tmp-fixture: reset, read (platform-owned fields only), kill switch on (effective on, tenant latch untouched), repeat, 422 invalid_state and invalid_reason, solo-audit allow, unknown slug 404, company-administrator refusals; the cleanup puts both flags back. The PUTs use the password-grant token of the platform administrator (an interactive sign-in on QA). Fixture steps are skipped ('requires fixture_id') while the fixture is missing. NOT automated: the API-token refusal api_token_not_allowed (the runner has no API-token actor; covered by test/letflow/routers/tenants_script_policy_test.exs)",
     "status": "implemented",
-    "note": "CORE / TENANT CUSTOMIZATION: CORE = a platform kill switch and a platform flag that allows solo_audited script mode (Letflow.Scripts.Policy.set_platform_kill_switch lib/letflow/scripts/policy.ex:386, set_platform_solo_audited :756). Tenant customization lives INSIDE what the platform allows (the tenant's own script policy); a tenant cannot lift the platform switch. This is the preferred way already followed."
+    "note": "CORE / TENANT CUSTOMIZATION: CORE = a platform kill switch and a platform flag that allows solo_audited script mode (Letflow.Scripts.Policy.set_platform_kill_switch lib/letflow/scripts/policy.ex:386, set_platform_solo_audited :756). Tenant customization lives INSIDE what the platform allows (the tenant's own script policy); a tenant cannot lift the platform switch. This is the preferred way already followed.",
+    "browser_scenario": "no"
   },
   {
     "id": "BP-PLATFORM-05",
@@ -793,7 +802,8 @@
     "scenario": "test/uat/processes/BP-PLATFORM-05-onboarding-records.json",
     "uat": "the registration itself is run by BP-PLATFORM-01 (T-2744, T-2608; owner order: only that scenario creates a tenant). This file automates what surrounds it, with no new tenant: empty form 422, reserved slug 422, reserved host 422, lookup without host 400, unknown host 404, unknown onboarding id 404 on read, pending administrators and bind-realm (the realm is not probed), company-administrator refusals; with the fixture it sets a host to make the onboarding record, reads it by id and by host, lists its pending administrators and removes the host. NOT automated: the bind of a real realm and the revoke of a pending administrator (they need a second tenant with a realm of its own; BP-PLATFORM-01 makes one realm per run and proves its binding, T-3155)",
     "status": "implemented",
-    "note": "CORE / TENANT CUSTOMIZATION: CORE = onboard a company (slug, name, host, realm, first administrators). A tenant cannot change it; the company's own settings come after onboarding in the tenant-admin area. Same options as BP-PLATFORM-01."
+    "note": "CORE / TENANT CUSTOMIZATION: CORE = onboard a company (slug, name, host, realm, first administrators). A tenant cannot change it; the company's own settings come after onboarding in the tenant-admin area. Same options as BP-PLATFORM-01.",
+    "browser_scenario": "no"
   },
   {
     "id": "BP-PLATFORM-06",
@@ -896,7 +906,8 @@
     "scenario": "test/uat/processes/BP-PLATFORM-06-provisioner.json",
     "uat": "NOT RUN, documented reason: blocked_by qa-provisioner-config (infra has not confirmed the QA provisioner configuration; /admin/v1 answered 404 on QA when last seen). T-3804: the file now holds the provisioner steps (platform_route with bearer_env UAT_QA_PROVISIONER_CREDENTIAL for the write class and UAT_QA_PROVISIONER_READ_CREDENTIAL for the read class): create 201/202, read until active, replay 200, suspend, resume, expire, read-class read, DELETE twice; dry_run.blocked_by keeps it out of every run until infra confirms. The refusals of the credential class (SEC-PLATFORM-08) are the part of the item left for a follow-up task (size limit). ALSO, outside this process file and outside every release chain (tests of infra's provisioner template pin, PKCE S256, QA only, on demand; T-3412): test/uat/processes/BP-QA-PKCE-TEST.json creates ONE tenant through POST /admin/v1/tenants, signs in as its first administrator and keeps the tenant for infra to read; test/uat/processes/BP-QA-PKCE-RETIRE.json retires that tenant through DELETE /admin/v1/tenants/:id; its tenant id is set and it has been used once, by the dry run of T-3414",
     "status": "implemented",
-    "note": "CORE / TENANT CUSTOMIZATION: CORE = the provisioner interface (create, suspend, resume, expire, delete) with limits as settings: demo cap default 30 (config.ex:43, reader :219, env LETFLOW_PROVISIONER_DEMO_CAP :38) and retention days (config.ex:37). A tenant cannot change them; they are platform settings (the module-setting option is already used)."
+    "note": "CORE / TENANT CUSTOMIZATION: CORE = the provisioner interface (create, suspend, resume, expire, delete) with limits as settings: demo cap default 30 (config.ex:43, reader :219, env LETFLOW_PROVISIONER_DEMO_CAP :38) and retention days (config.ex:37). A tenant cannot change them; they are platform settings (the module-setting option is already used).",
+    "browser_scenario": "no"
   },
   {
     "id": "BP-PLATFORM-07",
@@ -1000,7 +1011,8 @@
     "scenario": "test/uat/processes/BP-PLATFORM-07-module-rollout-read-only.json",
     "uat": "READ-ONLY by decision: the runner lists the rollouts, reads one, and checks the refusals that start nothing (page size and cursor 400, unknown id 404 on read and resume, start without module 422, start of an unknown module 404, company-administrator refusals). The real start is not automated because it acts on every tenant of the fleet and a script cannot undo it; it is covered by test/letflow/routers/platform_module_rollouts_test.exs. Passes on QA with the residue check",
     "status": "implemented",
-    "note": "CORE / TENANT CUSTOMIZATION: CORE = fleet rollout of a module version with per-tenant outcome and halt on failure. A tenant cannot choose its own pace today. Options: customization point = per-tenant deferral window; module setting = none; core change = none. Flagged for the owner whether tenants may defer."
+    "note": "CORE / TENANT CUSTOMIZATION: CORE = fleet rollout of a module version with per-tenant outcome and halt on failure. A tenant cannot choose its own pace today. Options: customization point = per-tenant deferral window; module setting = none; core change = none. Flagged for the owner whether tenants may defer.",
+    "browser_scenario": "no"
   },
   {
     "id": "BP-PLATFORM-08",
@@ -1086,7 +1098,8 @@
     "scenario": "test/uat/processes/BP-PLATFORM-08-migration-fanout-read-only.json",
     "uat": "READ-ONLY by decision: unknown rollout 404 on read and resume, start without fields 422, entity type that is not an identifier 422, start without column type 400, company-administrator refusals. The real start is not automated because it adds a column to the schema of every tenant and has no undo; it is covered by test/letflow/routers/platform_migrations_test.exs. Passes on QA with the residue check",
     "status": "implemented",
-    "note": "CORE / TENANT CUSTOMIZATION: CORE = a schema migration run across all tenants with per-tenant outcome and resume. Not tenant-customizable by nature (one schema shape for the product); the three options do not apply."
+    "note": "CORE / TENANT CUSTOMIZATION: CORE = a schema migration run across all tenants with per-tenant outcome and resume. Not tenant-customizable by nature (one schema shape for the product); the three options do not apply.",
+    "browser_scenario": "no"
   },
   {
     "id": "BP-PLATFORM-09",
@@ -1171,7 +1184,8 @@
     "uat": "READ-ONLY by decision: the runner reads the summary, asks for a retirement id nobody started (404) and checks the refusals that start nothing (company administrator refused the summary, the start and the read with the fixed 403; no sign-in 401). The real start is NOT automated: it retires the oldest eligible month of EVERY tenant and a script cannot undo it (the month is computed by the system, never supplied); the start, the per-tenant outcomes and the 409 no_eligible_month are covered by test/letflow/routers/event_retention_test.exs. Unmatched addresses are not probed (the static check cannot route-match them; covered by the router test)",
     "status": "partial",
     "gap": "the real start and the follow-up of its outcomes are not run by the runner (irreversible, fleet-wide: documented reason); the EventRetentionPage screen has no web test and no runner step (screen only) [T-3692 refresh 2026-12-02 against origin/main: still partial. The screen web/src/pages/admin/event-retention/EventRetentionPage.tsx still has no vitest test (git grep over web/src tests and web/tests: only web/tests/e2e/pipelines/platform-partition-retention-drop.pipeline.e2e.spec.ts names it, a Playwright spec that runs in CI only); the runner file test/uat/processes/BP-PLATFORM-09-event-retention.json stays read-only by decision.]",
-    "note": "CORE / TENANT CUSTOMIZATION: CORE = event-history retention, the oldest eligible month computed by the system. The scheduler reads retention_days from its config (lib/letflow/scheduler.ex:1043, default @default_retention_days). A tenant cannot set its own period today. Options: customization point = per-tenant period (needs legal input); module setting = the global one; core change = none. Flagged for the owner (touches records retention, production behaviour)."
+    "note": "CORE / TENANT CUSTOMIZATION: CORE = event-history retention, the oldest eligible month computed by the system. The scheduler reads retention_days from its config (lib/letflow/scheduler.ex:1043, default @default_retention_days). A tenant cannot set its own period today. Options: customization point = per-tenant period (needs legal input); module setting = the global one; core change = none. Flagged for the owner (touches records retention, production behaviour).",
+    "browser_scenario": "no"
   },
   {
     "id": "BP-PLATFORM-10",
@@ -1292,7 +1306,8 @@
     "scenario": "test/uat/processes/BP-PLATFORM-10-watch-platform.json",
     "uat": "automated, read-only: the backup status (200, configured and jobs), the list of companies the platform dashboard shows, and the refusals (company administrator and storekeeper 403, no sign-in 401). NOT run, with the reason: GET /health, GET /ready and GET /metrics (the three anonymous routes) are outside /api/ and the runner's static check requires /api/ paths; /health is read by the runner's own preflight (sha at the start and at the end) but has no expectation step. RUNNER TASK wanted: allow the anonymous actor on /health, /ready and /metrics, then add three steps (200 with status ok and sha; ready checks; metrics text without a tenant label). The health dashboard, metrics page and platform dashboard screens are screen-only",
     "status": "implemented",
-    "note": "CORE / TENANT CUSTOMIZATION: CORE = health, readiness, backup status, metrics for the platform. Not tenant-customizable; platform operations only."
+    "note": "CORE / TENANT CUSTOMIZATION: CORE = health, readiness, backup status, metrics for the platform. Not tenant-customizable; platform operations only.",
+    "browser_scenario": "no"
   },
   {
     "id": "BP-PLATFORM-11",
@@ -1430,7 +1445,8 @@
     "scenario": "test/uat/processes/BP-PLATFORM-11-service-catalogue.json",
     "uat": "automated in two files: test/uat/processes/BP-PLATFORM-11-service-catalogue.json (read-only: the list, a bad page size 400, a publish with no version 400, a publish and a retire of an unknown service 404, company-administrator refusals 403 and no sign-in 401) and test/uat/processes/BP-PLATFORM-11-service-catalogue-lifecycle.json (the LIFECYCLE of a throwaway service uat-tmp-svc-<run id>: register 201, duplicate 409, reserved address 422, publish 201 and 409, narrow and widen the scope (skipped while the fixture tenant is missing), retire 200 and 409, delete 204 and 404, refusals of register and delete for a company administrator; the cleanup deletes it). The lifecycle file is dry-run only: nobody plays it on QA (D-194).",
     "status": "implemented",
-    "note": "CORE / TENANT CUSTOMIZATION: CORE = a global service catalogue the operator maintains. Tenants consume it; a tenant cannot add global entries. Option: customization point = a tenant-private catalogue (not built); flagged for the owner."
+    "note": "CORE / TENANT CUSTOMIZATION: CORE = a global service catalogue the operator maintains. Tenants consume it; a tenant cannot add global entries. Option: customization point = a tenant-private catalogue (not built); flagged for the owner.",
+    "browser_scenario": "no"
   },
   {
     "id": "BP-PLATFORM-12",
@@ -1557,7 +1573,8 @@
     "scenario": "test/uat/processes/BP-PLATFORM-12-handle-problem-report.json",
     "uat": "READ-ONLY by decision (the route-level half): the runner reads the inbox, the review list, one report when there is one (only its id is asserted; the text of a company's report never reaches the log), a bad filter and a bad class 400, an unknown id 404, and the refusals (company administrator refused the inbox and the decision route 403, no sign-in 401). NOT automated: decide, comment (JSON or with screenshots) and change a review state act on real reports of real companies, notify the reporter and have no undo; creating a report first would notify the platform owner; they are covered by test/letflow/routers/platform_problem_reports_test.exs and platform_owner_items_test.exs. The image route needs a report with a screenshot: none on QA. If the inbox is not configured on the build the list answers 503 and step s1 fails: a QA configuration fault. ALSO as a definition-driven process (T-3029, G4): the seeded definition platform.handle_problem_report (G2; the catalogue entries problem_report.read and problem_report.require_closed of G1) is run by test/uat/processes/BP-PLATFORM-12-handle-problem-report.json: the owner starts the tracking of a report of THIS run through the inbox binding (G3, POST /api/v1/platform-problem-reports/:id/tracking; a second click on the same report answers the FIRST instance, no second one), the instance waits for the owner's own human task `handle`, the closing check refuses the report that is still open (the instance ERRORs with the stable kind platform_call_report_not_closed and leaves a DLQ entry of the platform tenant), the owner decides the report in the inbox (answered) and the retry of the DLQ entry (POST /api/v1/dlq/:id/retry) runs the closing check again, so the step passes and the instance leaves the ERROR (a second retry of the same entry is refused: the entry is terminal, nothing changes); a company user may not track a report (the fixed 403 of the platform routes) and a company administrator who starts the platform definition directly gets the answer of an unknown definition (404, nothing written); a report id of the owner's own list (class review) is refused by the read step with platform_call_report_class_invalid and an unknown id with platform_call_report_not_found; the reporter reads the own status (answered). NOT RUN: the file carries dry_run.blocked_by (qa-go-after-the-rc-freeze), so the runner refuses it and the smoke says 'not run: scenario skeleton'. The blocker waits for the go (the end of the RC freeze) and for the PM's word; the task that lifts it (G5) takes the first live run and writes every expectation from that run's own answers (T-2833). The file is NOT in the pilot list yet: a listed skeleton that the merge touches is a red in the pilot leg; the list entry comes with G5. NOT automated, with the reason: the report of the run stays in the platform inbox (a report is never deleted; its text carries the run id, so the owner recognises it as the run's own) and the receipt of the notify step goes to the owner's own address, whose domain the platform tenant's mail allow-list must carry (the seed opens the CHANNEL only, the destination stays a human decision): if QA's allow-list does not carry that domain, the notify step is refused (notify_destination_not_allowed) and the instance ends in ERROR instead of COMPLETED; the live run (G5) settles that fact",
     "status": "implemented",
-    "note": "CORE / TENANT CUSTOMIZATION: CORE = the platform owner triages problem reports of companies. Triage categories and decisions are platform-owned; no tenant option."
+    "note": "CORE / TENANT CUSTOMIZATION: CORE = the platform owner triages problem reports of companies. Triage categories and decisions are platform-owned; no tenant option.",
+    "browser_scenario": "no"
   },
   {
     "id": "BP-PLATFORM-13",
@@ -1678,17 +1695,26 @@
     "scenario": "test/uat/processes/BP-PLATFORM-13-signup-and-email-lookup.json",
     "uat": "automated with no sign-in and no company created, whichever way the two switches are: QA answered the standard 404 for /api/signup/* on 2026-11-26, so the OFF steps run (404 Not Found for the slug check, the verification and the status) and the ON steps are skipped with 'requires signup_on'; when ON they check the slug answers (invalid, reserved, available) and that an unknown, a too-short and a missing token get the ONE generic 400 invalid_or_expired_link. The e-mail lookup has its own switch, also OFF on QA on 2026-11-26 (POST /api/login-discovery answers 404; its ON steps are skipped with 'requires discovery_on'): neutral 202 accepted for an unknown and for a malformed address (ON) or 404 (OFF). NOT automated here: the submit and the mail (BP-PLATFORM-02-self-service-signup, T-2749, covers them with the mail trap when LETFLOW_SIGNUP_ENABLED is on; while it is off, as on QA on purpose, that file checks only that the sign-up answers 404 and skips the rest, T-3349; the verification link and every step after it are blocked_by a runner step that does not exist), the 200 single-match answer (covered by test/letflow/routers/login_discovery_test.exs) and the 429 limits (the runner must not saturate a public limiter)",
     "status": "implemented",
-    "note": "CORE / TENANT CUSTOMIZATION: CORE = optional self-service sign-up, off by default. The switch is a platform setting LETFLOW_SIGNUP_ENABLED (config/runtime.exs:422), needing LETFLOW_TRUSTED_PROXIES and an https LETFLOW_SIGNUP_BASE_URL (runtime.exs:429-434). A tenant cannot change it."
+    "note": "CORE / TENANT CUSTOMIZATION: CORE = optional self-service sign-up, off by default. The switch is a platform setting LETFLOW_SIGNUP_ENABLED (config/runtime.exs:422), needing LETFLOW_TRUSTED_PROXIES and an https LETFLOW_SIGNUP_BASE_URL (runtime.exs:429-434). A tenant cannot change it.",
+    "browser_scenario": "no"
   },
   {
     "id": "BP-PLATFORM-14",
     "area": "platform",
     "title": "Promote a tested process definition into the production tenant",
-    "description": "A tenant administrator (or the platform operator) promotes the active version of a process definition from a test tenant into the caller's own tenant. The destination is always the caller's own tenant; the source may be only the caller's own tenant unless the caller is the platform-tenant operator.",
+    "description": "A tenant administrator (or the platform operator) promotes the active version of a process definition from a test tenant into the caller's own tenant. The destination is always the caller's own tenant; the source may be only the caller's own tenant unless the caller is the platform-tenant operator. As the platform process platform.promote_definition (BP-PLATFORM-14, PROMOTE-3) the approval step is a stage of the approval route of module platform (BP-PLATFORM-39): who approves and how many approvers are set by the tenant administrator on that route, not drawn in the process; a no on the route stops the promotion.",
     "actors": [
       {
         "role": "TENANT_ADMIN",
         "permission": "PromotionsManage (own tenant)"
+      },
+      {
+        "role": "TENANT_ADMIN",
+        "permission": "ApprovalRoutesManage (sets the approval route of module platform: the stage, who approves, how many)"
+      },
+      {
+        "role": "the approver role(s) the route of module platform names",
+        "permission": "decides the HUMAN_TASK stage of the route (yes or no)"
       },
       {
         "role": "PLATFORM_ADMIN (platform tenant)",
@@ -1696,7 +1722,8 @@
       }
     ],
     "preconditions": [
-      "the source tenant has an active definition with that process key"
+      "the source tenant has an active definition with that process key",
+      "an approval route row exists for module platform (BP-PLATFORM-39), set by a TENANT_ADMIN with ApprovalRoutesManage"
     ],
     "tasks": [
       {
@@ -1726,7 +1753,9 @@
     ],
     "refusals": [
       "a source id of another tenant, a malformed or unknown id: identical 404, before any read",
-      "the target tenant is never a request value"
+      "the target tenant is never a request value",
+      "no route row for module platform = the promotion is not started (422 approval_route_missing)",
+      "a no on the approval route stage stops the promotion: nothing is promoted"
     ],
     "tests": [
       "test/letflow/routers/tenants_test.exs",
@@ -1736,7 +1765,8 @@
     "uat": "the REFUSAL half is automated in its own file: a random or malformed source id 404 for the platform administrator; the identical zero-detail 404 for a company administrator naming the platform fixture (read only, when it exists), a random id or a non-id; no sign-in 401. NOT automated, with the reason: the success path (201 with the promoted definition) activates a new version in the caller's own company and has no undo, and the only own company with a source on QA is the platform company itself; covered by test/letflow/routers/tenants_test.exs and platform_scope_routes_test.exs. BP-PLATFORM-16 keeps the foreign-source refusal inside the whole refusal matrix. PRODUCT DEFECT found by the dry run of 2026-11-26: POST /api/v1/tenants/<well-formed id of no company>/promote/<key> as the platform administrator answers 500 internal-error, not the 404 this entry promises (Promotion.promote_active_definition: schema_name_for_tenant derives a schema name for any UUID, the read of the missing schema raises; probable cause, not confirmed from the server log); step s1 of the file keeps the expected 404 and is blocked_by that defect",
     "status": "partial",
     "gap": "the platform administrator naming a well-formed source id that no company has gets 500 instead of 404 (defect, step s1 blocked); the success path is not run (no undo) [T-3692 refresh 2026-12-02 against origin/main: still partial. The 500 defect is not shown fixed: no commit since 2026-11-26 touches lib/letflow/definitions/promotion.ex, lib/letflow/routers/promotions.ex's source read or lib/letflow/api/tenant_target.ex for it (git log), and step s1 of test/uat/processes/BP-PLATFORM-14-promote-definition.json still carries its blocked_by (line 54). Not verified by running; the marker stays.]",
-    "note": "CORE / TENANT CUSTOMIZATION: CORE = promote a tested definition from a test tenant into the caller's tenant (test-then-release practice; ISO/IEC 20000-1 change control, clause UNVERIFIED). It is itself a tenant customization channel: the definition promoted is the tenant's own. A tenant cannot change the rule that the source must belong to the caller (BP-PLATFORM-17)."
+    "note": "CORE / TENANT CUSTOMIZATION: CORE = promote a tested definition from a test tenant into the caller's tenant (test-then-release practice; ISO/IEC 20000-1 change control, clause UNVERIFIED). It is itself a tenant customization channel: the definition promoted is the tenant's own. A tenant cannot change the rule that the source must belong to the caller (BP-PLATFORM-17).",
+    "browser_scenario": "no"
   },
   {
     "id": "BP-PLATFORM-15",
@@ -1782,7 +1812,8 @@
     "uat": "automated, read-only, and honest about which half ran: the company administrator's ping answers 200 {runtime_demo, release} when the module is installed and 404 when not (the module exists only in a QA build made with the demo flag; nothing installs it); the storekeeper is refused (403, or 404 when not installed); no sign-in 401",
     "status": "partial",
     "gap": "the install, the three releases (boot setting LETFLOW_RUNTIME_DEMO_RELEASE, changed by the operator by recreating the container) and the 503 module_version_ahead / module_upgrade_required answers of the version-skew gate need an installed module in a company whose administrator the runner can sign in as and a host change: operator sequence in docs/runbooks/runtime-demo-module.md, covered by test/letflow/modules/runtime_demo/router_test.exs; not run by the runner [T-3692 refresh 2026-12-02 against origin/main: still partial. Nothing new on main lets the runner install the module or change the boot release; test/uat/processes/BP-PLATFORM-15-runtime-demo-ping.json has no blocked step and covers only the ping and refusals.]",
-    "note": "CORE / TENANT CUSTOMIZATION: CORE = a demo ping proving a module's runtime. A diagnostic; not tenant-customizable."
+    "note": "CORE / TENANT CUSTOMIZATION: CORE = a demo ping proving a module's runtime. A diagnostic; not tenant-customizable.",
+    "browser_scenario": "no"
   },
   {
     "id": "BP-PLATFORM-16",
@@ -1910,7 +1941,8 @@
     "scenario": "test/uat/processes/BP-PLATFORM-16-platform-routes-refused.json",
     "uat": "automated: BP-PLATFORM-16 (tenant administrator, reads and harmless refusals) and SEC-PLATFORM-01 (tenant administrator and storekeeper on every platform route, write probes, the operator's positive control); no-token 401 is SEC-PLATFORM-05",
     "status": "implemented",
-    "note": "CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide."
+    "note": "CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide.",
+    "browser_scenario": "no"
   },
   {
     "id": "BP-PLATFORM-17",
@@ -1959,7 +1991,8 @@
     "scenario": "test/uat/processes/BP-PLATFORM-16-platform-routes-refused.json",
     "uat": "automated: BP-PLATFORM-16 (an unused id) and SEC-PLATFORM-04 (the real foreign tenant id of sss-rehearsal2, both directions, the foreign company unchanged)",
     "status": "implemented",
-    "note": "CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide."
+    "note": "CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide.",
+    "browser_scenario": "no"
   },
   {
     "id": "BP-PLATFORM-18",
@@ -2009,7 +2042,8 @@
     "scenario": "test/uat/processes/SEC-PLATFORM-08-provisioner-credential-class.json",
     "uat": "BLOCKED: qa-provisioner-config (the scenario file carries the platform-side observations; the /admin/v1 calls need a runner credential step and /admin/v1 paths in the static check)",
     "status": "implemented",
-    "note": "CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide."
+    "note": "CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide.",
+    "browser_scenario": "no"
   },
   {
     "id": "BP-PLATFORM-19",
@@ -2059,7 +2093,8 @@
     "scenario": "test/uat/processes/BP-PLATFORM-13-signup-and-email-lookup.json",
     "uat": "automated for the public sign-up and login-discovery answers (BP-PLATFORM-13, which runs the half that the QA switches allow) and the unknown host (SEC-ID-01); GAP, a runner limit: GET /metrics (outside /api/) cannot be called by the static check; runner task: allow the anonymous actor on /health, /ready and /metrics",
     "status": "implemented",
-    "note": "CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide."
+    "note": "CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide.",
+    "browser_scenario": "no"
   },
   {
     "id": "BP-PLATFORM-20",
@@ -2111,7 +2146,8 @@
     "scenario": "test/uat/processes/SEC-PLATFORM-07-platform-and-company-tenants-separated.json",
     "uat": "automated for the company administrator's refusals and the fixture's inactive state; the 403 tenant_inactive of an inactive tenant's users (the fixture has no user), the platform tenant's own deactivate guard (a failing guard would take the platform down) and the purge steps (qa-provisioner-config) are written with blocked_by",
     "status": "implemented",
-    "note": "CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide."
+    "note": "CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide.",
+    "browser_scenario": "no"
   },
   {
     "id": "BP-PLATFORM-21",
@@ -2161,7 +2197,8 @@
     "scenario": "test/uat/processes/SEC-PLATFORM-06-script-policy-switches-operator-only.json",
     "uat": "automated for the refusals of the script switches on the fixture; the duplicate-realm refusal is step E1..E4 of BP-PLATFORM-01",
     "status": "implemented",
-    "note": "CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide."
+    "note": "CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide.",
+    "browser_scenario": "no"
   },
   {
     "id": "BP-PLATFORM-22",
@@ -2228,7 +2265,8 @@
     "uat": "automated for no token and a made-up token (SEC-PLATFORM-05); the unknown host is walked by SEC-ID-01; an expired token is covered by auth_pipeline_test.exs",
     "status": "partial",
     "gap": "unknown host walked by SEC-ID-01 only; /metrics not callable by the runner [T-3692 refresh 2026-12-02 against origin/main: still partial. No runner step reads /metrics: git grep metrics in scripts/uat/check_processes.py finds nothing; the unknown host stays with SEC-ID-01.]",
-    "note": "CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide."
+    "note": "CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide.",
+    "browser_scenario": "no"
   },
   {
     "id": "BP-PLATFORM-23",
@@ -2295,7 +2333,8 @@
     "uat": "the unknown-handle half runs as test/uat/processes/BP-PLATFORM-23-certificate-public-handle.json (T-3771: check_processes.py now matches /api/public/:kind/:handle against lib/letflow/routers/public_read.ex): an unknown handle, an unknown kind and a 200-character handle all answer the same standard 404; a signed-in administrator gets the same. Dry-run on QA not done by the writer (D-194). The success half needs an issued certificate and its one-time handle (BP-EXAM); no runner process issues one and the handle is shown once",
     "status": "partial",
     "gap": "the unknown-handle half has a runner file; the success half (200 projection, no-store / no-referrer / noindex headers, the per-address rate limit) needs a certificate issued by BP-EXAM, covered by test/letflow/routers/public_read_test.exs; the page /verify/:handle is screen-only [T-3692 refresh 2026-12-02 against origin/main: still planned/partial. Only test/uat/processes/planned/BP-PLATFORM-23-certificate-public-handle.draft.txt exists; the static check (scripts/uat/check_processes.py check_path, line 512 onward) still accepts only /api/ routes matched in the router files or a platform_route /admin/v1 path, so /api/public/:kind/:handle (lib/letflow/routers/public_read.ex, mounted in lib/letflow/router.ex line 16) cannot be written yet. WAITING FOR a runner task.]",
-    "note": "CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide."
+    "note": "CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide.",
+    "browser_scenario": "no"
   },
   {
     "id": "BP-PLATFORM-24",
@@ -2369,7 +2408,8 @@
     "status": "partial",
     "gap": "the absence of a mail in the trap is asserted by step C6 (runner step type `assert_no_mail`, T-3774) next to the step log; throwaway definitions that already ran an instance may not be removable (409) and stay archived or deprecated [T-3692 refresh 2026-12-02 against origin/main: still partial. The proof file test/uat/processes/BP-PLATFORM-24-definition-drives-execution.json exists with no blocked step; the two limits (no assertion of an absent mail, removal of definitions that ran 409) are unchanged runner or product facts, not verified as lifted.]",
     "executed_by": "n/a",
-    "note": "CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide."
+    "note": "CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide.",
+    "browser_scenario": "no"
   },
   {
     "id": "BP-PLATFORM-25",
@@ -2429,7 +2469,8 @@
     "status": "partial",
     "gap": "D1..D4 are not run by the runner (owners: infra, the Playwright designer specs, the editor guide vitest); the failing run uses an invalid start slug, not a provisioner failure [T-3692 refresh 2026-12-02 against origin/main: still partial. D1..D4 remain blocked_by steps in test/uat/processes/BP-PLATFORM-25-designer.json; web/tests/e2e/process-designer-edit.e2e.spec.ts and pilot-register-tenant-designer.e2e.spec.ts exist (Playwright, CI only), so owner of D2/D3 is still the Playwright specs.]",
     "executed_by": "n/a",
-    "note": "CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide."
+    "note": "CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide.",
+    "browser_scenario": "no"
   },
   {
     "id": "BP-PLATFORM-26",
@@ -2486,7 +2527,8 @@
     "status": "partial",
     "gap": "route 3 is now played (T-3804: steps R3a/R3b with the provisioner credential by name, cleanup c5/c6) and needs the QA provisioner configuration confirmed by infra (a run before that fails naming the variable); route 4 needs the mailed verify link; 'no tenant row before the first step is armed' is proved in code only [T-3692 refresh 2026-12-02 against origin/main: still partial, but one reason of R3a is out of date: the runner now has platform_route steps for /admin/v1/ paths (scripts/uat/check_processes.py line 516, T-3108) and BP-QOIMEKS-REHEARSAL-03 creates a tenant through POST /admin/v1/tenants (merge #5216), so 'cannot call a path outside /api/' no longer holds. What remains for R3a is the provisioner credential in the run environment and the QA provisioner configuration (not confirmed deployed: WAITING FOR the QA provisioner config, infra), and the R3a blocked_by text in the scenario file should be reworded by the API scenario test design task of the area (this task changes the map only). R4a unchanged (the runner has no step that follows the mailed link: grep of scripts/uat/runner.py).]",
     "executed_by": "n/a",
-    "note": "CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide."
+    "note": "CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide.",
+    "browser_scenario": "no"
   },
   {
     "id": "BP-PLATFORM-27",
@@ -2549,7 +2591,8 @@
     "scenario": "test/uat/processes/SEC-PLATFORM-02-start-refused.json",
     "uat": "automated (SEC-PLATFORM-02); NOT automated: the sub-process start of a platform process from a company process (a company has no such definition to name as a child; the guard is sub_process_node? in start_permission.ex, covered by the definitions tests)",
     "status": "implemented",
-    "note": "CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide."
+    "note": "CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide.",
+    "browser_scenario": "no"
   },
   {
     "id": "BP-PLATFORM-28",
@@ -2603,7 +2646,8 @@
     "scenario": "test/uat/processes/SEC-PLATFORM-03-crafted-platform-step-refused.json",
     "uat": "automated (SEC-PLATFORM-03) on create; PUT, PATCH, import, activation and promotion are covered by the Elixir test",
     "status": "implemented",
-    "note": "CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide."
+    "note": "CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide.",
+    "browser_scenario": "no"
   },
   {
     "id": "BP-PLATFORM-29",
@@ -2653,7 +2697,8 @@
     "scenario": "test/uat/processes/SEC-PLATFORM-09-registration-replay.json",
     "uat": "automated (SEC-PLATFORM-09); other posting paths of the area (event-retention retirements, fleet rollouts) are not driven: no QA-safe input",
     "status": "implemented",
-    "note": "CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide."
+    "note": "CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide.",
+    "browser_scenario": "no"
   },
   {
     "id": "BP-PLATFORM-30",
@@ -2735,7 +2780,8 @@
     "scenario": "test/uat/processes/BP-PLATFORM-G16-ROLLBACK.json",
     "uat": "automated (BP-PLATFORM-G16-ROLLBACK): version 5 to 3 and back, the menu entry gone and back, the waiting instance untouched; no tenant and no realm is made; the cleanup leaves version 5 active",
     "status": "implemented",
-    "note": "CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide."
+    "note": "CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide.",
+    "browser_scenario": "no"
   },
   {
     "id": "BP-PLATFORM-31",
@@ -2788,7 +2834,8 @@
     ],
     "scenario": null,
     "uat": "not automated yet (read-only route; no scenario)",
-    "status": "implemented"
+    "status": "implemented",
+    "browser_scenario": "no"
   },
   {
     "id": "BP-PLATFORM-32",
@@ -2856,7 +2903,8 @@
     "uat": "design written; blocked until the build task merges (walkthrough script is a blocked skeleton)",
     "status": "planned",
     "build_note": "PART 1 BUILT (T-4215): Letflow.NumberSequences.cancel_number/4 (return or gap under the counter row lock), the gap log table number_sequence_gap_log and list_gap_log/2. NOT BUILT: the read route and its permission, the cancel call from a document type (the HR order cancel); queued as the remainder",
-    "requirement": "no REQ entry on main yet: owner-approved core fix 3 (PM 7 Dec 2026, D-267 answer В2); the build task is queued after this map merges"
+    "requirement": "no REQ entry on main yet: owner-approved core fix 3 (PM 7 Dec 2026, D-267 answer В2); the build task is queued after this map merges",
+    "browser_scenario": "no"
   },
   {
     "id": "BP-PLATFORM-33",
@@ -2917,7 +2965,8 @@
     "scenario": "test/uat/processes/BP-PLATFORM-33-number-year-tenant-zone.json",
     "uat": "design written; blocked until the build task merges",
     "status": "planned",
-    "requirement": "no REQ entry on main yet: owner-approved core fix 3 (PM 7 Dec 2026, D-267 answer В2); the build task is queued after this map merges"
+    "requirement": "no REQ entry on main yet: owner-approved core fix 3 (PM 7 Dec 2026, D-267 answer В2); the build task is queued after this map merges",
+    "browser_scenario": "no"
   },
   {
     "id": "BP-PLATFORM-34",
@@ -2998,7 +3047,8 @@
     "scenario": "test/uat/processes/BP-PLATFORM-34-working-calendar.json",
     "uat": "design written; blocked until the build task merges",
     "status": "planned",
-    "requirement": "no REQ entry on main yet: owner-approved core fix 3 (PM 7 Dec 2026, D-267 answer В2); the build task is queued after this map merges. SLICE 1 DELIVERED (T-4217): the Kazakhstan 2026 table as platform data and the read and arithmetic functions; REMAINDER: tenant extra days with the edit permission, routes, audit, 6-day week, the scenario"
+    "requirement": "no REQ entry on main yet: owner-approved core fix 3 (PM 7 Dec 2026, D-267 answer В2); the build task is queued after this map merges. SLICE 1 DELIVERED (T-4217): the Kazakhstan 2026 table as platform data and the read and arithmetic functions; REMAINDER: tenant extra days with the edit permission, routes, audit, 6-day week, the scenario",
+    "browser_scenario": "no"
   },
   {
     "id": "BP-PLATFORM-35",
@@ -3073,7 +3123,8 @@
     "scenario": "test/uat/processes/BP-PLATFORM-35-country-setting.json",
     "uat": "walkthrough test/uat/processes/BP-PLATFORM-35-country-setting.json runnable (check_processes green); QA run after the merge",
     "status": "implemented",
-    "requirement": "REQ-915 (task T-4218; owner OK PM 7 Dec 2026, D-253; no GitHub issue)"
+    "requirement": "REQ-915 (task T-4218; owner OK PM 7 Dec 2026, D-253; no GitHub issue)",
+    "browser_scenario": "no"
   },
   {
     "id": "BP-PLATFORM-36",
@@ -3168,7 +3219,8 @@
     "scenario": "test/uat/processes/BP-PLATFORM-36-country-pack-load.json",
     "uat": "walkthrough test/uat/processes/BP-PLATFORM-36-country-pack-load.json runnable (check_processes green); QA run after the merge",
     "status": "implemented",
-    "requirement": "REQ-915 (task T-4218; owner OK PM 7 Dec 2026, D-253; no GitHub issue)"
+    "requirement": "REQ-915 (task T-4218; owner OK PM 7 Dec 2026, D-253; no GitHub issue)",
+    "browser_scenario": "no"
   },
   {
     "id": "BP-PLATFORM-37",
@@ -3257,7 +3309,8 @@
     "scenario": "test/uat/processes/BP-PLATFORM-37-leave-minimum.json",
     "uat": "walkthrough test/uat/processes/BP-PLATFORM-37-leave-minimum.json runnable (check_processes green); QA run after the merge",
     "status": "implemented",
-    "requirement": "REQ-915 (task T-4218; owner OK PM 7 Dec 2026, D-253; no GitHub issue)"
+    "requirement": "REQ-915 (task T-4218; owner OK PM 7 Dec 2026, D-253; no GitHub issue)",
+    "browser_scenario": "no"
   },
   {
     "id": "BP-PLATFORM-38",
@@ -3336,7 +3389,8 @@
     "scenario": "test/uat/processes/BP-PLATFORM-38-country-print-defaults.json",
     "uat": "walkthrough test/uat/processes/BP-PLATFORM-38-country-print-defaults.json runnable (check_processes green); QA run after the merge",
     "status": "implemented",
-    "requirement": "REQ-915 (task T-4218; owner OK PM 7 Dec 2026, D-253; no GitHub issue)"
+    "requirement": "REQ-915 (task T-4218; owner OK PM 7 Dec 2026, D-253; no GitHub issue)",
+    "browser_scenario": "no"
   },
   {
     "id": "BP-PLATFORM-39",
@@ -3346,7 +3400,7 @@
     "actors": [
       {
         "role": "TENANT_ADMIN",
-        "permission": "ApprovalRoutesManage (new, planned)"
+        "permission": "ApprovalRoutesManage"
       },
       {
         "role": "TENANT_USER",
@@ -3361,15 +3415,20 @@
       {
         "actor": "TENANT_ADMIN",
         "forms": [
-          "admin/approval-routes (planned screen: pick the route of a module, set who and how many)"
+          "admin/approval-routes (web/src/pages/admin/approval-routes/ApprovalRoutesPage.tsx: pick the route of a module, set who and how many)"
         ],
         "functions": [
-          "Letflow.Approval.Routes.put_route (planned)"
+          "Letflow.Approval.Routes.put_route (lib/letflow/approval/routes.ex)"
         ],
         "route": [
-          "PUT /api/v1/approval-routes/:module (planned)"
+          "PUT /api/v1/approval-routes/:module",
+          "GET /api/v1/approval-routes"
         ],
-        "code_refs": [],
+        "code_refs": [
+          "lib/letflow/approval/routes.ex:125",
+          "lib/letflow/routers/approval_routes.ex:30",
+          "web/src/pages/admin/approval-routes/ApprovalRoutesPage.tsx:33"
+        ],
         "result": "the route of the module has ONE stage: who = a role or a named person, how many = 1 or N, and the switch 'the person who did it may also approve, in one action'; an audit row is written"
       },
       {
@@ -3383,8 +3442,10 @@
         "route": [
           "the module's own submit route (planned: it calls the route)"
         ],
-        "code_refs": [],
-        "result": "the document goes to the stage; when the doer is an allowed approver and the switch is on, the doer's one action records TWO facts (done by X, approved by X) and the stage is complete at once"
+        "result": "the document goes to the stage; when the doer is an allowed approver and the switch is on, the doer's one action records TWO facts (done by X, approved by X) and the stage is complete at once",
+        "code_refs": [
+          "lib/letflow/engine/approval_step.ex:84"
+        ]
       },
       {
         "actor": "TENANT_ADMIN",
@@ -3392,13 +3453,16 @@
           "My Tasks (existing task screen)"
         ],
         "functions": [
-          "Letflow.Approval.Routes.decide (planned)"
+          "Letflow.Approval.Stage.decide (B1, T-4304: decision row, counting, reject cancels)"
         ],
         "route": [
-          "POST /api/v1/tasks/:id/complete (existing route; the counting behind it is planned)"
+          "POST /api/v1/tasks/:id/complete (existing route; the counting behind it is built in part B1, T-4304; not walked in a browser or by the UAT runner)"
         ],
-        "code_refs": [],
-        "result": "each approver is a different person; the stage is complete when N different people approved; ONE 'no' stops the route at once and the later steps never run"
+        "result": "each approver is a different person; the stage is complete when N different people approved; ONE 'no' stops the route at once and the later steps never run",
+        "code_refs": [
+          "lib/letflow/approval/routes.ex:66",
+          "lib/letflow/approval/stage.ex:121"
+        ]
       },
       {
         "actor": "TENANT_ADMIN",
@@ -3407,8 +3471,10 @@
           "Letflow.NumberSequences.allocate (existing, lib/letflow/number_sequences.ex:329)"
         ],
         "route": null,
-        "code_refs": [],
-        "result": "only after the stage is complete does the document take its number (HR rule A-26: a number is assigned at approval); a stopped route takes no number"
+        "result": "only after the stage is complete does the document take its number (HR rule A-26: a number is assigned at approval); a stopped route takes no number",
+        "code_refs": [
+          "lib/letflow/engine/approval_step.ex:84"
+        ]
       }
     ],
     "inputs": [
@@ -3431,10 +3497,11 @@
       "a route that names a role nobody holds, or N larger than the people who hold it: refused when saved, 422",
       "one-action self-approval writes both facts to the log (the audit row task.self_approved stays)"
     ],
-    "status": "planned",
-    "requirement": "no REQ entry on main yet: the build task of this slice is queued after this page merges (owner OK, PM 7 Dec 2026, option B of docs/bp/approval-route-analysis.md, D-253 core change)",
+    "status": "partial",
+    "requirement": "REQ-917",
     "executed_by": "direct",
-    "scenario": null
+    "scenario": "test/uat/processes/BP-PLATFORM-39-approval-route-one-stage.json",
+    "browser_scenario": "no"
   },
   {
     "id": "BP-PLATFORM-40",
@@ -3444,7 +3511,7 @@
     "actors": [
       {
         "role": "TENANT_ADMIN",
-        "permission": "ApprovalRoutesManage (new, planned)"
+        "permission": "ApprovalRoutesManage"
       },
       {
         "role": "TENANT_USER",
@@ -3462,13 +3529,17 @@
           "admin/approval-routes (planned: add, order and remove stages)"
         ],
         "functions": [
-          "Letflow.Approval.Routes.put_route (planned, several stages)"
+          "Letflow.Approval.Routes.put_route (lib/letflow/approval/routes.ex)",
+          "Letflow.Approval.Routes.route_state (lib/letflow/approval/routes.ex)"
         ],
         "route": [
-          "PUT /api/v1/approval-routes/:module (planned)"
+          "PUT /api/v1/approval-routes/:module"
         ],
-        "code_refs": [],
-        "result": "the route is an ordered list of stages, each with who and how many; the order is kept"
+        "code_refs": [
+          "lib/letflow/approval/routes.ex:125",
+          "lib/letflow/approval/routes.ex:94"
+        ],
+        "result": "the route is an ordered list of 1..5 stages, each with who, how many, one_action and distinct_from_earlier; the order is kept; a repeated person under distinct_from_earlier is refused (stage_conflict). Part 2A."
       },
       {
         "actor": "TENANT_USER",
@@ -3481,8 +3552,10 @@
         "route": [
           "the module's own submit route (planned)"
         ],
-        "code_refs": [],
-        "result": "the document enters stage 1 only; stage 2 has no task for it yet"
+        "result": "the document enters stage 1 only; stage 2 has no task for it yet (planned: parts 2B/2C)",
+        "code_refs": [
+          "lib/letflow/approval/routes.ex:66"
+        ]
       },
       {
         "actor": "TENANT_ADMIN",
@@ -3496,8 +3569,10 @@
         "route": [
           "POST /api/v1/tasks/:id/complete (existing)"
         ],
-        "code_refs": [],
-        "result": "when stage 1 is complete the document moves to stage 2 (a task for its approvers); a 'no' at any stage stops the whole route and later stages never get a task"
+        "result": "when stage 1 is complete the document moves to stage 2 (a task for its approvers); a 'no' at any stage stops the whole route and later stages never get a task (planned: parts 2B/2C)",
+        "code_refs": [
+          "lib/letflow/approval/routes.ex:66"
+        ]
       },
       {
         "actor": "TENANT_ADMIN",
@@ -3508,8 +3583,10 @@
           "Letflow.Approval.Routes.migrate_module (planned)"
         ],
         "route": null,
-        "code_refs": [],
-        "result": "stock and assets move from their drawn pictures to routes one module at a time; instances already running finish on the picture they started with"
+        "result": "stock and assets move from their drawn pictures to routes one module at a time; instances already running finish on the picture they started with (planned: parts 2B/2C)",
+        "code_refs": [
+          "lib/letflow/approval/routes.ex:66"
+        ]
       }
     ],
     "inputs": [
@@ -3529,10 +3606,11 @@
       "a running instance is not changed by a route edit",
       "a caller without ApprovalRoutesManage: 403"
     ],
-    "status": "planned",
-    "requirement": "no REQ entry on main yet: the build task of this slice is queued after this page merges (owner OK, PM 7 Dec 2026, option B of docs/bp/approval-route-analysis.md, D-253 core change)",
+    "status": "partial",
+    "requirement": "REQ-918 (part 2A delivered by T-4220; run-time 2B, assets port 2C, screen 2D, stock port 2E not built)",
     "executed_by": "direct",
-    "scenario": null
+    "scenario": "test/uat/processes/BP-PLATFORM-40-approval-route-stages.json",
+    "browser_scenario": "no"
   },
   {
     "id": "BP-PLATFORM-41",
@@ -3563,26 +3641,28 @@
         ],
         "code_refs": [
           "lib/letflow/documents/official_form_templates.ex:77",
-          "lib/letflow/routers/documents.ex:133"
+          "lib/letflow/routers/documents.ex:140"
         ],
         "result": "EXISTING (BP-PLATFORM-38): the default of the country is copied into the company's own draft; the default is unchanged"
       },
       {
         "actor": "TENANT_ADMIN",
         "forms": [
-          "admin/official-forms detail: the field picker (planned)"
+          "admin/official-forms detail: the field picker (web/src/pages/admin/official-forms/FieldPicker.tsx)"
         ],
         "functions": [
           "Letflow.Documents.FormTemplate.Keys.for_form/1 (existing, the source of the list)",
-          "Letflow.Documents.OfficialFormTemplates.field_catalog/1 (planned)"
+          "Letflow.Documents.OfficialFormTemplates.field_catalog/1"
         ],
         "route": [
-          "GET /api/v1/documents/official-form-templates/fields/:form (planned)"
+          "GET /api/v1/documents/official-form-templates/fields/:form"
         ],
         "code_refs": [
-          "lib/letflow/documents/form_template/keys.ex:15"
+          "lib/letflow/documents/form_template/fields.ex:19",
+          "lib/letflow/documents/official_form_templates.ex:311",
+          "lib/letflow/routers/documents.ex:116"
         ],
-        "result": "PLANNED: the closed list of names of the form in groups with a caption each, including the company fields; nothing outside this list can be inserted"
+        "result": "The closed list of names of the form in groups with a caption each, including the company fields; nothing outside this list can be inserted"
       },
       {
         "actor": "TENANT_ADMIN",
@@ -3599,8 +3679,8 @@
           "POST /api/v1/documents/official-form-templates"
         ],
         "code_refs": [
-          "lib/letflow/routers/documents.ex:118",
-          "lib/letflow/routers/documents.ex:128",
+          "lib/letflow/routers/documents.ex:125",
+          "lib/letflow/routers/documents.ex:135",
           "lib/letflow/documents/official_form_templates.ex:94",
           "lib/letflow/documents/form_template.ex:52",
           "lib/letflow/documents/form_template/sanitizer.ex:63"
@@ -3623,7 +3703,7 @@
           "POST /api/v1/documents/official-form-templates/:id/rollback"
         ],
         "code_refs": [
-          "lib/letflow/routers/documents.ex:143",
+          "lib/letflow/routers/documents.ex:145",
           "lib/letflow/documents/official_form_templates.ex:155",
           "lib/letflow/documents/official_form_templates.ex:175"
         ],
@@ -3648,10 +3728,10 @@
       "a template of another company: 404, identical to an absent id (INV-5)",
       "a template that a later release made outdated cannot be activated and is refused at print (never replaced silently by the standard form)"
     ],
-    "status": "planned",
-    "requirement": "no REQ entry on main yet: the build task is queued after this page merges (owner D-268 point 5, PM order 8 Dec 2026); picker and company fields are the new part, the rest exists (T-1982, T-2003, T-4218)",
+    "status": "implemented",
+    "requirement": "REQ-919 slice 1 (T-4258): field picker (GET .../fields/:form, OfficialFormTemplates.field_catalog/1, web FieldPicker), copy of the standard form from the screen, the edit steps. Company fields = org_name and org_bin (the closed vocabulary is not widened; more names are an owner choice); tenant.logo is left out of the picker (the filler prints it blank).",
     "executed_by": "direct",
-    "scenario": null
+    "scenario": "test/uat/processes/BP-PLATFORM-41-print-template-editor.json"
   },
   {
     "id": "BP-PLATFORM-42",
@@ -3676,7 +3756,7 @@
       {
         "actor": "TENANT_ADMIN",
         "forms": [
-          "admin/official-forms detail: preview ru / kk buttons (existing, OfficialFormDetail.tsx); on-screen preview (planned)"
+          "admin/official-forms detail: preview ru / kk buttons (existing, OfficialFormDetail.tsx); on-screen preview"
         ],
         "functions": [
           "Letflow.Documents.FormTemplate.preview/4",
@@ -3686,7 +3766,7 @@
           "GET /api/v1/documents/official-form-templates/:id/preview"
         ],
         "code_refs": [
-          "lib/letflow/routers/documents.ex:123",
+          "lib/letflow/routers/documents.ex:130",
           "lib/letflow/documents/form_template.ex:88",
           "lib/letflow/documents/form_template/sample.ex:9"
         ],
@@ -3711,20 +3791,6 @@
           "lib/letflow/modules/stock/router.ex:107"
         ],
         "result": "EXISTING: with an active company template the .docx is the edited template filled with the document's data and number; without one, the platform form; a template that fails the check: 422 form_template_outdated"
-      },
-      {
-        "actor": "TENANT_ADMIN",
-        "forms": [
-          "admin/official-forms detail: preview with a real document (planned, slice 2)"
-        ],
-        "functions": [
-          "Letflow.Documents.OfficialFormTemplates.preview_with_document/4 (planned)"
-        ],
-        "route": [
-          "GET /api/v1/documents/official-form-templates/:id/preview?document=<id> (planned)"
-        ],
-        "code_refs": [],
-        "result": "PLANNED (slice 2, owner decision): the template filled with one real document the caller may read; nothing stored; a document the caller may not read looks the same as an absent one"
       }
     ],
     "inputs": [
@@ -3743,10 +3809,10 @@
       "PDF with an edited template: not offered; the platform PDF is printed (stated on the screen by the build)",
       "a template of another company: 404 identical to an absent id"
     ],
-    "status": "planned",
-    "requirement": "no REQ entry on main yet: the build task is queued after this page merges (owner D-268 point 5, PM order 8 Dec 2026); the existing preview and print are delivered (T-1985, T-2004)",
+    "status": "implemented",
+    "requirement": "REQ-919 slice 1 (T-4258): preview = the synthetic-sample .docx download (existing); the on-screen preview and the preview with a real document stay PLANNED (slice 2); PDF of an edited template is not offered and the screen says so. Slice 2 (planned, not in this row): the preview with a real posted document (owner decision, cross-module negative test).",
     "executed_by": "direct",
-    "scenario": null
+    "scenario": "test/uat/processes/BP-PLATFORM-42-print-template-preview-print.json"
   },
   {
     "id": "BP-PLATFORM-44",
@@ -3842,7 +3908,8 @@
     "status": "planned",
     "requirement": "no REQ entry on main yet: the build task is queued after this page merges (owner order PM 8 Dec 2026)",
     "executed_by": "direct",
-    "scenario": null
+    "scenario": null,
+    "browser_scenario": "no"
   },
   {
     "id": "BP-PLATFORM-45",
@@ -3936,7 +4003,8 @@
     "status": "planned",
     "requirement": "no REQ entry on main yet: the build task is queued after this page merges; depends on T-4268 for the routes whose catch-all logs nothing today",
     "executed_by": "direct",
-    "scenario": null
+    "scenario": null,
+    "browser_scenario": "no"
   },
   {
     "id": "BP-PLATFORM-46",
@@ -3988,7 +4056,8 @@
     "status": "planned",
     "requirement": "no REQ entry on main yet: the build task is queued after this page merges; the forwarder is the engine's separate task (T-4269 class)",
     "executed_by": "direct",
-    "scenario": null
+    "scenario": null,
+    "browser_scenario": "no"
   },
   {
     "id": "BP-PLATFORM-47",
@@ -4040,14 +4109,15 @@
     "status": "planned",
     "requirement": "no REQ entry on main yet: the build task is queued after this page merges",
     "executed_by": "direct",
-    "scenario": null
+    "scenario": null,
+    "browser_scenario": "no"
   },
   {
     "id": "BP-PLATFORM-43",
     "area": "platform",
     "title": "Registration form: an empty hostname becomes the short name, a dot and the first allowed suffix (owner D-270)",
     "description": "OWNER D-270 (PM 8 Dec 2026), a CORE change (D-253): in the tenant registration (process platform.register_tenant, user task tenant_data; BP-PLATFORM-01 and -05) an EMPTY hostname becomes the slug + '.' + the FIRST allowed suffix. READ at origin/main, 8 Dec 2026, today: (a) the hostname is an optional start input of the process (definition_v5.ex:71, hostname false); the step record_onboarding 'without a hostname does nothing' (definition_v5.ex:49; tenant_record_onboarding.ex:9, :47-48: an empty or absent hostname is a no-op); (b) the operator door POST /api/v1/onboarding REFUSES an empty hostname: the field is required, reject_empty_string (routers/onboarding.ex:228-233, hostname_present :494-497, 422 'field is required'); (c) the hostname rule is Request.hostname/2 (tenant_provisioner/request.ex:96-117: one label, in front of the LONGEST matching allowed suffix, the label matches the DNS label pattern :26, not a reserved slug via Tenant.reserved_slug?, at most 253 bytes; any failure answers {:error, \"hostname\"}); (d) the suffix list is Config.allowed_hostname_suffixes/0 (tenant_provisioner/config.ex:148-153, the order of the list is the order of the environment variable; an invalid entry makes the whole list [] at read time); (e) the hostname assignment route and the sign-up read the same rule (tenant_hosts.ex:39 normalize/1 answers :required for blank, :reserved_hostname, :invalid_hostname; signup/provisioning.ex:215); (f) the check of the hostname typed in the tenant_data form is NOT found in the process path: validate_registration checks slug, name and e-mail only (impl/validate_registration.ex moduledoc 'The rules'), record_onboarding checks only the byte bound (tenant_record_onboarding.ex:15,:23) - so today a process start from the menu with an invalid host is NOT refused by Request.hostname (READ of the two function files; the engine path of the form completion UNVERIFIED beyond them: the build task must confirm it with a test). THE RULES the build must make true (owner D-270): (1) an EXPLICIT hostname keeps working and goes through the SAME checks as today (Request.hostname/2 with Config.allowed_hostname_suffixes/0: suffix, one label, not reserved) - on EVERY door, including the menu form where the check was not found. (2) EMPTY hostname (absent, '', or blanks) and AT LEAST ONE allowed suffix: hostname = slug + '.' + the FIRST suffix of the list (the list order is the environment order, not sorted), and the derived value goes through the SAME Request.hostname/2 check: a reserved slug or a slug that is not a valid label (for example a 64-character slug: the label pattern allows 63) is REFUSED with the same error the explicit host gives (field hostname, 422 on the API door; the task is not completed on the form), never silently skipped and never stored. A derived host that is already bound to another tenant answers the same 409 'hostname already bound' as an explicit one (routers/onboarding.ex:444-445; tenant_record_onboarding.ex:79 platform_call_hostname_taken for the process). (3) EMPTY hostname and an EMPTY suffix list: the hostname stays empty as today, no record is written, no error; the form hint says so. (4) WHERE: on the SERVER, in the process, so the API door and the form give the same result: the recommended shape is that platform.validate_registration (no side effect) takes the hostname as an input and returns the EFFECTIVE hostname as an output, and tenant.record_onboarding reads the effective value (the design chooses the exact function; the BEHAVIOUR above is the requirement). A web-form-only fill is NOT enough. The operator route POST /api/v1/onboarding then makes hostname OPTIONAL (today required, routers/onboarding.ex:228-233) and passes the same derivation, so the two doors agree. A NEW PROCESS VERSION is needed (v6 of platform.register_tenant: the node inputs and the description change, as every earlier change did: v2..v5 are separate shipped modules, definition_v5.ex @version \"5\"). Running instances of v5 are not touched: they finish on the version they started on (UNVERIFIED in the engine; the build test must start an instance on v5, publish v6, and complete the instance - a v5 instance with an empty hostname keeps today's no-op). The migration step is the one the existing version rows use: the boot seed (BootSeed / Seed, switch LETFLOW_SEED_REGISTER_TENANT_V4) writes the newest shipped document as the next version, never overwrites a newer one, deprecates the older shipped one (seed.ex:21-25 'v4 the seed wrote gets v5 at its next seed, and v4 is deprecated'); the new version is written the same way and the doc of the switch is updated. A tenant that already exists and has no host is NOT changed by this rule (set it through the host-name process BP-PLATFORM-03). (5) FORM HINT of the hostname field after the change (plain words; the three languages live in the task page catalog, web/src/pages/tasks/taskMessages.ts:140 en, :194 ru, :248 kk, today 'The web address of the company; it must end with one of the allowed suffixes, and its DNS and TLS must exist or the address will not open.'): en: 'The web address of the company. Leave it empty and the address becomes the short name, a dot and the first allowed ending. If no ending is allowed on this installation, it stays empty. If you type it, it must end with an allowed ending, and its DNS and TLS must exist or the address will not open.' ru: 'Веб-адрес компании. Если оставить пустым, адрес станет коротким именем, точкой и первым разрешённым окончанием. Если на этой установке нет разрешённых окончаний, адрес останется пустым. Если вы вводите его сами, он должен заканчиваться разрешённым окончанием, а DNS и TLS должны быть настроены, иначе адрес не откроется.' kk: 'Компанияның веб-мекенжайы. Бос қалдырсаңыз, мекенжай қысқа атау, нүкте және бірінші рұқсат етілген жалғау болады. Бұл орнатуда рұқсат етілген жалғау болмаса, мекенжай бос қалады. Өзіңіз енгізсеңіз, ол рұқсат етілген жалғаумен аяқталуы керек, ал DNS пен TLS болмаса мекенжай ашылмайды.' (the kk text is a draft for the owner's language check, UNVERIFIED by a native reader; the hint is one line under the field, so the build may shorten it but must keep the three facts: empty = derived, no allowed ending = stays empty, typed = must end with an allowed ending). (6) WHAT THE RECORD AND THE AUDIT SHOW: the onboarding record (GET /api/v1/onboarding/:id and ?hostname=) shows the hostname as stored; the process instance shows the derived value in the step output of the step that derives it and MARKS it as derived (an output flag, for example hostname_derived true; explicit false), so a reader of the instance timeline can tell a typed host from a derived one; the registration mask (registration_mask.ex:33 masks hostname like the e-mail and realm) applies to the derived value as well; nothing is added to the audit log beyond what the existing record_onboarding step writes. COMMON PRACTICE AND SOURCES (D-251/D-252): a tenant address derived from the tenant's short name under the operator's domain is the standard subdomain-per-tenant practice of multi-tenant SaaS: (1) RFC 1035 section 2.3.1 and RFC 1123 section 2.1 (host label syntax: letters, digits, hyphen, at most 63 characters per label; section numbers UNVERIFIED); (2) Microsoft Azure Architecture Center, 'Multitenancy and Azure DNS / tenant identification: subdomains' guidance (page title as remembered, UNVERIFIED); (3) The Twelve-Factor App (Wiggins, 2011), factor III, the allowed suffixes come from the environment. CORE = the derivation rule and its checks; TENANT CUSTOMIZATION = none: the list of suffixes is the installation's environment setting (LETFLOW_* variable read by Config), set by the operator, not by a company; the owner decided the first suffix wins, a per-company choice of suffix is not offered.",
-    "definition": "platform.register_tenant (the new version v6 is built by the build task; v5 is the version on main today)",
+    "definition": "platform.register_tenant v6 (lib/letflow/platform_processes/definition_v6.ex: v5 plus the step derive_hostname after validate); v5 stays as shipped and its running instances finish on it",
     "actors": [
       {
         "role": "PLATFORM_ADMIN (platform tenant only)",
@@ -4062,32 +4132,35 @@
       {
         "actor": "PLATFORM_ADMIN",
         "forms": [
-          "My tasks: the form of the task tenant_data (hostname field and its hint)",
+          "My tasks: the form of the task tenant_data (hostname field and its hint, web/src/pages/tasks/taskMessages.ts)",
           "admin/onboarding/new"
         ],
         "functions": [
           "Letflow.PlatformProcesses.register_tenant_variables/1 (start variables)",
-          "Letflow.TenantProvisioner.Request.hostname/2 (the hostname rule)",
+          "Letflow.TenantProvisioner.Request.derive_hostname/2 (the derivation) and hostname/2 (the hostname rule)",
           "Letflow.TenantProvisioner.Config.allowed_hostname_suffixes/0 (the suffix list)",
-          "platform.validate_registration (planned: also returns the effective hostname)",
-          "platform.tenant.record_onboarding (planned: reads the effective hostname)"
+          "tenant.derive_hostname (Letflow.PlatformFunctions.Impl.TenantDeriveHostname: writes hostname and hostname_derived)",
+          "tenant.record_onboarding (reads the effective hostname variable, unchanged)",
+          "Letflow.PlatformProcesses.TenantDataPrecheck (the form refuses a derived host that is invalid or taken, before the completion)"
         ],
         "route": [
-          "POST /api/v1/onboarding (hostname becomes optional)",
+          "POST /api/v1/onboarding (hostname optional; a derived host that is refused answers 422 on hostname, a bound one 409)",
           "POST /api/v1/tasks/:id/complete (the form completion)"
         ],
         "code_refs": [
-          "lib/letflow/platform_processes/definition_v5.ex:71",
-          "lib/letflow/platform_processes/definition_v5.ex:49",
+          "lib/letflow/platform_processes/definition_v6.ex:49",
+          "lib/letflow/platform_functions/impl/tenant_derive_hostname.ex:27",
+          "lib/letflow/platform_functions/tenant_family.ex:94",
+          "lib/letflow/tenant_provisioner/request.ex:124",
           "lib/letflow/tenant_provisioner/request.ex:96",
-          "lib/letflow/tenant_provisioner/config.ex:148",
+          "lib/letflow/tenant_provisioner/config.ex:149",
           "lib/letflow/platform_functions/impl/tenant_record_onboarding.ex:47",
-          "lib/letflow/routers/onboarding.ex:228",
-          "lib/letflow/routers/onboarding.ex:494",
-          "lib/letflow/tenant_hosts.ex:39",
-          "web/src/pages/tasks/taskMessages.ts:140"
+          "lib/letflow/routers/onboarding.ex:234",
+          "lib/letflow/routers/onboarding.ex:510",
+          "lib/letflow/platform_processes/tenant_data_precheck.ex:194",
+          "web/src/pages/tasks/taskMessages.ts:148"
         ],
-        "result": "PLANNED: with the hostname empty and a suffix list, the instance stores the host short-name.first-suffix, marked derived; with an explicit host the same checks as today; with a refused derived host the start or the form completion is refused with the hostname field error and nothing is written; with no suffix the host stays empty"
+        "result": "With the hostname empty and an allowed suffix, the instance stores the host short-name.first-suffix and writes hostname_derived true; with an explicit host the same checks as before and hostname_derived false; a derived host that is refused (reserved or not a valid label) is refused on the hostname field of the form (422 tenant_data_refused) or of the operator route, nothing is written; with no suffix the host stays empty. A v5 instance is not touched."
       }
     ],
     "inputs": [
@@ -4108,11 +4181,17 @@
       "a non-operator: 403 on every route (unchanged)",
       "the validation errors never echo the received value (unchanged)"
     ],
-    "tests": [],
+    "tests": [
+      "test/letflow/platform_functions/impl/tenant_derive_hostname_test.exs",
+      "test/letflow/platform_processes/definition_v6_test.exs",
+      "test/letflow/platform_processes/tenant_data_precheck_test.exs",
+      "test/letflow/routers/onboarding_test.exs",
+      "web/src/pages/tasks/__tests__/TaskDetail.tenantDataHints.test.tsx"
+    ],
     "scenario": null,
-    "uat": "The walkthrough test/uat/processes/BP-PLATFORM-43-hostname-derived.json.draft is a DRAFT (planned, not run): it is a skeleton for the build task and needs a throwaway tenant, so it follows the owner order that only BP-PLATFORM-01 creates tenants until the build merges. Steps: (1) start the registration with a fresh slug and NO hostname; (2) read the onboarding record: hostname = slug + first suffix, derived flag true; (3) an explicit host on a second fresh slug: stored as typed; (4) a reserved slug with no hostname: refused 422 field hostname; (5) cleanup: NOT yet written in the draft (cleanup is empty); the build adds it, removing the tenants the way BP-PLATFORM-01 removes its own (suspend then purge; QA purge needs retention 0). The empty-suffix-list case is NOT automated on QA (the list is an installation setting); the build covers it with a unit test.",
-    "status": "planned",
-    "requirement": "no REQ entry on main yet: the build task is queued after this page merges (owner D-270, PM order 8 Dec 2026)",
+    "uat": "API step: test/uat/processes/BP-PLATFORM-05-onboarding-records.json step s2b (creates nothing): a form with a reserved slug and NO hostname is refused 422 on the slug, so the optional hostname does not open a hole. The derived value itself is proved by the server tests (tenant_derive_hostname_test: explicit unchanged, empty + one suffix, empty + two suffixes takes the first, empty + no suffix, reserved or invalid label refused; definition_v6_test: a v6 instance writes hostname and hostname_derived, a v5 instance is untouched; onboarding_test: the operator door). BP-PLATFORM-01 A2/C2/G5 now name the derive_hostname node and its edges. The tenant-creating walkthrough test/uat/processes/BP-PLATFORM-43-hostname-derived.json.draft stays a DRAFT (the owner order that only BP-PLATFORM-01 creates tenants); NOT WALKED in the browser until the Playwright spec of T-4272 runs it. The empty-suffix-list case is an installation setting and is a unit test, not a QA step. Known gap: on the operator route the slug rules (3..63, reserved) answer before the hostname rule, so a derived-host refusal on that route is a second line of defence, not the first answer.",
+    "status": "implemented",
+    "requirement": "D-270 (owner, PM 8 Dec 2026); no REQ entry",
     "executed_by": "direct",
     "acceptance": [
       "empty hostname + a suffix list: stored host = slug + '.' + the first suffix of the list, flag derived true",
@@ -4122,6 +4201,89 @@
       "the operator route and the menu form give the same result",
       "a v5 instance already running completes unchanged",
       "the three-language hint says empty = derived, no suffix = stays empty, typed = must end with an allowed ending"
-    ]
+    ],
+    "browser_scenario": "no"
+  },
+  {
+    "id": "BP-PLATFORM-48",
+    "area": "platform",
+    "title": "The UAT runner walks an owner-facing screen like an end user (browser scenario)",
+    "description": "OWNER (PM 8 Dec 2026): 'UAT is the UAT runner, a robot, testing like an end user in the browser, automatic.' A browser scenario is ONE file (test/uat/browser/<BP-ID>-<name>.json, planned, not yet on main): API steps for setup and cleanup, and UI steps made of verbs (open, fill, select, click, check, expect_text, expect_row, expect_readable_refusal, screenshot, save) that find a field or button by the text the user sees, in the language the scenario names, and wait only for something a user sees. A screenshot is kept after every step (secrets masked) and the failure line names the step, the verb, what was expected and the text the user saw. The format page is docs/bp/uat-browser-scenario-format.md (this task, T-4278). TODAY (READ): the browser leg project/scripts/uat_browser.sh plays ONE hand-written Playwright spec (UAT_BROWSER_SPEC, line 158), for example web/tests/e2e/pilot-register-tenant-full-form-qa.e2e.spec.ts; there is no scenario-file driver. FINDING: the registration form draws Tenant type and Invitation language as plain text boxes (web/src/pages/tasks/TaskDetail.tsx:321-340) although the definition lists their values (lib/letflow/platform_processes/definition_v4.ex:52-53). PLANNED build tasks, in order: the generic driver spec and its guard; the leg change (a file or a list); scenario 1 tenant registration; scenario 2 maintenance request; scenario 3 approval route; the catalog field browser_scenario; real drop-downs for the two fields. Every owner-facing screen row of the BP docs gets the field browser_scenario (no, or yes plus the file); platform rows are filled, other areas are 'no' by default.",
+    "actors": [
+      {
+        "role": "business analyst (writes the file); the UAT runner (plays it as the platform administrator of the dry_run block)",
+        "permission": "TenantsManage for the registration example"
+      }
+    ],
+    "preconditions": [
+      "QA only (uat_browser.sh qa_hosts list)",
+      "the saved browser state of the platform administrator",
+      "every label named in a scenario exists in the catalogue of the screen in that language"
+    ],
+    "tasks": [
+      {
+        "actor": "business analyst",
+        "forms": [
+          "docs/bp/uat-browser-scenario-format.md (planned shape of test/uat/browser/*.json)"
+        ],
+        "functions": [
+          "none yet (the scenario file is read by the planned driver)"
+        ],
+        "route": [
+          "none (a document)"
+        ],
+        "code_refs": [
+          "test/uat/processes/BP-PLATFORM-01-register-tenant.json:1",
+          "docs/bp/uat-browser-scenario-format.md:1"
+        ],
+        "result": "one file: API steps for data, UI steps for what the user does, cleanup that restores the start state"
+      },
+      {
+        "actor": "UAT runner (platform administrator)",
+        "forms": [
+          "Register tenant menu entry and start form (task screen), Tenants list"
+        ],
+        "functions": [
+          "Letflow.Engine.complete_task (through the form)"
+        ],
+        "route": [
+          "POST /api/v1/instances",
+          "POST /api/v1/tasks/:id/complete",
+          "GET /api/v1/tenants"
+        ],
+        "code_refs": [
+          "web/src/pages/tasks/TaskDetail.tsx:260",
+          "web/src/pages/tasks/TaskDetail.tsx:327",
+          "web/src/components/layout/AppShell.tsx:92",
+          "web/src/pages/admin/tenants/TenantsPage.tsx:198",
+          "web/tests/e2e/pilot-register-tenant-full-form-qa.e2e.spec.ts:1"
+        ],
+        "result": "PLANNED: the robot opens Register tenant by its menu label, fills the labelled fields, clicks Complete, sees the success text, finds the new row in Tenants, a picture per step; a failure is one line with the text the user saw"
+      }
+    ],
+    "inputs": [
+      "a scenario file",
+      "the language of the interface",
+      "the run inputs (slug, hostname suffix)"
+    ],
+    "outputs": [
+      "one verdict line per file",
+      "a picture per step in the run directory",
+      "the one-line failure text"
+    ],
+    "refusals": [
+      "a verb outside the list, a sleep, or a label absent from the catalogue: the guard refuses the file",
+      "not a QA host: the leg refuses before any login (uat_browser.sh header)",
+      "a password or token never appears in a picture, a saved value or the failure line"
+    ],
+    "tests": [
+      "web/tests/e2e/pilot-register-tenant-full-form-qa.e2e.spec.ts",
+      "web/src/pages/tasks/__tests__/TaskDetail.registerPayload.test.tsx"
+    ],
+    "status": "planned",
+    "executed_by": "direct",
+    "scenario": null,
+    "browser_scenario": "yes: test/uat/browser/BP-PLATFORM-01-register-tenant-ui.json (planned, not yet on main)",
+    "requirement": "no REQ entry on main yet: the build tasks are queued after this page merges (docs/bp/uat-browser-scenario-format.md section 8)"
   }
 ]

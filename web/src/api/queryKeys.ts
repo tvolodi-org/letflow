@@ -329,6 +329,14 @@ export const queryKeys = {
     list: (tenantId: string) => [...queryKeys.approvalRules.all(tenantId), 'list'] as const,
   },
 
+  /** BP-PLATFORM-39 part C — approval routes admin screen. */
+  approvalRoutes: {
+    all: (tenantId: string) => ['tenant', tenantId, 'approval-routes'] as const,
+    list: (tenantId: string) => [...queryKeys.approvalRoutes.all(tenantId), 'list'] as const,
+    userSearch: (tenantId: string, search: string) => [...queryKeys.approvalRoutes.all(tenantId), 'user-search', search] as const,
+    user: (tenantId: string, id: string) => [...queryKeys.approvalRoutes.all(tenantId), 'user', id] as const,
+  },
+
   /** BP-DESIGNER-20 — scheduled jobs admin screen. */
   scheduledJobs: {
     all: (tenantId: string) => ['tenant', tenantId, 'scheduled-jobs'] as const,
@@ -367,6 +375,7 @@ export const queryKeys = {
   officialFormTemplates: {
     all: (tenantId: string) => ['tenant', tenantId, 'official-form-templates'] as const,
     list: (tenantId: string) => [...queryKeys.officialFormTemplates.all(tenantId), 'list'] as const,
+    fields: (tenantId: string, form: string) => [...queryKeys.officialFormTemplates.all(tenantId), 'fields', form] as const,
   },
 
   /** REQ-384 §6.1 — the membership list a user consults in order to switch.

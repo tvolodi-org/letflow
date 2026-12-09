@@ -58039,6 +58039,37 @@ requirements:
       - "5. Another tenant's class and card ids answer as unknown ids, roles without the atom get 403 on all eight routes, an API token 404, the flag off 404 (SC-1, SC-2, SC-4)."
       - "6. An order made without the new keys reads type corrective and planned_date null; the upgrade path from 0.1.0 stays empty (registration_test.exs M-01, M-08)."
     depends_on: [REQ-896]
+  - id: REQ-916
+    title: "CMMS preventive plan M-7 B (backend): the plan engine makes one order per due period of a class plan, with caps, the combine mode and the last-period rule after a long stop; pause, resume and end (BP-MAINTENANCE-26)"
+    owner: ELIXIR-DEV
+    status: pending
+    stage: S7
+    # impl_order: UNREGISTERED -- blocked-by: REQ-914 -- the engine reads the classes, links, combine mode and order fields of REQ-914; PM order 7 Dec 2026 (D-269, D-244, D-243), task T-4227 carries no GitHub issue
+    # Source: task T-4227 design (state/tasks/T-4227/design.md), read on origin/main a30d35b6f. The daily sweep is M-7 C (BP-MAINTENANCE-27); the screens are part 2.
+    description: >
+      Why. The due dates of a class plan were only derived on read (REQ-914); nothing turned them into work.
+      Client 1 has about 1000 items planned per class. Who benefits: the planner. What. Module maintenance
+      version 0.8.0: (1) the entity type maintenance_plan_due, one row per work per due date turned into an order,
+      unique on card, class, work and date; (2) the class fields plan_status (active, paused, ended) and
+      plan_resumed_on; (3) the settings plan_horizon_days (30), plan_cap_per_class (20) and plan_cap_per_run (100);
+      (4) Plans.run/2 makes ONE preventive order per due period through Orders.create/3 with a deterministic
+      key, honours the combine mode (absorb: one order led by the longer work; add_up: one order per work),
+      caps fair across classes, and after a long stop makes only the LAST past order of each work and writes
+      one audit row naming the skipped dates; (5) Plans.set_status/4 pauses, resumes (no catch-up) and ends a plan.
+      Two routes: PUT /classes/:id/plan and POST /plans/run (both MaintenancePlanManage; the run also needs
+      MaintenanceOrderManage). No new atom. A tenant that does nothing new keeps today's behaviour.
+    acceptance_criteria:
+      - "1. Each due date inside today..today+horizon becomes one preventive order with planned_date and plan_id (plans_test.exs PL-1)."
+      - "2. A rerun, a retry or an order already made with the entry key makes nothing new (PL-2, PL-3)."
+      - "3. Both combine modes: absorb gives one order whose description names both works, add_up one per work (combine_test.exs P-4, PL-4, PL-4b)."
+      - "4. Caps per class and per run, the rest waits for a later run (PL-5)."
+      - "5. After a long stop only the last past order per work is made and one audit row names the skipped dates (combine_test.exs P-2, P-3, P-5, PL-6)."
+      - "6. Pause makes no order, resume makes none for the paused dates, end is final and cannot be resumed (PL-7, RT-3)."
+      - "7. Excluded work, inactive class: no order (PL-8)."
+      - "8. Tenant isolation and access: another tenant's class answers as an unknown id, roles without the atom get 403, the flag off 404 (PL-9, RT-2, RT-2b)."
+      - "9. A tenant with no class gets a run of zeros and the settings read their defaults (PL-10, ST-1)."
+      - "10. Version 0.8.0 upgrades step-less; maintenance_plan_due is a managed tenant-wide type (registration_test.exs M-01, M-08, M-09)."
+    depends_on: [REQ-914]
   - id: REQ-897
     title: "CMMS slice 1 part 5: the work order keeps what was done: completing the work task stores the work done text and who and when, completing the close task stores who closed it and when, and a closed order is not changed"
     owner: ELIXIR-DEV
@@ -58941,3 +58972,77 @@ requirements:
       - "5. A caller without TenantSettingsManage or OfficialFormTemplatesManage gets 403 on the new routes (country_pack_routes_test.exs R-4; documents_official_form_templates_test.exs C-3)."
       - "6. The copy of a default is a draft equal to the starter, a form with no default is 404, a bad locale 422, and a default has no write path (documents_official_form_templates_test.exs C-1, C-2, C-4)."
       - "7. The four walkthroughs BP-PLATFORM-35..38 are runnable (scripts/uat/check_processes.py is green)."
+  - id: REQ-919
+    title: "Print-template editor slice 1: field picker, copy of the standard form from the screen, the edit steps and the docx-only print stated (BP-PLATFORM-41, BP-PLATFORM-42)"
+    owner: ELIXIR-DEV
+    status: pending
+    stage: S7
+    # impl_order: UNREGISTERED -- blocked-by: REQ-915 -- no GitHub issue exists yet, the engine registers it; owner D-268 point 5, task T-4258 carries no GitHub issue
+    # Source: task T-4258 design (state/tasks/T-4258/design.md). Core-adjacent change (D-253).
+    description: >
+      Why. A company edits its own copy of a print form and prints as it wishes (owner D-268 point 5); the editor
+      is the Word round trip, and the administrator needs the list of names that may be inserted. What. A pure
+      function FormTemplate.Fields.catalog/1 (names only from Keys.for_form/1, grouped, with ru/kk captions),
+      OfficialFormTemplates.field_catalog/1, GET /documents/official-form-templates/fields/:form
+      (OfficialFormTemplatesManage, no new permission), and on the Official forms screen a copy-the-standard-form
+      dialog, the edit steps, the field picker with search and copy, and a line that an edited template prints as
+      .docx only. The vocabulary, the sanitizer and the filler are unchanged; tenant.logo is not offered.
+    depends_on: [REQ-915]
+    acceptance_criteria:
+      - "1. The picker lists exactly the closed names of a form minus the logo, grouped, each with its placeholder (test/letflow/documents/form_template/fields_test.exs F-1..F-4, F-6)."
+      - "2. A name of the picker is accepted by the template check (fields_test.exs F-7)."
+      - "3. GET /documents/official-form-templates/fields/:form: 200 for the admin, 403 for the auditor and the worker, 422 for an unknown form without echo, no audit row, /:id still reachable (documents_official_form_templates_test.exs F-R1, F-R3, F-R4, F-5, P2)."
+      - "4. The screen has the copy dialog, the edit steps, the picker and the docx-only line in en, ru and kk (web FieldPicker.test.tsx, OfficialFormTemplatesPage.test.tsx)."
+      - "5. A tenant that does not edit prints exactly as today (form_print_company_template_test.exs P1 re-run)."
+      - "6. Both walkthroughs run and the two BP rows are marked implemented (BP-PLATFORM-41, BP-PLATFORM-42)."
+  - id: REQ-917
+    title: "Approval route, slice 1: one stage, who and how many per module, a 'no' stops the route (BP-PLATFORM-39)"
+    owner: ELIXIR-DEV
+    status: pending
+    stage: S7
+    # impl_order: UNREGISTERED -- blocked-by: REQ-915 -- no GitHub issue exists yet, the engine registers it (the lint needs a live open entry of the same unregistered batch)
+    # Source: task T-4219 design (state/tasks/T-4219/design.md). Core change (D-253). Delivered in three parts A, B, C; part A is T-4219.
+    description: >
+      Why. About 90 percent of document processes need approval by one, two or N people (owner D-265). The platform has
+      a role-addressed human task, distinct_from and the per-step four-eyes switch, but no object that says, per module,
+      who approves and how many. What. Part A: a tenant table approval_routes (one route per module, one stage:
+      who = a role or a person, how_many 1..20, one_action), the context Letflow.Approval.Routes with the pure counting
+      rule, the permission ApprovalRoutesManage (TENANT_ADMIN only) and GET /approval-routes and PUT /approval-routes/:module.
+      Part B: the run-time stage. Part C: the settings screen. A tenant that does nothing new keeps today's behaviour.
+    acceptance_criteria:
+      - "1. (A) A route per module with one stage, who = a role or a person, how many 1..20, a one-action switch, saved by PUT /approval-routes/:module and listed by GET /approval-routes (test/letflow/approval/routes_test.exs C-1..C-3; test/letflow/routers/approval_routes_test.exs R-1, R-2)."
+      - "2. (A) Refused at save with nothing written: unknown module, role or person, more than one stage, N above the holders of the role (routes_test.exs C-4, C-5; approval_routes_test.exs R-5)."
+      - "3. (A) Only an interactive TENANT_ADMIN holding ApprovalRoutesManage may read or change a route; the platform tenant's PLATFORM_ADMIN does not hold it (approval_routes_test.exs R-3, R-4; test/letflow/api/approval_routes_manage_test.exs)."
+      - "4. (A) Every change writes one audit entry; an equal PUT writes none; a clear deletes the row; tenant isolation holds (routes_test.exs C-6, C-7, C-10; approval_routes_test.exs R-7)."
+      - "5. (B) A stage completes when N different people approved; the same person counts once; one 'no' stops the route and the later steps never run; no number is allocated before completion (the counting function is routes_test.exs C-9)."
+      - "6. (B) With one_action on, the doer who is an allowed approver records two facts in one action; a service, script or timer never self-approves."
+      - "7. (B) A tenant without a route keeps today's behaviour."
+      - "8. (C) The settings screen admin/approval-routes, en/ru/kk, reachable from the menu."
+      - "9. (A..C) The walkthrough BP-PLATFORM-39 is runnable (scripts/uat/check_processes.py green); its steps go live as each part lands (part A: s0, s1, s1b, s1c, s5, cleanup)."
+    depends_on: [REQ-915]
+
+  - id: REQ-918
+    title: "Approval route, slice 2: several stages in order, a 'no' at any stage stops the route, assets moves first (BP-PLATFORM-40)"
+    owner: ELIXIR-DEV
+    status: pending
+    stage: S7
+    # impl_order: UNREGISTERED -- blocked-by: REQ-917 -- no GitHub issue exists yet, the engine registers it
+    # Source: task T-4220 design (state/tasks/T-4220/design.md). Core change (D-253). Delivered in parts 2A..2E; part 2A is T-4220.
+    description: >
+      Why. A real approval is often several people in a fixed order (operator, specialist, boss), each stage with its own who
+      and how many, and a 'no' anywhere stops it (owner D-265). What. Part 2A: the stored route holds 1..5 ordered stages, each
+      with who, how_many, one_action and distinct_from_earlier; a save is refused with stage_conflict when a stage that must
+      differ names a person an earlier stage names; the pure rule Routes.route_state/2. Part 2B: the run-time for N stages.
+      Part 2C: the first module port, assets. Part 2D: the settings screen. Part 2E: the stock port. A tenant that does nothing
+      new keeps today's behaviour.
+    acceptance_criteria:
+      - "1. (2A) A route stores 1..5 stages in order, each with who, how_many, one_action, distinct_from_earlier (routes_test.exs C-11, C-20; approval_routes_test.exs R-8)."
+      - "2. (2A) Refused with nothing written: six stages, any invalid stage, a person repeated with distinct_from_earlier on (routes_test.exs C-13..C-16; approval_routes_test.exs R-8)."
+      - "3. (2A) The progress rule: stages in order, N different people per stage, one 'no' at stage k stops the route, later stages are not counted (routes_test.exs C-18, C-19)."
+      - "4. (2B) At run time stage k+1 gets a task only when stage k is complete; a 'no' stops the instance; no number before the last stage."
+      - "5. (2B) A tenant without a route keeps today's behaviour."
+      - "6. (2C) The assets approvals run by the assets route when one is set; running instances finish on their drawing."
+      - "7. (2D) The settings screen adds, orders and removes stages, en/ru/kk."
+      - "8. (2E) Stock moves to routes the same way."
+      - "9. (2A..2E) The walkthrough BP-PLATFORM-40 is runnable (check_processes green); 2A: s0, s1, s1b, s1c, s1d, s5, cleanup."
+    depends_on: [REQ-917]

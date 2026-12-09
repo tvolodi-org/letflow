@@ -81,6 +81,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/admin/currencies', group: 'tenantAdmin', label: 'Currencies', permission: P.CurrenciesManage },
   { to: '/admin/integration-mappings', group: 'tenantAdmin', label: 'Integration mappings', permission: P.IntegrationMappingsManage },
   { to: '/admin/approval-rules', group: 'tenantAdmin', label: 'Approval rules', permission: P.ApprovalRulesManage },
+  { to: '/admin/approval-routes', group: 'tenantAdmin', label: 'Approval routes', permission: P.ApprovalRoutesManage },
   { to: '/admin/scheduled-jobs', group: 'tenantAdmin', label: 'Scheduled jobs', permission: P.ScheduledJobsManage },
   { to: '/admin/ledger-settings', group: 'tenantAdmin', label: 'Negative balances', permission: P.LedgerSettingsManage },
   { to: '/admin/number-sequences', group: 'tenantAdmin', label: 'Number sequences', permission: P.NumberSequencesManage },

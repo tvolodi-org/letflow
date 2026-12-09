@@ -1,11 +1,12 @@
 # letflow effective permission matrix
 # format: 1
 # regenerate: MIX_ENV=dev mix letflow.permission_matrix --write
-# modules: assets@0.32.0,catalog_items@0.7.0,codes@0.7.0,exam@0.1.0,locations@0.5.0,maintenance@0.7.0,mes_core@0.5.0,org@0.3.0,procurement@0.1.0,stock@0.28.0
+# modules: assets@0.33.0,catalog_items@0.7.0,codes@0.7.0,exam@0.1.0,locations@0.5.0,maintenance@0.8.0,mes_core@0.5.0,org@0.3.0,procurement@0.1.0,stock@0.28.0
 # roles: 9
-# permissions: 115
-# rows: 1035
+# permissions: 117
+# rows: 1053
 # columns: role permission allowed owner via
+AGENT_RUNNER ApprovalRoutesManage false core -
 AGENT_RUNNER ApprovalRulesManage false core -
 AGENT_RUNNER AssetsApprove false module:assets -
 AGENT_RUNNER AssetsCardWrite false module:assets -
@@ -15,6 +16,7 @@ AGENT_RUNNER AssetsPost false module:assets -
 AGENT_RUNNER AssetsRead false module:assets -
 AGENT_RUNNER AssetsReconcile false module:assets -
 AGENT_RUNNER AssetsReverse false module:assets -
+AGENT_RUNNER AssetsWithdraw false module:assets -
 AGENT_RUNNER AttachmentLinksIssue false core -
 AGENT_RUNNER AttachmentsManage false core -
 AGENT_RUNNER AttachmentsRead false core -
@@ -121,6 +123,7 @@ AGENT_RUNNER TenantsManage false core -
 AGENT_RUNNER TokensManage false core -
 AGENT_RUNNER UsersGroupsRolesManage false core -
 AGENT_RUNNER WebhooksManage false core -
+CANDIDATE ApprovalRoutesManage false core -
 CANDIDATE ApprovalRulesManage false core -
 CANDIDATE AssetsApprove false module:assets -
 CANDIDATE AssetsCardWrite false module:assets -
@@ -130,6 +133,7 @@ CANDIDATE AssetsPost false module:assets -
 CANDIDATE AssetsRead false module:assets -
 CANDIDATE AssetsReconcile false module:assets -
 CANDIDATE AssetsReverse false module:assets -
+CANDIDATE AssetsWithdraw false module:assets -
 CANDIDATE AttachmentLinksIssue false core -
 CANDIDATE AttachmentsManage false core -
 CANDIDATE AttachmentsRead false core -
@@ -236,6 +240,7 @@ CANDIDATE TenantsManage false core -
 CANDIDATE TokensManage false core -
 CANDIDATE UsersGroupsRolesManage false core -
 CANDIDATE WebhooksManage false core -
+PLATFORM_ADMIN ApprovalRoutesManage false core -
 PLATFORM_ADMIN ApprovalRulesManage false core -
 PLATFORM_ADMIN AssetsApprove true module:assets core
 PLATFORM_ADMIN AssetsCardWrite true module:assets core
@@ -245,6 +250,7 @@ PLATFORM_ADMIN AssetsPost true module:assets core
 PLATFORM_ADMIN AssetsRead true module:assets core
 PLATFORM_ADMIN AssetsReconcile true module:assets core
 PLATFORM_ADMIN AssetsReverse true module:assets core
+PLATFORM_ADMIN AssetsWithdraw true module:assets core
 PLATFORM_ADMIN AttachmentLinksIssue true core core
 PLATFORM_ADMIN AttachmentsManage true core core
 PLATFORM_ADMIN AttachmentsRead true core core
@@ -351,6 +357,7 @@ PLATFORM_ADMIN TenantsManage true core core
 PLATFORM_ADMIN TokensManage true core core
 PLATFORM_ADMIN UsersGroupsRolesManage true core core
 PLATFORM_ADMIN WebhooksManage true core core
+PROCESS_DESIGNER ApprovalRoutesManage false core -
 PROCESS_DESIGNER ApprovalRulesManage false core -
 PROCESS_DESIGNER AssetsApprove false module:assets -
 PROCESS_DESIGNER AssetsCardWrite false module:assets -
@@ -360,6 +367,7 @@ PROCESS_DESIGNER AssetsPost false module:assets -
 PROCESS_DESIGNER AssetsRead false module:assets -
 PROCESS_DESIGNER AssetsReconcile false module:assets -
 PROCESS_DESIGNER AssetsReverse false module:assets -
+PROCESS_DESIGNER AssetsWithdraw false module:assets -
 PROCESS_DESIGNER AttachmentLinksIssue true core core
 PROCESS_DESIGNER AttachmentsManage false core -
 PROCESS_DESIGNER AttachmentsRead true core core
@@ -466,6 +474,7 @@ PROCESS_DESIGNER TenantsManage false core -
 PROCESS_DESIGNER TokensManage false core -
 PROCESS_DESIGNER UsersGroupsRolesManage false core -
 PROCESS_DESIGNER WebhooksManage false core -
+PROCESS_OPERATOR ApprovalRoutesManage false core -
 PROCESS_OPERATOR ApprovalRulesManage false core -
 PROCESS_OPERATOR AssetsApprove false module:assets -
 PROCESS_OPERATOR AssetsCardWrite false module:assets -
@@ -475,6 +484,7 @@ PROCESS_OPERATOR AssetsPost false module:assets -
 PROCESS_OPERATOR AssetsRead false module:assets -
 PROCESS_OPERATOR AssetsReconcile false module:assets -
 PROCESS_OPERATOR AssetsReverse false module:assets -
+PROCESS_OPERATOR AssetsWithdraw false module:assets -
 PROCESS_OPERATOR AttachmentLinksIssue true core core
 PROCESS_OPERATOR AttachmentsManage true core core
 PROCESS_OPERATOR AttachmentsRead true core core
@@ -581,6 +591,7 @@ PROCESS_OPERATOR TenantsManage false core -
 PROCESS_OPERATOR TokensManage false core -
 PROCESS_OPERATOR UsersGroupsRolesManage false core -
 PROCESS_OPERATOR WebhooksManage true core core
+STOREKEEPER ApprovalRoutesManage false core -
 STOREKEEPER ApprovalRulesManage false core -
 STOREKEEPER AssetsApprove false module:assets -
 STOREKEEPER AssetsCardWrite false module:assets -
@@ -590,6 +601,7 @@ STOREKEEPER AssetsPost false module:assets -
 STOREKEEPER AssetsRead false module:assets -
 STOREKEEPER AssetsReconcile false module:assets -
 STOREKEEPER AssetsReverse false module:assets -
+STOREKEEPER AssetsWithdraw false module:assets -
 STOREKEEPER AttachmentLinksIssue false core -
 STOREKEEPER AttachmentsManage false core -
 STOREKEEPER AttachmentsRead false core -
@@ -696,6 +708,7 @@ STOREKEEPER TenantsManage false core -
 STOREKEEPER TokensManage false core -
 STOREKEEPER UsersGroupsRolesManage false core -
 STOREKEEPER WebhooksManage false core -
+TASK_WORKER ApprovalRoutesManage false core -
 TASK_WORKER ApprovalRulesManage false core -
 TASK_WORKER AssetsApprove false module:assets -
 TASK_WORKER AssetsCardWrite false module:assets -
@@ -705,6 +718,7 @@ TASK_WORKER AssetsPost false module:assets -
 TASK_WORKER AssetsRead false module:assets -
 TASK_WORKER AssetsReconcile false module:assets -
 TASK_WORKER AssetsReverse false module:assets -
+TASK_WORKER AssetsWithdraw false module:assets -
 TASK_WORKER AttachmentLinksIssue true core core
 TASK_WORKER AttachmentsManage false core -
 TASK_WORKER AttachmentsRead true core core
@@ -811,6 +825,7 @@ TASK_WORKER TenantsManage false core -
 TASK_WORKER TokensManage false core -
 TASK_WORKER UsersGroupsRolesManage false core -
 TASK_WORKER WebhooksManage false core -
+TENANT_ADMIN ApprovalRoutesManage true core core
 TENANT_ADMIN ApprovalRulesManage true core core
 TENANT_ADMIN AssetsApprove true module:assets core
 TENANT_ADMIN AssetsCardWrite true module:assets core
@@ -820,6 +835,7 @@ TENANT_ADMIN AssetsPost true module:assets core
 TENANT_ADMIN AssetsRead true module:assets core
 TENANT_ADMIN AssetsReconcile true module:assets core
 TENANT_ADMIN AssetsReverse true module:assets core
+TENANT_ADMIN AssetsWithdraw true module:assets core
 TENANT_ADMIN AttachmentLinksIssue true core core
 TENANT_ADMIN AttachmentsManage true core core
 TENANT_ADMIN AttachmentsRead true core core
@@ -926,6 +942,7 @@ TENANT_ADMIN TenantsManage false core -
 TENANT_ADMIN TokensManage true core core
 TENANT_ADMIN UsersGroupsRolesManage true core core
 TENANT_ADMIN WebhooksManage true core core
+TENANT_AUDITOR ApprovalRoutesManage false core -
 TENANT_AUDITOR ApprovalRulesManage false core -
 TENANT_AUDITOR AssetsApprove false module:assets -
 TENANT_AUDITOR AssetsCardWrite false module:assets -
@@ -935,6 +952,7 @@ TENANT_AUDITOR AssetsPost false module:assets -
 TENANT_AUDITOR AssetsRead false module:assets -
 TENANT_AUDITOR AssetsReconcile false module:assets -
 TENANT_AUDITOR AssetsReverse false module:assets -
+TENANT_AUDITOR AssetsWithdraw false module:assets -
 TENANT_AUDITOR AttachmentLinksIssue false core -
 TENANT_AUDITOR AttachmentsManage false core -
 TENANT_AUDITOR AttachmentsRead true core core

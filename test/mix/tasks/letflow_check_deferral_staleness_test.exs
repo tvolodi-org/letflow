@@ -1253,9 +1253,16 @@ defmodule Mix.Tasks.Letflow.CheckDeferralStalenessTest do
       # UPDATE (T-4226, 2026-12-08): REQ-914 is a pilot-task requirement with no GitHub issue, so
       # the engine's register step gives it no gh number; its `blocked-by: REQ-896` marker (REQ-896
       # is pending) is a legitimate deferral and counts as 1. It drops to 0 when REQ-914 is registered.
+      # UPDATE (T-4227, 2026-12-08): REQ-916 (M-7 B) is the same shape, blocked-by REQ-914: count 3.
       # UPDATE (T-4218, 2026-12-08): REQ-915 (country pack, BP-PLATFORM-35..38) is the same case,
       # `blocked-by: REQ-914`; the count is 2 until both are registered.
-      assert result.deferral_count == 2
+      # UPDATE (T-4219, 2026-12-08): REQ-917 (approval route, BP-PLATFORM-39) is the same case,
+      # `blocked-by: REQ-915`: count 4 until the engine registers it.
+      # UPDATE (T-4220, 2026-12-09): REQ-918 (approval route slice 2, BP-PLATFORM-40) is the same case,
+      # `blocked-by: REQ-917`: count 5 until the engine registers it.
+      # UPDATE (T-4258, 2026-12-09): REQ-919 (print-template editor, BP-PLATFORM-41/42) is the same
+      # case, `blocked-by: REQ-915`: count 6 until the engine registers it.
+      assert result.deferral_count == 6
       assert result.stale_count == 0
 
       # The substance, not just the count: every deferral present is
@@ -1264,7 +1271,14 @@ defmodule Mix.Tasks.Letflow.CheckDeferralStalenessTest do
       # counted.
       assert Enum.all?(result.deferrals, &(&1.verdict == :legitimate))
 
-      assert result.deferrals |> Enum.map(& &1.id) |> Enum.sort() == ["REQ-914", "REQ-915"]
+      assert result.deferrals |> Enum.map(& &1.id) |> Enum.sort() == [
+               "REQ-914",
+               "REQ-915",
+               "REQ-916",
+               "REQ-917",
+               "REQ-918",
+               "REQ-919"
+             ]
     end
 
     test "T-REG-STILL-GREEN -- the bounded `status` addition kept ISS-0231 green" do

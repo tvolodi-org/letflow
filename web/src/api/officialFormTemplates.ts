@@ -40,6 +40,22 @@ export interface FetchedTemplateFile {
   contentDisposition: string | null
 }
 
+export interface TemplateFieldEntry {
+  name: string
+  placeholder: string
+  caption: { ru: string; kk: string } | null
+  required: 'once' | 'at_least_once'
+}
+export interface TemplateFieldGroup {
+  group: 'company' | 'document' | 'table' | 'total' | 'signature' | 'legal'
+  table: number | null
+  entries: TemplateFieldEntry[]
+}
+export interface TemplateFields {
+  form: string
+  groups: TemplateFieldGroup[]
+}
+
 export type TemplateAction = 'activate' | 'retire' | 'rollback'
 
 export const officialFormTemplatesApi = {
@@ -57,6 +73,9 @@ export const officialFormTemplatesApi = {
     client.getBlob(`${BASE}/${encodeURIComponent(id)}/download`),
   preview: (id: string, lang: 'ru' | 'kk'): Promise<FetchedTemplateFile> =>
     client.getBlob(`${BASE}/${encodeURIComponent(id)}/preview`, { lang }),
+  fields: (form: string) => client.get<TemplateFields>(`${BASE}/fields/${encodeURIComponent(form)}`),
+  copyDefault: (form: string, locale: TemplateLocale) =>
+    client.post<OfficialFormTemplateMeta>(`${BASE}/defaults/${encodeURIComponent(form)}/copy`, { locale }),
   starter: (form: string): Promise<FetchedTemplateFile> =>
     client.getBlob(`${BASE}/starter/${encodeURIComponent(form)}`),
 }
