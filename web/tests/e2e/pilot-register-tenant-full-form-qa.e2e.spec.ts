@@ -41,10 +41,11 @@ interface Variant {
   expected: 'any' | 'success'
 }
 const SUFFIX = 'letflow.qa.bizdala.com'
+// T-4344: the purge route refuses a production tenant (409), so exactly ONE variant is production (the one meant to
+// succeed); every other variant is type test and is purged again.
 const VARIANTS: Variant[] = [
-  { name: 'production, language en', tenantType: 'production', language: 'en', hostname: 'typed', expected: 'any' },
   { name: 'test, language ru', tenantType: 'test', language: 'ru', hostname: 'typed', expected: 'any' },
-  { name: 'empty hostname, derived (T-4283)', tenantType: 'production', language: 'en', hostname: 'empty', expected: 'success' },
+  { name: 'empty hostname, derived (T-4283)', tenantType: 'test', language: 'en', hostname: 'empty', expected: 'success' },
   { name: 'meant to succeed, explicit hostname', tenantType: 'production', language: 'en', hostname: 'typed', expected: 'success' },
 ]
 
@@ -111,18 +112,20 @@ test.describe('BP-PLATFORM-01 W: the FULL tenant registration form on QA', () =>
 
   // A registration the test made is deactivated and purged again; a form left open is cancelled.
   test.afterEach(async ({ request }) => {
+    const purgeFailures: string[] = []
     for (const t of created) {
       const headers = { authorization: t.authorization }
       const deactivate = await request.post(new URL(`/api/v1/tenants/${t.slug}/deactivate`, base).toString(), { headers, data: {} })
       const purge = await request.post(new URL(`/api/v1/tenants/${t.slug}/purge`, base).toString(), { headers, data: {} })
       // T-4330: the answers are the only trace of a tenant that stays behind (a purge 409 on QA was never read).
       const purgeBody = purge.ok() ? '' : ` ${(await purge.text()).slice(0, 200)}`
-      // T-4330: the 409 of the purge is the RULE, not a fault of the instance: Letflow.TenantPurge refuses a
-      // production tenant outright (purge_unprovisioned/5 and eligible?/3, lib/letflow/tenant_purge.ex), and the QA
-      // sweep calls the same rule, so a PRODUCTION registration of this spec stays behind (deactivated) for good.
-      // An ERROR instance does not block the purge. Only the "test" variant is purgeable.
-      const why = !purge.ok() && t.tenantType === 'production' ? ' (a production tenant is refused by the purge rule; left deactivated)' : ''
-      const sentence = `cleanup of ${t.slug} (${t.tenantType}): deactivate ${deactivate.status()}, purge ${purge.status()}${purgeBody}${why}`
+      // T-4344: Letflow.TenantPurge refuses a production tenant outright (409 not_eligible), so the one production
+      // variant stays behind, deactivated; a purge that fails on a type-test tenant is a FAILURE of the variant.
+      const left = !purge.ok() && t.tenantType === 'production'
+      const outcome = purge.ok() ? `purge ${purge.status()}` : left ? `purge ${purge.status()}: not purgeable (production)` : `purge ${purge.status()}: NOT PURGED, a test tenant must be purgeable${purgeBody}`
+      const sentence = `cleanup of ${t.slug} (${t.tenantType}): deactivate ${deactivate.status()}, ${outcome}`
+      if (!purge.ok() && !left) purgeFailures.push(sentence)
+      test.info().annotations.push({ type: 'outcome', description: sentence })
       console.log(`[cleanup] ${sentence}`)
       test.info().annotations.push({ type: 'cleanup', description: sentence })
     }
@@ -142,6 +145,7 @@ test.describe('BP-PLATFORM-01 W: the FULL tenant registration form on QA', () =>
         data: {},
       })
     }
+    expect(purgeFailures, 'a type-test tenant the purge refused (retention or a state the route refuses)').toEqual([])
   })
 
   for (const v of VARIANTS) {
@@ -175,9 +179,10 @@ test.describe('BP-PLATFORM-01 W: the FULL tenant registration form on QA', () =>
         recordOutcome(`mail destination ${domain} was already open (not opened by this run, left alone)`)
       } else {
         const door = await request.post(listUrl, { headers: { authorization }, data: { channel: 'email', destination: domain } })
-        if (door.ok()) doors.push({ domain, authorization })
+        // T-4344: idempotent: 200, 201 and 409 (an entry that exists) are all accepted; only a 201/200 is ours to close.
+        if (door.status() === 200 || door.status() === 201) doors.push({ domain, authorization })
         recordOutcome(`opened mail destination ${domain}: POST ${door.status()}`)
-        expect(door.ok(), `POST /outbound-destinations for ${domain}`).toBe(true)
+        expect([200, 201, 409], `POST /outbound-destinations for ${domain}`).toContain(door.status())
       }
 
       const complete = page.waitForResponse(
