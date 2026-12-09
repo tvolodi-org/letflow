@@ -3,6 +3,10 @@
  *  and gets either success or a READABLE refusal. The old step A6 only looked at the form and cancelled it, so the
  *  path the owner hit (a 500 shown as "The action failed. Try again.", problem reports SR-9 and SR-10) was never run.
  *
+ *  T-4326: every variant records its outcome (annotation 'outcome' and a console line); a 200 waits up to 120 s for
+ *  the provisioning (instance COMPLETED) and FAILS when it does not end; the empty-hostname variant asserts the derived
+ *  hostname and the 'meant to succeed' variant fails on any 4xx.
+ *
  *  The spec passes when the server answers 200 (the tenant is made and then deactivated and purged again) or a
  *  closed 4xx refusal whose toast is a sentence of the platform, never the generic "The action failed". A 500 FAILS
  *  it: that is the defect, KNOWN RED until T-4268 (readable refusal) and T-4271 (logged cause) land. Do not loosen it.
@@ -31,11 +35,24 @@ interface Variant {
   name: string
   tenantType: string
   language: string
+  /** 'typed': the form's hostname is slug + the QA suffix; 'empty': the field is left empty (T-4283, derived). */
+  hostname: 'typed' | 'empty'
+  /** 'any': a 2xx or a readable 4xx passes; 'success': only a 200 with provisioning done passes. */
+  expected: 'any' | 'success'
 }
+const SUFFIX = 'letflow.qa.bizdala.com'
 const VARIANTS: Variant[] = [
-  { name: 'production, language en', tenantType: 'production', language: 'en' },
-  { name: 'test, language ru', tenantType: 'test', language: 'ru' },
+  { name: 'production, language en', tenantType: 'production', language: 'en', hostname: 'typed', expected: 'any' },
+  { name: 'test, language ru', tenantType: 'test', language: 'ru', hostname: 'typed', expected: 'any' },
+  { name: 'empty hostname, derived (T-4283)', tenantType: 'production', language: 'en', hostname: 'empty', expected: 'success' },
+  { name: 'meant to succeed, explicit hostname', tenantType: 'production', language: 'en', hostname: 'typed', expected: 'success' },
 ]
+
+/** One sentence per variant: an annotation of the report AND a console line (T-4326). */
+function recordOutcome(sentence: string): void {
+  test.info().annotations.push({ type: 'outcome', description: sentence })
+  console.log(`[outcome] ${test.info().title}: ${sentence}`)
+}
 
 const created: { slug: string; authorization: string }[] = []
 const instances: { id: string; authorization: string }[] = []
@@ -91,15 +108,15 @@ test.describe('BP-PLATFORM-01 W: the FULL tenant registration form on QA', () =>
   })
 
   for (const v of VARIANTS) {
-    test(`every field filled (${v.name}): success or a readable refusal, never "The action failed"`, async ({ page }) => {
-      const { authorization } = await startForm(page)
+    test(`every field filled (${v.name}): success or a readable refusal, never "The action failed"`, async ({ page, request }) => {
+      const { instanceId, authorization } = await startForm(page)
       const panel = page.getByTestId('task-detail-panel')
       const id = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e4).toString(36)}`
       const slug = `uat-tmp-e2e-${id}`
       const values: Record<string, string> = {
         slug,
         name: `UAT e2e registration ${id}`,
-        hostname: `${slug}.letflow.qa.bizdala.com`,
+        hostname: v.hostname === 'empty' ? '' : `${slug}.${SUFFIX}`,
         realm_id: '',
         admin_email: `reg-${id}@uat.letflow.internal`,
         tenant_type: v.tenantType,
@@ -122,16 +139,43 @@ test.describe('BP-PLATFORM-01 W: the FULL tenant registration form on QA', () =>
       expect(response.request().postDataJSON()).toEqual({ output_variables: sent })
 
       const status = response.status()
-      expect(status, 'a 500 is the defect of SR-9 / SR-10 (T-4268, T-4271)').toBeLessThan(500)
       const toast = page.getByTestId('toast-item').first()
       await expect(toast).toBeVisible()
       const text = (await toast.innerText()).trim()
+      if (status >= 500) {
+        recordOutcome(`${status} refused: "${text.slice(0, 200)}"`)
+      }
+      expect(status, 'a 500 is the defect of SR-9 / SR-10 (T-4268, T-4271)').toBeLessThan(500)
       if (status < 300) {
         created.push({ slug, authorization })
+        const get = async () => {
+          const r = await request.get(new URL(`/api/v1/instances/${encodeURIComponent(instanceId)}`, base).toString(), {
+            headers: { authorization },
+          })
+          return r.ok() ? ((await r.json()) as { status?: string; variables?: Record<string, unknown> }) : {}
+        }
+        let last = 'unknown'
+        let doneState: { status?: string; variables?: Record<string, unknown> } = {}
+        const deadline = Date.now() + 120_000
+        while (Date.now() < deadline) {
+          doneState = await get()
+          last = doneState.status ?? 'unknown'
+          if (last === 'COMPLETED' || last === 'ERROR' || last === 'CANCELLED') break
+          await new Promise((resolve) => setTimeout(resolve, 2_000))
+        }
+        const provisioning = last === 'COMPLETED' ? 'done' : `not done in 120 s (last state ${last})`
+        const host = typeof doneState.variables?.hostname === 'string' ? doneState.variables.hostname : ''
+        recordOutcome(`${status} created tenant ${slug}; provisioning ${provisioning}; hostname ${host || '(none)'}`)
+        expect(last, `provisioning of ${slug} after a ${status}`).toBe('COMPLETED')
+        if (v.hostname === 'empty') {
+          expect(host, 'the derived hostname (slug + first allowed suffix)').toBe(`${slug}.${SUFFIX}`)
+        }
       } else {
+        recordOutcome(`${status} refused: "${text.slice(0, 200)}"`)
         // A closed refusal: a sentence the owner can act on, shown to the owner, never the generic text.
         expect(text, 'the refusal text').not.toMatch(GENERIC)
         expect(text.length, 'the refusal text is a sentence').toBeGreaterThan(15)
+        expect(v.expected, `a variant meant to succeed was refused with ${status}`).toBe('any')
       }
       await expect(page.getByTestId('error-boundary-panel')).toHaveCount(0)
     })
