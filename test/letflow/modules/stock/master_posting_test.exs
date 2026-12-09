@@ -681,8 +681,9 @@ defmodule Letflow.Modules.Stock.MasterPostingTest do
       # T-3095 (0.26.0): the write handler prepare_writeoff
       # T-3096 (0.27.0): the version bump and the process `stock_receive_inspect` of the pack
       # T-3820 (0.28.0): the causes batch_consume and batch_produce
+      # T-4250 (0.29.0): the composed posting guard and the setting lot_hold_enabled
       assert Catalog.manifest_hash("stock") ==
-               {:ok, "bd7385befdf6678321a6590cc91906ca3ff5e8ea62dbc689fe0378e9fe51d7ce"}
+               {:ok, "e51c15b40ebc1ab60d5a1e7ad09c3921a0497a6488933dfe219b863ed77656c4"}
     end
   end
 
