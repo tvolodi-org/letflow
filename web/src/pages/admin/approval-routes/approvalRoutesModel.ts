@@ -74,6 +74,8 @@ export function buildBody(d: RouteDraft, stored: ApprovalRoute): ApprovalRouteBo
 }
 
 export function isDirty(d: RouteDraft, stored: ApprovalRoute): boolean {
+  // A stored route of several stages cannot be rebuilt from one draft: only clearing it is a change.
+  if (stored.stages.length > 1) return !d.enabled
   return JSON.stringify(buildBody(d, stored).stages) !== JSON.stringify(stored.stages.map(normalise))
 }
 

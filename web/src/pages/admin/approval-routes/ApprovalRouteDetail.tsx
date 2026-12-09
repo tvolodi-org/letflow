@@ -126,7 +126,7 @@ export function ApprovalRouteDetail({ route, locale, saving, error, onSave, onCl
             <Banner tone="warning">
               <span data-testid="approval-route-multi">{t('approvalRoutes.multi', { n: route.stages.length })}</span>
             </Banner>
-            <ul data-testid="approval-route-stages">
+            <ul className="caption" data-testid="approval-route-stages">
               {route.stages.map((s, i) => (
                 <li key={i}>
                   {t('approvalRoutes.stage', {

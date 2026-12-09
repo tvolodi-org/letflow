@@ -51,9 +51,9 @@ const UI: Record<string, Triple> = {
     'Бұл модуль енді орнатылмаған. Маршрут сақталған, бірақ мұнда өзгертуге болмайды.',
   ],
   'approvalRoutes.multi': [
-    'This route has {n} stages. This screen edits a route of one stage; the editor of several stages comes with the next slice. A route of several stages is not run yet: an approval of this module stops with an error until it is reduced to one stage or removed.',
-    'В этом маршруте этапов: {n}. Здесь редактируется маршрут из одного этапа; редактор нескольких этапов появится в следующем срезе. Маршрут из нескольких этапов пока не выполняется: утверждение в этом модуле останавливается с ошибкой, пока маршрут не сведён к одному этапу или не удалён.',
-    'Бұл маршрутта кезеңдер: {n}. Мұнда бір кезеңді маршрут өңделеді; бірнеше кезеңнің редакторы келесі бөлікте шығады. Бірнеше кезеңді маршрут әлі орындалмайды: маршрут бір кезеңге дейін қысқартылғанша немесе жойылғанша, осы модульдегі бекіту қатемен тоқтайды.',
+    'This route has {n} stages and cannot be edited here. You can switch the route off to clear it, then set a route of one stage. A route of several stages is not run yet: an approval of this module stops with an error until the route is cleared.',
+    'В этом маршруте этапов: {n}, и здесь его изменить нельзя. Можно выключить маршрут, чтобы очистить его, а затем задать маршрут из одного этапа. Маршрут из нескольких этапов пока не выполняется: утверждение в этом модуле останавливается с ошибкой, пока маршрут не очищен.',
+    'Бұл маршрутта кезеңдер: {n}, мұнда оны өзгертуге болмайды. Маршрутты өшіріп тазалауға, содан кейін бір кезеңді маршрут беруге болады. Бірнеше кезеңді маршрут әлі орындалмайды: маршрут тазаланғанша осы модульдегі бекіту қатемен тоқтайды.',
   ],
   'approvalRoutes.stage': ['Stage {k}: {who}', 'Этап {k}: {who}', 'Кезең {k}: {who}'],
   'approvalRoutes.enabled.label': ['Documents of this module are approved by a route', 'Документы этого модуля утверждаются по маршруту', 'Бұл модульдің құжаттары маршрут бойынша бекітіледі'],

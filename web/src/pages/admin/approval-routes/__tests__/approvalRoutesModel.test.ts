@@ -82,6 +82,11 @@ describe('isDirty / missingKey / parseHowMany', () => {
     expect(isDirty({ ...draftFromRoute(stored), howMany: '3' }, stored)).toBe(true)
     expect(isDirty({ ...draftFromRoute(route()), enabled: true, role: 'a' }, route())).toBe(true)
   })
+  it('an unchanged multi-stage route is not dirty; only switching it off is', () => {
+    const stored = route({ stages: [stage({ role: 'a' }, 1), stage({ role: 'b' }, 1)] })
+    expect(isDirty(draftFromRoute(stored), stored)).toBe(false)
+    expect(isDirty({ ...draftFromRoute(stored), enabled: false }, stored)).toBe(true)
+  })
   it('names what is missing', () => {
     const base = { ...draftFromRoute(route()), enabled: true }
     expect(missingKey({ ...base, reason: 'r' })).toBe('approvalRoutes.missing.role')

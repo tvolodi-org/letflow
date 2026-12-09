@@ -203,6 +203,11 @@ describe('W-P8 several stages', () => {
     expect(screen.getByTestId('approval-route-stages').querySelectorAll('li')).toHaveLength(2)
     expect(screen.getByTestId('approval-route-how-many')).toBeDisabled()
     expect(screen.getByTestId('approval-route-enabled')).toBeEnabled()
+    expect(screen.queryByTestId('approval-route-save')).toBeNull()
+    expect(screen.queryByTestId('approval-route-reason')).toBeNull()
+    fireEvent.click(screen.getByTestId('approval-route-enabled'))
+    await screen.findByTestId('approval-route-save')
+    expect(screen.getByTestId('approval-route-reason')).toBeInTheDocument()
   })
 })
 
