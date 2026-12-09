@@ -98,6 +98,23 @@ describe('T-4263 hints on the tenant-creation form', () => {
     })
   }
 
+  // D-270: the hostname hint says what an EMPTY field does and what happens with no allowed ending.
+  const HOST_FACTS = {
+    en: ['Leave it empty', 'first allowed ending', 'it stays empty', 'must end with an allowed ending'],
+    ru: ['оставить пустым', 'первым разрешённым окончанием', 'адрес останется пустым', 'заканчиваться разрешённым окончанием'],
+    kk: ['Бос қалдырсаңыз', 'бірінші рұқсат етілген жалғау', 'мекенжай бос қалады', 'рұқсат етілген жалғаумен аяқталуы керек'],
+  } as const
+  for (const locale of ['en', 'ru', 'kk'] as const) {
+    it(`the hostname hint names the empty-field rule in ${locale}`, async () => {
+      useUiLocaleStore.getState().setLocaleTransient(locale)
+      mount(accessState('operator', ME))
+      await screen.findByTestId('form-field-hostname')
+      const hint = TASK_MESSAGES[locale].tenantDataHints.hostname
+      for (const fact of HOST_FACTS[locale]) expect(hint).toContain(fact)
+      expect(screen.getByText(hint)).toBeInTheDocument()
+    })
+  }
+
   it('the allowed tenant types are exactly the server list', () => {
     expect(TASK_MESSAGES.en.tenantDataHints.tenant_type).toContain('production')
     expect(TASK_MESSAGES.en.tenantDataHints.tenant_type).toContain('test')

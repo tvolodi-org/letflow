@@ -585,6 +585,129 @@ defmodule Letflow.PlatformProcesses.RegisterRoutesTest do
     assert Stub.posts(stub) == []
   end
 
+  describe "D-270 an absent hostname on the operator route" do
+    setup ctx do
+      previous_switch = Application.get_env(:letflow, :seed_register_tenant_v4)
+      previous_prov = Application.get_env(:letflow, Letflow.TenantProvisioner)
+
+      on_exit(fn ->
+        if is_nil(previous_switch),
+          do: Application.delete_env(:letflow, :seed_register_tenant_v4),
+          else: Application.put_env(:letflow, :seed_register_tenant_v4, previous_switch)
+
+        if previous_prov,
+          do: Application.put_env(:letflow, Letflow.TenantProvisioner, previous_prov),
+          else: Application.delete_env(:letflow, Letflow.TenantProvisioner)
+      end)
+
+      # the seeded document with the switch ON is v6 (derive_hostname)
+      Application.put_env(:letflow, :seed_register_tenant_v4, true)
+      seed!(ctx)
+      :ok
+    end
+
+    defp suffixes!(list) do
+      env = Application.get_env(:letflow, Letflow.TenantProvisioner) || []
+
+      Application.put_env(
+        :letflow,
+        Letflow.TenantProvisioner,
+        Keyword.put(env, :allowed_hostname_suffixes, list)
+      )
+    end
+
+    defp no_host_form, do: Map.delete(form("/api/v1/onboarding"), "hostname")
+
+    defp projection_variables(ctx, instance_id) do
+      Repo.get_by!(InstanceProjection, [instance_id: instance_id],
+        prefix: ctx.platform.schema_name
+      ).variables
+    end
+
+    test "O1 hostname is optional: 202, the start carries none, the process derives it", ctx do
+      suffixes!(["first.example.test", "second.example.test"])
+      body = no_host_form()
+      conn = post(ctx, "/api/v1/onboarding", body)
+      assert conn.status == 202, conn.resp_body
+      id = json(conn)["instance_id"]
+      refute Map.has_key?(started_variables(ctx, id), "hostname")
+
+      # validate, then derive_hostname: two rounds of the step runner (create is the third)
+      Enum.each(1..2, fn _ -> PlatformStepRunner.run_due(ctx.platform.schema_name) end)
+      variables = projection_variables(ctx, id)
+
+      assert variables["hostname"] == body["slug"] <> ".first.example.test"
+      assert variables["hostname_derived"] == true
+    end
+
+    test "O2 an explicit hostname keeps its checks and is not marked derived", ctx do
+      suffixes!(["first.example.test"])
+      body = form("/api/v1/onboarding")
+      conn = post(ctx, "/api/v1/onboarding", body)
+      assert conn.status == 202, conn.resp_body
+      id = json(conn)["instance_id"]
+
+      Enum.each(1..2, fn _ -> PlatformStepRunner.run_due(ctx.platform.schema_name) end)
+      variables = projection_variables(ctx, id)
+
+      assert variables["hostname"] == body["hostname"]
+      assert variables["hostname_derived"] == false
+
+      reserved = Map.put(form("/api/v1/onboarding"), "hostname", "auth.example.com")
+      conn = post(ctx, "/api/v1/onboarding", reserved)
+      assert conn.status == 422
+    end
+
+    test "O3 no allowed suffix: 202 and the hostname stays empty, no error", ctx do
+      suffixes!([])
+      conn = post(ctx, "/api/v1/onboarding", no_host_form())
+      assert conn.status == 202, conn.resp_body
+      id = json(conn)["instance_id"]
+
+      Enum.each(1..2, fn _ -> PlatformStepRunner.run_due(ctx.platform.schema_name) end)
+      variables = projection_variables(ctx, id)
+
+      refute Map.has_key?(variables, "hostname")
+      assert variables["hostname_derived"] == false
+    end
+
+    test "O4 a derived host bound to another tenant answers 409 before anything starts", ctx do
+      suffixes!(["first.example.test"])
+      body = no_host_form()
+
+      {:ok, other} =
+        Letflow.Identity.create_tenant(%{
+          "slug" => TenantSlugFixture.unique_slug("t4283o"),
+          "display_name" => "Other"
+        })
+
+      {:ok, _} =
+        Letflow.Identity.create_onboarding(%{
+          tenant_id: other.id,
+          slug: other.slug,
+          hostname: body["slug"] <> ".first.example.test"
+        })
+
+      on_exit(fn ->
+        Letflow.Test.SandboxAutoMode.enter_auto_mode!(Letflow.Repo)
+        Repo.delete_all(from(o in OnboardingRecord, where: o.tenant_id == ^other.id))
+        Repo.delete_all(from(t in Tenant, where: t.id == ^other.id))
+      end)
+
+      conn = post(ctx, "/api/v1/onboarding", body)
+      assert conn.status == 409
+      assert conn.resp_body =~ "hostname already bound"
+    end
+
+    test "O5 a reserved short name with no hostname is refused on the slug, nothing starts",
+         ctx do
+      suffixes!(["first.example.test"])
+      conn = post(ctx, "/api/v1/onboarding", Map.put(no_host_form(), "slug", "admin"))
+      assert conn.status == 422
+      assert conn.resp_body =~ "slug"
+    end
+  end
+
   defp started_variables(ctx, instance_id) do
     [event] = started_events(ctx, instance_id)
     payload = event.payload

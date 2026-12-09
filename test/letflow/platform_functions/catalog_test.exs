@@ -43,6 +43,7 @@ defmodule Letflow.PlatformFunctions.CatalogTest do
   @entries [
     "platform.validate_registration",
     "tenant.validate",
+    "tenant.derive_hostname",
     "tenant.create",
     "tenant.provision",
     "tenant.provision_realm_and_invite",
