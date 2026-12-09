@@ -29,8 +29,6 @@ defmodule Letflow.Scheduler.MaintenancePlanSweep do
 
   alias Letflow.EventStore
   alias Letflow.Identity.TenantTimezone
-  alias Letflow.Modules.Maintenance.Flag
-  alias Letflow.Modules.Maintenance.Plans
   alias Letflow.Modules.TenantModule
   alias Letflow.Repo
   alias Letflow.TenantProvisioning
@@ -86,12 +84,12 @@ defmodule Letflow.Scheduler.MaintenancePlanSweep do
     now = Keyword.get(opts, :now) || DateTime.utc_now()
 
     with :ok <- check(enabled?(), :disabled),
-         :ok <- check(Flag.enabled?(), :module_disabled),
+         :ok <- check(flag().enabled?(), :module_disabled),
          :ok <- check(installed?(prefix), :not_installed),
          {:ok, zone} <- zone_of(prefix),
          {:ok, today} <- local_today(now, zone),
          :ok <- check(hour_reached?(now, zone), :not_yet),
-         :ok <- check(Plans.planned?(prefix), :no_plan) do
+         :ok <- check(plans().planned?(prefix), :no_plan) do
       locked(prefix, fn -> sweep(prefix, today, zone) end)
     end
   rescue
@@ -110,15 +108,15 @@ defmodule Letflow.Scheduler.MaintenancePlanSweep do
   end
 
   defp sweep(prefix, today, zone) do
-    day = Plans.sweep_day(prefix, today, zone)
+    day = plans().sweep_day(prefix, today, zone)
 
     if day.done? do
       {:skipped, :done_today}
     else
-      limit = min(batch(), Plans.cap_per_run(prefix) - day.used_total)
+      limit = min(batch(), plans().cap_per_run(prefix) - day.used_total)
 
       {:ok, summary} =
-        Plans.run(prefix, %{
+        plans().run(prefix, %{
           actor_id: EventStore.platform_actor_id(),
           actor_kind: "system",
           today: today,
@@ -178,6 +176,11 @@ defmodule Letflow.Scheduler.MaintenancePlanSweep do
       _ -> false
     end
   end
+
+  # The maintenance module's files are named by config, not by a compile-time edge: only the module
+  # catalog may reference a module subdirectory (decision 0039 D3, `mix letflow.check_boundaries`).
+  defp flag, do: Application.fetch_env!(:letflow, :maintenance_plan_ports)[:flag]
+  defp plans, do: Application.fetch_env!(:letflow, :maintenance_plan_ports)[:plans]
 
   defp config, do: Application.get_env(:letflow, :maintenance_plan_sweep, [])
 end

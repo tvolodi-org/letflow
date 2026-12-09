@@ -160,6 +160,7 @@ app_env|:letflow:Letflow.TenantProvisioner|provisioner|platform|runtime|plain|no
 app_env|:letflow:Limiter|identity|platform|runtime|plain|none|no|none|Buckets of the rate limiters that count the attempts per client.
 app_env|:letflow:abandoned_start_sweep|scheduler|platform|runtime|plain|none|no|none|Sweep that cancels the instances whose first task was never filled: its switch (off until a deployment turns it on), the age of that task and the minutes between two sweeps.
 app_env|:letflow:maintenance_plan_sweep|scheduler|platform|runtime|plain|none|no|none|Daily sweep of the maintenance period plans: its switch (off until a deployment turns it on), the local hour, the minutes between checks and the batch size.
+app_env|:letflow:maintenance_plan_ports|scheduler|platform|runtime|plain|none|no|none|The maintenance flag and plan modules the daily plan sweep calls (named by config because the scheduler may not reference a module subdirectory).
 app_env|:letflow:activation_test_hooks_enabled?|testing|test|compile_time|flag|false|no|none|Compile-time switch of the activation test hooks, on in the test build only.
 app_env|:letflow:admission|platform|platform|runtime|plain|none|no|none|Capacity of the admission pool and the headroom kept free for the operator.
 app_env|:letflow:alert_hooks|operations|platform|runtime|plain|none|no|none|Where the operational alerts are sent.
