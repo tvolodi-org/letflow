@@ -58070,6 +58070,30 @@ requirements:
       - "9. A tenant with no class gets a run of zeros and the settings read their defaults (PL-10, ST-1)."
       - "10. Version 0.8.0 upgrades step-less; maintenance_plan_due is a managed tenant-wide type (registration_test.exs M-01, M-08, M-09)."
     depends_on: [REQ-914]
+  - id: REQ-922
+    title: "CMMS preventive plan M-7 C (backend): the daily sweep makes the due orders of the class plans as the system, behind a flag off by default (BP-MAINTENANCE-27)"
+    owner: ELIXIR-DEV
+    status: pending
+    stage: S7
+    # impl_order: UNREGISTERED -- blocked-by: REQ-916 -- the sweep calls Plans.run/2 of REQ-916; PM order 7 Dec 2026 (D-269), task T-4228 carries no GitHub issue
+    # Source: task T-4228 design (state/tasks/T-4228/design.md), read on origin/main bb53001c4.
+    description: >
+      Why. Plans.run/2 (REQ-916) makes the orders only when a planner presses a button; nothing made them by
+      itself. What. Letflow.Scheduler.MaintenancePlanSweep runs from the Poller tick, once a day per tenant from
+      a night hour of the tenant zone, as the platform sentinel with actor_kind system (audit rows name no
+      actor), with no activator and no roles. Config :maintenance_plan_sweep (enabled false, hour 2,
+      interval_minutes 15, batch 20). Plans.run/2 gains the options actor_kind, trigger and budget so the caps
+      hold per tenant day across batches. A per-tenant try-lock stops two nodes sweeping one tenant. No route,
+      no permission atom, no migration. A tenant that does nothing new keeps today's behaviour.
+    acceptance_criteria:
+      - "1. The flag is off by default and a tick with it off queries nothing (maintenance_plan_sweep_test.exs SW-1, SW-1b, PO-1)."
+      - "2. Module flag off or module not installed: skipped (SW-2); a tenant with no plan writes nothing (SW-11)."
+      - "3. The sweep runs from the hour of the tenant zone and once a day (SW-3)."
+      - "4. It makes the due orders of M-7 B, in both combine modes (SW-4, SW-5)."
+      - "5. The caps hold per tenant day across batches (SW-6, plans_test.exs PL-12)."
+      - "6. The audit rows of a sweep name no actor and the manual run keeps its shape (SW-4, plans_test.exs PL-13, PL-14)."
+      - "7. The system never activates the order process (SW-8); no cross-tenant write (SW-9); two checks at once make no duplicate (SW-10); an exception in one tenant stops that tenant only (PO-2)."
+    depends_on: [REQ-916]
   - id: REQ-897
     title: "CMMS slice 1 part 5: the work order keeps what was done: completing the work task stores the work done text and who and when, completing the close task stores who closed it and when, and a closed order is not changed"
     owner: ELIXIR-DEV

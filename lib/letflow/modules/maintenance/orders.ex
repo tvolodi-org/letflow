@@ -268,7 +268,15 @@ defmodule Letflow.Modules.Maintenance.Orders do
            {:ok, _} <- update_order(prefix, record_id, fv, actor),
            :ok <- mark_ordered(prefix, fv, record_id, actor),
            {:ok, row} <- fetch(prefix, record_id),
-           :ok <- audit(prefix, actor, "maintenance_work_order.created", record_id, row) do
+           :ok <-
+             audit(
+               prefix,
+               actor,
+               Map.get(opts, :actor_kind),
+               "maintenance_work_order.created",
+               record_id,
+               row
+             ) do
         view(prefix, row)
       else
         {:error, reason} -> Repo.rollback(reason)
@@ -448,7 +456,7 @@ defmodule Letflow.Modules.Maintenance.Orders do
          {:ok, user_id} <- check_assignee(prefix, user_id),
          :ok <- readdress(prefix, row.record_id, user_id, opts),
          {:ok, fresh} <- fetch(prefix, row.record_id),
-         :ok <- audit(prefix, actor, "maintenance_work_order.assigned", row.record_id, fresh) do
+         :ok <- audit(prefix, actor, nil, "maintenance_work_order.assigned", row.record_id, fresh) do
       {:ok, view(prefix, fresh)}
     end
   end
@@ -794,16 +802,35 @@ defmodule Letflow.Modules.Maintenance.Orders do
 
   defp owner, do: ManagedTypes.owner_for!(Letflow.Modules.Maintenance)
 
-  defp audit(prefix, actor, action, record_id, row) do
-    entry = %{
-      actor_id: actor,
-      action: action,
-      resource_type: @order_type,
-      resource_id: record_id,
-      before_state: nil,
-      after_state:
-        Map.take(row.field_values, ["asset_card_id", "request_id", "urgency", "document_id"])
-    }
+  # A system order (the M-7 C sweep) names NO actor in its audit row (decision 0094 (d)); both shapes are
+  # whole literal maps (the G-05 probe reads the literal).
+  defp audit(prefix, actor, kind, action, record_id, row) do
+    after_state =
+      Map.take(row.field_values, ["asset_card_id", "request_id", "urgency", "document_id"])
+
+    entry =
+      case kind do
+        "system" ->
+          %{
+            actor_id: nil,
+            actor_kind: "system",
+            action: action,
+            resource_type: @order_type,
+            resource_id: record_id,
+            before_state: nil,
+            after_state: after_state
+          }
+
+        _ ->
+          %{
+            actor_id: actor,
+            action: action,
+            resource_type: @order_type,
+            resource_id: record_id,
+            before_state: nil,
+            after_state: after_state
+          }
+      end
 
     case Audit.insert_entry(Repo, entry, prefix) do
       {:ok, _} -> :ok

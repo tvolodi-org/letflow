@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `maintenance` has 31 process(es): 19 implemented, 7 partial, 5 planned. Executed by: 31 direct, 0 definition.
+The area `maintenance` has 31 process(es): 20 implemented, 7 partial, 4 planned. Executed by: 31 direct, 0 definition.
 
 ## The processes of the area
 
@@ -37,7 +37,7 @@ The area `maintenance` has 31 process(es): 19 implemented, 7 partial, 5 planned.
 | BP-MAINTENANCE-24 | Equipment class and its period plan (class record, work types with periods, card link, order fields) - M-6 | A planner defines an equipment CLASS (for example 'conveyor' or 'forklift') once, and hangs ONE plan template on it; the 1000 items of Cl... | TENANT_ADMIN (planner) | partial | direct | no | no | see report |
 | BP-MAINTENANCE-25 | Company setting: how work of different periods combine on one date (ABSORB or ADD UP) - D-269 | A tenant administrator sets, for the company, how two works of a plan fall together when their due dates coincide: ABSORB (the work with... | TENANT_ADMIN | partial | direct | no | no | see report |
 | BP-MAINTENANCE-26 | Period plans: ONE order per due period, caps and the last-period rule after a long stop - M-7 B | The plan items of BP-MAINTENANCE-24 become work orders as their dates come: each due date (anchor + n x period, for each work type) insid... | TENANT_ADMIN (planner) | partial | direct | no | no | see report |
-| BP-MAINTENANCE-27 | Daily sweep: the system makes the due orders (scheduled start path) - M-7 C | Once a day per tenant, at a night hour, the system runs the sweep: it reads the plan items due inside the horizon, applies the combine mo... | system (the Poller tick; audit actor named 'system') | planned | direct | no | yes | see report |
+| BP-MAINTENANCE-27 | Daily sweep: the system makes the due orders (scheduled start path) - M-7 C | Once a day per tenant, at a night hour, the system runs the sweep: it reads the plan items due inside the horizon, applies the combine mo... | system (the Poller tick; audit actor named 'system') | implemented | direct | no | yes | see report |
 | BP-MAINTENANCE-28 | Meter readings by hand on the phone (technician) - M-8 | A technician opens an equipment item on the phone or PWA, sees its meters (unit, last value, date, who) and enters ONE reading (meter, va... | technician (a user holding TASK_WORKER plus the two atoms), TENANT_ADMIN (planner) | planned | direct | no | no | see report |
 | BP-MAINTENANCE-29 | The planner moves the next due date; the change is recorded - M-9 | A planner opens one plan item (or the order of that date) and moves its next due date with a date picker, with an optional reason. | TENANT_ADMIN (planner) | planned | direct | no | no | see report |
 | BP-MAINTENANCE-30 | Calendar of due work (read-only) - M-10 | A planner (or anyone with MaintenanceRead) opens a month or week calendar of the work orders by planned date, plus the plan's NEXT DUE da... | TENANT_ADMIN (planner) | planned | direct | no | no | see report |
@@ -993,15 +993,24 @@ Once a day per tenant, at a night hour, the system runs the sweep: it reads the 
 
 **Steps.**
 
-1. **system**: function `Letflow.Scheduler.MaintenancePlanSweep.run/1 (new, planned: lib/letflow/scheduler/maintenance_plan_sweep.ex)`, `Letflow.Modules.Maintenance.Plans.combine (new, planned)`, `Letflow.Modules.Maintenance.Orders.create (existing)`, `Letflow.Audit.insert_entry (existing, used at orders.ex:745)`
+1. **system**: function `Letflow.Scheduler.MaintenancePlanSweep.run/2`, `Letflow.Modules.Maintenance.Plans.run/2`, `Letflow.Modules.Maintenance.Plans.sweep_day/3`, `Letflow.Modules.Maintenance.Orders.create/3`, `Letflow.Audit.insert_entry/3`
    Result: about 25 orders a day for the first client (cap 100 allows 4x); an audit row per run with the counts made, skipped, over cap; ABSORB makes one order for the longer work, ADD UP one per work
 
 **Refusals.**
 
-- flag off: the tick does nothing
+- flag off: the tick does nothing (nothing is queried)
 - a tenant without the module installed: skipped
-- over the per-class or per-run cap: the rest waits for the next run
+- a tenant with no class plan: skipped, nothing written
+- before the hour of the tenant zone, or done for the day: skipped
+- another node sweeping the tenant now (advisory try-lock): skipped
+- over the per-class or per-run cap (counted per tenant DAY across batches of 20): the rest waits
+- the order process still a draft: every entry fails definition_not_active, counted in the run row (the system never activates)
 - a tenant in error: its run stops, other tenants go on
+
+**Tests.**
+
+- `test/letflow/modules/maintenance/plans_test.exs PL-12, PL-13, PL-14`
+- `test/letflow/scheduler/maintenance_plan_sweep_test.exs SW-1..SW-12, PO-1/PO-2`
 
 **Runner scenario.**
 
@@ -1009,7 +1018,7 @@ Once a day per tenant, at a night hour, the system runs the sweep: it reads the 
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry on main yet: build task M-7 C is queued after M-7 B (PM order 7 Dec 2026, D-269; SECURITY-REVIEWER gate: scheduled start path))
+- implementation: `implemented` (requirement: REQ-922 (docs/requirements.yaml): the daily sweep, built by task T-4228; config :letflow, :maintenance_plan_sweep (enabled false by default, hour 2, interval_minutes 15, batch 20))
 - UAT: planned -- no runner scenario yet.
 - security: yes
 - automation: scenario_blocked
@@ -1143,4 +1152,4 @@ The orphan file of the area lists no orphan row (the file itself explains why: `
 ## Gaps of the area
 
 - 15 process(es) have no runner scenario: BP-MAINTENANCE-09, BP-MAINTENANCE-10, BP-MAINTENANCE-11, BP-MAINTENANCE-12, BP-MAINTENANCE-13, BP-MAINTENANCE-20, BP-MAINTENANCE-21, BP-MAINTENANCE-24, BP-MAINTENANCE-25, BP-MAINTENANCE-26, BP-MAINTENANCE-27, BP-MAINTENANCE-28, BP-MAINTENANCE-29, BP-MAINTENANCE-30, BP-MAINTENANCE-31
-- 12 process(es) are not implemented: BP-MAINTENANCE-09, BP-MAINTENANCE-10, BP-MAINTENANCE-11, BP-MAINTENANCE-21, BP-MAINTENANCE-24, BP-MAINTENANCE-25, BP-MAINTENANCE-26, BP-MAINTENANCE-27, BP-MAINTENANCE-28, BP-MAINTENANCE-29, BP-MAINTENANCE-30, BP-MAINTENANCE-31
+- 11 process(es) are not implemented: BP-MAINTENANCE-09, BP-MAINTENANCE-10, BP-MAINTENANCE-11, BP-MAINTENANCE-21, BP-MAINTENANCE-24, BP-MAINTENANCE-25, BP-MAINTENANCE-26, BP-MAINTENANCE-28, BP-MAINTENANCE-29, BP-MAINTENANCE-30, BP-MAINTENANCE-31
