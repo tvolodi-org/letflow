@@ -103,7 +103,7 @@ defmodule Letflow.Routers.TasksApprovalRouteTest do
     conn = post(ctx, ctx.a, :oidc, %{"decision" => "approve"})
     assert conn.status == 200
 
-    assert %{"approval" => %{"state" => "open", "needed" => 2}, "task_status" => "pending"} =
+    assert %{"approval" => %{"state" => "open", "needed" => 2}, "task_status" => "PENDING"} =
              Jason.decode!(conn.resp_body)
 
     again = post(ctx, ctx.a, :oidc, %{})
@@ -124,7 +124,7 @@ defmodule Letflow.Routers.TasksApprovalRouteTest do
     conn = post(ctx, ctx.a, :oidc, %{"decision" => "reject"})
     assert conn.status == 200
 
-    assert %{"instance_status" => "cancelled", "approval" => %{"state" => "rejected"}} =
+    assert %{"instance_status" => "CANCELLED", "approval" => %{"state" => "rejected"}} =
              Jason.decode!(conn.resp_body)
   end
 

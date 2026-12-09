@@ -473,8 +473,8 @@ defmodule Letflow.Routers.Tasks do
     Response.ok(conn, %{
       "task_id" => result.task_id,
       "instance_id" => result.instance_id,
-      "instance_status" => Atom.to_string(result.instance_status),
-      "task_status" => Atom.to_string(result.task_status),
+      "instance_status" => result.instance_status |> Atom.to_string() |> String.upcase(),
+      "task_status" => result.task_status |> Atom.to_string() |> String.upcase(),
       "approval" => approval
     })
   end
