@@ -715,6 +715,7 @@ A tenant administrator (or the platform operator) promotes the active version of
 **Runner scenario.**
 
 - `test/uat/processes/BP-PLATFORM-14-promote-definition.json` (runner id `BP-PLATFORM-14-promote-definition`)
+- `test/uat/processes/BP-PLATFORM-14-promote-process.json` (runner id `BP-PLATFORM-14-promote-process`)
 
 **Status.**
 
