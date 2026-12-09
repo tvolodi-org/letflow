@@ -836,7 +836,7 @@ defmodule Letflow.Documents do
     year =
       case TenantTimezone.year_at(now(), zone) do
         {:ok, year} -> year
-        {:error, _} -> elem(TenantTimezone.year_at(now(), TenantTimezone.default()), 1)
+        {:error, _} -> TenantTimezone.fallback_year(now())
       end
 
     Integer.to_string(year)

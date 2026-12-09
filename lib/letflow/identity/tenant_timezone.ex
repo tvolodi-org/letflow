@@ -132,6 +132,15 @@ defmodule Letflow.Identity.TenantTimezone do
   def year_at(_at, _zone), do: {:error, :invalid_timezone}
 
   @doc """
+  The year of `at` in the default zone, without asking PostgreSQL: a fixed UTC+5 shift (the
+  offset of `Asia/Almaty` since 2024). The last resort of a caller whose zone lookup failed
+  (a refused query, an unreadable catalogue); it never fails, so an error tuple can never be
+  used as a year (a shard on 9 Dec 2026 crashed on `Integer.to_string(:invalid_timezone)`).
+  """
+  @spec fallback_year(DateTime.t()) :: integer()
+  def fallback_year(%DateTime{} = at), do: DateTime.add(at, 5 * 3600, :second).year
+
+  @doc """
   The zone of the tenant with id `tenant_id`; the default when the tenant is not found.
   """
   @spec of_tenant_id(String.t()) :: String.t()
