@@ -1812,8 +1812,8 @@
     ],
     "preconditions": [
       "the release flag `:maintenance_enabled` is on (false in config/config.exs:201; OFF on QA and production today; M-3 asks for a per-tenant flag)",
-      "module maintenance is installed for the tenant; version on main is 0.6.0 (lib/letflow/modules/maintenance/maintenance.ex:90), the build task of this row bumps it",
-      "BP-MAINTENANCE-26 data exists",
+      "module maintenance is installed for the tenant; version 0.8.0 (no bump in M-7 C)",
+      "BP-MAINTENANCE-26 data exists (a class plan with a linked card)",
       "the sweep flag is on (off by default)"
     ],
     "tasks": [
@@ -1821,18 +1821,18 @@
         "actor": "system",
         "forms": [],
         "functions": [
-          "Letflow.Scheduler.MaintenancePlanSweep.run/1 (new, planned: lib/letflow/scheduler/maintenance_plan_sweep.ex)",
-          "Letflow.Modules.Maintenance.Plans.combine (new, planned)",
-          "Letflow.Modules.Maintenance.Orders.create (existing)",
-          "Letflow.Audit.insert_entry (existing, used at orders.ex:745)"
+          "Letflow.Scheduler.MaintenancePlanSweep.run/2",
+          "Letflow.Modules.Maintenance.Plans.run/2",
+          "Letflow.Modules.Maintenance.Plans.sweep_day/3",
+          "Letflow.Modules.Maintenance.Orders.create/3",
+          "Letflow.Audit.insert_entry/3"
         ],
         "route": [],
         "code_refs": [
-          "lib/letflow/scheduler/scheduled_job_sweep.ex:77",
-          "lib/letflow/scheduler/poller.ex:565",
-          "lib/letflow/scheduler/record_deadline_sweep.ex:161",
-          "lib/letflow/modules/maintenance/orders.ex:87",
-          "lib/letflow/modules/maintenance/orders.ex:745",
+          "lib/letflow/scheduler/maintenance_plan_sweep.ex:85",
+          "lib/letflow/scheduler/poller.ex:627",
+          "lib/letflow/modules/maintenance/plans.ex:69",
+          "lib/letflow/modules/maintenance/orders.ex:88",
           "lib/letflow/modules/maintenance/flag.ex:17"
         ],
         "result": "about 25 orders a day for the first client (cap 100 allows 4x); an audit row per run with the counts made, skipped, over cap; ABSORB makes one order for the longer work, ADD UP one per work"
@@ -1847,17 +1847,24 @@
       "a run audit row"
     ],
     "refusals": [
-      "flag off: the tick does nothing",
+      "flag off: the tick does nothing (nothing is queried)",
       "a tenant without the module installed: skipped",
-      "over the per-class or per-run cap: the rest waits for the next run",
+      "a tenant with no class plan: skipped, nothing written",
+      "before the hour of the tenant zone, or done for the day: skipped",
+      "another node sweeping the tenant now (advisory try-lock): skipped",
+      "over the per-class or per-run cap (counted per tenant DAY across batches of 20): the rest waits",
+      "the order process still a draft: every entry fails definition_not_active, counted in the run row (the system never activates)",
       "a tenant in error: its run stops, other tenants go on"
     ],
     "scenario": null,
-    "status": "planned",
-    "requirement": "no REQ entry on main yet: build task M-7 C is queued after M-7 B (PM order 7 Dec 2026, D-269; SECURITY-REVIEWER gate: scheduled start path)",
-    "tests": [],
+    "status": "implemented",
+    "requirement": "REQ-917 (docs/requirements.yaml): the daily sweep, built by task T-4228; config :letflow, :maintenance_plan_sweep (enabled false by default, hour 2, interval_minutes 15, batch 20)",
+    "tests": [
+      "test/letflow/scheduler/maintenance_plan_sweep_test.exs SW-1..SW-12, PO-1/PO-2",
+      "test/letflow/modules/maintenance/plans_test.exs PL-12, PL-13, PL-14"
+    ],
     "automation": "scenario_blocked",
-    "automation_note": "Planned row (D-269, PM order 7 Dec 2026): no code yet; every file named under `new` is PLANNED, not on main. Sizes and order come from docs/backlog-candidates-maintenance.md (team repo). Rows read on main 7 Dec 2026.",
+    "automation_note": "Built (T-4228, REQ-917). The tick cannot be driven over HTTP and a test hook route is refused (a second, wider authority path): the API scenario uses POST /plans/run, the same engine; the walkthrough draft stays blocked while the maintenance flag is off on QA. Known limit: the engine instance.create row of a system-made order names the platform sentinel as a user. Left out: a per-tenant opt-in switch and an alarm to a person.",
     "security": true
   },
   {

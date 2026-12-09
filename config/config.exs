@@ -200,6 +200,9 @@ config :letflow, :modules_uninstall_enabled, false
 # REQ-893: release flag of module `maintenance` (CMMS). Off here and everywhere but config/test.exs.
 config :letflow, :maintenance_enabled, false
 
+# REQ-917 (M-7 C): the daily sweep of the maintenance period plans. Off by default; a deployment turns it on.
+config :letflow, :maintenance_plan_sweep, enabled: false
+
 # REQ-570 / GH #3248 (decision 0067 D9, slice T-1): record triggers (after-commit scripts bound to a
 # record type and event). Default off: the routes of part 2 and every later slice sit behind it. Read
 # only by Letflow.RecordTriggers.enabled?/0.
