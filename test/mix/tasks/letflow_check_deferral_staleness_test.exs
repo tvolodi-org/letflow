@@ -1256,7 +1256,9 @@ defmodule Mix.Tasks.Letflow.CheckDeferralStalenessTest do
       # UPDATE (T-4227, 2026-12-08): REQ-916 (M-7 B) is the same shape, blocked-by REQ-914: count 3.
       # UPDATE (T-4218, 2026-12-08): REQ-915 (country pack, BP-PLATFORM-35..38) is the same case,
       # `blocked-by: REQ-914`; the count is 2 until both are registered.
-      assert result.deferral_count == 3
+      # UPDATE (T-4219, 2026-12-08): REQ-917 (approval route, BP-PLATFORM-39) is the same case,
+      # `blocked-by: REQ-915`: count 4 until the engine registers it.
+      assert result.deferral_count == 4
       assert result.stale_count == 0
 
       # The substance, not just the count: every deferral present is
@@ -1268,7 +1270,8 @@ defmodule Mix.Tasks.Letflow.CheckDeferralStalenessTest do
       assert result.deferrals |> Enum.map(& &1.id) |> Enum.sort() == [
                "REQ-914",
                "REQ-915",
-               "REQ-916"
+               "REQ-916",
+               "REQ-917"
              ]
     end
 

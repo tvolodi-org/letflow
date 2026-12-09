@@ -6,6 +6,7 @@
 # permissions: 116
 # rows: 1044
 # columns: role permission allowed owner via
+AGENT_RUNNER ApprovalRoutesManage false core -
 AGENT_RUNNER ApprovalRulesManage false core -
 AGENT_RUNNER AssetsApprove false module:assets -
 AGENT_RUNNER AssetsCardWrite false module:assets -
@@ -122,6 +123,7 @@ AGENT_RUNNER TenantsManage false core -
 AGENT_RUNNER TokensManage false core -
 AGENT_RUNNER UsersGroupsRolesManage false core -
 AGENT_RUNNER WebhooksManage false core -
+CANDIDATE ApprovalRoutesManage false core -
 CANDIDATE ApprovalRulesManage false core -
 CANDIDATE AssetsApprove false module:assets -
 CANDIDATE AssetsCardWrite false module:assets -
@@ -238,6 +240,7 @@ CANDIDATE TenantsManage false core -
 CANDIDATE TokensManage false core -
 CANDIDATE UsersGroupsRolesManage false core -
 CANDIDATE WebhooksManage false core -
+PLATFORM_ADMIN ApprovalRoutesManage false core -
 PLATFORM_ADMIN ApprovalRulesManage false core -
 PLATFORM_ADMIN AssetsApprove true module:assets core
 PLATFORM_ADMIN AssetsCardWrite true module:assets core
@@ -354,6 +357,7 @@ PLATFORM_ADMIN TenantsManage true core core
 PLATFORM_ADMIN TokensManage true core core
 PLATFORM_ADMIN UsersGroupsRolesManage true core core
 PLATFORM_ADMIN WebhooksManage true core core
+PROCESS_DESIGNER ApprovalRoutesManage false core -
 PROCESS_DESIGNER ApprovalRulesManage false core -
 PROCESS_DESIGNER AssetsApprove false module:assets -
 PROCESS_DESIGNER AssetsCardWrite false module:assets -
@@ -470,6 +474,7 @@ PROCESS_DESIGNER TenantsManage false core -
 PROCESS_DESIGNER TokensManage false core -
 PROCESS_DESIGNER UsersGroupsRolesManage false core -
 PROCESS_DESIGNER WebhooksManage false core -
+PROCESS_OPERATOR ApprovalRoutesManage false core -
 PROCESS_OPERATOR ApprovalRulesManage false core -
 PROCESS_OPERATOR AssetsApprove false module:assets -
 PROCESS_OPERATOR AssetsCardWrite false module:assets -
@@ -586,6 +591,7 @@ PROCESS_OPERATOR TenantsManage false core -
 PROCESS_OPERATOR TokensManage false core -
 PROCESS_OPERATOR UsersGroupsRolesManage false core -
 PROCESS_OPERATOR WebhooksManage true core core
+STOREKEEPER ApprovalRoutesManage false core -
 STOREKEEPER ApprovalRulesManage false core -
 STOREKEEPER AssetsApprove false module:assets -
 STOREKEEPER AssetsCardWrite false module:assets -
@@ -702,6 +708,7 @@ STOREKEEPER TenantsManage false core -
 STOREKEEPER TokensManage false core -
 STOREKEEPER UsersGroupsRolesManage false core -
 STOREKEEPER WebhooksManage false core -
+TASK_WORKER ApprovalRoutesManage false core -
 TASK_WORKER ApprovalRulesManage false core -
 TASK_WORKER AssetsApprove false module:assets -
 TASK_WORKER AssetsCardWrite false module:assets -
@@ -818,6 +825,7 @@ TASK_WORKER TenantsManage false core -
 TASK_WORKER TokensManage false core -
 TASK_WORKER UsersGroupsRolesManage false core -
 TASK_WORKER WebhooksManage false core -
+TENANT_ADMIN ApprovalRoutesManage true core core
 TENANT_ADMIN ApprovalRulesManage true core core
 TENANT_ADMIN AssetsApprove true module:assets core
 TENANT_ADMIN AssetsCardWrite true module:assets core
@@ -934,6 +942,7 @@ TENANT_ADMIN TenantsManage false core -
 TENANT_ADMIN TokensManage true core core
 TENANT_ADMIN UsersGroupsRolesManage true core core
 TENANT_ADMIN WebhooksManage true core core
+TENANT_AUDITOR ApprovalRoutesManage false core -
 TENANT_AUDITOR ApprovalRulesManage false core -
 TENANT_AUDITOR AssetsApprove false module:assets -
 TENANT_AUDITOR AssetsCardWrite false module:assets -
