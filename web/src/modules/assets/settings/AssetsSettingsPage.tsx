@@ -125,6 +125,7 @@ function SettingsInner() {
             <div className="lf-card" data-testid="settings-form">
               <div className="lf-card__body">
                 {banner && <Banner tone="danger">{banner}</Banner>}
+                <div className="lf-form">
                 <FormSection title={t('assets.settings.reminders')}>
                 <Checkbox
                   label={t('assets.settings.remindOn')}
@@ -146,31 +147,33 @@ function SettingsInner() {
                   data-testid="settings-count-enabled"
                 />
                 <Field label={t('assets.settings.signerRole')} hint={t('assets.settings.signerRoleHint')} width="m" optional error={err('signerRole')}>
-                  <input placeholder="accountant" value={form.signerRole} onChange={(e) => edit({ signerRole: e.target.value }, 'signerRole')} />
+                  <input value={form.signerRole} onChange={(e) => edit({ signerRole: e.target.value }, 'signerRole')} />
                 </Field>
                 <Field label={t('assets.settings.freeze')} hint={t('assets.settings.freezeHint')} mono width="s" optional error={err('freeze')}>
                   <input inputMode="numeric" placeholder="120" value={form.freeze} onChange={(e) => edit({ freeze: e.target.value }, 'freeze')} />
                 </Field>
                 </FormSection>
                 <FormSection title={t('assets.settings.elsewhere')}>
-                <p>
-                  <strong>{t('assets.settings.currency')}</strong>: <span className="mono" data-testid="settings-currency">{effectiveCurrency}</span>
-                </p>
+                <dl className="lf-dl">
+                  <dt>{t('assets.settings.currency')}</dt>
+                  <dd className="mono" data-testid="settings-currency">{effectiveCurrency}</dd>
+                </dl>
                 <p className="lf-hint">
                   {t('assets.settings.currencyText')}{' '}
                   {can('CurrenciesManage') && <Link to="/admin/currencies">{t('assets.settings.currencyLink')}</Link>}
                 </p>
-                <p>
-                  <strong>{t('assets.settings.grants')}</strong>
-                </p>
-                <p data-testid="settings-grants">
-                  {t('assets.settings.grantRead')}: {yn(grants.includes('AssetsRead'))}; {t('assets.settings.grantPost')}: {yn(grants.includes('AssetsPost'))}
-                </p>
+                <dl className="lf-dl">
+                  <dt>{t('assets.settings.grants')}</dt>
+                  <dd data-testid="settings-grants">
+                    {t('assets.settings.grantRead')}: {yn(grants.includes('AssetsRead'))}; {t('assets.settings.grantPost')}: {yn(grants.includes('AssetsPost'))}
+                  </dd>
+                </dl>
                 <p className="lf-hint">
                   {t('assets.settings.grantsText')}{' '}
                   {can('UsersGroupsRolesManage') && <Link to="/admin/groups">{t('assets.settings.grantsLink')}</Link>}
                 </p>
                 </FormSection>
+                </div>
               </div>
             </div>
           )}
