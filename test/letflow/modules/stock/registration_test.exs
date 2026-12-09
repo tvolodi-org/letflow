@@ -328,7 +328,8 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
     # context; its Repo calls are the ones the rule allows for the module's own tables) make 64.
     # T-3581: voice_post_guard.ex (the server re-check before a voice post; reads through Repo for its own lookups) makes 65.
     # T-4225: minimums.ex (the minimum per item and place; reads and writes stock_minimum through Repo) makes 66.
-    assert length(files) == 66
+    # T-4250: posting_guard.ex (the composed posting guard, freeze first then the lot rule; reads the lot status through Repo) makes 67.
+    assert length(files) == 67
 
     sources = Enum.map(files, &{&1, File.read!(&1)})
     assert Mix.Tasks.Letflow.CheckBoundaries.rule_8_violations(sources) == []
@@ -342,10 +343,11 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
     # REQ-700: counts.ex reads and writes the count record types (Repo, Ecto.Query), never a ledger table.
     # REQ-765: freeze_state.ex reads the count order and freeze rows and writes the freeze audit entries (own tables only);
     # freeze_guard.ex is pure over it (no Repo), both are counted here (36).
+    # T-4250: posting_guard.ex reads the module setting and the lot quality rows (own tables, no ledger table).
     # GH 3735 R7: document_numbers.ex reads the core document and type rows (own tables) for the movement number.
     own_tables = fn path ->
       path =~
-        ~r{stock/(minimums\.ex|voice_post\.ex|voice_post_guard\.ex|voice_confirmation\.ex|documents(\.ex|/)|counts\.ex|count_sheet\.ex|count_differences\.ex|count_paperwork_source\.ex|document_numbers\.ex|freeze_state\.ex|count_hold\.ex)}
+        ~r{stock/(minimums\.ex|posting_guard\.ex|voice_post\.ex|voice_post_guard\.ex|voice_confirmation\.ex|documents(\.ex|/)|counts\.ex|count_sheet\.ex|count_differences\.ex|count_paperwork_source\.ex|document_numbers\.ex|freeze_state\.ex|count_hold\.ex)}
     end
 
     for {path, source} <- sources,
