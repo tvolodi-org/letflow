@@ -435,6 +435,10 @@
     {
       "process": "BP-PLATFORM-39-approval-route-one-stage",
       "dry_run": true
+    },
+    {
+      "process": "BP-PLATFORM-40-approval-route-stages",
+      "dry_run": true
     }
   ],
   "pass": {}
