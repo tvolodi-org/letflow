@@ -47,7 +47,9 @@ export function FieldPicker({ form }: { form: string }) {
   return (
     <QueryStateBoundary state={q.isError ? classifyError(q.error) : 'success'} onRetry={() => void q.refetch()}>
       <div data-testid="official-forms-fields" aria-busy={q.isLoading || undefined}>
-        <Field label={t('officialForms.fields.search')} width="m" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <Field label={t('officialForms.fields.search')} width="m">
+          <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} />
+        </Field>
         {!q.isLoading && groups.length === 0 && <p className="caption lf-faint">{t('officialForms.fields.none')}</p>}
         {groups.map((g) => (
           <section key={`${g.group}-${g.table ?? 0}`} data-testid={`official-forms-fields-${g.group}`}>

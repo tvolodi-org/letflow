@@ -97,6 +97,19 @@ function routesOf(spec: Spec): FixtureRoute[] {
           : { status: 200, body: { templates: [...added, ...(spec.rows ?? ROWS)] } },
     },
     {
+      match: (path, method) => path.startsWith(`${base}/fields/`) && method === 'GET',
+      reply: () => ({
+        status: 200,
+        body: {
+          form: 'z1',
+          groups: [
+            { group: 'company', table: null, entries: [{ name: 'org_name', placeholder: '{{org_name}}', caption: { ru: 'Организация', kk: 'Ұйым' }, required: 'once' }] },
+            { group: 'document', table: null, entries: [{ name: 'doc_number', placeholder: '{{doc_number}}', caption: { ru: 'Номер', kk: 'Нөмір' }, required: 'once' }] },
+          ],
+        },
+      }),
+    },
+    {
       match: (path, method) => path.startsWith(base) && method === 'POST',
       reply: () => {
         const reply = spec.post ?? { status: 201, body: { ...z1(5, { status: 'draft', inserted_at: '2026-11-15T09:00:00Z' }) } }
