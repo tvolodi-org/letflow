@@ -96,6 +96,12 @@ defmodule Letflow.Identity.TenantTimezoneTest do
     refute TenantTimezone.known_zone?(nil)
   end
 
+  test "TZ-4g: fallback_year/1 is an integer of the default zone, never an error tuple" do
+    assert TenantTimezone.fallback_year(~U[2026-12-31 18:59:59Z]) == 2026
+    assert TenantTimezone.fallback_year(~U[2026-12-31 19:00:00Z]) == 2027
+    assert {:error, :invalid_timezone} = TenantTimezone.year_at(~U[2026-06-01 00:00:00Z], nil)
+  end
+
   defp receive_q do
     receive do
       {:q, q} -> q
