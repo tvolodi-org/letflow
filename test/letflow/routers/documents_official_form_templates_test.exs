@@ -535,7 +535,7 @@ defmodule Letflow.Routers.DocumentsOfficialFormTemplatesTest do
         Letflow.Support.RouteInventory.routes()
         |> Enum.filter(&String.contains?(&1.path, "official-form-templates"))
 
-      assert length(rows) == 10
+      assert length(rows) == 11
       refute Enum.any?(rows, &String.contains?(&1.path, "tenant"))
 
       assert upload(fx, tmp, %{"tenant_id" => other.tenant_id}).status == 201
@@ -634,6 +634,7 @@ defmodule Letflow.Routers.DocumentsOfficialFormTemplatesTest do
         for {method, suffix, body} <- [
               {:get, "", %{}},
               {:get, "/starter/z2", %{}},
+              {:get, "/fields/z2", %{}},
               {:get, "/#{mine["id"]}", %{}},
               {:get, "/#{mine["id"]}/download", %{}},
               {:get, "/#{mine["id"]}/preview", %{}},
@@ -717,6 +718,40 @@ defmodule Letflow.Routers.DocumentsOfficialFormTemplatesTest do
       assert call(fx, :put, "/starter/da1", %{}).status in [403, 404, 405]
       assert call(fx, :post, "/starter/da1", %{}).status in [403, 404, 405]
       assert {:ok, ^bytes} = FormTemplate.starter("da1")
+    end
+  end
+
+  describe "fields (T-4258, BP-PLATFORM-41)" do
+    test "F-R1 the admin gets the picker groups of a form", %{fx: fx} do
+      conn = call(fx, :get, "/fields/z1")
+      assert conn.status == 200
+      body = json(conn)
+      assert body["form"] == "z1"
+      assert Enum.any?(body["groups"], &(&1["group"] == "legal"))
+      entry = hd(hd(body["groups"])["entries"])
+      assert Map.keys(entry) |> Enum.sort() == ["caption", "name", "placeholder", "required"]
+    end
+
+    test "F-R3 an unknown form answers 422 and echoes nothing", %{fx: fx} do
+      for form <- ["nope", "%2E%2E", "preview"] do
+        conn = call(fx, :get, "/fields/#{form}")
+        assert conn.status == 422
+        assert json(conn)["detail"] == "unknown form"
+        refute conn.resp_body =~ "nope"
+      end
+    end
+
+    test "F-R4 a fields call and a preview write no audit row", %{fx: fx, tmp: tmp} do
+      mine = uploaded!(fx, tmp)
+      before = audit_actions(fx)
+      assert call(fx, :get, "/fields/z2").status == 200
+      assert call(fx, :get, "/#{mine["id"]}/preview?lang=ru").status in [200, 422]
+      assert audit_actions(fx) == before
+    end
+
+    test "F-5 a real id's preview is still reachable after the fields route", %{fx: fx, tmp: tmp} do
+      mine = uploaded!(fx, tmp)
+      assert call(fx, :get, "/#{mine["id"]}").status == 200
     end
   end
 end
