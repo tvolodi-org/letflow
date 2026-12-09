@@ -527,6 +527,9 @@ defmodule Letflow.Routers.Tasks do
   defp handle_complete_result({:error, :approval_route_changed}, conn),
     do: Response.conflict(conn, "approval_route_changed")
 
+  defp handle_complete_result({:error, :approval_route_multi_stage}, conn),
+    do: Response.conflict(conn, "approval_route_multi_stage")
+
   defp handle_complete_result({:error, :approval_route_not_approver}, conn),
     do: Response.forbidden(conn, "approval_route_not_approver")
 

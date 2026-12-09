@@ -29,8 +29,9 @@ defmodule Letflow.Approval.Stage do
 
   ## Precedence with the per-step four-eyes switch (Q7, FLAGGED to the owner)
 
-  On a route stage the route decides who may decide; the per-step four-eyes setting is not read for
-  that decision. Everywhere else the switch works as today. An assumption until the owner answers.
+  On a route stage the route decides who may decide; the per-step four-eyes check
+  (`SeparationOfDuties.check/6` in the completion) still runs for the last approver and can only ADD
+  refusals; the route never lifts one. Everywhere else the switch works as today. An assumption until the owner answers.
 
   ## The number
 
@@ -71,11 +72,15 @@ defmodule Letflow.Approval.Stage do
   end
 
   @doc "The stage a node is, or `:none` (no attribute, no module, no route row or no stage)."
-  @spec route_for(term(), Ecto.UUID.t(), String.t()) :: {:stage, String.t(), map()} | :none
+  @spec route_for(term(), Ecto.UUID.t(), String.t()) ::
+          {:stage, String.t(), map()} | :multi_stage | :none
   def route_for(attr, instance_id, prefix) do
     with module_id when is_binary(module_id) <- module_of(attr, instance_id, prefix),
-         %Route{stages: [stage | _]} <- Repo.get_by(Route, [module_id: module_id], prefix: prefix) do
-      {:stage, module_id, stage}
+         %Route{stages: [stage | more]} <-
+           Repo.get_by(Route, [module_id: module_id], prefix: prefix) do
+      # Part B1 walks ONE stage. A route of several stages (saved by T-4220) fails closed: it is
+      # never read as "no route" (that would drop the control); slice 2B replaces this clause.
+      if more == [], do: {:stage, module_id, stage}, else: :multi_stage
     else
       _none -> :none
     end
@@ -105,7 +110,7 @@ defmodule Letflow.Approval.Stage do
       {:stage, _module, %{"who" => %{"user_id" => user_id}}} ->
         Map.merge(attrs, %{assignee_type: "USER", assignee_ref: user_id})
 
-      :none ->
+      _none_or_multi ->
         attrs
     end
   end
@@ -131,6 +136,7 @@ defmodule Letflow.Approval.Stage do
           settle(stage, locked, projection, attrs, decision, prefix)
         else
           :none -> Repo.rollback(:passthrough)
+          :multi_stage -> Repo.rollback(:approval_route_multi_stage)
           {:error, reason} -> Repo.rollback(reason)
         end
       end)
@@ -161,6 +167,9 @@ defmodule Letflow.Approval.Stage do
       case route_for(attr(graph, task.node_id), task.instance_id, prefix) do
         :none ->
           :ok
+
+        :multi_stage ->
+          {:error, :approval_route_multi_stage}
 
         {:stage, _module, stage} ->
           projection =

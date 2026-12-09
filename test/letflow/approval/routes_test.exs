@@ -2,7 +2,8 @@ defmodule Letflow.Approval.RoutesTest do
   @moduledoc """
   T-4219 (BP-PLATFORM-39 part A): `Letflow.Approval.Routes` and its table. IDs C-1..C-10 of the design:
   C-1 empty list, C-2 role stage, C-3 person stage, C-4 refusal order, C-5 holders, C-6 equal PUT,
-  C-7 clear, C-8 uninstalled module, C-9 counting rule, C-10 tenant isolation, M-1 table.
+  C-7 clear, C-8 uninstalled module, C-9 counting rule, C-10 tenant isolation, M-1 table. T-4220 (BP-PLATFORM-40 part 2A): C-11..C-20,
+  several ordered stages, `stage_conflict`, `route_state/2`.
   """
 
   use Letflow.DataCase, async: false
@@ -126,8 +127,7 @@ defmodule Letflow.Approval.RoutesTest do
       {"stock", %{"stages" => [], "reason" => "  "}, :invalid_reason},
       {"stock", %{"stages" => [], "reason" => "r", "tenant_id" => "x"}, :invalid_body},
       {"nomod", body(ok, 1), :unknown_module},
-      {"stock",
-       %{"stages" => [hd(body(ok, 1)["stages"]), hd(body(ok, 1)["stages"])], "reason" => "r"},
+      {"stock", %{"stages" => List.duplicate(hd(body(ok, 1)["stages"]), 6), "reason" => "r"},
        :too_many_stages},
       {"stock", body(ok, 1, %{"extra" => 1}), :invalid_stage},
       {"stock", body(%{"role" => "a", "user_id" => "b"}, 1), :invalid_stage},
@@ -242,6 +242,212 @@ defmodule Letflow.Approval.RoutesTest do
 
     assert {:ok, _} =
              Routes.put_route(a.schema_name, "stock", body(%{"role" => "approvers"}, 1), actor())
+
+    assert [%{stages: []}] = Routes.list(b.schema_name)
+    assert rows(b) == []
+  end
+
+  defp person_stage(u, extra \\ %{}),
+    do: Map.merge(%{"who" => %{"user_id" => u.id}, "how_many" => 1}, extra)
+
+  defp stages_body(stages), do: %{"stages" => stages, "reason" => "UAT"}
+
+  defp three_stages(t) do
+    [
+      S.insert_user!(t.schema_name, "s1"),
+      S.insert_user!(t.schema_name, "s2"),
+      S.insert_user!(t.schema_name, "s3")
+    ]
+  end
+
+  test "C-11 C-12 three stages are stored in order; an equal save writes nothing" do
+    t = tenant!()
+    role!(t, "approvers", 2)
+    [u1, _u2, u3] = three_stages(t)
+
+    stages = [
+      person_stage(u1),
+      %{"who" => %{"role" => "approvers"}, "how_many" => 2},
+      person_stage(u3, %{"one_action" => true})
+    ]
+
+    assert {:ok, %{stages: saved}} =
+             Routes.put_route(t.schema_name, "stock", stages_body(stages), actor())
+
+    assert Enum.map(saved, & &1["how_many"]) == [1, 2, 1]
+
+    assert Enum.all?(
+             saved,
+             &(Map.keys(&1) |> Enum.sort() == [
+                 "distinct_from_earlier",
+                 "how_many",
+                 "one_action",
+                 "who"
+               ])
+           )
+
+    assert [%{stages: ^saved}] =
+             Enum.filter(Routes.list(t.schema_name), &(&1.module_id == "stock"))
+
+    assert length(audits(t)) == 1
+
+    assert {:ok, _} = Routes.put_route(t.schema_name, "stock", stages_body(stages), actor())
+    assert length(audits(t)) == 1
+  end
+
+  test "C-13 C-14 six stages and a bad third stage write nothing" do
+    t = tenant!()
+    [u1, u2, _] = three_stages(t)
+    six = List.duplicate(person_stage(u1), 6)
+
+    assert {:error, :too_many_stages} =
+             Routes.put_route(t.schema_name, "stock", stages_body(six), actor())
+
+    bad = [person_stage(u1), person_stage(u2), person_stage(u1, %{"how_many" => 0})]
+
+    assert {:error, :invalid_how_many} =
+             Routes.put_route(t.schema_name, "stock", stages_body(bad), actor())
+
+    assert rows(t) == []
+    assert audits(t) == []
+  end
+
+  test "C-15 distinct_from_earlier: type, conflict, and the allowed repeat" do
+    t = tenant!()
+    [u1, u2, _] = three_stages(t)
+
+    assert {:error, :invalid_stage} =
+             Routes.put_route(
+               t.schema_name,
+               "stock",
+               stages_body([person_stage(u1, %{"distinct_from_earlier" => "yes"})]),
+               actor()
+             )
+
+    assert {:error, :stage_conflict} =
+             Routes.put_route(
+               t.schema_name,
+               "stock",
+               stages_body([
+                 person_stage(u1),
+                 person_stage(u1, %{"distinct_from_earlier" => true})
+               ]),
+               actor()
+             )
+
+    assert {:error, :stage_conflict} =
+             Routes.put_route(
+               t.schema_name,
+               "stock",
+               stages_body([
+                 person_stage(u1),
+                 person_stage(u2),
+                 person_stage(%{id: String.upcase(u1.id)}, %{"distinct_from_earlier" => true})
+               ]),
+               actor()
+             )
+
+    assert rows(t) == []
+
+    assert {:ok, _} =
+             Routes.put_route(
+               t.schema_name,
+               "stock",
+               stages_body([
+                 person_stage(u1),
+                 person_stage(u1, %{"distinct_from_earlier" => false})
+               ]),
+               actor()
+             )
+
+    assert [_] = rows(t)
+  end
+
+  test "C-16 a later stage with an unknown role or too few holders is refused" do
+    t = tenant!()
+    role!(t, "approvers", 1)
+    [u1, _, _] = three_stages(t)
+
+    assert {:error, :unknown_role} =
+             Routes.put_route(
+               t.schema_name,
+               "stock",
+               stages_body([person_stage(u1), %{"who" => %{"role" => "ghost"}, "how_many" => 1}]),
+               actor()
+             )
+
+    assert {:error, :not_enough_holders} =
+             Routes.put_route(
+               t.schema_name,
+               "stock",
+               stages_body([
+                 person_stage(u1),
+                 %{"who" => %{"role" => "approvers"}, "how_many" => 2}
+               ]),
+               actor()
+             )
+
+    assert rows(t) == []
+  end
+
+  test "C-17 a stored three-key row is normalised to four keys on save" do
+    t = tenant!()
+    [u1, _, _] = three_stages(t)
+    {:ok, tid} = Letflow.TenantProvisioning.tenant_id_for_schema_name(t.schema_name)
+    old = %{"who" => %{"user_id" => u1.id}, "how_many" => 1, "one_action" => false}
+
+    Repo.insert!(
+      %Route{tenant_id: tid, module_id: "stock", stages: [old], changed_by: u1.id, reason: "old"},
+      prefix: t.schema_name
+    )
+
+    assert {:ok, _} = Routes.put_route(t.schema_name, "stock", stages_body([old]), actor())
+    assert [%Route{stages: [%{"distinct_from_earlier" => false}]}] = rows(t)
+    assert length(audits(t)) == 1
+  end
+
+  defp ok(stage, u), do: %{stage: stage, user_id: u, decision: :approve}
+  defp no(stage, u), do: %{stage: stage, user_id: u, decision: :reject}
+
+  test "C-18 route_state walks the stages in order; a no stops the route" do
+    [a, b, c] = for _ <- 1..3, do: Ecto.UUID.generate()
+    stages = [%{"how_many" => 1}, %{"how_many" => 2}, %{"how_many" => 1}]
+
+    assert Routes.route_state([], []) == :no_route
+    assert Routes.route_state(stages, []) == {:at_stage, 0}
+    assert Routes.route_state(stages, [ok(0, a)]) == {:at_stage, 1}
+    assert Routes.route_state(stages, [ok(0, a), ok(1, b)]) == {:at_stage, 1}
+    assert Routes.route_state(stages, [ok(0, a), ok(1, b), ok(1, b)]) == {:at_stage, 1}
+    assert Routes.route_state(stages, [ok(0, a), ok(1, b), ok(1, c)]) == {:at_stage, 2}
+    assert Routes.route_state(stages, [ok(0, a), ok(1, b), ok(1, c), ok(2, a)]) == :complete
+    assert Routes.route_state(stages, [ok(0, a), no(1, b)]) == {:rejected, 1}
+    assert Routes.route_state(stages, [ok(0, a), no(1, b), ok(2, c)]) == {:rejected, 1}
+  end
+
+  test "C-19 route_state ignores out-of-order and unknown stages; honours distinct_from_earlier" do
+    [a, b] = for _ <- 1..2, do: Ecto.UUID.generate()
+    plain = [%{"how_many" => 1}, %{"how_many" => 1}]
+    distinct = [%{"how_many" => 1}, %{"how_many" => 1, "distinct_from_earlier" => true}]
+
+    assert Routes.route_state(plain, [ok(1, b)]) == {:at_stage, 0}
+    assert Routes.route_state(plain, [ok(0, a), ok(1, b), ok(7, a)]) == :complete
+    assert Routes.route_state(plain, [ok(0, a), ok(1, a)]) == :complete
+    assert Routes.route_state(distinct, [ok(0, a), ok(1, a)]) == {:at_stage, 1}
+    assert Routes.route_state(distinct, [ok(0, a), ok(1, b)]) == :complete
+  end
+
+  test "C-20 a three-stage route of tenant A is absent from tenant B" do
+    a = tenant!()
+    b = tenant!()
+    [u1, u2, u3] = three_stages(a)
+
+    assert {:ok, _} =
+             Routes.put_route(
+               a.schema_name,
+               "stock",
+               stages_body([person_stage(u1), person_stage(u2), person_stage(u3)]),
+               actor()
+             )
 
     assert [%{stages: []}] = Routes.list(b.schema_name)
     assert rows(b) == []

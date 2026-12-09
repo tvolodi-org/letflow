@@ -222,4 +222,12 @@ defmodule Letflow.Approval.StageTest do
     assert {:ok, _} = decide(ctx, ctx.a, nil)
     assert decisions(ctx) == []
   end
+
+  test "T-B1-17 a route of several stages fails closed until slice 2B: no completion, no row" do
+    two = role_stage(1) ++ role_stage(1)
+    ctx = case!(@route, two)
+    assert {:error, :approval_route_multi_stage} = decide(ctx, ctx.a, "approve")
+    assert decisions(ctx) == []
+    assert %{status: :pending} = S.pending_task!(ctx, @node)
+  end
 end
