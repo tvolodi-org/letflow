@@ -20,6 +20,7 @@ defmodule Letflow.PlatformProcesses.RegisterTenantFullFormTest do
   alias Letflow.Engine.Task
   alias Letflow.EventStore.InstanceProjection
   alias Letflow.Identity.Tenant
+  alias Letflow.OutboundDestinations
   alias Letflow.Repo
   alias Letflow.Signup.RealmProvisioner
   alias Letflow.Support.RegisterTenantProcessFixture
@@ -107,6 +108,11 @@ defmodule Letflow.PlatformProcesses.RegisterTenantFullFormTest do
     Repo.get!(InstanceProjection, started.instance_id, prefix: ctx.platform.schema_name)
   end
 
+  defp open_notice_domain!(ctx) do
+    {:ok, _} = OutboundDestinations.add(ctx.platform.schema_name, nil, "email", nil)
+    {:ok, _} = OutboundDestinations.add(ctx.platform.schema_name, nil, "email", "example.test")
+  end
+
   for {name, tenant_type, language} <- [
         {"production, en", "production", "en"},
         {"test, ru", "test", "ru"}
@@ -115,6 +121,7 @@ defmodule Letflow.PlatformProcesses.RegisterTenantFullFormTest do
       slug = "ff#{System.unique_integer([:positive])}"
       # the process makes the tenant id: the stub answers for the id the request carries
       stub = Stub.start!([{201, {:reply, fn body -> Stub.created(body["tenant_id"]) end}}])
+      open_notice_domain!(ctx)
 
       enable!(
         provisioner_url: stub.url,
@@ -181,9 +188,45 @@ defmodule Letflow.PlatformProcesses.RegisterTenantFullFormTest do
     end)
 
     assert instance.status in [:error, "ERROR"]
-    assert log =~ "set_instance_error: instance #{instance.instance_id}"
+    assert log =~ "set_instance_error requested for instance #{instance.instance_id}"
     assert log =~ ~s(function="tenant.provision_realm_and_invite")
     assert log =~ ~s(failure_kind="platform_call_idp_unreachable")
     refute log =~ "reg-#{slug}@example.test"
+  end
+
+  test "F3 a recipient domain off the allow-list ends in ERROR with platform_call_notify_refused",
+       ctx do
+    slug = "ff#{System.unique_integer([:positive])}"
+    stub = Stub.start!([{201, {:reply, fn body -> Stub.created(body["tenant_id"]) end}}])
+
+    enable!(
+      provisioner_url: stub.url,
+      hostname_domain: "qa.example.test",
+      retry_delays_ms: [],
+      http_timeout_ms: 2_000
+    )
+
+    form = %{
+      "slug" => slug,
+      "name" => "Full Form #{slug}",
+      "hostname" => "#{slug}.qa.example.test",
+      "admin_email" => "reg-#{slug}@example.test",
+      "tenant_type" => "production",
+      "language" => "en"
+    }
+
+    log = capture_log(fn -> send(self(), {:instance, register(ctx, form)}) end)
+    assert_received {:instance, instance}
+
+    on_exit(fn ->
+      case Repo.get_by(Tenant, slug: slug) do
+        nil -> :ok
+        tenant -> drop_tenant!(tenant.id)
+      end
+    end)
+
+    assert instance.status in [:error, "ERROR"]
+    assert log =~ ~s(function="tenant.notify_admin")
+    assert log =~ ~s(failure_kind="platform_call_notify_refused")
   end
 end

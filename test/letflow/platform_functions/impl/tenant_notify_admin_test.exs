@@ -10,8 +10,7 @@ defmodule Letflow.PlatformFunctions.Impl.TenantNotifyAdminTest do
     * NA2 -- a second run (a crash takeover, a DLQ retry) after a sent notice
       sends NOTHING and answers success (row N3);
     * NA3 -- a recipient domain that is not on the platform allow-list is
-      not sent: no mail, no row; the step still ends (row N4, amended by T-4333: a notice the
-      allow-list refuses no longer leaves a finished registration in ERROR);
+      refused before the send: no mail, no row (row N4);
     * NA4 -- a failed send is `platform_call_notify_failed`, and the retry
       sends it again once (row N5);
     * NA5 -- the Noop adapter (no mail configured) counts as done (row N6);
@@ -98,10 +97,10 @@ defmodule Letflow.PlatformFunctions.Impl.TenantNotifyAdminTest do
     assert length(rows(fx, id)) == 1
   end
 
-  test "NA3 a domain not on the allow-list gets no mail and the step ends", %{fx: fx} do
+  test "NA3 a domain not on the allow-list is refused before the send", %{fx: fx} do
     id = Ecto.UUID.generate()
 
-    assert {:ok, %{}} =
+    assert {:error, :platform_call_notify_refused} =
              TenantNotifyAdmin.run(context(id, %{"admin_email" => "owner@not-listed.test"}))
 
     refute_receive {:deliver_message, _message}, 200

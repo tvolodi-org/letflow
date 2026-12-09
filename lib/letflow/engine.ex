@@ -12279,7 +12279,7 @@ defmodule Letflow.Engine do
     end
   end
 
-  # T-4333: an instance that goes to ERROR says so at warn level with the failed function and the
+  # T-4333: a request to put an instance in ERROR says so at warn level with the failed function and the
   # failure kind, so the log of the next run names the step (before this, only the replay failure
   # that FOLLOWED the error was logged). Closed codes and ids only: no variable, no reason text with
   # values, no address (INV-4).
@@ -12287,7 +12287,7 @@ defmodule Letflow.Engine do
     details = if is_map(error_args.details), do: error_args.details, else: %{}
 
     Logger.warning(
-      "set_instance_error: instance #{error_args.instance_id} error_type=#{inspect(error_args.error_type)} " <>
+      "set_instance_error requested for instance #{error_args.instance_id} error_type=#{inspect(error_args.error_type)} " <>
         "affected=#{inspect(safe_affected(error_args.affected))} " <>
         "function=#{inspect(Map.get(details, "function") || Map.get(details, :function))} " <>
         "failure_kind=#{inspect(Map.get(details, "failure_kind") || Map.get(details, :failure_kind))}"
