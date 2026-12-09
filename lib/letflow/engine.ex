@@ -12264,6 +12264,8 @@ defmodule Letflow.Engine do
           end
         end)
 
+      log_instance_error(error_args)
+
       dlq_landed_externally = Keyword.get(opts, :dlq_landed_externally, false)
       nested? = Repo.in_transaction?()
 
@@ -12276,6 +12278,26 @@ defmodule Letflow.Engine do
       |> interpret_set_instance_error_result(instance_id, error_args.error_type)
     end
   end
+
+  # T-4333: an instance that goes to ERROR says so at warn level with the failed function and the
+  # failure kind, so the log of the next run names the step (before this, only the replay failure
+  # that FOLLOWED the error was logged). Closed codes and ids only: no variable, no reason text with
+  # values, no address (INV-4).
+  defp log_instance_error(error_args) do
+    details = if is_map(error_args.details), do: error_args.details, else: %{}
+
+    Logger.warning(
+      "set_instance_error: instance #{error_args.instance_id} error_type=#{inspect(error_args.error_type)} " <>
+        "affected=#{inspect(safe_affected(error_args.affected))} " <>
+        "function=#{inspect(Map.get(details, "function") || Map.get(details, :function))} " <>
+        "failure_kind=#{inspect(Map.get(details, "failure_kind") || Map.get(details, :failure_kind))}"
+    )
+  end
+
+  defp safe_affected(%{} = affected),
+    do: Map.take(affected, [:kind, :node_id, "kind", "node_id"])
+
+  defp safe_affected(_other), do: nil
 
   # GH #2706 PR-3 (design 4.2): the landing transaction. Its first statement bounds every later
   # lock wait (the same step as the cancel's, `set_cancel_lock_timeout/2`, skipped when nested).

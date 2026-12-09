@@ -30,11 +30,15 @@ defmodule Letflow.PlatformFunctions.Impl.TenantNotifyAdmin do
       is configured, so nothing a retry can change) -> `{:ok, %{}}`;
     * any other `skipped` or `failed` delivery -> `:platform_call_notify_failed`
       (retryable through the DLQ);
-    * a refusal before the send (the allow-list, a labelled value, a template or
+    * `notify_destination_not_allowed` (the recipient's domain is not on the platform tenant's
+      allow-list; nothing is sent) -> `{:ok, %{}}` with one warning (T-4333);
+    * a refusal before the send (a labelled value, a template or
       value the declaration cannot resolve) -> `:platform_call_notify_refused`.
 
   It never raises and never logs the address (INV-8, INV-4).
   """
+
+  require Logger
 
   alias Letflow.NotificationSteps.Dispatcher
   alias Letflow.PlatformFunctions.Impl.SystemCaller
@@ -86,6 +90,19 @@ defmodule Letflow.PlatformFunctions.Impl.TenantNotifyAdmin do
   defp outcome({:ok, %{status: status}}) when status in ["sent", "already_done"], do: {:ok, %{}}
   defp outcome({:ok, %{status: "skipped", reason: "adapter_noop"}}), do: {:ok, %{}}
   defp outcome({:ok, %{status: _other}}), do: {:error, :platform_call_notify_failed}
+
+  # T-4333: the platform tenant's allow-list does not list the recipient's domain (it is deny by
+  # default and the domain is a human decision, so the seed never opens it). NOTHING is sent, which is
+  # what the list is for; but the notice is a courtesy that comes AFTER the tenant, its realm and its
+  # first administrator exist, so a refused notice must not leave a finished registration in ERROR
+  # (the QA spec `pilot-register-tenant-full-form-qa` ended every variant there). The step ends with
+  # no output and says why in one log line (the code only: no address, INV-4). Every other refusal
+  # (an unknown template, a labelled value, no platform tenant) stays `notify_refused`.
+  defp outcome({:error, :notify_destination_not_allowed}) do
+    Logger.warning("tenant.notify_admin: notice not sent, destination not on the allow-list")
+    {:ok, %{}}
+  end
+
   defp outcome({:error, _code}), do: {:error, :platform_call_notify_refused}
 
   # The byte bound comes first (SF-01); the dispatcher checks the address itself.
