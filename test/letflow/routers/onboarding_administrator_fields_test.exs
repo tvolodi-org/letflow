@@ -383,7 +383,9 @@ defmodule Letflow.Routers.OnboardingAdministratorFieldsTest do
   # refused as "required" (the process derives it from the short name and the first allowed suffix).
   test "POST /onboarding with a whitespace-only hostname is not refused as a missing hostname",
        ctx do
-    conn = call(ctx, :post, "/api/v1/onboarding", new_body(%{"hostname" => "   "}))
+    body = new_body(%{"hostname" => "   "})
+    conn = call(ctx, :post, "/api/v1/onboarding", body)
+    if tenant = Repo.get_by(Tenant, slug: body["slug"]), do: cleanup_onboarded_tenant!(tenant.id)
 
     refute field_error?(conn, "hostname", "required"), conn.resp_body
     refute field_error_on?(conn, "hostname"), conn.resp_body
