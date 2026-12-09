@@ -251,7 +251,7 @@ class StepsBToH(unittest.TestCase):
     def test_the_steps_run_in_the_order_of_the_scenario(self):
         ids = list(self.steps)
         order = ["A1", "A2", "A3a", "A3b", "A5", "A6", "B0a", "B0b", "B0c", "B1n", "B1", "B1t", "B1f", "W1", "W1t", "W1f", "W1v", "W2", "W2t", "W2f", "W2v", "B1v", "B2", "B3", "C1", "C2", "C3", "C3r", "C4", "C5", "D1",
-                 "D2", "D3", "D4", "M1", "M2", "M3", "M4", "M5", "D5", "E1", "E2", "E3", "E4", "E5", "E6", "F1", "F2", "F3", "F5", "F6", "F7", "F8", "F9", "F10", "G1", "G2",
+                 "D2", "D3", "D4", "M1", "M2", "M3", "M4", "M5", "D5", "E1", "E2", "E3", "E4", "F1", "F2", "F3", "F5", "F6", "F7", "F8", "F9", "F10", "G1", "G2",
                  "G3", "G4", "G5", "G6", "H1", "H2", "H3", "H4", "H5", "H6"]
         self.assertEqual(order, ids)
         self.assertLess(ids.index("B0b"), ids.index("B1"))  # the allowed destination comes before the mail step
@@ -325,19 +325,12 @@ class StepsBToH(unittest.TestCase):
         self.assertTrue(self.verdict("B3", self.log(V4)))
         self.assertFalse(self.verdict("B2", {"steps": []}))
 
-    def test_e3_the_failed_step_is_named(self):
-        rows = self.log(self.DIRECT, {"notify": "failed"})
-        next(r for r in rows["steps"] if r["node_id"] == "notify")["last_failure_kind"] = "refused"
-        self.assertTrue(self.verdict("E3", rows))
-        self.assertFalse(self.verdict("E3", self.log(self.DIRECT)))
-        self.assertTrue(self.verdict("E2", {"status": "ERROR"}))
-        self.assertFalse(self.verdict("E2", {"status": "COMPLETED"}))
-
-    def test_e6_a_second_attempt_is_shown(self):
-        rows = self.log(self.DIRECT, {"notify": "failed"})
-        next(r for r in rows["steps"] if r["node_id"] == "notify")["attempts"] = 2
-        self.assertTrue(self.verdict("E6", rows))
-        self.assertFalse(self.verdict("E6", self.log(self.DIRECT, {"notify": "failed"})))
+    def test_e3_a_refused_notice_is_a_warning_not_a_failed_step(self):
+        # T-4343: the notice is not a required step; the step completes and the instance COMPLETES
+        self.assertTrue(self.verdict("E3", self.log(self.DIRECT)))
+        self.assertFalse(self.verdict("E3", self.log(self.DIRECT, {"notify": "failed"})))
+        self.assertTrue(self.verdict("E2", {"status": "COMPLETED"}))
+        self.assertFalse(self.verdict("E2", {"status": "ERROR"}))
 
     def test_f_the_edited_version_has_the_file_step_and_g_the_rollback_does_not(self):
         self.assertTrue(self.verdict("F8", self.log(self.FILED)))

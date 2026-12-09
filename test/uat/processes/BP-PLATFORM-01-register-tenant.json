@@ -1002,7 +1002,7 @@
     {
       "id": "E1",
       "actor": "admin",
-      "says": "E. A forced failure that a valid start can still reach: the platform administrator starts the definition directly with provision_realm false (no realm is made, so a proof run leaves only one) and an administrator address whose domain (refused.uat.letflow.internal) is NOT on the platform tenant's email allow-list (the allow-list matches the domain exactly and only uat.letflow.internal was added in B0b). Every earlier step passes, so the notify step (tenant.notify_admin) is refused with platform_call_notify_refused, which lands as ERROR plus a DLQ entry (platform_step_runner apply_result).",
+      "says": "E. A refused welcome notice must not leave a built tenant in ERROR (T-4343): the platform administrator starts the definition directly with provision_realm false (no realm is made, so a proof run leaves only one) and an administrator address whose domain (refused.uat.letflow.internal) is NOT on the platform tenant's email allow-list (the allow-list matches the domain exactly and only uat.letflow.internal was added in B0b). Every earlier step passes, so the notify step (tenant.notify_admin) is refused with platform_call_notify_refused; the refusal is a warning (a log line with the code and the next step: add the domain under the outbound destinations of the platform tenant) and the step completes.",
       "do": {
         "api": "POST",
         "path": "/api/v1/instances",
@@ -1035,7 +1035,7 @@
     {
       "id": "E2",
       "actor": "admin",
-      "says": "E. The instance ends in ERROR (the refused notify step). The poll stops at the first ERROR.",
+      "says": "E. The instance ends COMPLETED: the tenant is built and usable, the refused notice does not fail it.",
       "do": {
         "api": "GET",
         "path": "/api/v1/instances/${instance_id2}"
@@ -1047,14 +1047,14 @@
       "expect": {
         "status": 200,
         "json": {
-          "$.status": "ERROR"
+          "$.status": "COMPLETED"
         }
       }
     },
     {
       "id": "E3",
       "actor": "admin",
-      "says": "E. The timeline names the failed step (notify) and the steps before it as completed, each by its node id; there is no provision_realm row (E1 says provision_realm false).",
+      "says": "E. The timeline shows every step completed, the notify step included (the refusal is a warning, not a failed step); there is no provision_realm row (E1 says provision_realm false).",
       "do": {
         "api": "GET",
         "path": "/api/v1/instances/${instance_id2}/timeline"
@@ -1074,10 +1074,7 @@
             "absent": true
           },
           "$.steps[?node_id=notify].node_id": "notify",
-          "$.steps[?node_id=notify].result": "failed",
-          "$.steps[?node_id=notify].last_failure_kind": {
-            "exists": true
-          }
+          "$.steps[?node_id=notify].result": "completed"
         }
       }
     },
@@ -1085,64 +1082,20 @@
       "id": "E4",
       "positional_ok": "the list is filtered by this step's own query to the rows of this run; the first row is the one asked for",
       "actor": "admin",
-      "says": "E. The failure is in the dead-letter list of the platform tenant.",
+      "says": "E. A refused notice leaves no dead-letter entry: the platform tenant's list holds nothing for this instance.",
       "do": {
         "api": "GET",
         "path": "/api/v1/dlq?instance_id=${instance_id2}"
       },
       "poll": {
-        "within_s": 60,
+        "within_s": 10,
         "interval_s": 2
       },
       "expect": {
         "status": 200,
         "json": {
           "$.items[0].id": {
-            "exists": true
-          }
-        }
-      },
-      "save": {
-        "dlq_id": "$.items[0].id"
-      }
-    },
-    {
-      "id": "E5",
-      "actor": "admin",
-      "says": "E. The platform administrator retries the entry: the failed step is dispatched once more (the address stays refused, so it fails again; the retry is bounded, not a loop).",
-      "do": {
-        "api": "POST",
-        "path": "/api/v1/dlq/${dlq_id}/retry",
-        "body": {}
-      },
-      "expect": {
-        "status": [
-          200,
-          202
-        ]
-      },
-      "requires": [
-        "dlq_id"
-      ]
-    },
-    {
-      "id": "E6",
-      "actor": "admin",
-      "says": "E. The step log shows the second attempt of the failed step.",
-      "do": {
-        "api": "GET",
-        "path": "/api/v1/instances/${instance_id2}/timeline"
-      },
-      "poll": {
-        "within_s": "${run_within_s}",
-        "interval_s": 2
-      },
-      "expect": {
-        "status": 200,
-        "json": {
-          "$.steps[?node_id=notify].node_id": "notify",
-          "$.steps[?node_id=notify].attempts": {
-            "regex": "^[2-9]$"
+            "absent": true
           }
         }
       }
@@ -2003,7 +1956,7 @@
       "says": "H. Refusal: a company user cannot retry a platform DLQ entry.",
       "do": {
         "api": "POST",
-        "path": "/api/v1/dlq/${dlq_id}/retry",
+        "path": "/api/v1/dlq/00000000-0000-0000-0000-000000000000/retry",
         "body": {}
       },
       "expect_refused": {
@@ -2011,10 +1964,7 @@
           403,
           404
         ]
-      },
-      "requires": [
-        "dlq_id"
-      ]
+      }
     },
     {
       "id": "H6",
