@@ -1,0 +1,203 @@
+{
+  "id": "BP-PLATFORM-39-approval-route-one-stage",
+  "bp_entry": "BP-PLATFORM-39",
+  "title": "Approval route slice 1: one stage, N approvers, a no stops the route",
+  "description": "Walkthrough of the approval route, part A (the route object and its settings API): set a one-stage route for a module, read it back, a role without the permission is refused. Steps s2, s3, s4 and s6 need the run-time stage (part B) and stay blocked until that part lands. Invented example values only; every id is read at run time.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "preconditions": [
+    "a tenant with the module under test installed",
+    "the admin is an active user of the tenant (read from GET /api/v1/me)",
+    "no absolute document number or balance is asserted"
+  ],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s0",
+      "actor": "admin",
+      "description": "read who the admin is (the person of the stage)",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/me"
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "admin_id": "$.user_id"
+      }
+    },
+    {
+      "id": "s1",
+      "actor": "admin",
+      "description": "Set the route of the module: one stage, one person, one action",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/approval-routes/stock",
+        "body": {
+          "stages": [
+            {
+              "who": {
+                "user_id": "${admin_id}"
+              },
+              "how_many": 1,
+              "one_action": true
+            }
+          ],
+          "reason": "UAT BP-PLATFORM-39"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.module_id": "stock",
+          "$.stages[0].how_many": 1,
+          "$.stages[0].one_action": true
+        }
+      }
+    },
+    {
+      "id": "s1b",
+      "actor": "admin",
+      "description": "Read the routes back: the module shows its stage",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/approval-routes"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s1c",
+      "actor": "admin",
+      "description": "A role that nobody holds cannot be set as the approver: refused when saved, nothing changed",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/approval-routes/stock",
+        "body": {
+          "stages": [
+            {
+              "who": {
+                "role": "no-such-role-uat"
+              },
+              "how_many": 1
+            }
+          ],
+          "reason": "UAT BP-PLATFORM-39"
+        }
+      },
+      "expect": {
+        "status": 422,
+        "json": {
+          "$.detail": "unknown_role"
+        }
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "storekeeper",
+      "description": "Submit a document; it waits at the stage",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents"
+      },
+      "expect": {
+        "status": 201
+      },
+      "blocked_by": "part B of BP-PLATFORM-39 (the run-time stage) is not built; lift the marker in that task",
+      "save": {
+        "task1": "$.task_id",
+        "task2": "$.task_id_2"
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "description": "The first approver approves; the stage stays open (read the task of THIS document)",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tasks/${task1}/complete",
+        "body": {
+          "decision": "approve"
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "blocked_by": "part B of BP-PLATFORM-39 (the run-time stage) is not built; lift the marker in that task"
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "description": "The same person tries to approve again; it does not count",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tasks/${task1}/complete"
+      },
+      "expect": {
+        "status": 409
+      },
+      "blocked_by": "part B of BP-PLATFORM-39 (the run-time stage) is not built; lift the marker in that task"
+    },
+    {
+      "id": "s5",
+      "actor": "storekeeper",
+      "description": "A role without the permission tries to change the route; refused, nothing changed",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/approval-routes/stock",
+        "body": {
+          "stages": [],
+          "reason": "UAT BP-PLATFORM-39"
+        }
+      },
+      "expect": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s6",
+      "actor": "admin",
+      "description": "A second administrator rejects: the route stops at once, no number is taken",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tasks/${task2}/complete",
+        "body": {
+          "decision": "reject"
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "blocked_by": "part B of BP-PLATFORM-39 (the run-time stage) is not built; lift the marker in that task"
+    }
+  ],
+  "cleanup_note": "clear the route of the module (a PUT with no stages deletes it)",
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "description": "clear the route",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/approval-routes/stock",
+        "body": {
+          "stages": [],
+          "reason": "UAT cleanup"
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ],
+  "outputs": []
+}

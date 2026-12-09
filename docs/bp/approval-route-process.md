@@ -8,7 +8,7 @@ This is a core change (D-253): the owner sees it. DOCS ONLY: no code, no test, n
 | BP id | Slice | In one line | Walkthrough script (blocked until the build merges) |
 |---|---|---|---|
 | BP-PLATFORM-39 | 1 | One stage; who = a role or a person; how many = 1 or N; a "no" stops the route; HR default: doer and approver the same person = one action, two logged facts | test/uat/processes/BP-PLATFORM-39-approval-route-one-stage.json.draft (design only: the static check refuses routes that do not exist yet; the build task renames it to .json and lifts the marker) |
-| BP-PLATFORM-40 | 2 | Several stages in order (operator, specialist, boss); a "no" at any stage stops the route; stock and assets move to routes one module at a time | test/uat/processes/BP-PLATFORM-40-approval-route-stages.json.draft (design only: the static check refuses routes that do not exist yet; the build task renames it to .json and lifts the marker) |
+| BP-PLATFORM-40 | 2 | Several stages in order (operator, specialist, boss); a "no" at any stage stops the route; stock and assets move to routes one module at a time | test/uat/processes/BP-PLATFORM-40-approval-route-stages.json (part 2A steps live; run-time steps s2-s4 blocked until parts 2B/2C) |
 
 Both rows are `planned` (no code, so no code_refs). The functions are PLANNED names, to be confirmed by the build task:
 `Letflow.Approval.Routes.put_route`, `start_stage`, `decide`, `advance`, `migrate_module`; permission `ApprovalRoutesManage`
@@ -43,3 +43,5 @@ after the last stage approved (HR rule A-26), and a stopped route takes none.
 Open owner questions that the rows treat as assumptions (Q2 different people, Q3 a "no" stops at once) and that are not decided here:
 Q4 return to an earlier stage, Q5 "manager of the author", Q6 a deputy when the Chief HR Officer is absent, Q7 the old per-step four-eyes switch
 next to the new per-module route (see approval-route-analysis.md section 9).
+
+**Slice 2 split (T-4220, REQ-918).** 2A (done): stored 1..5 ordered stages, `distinct_from_earlier`, `stage_conflict`, pure `Routes.route_state/2`. 2B: run-time for N stages (absorbs slice 1 part B), after 2A. 2C: assets port (the first module), after 2B. 2D: settings screen, after 2A. 2E: stock port, after 2C. Owner question Q7 (the per-step four-eyes switch next to the route) must be answered before 2B/2C are designed. Parts 2B to 2E are not yet queued.

@@ -3389,7 +3389,7 @@
     "actors": [
       {
         "role": "TENANT_ADMIN",
-        "permission": "ApprovalRoutesManage (new, planned)"
+        "permission": "ApprovalRoutesManage"
       },
       {
         "role": "TENANT_USER",
@@ -3407,12 +3407,16 @@
           "admin/approval-routes (planned screen: pick the route of a module, set who and how many)"
         ],
         "functions": [
-          "Letflow.Approval.Routes.put_route (planned)"
+          "Letflow.Approval.Routes.put_route (lib/letflow/approval/routes.ex)"
         ],
         "route": [
-          "PUT /api/v1/approval-routes/:module (planned)"
+          "PUT /api/v1/approval-routes/:module",
+          "GET /api/v1/approval-routes"
         ],
-        "code_refs": [],
+        "code_refs": [
+          "lib/letflow/approval/routes.ex:125",
+          "lib/letflow/routers/approval_routes.ex:30"
+        ],
         "result": "the route of the module has ONE stage: who = a role or a named person, how many = 1 or N, and the switch 'the person who did it may also approve, in one action'; an audit row is written"
       },
       {
@@ -3426,8 +3430,10 @@
         "route": [
           "the module's own submit route (planned: it calls the route)"
         ],
-        "code_refs": [],
-        "result": "the document goes to the stage; when the doer is an allowed approver and the switch is on, the doer's one action records TWO facts (done by X, approved by X) and the stage is complete at once"
+        "result": "the document goes to the stage; when the doer is an allowed approver and the switch is on, the doer's one action records TWO facts (done by X, approved by X) and the stage is complete at once",
+        "code_refs": [
+          "lib/letflow/engine/approval_step.ex:84"
+        ]
       },
       {
         "actor": "TENANT_ADMIN",
@@ -3440,8 +3446,10 @@
         "route": [
           "POST /api/v1/tasks/:id/complete (existing route; the counting behind it is planned)"
         ],
-        "code_refs": [],
-        "result": "each approver is a different person; the stage is complete when N different people approved; ONE 'no' stops the route at once and the later steps never run"
+        "result": "each approver is a different person; the stage is complete when N different people approved; ONE 'no' stops the route at once and the later steps never run",
+        "code_refs": [
+          "lib/letflow/approval/routes.ex:66"
+        ]
       },
       {
         "actor": "TENANT_ADMIN",
@@ -3450,8 +3458,10 @@
           "Letflow.NumberSequences.allocate (existing, lib/letflow/number_sequences.ex:329)"
         ],
         "route": null,
-        "code_refs": [],
-        "result": "only after the stage is complete does the document take its number (HR rule A-26: a number is assigned at approval); a stopped route takes no number"
+        "result": "only after the stage is complete does the document take its number (HR rule A-26: a number is assigned at approval); a stopped route takes no number",
+        "code_refs": [
+          "lib/letflow/engine/approval_step.ex:84"
+        ]
       }
     ],
     "inputs": [
@@ -3474,10 +3484,10 @@
       "a route that names a role nobody holds, or N larger than the people who hold it: refused when saved, 422",
       "one-action self-approval writes both facts to the log (the audit row task.self_approved stays)"
     ],
-    "status": "planned",
-    "requirement": "no REQ entry on main yet: the build task of this slice is queued after this page merges (owner OK, PM 7 Dec 2026, option B of docs/bp/approval-route-analysis.md, D-253 core change)",
+    "status": "partial",
+    "requirement": "REQ-917",
     "executed_by": "direct",
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-PLATFORM-39-approval-route-one-stage.json",
     "browser_scenario": "no"
   },
   {
@@ -3488,7 +3498,7 @@
     "actors": [
       {
         "role": "TENANT_ADMIN",
-        "permission": "ApprovalRoutesManage (new, planned)"
+        "permission": "ApprovalRoutesManage"
       },
       {
         "role": "TENANT_USER",
@@ -3506,13 +3516,17 @@
           "admin/approval-routes (planned: add, order and remove stages)"
         ],
         "functions": [
-          "Letflow.Approval.Routes.put_route (planned, several stages)"
+          "Letflow.Approval.Routes.put_route (lib/letflow/approval/routes.ex)",
+          "Letflow.Approval.Routes.route_state (lib/letflow/approval/routes.ex)"
         ],
         "route": [
-          "PUT /api/v1/approval-routes/:module (planned)"
+          "PUT /api/v1/approval-routes/:module"
         ],
-        "code_refs": [],
-        "result": "the route is an ordered list of stages, each with who and how many; the order is kept"
+        "code_refs": [
+          "lib/letflow/approval/routes.ex:125",
+          "lib/letflow/approval/routes.ex:94"
+        ],
+        "result": "the route is an ordered list of 1..5 stages, each with who, how many, one_action and distinct_from_earlier; the order is kept; a repeated person under distinct_from_earlier is refused (stage_conflict). Part 2A."
       },
       {
         "actor": "TENANT_USER",
@@ -3525,8 +3539,10 @@
         "route": [
           "the module's own submit route (planned)"
         ],
-        "code_refs": [],
-        "result": "the document enters stage 1 only; stage 2 has no task for it yet"
+        "result": "the document enters stage 1 only; stage 2 has no task for it yet (planned: parts 2B/2C)",
+        "code_refs": [
+          "lib/letflow/approval/routes.ex:66"
+        ]
       },
       {
         "actor": "TENANT_ADMIN",
@@ -3540,8 +3556,10 @@
         "route": [
           "POST /api/v1/tasks/:id/complete (existing)"
         ],
-        "code_refs": [],
-        "result": "when stage 1 is complete the document moves to stage 2 (a task for its approvers); a 'no' at any stage stops the whole route and later stages never get a task"
+        "result": "when stage 1 is complete the document moves to stage 2 (a task for its approvers); a 'no' at any stage stops the whole route and later stages never get a task (planned: parts 2B/2C)",
+        "code_refs": [
+          "lib/letflow/approval/routes.ex:66"
+        ]
       },
       {
         "actor": "TENANT_ADMIN",
@@ -3552,8 +3570,10 @@
           "Letflow.Approval.Routes.migrate_module (planned)"
         ],
         "route": null,
-        "code_refs": [],
-        "result": "stock and assets move from their drawn pictures to routes one module at a time; instances already running finish on the picture they started with"
+        "result": "stock and assets move from their drawn pictures to routes one module at a time; instances already running finish on the picture they started with (planned: parts 2B/2C)",
+        "code_refs": [
+          "lib/letflow/approval/routes.ex:66"
+        ]
       }
     ],
     "inputs": [
@@ -3573,10 +3593,10 @@
       "a running instance is not changed by a route edit",
       "a caller without ApprovalRoutesManage: 403"
     ],
-    "status": "planned",
-    "requirement": "no REQ entry on main yet: the build task of this slice is queued after this page merges (owner OK, PM 7 Dec 2026, option B of docs/bp/approval-route-analysis.md, D-253 core change)",
+    "status": "partial",
+    "requirement": "REQ-918 (part 2A delivered by T-4220; run-time 2B, assets port 2C, screen 2D, stock port 2E not built)",
     "executed_by": "direct",
-    "scenario": null,
+    "scenario": "test/uat/processes/BP-PLATFORM-40-approval-route-stages.json",
     "browser_scenario": "no"
   },
   {

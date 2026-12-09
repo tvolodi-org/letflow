@@ -346,6 +346,9 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  # T-1986: the ApprovalRules router (four-eyes switch): list and switch, both declared tenant-wide
                  {"GET", "/", :tenant_wide},
                  {"PUT", "/:definition_name/:node_id", :tenant_wide},
+                 # T-4219: the ApprovalRoutes router (BP-PLATFORM-39): list and put, both declared tenant-wide
+                 {"GET", "/", :tenant_wide},
+                 {"PUT", "/:module", :tenant_wide},
                  # REQ-835: the LedgerSettings router (negative balance switch): list and switch, both declared tenant-wide
                  {"GET", "/", :tenant_wide},
                  {"PUT", "/:registration", :tenant_wide},
@@ -452,6 +455,7 @@ defmodule Letflow.Api.RouteScopeWalkTest do
       assert scopes |> Enum.map(fn {router, _entry} -> router end) |> Enum.uniq() |> Enum.sort() ==
                Enum.sort([
                  Letflow.Routers.ApprovalRules,
+                 Letflow.Routers.ApprovalRoutes,
                  Letflow.Routers.Currencies,
                  Letflow.Routers.DataExport,
                  Letflow.Routers.Definitions,
