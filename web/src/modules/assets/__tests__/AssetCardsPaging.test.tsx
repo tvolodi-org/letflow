@@ -24,6 +24,8 @@ const cards = (n: number) =>
   Array.from({ length: n }, (_, i) => rec(`c-${i}`, 'assets_card', { inventory_number: no(i), name: `Asset ${i}`, kind: 'fixed' }))
 const field = (name: string) => document.querySelector(`[name="${name}"]`) as HTMLInputElement
 const cardQueries = () => queryBodies(clientMock, 'assets_card')
+// A 10 500-card fixture renders slowly on a loaded host; findBy* default to 1000 ms, so these calls wait longer.
+const SLOW = { timeout: 10_000 }
 const count = () => document.querySelector('.caption .mono')?.textContent
 
 beforeEach(() => {
@@ -39,12 +41,12 @@ describe('T1/T3 paged list', () => {
   it('opens with one request of 100 cards and the notice', async () => {
     fakeServer(clientMock, { assets_card: cards(10500), org_unit: [] })
     renderAssets(PATH)
-    expect(await screen.findByText(no(0))).toBeInTheDocument()
+    expect(await screen.findByText(no(0), undefined, SLOW)).toBeInTheDocument()
     expect(cardQueries()).toHaveLength(1)
     expect(cardQueries()[0]['page_size']).toBe(100)
     expect(cardQueries()[0]['cursor']).toBeUndefined()
     expect(count()).toBe('100+')
-  })
+  }, 30_000)
 
   it('Load more follows the cursor to the end: all 10 500 cards, 105 requests, no loop', async () => {
     fakeServer(clientMock, { assets_card: cards(10500), org_unit: [] })
@@ -68,14 +70,14 @@ describe('T2 search past the old cap', () => {
   it('finds card 10 400 with one server search on number and name, without loading pages', async () => {
     fakeServer(clientMock, { assets_card: cards(10500), org_unit: [] })
     renderAssets(PATH)
-    await screen.findByText(no(0))
+    await screen.findByText(no(0), undefined, SLOW)
     fireEvent.change(field('filter_search'), { target: { value: no(10400) } })
-    expect(await screen.findByText(no(10400))).toBeInTheDocument()
+    expect(await screen.findByText(no(10400), undefined, SLOW)).toBeInTheDocument()
     const filters = cardQueries().flatMap((b) => b['filters'] as { field: string; op: string }[])
     expect(filters.filter((f) => f.op === 'contains').map((f) => f.field).sort()).toEqual(['inventory_number', 'name'])
     expect(screen.queryByTestId('asset-truncated')).not.toBeInTheDocument()
     expect(screen.queryByTestId('asset-load-more')).not.toBeInTheDocument()
-  })
+  }, 30_000)
 })
 
 describe('T4 truncation notice', () => {
