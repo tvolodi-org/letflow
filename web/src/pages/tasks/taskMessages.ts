@@ -145,7 +145,7 @@ export const TASK_MESSAGES: Record<UiLocale, TaskMessages> = {
     tenantDataHints: {
       slug: 'A short lowercase id; it becomes the sign-in realm. It stays taken for good, even after the tenant is deactivated, and some names (admin, api, www, demo…) are reserved.',
       name: 'The display name of the company.',
-      hostname: 'The web address of the company; it must end with one of the allowed suffixes, and its DNS and TLS must exist or the address will not open.',
+      hostname: 'The web address of the company. Leave it empty and the address becomes the short name, a dot and the first allowed ending. If no ending is allowed on this installation, it stays empty. If you type it, it must end with an allowed ending, and its DNS and TLS must exist or the address will not open.',
       realm_id: 'Leave empty when an administrator e-mail is given (the process makes the realm and mails the invitation); fill it only for a realm that already exists.',
       admin_email: 'The first administrator of the company; this address gets the invitation.',
       tenant_type: 'production = a real company; test = a rehearsal.',
@@ -213,7 +213,7 @@ export const TASK_MESSAGES: Record<UiLocale, TaskMessages> = {
     tenantDataHints: {
       slug: 'Короткий идентификатор из строчных букв; он становится именем realm для входа. Остаётся занятым навсегда, даже после деактивации компании; часть имён (admin, api, www, demo…) зарезервирована.',
       name: 'Отображаемое название компании.',
-      hostname: 'Веб-адрес компании; должен заканчиваться одним из разрешённых суффиксов, а DNS и TLS должны быть настроены, иначе адрес не откроется.',
+      hostname: 'Веб-адрес компании. Если оставить пустым, адрес станет коротким именем, точкой и первым разрешённым окончанием. Если на этой установке нет разрешённых окончаний, адрес останется пустым. Если вы вводите его сами, он должен заканчиваться разрешённым окончанием, а DNS и TLS должны быть настроены, иначе адрес не откроется.',
       realm_id: 'Оставьте пустым, если указан e-mail администратора (процесс создаст realm и отправит приглашение); заполняйте только для уже существующего realm.',
       admin_email: 'Первый администратор компании; на этот адрес придёт приглашение.',
       tenant_type: 'production — настоящая компания; test — репетиция.',
@@ -281,7 +281,7 @@ export const TASK_MESSAGES: Record<UiLocale, TaskMessages> = {
     tenantDataHints: {
       slug: 'Кіші әріптерден тұратын қысқа идентификатор; ол кіру realm атына айналады. Компания өшірілгеннен кейін де мәңгі бос емес болып қалады; кейбір атаулар (admin, api, www, demo…) резервте.',
       name: 'Компанияның көрсетілетін атауы.',
-      hostname: 'Компанияның веб-мекенжайы; рұқсат етілген жұрнақтардың біреуімен аяқталуы керек, DNS пен TLS болмаса мекенжай ашылмайды.',
+      hostname: 'Компанияның веб-мекенжайы. Бос қалдырсаңыз, мекенжай қысқа атау, нүкте және бірінші рұқсат етілген жалғау болады. Бұл орнатуда рұқсат етілген жалғау болмаса, мекенжай бос қалады. Өзіңіз енгізсеңіз, ол рұқсат етілген жалғаумен аяқталуы керек, ал DNS пен TLS болмаса мекенжай ашылмайды.',
       realm_id: 'Әкімшінің e-mail мекенжайы берілсе, бос қалдырыңыз (процесс realm жасап, шақыру жібереді); тек бұрыннан бар realm үшін толтырыңыз.',
       admin_email: 'Компанияның бірінші әкімшісі; шақыру осы мекенжайға келеді.',
       tenant_type: 'production — нақты компания; test — жаттығу.',
