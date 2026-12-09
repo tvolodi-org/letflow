@@ -3711,7 +3711,7 @@
       "a template that a later release made outdated cannot be activated and is refused at print (never replaced silently by the standard form)"
     ],
     "status": "implemented",
-    "requirement": "REQ-918 slice 1 (T-4258): field picker (GET .../fields/:form, OfficialFormTemplates.field_catalog/1, web FieldPicker), copy of the standard form from the screen, the edit steps. Company fields = org_name and org_bin (the closed vocabulary is not widened; more names are an owner choice); tenant.logo is left out of the picker (the filler prints it blank).",
+    "requirement": "REQ-919 slice 1 (T-4258): field picker (GET .../fields/:form, OfficialFormTemplates.field_catalog/1, web FieldPicker), copy of the standard form from the screen, the edit steps. Company fields = org_name and org_bin (the closed vocabulary is not widened; more names are an owner choice); tenant.logo is left out of the picker (the filler prints it blank).",
     "executed_by": "direct",
     "scenario": "test/uat/processes/BP-PLATFORM-41-print-template-editor.json"
   },
@@ -3792,7 +3792,7 @@
       "a template of another company: 404 identical to an absent id"
     ],
     "status": "implemented",
-    "requirement": "REQ-918 slice 1 (T-4258): preview = the synthetic-sample .docx download (existing); the on-screen preview and the preview with a real document stay PLANNED (slice 2); PDF of an edited template is not offered and the screen says so. Slice 2 (planned, not in this row): the preview with a real posted document (owner decision, cross-module negative test).",
+    "requirement": "REQ-919 slice 1 (T-4258): preview = the synthetic-sample .docx download (existing); the on-screen preview and the preview with a real document stay PLANNED (slice 2); PDF of an edited template is not offered and the screen says so. Slice 2 (planned, not in this row): the preview with a real posted document (owner decision, cross-module negative test).",
     "executed_by": "direct",
     "scenario": "test/uat/processes/BP-PLATFORM-42-print-template-preview-print.json"
   },

@@ -1755,7 +1755,7 @@ OWNER D-268 point 5: print forms are templates the company edits as it wishes; t
 
 **Status.**
 
-- implementation: `implemented` (requirement: REQ-918 slice 1 (T-4258): field picker (GET .../fields/:form, OfficialFormTemplates.field_catalog/1, web FieldPicker), copy of the standard form from the screen, the edit steps. Company fields = org_name and org_bin (the closed vocabulary is not widened; more names are an owner choice); tenant.logo is left out of the picker (the filler prints it blank).)
+- implementation: `implemented` (requirement: REQ-919 slice 1 (T-4258): field picker (GET .../fields/:form, OfficialFormTemplates.field_catalog/1, web FieldPicker), copy of the standard form from the screen, the edit steps. Company fields = org_name and org_bin (the closed vocabulary is not widened; more names are an owner choice); tenant.logo is left out of the picker (the filler prints it blank).)
 - UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
@@ -1789,7 +1789,7 @@ After editing (BP-PLATFORM-41) the administrator checks the result before it goe
 
 **Status.**
 
-- implementation: `implemented` (requirement: REQ-918 slice 1 (T-4258): preview = the synthetic-sample .docx download (existing); the on-screen preview and the preview with a real document stay PLANNED (slice 2); PDF of an edited template is not offered and the screen says so. Slice 2 (planned, not in this row): the preview with a real posted document (owner decision, cross-module negative test).)
+- implementation: `implemented` (requirement: REQ-919 slice 1 (T-4258): preview = the synthetic-sample .docx download (existing); the on-screen preview and the preview with a real document stay PLANNED (slice 2); PDF of an edited template is not offered and the screen says so. Slice 2 (planned, not in this row): the preview with a real posted document (owner decision, cross-module negative test).)
 - UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
