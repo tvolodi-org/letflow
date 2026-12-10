@@ -7,7 +7,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { ActorRegistry } from '../e2e/uat-browser/actors'
-import { playScenario, type Session } from '../e2e/uat-browser/driver'
+import { playScenario, realOpener, type Session } from '../e2e/uat-browser/driver'
 import { expectedStatus, failureLine, isReadableRefusal, readPath, redact, subst, validateScenario, type Scenario } from '../e2e/uat-browser/format'
 
 const ROOT = resolve(__dirname, '..', '..', '..')
@@ -128,7 +128,7 @@ describe('actors: a tenant admin made in the same run (worked case)', () => {
     ],
     cleanup: [{ id: 'c1', actor: 'admin', do: { api: 'POST', path: '/api/v1/tenants/${slug}/purge', body: {} }, expect: { status: 409 } }],
   }
-  const fakePage = { locator: () => ({}), screenshot: async () => undefined } as never
+  const fakePage = { locator: () => ({}), screenshot: async () => undefined, waitForTimeout: async () => undefined } as never
   function setup(purge: number) {
     const opened: string[] = []
     const calls: string[] = []
@@ -170,6 +170,31 @@ describe('actors: a tenant admin made in the same run (worked case)', () => {
     const bad = { ...scenario, steps: [{ ...scenario.steps[0], expect: { status: 500 } }, scenario.steps[1]], cleanup: [{ ...scenario.cleanup[0], expect: { status: 200 } }] }
     await expect(playScenario(bad, t.reg, t.vars, { outDir: join(ROOT, 'web', 'test-results', 'uat-browser-offline'), base: 'https://qa.example', request: t.request as never })).rejects.toThrow(/^step S1 /)
     expect(t.calls.at(-1)).toBe('POST /api/v1/tenants/uat-tmp-y/purge as Bearer admin')
+  })
+  it('a poll that never succeeds ends in the one failure line with verb, expected and saw', async () => {
+    const t = setup(200)
+    const st = { id: 'P1', actor: 'admin', do: { api: 'GET', path: '/api/v1/me' }, expect: { status: 418 }, poll: { every_s: 1, for_s: 1 } }
+    await expect(
+      playScenario({ ...scenario, steps: [st], cleanup: [] } as never, t.reg, t.vars, { outDir: join(ROOT, 'web', 'test-results', 'uat-browser-offline'), base: 'https://qa.example', request: t.request as never }),
+    ).rejects.toThrow(/^step P1 \| verb do GET \/api\/v1\/me \| expected status 418 \| saw status 200 /)
+  })
+  it('the platform session loads the app to find its token when no request was made yet', async () => {
+    const seenReq = { headers: () => ({ authorization: 'Bearer real' }), url: () => 'https://qa.example/api/v1/me' }
+    let gotoCalls = 0
+    let resolveReq: (r: typeof seenReq) => void = () => undefined
+    const page = {
+      on: () => undefined,
+      context: () => ({}),
+      waitForRequest: () => new Promise((res) => (resolveReq = res as never)),
+      goto: async () => {
+        gotoCalls++
+        resolveReq(seenReq)
+      },
+    }
+    const open = realOpener(page as never, {} as never, 'https://qa.example', 'en', { width: 1, height: 1 })
+    const a = await open('admin', { login: 'platform' }, {})
+    expect(await a.session.bearer()).toBe('Bearer real')
+    expect(gotoCalls).toBe(1)
   })
   it('an undeclared actor is refused', async () => {
     const t = setup(200)

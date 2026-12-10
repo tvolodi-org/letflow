@@ -227,12 +227,20 @@ async function apiStep(session: Session | undefined, req: APIRequestContext, ste
 /** The real actor opener: `platform` is the leg's logged-in page; `password` logs a fresh context in through the IdP form. */
 export function realOpener(page: Page, browser: Browser, base: string, language: string, viewport: { width: number; height: number }) {
   const bearerOf = (p: Page) => {
+    let opened = false
     let seen: string | undefined
     p.on('request', (r) => {
       const a = r.headers()['authorization']
       if (a && new URL(r.url()).pathname.startsWith('/api/')) seen = a
     })
     return async () => {
+      if (!seen && !opened) {
+        // An API step may run before the page has requested anything: load the app once so it makes its first /api/ call.
+        opened = true
+        const first = p.waitForRequest((r) => !!r.headers()['authorization'] && new URL(r.url()).pathname.startsWith('/api/'), { timeout: 20_000 }).then((r) => (seen = r.headers()['authorization'])).catch(() => undefined)
+        await p.goto(base).catch(() => undefined)
+        await first
+      }
       if (!seen) await p.waitForRequest((r) => !!r.headers()['authorization'] && new URL(r.url()).pathname.startsWith('/api/'), { timeout: 20_000 }).then((r) => (seen = r.headers()['authorization'])).catch(() => undefined)
       return seen
     }
@@ -289,8 +297,19 @@ export async function playScenario(
       }
     }
     try {
-      if (st.poll) await expect(attempt).toPass({ intervals: [st.poll.every_s * 1000], timeout: st.poll.for_s * 1000 })
-      else await attempt()
+      if (st.poll) {
+        // Hand-written retry: toPass would replace the StepFailure with its own error and lose the one failure line.
+        const until = Date.now() + st.poll.for_s * 1000
+        for (;;) {
+          try {
+            await attempt()
+            break
+          } catch (e) {
+            if (Date.now() + st.poll.every_s * 1000 > until) throw e
+            await who.session.page.waitForTimeout(st.poll.every_s * 1000)
+          }
+        }
+      } else await attempt()
     } finally {
       if (!isCleanup || st.ui) await shotOf(who.session.page, st.id)()
     }
