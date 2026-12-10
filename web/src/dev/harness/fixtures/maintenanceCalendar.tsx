@@ -40,7 +40,7 @@ const page = (): ReactElement => (
   <AuthContext.Provider value={AUTH}>
     <AccessStateProvider state={READER}>
       <div className="lf-main">
-        <main className="lf-content">
+        <main className="lf-content lf-content--fluid">
           <MaintenanceCalendarPage />
         </main>
       </div>

@@ -2,7 +2,7 @@
 /** BP-MAINTENANCE-30 (M-10) screen part: the read-only calendar of due work and the shared CalendarGrid. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { monthCells, shiftMonth } from '@/components/ui/CalendarGrid'
 import { API, READ_ONLY, renderMaintenance, type ClientMock } from './maintenanceTestKit'
 
@@ -77,8 +77,10 @@ describe('maintenance calendar screen', () => {
     renderMaintenance('/admin/maintenance/calendar', READ_ONLY)
     expect(await screen.findByTestId('calendar-truncated')).toBeInTheDocument()
     const before = client.get.mock.calls.length
+    const headingBefore = screen.getByTestId('calendar-month').textContent
+    expect(headingBefore).not.toMatch(/^\d{4}-\d{2}$/)
     fireEvent.click(screen.getByTestId('calendar-next'))
     await waitFor(() => expect(client.get.mock.calls.length).toBeGreaterThan(before))
-    expect(within(screen.getByTestId('calendar-month')).getByText(/^\d{4}-\d{2}$/).textContent).not.toBe(MONTH)
+    expect(screen.getByTestId('calendar-month').textContent).not.toBe(headingBefore)
   })
 })

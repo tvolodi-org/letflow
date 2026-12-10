@@ -1,6 +1,6 @@
 /** CalendarGrid — a read-only month grid (BP-MAINTENANCE-30, M-10). The first shared calendar component: it knows
  *  dates and cells only. The caller gives the month, the weekday labels and, per ISO date, the cell content; the grid
- *  never writes and has no drag. Weeks start on Monday. Dates are ISO `YYYY-MM-DD` strings handled in UTC, so the
+ *  never writes and has no drag. Below 640 px the CSS turns the month into a stacked list of the days that have items. Weeks start on Monday. Dates are ISO `YYYY-MM-DD` strings handled in UTC, so the
  *  grid does not move with the browser's time zone. */
 import type { ReactNode } from 'react'
 
@@ -42,28 +42,30 @@ export function shiftMonth(month: string, delta: number): string {
 export function CalendarGrid({ month, weekdayLabels, today, renderDay, label }: CalendarGridProps) {
   const cells = monthCells(month)
   return (
-    <div className="lf-calendar" role="grid" aria-label={label} data-testid="calendar-grid">
-      <div className="lf-calendar__head" role="row">
+    <div className="lf-calendar" role="group" aria-label={label} data-testid="calendar-grid">
+      <div className="lf-calendar__head" aria-hidden="true">
         {weekdayLabels.map((w) => (
-          <div key={w} className="lf-calendar__weekday" role="columnheader">
+          <div key={w} className="lf-calendar__weekday">
             {w}
           </div>
         ))}
       </div>
-      <div className="lf-calendar__body">
+      <ol className="lf-calendar__body">
         {cells.map((c) => (
-          <div
+          <li
             key={c.iso}
-            role="gridcell"
             className={`lf-calendar__day${c.inMonth ? '' : ' lf-calendar__day--out'}${c.iso === today ? ' lf-calendar__day--today' : ''}`}
             data-date={c.iso}
             data-testid="calendar-day"
           >
-            <span className="lf-calendar__num mono">{Number(c.iso.slice(8))}</span>
+            <span className="lf-calendar__num mono">
+              <span className="lf-calendar__num-short">{Number(c.iso.slice(8))}</span>
+              <span className="lf-calendar__num-full">{c.iso}</span>
+            </span>
             {c.inMonth ? renderDay(c.iso) : null}
-          </div>
+          </li>
         ))}
-      </div>
+      </ol>
     </div>
   )
 }

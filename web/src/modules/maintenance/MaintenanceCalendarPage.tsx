@@ -42,6 +42,8 @@ function MaintenanceCalendarScreen() {
   const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7))
 
   const cells = monthCells(month)
+  const [my, mm] = month.split('-').map(Number)
+  const monthLabel = new Intl.DateTimeFormat(intl.locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(my, mm - 1, 1)))
   const from = cells.find((c) => c.inMonth)?.iso ?? `${month}-01`
   const until = [...cells].reverse().find((c) => c.inMonth)?.iso ?? from
 
@@ -66,8 +68,8 @@ function MaintenanceCalendarScreen() {
         <Button variant="secondary" size="sm" onClick={() => setMonth(shiftMonth(month, -1))} data-testid="calendar-prev">
           {t('maintenance.calendar.prev')}
         </Button>
-        <h2 className="lf-calendar-month mono" aria-label={t('maintenance.calendar.month')} data-testid="calendar-month">
-          {month}
+        <h2 className="lf-calendar-month mono" data-testid="calendar-month">
+          {monthLabel}
         </h2>
         <Button variant="secondary" size="sm" onClick={() => setMonth(shiftMonth(month, 1))} data-testid="calendar-next">
           {t('maintenance.calendar.next')}
