@@ -186,6 +186,33 @@ defmodule Letflow.Approval.StageTest do
     assert [%{status: :pending}] = node_tasks(ctx, @node)
   end
 
+  defp one_action_stage(n),
+    do: [%{"who" => %{"role" => "approvers"}, "how_many" => n, "one_action" => true}]
+
+  test "T-4359 one_action ON: the starter approves in one action, two facts, the instance moves on" do
+    ctx = case!(@route, one_action_stage(1))
+    assert {:ok, _} = decide(ctx, ctx.starter, "approve")
+    assert [%{user_id: uid, decision: "approve"}] = decisions(ctx)
+    assert uid == ctx.starter.id
+    assert [%{actor_id: aid}] = audit(ctx, "approval.decided")
+    assert aid == ctx.starter.id
+    assert [%{after_state: %{"one_action" => "on"}}] = audit(ctx, "task.self_approved")
+    assert [%{status: :pending}] = node_tasks(ctx, "after-node")
+  end
+
+  test "T-4359 one_action ON: a second person still approves, no self fact; outsider refused" do
+    ctx = case!(@route, one_action_stage(1))
+    assert {:error, :approval_route_not_approver} = decide(ctx, ctx.outsider, "approve")
+    assert {:ok, _} = decide(ctx, ctx.a, "approve")
+    assert audit(ctx, "task.self_approved") == []
+  end
+
+  test "T-4359 one_action OFF: the starter is still refused" do
+    ctx = case!(@route, role_stage(1))
+    assert {:error, :approval_route_starter} = decide(ctx, ctx.starter, "approve")
+    assert audit(ctx, "task.self_approved") == []
+  end
+
   test "T-B1-10 only an interactive person decides: token, service and no credential are refused" do
     ctx = case!(@route, role_stage(1))
 
