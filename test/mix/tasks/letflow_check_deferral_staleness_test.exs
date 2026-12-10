@@ -1268,7 +1268,8 @@ defmodule Mix.Tasks.Letflow.CheckDeferralStalenessTest do
       # UPDATE (T-4228, 2026-12-10): REQ-922 (M-7 C sweep) is the same case, blocked-by REQ-916: count 9.
       # UPDATE (T-4229, 2026-12-10): REQ-923 (M-8 meters and readings) is the same case, blocked-by REQ-922: count 10.
       # UPDATE (T-4230, 2026-12-10): REQ-924 (M-9 planner moves a due date) is the same case, blocked-by REQ-923: count 11.
-      assert result.deferral_count == 11
+      # UPDATE (T-4231, 2026-12-10): REQ-925 (M-10 due-work calendar, backend part) is the same case, blocked-by REQ-924: count 12.
+      assert result.deferral_count == 12
       assert result.stale_count == 0
 
       # The substance, not just the count: every deferral present is
@@ -1288,7 +1289,8 @@ defmodule Mix.Tasks.Letflow.CheckDeferralStalenessTest do
                "REQ-921",
                "REQ-922",
                "REQ-923",
-               "REQ-924"
+               "REQ-924",
+               "REQ-925"
              ]
     end
 

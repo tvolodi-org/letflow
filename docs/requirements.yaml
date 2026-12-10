@@ -58145,6 +58145,29 @@ requirements:
       - "7. The link keeps the series anchors on a re-link to the same class (MV-3)."
       - "8. Version 0.10.0, route registered (registration_test.exs, previous_pack_test.exs)."
     depends_on: [REQ-916]
+  - id: REQ-925
+    title: "CMMS preventive plan M-10 (backend part): the read-only calendar of due work: GET /plans/due and the planned-date and plan filters of the order list (BP-MAINTENANCE-30)"
+    owner: ELIXIR-DEV
+    status: pending
+    stage: S7
+    # impl_order: UNREGISTERED -- blocked-by: REQ-924 -- M-10 follows the M-9 chain; PM order 7 Dec 2026 (D-269), task T-4231 carries no GitHub issue
+    # Source: task T-4231 design (state/tasks/T-4231/design.md), read on origin/main 6de37d4c1. Part 1 is the backend; the shared calendar component and the page (design section 5) are part 2 and are not in this entry.
+    description: >
+      Why. A planner must see the preventive work of the coming weeks: orders by planned date and the plan dates that
+      have no order yet. What. GET /orders gains plan_id, planned_from and planned_until (inclusive, at most 62 days);
+      new route GET /plans/due (MaintenanceRead, no new atom) calls Plans.due_items/3, which uses the plan engine's own
+      helpers, lists only dates with no order yet, applies the company combine mode, shows only the last past date of a
+      work (overdue), caps at 300 rows with truncated, and writes nothing. No migration, no version bump. A tenant
+      that does nothing new keeps today's behaviour.
+    acceptance_criteria:
+      - "1. GET /orders filters by planned_from/planned_until (inclusive) and plan_id; orders with no planned date never match a date filter (plans_due_test.exs CD-1)."
+      - "2. Bad filter values answer 422 invalid_filter (CD-3); a request without the new keys answers as before (CD-4)."
+      - "3. GET /plans/due lists the plan dates of the range, combined by the company mode (DU-1)."
+      - "4. A date already made into an order is not listed (DU-2); only the last past date shows, overdue (DU-3)."
+      - "5. Paused plans show nothing, class_id narrows (DU-4); the cap truncates honestly (DU-5)."
+      - "6. Range rules answer 422 invalid_range (DU-6); the view writes nothing (DU-7)."
+      - "7. Tenant isolation, role and flag (DU-8); route registered with MaintenanceRead (registration_test.exs)."
+    depends_on: [REQ-924]
   - id: REQ-897
     title: "CMMS slice 1 part 5: the work order keeps what was done: completing the work task stores the work done text and who and when, completing the close task stores who closed it and when, and a closed order is not changed"
     owner: ELIXIR-DEV

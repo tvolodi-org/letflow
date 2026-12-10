@@ -422,9 +422,9 @@ defmodule Letflow.Modules.Maintenance.RequestsRouterTest do
 
     assert manifest.route_policies |> Enum.map(&elem(&1, 2)) |> Enum.frequencies() == %{
              MaintenanceRequestCreate: 2,
-             MaintenanceRead: 13,
+             MaintenanceRead: 14,
              MaintenanceOrderManage: 3,
-             MaintenancePlanManage: 7,
+             MaintenancePlanManage: 8,
              MaintenanceMeterReadingEnter: 1
            }
 
