@@ -55,7 +55,7 @@ defmodule Letflow.Modules.Assets.RunbookTest do
     assert text =~ "per-tenant STOREKEEPER overlay of exactly `AssetsRead` and `AssetsPost`"
 
     for atom <-
-          ~w(AssetsCardWrite AssetsPost AssetsReverse AssetsRead AssetsReconcile AssetsCountOrder AssetsCountRecord AssetsApprove),
+          ~w(AssetsCardWrite AssetsPost AssetsReverse AssetsRead AssetsReconcile AssetsCountOrder AssetsCountRecord AssetsApprove AssetsWithdraw),
         do: assert(text =~ "`#{atom}`")
   end
 end

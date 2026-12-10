@@ -320,6 +320,78 @@ opening_definition = fn ->
   }
 end
 
+# T-2849 (owner D-205 / D-222 / D-228, PILOT-SUB lane): the composite "fixed asset acquisition".
+# The parent ships IN the module pack (owner_module = assets) so it may call the module-only child
+# `assets_commission` (T-2444, PM decision of 26 Nov 13:55). A commission issued with the flag
+# `acquisition` starts it. `request` is completed by the issuing user; `decide` is the approval of a
+# second person; `commission` is the shipped posting definition as a SUB_PROCESS child with the
+# commission's six names (copied by name, NO outputs: the module fence of T-3449); `receive` is the
+# reception of the asset by the responsible person. No node declares a form or a completer input:
+# every typed value (supplier, invoice, acceptance) belongs to a document form (D-222).
+acquire_definition = fn id, key ->
+  %{
+    "definition_id" => id,
+    "process_key" => key,
+    "version" => "1.0.0",
+    "graph" => %{
+      "nodes" => [
+        %{"id" => "start", "node_type" => "START"},
+        %{
+          "id" => "request",
+          "node_type" => "HUMAN_TASK",
+          "attributes" => %{"role" => "ASSETS_ACQUIRE_REQUEST"}
+        },
+        %{
+          "id" => "decide",
+          "node_type" => "HUMAN_TASK",
+          "attributes" => %{
+            "role" => "TENANT_ADMIN",
+            "required_permission" => "AssetsApprove",
+            "distinct_from" => ["request"]
+          }
+        },
+        %{
+          "id" => "commission",
+          "node_type" => "SUB_PROCESS",
+          "attributes" => %{
+            "definition_name" => "assets_commission",
+            "interface" => %{
+              "inputs" =>
+                Enum.map(
+                  [
+                    {"document_id", "string"},
+                    {"document_type", "string"},
+                    {"version_no", "integer"},
+                    {"org_unit_id", "string"},
+                    {"mark", "string"},
+                    {"posting", "object"}
+                  ],
+                  fn {name, type} ->
+                    %{"name" => name, "required" => true, "json_schema" => %{"type" => type}}
+                  end
+                ),
+              "outputs" => []
+            }
+          }
+        },
+        %{
+          "id" => "receive",
+          "node_type" => "HUMAN_TASK",
+          "attributes" => %{"role" => "TENANT_ADMIN", "required_permission" => "AssetsRead"}
+        },
+        %{"id" => "end", "node_type" => "END"}
+      ],
+      "edges" => [
+        %{"id" => "e1", "source" => "start", "target" => "request"},
+        %{"id" => "e2", "source" => "request", "target" => "decide"},
+        %{"id" => "e3", "source" => "decide", "target" => "commission"},
+        %{"id" => "e4", "source" => "commission", "target" => "receive"},
+        %{"id" => "e5", "source" => "receive", "target" => "end"}
+      ]
+    }
+  }
+end
+
 process_definitions = [
   process_definition.(
     "00501000-0000-0040-0080-000000003891",
@@ -357,7 +429,8 @@ process_definitions = [
     base_args
   ),
   kind_change_definition.(),
-  opening_definition.()
+  opening_definition.(),
+  acquire_definition.("00501000-0000-0040-0086-000000002849", "assets_acquire")
 ]
 
 document = %{

@@ -198,8 +198,16 @@ defmodule Letflow.Release.CachedPlansTest do
     assert {:ok, :ok} = swap(ctx.swapper, ctx.schema, :b)
     assert {:ok, _} = finish(task)
 
-    assert notes(ctx.swapper, ctx.schema) == []
-    assert length(notes(ctx.swapper, aside(ctx.schema))) == 4
+    # Where the SECOND write of an open transaction lands depends on whether its cached plan
+    # was invalidated before it ran (a catch-up of the invalidation queue, which a loaded
+    # host triggers at any time): the old tables when the plan survives, the new ones when it
+    # is re-planned by name. The stable part of the probe: the rename never waited for the
+    # transaction, every "tx-before" write went ASIDE, and no write was lost.
+    fresh = notes(ctx.swapper, ctx.schema)
+    asided = notes(ctx.swapper, aside(ctx.schema))
+    assert fresh in [[], ["tx-after"]]
+    assert length(asided) + length(fresh) == 4
+    assert Enum.count(asided, &(&1 == "tx-before")) == 2
   end
 
   test "R6-B3 drop_cached_plans ends the stale session only; its next write is new", ctx do

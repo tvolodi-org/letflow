@@ -322,6 +322,297 @@
       "entity_definition_id": "fe1f1fc2-7bb7-2332-a6a0-06ae575e1609",
       "logical_shape_version": "c16a8aa0556e3d1d1acbaf7b80117133eaeedad0f1413e2f55f7989461e466de",
       "name": "mes_batch_record"
+    },
+    {
+      "definition_json": {
+        "constraints": [
+          {
+            "fields": [
+              "work_order_id",
+              "deviation_no"
+            ],
+            "name": "uq_mes_deviation_no",
+            "type": "unique"
+          }
+        ],
+        "description": "MES M9. An off-recipe event on a work order that is in progress. deviation_no counts from 1 per work order; category is one of process, material, equipment, other; description is text. status is open or closed; closing needs at least one signature (ISO 9001 clause 8.7 nonconforming outputs, ISA-88 batch exception). work_order_id is promoted to a uuid column with ON DELETE RESTRICT.",
+        "display_name": "Deviation",
+        "fields": [
+          {
+            "name": "work_order_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "deviation_no",
+            "queried": true,
+            "required": true,
+            "type": "integer"
+          },
+          {
+            "enum_values": [
+              "process",
+              "material",
+              "equipment",
+              "other"
+            ],
+            "name": "category",
+            "required": true,
+            "type": "enum"
+          },
+          {
+            "name": "description",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "enum_values": [
+              "open",
+              "closed"
+            ],
+            "name": "status",
+            "queried": true,
+            "required": true,
+            "type": "enum"
+          },
+          {
+            "name": "raised_by",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "raised_at",
+            "required": true,
+            "type": "datetime"
+          }
+        ],
+        "foreign_keys": [
+          {
+            "field": "work_order_id",
+            "name": "fk_mes_deviation_work_order_id",
+            "references_entity": "mes_work_order"
+          }
+        ],
+        "name": "mes_deviation"
+      },
+      "display_name": "Deviation",
+      "entity_definition_id": "0e428020-4d59-3ab9-9402-628185320c56",
+      "logical_shape_version": "ca83493b7f4db26ef2dd74f552dd8ccf11e1e5e72fe9a4934fcc4f6b20d4fad3",
+      "name": "mes_deviation"
+    },
+    {
+      "definition_json": {
+        "constraints": [
+          {
+            "fields": [
+              "deviation_id",
+              "signer_id"
+            ],
+            "name": "uq_mes_signature_signer",
+            "type": "unique"
+          }
+        ],
+        "description": "MES M9. An electronic signature on a deviation: who (signer_id), when (signed_at) and the meaning text the signer read and accepted (for example Reviewed, Approved), as a signature manifestation needs (21 CFR Part 11.50, EU GMP Annex 11). Written once and never changed; one signature per signer and deviation. deviation_id is promoted to a uuid column with ON DELETE RESTRICT.",
+        "display_name": "Signature",
+        "fields": [
+          {
+            "name": "deviation_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "signer_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "meaning",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "signed_at",
+            "required": true,
+            "type": "datetime"
+          }
+        ],
+        "foreign_keys": [
+          {
+            "field": "deviation_id",
+            "name": "fk_mes_signature_deviation_id",
+            "references_entity": "mes_deviation"
+          }
+        ],
+        "name": "mes_signature"
+      },
+      "display_name": "Signature",
+      "entity_definition_id": "ff840b69-4fa4-96b9-4472-854c3452cd4a",
+      "logical_shape_version": "3e85a4b8e7c9da672114197e026e8291294d27536b1e692f9af916689d1d9227",
+      "name": "mes_signature"
+    },
+    {
+      "definition_json": {
+        "constraints": [
+          {
+            "fields": [
+              "batch_record_id",
+              "sample_no"
+            ],
+            "name": "uq_mes_qc_sample_no",
+            "type": "unique"
+          }
+        ],
+        "description": "MES M6. A quality-control sample drawn from one batch record. sample_no counts from 1 per batch record. status is open, then released, held or rejected: the decision (release, hold, reject) is made by a person, a hold can later become release or reject, release and reject are final (ISO 9001 clause 8.6 release of products, 8.7 nonconforming outputs). batch_record_id is promoted to a uuid column with ON DELETE RESTRICT.",
+        "display_name": "QC sample",
+        "fields": [
+          {
+            "name": "batch_record_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "sample_no",
+            "queried": true,
+            "required": true,
+            "type": "integer"
+          },
+          {
+            "enum_values": [
+              "open",
+              "released",
+              "held",
+              "rejected"
+            ],
+            "name": "status",
+            "queried": true,
+            "required": true,
+            "type": "enum"
+          },
+          {
+            "name": "drawn_by",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "drawn_at",
+            "required": true,
+            "type": "datetime"
+          },
+          {
+            "name": "decided_by",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "decided_at",
+            "required": false,
+            "type": "datetime"
+          },
+          {
+            "name": "decision_note",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "foreign_keys": [
+          {
+            "field": "batch_record_id",
+            "name": "fk_mes_qc_sample_batch_record_id",
+            "references_entity": "mes_batch_record"
+          }
+        ],
+        "name": "mes_qc_sample"
+      },
+      "display_name": "QC sample",
+      "entity_definition_id": "8e0e2a27-f7a6-4a1c-f21a-982257fea060",
+      "logical_shape_version": "2deb592a954984fb19b0da5c3544af837b762c7e0ed9e62bbff6e3d617e0ce31",
+      "name": "mes_qc_sample"
+    },
+    {
+      "definition_json": {
+        "constraints": [
+          {
+            "fields": [
+              "sample_id",
+              "line_no"
+            ],
+            "name": "uq_mes_qc_result_line",
+            "type": "unique"
+          }
+        ],
+        "description": "MES M6. One measured parameter of a QC sample: parameter text, value as decimal text, optional lower and upper limit as decimal text, unit text, and in_limits (true when the value is inside the given limits, computed by the writer). Written once, never changed. sample_id is promoted to a uuid column with ON DELETE RESTRICT.",
+        "display_name": "QC result line",
+        "fields": [
+          {
+            "name": "sample_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "line_no",
+            "queried": true,
+            "required": true,
+            "type": "integer"
+          },
+          {
+            "name": "parameter",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "value",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "limit_min",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "limit_max",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "unit",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "in_limits",
+            "required": true,
+            "type": "boolean"
+          },
+          {
+            "name": "recorded_by",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "recorded_at",
+            "required": true,
+            "type": "datetime"
+          }
+        ],
+        "foreign_keys": [
+          {
+            "field": "sample_id",
+            "name": "fk_mes_qc_result_sample_id",
+            "references_entity": "mes_qc_sample"
+          }
+        ],
+        "name": "mes_qc_result"
+      },
+      "display_name": "QC result line",
+      "entity_definition_id": "aee36371-9176-60df-c843-26814f58b430",
+      "logical_shape_version": "01dc72627b251f392ba3e3e1722da0406f98dfa67af065236697631237e9ba77",
+      "name": "mes_qc_result"
     }
   ],
   "exported_at": "2026-12-03T00:00:00Z",
@@ -331,5 +622,5 @@
   "pack_id": "letflow-mes-core",
   "service_catalog_entries": [],
   "variable_schemas": [],
-  "version": "0.3.0"
+  "version": "0.5.0"
 }

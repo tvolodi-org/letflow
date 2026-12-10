@@ -1,0 +1,344 @@
+{
+  "id": "BP-SUB-02",
+  "bp_entry": "BP-ASSETS-18",
+  "title": "Fixed asset acquisition (composite assets_acquire)",
+  "description": "A commission flagged acquisition starts the composite assets_acquire instead of its own posting: request (completed by the issuing administrator), decide (a second administrator, four eyes), the assets_commission child (posts the register entry) and receive. The composite has no public start. The cleanup reverses the commission and retires the card.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "admin2": "qoimeks-qa2-admin2",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "g1",
+      "actor": "admin",
+      "says": "Read at the start: one active org-unit and place link of the tenant (nothing is written).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/query",
+        "body": {
+          "entity_type": "location_org_unit_link",
+          "filters": [
+            {
+              "field": "active",
+              "op": "eq",
+              "value": true
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "org_unit_id": "$.items[0].field_values.org_unit_id",
+        "location_id": "$.items[0].field_values.location_id"
+      },
+      "positional_ok": "any active link will do: the walk needs a pair the issue check accepts, not a particular one"
+    },
+    {
+      "id": "g2",
+      "actor": "admin",
+      "says": "Read at the start: the first active employee.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/query",
+        "body": {
+          "entity_type": "org_employee",
+          "filters": [
+            {
+              "field": "active",
+              "op": "eq",
+              "value": true
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "employee_id": "$.items[0].record_id",
+        "employee2_id": "$.items[1].record_id"
+      },
+      "positional_ok": "any two active employees will do: the walk needs two different ids"
+    },
+    {
+      "id": "s1",
+      "actor": "admin",
+      "says": "The administrator registers a throwaway fixed-asset card.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/cards",
+        "body": {
+          "kind": "fixed",
+          "inventory_number": "UAT-S02-${run_id}",
+          "name": "UAT ${run_id} S02 card",
+          "idempotency_key": "uat-S02-card-${run_id}"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "card": "$.record_id"
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "says": "The administrator drafts a commission flagged acquisition.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/documents",
+        "body": {
+          "kind": "commission",
+          "acquisition": true,
+          "org_unit_id": "${org_unit_id}",
+          "location_id": "${location_id}",
+          "material_responsible_id": "${employee_id}",
+          "actual_user_id": "${employee2_id}",
+          "event_time": "${now_utc}",
+          "note": "UAT ${run_id} BP-SUB-02",
+          "lines": [
+            {
+              "asset_id": "${card}",
+              "quantity": "1"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "state": "draft"
+        }
+      },
+      "save": {
+        "doc": "$.id"
+      },
+      "requires": [
+        "card"
+      ]
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "says": "Issuing the flagged commission starts the composite assets_acquire, not a posting instance: the document reads issued.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/documents/${doc}/issue",
+        "body": {}
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "state": "issued"
+        }
+      },
+      "requires": [
+        "doc"
+      ]
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "says": "The composite has no public start: the child is module-only (T-2444), 404.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances",
+        "body": {
+          "definition_name": "assets_acquire",
+          "initial_variables": {
+            "document_id": "${doc}",
+            "document_type": "assets_commission",
+            "version_no": 1,
+            "org_unit_id": "${org_unit_id}",
+            "mark": "posted"
+          }
+        }
+      },
+      "expect": {
+        "status": 404
+      },
+      "requires": [
+        "doc"
+      ]
+    },
+    {
+      "id": "s5",
+      "actor": "admin",
+      "says": "Nothing is posted yet: the decision of a second person is still to come, the register holds no row of the card.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/balances?asset=${card}"
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "card"
+      ]
+    },
+    {
+      "id": "s6",
+      "actor": "admin2",
+      "says": "The second administrator claims and completes the decision (the four eyes are kept against the person who issued the request).",
+      "do": {
+        "wait_task": {
+          "for_document": "${doc}",
+          "step": "decide",
+          "within_s": 60
+        },
+        "claim": true,
+        "complete": {
+          "body": {}
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "doc"
+      ]
+    },
+    {
+      "id": "s7",
+      "actor": "admin",
+      "says": "The decision starts the assets_commission child: its post task is claimed and completed.",
+      "do": {
+        "wait_task": {
+          "for_document": "${doc}",
+          "step": "post",
+          "within_s": 60
+        },
+        "claim": true,
+        "complete": {
+          "body": {}
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "doc"
+      ]
+    },
+    {
+      "id": "s8",
+      "actor": "admin",
+      "says": "The document now reads posted.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/documents/${doc}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "state": "posted"
+        }
+      },
+      "requires": [
+        "doc"
+      ]
+    },
+    {
+      "id": "s9",
+      "actor": "admin",
+      "says": "The reception of the asset is confirmed; the composite ends.",
+      "do": {
+        "wait_task": {
+          "for_document": "${doc}",
+          "step": "receive",
+          "within_s": 60
+        },
+        "claim": true,
+        "complete": {
+          "body": {}
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "doc"
+      ]
+    }
+  ],
+  "outputs": {
+    "card": "${card}"
+  },
+  "cleanup": [
+    {
+      "id": "c2",
+      "actor": "admin",
+      "says": "Cleanup: the administrator reverses the commission.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/documents/${doc}/reverse",
+        "body": {
+          "reason_code": "wrong_document"
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "doc"
+      ]
+    },
+    {
+      "id": "c3",
+      "actor": "admin",
+      "says": "Cleanup: the administrator claims and completes the reversal task in My Tasks; the register is as at the start.",
+      "do": {
+        "wait_task": {
+          "for_document": "${doc}",
+          "step": "reverse",
+          "within_s": 60
+        },
+        "claim": true,
+        "complete": {
+          "body": {}
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "doc"
+      ]
+    },
+    {
+      "id": "c4",
+      "actor": "admin",
+      "says": "Cleanup: the card is retired.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/cards/${card}/retire",
+        "body": {
+          "idempotency_key": "uat-A03-ret-${run_id}"
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "requires": [
+        "card"
+      ]
+    }
+  ],
+  "residue_allow": [
+    {
+      "type": "assets/documents",
+      "owner": "BA",
+      "reason": "the posted document is reversed and the discarded draft deleted inside the cleanup; one retired card stays as history"
+    }
+  ]
+}

@@ -40,6 +40,7 @@ defmodule Letflow.Modules.Assets.Router do
   | `POST /documents/:id/issue` | `AssetsPost` | `Documents.issue/4` | 200 document (starts the posting instance) |
   | `POST /documents/:id/check` | `AssetsPost` | `Documents.check/3` | 200 `ok, header, lines` (opening drafts only; writes nothing) |
   | `POST /documents/:id/reverse` | `AssetsReverse` | `Posting.reverse/6` | 200 document (starts the reversal instance) |
+  | `POST /documents/:id/withdraw` (T-3663, body `{"reason"}`) | `AssetsWithdraw` | `Withdraw.run/5` | 200 document (the author of the pending posting request takes it back; 403 `not_request_author`, 409 `document_posted`, `document_not_issued`, `request_not_pending`) |
   | `GET /documents` | `AssetsRead` | `Documents.list/2` | 200 `rows, next_cursor` |
   | `GET /documents/:id` | `AssetsRead` | `Documents.fetch/3` | 200 document |
   | `POST /counts`, `PUT /counts/:id` (whole-document replace of a draft), `POST /counts/:id/issue`, `POST /counts/:id/cancel` (empty bodies; REQ-816) | `AssetsCountOrder` | 201 / 200 `Counts` order view |
@@ -158,6 +159,7 @@ defmodule Letflow.Modules.Assets.Router do
   alias Letflow.Modules.Assets.Documents
   alias Letflow.Modules.Assets.Documents.Checks
   alias Letflow.Modules.Assets.Documents.Posting
+  alias Letflow.Modules.Assets.Documents.Withdraw
   alias Letflow.Modules.Assets.FormCountInv8
   alias Letflow.Modules.Assets.FormDa1
   alias Letflow.Modules.Assets.FormDa2
@@ -402,6 +404,32 @@ defmodule Letflow.Modules.Assets.Router do
               doc_body(conn),
               who,
               authorized,
+              fetch
+            )
+
+          doc_render(conn, result, 200)
+      end
+    end)
+  end
+
+  # T-3663 (stage 1 of D-224): the author takes back their own pending posting request. Who the
+  # author is comes from the instance, never from the body; see `Documents.Withdraw`.
+  authz_post "/documents/:id/withdraw", :AssetsWithdraw do
+    with_doc_access(conn, :withdraw, fn conn, access ->
+      case read_authorized(conn) do
+        nil ->
+          Response.not_found(conn)
+
+        authorized ->
+          opts = [stock_authorized: read_authorized_stock(conn)]
+          fetch = fn prefix, id -> Documents.fetch(prefix, id, authorized, opts) end
+
+          result =
+            Withdraw.run(
+              access.prefix,
+              conn.params["id"],
+              doc_body(conn),
+              access.actor_id,
               fetch
             )
 
@@ -774,6 +802,20 @@ defmodule Letflow.Modules.Assets.Router do
     do: problem(conn, Error.conflict("request refused"), Atom.to_string(reason))
 
   defp doc_refuse(conn, :reason_invalid), do: unprocessable(conn, "reason_invalid")
+
+  # T-3663: the refusals of the withdraw route.
+  defp doc_refuse(conn, reason) when reason in [:document_posted, :document_not_issued],
+    do: problem(conn, Error.conflict("request refused"), Atom.to_string(reason))
+
+  defp doc_refuse(conn, :request_not_pending),
+    do: problem(conn, Error.conflict("request refused"), "request_not_pending")
+
+  defp doc_refuse(conn, reason) when reason in [:not_request_author, :service_principal],
+    do: problem(conn, Error.forbidden("not permitted"), Atom.to_string(reason))
+
+  defp doc_refuse(conn, {:unprocessable, reason}) when is_atom(reason),
+    do: unprocessable(conn, Atom.to_string(reason))
+
   defp doc_refuse(conn, :too_many_card_moves), do: unprocessable(conn, "too_many_card_moves")
   defp doc_refuse(conn, :invalid_filter), do: unprocessable(conn, "invalid_filter")
 

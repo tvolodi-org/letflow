@@ -37,7 +37,7 @@ defmodule Letflow.CreateNegativeBalanceSettingsTest do
     schema = fx.schema_name
 
     assert {@version, CreateNegativeBalanceSettings} =
-             Enum.at(TenantProvisioning.tenant_scoped_migrations(), -17)
+             Enum.at(TenantProvisioning.tenant_scoped_migrations(), -21)
 
     refute check_exists?(schema)
 

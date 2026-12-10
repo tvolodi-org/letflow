@@ -1,0 +1,383 @@
+{
+  "id": "BP-PLATFORM-14-promote-process",
+  "bp_entry": "BP-PLATFORM-14",
+  "title": "Promote a definition as a platform process, approved through the approval route of module platform: one approver approves, a no stops the route, no route row refuses the start",
+  "description": "T-3033 (BP-PLATFORM-14 PROMOTE-5, docs/design-bp-platform-14.md section 10; rewritten 9 Dec 2026). The approval step is played through the route: step 1 the administrator sets the route of module platform (one stage, one approver, PUT /api/v1/approval-routes/platform); step 2 the starter starts platform.promote_definition; step 3 a DIFFERENT approver approves through the task (POST /api/v1/tasks/:id/complete, decision approve); step 4 the variant where the approver says no and the promotion stops, the later steps never run; plus the refusal 'no route row'. Steps s1..s1c need no tenant and run; every step that uses a throwaway source or target tenant keeps blocked_by BP-PLATFORM-01 v2 until the PM decides; the no-route refusal is blocked until a route starts the promotion through start_promote_definition. The second approver is the actor 'approver' (another holder of the platform administrator role, uat-platform-approver; the token is minted only when a step that names it runs). The route is cleared in cleanup. Invented example values only.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "bpm-default",
+    "actors": {
+      "platform-admin": {
+        "user": "admin-user",
+        "tenant": "bpm-default",
+        "base_url": "https://qa.bizdala.com"
+      },
+      "approver": {
+        "user": "uat-platform-approver",
+        "tenant": "bpm-default",
+        "base_url": "https://qa.bizdala.com"
+      }
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "platform-admin",
+      "says": "Step 1: the administrator sets the approval route of module platform: one stage, one approver (the role of the platform administrators), one approval needed.",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/approval-routes/platform",
+        "body": {
+          "stages": [
+            {
+              "who": {
+                "role": "PLATFORM_ADMIN"
+              },
+              "how_many": 1
+            }
+          ],
+          "reason": "UAT BP-PLATFORM-14 ${run_id}"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.module_id": "platform",
+          "$.stages[0].how_many": 1
+        }
+      }
+    },
+    {
+      "id": "s1b",
+      "actor": "platform-admin",
+      "says": "The route reads back with its stage.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/approval-routes"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s1c",
+      "actor": "platform-admin",
+      "says": "A stage that names a role nobody holds is refused when saved; the route of step 1 stays.",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/approval-routes/platform",
+        "body": {
+          "stages": [
+            {
+              "who": {
+                "role": "no-such-role-uat"
+              },
+              "how_many": 1
+            }
+          ],
+          "reason": "UAT BP-PLATFORM-14 ${run_id}"
+        }
+      },
+      "expect": {
+        "status": 422,
+        "json": {
+          "$.detail": "unknown_role"
+        }
+      }
+    },
+    {
+      "id": "s1d",
+      "actor": "platform-admin",
+      "says": "The throwaway source company (registered by the registration process) is read by its slug; its id is the source of the promotion.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants/uat-tmp-fixture"
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "source_id": "$.id"
+      },
+      "blocked_by": "BP-PLATFORM-01 v2: the throwaway source and target tenants of this play come from the registration process (uat-tmp-*); blocked until the PM decides to lift it"
+    },
+    {
+      "id": "s1e",
+      "actor": "platform-admin",
+      "says": "The throwaway target company is read by its slug; its id is the target of the promotion.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants/uat-tmp-promote-target"
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "target_id": "$.id"
+      },
+      "blocked_by": "BP-PLATFORM-01 v2: the throwaway source and target tenants of this play come from the registration process (uat-tmp-*); blocked until the PM decides to lift it"
+    },
+    {
+      "id": "s2",
+      "actor": "platform-admin",
+      "says": "Step 2: the starter starts the promotion of a throwaway source definition into a throwaway target tenant. The instance waits at the approval stage.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances",
+        "body": {
+          "definition_name": "platform.promote_definition",
+          "initial_variables": {
+            "source_tenant_id": "${source_id}",
+            "target_tenant_id": "${target_id}",
+            "process_key": "uat-promote-a"
+          }
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "$.instance_id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "inst_yes": "$.instance_id"
+      },
+      "blocked_by": "BP-PLATFORM-01 v2: the throwaway source and target tenants of this play come from the registration process (uat-tmp-*); blocked until the PM decides to lift it"
+    },
+    {
+      "id": "s2b",
+      "actor": "platform-admin",
+      "says": "Nothing is promoted yet: the instance waits (RUNNING) and its open task is the approval of the route.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/instances/${inst_yes}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.status": "RUNNING"
+        }
+      },
+      "poll": {
+        "within_s": "${run_within_s}",
+        "interval_s": 2
+      },
+      "save": {
+        "task_yes": "$.open_tasks[0].id"
+      },
+      "blocked_by": "BP-PLATFORM-01 v2: the throwaway source and target tenants of this play come from the registration process (uat-tmp-*); blocked until the PM decides to lift it"
+    },
+    {
+      "id": "s2c",
+      "actor": "platform-admin",
+      "says": "The starter cannot approve their own promotion: refused, the instance keeps waiting.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tasks/${task_yes}/complete",
+        "body": {
+          "decision": "approve"
+        }
+      },
+      "expect": {
+        "status": [
+          403,
+          409
+        ]
+      },
+      "blocked_by": "BP-PLATFORM-01 v2: the throwaway source and target tenants of this play come from the registration process (uat-tmp-*); blocked until the PM decides to lift it"
+    },
+    {
+      "id": "s3",
+      "actor": "approver",
+      "says": "Step 3: a DIFFERENT approver approves through the task.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tasks/${task_yes}/complete",
+        "body": {
+          "decision": "approve"
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "blocked_by": "BP-PLATFORM-01 v2: the throwaway source and target tenants of this play come from the registration process (uat-tmp-*); blocked until the PM decides to lift it"
+    },
+    {
+      "id": "s3b",
+      "actor": "platform-admin",
+      "says": "After the approval the instance COMPLETES: the promote step ran.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/instances/${inst_yes}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.status": "COMPLETED"
+        }
+      },
+      "poll": {
+        "within_s": "${run_within_s}",
+        "interval_s": 2
+      },
+      "blocked_by": "BP-PLATFORM-01 v2: the throwaway source and target tenants of this play come from the registration process (uat-tmp-*); blocked until the PM decides to lift it"
+    },
+    {
+      "id": "s4",
+      "actor": "platform-admin",
+      "says": "Step 4, the variant where the approver says no: the starter starts a second promotion.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances",
+        "body": {
+          "definition_name": "platform.promote_definition",
+          "initial_variables": {
+            "source_tenant_id": "${source_id}",
+            "target_tenant_id": "${target_id}",
+            "process_key": "uat-promote-b"
+          }
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "$.instance_id": {
+            "exists": true
+          }
+        }
+      },
+      "save": {
+        "inst_no": "$.instance_id"
+      },
+      "blocked_by": "BP-PLATFORM-01 v2: the throwaway source and target tenants of this play come from the registration process (uat-tmp-*); blocked until the PM decides to lift it"
+    },
+    {
+      "id": "s4b",
+      "actor": "platform-admin",
+      "says": "Read the open approval task of the second promotion.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/instances/${inst_no}"
+      },
+      "expect": {
+        "status": 200
+      },
+      "poll": {
+        "within_s": "${run_within_s}",
+        "interval_s": 2
+      },
+      "save": {
+        "task_no": "$.open_tasks[0].id"
+      },
+      "blocked_by": "BP-PLATFORM-01 v2: the throwaway source and target tenants of this play come from the registration process (uat-tmp-*); blocked until the PM decides to lift it"
+    },
+    {
+      "id": "s4c",
+      "actor": "approver",
+      "says": "The different approver says no.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tasks/${task_no}/complete",
+        "body": {
+          "decision": "reject"
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "blocked_by": "BP-PLATFORM-01 v2: the throwaway source and target tenants of this play come from the registration process (uat-tmp-*); blocked until the PM decides to lift it"
+    },
+    {
+      "id": "s4d",
+      "actor": "platform-admin",
+      "says": "The promotion stopped: the instance is CANCELLED and the later steps never ran.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/instances/${inst_no}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.status": "CANCELLED"
+        }
+      },
+      "poll": {
+        "within_s": "${run_within_s}",
+        "interval_s": 2
+      },
+      "blocked_by": "BP-PLATFORM-01 v2: the throwaway source and target tenants of this play come from the registration process (uat-tmp-*); blocked until the PM decides to lift it"
+    },
+    {
+      "id": "s5",
+      "actor": "platform-admin",
+      "says": "Refusal 'no route row', part 1: the route is cleared.",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/approval-routes/platform",
+        "body": {
+          "stages": [],
+          "reason": "UAT BP-PLATFORM-14 no route ${run_id}"
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "blocked_by": "no HTTP route calls start_promote_definition yet (POST /api/v1/instances does not check the route row), so the refusal 'no route row' is not reachable through the API; lift when a route starts the promotion through that function"
+    },
+    {
+      "id": "s5b",
+      "actor": "platform-admin",
+      "says": "Refusal 'no route row', part 2: the start of a promotion is refused (approval_route_missing) and nothing is started.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances",
+        "body": {
+          "definition_name": "platform.promote_definition",
+          "initial_variables": {
+            "source_tenant_id": "${source_id}",
+            "target_tenant_id": "${target_id}",
+            "process_key": "uat-promote-c"
+          }
+        }
+      },
+      "expect": {
+        "status": 422,
+        "json": {
+          "$.detail": "approval_route_missing"
+        }
+      },
+      "blocked_by": "no HTTP route calls start_promote_definition yet (POST /api/v1/instances does not check the route row), so the refusal 'no route row' is not reachable through the API; lift when a route starts the promotion through that function",
+      "requires": [
+        "source_id",
+        "target_id"
+      ]
+    }
+  ],
+  "outputs": {},
+  "residue_check": false,
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "platform-admin",
+      "says": "Clear the route of module platform (a PUT with no stages deletes it).",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/approval-routes/platform",
+        "body": {
+          "stages": [],
+          "reason": "UAT cleanup ${run_id}"
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ],
+  "defaults": {
+    "run_within_s": "60"
+  }
+}

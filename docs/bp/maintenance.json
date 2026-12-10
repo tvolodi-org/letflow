@@ -26,7 +26,7 @@
         ],
         "route": "POST /api/v1/modules/maintenance/requests",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:50",
+          "lib/letflow/modules/maintenance/router.ex:51",
           "lib/letflow/modules/maintenance/requests.ex:75",
           "lib/letflow/modules/maintenance/access.ex:25",
           "web/src/modules/maintenance/maintenanceRoutes.tsx:22"
@@ -89,7 +89,7 @@
         ],
         "route": "POST /api/v1/modules/maintenance/requests/:id/photos",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:108",
+          "lib/letflow/modules/maintenance/router.ex:109",
           "lib/letflow/modules/maintenance/photos.ex:52"
         ],
         "result": "201 with the photo view (id, position, caption, thumbnail flag, time), 200 on a replay of the same content; the request view shows photo_count"
@@ -102,7 +102,7 @@
         ],
         "route": "GET /api/v1/modules/maintenance/requests/:id/photos",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:112",
+          "lib/letflow/modules/maintenance/router.ex:113",
           "lib/letflow/modules/maintenance/photos.ex:44"
         ],
         "result": "200 with the photos of the request"
@@ -118,8 +118,8 @@
           "GET /api/v1/modules/maintenance/requests/:id/photos/:photo_id/thumbnail"
         ],
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:116",
-          "lib/letflow/modules/maintenance/router.ex:120",
+          "lib/letflow/modules/maintenance/router.ex:117",
+          "lib/letflow/modules/maintenance/router.ex:121",
           "lib/letflow/modules/maintenance/photos.ex:88"
         ],
         "result": "200 with the stored bytes, stored content type, nosniff, inline, private cache"
@@ -176,7 +176,7 @@
         ],
         "route": "GET /api/v1/modules/maintenance/requests",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:69",
+          "lib/letflow/modules/maintenance/router.ex:70",
           "lib/letflow/modules/maintenance/requests.ex:195",
           "web/src/modules/maintenance/maintenanceRoutes.tsx:21"
         ],
@@ -192,7 +192,7 @@
         ],
         "route": "GET /api/v1/modules/maintenance/requests/:id",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:84",
+          "lib/letflow/modules/maintenance/router.ex:85",
           "lib/letflow/modules/maintenance/requests.ex:219",
           "web/src/modules/maintenance/maintenanceRoutes.tsx:23"
         ],
@@ -206,7 +206,7 @@
         ],
         "route": "POST /api/v1/modules/maintenance/requests/:id/reject",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:90",
+          "lib/letflow/modules/maintenance/router.ex:91",
           "lib/letflow/modules/maintenance/requests.ex:317"
         ],
         "result": "200 with status rejected and the reason; audited"
@@ -262,7 +262,7 @@
         ],
         "route": "POST /api/v1/modules/maintenance/orders",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:125",
+          "lib/letflow/modules/maintenance/router.ex:126",
           "lib/letflow/modules/maintenance/orders.ex:87",
           "priv/modules/maintenance/pack.json:60"
         ],
@@ -320,7 +320,7 @@
         ],
         "route": "POST /api/v1/modules/maintenance/orders/:id/assign",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:158",
+          "lib/letflow/modules/maintenance/router.ex:159",
           "lib/letflow/modules/maintenance/orders.ex:411",
           "lib/letflow/modules/maintenance/orders.ex:423"
         ],
@@ -499,7 +499,7 @@
         ],
         "route": "GET /api/v1/modules/maintenance/orders",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:137",
+          "lib/letflow/modules/maintenance/router.ex:138",
           "lib/letflow/modules/maintenance/orders.ex:477"
         ],
         "result": "200 with rows and next_cursor"
@@ -512,7 +512,7 @@
         ],
         "route": "GET /api/v1/modules/maintenance/orders/:id",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:152",
+          "lib/letflow/modules/maintenance/router.ex:153",
           "lib/letflow/modules/maintenance/orders.ex:465"
         ],
         "result": "200 with the order view, the five done/close fields null until set"
@@ -976,12 +976,12 @@
           "POST /api/v1/modules/maintenance/orders/:id/assign"
         ],
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:84",
-          "lib/letflow/modules/maintenance/router.ex:90",
-          "lib/letflow/modules/maintenance/router.ex:152",
-          "lib/letflow/modules/maintenance/router.ex:158",
+          "lib/letflow/modules/maintenance/router.ex:85",
+          "lib/letflow/modules/maintenance/router.ex:91",
+          "lib/letflow/modules/maintenance/router.ex:153",
+          "lib/letflow/modules/maintenance/router.ex:159",
           "lib/letflow/modules/maintenance/access.ex:25",
-          "lib/letflow/modules/maintenance/router.ex:202"
+          "lib/letflow/modules/maintenance/router.ex:203"
         ],
         "result": "404 on every call, same body as an unknown id; tenant B's records unchanged"
       },
@@ -998,9 +998,9 @@
           "POST /api/v1/modules/maintenance/requests/:id/photos"
         ],
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:108",
-          "lib/letflow/modules/maintenance/router.ex:112",
-          "lib/letflow/modules/maintenance/router.ex:116",
+          "lib/letflow/modules/maintenance/router.ex:109",
+          "lib/letflow/modules/maintenance/router.ex:113",
+          "lib/letflow/modules/maintenance/router.ex:117",
           "lib/letflow/modules/maintenance/photos.ex:111"
         ],
         "result": "404 for tenant B's request, and for another request's photo id"
@@ -1066,7 +1066,7 @@
         "code_refs": [
           "lib/letflow/modules/maintenance/maintenance.ex:98",
           "lib/letflow/modules/maintenance/access.ex:19",
-          "lib/letflow/modules/maintenance/router.ex:50"
+          "lib/letflow/modules/maintenance/router.ex:51"
         ],
         "result": "403 on each route, nothing changed"
       },
@@ -1081,8 +1081,8 @@
           "GET /api/v1/modules/maintenance/requests/:id/photos"
         ],
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:108",
-          "lib/letflow/modules/maintenance/router.ex:112"
+          "lib/letflow/modules/maintenance/router.ex:109",
+          "lib/letflow/modules/maintenance/router.ex:113"
         ],
         "result": "403 on the upload and on the list"
       }
@@ -1138,8 +1138,8 @@
         ],
         "code_refs": [
           "lib/letflow/modules/maintenance/access.ex:25",
-          "lib/letflow/modules/maintenance/router.ex:202",
-          "lib/letflow/modules/maintenance/router.ex:69"
+          "lib/letflow/modules/maintenance/router.ex:203",
+          "lib/letflow/modules/maintenance/router.ex:70"
         ],
         "result": "404 on reads by id and writes; 200 with rows [] on the list"
       },
@@ -1151,7 +1151,7 @@
         ],
         "route": "GET /api/v1/modules/maintenance/orders",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:137",
+          "lib/letflow/modules/maintenance/router.ex:138",
           "lib/letflow/modules/maintenance/flag.ex:17"
         ],
         "result": "404, nothing written on a write call"
@@ -1286,7 +1286,7 @@
         ],
         "route": "POST /api/v1/modules/maintenance/orders/:id/assign",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:158",
+          "lib/letflow/modules/maintenance/router.ex:159",
           "lib/letflow/modules/maintenance/orders.ex:411"
         ],
         "result": "409 order_not_assignable on a closed order"
@@ -1386,7 +1386,7 @@
     "id": "BP-MAINTENANCE-21",
     "area": "maintenance",
     "title": "Security: inputs that do not exist in this area (recorded, not applicable)",
-    "description": "The operator asked for voice, webhook and old-address inputs. The maintenance module has none: no voice route, no inbound webhook, no shared-access (old address) route, and the module is only on the new API path. The only outward notice is the task_assigned mail and bell, produced by the core task reassign. Recorded here so a later slice that adds one (the phone app, REQ-900) must add its own security process. Why it stays partial (re-checked 2026-12-02 on origin/main 1d45fc4f2): the entry records absent inputs, so it has nothing to walk; its one positive claim (a path outside the twelve routes is refused as unmatched) is declared at lib/letflow/modules/maintenance/router.ex:179 (authz_unmatched(:ordinary)) but still has no test (grep -rn unmatched test/letflow/modules/maintenance is empty), and the release flag :maintenance_enabled is false in config/config.exs:201 (true only in config/test.exs:314), so QA answers 404 for the module. Needed first: a QA tenant with the module on, a technician login, and an ExUnit test of the unmatched path.",
+    "description": "The operator asked for voice, webhook and old-address inputs. The maintenance module has none: no voice route, no inbound webhook, no shared-access (old address) route, and the module is only on the new API path. The only outward notice is the task_assigned mail and bell, produced by the core task reassign. Recorded here so a later slice that adds one (the phone app, REQ-900) must add its own security process. Why it stays partial (re-checked 2026-12-02 on origin/main 1d45fc4f2): the entry records absent inputs, so it has nothing to walk; its one positive claim (a path outside the twelve routes is refused as unmatched) is declared at lib/letflow/modules/maintenance/router.ex:180 (authz_unmatched(:ordinary)) but still has no test (grep -rn unmatched test/letflow/modules/maintenance is empty), and the release flag :maintenance_enabled is false in config/config.exs:201 (true only in config/test.exs:314), so QA answers 404 for the module. Needed first: a QA tenant with the module on, a technician login, and an ExUnit test of the unmatched path.",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -1407,8 +1407,8 @@
         ],
         "route": "POST /api/v1/modules/maintenance/orders/:id/assign",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:158",
-          "lib/letflow/modules/maintenance/router.ex:179"
+          "lib/letflow/modules/maintenance/router.ex:159",
+          "lib/letflow/modules/maintenance/router.ex:180"
         ],
         "result": "the only unmatched-route behaviour: authz_unmatched(:ordinary) refuses a path that is not one of the twelve routes (declared by the router; no maintenance test asserts it)"
       }
@@ -1425,7 +1425,7 @@
     "security": true,
     "automation": "planned",
     "automation_note": "No runner scenario, by a runner gap (T-2564, D-170): check_processes.py check_path refuses a step whose method and path match no route of the router files (check_processes.py:380), and this process is exactly the claim that paths and methods outside the twelve routes (voice, webhook, shared access, PATCH, PUT or DELETE on an order) are answered 404. Runner task: an explicit `unmatched_probe` step marker that exempts the route check, then write the probes. Also needs the module installed on a QA tenant and the missing ExUnit test of the unmatched path.",
-    "gap": "Nothing to walk today (re-checked 2026-12-02 on origin/main 1d45fc4f2, unchanged): the unmatched refusal (router.ex:179) has no ExUnit test (grep -rn unmatched test/letflow/modules/maintenance is empty); the release flag :maintenance_enabled is false in config/config.exs:201 (true only in config/test.exs:314), so QA answers 404 for the module; the runner has no unmatched_probe marker (check_path at scripts/uat/check_processes.py:512 refuses unknown routes). WAITING FOR: an ExUnit test, the flag on for a QA tenant, and a runner marker. Not probed to see if it works."
+    "gap": "Nothing to walk today (re-checked 2026-12-02 on origin/main 1d45fc4f2, unchanged): the unmatched refusal (router.ex:180) has no ExUnit test (grep -rn unmatched test/letflow/modules/maintenance is empty); the release flag :maintenance_enabled is false in config/config.exs:201 (true only in config/test.exs:314), so QA answers 404 for the module; the runner has no unmatched_probe marker (check_path at scripts/uat/check_processes.py:512 refuses unknown routes). WAITING FOR: an ExUnit test, the flag on for a QA tenant, and a runner marker. Not probed to see if it works."
   },
   {
     "id": "BP-MAINTENANCE-22",
@@ -1508,8 +1508,8 @@
           "lib/letflow/modules/maintenance/requests.ex:77",
           "lib/letflow/modules/maintenance/requests.ex:174",
           "lib/letflow/modules/router_kit.ex:73",
-          "lib/letflow/modules/maintenance/router.ex:50",
-          "lib/letflow/modules/maintenance/router.ex:134"
+          "lib/letflow/modules/maintenance/router.ex:51",
+          "lib/letflow/modules/maintenance/router.ex:135"
         ],
         "result": "replay = same record; reuse = 409; malformed = 422 with the reason; nothing extra written"
       }
@@ -1530,5 +1530,603 @@
     "security": true,
     "automation": "scenario_blocked",
     "automation_note": "Runner scenario written (T-2564, D-170) and kept out of the dry-run set by `dry_run.blocked_by: module-not-installed-on-active-tenant`: module maintenance is installed on no active roster tenant and the release flag is off on QA (every route answers 404). Infra decides where to install it and switch the flag on; the marker is then removed by that task."
+  },
+  {
+    "id": "BP-MAINTENANCE-24",
+    "area": "maintenance",
+    "title": "Equipment class and its period plan (class record, work types with periods, card link, order fields) - M-6",
+    "description": "A planner defines an equipment CLASS (for example 'conveyor' or 'forklift') once, and hangs ONE plan template on it; the 1000 items of Client 1 take the plan from their class, so one change fixes all of them (D-244 point 3); one item may carry an exception (its own period or 'excluded'). The plan template is a list of WORK TYPES, each with its own PERIOD (for example a check every month, a lubrication every 3 months, an overhaul every 12 months) and a checklist text (owner requirement D-269). The card gets one optional link to its class, the work order gets three optional fields (type corrective or preventive, plan, planned date). Common practice: preventive maintenance as planned, periodic work per equipment class (EN 13306:2017 terminology of preventive and planned maintenance; Moubray, Reliability-centered Maintenance, 2nd ed. 1997, grouping of tasks into one visit; clause and page numbers UNVERIFIED, not opened in this step). CORE: class, work types with periods, one order per due date, combine rule. TENANT CUSTOMIZATION: the classes, the work types and periods, the combine mode, the caps, the horizon. Side of the rule (D-223): a planner decides, so it is a business process; deriving the plan items of a class is a function. HOME OF THE CLASS (open owner question 2 of docs/backlog-candidates-master.md, which also offers it as M-21: ONE deliverable, queue it once): this page RECOMMENDS the maintenance module, because the class carries work types and periods and maintenance already depends on assets (maintenance.ex:90 region; the assets card knows nothing about maintenance, assets_card.json:8 kind is only fixed, low_value or intangible); the link card to class is then kept by maintenance (a link table keyed by card id), not as a column of the assets card. OPEN POINT: the owner confirms maintenance or assets. Reading of today: no class, no plan, no meter, no type on the order (the order has no status field; Orders.create at orders.ex:87 takes asset_card_id, description, urgency, request_id, assignee_user_id).",
+    "actors": [
+      {
+        "role": "TENANT_ADMIN (planner)",
+        "permission": "MaintenancePlanManage (new, planned; today only TENANT_ADMIN and PLATFORM_ADMIN would hold it, no role grant)"
+      }
+    ],
+    "preconditions": [
+      "the release flag `:maintenance_enabled` is on (false in config/config.exs:201; OFF on QA and production today; M-3 asks for a per-tenant flag)",
+      "module maintenance is installed for the tenant; version on main is 0.6.0 (lib/letflow/modules/maintenance/maintenance.ex:90), the build task of this row bumps it",
+      "the tenant's assets module has active cards (about 1000 for Client 1)",
+      "the PM's word on the first slice is given (D-244)"
+    ],
+    "tasks": [
+      {
+        "actor": "TENANT_ADMIN (planner)",
+        "forms": [],
+        "functions": [
+          "Letflow.Modules.Maintenance.Classes.create",
+          "Letflow.Modules.Maintenance.Classes.update"
+        ],
+        "route": [
+          "POST /api/v1/modules/maintenance/classes",
+          "PUT /api/v1/modules/maintenance/classes/:id"
+        ],
+        "code_refs": [
+          "lib/letflow/modules/maintenance/router.ex:199",
+          "lib/letflow/modules/maintenance/router.ex:232",
+          "lib/letflow/modules/maintenance/classes.ex:55",
+          "lib/letflow/modules/maintenance/classes.ex:76"
+        ],
+        "result": "a class with work types of different periods (201 / 200 class view); a duplicate code is 409 class_code_taken; a period of 0 or a blank name is 422"
+      },
+      {
+        "actor": "TENANT_ADMIN (planner)",
+        "forms": [],
+        "functions": [
+          "Letflow.Modules.Maintenance.Classes.list",
+          "Letflow.Modules.Maintenance.Classes.get"
+        ],
+        "route": [
+          "GET /api/v1/modules/maintenance/classes",
+          "GET /api/v1/modules/maintenance/classes/:id"
+        ],
+        "code_refs": [
+          "lib/letflow/modules/maintenance/router.ex:211",
+          "lib/letflow/modules/maintenance/router.ex:226",
+          "lib/letflow/modules/maintenance/classes.ex:112",
+          "lib/letflow/modules/maintenance/classes.ex:105"
+        ],
+        "result": "200 with the classes sorted by code, or one class with the number of linked cards"
+      },
+      {
+        "actor": "TENANT_ADMIN (planner)",
+        "forms": [],
+        "functions": [
+          "Letflow.Modules.Maintenance.Classes.link_card"
+        ],
+        "route": "PUT /api/v1/modules/maintenance/cards/:card_id/class",
+        "code_refs": [
+          "lib/letflow/modules/maintenance/router.ex:244",
+          "lib/letflow/modules/maintenance/classes.ex:187"
+        ],
+        "result": "the card is linked to one class with its exceptions (excluded, or its own period); a second class is 409 card_has_class; class_id null unlinks"
+      },
+      {
+        "actor": "TENANT_ADMIN (planner)",
+        "forms": [],
+        "functions": [
+          "Letflow.Modules.Maintenance.Classes.card_plan",
+          "Letflow.Modules.Maintenance.Combine.due"
+        ],
+        "route": "GET /api/v1/modules/maintenance/cards/:card_id/plan",
+        "code_refs": [
+          "lib/letflow/modules/maintenance/router.ex:256",
+          "lib/letflow/modules/maintenance/classes.ex:278",
+          "lib/letflow/modules/maintenance/combine.ex:50"
+        ],
+        "result": "the effective works of the card and the due dates combined by the company mode (derived on read, not stored; stored plan items are M-7)"
+      },
+      {
+        "actor": "TENANT_ADMIN (planner)",
+        "forms": [
+          "web/src/modules/maintenance/MaintenanceOrdersPage.tsx (part 2: columns Type and Planned date)"
+        ],
+        "functions": [
+          "Letflow.Modules.Maintenance.Orders.create"
+        ],
+        "route": "POST /api/v1/modules/maintenance/orders",
+        "code_refs": [
+          "lib/letflow/modules/maintenance/orders.ex:190"
+        ],
+        "result": "the order carries type (corrective default, preventive), planned_date and plan_id (null; written by the later sweep)"
+      }
+    ],
+    "inputs": [
+      "class name and code",
+      "work types: name, period (days or months), checklist text",
+      "card to class link",
+      "per-card exception: own period or excluded"
+    ],
+    "outputs": [
+      "class id",
+      "plan template id",
+      "derived plan items",
+      "audit rows (who, when, old, new)"
+    ],
+    "refusals": [
+      "a caller without MaintenancePlanManage: 403 (no role grant by default)",
+      "one class per card: a second class for the same card is refused 409",
+      "a period of 0 or negative, a work type with no name: 422 with a fixed reason",
+      "a card that is inactive gets no derived item"
+    ],
+    "scenario": null,
+    "status": "partial",
+    "requirement": "REQ-914 (docs/requirements.yaml): the backend, built by task T-4226; the screens (admin/maintenance/classes, the card section, the order columns, the combine-mode choice) are part 2",
+    "tests": [
+      "test/letflow/modules/maintenance/classes_router_test.exs",
+      "test/letflow/modules/maintenance/combine_test.exs"
+    ],
+    "automation": "scenario_blocked",
+    "automation_note": "Backend built in module version 0.7.0 (lib/letflow/modules/maintenance/classes.ex, combine.ex, settings.ex, router.ex); the screens are part 2, so the row is partial. Tests: test/letflow/modules/maintenance/classes_router_test.exs, combine_test.exs."
+  },
+  {
+    "id": "BP-MAINTENANCE-25",
+    "area": "maintenance",
+    "title": "Company setting: how work of different periods combine on one date (ABSORB or ADD UP) - D-269",
+    "description": "A tenant administrator sets, for the company, how two works of a plan fall together when their due dates coincide: ABSORB (the work with the LONGER period includes the shorter one: ONE visit on the common date, one order) or ADD UP (both are done: one order per work). BOTH modes must be selectable by configuration (owner D-269, 7 Dec 2026). Example: a monthly check and a quarterly lubrication meet every third month; ABSORB makes one order for the lubrication whose checklist includes the check, ADD UP makes two orders. The setting is read by the sweep (BP-MAINTENANCE-27) and by the plan preview. Common practice: preventive maintenance as planned, periodic work per equipment class (EN 13306:2017 terminology of preventive and planned maintenance; Moubray, Reliability-centered Maintenance, 2nd ed. 1997, grouping of tasks into one visit; clause and page numbers UNVERIFIED, not opened in this step). CORE: class, work types with periods, one order per due date, combine rule. TENANT CUSTOMIZATION: the classes, the work types and periods, the combine mode, the caps, the horizon. Default: this page proposes ABSORB as the default of a new tenant (one visit per date is the usual practice of grouping tasks; UAT assumption, to be confirmed by the process owner). OPEN POINT for the owner: under ADD UP, are the two works two orders (this page's recommendation: one order per work type, so the unique due key, the caps and the closing of each stay per work) or one order with two checklists. A change of the mode applies to dates not yet generated; orders already made keep their shape. Where it lives: a module setting of maintenance (maintenance.ex:127 holds the `settings_schema` with `combine_mode`).",
+    "actors": [
+      {
+        "role": "TENANT_ADMIN",
+        "permission": "MaintenancePlanManage (new, planned)"
+      }
+    ],
+    "preconditions": [
+      "the release flag `:maintenance_enabled` is on (false in config/config.exs:201; OFF on QA and production today; M-3 asks for a per-tenant flag)",
+      "module maintenance is installed for the tenant; version on main is 0.6.0 (lib/letflow/modules/maintenance/maintenance.ex:90), the build task of this row bumps it"
+    ],
+    "tasks": [
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [
+          "Letflow.Modules.Maintenance.Settings.put_combine_mode"
+        ],
+        "route": "PUT /api/v1/modules/maintenance/settings",
+        "code_refs": [
+          "lib/letflow/modules/maintenance/router.ex:269",
+          "lib/letflow/modules/maintenance/settings.ex:42",
+          "lib/letflow/modules/maintenance/maintenance.ex:114"
+        ],
+        "result": "the mode is stored per company; one audit row names who changed it with the value before and after; any other value is 422 combine_mode_invalid"
+      },
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [
+          "Letflow.Modules.Maintenance.Settings.combine_mode"
+        ],
+        "route": "GET /api/v1/modules/maintenance/settings",
+        "code_refs": [
+          "lib/letflow/modules/maintenance/router.ex:263",
+          "lib/letflow/modules/maintenance/settings.ex:30"
+        ],
+        "result": "200 with combine_mode (absorb when unset)"
+      }
+    ],
+    "inputs": [
+      "combine_mode: absorb or add_up"
+    ],
+    "outputs": [
+      "the stored mode",
+      "an audit row"
+    ],
+    "refusals": [
+      "a value other than absorb or add_up: 422 with a fixed reason",
+      "a caller without MaintenancePlanManage: 403"
+    ],
+    "scenario": null,
+    "status": "partial",
+    "requirement": "REQ-914 (docs/requirements.yaml): the backend, built by task T-4226; the screens (admin/maintenance/classes, the card section, the order columns, the combine-mode choice) are part 2",
+    "tests": [
+      "test/letflow/modules/maintenance/classes_router_test.exs",
+      "test/letflow/modules/maintenance/combine_test.exs"
+    ],
+    "automation": "scenario_blocked",
+    "automation_note": "Backend built in module version 0.7.0 (lib/letflow/modules/maintenance/classes.ex, combine.ex, settings.ex, router.ex); the screens are part 2, so the row is partial. Tests: test/letflow/modules/maintenance/classes_router_test.exs, combine_test.exs."
+  },
+  {
+    "id": "BP-MAINTENANCE-26",
+    "area": "maintenance",
+    "title": "Period plans: ONE order per due period, caps and the last-period rule after a long stop - M-7 B",
+    "description": "The plan items of BP-MAINTENANCE-24 become work orders as their dates come: each due date (anchor + n x period, for each work type) inside the horizon gets ONE order, made only through Orders.create with a client key built from plan item and due date, so a retry or a second node makes nothing new (the same key and body is the same record, BP-MAINTENANCE-23). Caps (starting values from the T-3653 page, section 3.10, settings and not rules): 20 orders per class per run, 100 per tenant per run, horizon 30 days; over the cap waits for the next run and shows overdue. AFTER A LONG STOP (D-244 b) only the LAST period's order is made, the missed periods are skipped and ONE history row says 'skipped N periods (dates), made the order for <date>'; never a burst. Pause, resume (no catch-up burst), end, change period (applies to dates not yet generated). When two works share a date the combine mode of BP-MAINTENANCE-25 decides. Common practice: preventive maintenance as planned, periodic work per equipment class (EN 13306:2017 terminology of preventive and planned maintenance; Moubray, Reliability-centered Maintenance, 2nd ed. 1997, grouping of tasks into one visit; clause and page numbers UNVERIFIED, not opened in this step). CORE: class, work types with periods, one order per due date, combine rule. TENANT CUSTOMIZATION: the classes, the work types and periods, the combine mode, the caps, the horizon. Data (built): maintenance_plan_due, one row per work per due date, UNIQUE (card, class, work, date); the plan of a card is the template of its class (class fields plan_status and plan_resumed_on). Side of the rule: the planner's actions (pause, resume, end, run now) are human single actions; Plans.run/2 is a function that starts only the existing order process, one per order; the nightly call is the sweep (BP-MAINTENANCE-27).",
+    "actors": [
+      {
+        "role": "TENANT_ADMIN (planner)",
+        "permission": "MaintenancePlanManage (built in M-6, no role grant: only TENANT_ADMIN and PLATFORM_ADMIN hold it); the run also needs MaintenanceOrderManage"
+      }
+    ],
+    "preconditions": [
+      "the release flag `:maintenance_enabled` is on (false in config/config.exs; OFF on QA and production today; M-3 asks for a per-tenant flag)",
+      "module maintenance is installed for the tenant at version 0.8.0 (lib/letflow/modules/maintenance/maintenance.ex, built by task T-4227)",
+      "BP-MAINTENANCE-24 done: a class with a plan and a card linked to it",
+      "the order process is active for the tenant (the first order activates it)"
+    ],
+    "tasks": [
+      {
+        "actor": "TENANT_ADMIN (planner)",
+        "forms": [],
+        "functions": [
+          "Letflow.Modules.Maintenance.Plans.set_status"
+        ],
+        "route": [
+          "PUT /api/v1/modules/maintenance/classes/:id/plan (body: status active, paused or ended)"
+        ],
+        "code_refs": [
+          "lib/letflow/modules/maintenance/plans.ex:852",
+          "lib/letflow/modules/maintenance/router.ex:270"
+        ],
+        "result": "a paused plan makes no order; resume makes none for the paused dates; an ended plan is never deleted, cannot be resumed (409 plan_ended) and its open orders finish; a changed period applies to dates not yet generated"
+      },
+      {
+        "actor": "TENANT_ADMIN (planner)",
+        "forms": [],
+        "functions": [
+          "Letflow.Modules.Maintenance.Plans.run",
+          "Letflow.Modules.Maintenance.Combine.pending",
+          "Letflow.Modules.Maintenance.Orders.create (the only way a plan makes an order)"
+        ],
+        "route": [
+          "POST /api/v1/modules/maintenance/plans/run"
+        ],
+        "code_refs": [
+          "lib/letflow/modules/maintenance/plans.ex:69",
+          "lib/letflow/modules/maintenance/combine.ex:112",
+          "lib/letflow/modules/maintenance/router.ex:282"
+        ],
+        "result": "one preventive order per due period inside the horizon (key = hash of card, class, lead work, date), caps per class and per run, the combine mode of BP-MAINTENANCE-25, the last past period only after a long stop with ONE maintenance_plan.periods_skipped audit row; the answer counts made, existing, waiting, skipped periods and failed entries"
+      }
+    ],
+    "inputs": [
+      "class plan status (active, paused, ended)",
+      "settings plan_horizon_days (30), plan_cap_per_class (20), plan_cap_per_run (100) through the generic tenant-modules settings route"
+    ],
+    "outputs": [
+      "orders with type preventive, plan_id (the class id) and planned_date",
+      "maintenance_plan_due rows (one per work per due date)",
+      "audit rows maintenance_plan.run, maintenance_plan.periods_skipped, maintenance_plan.status_changed"
+    ],
+    "refusals": [
+      "a second order for the same plan item and due key: refused by the unique key, answers the existing order",
+      "a paused or ended plan: no order",
+      "over the cap: the date waits, no order, shown overdue"
+    ],
+    "scenario": null,
+    "status": "partial",
+    "requirement": "REQ-916 (docs/requirements.yaml): the engine, built by task T-4227; the plans screen, the run button and the caps settings screen are part 2; the daily sweep is BP-MAINTENANCE-27 (M-7 C)",
+    "tests": [
+      "test/letflow/modules/maintenance/plans_test.exs",
+      "test/letflow/modules/maintenance/combine_test.exs"
+    ],
+    "automation": "scenario_blocked",
+    "automation_note": "Backend built in module version 0.8.0 (lib/letflow/modules/maintenance/plans.ex, combine.ex pending/3, router.ex). The planner starts the run by hand; nothing runs by itself until the sweep (BP-MAINTENANCE-27). The walkthrough test/uat/processes/BP-MAINTENANCE-26-period-plan-run.json.draft is a draft and not played: every run leaves orders on QA that no route deletes (orders are never deleted, REQ-897) and the long-stop case needs a past link date a runner cannot set. First-day burst risk: spread the plan anchors; measure the sweep on a test tenant with 1000 seeded items (T-3653 section 6)."
+  },
+  {
+    "id": "BP-MAINTENANCE-27",
+    "area": "maintenance",
+    "title": "Daily sweep: the system makes the due orders (scheduled start path) - M-7 C",
+    "description": "Once a day per tenant, at a night hour, the system runs the sweep: it reads the plan items due inside the horizon, applies the combine mode of BP-MAINTENANCE-25 where two works share a date, takes the oldest next_due first and then round-robin over classes (so a big class cannot starve others), respects the caps, and makes the orders of BP-MAINTENANCE-26 as the explicit actor 'system' with the tenant schema prefix only (INV-1). Side of the rule (D-223): machine-only main path, so it is a function, listed as a process row because it needs an audit trail and a SECURITY REVIEW (a scheduled start path with no human caller); when it fails or skips it must tell a person (the plan history row; an alarm is an open point). Pattern to follow, not to reuse as is: the tenant scheduled jobs (lib/letflow/scheduler/scheduled_job_sweep.ex:77, called from the Poller at lib/letflow/scheduler/poller.ex:565, flag read fresh each tick) and the record deadline sweep (lib/letflow/scheduler/record_deadline_sweep.ex:161). A scheduled job per asset is NOT used (hundreds of jobs, TENANT_ADMIN-only, creator authority). Common practice: preventive maintenance as planned, periodic work per equipment class (EN 13306:2017 terminology of preventive and planned maintenance; Moubray, Reliability-centered Maintenance, 2nd ed. 1997, grouping of tasks into one visit; clause and page numbers UNVERIFIED, not opened in this step). CORE: class, work types with periods, one order per due date, combine rule. TENANT CUSTOMIZATION: the classes, the work types and periods, the combine mode, the caps, the horizon. Security points the review checks: no cross-tenant read or write; the system actor has no more than Orders.create; an exception in one tenant stops that tenant's run only; two nodes in parallel make no duplicate (unique key, not a check).",
+    "actors": [
+      {
+        "role": "system (the Poller tick; audit actor named 'system')",
+        "permission": "none: not a user; runs per tenant schema, behind its own flag"
+      }
+    ],
+    "preconditions": [
+      "the release flag `:maintenance_enabled` is on (false in config/config.exs:201; OFF on QA and production today; M-3 asks for a per-tenant flag)",
+      "module maintenance is installed for the tenant; version 0.8.0 (no bump in M-7 C)",
+      "BP-MAINTENANCE-26 data exists (a class plan with a linked card)",
+      "the sweep flag is on (off by default)"
+    ],
+    "tasks": [
+      {
+        "actor": "system",
+        "forms": [],
+        "functions": [
+          "Letflow.Scheduler.MaintenancePlanSweep.run/2",
+          "Letflow.Modules.Maintenance.Plans.run/2",
+          "Letflow.Modules.Maintenance.Plans.sweep_day/3",
+          "Letflow.Modules.Maintenance.Orders.create/3",
+          "Letflow.Audit.insert_entry/3"
+        ],
+        "route": [],
+        "code_refs": [
+          "lib/letflow/scheduler/maintenance_plan_sweep.ex:85",
+          "lib/letflow/scheduler/poller.ex:627",
+          "lib/letflow/modules/maintenance/plans.ex:69",
+          "lib/letflow/modules/maintenance/orders.ex:88",
+          "lib/letflow/modules/maintenance/flag.ex:17"
+        ],
+        "result": "about 25 orders a day for the first client (cap 100 allows 4x); an audit row per run with the counts made, skipped, over cap; ABSORB makes one order for the longer work, ADD UP one per work"
+      }
+    ],
+    "inputs": [
+      "the combine mode",
+      "the caps and the horizon (settings)"
+    ],
+    "outputs": [
+      "orders",
+      "a run audit row"
+    ],
+    "refusals": [
+      "flag off: the tick does nothing (nothing is queried)",
+      "a tenant without the module installed: skipped",
+      "a tenant with no class plan: skipped, nothing written",
+      "before the hour of the tenant zone, or done for the day: skipped",
+      "another node sweeping the tenant now (advisory try-lock): skipped",
+      "over the per-class or per-run cap (counted per tenant DAY across batches of 20): the rest waits",
+      "the order process still a draft: every entry fails definition_not_active, counted in the run row (the system never activates)",
+      "a tenant in error: its run stops, other tenants go on"
+    ],
+    "scenario": null,
+    "status": "implemented",
+    "requirement": "REQ-922 (docs/requirements.yaml): the daily sweep, built by task T-4228; config :letflow, :maintenance_plan_sweep (enabled false by default, hour 2, interval_minutes 15, batch 20)",
+    "tests": [
+      "test/letflow/scheduler/maintenance_plan_sweep_test.exs SW-1..SW-12, PO-1/PO-2",
+      "test/letflow/modules/maintenance/plans_test.exs PL-12, PL-13, PL-14"
+    ],
+    "automation": "scenario_blocked",
+    "automation_note": "Built (T-4228, REQ-922). The tick cannot be driven over HTTP and a test hook route is refused (a second, wider authority path): the API scenario uses POST /plans/run, the same engine; the walkthrough draft stays blocked while the maintenance flag is off on QA. Known limit: the engine instance.create row of a system-made order names the platform sentinel as a user. Left out: a per-tenant opt-in switch and an alarm to a person.",
+    "security": true
+  },
+  {
+    "id": "BP-MAINTENANCE-28",
+    "area": "maintenance",
+    "title": "Meter readings by hand on the phone (technician) - M-8",
+    "description": "A technician opens an equipment item on the phone or PWA, sees its meters (unit, last value, date, who) and enters ONE reading (meter, value, date default now, optional note). A value lower than the last one is refused with a plain message; a wrong reading is never edited, it is corrected by a NEW flagged reading. A device feed comes later (D-244 d). The technician holds ONLY the narrow atom MaintenanceMeterReadingEnter plus MaintenanceRead (owner D-269 answer 3: technicians only); no plan, template, next_due or order right. A planner sets up the meter of an item (unit, MaintenancePlanManage). A meter-triggered plan (due when last value >= last done value + every - lead, one order per crossing) is NOT in this row: this row records the reading; the meter plan itself is a later row. Common practice: preventive maintenance as planned, periodic work per equipment class (EN 13306:2017 terminology of preventive and planned maintenance; Moubray, Reliability-centered Maintenance, 2nd ed. 1997, grouping of tasks into one visit; clause and page numbers UNVERIFIED, not opened in this step). CORE: class, work types with periods, one order per due date, combine rule. TENANT CUSTOMIZATION: the classes, the work types and periods, the combine mode, the caps, the horizon. Today: no meter and no reading exist (docs/cmms-state-and-preventive-schedule.md section 2, re-read: apps/mobile/lib/features/maintenance/ holds work_orders_screen.dart, work_orders_controller.dart, maintenance_routes.dart only). A new permission atom shifts about 15 pin files (a build note, not a business rule); grants to roles are a tenant admin's choice (no role grant by default, maintenance.ex:96).",
+    "actors": [
+      {
+        "role": "technician (a user holding TASK_WORKER plus the two atoms)",
+        "permission": "MaintenanceRead + MaintenanceMeterReadingEnter (new, planned), nothing else"
+      },
+      {
+        "role": "TENANT_ADMIN (planner)",
+        "permission": "MaintenancePlanManage (sets up the meter)"
+      }
+    ],
+    "preconditions": [
+      "the release flag `:maintenance_enabled` is on (false in config/config.exs:201; OFF on QA and production today; M-3 asks for a per-tenant flag)",
+      "module maintenance is installed for the tenant; version 0.9.0 carries the meters (lib/letflow/modules/maintenance/maintenance.ex)",
+      "a meter exists for the item (set up by the planner)",
+      "the technician user holds the two atoms: TODAY only TENANT_ADMIN and PLATFORM_ADMIN hold MaintenanceMeterReadingEnter (no role grant; decision D open)"
+    ],
+    "tasks": [
+      {
+        "actor": "technician",
+        "forms": [
+          "phone / PWA: 'Meter reading' sheet on the item log (NOT built: parts 2 and 3)"
+        ],
+        "functions": [
+          "Letflow.Modules.Maintenance.Meters.enter_reading"
+        ],
+        "route": [
+          "POST /api/v1/modules/maintenance/meters/:id/readings",
+          "GET /api/v1/modules/maintenance/meters/:id/readings",
+          "GET /api/v1/modules/maintenance/cards/:card_id/meters"
+        ],
+        "code_refs": [
+          "lib/letflow/modules/maintenance/meters.ex:127",
+          "lib/letflow/modules/maintenance/router.ex:363",
+          "lib/letflow/modules/maintenance/maintenance.ex:121"
+        ],
+        "result": "one reading row (value, read_at, read_by); the meter's last value and date move; an audit row"
+      },
+      {
+        "actor": "TENANT_ADMIN (planner)",
+        "forms": [],
+        "functions": [
+          "Letflow.Modules.Maintenance.Meters.create"
+        ],
+        "route": "POST /api/v1/modules/maintenance/meters",
+        "code_refs": [
+          "lib/letflow/modules/maintenance/meters.ex:56",
+          "lib/letflow/modules/maintenance/router.ex:345"
+        ],
+        "result": "201 with the meter view (code unique per card, at most 20 per card, unit); one audit row maintenance_meter.created"
+      }
+    ],
+    "inputs": [
+      "meter, value, date, note",
+      "correction flag"
+    ],
+    "outputs": [
+      "the reading",
+      "the meter's last value"
+    ],
+    "refusals": [
+      "a user without MaintenanceMeterReadingEnter: 403 (a plan manager or order manager does not get it by that right)",
+      "a decreasing value: 422 with a plain reason, unless sent as a flagged correction",
+      "an API token or an org-scoped grant: the 404 of an unknown meter (as in the other maintenance routes)",
+      "editing or deleting a reading: no route exists"
+    ],
+    "scenario": null,
+    "status": "partial",
+    "requirement": "REQ-923 (docs/requirements.yaml): the backend (atom, two types, `Meters`, four routes), built by task T-4229 (version 0.9.0). Remainder, to queue: the Flutter meter-reading sheet (part 2), the web/PWA meters tab (part 3), and the owner decision on how a non-admin technician gets the atom (decision D: signed grants widening, per-tenant overlay, or tenant-defined roles)",
+    "tests": [
+      "test/letflow/modules/maintenance/meters_router_test.exs MT-1..MT-12",
+      "test/letflow/modules/maintenance/registration_test.exs M-10",
+      "test/letflow/modules/maintenance/requests_router_test.exs R-07"
+    ],
+    "automation": "scenario_blocked",
+    "automation_note": "Backend built in T-4229 (REQ-923); the phone sheet, the web tab and the technician grant are not. The walkthrough stays a draft (test/uat/processes/BP-MAINTENANCE-28-meter-reading-technician.json.draft) and is blocked: the flag is off on QA and no technician login holds only the atom."
+  },
+  {
+    "id": "BP-MAINTENANCE-29",
+    "area": "maintenance",
+    "title": "The planner moves the next due date; the change is recorded - M-9",
+    "description": "A planner opens one plan item (or the order of that date) and moves its next due date with a date picker, with an optional reason. By default only THIS date moves; the series (the dates after it) moves only when the planner picks 'move the series' (then the anchor shifts) (D-243 point 4; open point 1 of T-3653 section 7: the owner confirms 'this date only' as the default). If the order for that date already exists it is re-dated, not duplicated (the due key stays the original). Every change writes a plan-change row: who, when, old value, new value, reason, scope. Common practice: preventive maintenance as planned, periodic work per equipment class (EN 13306:2017 terminology of preventive and planned maintenance; Moubray, Reliability-centered Maintenance, 2nd ed. 1997, grouping of tasks into one visit; clause and page numbers UNVERIFIED, not opened in this step). CORE: class, work types with periods, one order per due date, combine rule. TENANT CUSTOMIZATION: the classes, the work types and periods, the combine mode, the caps, the horizon. Side of the rule: a human decision, so a business process; the re-dating is a function. Built in T-4230 (REQ-924, module 0.10.0): the backend; the screen is part 2. The plan item is card + work (no plan-item record).",
+    "actors": [
+      {
+        "role": "TENANT_ADMIN (planner)",
+        "permission": "MaintenancePlanManage and MaintenanceOrderManage (existing atoms, no new atom)"
+      }
+    ],
+    "preconditions": [
+      "the release flag `:maintenance_enabled` is on (false in config/config.exs:201; OFF on QA and production today; M-3 asks for a per-tenant flag)",
+      "BP-MAINTENANCE-26 exists: a plan item with a next due date; optionally an order for that date",
+      "module maintenance 0.10.0 is installed for the tenant"
+    ],
+    "tasks": [
+      {
+        "actor": "TENANT_ADMIN (planner)",
+        "forms": [
+          "web/src/modules/maintenance/MaintenancePlanPage.tsx: the plan screen of a card (next due dates, Move dialog with new date, scope, reason), opened from the order page link; the change history from the audit rows is NOT shown (no read route)"
+        ],
+        "functions": [
+          "Letflow.Modules.Maintenance.Plans.move_due",
+          "Letflow.Modules.Maintenance.Orders.redate",
+          "Letflow.Audit.insert_entry (through Plans.audit/8)"
+        ],
+        "route": "POST /api/v1/modules/maintenance/cards/:card_id/plan/move",
+        "code_refs": [
+          "lib/letflow/modules/maintenance/plans.ex:513",
+          "lib/letflow/modules/maintenance/orders.ex:678",
+          "lib/letflow/modules/maintenance/router.ex:313"
+        ],
+        "result": "200 with the move view; this date only unless scope series; the existing order re-dated, or the next order made on the new date; one audit row maintenance_plan.due_moved"
+      }
+    ],
+    "inputs": [
+      "card id",
+      "work_key",
+      "due_date (the original date)",
+      "new_date",
+      "scope: this_date or series",
+      "reason (optional)"
+    ],
+    "outputs": [
+      "the moved date",
+      "order id",
+      "an audit row maintenance_plan.due_moved"
+    ],
+    "refusals": [
+      "a caller without MaintenancePlanManage or MaintenanceOrderManage: 403",
+      "new_date in the past, over 730 days, before the last done date or at/after the next date of the series (this_date): 422 new_date_in_past, new_date_out_of_range, new_date_before_last, new_date_after_next",
+      "a date that is not the work's next due date and has no order: 422 due_date_not_next",
+      "a done, closed or cancelled order: 409 order_not_redatable; a paused or ended plan: 409 plan_not_active",
+      "unknown work, bad scope, long reason, unknown key: 422"
+    ],
+    "scenario": null,
+    "status": "partial",
+    "requirement": "REQ-924 (the backend, built by T-4230, module 0.10.0). The screen (T-4355): the plan page with the next due dates and the move dialog is built (en/ru/kk). Remainder, to queue: a read route for the maintenance_plan.due_moved audit rows and the change history on the plan page; the row stays partial until then.",
+    "tests": [
+      "test/letflow/modules/maintenance/plan_move_test.exs MV-1..MV-10",
+      "test/letflow/modules/maintenance/combine_test.exs CB-M1, CB-M2",
+      "test/letflow/modules/maintenance/registration_test.exs M-09"
+    ],
+    "automation": "scenario_blocked",
+    "automation_note": "Backend built in T-4230; the walkthrough is a draft (test/uat/processes/BP-MAINTENANCE-29-move-due-date.json.draft), blocked: the flag is off on QA."
+  },
+  {
+    "id": "BP-MAINTENANCE-30",
+    "area": "maintenance",
+    "title": "Calendar of due work (read-only) - M-10",
+    "description": "A planner (or anyone with MaintenanceRead) sees the work orders by planned date and the plan's NEXT DUE dates computed on the fly (not stored); overdue shows in its own state. BACKEND (T-4231, REQ-925): the list route GET /orders gains the filters plan_id, planned_from and planned_until (inclusive, at most 62 days), and the new route GET /plans/due (Plans.due_items/3) lists the plan dates of a range that have no order yet, in the company combine mode, with the last past date marked overdue, capped at 300 rows with truncated; it writes nothing. SCREEN (shared calendar component and the page admin/maintenance/calendar): not built in this slice. Today `git ls-files web/src | grep -i calendar` lists no shared calendar component (T-3652 was an analysis and T-3703 a measurement spike, nothing was built), so the screen part builds the first one. Common practice: preventive maintenance as planned, periodic work per equipment class (EN 13306:2017; clause numbers UNVERIFIED)",
+    "actors": [
+      {
+        "role": "TENANT_ADMIN (planner)",
+        "permission": "MaintenanceRead"
+      }
+    ],
+    "preconditions": [
+      "the release flag `:maintenance_enabled` is on (false in config/config.exs:201; OFF on QA and production today; M-3 asks for a per-tenant flag)",
+      "module maintenance is installed for the tenant; version on main is 0.6.0 (lib/letflow/modules/maintenance/maintenance.ex:90), the build task of this row bumps it",
+      "BP-MAINTENANCE-26 made planned orders",
+      "BP-MAINTENANCE-24..29 are built (the plan engine and the planned dates)"
+    ],
+    "tasks": [
+      {
+        "actor": "TENANT_ADMIN (planner)",
+        "forms": [
+          "admin/maintenance/calendar (planned view; the route list is web/src/modules/maintenance/maintenanceRoutes.tsx:25)"
+        ],
+        "functions": [
+          "Letflow.Modules.Maintenance.Orders.list/2 with the planned-date and plan filters",
+          "Letflow.Modules.Maintenance.Plans.due_items/3"
+        ],
+        "route": [
+          "GET /api/v1/modules/maintenance/orders (filters plan_id, planned_from, planned_until)",
+          "GET /api/v1/modules/maintenance/plans/due"
+        ],
+        "code_refs": [
+          "lib/letflow/modules/maintenance/router.ex:170",
+          "lib/letflow/modules/maintenance/router.ex:298",
+          "lib/letflow/modules/maintenance/plans.ex:1027",
+          "web/src/modules/maintenance/maintenanceRoutes.tsx:25",
+          "web/src/components/ui/DateField.tsx:76"
+        ],
+        "result": "orders and next due dates in a month or week grid; click opens the order; no write is possible from the view"
+      }
+    ],
+    "inputs": [
+      "month or week",
+      "filters: type, plan, class"
+    ],
+    "outputs": [
+      "a read-only grid"
+    ],
+    "refusals": [
+      "a user without MaintenanceRead: 403 / not found",
+      "no write route is called from the view"
+    ],
+    "scenario": null,
+    "status": "partial",
+    "requirement": "REQ-925 (backend part; the screen part is not built)",
+    "tests": [
+      "test/letflow/modules/maintenance/plans_due_test.exs CD-1..4, DU-1..8"
+    ],
+    "automation": "scenario_blocked",
+    "automation_note": "Backend built in T-4231; no walkthrough file yet (the flag is off on QA); the calendar screen is not built."
+  },
+  {
+    "id": "BP-MAINTENANCE-31",
+    "area": "maintenance",
+    "title": "Security: tenant isolation, atoms, duplicates and caps of the preventive plan chain",
+    "description": "One security row for BP-MAINTENANCE-24..30: a class, plan, meter or reading of tenant A is never read or changed from tenant B (INV-1, INV-10: a cross-tenant negative test); a technician with only the meter atom cannot read plans or edit next_due; a planner without the meter atom cannot enter a reading; the sweep makes no duplicate under two parallel runs and no order past the caps; a decreasing reading is refused; the combine mode setting is refused for a non-admin. Atoms are checked by atom, never by role name. Today the closest rows are SEC-MAINTENANCE-03 (cross-tenant), -04 (permission matrix) and -08 (retries).",
+    "actors": [
+      {
+        "role": "TENANT_ADMIN",
+        "permission": "all maintenance atoms (catch-all)"
+      },
+      {
+        "role": "technician (a user holding TASK_WORKER plus the two atoms)",
+        "permission": "MaintenanceRead + MaintenanceMeterReadingEnter (new, planned), nothing else"
+      }
+    ],
+    "preconditions": [
+      "the release flag `:maintenance_enabled` is on (false in config/config.exs:201; OFF on QA and production today; M-3 asks for a per-tenant flag)",
+      "module maintenance is installed for the tenant; version on main is 0.6.0 (lib/letflow/modules/maintenance/maintenance.ex:90), the build task of this row bumps it",
+      "the chain BP-MAINTENANCE-24..30 is built"
+    ],
+    "tasks": [
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [
+          "Letflow.Modules.Maintenance.Access (existing guard)",
+          "Letflow.Modules.Maintenance.Plans / Meters / Classes (planned)"
+        ],
+        "route": [
+          "every planned route of BP-MAINTENANCE-24..30"
+        ],
+        "code_refs": [
+          "lib/letflow/modules/maintenance/access.ex:1",
+          "lib/letflow/modules/maintenance/maintenance.ex:96"
+        ],
+        "result": "403 or the not-found answer, identical for an unknown and a forbidden record; nothing changed"
+      }
+    ],
+    "inputs": [],
+    "outputs": [],
+    "refusals": [
+      "cross-tenant read or write: not found, nothing changed",
+      "wrong atom: 403",
+      "duplicate sweep run: no second order"
+    ],
+    "scenario": null,
+    "status": "planned",
+    "requirement": "no REQ entry on main yet: the cases ride in the build tasks of the chain (each adds its cases to the existing SEC-MAINTENANCE files)",
+    "tests": [],
+    "automation": "scenario_blocked",
+    "automation_note": "Planned row (D-269, PM order 7 Dec 2026): no code yet; every file named under `new` is PLANNED, not on main. Sizes and order come from docs/backlog-candidates-maintenance.md (team repo). Rows read on main 7 Dec 2026.",
+    "security": true
   }
 ]

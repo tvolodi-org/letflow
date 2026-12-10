@@ -114,7 +114,9 @@ defmodule Letflow.Api.AuthorizationTest do
       :LedgerSettingsManage,
       :PhotosAdd,
       :PhotosDelete,
-      :OutboundDestinationsManage
+      :OutboundDestinationsManage,
+      :ApprovalRoutesManage,
+      :HrAccess
     ]
 
     test "core_permissions/0 returns the closed core list through ISS-0935's :EntitiesRestrictionsManage, no Catalog atoms" do
@@ -528,7 +530,9 @@ defmodule Letflow.Api.AuthorizationTest do
           68 => "sixty-eight",
           69 => "sixty-nine",
           70 => "seventy",
-          71 => "seventy-one"
+          71 => "seventy-one",
+          72 => "seventy-two",
+          73 => "seventy-three"
         }
         |> Map.get(actual_count)
 
@@ -1162,7 +1166,9 @@ defmodule Letflow.Api.AuthorizationTest do
           68 => "sixty-eight",
           69 => "sixty-nine",
           70 => "seventy",
-          71 => "seventy-one"
+          71 => "seventy-one",
+          72 => "seventy-two",
+          73 => "seventy-three"
         }
         |> Map.get(actual_count)
 
@@ -1683,7 +1689,9 @@ defmodule Letflow.Api.AuthorizationTest do
           68 => "sixty-eight",
           69 => "sixty-nine",
           70 => "seventy",
-          71 => "seventy-one"
+          71 => "seventy-one",
+          72 => "seventy-two",
+          73 => "seventy-three"
         }
         |> Map.get(actual_count)
 
@@ -2598,7 +2606,9 @@ defmodule Letflow.Api.AuthorizationTest do
                    :LedgerSettingsManage,
                    :PhotosAdd,
                    :PhotosDelete,
-                   :OutboundDestinationsManage
+                   :OutboundDestinationsManage,
+                   :ApprovalRoutesManage,
+                   :HrAccess
                  ]
 
       pair_count = length(pre_storekeeper_roles()) * length(@pre_req401_permissions)
@@ -2785,6 +2795,11 @@ defmodule Letflow.Api.AuthorizationTest do
     test "endpoint_policy_key/2 resolves GET /me/modules to :MyModulesRead, and required_permission/1 is the identity clause" do
       assert Authorization.endpoint_policy_key("GET", "/me/modules") == :MyModulesRead
       assert Authorization.required_permission(:MyModulesRead) == :MyModulesRead
+    end
+
+    test "endpoint_policy_key/2 resolves GET /tenant/modules/:module_id/settings to :ModulesManage (T-4249)" do
+      assert Authorization.endpoint_policy_key("GET", "/tenant/modules/:module_id/settings") ==
+               :ModulesManage
     end
 
     test "endpoint_policy_key/2 resolves POST /tenant/modules to :ModulesManage, and required_permission/1 is the identity clause" do

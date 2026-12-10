@@ -65,18 +65,19 @@ defmodule Letflow.Modules.Assets.DocumentsRegistrationTest do
     assert Map.keys(reverse.args) -- Map.keys(post.args) == ["reason_code"]
   end
 
-  test "R1 nine document route policies (incl. print, T-1915), separate approval permission" do
+  test "R1 ten document route policies (incl. print, T-1915), separate approval permission" do
     m = Assets.manifest()
 
     docs =
       Enum.filter(m.route_policies, fn {_, path, _} -> String.starts_with?(path, "/documents") end)
 
-    assert length(docs) == 9
+    assert length(docs) == 10
 
     assert Enum.uniq(for {_, _, perm} <- docs, do: perm) |> Enum.sort() == [
              :AssetsPost,
              :AssetsRead,
-             :AssetsReverse
+             :AssetsReverse,
+             :AssetsWithdraw
            ]
 
     assert m.permissions ==
@@ -88,7 +89,8 @@ defmodule Letflow.Modules.Assets.DocumentsRegistrationTest do
                :AssetsReconcile,
                :AssetsCountOrder,
                :AssetsCountRecord,
-               :AssetsApprove
+               :AssetsApprove,
+               :AssetsWithdraw
              ]
   end
 
@@ -143,7 +145,8 @@ defmodule Letflow.Modules.Assets.DocumentsRegistrationTest do
              "assets_handover",
              "assets_writeoff",
              "assets_kind_change",
-             "assets_opening"
+             "assets_opening",
+             "assets_acquire"
            ]
 
     for {d, node, handler} <- [

@@ -58011,6 +58011,163 @@ requirements:
       - "7. Reassign and cancel: POST /orders/:id/assign moves an in-work order to another user (the new user gets a task_assigned delivery); an instance cancelled through the core cancel route shows status cancelled; GET /orders?status=in_work lists only in-work orders; status=active is 422 invalid_filter."
       - "8. Isolation and access: GET /orders/:id of another tenant's order and an unknown id answer 404 with the same body (INV-5, INV-10); PROCESS_OPERATOR and TENANT_AUDITOR get 403 on POST /orders and GET /orders; with the release flag off the four routes answer 404."
     depends_on: [REQ-894]
+  - id: REQ-914
+    title: "CMMS preventive plan M-6 part 1 (backend): equipment class with work types and periods, the card-to-class link with per-card exceptions, the order fields type, plan and planned date, and the company setting combine_mode absorb or add_up (BP-MAINTENANCE-24, BP-MAINTENANCE-25)"
+    owner: ELIXIR-DEV
+    status: pending
+    stage: S7
+    # impl_order: UNREGISTERED -- blocked-by: REQ-896 -- the order fields extend the work order of REQ-896; PM order 7 Dec 2026 (D-269, D-244, D-243), task T-4226 carries no GitHub issue
+    # Source: task T-4226 design (state/tasks/T-4226/design.md), read on origin/main 305828443. The web half (classes screen, card section, order columns, combine-mode choice) is part 2 and is queued as its own task.
+    description: >
+      Why. Client 1 has about 1000 items; preventive work is planned once per equipment CLASS with a per-card
+      exception, and a plan holds DIFFERENT work types with DIFFERENT periods (owner D-269). Who benefits: the
+      planner. What. (1) Module maintenance version 0.7.0 adds the entity types maintenance_class (code unique,
+      name, work_types 1..20 each with key, name, period_value, period_unit day or month, checklist; active) and
+      maintenance_card_class (one per card, class_id, exceptions, linked_on). (2) The order gains type
+      (corrective default, preventive), plan_id (written only by the later plan sweep) and planned_date; the
+      order list filters by type. (3) The setting combine_mode (absorb default, add_up) with its own audited
+      routes. (4) A pure function derives the due dates of a card: absorb gives one entry per date led by the
+      longest work, add_up one entry per work. (5) One new atom MaintenancePlanManage, no role grant. Eight
+      routes under /api/v1/modules/maintenance: POST and GET /classes, GET and PUT /classes/:id,
+      PUT /cards/:card_id/class, GET /cards/:card_id/plan, GET and PUT /settings. A tenant that does nothing new
+      keeps today's behaviour.
+    acceptance_criteria:
+      - "1. A class with work types of different periods is created, read, replaced and ended (test/letflow/modules/maintenance/classes_router_test.exs CL-1..CL-5); a duplicate code is 409 class_code_taken."
+      - "2. A card is linked to a class with exceptions; a second class is 409 card_has_class until the card is unlinked (LK-1..LK-4)."
+      - "3. The order accepts type and planned_date, refuses plan_id, and the list filters by type (OF-1..OF-3)."
+      - "4. The combine mode absorb gives one entry per date led by the longer work, add_up one per work; both are set by configuration, the change is audited with before and after (combine_test.exs CB-1..CB-7, ST in classes_router_test.exs)."
+      - "5. Another tenant's class and card ids answer as unknown ids, roles without the atom get 403 on all eight routes, an API token 404, the flag off 404 (SC-1, SC-2, SC-4)."
+      - "6. An order made without the new keys reads type corrective and planned_date null; the upgrade path from 0.1.0 stays empty (registration_test.exs M-01, M-08)."
+    depends_on: [REQ-896]
+  - id: REQ-916
+    title: "CMMS preventive plan M-7 B (backend): the plan engine makes one order per due period of a class plan, with caps, the combine mode and the last-period rule after a long stop; pause, resume and end (BP-MAINTENANCE-26)"
+    owner: ELIXIR-DEV
+    status: pending
+    stage: S7
+    # impl_order: UNREGISTERED -- blocked-by: REQ-914 -- the engine reads the classes, links, combine mode and order fields of REQ-914; PM order 7 Dec 2026 (D-269, D-244, D-243), task T-4227 carries no GitHub issue
+    # Source: task T-4227 design (state/tasks/T-4227/design.md), read on origin/main a30d35b6f. The daily sweep is M-7 C (BP-MAINTENANCE-27); the screens are part 2.
+    description: >
+      Why. The due dates of a class plan were only derived on read (REQ-914); nothing turned them into work.
+      Client 1 has about 1000 items planned per class. Who benefits: the planner. What. Module maintenance
+      version 0.8.0: (1) the entity type maintenance_plan_due, one row per work per due date turned into an order,
+      unique on card, class, work and date; (2) the class fields plan_status (active, paused, ended) and
+      plan_resumed_on; (3) the settings plan_horizon_days (30), plan_cap_per_class (20) and plan_cap_per_run (100);
+      (4) Plans.run/2 makes ONE preventive order per due period through Orders.create/3 with a deterministic
+      key, honours the combine mode (absorb: one order led by the longer work; add_up: one order per work),
+      caps fair across classes, and after a long stop makes only the LAST past order of each work and writes
+      one audit row naming the skipped dates; (5) Plans.set_status/4 pauses, resumes (no catch-up) and ends a plan.
+      Two routes: PUT /classes/:id/plan and POST /plans/run (both MaintenancePlanManage; the run also needs
+      MaintenanceOrderManage). No new atom. A tenant that does nothing new keeps today's behaviour.
+    acceptance_criteria:
+      - "1. Each due date inside today..today+horizon becomes one preventive order with planned_date and plan_id (plans_test.exs PL-1)."
+      - "2. A rerun, a retry or an order already made with the entry key makes nothing new (PL-2, PL-3)."
+      - "3. Both combine modes: absorb gives one order whose description names both works, add_up one per work (combine_test.exs P-4, PL-4, PL-4b)."
+      - "4. Caps per class and per run, the rest waits for a later run (PL-5)."
+      - "5. After a long stop only the last past order per work is made and one audit row names the skipped dates (combine_test.exs P-2, P-3, P-5, PL-6)."
+      - "6. Pause makes no order, resume makes none for the paused dates, end is final and cannot be resumed (PL-7, RT-3)."
+      - "7. Excluded work, inactive class: no order (PL-8)."
+      - "8. Tenant isolation and access: another tenant's class answers as an unknown id, roles without the atom get 403, the flag off 404 (PL-9, RT-2, RT-2b)."
+      - "9. A tenant with no class gets a run of zeros and the settings read their defaults (PL-10, ST-1)."
+      - "10. Version 0.8.0 upgrades step-less; maintenance_plan_due is a managed tenant-wide type (registration_test.exs M-01, M-08, M-09)."
+    depends_on: [REQ-914]
+  - id: REQ-922
+    title: "CMMS preventive plan M-7 C (backend): the daily sweep makes the due orders of the class plans as the system, behind a flag off by default (BP-MAINTENANCE-27)"
+    owner: ELIXIR-DEV
+    status: pending
+    stage: S7
+    # impl_order: UNREGISTERED -- blocked-by: REQ-916 -- the sweep calls Plans.run/2 of REQ-916; PM order 7 Dec 2026 (D-269), task T-4228 carries no GitHub issue
+    # Source: task T-4228 design (state/tasks/T-4228/design.md), read on origin/main bb53001c4.
+    description: >
+      Why. Plans.run/2 (REQ-916) makes the orders only when a planner presses a button; nothing made them by
+      itself. What. Letflow.Scheduler.MaintenancePlanSweep runs from the Poller tick, once a day per tenant from
+      a night hour of the tenant zone, as the platform sentinel with actor_kind system (audit rows name no
+      actor), with no activator and no roles. Config :maintenance_plan_sweep (enabled false, hour 2,
+      interval_minutes 15, batch 20). Plans.run/2 gains the options actor_kind, trigger and budget so the caps
+      hold per tenant day across batches. A per-tenant try-lock stops two nodes sweeping one tenant. No route,
+      no permission atom, no migration. A tenant that does nothing new keeps today's behaviour.
+    acceptance_criteria:
+      - "1. The flag is off by default and a tick with it off queries nothing (maintenance_plan_sweep_test.exs SW-1, SW-1b, PO-1)."
+      - "2. Module flag off or module not installed: skipped (SW-2); a tenant with no plan writes nothing (SW-11)."
+      - "3. The sweep runs from the hour of the tenant zone and once a day (SW-3)."
+      - "4. It makes the due orders of M-7 B, in both combine modes (SW-4, SW-5)."
+      - "5. The caps hold per tenant day across batches (SW-6, plans_test.exs PL-12)."
+      - "6. The audit rows of a sweep name no actor and the manual run keeps its shape (SW-4, plans_test.exs PL-13, PL-14)."
+      - "7. The system never activates the order process (SW-8); no cross-tenant write (SW-9); two checks at once make no duplicate (SW-10); an exception in one tenant stops that tenant only (PO-2)."
+    depends_on: [REQ-916]
+  - id: REQ-923
+    title: "CMMS preventive plan M-8 (backend): meters of an item and readings entered by hand, narrow atom MaintenanceMeterReadingEnter (BP-MAINTENANCE-28)"
+    owner: ELIXIR-DEV
+    status: pending
+    stage: S7
+    # impl_order: UNREGISTERED -- blocked-by: REQ-922 -- M-8 follows the M-7 chain; PM order 7 Dec 2026 (D-269), task T-4229 carries no GitHub issue
+    # Source: task T-4229 design (state/tasks/T-4229/design.md), read on origin/main 82e24305b. Part 1 of 3: the phone sheet (part 2), the web/PWA tab (part 3) and the grant of the atom to a non-admin technician (decision D) are not in this entry.
+    description: >
+      Why. A technician must record the value of a meter (hours, km, cycles) of an item from the phone, so that
+      meter-based maintenance can follow (D-244 d); owner D-269: technicians only, the narrow atom. What. Module
+      maintenance 0.9.0 adds the atom MaintenanceMeterReadingEnter (no role grant), the module-managed types
+      maintenance_meter (unique per card and code, at most 20 per card) and maintenance_meter_reading
+      (append-only), the context Letflow.Modules.Maintenance.Meters and four routes: POST /meters
+      (MaintenancePlanManage), GET /cards/:card_id/meters and GET /meters/:id/readings (MaintenanceRead),
+      POST /meters/:id/readings (the new atom). The last value is derived from the readings. Entries on one
+      meter are serialised by a transaction advisory lock. A tenant that does nothing new keeps today's behaviour.
+    acceptance_criteria:
+      - "1. A planner sets up a meter on an active card; the code is unique per card; at most 20 per card (meters_router_test.exs MT-1)."
+      - "2. The atom holder enters one reading; read_by is the token user; read_at defaults to now (MT-2); the card shows unit, last value, date and who (MT-3)."
+      - "3. A lower value is refused with value_below_last, an equal one is allowed, nothing is written (MT-4)."
+      - "4. A wrong reading is never edited: a correction is a new flagged reading with a note and may be lower; no update or delete route exists (MT-5)."
+      - "5. Input rules: value format, read_at in the future or before the last, note length, unknown key, non-object body (MT-6); history paged newest first (MT-7)."
+      - "6. Narrow atom: a role without it gets 403; the manifest grants it to no role; only the two administrator catch-alls hold it (MT-8, requests_router_test.exs R-07, order_life_test.exs D-05)."
+      - "7. Tenant isolation: another tenant's meter, an unknown and a malformed id answer the same 404 (MT-9); flag off answers 404 on all four routes (MT-10)."
+      - "8. Two entries at once never leave a lower last value (MT-11); a retried idempotency key answers the original, another body is 409 (MT-12)."
+      - "9. Version 0.9.0, both types managed and tenant-wide (registration_test.exs M-01, M-10, previous_pack_test.exs)."
+    depends_on: [REQ-922]
+  - id: REQ-924
+    title: "CMMS preventive plan M-9 (backend): the planner moves a due date, this date only by default, the series on request, one audit row (BP-MAINTENANCE-29)"
+    owner: ELIXIR-DEV
+    status: pending
+    stage: S7
+    # impl_order: UNREGISTERED -- blocked-by: REQ-923 -- M-9 follows the M-8 chain; PM order 7 Dec 2026 (D-269), task T-4230 carries no GitHub issue
+    # Source: task T-4230 design (state/tasks/T-4230/design.md), read on origin/main 16e3c8d30. Part 1: the screen (date picker on the order page and the card plan section) is part 2 and is not in this entry.
+    description: >
+      Why. A planner must move one due date (a holiday, a shutdown) without moving the whole series, and every
+      change must be traceable. What. Module maintenance 0.10.0 adds POST /cards/:card_id/plan/move
+      (MaintenancePlanManage plus MaintenanceOrderManage checked in code, no new atom), Plans.move_due/4 and
+      Orders.redate/4, and the link field work_anchors. An existing open or in-work order is re-dated, never
+      duplicated; with no order the next due entry is made at once on the new date. One audit row
+      maintenance_plan.due_moved per change. A tenant that does nothing new keeps today's behaviour.
+    acceptance_criteria:
+      - "1. This date only by default: the order is made or re-dated, never duplicated, a retry is a no-op (plan_move_test.exs MV-1, MV-2)."
+      - "2. The series moves only with scope series (MV-3)."
+      - "3. One audit row with who, when, old and new date, reason and scope (MV-1)."
+      - "4. Refusals: past date, out of range, after the next date, not the next due date, unknown work, bad input, paused plan (MV-6, MV-8)."
+      - "5. Tenant isolation: another tenant's, unknown and malformed card ids answer 404 (MV-10)."
+      - "6. Both combine modes keep working (combine_test.exs CB-M1, plans_test.exs unchanged)."
+      - "7. The link keeps the series anchors on a re-link to the same class (MV-3)."
+      - "8. Version 0.10.0, route registered (registration_test.exs, previous_pack_test.exs)."
+    depends_on: [REQ-916]
+  - id: REQ-925
+    title: "CMMS preventive plan M-10 (backend part): the read-only calendar of due work: GET /plans/due and the planned-date and plan filters of the order list (BP-MAINTENANCE-30)"
+    owner: ELIXIR-DEV
+    status: pending
+    stage: S7
+    # impl_order: UNREGISTERED -- blocked-by: REQ-924 -- M-10 follows the M-9 chain; PM order 7 Dec 2026 (D-269), task T-4231 carries no GitHub issue
+    # Source: task T-4231 design (state/tasks/T-4231/design.md), read on origin/main 6de37d4c1. Part 1 is the backend; the shared calendar component and the page (design section 5) are part 2 and are not in this entry.
+    description: >
+      Why. A planner must see the preventive work of the coming weeks: orders by planned date and the plan dates that
+      have no order yet. What. GET /orders gains plan_id, planned_from and planned_until (inclusive, at most 62 days);
+      new route GET /plans/due (MaintenanceRead, no new atom) calls Plans.due_items/3, which uses the plan engine's own
+      helpers, lists only dates with no order yet, applies the company combine mode, shows only the last past date of a
+      work (overdue), caps at 300 rows with truncated, and writes nothing. No migration, no version bump. A tenant
+      that does nothing new keeps today's behaviour.
+    acceptance_criteria:
+      - "1. GET /orders filters by planned_from/planned_until (inclusive) and plan_id; orders with no planned date never match a date filter (plans_due_test.exs CD-1)."
+      - "2. Bad filter values answer 422 invalid_filter (CD-3); a request without the new keys answers as before (CD-4)."
+      - "3. GET /plans/due lists the plan dates of the range, combined by the company mode (DU-1)."
+      - "4. A date already made into an order is not listed (DU-2); only the last past date shows, overdue (DU-3)."
+      - "5. Paused plans show nothing, class_id narrows (DU-4); the cap truncates honestly (DU-5)."
+      - "6. Range rules answer 422 invalid_range (DU-6); the view writes nothing (DU-7)."
+      - "7. Tenant isolation, role and flag (DU-8); route registered with MaintenanceRead (registration_test.exs)."
+    depends_on: [REQ-924]
   - id: REQ-897
     title: "CMMS slice 1 part 5: the work order keeps what was done: completing the work task stores the work done text and who and when, completing the close task stores who closed it and when, and a closed order is not changed"
     owner: ELIXIR-DEV
@@ -58887,3 +59044,149 @@ requirements:
       - "8. Unchanged elsewhere: the switch-OFF tests of REQ-912 and the receipt, issue, transfer and reverse tests of test/letflow/routers/shared_stock_access_writes_test.exs pass unchanged, except the REQ-912 criterion 5 test (400 invalid kind with the switch ON), which this entry replaces by criterion 1; no test expectation outside the old-address router tests and the old-app builder tests changes."
       - "9. Documents: the moduledocs of Letflow.Modules.Stock.OldAppWrites and Letflow.Routers.SharedStockAccess describe the waiting answer, the id bound to the waiting count and the three repeat answers of point (2)."
     depends_on: [REQ-912, REQ-909, REQ-854, REQ-860]
+  - id: REQ-915
+    title: "Company country and the country data pack: the country setting, the pack loader, the legal leave minimum and the copy of a default print form, Kazakhstan pack first (BP-PLATFORM-35, BP-PLATFORM-36, BP-PLATFORM-37, BP-PLATFORM-38)"
+    owner: ELIXIR-DEV
+    status: pending
+    stage: S7
+    # impl_order: UNREGISTERED -- blocked-by: REQ-914 -- no GitHub issue exists yet, the engine registers it (the lint needs a live open entry of the same unregistered batch); BP-PLATFORM-35..38, owner OK PM 7 Dec 2026 (D-253), task T-4218 carries no GitHub issue
+    # Source: task T-4218 design (state/tasks/T-4218/design.md). Core change (D-253).
+    description: >
+      Why. Letflow is hard-wired to Kazakhstan; the owner approved a country per company and a country data pack
+      (D-253). Who benefits: every company, and the later HR module. What. (1) Two keys in the closed tenant settings
+      list: country (a code that has a pack; absent reads KZ) and leave.days_per_year (a whole number never below the
+      pack minimum of the country). (2) The pack is platform data priv/country_pack/<CC>/pack.json read at compile
+      time (default time zone and currency, legal leave minimums, default print forms); the working calendar of
+      BP-PLATFORM-34 is its first table. (3) GET /tenant/settings/country-pack and POST
+      /tenant/settings/country-pack/load (TenantSettingsManage, own tenant only): the load writes only absent values,
+      is repeatable and writes one audit line. (4) POST /documents/official-form-templates/defaults/:form/copy copies a
+      shipped default into the company's own draft template. Legal rules are rows and checks of core code, never tenant
+      scripts. A tenant that does nothing new keeps today's behaviour; no migration, no new permission, no flag.
+    acceptance_criteria:
+      - "1. A tenant without the key reads country KZ, time zone Asia/Almaty and the KZ leave minimum (test/letflow/country_pack_test.exs D-1, Z-1; test/letflow/routers/country_pack_routes_test.exs R-1)."
+      - "2. Country accepts only a code with a pack or null; the leave days setting refuses a value below the minimum or a non-integer and keeps the old value (tenant_test.exs T-4218; country_pack_routes_test.exs R-2, R-6)."
+      - "3. The pack is checked at compile time; a bad pack is refused (country_pack_test.exs D-2, D-3, D-4)."
+      - "4. The load writes the absent values, is repeatable, keeps a company value, sets the currency only when the company has none, and a bad pack value writes nothing (country_pack_routes_test.exs L-1..L-5)."
+      - "5. A caller without TenantSettingsManage or OfficialFormTemplatesManage gets 403 on the new routes (country_pack_routes_test.exs R-4; documents_official_form_templates_test.exs C-3)."
+      - "6. The copy of a default is a draft equal to the starter, a form with no default is 404, a bad locale 422, and a default has no write path (documents_official_form_templates_test.exs C-1, C-2, C-4)."
+      - "7. The four walkthroughs BP-PLATFORM-35..38 are runnable (scripts/uat/check_processes.py is green)."
+  - id: REQ-919
+    title: "Print-template editor slice 1: field picker, copy of the standard form from the screen, the edit steps and the docx-only print stated (BP-PLATFORM-41, BP-PLATFORM-42)"
+    owner: ELIXIR-DEV
+    status: pending
+    stage: S7
+    # impl_order: UNREGISTERED -- blocked-by: REQ-915 -- no GitHub issue exists yet, the engine registers it; owner D-268 point 5, task T-4258 carries no GitHub issue
+    # Source: task T-4258 design (state/tasks/T-4258/design.md). Core-adjacent change (D-253).
+    description: >
+      Why. A company edits its own copy of a print form and prints as it wishes (owner D-268 point 5); the editor
+      is the Word round trip, and the administrator needs the list of names that may be inserted. What. A pure
+      function FormTemplate.Fields.catalog/1 (names only from Keys.for_form/1, grouped, with ru/kk captions),
+      OfficialFormTemplates.field_catalog/1, GET /documents/official-form-templates/fields/:form
+      (OfficialFormTemplatesManage, no new permission), and on the Official forms screen a copy-the-standard-form
+      dialog, the edit steps, the field picker with search and copy, and a line that an edited template prints as
+      .docx only. The vocabulary, the sanitizer and the filler are unchanged; tenant.logo is not offered.
+    depends_on: [REQ-915]
+    acceptance_criteria:
+      - "1. The picker lists exactly the closed names of a form minus the logo, grouped, each with its placeholder (test/letflow/documents/form_template/fields_test.exs F-1..F-4, F-6)."
+      - "2. A name of the picker is accepted by the template check (fields_test.exs F-7)."
+      - "3. GET /documents/official-form-templates/fields/:form: 200 for the admin, 403 for the auditor and the worker, 422 for an unknown form without echo, no audit row, /:id still reachable (documents_official_form_templates_test.exs F-R1, F-R3, F-R4, F-5, P2)."
+      - "4. The screen has the copy dialog, the edit steps, the picker and the docx-only line in en, ru and kk (web FieldPicker.test.tsx, OfficialFormTemplatesPage.test.tsx)."
+      - "5. A tenant that does not edit prints exactly as today (form_print_company_template_test.exs P1 re-run)."
+      - "6. Both walkthroughs run and the two BP rows are marked implemented (BP-PLATFORM-41, BP-PLATFORM-42)."
+  - id: REQ-917
+    title: "Approval route, slice 1: one stage, who and how many per module, a 'no' stops the route (BP-PLATFORM-39)"
+    owner: ELIXIR-DEV
+    status: pending
+    stage: S7
+    # impl_order: UNREGISTERED -- blocked-by: REQ-915 -- no GitHub issue exists yet, the engine registers it (the lint needs a live open entry of the same unregistered batch)
+    # Source: task T-4219 design (state/tasks/T-4219/design.md). Core change (D-253). Delivered in three parts A, B, C; part A is T-4219.
+    description: >
+      Why. About 90 percent of document processes need approval by one, two or N people (owner D-265). The platform has
+      a role-addressed human task, distinct_from and the per-step four-eyes switch, but no object that says, per module,
+      who approves and how many. What. Part A: a tenant table approval_routes (one route per module, one stage:
+      who = a role or a person, how_many 1..20, one_action), the context Letflow.Approval.Routes with the pure counting
+      rule, the permission ApprovalRoutesManage (TENANT_ADMIN only) and GET /approval-routes and PUT /approval-routes/:module.
+      Part B: the run-time stage. Part C: the settings screen. A tenant that does nothing new keeps today's behaviour.
+    acceptance_criteria:
+      - "1. (A) A route per module with one stage, who = a role or a person, how many 1..20, a one-action switch, saved by PUT /approval-routes/:module and listed by GET /approval-routes (test/letflow/approval/routes_test.exs C-1..C-3; test/letflow/routers/approval_routes_test.exs R-1, R-2)."
+      - "2. (A) Refused at save with nothing written: unknown module, role or person, more than one stage, N above the holders of the role (routes_test.exs C-4, C-5; approval_routes_test.exs R-5)."
+      - "3. (A) Only an interactive TENANT_ADMIN holding ApprovalRoutesManage may read or change a route; the platform tenant's PLATFORM_ADMIN does not hold it (approval_routes_test.exs R-3, R-4; test/letflow/api/approval_routes_manage_test.exs)."
+      - "4. (A) Every change writes one audit entry; an equal PUT writes none; a clear deletes the row; tenant isolation holds (routes_test.exs C-6, C-7, C-10; approval_routes_test.exs R-7)."
+      - "5. (B) A stage completes when N different people approved; the same person counts once; one 'no' stops the route and the later steps never run; no number is allocated before completion (the counting function is routes_test.exs C-9)."
+      - "6. (B) With one_action on, the doer who is an allowed approver records two facts in one action; a service, script or timer never self-approves."
+      - "7. (B) A tenant without a route keeps today's behaviour."
+      - "8. (C) The settings screen admin/approval-routes, en/ru/kk, reachable from the menu."
+      - "9. (A..C) The walkthrough BP-PLATFORM-39 is runnable (scripts/uat/check_processes.py green); its steps go live as each part lands (part A: s0, s1, s1b, s1c, s5, cleanup)."
+    depends_on: [REQ-915]
+
+  - id: REQ-918
+    title: "Approval route, slice 2: several stages in order, a 'no' at any stage stops the route, assets moves first (BP-PLATFORM-40)"
+    owner: ELIXIR-DEV
+    status: pending
+    stage: S7
+    # impl_order: UNREGISTERED -- blocked-by: REQ-917 -- no GitHub issue exists yet, the engine registers it
+    # Source: task T-4220 design (state/tasks/T-4220/design.md). Core change (D-253). Delivered in parts 2A..2E; part 2A is T-4220.
+    description: >
+      Why. A real approval is often several people in a fixed order (operator, specialist, boss), each stage with its own who
+      and how many, and a 'no' anywhere stops it (owner D-265). What. Part 2A: the stored route holds 1..5 ordered stages, each
+      with who, how_many, one_action and distinct_from_earlier; a save is refused with stage_conflict when a stage that must
+      differ names a person an earlier stage names; the pure rule Routes.route_state/2. Part 2B: the run-time for N stages.
+      Part 2C: the first module port, assets. Part 2D: the settings screen. Part 2E: the stock port. A tenant that does nothing
+      new keeps today's behaviour.
+    acceptance_criteria:
+      - "1. (2A) A route stores 1..5 stages in order, each with who, how_many, one_action, distinct_from_earlier (routes_test.exs C-11, C-20; approval_routes_test.exs R-8)."
+      - "2. (2A) Refused with nothing written: six stages, any invalid stage, a person repeated with distinct_from_earlier on (routes_test.exs C-13..C-16; approval_routes_test.exs R-8)."
+      - "3. (2A) The progress rule: stages in order, N different people per stage, one 'no' at stage k stops the route, later stages are not counted (routes_test.exs C-18, C-19)."
+      - "4. (2B) At run time stage k+1 gets a task only when stage k is complete; a 'no' stops the instance; no number before the last stage."
+      - "5. (2B) A tenant without a route keeps today's behaviour."
+      - "6. (2C) The assets approvals run by the assets route when one is set; running instances finish on their drawing."
+      - "7. (2D) The settings screen adds, orders and removes stages, en/ru/kk."
+      - "8. (2E) Stock moves to routes the same way."
+      - "9. (2A..2E) The walkthrough BP-PLATFORM-40 is runnable (check_processes green); 2A: s0, s1, s1b, s1c, s1d, s5, cleanup."
+    depends_on: [REQ-917]
+  - id: REQ-920
+    title: "The composed stock posting guard: a lot that quality has not released cannot be issued, handed over, consumed, kind-changed or sent to a customer place; freeze first, then the lot rule, behind the setting lot_hold_enabled, default false (BP-MES-10, MES-S2)"
+    owner: ELIXIR-DEV
+    status: pending
+    stage: S7
+    # impl_order: UNREGISTERED -- blocked-by: REQ-914 -- no GitHub issue exists yet, the engine registers it (the lint needs a live open entry of the same unregistered batch); BP-MES-10, D-269, task T-4250 carries no GitHub issue
+    # Source: task T-4250 design (state/tasks/T-4250/design.md), D-269, BP-MES-10, docs/design/mes/13-phase1-plan.md section S2, decision 0087.
+    description: >
+      Why. Quality can set a lot to quarantine or rejected (MES-L1), but nothing stops a held lot from leaving stock.
+      What. The one posting-guard slot of the stock registration is filled by Letflow.Modules.Stock.PostingGuard: the count
+      freeze first (unchanged), then the lot rule, only when the stock setting lot_hold_enabled is true (boolean, absent =
+      false, nothing stored by default). A lot with quality_status quarantine or rejected is refused when issued, handed
+      over, batch-consumed, kind-changed out, or transferred to a place marked customer_location; a lot with no stored
+      status counts as released. The refusal is HTTP 409 posting_held (held_by lot-quarantine or lot-rejected), nothing is
+      written, and the platform writes its ledger.posting_held audit entry. The core guard summary gains in_keys and a guard
+      may answer an unaliased hold. The quality writer takes the exclusive hold of the stock ledger so a status change and a
+      posting serialise. With the setting off nothing changes.
+    depends_on: [REQ-915]
+    acceptance_criteria:
+      - "1. The setting lot_hold_enabled exists, is boolean, defaults off (posting_guard_test.exs LH1b)."
+      - "2. With the setting off or absent the composed guard answers as the freeze guard (posting_guard_test.exs PG1)."
+      - "3. With it on, a quarantined or rejected lot cannot be issued, handed over, consumed, kind-changed or transferred to a customer place; released and no-status lots can (PG2, PG3)."
+      - "4. Receipt, opening, write_off, return, counts, batch_produce, reversals and transfers that do not go to a customer place stay allowed (PG4)."
+      - "5. A lot of another tenant is not held, and an unknown stored status fails closed (PG6, PG7)."
+      - "6. A guard may answer {:held, label, :unaliased} and the wire code is posting_held; the guard summary carries in_keys (test/letflow/ledger/posting_guard_test.exs G1, G3, G9, H6, H7)."
+  - id: REQ-921
+    title: "The company administrator sets the six settings of the assets module on one screen: the settings page at /admin/assets/settings, a read route for the stored settings, nav entry and ru/kk/en strings (BP-ASSETS-19, backlog A9)"
+    owner: FRONTEND-DEV
+    status: pending
+    stage: S7
+    # impl_order: UNREGISTERED -- blocked-by: REQ-915 -- no code dependency; the marker only needs a live pending anchor because the task has no GitHub issue; PM order 8 Dec 2026 (D-269, backlog A9), task T-4249 carries no GitHub issue
+    description: >
+      Why. Today the six settings of the assets module can only be changed by a raw PUT. Who benefits: the
+      company administrator (whoever holds ModulesManage, D-269). What. A page under web/src/modules/assets/settings
+      at /admin/assets/settings with a nav item "Asset settings". It edits the expiry reminder lead days (a checkbox
+      plus days; the build sets no default, on or off is the company's value), the count switch, the count signer
+      role and the count freeze limit; it shows the currency and the storekeeper grants read-only with links to the
+      currency directory and Users and groups. One new read route GET /api/v1/tenant/modules/:module_id/settings
+      (ModulesManage) returns the stored map, because the PUT replaces the whole map and the screen must send every
+      key back. A tenant that does nothing keeps today's behaviour.
+    acceptance_criteria:
+      - "1. GET /api/v1/tenant/modules/assets/settings answers 200 with the stored map for ModulesManage, {} for a never-configured module, one 404 for a module not installed or unknown, 403 for a storekeeper, and never another tenant's map (tenant_modules_settings_test.exs T-4249 G1..G5)."
+      - "2. The page shows the stored values and saves the whole map: only changed keys are overwritten, grants and currency are sent back as stored, and the latest map is re-read before the save (AssetsSettingsPage.test.tsx W1..W3)."
+      - "3. Expiry reminders: an absent key shows off and sends no number; turning on leaves the days empty and required; turning off removes the key (W4, W4b); nothing edited sends no PUT (W5)."
+      - "4. Errors show next to the field and the not-installed and load-error states exist (W8, W9); the strings exist in en, ru and kk (assetsSettingsModel.test.ts, W6)."
+      - "5. The nav item shows only with ModulesManage and the route is refused without it (assetsModule.nav.test.tsx, navVisibility.test.ts, navRoleWalk.test.tsx)."

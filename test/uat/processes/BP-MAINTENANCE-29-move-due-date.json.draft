@@ -1,0 +1,77 @@
+{
+  "id": "BP-MAINTENANCE-29-move-due-date",
+  "bp_entry": "BP-MAINTENANCE-29",
+  "title": "The planner moves a due date; a date in the past is refused",
+  "description": "Walkthrough for M-9: this date only, then the series; the past is refused. Invented example values only; every id is read at run time; dates are given as today plus n days by the runner inputs, no absolute date is asserted.",
+  "status": "planned",
+  "design_readiness": "Routes and bodies follow the backend of T-4230 (REQ-924, plan_move_test.exs); still blocked: the flag is off on QA",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "preconditions": [
+    "a tenant with module maintenance installed and the flag on",
+    "an active asset card with an org unit, linked to a class with a monthly work 'w' (BP-MAINTENANCE-24)"
+  ],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin"
+    },
+    "inputs": {},
+    "blocked_by": "DESIGN ONLY: the maintenance flag is off on QA; lift the marker when the flag is on, not here"
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "description": "Move the next due date of work w by a few days (this date only)",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/cards/${card}/plan/move",
+        "body": {
+          "work_key": "w",
+          "due_date": "${due}",
+          "new_date": "${new_date}",
+          "reason": "walkthrough"
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "description": "Move the series from another date",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/cards/${card}/plan/move",
+        "body": {
+          "work_key": "w",
+          "due_date": "${due}",
+          "new_date": "${series_date}",
+          "scope": "series"
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "description": "A date in the past is refused",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/cards/${card}/plan/move",
+        "body": {
+          "work_key": "w",
+          "due_date": "${due}",
+          "new_date": "${past_date}"
+        }
+      },
+      "expect": {
+        "status": 422
+      }
+    }
+  ]
+}

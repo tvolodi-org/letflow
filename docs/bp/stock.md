@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `stock` has 55 process(es): 51 implemented, 2 partial, 2 planned. Executed by: 55 direct, 0 definition.
+The area `stock` has 56 process(es): 52 implemented, 2 partial, 2 planned. Executed by: 56 direct, 0 definition.
 
 ## The processes of the area
 
@@ -66,6 +66,7 @@ The area `stock` has 55 process(es): 51 implemented, 2 partial, 2 planned. Execu
 | BP-STOCK-53 | Units and ids shown by code and name, never a raw UUID (sweep) | Built (#5321 mobile, #5327 server): a line's unit and every id of the stock document print and export (server) and of the document form (... | STOREKEEPER | implemented | direct | no | no | see report |
 | BP-STOCK-54 | Voice on the web document form and the home-screen voice entry | Partial/planned: the web form shows only a hint with a link to the mobile app (#5303, DocumentForm.tsx:254-256); the web recorder (record... | STOREKEEPER | planned | direct | no | no | see report |
 | BP-STOCK-55 | Receive with inspection: the composite stock_receive_inspect | A storekeeper creates a receipt flagged inspection and issues it (no posting of its own). | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
+| BP-STOCK-56 | Low-stock list: items below their minimum at a place | A storekeeper or administrator opens a list of what to reorder: every item and place pair whose balance is below the minimum set for that... | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
 
 ## BP-STOCK-01 -- Receive goods
 
@@ -663,7 +664,7 @@ A shop-floor phone uses the per-tenant address /qoimeks/<slug> with a shared-acc
 
 ## BP-STOCK-17 -- Voice or typed draft of a document
 
-The storekeeper speaks (or types) a phrase; the system turns it into a server-checked draft of a document from the caller's own active items and places. Nothing is stored; the person confirms and creates the document normally. The old app's microphone call does the same on its own address.
+The storekeeper speaks (or types) a phrase; the system turns it into a server-checked draft of a document from the caller's own active items and places. Nothing is stored by the draft; the person confirms and creates the document normally. A typed Post command (post-direct) issues the draft and completes the caller's own post task, with the same guard as posting by voice. The old app's microphone call does the same on its own address.
 
 **Actors and their permissions.**
 
@@ -672,8 +673,8 @@ The storekeeper speaks (or types) a phrase; the system turns it into a server-ch
 
 **Steps.**
 
-1. **STOREKEEPER**: screen `admin/stock/documents/new -> DocumentNewPage`, call `POST /api/v1/modules/stock/voice/draft`, `POST /api/v1/modules/stock/voice/transcribe`, `POST /api/v1/modules/stock/voice/draft-text`, `POST /api/v1/modules/stock/voice/documents/:id/post-intent`, `POST /api/v1/modules/stock/voice/documents/:id/post-confirm`
-   Result: a draft (kind, items, location, quantity, transcript); read only
+1. **STOREKEEPER**: screen `admin/stock/documents/new -> DocumentNewPage`, call `POST /api/v1/modules/stock/voice/draft`, `POST /api/v1/modules/stock/voice/transcribe`, `POST /api/v1/modules/stock/voice/draft-text`, `POST /api/v1/modules/stock/voice/documents/:id/post-intent`, `POST /api/v1/modules/stock/voice/documents/:id/post-confirm`, `POST /api/v1/modules/stock/voice/documents/:id/post-direct`, function `Letflow.Modules.Stock.VoicePostGuard.check`, `Letflow.Modules.Stock.VoicePostGuard.four_eyes_on?`
+   Result: a draft (kind, items, location, quantity, transcript); read only. The typed post-direct route issues and posts a draft document, or refuses with the reason
 2. **SHARED_ACCESS**: call `POST /qoimeks/:tenant_slug/voice`
    Result: the same draft on the old address (only the /api form is served)
 
@@ -1693,7 +1694,7 @@ On a company with the stock module installed, a write of a stock-owned record ty
 
 ## BP-STOCK-46 -- Inspection document of an issued receipt (the damaged quantity per receipt line)
 
-An inspector records the damaged quantity of one issued receipt, one number per receipt line (0 included). The call saves and issues the inspection document (prefix INS). It posts nothing itself, but its issue starts the composite stock_receive_inspect (stock pack 0.27.0): the composite posts the receipt with its own receipt child and, when the damaged quantity is over the threshold, has the write-off approved by another person and posted by the writeoff child.
+An inspector records the damaged quantity of one issued receipt, one number per receipt line (0 included). The call saves and issues the inspection document (prefix INS). It posts nothing itself, but its issue starts the composite stock_receive_inspect (stock pack 0.28.0): the composite posts the receipt with its own receipt child and, when the damaged quantity is over the threshold, has the write-off approved by another person and posted by the writeoff child.
 
 **Actors and their permissions.**
 
@@ -1994,9 +1995,44 @@ A storekeeper creates a receipt flagged inspection and issues it (no posting of 
 - UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
+## BP-STOCK-56 -- Low-stock list: items below their minimum at a place
+
+A storekeeper or administrator opens a list of what to reorder: every item and place pair whose balance is below the minimum set for that item AND that place (D-269: ONE MINIMUM PER ITEM AND PLACE; there is no single minimum per item). An administrator or storekeeper with the write permission sets the minimum of a pair; a pair with no minimum is never on the list. The list is read-only and posts nothing. It is also the base for spare parts of the maintenance module (design later). Common practice: reorder-point inventory control, where the reorder point is held per stock-keeping location (Silver, Pyke, Thomas, Inventory and Production Management in Supply Chains, 4th ed., ch. on reorder point systems; APICS CPIM learning system, inventory control) (UNVERIFIED chapter numbers). CORE: the minimum per item and place, the below-minimum list. TENANT CUSTOMIZATION: the minimums themselves (data), later a safety-stock or lead-time rule.
+
+**Actors and their permissions.**
+
+- `STOREKEEPER` -- StockRead
+- `TENANT_ADMIN` -- StockRead (read); StockPost (set or delete a minimum; the STOREKEEPER holds both)
+
+**Steps.**
+
+1. **STOREKEEPER**: call `PUT /api/v1/modules/stock/minimums`, `DELETE /api/v1/modules/stock/minimums/:id`, function `Letflow.Modules.Stock.Minimums.put`, `Letflow.Modules.Stock.Minimums.delete`
+   Result: the minimum of one (item, place) pair is set or replaced (200) or deleted (204); stored in the tenant table stock_minimum (one row per pair, quantity in the item's base unit); tenant-wide callers only
+2. **STOREKEEPER**: call `GET /api/v1/modules/stock/minimums`, function `Letflow.Modules.Stock.Minimums.list`
+   Result: the pairs with a minimum, each with on_hand (ledger balance summed per item and place), shortfall and below; ?below=true keeps only the pairs under their minimum; a pair without a minimum is never listed
+3. **STOREKEEPER**: screen `admin/stock/low-stock`, call `GET /api/v1/modules/stock/minimums`, `PUT /api/v1/modules/stock/minimums`, `DELETE /api/v1/modules/stock/minimums/:id`, function `LowStockPage`
+   Result: the low-stock screen (menu Low stock, StockRead): the set minimums with the below-minimum rows marked, the filter Below minimum only (on by default), a StockPost holder sets, replaces and deletes a minimum per item and place; a scoped reader gets the "not available to you" state. Not walked in a browser yet
+
+**Refusals.**
+
+- a role without StockRead: 403
+- an item or place of another company: 404 (uniform, INV-5)
+- a negative or non-numeric minimum: 422
+- a pair with no minimum is not listed (not an error)
+
+**Runner scenario.**
+
+- `test/uat/processes/BP-STOCK-56-low-stock-minimum.json` (runner id `BP-STOCK-56`)
+
+**Status.**
+
+- implementation: `implemented` (requirement: server part delivered by T-4225 (NEW-STK-01a); screen by T-4287 (NEW-STK-01b); owner answer D-269 item 4)
+- UAT: API scenario test test/uat/processes/BP-STOCK-56-low-stock-minimum.json (set a minimum, read the below list, replace, refuse a negative, delete). The screen itself is NOT walked in a browser: the runner browser driver has no low-stock screen.
+- security: no
+
 ## Orphans (docs/bp/orphans-stock.md)
 
-The orphan file of the area lists no orphan row (the file itself explains why: `docs/bp/orphans-stock.md`).
+This area has no orphan file (`docs/bp/orphans-stock.md` does not exist).
 
 ## Gaps of the area
 

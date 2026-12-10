@@ -587,8 +587,18 @@ defmodule Letflow.Api.RouteScopeSelfServiceTest do
       # T-2506 added GET /modules/assets/approval-access (318 -> 319).
       # T-3453 added POST /modules/stock/inspections (325 -> 326).
       # T-3801 added GET /process-metrics/cycle-time (328 -> 329).
-      assert length(snapshot) == 332
+      # T-3794 added GET /modules/catalog_items/convert (333 -> 334).
+      # M-6 (REQ-914) added eight maintenance class, plan and settings routes (335 -> 343).
+      # T-4225 added three stock minimum routes (345 -> 348).
+      # T-4249 added GET /tenant/modules/:module_id/settings (350 -> 351).
+      # M-7 B (REQ-916) added two maintenance plan routes (348 -> 350).
+      # T-4218 (country pack) added two routes (343 -> 345).
+      # T-3663 added POST /modules/assets/documents/:id/withdraw (350 -> 351).
+      # T-4249 added GET /tenant/modules/:module_id/settings (351 -> 352).
+      assert length(snapshot) == 358
       # T-3788 added three exam assignment routes (329 -> 332).
+      # T-3829 added POST /modules/procurement/purchase-requests/:id/edit (332 -> 333).
+      # T-3819 added POST /modules/catalog_items/lots/:id/quality (334 -> 335).
       # REQ-751 / REQ-752 (GH #3891, #3890) added the seven assets document lines (248 -> 255).
       # REQ-779 (GH #4017) added the codes label route line (255 -> 256).
 

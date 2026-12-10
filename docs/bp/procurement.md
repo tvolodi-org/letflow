@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `procurement` has 13 process(es): 12 implemented, 1 partial. Executed by: 13 direct, 0 definition.
+The area `procurement` has 18 process(es): 16 implemented, 2 partial. Executed by: 18 direct, 0 definition.
 
 ## The processes of the area
 
@@ -16,14 +16,19 @@ The area `procurement` has 13 process(es): 12 implemented, 1 partial. Executed b
 | BP-PROCUREMENT-03 | Record who handles an approved line, the supplier and the order | After approval the procurement officer role (today a tenant administrator) records for one line: the officer (an existing tenant user), t... | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-PROCUREMENT-04 | Cancel a line and close a request | A line of an approved request is cancelled with a reason (at most 500 characters). | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-PROCUREMENT-05 | Attach, replace and download files of a purchase request | The requester adds a file to the request (JSON body: file_name, content_type, content_base64), replaces a file in its slot, and the reque... | TENANT_ADMIN | implemented | direct | yes | no | see report |
-| BP-PROCUREMENT-06 | SECURITY: permission matrix of the procurement routes | Each of the 14 routes is guarded by one permission (Write: create, submit, revise, attach, replace; Read: get, line get, attachment list... | TENANT_ADMIN, TASK_WORKER | implemented | direct | yes | yes | see report |
+| BP-PROCUREMENT-06 | SECURITY: permission matrix of the procurement routes | Each of the 16 routes is guarded by one permission (Write: create, edit, submit, revise, attach, replace; Read: get, list, line get, atta... | TENANT_ADMIN, TASK_WORKER | implemented | direct | yes | yes | see report |
 | BP-PROCUREMENT-07 | SECURITY: another tenant's token and ids are refused (uniform 404) | A token of tenant A used against tenant B's document ids, for every read and write route, gets the same 404 as an absent or malformed id:... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-PROCUREMENT-08 | SECURITY: separation of duties (requester cannot decide, only the requester changes) | The requester of a request cannot approve, reject or return it (403 self_decision, checked before the version binding). | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-PROCUREMENT-09 | SECURITY: crafted request bodies are ignored or refused | The caller, tenant, requester and document id never come from the body: create and revise silently ignore a client 'id' or 'requester' in... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-PROCUREMENT-10 | SECURITY: upload types, size and scan of request files | Request files are checked in a fixed order: requester, state, shape, content type against the allow-list (never text/html), size (25 MiB;... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-PROCUREMENT-11 | SECURITY: token and tenant lookup (no token, wrong, expired, other realm) | Every procurement route sits behind the authentication pipeline (Letflow.Plugs.AuthPipeline). | anonymous | implemented | direct | no | yes | see report |
 | BP-PROCUREMENT-12 | SECURITY: idempotent retry and concurrent decisions | A decision or a line event with the same idempotency key and the same body is returned again (replayed true) and writes nothing; the same... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
-| BP-PROCUREMENT-13 | SECURITY: the module has no process to start from outside (start by name refused) | Procurement declares no pack and no process definition (procurement.ex pack: nil); its operations run only through its 14 module routes. | TENANT_ADMIN, STOREKEEPER | partial | direct | yes | yes | see report |
+| BP-PROCUREMENT-13 | SECURITY: the module has no process to start from outside (start by name refused) | Procurement declares no pack and no process definition (procurement.ex pack: nil); its operations run only through its 16 module routes. | TENANT_ADMIN, STOREKEEPER | partial | direct | yes | yes | see report |
+| BP-PROCUREMENT-14 | Purchase request list and detail screen (read) | A person sees purchase requests and their state in the web app instead of calling the API: the list (newest first, status filter, load mo... | requester, approver | implemented | direct | no | no | see report |
+| BP-PROCUREMENT-15 | Raise and submit form | A requester raises a purchase request with its lines in the web app and submits the draft for approval: the form, the exact totals the se... | requester | partial | direct | no | no | see report |
+| BP-PROCUREMENT-16 | Approval screen: approve, reject, return on one version | The approver decides the exact issued version from the detail pane of the purchase request screen: approve, reject or return, bound to th... | approver | implemented | direct | no | no | see report |
+| BP-PROCUREMENT-17 | Officer, supplier, reference and cancel on a line (screen) | The procurement officer records the officer, the supplier, the order or contract reference and a cancellation with a reason on each line... | officer | implemented | direct | no | no | see report |
+| BP-PROCUREMENT-19 | Edit my draft purchase request before submit | The requester replaces the content of their own open draft (department, lines, justification, priority) before submitting it. | TENANT_ADMIN | implemented | direct | no | no | see report |
 
 ## BP-PROCUREMENT-01 -- Raise and submit a purchase request
 
@@ -230,7 +235,7 @@ The requester adds a file to the request (JSON body: file_name, content_type, co
 
 ## BP-PROCUREMENT-06 -- SECURITY: permission matrix of the procurement routes
 
-Each of the 14 routes is guarded by one permission (Write: create, submit, revise, attach, replace; Read: get, line get, attachment list and download; Decide: decisions; LineRecord: officer, supplier, reference, cancel). The manifest has no role_grants, so only TENANT_ADMIN and PLATFORM_ADMIN hold them; every other role is refused with 403, a refusal writes no audit row and no decision. (no procurement screen exists in web/src (checked: no web/src/modules/procurement, no route in web/src/router.tsx): every task is an API call.) Not applicable to this area: old-address (legacy route) access, because the module has only the 14 routes under /api/v1/modules/procurement (router.ex authz routes) and no legacy path; voice and webhook inputs, because the module has no webhook, voice or other inbound-event handler (inventory lists routes only). CORE: platform security invariants, not a tenant choice. TENANT CUSTOMIZATION: none, by design (a tenant must not weaken isolation or separation of duties).
+Each of the 16 routes is guarded by one permission (Write: create, edit, submit, revise, attach, replace; Read: get, list, line get, attachment list and download; Decide: decisions; LineRecord: officer, supplier, reference, cancel). The manifest has no role_grants, so only TENANT_ADMIN and PLATFORM_ADMIN hold them; every other role is refused with 403, a refusal writes no audit row and no decision. (no procurement screen exists in web/src (checked: no web/src/modules/procurement, no route in web/src/router.tsx): every task is an API call.) Not applicable to this area: old-address (legacy route) access, because the module has only the 16 routes under /api/v1/modules/procurement (router.ex authz routes) and no legacy path; voice and webhook inputs, because the module has no webhook, voice or other inbound-event handler (inventory lists routes only). CORE: platform security invariants, not a tenant choice. TENANT CUSTOMIZATION: none, by design (a tenant must not weaken isolation or separation of duties).
 
 **Actors and their permissions.**
 
@@ -244,7 +249,7 @@ Each of the 14 routes is guarded by one permission (Write: create, submit, revis
 
 **Refusals.**
 
-- a role without the permission is 403 on every one of the 14 routes (router_test A1, C2, P2; line_routes_test)
+- a role without the permission is 403 on every one of the 16 routes (router_test A1, C2, P2; line_routes_test)
 
 **Tests.**
 
@@ -483,7 +488,7 @@ A decision or a line event with the same idempotency key and the same body is re
 
 ## BP-PROCUREMENT-13 -- SECURITY: the module has no process to start from outside (start by name refused)
 
-Procurement declares no pack and no process definition (procurement.ex pack: nil); its operations run only through its 14 module routes. A tenant administrator who starts a process with a procurement-like name through the public start route gets the answer of an unknown process (404, same title and detail); the storekeeper, who does not hold the start permission, gets 403. Nothing is started. Sensitive-list files touched by the area the scenario probes: lib/letflow/engine (start route resolution, engine.ex resolve_definition), lib/letflow/routers/tasks.ex is not touched. CORE: platform security invariants, not a tenant choice. TENANT CUSTOMIZATION: none, by design (a tenant must not weaken isolation or separation of duties).
+Procurement declares no pack and no process definition (procurement.ex pack: nil); its operations run only through its 16 module routes. A tenant administrator who starts a process with a procurement-like name through the public start route gets the answer of an unknown process (404, same title and detail); the storekeeper, who does not hold the start permission, gets 403. Nothing is started. Sensitive-list files touched by the area the scenario probes: lib/letflow/engine (start route resolution, engine.ex resolve_definition), lib/letflow/routers/tasks.ex is not touched. CORE: platform security invariants, not a tenant choice. TENANT CUSTOMIZATION: none, by design (a tenant must not weaken isolation or separation of duties).
 
 **Actors and their permissions.**
 
@@ -514,11 +519,177 @@ Procurement declares no pack and no process definition (procurement.ex pack: nil
 - security: yes
 - automation: scripted (creates nothing). Blocked on the dry run: dry_run.blocked_by module-not-installed-on-active-tenant (no active QA tenant of the roster has procurement installed; infra decides where to install it). Status partial: there is no ExUnit test of this exact refusal for procurement; the generic start refusal is tested for the other modules. Re-checked at origin/main 2026-12-03 (T-3735): still true. registration_test.exs asserts only manifest.pack == nil (line 30); procurement.ex:56 still declares pack: nil; no test under test/letflow names procurement with the start route (grep of InstancesStart, /instances, resolve_definition: only authorization_enforcement_test.exs, which lists the procurement router at lines 82-84 and 176 for route policies, not for a start refusal); the scenario SEC-PROCUREMENT-01 still carries dry_run.blocked_by module-not-installed-on-active-tenant. WAITING FOR: an ExUnit test of the 404/403 start refusal and the module installed on an active QA tenant.
 
+## BP-PROCUREMENT-14 -- Purchase request list and detail screen (read)
+
+A person sees purchase requests and their state in the web app instead of calling the API: the list (newest first, status filter, load more) with the record in the detail pane (state, version, decisions, fulfilment). Practice: requisition list with segregation of duties (D-251): a requester sees only their own requests, a holder of ProcurementRequestDecide sees the queue. Read only; customization point: the ProcurementRequestDecide role grant per tenant.
+
+**Actors and their permissions.**
+
+- `requester` -- ProcurementRequestRead (own requests only)
+- `approver` -- ProcurementRequestRead + ProcurementRequestDecide (all requests)
+
+**Steps.**
+
+1. **requester, approver**: screen `admin/procurement/requests`, `:id`, call `GET /api/v1/modules/procurement/purchase-requests`, `GET /api/v1/modules/procurement/purchase-requests/:id`, function `Letflow.Modules.Procurement.RequestList.list`, `Letflow.Modules.Procurement.Decisions.status`
+   Result: the list and the record of a request are shown; a status the catalog does not know is shown as a dash
+
+**Refusals.**
+
+- no ProcurementRequestRead: the route and the menu entry are not offered
+
+**Tests.**
+
+- `web/src/modules/procurement/__tests__/purchaseRequests.test.tsx`
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `implemented`
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+## BP-PROCUREMENT-15 -- Raise and submit form
+
+A requester raises a purchase request with its lines in the web app and submits the draft for approval: the form, the exact totals the server calculates, the submit of the draft. Practice: a purchase requisition with line items, released after a check (D-251: Monczka/Handfield/Giunipero/Patterson, the requisition-approval-ordering sequence; ISO 9001 clause 8.4 on controlling what is bought before it is ordered). CORE: the form, the totals, the submit. TENANT CUSTOMIZATION: the priority and kind lists, the units and the departments, the approval path (a process definition owns it). The revise of an issued request is the second part of this item: no route returns the content of a request today, so this row covers the raise and the submit.
+
+**Actors and their permissions.**
+
+- `requester` -- ProcurementRequestWrite
+
+**Steps.**
+
+1. **requester**: screen `new`, call `POST /api/v1/modules/procurement/purchase-requests`, `POST /api/v1/modules/procurement/purchase-requests/:id/submit`, function `Letflow.Modules.Procurement.PurchaseRequests.create`, `Letflow.Modules.Procurement.PurchaseRequests.submit_for_bpm`
+   Result: the form saves a draft, shows its version and the totals the server calculated, and locks the fields (a draft is changed on its own page, BP-PROCUREMENT-19); the submit issues it and shows its number and its version, then the submit action is closed and the row says why; a retry of the submit carries the same idempotency key and issues nothing twice
+
+**Refusals.**
+
+- a wrong field is 422 and the form names every wrong field next to it
+- a busy server is 503 and the form says to try again
+
+**Tests.**
+
+- `web/src/modules/procurement/__tests__/purchaseRequestForm.test.tsx`
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `partial`
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+## BP-PROCUREMENT-16 -- Approval screen: approve, reject, return on one version
+
+The approver decides the exact issued version from the detail pane of the purchase request screen: approve, reject or return, bound to the version number and its content hash. A requester who tries to decide their own request is told in words that another approver must. Practice: purchase requisition approval with segregation of duties (D-251, the first link of the three-way-match chain). Customization points: the ProcurementRequestDecide role grant per tenant and the tenant's approval process definition.
+
+**Actors and their permissions.**
+
+- `approver` -- ProcurementRequestRead + ProcurementRequestDecide
+
+**Steps.**
+
+1. **approver**: call `POST /api/v1/modules/procurement/purchase-requests/:id/decisions`, function `Letflow.Modules.Procurement.Decisions.record`
+   Result: the decision is recorded on that version; the list and the record are reloaded
+
+**Refusals.**
+
+- self_decision (403): the requester cannot decide their own request; the screen says so in words
+- version_closed (409): the version was already rejected or returned
+- no ProcurementRequestDecide: the buttons are not offered
+
+**Tests.**
+
+- `web/src/modules/procurement/__tests__/purchaseRequests.test.tsx`
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `implemented`
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+## BP-PROCUREMENT-17 -- Officer, supplier, reference and cancel on a line (screen)
+
+The procurement officer records the officer, the supplier, the order or contract reference and a cancellation with a reason on each line of an approved request, in the web app, and sees the line with its history (every event, in the order recorded). Practice: ISO 9001:2015 clause 8.4 (control of externally provided processes, products and services) and the requisition, sourcing and order sequence (Monczka, Handfield, Giunipero, Patterson, Purchasing and Supply Chain Management); sub-clause numbers UNVERIFIED. The line actions are shown only to a holder of ProcurementLineRecord; the action buttons and the form are off once the request is Closed or Cancelled, and the refusal is said in words. CORE: the four line events and their order, the line read with its history, the refusals in words. TENANT CUSTOMIZATION: who holds ProcurementLineRecord (role grant, no grant today); the supplier source (free text, no supplier master: BP-PROCUREMENT-22); the cancel-reason list (free text up to 500 characters, no tenant list). The officer id is typed (the server requires an existing tenant user); the reference kind is the core pair purchase_order | contract. The line is picked by its number 1..line_count, because no core read of the lines of a request exists yet (separate core item).
+
+**Actors and their permissions.**
+
+- `officer` -- ProcurementLineRecord (with ProcurementRequestRead)
+
+**Steps.**
+
+1. **officer**: call `GET /api/v1/modules/procurement/purchase-requests/:id/lines/:line_no`, `POST /api/v1/modules/procurement/purchase-requests/:id/lines/:line_no/officer`, `POST /api/v1/modules/procurement/purchase-requests/:id/lines/:line_no/supplier`, `POST /api/v1/modules/procurement/purchase-requests/:id/lines/:line_no/reference`, `POST /api/v1/modules/procurement/purchase-requests/:id/lines/:line_no/cancel`, function `Letflow.Modules.Procurement.LineEvents.record_officer`, `Letflow.Modules.Procurement.LineEvents.record_supplier`, `Letflow.Modules.Procurement.LineEvents.record_reference`, `Letflow.Modules.Procurement.LineEvents.cancel_line`, `Letflow.Modules.Procurement.LineEvents.line_view`
+   Result: the line shows its officer, supplier, reference, cancellation and history; a save sends one line event with its own idempotency key; closed or cancelled requests show the sentence and no action is offered
+
+**Refusals.**
+
+- a request not approved yet: 409 not_approved, said in words
+- a Closed or Cancelled request: 409 request_closed, said in words; the actions are off
+- a line the request does not have: 404
+- bad or missing fields: 422, the form names the field
+- a role without ProcurementLineRecord: the section is not shown
+
+**Tests.**
+
+- `web/src/modules/procurement/__tests__/purchaseRequestLines.test.tsx`
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `implemented`
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+## BP-PROCUREMENT-19 -- Edit my draft purchase request before submit
+
+The requester replaces the content of their own open draft (department, lines, justification, priority) before submitting it. The server recalculates totals and ignores the client's requester and id; the draft keeps its document id and version 1 and gets no number or hash until submit. A request already submitted is refused (a change after submission is a revision, BP-PROCUREMENT-01). Practice: a controlled draft before issue (ISO 9001 7.5, documented information); the preparer is the only editor, as the preparer/approver split of the request-to-pay chain. Customization points: the ProcurementRequestWrite grant per role and the tenant's approval process definition.
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- ProcurementRequestWrite
+
+**Steps.**
+
+1. **TENANT_ADMIN**: call `POST /api/v1/modules/procurement/purchase-requests/:id/edit`, function `Letflow.Modules.Procurement.PurchaseRequests.update_draft`
+   Result: 200 with the same document_id, version_no 1, status draft and the recalculated content
+
+**Refusals.**
+
+- someone else's, an absent or another tenant's request id is 404, the same body (INV-5)
+- a request already submitted is 422
+- a role without ProcurementRequestWrite is 403
+
+**Tests.**
+
+- `test/letflow/modules/procurement/purchase_requests_test.exs`
+- `test/letflow/modules/procurement/router_test.exs`
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `implemented`
+- UAT: planned -- no runner scenario yet.
+- security: no
+
 ## Orphans (docs/bp/orphans-procurement.md)
 
 The orphan file of the area lists no orphan row (the file itself explains why: `docs/bp/orphans-procurement.md`).
 
 ## Gaps of the area
 
-- 1 process(es) have no runner scenario: BP-PROCUREMENT-11
-- 1 process(es) are not implemented: BP-PROCUREMENT-13
+- 6 process(es) have no runner scenario: BP-PROCUREMENT-11, BP-PROCUREMENT-14, BP-PROCUREMENT-15, BP-PROCUREMENT-16, BP-PROCUREMENT-17, BP-PROCUREMENT-19
+- 2 process(es) are not implemented: BP-PROCUREMENT-13, BP-PROCUREMENT-15

@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `platform` has 31 process(es): 23 implemented, 8 partial. Executed by: 28 direct, 0 definition, 3 n/a.
+The area `platform` has 48 process(es): 31 implemented, 12 partial, 5 planned. Executed by: 45 direct, 0 definition, 3 n/a.
 
 ## The processes of the area
 
@@ -24,7 +24,7 @@ The area `platform` has 31 process(es): 23 implemented, 8 partial. Executed by: 
 | BP-PLATFORM-11 | Maintain the global service catalogue (register, rescope, publish version, retire, delete) | The operator lists every service of the global catalogue, registers a service, changes its scope or owner, publishes a new version, retir... | PLATFORM_ADMIN (platform tenant only) | implemented | direct | yes | no | see report |
 | BP-PLATFORM-12 | Platform owner handles problem reports from companies | The owner of the platform company reads the inbox of problem reports and review items, opens one with its thread and screenshots, decides... | PLATFORM_ADMIN (platform tenant only) | implemented | direct | yes | no | see report |
 | BP-PLATFORM-13 | A new company signs up; a user finds the company by e-mail | Off by default. A visitor reads the sign-up configuration, submits a sign-up request (always a neutral 202 for a well-formed request) and... | anyone (no login) | implemented | direct | yes | no | see report |
-| BP-PLATFORM-14 | Promote a tested process definition into the production tenant | A tenant administrator (or the platform operator) promotes the active version of a process definition from a test tenant into the caller'... | TENANT_ADMIN, PLATFORM_ADMIN (platform tenant) | partial | direct | yes | no | see report |
+| BP-PLATFORM-14 | Promote a tested process definition into the production tenant | A tenant administrator (or the platform operator) promotes the active version of a process definition from a test tenant into the caller'... | TENANT_ADMIN, the approver role(s) the route of module platform names, PLATFORM_ADMIN (platform tenant) | partial | direct | yes | no | see report |
 | BP-PLATFORM-15 | Prove a module's runtime is alive (runtime demo ping) | A holder of RuntimeDemoRead calls the demo module's ping and gets the module's release version: the platform's proof that an installed mo... | any role holding RuntimeDemoRead | partial | direct | yes | no | see report |
 | BP-PLATFORM-16 | SECURITY: the permission matrix of the platform routes (who may, who gets 403) | Every platform route (tenants, onboarding, platform migrations, module rollouts, event retention, backup status, service catalogue, probl... | TENANT_ADMIN, PLATFORM_ADMIN (platform tenant only) | implemented | direct | yes | yes | see report |
 | BP-PLATFORM-17 | SECURITY: cross-tenant naming refused with a uniform 404 (promotion source, other company's slug) | A token of tenant A that names tenant B's id as the promotion source gets the zero-detail 404, byte-identical to a source that does not e... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
@@ -42,6 +42,23 @@ The area `platform` has 31 process(es): 23 implemented, 8 partial. Executed by: 
 | BP-PLATFORM-29 | SECURITY: idempotency and replay of the tenant registration (the same slug never creates a second tenant) | POST /api/v1/tenants starts the registration process with the slug as the start key: the same registration twice is a replay of the first... | PLATFORM_ADMIN (platform tenant only) | implemented | direct | yes | yes | see report |
 | BP-PLATFORM-30 | Roll the tenant registration process back to its previous version and forward again | The platform operator rolls the platform-seeded definition platform.register_tenant back from version 5 to version 3 in one call: the men... | PLATFORM_ADMIN (platform tenant only) | implemented | direct | yes | no | see report |
 | BP-PLATFORM-31 | Read the cycle time of the company's processes (median, p90, count) | A company administrator reads how long each process takes: for every process and every day or week bucket of the last 30 days (1 to 366),... | TENANT_ADMIN | implemented | direct | no | no | see report |
+| BP-PLATFORM-32 | A cancelled document's number returns to its series only if it is the last of the series; otherwise a logged gap | Common practice for numbered documents (gap-free series with an audited exception): a document is cancelled by a new document, the old on... | TENANT_ADMIN, CHIEF_HR_OFFICER | partial | direct | yes | no | see report |
+| BP-PLATFORM-33 | The year in a document number follows the tenant time zone | For a series that restarts every year the year (and so the 'first number of the year') is the year of the tenant's LOCAL date at the mome... | TENANT_ADMIN | implemented | direct | yes | no | see report |
+| BP-PLATFORM-34 | Working calendar: a per-country table of holidays and transfers, used by the timesheet and by working-day arithmetic | A table per country and year: each row is a date and its kind (public holiday, working day moved to a day off, day off moved to a working... | CHIEF_HR_OFFICER, TENANT_ADMIN | partial | direct | yes | no | see report |
+| BP-PLATFORM-35 | Set the country of a company (default Kazakhstan; existing companies keep today's behaviour) | A COUNTRY field per tenant: an ISO 3166-1 alpha-2 code in the closed tenant settings list. | TENANT_ADMIN | implemented | direct | yes | no | see report |
+| BP-PLATFORM-36 | Install the country data pack of a company (Kazakhstan first): default time zone and currency, holidays and transfers, legal minimum leave days, default print forms | When a company has a country, a pack LOADER writes the pack's tables as data in the company: (1) default time zone and currency (used onl... | TENANT_ADMIN | implemented | direct | yes | no | see report |
+| BP-PLATFORM-37 | Legal minimum of leave days: a company may raise it, never go below it | The pack carries, per leave type, the legal minimum number of days and the unit (Kazakhstan: calendar days; 24 days a year is the value o... | TENANT_ADMIN | implemented | direct | yes | no | see report |
+| BP-PLATFORM-38 | Default print forms by country: the company copies a default template and edits its own | The pack lists default print forms for the country (Kazakhstan: the shipped official forms, priv/print_forms/, with ru and kk text in pri... | TENANT_ADMIN | implemented | direct | yes | no | see report |
+| BP-PLATFORM-39 | Approval route, slice 1: one stage, one approver or N, a 'no' stops the route | The approval route, slice 1: ONE stage. An administrator sets, per module, who approves (a role or a named person) and how many must appr... | TENANT_ADMIN, TENANT_USER | partial | direct | yes | no | see report |
+| BP-PLATFORM-40 | Approval route, slice 2: several stages in order, a 'no' stops the route | The approval route, slice 2: SEVERAL stages in order (for example operator, specialist, boss), each with its own who and how many; a 'no'... | TENANT_ADMIN, TENANT_USER | partial | direct | yes | no | see report |
+| BP-PLATFORM-41 | Print-template editor: the company edits its own copy of a form template, inserts known fields from a picker, and may reset the copy to the country default | OWNER D-268 point 5: print forms are templates the company edits as it wishes; the country default (BP-PLATFORM-38) stays untouched. | TENANT_ADMIN | implemented | direct | yes | no | see report |
+| BP-PLATFORM-42 | Print-template preview with a sample document and print as the company edited it (the document data and the numbering stay fixed) | After editing (BP-PLATFORM-41) the administrator checks the result before it goes live and the company then prints real documents with th... | TENANT_ADMIN, STOREKEEPER | implemented | direct | yes | no | see report |
+| BP-PLATFORM-43 | Registration form: an empty hostname becomes the short name, a dot and the first allowed suffix (owner D-270) | OWNER D-270 (PM 8 Dec 2026), a CORE change (D-253): in the tenant registration (process platform.register_tenant, user task tenant_data;... | PLATFORM_ADMIN (platform tenant only) | implemented | direct | no | no | see report |
+| BP-PLATFORM-44 | A problem report carries the non-secret values of the open form, as the form owner allowed | Owner order (PM 8 Dec 2026): a report should reach the team with what diagnosis needs, without pasting text. | any signed-in user, PLATFORM owner (platform company) | planned | direct | no | no | see report |
+| BP-PLATFORM-45 | The server adds the kept error line of every failed request (5xx) of 'Last requests' when a report is received | Owner order (PM 8 Dec 2026). CORE: the report already lists up to 10 'Last requests' with method, normalised path, status, trace id and e... | any signed-in user, PLATFORM owner (platform company) | planned | direct | no | no | see report |
+| BP-PLATFORM-46 | The team's problem-report export carries the new text fields, the number of images and whether the automatic picture is among them (no bytes) | Owner order (PM 8 Dec 2026). CORE: the read-only export GET /maintenance/v1/problem-reports (token ReportExportAuth, not a user permissio... | team forwarder (read-only export credential) | planned | direct | no | no | see report |
+| BP-PLATFORM-47 | When the automatic picture of the page could not be taken, the dialog says so in one line (en, ru, kk) | Owner order (PM 8 Dec 2026). CORE: the picture is drawn at the click, before the dialog opens, and any failure gives NO picture silently. | any signed-in user | planned | direct | no | no | see report |
+| BP-PLATFORM-48 | The UAT runner walks an owner-facing screen like an end user (browser scenario) | OWNER (PM 8 Dec 2026): 'UAT is the UAT runner, a robot, testing like an end user in the browser, automatic.' A browser scenario is ONE fi... | business analyst (writes the file); the UAT runner (plays it as the platform administrator of the dry_run block) | planned | direct | no | no | see report |
 
 ## BP-PLATFORM-01 -- Register a tenant (company) through the registration process and look it up
 
@@ -51,7 +68,7 @@ The platform operator starts the registration process of the platform tenant fro
 
 - `PLATFORM_ADMIN (platform tenant only)` -- TenantsManage
 
-**The definition `platform.register_tenant`, version 5.** Registers a new tenant (organisation): creates it and its database schema, records it, sets up its sign-in realm and first administrator, installs the default modules and sends the notice. It starts from the menu entry, where a form asks for the data, or from the API doors, which send the data with the start request.
+**The definition `platform.register_tenant`, version 6.** Registers a new tenant (organisation): creates it and its database schema, records it, sets up its sign-in realm and first administrator, installs the default modules and sends the notice. An empty hostname becomes the short name, a dot and the first allowed hostname ending. It starts from the menu entry, where a form asks for the data, or from the API doors, which send the data with the start request.
 
 | node | type | what it does |
 |---|---|---|
@@ -59,6 +76,7 @@ The platform operator starts the registration process of the platform tenant fro
 | `form_gate` | EXCLUSIVE_GATEWAY | Tests variables.slug != null: a start that brought a slug (an API door) goes straight to validation. A start without a slug (the menu entry) goes to the tenant data form first, which is shown only in this case. |
 | `tenant_data` | HUMAN_TASK | The person who started the process (or a holder of PLATFORM_ADMIN) fills in the tenant data; slug and name are required. On completion the server derives notify_admin and provision_realm from the values. |
 | `validate` | SERVICE_TASK | Checks, without writing anything, that the slug and the name are acceptable and that the slug is not reserved or taken by another tenant. |
+| `derive_hostname` | SERVICE_TASK | Gives an empty hostname its value: the short name, a dot and the first allowed hostname ending, checked like a typed one (a reserved or invalid short name is refused). A typed hostname is left as it is; with no allowed ending the hostname stays empty. Writes hostname and hostname_derived (true when derived). |
 | `create` | SERVICE_TASK | Creates the tenant in the tenant registry and returns its id (tenant_id). |
 | `provision` | SERVICE_TASK | Creates the tenant's database schema, runs its migrations and activates the tenant; returns the schema name (schema_name). |
 | `record_lifecycle` | SERVICE_TASK | Writes the lifecycle record of a tenant that came from the provisioner or the sign-up; for an operator-made tenant it does nothing. |
@@ -78,7 +96,7 @@ The platform operator starts the registration process of the platform tenant fro
 |---|---|---|---|
 | `slug` | string | yes | API door (start request; the provisioner and the sign-up make it from the tenant id) or the start form |
 | `name` | string | yes | API door (start request) or the start form |
-| `hostname` | string | no | API door (start request) or the start form |
+| `hostname` | string | no | API door (start request) or the start form; empty: the derive_hostname step makes it from the short name and the first allowed ending |
 | `realm_id` | string | no | API door (start request) or the start form; otherwise written by the provision_realm step |
 | `admin_email` | string | no | API door (start request) or the start form |
 | `tenant_type` | string | no | API door (operator route) or the start form |
@@ -673,11 +691,13 @@ Off by default. A visitor reads the sign-up configuration, submits a sign-up req
 
 ## BP-PLATFORM-14 -- Promote a tested process definition into the production tenant
 
-A tenant administrator (or the platform operator) promotes the active version of a process definition from a test tenant into the caller's own tenant. The destination is always the caller's own tenant; the source may be only the caller's own tenant unless the caller is the platform-tenant operator.
+A tenant administrator (or the platform operator) promotes the active version of a process definition from a test tenant into the caller's own tenant. The destination is always the caller's own tenant; the source may be only the caller's own tenant unless the caller is the platform-tenant operator. As the platform process platform.promote_definition (BP-PLATFORM-14, PROMOTE-3) the approval step is a stage of the approval route of module platform (BP-PLATFORM-39): who approves and how many approvers are set by the tenant administrator on that route, not drawn in the process; a no on the route stops the promotion.
 
 **Actors and their permissions.**
 
 - `TENANT_ADMIN` -- PromotionsManage (own tenant)
+- `TENANT_ADMIN` -- ApprovalRoutesManage (sets the approval route of module platform: the stage, who approves, how many)
+- `the approver role(s) the route of module platform names` -- decides the HUMAN_TASK stage of the route (yes or no)
 - `PLATFORM_ADMIN (platform tenant)` -- PromotionsManage (may name another tenant as source)
 
 **Steps.**
@@ -689,6 +709,8 @@ A tenant administrator (or the platform operator) promotes the active version of
 
 - a source id of another tenant, a malformed or unknown id: identical 404, before any read
 - the target tenant is never a request value
+- no route row for module platform = the promotion is not started (422 approval_route_missing)
+- a no on the approval route stage stops the promotion: nothing is promoted
 
 **Tests.**
 
@@ -698,6 +720,7 @@ A tenant administrator (or the platform operator) promotes the active version of
 **Runner scenario.**
 
 - `test/uat/processes/BP-PLATFORM-14-promote-definition.json` (runner id `BP-PLATFORM-14-promote-definition`)
+- `test/uat/processes/BP-PLATFORM-14-promote-process.json` (runner id `BP-PLATFORM-14-promote-process`)
 
 **Status.**
 
@@ -1175,7 +1198,7 @@ The platform administrator (and the provisioner and a sign-up visitor) can ask f
 
 **Gaps.**
 
-- route 3 is now played (T-3804: steps R3a/R3b with the provisioner credential by name, cleanup c5/c6) and needs the QA provisioner configuration confirmed by infra (a run before that fails naming the variable); route 4 needs the mailed verify link; 'no tenant row before the first step is armed' is proved in code only [T-3692 refresh 2026-12-02 against origin/main: still partial, but one reason of R3a is out of date: the runner now has platform_route steps for /admin/v1/ paths (scripts/uat/check_processes.py line 516, T-3108) and BP-QOIMEKS-REHEARSAL-03 creates a tenant through POST /admin/v1/tenants (merge #5216), so 'cannot call a path outside /api/' no longer holds. What remains for R3a is the provisioner credential in the run environment and the QA provisioner configuration (not confirmed deployed: WAITING FOR the QA provisioner config, infra), and the R3a blocked_by text in the scenario file should be reworded by the UAT design task of the area (this task changes the map only). R4a unchanged (the runner has no step that follows the mailed link: grep of scripts/uat/runner.py).]
+- route 3 is now played (T-3804: steps R3a/R3b with the provisioner credential by name, cleanup c5/c6) and needs the QA provisioner configuration confirmed by infra (a run before that fails naming the variable); route 4 needs the mailed verify link; 'no tenant row before the first step is armed' is proved in code only [T-3692 refresh 2026-12-02 against origin/main: still partial, but one reason of R3a is out of date: the runner now has platform_route steps for /admin/v1/ paths (scripts/uat/check_processes.py line 516, T-3108) and BP-QOIMEKS-REHEARSAL-03 creates a tenant through POST /admin/v1/tenants (merge #5216), so 'cannot call a path outside /api/' no longer holds. What remains for R3a is the provisioner credential in the run environment and the QA provisioner configuration (not confirmed deployed: WAITING FOR the QA provisioner config, infra), and the R3a blocked_by text in the scenario file should be reworded by the API scenario test design task of the area (this task changes the map only). R4a unchanged (the runner has no step that follows the mailed link: grep of scripts/uat/runner.py).]
 - CORE / TENANT CUSTOMIZATION: CORE = a refusal, proof or security rule of the platform area (tenant isolation, credential classes, platform-only steps; see the common practice above). No tenant may change it: lowering it would break isolation. The three options do not apply (customization point none, module setting none, core change only by the owner); nothing for the owner to decide.
 
 ## BP-PLATFORM-27 -- SECURITY: the platform registration process cannot be started from a company (start routes refused)
@@ -1343,7 +1366,7 @@ A company administrator reads how long each process takes: for every process and
 
 **Steps.**
 
-1. **TENANT_ADMIN**: call `GET /api/v1/process-metrics/cycle-time`, function `Letflow.Engine.ProcessMetrics.cycle_times`
+1. **TENANT_ADMIN**: screen `web/src/pages/admin/ProcessMetricsPage.tsx (screen admin/process-metrics, period switch 7/30/90 days)`, call `GET /api/v1/process-metrics/cycle-time`, function `Letflow.Engine.ProcessMetrics.cycle_times`
    Result: 200 {days, bucket, items: [{process, bucket_start, count, median_seconds, p90_seconds}]}; 400 invalid days or invalid bucket
 
 **Refusals.**
@@ -1355,6 +1378,7 @@ A company administrator reads how long each process takes: for every process and
 **Tests.**
 
 - `test/letflow/engine/process_metrics_test.exs`
+- `web/src/pages/admin/__tests__/ProcessMetricsPage.test.tsx`
 
 **Runner scenario.**
 
@@ -1366,6 +1390,623 @@ A company administrator reads how long each process takes: for every process and
 - UAT: not automated yet (read-only route; no scenario)
 - security: no
 
+## BP-PLATFORM-32 -- A cancelled document's number returns to its series only if it is the last of the series; otherwise a logged gap
+
+Common practice for numbered documents (gap-free series with an audited exception): a document is cancelled by a new document, the old one stays on file marked cancelled. If the cancelled document holds the LAST number of its series, that number is given back and the next document takes it again; if a later number already exists, the number stays used and the system records a GAP (series, period, number, who cancelled, when). A log line is written in both cases. The log is read by the tenant administrator and, for the HR series, the Chief HR Officer (CORE: the log and the rule; TENANT CUSTOMIZATION: which series use the rule, and who reads the log). Owner answer: D-267 В2, docs/bp/hr/README.md V3 and A-23. TODAY IN THE CODE (READ at origin/main, T-4215): Letflow.NumberSequences.cancel_number/4 (lib/letflow/number_sequences.ex:429) returns the number when it is the last of its series and otherwise keeps it used and writes a GAP line to the table number_sequence_gap_log; Letflow.NumberSequences.list_gap_log/2 (lib/letflow/number_sequences.ex:530) reads the log; the unit tests are in test/letflow/number_sequences/cancel_number_test.exs. MISSING: no route reads the gap log and no permission for it exists, and no document type calls cancel_number/4 (grep -rn 'cancel_number\|list_gap_log' lib finds callers only inside number_sequences.ex), so the HR order cancel does not use it yet. Sources: ISO 9001:2015 clause 7.5.3 (control of documented information, UNVERIFIED clause text); common accounting practice that a gap in a numbered series must be explained (UNVERIFIED, no standard text read).
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- NumberSequencesManage
+- `CHIEF_HR_OFFICER` -- to be named by the build task (read of the gap log)
+
+**Steps.**
+
+1. **TENANT_ADMIN**: function `Letflow.NumberSequences.cancel_number/4`
+   Result: BUILT (T-4215, function level; no document type calls it yet): cancel of the LAST number returns it to the series and logs 'returned'
+2. **TENANT_ADMIN**: function `Letflow.NumberSequences.cancel_number/4`
+   Result: BUILT (T-4215, function level): cancel of number n while n+1 exists keeps n used and writes a GAP line (series, period, number, actor, time) to number_sequence_gap_log
+3. **TENANT_ADMIN**: function `Letflow.NumberSequences.list_gap_log/2`
+   Result: PARTIAL: the function list_gap_log/2 exists (T-4215); PLANNED: the read route, its permission and the 403 for a user without it
+
+**Refusals.**
+
+- a user without the log-read permission: 403 (not-found and forbidden indistinguishable, INV-5)
+- cancel of a document that is already cancelled: refused, no second log line
+- two cancels at once on the last number: row lock on the counter decides, only one returns the number (concurrency, decision 0061 lock order)
+
+**Tests.**
+
+- `test/letflow/number_sequences/cancel_number_test.exs`
+
+**Runner scenario.**
+
+- `test/uat/processes/BP-PLATFORM-32-number-return-or-gap.json` (runner id `BP-PLATFORM-32-number-return-or-gap`)
+
+**Status.**
+
+- implementation: `partial` (requirement: no REQ entry on main yet: owner-approved core fix 3 (PM 7 Dec 2026, D-267 answer В2); the build task is queued after this map merges)
+- UAT: design written; the scenario stays a blocked skeleton until the read route and the cancel call from a document type are built
+- security: no
+
+## BP-PLATFORM-33 -- The year in a document number follows the tenant time zone
+
+For a series that restarts every year the year (and so the 'first number of the year') is the year of the tenant's LOCAL date at the moment of numbering, not of UTC and not of the server. Edge case: a document created at 23:30 on 31 Dec in Asia/Almaty (UTC+5) is 18:30 UTC the same day and takes the OLD year; one created at 00:30 on 1 Jan local time is 19:30 UTC on 31 Dec and takes the NEW year and number 1; an administrator who changes the tenant zone does not renumber old documents, only later ones. TODAY IN THE CODE (READ at origin/main, T-4216): period_for/3 (lib/letflow/number_sequences.ex:253) takes the year of the local date in the given zone, and Documents.period_of/2 (lib/letflow/documents.ex:833) reads the tenant zone with TenantTimezone.of_tenant_id/1 and TenantTimezone.year_at/2 (lib/letflow/identity/tenant_timezone.ex:118, :147), falling back to the fallback year when the zone is invalid. Test: test/letflow/number_sequences/allocator_test.exs, A4 (line 106). Common practice: ISO 8601 dates in a stated zone (UNVERIFIED clause), the zone of the legal entity for fiscal periods.
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- TenantSettingsManage
+
+**Steps.**
+
+1. **TENANT_ADMIN**: screen `tenant settings page (time zone field)`, call `GET /api/v1/tenant/settings`, `PATCH /api/v1/tenant/settings`
+   Result: the tenant zone is read and set (EXISTS today; 200 with the zone)
+2. **TENANT_ADMIN**.
+   Result: BUILT (T-4216; period_for/3 and Documents.period_of/2 read the tenant zone; unit test A4/A4a with the injected clock): with the test clock at 18:30 UTC on 31 Dec the numbers carry the old year in Asia/Almaty and, at 19:30 UTC, the new year with number 1 (the clock is injected in tests; the QA walk compares the year of a number made now with the year of the local date read from the tenant zone, never a fixed date)
+
+**Refusals.**
+
+- an unknown zone name in the settings: refused (exists today, known_zone?/1)
+- a caller cannot supply the period or the year (exists today)
+
+**Tests.**
+
+- `test/letflow/number_sequences/allocator_test.exs`
+
+**Runner scenario.**
+
+- `test/uat/processes/BP-PLATFORM-33-number-year-tenant-zone.json` (runner id `BP-PLATFORM-33-number-year-tenant-zone`)
+
+**Status.**
+
+- implementation: `implemented` (requirement: no REQ entry on main yet: owner-approved core fix 3 (PM 7 Dec 2026, D-267 answer В2); the build task is queued after this map merges)
+- UAT: design written; the walkthrough script test/uat/processes/BP-PLATFORM-33-number-year-tenant-zone.json is not yet part of the dry-run set
+- security: no
+
+## BP-PLATFORM-34 -- Working calendar: a per-country table of holidays and transfers, used by the timesheet and by working-day arithmetic
+
+A table per country and year: each row is a date and its kind (public holiday, working day moved to a day off, day off moved to a working day, short pre-holiday day) with a name. The timesheet and the working-day functions (count, next working day, add N working days) read it; a tenant may add rows for its own days (CORE: the table and the arithmetic; TENANT CUSTOMIZATION: extra company days, the 5-day or 6-day week). Seed: the Kazakhstan 2026 calendar from the owner's sample timesheet workbook (docs/bp/hr/README.md A-10, A-11, В4; read in place at /home/tvolodi/dev/ai-dala/sss/hr, never copied here; the dates are typed by the build task from the official calendar and checked against the sample; the 2026 holiday list is UNVERIFIED, the blog page and the sample are not the official calendar). The Chief HR Officer enters holidays and transfers once a year (A-11). TODAY IN THE CODE (READ at origin/main, T-4217): Letflow.CountryPack.WorkingCalendar (lib/letflow/country_pack/working_calendar.ex) holds the platform table read from the file priv/country_pack/KZ/working_calendar_2026.json; its functions are rows/2 (working_calendar.ex:76), working_day?/2 (working_calendar.ex:85), working_days_between/3 (working_calendar.ex:97), working_days_in_month/3 (working_calendar.ex:107), next_working_day/2 (working_calendar.ex:114) and add_working_days/3 (working_calendar.ex:121); test: test/letflow/country_pack/working_calendar_test.exs. MISSING: tenant extra days and the edit permission, any route, the audit line on change, the 6-day week, and the timesheet reader (no module outside country_pack calls the module: grep -rln 'WorkingCalendar' lib finds country_pack.ex and the module itself). Sources: Labour Code of the Republic of Kazakhstan, Government decree on transfers of working days (UNVERIFIED, no official text read); ISO 8601 week and date rules; common practice of production calendars (UNVERIFIED).
+
+**Actors and their permissions.**
+
+- `CHIEF_HR_OFFICER` -- to be named by the build task (edit calendar)
+- `TENANT_ADMIN` -- to be named by the build task (read calendar)
+
+**Steps.**
+
+1. **CHIEF_HR_OFFICER**: function `Letflow.CountryPack.WorkingCalendar.rows/2`
+   Result: BUILT (T-4217, function level): the Kazakhstan 2026 table is read by date and kind through rows/2; no route yet
+2. **CHIEF_HR_OFFICER**.
+   Result: PLANNED: add a company day off and then remove it; every change writes an audit line (NOT BUILT: no tenant rows, no edit permission, no route) (code_ref: the platform table this task would extend)
+3. **CHIEF_HR_OFFICER**: function `Letflow.CountryPack.WorkingCalendar.working_days_in_month/3`, `Letflow.CountryPack.WorkingCalendar.add_working_days/3`
+   Result: BUILT (T-4217, function level): working_days_in_month/3 and add_working_days/3 follow the table (a transferred working day counts as a day off, a worked-instead day counts as a working day); no route yet; a walk compares numbers with the table read at the start, never fixed
+
+**Refusals.**
+
+- a user without the edit permission: 403, table unchanged
+- a duplicate date for one country and kind: refused 409/422 (the build task fixes the code)
+- a date outside the year: refused
+
+**Tests.**
+
+- `test/letflow/country_pack/working_calendar_test.exs`
+
+**Runner scenario.**
+
+- `test/uat/processes/BP-PLATFORM-34-working-calendar.json` (runner id `BP-PLATFORM-34-working-calendar`)
+
+**Status.**
+
+- implementation: `partial` (requirement: no REQ entry on main yet: owner-approved core fix 3 (PM 7 Dec 2026, D-267 answer В2); the build task is queued after this map merges. SLICE 1 DELIVERED (T-4217): the Kazakhstan 2026 table as platform data and the read and arithmetic functions; REMAINDER: tenant extra days with the edit permission, routes, audit, 6-day week, the scenario)
+- UAT: design written; blocked until the build task merges
+- security: no
+
+## BP-PLATFORM-35 -- Set the country of a company (default Kazakhstan; existing companies keep today's behaviour)
+
+A COUNTRY field per tenant: an ISO 3166-1 alpha-2 code in the closed tenant settings list. A tenant without the key reads KZ, so every existing tenant behaves exactly as today with no data migration (the key is absent = KZ). Changing the country does not rewrite data already entered: it selects which country data pack is the source of defaults (BP-PLATFORM-36). HARD-WIRED TO KAZAKHSTAN TODAY (READ at origin/main, 7 Dec 2026): time zone default 'Asia/Almaty' lib/letflow/identity/tenant_timezone.ex:19; currency default 'KZT' lib/letflow/currencies/catalog.ex:30 and lib/letflow/modules/assets/settings.ex:18; order/document numbering year 'calendar year at UTC+5' lib/letflow/documents.ex:562 (the time-zone fix is BP-PLATFORM-33 of the sibling task, not repeated here); all shipped official print forms are Kazakh forms (priv/print_forms/da1.json..z7.json, currency words in lib/letflow/modules/assets/form_da1.ex:16 and count_sheet_print.ex:55); the closed settings list has no country key (lib/letflow/identity/tenant_settings.ex:35, @allowed_keys). CORE: the one new key and its check. TENANT CUSTOMIZATION: none for the key itself; every value the pack supplies stays editable. Sources: docs/bp/localization-by-tenant-analysis.md (section 2.2: data pack first); ISO 3166-1 country codes (clause UNVERIFIED); Unicode CLDR locale data (release UNVERIFIED); Labour Code of the Republic of Kazakhstan (UNVERIFIED, no official text read).
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- TenantSettingsManage (existing, routers/tenant_settings.ex:42,46)
+
+**Steps.**
+
+1. **TENANT_ADMIN**: call `GET /api/v1/tenant/settings`
+   Result: BUILT (T-4218): the settings answer shows country KZ for a tenant that never set it
+2. **TENANT_ADMIN**: call `PATCH /api/v1/tenant/settings`
+   Result: BUILT (T-4218): set country KZ (the only pack today); a code with no pack is 422 and the setting stays; one tenant_settings.updated audit line per change
+3. **TENANT_ADMIN**: call `PATCH /api/v1/tenant/settings`
+   Result: BUILT (T-4218): set the country back to null (cleanup), it reads KZ again
+
+**Refusals.**
+
+- a code that is not two capital letters or has no pack: 422, setting unchanged
+- a caller without TenantSettingsManage: 403
+
+**Tests.**
+
+- `test/letflow/country_pack_test.exs`
+- `test/letflow/identity/tenant_test.exs`
+- `test/letflow/routers/country_pack_routes_test.exs`
+
+**Runner scenario.**
+
+- `test/uat/processes/BP-PLATFORM-35-country-setting.json` (runner id `BP-PLATFORM-35-country-setting`)
+
+**Status.**
+
+- implementation: `implemented` (requirement: REQ-915 (task T-4218; owner OK PM 7 Dec 2026, D-253; no GitHub issue))
+- UAT: walkthrough test/uat/processes/BP-PLATFORM-35-country-setting.json runnable (check_processes green); QA run after the merge
+- security: no
+
+## BP-PLATFORM-36 -- Install the country data pack of a company (Kazakhstan first): default time zone and currency, holidays and transfers, legal minimum leave days, default print forms
+
+When a company has a country, a pack LOADER writes the pack's tables as data in the company: (1) default time zone and currency (used only when the company has not set its own); (2) the working calendar of holidays and transfers: the table and the arithmetic are BP-PLATFORM-34 (sibling task, the first table of this pack) and are NOT described again here, the pack only seeds its rows; (3) legal minimum leave days per leave type with the unit (BP-PLATFORM-37); (4) default print forms as templates (BP-PLATFORM-38). Legal rules never go into tenant-written scripts: they are rows of the pack. A NAMED SHIPPED RULE is allowed only where tables cannot express it: none is needed now; the first candidate is the leave over a holiday case (docs/bp/localization-by-tenant-analysis.md section 3.2), to be proven by a written case. Other countries come later as data only (a new pack, no new code). The loader is repeatable: a second run changes nothing and never overwrites a value the tenant edited. Carrier: the existing tenant config bundle and solution pack (lib/letflow/tenant_config_bundle.ex:89,174; lib/letflow/definitions/solution_pack.ex). CORE: the loader, the pack format, the minimum check. TENANT CUSTOMIZATION: extra rows, raised values, edited templates. Sources: docs/bp/localization-by-tenant-analysis.md (section 2.2: data pack first); ISO 3166-1 country codes (clause UNVERIFIED); Unicode CLDR locale data (release UNVERIFIED); Labour Code of the Republic of Kazakhstan (UNVERIFIED, no official text read).
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- TenantSettingsManage (existing)
+
+**Steps.**
+
+1. **TENANT_ADMIN**: call `POST /api/v1/tenant/settings/country-pack/load`, function `Letflow.CountryPack.Loader.load/3`
+   Result: BUILT (T-4218): load the pack into the company's own tenant (TenantSettingsManage, not PLATFORM_ADMIN: the load writes only absent values of the caller's own tenant); the answer lists the tables and row counts
+2. **TENANT_ADMIN**: call `GET /api/v1/tenant/settings/country-pack`, function `Letflow.CountryPack.summary/1`
+   Result: BUILT (T-4218): read each table of the pack: defaults, calendar rows, leave minimums, print forms
+3. **TENANT_ADMIN**: call `POST /api/v1/tenant/settings/country-pack/load`, function `Letflow.CountryPack.Loader.load/3`
+   Result: BUILT (T-4218): load a second time: nothing changes, a value the company set is kept
+4. **TENANT_ADMIN**: call `PATCH /api/v1/tenant/settings`
+   Result: BUILT (T-4218): cleanup clears the keys the walk set (country, leave.days_per_year)
+
+**Refusals.**
+
+- a country with no pack: 422, nothing written
+- a caller without the pack permission: 403, nothing written
+- a pack row that is below a legal minimum or malformed: the whole load refused, nothing written
+
+**Tests.**
+
+- `test/letflow/country_pack_test.exs`
+- `test/letflow/routers/country_pack_routes_test.exs`
+
+**Runner scenario.**
+
+- `test/uat/processes/BP-PLATFORM-36-country-pack-load.json` (runner id `BP-PLATFORM-36-country-pack-load`)
+
+**Status.**
+
+- implementation: `implemented` (requirement: REQ-915 (task T-4218; owner OK PM 7 Dec 2026, D-253; no GitHub issue))
+- UAT: walkthrough test/uat/processes/BP-PLATFORM-36-country-pack-load.json runnable (check_processes green); QA run after the merge
+- security: no
+
+## BP-PLATFORM-37 -- Legal minimum of leave days: a company may raise it, never go below it
+
+The pack carries, per leave type, the legal minimum number of days and the unit (Kazakhstan: calendar days; 24 days a year is the value of the HR specification, SECONDARY-READ, UNVERIFIED against the Labour Code text, a local expert confirms it before the pack ships: docs/bp/hr/README.md A-17, В5). The company has its own days-per-year setting. Saving a value below the pack minimum is refused; equal or higher is accepted. A company without a country reads the Kazakhstan pack, so the check holds for existing companies too. CORE: the check and the pack field. TENANT CUSTOMIZATION: the company value above the minimum. Sources: docs/bp/localization-by-tenant-analysis.md (section 2.2: data pack first); ISO 3166-1 country codes (clause UNVERIFIED); Unicode CLDR locale data (release UNVERIFIED); Labour Code of the Republic of Kazakhstan (UNVERIFIED, no official text read).
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- TenantSettingsManage (existing, routers/tenant_settings.ex:42,46)
+
+**Steps.**
+
+1. **TENANT_ADMIN**: call `GET /api/v1/tenant/settings/country-pack`, `GET /api/v1/tenant/settings`, function `Letflow.CountryPack.leave_minimum/2`
+   Result: BUILT (T-4218): read the minimum (24 calendar days, UNVERIFIED) and the company value of annual leave days
+2. **TENANT_ADMIN**: call `PATCH /api/v1/tenant/settings`
+   Result: BUILT (T-4218): raise the value: accepted
+3. **TENANT_ADMIN**: call `PATCH /api/v1/tenant/settings`
+   Result: BUILT (T-4218): a value below the minimum is 422 and the stored value stays
+4. **TENANT_ADMIN**: call `PATCH /api/v1/tenant/settings`
+   Result: BUILT (T-4218): clear the value (cleanup)
+
+**Refusals.**
+
+- a value below the pack minimum: 422, value unchanged
+- a non-number or negative value: 422
+- a caller without the settings permission: 403
+
+**Tests.**
+
+- `test/letflow/identity/tenant_test.exs`
+- `test/letflow/routers/country_pack_routes_test.exs`
+
+**Runner scenario.**
+
+- `test/uat/processes/BP-PLATFORM-37-leave-minimum.json` (runner id `BP-PLATFORM-37-leave-minimum`)
+
+**Status.**
+
+- implementation: `implemented` (requirement: REQ-915 (task T-4218; owner OK PM 7 Dec 2026, D-253; no GitHub issue))
+- UAT: walkthrough test/uat/processes/BP-PLATFORM-37-leave-minimum.json runnable (check_processes green); QA run after the merge
+- security: no
+
+## BP-PLATFORM-38 -- Default print forms by country: the company copies a default template and edits its own
+
+The pack lists default print forms for the country (Kazakhstan: the shipped official forms, priv/print_forms/, with ru and kk text in priv/print_forms/messages.json). A company COPIES a default into its own template and edits the copy; the default itself is never edited and never changed by the company (D-268). Existing mechanism: tenant templates per (form, locale) with draft, active, retired and rollback in lib/letflow/documents/official_form_templates.ex and lib/letflow/documents/form_template.ex; print override lib/letflow/documents/print_overrides.ex (knows only ru and kk; more locales for another country is a later core change, analysis C7). Until the company copies, printing uses the country default; a company without a country prints exactly as today. CORE: the list of defaults per country and the copy action. TENANT CUSTOMIZATION: the edited copy. Sources: docs/bp/localization-by-tenant-analysis.md (section 2.2: data pack first); ISO 3166-1 country codes (clause UNVERIFIED); Unicode CLDR locale data (release UNVERIFIED); Labour Code of the Republic of Kazakhstan (UNVERIFIED, no official text read).
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- TenantSettingsManage (existing, routers/tenant_settings.ex:42,46)
+
+**Steps.**
+
+1. **TENANT_ADMIN**: call `GET /api/v1/tenant/settings/country-pack`, function `Letflow.CountryPack.print_forms/1`
+   Result: BUILT (T-4218): list the default print forms of the country
+2. **TENANT_ADMIN**: call `POST /api/v1/documents/official-form-templates/defaults/:form/copy`, function `Letflow.Documents.OfficialFormTemplates.copy_default/5`
+   Result: BUILT (T-4218): copy one default into the company's own template; the copy is a draft and the default is unchanged
+3. **TENANT_ADMIN**: call `POST /api/v1/documents/official-form-templates/:id/activate`, `POST /api/v1/documents/official-form-templates/:id/retire`
+   Result: BUILT (T-4218): activate the copy (existing life cycle); retire it and the print returns to the default. The template EDITOR is a later task
+
+**Refusals.**
+
+- editing the default itself: refused, default unchanged
+- copying a form the country has no default for: 404
+- a caller without the template permission: 403
+
+**Tests.**
+
+- `test/letflow/routers/documents_official_form_templates_test.exs`
+
+**Runner scenario.**
+
+- `test/uat/processes/BP-PLATFORM-38-country-print-defaults.json` (runner id `BP-PLATFORM-38-country-print-defaults`)
+
+**Status.**
+
+- implementation: `implemented` (requirement: REQ-915 (task T-4218; owner OK PM 7 Dec 2026, D-253; no GitHub issue))
+- UAT: walkthrough test/uat/processes/BP-PLATFORM-38-country-print-defaults.json runnable (check_processes green); QA run after the merge
+- security: no
+
+## BP-PLATFORM-39 -- Approval route, slice 1: one stage, one approver or N, a 'no' stops the route
+
+The approval route, slice 1: ONE stage. An administrator sets, per module, who approves (a role or a named person) and how many must approve (one or N). A 'no' stops the route. HR default: the Chief HR Officer, one approver; when the doer is that same person, doing and approving are one action with two logged facts. Side of the rule (D-223): a human decides, so it is a business process; the counting is an engine function. Common practice: workflow stage with N-of-M quorum and separation of duties (Workflow Patterns, van der Aalst et al.; ISO/IEC 27001 Annex A segregation of duties; clause numbers UNVERIFIED, see docs/bp/approval-route-analysis.md section 8). CORE: route, stage, counting, who-resolution at run time, one-action option. TENANT CUSTOMIZATION: which route a module uses, who, how many, the switch. Today (read on main 7 Dec 2026): a HUMAN_TASK addressed to a role (lib/letflow/definitions/graph.ex:1207, the CHK-09 block); distinct_from (lib/letflow/engine/separation_of_duties.ex:3); the four-eyes switch per process step (lib/letflow/approval_rules.ex, routes lib/letflow/routers/approval_rules.ex:32 and :38, screen admin/approval-rules); the approval gateway calls (lib/letflow/engine/approval_step.ex:84 four_eyes_required, :92 self_approval, :128 evidence). EXISTS today (T-4219 and its parts, read at origin/main): a per-module route table (Letflow.Approval.Routes, lib/letflow/approval/routes.ex:125 put_route; routes GET /api/v1/approval-routes and PUT /api/v1/approval-routes/:module, lib/letflow/routers/approval_routes.ex, permission ApprovalRoutesManage), a route of 0 to 5 stages (@max_stages, routes.ex:35; each stage has who, how_many, one_action, distinct_from_earlier), the admin screen admin/approval-routes (web/src/pages/admin/approval-routes/ApprovalRoutesPage.tsx), and the run time of ONE stage (Letflow.Approval.Stage, lib/letflow/approval/stage.ex:127 decide/5: N different approvers, one 'no' stops the route). A route of SEVERAL stages is saved but fails closed at run time (stage.ex:81-85, :multi_stage): it is never read as 'no route'. The one_action option is STORED (routes.ex:195, :222) and NOT yet honoured at run time (grep one_action lib finds it only in approval/route.ex and approval/routes.ex): the feature task for that is queued separately. There is still no 'how many' in the parallel join (all-of-all), and Letflow.RowApproval (lib/letflow/row_approval.ex:30) has two hard-coded names and no caller.
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- ApprovalRoutesManage
+- `TENANT_USER` -- the module's own write permission (starts the document)
+
+**Steps.**
+
+1. **TENANT_ADMIN**: screen `admin/approval-routes (web/src/pages/admin/approval-routes/ApprovalRoutesPage.tsx: pick the route of a module, set who and how many)`, call `PUT /api/v1/approval-routes/:module`, `GET /api/v1/approval-routes`, function `Letflow.Approval.Routes.put_route (lib/letflow/approval/routes.ex)`
+   Result: the route of the module has ONE stage: who = a role or a named person, how many = 1 or N, and the switch 'the person who did it may also approve, in one action'; an audit row is written
+2. **TENANT_USER**: screen `the document form of the module (its own screen)`, call `the module's own submit route (planned: it calls the route)`, function `Letflow.Approval.Routes.start_stage (planned)`
+   Result: the document goes to the stage; when the doer is an allowed approver and the switch is on, the doer's one action records TWO facts (done by X, approved by X) and the stage is complete at once
+3. **TENANT_ADMIN**: screen `My Tasks (existing task screen)`, call `POST /api/v1/tasks/:id/complete (existing route; the counting behind it is built in part B1, T-4304; not walked in a browser or by the UAT runner)`, function `Letflow.Approval.Stage.decide (B1, T-4304: decision row, counting, reject cancels)`
+   Result: each approver is a different person; the stage is complete when N different people approved; ONE 'no' stops the route at once and the later steps never run
+4. **TENANT_USER**: screen `My Tasks (existing task screen); the switch is set on admin/approval-routes (already shown there)`, call `POST /api/v1/tasks/:id/complete (existing route; one request)`, function `Letflow.Approval.Stage.verify (starter check skipped when the stage stores one_action ON; the starter is still an allowed approver)`, `Letflow.Approval.Stage.one_action_fact! (writes the audit row task.self_approved, same shape as approval.record_self_approval)`
+   Result: one-action approval (D-262 item 9): when one_action is ON the person who started the instance approves in the same action; the log holds the start fact, the approval fact (approval.decided) and the task.self_approved row; with one_action OFF the starter is refused (approval_route_starter)
+5. **TENANT_ADMIN**: function `Letflow.NumberSequences.allocate (existing, lib/letflow/number_sequences.ex:329)`
+   Result: only after the stage is complete does the document take its number (HR rule A-26: a number is assigned at approval); a stopped route takes no number
+
+**Refusals.**
+
+- a caller without ApprovalRoutesManage may not change a route: 403
+- N approvals by the SAME person count once (assumption Q2 of the analysis: different people)
+- a 'no' stops the stage at once (assumption Q3); later steps do not run
+- a service, script or timer never self-approves (the fence of approval_step.ex stays)
+- a route that names a role nobody holds, or N larger than the people who hold it: refused when saved, 422
+- one-action self-approval writes both facts to the log (the audit row task.self_approved stays)
+
+**Runner scenario.**
+
+- `test/uat/processes/BP-PLATFORM-39-approval-route-one-stage.json` (runner id `BP-PLATFORM-39-approval-route-one-stage`)
+
+**Status.**
+
+- implementation: `partial` (requirement: REQ-917)
+- UAT: scripted -- the runner scenario above runs this process.
+- security: no
+
+## BP-PLATFORM-40 -- Approval route, slice 2: several stages in order, a 'no' stops the route
+
+The approval route, slice 2: SEVERAL stages in order (for example operator, specialist, boss), each with its own who and how many; a 'no' at any stage stops the route. Adds the move of the hand-drawn approvals of stock, assets and procurement to routes, one module at a time. Builds on slice 1 (BP-PLATFORM-39). Return to an earlier stage is NOT in this slice (Q4 of the analysis is open). Practice and customization split as in BP-PLATFORM-39. Today (read on main 7 Dec 2026): a HUMAN_TASK addressed to a role (lib/letflow/definitions/graph.ex:1207, the CHK-09 block); distinct_from (lib/letflow/engine/separation_of_duties.ex:3); the four-eyes switch per process step (lib/letflow/approval_rules.ex, routes lib/letflow/routers/approval_rules.ex:32 and :38, screen admin/approval-rules); the approval gateway calls (lib/letflow/engine/approval_step.ex:84 four_eyes_required, :92 self_approval, :128 evidence). EXISTS today (T-4219 and its parts, read at origin/main): a per-module route table (Letflow.Approval.Routes, lib/letflow/approval/routes.ex:125 put_route; routes GET /api/v1/approval-routes and PUT /api/v1/approval-routes/:module, lib/letflow/routers/approval_routes.ex, permission ApprovalRoutesManage), a route of 0 to 5 stages (@max_stages, routes.ex:35; each stage has who, how_many, one_action, distinct_from_earlier), the admin screen admin/approval-routes (web/src/pages/admin/approval-routes/ApprovalRoutesPage.tsx), and the run time of ONE stage (Letflow.Approval.Stage, lib/letflow/approval/stage.ex:127 decide/5: N different approvers, one 'no' stops the route). A route of SEVERAL stages is saved but fails closed at run time (stage.ex:81-85, :multi_stage): it is never read as 'no route'. The one_action option is STORED (routes.ex:195, :222) and NOT yet honoured at run time (grep one_action lib finds it only in approval/route.ex and approval/routes.ex): the feature task for that is queued separately. There is still no 'how many' in the parallel join (all-of-all), and Letflow.RowApproval (lib/letflow/row_approval.ex:30) has two hard-coded names and no caller.
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- ApprovalRoutesManage
+- `TENANT_USER` -- the module's own write permission (starts the document)
+
+**Steps.**
+
+1. **TENANT_ADMIN**: screen `admin/approval-routes (web/src/pages/admin/approval-routes/ApprovalRoutesPage.tsx; a route of several stages is saved, the screen part for ordering stages is part 2D)`, call `PUT /api/v1/approval-routes/:module`, function `Letflow.Approval.Routes.put_route (lib/letflow/approval/routes.ex)`, `Letflow.Approval.Routes.route_state (lib/letflow/approval/routes.ex)`
+   Result: the route is an ordered list of 1..5 stages, each with who, how many, one_action and distinct_from_earlier; the order is kept; a repeated person under distinct_from_earlier is refused (stage_conflict). Part 2A.
+2. **TENANT_USER**: screen `the document form of the module`, call `the module's own submit route (planned)`, function `Letflow.Approval.Routes.start_stage (planned)`
+   Result: the document enters stage 1 only; stage 2 has no task for it yet (planned: parts 2B/2C)
+3. **TENANT_ADMIN**: screen `My Tasks`, call `POST /api/v1/tasks/:id/complete (existing)`, function `Letflow.Approval.Routes.decide (planned)`, `Letflow.Approval.Routes.advance (planned)`
+   Result: when stage 1 is complete the document moves to stage 2 (a task for its approvers); a 'no' at any stage stops the whole route and later stages never get a task (planned: parts 2B/2C)
+4. **TENANT_ADMIN**: screen `admin/approval-routes`, function `Letflow.Approval.Routes.migrate_module (planned)`
+   Result: stock and assets move from their drawn pictures to routes one module at a time; instances already running finish on the picture they started with (planned: parts 2B/2C)
+
+**Refusals.**
+
+- a stage is never skipped and never done out of order
+- a 'no' at stage k: stages after k get no task
+- the same person may not approve two stages of one document when the route says so (distinct_from kept)
+- a running instance is not changed by a route edit
+- a caller without ApprovalRoutesManage: 403
+
+**Runner scenario.**
+
+- `test/uat/processes/BP-PLATFORM-40-approval-route-stages.json` (runner id `BP-PLATFORM-40-approval-route-stages`)
+
+**Status.**
+
+- implementation: `partial` (requirement: REQ-918 (part 2A delivered by T-4220; run-time 2B, assets port 2C, screen 2D, stock port 2E not built))
+- UAT: scripted -- the runner scenario above runs this process.
+- security: no
+
+## BP-PLATFORM-41 -- Print-template editor: the company edits its own copy of a form template, inserts known fields from a picker, and may reset the copy to the country default
+
+OWNER D-268 point 5: print forms are templates the company edits as it wishes; the country default (BP-PLATFORM-38) stays untouched. This process is the EDITOR on top of the copy action. CORE (as in the books: a document template with merge fields over a closed field list, the engine fills data and never runs template code): a copy of a default is a draft; the administrator edits the draft, inserts fields ONLY from a picker of the known names of that form (document fields, table columns, totals, and the company fields), saves a new draft version, and activates it; the check on save is the existing one and runs again at activation and at every print. ALLOWED MARKUP (the sanitizer, lib/letflow/documents/form_template/sanitizer.ex:63-135): a Word package with the kept parts document, styles, settings, font table, numbering, theme, headers and footers, and PNG or JPEG images; REFUSED: macros, ActiveX, OLE objects, embeddings, any .bin part, custom XML, embedded fonts, alternate-content chunks, any other image type, a DOCTYPE, external relationships, field codes, tracked changes, data binding, a placeholder inside a header, footer or text box, an unknown or malformed {{name}}; DROPPED silently: document properties, web settings, footnotes, endnotes and comments. No script, no formula, no expression: a name is looked up in the closed list and replaced by plain text (never XML). NOT EDITABLE, by design: the legal text (locked names), the document data and the document numbering (they come from the posted document at print time). RESET: the company retires its copy and the print returns to the default; a rollback to an earlier version of the copy is the existing rollback. AUDIT: every save, activation, retirement and rollback writes one audit row (document.official_form_template_uploaded, _activated, _retired, _rolled_back, official_form_templates.ex:510) with actor, form, locale, version number and the SHA-256 of the file, never the text. PERMISSION: no new atom. OfficialFormTemplatesManage (lib/letflow/api/authorization.ex:644) already guards every template route; TENANT_ADMIN holds it through the derived rule, PLATFORM_ADMIN through the catch-all, it is non-assignable. PIN IMPACT: a new permission atom is NOT needed, so the permission-matrix golden (priv/permission_matrix/effective.golden:81,196,311,426,541) and the 15 position pins do not move; each NEW ROUTE the build adds under the same atom moves the route-count pins (grep 'length(snapshot) ==' and '__authz_routes__' in test/, test/letflow/api/documents_route_classes_test.exs, the tenant-admin route-count pin) and the web nav is unchanged (the page admin/official-forms exists, router.tsx:177, AppShell.tsx:80). WHAT IS HARD-WIRED TODAY (READ at origin/main, 8 Dec 2026): (a) there is NO in-app editor: a company copy is a stored Word file (.docx); the way to edit it is the round trip copy, download, edit in Word, upload as a new draft, preview, activate (routes lib/letflow/routers/documents.ex:109-143; screen web/src/pages/admin/official-forms/OfficialFormDetail.tsx, header comment line 1-2: starter, upload, refusal list, version history); (b) the field vocabulary is CLOSED per form and derived from the shipped layout (lib/letflow/documents/form_template/keys.ex:1-20): legal text (headings, captions, stamps, column titles) is locked as 'legal.*' names and a company never types a legal word; the editable names are the data fields of the form, the table columns, the totals and one company-record name, the logo ('tenant.logo', keys.ex:20); the organisation name and BIN are ordinary data fields of the form ('org_name', 'org_bin', lib/letflow/modules/stock/form_count.ex:64), filled at print time from the legal entity of the document's org unit, not from a company record; (c) there is no picker: the administrator writes {{name}} by hand in Word; an unknown or malformed name is refused (lib/letflow/documents/form_template/check.ex:18, run_join.ex:122); (d) the preview fills the template with a SYNTHETIC sample (names in square brackets, two table lines) and answers a downloaded .docx, not a screen (lib/letflow/documents/form_template/sample.ex:1-9; lib/letflow/routers/documents.ex:386-425); (e) a print uses the edited template ONLY as .docx; the PDF is always the platform layout (lib/letflow/documents/form_print.ex:55-62); (f) only languages ru and kk are filled (lib/letflow/documents/form_template.ex:77); (g) the country default is compiled data (priv/print_forms/*.json) with no write path; the copy action exists (BP-PLATFORM-38, official_form_templates.ex:77); (h) 'reset to the default' exists only as retire: retiring the active copy makes the print return to the default (BP-PLATFORM-38 step 3). WHAT THE BUILD MUST MOVE (slice 1, recommended by the BA): (1) a FIELD PICKER on the template screen: a read route that lists, for one form, the closed names in groups (document fields, table columns, totals, the logo and the company fields) with a plain-language caption each, taken from Keys.for_form so the list cannot drift from the check; (2) COMPANY FIELDS: today only the logo is a company-record name; the legal-entity name and BIN are document data. To 'insert fields from the Company record' the build adds a small closed set of company names (for example the legal name and the BIN of the tenant's own legal entity) to the vocabulary and to the filler, read from the tenant's own record only (INV-1), with the test that a name outside the set stays refused; the exact set is an OWNER decision (flag below); (3) an EDIT ACTION: 'edit the copy' downloads the copy and a 'save as new draft' takes the edited file (the upload route already does this); the screen explains every refusal in plain words (RefusalList exists, web/src/pages/admin/official-forms/RefusalList.tsx); (4) a RESET button wired to retire with an explanatory dialog (the reason dialog exists, ReasonDialog.tsx). FLAGGED TO THE OWNER (deviation or open choice, with options): OPTION A (recommended, slice 1) the Word round trip plus the picker, because the whole safety chain (sanitizer, closed list, re-check at print) already exists for .docx and a company already owns Word; OPTION B a rich-text editor in the browser that writes the .docx itself: nicer for the user, but a new editor component, a new docx writer path and a second set of markup rules to keep equal to the sanitizer; decide before it is queued; OPTION C HTML templates: a different engine, it would leave the official-form check of 0089 and is NOT recommended. Sources: ECMA-376 / ISO/IEC 29500 (Office Open XML, WordprocessingML; clause numbers UNVERIFIED, not opened); OWASP File Upload Cheat Sheet and OWASP Server-Side Template Injection guidance (edition UNVERIFIED); docs/migration/decisions/0089 (company templates of official forms, D1-D5; the decision file was not re-read in this task, the module docs of lib/letflow/documents/form_template.ex and official_form_templates.ex quote it); owner D-268 point 5 (PM order 8 Dec 2026). WALKTHROUGH: test/uat/processes/BP-PLATFORM-41-print-template-editor.json.draft (draft, blocked until the build merges; the file upload step is a runner gap: the runner has no multipart file body).
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- OfficialFormTemplatesManage (existing, lib/letflow/api/authorization.ex:644; non-assignable)
+
+**Steps.**
+
+1. **TENANT_ADMIN**: screen `admin/official-forms (existing screen: list of forms and detail, web/src/pages/admin/official-forms/OfficialFormTemplatesPage.tsx)`, call `POST /api/v1/documents/official-form-templates/defaults/:form/copy`, function `Letflow.Documents.OfficialFormTemplates.copy_default/5`
+   Result: EXISTING (BP-PLATFORM-38): the default of the country is copied into the company's own draft; the default is unchanged
+2. **TENANT_ADMIN**: screen `admin/official-forms detail: the field picker (web/src/pages/admin/official-forms/FieldPicker.tsx)`, call `GET /api/v1/documents/official-form-templates/fields/:form`, function `Letflow.Documents.FormTemplate.Keys.for_form/1 (existing, the source of the list)`, `Letflow.Documents.OfficialFormTemplates.field_catalog/1`
+   Result: The closed list of names of the form in groups with a caption each, including the company fields; nothing outside this list can be inserted
+3. **TENANT_ADMIN**: screen `admin/official-forms detail: download, upload with the refusal list (existing)`, call `GET /api/v1/documents/official-form-templates/:id/download`, `POST /api/v1/documents/official-form-templates`, function `Letflow.Documents.OfficialFormTemplates.upload/4`, `Letflow.Documents.FormTemplate.check/3`, `Letflow.Documents.FormTemplate.Sanitizer.run/2`
+   Result: EXISTING: the edited file is checked (allowed markup, closed names, legal fields present) and stored as a NEW draft version; a refusal stores nothing and lists the codes with places, never the company text; one audit row on success
+4. **TENANT_ADMIN**: screen `admin/official-forms detail: activate, retire (reset), rollback (existing)`, call `POST /api/v1/documents/official-form-templates/:id/activate`, `POST /api/v1/documents/official-form-templates/:id/retire`, `POST /api/v1/documents/official-form-templates/:id/rollback`, function `Letflow.Documents.OfficialFormTemplates.activate/5`, `Letflow.Documents.OfficialFormTemplates.retire/4`, `Letflow.Documents.OfficialFormTemplates.rollback/5`
+   Result: EXISTING: the new version becomes the one active copy (the previous one is retired in the same step); retiring the active copy resets the print to the country default; one audit row each
+
+**Refusals.**
+
+- a file with a macro, an embedded object, a field code, a tracked change or an unknown or malformed {{name}}: 422 with the codes and places, nothing stored
+- a caller without OfficialFormTemplatesManage: 403, nothing changed
+- the country default cannot be edited: it has no write route
+- a template of another company: 404, identical to an absent id (INV-5)
+- a template that a later release made outdated cannot be activated and is refused at print (never replaced silently by the standard form)
+
+**Runner scenario.**
+
+- `test/uat/processes/BP-PLATFORM-41-print-template-editor.json` (runner id `BP-PLATFORM-41-print-template-editor`)
+
+**Status.**
+
+- implementation: `implemented` (requirement: REQ-919 slice 1 (T-4258): field picker (GET .../fields/:form, OfficialFormTemplates.field_catalog/1, web FieldPicker), copy of the standard form from the screen, the edit steps. Company fields = org_name and org_bin (the closed vocabulary is not widened; more names are an owner choice); tenant.logo is left out of the picker (the filler prints it blank).)
+- UAT: scripted -- the runner scenario above runs this process.
+- security: no
+
+## BP-PLATFORM-42 -- Print-template preview with a sample document and print as the company edited it (the document data and the numbering stay fixed)
+
+After editing (BP-PLATFORM-41) the administrator checks the result before it goes live and the company then prints real documents with the active template. CORE: (1) PREVIEW with a SAMPLE: the template is filled with the synthetic sample of its form (bracketed names, two table lines, no company data), in ru or kk, and shown as a download today; the build adds an on-screen result. (2) PRINT AS EDITED: the print routes of the modules (stock, assets) pick the company's ACTIVE template (language row before 'default') and fill it from the posted document; the data and the document number come from the document and are NOT editable in the template; the print re-runs the whole check and answers 422 form_template_outdated when the template no longer passes, never falling back to the standard form silently. AUDIT: a preview and a print are reads and write no audit row (official_form_templates.ex:241-246 doc). PERMISSION: preview needs OfficialFormTemplatesManage (existing); a print needs the read permission of the module of the document (StockRead, AssetsRead), unchanged. No new atom, no matrix pin moves. WHAT IS HARD-WIRED TODAY (READ at origin/main, 8 Dec 2026): (a) there is NO in-app editor: a company copy is a stored Word file (.docx); the way to edit it is the round trip copy, download, edit in Word, upload as a new draft, preview, activate (routes lib/letflow/routers/documents.ex:109-143; screen web/src/pages/admin/official-forms/OfficialFormDetail.tsx, header comment line 1-2: starter, upload, refusal list, version history); (b) the field vocabulary is CLOSED per form and derived from the shipped layout (lib/letflow/documents/form_template/keys.ex:1-20): legal text (headings, captions, stamps, column titles) is locked as 'legal.*' names and a company never types a legal word; the editable names are the data fields of the form, the table columns, the totals and one company-record name, the logo ('tenant.logo', keys.ex:20); the organisation name and BIN are ordinary data fields of the form ('org_name', 'org_bin', lib/letflow/modules/stock/form_count.ex:64), filled at print time from the legal entity of the document's org unit, not from a company record; (c) there is no picker: the administrator writes {{name}} by hand in Word; an unknown or malformed name is refused (lib/letflow/documents/form_template/check.ex:18, run_join.ex:122); (d) the preview fills the template with a SYNTHETIC sample (names in square brackets, two table lines) and answers a downloaded .docx, not a screen (lib/letflow/documents/form_template/sample.ex:1-9; lib/letflow/routers/documents.ex:386-425); (e) a print uses the edited template ONLY as .docx; the PDF is always the platform layout (lib/letflow/documents/form_print.ex:55-62); (f) only languages ru and kk are filled (lib/letflow/documents/form_template.ex:77); (g) the country default is compiled data (priv/print_forms/*.json) with no write path; the copy action exists (BP-PLATFORM-38, official_form_templates.ex:77); (h) 'reset to the default' exists only as retire: retiring the active copy makes the print return to the default (BP-PLATFORM-38 step 3). WHAT THE BUILD MUST MOVE: (1) PREVIEW ON SCREEN: today the preview is a downloaded .docx; the build adds a rendered view (the platform has no docx-to-image renderer, so the options are: show the filled text and table in a plain on-screen view built from the same filler output, or keep the download; the BA recommends the on-screen text view plus the download); (2) PREVIEW WITH A REAL DOCUMENT (the owner asked for a 'sample document'): optional second mode, the administrator picks one posted document of the tenant and sees the template filled with it; this crosses into the module's data, so it needs the module read permission of the caller as well as OfficialFormTemplatesManage and a cross-module negative test; treat it as slice 2 and FLAG it to the owner; (3) PDF: a print as PDF ignores the company template today (form_print.ex:61-62). To print an EDITED template as PDF the product needs a docx-to-PDF path, which it does not have and which needs a new dependency or an external converter; OPTIONS: keep Word (.docx) as the only way to print an edited template and say so on the screen (recommended for slice 1, no new dependency); build a converter later with the owner's approval; (4) LANGUAGES: only ru and kk are filled; a country with another language (a later pack) needs a core change (analysis C7 of docs/bp/localization-by-tenant-analysis.md) and is not part of this slice. Sources: ECMA-376 / ISO/IEC 29500 (Office Open XML, WordprocessingML; clause numbers UNVERIFIED, not opened); OWASP File Upload Cheat Sheet and OWASP Server-Side Template Injection guidance (edition UNVERIFIED); docs/migration/decisions/0089 (company templates of official forms, D1-D5; the decision file was not re-read in this task, the module docs of lib/letflow/documents/form_template.ex and official_form_templates.ex quote it); owner D-268 point 5 (PM order 8 Dec 2026). WALKTHROUGH: test/uat/processes/BP-PLATFORM-42-print-template-preview-print.json.draft (draft, blocked until the build merges; the file upload step is a runner gap: the runner has no multipart file body).
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- OfficialFormTemplatesManage (existing; preview)
+- `STOREKEEPER` -- StockRead (existing; prints a stock document)
+
+**Steps.**
+
+1. **TENANT_ADMIN**: screen `admin/official-forms detail: preview ru / kk buttons (existing, OfficialFormDetail.tsx); on-screen preview`, call `GET /api/v1/documents/official-form-templates/:id/preview`, function `Letflow.Documents.FormTemplate.preview/4`, `Letflow.Documents.FormTemplate.Sample.data/1`
+   Result: EXISTING: the template filled with the synthetic sample, as a .docx download, lang ru or kk (a lang that differs from the locale of the template: 422). PLANNED: the same result on screen
+2. **STOREKEEPER**: screen `the print button of a stock document (existing)`, call `GET /api/v1/modules/stock/documents/:id/print?form=z1&format=docx&lang=ru`, function `Letflow.Documents.FormPrint.build/5`, `Letflow.Documents.OfficialFormTemplates.print_docx/5`, `Letflow.Documents.OfficialFormTemplates.active_for_print/3`
+   Result: EXISTING: with an active company template the .docx is the edited template filled with the document's data and number; without one, the platform form; a template that fails the check: 422 form_template_outdated
+
+**Refusals.**
+
+- a caller without OfficialFormTemplatesManage cannot preview: 403
+- lang different from the template's own locale: 422
+- a template that fails the check at print: 422 form_template_outdated, no silent fallback
+- PDF with an edited template: not offered; the platform PDF is printed (stated on the screen by the build)
+- a template of another company: 404 identical to an absent id
+
+**Runner scenario.**
+
+- `test/uat/processes/BP-PLATFORM-42-print-template-preview-print.json` (runner id `BP-PLATFORM-42-print-template-preview-print`)
+
+**Status.**
+
+- implementation: `implemented` (requirement: REQ-919 slice 1 (T-4258): preview = the synthetic-sample .docx download (existing); the on-screen preview and the preview with a real document stay PLANNED (slice 2); PDF of an edited template is not offered and the screen says so. Slice 2 (planned, not in this row): the preview with a real posted document (owner decision, cross-module negative test).)
+- UAT: scripted -- the runner scenario above runs this process.
+- security: no
+
+## BP-PLATFORM-43 -- Registration form: an empty hostname becomes the short name, a dot and the first allowed suffix (owner D-270)
+
+OWNER D-270 (PM 8 Dec 2026), a CORE change (D-253): in the tenant registration (process platform.register_tenant, user task tenant_data; BP-PLATFORM-01 and -05) an EMPTY hostname becomes the slug + '.' + the FIRST allowed suffix. READ at origin/main, 8 Dec 2026, today: (a) the hostname is an optional start input of the process (definition_v5.ex:71, hostname false); the step record_onboarding 'without a hostname does nothing' (definition_v5.ex:49; tenant_record_onboarding.ex:9, :47-48: an empty or absent hostname is a no-op); (b) the operator door POST /api/v1/onboarding REFUSES an empty hostname: the field is required, reject_empty_string (routers/onboarding.ex:228-233, hostname_present :494-497, 422 'field is required'); (c) the hostname rule is Request.hostname/2 (tenant_provisioner/request.ex:96-117: one label, in front of the LONGEST matching allowed suffix, the label matches the DNS label pattern :26, not a reserved slug via Tenant.reserved_slug?, at most 253 bytes; any failure answers {:error, "hostname"}); (d) the suffix list is Config.allowed_hostname_suffixes/0 (tenant_provisioner/config.ex:148-153, the order of the list is the order of the environment variable; an invalid entry makes the whole list [] at read time); (e) the hostname assignment route and the sign-up read the same rule (tenant_hosts.ex:39 normalize/1 answers :required for blank, :reserved_hostname, :invalid_hostname; signup/provisioning.ex:215); (f) the check of the hostname typed in the tenant_data form is NOT found in the process path: validate_registration checks slug, name and e-mail only (impl/validate_registration.ex moduledoc 'The rules'), record_onboarding checks only the byte bound (tenant_record_onboarding.ex:15,:23) - so today a process start from the menu with an invalid host is NOT refused by Request.hostname (READ of the two function files; the engine path of the form completion UNVERIFIED beyond them: the build task must confirm it with a test). THE RULES the build must make true (owner D-270): (1) an EXPLICIT hostname keeps working and goes through the SAME checks as today (Request.hostname/2 with Config.allowed_hostname_suffixes/0: suffix, one label, not reserved) - on EVERY door, including the menu form where the check was not found. (2) EMPTY hostname (absent, '', or blanks) and AT LEAST ONE allowed suffix: hostname = slug + '.' + the FIRST suffix of the list (the list order is the environment order, not sorted), and the derived value goes through the SAME Request.hostname/2 check: a reserved slug or a slug that is not a valid label (for example a 64-character slug: the label pattern allows 63) is REFUSED with the same error the explicit host gives (field hostname, 422 on the API door; the task is not completed on the form), never silently skipped and never stored. A derived host that is already bound to another tenant answers the same 409 'hostname already bound' as an explicit one (routers/onboarding.ex:444-445; tenant_record_onboarding.ex:79 platform_call_hostname_taken for the process). (3) EMPTY hostname and an EMPTY suffix list: the hostname stays empty as today, no record is written, no error; the form hint says so. (4) WHERE: on the SERVER, in the process, so the API door and the form give the same result: the recommended shape is that platform.validate_registration (no side effect) takes the hostname as an input and returns the EFFECTIVE hostname as an output, and tenant.record_onboarding reads the effective value (the design chooses the exact function; the BEHAVIOUR above is the requirement). A web-form-only fill is NOT enough. The operator route POST /api/v1/onboarding then makes hostname OPTIONAL (today required, routers/onboarding.ex:228-233) and passes the same derivation, so the two doors agree. A NEW PROCESS VERSION is needed (v6 of platform.register_tenant: the node inputs and the description change, as every earlier change did: v2..v5 are separate shipped modules, definition_v5.ex @version "5"). Running instances of v5 are not touched: they finish on the version they started on (UNVERIFIED in the engine; the build test must start an instance on v5, publish v6, and complete the instance - a v5 instance with an empty hostname keeps today's no-op). The migration step is the one the existing version rows use: the boot seed (BootSeed / Seed, switch LETFLOW_SEED_REGISTER_TENANT_V4) writes the newest shipped document as the next version, never overwrites a newer one, deprecates the older shipped one (seed.ex:21-25 'v4 the seed wrote gets v5 at its next seed, and v4 is deprecated'); the new version is written the same way and the doc of the switch is updated. A tenant that already exists and has no host is NOT changed by this rule (set it through the host-name process BP-PLATFORM-03). (5) FORM HINT of the hostname field after the change (plain words; the three languages live in the task page catalog, web/src/pages/tasks/taskMessages.ts:140 en, :194 ru, :248 kk, today 'The web address of the company; it must end with one of the allowed suffixes, and its DNS and TLS must exist or the address will not open.'): en: 'The web address of the company. Leave it empty and the address becomes the short name, a dot and the first allowed ending. If no ending is allowed on this installation, it stays empty. If you type it, it must end with an allowed ending, and its DNS and TLS must exist or the address will not open.' ru: 'Веб-адрес компании. Если оставить пустым, адрес станет коротким именем, точкой и первым разрешённым окончанием. Если на этой установке нет разрешённых окончаний, адрес останется пустым. Если вы вводите его сами, он должен заканчиваться разрешённым окончанием, а DNS и TLS должны быть настроены, иначе адрес не откроется.' kk: 'Компанияның веб-мекенжайы. Бос қалдырсаңыз, мекенжай қысқа атау, нүкте және бірінші рұқсат етілген жалғау болады. Бұл орнатуда рұқсат етілген жалғау болмаса, мекенжай бос қалады. Өзіңіз енгізсеңіз, ол рұқсат етілген жалғаумен аяқталуы керек, ал DNS пен TLS болмаса мекенжай ашылмайды.' (the kk text is a draft for the owner's language check, UNVERIFIED by a native reader; the hint is one line under the field, so the build may shorten it but must keep the three facts: empty = derived, no allowed ending = stays empty, typed = must end with an allowed ending). (6) WHAT THE RECORD AND THE AUDIT SHOW: the onboarding record (GET /api/v1/onboarding/:id and ?hostname=) shows the hostname as stored; the process instance shows the derived value in the step output of the step that derives it and MARKS it as derived (an output flag, for example hostname_derived true; explicit false), so a reader of the instance timeline can tell a typed host from a derived one; the registration mask (registration_mask.ex:33 masks hostname like the e-mail and realm) applies to the derived value as well; nothing is added to the audit log beyond what the existing record_onboarding step writes. COMMON PRACTICE AND SOURCES (D-251/D-252): a tenant address derived from the tenant's short name under the operator's domain is the standard subdomain-per-tenant practice of multi-tenant SaaS: (1) RFC 1035 section 2.3.1 and RFC 1123 section 2.1 (host label syntax: letters, digits, hyphen, at most 63 characters per label; section numbers UNVERIFIED); (2) Microsoft Azure Architecture Center, 'Multitenancy and Azure DNS / tenant identification: subdomains' guidance (page title as remembered, UNVERIFIED); (3) The Twelve-Factor App (Wiggins, 2011), factor III, the allowed suffixes come from the environment. CORE = the derivation rule and its checks; TENANT CUSTOMIZATION = none: the list of suffixes is the installation's environment setting (LETFLOW_* variable read by Config), set by the operator, not by a company; the owner decided the first suffix wins, a per-company choice of suffix is not offered.
+
+**Actors and their permissions.**
+
+- `PLATFORM_ADMIN (platform tenant only)` -- TenantsManage (the same as BP-PLATFORM-01 and -05)
+
+**Steps.**
+
+1. **PLATFORM_ADMIN**: screen `My tasks: the form of the task tenant_data (hostname field and its hint, web/src/pages/tasks/taskMessages.ts)`, `admin/onboarding/new`, call `POST /api/v1/onboarding (hostname optional; a derived host that is refused answers 422 on hostname, a bound one 409)`, `POST /api/v1/tasks/:id/complete (the form completion)`, function `Letflow.PlatformProcesses.register_tenant_variables/1 (start variables)`, `Letflow.TenantProvisioner.Request.derive_hostname/2 (the derivation) and hostname/2 (the hostname rule)`, `Letflow.TenantProvisioner.Config.allowed_hostname_suffixes/0 (the suffix list)`, `tenant.derive_hostname (Letflow.PlatformFunctions.Impl.TenantDeriveHostname: writes hostname and hostname_derived)`, `tenant.record_onboarding (reads the effective hostname variable, unchanged)`, `Letflow.PlatformProcesses.TenantDataPrecheck (the form refuses a derived host that is invalid or taken, before the completion)`
+   Result: With the hostname empty and an allowed suffix, the instance stores the host short-name.first-suffix and writes hostname_derived true; with an explicit host the same checks as before and hostname_derived false; a derived host that is refused (reserved or not a valid label) is refused on the hostname field of the form (422 tenant_data_refused) or of the operator route, nothing is written; with no suffix the host stays empty. A v5 instance is not touched.
+
+**Refusals.**
+
+- a derived host that is reserved or not a valid label: 422 on the field hostname, the same error as an explicit one, nothing written
+- a derived or explicit host already bound to another tenant: 409 hostname already bound
+- a non-operator: 403 on every route (unchanged)
+- the validation errors never echo the received value (unchanged)
+
+**Tests.**
+
+- `test/letflow/platform_functions/impl/tenant_derive_hostname_test.exs`
+- `test/letflow/platform_processes/definition_v6_test.exs`
+- `test/letflow/platform_processes/tenant_data_precheck_test.exs`
+- `test/letflow/routers/onboarding_test.exs`
+- `web/src/pages/tasks/__tests__/TaskDetail.tenantDataHints.test.tsx`
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `implemented` (requirement: D-270 (owner, PM 8 Dec 2026); no REQ entry)
+- UAT: API step: test/uat/processes/BP-PLATFORM-05-onboarding-records.json step s2b (creates nothing): a form with a reserved slug and NO hostname is refused 422 on the slug, so the optional hostname does not open a hole. The derived value itself is proved by the server tests (tenant_derive_hostname_test: explicit unchanged, empty + one suffix, empty + two suffixes takes the first, empty + no suffix, reserved or invalid label refused; definition_v6_test: a v6 instance writes hostname and hostname_derived, a v5 instance is untouched; onboarding_test: the operator door). BP-PLATFORM-01 A2/C2/G5 now name the derive_hostname node and its edges. The tenant-creating walkthrough test/uat/processes/BP-PLATFORM-43-hostname-derived.json.draft stays a DRAFT (the owner order that only BP-PLATFORM-01 creates tenants); NOT WALKED in the browser until the Playwright spec of T-4272 runs it. The empty-suffix-list case is an installation setting and is a unit test, not a QA step. Known gap: on the operator route the slug rules (3..63, reserved) answer before the hostname rule, so a derived-host refusal on that route is a second line of defence, not the first answer.
+- security: no
+
+## BP-PLATFORM-44 -- A problem report carries the non-secret values of the open form, as the form owner allowed
+
+Owner order (PM 8 Dec 2026): a report should reach the team with what diagnosis needs, without pasting text. CORE: when the user ticks the consent box (existing) the report also carries the VALUES of the form that is open on the screen, but only the fields the form's owner declared as allowed, by field name, per form (example: for the tenant-creation form tenant_data: slug, hostname, tenant_type, language). The values are stored with the report (context) and shown in the platform inbox; the user sees them in the preview before sending, as for every other part of the report. NEVER carried: a password, token, key or secret input, an input marked data-secret, an e-mail (not even its local part), and any field that is not on the allow-list; a form with no declared list sends nothing. READ today (origin/main, 8 Dec 2026): (a) the report context has a closed whitelist of keys (lib/letflow/problem_reports/capture.ex:127 parse_context: route, entity_ids, browser, ui_language, actions, requests, crash); there is NO key for form values, and an unknown key is dropped silently, so a client that sent them today would lose them; (b) the browser builds the body in web/src/lib/problemReport/payload.ts:47 buildReportBody and takes the preview from the same function, so the user sees what is sent; (c) there is no registry of allowed fields per form anywhere in web/src or lib (git grep for an allow-list of report fields: none). BUILD (product only, no engine part): (1) context key form_values, a map form id -> field name -> short text, caps (count of fields, bytes per value) set at build; the server keeps only names that match the closed name shape and runs the existing text mask (capture.ex mask/1) and Redaction as the floor; (2) the web registry: each form declares its allowed names next to the form (an owner-declared list; the build starts with tenant_data of platform.register_tenant); a form with no entry sends nothing; (3) the inbox page shows the values (web/src/pages/admin/problem-reports). PERMISSION: none new (submit stays MyPreferencesSet, read stays ProblemReportsManage); AUDIT: none new (the report row is the record; submit writes no extra audit row today beyond the image attachment rows, problem_reports.ex moduledoc). TENANT ISOLATION (INV-1): the values are stored in the platform schema with the report, as the rest of the context; the reader is the platform owner only. OPEN QUESTION for the owner, FLAGGED: the values can still hold personal data typed in an allowed field (a company name, a host name): the allow-list is the control, so the form owner must choose names with that in mind; this row proposes no free-text field on the list. COMMON PRACTICE AND SOURCES (D-251/D-252): a problem report is a diagnostic bundle sent with consent; it follows (1) OWASP Logging Cheat Sheet and OWASP ASVS V7 (error handling and logging: never log or send secrets, record a correlation id), edition and chapter numbers UNVERIFIED, not opened; (2) GDPR Art. 5(1)(c) data minimisation and Art. 25 data protection by default (a field is sent only when the form owner allowed it), article numbers quoted from memory, UNVERIFIED; (3) Beyer et al., Site Reliability Engineering (O'Reilly, 2016), chapters on monitoring and on effective troubleshooting (correlate a user report to a trace), chapter numbers UNVERIFIED. CORE = a report carries what diagnosis needs and no secret. TENANT CUSTOMIZATION = none: the platform company reads the reports, a tenant can only choose to send or not; no per-tenant switch exists or is proposed. WALKTHROUGH: none yet; scenario null until the build exists (no request body to confirm against the code).
+
+**Actors and their permissions.**
+
+- `any signed-in user` -- MyPreferencesSet (existing; POST /me/problem-reports)
+- `PLATFORM owner (platform company)` -- ProblemReportsManage (existing)
+
+**Steps.**
+
+1. **any signed-in user**: screen `Report a problem dialog: consent box and preview (existing, ReportProblemDialog.tsx:312); form values block in the preview (planned)`, call `POST /api/v1/me/problem-reports`, function `buildReportBody (web/src/lib/problemReport/payload.ts:47)`, `per-form allow-list registry (planned)`
+   Result: EXISTING: the body carries text, consent true and the context without form values. PLANNED: the body also carries the allowed non-secret values of the open form
+2. **system**: screen `none`, call `POST /api/v1/me/problem-reports`, function `Letflow.ProblemReports.Capture.parse/1`, `parse_context/1 (planned key form_values)`, `Letflow.ProblemReports.submit/4`
+   Result: EXISTING: unknown context keys are dropped; consent must be the JSON boolean true (problem_reports.ex:81). PLANNED: form_values kept after the name shape check, caps and mask; a name or value that fails is dropped, never masked into a different meaning
+3. **PLATFORM owner**: screen `admin/problem-reports: report detail (existing); form values block (planned)`, call `GET /api/v1/platform-problem-reports/:id`, function `Letflow.ProblemReports.Inbox.get/1`
+   Result: PLANNED: the detail shows the stored form values beside the context
+
+**Refusals.**
+
+- a field not on the allow-list is not sent and not stored
+- a password, token, key, secret input or e-mail is never sent, even if its name were listed (the browser skips secret inputs; the server masks e-mail and secret assignments)
+- no consent: nothing is written (consent_required, existing, problem_reports.ex:81)
+- a user cannot read another company's report; only the platform owner reads (ProblemReportsManage)
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry on main yet: the build task is queued after this page merges (owner order PM 8 Dec 2026))
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+## BP-PLATFORM-45 -- The server adds the kept error line of every failed request (5xx) of 'Last requests' when a report is received
+
+Owner order (PM 8 Dec 2026). CORE: the report already lists up to 10 'Last requests' with method, normalised path, status, trace id and error code, taken by the browser (capture.ex:215 requests). The browser cannot know WHY a 5xx happened. NEW: when the report is received, for each listed request with status 5xx the server looks up the error line it kept for that trace id and adds it to the stored report (field error_line of that request): the failing step name or the closed error tag (a code name from a closed list), never a value of any request, never a message text with data. A trace id with nothing kept adds nothing. READ today (origin/main, 8 Dec 2026): (a) the trace id is assigned to every API request (lib/letflow/api/context.ex:160 assign_trace_id) and returned in the response header and in a 500 problem document; (b) the catch-all of the task completion route answers 500 and logs nothing (lib/letflow/routers/tasks.ex:618 handle_complete_result({:error, _reason}); T-4268 adds the log line and is NOT merged at this reading); (c) Letflow.ErrorCapture (lib/letflow/error_capture.ex:92 record_response, :66 record_exception) keeps per SIGNATURE (method, route template, error type, top frame, status) a count and a ring of 5 samples, platform-wide, and only when LETFLOW_ERROR_CAPTURE_ENABLED=true (OFF by default); it is read by GET /maintenance/v1/error-groups (maintenance_v1.ex); there is NO lookup by trace id and no per-tenant ring. So today the team cannot go from a trace id in a report to a reason. BUILD (product only): a small bounded store of error lines by trace id: an in-memory ring (ETS) filled where a 5xx is sent (the same hook as ErrorCapture, lib/letflow/plugs/error_capture.ex) and at the catch-all of the routes that name a step; BOUND: at most 500 entries per company and 5000 in all, oldest dropped first, each entry kept 24 hours (UAT assumption, to be confirmed by the process owner; no source fixes the numbers); entry = tenant id, trace id, status, method, route TEMPLATE, closed error tag or step name; no request body, no variable, no header, no query string, no e-mail. TENANT SCOPE (INV-1, INV-5): the lookup at receipt takes the REPORTER's company id from the auth context and returns an entry only if the entry's tenant id equals it; an entry of another company is never returned and looks like 'nothing kept'. It does not survive a restart (accepted: a report about an older 500 simply carries no line; the text says so in the platform inbox as 'no line kept'). WHY NOT the database: a table needs a migration, a purge job and a tenant-table pin for a 24-hour diagnostic aid; the ring needs none (flagged to the owner as an option: a table if lines must survive a restart). COMMON PRACTICE AND SOURCES (D-251/D-252): a problem report is a diagnostic bundle sent with consent; it follows (1) OWASP Logging Cheat Sheet and OWASP ASVS V7 (error handling and logging: never log or send secrets, record a correlation id), edition and chapter numbers UNVERIFIED, not opened; (2) GDPR Art. 5(1)(c) data minimisation and Art. 25 data protection by default (a field is sent only when the form owner allowed it), article numbers quoted from memory, UNVERIFIED; (3) Beyer et al., Site Reliability Engineering (O'Reilly, 2016), chapters on monitoring and on effective troubleshooting (correlate a user report to a trace), chapter numbers UNVERIFIED. CORE = a report carries what diagnosis needs and no secret. TENANT CUSTOMIZATION = none: the platform company reads the reports, a tenant can only choose to send or not; no per-tenant switch exists or is proposed. WALKTHROUGH: none yet; scenario null. Needs a deliberate 500 on QA, which no scenario may cause (rule: do not probe to break); the build proves it with a unit test that sends the 5xx to the ring and posts a report.
+
+**Actors and their permissions.**
+
+- `any signed-in user` -- MyPreferencesSet (existing; POST /me/problem-reports)
+- `PLATFORM owner (platform company)` -- ProblemReportsManage (existing)
+
+**Steps.**
+
+1. **system**: screen `none`, call `any /api/v1 route answering 5xx`, function `Letflow.Plugs.ErrorCapture before_send hook (existing)`, `error-line ring keyed by trace id (planned)`, `Letflow.Api.Context.assign_trace_id/1`
+   Result: PLANNED: a 5xx writes (company, trace id, status, route template, error tag or step name) into the ring
+2. **any signed-in user**: screen `Report a problem dialog (existing); preview lists the failed requests (existing)`, call `POST /api/v1/me/problem-reports`, function `Letflow.ProblemReports.Capture.parse/1 (requests/1)`, `Letflow.ProblemReports.submit/4 (planned: add error_line per 5xx request, same company only)`
+   Result: PLANNED: each stored request with status 5xx and a kept entry of the reporter's company gets error_line; others unchanged
+3. **PLATFORM owner**: screen `admin/problem-reports: report detail, 'Last requests' (existing); error line per failed request (planned)`, call `GET /api/v1/platform-problem-reports/:id`, function `Letflow.ProblemReports.Inbox.get/1`
+   Result: PLANNED: the detail shows the line next to the failed request, or 'no line kept'
+
+**Refusals.**
+
+- no request value, header, body or query string is ever kept or shown
+- an entry of another company is never returned (identical to 'nothing kept')
+- a client-sent error_line is dropped: only the server adds it
+- a trace id outside the existing shape is not looked up (capture.ex:226)
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry on main yet: the build task is queued after this page merges; depends on T-4268 for the routes whose catch-all logs nothing today)
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+## BP-PLATFORM-46 -- The team's problem-report export carries the new text fields, the number of images and whether the automatic picture is among them (no bytes)
+
+Owner order (PM 8 Dec 2026). CORE: the read-only export GET /maintenance/v1/problem-reports (token ReportExportAuth, not a user permission) returns the reports to the team's forwarder. READ today (origin/main, 8 Dec 2026): export_map (lib/letflow/problem_reports.ex:309) holds number, received_at, reporter (ids, names, roles, permissions), text, context, server_version, trace_id. It holds NO image bytes and NO image count, so the team cannot tell whether a report had a picture. The server does not know which image is the automatic one: the browser names it screen.jpg (screenShot.ts encode) but the server ignores names (capture.ex moduledoc: declared content type accepted and ignored). BUILD (product only for the fields; the forwarder that reads them is the engine's, separate): (1) form_values and the per-request error_line (BP-PLATFORM-44, 45) are inside context, so the export carries them with no change of the export code; (2) new export fields images (integer, the number of images stored for the report, 0..3) and auto_picture (boolean); to set auto_picture the browser sends context.auto_picture true only when image 1 is the automatic one and the user did not remove it before sending (the server stores the flag after the strict boolean check; a client may lie, which only misleads the team's own reading, it grants nothing: stated); (3) no bytes in the export (INV-2: the export map is built by hand). PERMISSION and AUDIT: none new; the export credential is unchanged (ReportExportAuth, platform tenant only). ENGINE PART: the forwarder that copies the new fields into the team's own record (T-4269 class) is separate and not part of this row; this row is the product side only. COMMON PRACTICE AND SOURCES (D-251/D-252): a problem report is a diagnostic bundle sent with consent; it follows (1) OWASP Logging Cheat Sheet and OWASP ASVS V7 (error handling and logging: never log or send secrets, record a correlation id), edition and chapter numbers UNVERIFIED, not opened; (2) GDPR Art. 5(1)(c) data minimisation and Art. 25 data protection by default (a field is sent only when the form owner allowed it), article numbers quoted from memory, UNVERIFIED; (3) Beyer et al., Site Reliability Engineering (O'Reilly, 2016), chapters on monitoring and on effective troubleshooting (correlate a user report to a trace), chapter numbers UNVERIFIED. CORE = a report carries what diagnosis needs and no secret. TENANT CUSTOMIZATION = none: the platform company reads the reports, a tenant can only choose to send or not; no per-tenant switch exists or is proposed. WALKTHROUGH: none: the export credential is not in the runner's roster and the export read is not callable by the static check (same reason as GET /metrics in the gap list).
+
+**Actors and their permissions.**
+
+- `team forwarder (read-only export credential)` -- export token (ReportExportAuth), not a role
+
+**Steps.**
+
+1. **team forwarder**: screen `none (HTTP client)`, call `GET /maintenance/v1/problem-reports?after=&limit=`, function `Letflow.ProblemReports.list_after/3`, `export_map/1 (planned: images, auto_picture)`
+   Result: EXISTING: reports with context, no image information. PLANNED: also images (count) and auto_picture (boolean), no bytes
+
+**Refusals.**
+
+- no or wrong export token: refused by ReportExportAuth (existing)
+- 503 unavailable when no platform company is configured (existing)
+- image bytes are never part of the export
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry on main yet: the build task is queued after this page merges; the forwarder is the engine's separate task (T-4269 class))
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+## BP-PLATFORM-47 -- When the automatic picture of the page could not be taken, the dialog says so in one line (en, ru, kk)
+
+Owner order (PM 8 Dec 2026). CORE: the picture is drawn at the click, before the dialog opens, and any failure gives NO picture silently. READ today (origin/main, 8 Dec 2026): web/src/components/layout/ReportProblemButton.tsx:18 openDialog calls takeScreenshot and passes null on any failure; web/src/lib/problemReport/screenShot.ts:60 returns null for a secret screen (isSecretScreen), no 2D canvas, a 2000 ms timeout, a path change while drawing, an encoding that never fits 400000 bytes, or any exception; the dialog then shows nothing about the picture: the note and the open button appear only when a picture exists (ReportProblemDialog.tsx:248). A crash panel takes none by design (ReportProblemButton.tsx:22) and is NOT a failure. BUILD (product only): takeScreenshot returns a reason with null (closed list: secret_screen, timeout, error, too_large, moved), the button passes it to the dialog, and the dialog shows ONE line under the pictures heading when the reason is set: en 'No picture of the page was taken. Attach one if you can.'; ru 'Снимок страницы не сделан. Приложите его, если можете.'; kk 'Бет суреті түсірілген жоқ. Мүмкін болса, өзіңіз қосыңыз.' (wording proposed by the BA, to be confirmed by the owner; the kk line needs a native check, UNVERIFIED). The line names no technical reason to the user. For a secret screen the line is the same (the user is not told why; the privacy view shotNote is unchanged). The catalogue keys are new (no key exists: git grep of 'No picture' in web/src finds none) and the catalogue-completeness test needs the three languages. The existing 'Add screenshot' button (imagesPickButton, reportProblemMessages.ts) stays the way to attach one. SERVER: none; auto_picture (BP-PLATFORM-46) is false in this case. PERMISSION and AUDIT: none. COMMON PRACTICE AND SOURCES (D-251/D-252): a problem report is a diagnostic bundle sent with consent; it follows (1) OWASP Logging Cheat Sheet and OWASP ASVS V7 (error handling and logging: never log or send secrets, record a correlation id), edition and chapter numbers UNVERIFIED, not opened; (2) GDPR Art. 5(1)(c) data minimisation and Art. 25 data protection by default (a field is sent only when the form owner allowed it), article numbers quoted from memory, UNVERIFIED; (3) Beyer et al., Site Reliability Engineering (O'Reilly, 2016), chapters on monitoring and on effective troubleshooting (correlate a user report to a trace), chapter numbers UNVERIFIED. CORE = a report carries what diagnosis needs and no secret. TENANT CUSTOMIZATION = none: the platform company reads the reports, a tenant can only choose to send or not; no per-tenant switch exists or is proposed. WALKTHROUGH: none: a browser check (the runner has no step for a failed canvas); the build proves it with a component test per reason.
+
+**Actors and their permissions.**
+
+- `any signed-in user` -- MyPreferencesSet (existing)
+
+**Steps.**
+
+1. **any signed-in user**: screen `Report a problem button (existing, ReportProblemButton.tsx)`, `Report a problem dialog: pictures block (existing); one-line notice (planned)`, call `none (browser only)`, function `takeScreenshot (web/src/lib/problemReport/screenShot.ts:60)`, `isSecretScreen`
+   Result: EXISTING: no picture, no word about it. PLANNED: one line in en, ru or kk (the language of the UI) and the attach button still offered
+
+**Refusals.**
+
+- a secret screen still takes no picture (unchanged)
+- the notice is not shown when a picture exists, or for the crash panel
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry on main yet: the build task is queued after this page merges)
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+## BP-PLATFORM-48 -- The UAT runner walks an owner-facing screen like an end user (browser scenario)
+
+OWNER (PM 8 Dec 2026): 'UAT is the UAT runner, a robot, testing like an end user in the browser, automatic.' A browser scenario is ONE file (test/uat/browser/<BP-ID>-<name>.json; the first file is BP-PLATFORM-01-register-tenant-ui.json): API steps for setup and cleanup, and UI steps made of verbs (open, fill, select, click, check, uncheck, expect_text, expect_not_text, expect_visible, expect_row, expect_readable_refusal, screenshot, save, record_text) that find a field or button by the text the user sees, in the language the scenario names, and wait only for something a user sees. The verb record_text (T-4372) keeps the WORDS of the screen as TEXT of the run (the host of the address bar and the visible text, every secret masked out of it), so the reader of a run gets the texts of the identity provider's pages and of the invitation mail and not a picture whose text cannot be read. A screenshot is kept after every step (secrets masked) and the failure line names the step, the verb, what was expected and the text the user saw. The format page is docs/bp/uat-browser-scenario-format.md (this task, T-4278). TODAY (READ): the browser leg project/scripts/uat_browser.sh plays ONE named Playwright spec (UAT_BROWSER_SPEC, line 182), for example web/tests/e2e/pilot-register-tenant-full-form-qa.e2e.spec.ts, or the generic driver on the scenario files of UAT_BROWSER_SCENARIO_FILE (T-4279, T-4348). FINDING: the registration form draws Tenant type and Invitation language as plain text boxes (web/src/pages/tasks/TaskDetail.tsx:322-341) although the definition lists their values (lib/letflow/platform_processes/definition_v4.ex:52-53). BUILD tasks: DONE (T-4348) the generic driver spec and its guard; DONE (T-4279) the leg change (a file or a list); DONE (T-4349) scenario 1 tenant registration; PLANNED, in order: scenario 2 maintenance request; scenario 3 approval route; the catalog field browser_scenario; real drop-downs for the two fields. Every owner-facing screen row of the BP docs gets the field browser_scenario (no, or yes plus the file); platform rows are filled, other areas are 'no' by default.
+
+**Actors and their permissions.**
+
+- `business analyst (writes the file); the UAT runner (plays it as the platform administrator of the dry_run block)` -- TenantsManage for the registration example
+
+**Steps.**
+
+1. **business analyst**: screen `docs/bp/uat-browser-scenario-format.md (planned shape of test/uat/browser/*.json)`, call `none (a document)`, function `none yet (the scenario file is read by the planned driver)`
+   Result: one file: API steps for data, UI steps for what the user does, cleanup that restores the start state
+2. **UAT runner (platform administrator)**: screen `Register tenant menu entry and start form (task screen), Tenants list`, call `POST /api/v1/instances`, `POST /api/v1/tasks/:id/complete`, `GET /api/v1/tenants`, function `Letflow.Engine.complete_task (through the form)`
+   Result: PLANNED: the robot opens Register tenant by its menu label, fills the labelled fields, clicks Complete, sees the success text, finds the new row in Tenants, a picture per step; a failure is one line with the text the user saw
+
+**Refusals.**
+
+- a verb outside the list, a sleep, or a label absent from the catalogue: the guard refuses the file
+- not a QA host: the leg refuses before any login (uat_browser.sh header)
+- a password or token never appears in a picture, a saved value or the failure line
+
+**Tests.**
+
+- `test/uat/processes/BP-PLATFORM-01-register-tenant.json`
+- `web/src/pages/tasks/__tests__/TaskDetail.registerPayload.test.tsx`
+- `web/tests/e2e/pilot-register-tenant-full-form-qa.e2e.spec.ts`
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry on main yet: the build tasks are queued after this page merges (docs/bp/uat-browser-scenario-format.md section 8))
+- UAT: planned -- no runner scenario yet.
+- security: no
+
 ## Orphans (docs/bp/orphans-platform.md)
 
 | function | file:line | what it does | history | why it exists | proposed action |
@@ -1374,5 +2015,5 @@ A company administrator reads how long each process takes: for every process and
 
 ## Gaps of the area
 
-- 1 process(es) have no runner scenario: BP-PLATFORM-31
-- 8 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26
+- 7 process(es) have no runner scenario: BP-PLATFORM-31, BP-PLATFORM-43, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48
+- 17 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-32, BP-PLATFORM-34, BP-PLATFORM-39, BP-PLATFORM-40, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48

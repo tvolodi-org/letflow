@@ -17,6 +17,7 @@ entity_types = ~w(
   catalog_item
   catalog_counterparty
   catalog_lot
+  catalog_uom_conversion
 )
 
 # Mirrors solution_pack.ex's atomize_definition_json/1 whitelists, for the sole

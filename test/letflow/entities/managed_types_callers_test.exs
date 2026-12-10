@@ -62,7 +62,10 @@ defmodule Letflow.Entities.ManagedTypesCallersTest do
   @handler_writes "lib/letflow/entities/handler_writes.ex"
   # REQ-662: the link writers write under the locations Owner.
   @locations_links "lib/letflow/modules/locations/links.ex"
+  @maintenance_classes "lib/letflow/modules/maintenance/classes.ex"
+  @maintenance_meters "lib/letflow/modules/maintenance/meters.ex"
   @maintenance_orders "lib/letflow/modules/maintenance/orders.ex"
+  @maintenance_plans "lib/letflow/modules/maintenance/plans.ex"
   @maintenance_requests "lib/letflow/modules/maintenance/requests.ex"
   # T-3795 (MES M2): the recipe writers write under the mes_core Owner.
   @mes_recipes "lib/letflow/modules/mes_core/recipes.ex"
@@ -146,7 +149,10 @@ defmodule Letflow.Entities.ManagedTypesCallersTest do
                        [
                          @locations_links,
                          @locations_tree,
+                         @maintenance_classes,
+                         @maintenance_meters,
                          @maintenance_orders,
+                         @maintenance_plans,
                          @maintenance_requests,
                          @mes_recipes,
                          @org_masters,
@@ -762,7 +768,10 @@ defmodule Letflow.Entities.ManagedTypesCallersTest do
                  [
                    @locations_links,
                    @locations_tree,
+                   @maintenance_classes,
+                   @maintenance_meters,
                    @maintenance_orders,
+                   @maintenance_plans,
                    @maintenance_requests,
                    @mes_recipes,
                    @org_masters,

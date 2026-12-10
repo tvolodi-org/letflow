@@ -1,0 +1,23 @@
+{
+  "name": "mes_qc_result",
+  "display_name": "QC result line",
+  "description": "MES M6. One measured parameter of a QC sample: parameter text, value as decimal text, optional lower and upper limit as decimal text, unit text, and in_limits (true when the value is inside the given limits, computed by the writer). Written once, never changed. sample_id is promoted to a uuid column with ON DELETE RESTRICT.",
+  "fields": [
+    {"name": "sample_id", "type": "string", "required": true, "queried": true},
+    {"name": "line_no", "type": "integer", "required": true, "queried": true},
+    {"name": "parameter", "type": "string", "required": true},
+    {"name": "value", "type": "string", "required": true},
+    {"name": "limit_min", "type": "string", "required": false},
+    {"name": "limit_max", "type": "string", "required": false},
+    {"name": "unit", "type": "string", "required": false},
+    {"name": "in_limits", "type": "boolean", "required": true},
+    {"name": "recorded_by", "type": "string", "required": true},
+    {"name": "recorded_at", "type": "datetime", "required": true}
+  ],
+  "foreign_keys": [
+    {"name": "fk_mes_qc_result_sample_id", "field": "sample_id", "references_entity": "mes_qc_sample"}
+  ],
+  "constraints": [
+    {"name": "uq_mes_qc_result_line", "type": "unique", "fields": ["sample_id", "line_no"]}
+  ]
+}

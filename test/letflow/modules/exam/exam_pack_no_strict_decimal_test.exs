@@ -18,11 +18,13 @@ defmodule Letflow.Modules.Exam.ExamPackNoStrictDecimalTest do
   # on purpose (exact strings, scale 9). The readers named above were revisited: a strict field
   # holds only the canonical string written by the strict path (gh2654 design, D10), so returning
   # the stored `field_values` as is yields the same string `render_field_values/2` would. Nothing in
-  # the exam runtime reads these fields. Any other strict field still fails this guard.
+  # the exam runtime reads these fields. MES plan U2: the conversion factor of `catalog_uom_conversion`
+  # is strict on the same ground (read only by the pure converter). Any other strict field still fails this guard.
   @allowed_strict MapSet.new([
                     {"catalog_item", "density_kg_per_l"},
                     {"catalog_item", "net_mass_kg"},
-                    {"catalog_item", "net_volume_l"}
+                    {"catalog_item", "net_volume_l"},
+                    {"catalog_uom_conversion", "factor"}
                   ])
 
   @modules_dir Path.join([File.cwd!(), "priv", "modules"])

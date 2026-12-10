@@ -1,0 +1,21 @@
+{
+  "name": "mes_qc_sample",
+  "display_name": "QC sample",
+  "description": "MES M6. A quality-control sample drawn from one batch record. sample_no counts from 1 per batch record. status is open, then released, held or rejected: the decision (release, hold, reject) is made by a person, a hold can later become release or reject, release and reject are final (ISO 9001 clause 8.6 release of products, 8.7 nonconforming outputs). batch_record_id is promoted to a uuid column with ON DELETE RESTRICT.",
+  "fields": [
+    {"name": "batch_record_id", "type": "string", "required": true, "queried": true},
+    {"name": "sample_no", "type": "integer", "required": true, "queried": true},
+    {"name": "status", "type": "enum", "required": true, "queried": true, "enum_values": ["open", "released", "held", "rejected"]},
+    {"name": "drawn_by", "type": "string", "required": true},
+    {"name": "drawn_at", "type": "datetime", "required": true},
+    {"name": "decided_by", "type": "string", "required": false},
+    {"name": "decided_at", "type": "datetime", "required": false},
+    {"name": "decision_note", "type": "string", "required": false}
+  ],
+  "foreign_keys": [
+    {"name": "fk_mes_qc_sample_batch_record_id", "field": "batch_record_id", "references_entity": "mes_batch_record"}
+  ],
+  "constraints": [
+    {"name": "uq_mes_qc_sample_no", "type": "unique", "fields": ["batch_record_id", "sample_no"]}
+  ]
+}

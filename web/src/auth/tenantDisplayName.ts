@@ -7,7 +7,11 @@ import { membershipsApi } from '@/api/memberships'
 export async function resolveOwnTenantDisplayName(token: string, slug: string): Promise<string | null> {
   try {
     const { memberships } = await membershipsApi.listWithToken(token)
-    const name = memberships.find(m => m.tenant_slug === slug)?.tenant_display_name
+    // The caller's own tenant is always the FIRST entry (GET /me/memberships, home_tenant_json). A
+    // registered tenant's realm code (t-<hex>) is not its slug, so a slug match alone misses it
+    // and the shell showed the code (T-4386, TD-UI-01): fall back to the first entry.
+    const own = memberships.find(m => m.tenant_slug === slug) ?? memberships[0]
+    const name = own?.tenant_display_name
     return typeof name === 'string' && name.trim() !== '' ? name : null
   } catch {
     return null

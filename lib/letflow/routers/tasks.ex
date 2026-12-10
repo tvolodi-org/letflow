@@ -129,6 +129,8 @@ defmodule Letflow.Routers.Tasks do
 
   use Letflow.Api.AuthorizedRouter
 
+  require Logger
+
   alias Letflow.Api.ScopeGate
   alias Letflow.Tasks.ScopeResolver
 
@@ -142,6 +144,7 @@ defmodule Letflow.Routers.Tasks do
   alias Letflow.Engine
   alias Letflow.Entities.HiddenLabels
   alias Letflow.PlatformProcesses.ScriptPolicyApproval
+  alias Letflow.PlatformProcesses.TenantDataPrecheck
   alias Letflow.Tasks
 
   # REQ-518 PR 2d (AC 20, design 7.1 T1-T7): the two list routes are `:filter` (the handler passes
@@ -407,6 +410,8 @@ defmodule Letflow.Routers.Tasks do
 
     # REQ-518 PR 2d: the scope gate comes first; an out-of-scope task answers like a nonexistent
     # one, and the routing-role errors below stay as they were (AC 14).
+    output_variables = unwrap_output_variables(conn.body_params)
+
     with :ok <- Tasks.in_scope(id, scope, opts),
          :ok <-
            Tasks.authorize_completion(
@@ -422,8 +427,11 @@ defmodule Letflow.Routers.Tasks do
              Keyword.fetch!(opts, :prefix),
              Map.get(conn.assigns.auth_context, :credential)
            ),
+         # T-4268: a refusal of the tenant-creation form a person can fix is answered here, before
+         # anything is written, so the task stays pending and the form can be sent again.
+         :ok <-
+           TenantDataPrecheck.check(id, Keyword.fetch!(opts, :prefix), output_variables),
          {:ok, hidden} <- hidden_labels(conn) do
-      output_variables = conn.body_params
       idempotency_key = Ecto.UUID.generate()
 
       attrs = %{
@@ -451,6 +459,26 @@ defmodule Letflow.Routers.Tasks do
     end
   end
 
+  # T-4296: the web form posts `{"output_variables": {...}}`; the API doors and the UAT runner post the
+  # variables flat. A body whose ONLY key is `output_variables` holding an object is the wrapped form;
+  # without this the wrapper itself became a variable and the next step found no `slug` (a 500).
+  defp unwrap_output_variables(%{"output_variables" => %{} = inner} = body)
+       when map_size(body) == 1,
+       do: inner
+
+  defp unwrap_output_variables(body), do: body
+
+  # T-4304: an approval route stage that stays open or stopped the route answers its own small body.
+  defp handle_complete_result({:ok, %{approval: approval} = result}, conn, _hidden) do
+    Response.ok(conn, %{
+      "task_id" => result.task_id,
+      "instance_id" => result.instance_id,
+      "instance_status" => result.instance_status |> Atom.to_string() |> String.upcase(),
+      "task_status" => result.task_status |> Atom.to_string() |> String.upcase(),
+      "approval" => approval
+    })
+  end
+
   defp handle_complete_result({:ok, result}, conn, hidden) do
     Response.ok(conn, complete_result_map(result, hidden))
   end
@@ -461,6 +489,20 @@ defmodule Letflow.Routers.Tasks do
   # restricted variable it cannot read. Nothing was written; key names only.
   defp handle_complete_result({:error, {:redacted_value_submitted, keys}}, conn),
     do: Response.redacted_value_submitted(conn, keys)
+
+  # T-4268: closed field + code, no value echoed; the task is still pending.
+  defp handle_complete_result({:error, {:tenant_data_refused, field, code, extra}}, conn)
+       when is_binary(field) and is_atom(code) and is_map(extra) do
+    Response.unprocessable_with(
+      conn,
+      "the form was refused",
+      Map.merge(extra, %{
+        "error" => "tenant_data_refused",
+        "field" => field,
+        "code" => Atom.to_string(code)
+      })
+    )
+  end
 
   defp handle_complete_result({:error, :invalid_task_id}, conn) do
     Response.bad_request(conn, "task_id is not a valid UUID")
@@ -477,6 +519,28 @@ defmodule Letflow.Routers.Tasks do
   defp handle_complete_result({:error, {:task_not_pending, _status}}, conn) do
     Response.conflict(conn, "task is not pending")
   end
+
+  # T-4304 (BP-PLATFORM-39 part B1): fixed texts, the input is never echoed.
+  defp handle_complete_result({:error, :approval_already_decided}, conn),
+    do: Response.conflict(conn, "approval_already_decided")
+
+  defp handle_complete_result({:error, :approval_route_changed}, conn),
+    do: Response.conflict(conn, "approval_route_changed")
+
+  defp handle_complete_result({:error, :approval_route_multi_stage}, conn),
+    do: Response.conflict(conn, "approval_route_multi_stage")
+
+  defp handle_complete_result({:error, :approval_route_not_approver}, conn),
+    do: Response.forbidden(conn, "approval_route_not_approver")
+
+  defp handle_complete_result({:error, :approval_route_starter}, conn),
+    do: Response.forbidden(conn, "approval_route_starter")
+
+  defp handle_complete_result({:error, :approval_route_interactive_only}, conn),
+    do: Response.forbidden(conn, "approval_route_interactive_only")
+
+  defp handle_complete_result({:error, :invalid_decision}, conn),
+    do: Response.unprocessable(conn, "invalid_decision")
 
   # ISS-0944: the owning InstanceProjection is no longer :active (it is
   # :completed, :cancelled, or :error -- see Engine.complete_error/0's
@@ -599,7 +663,8 @@ defmodule Letflow.Routers.Tasks do
   end
 
   # An internal fault of a line step: the step atom is logged by the engine, never rendered.
-  defp handle_complete_result({:error, {:entity_write_failed, _index, _step}}, conn) do
+  defp handle_complete_result({:error, {:entity_write_failed, _index, step}} = result, conn) do
+    log_complete_500(conn, elem(result, 1), step)
     Response.internal_error(conn)
   end
 
@@ -615,9 +680,67 @@ defmodule Letflow.Routers.Tasks do
   # retrying (design §5.5.1). complete_task/3's own catch-all already
   # guarantees it never raises, so this is a typed-tuple match, not a bare
   # pattern that can raise (INV-8).
-  defp handle_complete_result({:error, _reason}, conn) do
+  defp handle_complete_result({:error, reason}, conn) do
+    log_complete_500(conn, reason, nil)
     Response.internal_error(conn)
   end
+
+  @doc false
+  # One closed-vocabulary line for every 500 of POST /tasks/:id/complete: the trace id of the
+  # conn, the failing step or node id when the reason carries one, and the tag of the reason.
+  # Never an inspect of the reason: only atoms and short sanitised ids reach the line.
+  @spec log_complete_500(Plug.Conn.t(), term(), term()) :: :ok
+  def log_complete_500(conn, reason, step) do
+    require Logger
+
+    {tag, node, code} = complete_500_parts(reason)
+
+    Logger.error(
+      "task_complete_500 trace=#{log_id(conn.assigns[:trace_id])} " <>
+        "step=#{log_id(step || node)} reason=#{log_id(tag)}" <>
+        if(code, do: " code=#{log_id(code)}", else: "")
+    )
+  end
+
+  defp complete_500_parts({:transition_failed, inner}) do
+    {:transition_failed, inner_node(inner), find_platform_code(inner)}
+  end
+
+  # T-4296: an unresolved platform step names its node and its closed reason atom.
+  defp complete_500_parts({:platform_call_unresolved, node_id, reason})
+       when is_binary(node_id) and is_atom(reason),
+       do: {:platform_call_unresolved, node_id, reason}
+
+  defp complete_500_parts({tag, _}) when is_atom(tag), do: {tag, nil, nil}
+  defp complete_500_parts({tag, _, _}) when is_atom(tag), do: {tag, nil, nil}
+  defp complete_500_parts(tag) when is_atom(tag), do: {tag, nil, nil}
+  defp complete_500_parts(_), do: {:unknown, nil, nil}
+
+  defp inner_node({_tag, node_id}) when is_binary(node_id), do: node_id
+  defp inner_node({_tag, node_id, _}) when is_binary(node_id), do: node_id
+  defp inner_node({_tag, _type, node_id}) when is_binary(node_id), do: node_id
+  defp inner_node(_), do: nil
+
+  defp find_platform_code(term) when is_atom(term) do
+    if String.starts_with?(Atom.to_string(term), "platform_call_"), do: term
+  end
+
+  defp find_platform_code(term) when is_tuple(term),
+    do: term |> Tuple.to_list() |> find_platform_code()
+
+  defp find_platform_code(term) when is_list(term),
+    do: Enum.find_value(term, &find_platform_code/1)
+
+  defp find_platform_code(_), do: nil
+
+  # Atoms and short identifier-shaped strings only; anything else is "-".
+  defp log_id(v) when is_atom(v) and not is_nil(v), do: log_id(Atom.to_string(v))
+
+  defp log_id(v) when is_binary(v) and byte_size(v) <= 80 do
+    if Regex.match?(~r/\A[A-Za-z0-9_.:-]+\z/, v), do: v, else: "-"
+  end
+
+  defp log_id(_), do: "-"
 
   # ── POST /tasks/:id/claim (REQ-085 design §5.3) ─────────────────────────
 
