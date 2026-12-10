@@ -9,8 +9,6 @@ defmodule Letflow.Modules.Maintenance.PlansDueTest do
 
   use Letflow.DataCase, async: false
 
-  import Ecto.Query, only: [from: 2]
-
   alias Letflow.AssetsFixture, as: A
   alias Letflow.Audit.Entry
   alias Letflow.Entities.Record.Latest
@@ -157,24 +155,6 @@ defmodule Letflow.Modules.Maintenance.PlansDueTest do
   @actor "5d3f6a40-0000-4000-8000-000000000001"
 
   defp run!(ctx, today), do: Plans.run(ctx.a.schema_name, %{actor_id: @actor, today: today})
-
-  defp orders(ctx, card) do
-    rows = ok!(mnt(ctx.tok_a, :get, "/orders?limit=200"), 200)["rows"]
-    Enum.filter(rows, &(&1["asset"]["id"] == card and &1["plan_id"]))
-  end
-
-  defp due_rows(ctx, card) do
-    from(l in Latest,
-      where:
-        l.entity_type == "maintenance_plan_due" and
-          fragment("?->>'asset_card_id' = ?", l.field_values, ^card)
-    )
-    |> Repo.all(prefix: ctx.a.schema_name)
-  end
-
-  defp audits(ctx, action) do
-    Repo.all(from(e in Entry, where: e.action == ^action), prefix: ctx.a.schema_name)
-  end
 
   describe "CD: order list filters" do
     defp order!(ctx, card, extra) do
