@@ -36,6 +36,7 @@ export interface TaskMessages {
   taskNotFound: string
   documentHeading: string
   documentUnavailable: string
+  noDocument: string
   openDocument: string
   linesHeading: string
   colItem: string
@@ -111,7 +112,7 @@ export const TASK_MESSAGES: Record<UiLocale, TaskMessages> = {
     claimed: 'Task claimed', claimedHint: 'The task is yours now.',
     noPermission: 'You can view this task but not act on it.',
     loadingTask: 'Loading task…', taskNotFound: 'Task not found',
-    documentHeading: 'Document', documentUnavailable: 'Document not available', openDocument: 'Open in the documents list', linesHeading: 'Lines',
+    documentHeading: 'Document', documentUnavailable: 'Document not available', noDocument: 'This task has no document', openDocument: 'Open in the documents list', linesHeading: 'Lines',
     colItem: 'Item', colUnit: 'Unit', colLot: 'Lot', colQuantity: 'Quantity',
     definition: 'Process', correlation: 'Correlation key', created: 'Created', number: 'Number', kind: 'Kind', state: 'State', states: { draft: 'Draft', issued: 'Issued', posted: 'Posted', reversed: 'Reversed', cancelled: 'Cancelled' },
     orgUnit: 'Org unit', location: 'Location', from: 'From', to: 'To', totalQuantity: 'Total quantity', responsible: 'Material responsible', totalLines: 'Lines', fromTo: 'From {from} to {to}', note: 'Note', plannedPeriod: 'Planned period',
@@ -179,7 +180,7 @@ export const TASK_MESSAGES: Record<UiLocale, TaskMessages> = {
     claimed: 'Задача взята', claimedHint: 'Теперь задача за вами.',
     noPermission: 'Вы можете смотреть задачу, но не выполнять её.',
     loadingTask: 'Загрузка задачи…', taskNotFound: 'Задача не найдена',
-    documentHeading: 'Документ', documentUnavailable: 'Документ недоступен', openDocument: 'Открыть в списке документов', linesHeading: 'Строки',
+    documentHeading: 'Документ', documentUnavailable: 'Документ недоступен', noDocument: 'У этой задачи нет документа', openDocument: 'Открыть в списке документов', linesHeading: 'Строки',
     colItem: 'Номенклатура', colUnit: 'Ед. изм.', colLot: 'Партия', colQuantity: 'Количество',
     definition: 'Процесс', correlation: 'Ключ корреляции', created: 'Создана', number: 'Номер', kind: 'Вид', state: 'Состояние', states: { draft: 'Черновик', issued: 'Оформлен', posted: 'Проведён', reversed: 'Сторнирован', cancelled: 'Отменён' },
     orgUnit: 'Подразделение', location: 'Место', from: 'Откуда', to: 'Куда', totalQuantity: 'Общее количество', responsible: 'Материально ответственный', totalLines: 'Строк', fromTo: 'От {from} к {to}', note: 'Примечание', plannedPeriod: 'Плановый период',
@@ -247,7 +248,7 @@ export const TASK_MESSAGES: Record<UiLocale, TaskMessages> = {
     claimed: 'Тапсырма алынды', claimedHint: 'Енді тапсырма сізде.',
     noPermission: 'Тапсырманы көруге болады, бірақ орындауға болмайды.',
     loadingTask: 'Тапсырма жүктелуде…', taskNotFound: 'Тапсырма табылмады',
-    documentHeading: 'Құжат', documentUnavailable: 'Құжат қолжетімсіз', openDocument: 'Құжаттар тізімінде ашу', linesHeading: 'Жолдар',
+    documentHeading: 'Құжат', documentUnavailable: 'Құжат қолжетімсіз', noDocument: 'Бұл тапсырмада құжат жоқ', openDocument: 'Құжаттар тізімінде ашу', linesHeading: 'Жолдар',
     colItem: 'Номенклатура', colUnit: 'Өлшем бірлігі', colLot: 'Партия', colQuantity: 'Саны',
     definition: 'Процесс', correlation: 'Корреляция кілті', created: 'Құрылған', number: 'Нөмірі', kind: 'Түрі', state: 'Күйі', states: { draft: 'Жоба', issued: 'Рәсімделген', posted: 'Өткізілген', reversed: 'Сторнолған', cancelled: 'Бас тартылған' },
     orgUnit: 'Бөлімше', location: 'Орын', from: 'Қайдан', to: 'Қайда', totalQuantity: 'Жалпы саны', responsible: 'Материалдық жауапты', totalLines: 'Жолдар', fromTo: 'Қайдан {from} қайда {to}', note: 'Ескертпе', plannedPeriod: 'Жоспарлы кезең',
