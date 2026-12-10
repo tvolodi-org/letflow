@@ -37,7 +37,7 @@ import { TaskDetail } from '../TaskDetail'
 
 const platformCtx = {
   doc: null, issuerId: 'u1', issuerLabel: null, hasDocument: false,
-  variables: { hostname: 'acme.example.test', admin_email: 'a@example.test' },
+  variables: { hostname: 'known-co.example.test', admin_email: 'a@example.test' },
   definitionName: 'platform.register_tenant', definitionVersion: '5',
 }
 
@@ -51,7 +51,7 @@ describe('TaskDetail SR-11', () => {
   it('a completed task shows the submitted values read-only', () => {
     ctx = platformCtx
     show()
-    expect(screen.getByTestId('form-value-hostname')).toHaveTextContent('acme.example.test')
+    expect(screen.getByTestId('form-value-hostname')).toHaveTextContent('known-co.example.test')
     expect(screen.getByTestId('form-value-admin_email')).toHaveTextContent('a@example.test')
     expect(screen.queryByTestId('form-field-hostname')).toBeNull()
     expect(screen.queryByTestId('task-complete-button')).toBeNull()
