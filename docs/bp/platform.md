@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `platform` has 54 process(es): 31 implemented, 12 partial, 11 planned. Executed by: 51 direct, 0 definition, 3 n/a.
+The area `platform` has 55 process(es): 31 implemented, 12 partial, 12 planned. Executed by: 52 direct, 0 definition, 3 n/a.
 
 ## The processes of the area
 
@@ -61,6 +61,7 @@ The area `platform` has 54 process(es): 31 implemented, 12 partial, 11 planned. 
 | BP-PLATFORM-48 | The UAT runner walks an owner-facing screen like an end user (browser scenario) | OWNER (PM 8 Dec 2026): 'UAT is the UAT runner, a robot, testing like an end user in the browser, automatic.' A browser scenario is ONE fi... | business analyst (writes the file); the UAT runner (plays it as the platform administrator of the dry_run block) | planned | direct | no | no | see report |
 | BP-PLATFORM-51 | The tenant administrator sets the code and legend of each kind of time | DESIGN ONLY (T-4376, D-268 item 4, D-276; docs/bp/hr/codes-table.md). | tenant administrator | planned | direct | no | no | see report |
 | BP-PLATFORM-52 | HR screens and prints show a kind of time through the tenant's code table | DESIGN ONLY (T-4376, D-268 item 4; docs/bp/hr/codes-table.md section 5). | Chief HR Officer (through the HR screens of H5 and H6) | planned | direct | no | no | see report |
+| BP-PLATFORM-54 | A tenant binds its own copy of a module process, so the module starts the copy instead of the standard (design, D-221 Q1 option 1) | OWNER: tenants need their own business logic for the same step. | tenant administrator (binds, unbinds, reads the upgrade report), storekeeper (posts documents; the posting starts the bound copy) | planned | direct | no | no | see report |
 | BP-PLATFORM-60 | HR: fill, correct, close, reopen and print the month timesheet (design H6) | DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). | Chief HR Officer | planned | direct | no | no | see report |
 | BP-PLATFORM-61 | HR: order for work on a day off or a holiday, written to the timesheet (design H6) | DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). | Chief HR Officer | planned | direct | no | no | see report |
 | BP-PLATFORM-62 | HR: overtime order, written to the timesheet (design H6) | DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). | Chief HR Officer | planned | direct | no | no | see report |
@@ -2074,6 +2075,43 @@ DESIGN ONLY (T-4376, D-268 item 4; docs/bp/hr/codes-table.md section 5). HR docu
 - UAT: planned -- no runner scenario yet.
 - security: no
 
+## BP-PLATFORM-54 -- A tenant binds its own copy of a module process, so the module starts the copy instead of the standard (design, D-221 Q1 option 1)
+
+OWNER: tenants need their own business logic for the same step. PM decision 10 Dec 2026 (T-4391): option 1 of T-3386, a per-tenant binding standard key -> the tenant's chosen definition. DESIGN ONLY, nothing is built (status planned). The tenant administrator copies a module's standard process as a draft, edits only the unlocked nodes, binds the copy to the module's key with a reason and activates it; the module's start code reads the binding first and starts the copy by id, else the module's own stamped row; running cases keep their snapshot; the module's upgrade report lists the bound copies and flags a stale one. The design page names the table, the permission, the lookup places, what ensure_locked accepts and the exact function list: docs/bp/tenant-process-binding.md. Practice: registry/override per tenant; ISO 9001:2015 7.5.3 (a controlled copy names its source version); both UNVERIFIED. Today (READ): the three modules start a fixed name and refuse a foreign row.
+
+**Actors and their permissions.**
+
+- `tenant administrator (binds, unbinds, reads the upgrade report)` -- ProcessBindingsManage (planned, TENANT_ADMIN only, shape of ApprovalRoutesManage); DefinitionsWrite and DefinitionsActivate for the copy itself
+- `storekeeper (posts documents; the posting starts the bound copy)` -- the existing stock permissions, unchanged
+
+**Steps.**
+
+1. **tenant administrator**: screen `Definitions list, Copy as draft (web/src/pages/definitions/DefinitionListPage.tsx:145)`, call `POST /definitions`, function `Letflow.Definitions.create (copy as draft)`
+   Result: a draft copy with no stamp; its module_writes lines would be refused at activation today (module_write_stamp_missing)
+2. **tenant administrator**: screen `definition screen binding block (planned)`, call `PUT /process-bindings/:standard_key (planned)`, function `Letflow.Definitions.Bindings.bind/4 (planned)`, `Bindings.locked_nodes_match?/2 (planned)`
+   Result: one binding row per key plus an audit entry; refused 422 when a locked node was changed
+3. **storekeeper**: screen `stock document screen (post action)`, call `POST /modules/stock/documents/:id/issue`, function `Letflow.Modules.Stock.Documents.Posting.attempt/9`, `Letflow.Engine.create/2 (started by definition_id)`
+   Result: the posting task of the bound copy appears for the administrator role; with no binding the standard starts as today
+4. **tenant administrator**: screen `module screen strip (planned)`, `module upgrade report`, call `DELETE /process-bindings/:standard_key (planned)`, function `Letflow.Modules.UpgradePlan.plan/3 (bound_copies list, planned)`, `Bindings.unbind/3 (planned)`
+   Result: the report shows the copy and whether it is stale; unbind returns to the standard, the copy stays in the list
+
+**Refusals.**
+
+- a role without ProcessBindingsManage: refused, same answer as for an unknown key
+- a copy whose locked node differs from the standard's: 422 locked_node_changed
+- public start of the copy: refused as unknown (module-only fence stays)
+- bound copy not active: 409 definition_not_active, no silent fallback
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry yet: build tasks B1..B9 of docs/bp/tenant-process-binding.md section 8, queued after this page merges)
+- UAT: planned -- no runner scenario yet.
+- security: no
+
 ## BP-PLATFORM-60 -- HR: fill, correct, close, reopen and print the month timesheet (design H6)
 
 DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. The month sheet: one row per employee working in the month, one cell per day, computed from the working calendar and the approved HR orders; the officer corrects a cell with a reason, closes the month (frozen with the codes-table snapshot), reopens it only with a reason kept in its history, and prints it for the paper signatures from the tenant's copy of the KZ default template built on the owner's sample layout (D-276, D-268). A document form with a state, not a process (D-223 refinement 1). Masking and reveal are postponed by the owner (D-277). Nothing is built.
@@ -2223,5 +2261,5 @@ DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md).
 
 ## Gaps of the area
 
-- 13 process(es) have no runner scenario: BP-PLATFORM-31, BP-PLATFORM-43, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48, BP-PLATFORM-51, BP-PLATFORM-52, BP-PLATFORM-60, BP-PLATFORM-61, BP-PLATFORM-62, BP-PLATFORM-63
-- 23 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-32, BP-PLATFORM-34, BP-PLATFORM-39, BP-PLATFORM-40, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48, BP-PLATFORM-51, BP-PLATFORM-52, BP-PLATFORM-60, BP-PLATFORM-61, BP-PLATFORM-62, BP-PLATFORM-63
+- 14 process(es) have no runner scenario: BP-PLATFORM-31, BP-PLATFORM-43, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48, BP-PLATFORM-51, BP-PLATFORM-52, BP-PLATFORM-54, BP-PLATFORM-60, BP-PLATFORM-61, BP-PLATFORM-62, BP-PLATFORM-63
+- 24 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-32, BP-PLATFORM-34, BP-PLATFORM-39, BP-PLATFORM-40, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48, BP-PLATFORM-51, BP-PLATFORM-52, BP-PLATFORM-54, BP-PLATFORM-60, BP-PLATFORM-61, BP-PLATFORM-62, BP-PLATFORM-63
