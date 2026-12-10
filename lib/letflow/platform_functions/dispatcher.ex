@@ -255,7 +255,10 @@ defmodule Letflow.PlatformFunctions.Dispatcher do
     platform_call_reactivate_failed
     platform_call_realm_already_bound
     platform_call_realm_bind_failed
+    platform_call_realm_create_demo_cap
     platform_call_realm_create_failed
+    platform_call_realm_create_refused
+    platform_call_realm_create_unauthorized
     platform_call_report_class_invalid
     platform_call_report_not_closed
     platform_call_report_not_found

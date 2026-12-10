@@ -35,8 +35,10 @@ defmodule Letflow.PlatformFunctions.Impl.TenantProvisionRealmAndInvite do
   send: it is not in an output, the dispatch row, a log line or an error (INV-4, A1..A3). No branch
   logs the address, the realm or the hostname; every failure is a code of this module's closed set.
   A failing create shows its CAUSE class in the step log as the code: `platform_call_idp_unreachable`
-  (transport, timeout, TLS, 502/503/504, 429: retryable) versus `platform_call_realm_create_failed`
-  (the provisioner's own refusal); a realm that already exists is a replay and succeeds.
+  (transport, timeout, TLS, 502/503/504, 429: retryable) versus the provisioner's own refusal,
+  by class: `platform_call_realm_create_unauthorized` (401/403), `platform_call_realm_create_demo_cap`,
+  `platform_call_realm_create_refused` (any other 4xx), and `platform_call_realm_create_failed` (an
+  unreadable answer or a raise); a realm that already exists is a replay and succeeds.
   Configuration absent (URL, token or hostname domain) is refused BEFORE any call:
   `platform_call_provisioner_not_configured`, nothing half-created.
 
@@ -61,6 +63,9 @@ defmodule Letflow.PlatformFunctions.Impl.TenantProvisionRealmAndInvite do
           | :platform_call_invalid_slug
           | :platform_call_provisioner_not_configured
           | :platform_call_realm_create_failed
+          | :platform_call_realm_create_unauthorized
+          | :platform_call_realm_create_demo_cap
+          | :platform_call_realm_create_refused
           | :platform_call_idp_unreachable
           | :platform_call_invite_failed
 
@@ -105,11 +110,15 @@ defmodule Letflow.PlatformFunctions.Impl.TenantProvisionRealmAndInvite do
   # client folds a transport error, a timeout, a TLS failure and a 5xx (502/503/504 of the public
   # proxy in front of the identity server) into `:unavailable`, and a 429 into `:rate_limited`: the
   # identity side is not reachable now, the step is retryable (row P2). A 4xx refusal of the
-  # provisioner (401/403/400, demo cap) is its own answer and stays `realm_create_failed`; a
+  # provisioner is its own answer with its own closed code (T-4361): 401/403 `_unauthorized`, the demo
+  # cap `_demo_cap`, any other 4xx `_refused`; `:bad_response` and a raise stay `realm_create_failed`; a
   # realm-exists answer (409, 200) is a REPLAY and a success, it never gets here.
   defp classify(:unavailable), do: :platform_call_idp_unreachable
   defp classify({:rate_limited, _delay}), do: :platform_call_idp_unreachable
-  defp classify(_refusal), do: :platform_call_realm_create_failed
+  defp classify(:unauthorized), do: :platform_call_realm_create_unauthorized
+  defp classify(:demo_cap_reached), do: :platform_call_realm_create_demo_cap
+  defp classify(:invalid_request), do: :platform_call_realm_create_refused
+  defp classify(_other), do: :platform_call_realm_create_failed
 
   # The password is read from `realm` for this one call and is not returned.
   defp invite(request, realm) do
