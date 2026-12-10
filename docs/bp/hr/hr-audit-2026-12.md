@@ -44,7 +44,7 @@ cancelled numbers, the year of a number in the tenant's time zone, the country d
 print forms), and the print-template editor. What is still missing for HR: every HR-specific part (employee card data, orders,
 hiring, dismissal, vacation, timesheet, unlinked documents) and four platform gaps:
 1. Keeping the tenant administrator out of HR data (P-1).
-2. An encrypted, masked field that can be revealed with a log line (P-2).
+2. (P-2, encrypted, masked, revealable field: POSTPONED by the owner, D-277, 10 Dec 2026; not a gap to close.)
 3. An editable counter and a number suffix (P-3).
 4. One-action approval at run time: the setting is stored, but the run time refuses it.
 
@@ -135,7 +135,7 @@ this table.
 | Check | DONE | PARTLY | MISSING | Tasks |
 |---|---|---|---|---|
 | P-1: the tenant administrator does NOT get the Chief HR Officer permission | the carve-out pattern exists for one permission: `TasksWorkInScope` (`lib/letflow/api/authorization.ex:136-140`, rule stated at `:685`) | - | an HR permission and its carve-out from the tenant administrator's catch-all (a core change, README gap 1) | no task yet |
-| P-2: IIN and document number encrypted, masked, revealed by a logged action | per-user field restrictions with redaction in answers (`lib/letflow/entities/field_policy.ex:5`, permission `EntitiesRestrictionsManage`, `lib/letflow/api/authorization.ex:399`) | redaction hides the whole value; it does not show the last four characters | encryption at rest of a record field; "reveal" with a read-log line; exact-match search on the full IIN | no task yet |
+| P-2: POSTPONED by the owner (D-277, 10 Dec 2026); the IIN and document number are ordinary fields | - | - | - | not queued |
 | P-3: editable numbering counter with an audit line | see 1.9 | see 1.9 | see 1.9 | no task yet |
 
 ### 1.11 Two stale entries in the process map (a finding, not changed here)
@@ -155,9 +155,9 @@ queued; the build waits for the owner's word (`docs/bp/hr/README.md`, header).
 | 1 | **P-1** HR permission "Chief HR Officer" and its carve-out from the tenant administrator (core change) | S | yes: option A (recommended in the README, gap 1) or B; this is a core change, so the owner sees it first |
 | 2 | **One-action approval on a route stage**: the stored `one_action` option is honoured at run time, two log facts | S | no (owner rule D-262 item 9); the PM settles the finding in 1.6 first |
 | 3 | **P-3** number suffix and editing the counter by the HR role, with an audit line | S | no (D-262 item 4) |
-| 4 | **P-2** encrypted, masked, revealable field with a read log | M | no for the rule (controls.md 5); a designer decision on encryption at rest |
+| 4 | **P-2** POSTPONED by the owner (D-277, 10 Dec 2026): not built, not queued | - | - |
 | 5 | **Codes table**: system kinds of time and the per-tenant kind -> code table with legend (needed by H5 and H6) | M | no (D-268 item 4) |
-| 6 | **H1** module shell: install in any tenant, employee card data, change and read log, masking, Company signer with a date range | L | the word to build; creating tenant "sss-co" when H1 is ready (D-265) |
+| 6 | **H1** module shell: install in any tenant, employee card data, change log, Company signer with a date range | L | the word to build; creating tenant "sss-co" when H1 is ready (D-265) |
 | 7 | **H2** order engine: states, series П, К, Л/С, register, cancel by a cancelling order | L | none beyond H1 |
 | 8 | **H3** hiring, 5 steps, probation, registers, Russian templates | L | the officer approves our templates (A-25) |
 | 9 | **H4** dismissal, two types, compensation typed until H5 | M | none |

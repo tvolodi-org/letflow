@@ -199,7 +199,7 @@ Rec.: yes. Reason: obvious.
 ## 7. Data protection and permissions
 
 **Q57. Which personal data is kept?** The personal sheet and tax form cover birth date and place, gender, citizenship, document, tax number, address, family, education, pensioner and disability status.
-Rec.: keep what the personal sheet needs, nothing else. The tax number (IIN) and document number are stored encrypted and shown masked (the last four characters), revealed only by an explicit action that is logged. Reason: PM review section 3; the tax number is the most sensitive.
+Rec.: keep what the personal sheet needs, nothing else. The tax number (IIN) and document number are ordinary fields under the normal permission model; masking, encryption at rest, reveal and a read log are postponed by the owner (D-277, 10 Dec 2026).
 
 **Q58. Who sees personal data?**
 Rec.: the HRM-Officer only; a tenant administrator does not get it by default; every read of a protected field and every change is logged. Reason: D-239, D-245 and the PM's page.

@@ -26,8 +26,8 @@ module's `code` is the **personnel number** (A-29; `lib/letflow/modules/org/impo
 | gender | picks the endings of the printed text ("acquainted", m/f) | personal |
 | birth date, birth place | personal sheet | personal |
 | citizenship | personal sheet | personal |
-| identity document: kind, **number**, issuer, issue date | the example contract and personal sheet carry them | **number encrypted and masked** |
-| **IIN** (individual identification number) | contract, tax statement | **encrypted and masked** |
+| identity document: kind, **number**, issuer, issue date | the example contract and personal sheet carry them | ordinary field (D-277) |
+| **IIN** (individual identification number) | contract, tax statement | ordinary field (D-277) |
 | registration address, residence address | contract | personal |
 | family data, education | personal sheet | personal |
 | pensioner flag, disability flag | tax statement and personal sheet | personal, sensitive |
@@ -124,10 +124,10 @@ re-read** when the print form is built (UNVERIFIED).
 - **Balance**: earned minus taken minus compensated, shown on the card. Days per year come from the company setting (В5); **no
   default is invented here**. Calendar days (A-17).
 
-## 1.11 Change log and read log
+## 1.11 Change log
 
-Every change to an HR record (who, when, record, field, old value, new value) and every **reveal of a protected value** (who, when,
-which employee, which field). Kept for the life of the record. See controls.md section 5.
+Every change to an HR record (who, when, record, field, old value, new value). Kept for the life of the record. See controls.md section 5.
+No read log of personal fields: it is postponed (D-277), see the postponed item in controls.md section 5.
 
 ## 1.12 Print form (V4, D-268)
 
