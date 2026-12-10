@@ -2231,7 +2231,7 @@ DESIGN ONLY (T-4380, HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). 
    Result: a dismissal process is open, or a readable refusal
 2. **Chief HR Officer**: screen `the employee's application form (planned, H4-4)`, call `planned HR module route (H4-1)`, function `Letflow.Documents.create_draft`
    Result: the employee's application approved, printed filled or empty
-3. **Chief HR Officer**: screen `dismissal order form (planned, H4-4)`, call `planned HR module route (H4-2)`, function `Letflow.Documents.issue (personnel-series number at approval)`, `Letflow.Approval.Stage one-action fact (two log facts)`, `planned: effects at approval and their reversal (H4-2)`
+3. **Chief HR Officer**: screen `dismissal order form (planned, H4-4)`, call `planned HR module route (H4-2)`, function `Letflow.Documents.issue (personnel-series number at approval)`, `Letflow.Approval.Stage one-action fact (two log facts)`, `planned: effects at approval and their reversal (H4-2)`, `Letflow.NumberSequences.allocate (the number at approval)`
    Result: the order approved and numbered; assignment closed; status dismissed; card read-only
 4. **Chief HR Officer**: screen `order print (tenant copy of the KZ default template, planned H4-3)`, call `existing official-form print path`, function `Letflow.Documents.OfficialFormTemplates.active_for_print`
    Result: the order printed for the paper signature, then closed
@@ -2266,9 +2266,9 @@ DESIGN ONLY (T-4380, HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). 
 
 1. **Chief HR Officer**: screen `employee card: Dismiss button and type choice (planned, H4-4)`, call `planned HR module route (H4-1; path set by H1)`, function `planned: refusal rules R1, R2, R4 (H4-1)`
    Result: a dismissal process is open, or a readable refusal
-2. **Chief HR Officer**: screen `the employer's notice form (planned, H4-4)`, call `planned HR module route (H4-1)`, function `Letflow.Documents.create_draft`, `planned: the notice series number at approval (D3)`
+2. **Chief HR Officer**: screen `the employer's notice form (planned, H4-4)`, call `planned HR module route (H4-1)`, function `Letflow.Documents.create_draft`, `planned: the notice series number at approval (D3)`, `Letflow.NumberSequences.allocate (the number at approval)`
    Result: the employer's notice approved, printed filled or empty
-3. **Chief HR Officer**: screen `dismissal order form (planned, H4-4)`, call `planned HR module route (H4-2)`, function `Letflow.Documents.issue (personnel-series number at approval)`, `Letflow.Approval.Stage one-action fact (two log facts)`, `planned: effects at approval and their reversal (H4-2)`
+3. **Chief HR Officer**: screen `dismissal order form (planned, H4-4)`, call `planned HR module route (H4-2)`, function `Letflow.Documents.issue (personnel-series number at approval)`, `Letflow.Approval.Stage one-action fact (two log facts)`, `planned: effects at approval and their reversal (H4-2)`, `Letflow.NumberSequences.allocate (the number at approval)`
    Result: the order approved and numbered; assignment closed; status dismissed; card read-only
 4. **Chief HR Officer**: screen `order print (tenant copy of the KZ default template, planned H4-3)`, call `existing official-form print path`, function `Letflow.Documents.OfficialFormTemplates.active_for_print`
    Result: the order printed for the paper signature, then closed

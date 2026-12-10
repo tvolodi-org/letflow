@@ -4918,7 +4918,8 @@
         "functions": [
           "Letflow.Documents.issue (personnel-series number at approval)",
           "Letflow.Approval.Stage one-action fact (two log facts)",
-          "planned: effects at approval and their reversal (H4-2)"
+          "planned: effects at approval and their reversal (H4-2)",
+          "Letflow.NumberSequences.allocate (the number at approval)"
         ],
         "route": [
           "planned HR module route (H4-2)"
@@ -4927,7 +4928,7 @@
           "lib/letflow/api/authorization.ex:159",
           "lib/letflow/approval/stage.ex:184",
           "lib/letflow/documents.ex:576",
-          "lib/letflow/number_sequences.ex:429"
+          "lib/letflow/number_sequences.ex:329"
         ],
         "result": "the order approved and numbered; assignment closed; status dismissed; card read-only"
       },
@@ -5008,14 +5009,15 @@
         ],
         "functions": [
           "Letflow.Documents.create_draft",
-          "planned: the notice series number at approval (D3)"
+          "planned: the notice series number at approval (D3)",
+          "Letflow.NumberSequences.allocate (the number at approval)"
         ],
         "route": [
           "planned HR module route (H4-1)"
         ],
         "code_refs": [
           "lib/letflow/documents.ex:299",
-          "lib/letflow/number_sequences.ex:429"
+          "lib/letflow/number_sequences.ex:329"
         ],
         "result": "the employer's notice approved, printed filled or empty"
       },
@@ -5027,7 +5029,8 @@
         "functions": [
           "Letflow.Documents.issue (personnel-series number at approval)",
           "Letflow.Approval.Stage one-action fact (two log facts)",
-          "planned: effects at approval and their reversal (H4-2)"
+          "planned: effects at approval and their reversal (H4-2)",
+          "Letflow.NumberSequences.allocate (the number at approval)"
         ],
         "route": [
           "planned HR module route (H4-2)"
@@ -5036,7 +5039,7 @@
           "lib/letflow/api/authorization.ex:159",
           "lib/letflow/approval/stage.ex:184",
           "lib/letflow/documents.ex:576",
-          "lib/letflow/number_sequences.ex:429"
+          "lib/letflow/number_sequences.ex:329"
         ],
         "result": "the order approved and numbered; assignment closed; status dismissed; card read-only"
       },
