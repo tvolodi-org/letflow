@@ -2,7 +2,7 @@
   "id": "BP-PLATFORM-01-register-tenant",
   "bp_entry": "BP-PLATFORM-01",
   "title": "Register a tenant as a configurable process: start, run, step log, mail, retry, designer edit, rollback, refusals",
-  "description": "The pilot scenario of the tenant registration (T-2744 step A, T-2608 steps B..H). Step A reads the shipped definition (read-only). B..G run in the platform tenant as the platform administrator and create throwaway tenants uat-tmp-<uuid> only: B starts a registration through the menu route (201), completes its start form and checks that the engine ARMED the first step (B2) and that the platform step RAN (B3; the two steps name the two causes of an instance that sits in started: nothing armed, or the step runner off on the host); C the instance COMPLETES, the step log lists every node of the walk by its node id (the v6 definition: the form gate and the form task, then a realm gateway and the provision_realm step before bind_realm), the tenant is active and its realm, made by the process, is bound (C3r: t- plus the first 20 hex digits of the tenant id); D the registration mail and the first-credential mail are in Mailpit, the new administrator signs in for the first time (forced password change), holds TENANT_ADMIN, installs the stock module with its dependencies (an operator registration installs none) and makes ONE stock call: the tenant is runnable (T-3155, D-195); E a forced failure (a direct start of the definition with provision_realm false, so it makes no realm: an administrator address whose domain is not on the email allow-list: the notify step is refused, platform_call_notify_refused) ends in ERROR, the timeline names the step, the DLQ entry is retried (second attempt shown); F a new draft through the designer API adds the file step, a path-like file name is refused at activation, the draft is activated, a start runs the file step, the first instance stays on the version it started on; G one call rolls back, a start has no file step; H a company user is refused on the start, the activation and the reads. The scenario adds the catcher domain to the platform tenant's outbound allow-list as the explicit step B0 (the notify step is refused at dispatch without it) and the cleanup removes it, deactivates and then purges (T-3210, POST /api/v1/tenants/<slug>/purge) every throwaway tenant and rolls the definition back if a step failed before G1; the platform residue block watches the definition and the instances. A4 is the one browser check of the designer page: the Playwright spec web/tests/e2e/pilot-register-tenant-qa.e2e.spec.ts against the real designer page https://qa.bizdala.com/definitions/<id>, with the id of A1 supplied as QA_DESIGNER_URL and a signed-in platform administrator's saved browser state as QA_STORAGE_STATE. T-2827: the steps that need a registration to reach the engine on QA (B1 C1-C3 D1 E F6-F10 G3-G6 H4 H5) run with LETFLOW_PROVISIONER_CREATE_VIA_PROCESS=true set on QA by infra (2026-11-25 18:39Z); the new tenant's administrator is the runner actor new_admin. T-3411: the switch LETFLOW_SEED_REGISTER_TENANT_V4 is ON on QA, so the steps that need v5 or the menu route (A2, A5, B1, B1t, B1f, B1v, D2, G5) run; only the browser click A6 stays parked for the frontend. A QA that loses the switch and carries v3 fails these steps. REALMS: exactly ONE realm per run of this file (B1, the proof registration); E1 and G3 start the definition directly with provision_realm false and F6 runs the F draft, which has no provision step. The engine's smoke plays the file once per QA build, plus one rerun, until infra's reaper removes the realms; the cleanup writes to realms.txt of the run directory (never a secret) the realm name of the proof tenant (derived from its id) and of every other tenant of the run whose registry answer shows a made realm (c4, c5, c6; the E1, F6 and G3 graphs make none, so they add no line). The temporary and the new password are never stored. The QA build id, verdict line and residue result come from the engine's post-deploy run of this file, not from a step. Inputs: none. Defaults: hostname_suffix, stuck_after_s (default 60), run_within_s (default 240). Actors: admin = the platform administrator (an actor object of the platform tenant), storekeeper = a user of a company tenant. Graph nodes, graph edges, step-log rows and catalogue entries are read by name, never by position (T-3105, T-3294). T-4272: W1 and W2 complete the form with the FULL payload of the web form (empty realm_id, tenant_type production/test, language empty/en); they are KNOWN RED while the 500 of SR-9/SR-10 is open (T-4268, T-4271). They add up to two tenants and, if the registration succeeds, two realms to the run (recorded in realms.txt).",
+  "description": "The pilot scenario of the tenant registration (T-2744 step A, T-2608 steps B..H). Step A reads the shipped definition (read-only). B..G run in the platform tenant as the platform administrator and create throwaway tenants uat-tmp-<uuid> only: B starts a registration through the menu route (201), completes its start form and checks that the engine ARMED the first step (B2) and that the platform step RAN (B3; the two steps name the two causes of an instance that sits in started: nothing armed, or the step runner off on the host); C the instance COMPLETES, the step log lists every node of the walk by its node id (the v6 definition: the form gate and the form task, then a realm gateway and the provision_realm step before bind_realm), the tenant is active and its realm, made by the process, is bound (C3r: t- plus the first 20 hex digits of the tenant id); D the registration mail and the first-credential mail are in Mailpit, the new administrator signs in for the first time (forced password change), holds TENANT_ADMIN, installs the stock module with its dependencies (an operator registration installs none) and makes ONE stock call: the tenant is runnable (T-3155, D-195); E a forced failure (a direct start of the definition with provision_realm false, so it makes no realm: an administrator address whose domain is not on the email allow-list: the notify step is refused, platform_call_notify_refused) still ends COMPLETED (T-4343: the welcome notice is not a required step), the timeline shows the notify step completed with the warning code, and no DLQ entry is made; F a new draft through the designer API adds the file step, a path-like file name is refused at activation, the draft is activated, a start runs the file step, the first instance stays on the version it started on; G one call rolls back, a start has no file step; H a company user is refused on the start, the activation and the reads. The scenario adds the catcher domain to the platform tenant's outbound allow-list as the explicit step B0 (the welcome notice is refused at dispatch without it, as a warning) and the cleanup removes it, deactivates and then purges (T-3210, POST /api/v1/tenants/<slug>/purge) every throwaway tenant and rolls the definition back if a step failed before G1; the platform residue block watches the definition and the instances. A4 is the one browser check of the designer page: the Playwright spec web/tests/e2e/pilot-register-tenant-qa.e2e.spec.ts against the real designer page https://qa.bizdala.com/definitions/<id>, with the id of A1 supplied as QA_DESIGNER_URL and a signed-in platform administrator's saved browser state as QA_STORAGE_STATE. T-2827: the steps that need a registration to reach the engine on QA (B1 C1-C3 D1 E F6-F10 G3-G6 H4 H5) run with LETFLOW_PROVISIONER_CREATE_VIA_PROCESS=true set on QA by infra (2026-11-25 18:39Z); the new tenant's administrator is the runner actor new_admin. T-3411: the switch LETFLOW_SEED_REGISTER_TENANT_V4 is ON on QA, so the steps that need v5 or the menu route (A2, A5, B1, B1t, B1f, B1v, D2, G5) run; only the browser click A6 stays parked for the frontend. A QA that loses the switch and carries v3 fails these steps. REALMS: exactly ONE realm per run of this file (B1, the proof registration); E1 and G3 start the definition directly with provision_realm false and F6 runs the F draft, which has no provision step. The engine's smoke plays the file once per QA build, plus one rerun, until infra's reaper removes the realms; the cleanup writes to realms.txt of the run directory (never a secret) the realm name of the proof tenant (derived from its id) and of every other tenant of the run whose registry answer shows a made realm (c4, c5, c6; the E1, F6 and G3 graphs make none, so they add no line). The temporary and the new password are never stored. The QA build id, verdict line and residue result come from the engine's post-deploy run of this file, not from a step. Inputs: none. Defaults: hostname_suffix, stuck_after_s (default 60), run_within_s (default 240). Actors: admin = the platform administrator (an actor object of the platform tenant), storekeeper = a user of a company tenant. Graph nodes, graph edges, step-log rows and catalogue entries are read by name, never by position (T-3105, T-3294). T-4272: W1 and W2 complete the form with the FULL payload of the web form (empty realm_id, tenant_type production/test, language empty/en); they are KNOWN RED while the 500 of SR-9/SR-10 is open (T-4268, T-4271). They add up to two tenants and, if the registration succeeds, two realms to the run (recorded in realms.txt).",
   "tenant": "${tenant}",
   "inputs": [],
   "dry_run": {
@@ -1002,7 +1002,7 @@
     {
       "id": "E1",
       "actor": "admin",
-      "says": "E. A forced failure that a valid start can still reach: the platform administrator starts the definition directly with provision_realm false (no realm is made, so a proof run leaves only one) and an administrator address whose domain (refused.uat.letflow.internal) is NOT on the platform tenant's email allow-list (the allow-list matches the domain exactly and only uat.letflow.internal was added in B0b). Every earlier step passes, so the notify step (tenant.notify_admin) is refused with platform_call_notify_refused, which lands as ERROR plus a DLQ entry (platform_step_runner apply_result).",
+      "says": "E. A refused welcome notice must not leave a built tenant in ERROR (T-4343): the platform administrator starts the definition directly with provision_realm false (no realm is made, so a proof run leaves only one) and an administrator address whose domain (refused.uat.letflow.internal) is NOT on the platform tenant's email allow-list (the allow-list matches the domain exactly and only uat.letflow.internal was added in B0b). Every earlier step passes, so the notify step (tenant.notify_admin) is refused with platform_call_notify_refused; the refusal is a warning (a log line with the code and the next step: add the domain under the outbound destinations of the platform tenant) and the step completes.",
       "do": {
         "api": "POST",
         "path": "/api/v1/instances",
@@ -1035,7 +1035,7 @@
     {
       "id": "E2",
       "actor": "admin",
-      "says": "E. The instance ends in ERROR (the refused notify step). The poll stops at the first ERROR.",
+      "says": "E. The instance ends COMPLETED: the tenant is built and usable, the refused notice does not fail it.",
       "do": {
         "api": "GET",
         "path": "/api/v1/instances/${instance_id2}"
@@ -1047,14 +1047,14 @@
       "expect": {
         "status": 200,
         "json": {
-          "$.status": "ERROR"
+          "$.status": "COMPLETED"
         }
       }
     },
     {
       "id": "E3",
       "actor": "admin",
-      "says": "E. The timeline names the failed step (notify) and the steps before it as completed, each by its node id; there is no provision_realm row (E1 says provision_realm false).",
+      "says": "E. The timeline shows every step completed, the notify step included (the refusal is a warning, not a failed step: the step carries the stable code platform_call_notify_refused, no address and no text); there is no provision_realm row (E1 says provision_realm false).",
       "do": {
         "api": "GET",
         "path": "/api/v1/instances/${instance_id2}/timeline"
@@ -1074,10 +1074,8 @@
             "absent": true
           },
           "$.steps[?node_id=notify].node_id": "notify",
-          "$.steps[?node_id=notify].result": "failed",
-          "$.steps[?node_id=notify].last_failure_kind": {
-            "exists": true
-          }
+          "$.steps[?node_id=notify].result": "completed",
+          "$.steps[?node_id=notify].last_failure_kind": "platform_call_notify_refused"
         }
       }
     },
@@ -1085,64 +1083,20 @@
       "id": "E4",
       "positional_ok": "the list is filtered by this step's own query to the rows of this run; the first row is the one asked for",
       "actor": "admin",
-      "says": "E. The failure is in the dead-letter list of the platform tenant.",
+      "says": "E. A refused notice leaves no dead-letter entry: the platform tenant's list holds nothing for this instance.",
       "do": {
         "api": "GET",
         "path": "/api/v1/dlq?instance_id=${instance_id2}"
       },
       "poll": {
-        "within_s": 60,
+        "within_s": 10,
         "interval_s": 2
       },
       "expect": {
         "status": 200,
         "json": {
           "$.items[0].id": {
-            "exists": true
-          }
-        }
-      },
-      "save": {
-        "dlq_id": "$.items[0].id"
-      }
-    },
-    {
-      "id": "E5",
-      "actor": "admin",
-      "says": "E. The platform administrator retries the entry: the failed step is dispatched once more (the address stays refused, so it fails again; the retry is bounded, not a loop).",
-      "do": {
-        "api": "POST",
-        "path": "/api/v1/dlq/${dlq_id}/retry",
-        "body": {}
-      },
-      "expect": {
-        "status": [
-          200,
-          202
-        ]
-      },
-      "requires": [
-        "dlq_id"
-      ]
-    },
-    {
-      "id": "E6",
-      "actor": "admin",
-      "says": "E. The step log shows the second attempt of the failed step.",
-      "do": {
-        "api": "GET",
-        "path": "/api/v1/instances/${instance_id2}/timeline"
-      },
-      "poll": {
-        "within_s": "${run_within_s}",
-        "interval_s": 2
-      },
-      "expect": {
-        "status": 200,
-        "json": {
-          "$.steps[?node_id=notify].node_id": "notify",
-          "$.steps[?node_id=notify].attempts": {
-            "regex": "^[2-9]$"
+            "absent": true
           }
         }
       }
@@ -1998,6 +1952,22 @@
       ]
     },
     {
+      "id": "H5a",
+      "positional_ok": "any row of the platform tenant's dead-letter list is a real entry for H5 to aim at; no run of this scenario makes one (a refused notice is not a failure), so the step takes one another run left and H5 is not played when there is none",
+      "actor": "admin",
+      "says": "H. Setup for H5: the platform administrator reads the dead-letter list of the platform tenant and keeps the id of a real entry, so that the refusal below is proved against an entry that exists (a nonexistent id answers 404 to everyone).",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/dlq?limit=1"
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "dlq_id": "$.items[0].id"
+      }
+    },
+    {
       "id": "H5",
       "actor": "storekeeper",
       "says": "H. Refusal: a company user cannot retry a platform DLQ entry.",
@@ -2244,7 +2214,7 @@
       "requires": [
         "slug_w1"
       ],
-      "says": "T-4272: purge it (404 when none was made).",
+      "says": "T-4272: purge it (404 when none was made). W1 registers tenant_type 'production' (the full web payload), and TenantPurge refuses a production tenant by design (lib/letflow/tenant_purge.ex, eligible?: 409 not_eligible), so 409 is the product's answer here, not a cleanup fault (T-4345).",
       "do": {
         "api": "POST",
         "path": "/api/v1/tenants/${slug_w1}/purge",
@@ -2253,7 +2223,8 @@
       "expect": {
         "status": [
           200,
-          404
+          404,
+          409
         ]
       }
     },

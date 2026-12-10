@@ -335,7 +335,7 @@ defmodule Letflow.PlatformProcesses.PilotScenarioProofTest do
       assert after_b["realm1"] == RealmProvisioner.label(after_b["tenant1_id"])
 
       state = run.(~w(D4 M1 M2 M3 M4 M5 D5), state)
-      state = run.(~w(E1 E2 E3 E4 E5 E6), state)
+      state = run.(~w(E1 E2 E3 E4), state)
       state = run.(~w(F1 F5 F6 F7 F8), state)
       run.(~w(G1 G2 G3 G4 G5), state)
     end)
