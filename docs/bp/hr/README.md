@@ -32,6 +32,7 @@ tenant is created, no module is installed. The first slice H1 to H4 is accepted 
 | [controls.md](controls.md) | 3. document states, 4. permissions, 5. data protection |
 | [uat-outlines.md](uat-outlines.md) | 6. scenario outlines per process (API scenario tests and browser UAT) (invented data) |
 | [first-slice.md](first-slice.md) | 7. first-slice proposal with sizes |
+| [h3-hiring.md](h3-hiring.md) | design of slice H3 (HR build slice 8, D-276): hiring in 5 steps, probation, registers, Russian templates, build tasks |
 | owner-questions.md (not linked) | the round-1 question page (T-4120); on main when that task merges |
 
 ## Scope and shape (owner answers D-262)
