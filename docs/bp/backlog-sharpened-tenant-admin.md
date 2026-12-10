@@ -52,7 +52,7 @@ assert the default role matrix of the tenant under test, not a rule.
 
 1. Sources: OWASP ASVS V12 (file upload: type, size, content check); OWASP File Upload Cheat Sheet (UNVERIFIED).
 2. Core vs tenant: limits and allowed types are core; the logo feature itself is switched by the setting
-   `:tenant_logo_upload_enabled` (default false, `config/config.exs:227`), a deployment setting, not a tenant one.
+   `:tenant_logo_upload_enabled` (default false, `config/config.exs:236`), a deployment setting, not a tenant one.
 3. Place: delivered by `9464cb5fb` (#5384): `test/uat/processes/SEC-TENANT-ADMIN-01-upload-refusals.json` (9 steps).
    Pitfall that still matters: with the flag off the logo route answers 404 (`tenant_logo.ex:25-31`), so the logo
    refusal steps are meaningless unless the QA tenant has the flag on (state this as a precondition; the map
@@ -131,7 +131,7 @@ assert the default role matrix of the tenant under test, not a rule.
    `tenant_logo.ex:25` PUT and `:29` DELETE (permission `TenantSettingsManage`), `tenant_config_bundle.ex:28` GET export,
    `:32` POST `/import`. Pitfalls the code shows:
    (a) **the logo route answers 404 unless `:tenant_logo_upload_enabled` is true** (default false,
-   `config/config.exs:227`): the screen must show the logo block only when the route exists, or the row needs the
+   `config/config.exs:236`): the screen must show the logo block only when the route exists, or the row needs the
    flag turned on first (a deployment decision: flag it for the owner);
    (b) the PUT body is the RAW image bytes with the image content type (`tenant_logo.ex:36-44`), and `web/src/api/client.ts`
    has `postRaw` (`:408`) but no raw PUT: add a `putRaw` there (shared file, a same-file lock with siblings);
