@@ -360,6 +360,8 @@ const KK_SAME_AS_RU_OK: Record<string, string> = {
   'tasks:colLot': 'lot: Kazakh screens already write Партия/Партиялар',
   'tasks:definition': 'loanword, same spelling in Kazakh',
   'currencies:currencies.col.code': 'loanword, same spelling in Kazakh',
+  'maintenance:maintenance.calendar.wd2': 'the Kazakh abbreviation of Сәрсенбі is written the same as the Russian one',
+  'maintenance:maintenance.calendar.wd5': 'the Kazakh abbreviation of Сенбі is written the same as the Russian one',
   'maintenance:maintenance.common.dash': 'dash: the same typographic dash in Russian and Kazakh',
   'procurement:procurement.dash': 'dash: the same typographic dash in Russian and Kazakh',
 };
