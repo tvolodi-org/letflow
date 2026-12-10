@@ -730,7 +730,7 @@ A tenant administrator (or the platform operator) promotes the active version of
 
 **Gaps.**
 
-- the success path is not run (no undo) [T-3692 refresh 2026-12-02 against origin/main: still partial. The 500 defect is not shown fixed: no commit since 2026-11-26 touches lib/letflow/definitions/promotion.ex, lib/letflow/routers/promotions.ex's source read or lib/letflow/api/tenant_target.ex for it (git log), and step s1 of test/uat/processes/BP-PLATFORM-14-promote-definition.json still carries its blocked_by (line 54). Not verified by running; the marker stays.]
+- the success path is not run (no undo) [T-3770 update 2026-12-10: the 500 defect is fixed (Promotion.fetch_source_definition maps the missing-schema error to :source_definition_missing, 404) and the blocked_by of step s1 of test/uat/processes/BP-PLATFORM-14-promote-definition.json is lifted; the success path is still not run.]
 - CORE / TENANT CUSTOMIZATION: CORE = promote a tested definition from a test tenant into the caller's tenant (test-then-release practice; ISO/IEC 20000-1 change control, clause UNVERIFIED). It is itself a tenant customization channel: the definition promoted is the tenant's own. A tenant cannot change the rule that the source must belong to the caller (BP-PLATFORM-17).
 
 ## BP-PLATFORM-15 -- Prove a module's runtime is alive (runtime demo ping)
