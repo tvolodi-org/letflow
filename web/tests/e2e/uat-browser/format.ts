@@ -28,12 +28,20 @@ export interface ApiCall {
   path: string
   body?: unknown
 }
+export interface MailRead {
+  to: string
+  subject?: string
+  /** variable name -> a regular expression whose first group is the value (a password's name must say so: rule 3). */
+  save: Record<string, string>
+}
 export interface Step {
   id: string
   actor: string
   says?: string
   ui?: UiElement[]
   do?: ApiCall
+  /** T-4362: wait for the mail of THIS run in the QA Mailpit (GET only) and keep text read out of its body. */
+  mail?: MailRead
   expect?: { status?: number }
   save?: Record<string, string>
   poll?: { every_s: number; for_s: number }
@@ -44,9 +52,11 @@ export interface Step {
 }
 export interface ActorSpec {
   /** 'platform': the saved login state of the leg. 'password': a person of the tenant, logged in through the IdP form. */
-  login: 'platform' | 'password'
+  login: 'platform' | 'password' | 'blank'
   username?: string
   password?: string
+  /** 'blank': a fresh browser with no login, on this address (usually "https://${slug}.${hostname_suffix}"). */
+  base?: string
 }
 export interface Scenario {
   id: string
@@ -114,7 +124,7 @@ export function validateScenario(raw: unknown, catalogueText?: string): string[]
   const actors = plain(s.actors) ? (s.actors as Record<string, unknown>) : {}
   const actorNames = new Set<string>(['admin', ...Object.keys(actors)])
   for (const [name, a] of Object.entries(actors)) {
-    if (!plain(a) || (a.login !== 'platform' && a.login !== 'password')) p.push(`actor ${name}: login must be platform or password`)
+    if (!plain(a) || (a.login !== 'platform' && a.login !== 'password' && a.login !== 'blank')) p.push(`actor ${name}: login must be platform, password or blank`)
     else if (a.login === 'password' && (typeof a.username !== 'string' || typeof a.password !== 'string')) {
       p.push(`actor ${name}: a password actor needs username and password (usually "\${var}" values)`)
     }
@@ -141,7 +151,24 @@ export function validateScenario(raw: unknown, catalogueText?: string): string[]
     for (const k of Object.keys(st)) if (FORBIDDEN_KEYS.test(k)) p.push(`${at}: "${k}" is a fixed sleep; wait for a text instead (wait_s, poll)`)
     const hasUi = st.ui !== undefined
     const hasDo = st.do !== undefined
-    if (hasUi === hasDo) p.push(`${at}: a step has "do" OR "ui", not ${hasUi ? 'both' : 'neither'}`)
+    const hasMail = st.mail !== undefined
+    const kinds = [hasUi, hasDo, hasMail].filter(Boolean).length
+    if (kinds !== 1) p.push(`${at}: a step has exactly one of "do", "ui" or "mail", not ${kinds > 1 ? 'both' : 'neither'}`)
+    if (where === 'cleanup' && hasMail) p.push(`${at}: cleanup steps are API calls (do), not mail`)
+    if (hasMail) {
+      const m = st.mail
+      if (!plain(m) || typeof m.to !== 'string' || !m.to || !plain(m.save) || Object.keys(m.save).length === 0) {
+        p.push(`${at}: mail needs "to" and a non-empty "save" (name -> pattern)`)
+      } else {
+        for (const [k, pat] of Object.entries(m.save)) {
+          try {
+            new RegExp(String(pat), 'm')
+          } catch {
+            p.push(`${at}: mail save "${k}" is not a valid pattern`)
+          }
+        }
+      }
+    }
     if (where === 'cleanup' && hasUi) p.push(`${at}: cleanup steps are API calls (do), not ui`)
     if (hasDo) {
       const d = st.do

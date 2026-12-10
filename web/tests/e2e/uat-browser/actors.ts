@@ -41,7 +41,13 @@ export class ActorRegistry<S> {
     } catch (e) {
       return Promise.reject(e as Error)
     }
-    const made = this.open(name, spec, resolved)
+    let opened: ActorSpec = spec
+    try {
+      if (spec.base !== undefined) opened = { ...spec, base: subst(spec.base, this.vars) }
+    } catch (e) {
+      return Promise.reject(e as Error)
+    }
+    const made = this.open(name, opened, resolved)
     this.made.set(name, made)
     return made
   }
