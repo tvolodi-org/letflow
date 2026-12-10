@@ -1968,7 +1968,7 @@
       {
         "actor": "TENANT_ADMIN (planner)",
         "forms": [
-          "screen not built (part 2): 'Planned date' date picker on the order page and the card plan section"
+          "web/src/modules/maintenance/MaintenancePlanPage.tsx: the plan screen of a card (next due dates, Move dialog with new date, scope, reason), opened from the order page link; the change history from the audit rows is NOT shown (no read route)"
         ],
         "functions": [
           "Letflow.Modules.Maintenance.Plans.move_due",
@@ -2006,7 +2006,7 @@
     ],
     "scenario": null,
     "status": "partial",
-    "requirement": "REQ-924 (the backend, built by T-4230, module 0.10.0). Remainder, to queue: the screen part (date picker on the order page and the card plan section).",
+    "requirement": "REQ-924 (the backend, built by T-4230, module 0.10.0). The screen (T-4355): the plan page with the next due dates and the move dialog is built (en/ru/kk). Remainder, to queue: a read route for the maintenance_plan.due_moved audit rows and the change history on the plan page; the row stays partial until then.",
     "tests": [
       "test/letflow/modules/maintenance/plan_move_test.exs MV-1..MV-10",
       "test/letflow/modules/maintenance/combine_test.exs CB-M1, CB-M2",

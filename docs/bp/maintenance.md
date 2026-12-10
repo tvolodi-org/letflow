@@ -1073,7 +1073,7 @@ A planner opens one plan item (or the order of that date) and moves its next due
 
 **Steps.**
 
-1. **TENANT_ADMIN (planner)**: screen `screen not built (part 2): 'Planned date' date picker on the order page and the card plan section`, call `POST /api/v1/modules/maintenance/cards/:card_id/plan/move`, function `Letflow.Modules.Maintenance.Plans.move_due`, `Letflow.Modules.Maintenance.Orders.redate`, `Letflow.Audit.insert_entry (through Plans.audit/8)`
+1. **TENANT_ADMIN (planner)**: screen `web/src/modules/maintenance/MaintenancePlanPage.tsx: the plan screen of a card (next due dates, Move dialog with new date, scope, reason), opened from the order page link; the change history from the audit rows is NOT shown (no read route)`, call `POST /api/v1/modules/maintenance/cards/:card_id/plan/move`, function `Letflow.Modules.Maintenance.Plans.move_due`, `Letflow.Modules.Maintenance.Orders.redate`, `Letflow.Audit.insert_entry (through Plans.audit/8)`
    Result: 200 with the move view; this date only unless scope series; the existing order re-dated, or the next order made on the new date; one audit row maintenance_plan.due_moved
 
 **Refusals.**
@@ -1096,7 +1096,7 @@ A planner opens one plan item (or the order of that date) and moves its next due
 
 **Status.**
 
-- implementation: `partial` (requirement: REQ-924 (the backend, built by T-4230, module 0.10.0). Remainder, to queue: the screen part (date picker on the order page and the card plan section).)
+- implementation: `partial` (requirement: REQ-924 (the backend, built by T-4230, module 0.10.0). The screen (T-4355): the plan page with the next due dates and the move dialog is built (en/ru/kk). Remainder, to queue: a read route for the maintenance_plan.due_moved audit rows and the change history on the plan page; the row stays partial until then.)
 - UAT: planned -- no runner scenario yet.
 - security: no
 - automation: scenario_blocked
