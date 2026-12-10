@@ -9,6 +9,7 @@ import { mkdirSync, readFileSync } from 'node:fs'
 import { isAbsolute, resolve } from 'node:path'
 import { expect, test, type APIRequestContext, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test'
 import { ActorRegistry, type ActorSession } from './actors'
+import { extractFirst, findMailText, mailpitReachable, type FetchLike } from './mailpit'
 import {
   expectedStatus,
   failureLine,
@@ -47,7 +48,7 @@ class StepFailure extends Error {
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 /** A label as the user sees it: a required field carries a trailing " *" the robot ignores (TaskDetail.tsx). */
-const labelRe = (label: string) => new RegExp(`^\\s*${esc(label)}\\s*\\*?\\s*$`)
+const labelRe = (label: string) => new RegExp(`^\\s*${esc(label)}\\s*\\*?\\s*$`, 'i')
 
 export function repoRoot(): string {
   return resolve(process.cwd(), '..')
@@ -200,6 +201,25 @@ async function playVerb(page: Page, verb: Verb, arg: unknown, wait: number, vars
   }
 }
 
+/** T-4362: one try at the mail of this run (GET only, see mailpit.ts); the saved text never reaches a line or a picture. */
+async function mailStep(step: Step, vars: Record<string, string>, since: number, mailFetch?: FetchLike): Promise<void> {
+  const m = substDeep(step.mail as NonNullable<Step['mail']>, vars)
+  let text: string | undefined
+  try {
+    text = await findMailText({ to: m.to, since, subject: m.subject }, mailFetch)
+  } catch (e) {
+    throw new StepFailure(`mail to ${m.to}`, 'the QA Mailpit to answer', e instanceof Error ? e.message : 'no answer')
+  }
+  if (text === undefined) throw new StepFailure(`mail to ${m.to}`, `a mail${m.subject ? ` "${m.subject}"` : ''} to arrive`, 'no such mail yet')
+  for (const [name, pattern] of Object.entries(m.save)) {
+    try {
+      vars[name] = extractFirst(text, pattern)
+    } catch {
+      throw new StepFailure(`mail to ${m.to}`, `the text for ${name} in the mail`, 'the mail has no such text')
+    }
+  }
+}
+
 async function apiStep(session: Session | undefined, req: APIRequestContext, step: Step, base: string, vars: Record<string, string>): Promise<void> {
   const call = substDeep(step.do as ApiCall, vars)
   const headers: Record<string, string> = {}
@@ -249,6 +269,14 @@ export function realOpener(page: Page, browser: Browser, base: string, language:
     if (spec.login === 'platform') {
       return { session: { page, context: page.context(), bearer: bearerOf(page) }, secrets: [] }
     }
+    if (spec.login === 'blank') {
+      // T-4362: a fresh browser on the tenant's own address; the scenario's ui steps do the login themselves.
+      const own = spec.base ?? base
+      const context = await browser.newContext({ baseURL: own, viewport })
+      await context.addInitScript((l) => window.localStorage.setItem('lf-locale', l), language)
+      const p = await context.newPage()
+      return { session: { page: p, context, bearer: bearerOf(p) }, secrets: [] }
+    }
     // UNVERIFIED on a real QA: the labels of the identity provider's form (a keycloak form shows "Username or email" and
     // "Password"); a failure shows up as the step's failure line with the text the user saw.
     const context = await browser.newContext({ baseURL: base, viewport })
@@ -269,9 +297,10 @@ export async function playScenario(
   s: Scenario,
   actors: ActorRegistry<Session>,
   vars: Record<string, string>,
-  opts: { outDir: string; base: string; request: APIRequestContext; attach?: (name: string, path: string) => Promise<void> },
+  opts: { outDir: string; base: string; request: APIRequestContext; mailFetch?: FetchLike; since?: number; attach?: (name: string, path: string) => Promise<void> },
 ): Promise<void> {
   mkdirSync(opts.outDir, { recursive: true })
+  const since = opts.since ?? Date.now() - 60_000
   const secrets = new Set<string>()
   for (const [k, v] of Object.entries(vars)) if (isSecretName(k) && v) secrets.add(v)
   const note = async () => {
@@ -291,6 +320,7 @@ export async function playScenario(
     const wait = (st.wait_s ?? 30) * 1000
     const attempt = async () => {
       if (st.do) return apiStep(who.session, opts.request, st, opts.base, vars)
+      if (st.mail) return mailStep(st, vars, since, opts.mailFetch)
       for (const el of st.ui as UiElement[]) {
         const [verb] = Object.keys(el) as Verb[]
         await playVerb(who.session.page, verb, substDeep(el[verb], vars), wait, vars, shotOf(who.session.page, st.id))
@@ -362,12 +392,17 @@ export function registerDriver(): void {
         await page.setViewportSize({ width: w, height: h })
         await page.addInitScript((l) => window.localStorage.setItem('lf-locale', l), s.language)
         const vars = buildVars(s, process.env)
+        // A scenario that reads mail needs the tunnel: without it the scenario is NOT RUN (no tenant is made).
+        const needsMail = s.steps.some((x) => x.mail)
+        test.skip(needsMail && !(await mailpitReachable()), 'NOT RUN: the QA Mailpit is not reachable (tunnel qa-mailtrap-tunnel.service on 127.0.0.1:8025)')
+        const since = Date.now() - 60_000
         const actors = new ActorRegistry<Session>(s.actors ?? {}, realOpener(page, browser, base, s.language, { width: w, height: h }), vars)
         try {
           await playScenario(s, actors, vars, {
             outDir: info.outputPath('steps'),
             base,
             request,
+            since,
             attach: async (name, path) => {
               await info.attach(name, { path, contentType: 'image/png' })
             },

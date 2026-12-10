@@ -81,50 +81,46 @@ uses `fill` for them; `select` is for a screen that has a real drop-down. This i
 
 ## 5. The example: register a tenant, in full
 
-File: test/uat/browser/BP-PLATFORM-01-register-tenant-ui.json (planned, not yet on main). Actor `admin` = the
-platform administrator of the platform tenant (the actor of the dry_run block of BP-PLATFORM-01). The inputs of the
-run: `slug` (a throwaway `uat-tmp-<id>`), `hostname_suffix`.
+File: test/uat/browser/BP-PLATFORM-01-register-tenant-ui.json (on main since T-4349; read it, it is the authority; the
+block below is its shape, checked against the real screen and web/tests/e2e/pilot-register-tenant-full-form-qa.e2e.spec.ts
+on 10 Dec 2026). Actor `admin` = the platform administrator of the platform tenant. The inputs of the run: `slug` (a
+throwaway `uat-tmp-<id>`, generated), `hostname_suffix` (default `letflow.qa.bizdala.com`).
 
-```
-{
-  "id": "BP-PLATFORM-01-register-tenant-ui", "bp_entry": "BP-PLATFORM-48", "mode": "browser",
-  "language": "en", "viewport": "1440x900", "tenant": "${tenant}",
-  "inputs": ["slug", "hostname_suffix"],
-  "steps": [
-    {"id": "U1", "actor": "admin", "says": "Open the Register tenant entry of the menu: the start form opens.",
-     "ui": [ {"open": "menu:Register tenant"}, {"expect_visible": "Slug"}, {"expect_visible": "Administrator e-mail"} ]},
-    {"id": "U2", "actor": "admin", "says": "Fill every field of the form.",
-     "ui": [ {"fill": {"Slug": "${slug}"}},
-             {"fill": {"Name": "UAT registration ${slug}"}},
-             {"fill": {"Hostname": "${slug}.${hostname_suffix}"}},
-             {"fill": {"Administrator e-mail": "reg-${slug}@uat.letflow.internal"}},
-             {"fill": {"Tenant type": "test"}},
-             {"fill": {"Invitation language": "en"}},
-             {"screenshot": "form-filled"} ]},
-    {"id": "U3", "actor": "admin", "says": "Complete the task: the user sees the success text and no generic failure.",
-     "ui": [ {"click": "Complete"}, {"expect_text": "Task completed"}, {"expect_not_text": "The action failed"} ]},
-    {"id": "U4", "actor": "admin", "says": "Open the tenants list: the new tenant has a row.",
-     "ui": [ {"open": "menu:Tenants"}, {"expect_visible": "Tenants"}, {"expect_row": "${slug}"} ], "poll": {"every_s": 5, "for_s": 120}},
-    {"id": "U5", "actor": "admin", "says": "A slug that is reserved is refused with a sentence under the field.",
-     "ui": [ {"open": "menu:Register tenant"}, {"fill": {"Slug": "admin"}}, {"fill": {"Name": "x"}}, {"click": "Complete"},
-             {"expect_readable_refusal": "Slug"} ], "blocked_by": "the readable refusal of T-4268 (UNVERIFIED: whether it lands under the field or as a toast; the build task reads it)"}
-  ],
-  "cleanup": [
-    {"id": "c1", "actor": "admin", "says": "Deactivate then purge the throwaway tenant.",
-     "do": {"api": "POST", "path": "/api/v1/tenants/${slug}/deactivate", "body": {}}, "expect": {"status": 200}},
-    {"id": "c2", "actor": "admin", "do": {"api": "POST", "path": "/api/v1/tenants/${slug}/purge", "body": {}}, "expect": {"status": 200}}
-  ]
-}
-```
+- U1 open the menu entry `Register tenant`; the labels `Slug` and `Administrator e-mail` are visible.
+- U2 fill all six visible fields (Slug, Name, Hostname = `<slug>.<suffix>`, Administrator e-mail = `<slug>@gmail.com`, Tenant
+  type = `test`, Invitation language = `en`). `Realm ID (leave empty to have one made)` is left empty on purpose.
+- U3 click `Complete`; the text `Task completed` is visible and `The action failed` is not.
+- U4 (API, polled every 5 s for 150 s) `GET /api/v1/tenants/${slug}` saves `$.idp_realm_id`: the tenant record has its realm
+  only after the process bound it, which is the last provisioning step. This is the scenario's proof of "provisioning done"
+  (the Playwright spec reads the instance status; the driver has no instance id of a form started by a click).
+- U5 open `Tenants` (menu), the row `${slug}` is visible (polled every 5 s for 60 s).
+- U6 start the form again with the reserved slug `admin`; `expect_readable_refusal: Slug` (the text under the field).
+- cleanup: deactivate, then purge, both must answer 200 (a purge answer other than 200 FAILS).
 
-Facts behind it: the labels `Slug`, `Name`, `Hostname`, `Administrator e-mail`, `Tenant type`, `Invitation language`
-are the field titles of definition_v4.ex:47-53 (the task screen uses the title as label, TaskDetail.tsx:310); the
-success text `Task completed` is `done.other` of taskMessages.ts:102 (en) and is UNVERIFIED for the node
-`tenant_data` (the kind of the task decides which of the `done` texts shows; the spec of T-4272 only checks that a
-toast appears). The button text is `Complete` (taskMessages.ts:100) only when the task kind is "other".
-The `Tenants` list is `/admin/tenants` (AppShell.tsx:92; heading `Tenants`, TenantsPage.tsx:198; a row is found by
-its slug, status test id `tenant-status-<slug>`). Whether the new row appears at once or after the process ran is
-UNVERIFIED, so U4 polls.
+Facts checked against the REAL screen (these were UNVERIFIED in the first version of this page):
+- The success text `Task completed` is `done.other` (taskMessages.ts:110): `TaskDetail.tsx:doComplete` uses
+  `m.done[kind] ?? m.done['other']`, and the kind of the `tenant_data` node is not post/approve/reverse, so it is `other`.
+  The button text is `Complete` (taskMessages.ts:108).
+- The refusal lands UNDER THE FIELD, not as a toast: `tenantDataRefusal` (tenantDataHints.ts) returns {field, text}, which
+  TaskDetail passes to `Field error=`; `Field` ties it to the input with `aria-describedby`, which is where the driver's
+  `expect_readable_refusal` looks. A reserved slug reads `This id is reserved. Choose another one.` (taskMessages.ts:157).
+- The administrator address is on gmail.com and its domain is NOT opened on the mail allow-list first: the notice may be
+  refused as a warning and the registration still ends COMPLETED (T-4343, T-4347 variant of the Playwright spec).
+- Row timing: the row is read by U5 after U4 saw the realm bound, so it is there at once; the poll stays as a safety net. The
+  row was NOT observed on a live QA by this task (no QA run in the implement step); the first nightly verdict settles it.
+- U6 starts a second instance of the form that nobody completes; the refused instance stays started (the Playwright spec
+  cancels such instances through the API; the driver has no instance id to do that). Residue to watch in the first runs.
+
+### 5b. A mail step and a fresh-browser actor (T-4362, scenario BP-PLATFORM-01-first-admin-ui.json)
+
+- A step may have `mail` in place of `do` or `ui`: `{"mail": {"to": "${slug}@gmail.com", "subject": "Your workspace account",
+  "save": {"first_password": "^Temporary password: (.+)$"}}}` (with `poll`). It reads the QA Mailpit
+  (http://127.0.0.1:8025 through the user tunnel qa-mailtrap-tunnel.service) with GET ONLY (the client refuses any other
+  method; test: web/tests/unit/uatBrowserMail.test.ts), takes the newest mail to that recipient that arrived after the run
+  started, and keeps the first group of each pattern in a variable. A variable whose name says password/secret/token is
+  redacted from every line. If the tunnel is down the scenario is NOT RUN before any tenant is made.
+- An actor with `"login": "blank"` and `"base": "https://${slug}.${hostname_suffix}"` is a fresh browser on that address with no
+  login; its `ui` steps do the sign-in and the first password change themselves (the labels are the identity provider's own).
 
 ## 6. Files and how the leg gets them
 
@@ -139,8 +135,7 @@ UNVERIFIED, so U4 polls.
 
 Every owner-facing form or screen row of the BP docs gets the field `browser_scenario` in docs/bp/<area>.json:
 `"no"` or `"yes: test/uat/browser/<file>.json"`. In this change it is filled for the platform area:
-BP-PLATFORM-48 = `yes: test/uat/browser/BP-PLATFORM-01-register-tenant-ui.json` (planned), BP-PLATFORM-01 =
-`no (the browser leg today: the Playwright specs; the file above is planned)`; every other row of every other
+BP-PLATFORM-48 and BP-PLATFORM-01 = `yes: test/uat/browser/BP-PLATFORM-01-register-tenant-ui.json`; every other row of every other
 area is `no` BY DEFAULT and is listed by the generator of the list (build task 5). What the catalog check must learn
 (build task 5): a row with a screen form must carry the field; a `yes` must name a file that exists (the same rule as
 `scenario`); the generated page gets a column `browser scenario`.
@@ -152,7 +147,7 @@ area is `no` BY DEFAULT and is listed by the generator of the list (build task 5
    obeys this page (verbs known, no sleeps, labels exist in the catalogue)`.
 2. `uat_browser.sh: take a scenario file or a list (UAT_BROWSER_SCENARIO), one verdict line per file, pictures kept
    in the run directory, QA only, no retry`.
-3. `browser scenario 1: tenant registration (section 5) with its cleanup`.
+3. DONE (T-4349): `browser scenario 1: tenant registration (section 5) with its cleanup`.
 4. `browser scenario 2: the maintenance request (BP-MAINTENANCE-01 and -09: report a fault, see it in the list)`.
 5. `browser scenario 3: the approval route (BP-PLATFORM-39: start, the approver sees the task, approves)`.
 6. `catalog: the browser_scenario field (check_catalog.py and bp_doc.py learn it; default no; generated list)`.
