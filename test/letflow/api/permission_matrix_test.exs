@@ -165,7 +165,8 @@ defmodule Letflow.Api.PermissionMatrixTest do
                "stock" => Letflow.Modules.Stock.manifest().version,
                "assets" => Letflow.Modules.Assets.manifest().version,
                "mes_core" => Letflow.Modules.MesCore.manifest().version,
-               "maintenance" => Letflow.Modules.Maintenance.manifest().version
+               "maintenance" => Letflow.Modules.Maintenance.manifest().version,
+               "hr" => Letflow.Modules.Hr.manifest().version
              }
 
       for role <- golden.roles do
