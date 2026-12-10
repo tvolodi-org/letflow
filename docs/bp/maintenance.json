@@ -1662,7 +1662,7 @@
     "id": "BP-MAINTENANCE-25",
     "area": "maintenance",
     "title": "Company setting: how work of different periods combine on one date (ABSORB or ADD UP) - D-269",
-    "description": "A tenant administrator sets, for the company, how two works of a plan fall together when their due dates coincide: ABSORB (the work with the LONGER period includes the shorter one: ONE visit on the common date, one order) or ADD UP (both are done: one order per work). BOTH modes must be selectable by configuration (owner D-269, 7 Dec 2026). Example: a monthly check and a quarterly lubrication meet every third month; ABSORB makes one order for the lubrication whose checklist includes the check, ADD UP makes two orders. The setting is read by the sweep (BP-MAINTENANCE-27) and by the plan preview. Common practice: preventive maintenance as planned, periodic work per equipment class (EN 13306:2017 terminology of preventive and planned maintenance; Moubray, Reliability-centered Maintenance, 2nd ed. 1997, grouping of tasks into one visit; clause and page numbers UNVERIFIED, not opened in this step). CORE: class, work types with periods, one order per due date, combine rule. TENANT CUSTOMIZATION: the classes, the work types and periods, the combine mode, the caps, the horizon. Default: this page proposes ABSORB as the default of a new tenant (one visit per date is the usual practice of grouping tasks; UAT assumption, to be confirmed by the process owner). OPEN POINT for the owner: under ADD UP, are the two works two orders (this page's recommendation: one order per work type, so the unique due key, the caps and the closing of each stay per work) or one order with two checklists. A change of the mode applies to dates not yet generated; orders already made keep their shape. Where it lives: a module setting of maintenance (maintenance.ex:99 has `settings_schema: nil` today, so the build task adds the schema and bumps the version).",
+    "description": "A tenant administrator sets, for the company, how two works of a plan fall together when their due dates coincide: ABSORB (the work with the LONGER period includes the shorter one: ONE visit on the common date, one order) or ADD UP (both are done: one order per work). BOTH modes must be selectable by configuration (owner D-269, 7 Dec 2026). Example: a monthly check and a quarterly lubrication meet every third month; ABSORB makes one order for the lubrication whose checklist includes the check, ADD UP makes two orders. The setting is read by the sweep (BP-MAINTENANCE-27) and by the plan preview. Common practice: preventive maintenance as planned, periodic work per equipment class (EN 13306:2017 terminology of preventive and planned maintenance; Moubray, Reliability-centered Maintenance, 2nd ed. 1997, grouping of tasks into one visit; clause and page numbers UNVERIFIED, not opened in this step). CORE: class, work types with periods, one order per due date, combine rule. TENANT CUSTOMIZATION: the classes, the work types and periods, the combine mode, the caps, the horizon. Default: this page proposes ABSORB as the default of a new tenant (one visit per date is the usual practice of grouping tasks; UAT assumption, to be confirmed by the process owner). OPEN POINT for the owner: under ADD UP, are the two works two orders (this page's recommendation: one order per work type, so the unique due key, the caps and the closing of each stay per work) or one order with two checklists. A change of the mode applies to dates not yet generated; orders already made keep their shape. Where it lives: a module setting of maintenance (maintenance.ex:127 holds the `settings_schema` with `combine_mode`).",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -1968,7 +1968,7 @@
       {
         "actor": "TENANT_ADMIN (planner)",
         "forms": [
-          "screen not built (part 2): 'Planned date' date picker on the order page and the card plan section"
+          "web/src/modules/maintenance/MaintenancePlanPage.tsx: the plan screen of a card (next due dates, Move dialog with new date, scope, reason), opened from the order page link; the change history from the audit rows is NOT shown (no read route)"
         ],
         "functions": [
           "Letflow.Modules.Maintenance.Plans.move_due",
@@ -2006,7 +2006,7 @@
     ],
     "scenario": null,
     "status": "partial",
-    "requirement": "REQ-924 (the backend, built by T-4230, module 0.10.0). Remainder, to queue: the screen part (date picker on the order page and the card plan section).",
+    "requirement": "REQ-924 (the backend, built by T-4230, module 0.10.0). The screen (T-4355): the plan page with the next due dates and the move dialog is built (en/ru/kk). Remainder, to queue: a read route for the maintenance_plan.due_moved audit rows and the change history on the plan page; the row stays partial until then.",
     "tests": [
       "test/letflow/modules/maintenance/plan_move_test.exs MV-1..MV-10",
       "test/letflow/modules/maintenance/combine_test.exs CB-M1, CB-M2",

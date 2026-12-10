@@ -7,3 +7,5 @@ export const MAINTENANCE_READ = 'MaintenanceRead'
 export const MAINTENANCE_REQUEST_CREATE = 'MaintenanceRequestCreate'
 /** Plan the work: reject a request, make a work order. */
 export const MAINTENANCE_ORDER_MANAGE = 'MaintenanceOrderManage'
+/** Move a next due date of a plan (M-9, BP-MAINTENANCE-29); the route also needs MaintenanceOrderManage. */
+export const MAINTENANCE_PLAN_MANAGE = 'MaintenancePlanManage'
