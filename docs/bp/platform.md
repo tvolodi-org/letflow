@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `platform` has 50 process(es): 31 implemented, 12 partial, 7 planned. Executed by: 47 direct, 0 definition, 3 n/a.
+The area `platform` has 54 process(es): 31 implemented, 12 partial, 11 planned. Executed by: 51 direct, 0 definition, 3 n/a.
 
 ## The processes of the area
 
@@ -61,6 +61,10 @@ The area `platform` has 50 process(es): 31 implemented, 12 partial, 7 planned. E
 | BP-PLATFORM-48 | The UAT runner walks an owner-facing screen like an end user (browser scenario) | OWNER (PM 8 Dec 2026): 'UAT is the UAT runner, a robot, testing like an end user in the browser, automatic.' A browser scenario is ONE fi... | business analyst (writes the file); the UAT runner (plays it as the platform administrator of the dry_run block) | planned | direct | no | no | see report |
 | BP-PLATFORM-51 | The tenant administrator sets the code and legend of each kind of time | DESIGN ONLY (T-4376, D-268 item 4, D-276; docs/bp/hr/codes-table.md). | tenant administrator | planned | direct | no | no | see report |
 | BP-PLATFORM-52 | HR screens and prints show a kind of time through the tenant's code table | DESIGN ONLY (T-4376, D-268 item 4; docs/bp/hr/codes-table.md section 5). | Chief HR Officer (through the HR screens of H5 and H6) | planned | direct | no | no | see report |
+| BP-PLATFORM-60 | HR: fill, correct, close, reopen and print the month timesheet (design H6) | DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). | Chief HR Officer | planned | direct | no | no | see report |
+| BP-PLATFORM-61 | HR: order for work on a day off or a holiday, written to the timesheet (design H6) | DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). | Chief HR Officer | planned | direct | no | no | see report |
+| BP-PLATFORM-62 | HR: overtime order, written to the timesheet (design H6) | DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). | Chief HR Officer | planned | direct | no | no | see report |
+| BP-PLATFORM-63 | HR: business trip order, written to the timesheet (design H6) | DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). | Chief HR Officer | planned | direct | no | no | see report |
 
 ## BP-PLATFORM-01 -- Register a tenant (company) through the registration process and look it up
 
@@ -2070,6 +2074,147 @@ DESIGN ONLY (T-4376, D-268 item 4; docs/bp/hr/codes-table.md section 5). HR docu
 - UAT: planned -- no runner scenario yet.
 - security: no
 
+## BP-PLATFORM-60 -- HR: fill, correct, close, reopen and print the month timesheet (design H6)
+
+DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. The month sheet: one row per employee working in the month, one cell per day, computed from the working calendar and the approved HR orders; the officer corrects a cell with a reason, closes the month (frozen with the codes-table snapshot), reopens it only with a reason kept in its history, and prints it for the paper signatures from the tenant's copy of the KZ default template built on the owner's sample layout (D-276, D-268). A document form with a state, not a process (D-223 refinement 1). Masking and reveal are postponed by the owner (D-277). Nothing is built.
+
+**Actors and their permissions.**
+
+- `Chief HR Officer` -- HrAccess (P-1, held by no built-in role, granted by the tenant administrator; NOT in the tenant administrator's catch-all)
+
+**Steps.**
+
+1. **Chief HR Officer**: screen `hr/timesheets: month picker and grid (planned, H6-4)`, call `planned GET /api/v1/modules/hr/timesheets/:year/:month`, function `planned: Letflow.Hr.Timesheets.sheet/3 (derivation, totals, norm)`, `Letflow.CountryPack.WorkingCalendar.working_day?`, `Letflow.CountryPack.WorkingCalendar.working_days_in_month`
+   Result: the grid with codes, norm, totals and warnings
+2. **Chief HR Officer**: screen `cell dialog: kind, hours, reason (planned, H6-4)`, call `planned POST and DELETE /api/v1/modules/hr/timesheets/:year/:month/corrections`, function `planned: Timesheets.correct/4, Timesheets.uncorrect/3`
+   Result: a correction row and its change-log line
+3. **Chief HR Officer**: screen `Close month and Reopen buttons with a reason (planned, H6-4)`, call `planned POST /api/v1/modules/hr/timesheets/:year/:month/close and /reopen`, function `planned: Timesheets.close/3 with TimeCodes.snapshot/1 and TimeCodes.missing/2 (slice 5)`, `planned: Timesheets.reopen/4`
+   Result: the month closed and frozen, or reopened with a reason in its history
+4. **Chief HR Officer**: screen `Print and Print empty (tenant copy of the KZ default template hr_timesheet, planned H6-5)`, call `planned GET /api/v1/modules/hr/timesheets/:year/:month/print`, function `Letflow.Documents.OfficialFormTemplates.active_for_print`, `Letflow.Documents.OfficialFormTemplates.copy_default`
+   Result: the sheet printed for the signatures 'prepared by' and 'head'
+
+**Refusals.**
+
+- a correction or approval touching a closed month: timesheet_month_closed
+- a correction or reopen without a reason: reason_required
+- a day outside the employment: day_outside_employment
+- hours below 0 or above 24 a day: hours_invalid
+- close with a conflict cell: timesheet_conflict; with a kind with no code: time_code_missing; with an open order when the setting is refuse: order_open_in_month; with no calendar: calendar_missing; before the month ends: month_not_ended
+- a user without HrAccess, the tenant administrator not in the officers list included, gets the forbidden answer; an unknown or foreign correction id gets the same not-found (INV-5); nothing changes
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry yet: the build tasks H6-1..H6-7 are listed in docs/bp/hr/h6-timesheet.md section 7)
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+## BP-PLATFORM-61 -- HR: order for work on a day off or a holiday, written to the timesheet (design H6)
+
+DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Series К; a list of dates, each with hours; each date must be a day off or a holiday in the working calendar. An order kind of the H2 order engine; H6 adds its form, checks, the effect at approval on the time register (D-225: register, not ledger, written at the approve event) and its reversal by the cancelling order. A business process (approval, D-223). Masking and reveal are postponed by the owner (D-277). Nothing is built.
+
+**Actors and their permissions.**
+
+- `Chief HR Officer` -- HrAccess (P-1, held by no built-in role, granted by the tenant administrator; NOT in the tenant administrator's catch-all)
+
+**Steps.**
+
+1. **Chief HR Officer**: screen `work-on-a-day-off order form: employees, dates with hours, basis (planned, H6-6)`, call `planned HR order route (H2; path set by H1)`, function `Letflow.Documents.create_draft`
+   Result: a draft order or a readable refusal
+2. **Chief HR Officer**: screen `order approval (one-action self-approval of the HR start mode, H2)`, call `planned HR order route (H2)`, function `Letflow.Documents.issue (number of the series at approval)`, `planned: one holiday_work row per date (Timesheets.record_order_days/3)`, `planned: the closed-month refusal at approval`
+   Result: the numbered order; its rows in the month sheet
+3. **Chief HR Officer**: screen `order print (tenant copy of the KZ default template)`, call `existing official-form print path`, function `Letflow.Documents.OfficialFormTemplates.active_for_print`
+   Result: the order printed for the paper signature
+
+**Refusals.**
+
+- a working day in the list: date_is_working_day
+- no date: dates_required
+- hours not above 0 or above 24: hours_invalid
+- a day in a closed month at approval: timesheet_month_closed
+- a user without HrAccess gets the forbidden answer; nothing changes
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry yet: the build tasks H6-1..H6-7 are listed in docs/bp/hr/h6-timesheet.md section 7)
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+## BP-PLATFORM-62 -- HR: overtime order, written to the timesheet (design H6)
+
+DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Series К; one date, hours with two decimals, the employee's consent typed as the basis; over 2 hours a day or 12 a month is a warning (limits UNVERIFIED). An order kind of the H2 order engine; H6 adds its form, checks, the effect at approval on the time register (D-225: register, not ledger, written at the approve event) and its reversal by the cancelling order. A business process (approval, D-223). Masking and reveal are postponed by the owner (D-277). Nothing is built.
+
+**Actors and their permissions.**
+
+- `Chief HR Officer` -- HrAccess (P-1, held by no built-in role, granted by the tenant administrator; NOT in the tenant administrator's catch-all)
+
+**Steps.**
+
+1. **Chief HR Officer**: screen `overtime order form: employee, date, hours, consent (planned, H6-6)`, call `planned HR order route (H2; path set by H1)`, function `Letflow.Documents.create_draft`
+   Result: a draft order or a readable refusal
+2. **Chief HR Officer**: screen `order approval (one-action self-approval of the HR start mode, H2)`, call `planned HR order route (H2)`, function `Letflow.Documents.issue (number of the series at approval)`, `planned: one overtime row (Timesheets.record_order_days/3)`, `planned: the closed-month refusal at approval`
+   Result: the numbered order; its rows in the month sheet
+3. **Chief HR Officer**: screen `order print (tenant copy of the KZ default template)`, call `existing official-form print path`, function `Letflow.Documents.OfficialFormTemplates.active_for_print`
+   Result: the order printed for the paper signature
+
+**Refusals.**
+
+- hours not above 0: hours_invalid
+- no consent text: consent_required
+- a day in a closed month at approval: timesheet_month_closed
+- a user without HrAccess gets the forbidden answer; nothing changes
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry yet: the build tasks H6-1..H6-7 are listed in docs/bp/hr/h6-timesheet.md section 7)
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+## BP-PLATFORM-63 -- HR: business trip order, written to the timesheet (design H6)
+
+DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Series П; destination, purpose, from, to, the daily allowance rate typed (payroll is out); the system counts the calendar days. An order kind of the H2 order engine; H6 adds its form, checks, the effect at approval on the time register (D-225: register, not ledger, written at the approve event) and its reversal by the cancelling order. A business process (approval, D-223). Masking and reveal are postponed by the owner (D-277). Nothing is built.
+
+**Actors and their permissions.**
+
+- `Chief HR Officer` -- HrAccess (P-1, held by no built-in role, granted by the tenant administrator; NOT in the tenant administrator's catch-all)
+
+**Steps.**
+
+1. **Chief HR Officer**: screen `business trip order form: employee, destination, purpose, from, to, allowance rate (planned, H6-6)`, call `planned HR order route (H2; path set by H1)`, function `Letflow.Documents.create_draft`
+   Result: a draft order or a readable refusal
+2. **Chief HR Officer**: screen `order approval (one-action self-approval of the HR start mode, H2)`, call `planned HR order route (H2)`, function `Letflow.Documents.issue (number of the series at approval)`, `planned: one business_trip row per calendar day (Timesheets.record_order_days/3)`, `planned: the closed-month refusal at approval`
+   Result: the numbered order; its rows in the month sheet
+3. **Chief HR Officer**: screen `order print (tenant copy of the KZ default template)`, call `existing official-form print path`, function `Letflow.Documents.OfficialFormTemplates.active_for_print`
+   Result: the order printed for the paper signature
+
+**Refusals.**
+
+- to before from: period_invalid
+- no destination: destination_required
+- a day in a closed month at approval: timesheet_month_closed
+- a user without HrAccess gets the forbidden answer; nothing changes
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry yet: the build tasks H6-1..H6-7 are listed in docs/bp/hr/h6-timesheet.md section 7)
+- UAT: planned -- no runner scenario yet.
+- security: no
+
 ## Orphans (docs/bp/orphans-platform.md)
 
 | function | file:line | what it does | history | why it exists | proposed action |
@@ -2078,5 +2223,5 @@ DESIGN ONLY (T-4376, D-268 item 4; docs/bp/hr/codes-table.md section 5). HR docu
 
 ## Gaps of the area
 
-- 9 process(es) have no runner scenario: BP-PLATFORM-31, BP-PLATFORM-43, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48, BP-PLATFORM-51, BP-PLATFORM-52
-- 19 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-32, BP-PLATFORM-34, BP-PLATFORM-39, BP-PLATFORM-40, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48, BP-PLATFORM-51, BP-PLATFORM-52
+- 13 process(es) have no runner scenario: BP-PLATFORM-31, BP-PLATFORM-43, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48, BP-PLATFORM-51, BP-PLATFORM-52, BP-PLATFORM-60, BP-PLATFORM-61, BP-PLATFORM-62, BP-PLATFORM-63
+- 23 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-32, BP-PLATFORM-34, BP-PLATFORM-39, BP-PLATFORM-40, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48, BP-PLATFORM-51, BP-PLATFORM-52, BP-PLATFORM-60, BP-PLATFORM-61, BP-PLATFORM-62, BP-PLATFORM-63

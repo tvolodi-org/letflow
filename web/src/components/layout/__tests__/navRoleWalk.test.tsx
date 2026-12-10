@@ -68,8 +68,8 @@ function navLinks(): { href: string; label: string }[] {
 
 const REFUSED = ['permission-denied', 'access-error', 'not-found-page']
 
-// admin holds the start permission: its 54 fixed and module entries plus the two startable processes (T-3298; T-4249 adds the assets settings entry).
-const EXPECTED_COUNT: Record<NavRole, number> = { admin: 56, storekeeper: 11, worker: 4, scoped: 2 }
+// admin holds the start permission: its 55 fixed and module entries plus the two startable processes (T-3298; T-4249 adds the assets settings entry; T-4368 adds the maintenance calendar).
+const EXPECTED_COUNT: Record<NavRole, number> = { admin: 57, storekeeper: 11, worker: 4, scoped: 2 }
 
 describe('T-1522 walk: every visible sidebar entry opens a page, for each role', () => {
   it.each(['admin', 'storekeeper', 'worker', 'scoped'] as const)('%s', async (role) => {

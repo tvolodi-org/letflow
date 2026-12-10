@@ -501,3 +501,28 @@ samp {
 /* BP-MAINTENANCE-29: the plan table scrolls inside .lf-table-wrap and never widens the page (390 px). */
 .lf-plan { contain: inline-size; max-width: 100%; }
 .lf-plan__note { margin-top: var(--space-3); color: var(--ink-muted); font: var(--type-body-s); }
+
+/* BP-MAINTENANCE-30 (M-10): the read-only month grid; it scrolls inside its wrapper at 390 px. */
+.lf-calendar-page { contain: inline-size; max-width: 100%; }
+.lf-calendar-scroll { overflow-x: auto; }
+.lf-calendar { background: var(--paper-raised); border: 1px solid var(--line); border-radius: var(--radius-md); }
+.lf-calendar__body { list-style: none; margin: 0; padding: 0; }
+.lf-calendar__head, .lf-calendar__body { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.lf-calendar__weekday { padding: var(--space-2); color: var(--ink-muted); font: var(--type-body-s); border-bottom: 1px solid var(--line); }
+.lf-calendar__day { min-height: calc(var(--space-6) * 3); padding: var(--space-2); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.lf-calendar__day--out { background: var(--paper); color: var(--ink-muted); }
+.lf-calendar__day--today { outline: 2px solid var(--current); outline-offset: -2px; }
+.lf-calendar__num { font: var(--type-body-s); color: var(--ink-muted); }
+.lf-calendar__num-full { display: none; }
+@media (max-width: 640px) {
+  .lf-calendar__head, .lf-calendar__day--out, .lf-calendar__day:not(:has(.lf-calendar__item)) { display: none; }
+  .lf-calendar__body { display: block; }
+  .lf-calendar__day { min-height: 0; border-right: 0; }
+  .lf-calendar__num-short { display: none; }
+  .lf-calendar__num-full { display: inline; }
+}
+.lf-calendar__item { display: block; font: var(--type-body-s); overflow-wrap: anywhere; }
+.lf-calendar__item--overdue { color: var(--danger); font-weight: 600; }
+.lf-calendar-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); }
+.lf-calendar-month { font: var(--type-heading-3); margin: 0; }
+.lf-calendar-legend { margin-top: var(--space-3); color: var(--ink-muted); font: var(--type-body-s); }
