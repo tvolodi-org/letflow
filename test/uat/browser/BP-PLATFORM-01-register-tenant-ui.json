@@ -1,0 +1,100 @@
+{
+  "id": "BP-PLATFORM-01-register-tenant-ui",
+  "bp_entry": "BP-PLATFORM-48",
+  "mode": "browser",
+  "language": "en",
+  "viewport": "1440x900",
+  "description": "A platform administrator registers ONE throw-away TEST-type tenant through the Register tenant form (T-4349): fills every field, completes the task, sees the success text, sees the new tenant in the Tenants list, and a reserved slug is refused with a sentence under the field. The administrator address is a made-up uat-tmp-<id>@gmail.com (never a real mailbox); its domain is deliberately NOT opened on the mail allow-list first (the notice may be refused as a warning, the registration still ends COMPLETED, T-4343/T-4347). Provisioning is waited for by the tenant registry: the tenant record carries its realm only after the process bound it (the last provisioning step). The cleanup deactivates and then purges the tenant; a purge answer other than 200 fails the scenario. Facts read from web/tests/e2e/pilot-register-tenant-full-form-qa.e2e.spec.ts: hostname = <slug>.<suffix> of QA, tenant type test, language en.",
+  "inputs": ["slug", "hostname_suffix"],
+  "defaults": {
+    "hostname_suffix": "letflow.qa.bizdala.com"
+  },
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "admin",
+      "says": "Open the Register tenant entry of the menu: the start form opens with its fields.",
+      "ui": [
+        {"open": "menu:Register tenant"},
+        {"expect_visible": "Slug"},
+        {"expect_visible": "Administrator e-mail"}
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U2",
+      "actor": "admin",
+      "says": "Fill every field of the form. Tenant type and Invitation language are plain text boxes today, so they are typed (the format page, section 2).",
+      "ui": [
+        {"fill": {"Slug": "${slug}"}},
+        {"fill": {"Name": "UAT registration ${slug}"}},
+        {"fill": {"Hostname": "${slug}.${hostname_suffix}"}},
+        {"fill": {"Administrator e-mail": "${slug}@gmail.com"}},
+        {"fill": {"Tenant type": "test"}},
+        {"fill": {"Invitation language": "en"}},
+        {"screenshot": "form-filled"}
+      ]
+    },
+    {
+      "id": "U3",
+      "actor": "admin",
+      "says": "Complete the task: the user sees the success text and no generic failure.",
+      "ui": [
+        {"click": "Complete"},
+        {"expect_text": "Task completed"},
+        {"expect_not_text": "The action failed"}
+      ]
+    },
+    {
+      "id": "U4",
+      "actor": "admin",
+      "says": "Provisioning is done: the tenant record carries the realm the process made (the last provisioning step binds it). The record is read through the tenant registry, as the user's own session sees it.",
+      "do": {"api": "GET", "path": "/api/v1/tenants/${slug}"},
+      "expect": {"status": 200},
+      "save": {"realm": "$.idp_realm_id"},
+      "poll": {"every_s": 5, "for_s": 150}
+    },
+    {
+      "id": "U5",
+      "actor": "admin",
+      "says": "Open the Tenants list: the new tenant has a row.",
+      "ui": [
+        {"open": "menu:Tenants"},
+        {"expect_visible": "Tenants"},
+        {"expect_row": "${slug}"}
+      ],
+      "poll": {"every_s": 5, "for_s": 60}
+    },
+    {
+      "id": "U6",
+      "actor": "admin",
+      "says": "A reserved slug is refused with a sentence under the Slug field, never the generic failure.",
+      "ui": [
+        {"open": "menu:Register tenant"},
+        {"fill": {"Slug": "admin"}},
+        {"fill": {"Name": "UAT reserved slug"}},
+        {"fill": {"Administrator e-mail": "${slug}-r@gmail.com"}},
+        {"fill": {"Tenant type": "test"}},
+        {"fill": {"Invitation language": "en"}},
+        {"click": "Complete"},
+        {"expect_readable_refusal": "Slug"}
+      ]
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "says": "Deactivate the throw-away tenant.",
+      "do": {"api": "POST", "path": "/api/v1/tenants/${slug}/deactivate", "body": {}},
+      "expect": {"status": 200}
+    },
+    {
+      "id": "c2",
+      "actor": "admin",
+      "says": "Purge it: a TEST-type tenant must be purgeable; any answer but 200 fails the scenario.",
+      "do": {"api": "POST", "path": "/api/v1/tenants/${slug}/purge", "body": {}},
+      "expect": {"status": 200}
+    }
+  ]
+}
