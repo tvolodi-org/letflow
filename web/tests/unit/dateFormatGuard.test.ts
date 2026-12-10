@@ -27,6 +27,7 @@ const ALLOW: Record<string, { names: string[]; reason: string }> = {
   'modules/stock/documents/documentsModel.ts': { names: ['Intl.DateTimeFormat'], reason: 'offsetMinutes: zone arithmetic for the input value, not display' },
   'modules/stock/counts/countsModel.ts': { names: ['Intl.DateTimeFormat'], reason: 'parts(): the datetime-local input value, not display' },
   'pages/scheduledJobs/scheduledJobsTime.ts': { names: ['Intl.DateTimeFormat'], reason: 'offsetMinutes: zone arithmetic for the date-time input value, not display' },
+  'modules/maintenance/MaintenanceCalendarPage.tsx': { names: ['Intl.DateTimeFormat'], reason: 'the month heading (month name and year in the UI locale), not a date value' },
   'modules/stock/register/stockRegisterModel.ts': { names: ['Intl.DateTimeFormat'], reason: 'tenantTodayIso(): the tenant day as a date-input value (zone arithmetic), not display' },
 }
 

@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react'
 import type { RouteObject } from 'react-router-dom'
 import { RequirePermission } from '@/auth/access'
+import MaintenanceCalendarPage from './MaintenanceCalendarPage'
 import MaintenanceOrderFormPage from './MaintenanceOrderFormPage'
 import MaintenanceOrdersPage from './MaintenanceOrdersPage'
 import MaintenancePlanPage from './MaintenancePlanPage'
@@ -25,6 +26,8 @@ export const maintenanceRouteObjects: RouteObject[] = [
       // REQ-899: the work orders.
       { path: 'orders', element: guard(<MaintenanceOrdersPage />, MAINTENANCE_READ) },
       { path: 'orders/new', element: guard(<MaintenanceOrderFormPage />, MAINTENANCE_ORDER_MANAGE) },
+      // M-10: the read-only calendar of due work.
+      { path: 'calendar', element: guard(<MaintenanceCalendarPage />, MAINTENANCE_READ) },
       // M-9: the next due dates of one equipment card and the move of a date.
       { path: 'plan/:cardId', element: guard(<MaintenancePlanPage />, MAINTENANCE_READ) },
       { path: 'orders/:id', element: guard(<MaintenanceOrdersPage />, MAINTENANCE_READ) },
