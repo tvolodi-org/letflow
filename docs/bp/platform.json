@@ -4479,6 +4479,389 @@
     "requirement": "no REQ entry yet: build tasks B1..B4 of docs/bp/hr/codes-table.md section 7 (T-4376); queued by the operator after this page merges"
   },
   {
+    "id": "BP-PLATFORM-60",
+    "area": "platform",
+    "title": "HR: fill, correct, close, reopen and print the month timesheet (design H6)",
+    "description": "DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. The month sheet: one row per employee working in the month, one cell per day, computed from the working calendar and the approved HR orders; the officer corrects a cell with a reason, closes the month (frozen with the codes-table snapshot), reopens it only with a reason kept in its history, and prints it for the paper signatures from the tenant's copy of the KZ default template built on the owner's sample layout (D-276, D-268). A document form with a state, not a process (D-223 refinement 1). Masking and reveal are postponed by the owner (D-277). Nothing is built.",
+    "actors": [
+      {
+        "role": "Chief HR Officer",
+        "permission": "HrAccess (P-1, held by no built-in role, granted by the tenant administrator; NOT in the tenant administrator's catch-all)"
+      }
+    ],
+    "preconditions": [
+      "H1 of the HR build merged (the hr module, the employee card, the HrAccess edge) and the codes table of slice 5 merged; none is on main yet",
+      "the HR module installed in the tenant (sss-co, created when H1 is ready, D-265); invented data only (D-261)",
+      "the working calendar of the tenant's country covers the year (lib/letflow/country_pack/working_calendar.ex:81)"
+    ],
+    "tasks": [
+      {
+        "actor": "Chief HR Officer",
+        "forms": [
+          "hr/timesheets: month picker and grid (planned, H6-4)"
+        ],
+        "functions": [
+          "planned: Letflow.Hr.Timesheets.sheet/3 (derivation, totals, norm)",
+          "Letflow.CountryPack.WorkingCalendar.working_day?",
+          "Letflow.CountryPack.WorkingCalendar.working_days_in_month"
+        ],
+        "route": [
+          "planned GET /api/v1/modules/hr/timesheets/:year/:month"
+        ],
+        "code_refs": [
+          "lib/letflow/api/authorization.ex:159",
+          "lib/letflow/country_pack/working_calendar.ex:85",
+          "lib/letflow/country_pack/working_calendar.ex:107"
+        ],
+        "result": "the grid with codes, norm, totals and warnings"
+      },
+      {
+        "actor": "Chief HR Officer",
+        "forms": [
+          "cell dialog: kind, hours, reason (planned, H6-4)"
+        ],
+        "functions": [
+          "planned: Timesheets.correct/4, Timesheets.uncorrect/3"
+        ],
+        "route": [
+          "planned POST and DELETE /api/v1/modules/hr/timesheets/:year/:month/corrections"
+        ],
+        "code_refs": [
+          "lib/letflow/api/authorization.ex:159"
+        ],
+        "result": "a correction row and its change-log line"
+      },
+      {
+        "actor": "Chief HR Officer",
+        "forms": [
+          "Close month and Reopen buttons with a reason (planned, H6-4)"
+        ],
+        "functions": [
+          "planned: Timesheets.close/3 with TimeCodes.snapshot/1 and TimeCodes.missing/2 (slice 5)",
+          "planned: Timesheets.reopen/4"
+        ],
+        "route": [
+          "planned POST /api/v1/modules/hr/timesheets/:year/:month/close and /reopen"
+        ],
+        "code_refs": [
+          "lib/letflow/api/authorization.ex:159",
+          "lib/letflow/country_pack/working_calendar.ex:81"
+        ],
+        "result": "the month closed and frozen, or reopened with a reason in its history"
+      },
+      {
+        "actor": "Chief HR Officer",
+        "forms": [
+          "Print and Print empty (tenant copy of the KZ default template hr_timesheet, planned H6-5)"
+        ],
+        "functions": [
+          "Letflow.Documents.OfficialFormTemplates.active_for_print",
+          "Letflow.Documents.OfficialFormTemplates.copy_default"
+        ],
+        "route": [
+          "planned GET /api/v1/modules/hr/timesheets/:year/:month/print"
+        ],
+        "code_refs": [
+          "lib/letflow/documents/official_form_templates.ex:209",
+          "lib/letflow/documents/official_form_templates.ex:77"
+        ],
+        "result": "the sheet printed for the signatures 'prepared by' and 'head'"
+      }
+    ],
+    "inputs": [
+      "the year and month, a corrected cell (employee, day, kind, hours, reason), a reopen reason"
+    ],
+    "outputs": [
+      "the month sheet, the frozen closed sheet with its codes snapshot, the history, the print"
+    ],
+    "refusals": [
+      "a correction or approval touching a closed month: timesheet_month_closed",
+      "a correction or reopen without a reason: reason_required",
+      "a day outside the employment: day_outside_employment",
+      "hours below 0 or above 24 a day: hours_invalid",
+      "close with a conflict cell: timesheet_conflict; with a kind with no code: time_code_missing; with an open order when the setting is refuse: order_open_in_month; with no calendar: calendar_missing; before the month ends: month_not_ended",
+      "a user without HrAccess, the tenant administrator not in the officers list included, gets the forbidden answer; an unknown or foreign correction id gets the same not-found (INV-5); nothing changes"
+    ],
+    "tests": [],
+    "status": "planned",
+    "executed_by": "direct",
+    "scenario": null,
+    "browser_scenario": "planned: test/uat/browser/BP-PLATFORM-60-hr-timesheet-ui.json",
+    "requirement": "no REQ entry yet: the build tasks H6-1..H6-7 are listed in docs/bp/hr/h6-timesheet.md section 7"
+  },
+  {
+    "id": "BP-PLATFORM-61",
+    "area": "platform",
+    "title": "HR: order for work on a day off or a holiday, written to the timesheet (design H6)",
+    "description": "DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Series К; a list of dates, each with hours; each date must be a day off or a holiday in the working calendar. An order kind of the H2 order engine; H6 adds its form, checks, the effect at approval on the time register (D-225: register, not ledger, written at the approve event) and its reversal by the cancelling order. A business process (approval, D-223). Masking and reveal are postponed by the owner (D-277). Nothing is built.",
+    "actors": [
+      {
+        "role": "Chief HR Officer",
+        "permission": "HrAccess (P-1, held by no built-in role, granted by the tenant administrator; NOT in the tenant administrator's catch-all)"
+      }
+    ],
+    "preconditions": [
+      "H1 of the HR build merged (the hr module, the employee card, the HrAccess edge) and the codes table of slice 5 merged; none is on main yet",
+      "the HR module installed in the tenant (sss-co, created when H1 is ready, D-265); invented data only (D-261)",
+      "the working calendar of the tenant's country covers the year (lib/letflow/country_pack/working_calendar.ex:81)",
+      "H2 of the HR build merged (the order engine, series К and П, the cancelling order)"
+    ],
+    "tasks": [
+      {
+        "actor": "Chief HR Officer",
+        "forms": [
+          "work-on-a-day-off order form: employees, dates with hours, basis (planned, H6-6)"
+        ],
+        "functions": [
+          "Letflow.Documents.create_draft"
+        ],
+        "route": [
+          "planned HR order route (H2; path set by H1)"
+        ],
+        "code_refs": [
+          "lib/letflow/api/authorization.ex:159",
+          "lib/letflow/documents.ex:299"
+        ],
+        "result": "a draft order or a readable refusal"
+      },
+      {
+        "actor": "Chief HR Officer",
+        "forms": [
+          "order approval (one-action self-approval of the HR start mode, H2)"
+        ],
+        "functions": [
+          "Letflow.Documents.issue (number of the series at approval)",
+          "planned: one holiday_work row per date (Timesheets.record_order_days/3)",
+          "planned: the closed-month refusal at approval"
+        ],
+        "route": [
+          "planned HR order route (H2)"
+        ],
+        "code_refs": [
+          "lib/letflow/api/authorization.ex:159",
+          "lib/letflow/documents.ex:576",
+          "lib/letflow/country_pack/working_calendar.ex:85"
+        ],
+        "result": "the numbered order; its rows in the month sheet"
+      },
+      {
+        "actor": "Chief HR Officer",
+        "forms": [
+          "order print (tenant copy of the KZ default template)"
+        ],
+        "functions": [
+          "Letflow.Documents.OfficialFormTemplates.active_for_print"
+        ],
+        "route": [
+          "existing official-form print path"
+        ],
+        "code_refs": [
+          "lib/letflow/documents/official_form_templates.ex:209"
+        ],
+        "result": "the order printed for the paper signature"
+      }
+    ],
+    "inputs": [
+      "employee(s), dates with hours, basis text"
+    ],
+    "outputs": [
+      "the order, its number, the time-register rows, the print"
+    ],
+    "refusals": [
+      "a working day in the list: date_is_working_day",
+      "no date: dates_required",
+      "hours not above 0 or above 24: hours_invalid",
+      "a day in a closed month at approval: timesheet_month_closed",
+      "a user without HrAccess gets the forbidden answer; nothing changes"
+    ],
+    "tests": [],
+    "status": "planned",
+    "executed_by": "direct",
+    "scenario": null,
+    "browser_scenario": "planned: test/uat/browser/BP-PLATFORM-61-hr-weekend-work-order-ui.json",
+    "requirement": "no REQ entry yet: the build tasks H6-1..H6-7 are listed in docs/bp/hr/h6-timesheet.md section 7"
+  },
+  {
+    "id": "BP-PLATFORM-62",
+    "area": "platform",
+    "title": "HR: overtime order, written to the timesheet (design H6)",
+    "description": "DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Series К; one date, hours with two decimals, the employee's consent typed as the basis; over 2 hours a day or 12 a month is a warning (limits UNVERIFIED). An order kind of the H2 order engine; H6 adds its form, checks, the effect at approval on the time register (D-225: register, not ledger, written at the approve event) and its reversal by the cancelling order. A business process (approval, D-223). Masking and reveal are postponed by the owner (D-277). Nothing is built.",
+    "actors": [
+      {
+        "role": "Chief HR Officer",
+        "permission": "HrAccess (P-1, held by no built-in role, granted by the tenant administrator; NOT in the tenant administrator's catch-all)"
+      }
+    ],
+    "preconditions": [
+      "H1 of the HR build merged (the hr module, the employee card, the HrAccess edge) and the codes table of slice 5 merged; none is on main yet",
+      "the HR module installed in the tenant (sss-co, created when H1 is ready, D-265); invented data only (D-261)",
+      "the working calendar of the tenant's country covers the year (lib/letflow/country_pack/working_calendar.ex:81)",
+      "H2 of the HR build merged (the order engine, series К and П, the cancelling order)"
+    ],
+    "tasks": [
+      {
+        "actor": "Chief HR Officer",
+        "forms": [
+          "overtime order form: employee, date, hours, consent (planned, H6-6)"
+        ],
+        "functions": [
+          "Letflow.Documents.create_draft"
+        ],
+        "route": [
+          "planned HR order route (H2; path set by H1)"
+        ],
+        "code_refs": [
+          "lib/letflow/api/authorization.ex:159",
+          "lib/letflow/documents.ex:299"
+        ],
+        "result": "a draft order or a readable refusal"
+      },
+      {
+        "actor": "Chief HR Officer",
+        "forms": [
+          "order approval (one-action self-approval of the HR start mode, H2)"
+        ],
+        "functions": [
+          "Letflow.Documents.issue (number of the series at approval)",
+          "planned: one overtime row (Timesheets.record_order_days/3)",
+          "planned: the closed-month refusal at approval"
+        ],
+        "route": [
+          "planned HR order route (H2)"
+        ],
+        "code_refs": [
+          "lib/letflow/api/authorization.ex:159",
+          "lib/letflow/documents.ex:576"
+        ],
+        "result": "the numbered order; its rows in the month sheet"
+      },
+      {
+        "actor": "Chief HR Officer",
+        "forms": [
+          "order print (tenant copy of the KZ default template)"
+        ],
+        "functions": [
+          "Letflow.Documents.OfficialFormTemplates.active_for_print"
+        ],
+        "route": [
+          "existing official-form print path"
+        ],
+        "code_refs": [
+          "lib/letflow/documents/official_form_templates.ex:209"
+        ],
+        "result": "the order printed for the paper signature"
+      }
+    ],
+    "inputs": [
+      "employee, date, hours, consent text"
+    ],
+    "outputs": [
+      "the order, its number, the time-register rows, the print"
+    ],
+    "refusals": [
+      "hours not above 0: hours_invalid",
+      "no consent text: consent_required",
+      "a day in a closed month at approval: timesheet_month_closed",
+      "a user without HrAccess gets the forbidden answer; nothing changes"
+    ],
+    "tests": [],
+    "status": "planned",
+    "executed_by": "direct",
+    "scenario": null,
+    "browser_scenario": "planned: test/uat/browser/BP-PLATFORM-62-hr-overtime-order-ui.json",
+    "requirement": "no REQ entry yet: the build tasks H6-1..H6-7 are listed in docs/bp/hr/h6-timesheet.md section 7"
+  },
+  {
+    "id": "BP-PLATFORM-63",
+    "area": "platform",
+    "title": "HR: business trip order, written to the timesheet (design H6)",
+    "description": "DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Series П; destination, purpose, from, to, the daily allowance rate typed (payroll is out); the system counts the calendar days. An order kind of the H2 order engine; H6 adds its form, checks, the effect at approval on the time register (D-225: register, not ledger, written at the approve event) and its reversal by the cancelling order. A business process (approval, D-223). Masking and reveal are postponed by the owner (D-277). Nothing is built.",
+    "actors": [
+      {
+        "role": "Chief HR Officer",
+        "permission": "HrAccess (P-1, held by no built-in role, granted by the tenant administrator; NOT in the tenant administrator's catch-all)"
+      }
+    ],
+    "preconditions": [
+      "H1 of the HR build merged (the hr module, the employee card, the HrAccess edge) and the codes table of slice 5 merged; none is on main yet",
+      "the HR module installed in the tenant (sss-co, created when H1 is ready, D-265); invented data only (D-261)",
+      "the working calendar of the tenant's country covers the year (lib/letflow/country_pack/working_calendar.ex:81)",
+      "H2 of the HR build merged (the order engine, series К and П, the cancelling order)"
+    ],
+    "tasks": [
+      {
+        "actor": "Chief HR Officer",
+        "forms": [
+          "business trip order form: employee, destination, purpose, from, to, allowance rate (planned, H6-6)"
+        ],
+        "functions": [
+          "Letflow.Documents.create_draft"
+        ],
+        "route": [
+          "planned HR order route (H2; path set by H1)"
+        ],
+        "code_refs": [
+          "lib/letflow/api/authorization.ex:159",
+          "lib/letflow/documents.ex:299"
+        ],
+        "result": "a draft order or a readable refusal"
+      },
+      {
+        "actor": "Chief HR Officer",
+        "forms": [
+          "order approval (one-action self-approval of the HR start mode, H2)"
+        ],
+        "functions": [
+          "Letflow.Documents.issue (number of the series at approval)",
+          "planned: one business_trip row per calendar day (Timesheets.record_order_days/3)",
+          "planned: the closed-month refusal at approval"
+        ],
+        "route": [
+          "planned HR order route (H2)"
+        ],
+        "code_refs": [
+          "lib/letflow/api/authorization.ex:159",
+          "lib/letflow/documents.ex:576"
+        ],
+        "result": "the numbered order; its rows in the month sheet"
+      },
+      {
+        "actor": "Chief HR Officer",
+        "forms": [
+          "order print (tenant copy of the KZ default template)"
+        ],
+        "functions": [
+          "Letflow.Documents.OfficialFormTemplates.active_for_print"
+        ],
+        "route": [
+          "existing official-form print path"
+        ],
+        "code_refs": [
+          "lib/letflow/documents/official_form_templates.ex:209"
+        ],
+        "result": "the order printed for the paper signature"
+      }
+    ],
+    "inputs": [
+      "employee, destination, purpose, from, to, allowance rate text"
+    ],
+    "outputs": [
+      "the order, its number, the time-register rows, the print"
+    ],
+    "refusals": [
+      "to before from: period_invalid",
+      "no destination: destination_required",
+      "a day in a closed month at approval: timesheet_month_closed",
+      "a user without HrAccess gets the forbidden answer; nothing changes"
+    ],
+    "tests": [],
+    "status": "planned",
+    "executed_by": "direct",
+    "scenario": null,
+    "browser_scenario": "planned: test/uat/browser/BP-PLATFORM-63-hr-business-trip-order-ui.json",
+    "requirement": "no REQ entry yet: the build tasks H6-1..H6-7 are listed in docs/bp/hr/h6-timesheet.md section 7"
+  },
+  {
     "id": "BP-PLATFORM-64",
     "area": "platform",
     "title": "HR: dismiss an employee by agreement of the parties (design H4)",
