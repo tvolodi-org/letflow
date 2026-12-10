@@ -52,6 +52,8 @@ defmodule Letflow.Modules.Maintenance.Plans do
   @max_description 2000
   @max_listed 100
   @max_failed 20
+  @max_due 300
+  @max_due_span 62
 
   # --- the engine -------------------------------------------------------------------------------
 
@@ -1007,6 +1009,122 @@ defmodule Letflow.Modules.Maintenance.Plans do
     end
   rescue
     _ -> {:error, :audit_failed}
+  end
+
+  # --- the calendar of due work (M-10, REQ-925, BP-MAINTENANCE-30) ------------------------------
+
+  @doc """
+  M-10: the plan dates in `from..until` that have no order yet, for the read-only calendar. Reads only.
+
+  `params` (string keys, any other key is `{:error, :invalid_range}`): `from` and `until` (both
+  required ISO dates, `from <= until`, at most #{@max_due_span} days apart) and an optional `class_id`
+  (a malformed one is `:invalid_range`; an unknown one matches nothing). `opts`: `:today` and `:cap`
+  (tests only). It uses the engine's own helpers, so it lists exactly what `run/2` would make: paused
+  and ended plans show nothing, a date already made into an order is not listed, only the last past
+  date of a work appears and is `overdue`. At most #{@max_due} rows; `truncated` says there were more.
+  """
+  @spec due_items(String.t(), map(), map()) :: {:ok, map()} | {:error, :invalid_range}
+  def due_items(prefix, params, opts)
+      when is_binary(prefix) and is_map(params) and is_map(opts) do
+    with :ok <- only_range_keys(params),
+         {:ok, from} <- range_date(params["from"]),
+         {:ok, until} <- range_date(params["until"]),
+         :ok <- range_ok(from, until),
+         {:ok, class_id} <- range_class(params["class_id"]) do
+      today = Map.get(opts, :today) || today(prefix)
+      cap = Map.get(opts, :cap, @max_due)
+      settings = Settings.plan_settings(prefix)
+      classes = prefix |> active_classes() |> narrow_class(class_id)
+      links = links_of(prefix, Map.keys(classes))
+      ctx = %{today: today, until: until, mode: settings.combine_mode, frontier: frontier(prefix)}
+
+      all =
+        links
+        |> Enum.flat_map(fn link ->
+          card_entries(link, Map.fetch!(classes, link.field_values["class_id"]), ctx)
+        end)
+        |> Enum.filter(fn cand -> in_range?(cand.entry["date"], from, until) end)
+        |> Enum.sort_by(&{&1.entry["date"], &1.card_id, &1.index})
+
+      {shown, rest} = Enum.split(all, cap)
+
+      {rows, _cards} =
+        Enum.map_reduce(shown, %{}, fn cand, cards ->
+          {card, cards} = card_of(prefix, cand.card_id, cards)
+          {due_row(cand, card, today), cards}
+        end)
+
+      {:ok, %{"today" => Date.to_iso8601(today), "truncated" => rest != [], "rows" => rows}}
+    end
+  end
+
+  defp only_range_keys(params),
+    do:
+      if(Enum.all?(Map.keys(params), &(&1 in ~w(from until class_id))),
+        do: :ok,
+        else: {:error, :invalid_range}
+      )
+
+  defp range_date(text) when is_binary(text) and byte_size(text) <= 10 do
+    case Date.from_iso8601(text) do
+      {:ok, date} -> {:ok, date}
+      _ -> {:error, :invalid_range}
+    end
+  end
+
+  defp range_date(_), do: {:error, :invalid_range}
+
+  defp range_ok(from, until) do
+    if Date.compare(from, until) != :gt and Date.diff(until, from) <= @max_due_span,
+      do: :ok,
+      else: {:error, :invalid_range}
+  end
+
+  defp range_class(nil), do: {:ok, nil}
+
+  defp range_class(text) when is_binary(text) do
+    case Ecto.UUID.cast(text) do
+      {:ok, id} -> {:ok, id}
+      :error -> {:error, :invalid_range}
+    end
+  end
+
+  defp range_class(_), do: {:error, :invalid_range}
+
+  defp narrow_class(classes, nil), do: classes
+  defp narrow_class(classes, id), do: Map.take(classes, [id])
+
+  defp in_range?(iso, from, until) do
+    case Date.from_iso8601(iso || "") do
+      {:ok, d} -> Date.compare(d, from) != :lt and Date.compare(d, until) != :gt
+      _ -> false
+    end
+  end
+
+  defp due_row(cand, card, today) do
+    %{entry: entry, works: works, class: class, card_id: card_id} = cand
+    names = Map.new(works, &{&1["key"], &1["name"]})
+    fv = class.field_values
+
+    overdue =
+      case Date.from_iso8601(entry["date"]) do
+        {:ok, d} -> Date.compare(d, today) == :lt
+        _ -> false
+      end
+
+    %{
+      "date" => entry["date"],
+      "overdue" => overdue,
+      "asset" => %{
+        "id" => card_id,
+        "inventory_number" => card && card["inventory_number"],
+        "name" => card && card["name"]
+      },
+      "class" => %{"id" => class.record_id, "code" => fv["code"], "name" => fv["name"]},
+      "work_key" => entry["work_key"],
+      "work_name" => names[entry["work_key"]],
+      "includes" => Enum.map(entry["includes"] || [], &%{"key" => &1, "name" => names[&1]})
+    }
   end
 
   # --- misc -------------------------------------------------------------------------------------

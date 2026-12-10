@@ -74,6 +74,7 @@ defmodule Letflow.Modules.Maintenance.Orders do
   @statuses ~w(open in_work done closed cancelled)
   @default_limit 50
   @max_limit 200
+  @max_planned_span 62
   @chunk 200
   @pending "pending"
 
@@ -509,7 +510,9 @@ defmodule Letflow.Modules.Maintenance.Orders do
 
   @doc """
   The orders newest first. `params` (string keys): `status` (#{Enum.join(@statuses, ", ")}),
-  `asset_card_id`, `limit` (1..#{@max_limit}, default #{@default_limit}) and `cursor` (opaque); any
+  `asset_card_id`, `type`, `plan_id`, `planned_from` / `planned_until` (ISO dates, inclusive, at most
+  #{@max_planned_span} days apart; an order with no planned date never matches a date filter, M-10),
+  `limit` (1..#{@max_limit}, default #{@default_limit}) and `cursor` (opaque); any
   other key or value is `{:error, :invalid_filter}`. The status is derived, so the page is filled by
   reading the newest rows in chunks and keeping the matching ones.
   """
@@ -530,6 +533,8 @@ defmodule Letflow.Modules.Maintenance.Orders do
       )
       |> where_card(filter.asset_card_id)
       |> where_type(filter.type)
+      |> where_plan(filter.plan_id)
+      |> where_planned(filter.planned_from, filter.planned_until)
       |> where_cursor(cursor)
       |> Repo.all(prefix: prefix)
 
@@ -562,13 +567,73 @@ defmodule Letflow.Modules.Maintenance.Orders do
   defp render_rows(prefix, pairs), do: Enum.map(pairs, fn {row, st} -> view(prefix, row, st) end)
 
   defp list_params(params) do
-    with :ok <- only_keys(params, ~w(status asset_card_id type limit cursor)),
+    with :ok <-
+           only_keys(
+             params,
+             ~w(status asset_card_id type plan_id planned_from planned_until limit cursor)
+           ),
          {:ok, status} <- status_param(params),
          {:ok, type} <- type_param(params),
          {:ok, card} <- card_param(params),
+         {:ok, plan_id} <- plan_param(params),
+         {:ok, from, until} <- planned_params(params),
          {:ok, limit} <- limit_param(params),
          {:ok, cursor} <- cursor_param(params) do
-      {:ok, %{status: status, asset_card_id: card, type: type, limit: limit, cursor: cursor}}
+      {:ok,
+       %{
+         status: status,
+         asset_card_id: card,
+         type: type,
+         plan_id: plan_id,
+         planned_from: from,
+         planned_until: until,
+         limit: limit,
+         cursor: cursor
+       }}
+    end
+  end
+
+  defp plan_param(params) do
+    case Map.fetch(params, "plan_id") do
+      :error ->
+        {:ok, nil}
+
+      {:ok, text} when is_binary(text) ->
+        case Ecto.UUID.cast(text) do
+          {:ok, id} -> {:ok, id}
+          :error -> {:error, :invalid_filter}
+        end
+
+      _ ->
+        {:error, :invalid_filter}
+    end
+  end
+
+  defp planned_params(params) do
+    with {:ok, from} <- date_param(params, "planned_from"),
+         {:ok, until} <- date_param(params, "planned_until") do
+      if from && until &&
+           (Date.compare(from, until) == :gt or Date.diff(until, from) > @max_planned_span) do
+        {:error, :invalid_filter}
+      else
+        {:ok, from, until}
+      end
+    end
+  end
+
+  defp date_param(params, key) do
+    case Map.fetch(params, key) do
+      :error ->
+        {:ok, nil}
+
+      {:ok, text} when is_binary(text) and byte_size(text) <= 10 ->
+        case Date.from_iso8601(text) do
+          {:ok, date} -> {:ok, date}
+          _ -> {:error, :invalid_filter}
+        end
+
+      _ ->
+        {:error, :invalid_filter}
     end
   end
 
@@ -652,6 +717,33 @@ defmodule Letflow.Modules.Maintenance.Orders do
       from(l in q,
         where: fragment("coalesce(?->>'type', 'corrective') = ?", l.field_values, ^type)
       )
+
+  defp where_plan(q, nil), do: q
+
+  defp where_plan(q, id),
+    do: from(l in q, where: fragment("?->>'plan_id' = ?", l.field_values, ^id))
+
+  # M-10: the stored `planned_date` is the ISO form, so the text comparison is a date comparison.
+  defp where_planned(q, nil, nil), do: q
+
+  defp where_planned(q, from, until) do
+    q = from(l in q, where: not is_nil(fragment("?->>'planned_date'", l.field_values)))
+
+    q =
+      if from,
+        do:
+          from(l in q,
+            where: fragment("?->>'planned_date' >= ?", l.field_values, ^Date.to_iso8601(from))
+          ),
+        else: q
+
+    if until,
+      do:
+        from(l in q,
+          where: fragment("?->>'planned_date' <= ?", l.field_values, ^Date.to_iso8601(until))
+        ),
+      else: q
+  end
 
   defp where_card(q, nil), do: q
 

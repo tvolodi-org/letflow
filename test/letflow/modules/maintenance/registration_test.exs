@@ -28,7 +28,7 @@ defmodule Letflow.Modules.Maintenance.RegistrationTest do
 
     assert m.role_grants == %{}
     assert m.required_roles == []
-    assert length(m.route_policies) == 27
+    assert length(m.route_policies) == 28
 
     assert m.manages_entity_types == [
              "maintenance_work_request",
