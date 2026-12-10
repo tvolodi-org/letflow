@@ -4345,7 +4345,7 @@
       {
         "actor": "tenant administrator",
         "forms": [
-          "Definitions list, Copy as draft (web/src/pages/definitions/DefinitionListPage.tsx:145)"
+          "Copy as draft, handleCopy (web/src/pages/definitions/DefinitionListPage.tsx:144)"
         ],
         "functions": [
           "Letflow.Definitions.create (copy as draft)"
@@ -4354,7 +4354,7 @@
           "POST /definitions"
         ],
         "code_refs": [
-          "web/src/pages/definitions/DefinitionListPage.tsx:145",
+          "web/src/pages/definitions/DefinitionListPage.tsx:144",
           "lib/letflow/definitions/module_writes.ex:17"
         ],
         "result": "a draft copy with no stamp; its module_writes lines would be refused at activation today (module_write_stamp_missing)"
