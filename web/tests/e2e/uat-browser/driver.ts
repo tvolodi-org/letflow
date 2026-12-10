@@ -267,6 +267,8 @@ export function realOpener(page: Page, browser: Browser, base: string, language:
   }
   return async (_name: string, spec: { login: string }, who: { username?: string; password?: string }): Promise<ActorSession<Session>> => {
     if (spec.login === 'platform') {
+      // T-4371: the leg's page is a fresh tab: a scenario whose first step is a menu entry would wait 60 s on about:blank.
+      if (page.url() === 'about:blank') await page.goto(base)
       return { session: { page, context: page.context(), bearer: bearerOf(page) }, secrets: [] }
     }
     if (spec.login === 'blank') {

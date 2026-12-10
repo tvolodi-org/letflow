@@ -180,8 +180,16 @@ defmodule Letflow.Approval.Stage do
           with {:ok, decision} <- verify(stage, task, projection, attrs, credential, prefix),
                {:ok, _row} <- insert_row(task, actor_id, decision, prefix) do
             case state(stage, task, prefix) do
-              :complete -> :ok
-              _other -> {:error, :approval_route_changed}
+              :complete ->
+                if one_action?(stage) and starter?(projection, actor_id) do
+                  audit!(task, actor_id, "complete", decision, 1, stage, prefix)
+                  one_action_fact!(stage, projection, task, actor_id, prefix)
+                end
+
+                :ok
+
+              _other ->
+                {:error, :approval_route_changed}
             end
           end
       end
@@ -243,7 +251,7 @@ defmodule Letflow.Approval.Stage do
       not allowed?(stage, actor, prefix) ->
         {:error, :approval_route_not_approver}
 
-      not is_nil(projection) and projection.started_by == actor ->
+      starter_refused?(stage, projection, actor) ->
         {:error, :approval_route_starter}
 
       decided?(task, actor, prefix) ->
@@ -256,6 +264,46 @@ defmodule Letflow.Approval.Stage do
           _other -> {:error, :invalid_decision}
         end
     end
+  end
+
+  # D-11: the starter never approves, unless the stage stores `one_action` ON (D-262 item 9: the
+  # executor who is also the approver does it in ONE action; the second fact is logged by `one_action_fact!/5`).
+  defp starter_refused?(stage, projection, actor),
+    do: not is_nil(projection) and projection.started_by == actor and not one_action?(stage)
+
+  defp one_action?(stage), do: Map.get(stage, "one_action") == true
+
+  defp starter?(projection, actor), do: not is_nil(projection) and projection.started_by == actor
+
+  # The two logged facts of a one-action approval: the start fact is the instance's own start event
+  # (actor = the starter); this adds the approval fact (`approval.decided`, written by the callers) and
+  # then the self-approval row in the shape of the four-eyes-off one (`task.self_approved`).
+  defp one_action_fact!(stage, projection, task, actor, prefix) do
+    if one_action?(stage) and starter?(projection, actor) do
+      {:ok, _} =
+        Multi.new()
+        |> Audit.append_multi(
+          :self_approved,
+          %{
+            actor_id: actor,
+            action: "task.self_approved",
+            resource_type: "task",
+            resource_id: task.id,
+            before_state: nil,
+            after_state: %{
+              "note" => "self-approved, one action (executor is approver)",
+              "one_action" => "on",
+              "node_id" => task.node_id,
+              "same_person_as" => [actor]
+            },
+            trace_id: nil
+          },
+          prefix
+        )
+        |> Repo.transaction()
+    end
+
+    :ok
   end
 
   defp allowed?(%{"who" => %{"user_id" => user_id}}, actor, prefix),
@@ -336,7 +384,7 @@ defmodule Letflow.Approval.Stage do
     Routes.stage_complete?(stage, approvals)
   end
 
-  defp settle(stage, task, _projection, attrs, decision, prefix) do
+  defp settle(stage, task, projection, attrs, decision, prefix) do
     case state(stage, task, prefix) do
       :complete ->
         Repo.rollback(:complete)
@@ -345,6 +393,7 @@ defmodule Letflow.Approval.Stage do
         release_claim(task, stage, prefix)
         approvals = Enum.count(rows(task, prefix), &(&1.decision == "approve"))
         audit!(task, attrs.actor_id, "open", decision, approvals, stage, prefix)
+        one_action_fact!(stage, projection, task, attrs.actor_id, prefix)
 
         {:ok,
          %{
@@ -362,6 +411,7 @@ defmodule Letflow.Approval.Stage do
 
       :rejected ->
         audit!(task, attrs.actor_id, "rejected", decision, 0, stage, prefix)
+        one_action_fact!(stage, projection, task, attrs.actor_id, prefix)
 
         case Engine.cancel_instance(
                task.instance_id,
