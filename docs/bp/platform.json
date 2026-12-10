@@ -4320,5 +4320,144 @@
     "scenario": null,
     "browser_scenario": "yes: test/uat/browser/BP-PLATFORM-01-register-tenant-ui.json",
     "requirement": "no REQ entry on main yet: the build tasks are queued after this page merges (docs/bp/uat-browser-scenario-format.md section 8)"
+  },
+  {
+    "id": "BP-PLATFORM-49",
+    "area": "platform",
+    "title": "A protected field is stored encrypted and shown masked",
+    "description": "DESIGN ONLY (T-4375, D-276; docs/bp/hr/p2-protected-field.md). The value is sealed with AES-256-GCM under a data key wrapped by the host master key (as lib/letflow/secrets.ex:177-190 does), stored with its mask (last four characters) and a keyed blind index; every read shows the mask; the change log keeps the fact, not the value. Nothing is built.",
+    "actors": [
+      {
+        "role": "Chief HR Officer (first user; any holder of the field's reveal permission)",
+        "permission": "the reveal permission named by the field declaration (HR: the P-1 permission, name UNVERIFIED); NOT in the tenant administrator's catch-all (owner D-276 answer 1)"
+      }
+    ],
+    "preconditions": [
+      "a module declared a protected field in its entity type",
+      "the master key LETFLOW_SECRETS_MASTER_KEY is set on the host (lib/letflow/secrets.ex:483)",
+      "invented data only"
+    ],
+    "tasks": [
+      {
+        "actor": "module author",
+        "forms": [
+          "type definition (planned flag protected)"
+        ],
+        "functions": [
+          "planned: protected-field flag in the entity definition validator"
+        ],
+        "route": [
+          "none (definition)"
+        ],
+        "code_refs": [
+          "lib/letflow/entities/field_policy.ex:1"
+        ],
+        "result": "the field is declared protected"
+      },
+      {
+        "actor": "Chief HR Officer",
+        "forms": [
+          "record card and list (web/src/pages/entities/, component UNVERIFIED)"
+        ],
+        "functions": [
+          "planned: seal on write (build task P2-2)",
+          "Letflow.Entities.RecordHistory (history shows 'changed')"
+        ],
+        "route": [
+          "POST /entities records write (route UNVERIFIED)"
+        ],
+        "code_refs": [
+          "lib/letflow/entities/record_history.ex:1",
+          "lib/letflow/secrets.ex:177"
+        ],
+        "result": "the mask is shown in lists, card and history; no plaintext or ciphertext in any answer"
+      }
+    ],
+    "inputs": [
+      "the full value typed once (invented in every test)"
+    ],
+    "outputs": [
+      "the mask on every read",
+      "one audit line per reveal, with no value"
+    ],
+    "refusals": [
+      "a caller without the permission, a record that does not exist and a record of another tenant get the same answer (INV-5); nothing changes and no reveal line is written"
+    ],
+    "tests": [],
+    "status": "planned",
+    "executed_by": "direct",
+    "scenario": null,
+    "browser_scenario": "planned: test/uat/browser/BP-PLATFORM-49-protected-field-masked.json",
+    "requirement": "no REQ entry yet: the build tasks P2-1..P2-5 are listed in docs/bp/hr/p2-protected-field.md section 5"
+  },
+  {
+    "id": "BP-PLATFORM-50",
+    "area": "platform",
+    "title": "A protected value is revealed by a logged action and found by exact match",
+    "description": "DESIGN ONLY (T-4375, D-276; docs/bp/hr/p2-protected-field.md). One explicit reveal per field and record: permission check, audit line first (action protected_field.reveal, field name only), then decrypt; the value shows 30 s on the screen. Exact-match search by the full value uses the blind index; prefix, sort, group, aggregate, join and export of the plaintext are refused. Nothing is built.",
+    "actors": [
+      {
+        "role": "Chief HR Officer (first user; any holder of the field's reveal permission)",
+        "permission": "the reveal permission named by the field declaration (HR: the P-1 permission, name UNVERIFIED); NOT in the tenant administrator's catch-all (owner D-276 answer 1)"
+      }
+    ],
+    "preconditions": [
+      "a module declared a protected field in its entity type",
+      "the master key LETFLOW_SECRETS_MASTER_KEY is set on the host (lib/letflow/secrets.ex:483)",
+      "invented data only"
+    ],
+    "tasks": [
+      {
+        "actor": "Chief HR Officer",
+        "forms": [
+          "record card: Reveal button (planned)"
+        ],
+        "functions": [
+          "planned: reveal function (build task P2-3)",
+          "Letflow.Audit.append_multi/4"
+        ],
+        "route": [
+          "planned: POST reveal route (path chosen by P2-3)"
+        ],
+        "code_refs": [
+          "lib/letflow/audit.ex:200",
+          "lib/letflow/api/authorization.ex:136"
+        ],
+        "result": "one value in one answer (no-store), one audit line without the value"
+      },
+      {
+        "actor": "Chief HR Officer",
+        "forms": [
+          "record list search box (planned)"
+        ],
+        "functions": [
+          "planned: blind-index equality filter (P2-4)",
+          "Letflow.Entities.FieldPolicy"
+        ],
+        "route": [
+          "POST /entities/query (web/src/api/entities.ts)"
+        ],
+        "code_refs": [
+          "lib/letflow/entities/field_policy.ex:1"
+        ],
+        "result": "the one record with that full value; a partial value finds nothing"
+      }
+    ],
+    "inputs": [
+      "the full value typed once (invented in every test)"
+    ],
+    "outputs": [
+      "the mask on every read",
+      "one audit line per reveal, with no value"
+    ],
+    "refusals": [
+      "a caller without the permission, a record that does not exist and a record of another tenant get the same answer (INV-5); nothing changes and no reveal line is written"
+    ],
+    "tests": [],
+    "status": "planned",
+    "executed_by": "direct",
+    "scenario": null,
+    "browser_scenario": "planned: test/uat/browser/BP-PLATFORM-50-protected-field-reveal.json",
+    "requirement": "no REQ entry yet: the build tasks P2-1..P2-5 are listed in docs/bp/hr/p2-protected-field.md section 5"
   }
 ]

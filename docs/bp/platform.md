@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `platform` has 48 process(es): 31 implemented, 12 partial, 5 planned. Executed by: 45 direct, 0 definition, 3 n/a.
+The area `platform` has 50 process(es): 31 implemented, 12 partial, 7 planned. Executed by: 47 direct, 0 definition, 3 n/a.
 
 ## The processes of the area
 
@@ -59,6 +59,8 @@ The area `platform` has 48 process(es): 31 implemented, 12 partial, 5 planned. E
 | BP-PLATFORM-46 | The team's problem-report export carries the new text fields, the number of images and whether the automatic picture is among them (no bytes) | Owner order (PM 8 Dec 2026). CORE: the read-only export GET /maintenance/v1/problem-reports (token ReportExportAuth, not a user permissio... | team forwarder (read-only export credential) | planned | direct | no | no | see report |
 | BP-PLATFORM-47 | When the automatic picture of the page could not be taken, the dialog says so in one line (en, ru, kk) | Owner order (PM 8 Dec 2026). CORE: the picture is drawn at the click, before the dialog opens, and any failure gives NO picture silently. | any signed-in user | planned | direct | no | no | see report |
 | BP-PLATFORM-48 | The UAT runner walks an owner-facing screen like an end user (browser scenario) | OWNER (PM 8 Dec 2026): 'UAT is the UAT runner, a robot, testing like an end user in the browser, automatic.' A browser scenario is ONE fi... | business analyst (writes the file); the UAT runner (plays it as the platform administrator of the dry_run block) | planned | direct | no | no | see report |
+| BP-PLATFORM-49 | A protected field is stored encrypted and shown masked | DESIGN ONLY (T-4375, D-276; docs/bp/hr/p2-protected-field.md). | Chief HR Officer (first user; any holder of the field's reveal permission) | planned | direct | no | no | see report |
+| BP-PLATFORM-50 | A protected value is revealed by a logged action and found by exact match | DESIGN ONLY (T-4375, D-276; docs/bp/hr/p2-protected-field.md). | Chief HR Officer (first user; any holder of the field's reveal permission) | planned | direct | no | no | see report |
 
 ## BP-PLATFORM-01 -- Register a tenant (company) through the registration process and look it up
 
@@ -2007,6 +2009,64 @@ OWNER (PM 8 Dec 2026): 'UAT is the UAT runner, a robot, testing like an end user
 - UAT: planned -- no runner scenario yet.
 - security: no
 
+## BP-PLATFORM-49 -- A protected field is stored encrypted and shown masked
+
+DESIGN ONLY (T-4375, D-276; docs/bp/hr/p2-protected-field.md). The value is sealed with AES-256-GCM under a data key wrapped by the host master key (as lib/letflow/secrets.ex:177-190 does), stored with its mask (last four characters) and a keyed blind index; every read shows the mask; the change log keeps the fact, not the value. Nothing is built.
+
+**Actors and their permissions.**
+
+- `Chief HR Officer (first user; any holder of the field's reveal permission)` -- the reveal permission named by the field declaration (HR: the P-1 permission, name UNVERIFIED); NOT in the tenant administrator's catch-all (owner D-276 answer 1)
+
+**Steps.**
+
+1. **module author**: screen `type definition (planned flag protected)`, call `none (definition)`, function `planned: protected-field flag in the entity definition validator`
+   Result: the field is declared protected
+2. **Chief HR Officer**: screen `record card and list (web/src/pages/entities/, component UNVERIFIED)`, call `POST /entities records write (route UNVERIFIED)`, function `planned: seal on write (build task P2-2)`, `Letflow.Entities.RecordHistory (history shows 'changed')`
+   Result: the mask is shown in lists, card and history; no plaintext or ciphertext in any answer
+
+**Refusals.**
+
+- a caller without the permission, a record that does not exist and a record of another tenant get the same answer (INV-5); nothing changes and no reveal line is written
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry yet: the build tasks P2-1..P2-5 are listed in docs/bp/hr/p2-protected-field.md section 5)
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+## BP-PLATFORM-50 -- A protected value is revealed by a logged action and found by exact match
+
+DESIGN ONLY (T-4375, D-276; docs/bp/hr/p2-protected-field.md). One explicit reveal per field and record: permission check, audit line first (action protected_field.reveal, field name only), then decrypt; the value shows 30 s on the screen. Exact-match search by the full value uses the blind index; prefix, sort, group, aggregate, join and export of the plaintext are refused. Nothing is built.
+
+**Actors and their permissions.**
+
+- `Chief HR Officer (first user; any holder of the field's reveal permission)` -- the reveal permission named by the field declaration (HR: the P-1 permission, name UNVERIFIED); NOT in the tenant administrator's catch-all (owner D-276 answer 1)
+
+**Steps.**
+
+1. **Chief HR Officer**: screen `record card: Reveal button (planned)`, call `planned: POST reveal route (path chosen by P2-3)`, function `planned: reveal function (build task P2-3)`, `Letflow.Audit.append_multi/4`
+   Result: one value in one answer (no-store), one audit line without the value
+2. **Chief HR Officer**: screen `record list search box (planned)`, call `POST /entities/query (web/src/api/entities.ts)`, function `planned: blind-index equality filter (P2-4)`, `Letflow.Entities.FieldPolicy`
+   Result: the one record with that full value; a partial value finds nothing
+
+**Refusals.**
+
+- a caller without the permission, a record that does not exist and a record of another tenant get the same answer (INV-5); nothing changes and no reveal line is written
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry yet: the build tasks P2-1..P2-5 are listed in docs/bp/hr/p2-protected-field.md section 5)
+- UAT: planned -- no runner scenario yet.
+- security: no
+
 ## Orphans (docs/bp/orphans-platform.md)
 
 | function | file:line | what it does | history | why it exists | proposed action |
@@ -2015,5 +2075,5 @@ OWNER (PM 8 Dec 2026): 'UAT is the UAT runner, a robot, testing like an end user
 
 ## Gaps of the area
 
-- 7 process(es) have no runner scenario: BP-PLATFORM-31, BP-PLATFORM-43, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48
-- 17 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-32, BP-PLATFORM-34, BP-PLATFORM-39, BP-PLATFORM-40, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48
+- 9 process(es) have no runner scenario: BP-PLATFORM-31, BP-PLATFORM-43, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48, BP-PLATFORM-49, BP-PLATFORM-50
+- 19 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-32, BP-PLATFORM-34, BP-PLATFORM-39, BP-PLATFORM-40, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48, BP-PLATFORM-49, BP-PLATFORM-50
