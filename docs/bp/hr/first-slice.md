@@ -10,21 +10,21 @@
 the BA's estimate in units of "one change a developer finishes in one sitting"; S = 1, M = 2-3, L = 4-6 changes. They are guesses to
 be checked by the designer after the platform gaps are settled.
 
-## Step 0 (before any build): three design checks, no code
+## Step 0 (before any build): design checks (P-2 postponed, D-277), no code
 
 | Id | Check | Why |
 |---|---|---|
 | P-1 | The permission carve-out: Chief HR Officer is not in the TENANT_ADMIN catch-all (README gap 1) | the tenant administrator must not read personal data |
-| P-2 | Encrypted, masked and revealable field type with a read log (README gap 2) | the IIN and the document number |
+| P-2 | **POSTPONED by the owner (D-277, 10 Dec 2026), not part of H1 or any later slice**: encrypted, masked and revealable field with a read log. The IIN and the document number are ordinary fields | none |
 | P-3 | An editable numbering counter with an audit line (README gap 3) | the Л/С counter set to 20 |
 
-If P-1 to P-3 need a core change, they come first and the owner sees them (D-253).
+If P-1 and P-3 need a core change, they come first and the owner sees them (D-253).
 
 ## Slices, in the order proposed
 
 | Slice | Content | Size | Depends on |
 |---|---|---|---|
-| H1 | The module shell: common module installable in any tenant; Chief HR Officer permission; setting `approval` (one person); Company signer with a date range; employee card (data of 1.2 on the org employee); change log and read log; masking | L | P-1, P-2 |
+| H1 | The module shell: common module installable in any tenant; Chief HR Officer permission; setting `approval` (one person); Company signer with a date range; employee card (data of 1.2 on the org employee); change log | L | P-1 |
 | H2 | Order engine: states (3), numbering series П, К, Л/С with the editable Л/С counter, order register list, "execute and approve" as one action with two log facts, cancel by a cancelling order | L | H1, P-3 |
 | H3 | Hiring process, 5 steps, with probation fields, the assignment register, contract register, personal sheet, tax-deduction statement; print filled and empty with our Russian templates | L | H2 |
 | H4 | Dismissal process, two types (by agreement; negative probation result with the employer's notice), compensation days proposed (needs the balance movement of H5, so the proposal can start with zero) | M | H3 |

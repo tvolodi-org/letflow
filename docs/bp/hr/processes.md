@@ -28,7 +28,7 @@ Preconditions: the Company record has the signer; the org structure has the unit
 | 2 | **Labour contract** | Chief HR Officer | contract form | number (contract register); salary typed once; probation fields (months, from, to; mandatory field, "none" allowed); kind open-ended or fixed-term (end date only if fixed-term); generate the Russian text | contract in state approved, printed |
 | 3 | **Hiring order** (series Л/С) | Chief HR Officer | order form | refuses to start without a contract (step 2 done); takes salary, position, unit, start date, probation from the contract; assigns the next Л/С number at approval; writes the **assignment record** (employee, unit, position, from date) | order approved, number given, assignment open, employee status "working", the vacation balance starts to accrue |
 | 4 | **Tax-deduction statement** | Chief HR Officer | print form | print prefilled with employer and employee names, empty boxes (A-8) | printed for the employee to tick and sign; nothing stored |
-| 5 | **Personal sheet** | Chief HR Officer | employee card data form | enter once the data of 1.2; IIN and document number are saved encrypted (controls.md); print filled or empty | card complete |
+| 5 | **Personal sheet** | Chief HR Officer | employee card data form | enter once the data of 1.2; IIN and document number are saved as ordinary fields (controls.md); print filled or empty | card complete |
 
 Refusal rules: a step 3 without step 2 is refused; the hiring order of a person already "working" in the same position is refused
 with a clear message; a fixed-term contract without an end date is refused; probation "from" later than "to" is refused.
@@ -108,8 +108,7 @@ director must sign inside the system is a later question (Q5).
 
 ## 2.8 Own-data view for an employee (specified, later slice)
 
-A signed-in employee sees only own card (personal sheet fields, own orders, own timesheet, own vacation balance), read-only, with the
-protected numbers masked. Not in the first slice: the employee has no login (A-34).
+A signed-in employee sees only own card (personal sheet fields, own orders, own timesheet, own vacation balance), read-only. Not in the first slice: the employee has no login (A-34).
 
 ## 2.9 Later processes (listed, not specified, owner answers 3 and 6)
 
