@@ -25,7 +25,7 @@ defmodule Letflow.Api.TenantSecurityManageTest do
   @perm :TenantSecurityManage
 
   test "S1 third-to-last core permission, tenant scope, resolves to itself, no route gates on it" do
-    assert Authorization.core_permissions() |> Enum.take(-12) |> hd() == @perm
+    assert Authorization.core_permissions() |> Enum.take(-13) |> hd() == @perm
     assert Authorization.permission_scope(@perm) == :tenant
     assert Authorization.required_permission(@perm) == @perm
 
@@ -101,13 +101,14 @@ defmodule Letflow.Api.TenantSecurityManageTest do
               :TasksReassignRouted,
               :ApprovalRulesManage,
               :ApprovalRoutesManage,
-              :LedgerSettingsManage
+              :LedgerSettingsManage,
+              :HrAccess
             ] do
       assert Authorization.role_allows?(:PLATFORM_ADMIN, p), inspect(p)
     end
 
     # TENANT_ADMIN holds exactly the tenant-scope permissions, except TasksWorkInScope (ruling 1)
-    for p <- Authorization.permissions() -- [:TasksWorkInScope] do
+    for p <- Authorization.permissions() -- [:TasksWorkInScope, :HrAccess] do
       assert Authorization.role_allows?(:TENANT_ADMIN, p) ==
                (Authorization.permission_scope(p) == :tenant),
              inspect(p)
