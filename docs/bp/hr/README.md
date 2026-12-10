@@ -32,6 +32,7 @@ tenant is created, no module is installed. The first slice H1 to H4 is accepted 
 | [controls.md](controls.md) | 3. document states, 4. permissions, 5. data protection |
 | [uat-outlines.md](uat-outlines.md) | 6. scenario outlines per process (API scenario tests and browser UAT) (invented data) |
 | [first-slice.md](first-slice.md) | 7. first-slice proposal with sizes |
+| [h6-timesheet.md](h6-timesheet.md) | design of slice H6 (the timesheet built from the owner's sample, the form as a tenant template; orders T2 to T4; close, reopen, print; T-4382): decisions, refusals, browser scenario outlines, build tasks H6-1..H6-7 (BP-PLATFORM-60 to 63) |
 | owner-questions.md (not linked) | the round-1 question page (T-4120); on main when that task merges |
 
 ## Scope and shape (owner answers D-262)
