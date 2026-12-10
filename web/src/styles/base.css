@@ -497,3 +497,7 @@ samp {
 .exam-assign-lede { margin: 0 0 var(--space-3); color: var(--ink-muted); font: var(--type-body-s); }
 
 .lf-dialog--big .lf-dialog__foot .lf-btn { min-height: calc(var(--control-h) * 2); flex: 1 1 auto; font: var(--type-heading-3); }
+
+/* BP-MAINTENANCE-29: the plan table scrolls inside .lf-table-wrap and never widens the page (390 px). */
+.lf-plan { contain: inline-size; max-width: 100%; }
+.lf-plan__note { margin-top: var(--space-3); color: var(--ink-muted); font: var(--type-body-s); }

@@ -5,7 +5,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { useAccess } from '@/auth/access'
 import { useAuth } from '@/auth/AuthContext'
 import { useToast } from '@/hooks/useToast'
@@ -85,26 +85,32 @@ function MaintenancePlanScreen() {
   }
 
   return (
-    <>
+    <div className="lf-plan">
       <PageHeader eyebrow={t('maintenance.common.eyebrow')} title={t('maintenance.plan.title')} lede={t('maintenance.plan.lede')} />
       <QueryStateBoundary
         state={plan.isError ? classifyError(plan.error) : plan.isLoading ? 'loading' : 'success'}
         onRetry={() => void plan.refetch()}
       >
         {plan.data?.class == null ? (
-          <p data-testid="plan-empty">{t('maintenance.plan.empty')}</p>
+          <div data-testid="plan-empty">
+            <p>{t('maintenance.plan.empty')}</p>
+            <Link to="/admin/assets/cards" className="lf-btn lf-btn--primary" data-testid="plan-empty-action">
+              {t('maintenance.plan.emptyAction')}
+            </Link>
+          </div>
         ) : (
           <div data-testid="plan-body">
             <p data-testid="plan-class">
               {t('maintenance.plan.class')}: {plan.data.class.code ?? ''} {plan.data.class.name ?? ''}
             </p>
+            <div className="lf-table-wrap">
             <table className="lf-table" data-testid="plan-table">
               <thead>
                 <tr>
                   <th>{t('maintenance.plan.date')}</th>
                   <th>{t('maintenance.plan.work')}</th>
                   <th>{t('maintenance.plan.includes')}</th>
-                  <th />
+                  <th aria-hidden="true" />
                 </tr>
               </thead>
               <tbody>
@@ -115,7 +121,13 @@ function MaintenancePlanScreen() {
                     <td>{e.includes.map(workName).join(', ')}</td>
                     <td>
                       {canMove && (
-                        <Button variant="ghost" size="sm" onClick={() => open(e)} data-testid="plan-move">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => open(e)}
+                          aria-label={t('maintenance.plan.moveLabel', { work: workName(e.work_key), date: e.date })}
+                          data-testid="plan-move"
+                        >
                           {t('maintenance.plan.move')}
                         </Button>
                       )}
@@ -124,7 +136,8 @@ function MaintenancePlanScreen() {
                 ))}
               </tbody>
             </table>
-            <p data-testid="plan-history-note">{t('maintenance.plan.history')}</p>
+            </div>
+            <p className="lf-plan__note" data-testid="plan-history-note">{t('maintenance.plan.history')}</p>
           </div>
         )}
       </QueryStateBoundary>
@@ -177,6 +190,6 @@ function MaintenancePlanScreen() {
           />
         </Field>
       </Dialog>
-    </>
+    </div>
   )
 }
