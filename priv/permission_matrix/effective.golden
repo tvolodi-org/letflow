@@ -1,11 +1,12 @@
 # letflow effective permission matrix
 # format: 1
 # regenerate: MIX_ENV=dev mix letflow.permission_matrix --write
-# modules: assets@0.31.0,catalog_items@0.5.0,codes@0.7.0,exam@0.1.0,locations@0.5.0,maintenance@0.6.0,mes_core@0.3.0,org@0.3.0,procurement@0.1.0,stock@0.27.0
+# modules: assets@0.33.0,catalog_items@0.7.0,codes@0.7.0,exam@0.1.0,locations@0.5.0,maintenance@0.10.0,mes_core@0.5.0,org@0.3.0,procurement@0.1.0,stock@0.29.0
 # roles: 9
-# permissions: 112
-# rows: 1008
+# permissions: 119
+# rows: 1071
 # columns: role permission allowed owner via
+AGENT_RUNNER ApprovalRoutesManage false core -
 AGENT_RUNNER ApprovalRulesManage false core -
 AGENT_RUNNER AssetsApprove false module:assets -
 AGENT_RUNNER AssetsCardWrite false module:assets -
@@ -15,10 +16,13 @@ AGENT_RUNNER AssetsPost false module:assets -
 AGENT_RUNNER AssetsRead false module:assets -
 AGENT_RUNNER AssetsReconcile false module:assets -
 AGENT_RUNNER AssetsReverse false module:assets -
+AGENT_RUNNER AssetsWithdraw false module:assets -
 AGENT_RUNNER AttachmentLinksIssue false core -
 AGENT_RUNNER AttachmentsManage false core -
 AGENT_RUNNER AttachmentsRead false core -
 AGENT_RUNNER AuditRead false core -
+AGENT_RUNNER CatalogConversionRead false module:catalog_items -
+AGENT_RUNNER CatalogLotQuality false module:catalog_items -
 AGENT_RUNNER CatalogLotsWrite false module:catalog_items -
 AGENT_RUNNER CodesRead false module:codes -
 AGENT_RUNNER CodesWrite false module:codes -
@@ -55,6 +59,7 @@ AGENT_RUNNER ExamSessionSave false module:exam -
 AGENT_RUNNER ExamSessionStart false module:exam -
 AGENT_RUNNER ExamSessionSubmit false module:exam -
 AGENT_RUNNER HelpRead true core core
+AGENT_RUNNER HrAccess false core -
 AGENT_RUNNER InstancesAdvanceTimer false core -
 AGENT_RUNNER InstancesCancel false core -
 AGENT_RUNNER InstancesRead false core -
@@ -63,7 +68,9 @@ AGENT_RUNNER IntegrationMappingsManage false core -
 AGENT_RUNNER LabelsManage false core -
 AGENT_RUNNER LedgerSettingsManage false core -
 AGENT_RUNNER LocationsWrite false module:locations -
+AGENT_RUNNER MaintenanceMeterReadingEnter false module:maintenance -
 AGENT_RUNNER MaintenanceOrderManage false module:maintenance -
+AGENT_RUNNER MaintenancePlanManage false module:maintenance -
 AGENT_RUNNER MaintenanceRead false module:maintenance -
 AGENT_RUNNER MaintenanceRequestCreate false module:maintenance -
 AGENT_RUNNER MembershipsRead true core core
@@ -118,6 +125,7 @@ AGENT_RUNNER TenantsManage false core -
 AGENT_RUNNER TokensManage false core -
 AGENT_RUNNER UsersGroupsRolesManage false core -
 AGENT_RUNNER WebhooksManage false core -
+CANDIDATE ApprovalRoutesManage false core -
 CANDIDATE ApprovalRulesManage false core -
 CANDIDATE AssetsApprove false module:assets -
 CANDIDATE AssetsCardWrite false module:assets -
@@ -127,10 +135,13 @@ CANDIDATE AssetsPost false module:assets -
 CANDIDATE AssetsRead false module:assets -
 CANDIDATE AssetsReconcile false module:assets -
 CANDIDATE AssetsReverse false module:assets -
+CANDIDATE AssetsWithdraw false module:assets -
 CANDIDATE AttachmentLinksIssue false core -
 CANDIDATE AttachmentsManage false core -
 CANDIDATE AttachmentsRead false core -
 CANDIDATE AuditRead false core -
+CANDIDATE CatalogConversionRead false module:catalog_items -
+CANDIDATE CatalogLotQuality false module:catalog_items -
 CANDIDATE CatalogLotsWrite false module:catalog_items -
 CANDIDATE CodesRead false module:codes -
 CANDIDATE CodesWrite false module:codes -
@@ -167,6 +178,7 @@ CANDIDATE ExamSessionSave true module:exam grant
 CANDIDATE ExamSessionStart true module:exam grant
 CANDIDATE ExamSessionSubmit true module:exam grant
 CANDIDATE HelpRead false core -
+CANDIDATE HrAccess false core -
 CANDIDATE InstancesAdvanceTimer false core -
 CANDIDATE InstancesCancel false core -
 CANDIDATE InstancesRead false core -
@@ -175,7 +187,9 @@ CANDIDATE IntegrationMappingsManage false core -
 CANDIDATE LabelsManage false core -
 CANDIDATE LedgerSettingsManage false core -
 CANDIDATE LocationsWrite false module:locations -
+CANDIDATE MaintenanceMeterReadingEnter false module:maintenance -
 CANDIDATE MaintenanceOrderManage false module:maintenance -
+CANDIDATE MaintenancePlanManage false module:maintenance -
 CANDIDATE MaintenanceRead false module:maintenance -
 CANDIDATE MaintenanceRequestCreate false module:maintenance -
 CANDIDATE MembershipsRead false core -
@@ -230,6 +244,7 @@ CANDIDATE TenantsManage false core -
 CANDIDATE TokensManage false core -
 CANDIDATE UsersGroupsRolesManage false core -
 CANDIDATE WebhooksManage false core -
+PLATFORM_ADMIN ApprovalRoutesManage false core -
 PLATFORM_ADMIN ApprovalRulesManage false core -
 PLATFORM_ADMIN AssetsApprove true module:assets core
 PLATFORM_ADMIN AssetsCardWrite true module:assets core
@@ -239,10 +254,13 @@ PLATFORM_ADMIN AssetsPost true module:assets core
 PLATFORM_ADMIN AssetsRead true module:assets core
 PLATFORM_ADMIN AssetsReconcile true module:assets core
 PLATFORM_ADMIN AssetsReverse true module:assets core
+PLATFORM_ADMIN AssetsWithdraw true module:assets core
 PLATFORM_ADMIN AttachmentLinksIssue true core core
 PLATFORM_ADMIN AttachmentsManage true core core
 PLATFORM_ADMIN AttachmentsRead true core core
 PLATFORM_ADMIN AuditRead true core core
+PLATFORM_ADMIN CatalogConversionRead true module:catalog_items core
+PLATFORM_ADMIN CatalogLotQuality true module:catalog_items core
 PLATFORM_ADMIN CatalogLotsWrite true module:catalog_items core
 PLATFORM_ADMIN CodesRead true module:codes core
 PLATFORM_ADMIN CodesWrite true module:codes core
@@ -279,6 +297,7 @@ PLATFORM_ADMIN ExamSessionSave true module:exam core
 PLATFORM_ADMIN ExamSessionStart true module:exam core
 PLATFORM_ADMIN ExamSessionSubmit true module:exam core
 PLATFORM_ADMIN HelpRead true core core
+PLATFORM_ADMIN HrAccess false core -
 PLATFORM_ADMIN InstancesAdvanceTimer true core core
 PLATFORM_ADMIN InstancesCancel true core core
 PLATFORM_ADMIN InstancesRead true core core
@@ -287,7 +306,9 @@ PLATFORM_ADMIN IntegrationMappingsManage true core core
 PLATFORM_ADMIN LabelsManage true core core
 PLATFORM_ADMIN LedgerSettingsManage false core -
 PLATFORM_ADMIN LocationsWrite true module:locations core
+PLATFORM_ADMIN MaintenanceMeterReadingEnter true module:maintenance core
 PLATFORM_ADMIN MaintenanceOrderManage true module:maintenance core
+PLATFORM_ADMIN MaintenancePlanManage true module:maintenance core
 PLATFORM_ADMIN MaintenanceRead true module:maintenance core
 PLATFORM_ADMIN MaintenanceRequestCreate true module:maintenance core
 PLATFORM_ADMIN MembershipsRead true core core
@@ -342,6 +363,7 @@ PLATFORM_ADMIN TenantsManage true core core
 PLATFORM_ADMIN TokensManage true core core
 PLATFORM_ADMIN UsersGroupsRolesManage true core core
 PLATFORM_ADMIN WebhooksManage true core core
+PROCESS_DESIGNER ApprovalRoutesManage false core -
 PROCESS_DESIGNER ApprovalRulesManage false core -
 PROCESS_DESIGNER AssetsApprove false module:assets -
 PROCESS_DESIGNER AssetsCardWrite false module:assets -
@@ -351,10 +373,13 @@ PROCESS_DESIGNER AssetsPost false module:assets -
 PROCESS_DESIGNER AssetsRead false module:assets -
 PROCESS_DESIGNER AssetsReconcile false module:assets -
 PROCESS_DESIGNER AssetsReverse false module:assets -
+PROCESS_DESIGNER AssetsWithdraw false module:assets -
 PROCESS_DESIGNER AttachmentLinksIssue true core core
 PROCESS_DESIGNER AttachmentsManage false core -
 PROCESS_DESIGNER AttachmentsRead true core core
 PROCESS_DESIGNER AuditRead false core -
+PROCESS_DESIGNER CatalogConversionRead false module:catalog_items -
+PROCESS_DESIGNER CatalogLotQuality false module:catalog_items -
 PROCESS_DESIGNER CatalogLotsWrite false module:catalog_items -
 PROCESS_DESIGNER CodesRead false module:codes -
 PROCESS_DESIGNER CodesWrite false module:codes -
@@ -391,6 +416,7 @@ PROCESS_DESIGNER ExamSessionSave false module:exam -
 PROCESS_DESIGNER ExamSessionStart false module:exam -
 PROCESS_DESIGNER ExamSessionSubmit false module:exam -
 PROCESS_DESIGNER HelpRead true core core
+PROCESS_DESIGNER HrAccess false core -
 PROCESS_DESIGNER InstancesAdvanceTimer false core -
 PROCESS_DESIGNER InstancesCancel false core -
 PROCESS_DESIGNER InstancesRead true core core
@@ -399,7 +425,9 @@ PROCESS_DESIGNER IntegrationMappingsManage false core -
 PROCESS_DESIGNER LabelsManage false core -
 PROCESS_DESIGNER LedgerSettingsManage false core -
 PROCESS_DESIGNER LocationsWrite false module:locations -
+PROCESS_DESIGNER MaintenanceMeterReadingEnter false module:maintenance -
 PROCESS_DESIGNER MaintenanceOrderManage false module:maintenance -
+PROCESS_DESIGNER MaintenancePlanManage false module:maintenance -
 PROCESS_DESIGNER MaintenanceRead false module:maintenance -
 PROCESS_DESIGNER MaintenanceRequestCreate false module:maintenance -
 PROCESS_DESIGNER MembershipsRead true core core
@@ -454,6 +482,7 @@ PROCESS_DESIGNER TenantsManage false core -
 PROCESS_DESIGNER TokensManage false core -
 PROCESS_DESIGNER UsersGroupsRolesManage false core -
 PROCESS_DESIGNER WebhooksManage false core -
+PROCESS_OPERATOR ApprovalRoutesManage false core -
 PROCESS_OPERATOR ApprovalRulesManage false core -
 PROCESS_OPERATOR AssetsApprove false module:assets -
 PROCESS_OPERATOR AssetsCardWrite false module:assets -
@@ -463,10 +492,13 @@ PROCESS_OPERATOR AssetsPost false module:assets -
 PROCESS_OPERATOR AssetsRead false module:assets -
 PROCESS_OPERATOR AssetsReconcile false module:assets -
 PROCESS_OPERATOR AssetsReverse false module:assets -
+PROCESS_OPERATOR AssetsWithdraw false module:assets -
 PROCESS_OPERATOR AttachmentLinksIssue true core core
 PROCESS_OPERATOR AttachmentsManage true core core
 PROCESS_OPERATOR AttachmentsRead true core core
 PROCESS_OPERATOR AuditRead true core core
+PROCESS_OPERATOR CatalogConversionRead false module:catalog_items -
+PROCESS_OPERATOR CatalogLotQuality false module:catalog_items -
 PROCESS_OPERATOR CatalogLotsWrite false module:catalog_items -
 PROCESS_OPERATOR CodesRead false module:codes -
 PROCESS_OPERATOR CodesWrite false module:codes -
@@ -503,6 +535,7 @@ PROCESS_OPERATOR ExamSessionSave false module:exam -
 PROCESS_OPERATOR ExamSessionStart false module:exam -
 PROCESS_OPERATOR ExamSessionSubmit false module:exam -
 PROCESS_OPERATOR HelpRead true core core
+PROCESS_OPERATOR HrAccess false core -
 PROCESS_OPERATOR InstancesAdvanceTimer true core core
 PROCESS_OPERATOR InstancesCancel true core core
 PROCESS_OPERATOR InstancesRead true core core
@@ -511,7 +544,9 @@ PROCESS_OPERATOR IntegrationMappingsManage false core -
 PROCESS_OPERATOR LabelsManage false core -
 PROCESS_OPERATOR LedgerSettingsManage false core -
 PROCESS_OPERATOR LocationsWrite false module:locations -
+PROCESS_OPERATOR MaintenanceMeterReadingEnter false module:maintenance -
 PROCESS_OPERATOR MaintenanceOrderManage false module:maintenance -
+PROCESS_OPERATOR MaintenancePlanManage false module:maintenance -
 PROCESS_OPERATOR MaintenanceRead false module:maintenance -
 PROCESS_OPERATOR MaintenanceRequestCreate false module:maintenance -
 PROCESS_OPERATOR MembershipsRead true core core
@@ -566,6 +601,7 @@ PROCESS_OPERATOR TenantsManage false core -
 PROCESS_OPERATOR TokensManage false core -
 PROCESS_OPERATOR UsersGroupsRolesManage false core -
 PROCESS_OPERATOR WebhooksManage true core core
+STOREKEEPER ApprovalRoutesManage false core -
 STOREKEEPER ApprovalRulesManage false core -
 STOREKEEPER AssetsApprove false module:assets -
 STOREKEEPER AssetsCardWrite false module:assets -
@@ -575,10 +611,13 @@ STOREKEEPER AssetsPost false module:assets -
 STOREKEEPER AssetsRead false module:assets -
 STOREKEEPER AssetsReconcile false module:assets -
 STOREKEEPER AssetsReverse false module:assets -
+STOREKEEPER AssetsWithdraw false module:assets -
 STOREKEEPER AttachmentLinksIssue false core -
 STOREKEEPER AttachmentsManage false core -
 STOREKEEPER AttachmentsRead false core -
 STOREKEEPER AuditRead false core -
+STOREKEEPER CatalogConversionRead false module:catalog_items -
+STOREKEEPER CatalogLotQuality false module:catalog_items -
 STOREKEEPER CatalogLotsWrite false module:catalog_items -
 STOREKEEPER CodesRead true module:codes grant
 STOREKEEPER CodesWrite false module:codes -
@@ -615,6 +654,7 @@ STOREKEEPER ExamSessionSave false module:exam -
 STOREKEEPER ExamSessionStart false module:exam -
 STOREKEEPER ExamSessionSubmit false module:exam -
 STOREKEEPER HelpRead true core core
+STOREKEEPER HrAccess false core -
 STOREKEEPER InstancesAdvanceTimer false core -
 STOREKEEPER InstancesCancel false core -
 STOREKEEPER InstancesRead false core -
@@ -623,7 +663,9 @@ STOREKEEPER IntegrationMappingsManage false core -
 STOREKEEPER LabelsManage false core -
 STOREKEEPER LedgerSettingsManage false core -
 STOREKEEPER LocationsWrite false module:locations -
+STOREKEEPER MaintenanceMeterReadingEnter false module:maintenance -
 STOREKEEPER MaintenanceOrderManage false module:maintenance -
+STOREKEEPER MaintenancePlanManage false module:maintenance -
 STOREKEEPER MaintenanceRead false module:maintenance -
 STOREKEEPER MaintenanceRequestCreate false module:maintenance -
 STOREKEEPER MembershipsRead true core core
@@ -678,6 +720,7 @@ STOREKEEPER TenantsManage false core -
 STOREKEEPER TokensManage false core -
 STOREKEEPER UsersGroupsRolesManage false core -
 STOREKEEPER WebhooksManage false core -
+TASK_WORKER ApprovalRoutesManage false core -
 TASK_WORKER ApprovalRulesManage false core -
 TASK_WORKER AssetsApprove false module:assets -
 TASK_WORKER AssetsCardWrite false module:assets -
@@ -687,10 +730,13 @@ TASK_WORKER AssetsPost false module:assets -
 TASK_WORKER AssetsRead false module:assets -
 TASK_WORKER AssetsReconcile false module:assets -
 TASK_WORKER AssetsReverse false module:assets -
+TASK_WORKER AssetsWithdraw false module:assets -
 TASK_WORKER AttachmentLinksIssue true core core
 TASK_WORKER AttachmentsManage false core -
 TASK_WORKER AttachmentsRead true core core
 TASK_WORKER AuditRead false core -
+TASK_WORKER CatalogConversionRead false module:catalog_items -
+TASK_WORKER CatalogLotQuality false module:catalog_items -
 TASK_WORKER CatalogLotsWrite false module:catalog_items -
 TASK_WORKER CodesRead false module:codes -
 TASK_WORKER CodesWrite false module:codes -
@@ -727,6 +773,7 @@ TASK_WORKER ExamSessionSave false module:exam -
 TASK_WORKER ExamSessionStart false module:exam -
 TASK_WORKER ExamSessionSubmit false module:exam -
 TASK_WORKER HelpRead true core core
+TASK_WORKER HrAccess false core -
 TASK_WORKER InstancesAdvanceTimer false core -
 TASK_WORKER InstancesCancel false core -
 TASK_WORKER InstancesRead true core core
@@ -735,7 +782,9 @@ TASK_WORKER IntegrationMappingsManage false core -
 TASK_WORKER LabelsManage false core -
 TASK_WORKER LedgerSettingsManage false core -
 TASK_WORKER LocationsWrite false module:locations -
+TASK_WORKER MaintenanceMeterReadingEnter false module:maintenance -
 TASK_WORKER MaintenanceOrderManage false module:maintenance -
+TASK_WORKER MaintenancePlanManage false module:maintenance -
 TASK_WORKER MaintenanceRead false module:maintenance -
 TASK_WORKER MaintenanceRequestCreate false module:maintenance -
 TASK_WORKER MembershipsRead true core core
@@ -790,6 +839,7 @@ TASK_WORKER TenantsManage false core -
 TASK_WORKER TokensManage false core -
 TASK_WORKER UsersGroupsRolesManage false core -
 TASK_WORKER WebhooksManage false core -
+TENANT_ADMIN ApprovalRoutesManage true core core
 TENANT_ADMIN ApprovalRulesManage true core core
 TENANT_ADMIN AssetsApprove true module:assets core
 TENANT_ADMIN AssetsCardWrite true module:assets core
@@ -799,10 +849,13 @@ TENANT_ADMIN AssetsPost true module:assets core
 TENANT_ADMIN AssetsRead true module:assets core
 TENANT_ADMIN AssetsReconcile true module:assets core
 TENANT_ADMIN AssetsReverse true module:assets core
+TENANT_ADMIN AssetsWithdraw true module:assets core
 TENANT_ADMIN AttachmentLinksIssue true core core
 TENANT_ADMIN AttachmentsManage true core core
 TENANT_ADMIN AttachmentsRead true core core
 TENANT_ADMIN AuditRead true core core
+TENANT_ADMIN CatalogConversionRead true module:catalog_items core
+TENANT_ADMIN CatalogLotQuality true module:catalog_items core
 TENANT_ADMIN CatalogLotsWrite true module:catalog_items core
 TENANT_ADMIN CodesRead true module:codes core
 TENANT_ADMIN CodesWrite true module:codes core
@@ -839,6 +892,7 @@ TENANT_ADMIN ExamSessionSave true module:exam core
 TENANT_ADMIN ExamSessionStart true module:exam core
 TENANT_ADMIN ExamSessionSubmit true module:exam core
 TENANT_ADMIN HelpRead true core core
+TENANT_ADMIN HrAccess false core -
 TENANT_ADMIN InstancesAdvanceTimer true core core
 TENANT_ADMIN InstancesCancel true core core
 TENANT_ADMIN InstancesRead true core core
@@ -847,7 +901,9 @@ TENANT_ADMIN IntegrationMappingsManage true core core
 TENANT_ADMIN LabelsManage true core core
 TENANT_ADMIN LedgerSettingsManage true core core
 TENANT_ADMIN LocationsWrite true module:locations core
+TENANT_ADMIN MaintenanceMeterReadingEnter true module:maintenance core
 TENANT_ADMIN MaintenanceOrderManage true module:maintenance core
+TENANT_ADMIN MaintenancePlanManage true module:maintenance core
 TENANT_ADMIN MaintenanceRead true module:maintenance core
 TENANT_ADMIN MaintenanceRequestCreate true module:maintenance core
 TENANT_ADMIN MembershipsRead true core core
@@ -902,6 +958,7 @@ TENANT_ADMIN TenantsManage false core -
 TENANT_ADMIN TokensManage true core core
 TENANT_ADMIN UsersGroupsRolesManage true core core
 TENANT_ADMIN WebhooksManage true core core
+TENANT_AUDITOR ApprovalRoutesManage false core -
 TENANT_AUDITOR ApprovalRulesManage false core -
 TENANT_AUDITOR AssetsApprove false module:assets -
 TENANT_AUDITOR AssetsCardWrite false module:assets -
@@ -911,10 +968,13 @@ TENANT_AUDITOR AssetsPost false module:assets -
 TENANT_AUDITOR AssetsRead false module:assets -
 TENANT_AUDITOR AssetsReconcile false module:assets -
 TENANT_AUDITOR AssetsReverse false module:assets -
+TENANT_AUDITOR AssetsWithdraw false module:assets -
 TENANT_AUDITOR AttachmentLinksIssue false core -
 TENANT_AUDITOR AttachmentsManage false core -
 TENANT_AUDITOR AttachmentsRead true core core
 TENANT_AUDITOR AuditRead true core core
+TENANT_AUDITOR CatalogConversionRead false module:catalog_items -
+TENANT_AUDITOR CatalogLotQuality false module:catalog_items -
 TENANT_AUDITOR CatalogLotsWrite false module:catalog_items -
 TENANT_AUDITOR CodesRead false module:codes -
 TENANT_AUDITOR CodesWrite false module:codes -
@@ -951,6 +1011,7 @@ TENANT_AUDITOR ExamSessionSave false module:exam -
 TENANT_AUDITOR ExamSessionStart false module:exam -
 TENANT_AUDITOR ExamSessionSubmit false module:exam -
 TENANT_AUDITOR HelpRead true core core
+TENANT_AUDITOR HrAccess false core -
 TENANT_AUDITOR InstancesAdvanceTimer false core -
 TENANT_AUDITOR InstancesCancel false core -
 TENANT_AUDITOR InstancesRead true core core
@@ -959,7 +1020,9 @@ TENANT_AUDITOR IntegrationMappingsManage false core -
 TENANT_AUDITOR LabelsManage false core -
 TENANT_AUDITOR LedgerSettingsManage false core -
 TENANT_AUDITOR LocationsWrite false module:locations -
+TENANT_AUDITOR MaintenanceMeterReadingEnter false module:maintenance -
 TENANT_AUDITOR MaintenanceOrderManage false module:maintenance -
+TENANT_AUDITOR MaintenancePlanManage false module:maintenance -
 TENANT_AUDITOR MaintenanceRead false module:maintenance -
 TENANT_AUDITOR MaintenanceRequestCreate false module:maintenance -
 TENANT_AUDITOR MembershipsRead true core core

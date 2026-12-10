@@ -1,0 +1,44 @@
+{
+  "name": "maintenance_meter",
+  "display_name": "Maintenance meter",
+  "description": "M-8 (REQ-923, BP-MAINTENANCE-28). A meter of one assets_card (hours, km, cycles). asset_card_id is a declarative record id of an assets_card checked in code (decision 0076). code is unique per card and never changes; at most 20 meters per card (checked by Letflow.Modules.Maintenance.Meters). The last value is derived from the readings, never stored here.",
+  "fields": [
+    {
+      "name": "asset_card_id",
+      "type": "string",
+      "required": true,
+      "queried": true
+    },
+    {
+      "name": "code",
+      "type": "string",
+      "required": true,
+      "queried": true
+    },
+    {
+      "name": "name",
+      "type": "string",
+      "required": false
+    },
+    {
+      "name": "unit",
+      "type": "string",
+      "required": true
+    },
+    {
+      "name": "active",
+      "type": "boolean",
+      "required": true
+    }
+  ],
+  "constraints": [
+    {
+      "name": "uq_maintenance_meter_card_code",
+      "type": "unique",
+      "fields": [
+        "asset_card_id",
+        "code"
+      ]
+    }
+  ]
+}

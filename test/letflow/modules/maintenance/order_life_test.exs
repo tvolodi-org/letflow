@@ -504,7 +504,7 @@ defmodule Letflow.Modules.Maintenance.OrderLifeTest do
            ]
   end
 
-  test "D-05: the permission matrix gained no row: the three atoms, the two catch-alls only" do
+  test "D-05: the permission matrix gained no row: the four atoms, the two catch-alls only" do
     {:ok, golden} = PermissionMatrix.parse(File.read!("priv/permission_matrix/effective.golden"))
 
     assert golden.modules["maintenance"] == Maintenance.manifest().version
@@ -512,7 +512,9 @@ defmodule Letflow.Modules.Maintenance.OrderLifeTest do
     atoms = Enum.map(Maintenance.manifest().permissions, &Atom.to_string/1)
 
     assert Enum.sort(atoms) == [
+             "MaintenanceMeterReadingEnter",
              "MaintenanceOrderManage",
+             "MaintenancePlanManage",
              "MaintenanceRead",
              "MaintenanceRequestCreate"
            ]
@@ -524,10 +526,14 @@ defmodule Letflow.Modules.Maintenance.OrderLifeTest do
           do: {role, atom}
 
     assert Enum.sort(holders) == [
+             {"PLATFORM_ADMIN", "MaintenanceMeterReadingEnter"},
              {"PLATFORM_ADMIN", "MaintenanceOrderManage"},
+             {"PLATFORM_ADMIN", "MaintenancePlanManage"},
              {"PLATFORM_ADMIN", "MaintenanceRead"},
              {"PLATFORM_ADMIN", "MaintenanceRequestCreate"},
+             {"TENANT_ADMIN", "MaintenanceMeterReadingEnter"},
              {"TENANT_ADMIN", "MaintenanceOrderManage"},
+             {"TENANT_ADMIN", "MaintenancePlanManage"},
              {"TENANT_ADMIN", "MaintenanceRead"},
              {"TENANT_ADMIN", "MaintenanceRequestCreate"}
            ]

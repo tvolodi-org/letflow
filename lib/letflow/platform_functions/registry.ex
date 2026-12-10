@@ -48,6 +48,7 @@ defmodule Letflow.PlatformFunctions.Registry do
     {"platform.validate_registration",
      {Letflow.PlatformFunctions.Impl.ValidateRegistration, :run, 1}},
     {"tenant.validate", {Letflow.PlatformFunctions.Impl.TenantValidate, :run, 1}},
+    {"tenant.derive_hostname", {Letflow.PlatformFunctions.Impl.TenantDeriveHostname, :run, 1}},
     {"tenant.create", {Letflow.PlatformFunctions.Impl.TenantCreate, :run, 1}},
     {"tenant.provision", {Letflow.PlatformFunctions.Impl.TenantProvision, :run, 1}},
     {"tenant.provision_realm_and_invite",

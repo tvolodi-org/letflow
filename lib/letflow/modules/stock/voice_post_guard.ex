@@ -29,6 +29,7 @@ defmodule Letflow.Modules.Stock.VoicePostGuard do
   alias Letflow.Definitions.InstanceDefinitionSnapshot
   alias Letflow.Engine
   alias Letflow.Engine.Task
+  alias Letflow.Modules.Stock.Documents.Kinds
   alias Letflow.EventStore.InstanceProjection
   alias Letflow.Repo
 
@@ -87,5 +88,31 @@ defmodule Letflow.Modules.Stock.VoicePostGuard do
     else
       _ -> {:error, "waits_for_approval"}
     end
+  end
+
+  @doc """
+  T-4084: does the `post` node of the active (else the latest stamped) definition of document kind `kind` name `distinct_from`
+  (a second person is needed)? Anything unreadable answers `true` (fail closed).
+  """
+  @spec four_eyes_on?(String.t(), term()) :: boolean()
+  def four_eyes_on?(prefix, kind) do
+    with %{definition: name} when is_binary(name) <- Kinds.get(kind),
+         %{graph: graph} <-
+           Repo.one(
+             from(d in Letflow.Definitions.ProcessDefinition,
+               where: d.name == ^name and is_nil(d.archived_at),
+               order_by: [desc: d.status == :active, desc: d.created_at],
+               limit: 1
+             ),
+             prefix: prefix
+           ),
+         %{"attributes" => attributes} <-
+           Enum.find(graph["nodes"] || [], &(&1["id"] == "post")) do
+      match?(%{"distinct_from" => [_ | _]}, attributes)
+    else
+      _ -> true
+    end
+  rescue
+    _ -> true
   end
 end

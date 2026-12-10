@@ -2,7 +2,7 @@
 import { client } from '@/api/client'
 export interface VoicePlace { id: string; code: string; name: string }
 export interface VoiceItem extends VoicePlace { baseUnit: string }
-export interface VoiceDraft { kind: string; items: VoiceItem[]; location: VoicePlace | null; toLocation: VoicePlace | null; quantity: string | null; transcript: string; notice?: string; lineStatus?: string }
+export interface VoiceDraft { kind: string; items: VoiceItem[]; location: VoicePlace | null; toLocation: VoicePlace | null; quantity: string | null; transcript: string; notice?: string; lineStatus?: string; command?: 'post' | 'save' }
 const BASE = '/api/v1/modules/stock/voice'
 export type VoiceLang = 'ru' | 'kk'
 export class VoiceAnswerError extends Error {}
@@ -34,6 +34,7 @@ export function parseVoiceDraft(body: unknown): VoiceDraft {
     quantity: (quantity as string | null | undefined) ?? null,
     transcript: text(b['transcript']), notice: typeof b['notice'] === 'string' ? b['notice'] : undefined,
     lineStatus: lineStatus(b['lines']),
+    command: b['command'] === 'post' || b['command'] === 'save' ? b['command'] : undefined,
   }
 }
 /** The audio goes as `voice.webm` or `voice.m4a`, chosen from the recorded type (as the PWA does). */
@@ -75,4 +76,28 @@ export function voiceErrorId(error: unknown): string {
   if (status === 502 || status === 504) return 'err.provider'
   if (status === 403 || status === 404) return 'err.denied'
   return 'err.generic'
+}
+
+const audioForm = (audio: Blob, lang: VoiceLang, token?: string): FormData => {
+  const form = new FormData()
+  form.append('audio', audio, audio.type.includes('mp4') ? 'voice.m4a' : 'voice.webm')
+  form.append('lang', lang)
+  if (token) form.append('token', token)
+  return form
+}
+export interface PostIntent { spoken: string; token: string }
+/** T-3584: the post command again, with the same audio; the server saves nothing and answers the one-time token and the summary. */
+export async function postVoiceIntent(id: string, audio: Blob, lang: VoiceLang, signal?: AbortSignal): Promise<PostIntent> {
+  const b = await client.post<Record<string, unknown>>(`${BASE}/documents/${encodeURIComponent(id)}/post-intent`, audioForm(audio, lang), signal)
+  if (typeof b?.['spoken'] !== 'string' || typeof b['token'] !== 'string') throw new VoiceAnswerError()
+  return { spoken: b['spoken'], token: b['token'] }
+}
+export interface PostOutcome { outcome: 'posted' | 'issued_not_posted' | 'cancelled' | 'refused'; reason: string | null }
+/** The confirmation word as audio, or the big button (`audio` absent). Only the server decides what was heard. */
+export async function postVoiceConfirm(id: string, token: string, lang: VoiceLang, audio?: Blob, signal?: AbortSignal): Promise<PostOutcome> {
+  const path = `${BASE}/documents/${encodeURIComponent(id)}/post-confirm`
+  const b = await client.post<Record<string, unknown>>(path, audio ? audioForm(audio, lang, token) : { token, by: 'button' }, signal)
+  const o = b?.['outcome']
+  if (o !== 'posted' && o !== 'issued_not_posted' && o !== 'cancelled' && o !== 'refused') throw new VoiceAnswerError()
+  return { outcome: o, reason: typeof b['reason'] === 'string' ? b['reason'] : null }
 }

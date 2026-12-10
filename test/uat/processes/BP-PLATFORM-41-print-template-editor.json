@@ -1,0 +1,128 @@
+{
+  "id": "BP-PLATFORM-41-print-template-editor",
+  "bp_entry": "BP-PLATFORM-41",
+  "title": "Edit a copy of a print template, pick known fields, reset to the country default",
+  "description": "Walkthrough of the planned template editor, runnable. Steps s1-s3 use routes that exist; the picker step is built. The upload of the edited Word file needs a multipart file body, a step kind the runner lacks: listed as a runner task, not scripted. Values are read at run time.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "preconditions": [
+    "the company country has the default form z1 (BP-PLATFORM-36)",
+    "no active company template of z1 at the start (read the list first)"
+  ],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "description": "the picker lists the closed names of z1 in groups (PROPOSED)",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/documents/official-form-templates/fields/z1"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "description": "copy the default z1, locale ru: a draft, the default untouched",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/documents/official-form-templates/defaults/z1/copy",
+        "body": {
+          "locale": "ru"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "$.status": "draft",
+          "$.form": "z1"
+        }
+      },
+      "save": {
+        "copy": "$.id"
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "description": "download the copy to edit it",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/documents/official-form-templates/${copy}/download"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "description": "preview the copy with the sample in ru",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/documents/official-form-templates/${copy}/preview?lang=ru"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "admin",
+      "description": "activate the copy",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/documents/official-form-templates/${copy}/activate",
+        "body": {
+          "reason_code": "go_live"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.status": "active"
+        }
+      }
+    },
+    {
+      "id": "s6",
+      "actor": "admin",
+      "description": "reset: retire the copy, the print returns to the default",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/documents/official-form-templates/${copy}/retire",
+        "body": {
+          "reason_code": "reset"
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s7",
+      "actor": "storekeeper",
+      "description": "a user without the permission cannot read the picker or copy",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/documents/official-form-templates/defaults/z1/copy",
+        "body": {}
+      },
+      "expect": {
+        "status": 403
+      }
+    }
+  ],
+  "cleanup": [],
+  "outputs": {}
+}

@@ -300,6 +300,42 @@ this section was written. It covers the types `catalog_uom`, `catalog_item`, `ca
     (the second place) in `report.txt`. Items have no edit form on the web yet (no item write route): the place
     is set by import.
 
+25. **Conversion table (MES plan U2, `catalog_items` 0.6.0).** A fifth type `catalog_uom_conversion` holds one
+    ratio per row: 1 `from_uom_id` = `factor` `to_uom_id` (strict decimal, scale 9, positive), an optional
+    `item_id` (an item-specific row overrides the general one) and `active`. Rows are usable both ways. The pure
+    converter is `Letflow.Modules.CatalogItems.Conversion` (`lib/letflow/modules/catalog_items/conversion.ex`): paths
+    of up to four rows (the plan said three, an unconfirmed assumption), and the density path (mass unit, litre unit and the item's `density_kg_per_l`) only when no
+    direct path exists. Limits: there is no import function, route or screen for the table yet (U3), the type is
+    managed (the generic routes refuse it), and nothing applies a conversion at posting (a source scan of all of `lib/` guards it). Refusal atoms: `:no_path` (plan name conversion_not_found), `:density_required` (density_missing), `:conversion_ambiguous`, `:dimension_mismatch`, `:invalid_row`, `:invalid_amount`. Upgrade class A (new type,
+    no step needed, `min_upgradable_from` unchanged).
+26. **Lot quality status (MES-L1, `catalog_items` 0.7.0; ISO 9001:2015 clause 8.6 release of products and 8.7 control of nonconforming output; 21 CFR 211.84 and 211.165; EU GMP Part I chapter 5 -- clause numbers quoted from memory, UNVERIFIED).**
+    `catalog_lot` has one optional enum `quality_status` (`quarantine`, `released`, `rejected`); absent reads as
+    `released`. The one writer of a CHANGE is `Letflow.Modules.CatalogItems.set_lot_quality/4`
+    (`lib/letflow/modules/catalog_items/lots.ex`), reached by `POST /api/v1/modules/catalog_items/lots/:id/quality`
+    (body `quality_status`, `idempotency_key`) behind the permission `CatalogLotQuality` (no `role_grants`: TENANT_ADMIN
+    and PLATFORM_ADMIN; an installation grants it to its QC role by role grant). Moves: quarantine to released,
+    quarantine to rejected, released to quarantine; `rejected` is final; the same status again is a no-op (no write,
+    no audit); anything else is 422 `transition_not_allowed`; an unknown status is 422 `field_invalid`. One audit
+    entry `catalog_lot.quality_changed`. A new lot stores no field (reads `released`) unless `create_lot` is given
+    `quarantine`; any other birth status (`rejected` included) is `field_invalid`. A lot made before 0.7.0 has no
+    `quality_status` and reads as `released`; there is no data step, because a declarative backfill fails a tenant
+    whose `catalog_lot` type has no instance yet. Between deploy and the module upgrade a tenant's active definition
+    has no `quality_status`: creating a lot without `quality_status` works, while a lot created in `quarantine` and a
+    quarantine of an existing lot are refused 422 `record_payload_invalid` until the upgrade runs. The field is not
+    queried, so the upgrade needs no table change. Stock reads the status only through the lot hold of item 27 below
+    (MES-S2, setting `lot_hold_enabled`, default off).
+
+27. **Lot hold (MES-S2, `stock` 0.29.0, REQ-920, decision 0087).** The stock posting guard is `Letflow.Modules.Stock.PostingGuard` (`lib/letflow/modules/stock/posting_guard.ex`):
+    the count freeze first (`location_frozen`, unchanged), then the lot rule, only when the stock setting `lot_hold_enabled`
+    is `true` (absent means false). Switch it with `PUT /api/v1/tenant/modules/stock/settings`; that PUT replaces the WHOLE
+    settings document, so send `count_freeze_limit_minutes` back too. A lot with `quality_status` `quarantine` or `rejected`
+    is then refused when it is issued, handed over, consumed by a batch (`batch_consume`), taken out by a kind change, or
+    transferred INTO a place with `customer_location` true: `409 posting_held`, `held_by` `lot-quarantine` or
+    `lot-rejected`, nothing written, audit `ledger.posting_held`. Receipt, opening, write-off, return, counts, batch
+    produce, reversals and transfers between the company's own places stay allowed. A lot with no stored status counts as
+    released. To release: `POST .../catalog_items/lots/:id/quality` (item 26), then complete the posting task again. The
+    quality writer takes the exclusive hold of the stock ledger, so a status change and a posting never interleave.
+
 ## Locations module limits
 
 Module `locations` (GH #3501 / REQ-625 skeleton, GH #3591 / REQ-645, decisions 0050 and 0066) as it

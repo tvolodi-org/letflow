@@ -329,6 +329,15 @@ describe('G gating', () => {
     expect(clientMock.post).not.toHaveBeenCalled()
   })
 
+  it('G1b a writer sees the assign-exam section in the builder; a reader does not', async () => {
+    await open()
+    expect(await screen.findByTestId('exam-assignments')).toBeInTheDocument()
+    cleanup()
+    renderAt(`/admin/bilimbaga/exam-builder/${EXAM}`, reader)
+    await screen.findByText(/do not have access/i)
+    expect(screen.queryByTestId('exam-assignments')).not.toBeInTheDocument()
+  })
+
   it('G2 a non-UUID id shows not-found and sends no request', async () => {
     renderAt('/admin/bilimbaga/exam-builder/not-a-uuid')
     expect(await screen.findByTestId('exam-builder-not-found')).toBeInTheDocument()

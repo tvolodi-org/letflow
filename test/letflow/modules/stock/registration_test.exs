@@ -31,7 +31,9 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
       "return" => %{sign_rule: :zero_sum_by_slot_1, reason_required: false},
       "count_difference" => %{sign_rule: :any, reason_required: true},
       "count_set" => %{sign_rule: :any, reason_required: true},
-      "kind_change_out" => %{sign_rule: :negative, reason_required: false}
+      "kind_change_out" => %{sign_rule: :negative, reason_required: false},
+      "batch_consume" => %{sign_rule: :negative, reason_required: false},
+      "batch_produce" => %{sign_rule: :positive, reason_required: false}
     },
     key_bounds: [],
     # REQ-836 (decision 0090): the tenant's negative balance setting applies to stock.
@@ -49,7 +51,7 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
       "posting_held" => "location_frozen",
       "balance_changed" => "quick_count_stale"
     },
-    posting_guard: %{module: Letflow.Modules.Stock.FreezeGuard, function: :check},
+    posting_guard: %{module: Letflow.Modules.Stock.PostingGuard, function: :check},
     policy: %{module: Letflow.Modules.Stock.LedgerPolicy, function: :declare}
   }
 
@@ -57,7 +59,7 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
     m = Stock.manifest()
     assert Catalog.validate(m) == :ok
     assert m.id == "stock"
-    assert m.version == "0.27.0"
+    assert m.version == "0.29.0"
     assert m.depends_on == ["catalog_items", "codes", "locations", "org"]
     assert m.pack == "modules/stock/pack.json"
 
@@ -95,6 +97,8 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
              "reverse_document",
              "post_count",
              "post_kind_change_out",
+             "post_batch_consume",
+             "post_batch_produce",
              "prepare_writeoff"
            ]
 
@@ -211,7 +215,11 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
              {"POST", "/voice/transcribe", :StockPost},
              {"POST", "/voice/draft-text", :StockPost},
              {"POST", "/voice/documents/:id/post-intent", :StockPost},
-             {"POST", "/voice/documents/:id/post-confirm", :StockPost}
+             {"POST", "/voice/documents/:id/post-direct", :StockPost},
+             {"POST", "/voice/documents/:id/post-confirm", :StockPost},
+             {"GET", "/minimums", :StockRead},
+             {"PUT", "/minimums", :StockPost},
+             {"DELETE", "/minimums/:id", :StockPost}
            ]
 
     assert Stock.router() == Letflow.Modules.Stock.Router
@@ -236,7 +244,7 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
     assert Enum.all?(r.slots, &(&1.format == :uuid))
 
     assert Map.keys(r.causes) |> Enum.sort() ==
-             ~w(count_difference count_set hand_over issue kind_change_out opening opening_negative receipt return transfer write_off)
+             ~w(batch_consume batch_produce count_difference count_set hand_over issue kind_change_out opening opening_negative receipt return transfer write_off)
 
     # REQ-718: one cause, sign rule any, a reason required
     assert r.causes["count_difference"] == %{sign_rule: :any, reason_required: true}
@@ -258,7 +266,7 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
              "balance_changed" => "quick_count_stale"
            }
 
-    assert r.posting_guard == %{module: Letflow.Modules.Stock.FreezeGuard, function: :check}
+    assert r.posting_guard == %{module: Letflow.Modules.Stock.PostingGuard, function: :check}
     assert r.policy == %{module: Letflow.Modules.Stock.LedgerPolicy, function: :declare}
   end
 
@@ -319,7 +327,9 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
     # T-3580: voice_command.ex (pure grammar), voice_confirmation.ex (Ecto schema) and voice_post.ex (the POST BY VOICE
     # context; its Repo calls are the ones the rule allows for the module's own tables) make 64.
     # T-3581: voice_post_guard.ex (the server re-check before a voice post; reads through Repo for its own lookups) makes 65.
-    assert length(files) == 65
+    # T-4225: minimums.ex (the minimum per item and place; reads and writes stock_minimum through Repo) makes 66.
+    # T-4250: posting_guard.ex (the composed posting guard, freeze first then the lot rule; reads the lot status through Repo) makes 67.
+    assert length(files) == 67
 
     sources = Enum.map(files, &{&1, File.read!(&1)})
     assert Mix.Tasks.Letflow.CheckBoundaries.rule_8_violations(sources) == []
@@ -333,10 +343,11 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
     # REQ-700: counts.ex reads and writes the count record types (Repo, Ecto.Query), never a ledger table.
     # REQ-765: freeze_state.ex reads the count order and freeze rows and writes the freeze audit entries (own tables only);
     # freeze_guard.ex is pure over it (no Repo), both are counted here (36).
+    # T-4250: posting_guard.ex reads the module setting and the lot quality rows (own tables, no ledger table).
     # GH 3735 R7: document_numbers.ex reads the core document and type rows (own tables) for the movement number.
     own_tables = fn path ->
       path =~
-        ~r{stock/(voice_post\.ex|voice_post_guard\.ex|voice_confirmation\.ex|documents(\.ex|/)|counts\.ex|count_sheet\.ex|count_differences\.ex|count_paperwork_source\.ex|document_numbers\.ex|freeze_state\.ex|count_hold\.ex)}
+        ~r{stock/(minimums\.ex|posting_guard\.ex|voice_post\.ex|voice_post_guard\.ex|voice_confirmation\.ex|documents(\.ex|/)|counts\.ex|count_sheet\.ex|count_differences\.ex|count_paperwork_source\.ex|document_numbers\.ex|freeze_state\.ex|count_hold\.ex)}
     end
 
     for {path, source} <- sources,

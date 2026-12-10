@@ -407,20 +407,26 @@ defmodule Letflow.Modules.Maintenance.RequestsRouterTest do
     end
   end
 
-  test "R-07: three atoms, no role grant, only the two administrator catch-alls hold them" do
-    atoms = [:MaintenanceRequestCreate, :MaintenanceRead, :MaintenanceOrderManage]
+  test "R-07: five atoms, no role grant, only the two administrator catch-alls hold them" do
+    atoms = [
+      :MaintenanceRequestCreate,
+      :MaintenanceRead,
+      :MaintenanceOrderManage,
+      :MaintenancePlanManage,
+      :MaintenanceMeterReadingEnter
+    ]
+
     manifest = Maintenance.manifest()
     assert manifest.permissions == atoms
     assert manifest.role_grants == %{}
 
-    assert Enum.map(manifest.route_policies, &elem(&1, 2)) |> Enum.sort() ==
-             Enum.sort(
-               atoms ++
-                 [:MaintenanceRead, :MaintenanceRead, :MaintenanceRead, :MaintenanceRead] ++
-                 [:MaintenanceRequestCreate] ++
-                 [:MaintenanceRead, :MaintenanceRead] ++
-                 [:MaintenanceOrderManage, :MaintenanceOrderManage]
-             )
+    assert manifest.route_policies |> Enum.map(&elem(&1, 2)) |> Enum.frequencies() == %{
+             MaintenanceRequestCreate: 2,
+             MaintenanceRead: 14,
+             MaintenanceOrderManage: 3,
+             MaintenancePlanManage: 8,
+             MaintenanceMeterReadingEnter: 1
+           }
 
     golden = File.read!("priv/permission_matrix/effective.golden") |> String.split("\n")
 

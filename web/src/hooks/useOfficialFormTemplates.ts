@@ -30,3 +30,23 @@ export function useOfficialFormTemplateTransition() {
     onSettled: () => qc.invalidateQueries({ queryKey: keys.officialFormTemplates.all() }),
   })
 }
+
+/** T-4258 — the names the field picker offers for a form: compiled platform data, never stale. */
+export function useOfficialFormFields(form: string) {
+  const keys = useTenantScopedQueryKeys()
+  return useQuery({
+    queryKey: keys.officialFormTemplates.fields(form),
+    queryFn: () => officialFormTemplatesApi.fields(form),
+    staleTime: Infinity,
+  })
+}
+
+/** T-4258 — copy the standard form of the company's country as a new draft. */
+export function useCopyOfficialFormDefault() {
+  const keys = useTenantScopedQueryKeys()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (v: { form: string; locale: TemplateLocale }) => officialFormTemplatesApi.copyDefault(v.form, v.locale),
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.officialFormTemplates.all() }),
+  })
+}

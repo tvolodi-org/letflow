@@ -1367,7 +1367,7 @@
         "route": "POST /api/v1/modules/stock/stock-workbook/check",
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:74",
-          "lib/letflow/modules/stock/router.ex:448"
+          "lib/letflow/modules/stock/router.ex:491"
         ],
         "result": "per-row Russian remarks and the changes a load would make against one org unit; writes no record, entry or number"
       },
@@ -1698,7 +1698,7 @@
     "id": "BP-STOCK-17",
     "area": "stock",
     "title": "Voice or typed draft of a document",
-    "description": "The storekeeper speaks (or types) a phrase; the system turns it into a server-checked draft of a document from the caller's own active items and places. Nothing is stored; the person confirms and creates the document normally. The old app's microphone call does the same on its own address.",
+    "description": "The storekeeper speaks (or types) a phrase; the system turns it into a server-checked draft of a document from the caller's own active items and places. Nothing is stored by the draft; the person confirms and creates the document normally. A typed Post command (post-direct) issues the draft and completes the caller's own post task, with the same guard as posting by voice. The old app's microphone call does the same on its own address.",
     "actors": [
       {
         "role": "STOREKEEPER",
@@ -1731,22 +1731,29 @@
         "forms": [
           "admin/stock/documents/new -> DocumentNewPage"
         ],
-        "functions": [],
+        "functions": [
+          "Letflow.Modules.Stock.VoicePostGuard.check",
+          "Letflow.Modules.Stock.VoicePostGuard.four_eyes_on?"
+        ],
         "route": [
           "POST /api/v1/modules/stock/voice/draft",
           "POST /api/v1/modules/stock/voice/transcribe",
           "POST /api/v1/modules/stock/voice/draft-text",
           "POST /api/v1/modules/stock/voice/documents/:id/post-intent",
-          "POST /api/v1/modules/stock/voice/documents/:id/post-confirm"
+          "POST /api/v1/modules/stock/voice/documents/:id/post-confirm",
+          "POST /api/v1/modules/stock/voice/documents/:id/post-direct"
         ],
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:25",
           "lib/letflow/modules/stock/router.ex:763",
           "lib/letflow/modules/stock/router.ex:769",
           "lib/letflow/modules/stock/router.ex:781",
-          "lib/letflow/modules/stock/router.ex:796"
+          "lib/letflow/modules/stock/router.ex:796",
+          "lib/letflow/modules/stock/router.ex:830",
+          "lib/letflow/modules/stock/voice_post_guard.ex:41",
+          "lib/letflow/modules/stock/voice_post_guard.ex:98"
         ],
-        "result": "a draft (kind, items, location, quantity, transcript); read only"
+        "result": "a draft (kind, items, location, quantity, transcript); read only. The typed post-direct route issues and posts a draft document, or refuses with the reason"
       },
       {
         "actor": "SHARED_ACCESS",
@@ -2082,7 +2089,7 @@
         ],
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx:74",
-          "lib/letflow/modules/stock/router.ex:448",
+          "lib/letflow/modules/stock/router.ex:491",
           "lib/letflow/modules/stock/router.ex:763",
           "test/letflow/modules/stock/stock_workbook_import_test.exs:1",
           "test/letflow/modules/stock/voice_audio_regression_test.exs:1"
@@ -3468,7 +3475,7 @@
         "code_refs": [
           "lib/letflow/modules/stock/router.ex:425",
           "lib/letflow/modules/stock/router.ex:371",
-          "lib/letflow/modules/stock/router.ex:448",
+          "lib/letflow/modules/stock/router.ex:491",
           "lib/letflow/modules/stock/router.ex:489",
           "lib/letflow/modules/stock/router.ex:1716",
           "priv/permission_matrix/effective.golden:650",
@@ -3680,7 +3687,7 @@
     "id": "BP-STOCK-46",
     "area": "stock",
     "title": "Inspection document of an issued receipt (the damaged quantity per receipt line)",
-    "description": "An inspector records the damaged quantity of one issued receipt, one number per receipt line (0 included). The call saves and issues the inspection document (prefix INS). It posts nothing itself, but its issue starts the composite stock_receive_inspect (stock pack 0.27.0): the composite posts the receipt with its own receipt child and, when the damaged quantity is over the threshold, has the write-off approved by another person and posted by the writeoff child.",
+    "description": "An inspector records the damaged quantity of one issued receipt, one number per receipt line (0 included). The call saves and issues the inspection document (prefix INS). It posts nothing itself, but its issue starts the composite stock_receive_inspect (stock pack 0.28.0): the composite posts the receipt with its own receipt child and, when the damaged quantity is over the threshold, has the write-off approved by another person and posted by the writeoff child.",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -4296,5 +4303,97 @@
     ],
     "scenario": "test/uat/processes/BP-SUB-01-receive-with-inspection.json",
     "requirement": "PILOT-SUB lane (T-2848, D-205, D-222 option B)"
+  },
+  {
+    "id": "BP-STOCK-56",
+    "area": "stock",
+    "title": "Low-stock list: items below their minimum at a place",
+    "description": "A storekeeper or administrator opens a list of what to reorder: every item and place pair whose balance is below the minimum set for that item AND that place (D-269: ONE MINIMUM PER ITEM AND PLACE; there is no single minimum per item). An administrator or storekeeper with the write permission sets the minimum of a pair; a pair with no minimum is never on the list. The list is read-only and posts nothing. It is also the base for spare parts of the maintenance module (design later). Common practice: reorder-point inventory control, where the reorder point is held per stock-keeping location (Silver, Pyke, Thomas, Inventory and Production Management in Supply Chains, 4th ed., ch. on reorder point systems; APICS CPIM learning system, inventory control) (UNVERIFIED chapter numbers). CORE: the minimum per item and place, the below-minimum list. TENANT CUSTOMIZATION: the minimums themselves (data), later a safety-stock or lead-time rule.",
+    "actors": [
+      {
+        "role": "STOREKEEPER",
+        "permission": "StockRead"
+      },
+      {
+        "role": "TENANT_ADMIN",
+        "permission": "StockRead (read); StockPost (set or delete a minimum; the STOREKEEPER holds both)"
+      }
+    ],
+    "preconditions": [
+      "module stock installed",
+      "items and places exist and the balances route answers for them"
+    ],
+    "tasks": [
+      {
+        "actor": "STOREKEEPER",
+        "forms": [],
+        "functions": [
+          "Letflow.Modules.Stock.Minimums.put",
+          "Letflow.Modules.Stock.Minimums.delete"
+        ],
+        "route": [
+          "PUT /api/v1/modules/stock/minimums",
+          "DELETE /api/v1/modules/stock/minimums/:id"
+        ],
+        "code_refs": [
+          "lib/letflow/modules/stock/router.ex:451",
+          "lib/letflow/modules/stock/router.ex:465",
+          "lib/letflow/modules/stock/minimums.ex:33"
+        ],
+        "result": "the minimum of one (item, place) pair is set or replaced (200) or deleted (204); stored in the tenant table stock_minimum (one row per pair, quantity in the item's base unit); tenant-wide callers only"
+      },
+      {
+        "actor": "STOREKEEPER",
+        "forms": [],
+        "functions": [
+          "Letflow.Modules.Stock.Minimums.list"
+        ],
+        "route": [
+          "GET /api/v1/modules/stock/minimums"
+        ],
+        "code_refs": [
+          "lib/letflow/modules/stock/router.ex:436",
+          "lib/letflow/modules/stock/minimums.ex:66"
+        ],
+        "result": "the pairs with a minimum, each with on_hand (ledger balance summed per item and place), shortfall and below; ?below=true keeps only the pairs under their minimum; a pair without a minimum is never listed"
+      },
+      {
+        "actor": "STOREKEEPER",
+        "forms": [
+          "admin/stock/low-stock"
+        ],
+        "functions": [
+          "LowStockPage"
+        ],
+        "route": [
+          "GET /api/v1/modules/stock/minimums",
+          "PUT /api/v1/modules/stock/minimums",
+          "DELETE /api/v1/modules/stock/minimums/:id"
+        ],
+        "code_refs": [
+          "web/src/modules/stock/stockRoutes.tsx:83",
+          "web/src/modules/stock/lowStock/LowStockPage.tsx:283"
+        ],
+        "result": "the low-stock screen (menu Low stock, StockRead): the set minimums with the below-minimum rows marked, the filter Below minimum only (on by default), a StockPost holder sets, replaces and deletes a minimum per item and place; a scoped reader gets the \"not available to you\" state. Not walked in a browser yet"
+      }
+    ],
+    "inputs": [
+      "item",
+      "place",
+      "minimum quantity"
+    ],
+    "outputs": [
+      "the list of item, place, balance, minimum, shortfall"
+    ],
+    "refusals": [
+      "a role without StockRead: 403",
+      "an item or place of another company: 404 (uniform, INV-5)",
+      "a negative or non-numeric minimum: 422",
+      "a pair with no minimum is not listed (not an error)"
+    ],
+    "scenario": "test/uat/processes/BP-STOCK-56-low-stock-minimum.json",
+    "uat": "API scenario test test/uat/processes/BP-STOCK-56-low-stock-minimum.json (set a minimum, read the below list, replace, refuse a negative, delete). The screen itself is NOT walked in a browser: the runner browser driver has no low-stock screen.",
+    "requirement": "server part delivered by T-4225 (NEW-STK-01a); screen by T-4287 (NEW-STK-01b); owner answer D-269 item 4",
+    "status": "implemented"
   }
 ]

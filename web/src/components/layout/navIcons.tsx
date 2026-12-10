@@ -19,6 +19,7 @@ const ICONS: Record<string, LucideIcon> = {
   '/admin/groups': UsersRound,
   '/admin/tokens': KeyRound,
   '/admin/audit': ScrollText,
+  '/admin/process-metrics': BarChart3,
   '/admin/print-templates': ClipboardList,
   '/admin/notification-templates': Mail,
   '/admin/import': FileUp,

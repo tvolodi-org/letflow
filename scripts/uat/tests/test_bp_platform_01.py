@@ -25,6 +25,7 @@ FILE = HERE.parents[2] / "test" / "uat" / "processes" / "BP-PLATFORM-01-register
 # the realm sit between record_onboarding and bind_realm.
 CALLS = {
     "validate": "tenant.validate",
+    "derive_hostname": "tenant.derive_hostname",
     "create": "tenant.create",
     "provision": "tenant.provision",
     "record_lifecycle": "tenant.record_lifecycle",
@@ -35,11 +36,12 @@ CALLS = {
     "install_default_modules": "tenant.install_default_modules",
     "notify": "tenant.notify_admin",
 }
-V4 = ["start", "form_gate", "tenant_data", "validate", "create", "provision", "record_lifecycle",
-      "record_onboarding", "realm_gate", "provision_realm", "bind_realm", "grant_first_admins",
+V4 = ["start", "form_gate", "tenant_data", "validate", "derive_hostname", "create", "provision",
+      "record_lifecycle", "record_onboarding", "realm_gate", "provision_realm", "bind_realm", "grant_first_admins",
       "install_default_modules", "notify_gate", "notify", "end"]
 EDGES = [("start", "form_gate"), ("form_gate", "validate"), ("form_gate", "tenant_data"),
-         ("tenant_data", "validate"), ("validate", "create"), ("create", "provision"), ("provision", "record_lifecycle"),
+         ("tenant_data", "validate"), ("validate", "derive_hostname"), ("derive_hostname", "create"),
+         ("create", "provision"), ("provision", "record_lifecycle"),
          ("record_lifecycle", "record_onboarding"), ("record_onboarding", "realm_gate"),
          ("realm_gate", "provision_realm"), ("realm_gate", "bind_realm"), ("provision_realm", "bind_realm"),
          ("bind_realm", "grant_first_admins"), ("grant_first_admins", "install_default_modules"),
@@ -57,6 +59,7 @@ FUNCTIONS = [
     "platform.validate_registration",
     "tenant.bind_realm",
     "tenant.create",
+    "tenant.derive_hostname",
     "tenant.grant_first_admins",
     "tenant.install_default_modules",
     "tenant.notify_admin",
@@ -199,7 +202,7 @@ class StepA(unittest.TestCase):
         """T-3105: the catalogue is compiled and grows; an assertion by position goes red for
         a reason that has nothing to do with the scenario (a new entry shifts every index)."""
         catalogue = registry()
-        self.assertEqual(17, len(catalogue["items"]))  # the compiled catalogue of today
+        self.assertEqual(18, len(catalogue["items"]))  # the compiled catalogue of today
         self.assertTrue(self.verdict("A3a", catalogue))
         # the order of the catalogue is no part of the answer
         self.assertTrue(self.verdict("A3a", {"items": list(reversed(catalogue["items"]))}))
@@ -247,9 +250,9 @@ class StepsBToH(unittest.TestCase):
 
     def test_the_steps_run_in_the_order_of_the_scenario(self):
         ids = list(self.steps)
-        order = ["A1", "A2", "A3a", "A3b", "A5", "A6", "B0a", "B0b", "B0c", "B1n", "B1", "B1t", "B1f", "B1v", "B2", "B3", "C1", "C2", "C3", "C3r", "C4", "C5", "D1",
-                 "D2", "D3", "D4", "M1", "M2", "M3", "M4", "M5", "D5", "E1", "E2", "E3", "E4", "E5", "E6", "F1", "F2", "F3", "F5", "F6", "F7", "F8", "F9", "F10", "G1", "G2",
-                 "G3", "G4", "G5", "G6", "H1", "H2", "H3", "H4", "H5", "H6"]
+        order = ["A1", "A2", "A3a", "A3b", "A5", "A6", "B0a", "B0b", "B0c", "B1n", "B1", "B1t", "B1f", "W1", "W1t", "W1f", "W1v", "W2", "W2t", "W2f", "W2v", "B1v", "B2", "B3", "C1", "C2", "C3", "C3r", "C4", "C5", "D1",
+                 "D2", "D3", "D4", "M1", "M2", "M3", "M4", "M5", "D5", "E1", "E2", "E3", "E4", "F1", "F2", "F3", "F5", "F6", "F7", "F8", "F9", "F10", "G1", "G2",
+                 "G3", "G4", "G5", "G6", "H1", "H2", "H3", "H4", "H5a", "H5", "H6"]
         self.assertEqual(order, ids)
         self.assertLess(ids.index("B0b"), ids.index("B1"))  # the allowed destination comes before the mail step
 
@@ -275,6 +278,8 @@ class StepsBToH(unittest.TestCase):
 
     def test_t3210_each_deactivated_tenant_is_purged_right_after_and_only_that_one(self):
         ids = [c["id"] for c in self.process["cleanup"]]
+        for cid in ("cw1", "cw2"):  # T-4272: the full-payload registrations are purged as well
+            self.assertEqual(self.process["cleanup"][[c["id"] for c in self.process["cleanup"]].index(cid) + 1]["id"], cid + "p")
         for i, cid in zip((1, 2, 3, 4), ("c3", "c4", "c5", "c6")):
             purge = self.cleanup[cid + "p"]
             self.assertEqual(ids.index(cid) + 1, ids.index(cid + "p"))  # right after its deactivate
@@ -282,16 +287,16 @@ class StepsBToH(unittest.TestCase):
             self.assertEqual([f"slug{i}"], purge["requires"])  # skipped when the run made no such tenant
             self.assertEqual(200, purge["expect"]["status"])  # a refusal is a loud cleanup failure
         purges = [c for c in self.process["cleanup"] if c["do"]["path"].endswith("/purge")]
-        self.assertEqual(4, len(purges))  # the four tenants of this run, no sweep, no fixed name
+        self.assertEqual(6, len(purges))  # the six tenants of this run (T-4272: two full-payload ones), no sweep, no fixed name
         for c in purges:
-            self.assertRegex(c["do"]["path"], r"^/api/v1/tenants/\$\{slug[1-4]\}/purge$")
+            self.assertRegex(c["do"]["path"], r"^/api/v1/tenants/\$\{slug(?:[1-4]|_w[12])\}/purge$")
 
     def test_every_cleanup_step_is_conditional_on_what_the_run_made(self):
         for step in self.process["cleanup"]:
             self.assertTrue(step.get("requires"), step["id"])
         self.assertEqual(["rolled_back"], self.cleanup["c1"]["skip_if"])
         self.assertEqual({"definitions": ["platform.register_tenant"],
-                          "instances": ["${instance_id1}", "${instance_id2}", "${instance_id3}", "${instance_id4}"]},
+                          "instances": ["${instance_id1}", "${instance_id2}", "${instance_id3}", "${instance_id4}", "${instance_id_w1}", "${instance_id_w2}"]},
                          self.process["platform_residue"])
 
     def test_the_trap_steps_name_the_two_causes_and_are_bounded(self):
@@ -320,19 +325,20 @@ class StepsBToH(unittest.TestCase):
         self.assertTrue(self.verdict("B3", self.log(V4)))
         self.assertFalse(self.verdict("B2", {"steps": []}))
 
-    def test_e3_the_failed_step_is_named(self):
-        rows = self.log(self.DIRECT, {"notify": "failed"})
-        next(r for r in rows["steps"] if r["node_id"] == "notify")["last_failure_kind"] = "refused"
-        self.assertTrue(self.verdict("E3", rows))
+    def test_e3_a_refused_notice_is_a_warning_not_a_failed_step(self):
+        # T-4343: the notice is not a required step; the step completes and the instance COMPLETES
+        warned = self.log(self.DIRECT)
+        next(r for r in warned["steps"] if r["node_id"] == "notify")["last_failure_kind"] = \
+            "platform_call_notify_refused"
+        self.assertTrue(self.verdict("E3", warned))
+        # the warning is ON THE INSTANCE: a notify row without the code is refused
         self.assertFalse(self.verdict("E3", self.log(self.DIRECT)))
-        self.assertTrue(self.verdict("E2", {"status": "ERROR"}))
-        self.assertFalse(self.verdict("E2", {"status": "COMPLETED"}))
-
-    def test_e6_a_second_attempt_is_shown(self):
-        rows = self.log(self.DIRECT, {"notify": "failed"})
-        next(r for r in rows["steps"] if r["node_id"] == "notify")["attempts"] = 2
-        self.assertTrue(self.verdict("E6", rows))
-        self.assertFalse(self.verdict("E6", self.log(self.DIRECT, {"notify": "failed"})))
+        failed = self.log(self.DIRECT, {"notify": "failed"})
+        next(r for r in failed["steps"] if r["node_id"] == "notify")["last_failure_kind"] = \
+            "platform_call_notify_refused"
+        self.assertFalse(self.verdict("E3", failed))
+        self.assertTrue(self.verdict("E2", {"status": "COMPLETED"}))
+        self.assertFalse(self.verdict("E2", {"status": "ERROR"}))
 
     def test_f_the_edited_version_has_the_file_step_and_g_the_rollback_does_not(self):
         self.assertTrue(self.verdict("F8", self.log(self.FILED)))
@@ -472,7 +478,7 @@ class StepsBToH(unittest.TestCase):
         self.assertEqual({"tenant_id": "$.id"}, self.cleanup["c3"]["record_realm"])
         # T-3383: every other tenant of the run records the realm its answer shows (none for E1, F6, G3 today)
         recorded = {c["id"]: c["record_realm"] for c in self.process["cleanup"] if "record_realm" in c}
-        self.assertEqual(["c3", "c4", "c5", "c6"], list(recorded))
+        self.assertEqual(["c3", "c4", "c5", "c6", "cw1", "cw2"], list(recorded))
         for sid in ("c4", "c5", "c6"):
             self.assertEqual({"realm": "$.idp_realm_id"}, recorded[sid])
 

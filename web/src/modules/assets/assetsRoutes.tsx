@@ -10,7 +10,8 @@ import BalancesPage from './register/BalancesPage'
 import MovementsPage from './register/MovementsPage'
 import AssetCountsPage from './counts/AssetCountsPage'
 import AssetsHelpPage from './help/AssetsHelpPage'
-import { ASSETS_CARD_WRITE, ASSETS_POST, ASSETS_READ } from './assetsPermissions'
+import AssetsSettingsPage from './settings/AssetsSettingsPage'
+import { ASSETS_CARD_WRITE, ASSETS_POST, ASSETS_READ, MODULES_MANAGE } from './assetsPermissions'
 
 function guard(page: ReactNode, permission: string = ASSETS_CARD_WRITE) {
   return <RequirePermission permission={permission}>{page}</RequirePermission>
@@ -28,6 +29,7 @@ export const assetsRouteObjects: RouteObject[] = [
       { path: 'movements', element: guard(<MovementsPage />, ASSETS_READ) },
       { path: 'counts', element: guard(<AssetCountsPage />, ASSETS_READ) },
       { path: 'counts/:id', element: guard(<AssetCountsPage />, ASSETS_READ) },
+      { path: 'settings', element: guard(<AssetsSettingsPage />, MODULES_MANAGE) },
       { path: 'help/:topic', element: <AssetsHelpPage /> },
     ],
   },

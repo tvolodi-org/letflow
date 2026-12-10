@@ -2,7 +2,7 @@
   "id": "BP-STOCK-07",
   "bp_entry": "BP-STOCK-07",
   "title": "Opening balances: the storekeeper prepares, another person approves",
-  "description": "A new client's first stock load. The storekeeper prepares an opening document of `quantity` units (default 3) for one item at one place, runs the check (every line answers with no reason, nothing is written), issues it and completes the Submit task. Nothing is in the ledger yet: the balance is unchanged. The storekeeper has no approval right (the Approve task of the opening is the answer of a task that does not exist, 404). The administrator, a different person than the preparer, claims and completes the Approve task: the document is posted and the balance grows by the quantity. The cleanup reverses the opening (reason fields required) and the administrator completes the Reverse task, so the balance returns to its start. Follows the double-entry and four-eyes practice for a first load: the preparer never approves; the tenant adapts it by the approval rule of the opening (stock_opening/approve) and by the process definition.",
+  "description": "A new client's first stock load. The storekeeper prepares an opening document of `quantity` units (default 3) for one item at one place, runs the check (every line answers with no reason, nothing is written), issues it (the issue completes the Submit task for the issuing user). Nothing is in the ledger yet: the balance is unchanged. The storekeeper has no approval right (the Approve task of the opening is the answer of a task that does not exist, 404). The administrator, a different person than the preparer, claims and completes the Approve task: the document is posted and the balance grows by the quantity. The cleanup reverses the opening (reason fields required) and the administrator completes the Reverse task, so the balance returns to its start. Follows the double-entry and four-eyes practice for a first load: the preparer never approves; the tenant adapts it by the approval rule of the opening (stock_opening/approve) and by the process definition.",
   "tenant": "${tenant}",
   "inputs": ["item", "place", "org_unit", "responsible"],
   "defaults": {"quantity": "3"},
@@ -76,13 +76,10 @@
     },
     {
       "id": "s4",
+      "note": "the issue of an opening completes its own submit task for the issuing user (REQ-726, Posting.complete_submit): there is no pending submit task to wait for, the document stays issued until the approval",
       "actor": "storekeeper",
-      "do": {
-        "wait_task": {"for_document": "${doc_id}", "step": "submit", "within_s": 30},
-        "claim": true,
-        "complete": {"body": {}}
-      },
-      "expect": {"status": 200}
+      "do": {"api": "GET", "path": "/api/v1/modules/stock/documents/${doc_id}"},
+      "expect": {"status": 200, "json": {"state": "issued"}}
     },
     {
       "id": "s5",

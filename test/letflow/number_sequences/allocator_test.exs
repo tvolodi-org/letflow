@@ -64,6 +64,14 @@ defmodule Letflow.NumberSequences.AllocatorTest do
   defp clock(%DateTime{} = at),
     do: Application.put_env(:letflow, :number_sequences_clock, fn -> at end)
 
+  defp zone!(base, zone) do
+    tenant = Repo.get!(Letflow.Identity.Tenant, base.tenant.tenant_id)
+
+    tenant
+    |> Ecto.Changeset.change(settings: Map.put(tenant.settings || %{}, "timezone", zone))
+    |> Repo.update!()
+  end
+
   defp counters(schema) do
     Repo.all(from(c in Counter, order_by: c.period, select: {c.period, c.counter}),
       prefix: schema
@@ -95,21 +103,44 @@ defmodule Letflow.NumberSequences.AllocatorTest do
     assert Enum.at(numbers, 99) == "ORD-100"
   end
 
-  test "A4 period_for/2 on both sides of 31 December" do
+  test "A4 period_for/3 on both sides of 31 December, in UTC and in the tenant zone" do
     year = %NumberSequences.Definition{period: "year"}
     none = %NumberSequences.Definition{period: "none"}
-    assert NumberSequences.period_for(year, ~U[2026-12-31 23:59:59Z]) == "2026"
-    assert NumberSequences.period_for(year, ~U[2027-01-01 00:00:00Z]) == "2027"
-    assert NumberSequences.period_for(none, ~U[2027-01-01 00:00:00Z]) == "none"
+    assert NumberSequences.period_for(year, ~U[2026-12-31 23:59:59Z], "UTC") == "2026"
+    assert NumberSequences.period_for(year, ~U[2027-01-01 00:00:00Z], "UTC") == "2027"
+    assert NumberSequences.period_for(none, ~U[2027-01-01 00:00:00Z], "UTC") == "none"
+
+    # BP-PLATFORM-33: Asia/Almaty is UTC+5; the edge is 19:00 UTC, not 00:00 UTC
+    assert NumberSequences.period_for(year, ~U[2026-12-31 18:30:00Z], "Asia/Almaty") == "2026"
+    assert NumberSequences.period_for(year, ~U[2026-12-31 19:30:00Z], "Asia/Almaty") == "2027"
+    # a zone west of UTC keeps the old year after UTC midnight
+    assert NumberSequences.period_for(year, ~U[2027-01-01 03:00:00Z], "America/New_York") ==
+             "2026"
+
+    # an unusable zone falls back to the default zone and never raises
+    assert NumberSequences.period_for(year, ~U[2026-12-31 19:30:00Z], "No/Such_Zone") == "2027"
+  end
+
+  test "A4a the year of a number follows the tenant zone, not UTC", %{base: base} do
+    bind!(base.schema)
+    clock(~U[2026-12-31 18:30:00Z])
+    assert create(base.schema).record_number == "ORD-2026-000001"
+    clock(~U[2026-12-31 19:30:00Z])
+    assert create(base.schema).record_number == "ORD-2027-000001"
+
+    # the tenant moves to UTC: later numbers follow the new zone, old ones are not renumbered
+    zone!(base, "UTC")
+    assert create(base.schema).record_number == "ORD-2026-000002"
+    assert counters(base.schema) == [{"2026", 2}, {"2027", 1}]
   end
 
   test "A4b the first number after a year change is 1 and the old counter stays", %{base: base} do
     bind!(base.schema)
-    clock(~U[2026-12-31 23:59:59Z])
+    clock(~U[2026-12-31 18:59:59Z])
     for _ <- 1..5, do: create(base.schema)
     assert create(base.schema).record_number == "ORD-2026-000006"
 
-    clock(~U[2027-01-01 00:00:00Z])
+    clock(~U[2026-12-31 19:00:00Z])
     assert create(base.schema).record_number == "ORD-2027-000001"
     assert counters(base.schema) == [{"2026", 6}, {"2027", 1}]
   end

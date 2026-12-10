@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `mes` has 5 process(es): 3 implemented, 1 partial, 1 planned. Executed by: 5 direct, 0 definition.
+The area `mes` has 10 process(es): 5 implemented, 4 partial, 1 planned. Executed by: 10 direct, 0 definition.
 
 ## The processes of the area
 
@@ -16,10 +16,15 @@ The area `mes` has 5 process(es): 3 implemented, 1 partial, 1 planned. Executed 
 | BP-MES-03 | Security: who may install or remove the module (permission matrix of the module-management routes) | Negative process (D-170). The module-management routes (install, settings, uninstall, reactivate, upgrade, rollback, ensure-seeds) need M... | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-MES-04 | Security: MES data paths (crafted writes, cross-company reads, token and host, uploads, webhooks, approval) -- not buildable yet | Negative processes required by D-170 for the MES data paths: crafted completion or start refused (write targets), a token of company A ag... | TENANT_ADMIN | planned | direct | no | yes | see report |
 | BP-MES-05 | Security: a module the catalog does not know is answered with one zero-detail 404 and nothing is written | Negative process (D-170). The tenant administrator asks for the upgrade plan and for the ensure-seeds repair of a module id that is in no... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
+| BP-MES-06 | Stock causes batch_consume and batch_produce: a batch takes ingredients out of and puts product into the stock ledger (MES-S1) | Engine process, no human actor (decision 0087). | engine | partial | direct | no | no | see report |
+| BP-MES-07 | QC sample, result lines with limits, and the release / hold / reject decision of a batch (MES-M6) | A QC analyst draws a sample of a batch record, records result lines (parameter, value, optional lower and upper limit, unit; the line is... | QC analyst, QA releaser | partial | direct | no | no | see report |
+| BP-MES-08 | Batch report: one printable record of a batch (work order, recipe version, QC results, deviations with signatures, decisions) (MES-M8) | A QA releaser or an auditor reads the executed batch record as one document: the batch header, the work order, the recipe version it ran... | QA releaser, auditor | partial | direct | no | no | see report |
+| BP-MES-09 | Hold a lot in quarantine until quality releases or rejects it (MES-L1) | A quality user sets the quality status of a lot (quarantine, released, rejected) through the one lot quality writer; every change is audi... | TENANT_ADMIN | implemented | direct | no | no | see report |
+| BP-MES-10 | Refuse to move a lot that quality has not released: the composed posting guard, freeze first and then the lot rule, behind the stock setting lot_hold_enabled (MES-S2) | A stock posting is checked by ONE guard inside the posting transaction. | TENANT_ADMIN, STOREKEEPER | implemented | direct | no | no | see report |
 
 ## BP-MES-01 -- Install the manufacturing module shell (mes_core) in a company
 
-A tenant administrator installs the mes_core module in their own company, with a written reason. The module brings the module record, its four dependencies check and (version 0.3.0, MES M2 and M3) the three recipe record types, the work order and batch record types, with their writers (no screen, route, permission, role or handler yet). Installing it is the tenant administrator's own act; no company gets it automatically.
+A tenant administrator installs the mes_core module in their own company, with a written reason. The module brings the module record, its four dependencies check and (version 0.5.0, MES M2, M3, M6 and M9) the three recipe record types, the work order and batch record types, the deviation and signature types, the QC sample and result types, with their writers (no screen, route, permission, role or handler yet). Installing it is the tenant administrator's own act; no company gets it automatically.
 
 **Actors and their permissions.**
 
@@ -28,7 +33,7 @@ A tenant administrator installs the mes_core module in their own company, with a
 **Steps.**
 
 1. **TENANT_ADMIN**: call `POST /api/v1/tenant/modules`
-   Result: the module record mes_core 0.3.0 is created in the company (201) with the recipe, work order and batch record types; the company gets no new screen, route or permission
+   Result: the module record mes_core 0.5.0 is created in the company (201) with the recipe, work order, batch record, deviation, signature, QC sample and QC result types; the company gets no new screen, route or permission
 
 **Refusals.**
 
@@ -49,7 +54,7 @@ A tenant administrator installs the mes_core module in their own company, with a
 **Gaps.**
 
 - WHY PARTIAL (no runner scenario, T-2969): a walkthrough must restore the start state, and it cannot. Installing mes_core succeeds (201) and creates a module record; the uninstall route is switched off (config/config.exs:198 modules_uninstall_enabled=false, installs.ex), so cleanup is impossible on a shared QA company. The install route POST /api/v1/tenant/modules is also at the root of a two-part prefix that check_processes.py cannot match. Owner: operator (turn the uninstall flag on in the QA release) or PM (provide a disposable tenant); then a scenario can be written. Re-checked 3 Dec 2026 against origin/main (T-3734): still partial, nothing new is delivered (mes_core 0.1.0 at lib/letflow/modules/mes_core/mes_core.ex:22, permissions: [] at :25, no routes or handlers; the flag is still false at config/config.exs:198). Covered meanwhile by test/letflow/modules/mes_core/install_test.exs. The refusal side (storekeeper, seven sibling routes) is walked in SEC-MES-03.
-- COMMON PRACTICE AND SOURCES (area): the area follows the manufacturing-operations model of ISA-95 / IEC 62264 (what a MES does and which objects it exchanges with the ERP) and, for recipes, equipment and batch procedure, ISA-88 / IEC 61512; lot genealogy and records follow ISO 9001 documented-information practice (clause 7.5) and traceability (clause 8.5.2). Sources: (1) ANSI/ISA-95 = IEC 62264 series, parts and editions UNVERIFIED (catalogue check needed; docs/design/mes/06-market-and-standards-scan.md section 5 says the same); (2) ANSI/ISA-88 = IEC 61512 batch control, edition UNVERIFIED (same file, section 6); (3) ISO 9001 clause numbers quoted from memory, UNVERIFIED. Today mes_core 0.3.0 has the recipe, work order (number WO-year-6 digits, status flow draft-released-in_progress-completed or cancelled) and batch record types and their writers (lib/letflow/modules/mes_core/recipes.ex, work_orders.ex; ISA-95 production order, ISA-88 batch record; the number prefix is the customization point) but still no permissions and no routes (lib/letflow/modules/mes_core/mes_core.ex: permissions: [], route_policies: []), so most MES functions the books describe exist only as a plan; the comparison is docs/design/mes/13-phase1-plan.md. || CORE / TENANT CUSTOMIZATION: CORE = install of a module with a written reason and dependency check (module management as in the platform, lib/letflow/routers/tenant_modules.ex:63). TENANT may change: which company installs it (its own administrator's act). mes_core has settings_schema: nil (mes_core.ex:26), so a tenant cannot change any module setting today. Cannot: uninstall (flag modules_uninstall_enabled=false, config/config.exs:198). Three options for a deviation that cannot live in a tenant: (a) a customization point, (b) a module setting, (c) a core change; flagged for the owner.
+- COMMON PRACTICE AND SOURCES (area): the area follows the manufacturing-operations model of ISA-95 / IEC 62264 (what a MES does and which objects it exchanges with the ERP) and, for recipes, equipment and batch procedure, ISA-88 / IEC 61512; lot genealogy and records follow ISO 9001 documented-information practice (clause 7.5) and traceability (clause 8.5.2). Sources: (1) ANSI/ISA-95 = IEC 62264 series, parts and editions UNVERIFIED (catalogue check needed; docs/design/mes/06-market-and-standards-scan.md section 5 says the same); (2) ANSI/ISA-88 = IEC 61512 batch control, edition UNVERIFIED (same file, section 6); (3) ISO 9001 clause numbers quoted from memory, UNVERIFIED. Today mes_core 0.5.0 has the recipe, work order (number WO-year-6 digits, status flow draft-released-in_progress-completed or cancelled) and batch record types and their writers (lib/letflow/modules/mes_core/recipes.ex, work_orders.ex; deviation with signature (signer, time, meaning text) in deviations.ex, ISO 9001 8.7 and 21 CFR Part 11.50, the meaning text is the customization point; ISA-95 production order, ISA-88 batch record; the number prefix is the customization point) but still no permissions and no routes (lib/letflow/modules/mes_core/mes_core.ex: permissions: [], route_policies: []), so most MES functions the books describe exist only as a plan; the comparison is docs/design/mes/13-phase1-plan.md. || CORE / TENANT CUSTOMIZATION: CORE = install of a module with a written reason and dependency check (module management as in the platform, lib/letflow/routers/tenant_modules.ex:63). TENANT may change: which company installs it (its own administrator's act). mes_core has settings_schema: nil (mes_core.ex:26), so a tenant cannot change any module setting today. Cannot: uninstall (flag modules_uninstall_enabled=false, config/config.exs:198). Three options for a deviation that cannot live in a tenant: (a) a customization point, (b) a module setting, (c) a core change; flagged for the owner.
 
 ## BP-MES-02 -- Security: the install of mes_core is refused without its dependencies and does not leak to another company
 
@@ -192,11 +197,198 @@ Negative process (D-170). The tenant administrator asks for the upgrade plan and
 
 - CORE / TENANT CUSTOMIZATION: CORE = a module id absent from the catalog is answered with one zero-detail 404 (INV-5). Not customizable by design.
 
+## BP-MES-06 -- Stock causes batch_consume and batch_produce: a batch takes ingredients out of and puts product into the stock ledger (MES-S1)
+
+Engine process, no human actor (decision 0087). The stock module registers two write handlers, stock.post_batch_consume and stock.post_batch_produce, and two ledger causes: batch_consume (-q at the from side) and batch_produce (+q at the to side), each carrying the batch reference (a uuid) as related_document_id. The handlers are thin: they run the same bookkeeping mark and master checks as the other posting handlers. No process definition names them yet; they are called by the mes_core batch processes in M4 (the per-cause cross-tenant test of decision 0087 D7 is due there). Follows the stock-ledger practice of double-entry style movement with a traceable batch reference (ISA-95 material consumed/produced, ISO 9001 8.5.2 traceability); customization points: the tenant negative-balance setting and the count-freeze guard apply unchanged.
+
+**Actors and their permissions.**
+
+- `engine` -- StockPost (cause independent)
+
+**Steps.**
+
+1. **engine**: function `stock.post_batch_consume`, `stock.post_batch_produce`
+   Result: one ledger entry with cause batch_consume (negative leg at from) or batch_produce (positive leg at to) carrying the batch reference, and one stock_posting_mark; a bad reference, a wrong side or an insufficient balance is refused and nothing is written
+
+**Refusals.**
+
+- no or malformed batch reference: invalid_arguments (422)
+- another cause than the handler's: invalid_arguments
+- insufficient balance: refused, nothing written
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `partial`
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+**Gaps.**
+
+- Unreachable until the mes_core batch processes (M4) call the handlers; covered meanwhile by batch_ledger_test.exs, batch_handlers_test.exs and ledger_policy_test.exs. One document id carries one posted mark, so a batch that both consumes and produces must give the two postings different document ids.
+
+## BP-MES-07 -- QC sample, result lines with limits, and the release / hold / reject decision of a batch (MES-M6)
+
+A QC analyst draws a sample of a batch record, records result lines (parameter, value, optional lower and upper limit, unit; the line is marked in or out of limits), and a QA releaser decides: release (needs at least one line and every line in limits), hold (a note is required; a held sample can later be released or rejected) or reject (a note is required, final). Practice: ISO 9001 clause 8.6 release of products and 8.7 nonconforming outputs, certificate-of-analysis style limits. Customization points: parameter names, units and limits are the caller's data (a tenant's specification list in a later screen); who may draw, record or decide is the permission of the route that later calls the writers. No screen, route or permission yet.
+
+**Actors and their permissions.**
+
+- `QC analyst` -- none yet (writer functions only)
+- `QA releaser` -- none yet (writer functions only)
+
+**Steps.**
+
+1. **QC analyst**: function `MesCore.draw_sample/4`, `MesCore.add_result/4`
+   Result: an open sample numbered from 1 per batch record, and result lines numbered from 1 per sample with in_limits computed
+2. **QA releaser**: function `MesCore.decide/5`
+   Result: the sample becomes released, held or rejected with the deciding user, time and note stored
+
+**Refusals.**
+
+- order not in progress or completed: order_not_sampleable
+- result on a decided sample: sample_decided
+- limit_min above limit_max or a bad number: limit_invalid / value_invalid
+- release without lines: no_results; with a line out of limits: results_out_of_limits
+- hold or reject without a note: note_invalid
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `partial`
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+**Gaps.**
+
+- OPEN PARTS: (1) A release or hold moves NO lot: the lot quality status now exists (MES-L1, merged as T-4169 and T-4170: quarantine, released and rejected, one writer `Lots.set_lot_quality/4` behind `CatalogLotQuality`, its own route `POST /lots/:id/quality`), but the QC decision does not change it and nothing in stock reads it; the link from the sample decision to the lot status, and the posting guard that refuses a held lot, are later items (MES-S2). (2) No releaser independence control: the same person may draw the sample and release it, and mes_core has settings_schema nil, so the tenant setting 'releaser must not be the batch producer' (default on, proposed in docs/bp/backlog-sharpened-mes.md) is not built; the four-eyes rule is an open owner question. (3) No route, permission or screen yet: who may draw, record or decide is the permission of the future route.
+
+## BP-MES-08 -- Batch report: one printable record of a batch (work order, recipe version, QC results, deviations with signatures, decisions) (MES-M8)
+
+A QA releaser or an auditor reads the executed batch record as one document: the batch header, the work order, the recipe version it ran under, every QC sample with its result lines and decision, and every deviation with its signatures. Practice: 21 CFR 211.188 and 211.192 production record review, ISO 9001 clause 7.5 documented information, ISA-88 batch report. Customization points: the layout and the company header are the print form definition (not built yet); the meaning texts and deviation classes are the tenant's own. Consumed and produced stock lines are not in the report yet (MES-M4 postings are not joined). No print form, route or permission yet.
+
+**Actors and their permissions.**
+
+- `QA releaser` -- none yet (read function only)
+- `auditor` -- none yet (read function only)
+
+**Steps.**
+
+1. **auditor**: function `MesCore.BatchReport.read/2`
+   Result: the report map of one batch record of the tenant; an unknown or another tenant's batch is batch_not_found; an empty QC section means no sample was drawn, not a pass
+
+**Refusals.**
+
+- unknown, malformed or another tenant's batch: batch_not_found
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `partial`
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+**Gaps.**
+
+- OPEN PARTS: (1) no print layout and no print route: a print form in the official registry (priv/print_forms) needs a fingerprint and key rules that only the official MinFin forms carry, so the renderer is a separate decision; (2) the page is en/ru/kk in the backlog row, but the print engine supports ru and kk only; (3) consumed and produced stock lines (MES-M4) are not in the report; (4) no permission and no screen.
+
+## BP-MES-09 -- Hold a lot in quarantine until quality releases or rejects it (MES-L1)
+
+A quality user sets the quality status of a lot (quarantine, released, rejected) through the one lot quality writer; every change is audited. The product default is released: a lot created without `quality_status` stores no field and reads as released, and a batch is held only when it is created in quarantine or quarantined afterwards by the writer. Lots made before the field existed read as released as well. The status is the disposition of a nonconforming or not-yet-released lot; the ISO 9001 / EU GMP practice holds a batch until quality releases it, and the product ships the neutral default released for an installation that does not hold its own batches.
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- CatalogLotQuality
+
+**Steps.**
+
+1. **TENANT_ADMIN**: call `POST /api/v1/modules/catalog_items/lots/:id/quality`, function `Letflow.Modules.CatalogItems.set_lot_quality/4`
+   Result: the lot carries the new quality_status and one catalog_lot.quality_changed audit entry is written
+
+**Refusals.**
+
+- a move that is not allowed (rejected is final): 422 transition_not_allowed
+- an unknown status: 422 field_invalid
+- a key that is not allowed beside quality_status: 422 field_not_allowed
+- a role without CatalogLotQuality (every role but TENANT_ADMIN and PLATFORM_ADMIN): 403
+- an unknown lot or a lot of another company: 404
+
+**Tests.**
+
+- `test/letflow/modules/catalog_items/lot_writers_test.exs`
+- `test/letflow/modules/catalog_items/router_test.exs`
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `implemented`
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+**Gaps.**
+
+- COMMON PRACTICE AND SOURCES: ISO 9001:2015 clause 8.6 (release of products) and 8.7 (control of nonconforming outputs); 21 CFR Part 211 (211.84 testing and approval or rejection of components, 211.165 release testing); EU GMP Part I chapter 5 (quarantine status); ISA-95 (material lot with a quality status). The clause numbers are quoted from memory and UNVERIFIED. CORE / TENANT CUSTOMIZATION: CORE = the three statuses, the allowed moves (quarantine to released or rejected, released to quarantine, rejected is final), the one writer, the one audit entry and the permission atom. TENANT may change: who holds CatalogLotQuality (a role grant by the tenant administrator, no code fork) and the lot data itself. DEVIATION from docs/bp/backlog-sharpened-mes.md (the T-3819 note): the plan wanted a required reason for a quarantine or a rejection and a backfill step of the old lots as released; the merged code has neither -- the writer takes no reason, and a lot born before the field reads as released because there is no data step (a declarative backfill fails a tenant whose catalog_lot type has no instance yet). A posting that refuses a held lot is a later item (MES-S2, setting lot_hold_enabled, default off); nothing in stock reads the status yet.
+
+## BP-MES-10 -- Refuse to move a lot that quality has not released: the composed posting guard, freeze first and then the lot rule, behind the stock setting lot_hold_enabled (MES-S2)
+
+A stock posting is checked by ONE guard inside the posting transaction. The guard asks the count freeze first (a frozen place refuses the posting, as today) and only then the lot rule. The lot rule is off for every company until the company administrator switches the stock setting lot_hold_enabled on (default false); with it off the guard behaves exactly as the freeze guard of today. With it on, a lot whose quality status is not released cannot go out of stock: it is refused when it would be issued, handed over, consumed by a batch, taken out by a change of kind, or transferred to a place marked as a customer location. Moving a held lot between the company's own places, receiving it, counting it and reversing an earlier posting stay allowed. The refusal is a real HTTP 409 when the posting task is completed, nothing is written, and an audit entry ledger.posting_held is written. Quality releases the lot (BP-MES-09) and the same posting then goes through. Status: IMPLEMENTED (T-4250, REQ-920): PostingGuard composes the freeze and the lot rule.
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- ModulesManage (switch the setting); StockPost completes the posting task
+- `STOREKEEPER` -- StockPost (starts the issue, hand-over and transfer documents)
+- `TENANT_ADMIN` -- CatalogLotQuality (release or reject the lot, BP-MES-09)
+
+**Steps.**
+
+1. **TENANT_ADMIN**: screen `Modules screen -> stock settings (web/src); NOT VERIFIED that the screen lists the new key: the settings form is generated from the module settings schema, read at build time`, call `PUT /api/v1/tenant/modules/stock/settings`, function `Letflow.Modules.Installs.put_settings/3 (the settings write; the new key lot_hold_enabled is added to the stock settings_schema by the build)`
+   Result: with the key absent or false the lot rule is skipped for every posting; with true it is applied. Today the schema refuses any key but count_freeze_limit_minutes (additionalProperties false at stock.ex:496), so the switch is the first thing the build adds. A role without ModulesManage gets 403; a non-boolean value is refused by the schema (422).
+2. **STOREKEEPER**: screen `stock document forms (issue, hand-over, transfer) -> web/src stock documents; the batch consume is started by the mes_core batch process (MES-S1), not by a form`, call `POST /api/v1/modules/stock/documents (start the issue, hand-over or transfer document; posting is not done yet)`, function `Letflow.Modules.Stock.Documents (document start)`
+   Result: the document is saved and the posting task is addressed to the administrator role; nothing is checked against the lot yet (the guard runs at completion, inside the posting transaction)
+3. **TENANT_ADMIN**: screen `My Tasks screen -> claim and complete the posting task`, call `POST /api/v1/tasks/:id/complete`, function `Letflow.Engine.complete_task/3`, `Letflow.Ledger.HandlerPost.run_guard/1 (shared hold lock, then the guard once with the tenant prefix and the summary: ledger id, cause, document type and id, balance keys)`, `Letflow.Modules.Stock.FreezeGuard.check/2 (the freeze half, called first by PostingGuard)`, `Letflow.Modules.Stock.PostingGuard.check`, `Letflow.Engine.record_posting_held_audit/4 (writes ledger.posting_held)`
+   Result: order of the rules: (1) the count freeze (and the quick-count hold) decides first; a frozen place is refused and the lot rule is not read. (2) Only if the freeze lets it pass and lot_hold_enabled is true: for the causes issue, hand_over, batch_consume (the consume of MES-S1) and kind_change_out every balance key with a lot slot is read; a lot whose status is quarantine or rejected refuses the posting with the label lot-quarantine or lot-rejected; for the cause transfer the posting is refused only when the to-side place carries customer_location true. (3) The refusal is HTTP 409 posting_held, details held_by = the label; nothing is written; the audit entry ledger.posting_held is written. A lot of another company is never read (the read is by tenant prefix only). A missing column or a failed read fails closed: the posting is refused with the guard failure, nothing posted.
+4. **TENANT_ADMIN**: screen `Lots screen -> set quality (BP-MES-09)`, call `POST /api/v1/modules/catalog_items/lots/:id/quality`, function `Letflow.Modules.CatalogItems.set_lot_quality/4`
+   Result: the lot is released; the same posting task completed again is no longer held by the lot rule and posts. Reversals and receipts of a held lot, and a transfer between two own places, were never held.
+
+**Refusals.**
+
+- freeze before lot: a posting on a frozen place of a held lot is refused by the freeze with the freeze label (the count number); the lot label is not shown
+- lot_hold_enabled false: no lot is ever refused by quality (the guard is the freeze guard of today)
+- role without ModulesManage cannot switch the setting: 403
+- a lot of another company is not held by this company's status
+- the unauthorized-access check: a caller without a credential, or a role without StockPost, gets the same refusal as for any stock route and nothing changes
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `implemented` (requirement: REQ-920)
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+**Gaps.**
+
+- UAT walkthrough planned: a uat_design follow-up writes test/uat/processes/BP-MES-10.json on a throwaway tenant after this build reaches QA (its expectations must come from a real run). The web, mobile and old-app clients have no own message for posting_held with a lot-* label and show their generic error (follow-up web + mobile task). Owner to confirm: (D2) a lot with no stored status counts as released, which differs from the plan text "null = held"; (D5) the held list issue, hand_over, kind_change_out, batch_consume and a transfer to a customer place (D-269 starting list). Decided in the build: the freeze keeps the wire code location_frozen (alias kept) and the lot rule answers posting_held through an unaliased guard answer; the guard summary gained in_keys; the quality writer takes the exclusive stock hold.
+- COMMON PRACTICE AND SOURCES: ISO 9001:2015 clause 8.7 (control of nonconforming outputs: identify and segregate so it is not delivered or used unintentionally) and 8.6 (release only after the planned checks); EU GMP Part I chapter 5 (quarantine status, a batch is not used or shipped until released); ISA-95 (material lot with a quality status). Clause wording is UNVERIFIED (quoted from memory, not opened). CORE / TENANT CUSTOMIZATION: CORE = the guard order (freeze first, then the lot rule), the held states (quarantine, rejected), the five movements of the starting list, the 409 refusal, the audit entry. TENANT: the switch lot_hold_enabled (upgrade-safe module setting), who holds CatalogLotQuality, and the customer_location marker of each place. Any other list of held movements is a core change, flagged. WALKTHROUGH SCRIPT: not written. The route, the setting key and the refusal code do not exist on main, so no request body or answer can be confirmed from the code (rule: do not guess); the build task delivers test/uat/processes/BP-MES-10.json (steps: switch the setting off, post a quarantined lot's issue: passes; switch on, post: 409; transfer to marked and to unmarked place; release the lot, post: passes; cleanup: switch the setting off, restore the balance) and the status moves to implemented only then. STOCK LANE: the build edits stock.ex, freeze_guard.ex (or a new posting_guard.ex) and handler_post.ex and moves route-count and golden pins, so it waits for every open stock-lane task that touches stock.ex or the posting path, first of all the low-stock task T-4225 (named by the PM; its state was not read), and runs alone in the lane.
+
 ## Orphans (docs/bp/orphans-mes.md)
 
 The orphan file of the area lists no orphan row (the file itself explains why: `docs/bp/orphans-mes.md`).
 
 ## Gaps of the area
 
-- 3 process(es) have no runner scenario: BP-MES-01, BP-MES-02, BP-MES-04
-- 2 process(es) are not implemented: BP-MES-01, BP-MES-04
+- 8 process(es) have no runner scenario: BP-MES-01, BP-MES-02, BP-MES-04, BP-MES-06, BP-MES-07, BP-MES-08, BP-MES-09, BP-MES-10
+- 5 process(es) are not implemented: BP-MES-01, BP-MES-04, BP-MES-06, BP-MES-07, BP-MES-08

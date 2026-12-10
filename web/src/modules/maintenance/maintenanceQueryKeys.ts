@@ -8,5 +8,6 @@ export const maintenanceQueryKeys = {
   order: (tenantId: string, id: string) => ['maintenance', tenantId, 'order', id] as const,
   users: (tenantId: string) => ['maintenance', tenantId, 'users'] as const,
   myOrders: (tenantId: string) => ['maintenance', tenantId, 'my-orders'] as const,
+  plan: (tenantId: string, cardId: string) => ['maintenance', tenantId, 'plan', cardId] as const,
   photos: (tenantId: string, id: string) => ['maintenance', tenantId, 'photos', id] as const,
 }

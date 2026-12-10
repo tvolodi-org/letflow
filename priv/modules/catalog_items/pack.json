@@ -272,7 +272,7 @@
             "type": "unique"
           }
         ],
-        "description": "GH #3593 / REQ-647, owner decisions D-065, D-066 and D-067. A lot (batch) master: one batch of one catalog_item. item_id is the record id of a catalog_item and a real foreign key (fk_catalog_lot_item_id, ON DELETE RESTRICT, D-066). code is the lot number, unique per item (D-065). producer is free text, not a reference to catalog_counterparty (D-065). mark is free text too (a UAT assumption, to be confirmed by the process owner). expiry_date is optional (D-065). active false retires the record, there is no delete operation. external_ref_system and external_ref_id are the nullable import key (0057 D1). The unique index over item_id and code leads with item_id and serves reads by item, so there is no separate indexes entry.",
+        "description": "MES-L1: quality_status (quarantine, released, rejected; absent = released) is changed only by Lots.set_lot_quality/4. GH #3593 / REQ-647, owner decisions D-065, D-066 and D-067. A lot (batch) master: one batch of one catalog_item. item_id is the record id of a catalog_item and a real foreign key (fk_catalog_lot_item_id, ON DELETE RESTRICT, D-066). code is the lot number, unique per item (D-065). producer is free text, not a reference to catalog_counterparty (D-065). mark is free text too (a UAT assumption, to be confirmed by the process owner). expiry_date is optional (D-065). active false retires the record, there is no delete operation. external_ref_system and external_ref_id are the nullable import key (0057 D1). The unique index over item_id and code leads with item_id and serves reads by item, so there is no separate indexes entry.",
         "display_name": "Lot",
         "fields": [
           {
@@ -303,6 +303,15 @@
             "type": "date"
           },
           {
+            "enum_values": [
+              "quarantine",
+              "released",
+              "rejected"
+            ],
+            "name": "quality_status",
+            "type": "enum"
+          },
+          {
             "name": "active",
             "queried": true,
             "required": true,
@@ -330,8 +339,63 @@
       },
       "display_name": "Lot",
       "entity_definition_id": "3bf33d7d-2522-8784-dc5e-0e1f8cf60856",
-      "logical_shape_version": "5d8abf8abf29230c3936cc9a956b726892b2239d434bba71ce131d7ebca8a319",
+      "logical_shape_version": "d5a1e19965f46df18a33fdcac9b5fdd2e386b5d6f6cba7e4443e7f1908d882fd",
       "name": "catalog_lot"
+    },
+    {
+      "definition_json": {
+        "constraints": [
+          {
+            "fields": [
+              "from_uom_id",
+              "to_uom_id",
+              "item_id"
+            ],
+            "name": "uq_catalog_uom_conversion_pair",
+            "type": "unique"
+          }
+        ],
+        "description": "MES plan U2 (owner A.6). One ratio between two units of measure: 1 from_uom_id = factor to_uom_id. from_uom_id and to_uom_id are catalog_uom record ids (declarative strings, 0050 D3.6). factor is a positive strict decimal. item_id is optional: an item-specific row (for example a bag size of one product) overrides the general row. A row is usable in both directions; the pure converter is Letflow.Modules.CatalogItems.Conversion and is never applied at posting. active false retires the row.",
+        "display_name": "Unit Conversion",
+        "fields": [
+          {
+            "name": "from_uom_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "to_uom_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "decimal_precision": 24,
+            "decimal_scale": 9,
+            "decimal_strict": true,
+            "name": "factor",
+            "required": true,
+            "type": "decimal"
+          },
+          {
+            "name": "item_id",
+            "queried": true,
+            "type": "string"
+          },
+          {
+            "name": "active",
+            "queried": true,
+            "required": true,
+            "type": "boolean"
+          }
+        ],
+        "name": "catalog_uom_conversion"
+      },
+      "display_name": "Unit Conversion",
+      "entity_definition_id": "65ce0fc4-5cb2-0b82-27b3-80df7e68071e",
+      "logical_shape_version": "274faa6a86f510052d6e0b0f112f63242f1720a98907e496bb29b834a2226353",
+      "name": "catalog_uom_conversion"
     }
   ],
   "exported_at": "2026-10-19T00:00:00Z",

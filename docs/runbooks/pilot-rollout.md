@@ -60,14 +60,15 @@ Load in the order of the table. Use the xlsx import (Admin > Import data) with a
 | 8 | `catalog_item` | `catalog_items` | yes | xlsx import (Admin > Import data), dry run first | `lib/letflow/modules/catalog_items/catalog_items.ex` |
 | 9 | `catalog_counterparty` | `catalog_items` | yes | xlsx import (Admin > Import data), dry run first | `lib/letflow/modules/catalog_items/catalog_items.ex` |
 | 10 | `catalog_lot` | `catalog_items` | yes | xlsx import (Admin > Import data), dry run first | `lib/letflow/modules/catalog_items/catalog_items.ex` |
-| 11 | `code_tag` | `codes` | yes | xlsx import (Admin > Import data), dry run first; columns value, kind (barcode, qr, epc, tid) and the external ref pair; codes arrive not assigned, a known value is unchanged | `lib/letflow/modules/codes/codes.ex` |
-| 12 | `code_assignment` | `codes` | yes | xlsx import (Admin > Import data), dry run first, after `code_tag` and after the masters it names; columns code_id (the code value), target_type, target_id (external id of the item, lot or place) and the external ref pair | `lib/letflow/modules/codes/codes.ex` |
-| 13 | `code_value_change` | `codes` | no | by hand in the generic entity screens, after the module is installed | `lib/letflow/modules/codes/codes.ex` |
-| 14 | `location_node` | `locations` | yes | xlsx import (Admin > Import data), dry run first | `lib/letflow/modules/locations/locations.ex` |
-| 15 | `location_org_unit_link` | `locations` | no | by hand in the generic entity screens | `lib/letflow/modules/locations/locations.ex` |
-| 16 | `stock_opening_line` | `stock` | yes | xlsx import (Admin > Import data), dry run first | `lib/letflow/modules/stock/stock.ex` |
-| 17 | `assets_card` | `assets` | yes | xlsx import (Admin > Import data), dry run first | `docs/assets/asset-xlsx.md` section 1 |
-| 18 | `assets_opening_line` | `assets` | yes | xlsx import (Admin > Import data), dry run first | `docs/assets/asset-xlsx.md` section 5a |
+| 11 | `catalog_uom_conversion` | `catalog_items` | no | by hand in the generic entity screens, after `catalog_uom` (and `catalog_item` for an item-specific row) | `lib/letflow/modules/catalog_items/catalog_items.ex` |
+| 12 | `code_tag` | `codes` | yes | xlsx import (Admin > Import data), dry run first; columns value, kind (barcode, qr, epc, tid) and the external ref pair; codes arrive not assigned, a known value is unchanged | `lib/letflow/modules/codes/codes.ex` |
+| 13 | `code_assignment` | `codes` | yes | xlsx import (Admin > Import data), dry run first, after `code_tag` and after the masters it names; columns code_id (the code value), target_type, target_id (external id of the item, lot or place) and the external ref pair | `lib/letflow/modules/codes/codes.ex` |
+| 14 | `code_value_change` | `codes` | no | by hand in the generic entity screens, after the module is installed | `lib/letflow/modules/codes/codes.ex` |
+| 15 | `location_node` | `locations` | yes | xlsx import (Admin > Import data), dry run first | `lib/letflow/modules/locations/locations.ex` |
+| 16 | `location_org_unit_link` | `locations` | no | by hand in the generic entity screens | `lib/letflow/modules/locations/locations.ex` |
+| 17 | `stock_opening_line` | `stock` | yes | xlsx import (Admin > Import data), dry run first | `lib/letflow/modules/stock/stock.ex` |
+| 18 | `assets_card` | `assets` | yes | xlsx import (Admin > Import data), dry run first | `docs/assets/asset-xlsx.md` section 1 |
+| 19 | `assets_opening_line` | `assets` | yes | xlsx import (Admin > Import data), dry run first | `docs/assets/asset-xlsx.md` section 5a |
 
 Rules for the opening balances:
 

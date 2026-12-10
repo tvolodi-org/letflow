@@ -6,6 +6,8 @@ defmodule Letflow.Routers.TenantSettings do
   `lib/letflow/design/req382-tenant-branding-write-path.md` for the full
   design.
 
+  T-4218 adds `GET /country-pack` and `POST /country-pack/load` (BP-PLATFORM-36).
+
   One route: `PATCH /` (full path `/tenant/settings`), gated by the dedicated
   `:TenantSettingsManage` permission (ISS-0993: TENANT scope, held by
   `TENANT_ADMIN` and by the platform tenant's `PLATFORM_ADMIN` (REQ-447 PR 2
@@ -34,6 +36,7 @@ defmodule Letflow.Routers.TenantSettings do
 
   alias Letflow.Api.Response
   alias Letflow.Audit
+  alias Letflow.CountryPack
   alias Letflow.Identity
   alias Letflow.Identity.Tenant
   alias Letflow.Identity.TenantSettings
@@ -45,6 +48,26 @@ defmodule Letflow.Routers.TenantSettings do
 
   authz_patch "/", :TenantSettingsManage do
     handle_patch(conn)
+  end
+
+  # T-4218 (BP-PLATFORM-36): the country pack of the caller's own tenant; no body is read.
+  authz_get "/country-pack", :TenantSettingsManage do
+    case Identity.get_tenant(conn.assigns.auth_context.tenant_id) do
+      {:ok, tenant} ->
+        country = CountryPack.country_of(tenant.settings)
+
+        case CountryPack.summary(country) do
+          nil -> Response.unprocessable(conn, "the company country has no data pack")
+          summary -> Response.ok(conn, summary)
+        end
+
+      {:error, :not_found} ->
+        Response.internal_error(conn)
+    end
+  end
+
+  authz_post "/country-pack/load", :TenantSettingsManage do
+    handle_load(conn)
   end
 
   authz_unmatched(:ordinary)
@@ -60,12 +83,48 @@ defmodule Letflow.Routers.TenantSettings do
         Response.ok(conn, %{
           "tenant_id" => tenant.id,
           "app_name" => Map.get(settings, "app_name"),
-          "timezone" => TenantTimezone.of(tenant)
+          "timezone" => TenantTimezone.of(tenant),
+          "country" => CountryPack.country_of(settings),
+          "leave.days_per_year" => effective_leave_days(settings)
         })
 
       {:error, :not_found} ->
         Response.internal_error(conn)
     end
+  end
+
+  defp effective_leave_days(settings) do
+    case settings do
+      %{"leave.days_per_year" => d} when is_integer(d) ->
+        d
+
+      _ ->
+        case CountryPack.leave_minimum(CountryPack.country_of(settings), "annual") do
+          %{days: d} -> d
+          _ -> nil
+        end
+    end
+  end
+
+  defp handle_load(conn) do
+    ctx = conn.assigns.auth_context
+    prefix = Keyword.fetch!(conn.assigns.scoped_opts, :prefix)
+
+    case Letflow.CountryPack.Loader.load(ctx.tenant_id, prefix, ctx.user_id) do
+      {:ok, answer} ->
+        Response.ok(conn, answer)
+
+      {:error, %Ecto.Changeset{} = cs} ->
+        Response.unprocessable(conn, changeset_error_message(cs))
+
+      {:error, :no_pack} ->
+        Response.unprocessable(conn, "the company country has no data pack")
+
+      {:error, _} ->
+        Response.internal_error(conn)
+    end
+  rescue
+    _ -> Response.internal_error(conn)
   end
 
   defp handle_patch(%Plug.Conn{body_params: raw} = conn) when is_map(raw) do

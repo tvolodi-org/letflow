@@ -85,6 +85,10 @@ defmodule Letflow.CiHeavyPathsTest do
     assert ci =~
              "TEST_PARALLEL_SKIP_HEAVY: ${{ needs.changes.outputs.heavy == 'false' && '1' || '' }}"
 
+    # T-4159: the flake retry is EXTENDED-run only (never push CI / PR checks / merge queue).
+    assert ci =~
+             "TEST_PARALLEL_RETRY_FAILED: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '1' || '' }}"
+
     assert ci =~ "name: Backend gate (mix letflow.check)"
     assert ci =~ "name: Frontend gate (npm run check)"
   end
@@ -93,5 +97,38 @@ defmodule Letflow.CiHeavyPathsTest do
     src = @runner |> File.read!() |> String.replace("\r\n", "\n")
     assert src =~ ~s|"${TEST_PARALLEL_SKIP_HEAVY:-}" = "1"|
     assert src =~ "skipped by path"
+  end
+
+  defp uat_rule(path) do
+    {out, 0} =
+      System.cmd("bash", ["-c", "echo #{path} | bash #{@script} uat"],
+        cd: @root,
+        env: Letflow.Test.TestParallelEnv.cmd_env()
+      )
+
+    String.trim(out)
+  end
+
+  test "U1 (T-3710): the UAT-tooling job runs only for UAT paths and the gate reads skipped as fine" do
+    ci = @ci_yml |> File.read!() |> String.replace("\r\n", "\n")
+    assert ci =~ "bash scripts/ci_heavy_paths.sh uat"
+
+    for path <- [
+          "test/uat/chains/a.json",
+          "test/fixtures/uat/scenarios/x.json",
+          "scripts/uat/runner.py"
+        ] do
+      assert uat_rule(path) == "uat_tooling=true", path
+    end
+
+    for path <- ["lib/letflow/a.ex", "web/src/a.ts", "test/letflow/a_test.exs"] do
+      assert uat_rule(path) == "uat_tooling=false", path
+    end
+
+    assert ci =~ "if: ${{ !cancelled() && needs.changes.outputs.uat_tooling == 'true' }}"
+    assert ci =~ "needs: [changes, backend_static, backend_shard, uat_tooling]"
+    assert ci =~ ~s|require 'uat_tooling' "$UAT" skipped|
+    assert ci =~ ~s|require 'uat_tooling' "$UAT" success|
+    assert ci =~ "python3 -I -B -m unittest discover -s scripts/uat/tests"
   end
 end

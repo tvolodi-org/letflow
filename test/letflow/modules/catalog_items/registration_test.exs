@@ -11,7 +11,13 @@ defmodule Letflow.Modules.CatalogItems.RegistrationTest do
 
   alias Letflow.Modules.Catalog
 
-  @four ["catalog_counterparty", "catalog_item", "catalog_lot", "catalog_uom"]
+  @four [
+    "catalog_counterparty",
+    "catalog_item",
+    "catalog_lot",
+    "catalog_uom",
+    "catalog_uom_conversion"
+  ]
 
   test "R-01: Catalog.validate/1 accepts the catalog_items manifest" do
     assert Catalog.validate(Letflow.Modules.CatalogItems.manifest()) == :ok
@@ -24,16 +30,18 @@ defmodule Letflow.Modules.CatalogItems.RegistrationTest do
     assert manifest.depends_on == []
     assert Enum.sort(manifest.manages_entity_types) == @four
     assert manifest.pack == "modules/catalog_items/pack.json"
-    assert manifest.permissions == [:CatalogLotsWrite]
+    assert manifest.permissions == [:CatalogLotsWrite, :CatalogConversionRead, :CatalogLotQuality]
     assert manifest.role_grants == %{}
-    assert manifest.version == "0.5.0"
+    assert manifest.version == "0.7.0"
     assert Letflow.Modules.CatalogItems.router() == Letflow.Modules.CatalogItems.Router
 
     assert Enum.sort(manifest.route_policies) ==
              Enum.sort([
                {"POST", "/lots", :CatalogLotsWrite},
                {"PATCH", "/lots/:id", :CatalogLotsWrite},
-               {"POST", "/lots/:id/retire", :CatalogLotsWrite}
+               {"POST", "/lots/:id/retire", :CatalogLotsWrite},
+               {"POST", "/lots/:id/quality", :CatalogLotQuality},
+               {"GET", "/convert", :CatalogConversionRead}
              ])
   end
 
@@ -59,7 +67,8 @@ defmodule Letflow.Modules.CatalogItems.RegistrationTest do
              "catalog_item" => :tenant_wide,
              "catalog_uom" => :tenant_wide,
              "catalog_counterparty" => :tenant_wide,
-             "catalog_lot" => :tenant_wide
+             "catalog_lot" => :tenant_wide,
+             "catalog_uom_conversion" => :tenant_wide
            }
   end
 end

@@ -159,6 +159,8 @@ app_env|:letflow:Letflow.Signup.RealmUsers|signup|platform|runtime|plain|none|no
 app_env|:letflow:Letflow.TenantProvisioner|provisioner|platform|runtime|plain|none|yes|none|Settings of the tenant provisioner, its credential and its demo caps.
 app_env|:letflow:Limiter|identity|platform|runtime|plain|none|no|none|Buckets of the rate limiters that count the attempts per client.
 app_env|:letflow:abandoned_start_sweep|scheduler|platform|runtime|plain|none|no|none|Sweep that cancels the instances whose first task was never filled: its switch (off until a deployment turns it on), the age of that task and the minutes between two sweeps.
+app_env|:letflow:maintenance_plan_sweep|scheduler|platform|runtime|plain|none|no|none|Daily sweep of the maintenance period plans: its switch (off until a deployment turns it on), the local hour, the minutes between checks and the batch size.
+app_env|:letflow:maintenance_plan_ports|scheduler|platform|runtime|plain|none|no|none|The maintenance flag and plan modules the daily plan sweep calls (named by config because the scheduler may not reference a module subdirectory).
 app_env|:letflow:activation_test_hooks_enabled?|testing|test|compile_time|flag|false|no|none|Compile-time switch of the activation test hooks, on in the test build only.
 app_env|:letflow:admission|platform|platform|runtime|plain|none|no|none|Capacity of the admission pool and the headroom kept free for the operator.
 app_env|:letflow:alert_hooks|operations|platform|runtime|plain|none|no|none|Where the operational alerts are sent.
@@ -285,6 +287,7 @@ app_env|:letflow:stock_count_max_lines|stock|module|runtime|plain|none|no|none|U
 app_env|:letflow:stock_documents_clock|stock|module|runtime|plain|none|no|none|Clock the stock documents are stamped with.
 app_env|:letflow:stock_freeze_test_hook|stock|test|runtime|plain|none|no|none|Seam that lets a test freeze a stock period.
 app_env|:letflow:stock_post_start_fail?|stock|module|runtime|plain|none|no|none|Seam that lets a test make the stock document posting fail.
+app_env|:letflow:stock_minimum_cap|stock|module|runtime|plain|none|no|none|Upper bound on the minimum quantities one tenant may hold.
 app_env|:letflow:stock_reconcile_statement_timeout_ms|stock|module|runtime|plain|none|no|none|Milliseconds a stock reconciliation waits for its statement.
 app_env|:letflow:stock_workbook_balance_page|stock|module|runtime|plain|none|no|none|Number of rows one page of the stock workbook balance holds.
 app_env|:letflow:stock_workbook_import_max_changes|stock|module|runtime|plain|none|no|none|Upper bound on the changes one workbook import may write.

@@ -1378,7 +1378,22 @@ defmodule Letflow.TenantProvisioning do
     # T-3580 (POST BY VOICE, part A): the company switch for voice posting (default OFF) and the
     # one-time confirmations of a voice post. New tables; no existing row is altered.
     {20_261_202_120_001, Letflow.Repo.Migrations.CreateStockVoicePosting,
-     "20261202120001_create_stock_voice_posting.exs"}
+     "20261202120001_create_stock_voice_posting.exs"},
+    # T-4215 (BP-PLATFORM-32): the gap log of cancelled numbers; the counter lowers by one only
+    # inside a returning transaction. New table; no existing row is altered.
+    {20_261_207_120_001, Letflow.Repo.Migrations.CreateNumberGapLog,
+     "20261207120001_create_number_gap_log.exs"},
+    # T-4225 (BP-STOCK-56, D-269): the minimum quantity per item and place. New table; no existing row is altered.
+    {20_261_208_020_001, Letflow.Repo.Migrations.CreateStockMinimum,
+     "20261208020001_create_stock_minimum.exs"},
+    # T-4219 (BP-PLATFORM-39 part A): approval_routes, one route per module. Created empty; no row =
+    # today's behaviour; nothing reads it at run time yet.
+    {20_261_208_100_001, Letflow.Repo.Migrations.CreateApprovalRoutes,
+     "20261208100001_create_approval_routes.exs"},
+    # T-4304 (BP-PLATFORM-39 part B1): approval_decisions, one row per decision at a route stage.
+    # Created empty; a node that is no route stage never writes here.
+    {20_261_209_010_001, Letflow.Repo.Migrations.CreateApprovalDecisions,
+     "20261209010001_create_approval_decisions.exs"}
   ]
 
   @doc """

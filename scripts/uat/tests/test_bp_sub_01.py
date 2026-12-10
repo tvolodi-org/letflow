@@ -46,6 +46,30 @@ class Scenario(unittest.TestCase):
         self.assertEqual(self.steps["b5n"]["expect_refused"], {"status": 422, "code": "output_refused"})
         self.assertEqual(self.steps["s8"]["expect"]["status"], 404)
 
+    def test_the_storekeeper_steps_name_the_reader_of_the_instance(self):
+        """T-4131: a storekeeper has no InstancesRead, so the read that maps its task to the document
+        is made by an actor that may read it; the inbox, the claim and the complete stay with the storekeeper."""
+        actors = set(self.process["dry_run"]["actors"])
+        for sid in ("a5", "b5n", "b5"):
+            spec = self.steps[sid]["do"]["wait_task"]
+            self.assertEqual(spec.get("read_instance_as"), "admin", sid)
+            self.assertIn(spec["read_instance_as"], actors, sid)
+
+    def test_the_balance_after_run_b_counts_run_a_too(self):
+        """T-4139: run A is posted and not reversed before run B starts (a6 expects before + 5), so after B
+        the balance is before + 5 + 3 = 48, not before + 3 (43)."""
+        for sid in ("b9", "s9"):
+            eq = self.steps[sid]["expect"]["json"]["$.rows[0].quantity"]["equals"]
+            self.assertEqual(eq, "${balance_before + quantity + net}", sid)
+
+    def test_cleanup_cancels_both_inspections(self):
+        """Residue: an inspection left `issued` is residue; the cleanup cancels both."""
+        cleanup = {s["id"]: s for s in self.process["cleanup"]}
+        for sid, var in (("c0a", "a_insp"), ("c0b", "b_insp")):
+            do = cleanup[sid]["do"]
+            self.assertEqual(do["path"], "/api/v1/modules/stock/documents/${%s}/cancel" % var)
+            self.assertEqual(cleanup[sid]["expect"]["json"]["state"], "cancelled")
+
     def test_chain_registers_it(self):
         self.assertIn("BP-SUB-01", json.loads(CHAIN.read_text())["processes"])
 

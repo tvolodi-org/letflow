@@ -237,6 +237,7 @@ jobs:
       frontend: ${{ steps.filter.outputs.frontend || steps.fallback.outputs.frontend }}
       mobile: ${{ steps.filter.outputs.mobile || steps.fallback.outputs.mobile }}
       heavy: ${{ steps.heavy.outputs.heavy }}
+      uat_tooling: ${{ steps.heavy.outputs.uat_tooling }}
       docs_only: ${{ steps.docs.outputs.docs_only }}
       # T-1297: selective or full backend run, why, shards with nothing to do, the plan, red main.
       mode: ${{ steps.select.outputs.mode }}
@@ -385,6 +386,7 @@ jobs:
         run: |
           set -uo pipefail
           heavy=true
+          uat=true
           reason="full suite (event $EVENT_NAME)"
           BASE_SHA=""; HEAD_SHA=""
           DOTS=".."
@@ -396,6 +398,8 @@ jobs:
             fi
             if CHANGED=$(git diff --name-only "${BASE_SHA}${DOTS}${HEAD_SHA}") && RESULT=$(bash scripts/ci_heavy_paths.sh <<<"$CHANGED") && [[ $RESULT =~ ^heavy=(true|false)$ ]]; then
               heavy="${BASH_REMATCH[1]}"
+              # T-3710: the UAT-tooling job runs only when a path it reads changed (same diff, no second detector).
+              if [ "$(printf '%s\n' "$CHANGED" | bash scripts/ci_heavy_paths.sh uat)" = "uat_tooling=false" ]; then uat=false; fi
               reason="path rule (scripts/ci_heavy_paths.sh)"
             else
               reason="path rule failed, running everything"
@@ -403,6 +407,7 @@ jobs:
           fi
           echo "heavy=$heavy ($reason)"
           echo "heavy=$heavy" >> "$GITHUB_OUTPUT"
+          echo "uat_tooling=$uat" >> "$GITHUB_OUTPUT"
           if [ "$heavy" = "false" ]; then
             echo "Exam and :slow tests skipped by path: this change touches nothing they depend on. The nightly run on main (and workflow_dispatch) runs the full suite." >> "$GITHUB_STEP_SUMMARY"
           fi
@@ -526,6 +531,7 @@ jobs:
           args=(--event "$EVENT_NAME" --kill-switch "$(bash scripts/ci_kill_switch.sh "${KILL:-}" "${PROBE:-}")" --plan-out "$RUNNER_TEMP/ci_plan.txt" --deferred-out "$RUNNER_TEMP/ci_deferred.txt")
           [ -n "$FORCE_FULL" ] && args+=(--force-full "$FORCE_FULL")
           if ! OUT=$(python3 -I scripts/ci_select_tests.py "${args[@]}" <<<"$CHANGED") ; then
+            echo "$OUT"
             fail "selection step failed (scripts/ci_select_tests.py)"
           fi
           mode=$(sed -n 's/^mode=\(selective\|full\)$/\1/p' <<<"$OUT")
@@ -733,6 +739,36 @@ jobs:
           done
           echo "::error::Postgres setting did not take effect after 3 tries"
           exit 1
+
+      # T-4213: max_locks_per_transaction = 512 (default 64). The shared lock table holds
+      # max_locks_per_transaction x (max_connections + max_prepared_transactions) slots
+      # (64 x 100 = 6400 by default). Tenant teardown (`DROP SCHEMA ... CASCADE`,
+      # test/support/tenant_fixture.ex teardown_tenant) locks every table and index of the
+      # tenant schema in ONE transaction (several hundred locks), and the partitions tear
+      # down tenants concurrently, so the G01 matrix shards died with 53200 "out of shared
+      # memory". 512 x 100 = 51200 slots (a few MB of shared memory). The setting needs a
+      # restart, which a service container cannot get through `command` (see the header), so
+      # the step runs ALTER SYSTEM and `docker restart`s the service container (published port
+      # kept), then waits for it. Same `if` as the tuning step: a docs-only diff skips it.
+      - name: Raise Postgres max_locks_per_transaction (T-4213)
+        if: needs.changes.outputs.backend != 'false'
+        env:
+          PGPASSWORD: letflow
+        run: |
+          set -euo pipefail
+          psql -h 127.0.0.1 -p 5462 -U letflow -d letflow_dev -v ON_ERROR_STOP=1 \
+            -c "ALTER SYSTEM SET max_locks_per_transaction = 512"
+          cid=$(docker ps --filter "ancestor=postgres:16" -q | head -n 1)
+          [ -n "$cid" ] || { echo "::error::postgres service container not found"; exit 1; }
+          docker restart "$cid" > /dev/null
+          value=""
+          for attempt in $(seq 1 30); do
+            value=$(psql -h 127.0.0.1 -p 5462 -U letflow -d letflow_dev -At -c "SHOW max_locks_per_transaction" 2>/dev/null || true)
+            [ "$value" = "512" ] && break
+            sleep 1
+          done
+          echo "postgres max_locks_per_transaction = $value"
+          [ "$value" = "512" ] || { echo "::error::max_locks_per_transaction did not take effect (got '$value')"; exit 1; }
 
       - name: Run static checks (mix letflow.check.static)
         if: needs.changes.outputs.backend != 'false'
@@ -997,6 +1033,36 @@ jobs:
           echo "::error::Postgres setting did not take effect after 3 tries"
           exit 1
 
+      # T-4213: max_locks_per_transaction = 512 (default 64). The shared lock table holds
+      # max_locks_per_transaction x (max_connections + max_prepared_transactions) slots
+      # (64 x 100 = 6400 by default). Tenant teardown (`DROP SCHEMA ... CASCADE`,
+      # test/support/tenant_fixture.ex teardown_tenant) locks every table and index of the
+      # tenant schema in ONE transaction (several hundred locks), and the partitions tear
+      # down tenants concurrently, so the G01 matrix shards died with 53200 "out of shared
+      # memory". 512 x 100 = 51200 slots (a few MB of shared memory). The setting needs a
+      # restart, which a service container cannot get through `command` (see the header), so
+      # the step runs ALTER SYSTEM and `docker restart`s the service container (published port
+      # kept), then waits for it. Same `if` as the tuning step: a docs-only diff skips it.
+      - name: Raise Postgres max_locks_per_transaction (T-4213)
+        if: needs.changes.outputs.backend != 'false' && !contains(format(' {0} ', needs.changes.outputs.skip_shards), format(' {0} ', matrix.shard))
+        env:
+          PGPASSWORD: letflow
+        run: |
+          set -euo pipefail
+          psql -h 127.0.0.1 -p 5462 -U letflow -d letflow_dev -v ON_ERROR_STOP=1 \
+            -c "ALTER SYSTEM SET max_locks_per_transaction = 512"
+          cid=$(docker ps --filter "ancestor=postgres:16" -q | head -n 1)
+          [ -n "$cid" ] || { echo "::error::postgres service container not found"; exit 1; }
+          docker restart "$cid" > /dev/null
+          value=""
+          for attempt in $(seq 1 30); do
+            value=$(psql -h 127.0.0.1 -p 5462 -U letflow -d letflow_dev -At -c "SHOW max_locks_per_transaction" 2>/dev/null || true)
+            [ "$value" = "512" ] && break
+            sleep 1
+          done
+          echo "postgres max_locks_per_transaction = $value"
+          [ "$value" = "512" ] || { echo "::error::max_locks_per_transaction did not take effect (got '$value')"; exit 1; }
+
       # T-1297: selective run: the plan (partition and test path lines from scripts/ci_select_tests.py)
       # goes to a file; scripts/test_parallel.sh runs only those files (TEST_PARALLEL_PLAN below).
       - name: Record shard start time
@@ -1051,6 +1117,34 @@ jobs:
           # busiest one; 80 leaves room for growth. Recheck after --append or a rebuild.
           TEST_PARALLEL_EXTRA_ARGS: "--slowest 40 --slowest-modules 80"
           TEST_PARALLEL_PRINT_SLOWEST: 1
+          # T-4159: the EXTENDED run only (schedule / workflow_dispatch) re-runs a failed test once
+          # (`mix test --failed`) and writes every pass-on-retry to the flake ledger. Push CI, PR
+          # checks and the merge queue leave it empty, so a flake there still fails.
+          TEST_PARALLEL_RETRY_FAILED: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '1' || '' }}
+          TEST_PARALLEL_FLAKE_LEDGER: ${{ runner.temp }}/flake-ledger-shard-${{ matrix.shard }}.tsv
+
+      - name: Flake ledger
+        if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && steps.shard_start.outputs.ts != ''
+        shell: bash
+        run: |
+          ledger="$RUNNER_TEMP/flake-ledger-shard-${{ matrix.shard }}.tsv"
+          if [ -s "$ledger" ]; then
+            {
+              echo "### Flake ledger, shard ${{ matrix.shard }} (failed, then passed on the one retry)"
+              echo
+              echo "| time (UTC) | shard | partition | test | first failure line |"
+              echo "|---|---|---|---|---|"
+              awk -F'\t' 'NF >= 5 { gsub(/\|/, "\\|"); printf "| %s | %s | %s | %s | %s |\n", $1, $2, $3, $4, $5 }' "$ledger"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload flake ledger
+        if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        uses: actions/upload-artifact@v4
+        with:
+          if-no-files-found: ignore
+          name: flake-ledger-shard-${{ matrix.shard }}
+          path: ${{ runner.temp }}/flake-ledger-shard-${{ matrix.shard }}.tsv
 
       - name: Nightly selector misses
         if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
@@ -1092,11 +1186,27 @@ jobs:
   # report red, not vanish, when a leg failed or the run was cancelled. A rerun of
   # failed jobs reruns this job too (it depends on them); a rerun of this job alone
   # re-reads the previous attempt's leg results, so a red leg stays red.
+  # T-3710: the UAT-tooling suite (what test/scripts/uat_tooling_test.exs wraps: scripts/uat/tests).
+  # Runs only when the change touches test/uat/, test/fixtures/uat/scenarios/ or scripts/uat/
+  # (`changes.outputs.uat_tooling`); otherwise it is skipped at job level and the `backend`
+  # aggregator below requires `skipped`. Not itself a required context: it gates through `backend`.
+  uat_tooling:
+    name: UAT tooling tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.uat_tooling == 'true' }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Run scripts/uat/tests
+        run: python3 -I -B -m unittest discover -s scripts/uat/tests
+
   backend:
     name: Backend gate (mix letflow.check)
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 60 || (vars.CI_TIMEOUT_MINUTES == '10' && 10 || 15) }}
-    needs: [changes, backend_static, backend_shard]
+    needs: [changes, backend_static, backend_shard, uat_tooling]
     if: ${{ always() }}
     steps:
       - name: Aggregate backend legs (fail closed)
@@ -1105,6 +1215,8 @@ jobs:
           CHANGES: ${{ needs.changes.result }}
           STATIC: ${{ needs.backend_static.result }}
           SHARDS: ${{ needs.backend_shard.result }}
+          UAT_FILTER: ${{ needs.changes.outputs.uat_tooling }}
+          UAT: ${{ needs.uat_tooling.result }}
           MODE: ${{ needs.changes.outputs.mode }}
           REASON: ${{ needs.changes.outputs.reason }}
         run: |
@@ -1128,6 +1240,8 @@ jobs:
             require 'backend_static' "$STATIC" success
             require 'backend_shard' "$SHARDS" success
           fi
+          # T-3710: success when the filter said true, skipped when false; empty/other is red.
+          if [ "$UAT_FILTER" = "false" ]; then require 'uat_tooling' "$UAT" skipped; else require 'uat_tooling' "$UAT" success; fi
           exit "$fail"
 
   # T-1297: the red-main marker of the selective-CI scheme, written only by runs on main
