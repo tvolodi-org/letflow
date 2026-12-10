@@ -44,7 +44,7 @@ defmodule Letflow.Api.AuthorizationTenantAdminTest do
 
       # Roles stage 0 S0-2, ruling 1 (docs/design/roles-stage0-security-rulings.md): scoped task
       # work is TASK_WORKER's alone; the one explicit exception to the derived rule.
-      not_tenant_admin = [:TasksWorkInScope]
+      not_tenant_admin = [:TasksWorkInScope, :HrAccess]
 
       for permission <- permissions do
         expected =
@@ -70,10 +70,11 @@ defmodule Letflow.Api.AuthorizationTenantAdminTest do
                  :PlatformServicesManage,
                  :ModuleRolloutsManage,
                  :ProblemReportsManage,
-                 :TasksWorkInScope
+                 :TasksWorkInScope,
+                 :HrAccess
                ])
 
-      assert length(granted) == length(permissions) - 5
+      assert length(granted) == length(permissions) - 6
     end
 
     test "Catalog (module) permissions are granted to TENANT_ADMIN: tenant scope, independent of any manifest role_grants" do

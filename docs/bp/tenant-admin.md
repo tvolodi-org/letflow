@@ -375,7 +375,7 @@ The administrator lists roles, creates a role binding (a role name pointing at o
 
 ## BP-TENANT-ADMIN-10 -- Read and change what each role may do in the company
 
-The administrator reads the company's role grants (which permissions the module roles give) and writes them. The auditor may read.
+The administrator reads the company's role grants (which permissions the module roles give) and writes them. The auditor may read. The HR permission (HrAccess, the Chief HR Officer, D-276 option A) is NOT part of the administrator's automatic catch-all: the administrator has no HR access by default and may grant it to himself through the grant overlay (the stored switch and its screen come with the HR module slice H1).
 
 **Actors and their permissions.**
 
@@ -392,6 +392,7 @@ The administrator reads the company's role grants (which permissions the module 
 **Refusals.**
 
 - a caller without RoleGrantsManage gets 403 on PUT (tests tenant_auditor_routes_test)
+- a tenant administrator without the HR grant is refused HrAccess; with the grant it is allowed; no other role holds it (test/letflow/api/hr_access_test.exs; outline: probe check of HrAccess as TENANT_ADMIN without, then with, the grant)
 
 **Runner scenario.**
 

@@ -97,7 +97,8 @@ defmodule Letflow.Api.PlatformScopeAuthorizationTest do
     :PhotosAdd,
     :PhotosDelete,
     :OutboundDestinationsManage,
-    :ApprovalRoutesManage
+    :ApprovalRoutesManage,
+    :HrAccess
   ]
 
   @new_permissions [
@@ -289,7 +290,8 @@ defmodule Letflow.Api.PlatformScopeAuthorizationTest do
                 :ApprovalRulesManage,
                 :ApprovalRoutesManage,
                 :OfficialFormTemplatesManage,
-                :LedgerSettingsManage
+                :LedgerSettingsManage,
+                :HrAccess
               ] do
         assert Authorization.has_permission_in_scope?([:PLATFORM_ADMIN], permission, true),
                "#{inspect(permission)} must stay held by the platform tenant's PLATFORM_ADMIN"
