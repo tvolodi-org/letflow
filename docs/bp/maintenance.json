@@ -26,7 +26,7 @@
         ],
         "route": "POST /api/v1/modules/maintenance/requests",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:50",
+          "lib/letflow/modules/maintenance/router.ex:51",
           "lib/letflow/modules/maintenance/requests.ex:75",
           "lib/letflow/modules/maintenance/access.ex:25",
           "web/src/modules/maintenance/maintenanceRoutes.tsx:22"
@@ -89,7 +89,7 @@
         ],
         "route": "POST /api/v1/modules/maintenance/requests/:id/photos",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:108",
+          "lib/letflow/modules/maintenance/router.ex:109",
           "lib/letflow/modules/maintenance/photos.ex:52"
         ],
         "result": "201 with the photo view (id, position, caption, thumbnail flag, time), 200 on a replay of the same content; the request view shows photo_count"
@@ -102,7 +102,7 @@
         ],
         "route": "GET /api/v1/modules/maintenance/requests/:id/photos",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:112",
+          "lib/letflow/modules/maintenance/router.ex:113",
           "lib/letflow/modules/maintenance/photos.ex:44"
         ],
         "result": "200 with the photos of the request"
@@ -118,8 +118,8 @@
           "GET /api/v1/modules/maintenance/requests/:id/photos/:photo_id/thumbnail"
         ],
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:116",
-          "lib/letflow/modules/maintenance/router.ex:120",
+          "lib/letflow/modules/maintenance/router.ex:117",
+          "lib/letflow/modules/maintenance/router.ex:121",
           "lib/letflow/modules/maintenance/photos.ex:88"
         ],
         "result": "200 with the stored bytes, stored content type, nosniff, inline, private cache"
@@ -176,7 +176,7 @@
         ],
         "route": "GET /api/v1/modules/maintenance/requests",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:69",
+          "lib/letflow/modules/maintenance/router.ex:70",
           "lib/letflow/modules/maintenance/requests.ex:195",
           "web/src/modules/maintenance/maintenanceRoutes.tsx:21"
         ],
@@ -192,7 +192,7 @@
         ],
         "route": "GET /api/v1/modules/maintenance/requests/:id",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:84",
+          "lib/letflow/modules/maintenance/router.ex:85",
           "lib/letflow/modules/maintenance/requests.ex:219",
           "web/src/modules/maintenance/maintenanceRoutes.tsx:23"
         ],
@@ -206,7 +206,7 @@
         ],
         "route": "POST /api/v1/modules/maintenance/requests/:id/reject",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:90",
+          "lib/letflow/modules/maintenance/router.ex:91",
           "lib/letflow/modules/maintenance/requests.ex:317"
         ],
         "result": "200 with status rejected and the reason; audited"
@@ -262,7 +262,7 @@
         ],
         "route": "POST /api/v1/modules/maintenance/orders",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:125",
+          "lib/letflow/modules/maintenance/router.ex:126",
           "lib/letflow/modules/maintenance/orders.ex:87",
           "priv/modules/maintenance/pack.json:60"
         ],
@@ -320,7 +320,7 @@
         ],
         "route": "POST /api/v1/modules/maintenance/orders/:id/assign",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:158",
+          "lib/letflow/modules/maintenance/router.ex:159",
           "lib/letflow/modules/maintenance/orders.ex:411",
           "lib/letflow/modules/maintenance/orders.ex:423"
         ],
@@ -499,7 +499,7 @@
         ],
         "route": "GET /api/v1/modules/maintenance/orders",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:137",
+          "lib/letflow/modules/maintenance/router.ex:138",
           "lib/letflow/modules/maintenance/orders.ex:477"
         ],
         "result": "200 with rows and next_cursor"
@@ -512,7 +512,7 @@
         ],
         "route": "GET /api/v1/modules/maintenance/orders/:id",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:152",
+          "lib/letflow/modules/maintenance/router.ex:153",
           "lib/letflow/modules/maintenance/orders.ex:465"
         ],
         "result": "200 with the order view, the five done/close fields null until set"
@@ -976,12 +976,12 @@
           "POST /api/v1/modules/maintenance/orders/:id/assign"
         ],
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:84",
-          "lib/letflow/modules/maintenance/router.ex:90",
-          "lib/letflow/modules/maintenance/router.ex:152",
-          "lib/letflow/modules/maintenance/router.ex:158",
+          "lib/letflow/modules/maintenance/router.ex:85",
+          "lib/letflow/modules/maintenance/router.ex:91",
+          "lib/letflow/modules/maintenance/router.ex:153",
+          "lib/letflow/modules/maintenance/router.ex:159",
           "lib/letflow/modules/maintenance/access.ex:25",
-          "lib/letflow/modules/maintenance/router.ex:202"
+          "lib/letflow/modules/maintenance/router.ex:203"
         ],
         "result": "404 on every call, same body as an unknown id; tenant B's records unchanged"
       },
@@ -998,9 +998,9 @@
           "POST /api/v1/modules/maintenance/requests/:id/photos"
         ],
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:108",
-          "lib/letflow/modules/maintenance/router.ex:112",
-          "lib/letflow/modules/maintenance/router.ex:116",
+          "lib/letflow/modules/maintenance/router.ex:109",
+          "lib/letflow/modules/maintenance/router.ex:113",
+          "lib/letflow/modules/maintenance/router.ex:117",
           "lib/letflow/modules/maintenance/photos.ex:111"
         ],
         "result": "404 for tenant B's request, and for another request's photo id"
@@ -1066,7 +1066,7 @@
         "code_refs": [
           "lib/letflow/modules/maintenance/maintenance.ex:98",
           "lib/letflow/modules/maintenance/access.ex:19",
-          "lib/letflow/modules/maintenance/router.ex:50"
+          "lib/letflow/modules/maintenance/router.ex:51"
         ],
         "result": "403 on each route, nothing changed"
       },
@@ -1081,8 +1081,8 @@
           "GET /api/v1/modules/maintenance/requests/:id/photos"
         ],
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:108",
-          "lib/letflow/modules/maintenance/router.ex:112"
+          "lib/letflow/modules/maintenance/router.ex:109",
+          "lib/letflow/modules/maintenance/router.ex:113"
         ],
         "result": "403 on the upload and on the list"
       }
@@ -1138,8 +1138,8 @@
         ],
         "code_refs": [
           "lib/letflow/modules/maintenance/access.ex:25",
-          "lib/letflow/modules/maintenance/router.ex:202",
-          "lib/letflow/modules/maintenance/router.ex:69"
+          "lib/letflow/modules/maintenance/router.ex:203",
+          "lib/letflow/modules/maintenance/router.ex:70"
         ],
         "result": "404 on reads by id and writes; 200 with rows [] on the list"
       },
@@ -1151,7 +1151,7 @@
         ],
         "route": "GET /api/v1/modules/maintenance/orders",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:137",
+          "lib/letflow/modules/maintenance/router.ex:138",
           "lib/letflow/modules/maintenance/flag.ex:17"
         ],
         "result": "404, nothing written on a write call"
@@ -1286,7 +1286,7 @@
         ],
         "route": "POST /api/v1/modules/maintenance/orders/:id/assign",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:158",
+          "lib/letflow/modules/maintenance/router.ex:159",
           "lib/letflow/modules/maintenance/orders.ex:411"
         ],
         "result": "409 order_not_assignable on a closed order"
@@ -1386,7 +1386,7 @@
     "id": "BP-MAINTENANCE-21",
     "area": "maintenance",
     "title": "Security: inputs that do not exist in this area (recorded, not applicable)",
-    "description": "The operator asked for voice, webhook and old-address inputs. The maintenance module has none: no voice route, no inbound webhook, no shared-access (old address) route, and the module is only on the new API path. The only outward notice is the task_assigned mail and bell, produced by the core task reassign. Recorded here so a later slice that adds one (the phone app, REQ-900) must add its own security process. Why it stays partial (re-checked 2026-12-02 on origin/main 1d45fc4f2): the entry records absent inputs, so it has nothing to walk; its one positive claim (a path outside the twelve routes is refused as unmatched) is declared at lib/letflow/modules/maintenance/router.ex:179 (authz_unmatched(:ordinary)) but still has no test (grep -rn unmatched test/letflow/modules/maintenance is empty), and the release flag :maintenance_enabled is false in config/config.exs:201 (true only in config/test.exs:314), so QA answers 404 for the module. Needed first: a QA tenant with the module on, a technician login, and an ExUnit test of the unmatched path.",
+    "description": "The operator asked for voice, webhook and old-address inputs. The maintenance module has none: no voice route, no inbound webhook, no shared-access (old address) route, and the module is only on the new API path. The only outward notice is the task_assigned mail and bell, produced by the core task reassign. Recorded here so a later slice that adds one (the phone app, REQ-900) must add its own security process. Why it stays partial (re-checked 2026-12-02 on origin/main 1d45fc4f2): the entry records absent inputs, so it has nothing to walk; its one positive claim (a path outside the twelve routes is refused as unmatched) is declared at lib/letflow/modules/maintenance/router.ex:180 (authz_unmatched(:ordinary)) but still has no test (grep -rn unmatched test/letflow/modules/maintenance is empty), and the release flag :maintenance_enabled is false in config/config.exs:201 (true only in config/test.exs:314), so QA answers 404 for the module. Needed first: a QA tenant with the module on, a technician login, and an ExUnit test of the unmatched path.",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -1407,8 +1407,8 @@
         ],
         "route": "POST /api/v1/modules/maintenance/orders/:id/assign",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:158",
-          "lib/letflow/modules/maintenance/router.ex:179"
+          "lib/letflow/modules/maintenance/router.ex:159",
+          "lib/letflow/modules/maintenance/router.ex:180"
         ],
         "result": "the only unmatched-route behaviour: authz_unmatched(:ordinary) refuses a path that is not one of the twelve routes (declared by the router; no maintenance test asserts it)"
       }
@@ -1425,7 +1425,7 @@
     "security": true,
     "automation": "planned",
     "automation_note": "No runner scenario, by a runner gap (T-2564, D-170): check_processes.py check_path refuses a step whose method and path match no route of the router files (check_processes.py:380), and this process is exactly the claim that paths and methods outside the twelve routes (voice, webhook, shared access, PATCH, PUT or DELETE on an order) are answered 404. Runner task: an explicit `unmatched_probe` step marker that exempts the route check, then write the probes. Also needs the module installed on a QA tenant and the missing ExUnit test of the unmatched path.",
-    "gap": "Nothing to walk today (re-checked 2026-12-02 on origin/main 1d45fc4f2, unchanged): the unmatched refusal (router.ex:179) has no ExUnit test (grep -rn unmatched test/letflow/modules/maintenance is empty); the release flag :maintenance_enabled is false in config/config.exs:201 (true only in config/test.exs:314), so QA answers 404 for the module; the runner has no unmatched_probe marker (check_path at scripts/uat/check_processes.py:512 refuses unknown routes). WAITING FOR: an ExUnit test, the flag on for a QA tenant, and a runner marker. Not probed to see if it works."
+    "gap": "Nothing to walk today (re-checked 2026-12-02 on origin/main 1d45fc4f2, unchanged): the unmatched refusal (router.ex:180) has no ExUnit test (grep -rn unmatched test/letflow/modules/maintenance is empty); the release flag :maintenance_enabled is false in config/config.exs:201 (true only in config/test.exs:314), so QA answers 404 for the module; the runner has no unmatched_probe marker (check_path at scripts/uat/check_processes.py:512 refuses unknown routes). WAITING FOR: an ExUnit test, the flag on for a QA tenant, and a runner marker. Not probed to see if it works."
   },
   {
     "id": "BP-MAINTENANCE-22",
@@ -1508,8 +1508,8 @@
           "lib/letflow/modules/maintenance/requests.ex:77",
           "lib/letflow/modules/maintenance/requests.ex:174",
           "lib/letflow/modules/router_kit.ex:73",
-          "lib/letflow/modules/maintenance/router.ex:50",
-          "lib/letflow/modules/maintenance/router.ex:134"
+          "lib/letflow/modules/maintenance/router.ex:51",
+          "lib/letflow/modules/maintenance/router.ex:135"
         ],
         "result": "replay = same record; reuse = 409; malformed = 422 with the reason; nothing extra written"
       }
@@ -1561,8 +1561,8 @@
           "PUT /api/v1/modules/maintenance/classes/:id"
         ],
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:198",
-          "lib/letflow/modules/maintenance/router.ex:231",
+          "lib/letflow/modules/maintenance/router.ex:199",
+          "lib/letflow/modules/maintenance/router.ex:232",
           "lib/letflow/modules/maintenance/classes.ex:55",
           "lib/letflow/modules/maintenance/classes.ex:76"
         ],
@@ -1580,8 +1580,8 @@
           "GET /api/v1/modules/maintenance/classes/:id"
         ],
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:210",
-          "lib/letflow/modules/maintenance/router.ex:225",
+          "lib/letflow/modules/maintenance/router.ex:211",
+          "lib/letflow/modules/maintenance/router.ex:226",
           "lib/letflow/modules/maintenance/classes.ex:112",
           "lib/letflow/modules/maintenance/classes.ex:105"
         ],
@@ -1595,7 +1595,7 @@
         ],
         "route": "PUT /api/v1/modules/maintenance/cards/:card_id/class",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:243",
+          "lib/letflow/modules/maintenance/router.ex:244",
           "lib/letflow/modules/maintenance/classes.ex:187"
         ],
         "result": "the card is linked to one class with its exceptions (excluded, or its own period); a second class is 409 card_has_class; class_id null unlinks"
@@ -1609,7 +1609,7 @@
         ],
         "route": "GET /api/v1/modules/maintenance/cards/:card_id/plan",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:255",
+          "lib/letflow/modules/maintenance/router.ex:256",
           "lib/letflow/modules/maintenance/classes.ex:278",
           "lib/letflow/modules/maintenance/combine.ex:50"
         ],
@@ -1682,7 +1682,7 @@
         ],
         "route": "PUT /api/v1/modules/maintenance/settings",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:268",
+          "lib/letflow/modules/maintenance/router.ex:269",
           "lib/letflow/modules/maintenance/settings.ex:42",
           "lib/letflow/modules/maintenance/maintenance.ex:114"
         ],
@@ -1696,7 +1696,7 @@
         ],
         "route": "GET /api/v1/modules/maintenance/settings",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:262",
+          "lib/letflow/modules/maintenance/router.ex:263",
           "lib/letflow/modules/maintenance/settings.ex:30"
         ],
         "result": "200 with combine_mode (absorb when unset)"
@@ -1752,7 +1752,7 @@
         ],
         "code_refs": [
           "lib/letflow/modules/maintenance/plans.ex:852",
-          "lib/letflow/modules/maintenance/router.ex:269"
+          "lib/letflow/modules/maintenance/router.ex:270"
         ],
         "result": "a paused plan makes no order; resume makes none for the paused dates; an ended plan is never deleted, cannot be resumed (409 plan_ended) and its open orders finish; a changed period applies to dates not yet generated"
       },
@@ -1770,7 +1770,7 @@
         "code_refs": [
           "lib/letflow/modules/maintenance/plans.ex:69",
           "lib/letflow/modules/maintenance/combine.ex:112",
-          "lib/letflow/modules/maintenance/router.ex:281"
+          "lib/letflow/modules/maintenance/router.ex:282"
         ],
         "result": "one preventive order per due period inside the horizon (key = hash of card, class, lead work, date), caps per class and per run, the combine mode of BP-MAINTENANCE-25, the last past period only after a long stop with ONE maintenance_plan.periods_skipped audit row; the answer counts made, existing, waiting, skipped periods and failed entries"
       }
@@ -1904,7 +1904,7 @@
         ],
         "code_refs": [
           "lib/letflow/modules/maintenance/meters.ex:127",
-          "lib/letflow/modules/maintenance/router.ex:346",
+          "lib/letflow/modules/maintenance/router.ex:363",
           "lib/letflow/modules/maintenance/maintenance.ex:121"
         ],
         "result": "one reading row (value, read_at, read_by); the meter's last value and date move; an audit row"
@@ -1918,7 +1918,7 @@
         "route": "POST /api/v1/modules/maintenance/meters",
         "code_refs": [
           "lib/letflow/modules/maintenance/meters.ex:56",
-          "lib/letflow/modules/maintenance/router.ex:328"
+          "lib/letflow/modules/maintenance/router.ex:345"
         ],
         "result": "201 with the meter view (code unique per card, at most 20 per card, unit); one audit row maintenance_meter.created"
       }
@@ -1979,7 +1979,7 @@
         "code_refs": [
           "lib/letflow/modules/maintenance/plans.ex:513",
           "lib/letflow/modules/maintenance/orders.ex:678",
-          "lib/letflow/modules/maintenance/router.ex:296"
+          "lib/letflow/modules/maintenance/router.ex:313"
         ],
         "result": "200 with the move view; this date only unless scope series; the existing order re-dated, or the next order made on the new date; one audit row maintenance_plan.due_moved"
       }
