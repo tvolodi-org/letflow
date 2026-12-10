@@ -4,6 +4,10 @@ Written 10 Dec 2026 by the business analyst (task T-4350, the owner's request of
 page is the day it merges. **Analysis only:** nothing was built, no tenant was created, no module was installed, nothing was run
 on QA for HR.
 
+**Where this page lives.** The task asked for `docs/hr-audit-2026-12.md`; a business-process map task may change only `docs/bp/`
+(the path guard of the map workflow), so the page sits beside the HR specification as `docs/bp/hr/hr-audit-2026-12.md`, with the
+file name kept.
+
 **What was read.** The HR specification on the product trunk, `docs/bp/hr/` (seven pages). The owner calls it "v2"; on trunk it is
 **V4** (7 Dec 2026, owner decision D-268, `docs/bp/hr/README.md:1`). It was read against the code, screens, process definitions
 and process map of the product trunk at commit `087ae1c0b` (10 Dec 2026). Every "done" or "partly" cell names a file and line on
