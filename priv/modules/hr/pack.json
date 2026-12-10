@@ -1,0 +1,198 @@
+{
+  "bpm_export_schema_version": "bpm/definition/v1",
+  "definitions": [],
+  "entity_definitions": [
+    {
+      "definition_json": {
+        "constraints": [
+          {
+            "fields": [
+              "org_employee_id"
+            ],
+            "name": "uq_hr_employee_card_org_employee",
+            "type": "unique"
+          }
+        ],
+        "description": "T-4404 / HR slice H1 (docs/bp/hr/h1-module-shell.md section 4.1, 4.2). The HR card of ONE org employee (the personal-sheet data). org_employee_id is a real foreign key to org_employee and unique (one card per employee). The type is restricted at install (entity_type_restrictions row, no grant): it is read only through the HR routes. No field is masked or encrypted (D-277). Invented data only in tests and fixtures (D-261).",
+        "display_name": "HR Employee Card",
+        "fields": [
+          {
+            "name": "org_employee_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "surname",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "name",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "patronymic",
+            "type": "string"
+          },
+          {
+            "enum_values": [
+              "female",
+              "male"
+            ],
+            "name": "gender",
+            "required": true,
+            "type": "enum"
+          },
+          {
+            "enum_values": [
+              "candidate",
+              "working",
+              "dismissed"
+            ],
+            "name": "status",
+            "queried": true,
+            "required": true,
+            "type": "enum"
+          },
+          {
+            "name": "birth_date",
+            "type": "date"
+          },
+          {
+            "name": "birth_place",
+            "type": "string"
+          },
+          {
+            "name": "citizenship",
+            "type": "string"
+          },
+          {
+            "name": "id_doc_kind",
+            "type": "string"
+          },
+          {
+            "name": "id_doc_number",
+            "type": "string"
+          },
+          {
+            "name": "id_doc_issuer",
+            "type": "string"
+          },
+          {
+            "name": "id_doc_issue_date",
+            "type": "date"
+          },
+          {
+            "name": "iin",
+            "queried": true,
+            "type": "string"
+          },
+          {
+            "name": "registration_address",
+            "type": "string"
+          },
+          {
+            "name": "residence_address",
+            "type": "string"
+          },
+          {
+            "name": "family_data",
+            "type": "string"
+          },
+          {
+            "name": "education",
+            "type": "string"
+          },
+          {
+            "name": "pensioner",
+            "type": "boolean"
+          },
+          {
+            "name": "disability",
+            "type": "boolean"
+          }
+        ],
+        "foreign_keys": [
+          {
+            "field": "org_employee_id",
+            "name": "fk_hr_employee_card_org_employee_id",
+            "references_entity": "org_employee"
+          }
+        ],
+        "name": "hr_employee_card"
+      },
+      "display_name": "HR Employee Card",
+      "entity_definition_id": "1c00ddd1-1f26-76cd-c7c4-4893d41aaad7",
+      "logical_shape_version": "a57a5d67cec371dcdff3619b73d0a2322644f97af947e601d0833a301d7bbe6a",
+      "name": "hr_employee_card"
+    },
+    {
+      "definition_json": {
+        "constraints": [
+          {
+            "fields": [
+              "legal_entity_id",
+              "valid_from"
+            ],
+            "name": "uq_hr_company_signer_from",
+            "type": "unique"
+          }
+        ],
+        "description": "T-4404 / HR slice H1 (design section 4.1, 4.4). One signer period of one legal entity: name, title, valid_from, valid_to (empty = open). legal_entity_id is a real foreign key to org_legal_entity. Restricted at install like hr_employee_card.",
+        "display_name": "HR Company Signer",
+        "fields": [
+          {
+            "name": "legal_entity_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "name",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "title",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "valid_from",
+            "queried": true,
+            "required": true,
+            "type": "date"
+          },
+          {
+            "name": "valid_to",
+            "queried": true,
+            "type": "date"
+          }
+        ],
+        "foreign_keys": [
+          {
+            "field": "legal_entity_id",
+            "name": "fk_hr_company_signer_legal_entity_id",
+            "references_entity": "org_legal_entity"
+          }
+        ],
+        "name": "hr_company_signer"
+      },
+      "display_name": "HR Company Signer",
+      "entity_definition_id": "1797b9e8-a37a-af16-358f-be5aa795e365",
+      "logical_shape_version": "caf694bf0045df061618fbd6b4e88d41ca9b145b1e2416ec67b25c385ece4719",
+      "name": "hr_company_signer"
+    }
+  ],
+  "exported_at": "2026-10-19T00:00:00Z",
+  "manifest": {
+    "required_roles": []
+  },
+  "pack_id": "letflow-hr",
+  "service_catalog_entries": [],
+  "variable_schemas": [],
+  "version": "0.2.0"
+}

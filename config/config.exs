@@ -79,7 +79,8 @@ config :letflow, :modules, [
   Letflow.Modules.Stock,
   Letflow.Modules.Assets,
   Letflow.Modules.MesCore,
-  Letflow.Modules.Maintenance
+  Letflow.Modules.Maintenance,
+  Letflow.Modules.Hr
 ]
 
 # T-1641 (UAT decision B5#10): the QA-only demo module `runtime_demo`. A SEPARATE key from :modules, filled only

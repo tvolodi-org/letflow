@@ -1343,7 +1343,8 @@ defmodule Letflow.Api.PermissionMatrixTest do
                Letflow.Modules.Stock,
                Letflow.Modules.Assets,
                Letflow.Modules.MesCore,
-               Letflow.Modules.Maintenance
+               Letflow.Modules.Maintenance,
+               Letflow.Modules.Hr
              ]
 
       # The :dev read is done by the CI step itself: config/dev.exs raises when
@@ -1358,7 +1359,8 @@ defmodule Letflow.Api.PermissionMatrixTest do
         Letflow.Modules.Stock,
         Letflow.Modules.Assets,
         Letflow.Modules.MesCore,
-        Letflow.Modules.Maintenance
+        Letflow.Modules.Maintenance,
+        Letflow.Modules.Hr
       ]
 
       assert PermissionMatrix.check_module_list(
