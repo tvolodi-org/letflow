@@ -97,7 +97,7 @@ series; they may carry an incoming-document number (a simple counter, TENANT).
 ## 1.7 Tax-deduction statement
 
 The Ministry form S2 (nine deduction lines, each with a tick box, "attached documents" lines). Printed with employer and employee
-filled and the boxes empty; the ticks are not stored (A-8). CORE: the form. UNVERIFIED that it is still in force.
+filled and the boxes empty; **V3 (В11, D-267):** the ticks the employee chose are stored on the employee card and printed (design: [h3-hiring.md](h3-hiring.md), section 4). CORE: the form. UNVERIFIED that it is still in force.
 
 ## 1.8 Personal sheet
 
