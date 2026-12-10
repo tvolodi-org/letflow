@@ -4320,5 +4320,220 @@
     "scenario": null,
     "browser_scenario": "yes: test/uat/browser/BP-PLATFORM-01-register-tenant-ui.json",
     "requirement": "no REQ entry on main yet: the build tasks are queued after this page merges (docs/bp/uat-browser-scenario-format.md section 8)"
+  },
+  {
+    "id": "BP-PLATFORM-51",
+    "area": "platform",
+    "title": "HR: dismiss an employee by agreement of the parties (design H4)",
+    "description": "DESIGN ONLY (T-4380, HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Dismissal of type 'by agreement of the parties': step 1 the employee's application, step 2 the dismissal order of the personnel series; at approval the assignment closes on the last working day, the status becomes dismissed, the org employee is set inactive and the card read-only. Compensation (unused leave days and the gross amount) is TYPED until the vacation balance of H5 exists (decision D1). Legal article texts are template text, UNVERIFIED. Masking and reveal are postponed by the owner (D-277). Nothing is built.",
+    "actors": [
+      {
+        "role": "Chief HR Officer",
+        "permission": "HrAccess (P-1, held by no built-in role, granted by the tenant administrator; NOT in the tenant administrator's catch-all)"
+      }
+    ],
+    "preconditions": [
+      "H1, H2 and H3 of the HR build merged (the employee card with its status, the order engine, the contract and the assignment register); none is on main yet",
+      "the HR module installed in the tenant (sss-co, created when H1 is ready, D-265); invented data only (D-261)",
+      "the module setting approval = one person; the Company record has the printed signer"
+    ],
+    "tasks": [
+      {
+        "actor": "Chief HR Officer",
+        "forms": [
+          "employee card: Dismiss button and type choice (planned, H4-4)"
+        ],
+        "functions": [
+          "planned: refusal rules R1, R2, R4 (H4-1)"
+        ],
+        "route": [
+          "planned HR module route (H4-1; path set by H1)"
+        ],
+        "code_refs": [
+          "lib/letflow/api/authorization.ex:159"
+        ],
+        "result": "a dismissal process is open, or a readable refusal"
+      },
+      {
+        "actor": "Chief HR Officer",
+        "forms": [
+          "the employee's application form (planned, H4-4)"
+        ],
+        "functions": [
+          "Letflow.Documents.create_draft"
+        ],
+        "route": [
+          "planned HR module route (H4-1)"
+        ],
+        "code_refs": [
+          "lib/letflow/documents.ex:299"
+        ],
+        "result": "the employee's application approved, printed filled or empty"
+      },
+      {
+        "actor": "Chief HR Officer",
+        "forms": [
+          "dismissal order form (planned, H4-4)"
+        ],
+        "functions": [
+          "Letflow.Documents.issue (personnel-series number at approval)",
+          "Letflow.Approval.Stage one-action fact (two log facts)",
+          "planned: effects at approval and their reversal (H4-2)"
+        ],
+        "route": [
+          "planned HR module route (H4-2)"
+        ],
+        "code_refs": [
+          "lib/letflow/api/authorization.ex:159",
+          "lib/letflow/approval/stage.ex:184",
+          "lib/letflow/documents.ex:576",
+          "lib/letflow/number_sequences.ex:429"
+        ],
+        "result": "the order approved and numbered; assignment closed; status dismissed; card read-only"
+      },
+      {
+        "actor": "Chief HR Officer",
+        "forms": [
+          "order print (tenant copy of the KZ default template, planned H4-3)"
+        ],
+        "functions": [
+          "Letflow.Documents.OfficialFormTemplates.active_for_print"
+        ],
+        "route": [
+          "existing official-form print path"
+        ],
+        "code_refs": [
+          "lib/letflow/documents/official_form_templates.ex:209"
+        ],
+        "result": "the order printed for the paper signature, then closed"
+      }
+    ],
+    "inputs": [
+      "the type, the last working day, the unused leave days and the gross amount (typed), the basis date"
+    ],
+    "outputs": [
+      "the numbered order, the closed assignment, the dismissed status, the print"
+    ],
+    "refusals": [
+      "R1 employee not working",
+      "R3 last working day before the assignment start",
+      "R4 a second open dismissal",
+      "R6 negative or fractional days, negative amount",
+      "a user without HrAccess, the tenant administrator included, gets the same answer as for a record that does not exist (INV-5); nothing changes"
+    ],
+    "tests": [],
+    "status": "planned",
+    "executed_by": "direct",
+    "scenario": null,
+    "browser_scenario": "planned: test/uat/browser/BP-PLATFORM-51-dismissal-by-agreement-ui.json",
+    "requirement": "no REQ entry yet: the build tasks H4-1..H4-5 are listed in docs/bp/hr/h4-dismissal.md section 5"
+  },
+  {
+    "id": "BP-PLATFORM-52",
+    "area": "platform",
+    "title": "HR: dismiss an employee for a negative probation result, with the employer's notice (design H4)",
+    "description": "DESIGN ONLY (T-4380, HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Dismissal of type 'negative probation result': step 1 the employer's notice, step 2 the dismissal order of the personnel series; at approval the assignment closes on the last working day, the status becomes dismissed, the org employee is set inactive and the card read-only. Compensation (unused leave days and the gross amount) is TYPED until the vacation balance of H5 exists (decision D1). Legal article texts are template text, UNVERIFIED. Masking and reveal are postponed by the owner (D-277). Nothing is built.",
+    "actors": [
+      {
+        "role": "Chief HR Officer",
+        "permission": "HrAccess (P-1, held by no built-in role, granted by the tenant administrator; NOT in the tenant administrator's catch-all)"
+      }
+    ],
+    "preconditions": [
+      "H1, H2 and H3 of the HR build merged (the employee card with its status, the order engine, the contract and the assignment register); none is on main yet",
+      "the HR module installed in the tenant (sss-co, created when H1 is ready, D-265); invented data only (D-261)",
+      "the module setting approval = one person; the Company record has the printed signer"
+    ],
+    "tasks": [
+      {
+        "actor": "Chief HR Officer",
+        "forms": [
+          "employee card: Dismiss button and type choice (planned, H4-4)"
+        ],
+        "functions": [
+          "planned: refusal rules R1, R2, R4 (H4-1)"
+        ],
+        "route": [
+          "planned HR module route (H4-1; path set by H1)"
+        ],
+        "code_refs": [
+          "lib/letflow/api/authorization.ex:159"
+        ],
+        "result": "a dismissal process is open, or a readable refusal"
+      },
+      {
+        "actor": "Chief HR Officer",
+        "forms": [
+          "the employer's notice form (planned, H4-4)"
+        ],
+        "functions": [
+          "Letflow.Documents.create_draft",
+          "planned: the notice series number at approval (D3)"
+        ],
+        "route": [
+          "planned HR module route (H4-1)"
+        ],
+        "code_refs": [
+          "lib/letflow/documents.ex:299",
+          "lib/letflow/number_sequences.ex:429"
+        ],
+        "result": "the employer's notice approved, printed filled or empty"
+      },
+      {
+        "actor": "Chief HR Officer",
+        "forms": [
+          "dismissal order form (planned, H4-4)"
+        ],
+        "functions": [
+          "Letflow.Documents.issue (personnel-series number at approval)",
+          "Letflow.Approval.Stage one-action fact (two log facts)",
+          "planned: effects at approval and their reversal (H4-2)"
+        ],
+        "route": [
+          "planned HR module route (H4-2)"
+        ],
+        "code_refs": [
+          "lib/letflow/api/authorization.ex:159",
+          "lib/letflow/approval/stage.ex:184",
+          "lib/letflow/documents.ex:576",
+          "lib/letflow/number_sequences.ex:429"
+        ],
+        "result": "the order approved and numbered; assignment closed; status dismissed; card read-only"
+      },
+      {
+        "actor": "Chief HR Officer",
+        "forms": [
+          "order print (tenant copy of the KZ default template, planned H4-3)"
+        ],
+        "functions": [
+          "Letflow.Documents.OfficialFormTemplates.active_for_print"
+        ],
+        "route": [
+          "existing official-form print path"
+        ],
+        "code_refs": [
+          "lib/letflow/documents/official_form_templates.ex:209"
+        ],
+        "result": "the order printed for the paper signature, then closed"
+      }
+    ],
+    "inputs": [
+      "the type, the last working day, the unused leave days and the gross amount (typed), the basis date"
+    ],
+    "outputs": [
+      "the numbered order, the closed assignment, the dismissed status, the print"
+    ],
+    "refusals": [
+      "R2 probation none, passed or over before the last working day",
+      "R5 the order without the notice",
+      "R1, R3, R4, R6 as in BP-PLATFORM-51",
+      "a user without HrAccess, the tenant administrator included, gets the same answer as for a record that does not exist (INV-5); nothing changes"
+    ],
+    "tests": [],
+    "status": "planned",
+    "executed_by": "direct",
+    "scenario": null,
+    "browser_scenario": "planned: test/uat/browser/BP-PLATFORM-52-dismissal-probation-ui.json",
+    "requirement": "no REQ entry yet: the build tasks H4-1..H4-5 are listed in docs/bp/hr/h4-dismissal.md section 5"
   }
 ]
