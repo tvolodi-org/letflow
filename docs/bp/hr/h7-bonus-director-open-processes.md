@@ -42,7 +42,7 @@ accounting, README A-1); the employee's own-data view (H8).
 
 | Need | What exists on main (read) | From which earlier slice |
 |---|---|---|
-| The HR permission | `:HrAccess`, the Chief HR Officer permission, held by no built-in role, outside both administrator catch-alls (`lib/letflow/api/authorization.ex:159`, `:2213`); grantable to TENANT_ADMIN through the overlay (`:2154`); the overlay has no store for it yet (`lib/letflow/api/tenant_grants.ex:53`) | P-1 (done, T-4373). The store of the grant and the grant to a NAMED user: H1 |
+| The HR permission | `:HrAccess`, the Chief HR Officer permission, held by no built-in role, outside both administrator catch-alls (`lib/letflow/api/authorization.ex:159`, `:2213`); grantable to TENANT_ADMIN through the overlay (`:2154`); the overlay has no store for it yet (`lib/letflow/api/tenant_grants.ex:53`) | P-1 (done, T-4373). The store of the grant and the grant to a NAMED user: H1 (design merged: `h1-module-shell.md` 3.2, task B2) |
 | The order engine and the bonus order kind | the generic versioned-documents service: draft (`lib/letflow/documents.ex:299`), issue with gap-free numbering (`:576`), cancel (`:1035`); number sequences with a yearly period in the tenant's zone (`lib/letflow/number_sequences.ex:251`). The HR orders, their states, the К series, the kind `bonus` and the routes `/api/v1/modules/hr/orders...`: planned, not yet on main (`h2-order-engine.md` sections 4 to 6) | H2 (B1 to B5, W1) |
 | The employee card screen and the employee record | the org employee record (`priv/modules/org/entity_definitions/org_employee.json:4`); the HR card: none yet | H1 (the card), H3 (the "working" status) |
 | A print of an order | the tenant's active copy of a country default template (`lib/letflow/documents/official_form_templates.ex:209`); the printed signer from the tenant settings `signatory_name`, `signatory_title` (`lib/letflow/identity/tenant_settings.ex:39`) | H1 (the signer with a date range), H2 (print of an order, the template `hr_order_bonus`) |
@@ -69,9 +69,12 @@ H2's). Part D also waits for H3 (an HR process exists only from H3 on). The buil
 **D2. The director's permission.** A new HR module permission `HrOrdersSignRead` (name proposal; the module manifest declares it,
 as the maintenance and assets modules declare theirs, `docs/roles.md` rows "Module maintenance" and "Module assets"). It is NOT
 `:HrAccess` and does not include it. The director gets it the SAME way the Chief HR Officer gets `:HrAccess` for a named user; that
-grant mechanism is built by H1 (today the overlay is per role and has no store for HR, `lib/letflow/api/tenant_grants.ex:53`).
-**UNVERIFIED until H1 merges:** the exact grant path; task H7-2 reads H1's merged code first and uses the same path, it invents
-none. Whether the tenant administrator holds `HrOrdersSignRead` through the catch-all: NO, same carve-out as `:HrAccess` (the
+grant mechanism is H1's (today the overlay is per role and has no store for HR, `lib/letflow/api/tenant_grants.ex:53`). The H1
+design (merged, [h1-module-shell.md](h1-module-shell.md) section 3.2, task B2) settles it as a per-user list in the `hr` module's
+tenant row (`tenant_modules.settings`, key `hr_officers`), read at the request edge, empty after install, kept by the tenant
+administrator under `RoleGrantsManage`, one audit line per change. H7 follows the same path: a second list `hr_order_signers` in the
+same row gives `HrOrdersSignRead` at the request edge (planned, not yet on main; the code of H1 B2 is not on main either, so task
+H7-2 reads H1 B2's merged code first and reuses its reader, it invents no other path). Whether the tenant administrator holds `HrOrdersSignRead` through the catch-all: NO, same carve-out as `:HrAccess` (the
 director's list shows order content of employees; `controls.md` section 4 says the tenant administrator has no HR data rights). A
 holder of `:HrAccess` reads the director's list too (the Chief HR Officer sees everything in HR, `controls.md` section 4).
 
@@ -171,7 +174,7 @@ route-count and scope pins (`length(snapshot) ==`). Every web task carries its b
 | # | Task (title proposal) | Files (planned) | Needs | Acceptance (checkable) |
 |---|---|---|---|---|
 | H7-1 | `feat(hr): documents of an employee (as the employee or as a line) and the unlinked-kinds setting` | one HR router function, one query, the module setting key, tests incl. a cross-tenant negative test (INV-10) and a no-permission test (INV-5); ~300 lines, ~5 files | H2 B2 (orders) merged | the list returns a bonus order on the card of each listed employee; another tenant's employee id answers as not found; a caller without `HrAccess` answers as not found; the setting starts as `["bonus"]` |
-| H7-2 | `feat(hr): the director's permission and the orders-for-signature read (list, one order, print without a state change)` | the HR manifest permission, three routes, tests (refusals as not found for change, draft, closed, card; cross-tenant negative test), the permission matrix golden; ~450 lines, ~8 files | H2 B5 (print) merged; H1's grant path | the list holds approved and printed orders only; the one-order answer has no personal sheet field; the director's print leaves the state as it was and writes the print log line; the tenant administrator without the grant is refused as not found |
+| H7-2 | `feat(hr): the director's permission and the orders-for-signature read (list, one order, print without a state change)` | the HR manifest permission, three routes, tests (refusals as not found for change, draft, closed, card; cross-tenant negative test), the permission matrix golden; ~450 lines, ~8 files | H2 B5 (print) merged; H1 B2 (the per-user list) merged | the list holds approved and printed orders only; the one-order answer has no personal sheet field; the director's print leaves the state as it was and writes the print log line; the tenant administrator without the grant is refused as not found |
 | H7-3 | `feat(hr): card tab Documents and New document (prefilled bonus form)` (web) + `test/uat/browser/BP-HR-71-card-documents-ui.json` | the card tab, the "New document" menu, the prefill of H2's form, ru/kk/en messages, unit tests, harness fixture, shots, the browser file; ~400 lines, ~10 files | H7-1; H2 W1 (order screens); H1 card screen | the browser file passes the format guard; the shots matrix is complete |
 | H7-4 | `feat(hr): "my open processes" (HR route over the process records of H3, home-page panel for an HR holder)` + `test/uat/browser/BP-HR-73-my-open-processes-ui.json` | one HR route, the dashboard panel component, messages, tests, the browser file, shots; ~450 lines, ~10 files (split the route from the panel if it grows) | H3 merged | rows are the caller's unfinished HR processes only; a process with every step done or not needed is absent; a caller without `HrAccess` gets no panel and the route answers as not found |
 | H7-5 | `feat(hr): the director's screen "Orders for signature"` (web) + `test/uat/browser/BP-HR-72-director-orders-ui.json` | the screen, the nav entry for a holder of the director's permission, messages, tests, shots, the browser file; ~400 lines, ~10 files | H7-2 | the screen shows no edit control; the browser file passes the format guard |
@@ -181,7 +184,8 @@ nightly verdict of each browser file goes to the PM (D-275).
 
 ## 7. Open points (none blocks the build; the PM is told)
 
-1. The grant of an HR permission to a named user is H1's design; D2 depends on it (UNVERIFIED until H1 merges).
+1. The grant of an HR permission to a named user is H1's design (`h1-module-shell.md` 3.2, task B2); D2 reuses it with a second
+   list `hr_order_signers`. The code is not on main yet; H7-2 waits for H1 B2.
 2. The HR process record of H3 must carry kind, employee, state, current step and starter (D4); this page asks the H3 design to
    state it.
 3. The Labour Code articles on personnel documents and the COSO and WfMC references are UNVERIFIED (section 4); a person with access

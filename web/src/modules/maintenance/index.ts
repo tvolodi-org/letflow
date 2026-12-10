@@ -6,7 +6,7 @@
  *  My maintenance orders (maintenance/my-orders, built on the task inbox, TasksRead only).
  *
  *  SPA paths: admin/maintenance/requests, admin/maintenance/requests/new, admin/maintenance/requests/:id,
- *  admin/maintenance/orders, admin/maintenance/orders/new, admin/maintenance/orders/:id, maintenance/my-orders.
+ *  admin/maintenance/orders, admin/maintenance/orders/new, admin/maintenance/orders/:id, admin/maintenance/calendar (M-10), maintenance/my-orders.
  *  `depends_on` is ['assets'] (as the backend manifest of the module says): the request names the equipment of
  *  an asset card and the card action of the assets module opens the form of a request. The field only feeds the
  *  ESLint drift test (boundary-config.test.ts).
@@ -22,6 +22,7 @@ export const maintenanceModuleDefinition: ModuleDefinition = {
   navItems: [
     { to: '/admin/maintenance/requests', label: 'Maintenance requests', permission: MAINTENANCE_READ },
     { to: '/admin/maintenance/orders', label: 'Maintenance orders', permission: MAINTENANCE_READ },
+    { to: '/admin/maintenance/calendar', label: 'Maintenance calendar', permission: MAINTENANCE_READ },
     // REQ-899: built on the task inbox, so the permission is TasksRead and no maintenance atom is needed.
     { to: '/maintenance/my-orders', label: 'My maintenance orders', permission: TASKS_READ },
   ],

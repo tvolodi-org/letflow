@@ -79,6 +79,9 @@ export interface MaintenanceOrder {
   closed_by: string | null
   closed_at: string | null
   created_at: string
+  /** M-6 / M-10: the planned date (ISO) of a planned order, else null. */
+  planned_date?: string | null
+  type?: string
 }
 
 export interface OrderListPage {
@@ -114,6 +117,23 @@ export interface CardPlan {
   due: PlanDueEntry[]
 }
 
+/** M-10: one plan date with no order yet (`GET /plans/due`). */
+export interface DueRow {
+  date: string
+  overdue: boolean
+  asset: RequestAsset
+  class: { id: string; code: string | null; name: string | null }
+  work_key: string
+  work_name: string | null
+  includes: { key: string; name: string | null }[]
+}
+
+export interface DueView {
+  today: string | null
+  truncated: boolean
+  rows: DueRow[]
+}
+
 export const MOVE_SCOPES = ['this_date', 'series'] as const
 export type MoveScope = (typeof MOVE_SCOPES)[number]
 
@@ -132,6 +152,11 @@ export interface MoveDueView {
 }
 
 export const maintenanceApi = {
+  /** M-10: the orders planned in `from..until` (inclusive, at most 62 days). Read only. */
+  plannedOrders: (from: string, until: string) =>
+    client.get<OrderListPage>(`${BASE}/orders?planned_from=${seg(from)}&planned_until=${seg(until)}&limit=200`),
+  /** M-10: the plan dates in `from..until` that have no order yet. Read only. */
+  dueItems: (from: string, until: string) => client.get<DueView>(`${BASE}/plans/due?from=${seg(from)}&until=${seg(until)}`),
   cardPlan: (cardId: string) => client.get<CardPlan>(`${BASE}/cards/${seg(cardId)}/plan`),
   /** M-9: moves one next due date; the body carries exactly the keys of the route. */
   moveDue: (cardId: string, body: MoveDueBody) => client.post<MoveDueView>(`${BASE}/cards/${seg(cardId)}/plan/move`, body),
