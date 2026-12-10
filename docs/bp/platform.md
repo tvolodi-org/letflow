@@ -87,7 +87,7 @@ The platform operator starts the registration process of the platform tenant fro
 | `grant_first_admins` | SERVICE_TASK | Stores the pending administrator grant for admin_email, which takes effect at that person's first sign-in; without an address it does nothing. |
 | `install_default_modules` | SERVICE_TASK | Installs the platform's default modules (and what they depend on) into the new tenant. |
 | `notify_gate` | EXCLUSIVE_GATEWAY | Tests variables.notify_admin == true: the notice step runs only when it is true, otherwise the process ends at once. |
-| `notify` | SERVICE_TASK | Sends the tenant_registered notice to the administrator's e-mail address. The notice is NOT a required step (T-4343): if it is refused (the mail domain is not on the platform tenant's outbound destinations) or fails, the step still completes, the instance COMPLETES and the step of the timeline carries the warning code platform_call_notify_refused or platform_call_notify_failed. The notice is not re-sent by a DLQ retry (no entry is made); the platform administrator adds the domain under the outbound destinations of the platform tenant. The destination is not created automatically: the recipient domain is a human decision. |
+| `notify` | SERVICE_TASK | Sends the tenant_registered notice to the administrator's e-mail address. |
 | `end` | END | The registration is complete and the instance ends. |
 
 **Start inputs** (declared at the Start node).
