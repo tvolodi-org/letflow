@@ -125,10 +125,10 @@ this table.
 
 | What the owner asked | DONE | PARTLY | MISSING | Tasks |
 |---|---|---|---|---|
-| Series per order kind; П and К restart each year, Л/С never | number sequences with period `year` or `none` (`lib/letflow/number_sequences.ex:251-258`); admin screen `admin/number-sequences` (`web/src/router.tsx:183`) | - | - | T-4216 (done, BP-PLATFORM-33: the year follows the tenant time zone) |
-| A cancelled order's number returns only if it is the last of its series, else a logged gap; a log line either way | `cancel_number` (`lib/letflow/number_sequences.ex:429`), log table `number_sequence_gap_log` (`lib/letflow/number_sequences/gap_log.ex:12`) | - | - | T-4215 (done, BP-PLATFORM-32) |
-| Prefix AND suffix (for example "NN-K") | prefix (`lib/letflow/number_sequences.ex:283-290`) | the format is fixed: prefix, year, padded number; there is no suffix | the suffix | no task yet |
-| The Chief HR Officer sets the Л/С counter (last used 20), with an audit line | - | the routes are only "create a definition" and "list" (`lib/letflow/routers/number_sequences.ex:8-9`); the answer carries no counter (`:11`); they need the admin permission `NumberSequencesManage` | an edit of the counter by the HR role, with an audit line (design check P-3) | no task yet |
+| Series per order kind; П and К restart each year, Л/С never | number sequences with period `year` or `none` (`lib/letflow/number_sequences.ex:267-274`); admin screen `admin/number-sequences` (`web/src/router.tsx:183`) | - | - | T-4216 (done, BP-PLATFORM-33: the year follows the tenant time zone) |
+| A cancelled order's number returns only if it is the last of its series, else a logged gap; a log line either way | `cancel_number` (`lib/letflow/number_sequences.ex:449`), log table `number_sequence_gap_log` (`lib/letflow/number_sequences/gap_log.ex:12`) | - | - | T-4215 (done, BP-PLATFORM-32) |
+| Prefix AND suffix (for example "NN-K") | prefix and an optional suffix written after the number (`lib/letflow/number_sequences.ex:299`, column `suffix`, T-4374) | - | the suffix in the web create form | T-4374 (done, API level) |
+| The Chief HR Officer sets the Л/С counter (last used 20), with an audit line | `PUT /number-sequences/:key/counter` for `HrAccess` with an audit line (who, series, old, new, reason) (`lib/letflow/routers/number_sequences.ex:61`, `lib/letflow/number_sequences.ex:603`, T-4374) | no stored grant gives `HrAccess` to anyone yet (it comes with the HR module), so no caller can use the route today | the grant store; the edit screen with its browser scenario | T-4374 (done, API level); grant store and screen: queued as the remainder |
 
 ### 1.10 The three design checks before H1 (`first-slice.md`, Step 0)
 
@@ -136,7 +136,7 @@ this table.
 |---|---|---|---|---|
 | P-1: the tenant administrator does NOT get the Chief HR Officer permission | the carve-out pattern exists for one permission: `TasksWorkInScope` (`lib/letflow/api/authorization.ex:136-140`, rule stated at `:685`) | - | an HR permission and its carve-out from the tenant administrator's catch-all (a core change, README gap 1) | no task yet |
 | P-2: POSTPONED by the owner (D-277, 10 Dec 2026); the IIN and document number are ordinary fields | - | - | - | not queued |
-| P-3: editable numbering counter with an audit line | see 1.9 | see 1.9 | see 1.9 | no task yet |
+| P-3: editable numbering counter with an audit line | see 1.9 | see 1.9 | see 1.9 | T-4374 (API level) |
 
 ### 1.11 Two stale entries in the process map (a finding, not changed here)
 
@@ -154,7 +154,7 @@ queued; the build waits for the owner's word (`docs/bp/hr/README.md`, header).
 |---|---|---|---|
 | 1 | **P-1** HR permission "Chief HR Officer" and its carve-out from the tenant administrator (core change) | S | yes: option A (recommended in the README, gap 1) or B; this is a core change, so the owner sees it first |
 | 2 | **One-action approval on a route stage**: the stored `one_action` option is honoured at run time, two log facts | S | no (owner rule D-262 item 9); the PM settles the finding in 1.6 first |
-| 3 | **P-3** number suffix and editing the counter by the HR role, with an audit line | S | no (D-262 item 4) |
+| 3 | **P-3** number suffix and editing the counter by the HR role, with an audit line | S | no (D-262 item 4); API level done in T-4374, the screen and the grant store remain |
 | 4 | **P-2** POSTPONED by the owner (D-277, 10 Dec 2026): not built, not queued | - | - |
 | 5 | **Codes table**: system kinds of time and the per-tenant kind -> code table with legend (needed by H5 and H6) | M | no (D-268 item 4) |
 | 6 | **H1** module shell: install in any tenant, employee card data, change log, Company signer with a date range | L | the word to build; creating tenant "sss-co" when H1 is ready (D-265) |

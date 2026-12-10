@@ -2056,7 +2056,7 @@
         "functions": [],
         "route": "POST /api/v1/number-sequences",
         "code_refs": [
-          "lib/letflow/routers/number_sequences.ex:30"
+          "lib/letflow/routers/number_sequences.ex:39"
         ],
         "result": "a definition is created (201)"
       },
@@ -2066,9 +2066,22 @@
         "functions": [],
         "route": "GET /api/v1/number-sequences",
         "code_refs": [
-          "lib/letflow/routers/number_sequences.ex:40"
+          "lib/letflow/routers/number_sequences.ex:49"
         ],
-        "result": "definitions are listed ordered by key"
+        "result": "definitions are listed ordered by key, each with its last used number of the current period (counter)"
+      },
+      {
+        "actor": "CHIEF_HR_OFFICER",
+        "forms": [],
+        "functions": [
+          "Letflow.NumberSequences.set_counter/5"
+        ],
+        "route": "PUT /api/v1/number-sequences/:key/counter",
+        "code_refs": [
+          "lib/letflow/routers/number_sequences.ex:61",
+          "lib/letflow/number_sequences.ex:603"
+        ],
+        "result": "BUILT (T-4374, D-262 item 4, API level): the HR permission (HrAccess, not the administrator's) sets the last used number of a series, never below a number already issued, with an audit line (who, series, old, new, reason). NOT BUILT: the stored grant that lets a tenant administrator give HrAccess (comes with the HR module) and the edit screen"
       }
     ],
     "inputs": [
@@ -2076,7 +2089,9 @@
       "entity type",
       "prefix",
       "padding",
-      "period"
+      "period",
+      "suffix (optional, written after the number: NN-K)",
+      "counter and reason (the edit)"
     ],
     "outputs": [
       "definition"
@@ -2364,7 +2379,7 @@
         ],
         "code_refs": [
           "lib/letflow/routers/data_export.ex:16",
-          "lib/letflow/routers/number_sequences.ex:30",
+          "lib/letflow/routers/number_sequences.ex:39",
           "lib/letflow/routers/labels.ex:33",
           "lib/letflow/routers/currencies.ex:32"
         ],
@@ -2942,7 +2957,7 @@
         "functions": [],
         "route": "POST /api/v1/number-sequences",
         "code_refs": [
-          "lib/letflow/routers/number_sequences.ex:30"
+          "lib/letflow/routers/number_sequences.ex:39"
         ],
         "result": "number sequence with extra keys"
       },

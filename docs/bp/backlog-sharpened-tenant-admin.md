@@ -105,15 +105,15 @@ assert the default role matrix of the tenant under test, not a rule.
    sequential unique invoice number (UNVERIFIED article); Fowler, *Patterns of Enterprise Application Architecture*
    (identity field) (UNVERIFIED, concept only).
 2. Core vs tenant: the numbering engine and the uniqueness are core; key, prefix, padding and period are the tenant's
-   setting (`@definition_keys ~w(key entity_type prefix padding period)`, `number_sequences.ex:28`).
-3. Place: API only (no web file mentions `number-sequences`; I grepped `web/src`). Routes `number_sequences.ex:30` POST and
-   `:40` GET, permission `NumberSequencesManage`, `scope: :tenant_wide`. Web start: a new `web/src/pages/admin/`
+   setting (`@definition_keys ~w(key entity_type prefix padding period)`, `number_sequences.ex:37`).
+3. Place: API only (no web file mentions `number-sequences`; I grepped `web/src`). Routes `number_sequences.ex:39` POST and
+   `:49` GET, permission `NumberSequencesManage`, `scope: :tenant_wide`. Web start: a new `web/src/pages/admin/`
    page, a route in `web/src/router.tsx` beside `admin/approval-rules` (`:172`), wrapped in
    `<RequirePermission permission={P.NumberSequencesManage}>`.
    **The API is create + list only: no update, no delete.** The row's "sets the document number format" means
    "creates a definition once"; the screen must say a definition cannot be changed (a wrong prefix needs a new key).
    Refusals: 422 `invalid number sequence definition` (changeset), 422 `entity type cannot be numbered` (managed,
-   append-only or unknown type: one text on purpose, `number_sequences.ex:50-56`); 403 without the permission.
+   append-only or unknown type: one text on purpose, `number_sequences.ex:97-103`); 403 without the permission.
 4. Acceptance: list shows rows; create form with the five fields; both 422 texts shown by their catalogue keys;
    the screen is hidden from a role without the permission; a nav entry (list route only) with the count pins
    (`navRoleWalk` EXPECTED_COUNT, label pins) and kk catalogue values not equal to ru unless allow-listed.

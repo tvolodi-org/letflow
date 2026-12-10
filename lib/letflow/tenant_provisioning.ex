@@ -1393,7 +1393,11 @@ defmodule Letflow.TenantProvisioning do
     # T-4304 (BP-PLATFORM-39 part B1): approval_decisions, one row per decision at a route stage.
     # Created empty; a node that is no route stage never writes here.
     {20_261_209_010_001, Letflow.Repo.Migrations.CreateApprovalDecisions,
-     "20261209010001_create_approval_decisions.exs"}
+     "20261209010001_create_approval_decisions.exs"},
+    # T-4374 (HR build slice 3, P-3): the optional number suffix of a series and the counter edit
+    # exception of the counter guard. One column added; no existing row is altered.
+    {20_261_210_100_001, Letflow.Repo.Migrations.NumberSequenceSuffixAndCounterEdit,
+     "20261210100001_number_sequence_suffix_and_counter_edit.exs"}
   ]
 
   @doc """
