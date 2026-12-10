@@ -109,7 +109,7 @@ Legend: **DONE** = built, with the place. **PARTLY** = built in part, the missin
 
 | What the owner asked | DONE | PARTLY | MISSING | Tasks |
 |---|---|---|---|---|
-| Fixed system kinds of time; each tenant sets kind -> code with a legend; every screen and print goes through it | - | the working calendar has its own day kinds (`lib/letflow/country_pack/working_calendar.ex:68`, `kinds/0`: public holiday and transfers only), not the kinds of time of an employee | the kinds of time, the per-tenant table, its settings screen, the check "a kind with no code is flagged at month close" | no task yet |
+| Fixed system kinds of time; each tenant sets kind -> code with a legend; every screen and print goes through it | - | the working calendar has its own day kinds (`lib/letflow/country_pack/working_calendar.ex:68`, `kinds/0`: public holiday and transfers only), not the kinds of time of an employee | the kinds of time, the per-tenant table, its settings screen, the check "a kind with no code is flagged at month close" | design: `docs/bp/hr/codes-table.md` (T-4376, BP-PLATFORM-51/52, build tasks B1..B4) |
 
 Note: the existing `codes` module (`lib/letflow/modules/codes/`) is about item labels and barcodes, not timesheet codes. It is not
 this table.

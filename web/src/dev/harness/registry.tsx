@@ -67,6 +67,7 @@ import { assetsCardActionsScreens } from './fixtures/assetsCardActions'
 import { maintenanceScreens } from './fixtures/maintenance'
 import { maintenanceOrdersScreens } from './fixtures/maintenanceOrders'
 import { maintenancePlanScreens } from './fixtures/maintenancePlan'
+import { maintenanceCalendarScreens } from './fixtures/maintenanceCalendar'
 import { procurementScreens } from './fixtures/procurement'
 import { assetsKindChangeScreens } from './fixtures/assetsDocumentsKindChange'
 import { assetsOpeningScreens } from './fixtures/assetsDocumentsOpening'
@@ -75,6 +76,7 @@ import { assetsCountsScreens } from './fixtures/assetsCounts'
 import { responsibleProposalScreens } from './fixtures/responsibleProposal'
 import { stockScreens } from './fixtures/stock'
 import { fourEyesTaskScreens } from './fixtures/fourEyesTask'
+import { taskCompletedFormScreens } from './fixtures/taskCompletedForm'
 import { stockBalanceHistoryScreens } from './fixtures/stockBalanceHistory'
 import { stockBusyScreens } from './fixtures/stockBusy'
 import { voiceModeScreens } from './fixtures/voiceModes'
@@ -404,6 +406,7 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...maintenanceScreens,
     ...maintenanceOrdersScreens,
     ...maintenancePlanScreens,
+    ...maintenanceCalendarScreens,
     ...responsibleProposalScreens,
     ...assetsKindChangeScreens,
     ...assetsOpeningScreens,
@@ -460,6 +463,7 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...problemReportsScreens,
     ...listDetailSlice5Screens(slice5TaskRoutes, slice5RolloutRoutes),
     ...fourEyesTaskScreens,
+    ...taskCompletedFormScreens,
     ...listDetailSlice6Screens,
     ...listDetailSlice7Screens,
     ...pageHeaderNewMenuScreens,

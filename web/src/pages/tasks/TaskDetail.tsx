@@ -154,6 +154,8 @@ export function TaskDetail({ taskId, onClose, m, locale, userId }: {
   const contextOf = useTaskContexts(task ? [task.instance_id] : [])
   const ctx = task ? contextOf(task.instance_id) : undefined
   const doc = ctx?.doc ?? null
+  // SR-11: the process name comes from the instance's definition when the task does not carry it.
+  const definitionName = task?.definition_name || ctx?.definitionName || undefined
   const ids = useMemo(() => [docIds(doc)], [doc])
   const label = useReferenceLabels(ids)
 
@@ -187,6 +189,13 @@ export function TaskDetail({ taskId, onClose, m, locale, userId }: {
   const failure = claim.error ?? complete.error
   const refusal = tenantDataRefusal(failure, m)
   const issuedByMe = !!ctx?.issuerId && ctx.issuerId === userId
+  // SR-11: an instance without a document (a platform process) is named by its process and reference, not "Unknown record".
+  const noDocument = ctx != null && !ctx.hasDocument
+  const instanceText = noDocument
+    ? [definitionName, task.correlation_key].filter((x): x is string => !!x).join(' - ') || subjectOf(task.instance_id)
+    : subjectOf(task.instance_id)
+  const completed = task.status === 'COMPLETED'
+  const submitted = ctx?.variables ?? {}
   const title = kind === 'other' ? task.node_name : m.actions[kind]
 
   const doClaim = () =>
@@ -231,7 +240,7 @@ export function TaskDetail({ taskId, onClose, m, locale, userId }: {
     <div data-testid="task-detail-panel">
       <DetailHeader
         title={title}
-        path={subjectOf(task.instance_id)}
+        path={instanceText}
         status={<StatusBadge status={task.status} domain="task" />}
         actions={<Button variant="ghost" size="sm" iconOnly icon={<X className="lf-icon" aria-hidden="true" />} label={m.close} onClick={onClose} data-testid="task-detail-close" />}
       />
@@ -283,15 +292,15 @@ export function TaskDetail({ taskId, onClose, m, locale, userId }: {
           <DocumentSummary doc={doc} m={m} refMsg={refMsg} label={label} locale={locale}
             issuer={ctx?.issuerId ? (ctx.issuerLabel ?? (ctx.issuerId === userId ? refMsg.you : refMsg.anotherUser)) : ''} />
         ) : (
-          ctx !== undefined && <p className="lf-muted">{m.documentUnavailable}</p>
+          ctx !== undefined && <p className="lf-muted">{noDocument ? m.noDocument : m.documentUnavailable}</p>
         )}
       </div>
 
       <dl className="lf-dl">
         <dt>{m.definition}</dt>
-        <dd data-testid="instance-definition-name">{task.definition_name ? <DefinitionName name={task.definition_name} /> : '—'}</dd>
+        <dd data-testid="instance-definition-name">{definitionName ? <DefinitionName name={definitionName} version={task.definition_name ? undefined : ctx?.definitionVersion || undefined} /> : '—'}</dd>
         <dt>{refMsg.instanceLabel}</dt>
-        <dd data-testid="instance-id" data-instance-id={task.instance_id}>{subjectOf(task.instance_id)}</dd>
+        <dd data-testid="instance-id" data-instance-id={task.instance_id}>{instanceText}</dd>
         {task.correlation_key && (
           <>
             <dt>{m.correlation}</dt>
@@ -305,6 +314,20 @@ export function TaskDetail({ taskId, onClose, m, locale, userId }: {
       {Object.keys(properties).length > 0 && (
         <div className="lf-form__section">
           <h3 className="lf-form__title">{m.taskForm}</h3>
+          {completed ? (
+            <dl className="lf-dl" data-testid="task-form-submitted">
+              {Object.entries(properties).map(([name, def]) => {
+                const v = submitted[name]
+                const text = v === undefined || v === null ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v)
+                return (
+                  <Fragment key={name}>
+                    <dt>{(def?.title as string) || name}</dt>
+                    <dd data-testid={`form-value-${name}`}>{text}</dd>
+                  </Fragment>
+                )
+              })}
+            </dl>
+          ) : (
           <div className="lf-form">
             {Object.entries(properties).map(([name, def]) => {
               const type = (def?.type as string) || 'string'
@@ -342,6 +365,7 @@ export function TaskDetail({ taskId, onClose, m, locale, userId }: {
               )
             })}
           </div>
+          )}
         </div>
       )}
       </div>
