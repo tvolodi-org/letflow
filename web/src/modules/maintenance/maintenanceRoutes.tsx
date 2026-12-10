@@ -5,6 +5,7 @@ import type { RouteObject } from 'react-router-dom'
 import { RequirePermission } from '@/auth/access'
 import MaintenanceOrderFormPage from './MaintenanceOrderFormPage'
 import MaintenanceOrdersPage from './MaintenanceOrdersPage'
+import MaintenancePlanPage from './MaintenancePlanPage'
 import MyMaintenanceOrdersPage from './MyMaintenanceOrdersPage'
 import MaintenanceRequestFormPage from './MaintenanceRequestFormPage'
 import MaintenanceRequestsPage from './MaintenanceRequestsPage'
@@ -24,6 +25,8 @@ export const maintenanceRouteObjects: RouteObject[] = [
       // REQ-899: the work orders.
       { path: 'orders', element: guard(<MaintenanceOrdersPage />, MAINTENANCE_READ) },
       { path: 'orders/new', element: guard(<MaintenanceOrderFormPage />, MAINTENANCE_ORDER_MANAGE) },
+      // M-9: the next due dates of one equipment card and the move of a date.
+      { path: 'plan/:cardId', element: guard(<MaintenancePlanPage />, MAINTENANCE_READ) },
       { path: 'orders/:id', element: guard(<MaintenanceOrdersPage />, MAINTENANCE_READ) },
     ],
   },

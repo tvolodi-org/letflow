@@ -243,6 +243,12 @@ test.describe('BP-PLATFORM-01 W: the FULL tenant registration form on QA', () =>
         const host = typeof doneState.variables?.hostname === 'string' ? doneState.variables.hostname : ''
         const failure = last === 'ERROR' ? `; error_detail ${describeError(doneState.error_detail)}` : ''
         recordOutcome(`${status} created tenant ${slug}; provisioning ${provisioning}; hostname ${host || '(none)'}${failure}`)
+        // The provisioner's demo cap refused the realm: an environment fact of QA (infra's cap), not a defect of
+        // the tenant or the form. Say CAP REACHED and skip; every other ERROR stays a red (T-4357).
+        if (last === 'ERROR' && /platform_call_realm_create_demo_cap/.test(describeError(doneState.error_detail))) {
+          recordOutcome(`CAP REACHED: the provisioner refused the realm of ${slug} (demo realm limit); not a red of the tenant`)
+          test.skip(true, 'CAP REACHED: the QA demo realm limit is used up (infra reaps the old realms)')
+        }
         expect(last, `provisioning of ${slug} after a ${status}`).toBe('COMPLETED')
         if (v.adminDomain === 'gmail') {
           // Report which way T-4343 went: a notice warning on the instance, and/or a destination created by the platform.
