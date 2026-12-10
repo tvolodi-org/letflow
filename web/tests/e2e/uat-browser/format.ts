@@ -16,6 +16,7 @@ export const VERBS = [
   'expect_readable_refusal',
   'screenshot',
   'save',
+  'record_text',
 ] as const
 export type Verb = (typeof VERBS)[number]
 
@@ -84,7 +85,9 @@ export function isSecretName(name: string): boolean {
 export function labelsOf(el: UiElement): string[] {
   const out: string[] = []
   for (const [verb, arg] of Object.entries(el)) {
-    if (verb === 'screenshot' || verb === 'save') continue
+    // `screenshot` and `save` name no text of the screen; `record_text` names the NOTE the run keeps,
+    // not a text the user must see (T-4372).
+    if (verb === 'screenshot' || verb === 'save' || verb === 'record_text') continue
     if (verb === 'open') {
       if (typeof arg === 'string' && arg.startsWith('menu:')) out.push(arg.slice(5))
     } else if (verb === 'fill' || verb === 'select') {
@@ -201,6 +204,9 @@ export function validateScenario(raw: unknown, catalogueText?: string): string[]
           }
           if (verb === 'save' && plain(arg)) {
             for (const k of Object.keys(arg)) if (isSecretName(k)) p.push(`${at}: save "${k}": a password or token is never saved (rule 3)`)
+          }
+          if (verb === 'record_text' && (typeof arg !== 'string' || arg.trim() === '')) {
+            p.push(`${at}: record_text needs the name of the note the run keeps (a non-empty string)`)
           }
           labels.push(...labelsOf(el as UiElement))
         }

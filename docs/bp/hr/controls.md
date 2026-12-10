@@ -29,10 +29,10 @@ history because both facts are always recorded (owner answer 9). Compare the pla
 
 | Role | Who | May | May not |
 |---|---|---|---|
-| **Chief HR Officer** | the Chief Accountant in this company (an extra role of that person) | everything in HR: cards, processes, orders, timesheet, vacation, calendar, numbering counter setting, print, reveal of protected values (logged), cancel orders, erase personal data (logged) | accounting actions (not in this system yet); administer the tenant |
-| **Director (HR read-only)** (proposed name, A-35) | the company director | read the orders waiting for signature and print them; read the director's own timesheet line | change anything; see personal sheet fields; reveal protected values |
-| **Employee (own data)**, later | an employee with a login | read own card, orders, timesheet, balance, masked | anything else |
-| Tenant administrator | the tenant admin | install and configure the module (setting `approval`, role names, the time-code table, print templates) **without the HR data rights** | read personal data or reveal protected values: **a tenant administrator does NOT get the Chief HR Officer permission** (owner answer, D-239, D-245) |
+| **Chief HR Officer** | the Chief Accountant in this company (an extra role of that person) | everything in HR: cards, processes, orders, timesheet, vacation, calendar, numbering counter setting, print, cancel orders, erase personal data (logged) | accounting actions (not in this system yet); administer the tenant |
+| **Director (HR read-only)** (proposed name, A-35) | the company director | read the orders waiting for signature and print them; read the director's own timesheet line | change anything; see personal sheet fields |
+| **Employee (own data)**, later | an employee with a login | read own card, orders, timesheet, balance | anything else |
+| Tenant administrator | the tenant admin | install and configure the module (setting `approval`, role names, the time-code table, print templates) **without the HR data rights** | read personal data: **a tenant administrator does NOT get the Chief HR Officer permission** (owner answer, D-239, D-245) |
 | Any other role | | nothing | everything |
 
 Rules:
@@ -57,11 +57,10 @@ Principle (S5, S4, UNVERIFIED): keep what the personal sheet needs, nothing else
 | Rule | Detail |
 |---|---|
 | Visible to HR only | all personal fields (1.2 of entities.md) are readable only by the Chief HR Officer; the tenant administrator and other roles do not see them; the director sees only what a printed order carries |
-| **IIN and identity document number encrypted and masked** | stored encrypted; shown masked (only the last four characters); revealed by an explicit action of the Chief HR Officer; every reveal is logged (who, when, employee, field). Searching by a full IIN is allowed to the Chief HR Officer through an exact-match search only |
-| Masking everywhere | the same masking applies in lists, exports (none), printed registers (never contain the IIN), the change log and the audit |
-| **Change log** | every create, change, state move and delete of an HR record: who, when, record, field, old value, new value; for a protected field the log keeps the fact of the change, **not the value** |
-| Read log | every reveal of a protected value; every print of a prefilled document |
-| Own-data view | an employee sees only own data (2.8), masked; later slice (A-34) |
+| **IIN and identity document number** | ordinary fields under the normal permission model (HR permission P-1, change log). Searching by an IIN is a plain search. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): see the postponed item below |
+| **Change log** | every create, change, state move and delete of an HR record: who, when, record, field, old value, new value; the normal change log of records applies to every field, personal fields included |
+| Print log | every print of a prefilled document (no read log of personal fields: postponed, D-277) |
+| Own-data view | an employee sees only own data (2.8); later slice (A-34) |
 | No scans | no copies of identity documents are stored (A-28) |
 | No export | no export except printing (A-28); an export for accounting is a later process |
 | After dismissal | card read-only; kept; **V2 (В9, 7 Dec 2026): no deletion for now, no erase function** (S1, S4, В9) |
@@ -69,6 +68,5 @@ Principle (S5, S4, UNVERIFIED): keep what the personal sheet needs, nothing else
 | **Deduction ticks (V3, В11, D-267)** | the ticks of the tax-deduction statement are STORED on the employee card (so they print prefilled the next time); they are personal data: HR-only like every card field, changes in the change log (the fact, not the value) |
 | Printed registers | an order register shows number, date, kind and employee name, never an IIN or a document number |
 
-CORE: encryption, masking, the logs, the least-privilege rule. TENANT: the retention period, the masking length, who may print.
-Platform to be verified by the designer before any build (README gaps 1 and 2): encryption at rest of a field, the "reveal" action
-with a log line, masking in the record history (the platform has masking of restricted fields in the history, `docs/roles.md`).
+CORE: the logs, the least-privilege rule. TENANT: the retention period, who may print.
+**POSTPONED, not part of H1 or any later slice (by the owner, D-277, 10 Dec 2026):** masking of personal fields, encryption at rest, a reveal action, a read log of personal fields, the P-2 slice (encrypted, masked, revealable field) and field-level restriction. Nobody builds them unless the owner asks. Owner's words: "Let postpone masked, postponed fields and all this security. If somebody will ask, then we will." Kept: the HR permission P-1, the audit line on the number counter (P-3), the normal change log, the weekly audit and the audit before production.

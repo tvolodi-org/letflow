@@ -9,7 +9,7 @@ import { mkdirSync, readFileSync } from 'node:fs'
 import { isAbsolute, resolve } from 'node:path'
 import { expect, test, type APIRequestContext, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test'
 import { ActorRegistry, type ActorSession } from './actors'
-import { extractFirst, findMailText, mailpitReachable, type FetchLike } from './mailpit'
+import { extractFirst, findMail, mailpitReachable, type FetchLike } from './mailpit'
 import {
   expectedStatus,
   failureLine,
@@ -89,6 +89,29 @@ function button(page: Page, name: string): Locator {
 
 const rowOf = (page: Page, text: string): Locator => page.locator('tr, [role="row"], li').filter({ hasText: text }).first()
 
+/** The WORDS of the page the user is looking at (T-4372): the host of the address bar and the visible text of the
+ *  body (the headings, the field labels, the button texts). The value of a password input is not text, so it is never
+ *  in there; every known secret is masked anyway. The run keeps this as TEXT, so the reader of a run gets the words of
+ *  the screen and not a picture of them. */
+export async function visibleText(page: Page, secrets: Iterable<string>, timeout = 5000): Promise<string> {
+  let host = ''
+  try {
+    host = new URL(page.url()).host
+  } catch {
+    host = ''
+  }
+  const text = await page.locator('body').innerText({ timeout }).catch(() => '')
+  return redact(`${host}\n${text}`.trim(), secrets)
+}
+
+/** What the run keeps beside the pictures: the text of a page or of a mail (T-4372). */
+interface RunContext {
+  /** Every secret known so far: the values a variable whose name says so holds, and the actors' passwords. */
+  secrets: Set<string>
+  /** Keeps one note of the run (a text annotation), with every secret masked. */
+  record: (text: string) => Promise<void>
+}
+
 /** What the user sees instead: the visible alert, else the nearest heading. Never throws. */
 async function whatWasSeen(page: Page): Promise<string> {
   for (const sel of ['[role="alert"]', '[data-testid="toast"], [role="status"]', 'h1, h2, [role="heading"]']) {
@@ -114,7 +137,7 @@ async function refusalUnder(page: Page, label: string): Promise<string> {
 }
 
 /** Plays ONE verb. `wait` is the bound of a wait in ms; the bound is a timeout of an assertion, never a sleep. */
-async function playVerb(page: Page, verb: Verb, arg: unknown, wait: number, vars: Record<string, string>, shot: (n: string) => Promise<void>): Promise<void> {
+async function playVerb(page: Page, verb: Verb, arg: unknown, wait: number, vars: Record<string, string>, shot: (n: string) => Promise<void>, ctx: RunContext): Promise<void> {
   const fail = async (expected: string): Promise<never> => {
     throw new StepFailure(verb, expected, await whatWasSeen(page))
   }
@@ -188,6 +211,14 @@ async function playVerb(page: Page, verb: Verb, arg: unknown, wait: number, vars
     case 'screenshot':
       await shot(String(arg))
       return
+    case 'record_text': {
+      // T-4372: the words of the screen, kept as text beside the pictures.
+      const name = String(arg)
+      await run(`the text of the page (${name})`, async () => {
+        await ctx.record(`${name}\n${await visibleText(page, ctx.secrets)}`)
+      })
+      return
+    }
     case 'save':
       for (const [name, how] of Object.entries(arg as Record<string, string>)) {
         await run(`something to save as ${name}`, async () => {
@@ -201,23 +232,28 @@ async function playVerb(page: Page, verb: Verb, arg: unknown, wait: number, vars
   }
 }
 
-/** T-4362: one try at the mail of this run (GET only, see mailpit.ts); the saved text never reaches a line or a picture. */
-async function mailStep(step: Step, vars: Record<string, string>, since: number, mailFetch?: FetchLike): Promise<void> {
+/** T-4362: one try at the mail of this run (GET only, see mailpit.ts); the saved text never reaches a line or a picture.
+ *  T-4372: the run keeps the WORDS of the mail (its subject and the first lines of its body) as text, with the
+ *  one-time password masked: the reader of the run gets the invitation itself and not a picture of it. */
+async function mailStep(step: Step, vars: Record<string, string>, since: number, mailFetch: FetchLike | undefined, ctx: RunContext): Promise<void> {
   const m = substDeep(step.mail as NonNullable<Step['mail']>, vars)
-  let text: string | undefined
+  let found: { subject: string; text: string } | undefined
   try {
-    text = await findMailText({ to: m.to, since, subject: m.subject }, mailFetch)
+    found = await findMail({ to: m.to, since, subject: m.subject }, mailFetch)
   } catch (e) {
     throw new StepFailure(`mail to ${m.to}`, 'the QA Mailpit to answer', e instanceof Error ? e.message : 'no answer')
   }
-  if (text === undefined) throw new StepFailure(`mail to ${m.to}`, `a mail${m.subject ? ` "${m.subject}"` : ''} to arrive`, 'no such mail yet')
+  if (found === undefined) throw new StepFailure(`mail to ${m.to}`, `a mail${m.subject ? ` "${m.subject}"` : ''} to arrive`, 'no such mail yet')
   for (const [name, pattern] of Object.entries(m.save)) {
     try {
-      vars[name] = extractFirst(text, pattern)
+      vars[name] = extractFirst(found.text, pattern)
+      // The one-time password is known from here on: it is masked in every note of the run.
+      if (isSecretName(name)) ctx.secrets.add(vars[name])
     } catch {
       throw new StepFailure(`mail to ${m.to}`, `the text for ${name} in the mail`, 'the mail has no such text')
     }
   }
+  await ctx.record(`mail to ${m.to} | subject: ${found.subject}\n${found.text.split('\n').slice(0, 12).join('\n')}`)
 }
 
 async function apiStep(session: Session | undefined, req: APIRequestContext, step: Step, base: string, vars: Record<string, string>): Promise<void> {
@@ -299,7 +335,7 @@ export async function playScenario(
   s: Scenario,
   actors: ActorRegistry<Session>,
   vars: Record<string, string>,
-  opts: { outDir: string; base: string; request: APIRequestContext; mailFetch?: FetchLike; since?: number; attach?: (name: string, path: string) => Promise<void> },
+  opts: { outDir: string; base: string; request: APIRequestContext; mailFetch?: FetchLike; since?: number; attach?: (name: string, path: string) => Promise<void>; record?: (text: string) => void | Promise<void> },
 ): Promise<void> {
   mkdirSync(opts.outDir, { recursive: true })
   const since = opts.since ?? Date.now() - 60_000
@@ -309,6 +345,13 @@ export async function playScenario(
     for (const x of await actors.secrets()) secrets.add(x)
     for (const [k, v] of Object.entries(vars)) if (isSecretName(k) && v) secrets.add(v)
   }
+  // T-4372: the run keeps the words of the screens and of the mails as text (an annotation of the run), every
+  // secret masked. The pictures stay for the layout; the words are for the reader.
+  const record = async (text: string) => {
+    const masked = redact(text, secrets)
+    await opts.record?.(masked.length > 4000 ? `${masked.slice(0, 4000)}…` : masked)
+  }
+  const ctx: RunContext = { secrets, record }
   const shotOf = (page: Page, id: string) => async (extra?: string) => {
     const path = `${opts.outDir}/${id}${extra ? `-${extra}` : ''}.png`
     await page.screenshot({ path, mask: [page.locator(MASK)], fullPage: false }).catch(() => undefined)
@@ -322,10 +365,10 @@ export async function playScenario(
     const wait = (st.wait_s ?? 30) * 1000
     const attempt = async () => {
       if (st.do) return apiStep(who.session, opts.request, st, opts.base, vars)
-      if (st.mail) return mailStep(st, vars, since, opts.mailFetch)
+      if (st.mail) return mailStep(st, vars, since, opts.mailFetch, ctx)
       for (const el of st.ui as UiElement[]) {
         const [verb] = Object.keys(el) as Verb[]
-        await playVerb(who.session.page, verb, substDeep(el[verb], vars), wait, vars, shotOf(who.session.page, st.id))
+        await playVerb(who.session.page, verb, substDeep(el[verb], vars), wait, vars, shotOf(who.session.page, st.id), ctx)
       }
     }
     try {
@@ -407,6 +450,12 @@ export function registerDriver(): void {
             since,
             attach: async (name, path) => {
               await info.attach(name, { path, contentType: 'image/png' })
+            },
+            // T-4372: the WORDS of a screen or of a mail are kept as text beside the pictures: an annotation of the
+            // run (the report holds it) and a line of the log, so the reader of the run does not need a picture.
+            record: (text) => {
+              info.annotations.push({ type: 'note', description: text })
+              console.log(`uat_browser note:\n${text}`)
             },
           })
         } finally {
