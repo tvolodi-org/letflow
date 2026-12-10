@@ -1,25 +1,43 @@
-<!-- Russian text review of the screens of the area `designer` (docs/bp/designer.json), written blind: the earlier page
-     docs/bp/designer.ru-review.md was NOT opened before this page was written (task T-4092, canary of MiniMax-M4).
-     Docs only: no string was edited, nothing was run on QA.
+<!-- Russian text review of the screens of the area `designer` (docs/bp/designer.json). Task T-4092: product work — the
+     review of the Russian strings of this area's screens; the file name keeps the `m4` suffix only because it was named
+     so. Docs only: no string was edited, nothing was run on QA.
+     Written blind: the earlier page docs/bp/designer.ru-review.md was NOT opened before this page was written.
      Read at revision origin/main 893cfaba0 and re-checked line by line against origin/main d9a3ff8bc after the trunk was
      merged (129 commits later; four cited files changed there and were re-read): web/src (pages/definitions, pages/instances,
      pages/tasks, pages/entities, pages/dlq, pages/promotions, pages/solution-packs, pages/mappings,
      pages/scheduledJobs, components/canvas, components/diagram, components/ui, components/layout, i18n, api/client.ts),
      apps/mobile/lib/i18n/l10n/app_ru.arb and the screens that use those keys, lib/letflow/api/error.ex.
      Sources of terms: (1) the Russian strings of the product itself, cited file:line; (2) docs/bp/designer.ru.md and
-     docs/bp/designer.json (the area's own process map). No external standard was opened in this session, so no clause
-     number is quoted anywhere; a term that only one source supports is marked UNVERIFIED.
+     docs/bp/designer.json (the area's own process map); (3) three external sources, listed and marked in «Источники» (BPMN 2.0,
+     ГОСТ Р 7.0.64-2018, the Russian vocabulary of BPMN). A clause number is quoted only where it was read; else UNVERIFIED.
      Checks of this file: 1. Scope: documentation, no scenario, no tenant. 2. Actors: none invented; roles are only
      quoted from the strings. 3. Host and screens: routes read in web/src/router.tsx:148-235. 4. Data: none.
      5. Executable: not a scenario. 6. Dry run: not applicable. -->
 
-# Дизайнер процессов: вычитка русских текстов экранов (M4)
+# Дизайнер процессов: вычитка русских текстов экранов
 
-Как читать. Одна строка таблицы — одно место в коде. «Текст сейчас» приведён дословно. «Проблема» — одна из:
-**термин** (неверное слово), **несогласованно** (на разных экранах одно и то же названо по-разному),
-**нет русского** (экран или сообщение остаётся английским), **машинный** (звучит как перевод машины),
-**технический** (понятно только разработчику), **грамматика** (числительные, знаки, кавычки).
-«Предлагаемый текст» — рекомендация; решение о замене принимает владелец, строки в коде не менялись.
+Как читать. Одна строка таблицы — одно место в коде. «Текст сейчас» приведён дословно. «Проблема» — одна из: **термин**
+(неверное слово), **несогласованно** (на разных экранах одно и то же названо по-разному), **нет русского** (экран или
+сообщение остаётся английским), **машинный** (звучит как перевод машины), **технический** (понятно только разработчику),
+**грамматика** (числительные, знаки, кавычки). «Предлагаемый текст» — рекомендация; решение принимает владелец, строки не менялись.
+
+## Источники
+
+- **S1 — OMG, BPMN 2.0** (Business Process Model and Notation, Version 2.0), formal/2011-01-03 (январь 2011), стандартизован
+  как ISO/IEC 19510:2013. Проверено 10.12.2026: дата и formal-URL — страница спецификации OMG (через поиск: прямая загрузка
+  дала 403), названия элементов — статья «BPMN» (S3). Текст стандарта не открывался: русский перевод терминов UNVERIFIED.
+- **S2 — ГОСТ Р 7.0.64—2018 (ISO 8601:2004) «Система стандартов по информации, библиотечному и издательскому делу.
+  Представление дат и времени. Общие требования»** — национальный аналог ISO 8601. Открыт 10.12.2026: п. 4.4.3
+  «Продолжительность» — термин стандарта для длительности; п. 4.4.3.2 — формат «[PnnYnnMnnDTnnHnnMnnS]». VERIFIED.
+- **S3 — русский словарь BPMN** (статья «BPMN» русской Википедии, прочитана 10.12.2026): «Поток управления» (sequence flow),
+  «подпроцесс», «Оператор исключающего „или“» (exclusive gateway), «Задание (task)». Это не стандарт, а его русский словарь:
+  соответствие элементов стандарту — рекомендация.
+- **S4 — русская терминология интерфейса Microsoft**: «Отменить» (undo), «Вернуть» (redo), «Отмена» (cancel) — так же в русской
+  документации Microsoft («повторить ввод (вернуть)»). Страница руководства не найдена: UNVERIFIED.
+- **S5 — согласие внутри самого продукта**: термин, уже написанный в другом экране этой области; проверяется приведёнными строками.
+
+Словарь стандарта (S1, S3) против продукта: «Задача пользователя», «Сервисная задача», «Подпроцесс» и «шлюз» (уже написан в
+продукте, `processDiagramMessages.ts:219`) совпадают с BPMN; «Решение»/«Параллельно» и «связь»/«маршрут» — выбор владельца.
 
 ## Словарь
 
@@ -33,6 +51,7 @@
 | вид (view) | «Вид определения», «Вид схемы»; «Представление» в сохранённых видах списка | `processDiagramMessages.ts:14`; `processDiagramMessages.ts:441`; `entitiesMessages.ts:357` |
 | схема (diagram/graph) | «Схема процесса»; «Граф» на странице экземпляра | `processDiagramMessages.ts:12`; `web/src/pages/instances/instanceDetailMessages.ts:130` |
 | экземпляр (instance) | «Экземпляры» в меню и на доске; казахский вариант того же пункта — «Орындалып жатқан процестер» (идущие процессы) | `web/src/components/layout/navMessages.ts:100`; `navMessages.ts:172` (kk) |
+| продолжительность (duration) | в продукте — «Длительность» | S2 (ГОСТ Р 7.0.64-2018, п. 4.4.3 «Продолжительность»); `processDiagramMessages.ts:194` |
 
 ## A. «Определение» против «процесс» — несогласованно
 
@@ -155,7 +174,7 @@
 |---|---|---|---|
 | `processDiagramMessages.ts:216` `hint.badKey` | Строчные буквы, цифры и _, начинать с буквы (до 64). | машинный, неполный: правило — `^[a-z][a-z0-9_]{0,63}$` (`web/src/utils/canvas/graphEdit.ts:20`), то есть только латинские буквы; «до 64» не сказано чего | Только строчные латинские буквы, цифры и подчёркивание; начинается с буквы; не длиннее 64 символов. |
 | `processDiagramMessages.ts:240`, `:327` `platform.variableError`, `notify.variableError` | Имя переменной: не пустое, без точки и не имя системы. | машинный («не имя системы»); правило — имя `_sys` или начинается с `_sys.` (`web/src/utils/canvas/platformCall.ts:71-74`); в `:277` то же правило сформулировано понятно | Имя переменной: не пустое, без точки и не начинается с _sys. |
-| `processDiagramMessages.ts:194` `field.duration` + `web/src/components/diagram/NodeEditPanel.tsx:326` | Длительность (ISO 8601), подсказка «PT15M» | технический: подсказка состоит из кода формата без объяснения | Длительность (формат ISO 8601), подсказка «например, PT15M — 15 минут» |
+| `processDiagramMessages.ts:194` `field.duration` + `web/src/components/diagram/NodeEditPanel.tsx:326` | Длительность (ISO 8601), подсказка «PT15M» | термин: стандарт называет это «продолжительность» — ГОСТ Р 7.0.64—2018 (ISO 8601:2004), п. 4.4.3: «Продолжительность может быть выражена комбинацией элементов с точной продолжительностью (час, минута и секунда) и элементов с номинальной продолжительностью (год, месяц, неделя и день)»; технический: подсказка состоит из кода формата без объяснения | Продолжительность (ISO 8601), подсказка «например, PT15M — 15 минут» |
 | `processDiagramMessages.ts:74` `details.startInputs` | Входные переменные запуска | машинный | Переменные, передаваемые при запуске |
 | `processDiagramMessages.ts:399` `structuredInEditor` | Формы, записи модуля, интерфейс и адрес правятся в редакторе | машинный, неоднозначный («записи модуля» — записи или запись в модуль) | Формы, операции записи в модуль, интерфейс и адрес редактируются в редакторе |
 | `processDiagramMessages.ts:459` `replay.none` | Вид «Сейчас» показывает путь, выведенный из событий задач. | машинный | Вид «Сейчас» показывает путь, построенный по событиям задач. |
@@ -205,15 +224,15 @@
 ## M. Что не проверялось
 
 - Казахские тексты (`kk`) не вычитывались; они использовались только как свидетельство расхождения (строки H).
-- Внешние стандарты и словари (ISO/IEC 19510, ГОСТ Р ИСО 9001) в этой сессии не открывались, номера пунктов не приводятся.
-  Термины «токен», «шлюз», «агрегат» оставлены как рекомендация к обсуждению — UNVERIFIED.
+- Тексты BPMN 2.0 и ISO 8601 не открывались: взяты только название стандарта, его дата, стандартизация и названия элементов
+  (страница спецификации OMG, статья «BPMN»); номера пунктов приведены только из ГОСТ Р 7.0.64-2018, который прочитан.
+  «Шлюз» и «подпроцесс» уже написаны в продукте и совпадают с элементами BPMN; «токен» и «агрегат» — рекомендация, UNVERIFIED.
 - Строки `web/src/i18n/importMessages.ts`, `solutionOverridesMessages.ts`, `integrationMappingsMessages.ts`,
   `web/src/pages/admin/printTemplatesMessages.ts` в этот проход не читались построчно: они относятся к
   BP-DESIGNER-08, -05, -19, -21, но их вычитка — отдельная работа.
-- Мобильные экраны: прочитаны ключи `app_ru.arb`, которые использует главный экран (`tenant_home_screen.dart`) и
-  задачи (строки 1-80 файла); в файле 434 ключа, остальные не вычитывались. Утверждение `docs/bp/designer.ru.md` «apps/mobile has no screen of
-  this area (UNVERIFIED)» уточняется: главный экран мобильного приложения показывает список определений процессов
-  (`tenant_home_screen.dart:49`, `:110`).
+- Мобильные экраны: прочитаны ключи `app_ru.arb`, которые использует главный экран (`tenant_home_screen.dart`) и задачи
+  (строки 1-80 файла); в файле 434 ключа, остальные не вычитывались. Утверждение `docs/bp/designer.ru.md` «apps/mobile has no
+  screen of this area (UNVERIFIED)» уточняется: главный экран показывает список определений процессов (`tenant_home_screen.dart:49`, `:110`).
 
 ## Compared with designer.ru-review.md
 
@@ -253,7 +272,8 @@ revision):
 undo / redo — «Отменить» / «Вернуть» (earlier) / «Отменить действие» / «Повторить действие» (here); the tenant — «компания»
 (earlier, from `designerErrorMessages.ts:16`, `:35`) / «организация» (here, from `scheduledJobsMessages.ts:6`,
 `taskMessages.ts:206`, `docs/bp/designer.ru.md`); `showTestRuns` — «Показать тестовые версии» / «Показать версии пробных
-запусков»; `rollback` — «Вернуться к версии…» / «Вернуть прежнюю версию…»; `pageEyebrow` — «Процессы» / «Бизнес-процессы».
+запусков»; `rollback` — «Вернуться к версии…» / «Вернуть прежнюю версию…»; `pageEyebrow` — «Процессы» / «Бизнес-процессы»;
+связь между шагами — «переход» (earlier) / «связь» (here; the Russian term of BPMN per S3 is «Поток управления»).
 
 **Rows this page has that the earlier page does not** (it read three files, so everything outside them is new):
 
@@ -273,6 +293,7 @@ undo / redo — «Отменить» / «Вернуть» (earlier) / «Отме
   lists process definitions (`tenant_home_screen.dart:49`, `:110`) under the title «Определения» (`app_ru.arb:18`, `:19`), and
   `app_ru.arb:37`, `:72` are the mobile counterparts of the web rows on permission wording and the inbox name.
 
-**Sources.** The earlier page cites three external sources (BPMN 2.0, a Microsoft Russian style guide, ISO 8601) with its own
-verification marks. This page cites no external source: only the product's strings (`file:line`) and the area's own map
-(`docs/bp/designer.json`, `docs/bp/designer.ru.md`); every term that would need a standard or a dictionary is marked UNVERIFIED.
+**Sources.** The earlier page cites three external sources (BPMN 2.0, a Microsoft Russian style guide, ISO 8601) with its own marks.
+This page cites the same family with its own: S1 (BPMN 2.0 — date, formal URL, element names verified; the text not opened), S2
+(ГОСТ Р 7.0.64-2018 — read, п. 4.4.3 quoted), S3 (Russian BPMN vocabulary), S4 (Microsoft's Russian UI terms — UNVERIFIED), S5
+(the product's strings, `file:line`). A term that rests on a source that could not be checked is marked UNVERIFIED.
