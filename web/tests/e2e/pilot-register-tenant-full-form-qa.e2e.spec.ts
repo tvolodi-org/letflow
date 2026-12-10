@@ -45,6 +45,8 @@ interface Variant {
 const SUFFIX = 'letflow.qa.bizdala.com'
 // T-4344: the purge route refuses a production tenant (409), so exactly ONE variant is production (the one meant to
 // succeed); every other variant is type test and is purged again.
+// T-4352: the production variant leaves one unpurgeable tenant and one realm per run, so it runs only on request.
+const PRODUCTION_ON = process.env.UAT_E2E_PRODUCTION === '1'
 const VARIANTS: Variant[] = [
   { name: 'test, language ru', tenantType: 'test', language: 'ru', hostname: 'typed', expected: 'any' },
   { name: 'empty hostname, derived (T-4283)', tenantType: 'test', language: 'en', hostname: 'empty', expected: 'success' },
@@ -128,6 +130,9 @@ test.describe('BP-PLATFORM-01 W: the FULL tenant registration form on QA', () =>
       const left = !purge.ok() && t.tenantType === 'production'
       const outcome = purge.ok() ? `purge ${purge.status()}` : left ? `purge ${purge.status()}: not purgeable (production)` : `purge ${purge.status()}: NOT PURGED, a test tenant must be purgeable${purgeBody}`
       const sentence = `cleanup of ${t.slug} (${t.tenantType}): deactivate ${deactivate.status()}, ${outcome}`
+      if (t.tenantType === 'production') {
+        test.info().annotations.push({ type: 'outcome', description: `one production tenant remains on QA: ${t.slug}` })
+      }
       if (!purge.ok() && !left) purgeFailures.push(sentence)
       test.info().annotations.push({ type: 'outcome', description: sentence })
       console.log(`[cleanup] ${sentence}`)
@@ -154,6 +159,7 @@ test.describe('BP-PLATFORM-01 W: the FULL tenant registration form on QA', () =>
 
   for (const v of VARIANTS) {
     test(`every field filled (${v.name}): success or a readable refusal, never "The action failed"`, async ({ page, request }) => {
+      test.skip(v.tenantType === 'production' && !PRODUCTION_ON, 'production variant: only with UAT_E2E_PRODUCTION=1, it leaves one unpurgeable tenant')
       const { instanceId, authorization } = await startForm(page)
       const panel = page.getByTestId('task-detail-panel')
       const id = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e4).toString(36)}`
@@ -178,16 +184,23 @@ test.describe('BP-PLATFORM-01 W: the FULL tenant registration form on QA', () =>
       const domain = values.admin_email.split('@')[1]
       const listUrl = new URL('/api/v1/outbound-destinations', base).toString()
       const listed = await request.get(listUrl, { headers: { authorization } })
-      const already = listed.ok() && (await listed.text()).includes(domain)
+      const listedText = listed.ok() ? await listed.text() : ''
+      const already = listedText.includes(domain)
+      // T-4352: how often the list holds the domain (is the add route idempotent?); a count of the text hits.
+      const domainCount = listedText.split(domain).length - 1
+      test.info().annotations.push({ type: 'outcome', description: `mail destination ${domain}: listed ${domainCount} time(s) before this run's step` })
       if (v.adminDomain === 'gmail') {
         recordOutcome(`mail destination ${domain} NOT opened by this spec (T-4347); already present before: ${already}`)
       } else if (already) {
-        recordOutcome(`mail destination ${domain} was already open (not opened by this run, left alone)`)
+        recordOutcome(`mail destination ${domain}: already present (not added by this run, left alone)`)
       } else {
         const door = await request.post(listUrl, { headers: { authorization }, data: { channel: 'email', destination: domain } })
         // T-4344: idempotent: 200, 201 and 409 (an entry that exists) are all accepted; only a 201/200 is ours to close.
         if (door.status() === 200 || door.status() === 201) doors.push({ domain, authorization })
-        recordOutcome(`opened mail destination ${domain}: POST ${door.status()}`)
+        recordOutcome(`mail destination ${domain}: added (POST ${door.status()})`)
+        const again = await request.get(listUrl, { headers: { authorization } })
+        const afterCount = again.ok() ? (await again.text()).split(domain).length - 1 : -1
+        test.info().annotations.push({ type: 'outcome', description: `mail destination ${domain}: listed ${afterCount} time(s) after the add (more than 1 = the route is not idempotent)` })
         expect([200, 201, 409], `POST /outbound-destinations for ${domain}`).toContain(door.status())
       }
 
