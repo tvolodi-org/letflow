@@ -106,7 +106,7 @@ Pins that move (grep at build time, from the T-4219 precedent): `length(snapshot
 
 ## 7. Browser scenario outline (D-275)
 
-File to write in the BA task after the build: `test/uat/browser/BP-PLATFORM-51-process-binding-ui.json` (format `docs/bp/uat-browser-scenario-format.md`). Actors: the tenant administrator of the QA tenant (TENANT_ADMIN) and the storekeeper (posts the receipt). Test data (made-up, created by API steps, removed in cleanup): a receipt document with one made-up item line (item, place and quantity taken from the Items and Locations lists read at run time; the quantity compared with the balance read before, not an absolute number); a copy named by the server from the standard `stock_receipt`.
+File to write in the BA task after the build: `test/uat/browser/BP-PLATFORM-54-process-binding-ui.json` (format `docs/bp/uat-browser-scenario-format.md`). Actors: the tenant administrator of the QA tenant (TENANT_ADMIN) and the storekeeper (posts the receipt). Test data (made-up, created by API steps, removed in cleanup): a receipt document with one made-up item line (item, place and quantity taken from the Items and Locations lists read at run time; the quantity compared with the balance read before, not an absolute number); a copy named by the server from the standard `stock_receipt`.
 1. API setup: read the balance of the item at the place; read the bindings (expect none).
 2. Admin opens Definitions, copies `stock_receipt` as a draft; opens the copy, leaves locked nodes untouched, changes only one unlocked node (for example the approver label); saves.
 3. Admin activates the copy; chooses "this copy" in the binding block with a reason; saves; expects the list row to show "my copy".
