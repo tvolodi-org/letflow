@@ -186,8 +186,11 @@
     {
       "id": "U8",
       "actor": "tenant_admin",
-      "says": "The tenant's home screen on the tenant's OWN address: the summary of the activity and the menu of the administrator are visible. The tenant's NAME is not asserted here: the screen shows the tenant code (the realm name) as the heading (T-4372, a finding for the PM; docs/frontend/frontend-requirements.md TD-UI-01 says the heading carries the tenant's display_name), so the name comes back with that fix.",
+      "says": "The tenant's home screen on the tenant's OWN address: the heading carries the tenant's NAME (display_name, TD-UI-01), then the summary of the activity and the menu of the administrator are visible.",
       "ui": [
+        {
+          "expect_visible": "UAT registration ${slug}"
+        },
         {
           "expect_visible": "Here is a summary of your current activity."
         },
