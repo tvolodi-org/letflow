@@ -75,6 +75,7 @@ import { assetsCountsScreens } from './fixtures/assetsCounts'
 import { responsibleProposalScreens } from './fixtures/responsibleProposal'
 import { stockScreens } from './fixtures/stock'
 import { fourEyesTaskScreens } from './fixtures/fourEyesTask'
+import { taskCompletedFormScreens } from './fixtures/taskCompletedForm'
 import { stockBalanceHistoryScreens } from './fixtures/stockBalanceHistory'
 import { stockBusyScreens } from './fixtures/stockBusy'
 import { voiceModeScreens } from './fixtures/voiceModes'
@@ -460,6 +461,7 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...problemReportsScreens,
     ...listDetailSlice5Screens(slice5TaskRoutes, slice5RolloutRoutes),
     ...fourEyesTaskScreens,
+    ...taskCompletedFormScreens,
     ...listDetailSlice6Screens,
     ...listDetailSlice7Screens,
     ...pageHeaderNewMenuScreens,
