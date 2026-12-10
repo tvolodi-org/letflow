@@ -67,6 +67,7 @@ import { assetsCardActionsScreens } from './fixtures/assetsCardActions'
 import { maintenanceScreens } from './fixtures/maintenance'
 import { maintenanceOrdersScreens } from './fixtures/maintenanceOrders'
 import { maintenancePlanScreens } from './fixtures/maintenancePlan'
+import { maintenanceCalendarScreens } from './fixtures/maintenanceCalendar'
 import { procurementScreens } from './fixtures/procurement'
 import { assetsKindChangeScreens } from './fixtures/assetsDocumentsKindChange'
 import { assetsOpeningScreens } from './fixtures/assetsDocumentsOpening'
@@ -404,6 +405,7 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...maintenanceScreens,
     ...maintenanceOrdersScreens,
     ...maintenancePlanScreens,
+    ...maintenanceCalendarScreens,
     ...responsibleProposalScreens,
     ...assetsKindChangeScreens,
     ...assetsOpeningScreens,

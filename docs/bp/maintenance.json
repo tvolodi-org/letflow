@@ -1979,7 +1979,8 @@
         "code_refs": [
           "lib/letflow/modules/maintenance/plans.ex:513",
           "lib/letflow/modules/maintenance/orders.ex:678",
-          "lib/letflow/modules/maintenance/router.ex:313"
+          "lib/letflow/modules/maintenance/router.ex:313",
+          "web/src/modules/maintenance/maintenanceRoutes.tsx:32"
         ],
         "result": "200 with the move view; this date only unless scope series; the existing order re-dated, or the next order made on the new date; one audit row maintenance_plan.due_moved"
       }
@@ -2019,7 +2020,7 @@
     "id": "BP-MAINTENANCE-30",
     "area": "maintenance",
     "title": "Calendar of due work (read-only) - M-10",
-    "description": "A planner (or anyone with MaintenanceRead) sees the work orders by planned date and the plan's NEXT DUE dates computed on the fly (not stored); overdue shows in its own state. BACKEND (T-4231, REQ-925): the list route GET /orders gains the filters plan_id, planned_from and planned_until (inclusive, at most 62 days), and the new route GET /plans/due (Plans.due_items/3) lists the plan dates of a range that have no order yet, in the company combine mode, with the last past date marked overdue, capped at 300 rows with truncated; it writes nothing. SCREEN (shared calendar component and the page admin/maintenance/calendar): not built in this slice. Today `git ls-files web/src | grep -i calendar` lists no shared calendar component (T-3652 was an analysis and T-3703 a measurement spike, nothing was built), so the screen part builds the first one. Common practice: preventive maintenance as planned, periodic work per equipment class (EN 13306:2017; clause numbers UNVERIFIED)",
+    "description": "A planner (or anyone with MaintenanceRead) sees the work orders by planned date and the plan's NEXT DUE dates computed on the fly (not stored); overdue shows in its own state. BACKEND (T-4231, REQ-925): the list route GET /orders gains the filters plan_id, planned_from and planned_until (inclusive, at most 62 days), and the new route GET /plans/due (Plans.due_items/3) lists the plan dates of a range that have no order yet, in the company combine mode, with the last past date marked overdue, capped at 300 rows with truncated; it writes nothing. SCREEN (T-4368): the shared month grid web/src/components/ui/CalendarGrid.tsx and the page admin/maintenance/calendar (MaintenanceCalendarPage, nav item Maintenance calendar, MaintenanceRead) show the orders by planned date and the plan's due dates in a MONTH grid, overdue with a word, read only. NOT built: the week view and the filters (type, plan, class), so the row stays partial. Common practice: preventive maintenance as planned, periodic work per equipment class (EN 13306:2017; clause numbers UNVERIFIED)",
     "actors": [
       {
         "role": "TENANT_ADMIN (planner)",
@@ -2036,7 +2037,7 @@
       {
         "actor": "TENANT_ADMIN (planner)",
         "forms": [
-          "admin/maintenance/calendar (planned view; the route list is web/src/modules/maintenance/maintenanceRoutes.tsx:25)"
+          "admin/maintenance/calendar (month grid; the route list is web/src/modules/maintenance/maintenanceRoutes.tsx:30; page web/src/modules/maintenance/MaintenanceCalendarPage.tsx:36)"
         ],
         "functions": [
           "Letflow.Modules.Maintenance.Orders.list/2 with the planned-date and plan filters",
@@ -2050,8 +2051,9 @@
           "lib/letflow/modules/maintenance/router.ex:170",
           "lib/letflow/modules/maintenance/router.ex:298",
           "lib/letflow/modules/maintenance/plans.ex:1027",
-          "web/src/modules/maintenance/maintenanceRoutes.tsx:25",
-          "web/src/components/ui/DateField.tsx:76"
+          "web/src/modules/maintenance/maintenanceRoutes.tsx:30",
+          "web/src/components/ui/DateField.tsx:76",
+          "web/src/components/ui/CalendarGrid.tsx:42"
         ],
         "result": "orders and next due dates in a month or week grid; click opens the order; no write is possible from the view"
       }
@@ -2069,12 +2071,12 @@
     ],
     "scenario": null,
     "status": "partial",
-    "requirement": "REQ-925 (backend part; the screen part is not built)",
+    "requirement": "REQ-925 (backend part and the month screen; the week view and the filters are not built)",
     "tests": [
       "test/letflow/modules/maintenance/plans_due_test.exs CD-1..4, DU-1..8"
     ],
     "automation": "scenario_blocked",
-    "automation_note": "Backend built in T-4231; no walkthrough file yet (the flag is off on QA); the calendar screen is not built."
+    "automation_note": "Backend built in T-4231, month screen in T-4368; no walkthrough file yet (the flag is off on QA); the week view and the filters are not built."
   },
   {
     "id": "BP-MAINTENANCE-31",
