@@ -65,7 +65,9 @@ export function TaskList(p: TaskListProps) {
             const issuer = ctx?.issuerId ? (ctx.issuerLabel ?? (ctx.issuerId === p.userId ? p.refMsg.you : p.refMsg.anotherUser)) : ''
             const selected = p.selectedId === task.id
             const summary = linesSummary(ctx, m, p.label, p.locale)
-            const [number, ...subjectWords] = p.subjectOf(task.instance_id).split(' - ')
+            // SR-11: a process instance without a document is named by its process and reference, not "Unknown record".
+            const named = ctx && !ctx.hasDocument ? [ctx.definitionName, task.correlation_key].filter((x): x is string => !!x).join(' - ') : ''
+            const [number, ...subjectWords] = (named !== '' ? named : p.subjectOf(task.instance_id)).split(' - ')
             return (
               <tr
                 key={task.id}
