@@ -194,8 +194,17 @@ defmodule Letflow.PlatformProcesses.RegisterTenantFullFormTest do
     refute log =~ "reg-#{slug}@example.test"
   end
 
-  test "F3 a recipient domain off the allow-list ends in ERROR with platform_call_notify_refused",
+  test "F3 a recipient domain off the allow-list ends COMPLETED with a warning (T-4343)",
        ctx do
+    assert_notice_refused_completes(ctx, "example.test")
+  end
+
+  test "F4 an admin on gmail.com, no gmail.com entry, ends COMPLETED with a warning (T-4343)",
+       ctx do
+    assert_notice_refused_completes(ctx, "gmail.com")
+  end
+
+  defp assert_notice_refused_completes(ctx, mail_domain) do
     slug = "ff#{System.unique_integer([:positive])}"
     stub = Stub.start!([{201, {:reply, fn body -> Stub.created(body["tenant_id"]) end}}])
 
@@ -206,11 +215,13 @@ defmodule Letflow.PlatformProcesses.RegisterTenantFullFormTest do
       http_timeout_ms: 2_000
     )
 
+    address = "qa-t4343-#{slug}@#{mail_domain}"
+
     form = %{
       "slug" => slug,
       "name" => "Full Form #{slug}",
       "hostname" => "#{slug}.qa.example.test",
-      "admin_email" => "reg-#{slug}@example.test",
+      "admin_email" => address,
       "tenant_type" => "production",
       "language" => "en"
     }
@@ -225,8 +236,24 @@ defmodule Letflow.PlatformProcesses.RegisterTenantFullFormTest do
       end
     end)
 
-    assert instance.status in [:error, "ERROR"]
-    assert log =~ ~s(function="tenant.notify_admin")
-    assert log =~ ~s(failure_kind="platform_call_notify_refused")
+    assert instance.status in [:completed, "COMPLETED"]
+
+    # the warning is ON THE INSTANCE: the completed notify step of the timeline carries the stable
+    # code (no address, no text), the other steps carry none
+    {:ok, steps} =
+      Letflow.Instances.StepLog.steps(instance.instance_id, prefix: ctx.platform.schema_name)
+
+    notify = Enum.find(steps, &(&1.node_id == "notify"))
+    assert notify.result == "completed"
+    assert notify.last_failure_kind == "platform_call_notify_refused"
+
+    assert steps
+           |> Enum.reject(&(&1.node_id == "notify"))
+           |> Enum.all?(&is_nil(&1.last_failure_kind))
+
+    refute inspect(steps) =~ address
+    assert log =~ "welcome notice not sent (platform_call_notify_refused)"
+    refute log =~ address
+    refute log =~ ~s(failure_kind="platform_call_notify_refused")
   end
 end

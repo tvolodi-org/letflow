@@ -28,13 +28,26 @@ defmodule Letflow.PlatformFunctions.Impl.TenantNotifyAdmin do
 
     * `sent`, `already_done`, and `skipped` with `adapter_noop` (no mail adapter
       is configured, so nothing a retry can change) -> `{:ok, %{}}`;
-    * any other `skipped` or `failed` delivery -> `:platform_call_notify_failed`
-      (retryable through the DLQ);
-    * a refusal before the send (the allow-list, a labelled value, a template or
-      value the declaration cannot resolve) -> `:platform_call_notify_refused`.
+    * any other `skipped` or `failed` delivery, and a refusal before the send
+      (the allow-list, a labelled value, a template or value the declaration
+      cannot resolve) -> `{:ok, %{}}` WITH A WARNING (T-4343): the welcome notice
+      is NOT a required step. The tenant is usable once realm, binding, admins
+      and modules are done, so a notice that was refused (`notify_refused`) or
+      failed (`notify_failed`) must not end the instance in ERROR. The warning is
+      `Logger.warning` line AND the row's `last_failure_kind` (so the timeline shows
+      the code on the completed notify step); it carries the stable code and the next step in
+      plain words, never the address; a missing mail destination for the
+      admin's domain is NOT created here (the recipient domain is a human
+      decision of the platform administrator, G14): the next step named is to
+      add it under the outbound destinations of the platform tenant.
+
+  Malformed inputs (`platform_call_arg_invalid`, `platform_call_invalid_email`)
+  stay errors: they are a fault of the caller, not a refused notice.
 
   It never raises and never logs the address (INV-8, INV-4).
   """
+
+  require Logger
 
   alias Letflow.NotificationSteps.Dispatcher
   alias Letflow.PlatformFunctions.Impl.SystemCaller
@@ -53,18 +66,17 @@ defmodule Letflow.PlatformFunctions.Impl.TenantNotifyAdmin do
     }
   }
 
-  @typedoc "The stable code of a refused notice."
+  @typedoc "The stable code of a refused call (a refused notice is a warning, not an error)."
   @type refusal ::
           :platform_call_arg_invalid
           | :platform_call_invalid_email
           | :platform_call_notify_refused
-          | :platform_call_notify_failed
 
   @doc """
   Runs the step. `context` carries the resolved `inputs` and the `dispatch`
   (the instance id is the delivery row's trigger reference).
   """
-  @spec run(map()) :: {:ok, map()} | {:error, refusal()}
+  @spec run(map()) :: {:ok, map()} | {:ok, map(), {:warning, refusal()}} | {:error, refusal()}
   def run(%{inputs: inputs, dispatch: %{instance_id: instance_id}}) when is_map(inputs) do
     with {:ok, _tenant_id} <- cast_uuid(Map.get(inputs, "tenant_id")),
          {:ok, trigger_ref} <- cast_uuid(instance_id),
@@ -85,8 +97,29 @@ defmodule Letflow.PlatformFunctions.Impl.TenantNotifyAdmin do
 
   defp outcome({:ok, %{status: status}}) when status in ["sent", "already_done"], do: {:ok, %{}}
   defp outcome({:ok, %{status: "skipped", reason: "adapter_noop"}}), do: {:ok, %{}}
-  defp outcome({:ok, %{status: _other}}), do: {:error, :platform_call_notify_failed}
-  defp outcome({:error, _code}), do: {:error, :platform_call_notify_refused}
+
+  defp outcome({:ok, %{status: _other}}),
+    do:
+      warn(
+        :platform_call_notify_failed,
+        "the notice could not be sent; check the mail adapter and settings"
+      )
+
+  defp outcome({:error, _code}),
+    do:
+      warn(
+        :platform_call_notify_refused,
+        "the mail domain of the administrator is not allowed for notices: add it under the outbound destinations of the platform tenant"
+      )
+
+  # Non-fatal (T-4343): the code and the next step, never the address (INV-4).
+  defp warn(code, next_step) do
+    Logger.warning("tenant.notify_admin: welcome notice not sent (#{code}); #{next_step}")
+
+    # The warning is carried to the step row of the instance: the dispatcher stores the code as the
+    # row's `last_failure_kind`, which the timeline shows on the (completed) notify step.
+    {:ok, %{}, {:warning, code}}
+  end
 
   # The byte bound comes first (SF-01); the dispatcher checks the address itself.
   defp check_email(value) when is_binary(value) and byte_size(value) <= @max_email_bytes, do: :ok
