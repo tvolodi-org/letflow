@@ -55,7 +55,7 @@ tenant is created, no module is installed. The first slice H1 to H4 is accepted 
 - **Two features the owner's draft forgot, included by the BA at the owner's instruction** (answer 5): (a) a **read-only view for the
   company director of orders waiting for signature**; (b) the **vacation day balance**. The owner asked for both to be included;
   this is stated here on purpose.
-- Personal data is HR-only; the IIN and document numbers are encrypted and masked; every change is logged; the own-data view for an
+- Personal data is HR-only; the IIN and document numbers are ordinary fields (masking, encryption and reveal are postponed, D-277); every change is logged; the own-data view for an
   employee is specified, delivered in a later slice (controls.md).
 - The 15 example documents were read where they lie and are never copied. This specification, the tests and the scenario outlines use
   invented names and numbers ("Employee A", personnel number 000000).
@@ -93,9 +93,7 @@ quoted in the example" and adds UNVERIFIED.
    carve-out as `TasksWorkInScope`, or a TENANT_ADMIN reads personal data. This is a **core change** (an extension point), not a tenant
    customization. Flag for the owner: option A, a carve-out in the permission catalogue (recommended); option B, a module setting that
    blocks the admin at the module's routes; option C, accept that the admin can read (not recommended, contradicts D-239/D-245).
-2. **Encrypted and masked fields.** `docs/roles.md` mentions "restricted fields masked" on the record history, so a masking
-   mechanism exists for restricted fields. Whether it also **encrypts at rest** and supports "reveal by an explicit, logged action" is
-   NOT verified in this round; the designer checks it first (controls.md, section 5).
+2. **Encrypted and masked fields: POSTPONED by the owner (D-277, 10 Dec 2026).** Not part of H1 or any later slice; the IIN and document numbers are ordinary fields. Nothing to verify now (controls.md, section 5, postponed item).
 3. **Editable numbering counter with an audit line.** The platform has tenant number sequences (`NumberSequencesManage`, `docs/roles.md`,
    admin-only). Whether a sequence can be re-based by a non-admin module setting with an audit line is NOT verified; the designer checks it.
 4. **Org structure exists** (module `org`: org units, positions, employees with a `code`, `lib/letflow/modules/org/import.ex`). HR
