@@ -94,7 +94,47 @@ export interface CreateOrderBody {
   assignee_user_id?: string
 }
 
+/** One next due date of a card plan (`GET /cards/:id/plan`, `Combine.due`). */
+export interface PlanDueEntry {
+  date: string
+  work_key: string
+  includes: string[]
+}
+
+export interface PlanWork {
+  key: string
+  name?: string | null
+}
+
+export interface CardPlan {
+  card_id: string
+  class: { id: string; code: string | null; name: string | null } | null
+  combine_mode: string
+  works: PlanWork[]
+  due: PlanDueEntry[]
+}
+
+export const MOVE_SCOPES = ['this_date', 'series'] as const
+export type MoveScope = (typeof MOVE_SCOPES)[number]
+
+export interface MoveDueBody {
+  work_key: string
+  due_date: string
+  new_date: string
+  scope: MoveScope
+  reason?: string
+}
+
+export interface MoveDueView {
+  planned_date: string
+  order_id: string | null
+  changed: boolean
+}
+
 export const maintenanceApi = {
+  cardPlan: (cardId: string) => client.get<CardPlan>(`${BASE}/cards/${seg(cardId)}/plan`),
+  /** M-9: moves one next due date; the body carries exactly the keys of the route. */
+  moveDue: (cardId: string, body: MoveDueBody) => client.post<MoveDueView>(`${BASE}/cards/${seg(cardId)}/plan/move`, body),
   /** The requests newest first; `status` is the server-side filter (all, new, ordered, rejected). */
   list: (status: string, cursor?: string) => {
     const q = new URLSearchParams()

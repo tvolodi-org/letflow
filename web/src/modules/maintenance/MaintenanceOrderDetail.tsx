@@ -88,6 +88,12 @@ export function MaintenanceOrderDetail(props: MaintenanceOrderDetailProps) {
               {o.assignee_user_id == null ? t('maintenance.orders.unassigned') : who(o.assignee_user_id)}
             </dd>
           </div>
+          <div className="lf-form__row">
+            <dt className="lf-label">{t('maintenance.plan.title')}</dt>
+            <dd data-testid="order-plan-link">
+              <Link to={`/admin/maintenance/plan/${o.asset.id}`}>{t('maintenance.plan.open')}</Link>
+            </dd>
+          </div>
           {o.request != null && (
             <div className="lf-form__row">
               <dt className="lf-label">{t('maintenance.orders.request')}</dt>

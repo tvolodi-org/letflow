@@ -22,6 +22,7 @@ defmodule Letflow.Modules.Maintenance.Router do
   | `GET /classes/:id` | `MaintenanceRead` | `Classes.get/2` | 200 class view with `card_count` |
   | `PUT /classes/:id` (the whole document: `name`, `work_types`, `active`) | `MaintenancePlanManage` | `Classes.update/4` | 200 class view |
   | `PUT /classes/:id/plan` (body exactly `status`: `active`, `paused` or `ended`) (M-7 B, REQ-916) | `MaintenancePlanManage` | `Plans.set_status/4` | 200 class view with `plan_status`; 409 `plan_ended` |
+  | `GET /plans/due` (`from`, `until`, optional `class_id`; at most 62 days) (M-10, REQ-925) | `MaintenanceRead` | `Plans.due_items/3` | 200 `today, truncated, rows`; 422 `invalid_range` |
   | `POST /plans/run` (no body; the caller also needs `MaintenanceOrderManage`, else 403) (M-7 B) | `MaintenancePlanManage` | `Plans.run/2` | 200 run result |
   | `PUT /cards/:card_id/class` (body `class_id` or null, `exceptions`) | `MaintenancePlanManage` | `Classes.link_card/4` | 200 link view |
   | `POST /cards/:card_id/plan/move` (body `work_key`, `due_date`, `new_date`, optional `scope` `this_date`/`series` and `reason`; the caller also needs `MaintenanceOrderManage`) (M-9, REQ-924) | `MaintenancePlanManage` | `Plans.move_due/4` | 200 move view; 409 `plan_not_active`, `order_not_redatable`; 422 `new_date_in_past`, `new_date_before_last`, `new_date_after_next`, `due_date_not_next`, `work_key_unknown` |
@@ -291,6 +292,22 @@ defmodule Letflow.Modules.Maintenance.Router do
           render(conn, error, 200)
       end
     end)
+  end
+
+  # M-10 (REQ-925): the read-only calendar of due work. Reads only; the plan engine's own arithmetic.
+  authz_get "/plans/due", :MaintenanceRead do
+    if Maintenance.enabled?() do
+      case Access.check(conn, :read) do
+        {:ok, access} ->
+          params = Plug.Conn.fetch_query_params(conn).query_params
+          render(conn, Plans.due_items(access.prefix, params, %{}), 200)
+
+        :error ->
+          Response.send_json(conn, 200, %{rows: [], truncated: false, today: nil})
+      end
+    else
+      Response.not_found(conn)
+    end
   end
 
   authz_post "/cards/:card_id/plan/move", :MaintenancePlanManage do

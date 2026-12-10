@@ -194,6 +194,52 @@ defmodule Letflow.PlatformProcesses.RegisterTenantFullFormTest do
     refute log =~ "reg-#{slug}@example.test"
   end
 
+  test "F2b a provisioner 403 names realm_create_unauthorized in the error (T-4361)",
+       ctx do
+    slug = "fg#{System.unique_integer([:positive])}"
+    stub = Stub.start!([{403, %{}}])
+
+    enable!(
+      provisioner_url: stub.url,
+      hostname_domain: "qa.example.test",
+      retry_delays_ms: [],
+      http_timeout_ms: 2_000
+    )
+
+    form = %{
+      "slug" => slug,
+      "name" => "Full Form #{slug}",
+      "hostname" => "#{slug}.qa.example.test",
+      "admin_email" => "reg-#{slug}@example.test",
+      "tenant_type" => "production",
+      "language" => "en"
+    }
+
+    log = capture_log(fn -> send(self(), {:instance, register(ctx, form)}) end)
+    assert_received {:instance, instance}
+
+    on_exit(fn ->
+      case Repo.get_by(Tenant, slug: slug) do
+        nil -> :ok
+        tenant -> drop_tenant!(tenant.id)
+      end
+    end)
+
+    assert instance.status in [:error, "ERROR"]
+    assert log =~ "set_instance_error requested for instance #{instance.instance_id}"
+    assert log =~ ~s(function="tenant.provision_realm_and_invite")
+    assert log =~ ~s(failure_kind="platform_call_realm_create_unauthorized")
+    refute log =~ "reg-#{slug}@example.test"
+
+    detail = inspect(instance.error_detail)
+
+    assert get_in(instance.error_detail, ["details", "failure_kind"]) ==
+             "platform_call_realm_create_unauthorized",
+           "error_detail: #{detail}"
+
+    refute detail =~ "reg-#{slug}@example.test"
+  end
+
   test "F3 a recipient domain off the allow-list ends COMPLETED with a warning (T-4343)",
        ctx do
     assert_notice_refused_completes(ctx, "example.test")

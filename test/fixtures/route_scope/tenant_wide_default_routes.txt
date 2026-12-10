@@ -69,6 +69,7 @@ GET /modules/maintenance/classes/:id MaintenanceRead
 GET /modules/maintenance/meters/:id/readings MaintenanceRead
 GET /modules/maintenance/orders MaintenanceRead
 GET /modules/maintenance/orders/:id MaintenanceRead
+GET /modules/maintenance/plans/due MaintenanceRead
 GET /modules/maintenance/requests MaintenanceRead
 GET /modules/maintenance/requests/:id MaintenanceRead
 GET /modules/maintenance/requests/:id/photos MaintenanceRead

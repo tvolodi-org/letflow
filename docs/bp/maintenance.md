@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `maintenance` has 31 process(es): 20 implemented, 9 partial, 2 planned. Executed by: 31 direct, 0 definition.
+The area `maintenance` has 31 process(es): 20 implemented, 10 partial, 1 planned. Executed by: 31 direct, 0 definition.
 
 ## The processes of the area
 
@@ -40,7 +40,7 @@ The area `maintenance` has 31 process(es): 20 implemented, 9 partial, 2 planned.
 | BP-MAINTENANCE-27 | Daily sweep: the system makes the due orders (scheduled start path) - M-7 C | Once a day per tenant, at a night hour, the system runs the sweep: it reads the plan items due inside the horizon, applies the combine mo... | system (the Poller tick; audit actor named 'system') | implemented | direct | no | yes | see report |
 | BP-MAINTENANCE-28 | Meter readings by hand on the phone (technician) - M-8 | A technician opens an equipment item on the phone or PWA, sees its meters (unit, last value, date, who) and enters ONE reading (meter, va... | technician (a user holding TASK_WORKER plus the two atoms), TENANT_ADMIN (planner) | partial | direct | no | no | see report |
 | BP-MAINTENANCE-29 | The planner moves the next due date; the change is recorded - M-9 | A planner opens one plan item (or the order of that date) and moves its next due date with a date picker, with an optional reason. | TENANT_ADMIN (planner) | partial | direct | no | no | see report |
-| BP-MAINTENANCE-30 | Calendar of due work (read-only) - M-10 | A planner (or anyone with MaintenanceRead) opens a month or week calendar of the work orders by planned date, plus the plan's NEXT DUE da... | TENANT_ADMIN (planner) | planned | direct | no | no | see report |
+| BP-MAINTENANCE-30 | Calendar of due work (read-only) - M-10 | A planner (or anyone with MaintenanceRead) sees the work orders by planned date and the plan's NEXT DUE dates computed on the fly (not st... | TENANT_ADMIN (planner) | partial | direct | no | no | see report |
 | BP-MAINTENANCE-31 | Security: tenant isolation, atoms, duplicates and caps of the preventive plan chain | One security row for BP-MAINTENANCE-24..30: a class, plan, meter or reading of tenant A is never read or changed from tenant B (INV-1, IN... | TENANT_ADMIN, technician (a user holding TASK_WORKER plus the two atoms) | planned | direct | no | yes | see report |
 
 ## BP-MAINTENANCE-01 -- Report a fault on an asset (work request)
@@ -768,7 +768,7 @@ Both mounts sit outside the API pipeline and accept only their own hash-configur
 
 ## BP-MAINTENANCE-21 -- Security: inputs that do not exist in this area (recorded, not applicable)
 
-The operator asked for voice, webhook and old-address inputs. The maintenance module has none: no voice route, no inbound webhook, no shared-access (old address) route, and the module is only on the new API path. The only outward notice is the task_assigned mail and bell, produced by the core task reassign. Recorded here so a later slice that adds one (the phone app, REQ-900) must add its own security process. Why it stays partial (re-checked 2026-12-02 on origin/main 1d45fc4f2): the entry records absent inputs, so it has nothing to walk; its one positive claim (a path outside the twelve routes is refused as unmatched) is declared at lib/letflow/modules/maintenance/router.ex:179 (authz_unmatched(:ordinary)) but still has no test (grep -rn unmatched test/letflow/modules/maintenance is empty), and the release flag :maintenance_enabled is false in config/config.exs:201 (true only in config/test.exs:314), so QA answers 404 for the module. Needed first: a QA tenant with the module on, a technician login, and an ExUnit test of the unmatched path.
+The operator asked for voice, webhook and old-address inputs. The maintenance module has none: no voice route, no inbound webhook, no shared-access (old address) route, and the module is only on the new API path. The only outward notice is the task_assigned mail and bell, produced by the core task reassign. Recorded here so a later slice that adds one (the phone app, REQ-900) must add its own security process. Why it stays partial (re-checked 2026-12-02 on origin/main 1d45fc4f2): the entry records absent inputs, so it has nothing to walk; its one positive claim (a path outside the twelve routes is refused as unmatched) is declared at lib/letflow/modules/maintenance/router.ex:180 (authz_unmatched(:ordinary)) but still has no test (grep -rn unmatched test/letflow/modules/maintenance is empty), and the release flag :maintenance_enabled is false in config/config.exs:201 (true only in config/test.exs:314), so QA answers 404 for the module. Needed first: a QA tenant with the module on, a technician login, and an ExUnit test of the unmatched path.
 
 **Actors and their permissions.**
 
@@ -797,7 +797,7 @@ The operator asked for voice, webhook and old-address inputs. The maintenance mo
 
 **Gaps.**
 
-- Nothing to walk today (re-checked 2026-12-02 on origin/main 1d45fc4f2, unchanged): the unmatched refusal (router.ex:179) has no ExUnit test (grep -rn unmatched test/letflow/modules/maintenance is empty); the release flag :maintenance_enabled is false in config/config.exs:201 (true only in config/test.exs:314), so QA answers 404 for the module; the runner has no unmatched_probe marker (check_path at scripts/uat/check_processes.py:512 refuses unknown routes). WAITING FOR: an ExUnit test, the flag on for a QA tenant, and a runner marker. Not probed to see if it works.
+- Nothing to walk today (re-checked 2026-12-02 on origin/main 1d45fc4f2, unchanged): the unmatched refusal (router.ex:180) has no ExUnit test (grep -rn unmatched test/letflow/modules/maintenance is empty); the release flag :maintenance_enabled is false in config/config.exs:201 (true only in config/test.exs:314), so QA answers 404 for the module; the runner has no unmatched_probe marker (check_path at scripts/uat/check_processes.py:512 refuses unknown routes). WAITING FOR: an ExUnit test, the flag on for a QA tenant, and a runner marker. Not probed to see if it works.
 
 ## BP-MAINTENANCE-22 -- Security: the work order process cannot be started from outside
 
@@ -912,7 +912,7 @@ A planner defines an equipment CLASS (for example 'conveyor' or 'forklift') once
 
 ## BP-MAINTENANCE-25 -- Company setting: how work of different periods combine on one date (ABSORB or ADD UP) - D-269
 
-A tenant administrator sets, for the company, how two works of a plan fall together when their due dates coincide: ABSORB (the work with the LONGER period includes the shorter one: ONE visit on the common date, one order) or ADD UP (both are done: one order per work). BOTH modes must be selectable by configuration (owner D-269, 7 Dec 2026). Example: a monthly check and a quarterly lubrication meet every third month; ABSORB makes one order for the lubrication whose checklist includes the check, ADD UP makes two orders. The setting is read by the sweep (BP-MAINTENANCE-27) and by the plan preview. Common practice: preventive maintenance as planned, periodic work per equipment class (EN 13306:2017 terminology of preventive and planned maintenance; Moubray, Reliability-centered Maintenance, 2nd ed. 1997, grouping of tasks into one visit; clause and page numbers UNVERIFIED, not opened in this step). CORE: class, work types with periods, one order per due date, combine rule. TENANT CUSTOMIZATION: the classes, the work types and periods, the combine mode, the caps, the horizon. Default: this page proposes ABSORB as the default of a new tenant (one visit per date is the usual practice of grouping tasks; UAT assumption, to be confirmed by the process owner). OPEN POINT for the owner: under ADD UP, are the two works two orders (this page's recommendation: one order per work type, so the unique due key, the caps and the closing of each stay per work) or one order with two checklists. A change of the mode applies to dates not yet generated; orders already made keep their shape. Where it lives: a module setting of maintenance (maintenance.ex:99 has `settings_schema: nil` today, so the build task adds the schema and bumps the version).
+A tenant administrator sets, for the company, how two works of a plan fall together when their due dates coincide: ABSORB (the work with the LONGER period includes the shorter one: ONE visit on the common date, one order) or ADD UP (both are done: one order per work). BOTH modes must be selectable by configuration (owner D-269, 7 Dec 2026). Example: a monthly check and a quarterly lubrication meet every third month; ABSORB makes one order for the lubrication whose checklist includes the check, ADD UP makes two orders. The setting is read by the sweep (BP-MAINTENANCE-27) and by the plan preview. Common practice: preventive maintenance as planned, periodic work per equipment class (EN 13306:2017 terminology of preventive and planned maintenance; Moubray, Reliability-centered Maintenance, 2nd ed. 1997, grouping of tasks into one visit; clause and page numbers UNVERIFIED, not opened in this step). CORE: class, work types with periods, one order per due date, combine rule. TENANT CUSTOMIZATION: the classes, the work types and periods, the combine mode, the caps, the horizon. Default: this page proposes ABSORB as the default of a new tenant (one visit per date is the usual practice of grouping tasks; UAT assumption, to be confirmed by the process owner). OPEN POINT for the owner: under ADD UP, are the two works two orders (this page's recommendation: one order per work type, so the unique due key, the caps and the closing of each stay per work) or one order with two checklists. A change of the mode applies to dates not yet generated; orders already made keep their shape. Where it lives: a module setting of maintenance (maintenance.ex:127 holds the `settings_schema` with `combine_mode`).
 
 **Actors and their permissions.**
 
@@ -1073,7 +1073,7 @@ A planner opens one plan item (or the order of that date) and moves its next due
 
 **Steps.**
 
-1. **TENANT_ADMIN (planner)**: screen `screen not built (part 2): 'Planned date' date picker on the order page and the card plan section`, call `POST /api/v1/modules/maintenance/cards/:card_id/plan/move`, function `Letflow.Modules.Maintenance.Plans.move_due`, `Letflow.Modules.Maintenance.Orders.redate`, `Letflow.Audit.insert_entry (through Plans.audit/8)`
+1. **TENANT_ADMIN (planner)**: screen `web/src/modules/maintenance/MaintenancePlanPage.tsx: the plan screen of a card (next due dates, Move dialog with new date, scope, reason), opened from the order page link; the change history from the audit rows is NOT shown (no read route)`, call `POST /api/v1/modules/maintenance/cards/:card_id/plan/move`, function `Letflow.Modules.Maintenance.Plans.move_due`, `Letflow.Modules.Maintenance.Orders.redate`, `Letflow.Audit.insert_entry (through Plans.audit/8)`
    Result: 200 with the move view; this date only unless scope series; the existing order re-dated, or the next order made on the new date; one audit row maintenance_plan.due_moved
 
 **Refusals.**
@@ -1096,14 +1096,14 @@ A planner opens one plan item (or the order of that date) and moves its next due
 
 **Status.**
 
-- implementation: `partial` (requirement: REQ-924 (the backend, built by T-4230, module 0.10.0). Remainder, to queue: the screen part (date picker on the order page and the card plan section).)
+- implementation: `partial` (requirement: REQ-924 (the backend, built by T-4230, module 0.10.0). The screen (T-4355): the plan page with the next due dates and the move dialog is built (en/ru/kk). Remainder, to queue: a read route for the maintenance_plan.due_moved audit rows and the change history on the plan page; the row stays partial until then.)
 - UAT: planned -- no runner scenario yet.
 - security: no
 - automation: scenario_blocked
 
 ## BP-MAINTENANCE-30 -- Calendar of due work (read-only) - M-10
 
-A planner (or anyone with MaintenanceRead) opens a month or week calendar of the work orders by planned date, plus the plan's NEXT DUE dates computed on the fly (not stored); overdue shows in its own state; a click opens the order. Everything on it is read-only; the page filters the order list by type, plan and planned-date range (the list route GET /orders gains these filters, router.ex:137). It is built on the shared calendar components of T-3652/T-3703 and queued AFTER M-7 so that it shows planned data. Common practice: preventive maintenance as planned, periodic work per equipment class (EN 13306:2017 terminology of preventive and planned maintenance; Moubray, Reliability-centered Maintenance, 2nd ed. 1997, grouping of tasks into one visit; clause and page numbers UNVERIFIED, not opened in this step). CORE: class, work types with periods, one order per due date, combine rule. TENANT CUSTOMIZATION: the classes, the work types and periods, the combine mode, the caps, the horizon. Today (re-read on main 7 Dec 2026): `git ls-files web/src | grep -i calendar` lists no shared calendar component; the only calendar in the tree is the date-picker popup (web/src/components/ui/DateField.tsx:76). The build task therefore first verifies that the shared component has merged (open point: T-3703 is reported merged by docs/backlog-ranked.md of the team repo; the tree of this branch does not show a calendar file, so UNVERIFIED here).
+A planner (or anyone with MaintenanceRead) sees the work orders by planned date and the plan's NEXT DUE dates computed on the fly (not stored); overdue shows in its own state. BACKEND (T-4231, REQ-925): the list route GET /orders gains the filters plan_id, planned_from and planned_until (inclusive, at most 62 days), and the new route GET /plans/due (Plans.due_items/3) lists the plan dates of a range that have no order yet, in the company combine mode, with the last past date marked overdue, capped at 300 rows with truncated; it writes nothing. SCREEN (shared calendar component and the page admin/maintenance/calendar): not built in this slice. Today `git ls-files web/src | grep -i calendar` lists no shared calendar component (T-3652 was an analysis and T-3703 a measurement spike, nothing was built), so the screen part builds the first one. Common practice: preventive maintenance as planned, periodic work per equipment class (EN 13306:2017; clause numbers UNVERIFIED)
 
 **Actors and their permissions.**
 
@@ -1111,7 +1111,7 @@ A planner (or anyone with MaintenanceRead) opens a month or week calendar of the
 
 **Steps.**
 
-1. **TENANT_ADMIN (planner)**: screen `admin/maintenance/calendar (planned view; the route list is web/src/modules/maintenance/maintenanceRoutes.tsx:25)`, call `GET /api/v1/modules/maintenance/orders (existing, new filters planned)`, `GET /api/v1/modules/maintenance/plan-items/due (planned)`, function `Letflow.Modules.Maintenance.Orders list with date filters (existing route router.ex:137, filters planned)`, `Letflow.Modules.Maintenance.Plans.next_due_dates (new, planned: computed, not stored)`
+1. **TENANT_ADMIN (planner)**: screen `admin/maintenance/calendar (planned view; the route list is web/src/modules/maintenance/maintenanceRoutes.tsx:25)`, call `GET /api/v1/modules/maintenance/orders (filters plan_id, planned_from, planned_until)`, `GET /api/v1/modules/maintenance/plans/due`, function `Letflow.Modules.Maintenance.Orders.list/2 with the planned-date and plan filters`, `Letflow.Modules.Maintenance.Plans.due_items/3`
    Result: orders and next due dates in a month or week grid; click opens the order; no write is possible from the view
 
 **Refusals.**
@@ -1119,13 +1119,17 @@ A planner (or anyone with MaintenanceRead) opens a month or week calendar of the
 - a user without MaintenanceRead: 403 / not found
 - no write route is called from the view
 
+**Tests.**
+
+- `test/letflow/modules/maintenance/plans_due_test.exs CD-1..4, DU-1..8`
+
 **Runner scenario.**
 
 - none yet
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry on main yet: build task M-10 is queued after M-7 and the shared calendar component (PM order 7 Dec 2026, D-269))
+- implementation: `partial` (requirement: REQ-925 (backend part; the screen part is not built))
 - UAT: planned -- no runner scenario yet.
 - security: no
 - automation: scenario_blocked

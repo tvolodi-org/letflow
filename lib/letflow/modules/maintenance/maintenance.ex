@@ -157,6 +157,7 @@ defmodule Letflow.Modules.Maintenance do
       {"PUT", "/settings", :MaintenancePlanManage},
       {"PUT", "/classes/:id/plan", :MaintenancePlanManage},
       {"POST", "/plans/run", :MaintenancePlanManage},
+      {"GET", "/plans/due", :MaintenanceRead},
       {"POST", "/cards/:card_id/plan/move", :MaintenancePlanManage},
       {"POST", "/meters", :MaintenancePlanManage},
       {"GET", "/cards/:card_id/meters", :MaintenanceRead},
