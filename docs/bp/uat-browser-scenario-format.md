@@ -111,6 +111,17 @@ Facts checked against the REAL screen (these were UNVERIFIED in the first versio
 - U6 starts a second instance of the form that nobody completes; the refused instance stays started (the Playwright spec
   cancels such instances through the API; the driver has no instance id to do that). Residue to watch in the first runs.
 
+### 5b. A mail step and a fresh-browser actor (T-4362, scenario BP-PLATFORM-01-first-admin-ui.json)
+
+- A step may have `mail` in place of `do` or `ui`: `{"mail": {"to": "${slug}@gmail.com", "subject": "Your workspace account",
+  "save": {"first_password": "^Temporary password: (.+)$"}}}` (with `poll`). It reads the QA Mailpit
+  (http://127.0.0.1:8025 through the user tunnel qa-mailtrap-tunnel.service) with GET ONLY (the client refuses any other
+  method; test: web/tests/unit/uatBrowserMail.test.ts), takes the newest mail to that recipient that arrived after the run
+  started, and keeps the first group of each pattern in a variable. A variable whose name says password/secret/token is
+  redacted from every line. If the tunnel is down the scenario is NOT RUN before any tenant is made.
+- An actor with `"login": "blank"` and `"base": "https://${slug}.${hostname_suffix}"` is a fresh browser on that address with no
+  login; its `ui` steps do the sign-in and the first password change themselves (the labels are the identity provider's own).
+
 ## 6. Files and how the leg gets them
 
 - Folder: test/uat/browser/ (new; test/uat/processes/ is untouched). Name: `<BP-ID>-<name>.json`, one process row

@@ -1,0 +1,226 @@
+{
+  "id": "BP-PLATFORM-01-first-admin-ui",
+  "bp_entry": "BP-PLATFORM-48",
+  "mode": "browser",
+  "language": "en",
+  "viewport": "1440x900",
+  "description": "S1b (T-4362): a platform administrator registers ONE throw-away TEST-type tenant with a made-up first administrator on a gmail.com-style address (uat-tmp-<id>@gmail.com, never a real mailbox; the welcome notice may end as a WARNING, the registration still ends COMPLETED). The robot waits for the INVITATION mail of that administrator in the QA Mailpit (GET only, through the user tunnel qa-mailtrap-tunnel.service; found by recipient and by arrival after the run started), reads the one-time password out of the mail body, opens the tenant's own hostname, logs in as the new administrator, is made to set a new password, and sees the tenant's home screen. The password is kept in variables whose names say so, so it never reaches a line, a picture or a result. If the tunnel is not reachable the scenario is NOT RUN and no tenant is made. Cleanup: deactivate, then purge (a purge answer other than 200 fails). The login and password-change screens are the identity provider's own: their labels are written from its standard theme and are UNVERIFIED until the first QA run.",
+  "inputs": [
+    "slug",
+    "hostname_suffix",
+    "new_password"
+  ],
+  "defaults": {
+    "hostname_suffix": "letflow.qa.bizdala.com",
+    "new_password": "Uat-${run_id}-Pw1!"
+  },
+  "actors": {
+    "tenant_admin": {
+      "login": "blank",
+      "base": "https://${slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "admin",
+      "says": "Open the Register tenant entry of the menu: the start form opens with its fields.",
+      "ui": [
+        {
+          "open": "menu:Register tenant"
+        },
+        {
+          "expect_visible": "Slug"
+        },
+        {
+          "expect_visible": "Administrator e-mail"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U2",
+      "actor": "admin",
+      "says": "Fill every field of the form. Tenant type and Invitation language are plain text boxes today, so they are typed (the format page, section 2).",
+      "ui": [
+        {
+          "fill": {
+            "Slug": "${slug}"
+          }
+        },
+        {
+          "fill": {
+            "Name": "UAT registration ${slug}"
+          }
+        },
+        {
+          "fill": {
+            "Hostname": "${slug}.${hostname_suffix}"
+          }
+        },
+        {
+          "fill": {
+            "Administrator e-mail": "${slug}@gmail.com"
+          }
+        },
+        {
+          "fill": {
+            "Tenant type": "test"
+          }
+        },
+        {
+          "fill": {
+            "Invitation language": "en"
+          }
+        },
+        {
+          "screenshot": "form-filled"
+        }
+      ]
+    },
+    {
+      "id": "U3",
+      "actor": "admin",
+      "says": "Complete the task: the user sees the success text and no generic failure.",
+      "ui": [
+        {
+          "click": "Complete"
+        },
+        {
+          "expect_text": "Task completed"
+        },
+        {
+          "expect_not_text": "The action failed"
+        }
+      ]
+    },
+    {
+      "id": "U4",
+      "actor": "admin",
+      "says": "Provisioning is done: the tenant record carries the realm the process made (the last provisioning step binds it). The record is read through the tenant registry, as the user's own session sees it.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants/${slug}"
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "realm": "$.idp_realm_id"
+      },
+      "poll": {
+        "every_s": 5,
+        "for_s": 150
+      }
+    },
+    {
+      "id": "U5",
+      "actor": "admin",
+      "says": "The invitation mail of the new tenant's first administrator arrives in the QA Mailpit; the one-time password is read from its body (Temporary password: ...).",
+      "mail": {
+        "to": "${slug}@gmail.com",
+        "subject": "Your workspace account",
+        "save": {
+          "first_password": "^Temporary password: (.+)$"
+        }
+      },
+      "poll": {
+        "every_s": 5,
+        "for_s": 150
+      }
+    },
+    {
+      "id": "U6",
+      "actor": "tenant_admin",
+      "says": "Open the tenant's own address: the sign-in page of the identity provider; log in with the e-mail and the one-time password.",
+      "ui": [
+        {
+          "open": "/"
+        },
+        {
+          "fill": {
+            "Username or email": "${slug}@gmail.com"
+          }
+        },
+        {
+          "fill": {
+            "Password": "${first_password}"
+          }
+        },
+        {
+          "click": "Sign In"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U7",
+      "actor": "tenant_admin",
+      "says": "The administrator is made to set a new password; sets one and submits.",
+      "ui": [
+        {
+          "expect_visible": "Update password"
+        },
+        {
+          "fill": {
+            "New Password": "${new_password}"
+          }
+        },
+        {
+          "fill": {
+            "Confirm password": "${new_password}"
+          }
+        },
+        {
+          "click": "Submit"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U8",
+      "actor": "tenant_admin",
+      "says": "The tenant's home screen: the tenant's name and the administrator's menu are visible.",
+      "ui": [
+        {
+          "expect_visible": "UAT registration ${slug}"
+        },
+        {
+          "expect_visible": "Tenant administration"
+        },
+        {
+          "expect_visible": "Users"
+        }
+      ],
+      "wait_s": 90
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "says": "Deactivate the throw-away tenant.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants/${slug}/deactivate",
+        "body": {}
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "c2",
+      "actor": "admin",
+      "says": "Purge it: a TEST-type tenant must be purgeable; any answer but 200 fails the scenario.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants/${slug}/purge",
+        "body": {}
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ]
+}
