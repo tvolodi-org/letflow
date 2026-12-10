@@ -196,6 +196,15 @@ defmodule Letflow.PlatformProcesses.RegisterTenantFullFormTest do
 
   test "F3 a recipient domain off the allow-list ends COMPLETED with a warning (T-4343)",
        ctx do
+    assert_notice_refused_completes(ctx, "example.test")
+  end
+
+  test "F4 an admin on gmail.com, no gmail.com entry, ends COMPLETED with a warning (T-4343)",
+       ctx do
+    assert_notice_refused_completes(ctx, "gmail.com")
+  end
+
+  defp assert_notice_refused_completes(ctx, mail_domain) do
     slug = "ff#{System.unique_integer([:positive])}"
     stub = Stub.start!([{201, {:reply, fn body -> Stub.created(body["tenant_id"]) end}}])
 
@@ -206,11 +215,13 @@ defmodule Letflow.PlatformProcesses.RegisterTenantFullFormTest do
       http_timeout_ms: 2_000
     )
 
+    address = "qa-t4343-#{slug}@#{mail_domain}"
+
     form = %{
       "slug" => slug,
       "name" => "Full Form #{slug}",
       "hostname" => "#{slug}.qa.example.test",
-      "admin_email" => "reg-#{slug}@example.test",
+      "admin_email" => address,
       "tenant_type" => "production",
       "language" => "en"
     }
@@ -240,9 +251,9 @@ defmodule Letflow.PlatformProcesses.RegisterTenantFullFormTest do
            |> Enum.reject(&(&1.node_id == "notify"))
            |> Enum.all?(&is_nil(&1.last_failure_kind))
 
-    refute inspect(steps) =~ "reg-#{slug}@example.test"
+    refute inspect(steps) =~ address
     assert log =~ "welcome notice not sent (platform_call_notify_refused)"
-    refute log =~ "reg-#{slug}@example.test"
+    refute log =~ address
     refute log =~ ~s(failure_kind="platform_call_notify_refused")
   end
 end

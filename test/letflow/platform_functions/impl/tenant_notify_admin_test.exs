@@ -105,12 +105,16 @@ defmodule Letflow.PlatformFunctions.Impl.TenantNotifyAdminTest do
       ExUnit.CaptureLog.capture_log(fn ->
         assert {:ok, %{}, {:warning, :platform_call_notify_refused}} =
                  TenantNotifyAdmin.run(context(id, %{"admin_email" => "owner@not-listed.test"}))
+
+        assert {:ok, %{}, {:warning, :platform_call_notify_refused}} =
+                 TenantNotifyAdmin.run(context(id, %{"admin_email" => "qa-t4343@gmail.com"}))
       end)
 
     assert log =~ "platform_call_notify_refused"
     assert log =~ "outbound destinations of the platform tenant"
     refute log =~ "owner@not-listed.test"
     refute log =~ "not-listed.test"
+    refute log =~ "qa-t4343"
 
     refute_receive {:deliver_message, _message}, 200
     assert rows(fx, id) == []
