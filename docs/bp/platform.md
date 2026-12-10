@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `platform` has 55 process(es): 31 implemented, 12 partial, 12 planned. Executed by: 52 direct, 0 definition, 3 n/a.
+The area `platform` has 57 process(es): 31 implemented, 12 partial, 14 planned. Executed by: 54 direct, 0 definition, 3 n/a.
 
 ## The processes of the area
 
@@ -66,6 +66,8 @@ The area `platform` has 55 process(es): 31 implemented, 12 partial, 12 planned. 
 | BP-PLATFORM-61 | HR: order for work on a day off or a holiday, written to the timesheet (design H6) | DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). | Chief HR Officer | planned | direct | no | no | see report |
 | BP-PLATFORM-62 | HR: overtime order, written to the timesheet (design H6) | DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). | Chief HR Officer | planned | direct | no | no | see report |
 | BP-PLATFORM-63 | HR: business trip order, written to the timesheet (design H6) | DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). | Chief HR Officer | planned | direct | no | no | see report |
+| BP-PLATFORM-64 | HR: dismiss an employee by agreement of the parties (design H4) | DESIGN ONLY (T-4380, HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). | Chief HR Officer | planned | direct | no | no | see report |
+| BP-PLATFORM-65 | HR: dismiss an employee for a negative probation result, with the employer's notice (design H4) | DESIGN ONLY (T-4380, HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). | Chief HR Officer | planned | direct | no | no | see report |
 
 ## BP-PLATFORM-01 -- Register a tenant (company) through the registration process and look it up
 
@@ -2253,6 +2255,79 @@ DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md).
 - UAT: planned -- no runner scenario yet.
 - security: no
 
+## BP-PLATFORM-64 -- HR: dismiss an employee by agreement of the parties (design H4)
+
+DESIGN ONLY (T-4380, HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Dismissal of type 'by agreement of the parties': step 1 the employee's application, step 2 the dismissal order of the personnel series; at approval the assignment closes on the last working day, the status becomes dismissed, the org employee is set inactive and the card read-only. Compensation (unused leave days and the gross amount) is TYPED until the vacation balance of H5 exists (decision D1). Legal article texts are template text, UNVERIFIED. Masking and reveal are postponed by the owner (D-277). Nothing is built.
+
+**Actors and their permissions.**
+
+- `Chief HR Officer` -- HrAccess (P-1, held by no built-in role, granted by the tenant administrator; NOT in the tenant administrator's catch-all)
+
+**Steps.**
+
+1. **Chief HR Officer**: screen `employee card: Dismiss button and type choice (planned, H4-4)`, call `planned HR module route (H4-1; path set by H1)`, function `planned: refusal rules R1, R2, R4 (H4-1)`
+   Result: a dismissal process is open, or a readable refusal
+2. **Chief HR Officer**: screen `the employee's application form (planned, H4-4)`, call `planned HR module route (H4-1)`, function `Letflow.Documents.create_draft`
+   Result: the employee's application approved, printed filled or empty
+3. **Chief HR Officer**: screen `dismissal order form (planned, H4-4)`, call `planned HR module route (H4-2)`, function `Letflow.Documents.issue (personnel-series number at approval)`, `Letflow.Approval.Stage one-action fact (two log facts)`, `planned: effects at approval and their reversal (H4-2)`, `Letflow.NumberSequences.allocate (the number at approval)`
+   Result: the order approved and numbered; assignment closed; status dismissed; card read-only
+4. **Chief HR Officer**: screen `order print (tenant copy of the KZ default template, planned H4-3)`, call `existing official-form print path`, function `Letflow.Documents.OfficialFormTemplates.active_for_print`
+   Result: the order printed for the paper signature, then closed
+
+**Refusals.**
+
+- R1 employee not working
+- R3 last working day before the assignment start
+- R4 a second open dismissal
+- R6 negative or fractional days, negative amount
+- a user without HrAccess, the tenant administrator included, gets the same answer as for a record that does not exist (INV-5); nothing changes
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry yet: the build tasks H4-1..H4-5 are listed in docs/bp/hr/h4-dismissal.md section 5)
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+## BP-PLATFORM-65 -- HR: dismiss an employee for a negative probation result, with the employer's notice (design H4)
+
+DESIGN ONLY (T-4380, HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Dismissal of type 'negative probation result': step 1 the employer's notice, step 2 the dismissal order of the personnel series; at approval the assignment closes on the last working day, the status becomes dismissed, the org employee is set inactive and the card read-only. Compensation (unused leave days and the gross amount) is TYPED until the vacation balance of H5 exists (decision D1). Legal article texts are template text, UNVERIFIED. Masking and reveal are postponed by the owner (D-277). Nothing is built.
+
+**Actors and their permissions.**
+
+- `Chief HR Officer` -- HrAccess (P-1, held by no built-in role, granted by the tenant administrator; NOT in the tenant administrator's catch-all)
+
+**Steps.**
+
+1. **Chief HR Officer**: screen `employee card: Dismiss button and type choice (planned, H4-4)`, call `planned HR module route (H4-1; path set by H1)`, function `planned: refusal rules R1, R2, R4 (H4-1)`
+   Result: a dismissal process is open, or a readable refusal
+2. **Chief HR Officer**: screen `the employer's notice form (planned, H4-4)`, call `planned HR module route (H4-1)`, function `Letflow.Documents.create_draft`, `planned: the notice series number at approval (D3)`, `Letflow.NumberSequences.allocate (the number at approval)`
+   Result: the employer's notice approved, printed filled or empty
+3. **Chief HR Officer**: screen `dismissal order form (planned, H4-4)`, call `planned HR module route (H4-2)`, function `Letflow.Documents.issue (personnel-series number at approval)`, `Letflow.Approval.Stage one-action fact (two log facts)`, `planned: effects at approval and their reversal (H4-2)`, `Letflow.NumberSequences.allocate (the number at approval)`
+   Result: the order approved and numbered; assignment closed; status dismissed; card read-only
+4. **Chief HR Officer**: screen `order print (tenant copy of the KZ default template, planned H4-3)`, call `existing official-form print path`, function `Letflow.Documents.OfficialFormTemplates.active_for_print`
+   Result: the order printed for the paper signature, then closed
+
+**Refusals.**
+
+- R2 probation none, passed or over before the last working day
+- R5 the order without the notice
+- R1, R3, R4, R6 as in BP-PLATFORM-64
+- a user without HrAccess, the tenant administrator included, gets the same answer as for a record that does not exist (INV-5); nothing changes
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry yet: the build tasks H4-1..H4-5 are listed in docs/bp/hr/h4-dismissal.md section 5)
+- UAT: planned -- no runner scenario yet.
+- security: no
+
 ## Orphans (docs/bp/orphans-platform.md)
 
 | function | file:line | what it does | history | why it exists | proposed action |
@@ -2261,5 +2336,5 @@ DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md).
 
 ## Gaps of the area
 
-- 14 process(es) have no runner scenario: BP-PLATFORM-31, BP-PLATFORM-43, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48, BP-PLATFORM-51, BP-PLATFORM-52, BP-PLATFORM-54, BP-PLATFORM-60, BP-PLATFORM-61, BP-PLATFORM-62, BP-PLATFORM-63
-- 24 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-32, BP-PLATFORM-34, BP-PLATFORM-39, BP-PLATFORM-40, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48, BP-PLATFORM-51, BP-PLATFORM-52, BP-PLATFORM-54, BP-PLATFORM-60, BP-PLATFORM-61, BP-PLATFORM-62, BP-PLATFORM-63
+- 16 process(es) have no runner scenario: BP-PLATFORM-31, BP-PLATFORM-43, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48, BP-PLATFORM-51, BP-PLATFORM-52, BP-PLATFORM-54, BP-PLATFORM-60, BP-PLATFORM-61, BP-PLATFORM-62, BP-PLATFORM-63, BP-PLATFORM-64, BP-PLATFORM-65
+- 26 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-32, BP-PLATFORM-34, BP-PLATFORM-39, BP-PLATFORM-40, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48, BP-PLATFORM-51, BP-PLATFORM-52, BP-PLATFORM-54, BP-PLATFORM-60, BP-PLATFORM-61, BP-PLATFORM-62, BP-PLATFORM-63, BP-PLATFORM-64, BP-PLATFORM-65
