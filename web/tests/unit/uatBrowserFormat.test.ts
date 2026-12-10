@@ -183,6 +183,7 @@ describe('actors: a tenant admin made in the same run (worked case)', () => {
     let gotoCalls = 0
     let resolveReq: (r: typeof seenReq) => void = () => undefined
     const page = {
+      url: () => 'https://qa.example/',
       on: () => undefined,
       context: () => ({}),
       waitForRequest: () => new Promise((res) => (resolveReq = res as never)),
@@ -195,6 +196,20 @@ describe('actors: a tenant admin made in the same run (worked case)', () => {
     const a = await open('admin', { login: 'platform' }, {})
     expect(await a.session.bearer()).toBe('Bearer real')
     expect(gotoCalls).toBe(1)
+  })
+  it('T-4371: the platform session opens the app on a blank tab, so a first menu step finds its entry', async () => {
+    const visited: string[] = []
+    const mk = (url: string) => ({
+      url: () => url,
+      on: () => undefined,
+      context: () => ({}),
+      goto: async (u: string) => void visited.push(u),
+    })
+    const open = (p: ReturnType<typeof mk>) => realOpener(p as never, {} as never, 'https://qa.example', 'en', { width: 1, height: 1 })
+    await open(mk('about:blank'))('admin', { login: 'platform' }, {})
+    expect(visited).toEqual(['https://qa.example'])
+    await open(mk('https://qa.example/admin/tenants'))('admin', { login: 'platform' }, {})
+    expect(visited).toEqual(['https://qa.example'])
   })
   it('an undeclared actor is refused', async () => {
     const t = setup(200)
