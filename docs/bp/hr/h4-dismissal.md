@@ -123,7 +123,7 @@ H4 is built**. Actor: the Chief HR Officer of the roster of that tenant (the ros
 tenant is created; no step is written for an actor that does not exist). Labels are named in the files only after the screens
 exist, from their catalogue (rule 4 of the format); the outlines below say what the user does, not the label texts.
 
-**`test/uat/browser/BP-PLATFORM-51-dismissal-by-agreement-ui.json` (planned, not yet on main)**
+**`test/uat/browser/BP-PLATFORM-64-dismissal-by-agreement-ui.json` (planned, not yet on main)**
 1. API setup: an invented employee hired through H3 (contract, hiring order approved), read the Л/С register's last number.
 2. UI: open the card, press Dismiss, choose "by agreement"; fill the application; mark it done.
 3. UI: open the order; check the contract number, position and unit are prefilled; type the last working day, 5 days and an
@@ -135,7 +135,7 @@ exist, from their catalogue (rule 4 of the format); the outlines below say what 
 7. Cleanup: a cancelling order returns the employee to working (the order keeps its number, as designed); the invented employee
    stays (no erase function, В9) and is reused by the next run.
 
-**`test/uat/browser/BP-PLATFORM-52-dismissal-probation-ui.json` (planned, not yet on main)**
+**`test/uat/browser/BP-PLATFORM-65-dismissal-probation-ui.json` (planned, not yet on main)**
 1. API setup: an invented employee hired with a probation that is still running; a second invented employee hired with probation
    "none".
 2. UI: on the second employee choose "negative probation result": a readable refusal (R2).
@@ -155,7 +155,7 @@ Expectations of both files come from this page and processes.md 2.4, never from 
 | H4-2 | Backend: the effects at approval (assignment closed, status dismissed, org employee inactive, card read-only) and their reversal by the cancelling order; the one-dismissal-at-a-time rule | the same handlers, the H2 cancelling-order hook, tests incl. the cross-tenant negative test of each new route (INV-10) | H4-1, H2 |
 | H4-3 | The four KZ default print templates (application, notice, two orders) in Russian, with the legal sentences marked UNVERIFIED in their source line | `priv/country_pack/KZ/pack.json` (`print_forms`), `priv/print_forms/` and its messages, pin tests | H4-1 |
 | H4-4 | Web: the Dismiss button and type choice on the card, the application, notice and order forms, the read-only card, ru/kk/en labels; screenshot matrix | the HR module's pages in `web/src/modules/` (path set by H1) | H4-2 |
-| H4-5 | The two browser scenarios of section 4 and the status of BP-PLATFORM-51/52 moved to implemented | `test/uat/browser/`, `docs/bp/platform.json` | H4-4 merged, the tenant sss-co and its Chief HR Officer actor exist |
+| H4-5 | The two browser scenarios of section 4 and the status of BP-PLATFORM-64/65 moved to implemented | `test/uat/browser/`, `docs/bp/platform.json` | H4-4 merged, the tenant sss-co and its Chief HR Officer actor exist |
 | (H5) | NOT H4: the order proposes the days from the balance and writes the compensation movement (D1) | H5's balance files | H5 |
 
 ## 6. Open points (none blocks the design)

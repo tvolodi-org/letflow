@@ -46,6 +46,19 @@
       ]
     },
     {
+      "id": "U3b",
+      "actor": "admin",
+      "says": "SR-11: open the task just completed in All Tasks as COMPLETED: its form shows the submitted values (the hostname typed) as read-only text, and never the text 'Document not available'.",
+      "ui": [
+        {"open": "menu:My Tasks"},
+        {"click": "All Tasks"},
+        {"click": "Completed"},
+        {"expect_visible": "${slug}.${hostname_suffix}"},
+        {"expect_not_text": "Document not available"},
+        {"expect_not_text": "Unknown record"}
+      ]
+    },
+    {
       "id": "U4",
       "actor": "admin",
       "says": "Provisioning is done: the tenant record carries the realm the process made (the last provisioning step binds it). The record is read through the tenant registry, as the user's own session sees it.",

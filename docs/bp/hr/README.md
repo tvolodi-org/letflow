@@ -32,7 +32,8 @@ tenant is created, no module is installed. The first slice H1 to H4 is accepted 
 | [controls.md](controls.md) | 3. document states, 4. permissions, 5. data protection |
 | [uat-outlines.md](uat-outlines.md) | 6. scenario outlines per process (API scenario tests and browser UAT) (invented data) |
 | [first-slice.md](first-slice.md) | 7. first-slice proposal with sizes |
-| [h4-dismissal.md](h4-dismissal.md) | design of slice H4 (dismissal, two types, compensation typed until H5; T-4380): decisions, refusals, browser scenario outlines, build tasks H4-1..H4-5 (BP-PLATFORM-51, 52) |
+| [h2-order-engine.md](h2-order-engine.md) | design of slice H2 (HR build slice 7, T-4378, D-276): order states, series П, К, Л/С with the number at approval, the order register, cancel by a cancelling order, bonus order kind, screens, browser scenario outlines, build tasks B1-B5, W1, W2, B7; process rows BP-HR-21 to 26 |
+| [h4-dismissal.md](h4-dismissal.md) | design of slice H4 (dismissal, two types, compensation typed until H5; T-4380): decisions, refusals, browser scenario outlines, build tasks H4-1..H4-5 (BP-PLATFORM-64, 65) |
 | owner-questions.md (not linked) | the round-1 question page (T-4120); on main when that task merges |
 
 ## Scope and shape (owner answers D-262)

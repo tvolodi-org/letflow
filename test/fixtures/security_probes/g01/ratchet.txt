@@ -48,6 +48,3 @@ M7 A_CANDIDATE GET /modules/exam/exam-sessions/available
 M7 A_CANDIDATE GET /modules/exam/exam-sessions/mine
 M7 A_TENANT_ADMIN GET /modules/exam/exam-sessions/available
 M7 A_TENANT_ADMIN GET /modules/exam/exam-sessions/mine
-# F2: the platform operator's promote route raises (undefined_table) for a
-# nonexistent test-tenant id instead of answering a typed 404 (INV-8).
-M7 P_PLATFORM_ADMIN POST /tenants/:test_tenant_id/promote/:process_key

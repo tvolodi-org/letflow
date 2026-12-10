@@ -4265,10 +4265,17 @@ defmodule Letflow.Engine do
         )
         |> Map.merge(ApprovalStage.outcome_variables(event_graph, event_task, prefix))
 
+      # The EVENT carries the corrected map (T-4330: replay folds only the event's
+      # output_variables, so the event and the live state cannot diverge), but the TASK ROW
+      # keeps the caller's literal submission (REQ-292's design, section 2: that column
+      # records what the person submitted -- the audit trail -- and not the server-corrected
+      # map; the corrected values reach the persisted variables through the merge above).
+      # T-4330 fed one map to both; the raw submission is restored to the task row here.
       build_complete_task_tail_multi(
         changes,
         actor_id,
         event_output_variables,
+        output_variables,
         completed_at,
         idempotency_key,
         plan,
@@ -10225,7 +10232,8 @@ defmodule Letflow.Engine do
   defp build_complete_task_tail_multi(
          %{transition: {:execution_error, error_args}, instance_projection: projection} = changes,
          actor_id,
-         _output_variables,
+         _event_output_variables,
+         _submitted_output_variables,
          _completed_at,
          _idempotency_key,
          _plan,
@@ -10247,7 +10255,8 @@ defmodule Letflow.Engine do
               prepared_service_task_dispatches, node_entries}
          } = changes,
          actor_id,
-         output_variables,
+         event_output_variables,
+         submitted_output_variables,
          completed_at,
          idempotency_key,
          plan,
@@ -10406,7 +10415,7 @@ defmodule Letflow.Engine do
         repo,
         normalized_changes.task,
         actor_id,
-        output_variables,
+        submitted_output_variables,
         completed_at,
         prefix
       )
@@ -10429,7 +10438,7 @@ defmodule Letflow.Engine do
     |> Multi.run(:event, fn _repo, _changes ->
       append_task_completed_event(
         normalized_changes,
-        output_variables,
+        event_output_variables,
         actor_id,
         idempotency_key,
         prefix
@@ -10635,7 +10644,7 @@ defmodule Letflow.Engine do
   # ISS-0392 fix (design doc §2.4) -- when skip_task_activation? is true, a
   # synchronously-completing SUB_PROCESS child's own completion cascade is
   # the sole appender of {:task_records, parent_instance_id} for this hop
-  # chain (see build_complete_task_tail_multi/6's own predicate comment
+  # chain (see build_complete_task_tail_multi/8's own predicate comment
   # above); this function must NOT append that step in that case. When
   # false, behavior is byte-for-byte what this call did before this fix.
   defp maybe_append_task_activation_multi(
@@ -11039,7 +11048,7 @@ defmodule Letflow.Engine do
   # that touched a gateway: a hop-chain with no outstanding cohort serialises
   # an empty map, which is both correct and idempotent against the column's
   # own `%{}` default. This function is shared between
-  # build_complete_task_tail_multi/6's success tail and
+  # build_complete_task_tail_multi/8's success tail and
   # persist_timer_fired_advance/7's own `:projection` Multi step -- both
   # already pass the fully-dispatched `final_instance_state` whose
   # `.join_counters` Transition.transition/3's hop-chain may have just
