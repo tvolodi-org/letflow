@@ -35,8 +35,10 @@ defmodule Letflow.PlatformFunctions.Impl.TenantProvisionRealmAndInvite do
   send: it is not in an output, the dispatch row, a log line or an error (INV-4, A1..A3). No branch
   logs the address, the realm or the hostname; every failure is a code of this module's closed set.
   A failing create shows its CAUSE class in the step log as the code: `platform_call_idp_unreachable`
-  (transport, timeout, TLS, 502/503/504, 429: retryable) versus `platform_call_realm_create_failed`
-  (the provisioner's own refusal); a realm that already exists is a replay and succeeds.
+  (transport, timeout, TLS, 502/503/504, 429: retryable) versus the provisioner's own refusal,
+  by class: `platform_call_realm_create_unauthorized` (401/403), `platform_call_realm_create_demo_cap`,
+  `platform_call_realm_create_refused` (any other 4xx), and `platform_call_realm_create_failed` (an
+  unreadable answer or a raise); a realm that already exists is a replay and succeeds.
   Configuration absent (URL, token or hostname domain) is refused BEFORE any call:
   `platform_call_provisioner_not_configured`, nothing half-created.
 

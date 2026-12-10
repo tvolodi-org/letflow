@@ -230,6 +230,14 @@ defmodule Letflow.PlatformProcesses.RegisterTenantFullFormTest do
     assert log =~ ~s(function="tenant.provision_realm_and_invite")
     assert log =~ ~s(failure_kind="platform_call_realm_create_unauthorized")
     refute log =~ "reg-#{slug}@example.test"
+
+    detail = inspect(instance.error_detail)
+
+    assert get_in(instance.error_detail, ["details", "failure_kind"]) ==
+             "platform_call_realm_create_unauthorized",
+           "error_detail: #{detail}"
+
+    refute detail =~ "reg-#{slug}@example.test"
   end
 
   test "F3 a recipient domain off the allow-list ends COMPLETED with a warning (T-4343)",

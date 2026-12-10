@@ -125,14 +125,23 @@ defmodule Letflow.PlatformFunctions.Impl.TenantProvisionRealmAndInviteTest do
     assert mails() == []
   end
 
-  test "PR2 503 of the proxy is idp_unreachable; a refusal (403, 400) is not", %{
-    tenant_id: tenant_id
-  } do
-    stub = Stub.start!([{503, %{}}, {403, %{}}, {400, %{}}])
+  test "PR2 503 of the proxy is idp_unreachable", %{tenant_id: tenant_id} do
+    stub = Stub.start!([{503, %{}}])
     configure!(stub)
-
     assert {:error, :platform_call_idp_unreachable} = Body.run(context(tenant_id))
+    assert mails() == []
+  end
+
+  test "PR2 a 403 is realm_create_unauthorized", %{tenant_id: tenant_id} do
+    stub = Stub.start!([{403, %{}}])
+    configure!(stub)
     assert {:error, :platform_call_realm_create_unauthorized} = Body.run(context(tenant_id))
+    assert mails() == []
+  end
+
+  test "PR2 a 400 is realm_create_refused", %{tenant_id: tenant_id} do
+    stub = Stub.start!([{400, %{}}])
+    configure!(stub)
     assert {:error, :platform_call_realm_create_refused} = Body.run(context(tenant_id))
     assert mails() == []
   end
