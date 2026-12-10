@@ -110,28 +110,29 @@ function MaintenancePlanScreen() {
                   <th>{t('maintenance.plan.date')}</th>
                   <th>{t('maintenance.plan.work')}</th>
                   <th>{t('maintenance.plan.includes')}</th>
-                  <th aria-hidden="true" />
                 </tr>
               </thead>
               <tbody>
                 {entries.map((e) => (
                   <tr key={`${e.date}|${e.work_key}`} data-testid="plan-row">
-                    <td className="lf-control--mono">{e.date}</td>
-                    <td>{workName(e.work_key)}</td>
-                    <td>{e.includes.map(workName).join(', ')}</td>
+                    <td className="mono">{e.date}</td>
                     <td>
+                      {workName(e.work_key)}
                       {canMove && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => open(e)}
-                          aria-label={t('maintenance.plan.moveLabel', { work: workName(e.work_key), date: e.date })}
-                          data-testid="plan-move"
-                        >
-                          {t('maintenance.plan.move')}
-                        </Button>
+                        <div>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => open(e)}
+                            aria-label={t('maintenance.plan.moveLabel', { work: workName(e.work_key), date: e.date })}
+                            data-testid="plan-move"
+                          >
+                            {t('maintenance.plan.move')}
+                          </Button>
+                        </div>
                       )}
                     </td>
+                    <td>{e.includes.map(workName).join(', ')}</td>
                   </tr>
                 ))}
               </tbody>
