@@ -3465,6 +3465,24 @@
         ]
       },
       {
+        "actor": "TENANT_USER",
+        "forms": [
+          "My Tasks (existing task screen); the switch is set on admin/approval-routes (already shown there)"
+        ],
+        "functions": [
+          "Letflow.Approval.Stage.verify (starter check skipped when the stage stores one_action ON; the starter is still an allowed approver)",
+          "Letflow.Approval.Stage.one_action_fact! (writes the audit row task.self_approved, same shape as approval.record_self_approval)"
+        ],
+        "route": [
+          "POST /api/v1/tasks/:id/complete (existing route; one request)"
+        ],
+        "result": "one-action approval (D-262 item 9): when one_action is ON the person who started the instance approves in the same action; the log holds the start fact, the approval fact (approval.decided) and the task.self_approved row; with one_action OFF the starter is refused (approval_route_starter)",
+        "code_refs": [
+          "lib/letflow/approval/stage.ex:271",
+          "lib/letflow/approval/stage.ex:281"
+        ]
+      },
+      {
         "actor": "TENANT_ADMIN",
         "forms": [],
         "functions": [

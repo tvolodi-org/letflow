@@ -1668,7 +1668,9 @@ The approval route, slice 1: ONE stage. An administrator sets, per module, who a
    Result: the document goes to the stage; when the doer is an allowed approver and the switch is on, the doer's one action records TWO facts (done by X, approved by X) and the stage is complete at once
 3. **TENANT_ADMIN**: screen `My Tasks (existing task screen)`, call `POST /api/v1/tasks/:id/complete (existing route; the counting behind it is built in part B1, T-4304; not walked in a browser or by the UAT runner)`, function `Letflow.Approval.Stage.decide (B1, T-4304: decision row, counting, reject cancels)`
    Result: each approver is a different person; the stage is complete when N different people approved; ONE 'no' stops the route at once and the later steps never run
-4. **TENANT_ADMIN**: function `Letflow.NumberSequences.allocate (existing, lib/letflow/number_sequences.ex:329)`
+4. **TENANT_USER**: screen `My Tasks (existing task screen); the switch is set on admin/approval-routes (already shown there)`, call `POST /api/v1/tasks/:id/complete (existing route; one request)`, function `Letflow.Approval.Stage.verify (starter check skipped when the stage stores one_action ON; the starter is still an allowed approver)`, `Letflow.Approval.Stage.one_action_fact! (writes the audit row task.self_approved, same shape as approval.record_self_approval)`
+   Result: one-action approval (D-262 item 9): when one_action is ON the person who started the instance approves in the same action; the log holds the start fact, the approval fact (approval.decided) and the task.self_approved row; with one_action OFF the starter is refused (approval_route_starter)
+5. **TENANT_ADMIN**: function `Letflow.NumberSequences.allocate (existing, lib/letflow/number_sequences.ex:329)`
    Result: only after the stage is complete does the document take its number (HR rule A-26: a number is assigned at approval); a stopped route takes no number
 
 **Refusals.**
