@@ -4,6 +4,7 @@
  *  reads go through the client by route. A read that fails gives `null` (the screen shows "Document not available"). */
 import { useQueries } from '@tanstack/react-query'
 import { instancesApi } from '@/api/instances'
+import { definitionsApi } from '@/api/definitions'
 import { client } from '@/api/client'
 import { useAuth } from '@/auth/AuthContext'
 import { referenceQueryKeys } from '@/lib/references/referenceQueryKeys'
@@ -57,6 +58,12 @@ export interface TaskContext {
   issuerId: string | null
   /** Display name (else login name) of the issuer, from the instance history; `null` when the server could not resolve it. */
   issuerLabel: string | null
+  /** SR-11: true when the instance names a document or count order (a platform process has none). */
+  hasDocument: boolean
+  /** The instance's process variables as the API serves them (redacted); the submitted values of a COMPLETED task are read here. */
+  variables: Record<string, unknown>
+  definitionName: string
+  definitionVersion: string
 }
 
 type Raw = Record<string, unknown>
@@ -143,7 +150,15 @@ async function contextOf(instanceId: string): Promise<TaskContext> {
     doc = null
   }
   const issuer = await issuerOf(instanceId)
-  return { doc, issuerId: issuer.id, issuerLabel: issuer.label }
+  let def = { name: '', version: '' }
+  try {
+    const d = await definitionsApi.get(s(inst?.definition_id))
+    def = { name: s(d?.name), version: s(d?.version) }
+  } catch {
+    /* the process name stays empty: the row shows a dash */
+  }
+  const hasDocument = orderId !== '' || (docId !== '' && (type.startsWith('assets_') || type.startsWith('stock_')))
+  return { doc, issuerId: issuer.id, issuerLabel: issuer.label, hasDocument, variables: vars, definitionName: def.name, definitionVersion: def.version }
 }
 
 /** instance id -> context; `undefined` while loading, `null` when the instance cannot be read. */
