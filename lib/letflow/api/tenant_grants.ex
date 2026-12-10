@@ -50,7 +50,9 @@ defmodule Letflow.Api.TenantGrants do
   @doc "`load/1` only when a granted role is among `roles` (saves a query per request for everyone else)."
   @spec load_for([atom()], String.t()) :: Authorization.role_overlay()
   def load_for(roles, prefix) when is_list(roles) do
-    if Enum.any?(roles, &Map.has_key?(Authorization.grantable(), &1)), do: load(prefix), else: %{}
+    # Only STOREKEEPER's grants are stored today (the assets row); TENANT_ADMIN's `:HrAccess` entry of
+    # `grantable/0` (T-4373) has no store yet, so an admin request does not pay a query for it.
+    if :STOREKEEPER in roles, do: load(prefix), else: %{}
   end
 
   @doc "Builds the overlay from a settings map (strings to atoms through `grantable/0` only)."

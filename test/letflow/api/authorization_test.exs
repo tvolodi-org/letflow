@@ -115,7 +115,8 @@ defmodule Letflow.Api.AuthorizationTest do
       :PhotosAdd,
       :PhotosDelete,
       :OutboundDestinationsManage,
-      :ApprovalRoutesManage
+      :ApprovalRoutesManage,
+      :HrAccess
     ]
 
     test "core_permissions/0 returns the closed core list through ISS-0935's :EntitiesRestrictionsManage, no Catalog atoms" do
@@ -530,7 +531,8 @@ defmodule Letflow.Api.AuthorizationTest do
           69 => "sixty-nine",
           70 => "seventy",
           71 => "seventy-one",
-          72 => "seventy-two"
+          72 => "seventy-two",
+          73 => "seventy-three"
         }
         |> Map.get(actual_count)
 
@@ -1165,7 +1167,8 @@ defmodule Letflow.Api.AuthorizationTest do
           69 => "sixty-nine",
           70 => "seventy",
           71 => "seventy-one",
-          72 => "seventy-two"
+          72 => "seventy-two",
+          73 => "seventy-three"
         }
         |> Map.get(actual_count)
 
@@ -1687,7 +1690,8 @@ defmodule Letflow.Api.AuthorizationTest do
           69 => "sixty-nine",
           70 => "seventy",
           71 => "seventy-one",
-          72 => "seventy-two"
+          72 => "seventy-two",
+          73 => "seventy-three"
         }
         |> Map.get(actual_count)
 
@@ -2603,7 +2607,8 @@ defmodule Letflow.Api.AuthorizationTest do
                    :PhotosAdd,
                    :PhotosDelete,
                    :OutboundDestinationsManage,
-                   :ApprovalRoutesManage
+                   :ApprovalRoutesManage,
+                   :HrAccess
                  ]
 
       pair_count = length(pre_storekeeper_roles()) * length(@pre_req401_permissions)
