@@ -26,8 +26,12 @@ defmodule Letflow.Identity.TenantTimezone do
   @spec of(Tenant.t()) :: String.t()
   def of(%Tenant{settings: settings}) do
     case settings do
-      %{"timezone" => zone} when is_binary(zone) -> zone
-      _ -> default()
+      %{"timezone" => zone} when is_binary(zone) ->
+        zone
+
+      _ ->
+        Letflow.CountryPack.default_timezone(Letflow.CountryPack.country_of(settings)) ||
+          default()
     end
   end
 
@@ -104,4 +108,46 @@ defmodule Letflow.Identity.TenantTimezone do
   end
 
   def local_time(_at, _zone), do: {:error, :invalid_timezone}
+
+  @doc """
+  The calendar year of the UTC instant `at` as seen on a wall clock in `zone` (BP-PLATFORM-33:
+  the year of a document number follows the tenant zone). Bound parameters (INV-7); an unknown
+  zone returns `{:error, :invalid_timezone}` before the statement is sent.
+  """
+  @spec year_at(DateTime.t(), String.t()) :: {:ok, integer()} | {:error, :invalid_timezone}
+  def year_at(%DateTime{} = at, zone) when is_binary(zone) do
+    with true <- known_zone?(zone),
+         {:ok, %{rows: [[year]]}} when is_integer(year) <-
+           SQL.query(
+             Repo,
+             "SELECT EXTRACT(YEAR FROM ($1::timestamptz AT TIME ZONE $2))::int",
+             [at, zone]
+           ) do
+      {:ok, year}
+    else
+      _ -> {:error, :invalid_timezone}
+    end
+  end
+
+  def year_at(_at, _zone), do: {:error, :invalid_timezone}
+
+  @doc """
+  The year of `at` in the default zone, without asking PostgreSQL: a fixed UTC+5 shift (the
+  offset of `Asia/Almaty` since 2024). The last resort of a caller whose zone lookup failed
+  (a refused query, an unreadable catalogue); it never fails, so an error tuple can never be
+  used as a year (a shard on 9 Dec 2026 crashed on `Integer.to_string(:invalid_timezone)`).
+  """
+  @spec fallback_year(DateTime.t()) :: integer()
+  def fallback_year(%DateTime{} = at), do: DateTime.add(at, 5 * 3600, :second).year
+
+  @doc """
+  The zone of the tenant with id `tenant_id`; the default when the tenant is not found.
+  """
+  @spec of_tenant_id(String.t()) :: String.t()
+  def of_tenant_id(tenant_id) when is_binary(tenant_id) do
+    case Repo.get(Tenant, tenant_id) do
+      %Tenant{} = tenant -> of(tenant)
+      _ -> default()
+    end
+  end
 end

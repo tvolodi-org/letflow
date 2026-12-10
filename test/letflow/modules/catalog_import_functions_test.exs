@@ -57,7 +57,7 @@ defmodule Letflow.Modules.CatalogImportFunctionsTest do
     end
   end
 
-  test "R1f: the catalog_items manifest lists exactly the four catalog types" do
+  test "R1f: the catalog_items manifest import functions are exactly the four importable catalog types" do
     names = for %{entity_type: name} <- CatalogItems.manifest().import_functions, do: name
 
     assert Enum.sort(names) == [

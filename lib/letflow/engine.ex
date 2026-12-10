@@ -517,6 +517,7 @@ defmodule Letflow.Engine do
   alias Letflow.Audit
   alias Letflow.Definitions
   alias Letflow.Definitions.ActivatedBy
+  alias Letflow.Approval.Stage, as: ApprovalStage
   alias Letflow.Definitions.Graph
   alias Letflow.Definitions.InstanceDefinitionSnapshot
   alias Letflow.Definitions.ModuleCalls
@@ -3545,18 +3546,45 @@ defmodule Letflow.Engine do
       actor_id = Map.get(attrs, :actor_id)
       idempotency_key = Map.get(attrs, :idempotency_key)
       completed_at = DateTime.utc_now() |> DateTime.truncate(:microsecond)
+      credential = Keyword.get(opts, :credential)
 
-      run_complete_task(
-        task_id,
-        output_variables,
-        actor_id,
-        idempotency_key,
-        completed_at,
-        prefix,
-        Keyword.get(opts, :f1, :off),
-        hidden_check(opts),
-        Keyword.get(opts, :credential)
-      )
+      # T-4304: an approval route stage records the decision first (open and rejected end here).
+      case approval_route_phase(task_id, output_variables, actor_id, credential, prefix) do
+        {:done, result} ->
+          result
+
+        :go ->
+          run_complete_task(
+            task_id,
+            output_variables,
+            actor_id,
+            idempotency_key,
+            completed_at,
+            prefix,
+            Keyword.get(opts, :f1, :off),
+            hidden_check(opts),
+            credential
+          )
+      end
+    end
+  end
+
+  # T-4304 (`Letflow.Approval.Stage`): a node without the `approval_route` attribute costs one read and
+  # no transaction, and completes as today.
+  defp approval_route_phase(task_id, output_variables, actor_id, credential, prefix) do
+    with %Task{} = task <- Repo.get(Task, task_id, prefix: prefix),
+         {:ok, graph} <- fetch_graph(task.instance_id, prefix),
+         true <- ApprovalStage.stage_node?(graph, task.node_id) do
+      attrs = %{actor_id: actor_id, output_variables: output_variables}
+
+      case ApprovalStage.decide(task, graph, attrs, credential, prefix) do
+        :passthrough -> :go
+        :complete -> :go
+        {:ok, result} -> {:done, {:ok, result}}
+        {:error, _reason} = error -> {:done, error}
+      end
+    else
+      _not_a_stage -> :go
     end
   end
 
@@ -4146,8 +4174,8 @@ defmodule Letflow.Engine do
           # registration's `notify_admin` and `provision_realm`) are the server's, not the
           # person's: a submitted value of either name is overwritten here, before the merge.
           output_variables =
-            Map.merge(
-              corrected_output_variables,
+            corrected_output_variables
+            |> Map.merge(
               StartFormAuthority.derive_variables(
                 graph,
                 task.node_id,
@@ -4155,6 +4183,7 @@ defmodule Letflow.Engine do
                 prefix
               )
             )
+            |> Map.merge(ApprovalStage.outcome_variables(graph, task, prefix))
 
           projection
           |> merge_output_variables(
@@ -4209,10 +4238,37 @@ defmodule Letflow.Engine do
     # skipped on either execution error, so a failed completion writes no record.
     |> maybe_entity_writes(plan, actor_id, prefix, entity_write_credential(credential))
     |> Multi.merge(fn changes ->
+      # T-4330: the variables a start-form completion DERIVES (notify_admin, provision_realm)
+      # are merged into the live state above, so the TASK_COMPLETED event must carry them too:
+      # replay folds only the event's output_variables, and without them realm_gate takes the
+      # other branch and the later provision_realm completion finds no token there
+      # ({:ambiguous_task_node, "provision_realm"}).
+      %{task: event_task, snapshot_and_state: %{graph: event_graph}} = changes
+
+      # The same map the live merge builds (corrected values, then derived, then the approval
+      # stage's outcomes), so the event and the live state cannot diverge.
+      corrected_variables =
+        case changes do
+          %{form_expression_reevaluation: {:ok, %{output_variables: corrected}}} -> corrected
+          _other -> output_variables
+        end
+
+      event_output_variables =
+        corrected_variables
+        |> Map.merge(
+          StartFormAuthority.derive_variables(
+            event_graph,
+            event_task.node_id,
+            corrected_variables,
+            prefix
+          )
+        )
+        |> Map.merge(ApprovalStage.outcome_variables(event_graph, event_task, prefix))
+
       build_complete_task_tail_multi(
         changes,
         actor_id,
-        output_variables,
+        event_output_variables,
         completed_at,
         idempotency_key,
         plan,
@@ -9523,6 +9579,15 @@ defmodule Letflow.Engine do
     # T-3301 (decision 0094 (b)): FIRST, the completer of a start form whose values reach a
     # platform call must hold that call's permission NOW; anyone else gets the missing task.
     with :ok <- StartFormAuthority.check_completer(graph, task.node_id, actor_id, prefix),
+         :ok <-
+           ApprovalStage.record_completion(
+             graph,
+             task,
+             output_variables,
+             actor_id,
+             Map.get(sod_context, :credential),
+             prefix
+           ),
          {:ok, _passed} = passed <-
            existing_completion_guards(
              repo,
@@ -12226,6 +12291,8 @@ defmodule Letflow.Engine do
           end
         end)
 
+      log_instance_error(error_args)
+
       dlq_landed_externally = Keyword.get(opts, :dlq_landed_externally, false)
       nested? = Repo.in_transaction?()
 
@@ -12238,6 +12305,26 @@ defmodule Letflow.Engine do
       |> interpret_set_instance_error_result(instance_id, error_args.error_type)
     end
   end
+
+  # T-4333: a request to put an instance in ERROR says so at warn level with the failed function and the
+  # failure kind, so the log of the next run names the step (before this, only the replay failure
+  # that FOLLOWED the error was logged). Closed codes and ids only: no variable, no reason text with
+  # values, no address (INV-4).
+  defp log_instance_error(error_args) do
+    details = if is_map(error_args.details), do: error_args.details, else: %{}
+
+    Logger.warning(
+      "set_instance_error requested for instance #{error_args.instance_id} error_type=#{inspect(error_args.error_type)} " <>
+        "affected=#{inspect(safe_affected(error_args.affected))} " <>
+        "function=#{inspect(Map.get(details, "function") || Map.get(details, :function))} " <>
+        "failure_kind=#{inspect(Map.get(details, "failure_kind") || Map.get(details, :failure_kind))}"
+    )
+  end
+
+  defp safe_affected(%{} = affected),
+    do: Map.take(affected, [:kind, :node_id, "kind", "node_id"])
+
+  defp safe_affected(_other), do: nil
 
   # GH #2706 PR-3 (design 4.2): the landing transaction. Its first statement bounds every later
   # lock wait (the same step as the cancel's, `set_cancel_lock_timeout/2`, skipped when nested).

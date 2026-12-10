@@ -7,7 +7,7 @@ defmodule Letflow.Modules.CatalogItems.Lots do
 
   Every writer runs in one transaction under a tenant advisory lock (it serialises the check of one
   code per item, which the pack's validator enforces), writes the record and appends one audit entry
-  (`catalog_lot.created`, `catalog_lot.updated`, `catalog_lot.retired`); a refusal writes neither.
+  (`catalog_lot.created`, `catalog_lot.updated`, `catalog_lot.retired`, `catalog_lot.quality_changed`); a refusal writes neither.
   Every value is checked before `Records` is called, because `Records` raises on a malformed date or a
   non-uuid `item_id` (runbook item 19).
 
@@ -28,15 +28,26 @@ defmodule Letflow.Modules.CatalogItems.Lots do
   alias Letflow.Repo
 
   @type_name "catalog_lot"
-  @create_keys ~w(item_id code producer mark expiry_date external_ref_system external_ref_id)
+  @create_keys ~w(item_id code producer mark expiry_date external_ref_system external_ref_id quality_status)
+  @statuses ~w(quarantine released rejected)
+  # ISO 9001 clause 8.7 / GMP-style disposition: a held lot is released or rejected by quality, a released lot may be
+  # put back on hold, a rejected lot is final.
+  @transitions [
+    {"quarantine", "released"},
+    {"quarantine", "rejected"},
+    {"released", "quarantine"}
+  ]
   @update_keys ~w(producer mark expiry_date external_ref_system external_ref_id)
   @text_keys ~w(producer mark external_ref_system external_ref_id)
   @kept ["record_id", "entity_type"]
 
   @doc """
   Creates a lot of an active item. `attrs` (string keys): `item_id` and `code` are required;
-  `producer`, `mark`, `expiry_date` (`YYYY-MM-DD`), `external_ref_system`, `external_ref_id` are
-  optional (nil is dropped). Any other key is `{:error, {:field_not_allowed, key}}`.
+  `producer`, `mark`, `expiry_date` (`YYYY-MM-DD`), `external_ref_system`, `external_ref_id` and
+  `quality_status` are optional (nil is dropped). Only `quarantine` (a lot born held) or an absent value
+  is a legal birth status: `released` is stored as no field (absent reads as released), and `rejected`
+  or any other value is `{:error, {:field_invalid, "quality_status"}}`. Any other key is
+  `{:error, {:field_not_allowed, key}}`.
 
   Refusals: `{:field_not_allowed, key}`, `:item_not_found` (not a uuid, unknown, retired record of
   another type, another tenant: one answer), `:item_inactive`, `{:field_invalid, field}`, then the
@@ -85,6 +96,23 @@ defmodule Letflow.Modules.CatalogItems.Lots do
     persist(prefix, actor, idem, "catalog_lot.retired", fn -> prepare_retire(prefix, id) end)
   end
 
+  @doc """
+  The one writer of `quality_status` (MES-L1; ISO 9001 clause 8.7 control of nonconforming output). `status` is
+  `quarantine`, `released` or `rejected`. A lot with no stored status (made before the field existed) counts as
+  `released`. Allowed moves: quarantine to released, quarantine to rejected, released to quarantine; `rejected` is final;
+  the same status again is a no-op (no write, no audit). Other moves are `{:error, :transition_not_allowed}`; an unknown
+  status is `{:error, {:field_invalid, "quality_status"}}`; an unknown lot is `:lot_not_found`. One audit entry
+  `catalog_lot.quality_changed` carries the before and after state. The caller holds `CatalogLotQuality`.
+  """
+  @spec set_lot_quality(String.t(), term(), term(), map()) :: {:ok, map()} | {:error, term()}
+  def set_lot_quality(prefix, id, status, opts) when is_binary(prefix) and is_map(opts) do
+    {actor, idem} = opts!(opts, "set_lot_quality/4")
+
+    persist(prefix, actor, idem, "catalog_lot.quality_changed", fn ->
+      prepare_quality(prefix, id, status)
+    end)
+  end
+
   # --- transaction ----------------------------------------------------------------------------
 
   # `prepare` returns `{:write, kind, record_id | nil, before, fv}`, `{:noop, lot}` or `{:error, _}`.
@@ -101,6 +129,10 @@ defmodule Letflow.Modules.CatalogItems.Lots do
       end
     else
       Repo.transaction(fn ->
+        # MES-S2 (decision 0087): a quality change serialises with the stock postings.
+        if action == "catalog_lot.quality_changed",
+          do: Letflow.Ledger.hold_exclusive!(prefix, "stock")
+
         lock!(prefix)
 
         case prepare.() do
@@ -189,16 +221,23 @@ defmodule Letflow.Modules.CatalogItems.Lots do
     with :ok <- ImportRow.check_keys(attrs, @create_keys),
          {:ok, item_id} <- check_item(prefix, Map.get(attrs, "item_id")),
          :ok <- check_code(Map.get(attrs, "code")),
+         :ok <- check_birth_status(Map.get(attrs, "quality_status")),
          {:ok, _} <- check_values(attrs) do
       fv =
         attrs
         |> drop_nils()
         |> Map.put("item_id", item_id)
         |> Map.put("active", true)
+        |> drop_released()
 
       {:write, :create, nil, nil, fv}
     end
   end
+
+  # Absent means released: a lot born released stores no field, so a tenant that has not applied the
+  # 0.7.0 upgrade (its active definition has no `quality_status`) still creates lots.
+  defp drop_released(%{"quality_status" => "released"} = fv), do: Map.delete(fv, "quality_status")
+  defp drop_released(fv), do: fv
 
   defp prepare_update(prefix, id, attrs) do
     with {:ok, lot} <- fetch_lot(prefix, id),
@@ -210,6 +249,33 @@ defmodule Letflow.Modules.CatalogItems.Lots do
       {:write, :update, lot["record_id"], stored, fv}
     end
   end
+
+  defp prepare_quality(prefix, id, status) do
+    with {:ok, lot} <- fetch_lot(prefix, id),
+         :ok <- check_status(status) do
+      current = Map.get(lot, "quality_status", "released")
+
+      cond do
+        current == status ->
+          {:noop, lot}
+
+        {current, status} in @transitions ->
+          stored = state(lot)
+          {:write, :update, lot["record_id"], stored, Map.put(stored, "quality_status", status)}
+
+        true ->
+          {:error, :transition_not_allowed}
+      end
+    end
+  end
+
+  # A lot is born released or quarantine; rejected is terminal and never a birth state.
+  defp check_birth_status(nil), do: :ok
+  defp check_birth_status(s) when s in ["released", "quarantine"], do: :ok
+  defp check_birth_status(_), do: {:error, {:field_invalid, "quality_status"}}
+
+  defp check_status(status) when status in @statuses, do: :ok
+  defp check_status(_), do: {:error, {:field_invalid, "quality_status"}}
 
   defp prepare_retire(prefix, id) do
     with {:ok, lot} <- fetch_lot(prefix, id) do

@@ -1,0 +1,51 @@
+{
+  "name": "maintenance_meter_reading",
+  "display_name": "Maintenance meter reading",
+  "description": "M-8 (REQ-923, BP-MAINTENANCE-28). One reading of a maintenance_meter, append-only: a reading is never edited or deleted, a correction is a new flagged reading with a note. value is canonical decimal text. read_by is the token user, never a body value. previous_value is the last value at entry time (null for the first reading).",
+  "fields": [
+    {
+      "name": "meter_id",
+      "type": "string",
+      "required": true,
+      "queried": true
+    },
+    {
+      "name": "value",
+      "type": "string",
+      "required": true
+    },
+    {
+      "name": "read_at",
+      "type": "datetime",
+      "required": true,
+      "queried": true
+    },
+    {
+      "name": "read_by",
+      "type": "string",
+      "required": true
+    },
+    {
+      "name": "note",
+      "type": "string",
+      "required": false
+    },
+    {
+      "name": "correction",
+      "type": "boolean",
+      "required": true
+    },
+    {
+      "name": "previous_value",
+      "type": "string",
+      "required": false
+    }
+  ],
+  "foreign_keys": [
+    {
+      "name": "fk_maintenance_meter_reading_meter_id",
+      "field": "meter_id",
+      "references_entity": "maintenance_meter"
+    }
+  ]
+}

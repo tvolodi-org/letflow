@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import { ENV, SKIP_REASON, hasAdmin, signIn, setPrefs, openRoute, choose, localDateTime,
-  addStockLine, countOrderNumber, headerNumber, saveDocument, issueDocument, claimAndComplete } from './support/gateB'
+  addStockLine, countOrderNumber, headerNumber, saveDocument, issueOrPostDocument, claimAndComplete } from './support/gateB'
 import { pdfTextItems } from './support/pdfText'
 
 test.describe.configure({ mode: 'serial', timeout: 120_000 })
@@ -13,6 +13,7 @@ let countNumber = ''
 let receiptNumber = ''
 let receiptPosted = false
 const pending = new Set<string>()
+let lastHow: 'posted' | 'issued' = 'issued'
 
 const MIME = {
   pdf: 'application/pdf',
@@ -94,9 +95,11 @@ async function createDocument(kind: string) {
     if (kind === 'Receipt') await row.getByLabel('Unit price').fill('100')
   })
   await saveDocument(page)
-  await issueDocument(page)
+  const how = await issueOrPostDocument(page)
   const number = await headerNumber(page) // a draft has no number: it is allocated at Issue (T-1964)
-  if (kind !== 'Receipt') pending.add(number)
+  // T-3626: a one-tap Post leaves a POSTED document (nothing to cancel, no task to complete)
+  lastHow = how
+  if (kind !== 'Receipt' && how === 'issued') pending.add(number)
   await reopen(number)
   return number
 }
@@ -131,7 +134,7 @@ test('P1 receipt act and Z-1, then posted act', async () => {
   receiptNumber = await createDocument('Receipt')
   await expectDownload(() => printItem('document-print'), 'pdf', '/print', 'Act of receipt')
   await formDownloads('z1')
-  await claimAndComplete(page, receiptNumber)
+  if (lastHow === 'issued') await claimAndComplete(page, receiptNumber)
   receiptPosted = true
   await expect(async () => {
     await reopen(receiptNumber)
@@ -156,7 +159,7 @@ for (const [step, kind, title, official] of [
       await expect(page.locator('[data-testid^="form-"]')).toHaveCount(0)
       await page.keyboard.press('Escape')
     }
-    await cancelDocument(number)
+    if (lastHow === 'issued') await cancelDocument(number)
   })
 }
 async function countDownloads(kind: string) {

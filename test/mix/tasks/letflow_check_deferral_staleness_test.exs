@@ -1250,7 +1250,26 @@ defmodule Mix.Tasks.Letflow.CheckDeferralStalenessTest do
       # so the history lives in git (`git log -p -S"UPDATE (T-" -- <this file>`). Do NOT append a new
       # UPDATE line for a task that merely adds a requirement; edit this block only when the count
       # itself changes.
-      assert result.deferral_count == 0
+      # UPDATE (T-4226, 2026-12-08): REQ-914 is a pilot-task requirement with no GitHub issue, so
+      # the engine's register step gives it no gh number; its `blocked-by: REQ-896` marker (REQ-896
+      # is pending) is a legitimate deferral and counts as 1. It drops to 0 when REQ-914 is registered.
+      # UPDATE (T-4227, 2026-12-08): REQ-916 (M-7 B) is the same shape, blocked-by REQ-914: count 3.
+      # UPDATE (T-4218, 2026-12-08): REQ-915 (country pack, BP-PLATFORM-35..38) is the same case,
+      # `blocked-by: REQ-914`; the count is 2 until both are registered.
+      # UPDATE (T-4219, 2026-12-08): REQ-917 (approval route, BP-PLATFORM-39) is the same case,
+      # `blocked-by: REQ-915`: count 4 until the engine registers it.
+      # UPDATE (T-4220, 2026-12-09): REQ-918 (approval route slice 2, BP-PLATFORM-40) is the same case,
+      # `blocked-by: REQ-917`: count 5 until the engine registers it.
+      # UPDATE (T-4258, 2026-12-09): REQ-919 (print-template editor, BP-PLATFORM-41/42) is the same
+      # case, `blocked-by: REQ-915`: count 6 until the engine registers it.
+      # UPDATE (T-4250, 2026-12-09): REQ-920 (lot hold, BP-MES-10) is the same case, blocked-by REQ-914: count 7.
+      # UPDATE (T-4249, 2026-12-09): REQ-921 (assets settings screen, BP-ASSETS-19) is the same case,
+      # `blocked-by: REQ-915`: count 8 until all are registered.
+      # UPDATE (T-4228, 2026-12-10): REQ-922 (M-7 C sweep) is the same case, blocked-by REQ-916: count 9.
+      # UPDATE (T-4229, 2026-12-10): REQ-923 (M-8 meters and readings) is the same case, blocked-by REQ-922: count 10.
+      # UPDATE (T-4230, 2026-12-10): REQ-924 (M-9 planner moves a due date) is the same case, blocked-by REQ-923: count 11.
+      # UPDATE (T-4231, 2026-12-10): REQ-925 (M-10 due-work calendar, backend part) is the same case, blocked-by REQ-924: count 12.
+      assert result.deferral_count == 12
       assert result.stale_count == 0
 
       # The substance, not just the count: every deferral present is
@@ -1259,7 +1278,20 @@ defmodule Mix.Tasks.Letflow.CheckDeferralStalenessTest do
       # counted.
       assert Enum.all?(result.deferrals, &(&1.verdict == :legitimate))
 
-      assert Enum.map(result.deferrals, & &1.id) == []
+      assert result.deferrals |> Enum.map(& &1.id) |> Enum.sort() == [
+               "REQ-914",
+               "REQ-915",
+               "REQ-916",
+               "REQ-917",
+               "REQ-918",
+               "REQ-919",
+               "REQ-920",
+               "REQ-921",
+               "REQ-922",
+               "REQ-923",
+               "REQ-924",
+               "REQ-925"
+             ]
     end
 
     test "T-REG-STILL-GREEN -- the bounded `status` addition kept ISS-0231 green" do

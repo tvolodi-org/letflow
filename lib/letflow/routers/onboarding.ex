@@ -57,6 +57,11 @@ defmodule Letflow.Routers.Onboarding do
   (`login`, `administrator`, `ignored_fields`) is gone with it. The sub-routes below (`bind-realm`,
   `pending-admins`, the two GETs) are unchanged.
 
+  The `hostname` of the body is OPTIONAL (owner D-270, BP-PLATFORM-43): an absent or blank one is
+  judged as the step `tenant.derive_hostname` of `platform.register_tenant` v6 will make it (the short
+  name, a dot, the FIRST allowed suffix): a refused derived host answers 422 on `hostname`, a bound one
+  409, and with no allowed suffix the hostname stays empty. A typed hostname keeps the checks it had.
+
   ## The `GET /onboarding?hostname=` PLATFORM_ADMIN gate is deliberate (AC7, INV-5)
 
   This route is gated identically to its two siblings (`:TenantsManage`,
@@ -177,6 +182,7 @@ defmodule Letflow.Routers.Onboarding do
   alias Letflow.PlatformFunctions.Impl.TenantBindRealm
   alias Letflow.PlatformProcesses.RouteStart
   alias Letflow.PlatformTenant
+  alias Letflow.TenantProvisioner
   alias Letflow.TenantProvisioning
 
   authz_post "/", :TenantsManage do
@@ -226,10 +232,9 @@ defmodule Letflow.Routers.Onboarding do
     },
     %FieldConstraint{
       name: "hostname",
-      required: true,
+      # D-270: optional; an absent or blank one becomes the short name + "." + the first allowed suffix.
+      required: false,
       type: :string,
-      reject_empty_string: true,
-      min_length: 1,
       max_length: 255
     },
     # ISS-1030: optional; trimmed and checked by validate_realm_field/1.
@@ -251,7 +256,9 @@ defmodule Letflow.Routers.Onboarding do
       {:errors, field_errors} ->
         Response.send_problem(conn, Validation.problem(sanitize_field_errors(field_errors)))
 
-      {:ok, %{"slug" => slug, "hostname" => raw_hostname} = attrs} ->
+      {:ok, %{"slug" => slug} = attrs} ->
+        raw_hostname = Map.get(attrs, "hostname") || ""
+
         # The validator does not trim (it refuses only the empty string). Untrimmed, a padded hostname
         # would miss the duplicate pre-check and be stored trimmed, and a whitespace-only one would commit
         # the tenant and then fail the record after the commit (TEST-DESIGN-VALIDATOR B1). So it is
@@ -260,9 +267,10 @@ defmodule Letflow.Routers.Onboarding do
         attrs = Map.put(attrs, "hostname", hostname)
 
         with {:ok, realm, email_key} <- validate_create_extras(body, attrs),
-             :ok <- hostname_present(hostname),
-             :ok <- hostname_not_reserved(hostname),
+             {:ok, effective} <- effective_hostname(slug, hostname),
+             :ok <- hostname_not_reserved(effective),
              :ok <- codepoint_fit(attrs) do
+          attrs = Map.put(attrs, "effective_hostname", effective)
           create_tenant(conn, attrs, slug, hostname, realm, email_key)
         else
           {:errors, field_errors} ->
@@ -441,7 +449,7 @@ defmodule Letflow.Routers.Onboarding do
       realm_taken?(realm) ->
         Response.conflict(conn, "realm already bound")
 
-      hostname_taken?(hostname) ->
+      hostname_taken?(Map.get(attrs, "effective_hostname")) ->
         Response.conflict(conn, "hostname already bound")
 
       slug_taken?(slug) ->
@@ -458,6 +466,8 @@ defmodule Letflow.Routers.Onboarding do
 
   defp realm_taken?(realm),
     do: match?({:ok, _tenant}, Identity.resolve_tenant_by_realm(realm))
+
+  defp hostname_taken?(""), do: false
 
   defp hostname_taken?(hostname),
     do: match?({:ok, _record}, Identity.get_onboarding_by_hostname(hostname))
@@ -490,13 +500,31 @@ defmodule Letflow.Routers.Onboarding do
     end
   end
 
-  # A hostname that is only whitespace is refused before any write (see handle_create/1).
-  defp hostname_present(""),
-    do:
-      {:errors,
-       [%FieldError{field: "hostname", constraint: "required", message: "field is required"}]}
+  # D-270: a typed hostname is the effective one. An EMPTY one (absent, "" or blanks) is judged as the
+  # process step `tenant.derive_hostname` will make it (`Request.derive_hostname/2`: short name, a dot,
+  # the first allowed suffix), so a refused derived host answers 422 on the field BEFORE any write and
+  # a derived host that is bound answers the same 409 as a typed one. The process gets the hostname
+  # as sent (empty stays empty): the step derives it and marks it derived. No allowed suffix: empty.
+  defp effective_hostname(_slug, hostname) when hostname != "", do: {:ok, hostname}
 
-  defp hostname_present(_hostname), do: :ok
+  defp effective_hostname(slug, "") do
+    case TenantProvisioner.Request.derive_hostname(
+           slug,
+           TenantProvisioner.Config.allowed_hostname_suffixes()
+         ) do
+      :none ->
+        {:ok, ""}
+
+      {:ok, derived} ->
+        {:ok, derived}
+
+      {:error, _field} ->
+        {:errors,
+         [%FieldError{field: "hostname", constraint: "invalid", message: "is not allowed"}]}
+    end
+  end
+
+  defp hostname_not_reserved(""), do: :ok
 
   defp hostname_not_reserved(hostname) do
     if Tenant.reserved_slug?(hostname |> String.split(".", parts: 2) |> hd()),

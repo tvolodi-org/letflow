@@ -49,7 +49,11 @@ class VoiceController extends ChangeNotifier {
     this.needsChoice,
     this.platform = InstallPlatform.other,
     this.onPostCommand,
+    this.onSaveCommand,
   });
+
+  /// T-3627: the exact save phrase was heard; null where no document is open.
+  final void Function()? onSaveCommand;
 
   /// T-3582: the exact post command was heard (with its audio, for the
   /// server to hear again); the post dialogue starts there.
@@ -492,6 +496,15 @@ class VoiceController extends ChangeNotifier {
       return;
     }
     pendingDraft = null;
+    if (draft.isSaveCommand && !training) {
+      if (onSaveCommand == null) {
+        _show(VoiceStatus.problem, 'stock.voice.save.noDocument');
+      } else {
+        _show(VoiceStatus.ready, 'stock.voice.status.ready');
+        onSaveCommand!.call();
+      }
+      return;
+    }
     if (draft.isPostCommand && !training && onPostCommand != null) {
       _show(VoiceStatus.ready, 'stock.voice.post.heard');
       return;

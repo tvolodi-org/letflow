@@ -20,11 +20,12 @@ import { recordCodesScreens } from './fixtures/recordCodes'
 import { truncatedListScreens } from './fixtures/truncatedLists'
 import { stockWorkbookScreens } from './fixtures/stockWorkbook'
 import { stockNegativeBalanceScreens } from './fixtures/stockNegativeBalance'
-import { stockVoicePanelScreens } from './fixtures/stockVoicePanel'
+import { stockVoicePanelScreens, stockVoicePostScreens } from './fixtures/stockVoicePanel'
 import { stockSearchSelectScreens, stockSearchFormScreens, stockSearchGridScreens } from './fixtures/stockSearchSelect'
 import { quickCountScreens } from './fixtures/quickCountScreens'
 import { quickCountDocumentScreens } from './fixtures/quickCountDocumentScreens'
 import { workbookImportScreens } from './fixtures/workbookImportScreens'
+import { lowStockScreens } from './fixtures/lowStockScreens'
 import { tokensT2187Screens } from './fixtures/tokensT2187'
 import { companyNotFoundScreens } from './fixtures/companyNotFound'
 import { locationsScreens, locationsDataRoutes } from './fixtures/locations'
@@ -65,6 +66,8 @@ import { assetsIssueRefusedScreens } from './fixtures/assetsDocumentsIssueRefuse
 import { assetsCardActionsScreens } from './fixtures/assetsCardActions'
 import { maintenanceScreens } from './fixtures/maintenance'
 import { maintenanceOrdersScreens } from './fixtures/maintenanceOrders'
+import { maintenancePlanScreens } from './fixtures/maintenancePlan'
+import { procurementScreens } from './fixtures/procurement'
 import { assetsKindChangeScreens } from './fixtures/assetsDocumentsKindChange'
 import { assetsOpeningScreens } from './fixtures/assetsDocumentsOpening'
 import { assetsPrintButtonsScreens } from './fixtures/assetsPrintButtons'
@@ -77,6 +80,8 @@ import { stockBusyScreens } from './fixtures/stockBusy'
 import { voiceModeScreens } from './fixtures/voiceModes'
 import { fieldMicScreens } from './fixtures/fieldMics'
 import { companyConfigScreens } from './fixtures/companyConfig'
+import { assetsSettingsScreens } from './fixtures/assetsSettings'
+import { examAssignmentsScreens } from './fixtures/examAssignments'
 import { scheduledJobsScreens } from './fixtures/scheduledJobs'
 import { stockBalancesLayoutScreens } from './fixtures/stockBalancesLayout'
 import { stockBalancesShellScreens } from './fixtures/stockBalancesShell'
@@ -131,11 +136,13 @@ import { navRoleScreens } from './navRoleFixtures'
 import { a11yDialogScreens } from './fixtures/a11yDialogs'
 import { currenciesScreens } from './fixtures/currencies'
 import { approvalRulesScreens } from './fixtures/approvalRules'
+import { approvalRoutesScreens } from './fixtures/approvalRoutes'
 import { integrationMappingsScreens } from './fixtures/integrationMappings'
 import { officialFormTemplatesScreens } from './fixtures/officialFormTemplates'
 import { problemReportsScreens } from './fixtures/problemReports'
 import { printTemplatesScreens } from './fixtures/printTemplates'
 import { notificationTemplatesScreens } from './fixtures/notificationTemplates'
+import { processMetricsScreens } from './fixtures/processMetrics'
 import { pageHeaderNewMenuScreens } from './fixtures/pageHeaderNewMenu'
 import { myProblemReportsScreens } from './fixtures/myProblemReports'
 import { assetCardPhotosScreens } from './fixtures/assetCardPhotos'
@@ -148,6 +155,7 @@ import { subProcessPickerScreens } from './fixtures/subProcessPicker'
 import { starterAssigneeScreens } from './fixtures/starterAssignee'
 import { startFormScreens } from './fixtures/startForm'
 import { taskStarterCancelScreens } from './fixtures/taskStarterCancel'
+import { taskTenantDataHintsScreens } from './fixtures/taskTenantDataHints'
 
 const verifyCertificate: HarnessScreen = {
   name: 'verify-certificate',
@@ -395,6 +403,7 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...assetsCardActionsScreens,
     ...maintenanceScreens,
     ...maintenanceOrdersScreens,
+    ...maintenancePlanScreens,
     ...responsibleProposalScreens,
     ...assetsKindChangeScreens,
     ...assetsOpeningScreens,
@@ -494,6 +503,14 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...integrationMappingsScreens,
     ...companyConfigScreens,
     ...scheduledJobsScreens,
+    ...procurementScreens,
     ...notificationTemplatesScreens,
+    ...examAssignmentsScreens,
+    ...stockVoicePostScreens,
+    ...processMetricsScreens,
+    ...assetsSettingsScreens,
+    ...taskTenantDataHintsScreens,
+    ...approvalRoutesScreens,
+    ...lowStockScreens,
   ].map(s => [s.name, s]),
 )

@@ -152,6 +152,16 @@ defmodule Letflow.Api.Authorization do
     scope-enforcement mode. Held by TENANT_ADMIN only (derived tenant-scope rule); an explicit `false`
     clause keeps the platform tenant's PLATFORM_ADMIN out; non-assignable: not in `grantable/0`,
     modules cannot grant core permissions.
+  * `:ApprovalRoutesManage` (T-4219, BP-PLATFORM-39, D-253) — route-level on `GET /approval-routes` and
+    `PUT /approval-routes/:module`, also read in-handler with `Letflow.Api.Scope.require_tenant_wide/2`.
+    Held by TENANT_ADMIN only (derived tenant-scope rule); an explicit `false` clause keeps the platform
+    tenant's PLATFORM_ADMIN out; non-assignable: not in `grantable/0`.
+  * `:HrAccess` (T-4373, HR build slice 1 P-1, D-276 option A) — the Chief HR Officer permission for HR
+    data and HR routes. **Not** route-level yet: read in-handler by the HR module routes (a later slice).
+    Tenant scope; held by NO built-in role: explicit `false` clauses keep both TENANT_ADMIN and
+    PLATFORM_ADMIN out of their catch-alls (the second carve-out after `:TasksWorkInScope`), so a tenant
+    administrator has no HR access by default. He may grant it to himself: `grantable/0` lists it under
+    `TENANT_ADMIN`, so the per-tenant overlay (`role_allows?/3`, `has_permission_in_scope?/4`) can add it.
   * `:OfficialFormTemplatesManage` (T-2003, decision 0089 D5) — route-level on the nine routes
     under `/documents/official-form-templates`; TENANT_ADMIN by the derived tenant-scope rule,
     PLATFORM_ADMIN by the catch-all (no false clause, unlike `:ApprovalRulesManage`); not in
@@ -434,6 +444,8 @@ defmodule Letflow.Api.Authorization do
           | :PhotosAdd
           | :PhotosDelete
           | :OutboundDestinationsManage
+          | :ApprovalRoutesManage
+          | :HrAccess
 
   @type access_decision_kind :: :Allow | :Deny403 | :AllowWithRowFilter
 
@@ -652,7 +664,11 @@ defmodule Letflow.Api.Authorization do
     # and PLATFORM_ADMIN through the derived rule and the catch-all; NOT a PROCESS_DESIGNER
     # permission (decision record G2 (c): the person who draws the process is not the person
     # who opens the door).
-    :OutboundDestinationsManage
+    :OutboundDestinationsManage,
+    # T-4219 approval route (BP-PLATFORM-39, D-253): set who and how many approve per module. Tenant scope; TENANT_ADMIN only (explicit false clause for PLATFORM_ADMIN); non-assignable.
+    :ApprovalRoutesManage,
+    # T-4373 (HR build slice 1, P-1, D-276 option A): the Chief HR Officer permission. Tenant scope; held by no built-in role (explicit false clauses for TENANT_ADMIN and PLATFORM_ADMIN); the tenant administrator may grant it through the overlay (`grantable/0`).
+    :HrAccess
   ]
 
   # ISS-0993 section 5: every core permission has exactly one scope. A test
@@ -680,7 +696,7 @@ defmodule Letflow.Api.Authorization do
   def roles, do: @roles
 
   @doc """
-  All seventy-one core `Permission` values — R-Co's fourteen, plus REQ-075's
+  All seventy-three core `Permission` values — R-Co's fourteen, plus REQ-075's
   `:TenantsManage`, plus REQ-076's `:RolesManage`, plus REQ-212's
   `:AttachmentsManage`/`:AttachmentsRead`, plus ISS-0389's
   `:InstancesAdvanceTimer`, plus REQ-309's four entity-subsystem permissions
@@ -732,7 +748,9 @@ defmodule Letflow.Api.Authorization do
   switch under `/ledger-settings`, TENANT_ADMIN only), plus T-2041's `:PhotosAdd` and `:PhotosDelete`
   (card photo gallery writes, read in-handler by `Letflow.Modules.Assets.CardPhotos`), plus
   T-2597's `:OutboundDestinationsManage` (the per-tenant outbound allow-list under
-  `/outbound-destinations`; TENANT_ADMIN and PLATFORM_ADMIN, never a PROCESS_DESIGNER).
+  `/outbound-destinations`; TENANT_ADMIN and PLATFORM_ADMIN, never a PROCESS_DESIGNER), plus
+  T-4373's `:HrAccess` (the Chief HR Officer permission, held by no built-in role, grantable to
+  TENANT_ADMIN through the overlay).
   Each has exactly one scope, see `permission_scope/1`.
 
   The stated core count is asserted against `length(core_permissions())` by
@@ -1097,6 +1115,9 @@ defmodule Letflow.Api.Authorization do
   def endpoint_policy_key("PATCH", "/tenant/settings"), do: :TenantSettingsManage
   # T-2403 -- the effective app_name and timezone, same permission as the write.
   def endpoint_policy_key("GET", "/tenant/settings"), do: :TenantSettingsManage
+  # T-4218 (BP-PLATFORM-36) -- the country data pack of the caller's own tenant.
+  def endpoint_policy_key("GET", "/tenant/settings/country-pack"), do: :TenantSettingsManage
+  def endpoint_policy_key("POST", "/tenant/settings/country-pack/load"), do: :TenantSettingsManage
 
   # REQ-552 -- tenant configuration bundle (Letflow.Routers.TenantConfigBundle), own tenant only.
   def endpoint_policy_key("GET", "/tenant/config-bundle"), do: :TenantSettingsManage
@@ -1469,6 +1490,9 @@ defmodule Letflow.Api.Authorization do
   def endpoint_policy_key("GET", "/documents/official-form-templates/starter/:form"),
     do: :OfficialFormTemplatesManage
 
+  def endpoint_policy_key("GET", "/documents/official-form-templates/fields/:form"),
+    do: :OfficialFormTemplatesManage
+
   def endpoint_policy_key("GET", "/documents/official-form-templates/:id"),
     do: :OfficialFormTemplatesManage
 
@@ -1479,6 +1503,10 @@ defmodule Letflow.Api.Authorization do
     do: :OfficialFormTemplatesManage
 
   def endpoint_policy_key("POST", "/documents/official-form-templates"),
+    do: :OfficialFormTemplatesManage
+
+  # T-4218 (BP-PLATFORM-38) -- copy a shipped default into the company's own draft.
+  def endpoint_policy_key("POST", "/documents/official-form-templates/defaults/:form/copy"),
     do: :OfficialFormTemplatesManage
 
   def endpoint_policy_key("POST", "/documents/official-form-templates/:id/activate"),
@@ -1541,6 +1569,10 @@ defmodule Letflow.Api.Authorization do
   def endpoint_policy_key("POST", "/outbound-destinations"), do: :OutboundDestinationsManage
   def endpoint_policy_key("DELETE", "/outbound-destinations"), do: :OutboundDestinationsManage
 
+  # T-4219: the approval route per module (BP-PLATFORM-39).
+  def endpoint_policy_key("GET", "/approval-routes"), do: :ApprovalRoutesManage
+  def endpoint_policy_key("PUT", "/approval-routes/:module"), do: :ApprovalRoutesManage
+
   # T-1986: the four-eyes switch (docs/design/four-eyes-switch.md).
   def endpoint_policy_key("GET", "/approval-rules"), do: :ApprovalRulesManage
 
@@ -1590,6 +1622,8 @@ defmodule Letflow.Api.Authorization do
   def endpoint_policy_key("DELETE", "/entity-views/:id"), do: :EntitiesViewsManage
 
   # REQ-414 — settings write for an installed module.
+  # T-4249 (BP-ASSETS-19) — settings read for the settings screen.
+  def endpoint_policy_key("GET", "/tenant/modules/:module_id/settings"), do: :ModulesManage
   def endpoint_policy_key("PUT", "/tenant/modules/:module_id/settings"), do: :ModulesManage
 
   # REQ-578 — soft uninstall and reactivate (behind :modules_uninstall_enabled).
@@ -1936,6 +1970,8 @@ defmodule Letflow.Api.Authorization do
   # T-2597 (pilot gap G14): the narrow atom of the outbound allow-list.
   def required_permission(:OutboundDestinationsManage), do: :OutboundDestinationsManage
   def required_permission(:ApprovalRulesManage), do: :ApprovalRulesManage
+  def required_permission(:ApprovalRoutesManage), do: :ApprovalRoutesManage
+  def required_permission(:HrAccess), do: :HrAccess
   def required_permission(:LedgerSettingsManage), do: :LedgerSettingsManage
   def required_permission(:NotificationTemplatesManage), do: :NotificationTemplatesManage
   def required_permission(:NumberSequencesManage), do: :NumberSequencesManage
@@ -2111,11 +2147,11 @@ defmodule Letflow.Api.Authorization do
 
   @doc """
   The closed set of grants a tenant may switch on (T-1570, D-097): STOREKEEPER may read and post
-  assets. AssetsApprove, AssetsReverse, AssetsReconcile and AssetsCardWrite stay administrator-only. This constant,
+  assets; T-4373 (D-276): TENANT_ADMIN may be granted `:HrAccess` (the stored switch for it comes with the HR module). AssetsApprove, AssetsReverse, AssetsReconcile and AssetsCardWrite stay administrator-only. This constant,
   not stored data, decides what can ever be granted.
   """
   @spec grantable() :: %{role() => [atom()]}
-  def grantable, do: %{STOREKEEPER: [:AssetsRead, :AssetsPost]}
+  def grantable, do: %{STOREKEEPER: [:AssetsRead, :AssetsPost], TENANT_ADMIN: [:HrAccess]}
 
   @doc "Intersects any map with `grantable/0`; unknown roles, atoms and shapes are dropped (fail closed)."
   @spec sanitize_overlay(term()) :: role_overlay()
@@ -2148,12 +2184,19 @@ defmodule Letflow.Api.Authorization do
   # work is TASK_WORKER's alone; the first exception to this catch-all.
   defp core_role_allows?(:PLATFORM_ADMIN, :TasksWorkInScope), do: false
 
+  # T-4373 (P-1, D-276): HR data is not part of any administrator's catch-all; the tenant
+  # administrator grants it explicitly (overlay, `grantable/0`).
+  defp core_role_allows?(:PLATFORM_ADMIN, :HrAccess), do: false
+
   # Roles stage 0 S0-3, ruling 2 (docs/design/roles-stage0-security-rulings.md): the two admin-only
   # switches stay refused to a platform-tenant PLATFORM_ADMIN without TENANT_ADMIN.
   defp core_role_allows?(:PLATFORM_ADMIN, :TenantSecurityManage), do: false
 
   # T-1986, ruling 2: the four-eyes switch is a tenant administrator's control, not the platform's.
   defp core_role_allows?(:PLATFORM_ADMIN, :ApprovalRulesManage), do: false
+
+  # T-4219: the approval route is a tenant administrator's control, not the platform's.
+  defp core_role_allows?(:PLATFORM_ADMIN, :ApprovalRoutesManage), do: false
 
   # REQ-835 (decision 0090 section 5.3): the negative balance switch is a tenant administrator's control.
   defp core_role_allows?(:PLATFORM_ADMIN, :LedgerSettingsManage), do: false
@@ -2165,6 +2208,9 @@ defmodule Letflow.Api.Authorization do
 
   # Roles stage 0 S0-2, ruling 1: a scoped TENANT_ADMIN grant never counts for task work.
   defp core_role_allows?(:TENANT_ADMIN, :TasksWorkInScope), do: false
+
+  # T-4373 (P-1, D-276): no HR access by default; only an explicit grant (overlay) adds it.
+  defp core_role_allows?(:TENANT_ADMIN, :HrAccess), do: false
 
   # REQ-447 (design req447-tenant-admin-role.md section 3.1): TENANT_ADMIN holds
   # exactly the tenant-scope permissions (except the explicit false clause above). permission_scope/1 classifies every

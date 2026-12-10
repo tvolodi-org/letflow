@@ -255,7 +255,10 @@ defmodule Letflow.PlatformFunctions.Dispatcher do
     platform_call_reactivate_failed
     platform_call_realm_already_bound
     platform_call_realm_bind_failed
+    platform_call_realm_create_demo_cap
     platform_call_realm_create_failed
+    platform_call_realm_create_refused
+    platform_call_realm_create_unauthorized
     platform_call_report_class_invalid
     platform_call_report_not_closed
     platform_call_report_not_found
@@ -1293,9 +1296,9 @@ defmodule Letflow.PlatformFunctions.Dispatcher do
          :ok <- authorize(definition, row, prefix),
          {:ok, writes} <- check_binding(definition, row),
          {:ok, mfa} <- fetch_implementation(row.function_name),
-         {:ok, outputs} <- invoke(mfa, row),
+         {:ok, outputs, warning} <- invoke(mfa, row),
          {:ok, outputs} <- declared_outputs(outputs, writes),
-         :ok <- record_outcome(row, prefix, {:ok, outputs}) do
+         :ok <- record_outcome(row, prefix, outcome_with_warning(outputs, warning)) do
       {:ok, {:advanced, outputs}}
     else
       {:error, reason} ->
@@ -1434,15 +1437,28 @@ defmodule Letflow.PlatformFunctions.Dispatcher do
     args = List.duplicate(context, arity)
 
     case apply(module, function, args) do
-      {:ok, outputs} when is_map(outputs) -> {:ok, outputs}
-      {:error, reason} -> {:error, reason}
-      _other -> {:error, :platform_step_bad_result}
+      {:ok, outputs} when is_map(outputs) ->
+        {:ok, outputs, nil}
+
+      # T-4343: a step that succeeded WITH A WARNING (a stable code, never text): the row advances
+      # and the code is shown on the step of the instance's timeline (`last_failure_kind`).
+      {:ok, outputs, {:warning, code}} when is_map(outputs) and is_atom(code) ->
+        {:ok, outputs, code}
+
+      {:error, reason} ->
+        {:error, reason}
+
+      _other ->
+        {:error, :platform_step_bad_result}
     end
   rescue
     _exception -> {:error, :platform_step_raised}
   catch
     _kind, _reason -> {:error, :platform_step_raised}
   end
+
+  defp outcome_with_warning(outputs, nil), do: {:ok, outputs}
+  defp outcome_with_warning(outputs, code), do: {:ok, outputs, {:warning, code}}
 
   # ── the result ────────────────────────────────────────────────────────────────────────
 
@@ -1468,7 +1484,11 @@ defmodule Letflow.PlatformFunctions.Dispatcher do
   dispatcher a caller must be able to see: a result that was dropped is a
   result nobody can read.
   """
-  @spec record_outcome(StepDispatch.t(), String.t(), {:ok, map()} | {:error, term()}) ::
+  @spec record_outcome(
+          StepDispatch.t(),
+          String.t(),
+          {:ok, map()} | {:ok, map(), {:warning, atom()}} | {:error, term()}
+        ) ::
           :ok
           | {:error, :platform_step_lease_lost}
           | {:error, :platform_step_bad_result}
@@ -1485,6 +1505,18 @@ defmodule Letflow.PlatformFunctions.Dispatcher do
           with :ok <- encodable(outputs) do
             write_outcome(dispatch, prefix,
               set: [status: :advanced, outputs: outputs, dispatched_at: now]
+            )
+          end
+
+        {:ok, outputs, {:warning, code}} when is_map(outputs) and is_atom(code) ->
+          with :ok <- encodable(outputs) do
+            write_outcome(dispatch, prefix,
+              set: [
+                status: :advanced,
+                outputs: outputs,
+                last_failure_kind: failure_kind(code),
+                dispatched_at: now
+              ]
             )
           end
 

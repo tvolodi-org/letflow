@@ -34,6 +34,7 @@ import { reportProblemMessages } from '@/components/layout/reportProblemMessages
 import { currenciesMessages } from '@/i18n/currenciesMessages'
 import { scheduledJobsMessages } from '@/pages/scheduledJobs/scheduledJobsMessages'
 import { approvalRulesMessages } from '@/pages/admin/approval-rules/approvalRulesMessages'
+import { approvalRoutesMessages } from '@/pages/admin/approval-routes/approvalRoutesMessages'
 import { numberSequencesMessages } from '@/pages/admin/number-sequences/numberSequencesMessages'
 import { ledgerSettingsMessages } from '@/pages/admin/ledger-settings/ledgerSettingsMessages'
 import { officialFormsMessages } from '@/pages/admin/official-forms/officialFormsMessages'
@@ -48,6 +49,7 @@ import { catalogItemsItemsMessages } from '@/modules/catalog_items/catalogItemsI
 import { recordCodesMessages } from '@/components/record-codes/recordCodesMessages'
 import { codesMessages } from '@/modules/codes/codesMessages'
 import { maintenanceMessages } from '@/modules/maintenance/maintenanceMessages'
+import { procurementMessages } from '@/modules/procurement/procurementMessages'
 import { examMessages } from '@/modules/exam/examMessages'
 import {
   questionMessagesEn,
@@ -93,6 +95,7 @@ import {
   wbRu,
   wbKk,
 } from '@/modules/stock/workbook/workbookMessages'
+import { lowEn, lowRu, lowKk } from '@/modules/stock/lowStock/lowStockMessages'
 import { linesMessages } from '@/components/ui/lines/linesMessages'
 import {
   documentsEn as assetsDocEn,
@@ -109,6 +112,11 @@ import {
   cardActionsRu,
   cardActionsKk,
 } from '@/modules/assets/cardActionsMessages'
+import {
+  settingsEn as assetsSettingsEn,
+  settingsRu as assetsSettingsRu,
+  settingsKk as assetsSettingsKk,
+} from '@/modules/assets/settings/assetsSettingsMessages'
 import { formMessages } from '@/components/ui/formMessages'
 import { layoutMessages } from '@/components/ui/layout/layoutMessages'
 import { installHintMessages } from '@/components/layout/installHintMessages'
@@ -353,6 +361,7 @@ const KK_SAME_AS_RU_OK: Record<string, string> = {
   'tasks:definition': 'loanword, same spelling in Kazakh',
   'currencies:currencies.col.code': 'loanword, same spelling in Kazakh',
   'maintenance:maintenance.common.dash': 'dash: the same typographic dash in Russian and Kazakh',
+  'procurement:procurement.dash': 'dash: the same typographic dash in Russian and Kazakh',
 };
 
 /** Lists `<catalog>:<key> = value` for every kk value that is the ru value (not en) and not allowlisted. */
@@ -444,6 +453,10 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
     checkFlatCatalog('approvalRules', approvalRulesMessages)
   })
 
+  it('approvalRoutesMessages: all en keys in ru/kk, no empty values', () => {
+    checkFlatCatalog('approvalRoutes', approvalRoutesMessages)
+  })
+
   it('ledgerSettingsMessages: all en keys in ru/kk, no empty values', () => {
     checkFlatCatalog('ledgerSettings', ledgerSettingsMessages)
   })
@@ -462,6 +475,10 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
 
   it('assetsMessages: all en keys in ru/kk, no empty values', () => {
     checkFlatCatalog('assets', assetsMessages)
+  })
+
+  it('assetsSettingsMessages: all en keys in ru/kk, no empty values', () => {
+    checkFlatCatalog('assetsSettings', { en: assetsSettingsEn, ru: assetsSettingsRu, kk: assetsSettingsKk })
   })
 
   it('assetCountsMessages: all en keys in ru/kk, no empty values', () => {
@@ -486,6 +503,9 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
 
   it('maintenanceMessages: all en keys in ru/kk, no empty values', () => {
     checkFlatCatalog('maintenance', maintenanceMessages)
+  })
+  it('procurementMessages: all en keys in ru/kk, no empty values', () => {
+    checkFlatCatalog('procurement', procurementMessages)
   })
 
   it('examMessages (includes questionMessages): all en keys in ru/kk, no empty values', () => {
@@ -534,6 +554,10 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
 
   it('quickCountMessages (sub-catalog): all en keys in ru/kk, no empty values', () => {
     checkFlatCatalog('stock.qc', fromSplit(qcEn, qcRu, qcKk))
+  })
+
+  it('lowStockMessages (sub-catalog): all en keys in ru/kk, no empty values', () => {
+    checkFlatCatalog('stock.low', fromSplit(lowEn, lowRu, lowKk))
   })
 
   it('workbookMessages (sub-catalog): all en keys in ru/kk, no empty values', () => {
@@ -639,6 +663,7 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
       ['currencies', currenciesMessages],
       ['integrationMappings', integrationMappingsMessages],
       ['approvalRules', approvalRulesMessages],
+      ['approvalRoutes', approvalRoutesMessages],
       ['scheduledJobs', scheduledJobsMessages],
       ['ledgerSettings', ledgerSettingsMessages],
       ['numberSequences', numberSequencesMessages],
@@ -648,6 +673,7 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
       ['recordCodes', recordCodesMessages],
       ['codes', codesMessages],
       ['maintenance', maintenanceMessages],
+      ['procurement', procurementMessages],
       ['exam', examMessages],
       ['locations', locationsMessages],
       ['org', orgMessages],
@@ -658,6 +684,7 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
       ['stock.forms', fromSplit(formEn, formRu, formKk)],
       ['stock.qc', fromSplit(qcEn, qcRu, qcKk)],
       ['stock.wb', fromSplit(wbEn, wbRu, wbKk)],
+      ['stock.low', fromSplit(lowEn, lowRu, lowKk)],
       ['formMessages', formMessages],
       ['layoutMessages', layoutMessages],
       ['nav', navMessages],

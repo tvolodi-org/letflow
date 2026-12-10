@@ -31,6 +31,7 @@ import '../voice/post_voice_controller.dart';
 import '../voice/post_voice_page.dart';
 import '../voice/speech_out.dart';
 import '../voice/voice_api.dart';
+import '../voice/voice_language.dart';
 import '../voice/voice_panel.dart';
 import '../voice/voice_source.dart';
 import 'negative_balance.dart';
@@ -269,6 +270,7 @@ class _FormBody extends ConsumerWidget {
             needsChoice: c.voiceNeedsChoice,
             chosenEpoch: c.voiceChosenEpoch,
             onTrainingOn: c.dismissVoiceChoice,
+            onSaveCommand: () => unawaited(_saveByVoice(context, ref, c)),
             onPostCommand: (audio, lang) =>
                 unawaited(_postByVoice(context, ref, c, audio, lang)),
           ),
@@ -322,12 +324,24 @@ class _FormBody extends ConsumerWidget {
             child: Text(tr('stock.doc.save')),
           ),
           const SizedBox(height: 8),
-          FilledButton.tonal(
-            key: const Key('stock-doc-issue'),
-            onPressed: canSend ? () => unawaited(c.issue()) : null,
-            child: Text(tr('stock.doc.issue')),
-          ),
-          const SizedBox(height: 8),
+          if (c.showPost) ...[
+            FilledButton(
+              key: const Key('stock-doc-post'),
+              onPressed: canSend
+                  ? () => unawaited(_confirmPost(context))
+                  : null,
+              child: Text(tr('stock.doc.post')),
+            ),
+            const SizedBox(height: 8),
+          ],
+          if (c.showIssue) ...[
+            FilledButton.tonal(
+              key: const Key('stock-doc-issue'),
+              onPressed: canSend ? () => unawaited(c.issue()) : null,
+              child: Text(tr('stock.doc.issue')),
+            ),
+            const SizedBox(height: 8),
+          ],
           if (d.id != null)
             OutlinedButton(
               key: const Key('stock-doc-discard'),
@@ -356,6 +370,58 @@ class _FormBody extends ConsumerWidget {
           c.draft.kind == DocKind.transfer);
 
   /// T-3582: the confirmation dialogue is a page above the form, so back = pop.
+  /// T-3627: the same path as the Save button (`c.save`), no confirmation;
+  /// it never posts. The screen and the voice say the result.
+  Future<void> _saveByVoice(
+    BuildContext context,
+    WidgetRef ref,
+    DocFormController c,
+  ) async {
+    // Read before the await: `ref` is unusable once the form is left.
+    final speech = ref.read(speechPortProvider);
+    final reason = _saveRefusal(c);
+    if (reason == null) await c.save();
+    final text =
+        reason ??
+        c.message ??
+        (c.failure != null || c.hasUnsavedChanges
+            ? tr('stock.doc.error.generic')
+            : tr('stock.voice.save.done'));
+    final lang = defaultVoiceLang();
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    }
+    if (speech == null) return;
+    // Read aloud only where a voice for the language exists (never a Russian
+    // voice for Kazakh); a failure of speech never breaks the save.
+    try {
+      if (await speech.hasVoice(lang)) await speech.speak(text, lang);
+    } on Object {
+      // The SnackBar is the fallback.
+    }
+  }
+
+  /// The plain-words reason the draft cannot be saved now, null when it can.
+  String? _saveRefusal(DocFormController c) {
+    if (!c.editable) return tr('stock.doc.error.document_not_draft');
+    // The Save button's own guard (`canSend`): never claim a save not sent.
+    if (c.busy) return tr('stock.voice.status.stillWorking');
+    if (c.hasPendingVoiceChoice) return tr('stock.voice.status.choose');
+    final problems = c.draft.problems();
+    if (problems.isEmpty) return null;
+    final p = problems.first;
+    if (p == 'sides') {
+      return tr(
+        'stock.doc.error.sides_equal',
+      ).replaceAll('{field}', '').replaceAll('{side}', '');
+    }
+    final key = p.startsWith('header.') ? p.substring(7) : null;
+    final field = key == null
+        ? tr('stock.doc.lines')
+        : tr('stock.doc.field.$key');
+    return tr('stock.voice.save.missing').replaceAll('{field}', field);
+  }
+
   Future<void> _postByVoice(
     BuildContext context,
     WidgetRef ref,
@@ -404,6 +470,30 @@ class _FormBody extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  /// T-3625: the plain confirm of the one-tap "Провести"; the result line is
+  /// the controller's `message`.
+  Future<void> _confirmPost(BuildContext context) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        content: Text(tr('stock.doc.post.confirm')),
+        actions: [
+          TextButton(
+            key: const Key('stock-doc-post-no'),
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(tr('stock.doc.cancel')),
+          ),
+          FilledButton(
+            key: const Key('stock-doc-post-yes'),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(tr('stock.doc.post')),
+          ),
+        ],
+      ),
+    );
+    if (yes == true) unawaited(controller.post());
   }
 
   Future<void> _confirmDiscard(BuildContext context) async {

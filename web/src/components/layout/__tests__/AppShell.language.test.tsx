@@ -169,6 +169,7 @@ describe('nav catalog', () => {
       '/admin/stock/balances',
       '/admin/stock/movements',
       '/admin/stock/counts',
+      '/admin/stock/low-stock',
     ]
     for (const l of UI_LOCALES) for (const to of routes) expect(navMessages[l].items[to], `${l} ${to}`).toBeTruthy()
     expect(navMessages.ru.items['/admin/stock/balances']).not.toBe(navMessages.en.items['/admin/stock/balances'])

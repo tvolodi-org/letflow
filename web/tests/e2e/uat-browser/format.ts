@@ -1,0 +1,277 @@
+/** T-4348 (BP-PLATFORM-48): the browser scenario format of docs/bp/uat-browser-scenario-format.md as plain code with no
+ *  browser in it: the verbs, the validator the guard test runs over test/uat/browser/*.json, `${var}` templating, the one
+ *  failure line and the secret redaction. The driver (uat-browser-driver.ts) plays what this module accepts. */
+
+export const VERBS = [
+  'open',
+  'fill',
+  'select',
+  'click',
+  'check',
+  'uncheck',
+  'expect_text',
+  'expect_not_text',
+  'expect_visible',
+  'expect_row',
+  'expect_readable_refusal',
+  'screenshot',
+  'save',
+  'record_text',
+] as const
+export type Verb = (typeof VERBS)[number]
+
+export const LANGUAGES = ['en', 'ru', 'kk'] as const
+export const API_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const
+
+export type UiElement = Partial<Record<Verb, unknown>>
+export interface ApiCall {
+  api: string
+  path: string
+  body?: unknown
+}
+export interface MailRead {
+  to: string
+  subject?: string
+  /** variable name -> a regular expression whose first group is the value (a password's name must say so: rule 3). */
+  save: Record<string, string>
+}
+export interface Step {
+  id: string
+  actor: string
+  says?: string
+  ui?: UiElement[]
+  do?: ApiCall
+  /** T-4362: wait for the mail of THIS run in the QA Mailpit (GET only) and keep text read out of its body. */
+  mail?: MailRead
+  expect?: { status?: number }
+  save?: Record<string, string>
+  poll?: { every_s: number; for_s: number }
+  wait_s?: number
+  requires?: unknown
+  skip_if?: unknown
+  blocked_by?: string
+}
+export interface ActorSpec {
+  /** 'platform': the saved login state of the leg. 'password': a person of the tenant, logged in through the IdP form. */
+  login: 'platform' | 'password' | 'blank'
+  username?: string
+  password?: string
+  /** 'blank': a fresh browser with no login, on this address (usually "https://${slug}.${hostname_suffix}"). */
+  base?: string
+}
+export interface Scenario {
+  id: string
+  bp_entry?: string
+  mode: 'browser'
+  language: (typeof LANGUAGES)[number]
+  viewport: string
+  inputs?: string[]
+  defaults?: Record<string, string>
+  actors?: Record<string, ActorSpec>
+  /** Optional: a repo path of a message catalogue file; every label of the scenario must appear in it. */
+  catalogue?: string
+  steps: Step[]
+  cleanup: Step[]
+}
+
+const FORBIDDEN_KEYS = /^(sleep|wait_ms|pause|delay|wait_for_timeout|timeout_ms)$/i
+const SECRET_NAME = /pass(word)?|secret|token|pwd|credential/i
+
+export function isSecretName(name: string): boolean {
+  return SECRET_NAME.test(name)
+}
+
+/** Every label or text a ui element names (what the user must see), for the catalogue check. */
+export function labelsOf(el: UiElement): string[] {
+  const out: string[] = []
+  for (const [verb, arg] of Object.entries(el)) {
+    // `screenshot` and `save` name no text of the screen; `record_text` names the NOTE the run keeps,
+    // not a text the user must see (T-4372).
+    if (verb === 'screenshot' || verb === 'save' || verb === 'record_text') continue
+    if (verb === 'open') {
+      if (typeof arg === 'string' && arg.startsWith('menu:')) out.push(arg.slice(5))
+    } else if (verb === 'fill' || verb === 'select') {
+      if (arg && typeof arg === 'object') out.push(...Object.keys(arg as object))
+      if (verb === 'select' && arg && typeof arg === 'object') {
+        out.push(...Object.values(arg as Record<string, unknown>).filter((v): v is string => typeof v === 'string'))
+      }
+    } else if (verb === 'click') {
+      if (typeof arg === 'string') out.push(arg)
+    } else if (typeof arg === 'string') {
+      out.push(arg)
+    }
+  }
+  return out.filter((l) => !l.includes('${'))
+}
+
+function plain(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v)
+}
+
+function mentionsProductionTenant(v: unknown): boolean {
+  if (Array.isArray(v)) return v.some(mentionsProductionTenant)
+  if (!plain(v)) return false
+  return Object.entries(v).some(([k, x]) => (/^tenant_?type$/i.test(k) && x === 'production') || mentionsProductionTenant(x))
+}
+
+/** The problems of one scenario object against the format page, one sentence each; empty = the file obeys the format.
+ *  `catalogueText` is the text of the file named by `scenario.catalogue` (read by the caller). */
+export function validateScenario(raw: unknown, catalogueText?: string): string[] {
+  const p: string[] = []
+  if (!plain(raw)) return ['the file is not a JSON object']
+  const s = raw as Record<string, unknown>
+  if (typeof s.id !== 'string' || !s.id) p.push('header: id is missing')
+  if (s.mode !== 'browser') p.push('header: mode must be "browser"')
+  if (!LANGUAGES.includes(s.language as never)) p.push('header: language must be en, ru or kk')
+  if (typeof s.viewport !== 'string' || !/^\d{3,4}x\d{3,4}$/.test(s.viewport)) p.push('header: viewport must look like 1440x900')
+  const actors = plain(s.actors) ? (s.actors as Record<string, unknown>) : {}
+  const actorNames = new Set<string>(['admin', ...Object.keys(actors)])
+  for (const [name, a] of Object.entries(actors)) {
+    if (!plain(a) || (a.login !== 'platform' && a.login !== 'password' && a.login !== 'blank')) p.push(`actor ${name}: login must be platform, password or blank`)
+    else if (a.login === 'password' && (typeof a.username !== 'string' || typeof a.password !== 'string')) {
+      p.push(`actor ${name}: a password actor needs username and password (usually "\${var}" values)`)
+    }
+  }
+  if (!Array.isArray(s.steps) || s.steps.length === 0) p.push('steps: a scenario needs at least one step')
+  if (!Array.isArray(s.cleanup) || s.cleanup.length === 0) p.push('cleanup: a scenario needs a cleanup list (it always runs)')
+  const ids = new Set<string>()
+  const labels: string[] = []
+  const all: [string, unknown][] = [
+    ...((Array.isArray(s.steps) ? s.steps : []) as unknown[]).map((x): [string, unknown] => ['step', x]),
+    ...((Array.isArray(s.cleanup) ? s.cleanup : []) as unknown[]).map((x): [string, unknown] => ['cleanup', x]),
+  ]
+  for (const [where, st] of all) {
+    if (!plain(st)) {
+      p.push(`${where}: not an object`)
+      continue
+    }
+    const id = typeof st.id === 'string' ? st.id : ''
+    const at = `${where} ${id || '(no id)'}`
+    if (!id) p.push(`${at}: id is missing`)
+    else if (ids.has(id)) p.push(`${at}: id is used twice`)
+    ids.add(id)
+    if (typeof st.actor !== 'string' || !actorNames.has(st.actor)) p.push(`${at}: actor "${String(st.actor)}" is not admin or declared in actors`)
+    for (const k of Object.keys(st)) if (FORBIDDEN_KEYS.test(k)) p.push(`${at}: "${k}" is a fixed sleep; wait for a text instead (wait_s, poll)`)
+    const hasUi = st.ui !== undefined
+    const hasDo = st.do !== undefined
+    const hasMail = st.mail !== undefined
+    const kinds = [hasUi, hasDo, hasMail].filter(Boolean).length
+    if (kinds !== 1) p.push(`${at}: a step has exactly one of "do", "ui" or "mail", not ${kinds > 1 ? 'both' : 'neither'}`)
+    if (where === 'cleanup' && hasMail) p.push(`${at}: cleanup steps are API calls (do), not mail`)
+    if (hasMail) {
+      const m = st.mail
+      if (!plain(m) || typeof m.to !== 'string' || !m.to || !plain(m.save) || Object.keys(m.save).length === 0) {
+        p.push(`${at}: mail needs "to" and a non-empty "save" (name -> pattern)`)
+      } else {
+        for (const [k, pat] of Object.entries(m.save)) {
+          try {
+            new RegExp(String(pat), 'm')
+          } catch {
+            p.push(`${at}: mail save "${k}" is not a valid pattern`)
+          }
+        }
+      }
+    }
+    if (where === 'cleanup' && hasUi) p.push(`${at}: cleanup steps are API calls (do), not ui`)
+    if (hasDo) {
+      const d = st.do
+      if (!plain(d) || !API_METHODS.includes(d.api as never) || typeof d.path !== 'string' || !d.path.startsWith('/')) {
+        p.push(`${at}: do needs api (${API_METHODS.join('|')}) and a path starting with /`)
+      }
+      if (plain(d) && mentionsProductionTenant(d.body)) p.push(`${at}: a scenario never makes a production-type tenant (the purge refuses it)`)
+      if (!plain(st.expect) || typeof st.expect.status !== 'number') p.push(`${at}: an API step needs expect.status`)
+      if (plain(st.save)) for (const k of Object.keys(st.save)) if (isSecretName(k) && where === 'cleanup') p.push(`${at}: cleanup saves nothing`)
+    }
+    if (hasUi) {
+      if (!Array.isArray(st.ui) || st.ui.length === 0) p.push(`${at}: ui must be a non-empty list`)
+      else {
+        for (const el of st.ui as unknown[]) {
+          const keys = plain(el) ? Object.keys(el) : []
+          if (keys.length !== 1) {
+            p.push(`${at}: one element of ui is ONE verb (got ${keys.length} keys)`)
+            continue
+          }
+          const verb = keys[0]
+          if (!VERBS.includes(verb as Verb)) {
+            p.push(`${at}: unknown verb "${verb}" (known: ${VERBS.join(', ')})`)
+            continue
+          }
+          const arg = (el as Record<string, unknown>)[verb]
+          if (verb === 'fill' && plain(arg)) {
+            for (const [label, val] of Object.entries(arg)) {
+              if (/^tenant type$/i.test(label) && val === 'production') p.push(`${at}: a scenario never makes a production-type tenant`)
+            }
+          }
+          if (verb === 'save' && plain(arg)) {
+            for (const k of Object.keys(arg)) if (isSecretName(k)) p.push(`${at}: save "${k}": a password or token is never saved (rule 3)`)
+          }
+          if (verb === 'record_text' && (typeof arg !== 'string' || arg.trim() === '')) {
+            p.push(`${at}: record_text needs the name of the note the run keeps (a non-empty string)`)
+          }
+          labels.push(...labelsOf(el as UiElement))
+        }
+      }
+    }
+    if (st.poll !== undefined) {
+      const po = st.poll
+      if (!plain(po) || typeof po.every_s !== 'number' || typeof po.for_s !== 'number' || po.every_s <= 0 || po.for_s < po.every_s) {
+        p.push(`${at}: poll needs every_s > 0 and for_s >= every_s`)
+      }
+    }
+  }
+  if (typeof s.catalogue === 'string') {
+    if (catalogueText === undefined) p.push(`catalogue: ${s.catalogue} could not be read`)
+    else for (const l of new Set(labels)) if (!catalogueText.includes(l)) p.push(`label "${l}" is not in the catalogue ${s.catalogue}`)
+  }
+  return p
+}
+
+/** `${name}` templating; a name with no value is an error, never an empty string. */
+export function subst(text: string, vars: Record<string, string>): string {
+  return text.replace(/\$\{([A-Za-z0-9_.]+)\}/g, (_m, name: string) => {
+    if (!(name in vars)) throw new Error(`variable ${name} has no value`)
+    return vars[name]
+  })
+}
+
+export function substDeep<T>(v: T, vars: Record<string, string>): T {
+  if (typeof v === 'string') return subst(v, vars) as unknown as T
+  if (Array.isArray(v)) return v.map((x) => substDeep(x, vars)) as unknown as T
+  if (plain(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [subst(k, vars), substDeep(x, vars)])) as unknown as T
+  return v
+}
+
+/** Replace every known secret value; short values (under 4 chars) are left, they would blank ordinary words. */
+export function redact(text: string, secrets: Iterable<string>): string {
+  let out = text
+  for (const s of secrets) if (s.length >= 4) out = out.split(s).join('***')
+  return out
+}
+
+/** `step <id> | verb <verb> | expected <what> | saw <text>`: ONE line, no secret, no stack. */
+export function failureLine(f: { id: string; verb: string; expected: string; saw: string }, secrets: Iterable<string> = []): string {
+  const one = (t: string) => t.replace(/\s+/g, ' ').trim().slice(0, 240)
+  return redact(`step ${one(f.id)} | verb ${one(f.verb)} | expected ${one(f.expected)} | saw ${one(f.saw) || 'nothing'}`, secrets)
+}
+
+/** A refusal the user can read: a sentence of a few words, never the generic failure toast. */
+export function isReadableRefusal(text: string): boolean {
+  const t = text.replace(/\s+/g, ' ').trim()
+  return t.length >= 15 && t.split(' ').length >= 3 && !/the action failed/i.test(t)
+}
+
+/** `$.a.b` / `a.b` read from a parsed JSON answer, as a string; undefined when absent. */
+export function readPath(json: unknown, path: string): string | undefined {
+  let cur: unknown = json
+  for (const part of path.replace(/^\$\.?/, '').split('.').filter(Boolean)) {
+    if (!plain(cur)) return undefined
+    cur = cur[part]
+  }
+  return cur === undefined || cur === null ? undefined : typeof cur === 'string' ? cur : JSON.stringify(cur)
+}
+
+/** A purge that does not answer 200 FAILS the scenario (PM, 10 Dec 2026), whatever the step expects. */
+export function expectedStatus(step: Step): number {
+  const path = step.do?.path ?? ''
+  return /\/purge\/?$/.test(path) ? 200 : (step.expect?.status ?? 200)
+}

@@ -109,6 +109,9 @@ class DocFormController extends ChangeNotifier {
   /// Idempotency key for the current issue request; cleared on draft change or success.
   String? _issueKey;
 
+  /// Idempotency key for the current post request (T-3625); cleared on draft change or success.
+  String? _postKey;
+
   void showMessage(String text) {
     message = text;
     _notify();
@@ -635,6 +638,52 @@ class DocFormController extends ChangeNotifier {
     _issueKey = null;
   });
 
+  /// T-3625: "Провести" is offered to a user who may post, when no second
+  /// person is needed; "Выдать в работу" stays where four-eyes is ON or the
+  /// user cannot post. While the server has not said (a new draft), both show
+  /// and the server's refusal is the rule.
+  bool get showPost => canPostNow && draft.fourEyesOn != true;
+  bool get showIssue => draft.canPost != true || draft.fourEyesOn == true;
+  bool get canPostNow => draft.canPost != false;
+
+  /// One tap: save when changed, then `post-direct` (issue + the user's own
+  /// post task, the server's checks). The result line is `message`.
+  Future<void> post() => _run(() async {
+    if (_dirty || draft.id == null) {
+      if (!await _save()) return;
+    }
+    final id = draft.id!;
+    _postKey ??= newClientKey();
+    final ({String outcome, String? reason}) result;
+    try {
+      result = await api.postDirect(id, key: _postKey);
+    } on ForbiddenError {
+      _postKey = null;
+      message = tr('stock.doc.post.notPermitted');
+      return;
+    }
+    _postKey = null;
+    try {
+      draft = await api.fetch(id);
+    } on ApiError {
+      // The result line below still tells what happened.
+    } on MalformedDocumentAnswer {
+      // The read-back only refreshes the buttons.
+    }
+    _dirty = false;
+    message = switch (result.outcome) {
+      'posted' => tr('stock.doc.post.done'),
+      'issued_not_posted' =>
+        result.reason == 'waits_for_approval'
+            ? tr('stock.doc.post.waits')
+            : tr('stock.doc.post.issuedOnly'),
+      'refused' when result.reason == 'post_not_permitted' => tr(
+        'stock.doc.post.notPermitted',
+      ),
+      _ => tr('stock.doc.post.refused'),
+    };
+  });
+
   Future<void> discard() => _run(() async {
     final id = draft.id;
     if (id != null) await api.discard(id);
@@ -644,10 +693,14 @@ class DocFormController extends ChangeNotifier {
   Future<bool> _save() async {
     if (!draft.isSaveable) return false;
     final id = draft.id;
+    final (before, kept) = (draft.canPost, draft.fourEyesOn);
     if (id == null) {
       _saveKey ??= newClientKey();
       try {
-        draft = await api.save(draft, key: _saveKey);
+        draft = (await api.save(
+          draft,
+          key: _saveKey,
+        )).copyWith(canPost: before, fourEyesOn: kept);
         _saveKey = null;
         await _dropReplaced(queue);
       } on NetworkUnavailableError {
@@ -656,7 +709,10 @@ class DocFormController extends ChangeNotifier {
         return _enqueue(q);
       }
     } else {
-      draft = await api.replace(id, draft);
+      draft = (await api.replace(
+        id,
+        draft,
+      )).copyWith(canPost: before, fourEyesOn: kept);
     }
     _saved = draft;
     _dirty = false;
@@ -741,6 +797,7 @@ class DocFormController extends ChangeNotifier {
     _dirty = true;
     _saveKey = null;
     _issueKey = null;
+    _postKey = null;
     _notify();
     unawaited(refreshNegative());
     unawaited(resolveNames());

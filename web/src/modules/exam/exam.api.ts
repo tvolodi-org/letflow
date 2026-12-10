@@ -270,3 +270,29 @@ export const examBuilderApi = {
       [{ field: 'sort_order', dir: 'asc' }],
     ),
 }
+
+const ASSIGNMENTS_BASE = '/api/v1/modules/exam/assignments'
+
+/** One `exam_assignment` row of `GET /modules/exam/assignments?exam_id=` (T-3788, BP-EXAM-02). */
+export interface ExamAssignmentRow {
+  record_id: string
+  field_values: {
+    exam_id?: string
+    assignee_type?: 'all' | 'user' | 'group' | 'org_unit'
+    assignee_id?: string
+    deadline?: string
+    active?: boolean
+  }
+}
+
+/** The tenant admin's assignment surface: list, assign, withdraw (E2, behind ExamAuthoringWrite). */
+export const examAssignmentsApi = {
+  list: (examId: string) =>
+    client.get<{ items: ExamAssignmentRow[]; truncated: boolean }>(ASSIGNMENTS_BASE, { exam_id: examId }),
+
+  create: (body: { exam_id: string; assignee_type: 'all' | 'user'; assignee_id?: string; deadline?: string }) =>
+    client.post<unknown>(ASSIGNMENTS_BASE, body),
+
+  withdraw: (recordId: string) =>
+    client.delete<unknown>(`${ASSIGNMENTS_BASE}/${encodeURIComponent(recordId)}`),
+}

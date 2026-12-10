@@ -1,0 +1,110 @@
+{
+  "id": "BP-PLATFORM-37-leave-minimum",
+  "bp_entry": "BP-PLATFORM-37",
+  "title": "A company may raise the legal minimum of leave days but never go below it",
+  "description": "Walk of BP-PLATFORM-37: the pack names the minimum (24 calendar days for annual leave, UNVERIFIED); 25 is accepted, 23 is refused 422 and the stored 25 stays; a user without the permission is refused; the cleanup clears the value.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "description": "read the minimum of the pack by type",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenant/settings/country-pack"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.leave_minimums[?type=annual].days": 24
+        }
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "description": "set 25 days: accepted",
+      "do": {
+        "api": "PATCH",
+        "path": "/api/v1/tenant/settings",
+        "body": {
+          "leave.days_per_year": 25
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "description": "set 23 days (below the minimum): refused",
+      "do": {
+        "api": "PATCH",
+        "path": "/api/v1/tenant/settings",
+        "body": {
+          "leave.days_per_year": 23
+        }
+      },
+      "expect": {
+        "status": 422
+      }
+    },
+    {
+      "id": "s3b",
+      "actor": "admin",
+      "description": "the stored value is still 25",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenant/settings"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.leave.days_per_year": 25
+        }
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "storekeeper",
+      "description": "a user without the permission tries the change: refused",
+      "do": {
+        "api": "PATCH",
+        "path": "/api/v1/tenant/settings",
+        "body": {
+          "leave.days_per_year": 26
+        }
+      },
+      "expect": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "admin",
+      "description": "cleanup: clear the value (reads the minimum again)",
+      "do": {
+        "api": "PATCH",
+        "path": "/api/v1/tenant/settings",
+        "body": {
+          "leave.days_per_year": null
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ],
+  "cleanup": [],
+  "outputs": {}
+}

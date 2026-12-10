@@ -135,7 +135,7 @@ defmodule Letflow.Modules.Stock.Handlers do
 
   @spec post_document(Ecto.Multi.t(), Letflow.Entities.HandlerContext.t(), map()) :: result()
   def post_document(_multi, _ctx, %{"posting" => %{"cause" => cause}})
-      when cause in ["count_difference", "kind_change_out"],
+      when cause in ["count_difference", "kind_change_out", "batch_consume", "batch_produce"],
       do: {:error, :invalid_arguments}
 
   def post_document(multi, ctx, args), do: run(multi, ctx, args, "posted", [], true)
@@ -165,7 +165,29 @@ defmodule Letflow.Modules.Stock.Handlers do
 
   def post_kind_change_out(_multi, _ctx, _args), do: {:error, :invalid_arguments}
 
+  # MES-S1 (decision 0087 D1): the stock legs of a production batch, called by a `mes_core` process
+  # on the node that also carries its own posting line (0082). Only the matching cause is accepted;
+  # the batch reference travels in the posting's `related_document_id` (the policy requires it).
+  @spec post_batch_consume(Ecto.Multi.t(), Letflow.Entities.HandlerContext.t(), map()) ::
+          result()
+  def post_batch_consume(multi, ctx, %{"posting" => %{"cause" => "batch_consume"}} = args),
+    do: run(multi, ctx, args, "posted", [], false)
+
+  def post_batch_consume(_multi, _ctx, _args), do: {:error, :invalid_arguments}
+
+  @spec post_batch_produce(Ecto.Multi.t(), Letflow.Entities.HandlerContext.t(), map()) ::
+          result()
+  def post_batch_produce(multi, ctx, %{"posting" => %{"cause" => "batch_produce"}} = args),
+    do: run(multi, ctx, args, "posted", [], false)
+
+  def post_batch_produce(_multi, _ctx, _args), do: {:error, :invalid_arguments}
+
   @spec reverse_document(Ecto.Multi.t(), Letflow.Entities.HandlerContext.t(), map()) :: result()
+  # A batch posting is never reversed through this head (it would post a fresh batch entry).
+  def reverse_document(_multi, _ctx, %{"posting" => %{"cause" => cause}})
+      when cause in ["batch_consume", "batch_produce"],
+      do: {:error, :invalid_arguments}
+
   def reverse_document(multi, ctx, args),
     do: run(multi, ctx, args, "reversed", ["reason_code"], false)
 

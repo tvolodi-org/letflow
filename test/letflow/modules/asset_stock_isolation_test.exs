@@ -56,6 +56,7 @@ defmodule Letflow.Modules.AssetStockIsolationTest do
     {:adoc, "POST", "/documents/:id/issue", nil, :call},
     {:adoc, "POST", "/documents/:id/check", nil, :call},
     {:adoc, "POST", "/documents/:id/reverse", :reverse, :call},
+    {:adoc, "POST", "/documents/:id/withdraw", :cancel, :call},
     {:sdoc, "PUT", "/documents/:id", :sdoc_put, :call},
     {:sdoc, "DELETE", "/documents/:id", nil, :call},
     {:sdoc, "GET", "/documents/:id", nil, :call},
@@ -69,6 +70,7 @@ defmodule Letflow.Modules.AssetStockIsolationTest do
     # POST BY VOICE (GH 5487): both handlers fetch the tenant document before the company switch and body checks.
     # The fixture's voice-post switch is off, so its own-tenant control is a real 422 rather than a 404.
     {:sdoc, "POST", "/voice/documents/:id/post-intent", :empty, :call},
+    {:sdoc, "POST", "/voice/documents/:id/post-direct", :empty, :call},
     {:sdoc, "POST", "/voice/documents/:id/post-confirm", :empty, :call},
     # REQ-816 (asset count K1): flag `count_enabled` is on in both tenants, so B's 404 is the cross-tenant one.
     {:acount, "PUT", "/counts/:id", :acount_put, :call},
@@ -116,7 +118,9 @@ defmodule Letflow.Modules.AssetStockIsolationTest do
     {:count, "GET", "/counts/:id/paperwork/:kind", nil, :call},
     {:count, "GET", "/counts/:id/print/:kind", nil, :call},
     # REQ-886 (G8): cancel or start the reversal of a workbook load.
-    {:swb, "POST", "/stock-workbook/imports/:id/cancel", :cancel, :call}
+    {:swb, "POST", "/stock-workbook/imports/:id/cancel", :cancel, :call},
+    # NEW-STK-01a (T-4225): delete one minimum; inventory only here, the cross-tenant case is M18 in stock/minimums_test.exs.
+    {:min, "DELETE", "/minimums/:id", nil, :none}
   ]
 
   setup do

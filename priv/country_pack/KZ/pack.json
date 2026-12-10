@@ -1,0 +1,9 @@
+{
+  "country": "KZ",
+  "source": "UNVERIFIED: ISO 3166-1 code; leave minimum from the BP row and D-267 B5 (the analysis also quotes 21 from the officer's answer); no Labour Code text read; docs/bp/hr/README.md A-17",
+  "defaults": { "timezone": "Asia/Almaty", "currency": "KZT" },
+  "leave_minimums": [
+    { "type": "annual", "days": 24, "unit": "calendar_days", "source": "UNVERIFIED against the Labour Code; docs/bp/hr/README.md A-17, D-267 B5" }
+  ],
+  "print_forms": ["da1", "da2", "da3", "da4", "inv10", "inv18", "inv8", "z1", "z2", "z3", "z5", "z6", "z7"]
+}

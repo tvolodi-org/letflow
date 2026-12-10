@@ -263,7 +263,7 @@ export const entitiesMessages: Record<EntitiesUiLocale, Record<string, string>> 
     'entities.admin.landing.intro':
       'Manage the question bank and exam configuration used by BilimBaga.',
     'entities.admin.landing.examAssignmentGap':
-      'Known gap: there is no screen here to assign an exam to specific candidates. Assignment is enforced (REQ-582): an exam with no active assignment cannot be started by anyone. Assignments are written only by the operator seed/release path until the assignment-management requirement lands.',
+      'To assign an exam to candidates, open the exam in the exam builder and use its "Assign this exam" section.',
   },
   ru: {
     ...solutionOverridesMessages.ru,
@@ -445,7 +445,7 @@ export const entitiesMessages: Record<EntitiesUiLocale, Record<string, string>> 
     'entities.admin.landing.intro':
       'Управляйте банком вопросов и настройками экзаменов BilimBaga.',
     'entities.admin.landing.examAssignmentGap':
-      'Известное ограничение: здесь нет экрана для назначения экзамена конкретным кандидатам. Назначение проверяется (REQ-582): экзамен без активного назначения не может начать никто. Назначения записываются только оператором через seed/release, пока не будет реализовано требование по управлению назначениями.',
+      'Чтобы назначить экзамен кандидатам, откройте конструктор экзамена и используйте раздел «Назначить экзамен».',
   },
   kk: {
     ...solutionOverridesMessages.kk,
@@ -627,6 +627,6 @@ export const entitiesMessages: Record<EntitiesUiLocale, Record<string, string>> 
     'entities.admin.landing.intro':
       'BilimBaga сұрақтар банкін және емтихан баптауларын осы жерден басқарыңыз.',
     'entities.admin.landing.examAssignmentGap':
-      'Белгілі кемшілік: емтиханды нақты үміткерлерге тағайындайтын экран әлі жоқ. Тағайындау тексеріледі (REQ-582): белсенді тағайындауы жоқ емтиханды ешкім бастай алмайды. Тағайындауларды басқару талабы енгізілгенге дейін тек оператор seed/release арқылы жазады.',
+      'Емтиханды үміткерлерге тағайындау үшін емтихан конструкторын ашып, «Емтиханды тағайындау» бөлімін пайдаланыңыз.',
   },
 }

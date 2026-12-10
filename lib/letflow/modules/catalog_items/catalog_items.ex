@@ -4,7 +4,8 @@ defmodule Letflow.Modules.CatalogItems do
   D1, 0052, 0054 option A, 0057 D1): the shared item, unit-of-measure and supplier masters. The manifest
   id is `catalog_items` because `catalog` collides with `Letflow.Modules.Catalog`.
 
-  Four entity types, shipped by the pack `priv/modules/catalog_items/pack.json` (generated from
+  Five entity types (the fifth, `catalog_uom_conversion`, is the MES U2 conversion table, see
+  `Conversion` of this directory; it has no import function yet), shipped by the pack `priv/modules/catalog_items/pack.json` (generated from
   `priv/modules/catalog_items/entity_definitions/` by
   `priv/modules/catalog_items/generate_pack.exs`):
 
@@ -16,15 +17,20 @@ defmodule Letflow.Modules.CatalogItems do
       (`supplier | contractor`) and an optional `tax_id`; retired with `active` false, never deleted;
     * `catalog_lot`: a lot (batch) master (GH #3593 / REQ-647, owner decision D-065): `item_id` is a
       real foreign key to `catalog_item` (D-066), `code` is unique per item, `producer` and `mark` are
-      free text and `expiry_date` is optional; retired with `active` false, never deleted.
+      free text and `expiry_date` is optional; retired with `active` false, never deleted;
+    * `catalog_uom_conversion`: a conversion row (MES U2): `from_uom_id`, `to_uom_id`, a strict
+      decimal `factor` (1 from = factor to), optional `item_id`, `active`; no external ref pair.
 
-  All four carry the nullable `external_ref_system` / `external_ref_id` import key (0057 D1) with a
+  The first four carry the nullable `external_ref_system` / `external_ref_id` import key (0057 D1) with a
   unique constraint over the pair.
 
   All are declared in `manages_entity_types`, so after install the generic entity routes answer
   403 `entity_type_managed`, except the import of the four types through the one import function `import_row/3` (REQ-651 for
   the first three, REQ-654 for `catalog_lot`; upsert by external ref only). The module ships no other write functions than the lot writers `create_lot/3`, `update_lot/4` and `retire_lot/3` (GH #3614 / REQ-664), and
-  three lot routes (`Letflow.Modules.CatalogItems.Router`, GH #3610 / REQ-668) behind the one permission `CatalogLotsWrite`, with no role grants (TENANT_ADMIN and PLATFORM_ADMIN hold it); the read API (REQ-507, GH #2664) is below. The unit dimension and the item physical attributes (density, net mass, net volume) are MES plan U1 (owner A.6): optional fields, positive decimals checked by the import. Conversion factors are U2/U3 of that plan and are never applied at posting (this overrides that part of REQ-504, #2660).
+  three lot routes (`Letflow.Modules.CatalogItems.Router`, GH #3610 / REQ-668) behind the permission `CatalogLotsWrite`, plus the read-only `GET /convert` (MES U3, `ConvertRead`) behind `CatalogConversionRead`, with no role grants (TENANT_ADMIN and PLATFORM_ADMIN hold both); the read API (REQ-507, GH #2664) is below. The unit dimension and the item physical attributes (density, net mass, net volume) are MES plan U1 (owner A.6): optional fields, positive decimals checked by the import. Conversion factors live in `catalog_uom_conversion` (U2) with the pure converter module `Conversion` of this directory; they are never applied at posting (this overrides that part of REQ-504, #2660).
+  MES-L1: a lot has an optional `quality_status` (`quarantine | released | rejected`, absent means released, backfilled by
+  no data step, 0.7.0); only `set_lot_quality/4` changes it after birth (`create_lot/3` stores the field only for a lot born `quarantine`; the field is not a promoted column), behind the permission `CatalogLotQuality`
+  (TENANT_ADMIN and PLATFORM_ADMIN; an installation grants it to its QC role by role grant, no code fork).
   `catalog_lot.item_id` is a real foreign key (D-066); the other
   references between the types, `base_uom_id` among them, stay declarative strings (0050 D3.6).
   The import audits its rows (GH #3739 / REQ-706): `catalog_uom.created|updated`,
@@ -41,7 +47,7 @@ defmodule Letflow.Modules.CatalogItems do
   never-raise guarantee holds for a provisioned tenant prefix; a well-formed but unprovisioned
   `tenant_<hex>` prefix raises `undefined_table` from Postgres (not caught).
 
-  `on_install/3` activates and promotes the four packed definitions inside the install
+  `on_install/3` activates and promotes the packed definitions inside the install
   transaction (decision 0052 D2) through `Letflow.Modules.EntityActivation`.
   """
 
@@ -58,7 +64,8 @@ defmodule Letflow.Modules.CatalogItems do
     "catalog_uom",
     "catalog_item",
     "catalog_counterparty",
-    "catalog_lot"
+    "catalog_lot",
+    "catalog_uom_conversion"
   ]
 
   @uom "catalog_uom"
@@ -68,31 +75,37 @@ defmodule Letflow.Modules.CatalogItems do
   @impl true
   defmanifest(
     id: "catalog_items",
-    version: "0.5.0",
+    version: "0.7.0",
     # T-1860: step-less window; the plan's class rows still gate unsafe changes. Without it a bump strands every tenant.
     min_upgradable_from: "0.1.0",
     depends_on: [],
     pack: "modules/catalog_items/pack.json",
-    permissions: [:CatalogLotsWrite],
+    permissions: [:CatalogLotsWrite, :CatalogConversionRead, :CatalogLotQuality],
     role_grants: %{},
     required_roles: [],
     settings_schema: nil,
     route_policies: [
       {"POST", "/lots", :CatalogLotsWrite},
       {"PATCH", "/lots/:id", :CatalogLotsWrite},
-      {"POST", "/lots/:id/retire", :CatalogLotsWrite}
+      {"POST", "/lots/:id/retire", :CatalogLotsWrite},
+      {"POST", "/lots/:id/quality", :CatalogLotQuality},
+      {"GET", "/convert", :CatalogConversionRead}
     ],
+    # MES-L1: lots made before 0.7.0 have no quality_status and read as released (what stock did until now). No data step:
+    # a declarative backfill fails a tenant whose catalog_lot type has no instance yet (StepExec `step_error`).
     manages_entity_types: [
       "catalog_uom",
       "catalog_item",
       "catalog_counterparty",
-      "catalog_lot"
+      "catalog_lot",
+      "catalog_uom_conversion"
     ],
     scope_declarations: %{
       "catalog_item" => :tenant_wide,
       "catalog_uom" => :tenant_wide,
       "catalog_counterparty" => :tenant_wide,
-      "catalog_lot" => :tenant_wide
+      "catalog_lot" => :tenant_wide,
+      "catalog_uom_conversion" => :tenant_wide
     },
     import_functions: [
       %{entity_type: "catalog_uom", function: :import_row},
@@ -294,6 +307,9 @@ defmodule Letflow.Modules.CatalogItems do
 
   @doc "Changes the optional fields of a lot (GH #3614 / REQ-664); see `Letflow.Modules.CatalogItems.Lots`."
   defdelegate update_lot(prefix, id, attrs, opts), to: Letflow.Modules.CatalogItems.Lots
+
+  @doc "Sets the quality status of a lot, the one writer of `quality_status` (MES-L1); see `Letflow.Modules.CatalogItems.Lots`."
+  defdelegate set_lot_quality(prefix, id, status, opts), to: Letflow.Modules.CatalogItems.Lots
 
   @doc "Retires a lot, never deletes it (GH #3614 / REQ-664); see `Letflow.Modules.CatalogItems.Lots`."
   defdelegate retire_lot(prefix, id, opts), to: Letflow.Modules.CatalogItems.Lots

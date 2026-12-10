@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `assets` has 17 process(es): 17 implemented. Executed by: 17 direct, 0 definition.
+The area `assets` has 20 process(es): 20 implemented. Executed by: 20 direct, 0 definition.
 
 ## The processes of the area
 
@@ -28,6 +28,9 @@ The area `assets` has 17 process(es): 17 implemented. Executed by: 17 direct, 0 
 | BP-ASSETS-15 | Permission matrix per role of the assets area (security) | Each asset route per role: the administrator all; the storekeeper only AssetsRead and AssetsPost and only when the tenant grant is on; As... | TENANT_ADMIN, STOREKEEPER, TENANT_AUDITOR | implemented | direct | yes | yes | see report |
 | BP-ASSETS-16 | Photo upload types and limits (security) | Only allowed image types up to the attachment limit are stored; a wrong type or an oversized file is 422 and nothing is stored; the galle... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-ASSETS-17 | Crafted completion or start refused (write targets) (security) | Completing an asset post, reverse or opening task with a body that overwrites a write target, or starting an assets process by POST /inst... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
+| BP-ASSETS-18 | Fixed asset acquisition: the composite assets_acquire | A commission issued with the flag acquisition starts the composite: the issuing administrator's request, the decision of a second adminis... | TENANT_ADMIN | implemented | direct | yes | no | see report |
+| BP-ASSETS-19 | The company administrator sets the six settings of the assets module on one screen | A person who holds the permission to manage modules (ModulesManage; in the product TENANT_ADMIN and PLATFORM_ADMIN hold it, the storekeep... | TENANT_ADMIN, PLATFORM_ADMIN | implemented | direct | yes | no | see report |
+| BP-ASSETS-20 | The author withdraws their own pending posting request | Stage 1 of owner decision D-224: the person who issued an asset document and so started its posting request takes it back before it is ap... | TENANT_ADMIN | implemented | direct | no | no | see report |
 
 ## BP-ASSETS-01 -- Register, correct and retire an asset card
 
@@ -655,10 +658,114 @@ Completing an asset post, reverse or opening task with a body that overwrites a 
 - change of kind on a foreign asset target: planned, needs a stock item and a stock leg for the kind change
 - Also walked by test/uat/processes/SEC-ASSETS-06-crafted-completion-real-target.json (17b: crafted post and reversal completions on two real throwaway documents; design only, not run on QA).
 
+## BP-ASSETS-18 -- Fixed asset acquisition: the composite assets_acquire
+
+A commission issued with the flag acquisition starts the composite: the issuing administrator's request, the decision of a second administrator, the assets_commission child that posts the register entry, and the reception. The composite has no public start.
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- AssetsPost
+- `TENANT_ADMIN` -- AssetsApprove
+
+**Steps.**
+
+1. **TENANT_ADMIN**: call `POST /api/v1/modules/assets/documents/:id/issue`, function `assets_acquire/request`
+   Result: the issuing administrator's request, completed by module code at the issue
+2. **TENANT_ADMIN**: call `POST /api/v1/tasks/:id/claim`, `POST /api/v1/tasks/:id/complete`, function `assets_acquire/decide`
+   Result: a second administrator decides on the acquisition
+3. **TENANT_ADMIN**: call `POST /api/v1/tasks/:id/claim`, `POST /api/v1/tasks/:id/complete`, function `assets_acquire/commission`
+   Result: the assets_commission child posts the entry
+4. **TENANT_ADMIN**: call `POST /api/v1/tasks/:id/claim`, `POST /api/v1/tasks/:id/complete`, function `assets_acquire/receive`
+   Result: the reception of the asset is confirmed
+
+**Refusals.**
+
+- the issuing person cannot claim decide (four eyes)
+- a public start of the composite answers 404
+
+**Runner scenario.**
+
+- `test/uat/processes/BP-SUB-02-fixed-asset-acquisition.json` (runner id `BP-SUB-02`)
+
+**Status.**
+
+- implementation: `implemented` (requirement: PILOT-SUB lane (T-2849, D-205, D-222 option B))
+- UAT: scripted -- the runner scenario above runs this process.
+- security: no
+
+## BP-ASSETS-19 -- The company administrator sets the six settings of the assets module on one screen
+
+A person who holds the permission to manage modules (ModulesManage; in the product TENANT_ADMIN and PLATFORM_ADMIN hold it, the storekeeper and every other role do not: priv/permission_matrix/effective.golden:880, :650) opens one settings screen of the assets module and sets: the currency (3 letters), the expiry reminder lead time in days (1..3650; absent = no reminder), the count switch (off = the whole count area answers as a tenant without the module), the role that signs a count sheet (default accountant), the count freeze limit in minutes (1..5760; default 120) and the grants of the storekeeper (any of AssetsRead, AssetsPost; AssetsApprove, AssetsReverse, AssetsReconcile and AssetsCardWrite are never grantable). The write path exists today (PUT /api/v1/tenant/modules/assets/settings answers 200 with the stored settings, 422 with the failed fields, 404 when the module is not installed) and replaces the WHOLE settings map, so the screen must read the stored values first and send every key back; the screen is web/src/modules/assets/settings/AssetsSettingsPage.tsx at /admin/assets/settings (nav item "Asset settings" for ModulesManage, ru/kk/en strings). TENANT SETTING, NOT A BUILD DECISION: whether expiry reminders are on or off for a company (for Client 1 too) is the value of expiry_reminder_lead_days that the company administrator sets here; the product ships no default (absent = no reminder, lib/letflow/modules/assets/assets.ex:182-183) and the build must not hard-code on or off. Owner rule D-269 (A9): whoever holds ModulesManage may use the screen. The screen reads the stored map through GET /api/v1/tenant/modules/assets/settings (ModulesManage, added by T-4249) and sends every key back, overwriting only what the user changed. Currency and storekeeper_grants each have a second owner (the currency directory PUT /currencies/:code, where the tenant currency wins over the module setting: lib/letflow/modules/assets/settings.ex:33-52; and PUT /tenant/role-grants, audited: lib/letflow/api/tenant_grants.ex:106), so the screen shows the effective currency and the grants read-only with a link to where they change. Practice followed: configuration of a module by the tenant administrator without a developer (tenant customization of a SaaS product), ISO 55000 asset register verification and EN 13306-style planned reminders as the reasons for the count and expiry settings; sources: ISO 55000:2014 clause 7.5 (information requirements, UNVERIFIED clause), IAS 16 (periodic physical verification of items, UNVERIFIED paragraph). CORE: the six keys of the closed settings schema. TENANT CUSTOMIZATION: every value of the six.
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- ModulesManage
+- `PLATFORM_ADMIN` -- ModulesManage (platform tenant only)
+
+**Steps.**
+
+1. **TENANT_ADMIN**: screen `settings -> AssetsSettingsPage`, call `PUT /api/v1/tenant/modules/assets/settings`, function `Installs.put_settings/3`, `JsonSchema.validate (settings_schema of the assets manifest)`
+   Result: the six settings are saved as one whole map; 200 with the stored settings, or 422 with the failed fields
+2. **TENANT_ADMIN**: screen `settings -> AssetsSettingsPage`, call `GET /api/v1/tenant/modules/assets/settings`, function `Installs.list_installed/1 (the active row of the module)`
+   Result: the screen reads the stored map and sends every key back to the whole-map PUT
+3. **SYSTEM**: function `Assets.Settings.currency/1`, `Assets.Settings.expiry_lead_days/1`, `Assets.Settings.count_enabled?/1`, `Assets.Settings.count_signer_role/1`, `Assets.Settings.count_freeze_limit_minutes/1`, `TenantGrants.overlay_from_settings/1`
+   Result: the saved values take effect: the reminder runs only when the lead days are set, the count routes answer 404 while count_enabled is off, the signer role and freeze limit default to accountant and 120
+
+**Refusals.**
+
+- a role without ModulesManage (storekeeper) is refused 403 before the body is read
+- a value outside the schema (currency of 2 letters, lead days 0 or 3651, freeze limit 5761, a grant AssetsApprove, an unknown key) is 422 with the failed fields and nothing is stored
+- the module not installed is 404
+- a request with no credential or a credential of another tenant is refused and changes nothing
+
+**Runner scenario.**
+
+- `test/uat/processes/BP-ASSETS-19-module-settings-screen.json` (runner id `BP-ASSETS-19-module-settings-screen`)
+
+**Status.**
+
+- implementation: `implemented` (requirement: REQ-921 (owner order of 8 Dec 2026, backlog item A9, D-269))
+- UAT: scripted -- the runner scenario above runs this process.
+- security: no
+
+## BP-ASSETS-20 -- The author withdraws their own pending posting request
+
+Stage 1 of owner decision D-224: the person who issued an asset document and so started its posting request takes it back before it is approved. The pending instance and the issued document are cancelled in one transaction, nothing is posted, one audit row task.withdrawn is written. Nobody else may, an administrator included (the override is stage 2, not built).
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- AssetsWithdraw
+
+**Steps.**
+
+1. **TENANT_ADMIN**: call `POST /api/v1/modules/assets/documents/:id/withdraw`
+   Result: the pending posting request and the issued document are cancelled
+
+**Refusals.**
+
+- another person, an administrator included, is 403 not_request_author
+- a posted or reversed document is 409 document_posted (use a reversal)
+- a draft or cancelled document is 409 document_not_issued
+- a fixed-asset acquisition request is 409 request_not_pending
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `implemented` (requirement: T-3663, D-224 stage 1 (the assets half of T-3459))
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+**Gaps.**
+
+- Tested by test/letflow/modules/assets/withdraw_request_test.exs (WT-1..WT-7). No UAT scenario yet; the storekeeper cannot hold the permission in this stage.
+
 ## Orphans (docs/bp/orphans-assets.md)
 
 This area has no orphan file (`docs/bp/orphans-assets.md` does not exist).
 
 ## Gaps of the area
 
-- 2 process(es) have no runner scenario: BP-ASSETS-07, BP-ASSETS-10
+- 3 process(es) have no runner scenario: BP-ASSETS-07, BP-ASSETS-10, BP-ASSETS-20

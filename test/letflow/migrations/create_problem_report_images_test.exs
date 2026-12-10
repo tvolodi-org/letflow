@@ -12,7 +12,7 @@ defmodule Letflow.CreateProblemReportImagesTest do
     schema = fx.schema_name
 
     assert {@version, CreateProblemReportImages} =
-             Enum.at(TenantProvisioning.tenant_scoped_migrations(), -19)
+             Enum.at(TenantProvisioning.tenant_scoped_migrations(), -23)
 
     assert :ok =
              Ecto.Migrator.down(Repo, @version, CreateProblemReportImages,

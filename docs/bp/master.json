@@ -640,11 +640,15 @@
     "id": "BP-MASTER-08",
     "area": "master",
     "title": "Maintain lots of an item",
-    "description": "The tenant administrator records a lot (batch) of an active item with a code, a producer, a mark and an expiry date, corrects it and retires it. One item has one lot per code.",
+    "description": "The tenant administrator records a lot (batch) of an active item with a code, a producer, a mark, an expiry date and a quality status, corrects it and retires it, and holds, releases or rejects it. One item has one lot per code.",
     "actors": [
       {
         "role": "TENANT_ADMIN",
         "permission": "CatalogLotsWrite"
+      },
+      {
+        "role": "TENANT_ADMIN",
+        "permission": "CatalogLotQuality"
       }
     ],
     "preconditions": [
@@ -663,8 +667,8 @@
         ],
         "route": "POST /api/v1/modules/catalog_items/lots",
         "code_refs": [
-          "lib/letflow/modules/catalog_items/router.ex:31",
-          "lib/letflow/modules/catalog_items/lots.ex:49"
+          "lib/letflow/modules/catalog_items/router.ex:38",
+          "lib/letflow/modules/catalog_items/lots.ex:60"
         ],
         "result": "a lot of an active item (201); a retired item is refused (item_inactive); a second lot code for the item is refused (422 record_payload_invalid)"
       },
@@ -678,8 +682,8 @@
         ],
         "route": "PATCH /api/v1/modules/catalog_items/lots/:id",
         "code_refs": [
-          "lib/letflow/modules/catalog_items/router.ex:35",
-          "lib/letflow/modules/catalog_items/lots.ex:66"
+          "lib/letflow/modules/catalog_items/router.ex:42",
+          "lib/letflow/modules/catalog_items/lots.ex:77"
         ],
         "result": "producer, mark or expiry date (YYYY-MM-DD) corrected (200); the item and the code cannot change"
       },
@@ -693,10 +697,23 @@
         ],
         "route": "POST /api/v1/modules/catalog_items/lots/:id/retire",
         "code_refs": [
-          "lib/letflow/modules/catalog_items/router.ex:39",
-          "lib/letflow/modules/catalog_items/lots.ex:83"
+          "lib/letflow/modules/catalog_items/router.ex:46",
+          "lib/letflow/modules/catalog_items/lots.ex:94"
         ],
         "result": "the lot is inactive (200)"
+      },
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [
+          "Letflow.Modules.CatalogItems.set_lot_quality"
+        ],
+        "route": "POST /api/v1/modules/catalog_items/lots/:id/quality",
+        "code_refs": [
+          "lib/letflow/modules/catalog_items/router.ex:51",
+          "lib/letflow/modules/catalog_items/lots.ex:108"
+        ],
+        "result": "the lot quality status is changed by the transition table (200); needs CatalogLotQuality"
       }
     ],
     "inputs": [
@@ -704,7 +721,8 @@
       "code",
       "producer",
       "mark",
-      "expiry_date"
+      "expiry_date",
+      "quality_status"
     ],
     "outputs": [
       "lot_id"
@@ -937,7 +955,7 @@
         "code_refs": [
           "lib/letflow/modules/org/router.ex:44",
           "lib/letflow/modules/locations/router.ex:48",
-          "lib/letflow/modules/catalog_items/router.ex:31",
+          "lib/letflow/modules/catalog_items/router.ex:37",
           "lib/letflow/modules/codes/router.ex:59",
           "lib/letflow/modules/codes/codes.ex:110",
           "apps/mobile/lib/features/codes/codes_resolve.dart:17",
@@ -1198,7 +1216,9 @@
         "forms": [],
         "functions": [],
         "route": "POST /api/v1/entities/records/:entity_type/import",
-        "code_refs": ["lib/letflow/routers/entities/record_import.ex:148"],
+        "code_refs": [
+          "lib/letflow/routers/entities/record_import.ex:148"
+        ],
         "result": "413 for an oversized record batch; 422 for malformed CSV, unknown columns, unreadable xlsx or excessive expanded workbook size"
       }
     ],
@@ -1457,5 +1477,145 @@
         "scenario": "SEC-MASTER-05"
       }
     ]
+  },
+  {
+    "id": "BP-MASTER-20",
+    "area": "master",
+    "title": "Convert an amount between units of measure (read only)",
+    "description": "A company administrator asks how much an amount in one unit is in another unit, for example how many kg is 3 t. The answer uses the company's own conversion rows (an item-specific row first, then a general one) and, only between a mass and a volume unit, the item's density. Follows the SI unit relations of ISO 80000. Nothing is written or posted. Customisation: the company's conversion rows, the item-specific rows and the item density.",
+    "actors": [
+      {
+        "role": "TENANT_ADMIN",
+        "permission": "CatalogConversionRead"
+      }
+    ],
+    "preconditions": [
+      "module catalog_items installed",
+      "the company has conversion rows for the units asked (MES plan U2)"
+    ],
+    "tasks": [
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [
+          "Letflow.Modules.CatalogItems.ConvertRead.run/2"
+        ],
+        "route": [
+          "GET /api/v1/modules/catalog_items/convert"
+        ],
+        "code_refs": [
+          "lib/letflow/modules/catalog_items/router.ex:49",
+          "lib/letflow/modules/catalog_items/convert_read.ex:18"
+        ],
+        "result": "200 {amount, rounded, via}; 404 unknown unit or item; 422 conversion_not_found, density_missing, conversion_ambiguous, dimension_mismatch, invalid_amount, invalid_conversion_row"
+      }
+    ],
+    "inputs": [
+      "amount",
+      "from",
+      "to",
+      "item_id"
+    ],
+    "outputs": [
+      "amount",
+      "rounded",
+      "via"
+    ],
+    "refusals": [
+      "a caller without CatalogConversionRead: 403",
+      "an unknown unit or item, or one of another company: 404",
+      "no conversion row between the units: 422 conversion_not_found",
+      "mass to volume without an item density: 422 density_missing",
+      "two equal-rank rows: 422 conversion_ambiguous",
+      "units of other dimensions: 422 dimension_mismatch",
+      "a stored row with a factor that is not positive: 422 invalid_conversion_row"
+    ],
+    "tests": [
+      "test/letflow/modules/catalog_items/convert_route_test.exs"
+    ],
+    "scenario": null,
+    "uat": "not automated yet (read-only route; no scenario)",
+    "status": "implemented"
+  },
+  {
+    "id": "BP-MASTER-21",
+    "area": "master",
+    "title": "Go-live check accepts a flat company (tenant marked flat)",
+    "description": "Before a production tenant is used, infra runs the onboarding check (step 8 of the production onboarding runbook). Today it goes RED for a company that has no storekeeper group member and exactly one employee linked to that person, and for any number of active employees other than one. D-269 (7 Dec 2026, the PM default of item 4): a flat company is allowed when the tenant is marked flat. A flat company is a small company where one person does all the roles (all administrators, no separate storekeeper, one organisation unit). The tenant administrator marks the tenant flat in the tenant settings; the check then reads the mark and does not raise the storekeeper and active-employee-count reds for it. Tenants without the mark keep the present rules unchanged. Common practice: a go-live readiness check is a set of tenant-configurable gates (ITIL 4 release/deployment readiness criteria; ISO/IEC 20000-1:2018 clause 8.5 release and deployment management), so the gate follows the tenant's declared organisation shape (UNVERIFIED clause number; sources to be cited by the design). CORE: the check and its reds. TENANT CUSTOMIZATION: the flat mark (a tenant setting, upgrade-safe).",
+    "actors": [
+      {
+        "role": "TENANT_ADMIN",
+        "permission": "TenantSettingsManage"
+      },
+      {
+        "role": "PLATFORM_ADMIN",
+        "permission": "release eval (infra, no HTTP permission)"
+      }
+    ],
+    "preconditions": [
+      "tenant onboarded and its realm, host and modules set (steps 1-7 of the runbook)",
+      "a flat company: one unit, all roles held by the administrators, the storekeeper group may be empty"
+    ],
+    "tasks": [
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [
+          "tenant setting: flat company mark (planned: a new key of the closed list, name chosen by the design)"
+        ],
+        "route": [
+          "PATCH /api/v1/tenant/settings"
+        ],
+        "code_refs": [
+          "lib/letflow/routers/tenant_settings.ex:46",
+          "lib/letflow/identity/tenant_settings.ex:35"
+        ],
+        "result": "today the closed list of keys has no flat mark and the PATCH refuses an unknown key; planned: the mark is accepted, a boolean, absent = not flat"
+      },
+      {
+        "actor": "PLATFORM_ADMIN",
+        "forms": [],
+        "functions": [
+          "Letflow.Release.tenant_onboarding_check/2"
+        ],
+        "route": null,
+        "code_refs": [
+          "lib/letflow/release.ex:567",
+          "lib/letflow/release/tenant_onboarding_check.ex:105"
+        ],
+        "result": "the report for the tenant, the final line READY or RED"
+      },
+      {
+        "actor": "PLATFORM_ADMIN",
+        "forms": [],
+        "functions": [
+          "Letflow.Release.TenantOnboardingCheck.run/2"
+        ],
+        "route": null,
+        "code_refs": [
+          "lib/letflow/release/tenant_onboarding_check.ex:455",
+          "lib/letflow/release/tenant_onboarding_check.ex:503"
+        ],
+        "result": "today: storekeeper_missing / storekeeper_link_missing when no active STOREKEEPER member linked to an employee (line 455 onward), active_employee_count when the count is not exactly 1 (line 503 onward); planned: for a tenant marked flat neither is raised (the line shows INFO with the counts), employee user links stay checked"
+      }
+    ],
+    "inputs": [
+      "tenant slug",
+      "the flat mark of the tenant"
+    ],
+    "outputs": [
+      "the readiness report line per check",
+      "READY or RED with the failed check names"
+    ],
+    "refusals": [
+      "a tenant NOT marked flat keeps the reds storekeeper_missing, storekeeper_link_missing and active_employee_count as today",
+      "a caller without the tenant settings permission cannot set the mark: 403",
+      "a non-boolean mark is refused 422 like any bad setting value",
+      "the check stays read-only and never prints ids, names or e-mail addresses (its own moduledoc rule)"
+    ],
+    "scenario": null,
+    "uat": "not walkable on the runner: the check is a release eval run by infra, not an HTTP route; proof is the unit test of the check (test/letflow/release/tenant_onboarding_check_test.exs, the build task adds the flat cases). UAT assumption, to be confirmed by the process owner: the mark is a tenant setting; the owner's answer (D-269) names only 'marked flat'.",
+    "requirement": "no REQ entry on main yet: build task 'feat(master): onboarding check accepts a flat company marked flat (M-20)' of docs/backlog-ranked.md section 5; owner answer D-269 item 4",
+    "status": "planned"
   }
 ]

@@ -273,3 +273,5 @@ grep -n 'version: "' lib/letflow/modules/stock/stock.ex  # 0.17.0 at writing
 sed -n 70,90p priv/modules/locations/pack.json          # location_type values
 git ls-tree -r origin/main --name-only | grep 'decisions/008'   # 0086 is the highest, 0087 free
 ```
+
+T-4250 (MES-S2) decided: D2 an absent `quality_status` counts as released (merged writer), not held; D3 the neutral guard summary gained `in_keys` (keys of the positive legs) to tell the to-side of a transfer; the freeze keeps the wire code `location_frozen`, the lot rule answers `posting_held` through an unaliased guard answer.

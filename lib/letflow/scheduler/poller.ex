@@ -200,6 +200,9 @@ defmodule Letflow.Scheduler.Poller do
 
   ## T-3303 addition -- the sweep of abandoned empty starts
 
+  M-7 C addition: a TWELFTH per-tenant sweep, `maybe_run_maintenance_plan_sweep/2`, same shape, flag
+  `Letflow.Scheduler.MaintenancePlanSweep.enabled?/0` (config `:maintenance_plan_sweep`, default off).
+
   An ELEVENTH per-tenant sweep, `maybe_run_abandoned_start_sweep/2`, same shape: one `run_sweep/4`,
   `with_admission/3`, inline `try/rescue -> :ok`, and its own cadence
   (`Letflow.Instances.AbandonedStartSweep.due?/1`, tracked in the state as
@@ -222,6 +225,7 @@ defmodule Letflow.Scheduler.Poller do
   alias Letflow.Admission
   alias Letflow.Engine
   alias Letflow.Instances.AbandonedStartSweep
+  alias Letflow.Scheduler.MaintenancePlanSweep
   alias Letflow.Metrics.Registry, as: MetricsRegistry
   alias Letflow.Obs.Alerts
   alias Letflow.ScheduledJobs
@@ -327,6 +331,9 @@ defmodule Letflow.Scheduler.Poller do
 
           partition_maintenance_state =
             maybe_run_abandoned_start_sweep(schemas, partition_maintenance_state)
+
+          partition_maintenance_state =
+            maybe_run_maintenance_plan_sweep(schemas, partition_maintenance_state)
 
           Map.put(partition_maintenance_state, :last_tick_started_at, now)
 
@@ -609,6 +616,28 @@ defmodule Letflow.Scheduler.Poller do
       end)
 
       Map.put(state, :last_abandoned_start_run_at, DateTime.utc_now())
+    else
+      state
+    end
+  end
+
+  # M-7 C: the daily sweep of the maintenance period plans (a TWELFTH per-tenant sweep, the shape of
+  # maybe_run_abandoned_start_sweep/2): flag read fresh each tick, off (the default) queries nothing; own
+  # cadence, own admission unit, a rescue per tenant.
+  defp maybe_run_maintenance_plan_sweep(schemas, state) do
+    if MaintenancePlanSweep.enabled?() and
+         MaintenancePlanSweep.due?(Map.get(state, :last_maintenance_plan_sweep_at)) do
+      run_sweep(schemas, :maintenance_plan_sweep, sweep_concurrency(), fn schema_name ->
+        with_admission(schema_name, :maintenance_plan_sweep, fn ->
+          try do
+            MaintenancePlanSweep.run(schema_name)
+          rescue
+            _ -> :ok
+          end
+        end)
+      end)
+
+      Map.put(state, :last_maintenance_plan_sweep_at, DateTime.utc_now())
     else
       state
     end
