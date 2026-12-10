@@ -366,7 +366,7 @@
             "type": "unique"
           }
         ],
-        "description": "M-6 (REQ-914, BP-MAINTENANCE-24). The link of one assets_card to one maintenance_class, with the per-card exceptions (a work type excluded, or the card's own period). asset_card_id is a declarative record id of an assets_card checked in code (decision 0076); one record per card. class_id null = unlinked. The foreign_keys entry promotes class_id to a uuid column with ON DELETE RESTRICT.",
+        "description": "M-6 (REQ-914, BP-MAINTENANCE-24). The link of one assets_card to one maintenance_class, with the per-card exceptions (a work type excluded, or the card's own period). asset_card_id is a declarative record id of an assets_card checked in code (decision 0076); one record per card. M-9 (REQ-924): work_anchors maps a work key to the anchor date of its moved series (a planner's series move); absent reads the link date. class_id null = unlinked. The foreign_keys entry promotes class_id to a uuid column with ON DELETE RESTRICT.",
         "display_name": "Maintenance card class link",
         "fields": [
           {
@@ -390,6 +390,11 @@
             "name": "linked_on",
             "required": false,
             "type": "date"
+          },
+          {
+            "name": "work_anchors",
+            "required": false,
+            "type": "json"
           }
         ],
         "foreign_keys": [
@@ -403,7 +408,7 @@
       },
       "display_name": "Maintenance card class link",
       "entity_definition_id": "41965e7c-e2c7-a1fb-0a65-8b49e8fc05d6",
-      "logical_shape_version": "d89e3ffc09837b82f4259468abd3023ae7ba0e83d88d21339b6b8d616621eb7b",
+      "logical_shape_version": "2ec5fa8e475525a647e21d4da6a2dea4da0cc3f2447489ca6316136b57025348",
       "name": "maintenance_card_class"
     },
     {
@@ -592,5 +597,5 @@
   "pack_id": "letflow-maintenance",
   "service_catalog_entries": [],
   "variable_schemas": [],
-  "version": "0.9.0"
+  "version": "0.10.0"
 }

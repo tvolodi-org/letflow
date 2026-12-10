@@ -235,7 +235,11 @@ defmodule Letflow.Modules.Maintenance.Plans do
     with true <- is_binary(card_id),
          {:ok, anchor} <- Date.from_iso8601(lfv["linked_on"] || "") do
       start = latest(anchor, Date.from_iso8601(class.field_values["plan_resumed_on"] || ""))
-      works = Combine.effective_works(class.field_values["work_types"], lfv["exceptions"] || %{})
+
+      works =
+        class.field_values["work_types"]
+        |> Combine.effective_works(lfv["exceptions"] || %{})
+        |> Combine.with_anchors(lfv["work_anchors"] || %{})
 
       frontier =
         Map.new(works, fn w -> {w["key"], ctx.frontier[{card_id, class.record_id, w["key"]}]} end)
@@ -340,7 +344,7 @@ defmodule Letflow.Modules.Maintenance.Plans do
       "description" => description(entry, cand.works),
       "urgency" => "normal",
       "type" => "preventive",
-      "planned_date" => entry["date"]
+      "planned_date" => Map.get(cand, :planned_date, entry["date"])
     }
 
     order_opts =
@@ -482,6 +486,364 @@ defmodule Letflow.Modules.Maintenance.Plans do
   defp reason_text(reason) when is_atom(reason), do: Atom.to_string(reason)
   defp reason_text({reason, _}) when is_atom(reason), do: Atom.to_string(reason)
   defp reason_text(_other), do: "failed"
+
+  # --- M-9: the planner moves a due date ----------------------------------------------------------
+
+  @move_keys ~w(work_key due_date new_date scope reason)
+  @max_reason 500
+  @max_move_days 730
+
+  @doc """
+  M-9 (REQ-924, BP-MAINTENANCE-29): moves ONE due date of one work of a card's plan. `attrs`:
+  `work_key`, `due_date` (the ORIGINAL date the plan computed), `new_date`, optional `scope`
+  (`this_date`, the default, or `series`) and `reason`. `opts`: `:actor_id` (required), `:activator`,
+  `:actor_roles`, `:today` (tests only).
+
+  If an order exists for that due date it is re-dated (`Orders.redate/4`, only `open` or `in_work`);
+  otherwise the NEXT due entry of the work is made now with `planned_date` = `new_date`. The order key and
+  the due rows keep the ORIGINAL date, so a later run or sweep makes nothing twice. `series` also stores
+  `work_anchors` on the card link (every work of the visit), so the following dates count from `new_date`
+  (dates of the new series at or before the original date are not made). One
+  `maintenance_plan.due_moved` audit row per change; a retry of the same body is a no-op (`changed:
+  false`, no second row). No transaction surrounds the steps (the replay path of `Orders.create/3`
+  cannot run inside one): a crash after the order and before the audit is repaired by a retry, where the
+  order exists and the case becomes the re-date.
+  """
+  @spec move_due(String.t(), term(), term(), map()) :: {:ok, map()} | {:error, term()}
+  def move_due(prefix, card_id, attrs, opts) when is_binary(prefix) and is_map(opts) do
+    actor = Map.fetch!(opts, :actor_id)
+    today = Map.get(opts, :today) || today(prefix)
+
+    with {:ok, move} <- check_move(attrs, today),
+         {:ok, card} <- ReadApi.lookup(prefix, card_id, ["assets_card"]),
+         {:ok, link} <- move_link(prefix, card),
+         {:ok, class} <- fetch_class(prefix, link.field_values["class_id"]),
+         :ok <- plan_active(class),
+         {:ok, ctx} <- move_context(prefix, card, link, class, move) do
+      do_move(prefix, ctx, move, actor, opts)
+    end
+  end
+
+  defp check_move(attrs, today) when is_map(attrs) do
+    with :ok <- move_keys(attrs),
+         {:ok, work_key} <- move_text(attrs["work_key"], :work_key_unknown, 200),
+         {:ok, due} <- move_date(attrs["due_date"], :due_date_invalid),
+         {:ok, new} <- move_date(attrs["new_date"], :new_date_invalid),
+         {:ok, scope} <- move_scope(Map.get(attrs, "scope", "this_date")),
+         {:ok, reason} <- move_reason(Map.get(attrs, "reason")),
+         :ok <- move_range(new, today) do
+      {:ok, %{work_key: work_key, due: due, new: new, scope: scope, reason: reason, today: today}}
+    end
+  end
+
+  defp check_move(_attrs, _today), do: {:error, :move_invalid}
+
+  defp move_keys(attrs) do
+    case Enum.find(Map.keys(attrs), &(&1 not in @move_keys)) do
+      nil -> :ok
+      key -> {:error, {:field_not_allowed, to_string(key)}}
+    end
+  end
+
+  defp move_text(text, _error, max) when is_binary(text) and byte_size(text) in 1..max//1,
+    do: {:ok, text}
+
+  defp move_text(_other, error, _max), do: {:error, error}
+
+  defp move_date(text, error) when is_binary(text) and byte_size(text) <= 10 do
+    case Date.from_iso8601(text) do
+      {:ok, date} -> {:ok, date}
+      _ -> {:error, error}
+    end
+  end
+
+  defp move_date(_other, error), do: {:error, error}
+
+  defp move_scope(scope) when scope in ["this_date", "series"], do: {:ok, scope}
+  defp move_scope(_other), do: {:error, :scope_invalid}
+
+  defp move_reason(nil), do: {:ok, nil}
+
+  defp move_reason(text) when is_binary(text) do
+    cond do
+      byte_size(text) > @max_reason -> {:error, :reason_too_long}
+      String.valid?(text) -> {:ok, text}
+      true -> {:error, :reason_invalid}
+    end
+  end
+
+  defp move_reason(_other), do: {:error, :reason_invalid}
+
+  defp move_range(new, today) do
+    cond do
+      Date.compare(new, today) == :lt ->
+        {:error, :new_date_in_past}
+
+      Date.compare(new, Date.shift(today, day: @max_move_days)) == :gt ->
+        {:error, :new_date_out_of_range}
+
+      true ->
+        :ok
+    end
+  end
+
+  defp move_link(prefix, card) do
+    record_id = card["record_id"]
+
+    link =
+      if is_binary(record_id) do
+        Repo.one(
+          from(l in Latest,
+            where:
+              l.entity_type == @link_type and not l.deleted and
+                fragment("?->>'asset_card_id' = ?", l.field_values, ^record_id)
+          ),
+          prefix: prefix
+        )
+      end
+
+    case link do
+      %Latest{field_values: %{"class_id" => class_id}} when is_binary(class_id) -> {:ok, link}
+      _ -> {:error, :not_found}
+    end
+  end
+
+  defp plan_active(%Latest{field_values: fv}) do
+    if fv["active"] == true and Map.get(fv, "plan_status", "active") == "active",
+      do: :ok,
+      else: {:error, :plan_not_active}
+  end
+
+  defp move_context(prefix, card, link, class, move) do
+    lfv = link.field_values
+
+    works =
+      class.field_values["work_types"]
+      |> Combine.effective_works(lfv["exceptions"] || %{})
+      |> Combine.with_anchors(lfv["work_anchors"] || %{})
+
+    work = Enum.find(works, &(&1["key"] == move.work_key))
+
+    with %{} <- work,
+         {:ok, anchor} <- Date.from_iso8601(lfv["linked_on"] || "") do
+      rows = due_rows(prefix, card["record_id"], class.record_id)
+
+      {:ok,
+       %{
+         card: card,
+         link: link,
+         class: class,
+         work: work,
+         works: works,
+         anchor: anchor,
+         rows: rows
+       }}
+    else
+      nil -> {:error, :work_key_unknown}
+      _ -> {:error, :not_found}
+    end
+  end
+
+  defp due_rows(prefix, card_id, class_id) do
+    from(l in Latest,
+      where:
+        l.entity_type == @due_type and not l.deleted and
+          fragment("?->>'asset_card_id' = ?", l.field_values, ^card_id) and
+          fragment("?->>'plan_id' = ?", l.field_values, ^class_id)
+    )
+    |> Repo.all(prefix: prefix)
+    |> Enum.map(& &1.field_values)
+  end
+
+  defp do_move(prefix, ctx, move, actor, opts) do
+    due_iso = Date.to_iso8601(move.due)
+    new_iso = Date.to_iso8601(move.new)
+    mine = Enum.filter(ctx.rows, &(&1["work_key"] == move.work_key))
+
+    prev =
+      mine
+      |> Enum.map(& &1["due_date"])
+      |> Enum.filter(&(is_binary(&1) and &1 < due_iso))
+      |> Enum.max(fn -> nil end)
+
+    next = Combine.next_date(ctx.work, ctx.anchor, move.due)
+
+    cond do
+      prev != nil and new_iso <= prev ->
+        {:error, :new_date_before_last}
+
+      move.scope == "this_date" and next != nil and Date.compare(move.new, next) != :lt ->
+        {:error, :new_date_after_next}
+
+      true ->
+        case Enum.find(mine, &(&1["due_date"] == due_iso)) do
+          %{"order_id" => order_id} when is_binary(order_id) ->
+            move_existing(prefix, ctx, move, order_id, actor)
+
+          _ ->
+            move_new(prefix, ctx, move, actor, opts)
+        end
+    end
+  end
+
+  defp move_existing(prefix, ctx, move, order_id, actor) do
+    keys = for r <- ctx.rows, r["order_id"] == order_id, do: r["work_key"]
+    new_iso = Date.to_iso8601(move.new)
+    anchors = ctx.link.field_values["work_anchors"] || %{}
+
+    with {:ok, order} <- Orders.get(prefix, order_id) do
+      old = order["planned_date"]
+
+      same_anchors? = Enum.all?(keys, &(Map.get(anchors, &1) == new_iso))
+
+      if old == new_iso and (move.scope == "this_date" or same_anchors?) do
+        {:ok, move_view(ctx, move, order_id, keys, false)}
+      else
+        with {:ok, _} <- redate_unless_same(prefix, order_id, old, new_iso, actor),
+             :ok <- store_anchors(prefix, ctx, move, keys, actor),
+             :ok <- audit_move(prefix, actor, ctx, move, keys, order_id, old, false) do
+          {:ok, move_view(ctx, move, order_id, keys, true)}
+        else
+          {:error, :not_found} -> {:error, :order_not_redatable}
+          {:error, _} = error -> error
+        end
+      end
+    end
+  end
+
+  defp redate_unless_same(_prefix, _order_id, old, new, _actor) when old == new, do: {:ok, :same}
+
+  defp redate_unless_same(prefix, order_id, _old, new, actor),
+    do: Orders.redate(prefix, order_id, new, %{actor_id: actor})
+
+  defp move_new(prefix, ctx, move, actor, opts) do
+    class = ctx.class
+    lfv = ctx.link.field_values
+    settings = Settings.plan_settings(prefix)
+
+    ctx_run = %{
+      today: move.today,
+      until: move.due,
+      mode: settings.combine_mode,
+      frontier: frontier(prefix)
+    }
+
+    entry =
+      ctx.link
+      |> card_entries(class, ctx_run)
+      |> Enum.find(fn c -> move.work_key in [c.entry["work_key"] | c.entry["includes"]] end)
+
+    cond do
+      entry == nil or entry.entry["date"] != Date.to_iso8601(move.due) ->
+        {:error, :due_date_not_next}
+
+      true ->
+        cand = Map.put(entry, :planned_date, Date.to_iso8601(move.new))
+
+        make_opts =
+          opts |> Map.take([:actor_id, :activator, :actor_roles]) |> Map.put(:actor_id, actor)
+
+        case make(prefix, cand, ctx.card, make_opts) do
+          {tag, _} when tag in [:made, :existing, :duplicate] ->
+            finish_new(prefix, ctx, move, cand, actor, lfv)
+
+          {:inactive, _} ->
+            {:error, :asset_card_inactive}
+
+          {:failed, _, reason} ->
+            {:error, if(is_atom(reason), do: reason, else: :move_failed)}
+        end
+    end
+  end
+
+  defp finish_new(prefix, ctx, move, cand, actor, _lfv) do
+    keys = [cand.entry["work_key"] | cand.entry["includes"]]
+    due_iso = Date.to_iso8601(move.due)
+
+    order_id =
+      prefix
+      |> due_rows(ctx.card["record_id"], ctx.class.record_id)
+      |> Enum.find_value(fn r ->
+        if r["work_key"] == cand.entry["work_key"] and r["due_date"] == due_iso, do: r["order_id"]
+      end)
+
+    with :ok <- store_anchors(prefix, ctx, move, keys, actor),
+         :ok <- audit_move(prefix, actor, ctx, move, keys, order_id, due_iso, true) do
+      {:ok, move_view(ctx, move, order_id, keys, true)}
+    end
+  end
+
+  defp store_anchors(_prefix, _ctx, %{scope: "this_date"}, _keys, _actor), do: :ok
+
+  defp store_anchors(prefix, ctx, move, keys, actor) do
+    new_iso = Date.to_iso8601(move.new)
+    old = ctx.link.field_values["work_anchors"] || %{}
+    anchors = Enum.reduce(keys, old, &Map.put(&2, &1, new_iso))
+
+    attrs = %{
+      entity_type: @link_type,
+      record_id: ctx.link.record_id,
+      field_values: Map.put(ctx.link.field_values, "work_anchors", anchors),
+      actor_id: actor,
+      idempotency_key: Ecto.UUID.generate()
+    }
+
+    # scope-all: SEC-518-R1 (maintenance module, own-record system path; the caller is checked tenant-wide by Maintenance.Access)
+    case Records.update_record(attrs, prefix, owner()) do
+      {:ok, _} -> :ok
+      {:error, {:definition_not_found, _}} -> {:error, :definition_not_active}
+      {:error, :definition_not_found} -> {:error, :definition_not_active}
+      {:error, _} = error -> error
+    end
+  end
+
+  defp audit_move(prefix, actor, ctx, move, keys, order_id, old_date, made?) do
+    old_anchors = ctx.link.field_values["work_anchors"] || %{}
+
+    before_state =
+      %{"planned_date" => old_date}
+      |> then(fn b ->
+        if move.scope == "series",
+          do: Map.put(b, "work_anchors", Map.take(old_anchors, keys)),
+          else: b
+      end)
+
+    audit(
+      prefix,
+      actor,
+      nil,
+      "maintenance_plan.due_moved",
+      @link_type,
+      ctx.link.record_id,
+      before_state,
+      %{
+        "asset_card_id" => ctx.card["record_id"],
+        "plan_id" => ctx.class.record_id,
+        "work_key" => move.work_key,
+        "work_keys" => keys,
+        "due_date" => Date.to_iso8601(move.due),
+        "planned_date" => Date.to_iso8601(move.new),
+        "scope" => move.scope,
+        "reason" => move.reason,
+        "order_id" => order_id,
+        "order_made" => made?
+      }
+    )
+  end
+
+  defp move_view(ctx, move, order_id, keys, changed) do
+    %{
+      "card_id" => ctx.card["record_id"],
+      "plan_id" => ctx.class.record_id,
+      "work_key" => move.work_key,
+      "due_date" => Date.to_iso8601(move.due),
+      "planned_date" => Date.to_iso8601(move.new),
+      "scope" => move.scope,
+      "order_id" => order_id,
+      "work_keys" => keys,
+      "changed" => changed
+    }
+  end
 
   # --- pause, resume, end -----------------------------------------------------------------------
 

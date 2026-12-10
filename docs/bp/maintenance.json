@@ -1751,8 +1751,8 @@
           "PUT /api/v1/modules/maintenance/classes/:id/plan (body: status active, paused or ended)"
         ],
         "code_refs": [
-          "lib/letflow/modules/maintenance/plans.ex:398",
-          "lib/letflow/modules/maintenance/router.ex:258"
+          "lib/letflow/modules/maintenance/plans.ex:852",
+          "lib/letflow/modules/maintenance/router.ex:269"
         ],
         "result": "a paused plan makes no order; resume makes none for the paused dates; an ended plan is never deleted, cannot be resumed (409 plan_ended) and its open orders finish; a changed period applies to dates not yet generated"
       },
@@ -1768,9 +1768,9 @@
           "POST /api/v1/modules/maintenance/plans/run"
         ],
         "code_refs": [
-          "lib/letflow/modules/maintenance/plans.ex:63",
-          "lib/letflow/modules/maintenance/combine.ex:48",
-          "lib/letflow/modules/maintenance/router.ex:280"
+          "lib/letflow/modules/maintenance/plans.ex:69",
+          "lib/letflow/modules/maintenance/combine.ex:112",
+          "lib/letflow/modules/maintenance/router.ex:281"
         ],
         "result": "one preventive order per due period inside the horizon (key = hash of card, class, lead work, date), caps per class and per run, the combine mode of BP-MAINTENANCE-25, the last past period only after a long stop with ONE maintenance_plan.periods_skipped audit row; the answer counts made, existing, waiting, skipped periods and failed entries"
       }
@@ -1952,62 +1952,68 @@
     "id": "BP-MAINTENANCE-29",
     "area": "maintenance",
     "title": "The planner moves the next due date; the change is recorded - M-9",
-    "description": "A planner opens one plan item (or the order of that date) and moves its next due date with a date picker, with an optional reason. By default only THIS date moves; the series (the dates after it) moves only when the planner picks 'move the series' (then the anchor shifts) (D-243 point 4; open point 1 of T-3653 section 7: the owner confirms 'this date only' as the default). If the order for that date already exists it is re-dated, not duplicated (the due key stays the original). Every change writes a plan-change row: who, when, old value, new value, reason, scope. Common practice: preventive maintenance as planned, periodic work per equipment class (EN 13306:2017 terminology of preventive and planned maintenance; Moubray, Reliability-centered Maintenance, 2nd ed. 1997, grouping of tasks into one visit; clause and page numbers UNVERIFIED, not opened in this step). CORE: class, work types with periods, one order per due date, combine rule. TENANT CUSTOMIZATION: the classes, the work types and periods, the combine mode, the caps, the horizon. Side of the rule: a human decision, so a business process; the re-dating is a function. Uses the audit pattern of the order (Audit.insert_entry at lib/letflow/modules/maintenance/orders.ex:745).",
+    "description": "A planner opens one plan item (or the order of that date) and moves its next due date with a date picker, with an optional reason. By default only THIS date moves; the series (the dates after it) moves only when the planner picks 'move the series' (then the anchor shifts) (D-243 point 4; open point 1 of T-3653 section 7: the owner confirms 'this date only' as the default). If the order for that date already exists it is re-dated, not duplicated (the due key stays the original). Every change writes a plan-change row: who, when, old value, new value, reason, scope. Common practice: preventive maintenance as planned, periodic work per equipment class (EN 13306:2017 terminology of preventive and planned maintenance; Moubray, Reliability-centered Maintenance, 2nd ed. 1997, grouping of tasks into one visit; clause and page numbers UNVERIFIED, not opened in this step). CORE: class, work types with periods, one order per due date, combine rule. TENANT CUSTOMIZATION: the classes, the work types and periods, the combine mode, the caps, the horizon. Side of the rule: a human decision, so a business process; the re-dating is a function. Built in T-4230 (REQ-924, module 0.10.0): the backend; the screen is part 2. The plan item is card + work (no plan-item record).",
     "actors": [
       {
         "role": "TENANT_ADMIN (planner)",
-        "permission": "MaintenancePlanManage (new, planned; today only TENANT_ADMIN and PLATFORM_ADMIN would hold it, no role grant)"
+        "permission": "MaintenancePlanManage and MaintenanceOrderManage (existing atoms, no new atom)"
       }
     ],
     "preconditions": [
       "the release flag `:maintenance_enabled` is on (false in config/config.exs:201; OFF on QA and production today; M-3 asks for a per-tenant flag)",
-      "module maintenance is installed for the tenant; version on main is 0.6.0 (lib/letflow/modules/maintenance/maintenance.ex:90), the build task of this row bumps it",
-      "BP-MAINTENANCE-26 exists: a plan item with a next due date; optionally an order for that date"
+      "BP-MAINTENANCE-26 exists: a plan item with a next due date; optionally an order for that date",
+      "module maintenance 0.10.0 is installed for the tenant"
     ],
     "tasks": [
       {
         "actor": "TENANT_ADMIN (planner)",
         "forms": [
-          "admin/maintenance/orders/:id (existing page, web/src/modules/maintenance/maintenanceRoutes.tsx:27): 'Planned date' with a date picker (new field)",
-          "plan item detail (planned)"
+          "screen not built (part 2): 'Planned date' date picker on the order page and the card plan section"
         ],
         "functions": [
-          "Letflow.Modules.Maintenance.Plans.move_due (new, planned: this_date | series)",
-          "Letflow.Modules.Maintenance.Orders (existing, re-dating an order)",
-          "Letflow.Audit.insert_entry (existing)"
+          "Letflow.Modules.Maintenance.Plans.move_due",
+          "Letflow.Modules.Maintenance.Orders.redate",
+          "Letflow.Audit.insert_entry (through Plans.audit/8)"
         ],
-        "route": [
-          "PATCH /api/v1/modules/maintenance/plan-items/:id/next-due (planned)"
-        ],
+        "route": "POST /api/v1/modules/maintenance/cards/:card_id/plan/move",
         "code_refs": [
-          "lib/letflow/modules/maintenance/orders.ex:745",
-          "web/src/modules/maintenance/maintenanceRoutes.tsx:27",
-          "web/src/components/ui/DateField.tsx:76"
+          "lib/letflow/modules/maintenance/plans.ex:513",
+          "lib/letflow/modules/maintenance/orders.ex:678",
+          "lib/letflow/modules/maintenance/router.ex:296"
         ],
-        "result": "the date moved; this date only unless 'series'; the existing order re-dated; a history row with who, when, old, new, reason"
+        "result": "200 with the move view; this date only unless scope series; the existing order re-dated, or the next order made on the new date; one audit row maintenance_plan.due_moved"
       }
     ],
     "inputs": [
-      "plan item",
-      "new date",
+      "card id",
+      "work_key",
+      "due_date (the original date)",
+      "new_date",
       "scope: this_date or series",
       "reason (optional)"
     ],
     "outputs": [
       "the moved date",
-      "a plan-change row"
+      "order id",
+      "an audit row maintenance_plan.due_moved"
     ],
     "refusals": [
-      "a caller without MaintenancePlanManage: 403",
-      "a date in the past or before the last done date: 422",
-      "a closed order is never re-dated (it is never changed, orders.ex moduledoc)"
+      "a caller without MaintenancePlanManage or MaintenanceOrderManage: 403",
+      "new_date in the past, over 730 days, before the last done date or at/after the next date of the series (this_date): 422 new_date_in_past, new_date_out_of_range, new_date_before_last, new_date_after_next",
+      "a date that is not the work's next due date and has no order: 422 due_date_not_next",
+      "a done, closed or cancelled order: 409 order_not_redatable; a paused or ended plan: 409 plan_not_active",
+      "unknown work, bad scope, long reason, unknown key: 422"
     ],
     "scenario": null,
-    "status": "planned",
-    "requirement": "no REQ entry on main yet: build task M-9 is queued after M-7 (PM order 7 Dec 2026, D-269: yes, an audit row)",
-    "tests": [],
+    "status": "partial",
+    "requirement": "REQ-924 (the backend, built by T-4230, module 0.10.0). Remainder, to queue: the screen part (date picker on the order page and the card plan section).",
+    "tests": [
+      "test/letflow/modules/maintenance/plan_move_test.exs MV-1..MV-10",
+      "test/letflow/modules/maintenance/combine_test.exs CB-M1, CB-M2",
+      "test/letflow/modules/maintenance/registration_test.exs M-09"
+    ],
     "automation": "scenario_blocked",
-    "automation_note": "Planned row (D-269, PM order 7 Dec 2026): no code yet; every file named under `new` is PLANNED, not on main. Sizes and order come from docs/backlog-candidates-maintenance.md (team repo). Rows read on main 7 Dec 2026."
+    "automation_note": "Backend built in T-4230; the walkthrough is a draft (test/uat/processes/BP-MAINTENANCE-29-move-due-date.json.draft), blocked: the flag is off on QA."
   },
   {
     "id": "BP-MAINTENANCE-30",

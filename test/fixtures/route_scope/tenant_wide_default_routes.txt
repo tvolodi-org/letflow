@@ -221,6 +221,7 @@ POST /modules/locations/links/retire LocationsWrite
 POST /modules/locations/nodes LocationsWrite
 POST /modules/locations/nodes/:id/move LocationsWrite
 POST /modules/locations/nodes/:id/retire LocationsWrite
+POST /modules/maintenance/cards/:card_id/plan/move MaintenancePlanManage
 POST /modules/maintenance/classes MaintenancePlanManage
 POST /modules/maintenance/meters MaintenancePlanManage
 POST /modules/maintenance/meters/:id/readings MaintenanceMeterReadingEnter

@@ -35,7 +35,7 @@ defmodule Letflow.Modules.Maintenance.Orders do
   `closed_by` and `closed_at`. They are fields of the order record, written by the two write
   handlers of the module (`Letflow.Modules.Maintenance.Handlers`) when the `maintenance_work` and
   the `maintenance_close` tasks are completed, and they are null until then. A closed order is
-  never changed again: no route of the module updates or deletes an order (assign on a closed
+  never changed again: no route of the module updates or deletes an order (except the planner's re-date of an open or in-work order through `Plans.move_due/4`, M-9) (assign on a closed
   order is `order_not_assignable`), and a correction is a new order.
 
   The tenant is `prefix`, derived from the token on the server (INV-1). `opts`: `:actor_id`,
@@ -666,6 +666,35 @@ defmodule Letflow.Modules.Maintenance.Orders do
 
   defp cursor_of(%Latest{inserted_at: at, record_id: rid}),
     do: Base.url_encode64(DateTime.to_iso8601(at) <> "|" <> rid, padding: false)
+
+  # --- re-date (M-9) ----------------------------------------------------------------------------
+
+  @doc """
+  M-9 (REQ-924): moves the `planned_date` of an `open` or `in_work` order to `date` and returns
+  `{:ok, view}`. A done, closed or cancelled order is never changed (`{:error, :order_not_redatable}`).
+  Writes NO audit row of its own: the caller (`Plans.move_due/4`) writes the one row of the change.
+  """
+  @spec redate(String.t(), term(), term(), map()) :: {:ok, map()} | {:error, term()}
+  def redate(prefix, id, date, opts) when is_binary(prefix) and is_map(opts) do
+    actor = Map.fetch!(opts, :actor_id)
+
+    with {:ok, row} <- fetch(prefix, id),
+         %{status: status} when status in ["open", "in_work"] <-
+           Map.get(statuses_of(prefix, [row]), row.record_id, %{status: "unknown"}),
+         {:ok, date} <- check_planned_date(date),
+         {:ok, _} <-
+           update_order(
+             prefix,
+             row.record_id,
+             Map.put(row.field_values, "planned_date", date),
+             actor
+           ) do
+      get(prefix, row.record_id)
+    else
+      %{} -> {:error, :order_not_redatable}
+      {:error, _} = error -> error
+    end
+  end
 
   # --- status -----------------------------------------------------------------------------------
 
