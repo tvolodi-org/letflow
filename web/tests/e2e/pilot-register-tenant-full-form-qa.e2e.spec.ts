@@ -39,6 +39,8 @@ interface Variant {
   hostname: 'typed' | 'empty'
   /** 'any': a 2xx or a readable 4xx passes; 'success': only a 200 with provisioning done passes. */
   expected: 'any' | 'success'
+  /** T-4347: 'gmail' = admin on gmail.com and the spec does NOT open the mail destination first (T-4343 must cope). */
+  adminDomain?: 'internal' | 'gmail'
 }
 const SUFFIX = 'letflow.qa.bizdala.com'
 // T-4344: the purge route refuses a production tenant (409), so exactly ONE variant is production (the one meant to
@@ -47,6 +49,8 @@ const VARIANTS: Variant[] = [
   { name: 'test, language ru', tenantType: 'test', language: 'ru', hostname: 'typed', expected: 'any' },
   { name: 'empty hostname, derived (T-4283)', tenantType: 'test', language: 'en', hostname: 'empty', expected: 'success' },
   { name: 'meant to succeed, explicit hostname', tenantType: 'production', language: 'en', hostname: 'typed', expected: 'success' },
+  // T-4347: type test (purgeable); the domain's destination is deliberately NOT opened before the submit.
+  { name: 'admin on gmail.com, destination not opened (T-4347)', tenantType: 'test', language: 'en', hostname: 'typed', expected: 'success', adminDomain: 'gmail' },
 ]
 
 /** One sentence per variant: an annotation of the report AND a console line (T-4326). */
@@ -159,7 +163,7 @@ test.describe('BP-PLATFORM-01 W: the FULL tenant registration form on QA', () =>
         name: `UAT e2e registration ${id}`,
         hostname: v.hostname === 'empty' ? '' : `${slug}.${SUFFIX}`,
         realm_id: '',
-        admin_email: `reg-${id}@uat.letflow.internal`,
+        admin_email: v.adminDomain === 'gmail' ? `uat-tmp-${id}@gmail.com` : `reg-${id}@uat.letflow.internal`,
         tenant_type: v.tenantType,
         language: v.language,
       }
@@ -175,7 +179,9 @@ test.describe('BP-PLATFORM-01 W: the FULL tenant registration form on QA', () =>
       const listUrl = new URL('/api/v1/outbound-destinations', base).toString()
       const listed = await request.get(listUrl, { headers: { authorization } })
       const already = listed.ok() && (await listed.text()).includes(domain)
-      if (already) {
+      if (v.adminDomain === 'gmail') {
+        recordOutcome(`mail destination ${domain} NOT opened by this spec (T-4347); already present before: ${already}`)
+      } else if (already) {
         recordOutcome(`mail destination ${domain} was already open (not opened by this run, left alone)`)
       } else {
         const door = await request.post(listUrl, { headers: { authorization }, data: { channel: 'email', destination: domain } })
@@ -225,6 +231,20 @@ test.describe('BP-PLATFORM-01 W: the FULL tenant registration form on QA', () =>
         const failure = last === 'ERROR' ? `; error_detail ${describeError(doneState.error_detail)}` : ''
         recordOutcome(`${status} created tenant ${slug}; provisioning ${provisioning}; hostname ${host || '(none)'}${failure}`)
         expect(last, `provisioning of ${slug} after a ${status}`).toBe('COMPLETED')
+        if (v.adminDomain === 'gmail') {
+          // Report which way T-4343 went: a notice warning on the instance, and/or a destination created by the platform.
+          const tl = await request.get(new URL(`/api/v1/instances/${encodeURIComponent(instanceId)}/timeline`, base).toString(), {
+            headers: { authorization },
+          })
+          const tlText = tl.ok() ? await tl.text() : ''
+          const warned = /platform_call_notify_(refused|failed)/.exec(tlText)
+          const after = await request.get(listUrl, { headers: { authorization } })
+          const nowThere = after.ok() && (await after.text()).includes(domain)
+          if (nowThere && !already) doors.push({ domain, authorization })
+          recordOutcome(
+            `T-4343 way: instance notice warning ${warned ? warned[0] : 'none'}; destination ${domain} exists now: ${nowThere} (before: ${already})`,
+          )
+        }
         if (v.hostname === 'empty') {
           expect(host, 'the derived hostname (slug + first allowed suffix)').toBe(`${slug}.${SUFFIX}`)
         }
