@@ -20,11 +20,11 @@ work of this slice.
 | Needs (earlier slice) | What H3 uses from it | State on trunk `d9a3ff8bc` |
 |---|---|---|
 | P-1 (slice 1) | the permission `:HrAccess` (Chief HR Officer); out of the tenant administrator's catch-all, grantable to him (`lib/letflow/api/authorization.ex:2154` `grantable`, `:2213`) | merged (#5642) |
-| One-action approval (audit section 2, row 2) | "Execute and approve" as ONE button with TWO log facts when the module setting `approval` = one person | not on trunk; no task id seen on the board for it (finding 1) |
+| One-action approval (audit section 2, row 2) | "Execute and approve" as ONE button with TWO log facts when the module setting `approval` = one person | not on trunk; for ORDERS it is planned as H2 build task B3 ("execute and approve (mode one person)", [h2-order-engine.md](h2-order-engine.md) section 10); for the other H3 documents (application, contract) no task seen (finding 1) |
 | P-3 (slice 3, T-4374) | the number suffix ("NN-Л/С") and the Л/С counter edited by the HR role with an audit line | in progress (T-4374, step checks), not merged |
 | Codes table (slice 5, T-4376) | nothing directly; hiring writes no timesheet record | design in progress |
 | H1 (slice 6, T-4377) | the HR module shell, the employee card (separate name fields, gender, IIN and document as ordinary fields, status candidate / working / dismissed), the setting `approval`, the Company signer with a date range, the change log, the area `hr` in the process map | design in progress (planned, not yet on main) |
-| H2 (slice 7, T-4378) | the order engine: states, the series П, К, Л/С, the order register, numbering at approval, cancel by a cancelling order | design queued (planned, not yet on main) |
+| H2 (slice 7, T-4378) | the order engine: states, the series П, К, Л/С, the order register, numbering at approval, cancel by a cancelling order | design merged on trunk ([h2-order-engine.md](h2-order-engine.md)); its build tasks B1-B5, W1, W2, B7 are planned, not yet on main |
 
 **Delivered by H3:** the hiring process (5 steps in order, a step "not needed" with a reason, the next step offered with one
 button), two new document kinds (hiring application, labour contract), the hiring order as one order kind of H2's engine, the
@@ -211,7 +211,7 @@ Order top to bottom. "Needs" names what must be MERGED first (a task that only w
 | # | Task (title proposal) | Files (planned) | Needs | Size |
 |---|---|---|---|---|
 | B1 | feat(hr): the hiring application and the labour contract as document kinds, the contract number series and the contract register | the HR module's entity definitions (application, contract, contract register), the contract numbering binding, the validation rules of section 3 for step 2, tests; `docs/bp/hr.json` BP-HR-32 | H1 build, P-3 (suffix not needed here, but the counter edit is) | M (about 8 files) |
-| B2 | feat(hr): the hiring order kind on the order engine, the assignment register posting at approval, status `working`, refusals of step 3 | the order kind definition, the posting handler, the cancel reversal, tests | H2 build, B1 | M (about 8 files) |
+| B2 | feat(hr): the hiring order kind on the order engine, the assignment register posting at approval, status `working`, refusals of step 3 | the order kind definition, the posting handler, the cancel reversal, tests | H2 build B1-B4 ([h2-order-engine.md](h2-order-engine.md) section 10), B1 | M (about 8 files) |
 | B3 | feat(hr): the hiring process (`hr_hiring`, five steps, "not needed" with reason, next step), probation fields, the "probation passed" mark | the HR pack definition, the step-completion handler, the card mark, tests; `docs/bp/hr.json` BP-HR-31, BP-HR-33 | B2, one-action approval (audit row 2) | M (about 10 files) |
 | B4 | feat(platform): Russian words for amounts in tenge and for dates, gender endings | one pure module and its test | none | S (2 to 3 files) |
 | B5 | feat(hr): the tax-deduction ticks on the card | card fields (H1 card definition), tests | H1 build | S |
@@ -241,7 +241,9 @@ scenarios' first nightly verdict goes to the PM (D-275) once sss-co exists.
 ## 11. Findings
 
 1. **One-action approval at run time is not on trunk** (audit 1.6: the stored `one_action` is not read; a route stage refuses the
-   starter). H3's "Execute and approve" depends on it (B3). No build task for it was seen among the HR tasks on the board on
-   10 Dec 2026; it must be queued before B3.
+   starter). H3's "Execute and approve" depends on it (B3). For the hiring ORDER it comes with H2 build task B3 (one-person
+   execute and approve of an order, [h2-order-engine.md](h2-order-engine.md) section 10); for the hiring application and the
+   labour contract no build task was seen on the board on 10 Dec 2026: it must be queued before H3's B3 (or H2's `approve/3`
+   made reusable for HR documents of other kinds).
 2. The `hr` area is not in the map's `AREAS` table; H1 adds it. Until then the rows of section 8 live on this page.
 3. The browser scenarios need a Chief HR Officer login on sss-co in the actor roster: a precondition for the H1 environment task.
