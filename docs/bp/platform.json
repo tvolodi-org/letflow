@@ -4320,5 +4320,121 @@
     "scenario": null,
     "browser_scenario": "yes: test/uat/browser/BP-PLATFORM-01-register-tenant-ui.json",
     "requirement": "no REQ entry on main yet: the build tasks are queued after this page merges (docs/bp/uat-browser-scenario-format.md section 8)"
+  },
+  {
+    "id": "BP-PLATFORM-53",
+    "area": "platform",
+    "title": "A tenant binds its own copy of a module process, so the module starts the copy instead of the standard (design, D-221 Q1 option 1)",
+    "description": "OWNER: tenants need their own business logic for the same step. PM decision 10 Dec 2026 (T-4391): option 1 of T-3386, a per-tenant binding standard key -> the tenant's chosen definition. DESIGN ONLY, nothing is built (status planned). The tenant administrator copies a module's standard process as a draft, edits only the unlocked nodes, binds the copy to the module's key with a reason and activates it; the module's start code reads the binding first and starts the copy by id, else the module's own stamped row; running cases keep their snapshot; the module's upgrade report lists the bound copies and flags a stale one. The design page names the table, the permission, the lookup places, what ensure_locked accepts and the exact function list: docs/design/tenant-process-binding.md. Practice: registry/override per tenant; ISO 9001:2015 7.5.3 (a controlled copy names its source version); both UNVERIFIED. Today (READ): the three modules start a fixed name and refuse a foreign row.",
+    "actors": [
+      {
+        "role": "tenant administrator (binds, unbinds, reads the upgrade report)",
+        "permission": "ProcessBindingsManage (planned, TENANT_ADMIN only, shape of ApprovalRoutesManage); DefinitionsWrite and DefinitionsActivate for the copy itself"
+      },
+      {
+        "role": "storekeeper (posts documents; the posting starts the bound copy)",
+        "permission": "the existing stock permissions, unchanged"
+      }
+    ],
+    "preconditions": [
+      "the module is installed in the tenant at the build's version",
+      "a copy of the module's standard process exists as a draft (Copy as draft)",
+      "the copy's locked nodes (module_writes lines) are identical to the standard's"
+    ],
+    "tasks": [
+      {
+        "actor": "tenant administrator",
+        "forms": [
+          "Definitions list, Copy as draft (web/src/pages/definitions/DefinitionListPage.tsx:145)"
+        ],
+        "functions": [
+          "Letflow.Definitions.create (copy as draft)"
+        ],
+        "route": [
+          "POST /definitions"
+        ],
+        "code_refs": [
+          "web/src/pages/definitions/DefinitionListPage.tsx:145",
+          "lib/letflow/definitions/module_writes.ex:17"
+        ],
+        "result": "a draft copy with no stamp; its module_writes lines would be refused at activation today (module_write_stamp_missing)"
+      },
+      {
+        "actor": "tenant administrator",
+        "forms": [
+          "definition screen binding block (planned)"
+        ],
+        "functions": [
+          "Letflow.Definitions.Bindings.bind/4 (planned)",
+          "Bindings.locked_nodes_match?/2 (planned)"
+        ],
+        "route": [
+          "PUT /process-bindings/:standard_key (planned)"
+        ],
+        "code_refs": [
+          "lib/letflow/routers/approval_routes.ex:1",
+          "lib/letflow/modules/stock/documents/posting.ex:137"
+        ],
+        "result": "one binding row per key plus an audit entry; refused 422 when a locked node was changed"
+      },
+      {
+        "actor": "storekeeper",
+        "forms": [
+          "stock document screen (post action)"
+        ],
+        "functions": [
+          "Letflow.Modules.Stock.Documents.Posting.attempt/9",
+          "Letflow.Engine.create/2 (started by definition_id)"
+        ],
+        "route": [
+          "POST /modules/stock/documents/:id/issue"
+        ],
+        "code_refs": [
+          "lib/letflow/modules/stock/documents/posting.ex:501",
+          "lib/letflow/engine.ex:935"
+        ],
+        "result": "the posting task of the bound copy appears for the administrator role; with no binding the standard starts as today"
+      },
+      {
+        "actor": "tenant administrator",
+        "forms": [
+          "module screen strip (planned)",
+          "module upgrade report"
+        ],
+        "functions": [
+          "Letflow.Modules.UpgradePlan.plan/3 (bound_copies list, planned)",
+          "Bindings.unbind/3 (planned)"
+        ],
+        "route": [
+          "DELETE /process-bindings/:standard_key (planned)"
+        ],
+        "code_refs": [
+          "lib/letflow/modules/upgrade_plan.ex:68"
+        ],
+        "result": "the report shows the copy and whether it is stale; unbind returns to the standard, the copy stays in the list"
+      }
+    ],
+    "inputs": [
+      "standard key",
+      "the copy (definition id)",
+      "reason"
+    ],
+    "outputs": [
+      "a binding row and an audit entry",
+      "the instance started from the copy, snapshot kept at start",
+      "bound_copies in the upgrade report"
+    ],
+    "refusals": [
+      "a role without ProcessBindingsManage: refused, same answer as for an unknown key",
+      "a copy whose locked node differs from the standard's: 422 locked_node_changed",
+      "public start of the copy: refused as unknown (module-only fence stays)",
+      "bound copy not active: 409 definition_not_active, no silent fallback"
+    ],
+    "tests": [],
+    "status": "planned",
+    "executed_by": "direct",
+    "scenario": null,
+    "browser_scenario": "no: outline in docs/design/tenant-process-binding.md section 7 (planned file test/uat/browser/BP-PLATFORM-53-process-binding-ui.json)",
+    "requirement": "no REQ entry yet: build tasks B1..B9 of docs/design/tenant-process-binding.md section 8, queued after this page merges"
   }
 ]
