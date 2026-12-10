@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `platform` has 48 process(es): 31 implemented, 12 partial, 5 planned. Executed by: 45 direct, 0 definition, 3 n/a.
+The area `platform` has 50 process(es): 31 implemented, 12 partial, 7 planned. Executed by: 47 direct, 0 definition, 3 n/a.
 
 ## The processes of the area
 
@@ -59,6 +59,8 @@ The area `platform` has 48 process(es): 31 implemented, 12 partial, 5 planned. E
 | BP-PLATFORM-46 | The team's problem-report export carries the new text fields, the number of images and whether the automatic picture is among them (no bytes) | Owner order (PM 8 Dec 2026). CORE: the read-only export GET /maintenance/v1/problem-reports (token ReportExportAuth, not a user permissio... | team forwarder (read-only export credential) | planned | direct | no | no | see report |
 | BP-PLATFORM-47 | When the automatic picture of the page could not be taken, the dialog says so in one line (en, ru, kk) | Owner order (PM 8 Dec 2026). CORE: the picture is drawn at the click, before the dialog opens, and any failure gives NO picture silently. | any signed-in user | planned | direct | no | no | see report |
 | BP-PLATFORM-48 | The UAT runner walks an owner-facing screen like an end user (browser scenario) | OWNER (PM 8 Dec 2026): 'UAT is the UAT runner, a robot, testing like an end user in the browser, automatic.' A browser scenario is ONE fi... | business analyst (writes the file); the UAT runner (plays it as the platform administrator of the dry_run block) | planned | direct | no | no | see report |
+| BP-PLATFORM-51 | The tenant administrator sets the code and legend of each kind of time | DESIGN ONLY (T-4376, D-268 item 4, D-276; docs/bp/hr/codes-table.md). | tenant administrator | planned | direct | no | no | see report |
+| BP-PLATFORM-52 | HR screens and prints show a kind of time through the tenant's code table | DESIGN ONLY (T-4376, D-268 item 4; docs/bp/hr/codes-table.md section 5). | Chief HR Officer (through the HR screens of H5 and H6) | planned | direct | no | no | see report |
 
 ## BP-PLATFORM-01 -- Register a tenant (company) through the registration process and look it up
 
@@ -2007,6 +2009,67 @@ OWNER (PM 8 Dec 2026): 'UAT is the UAT runner, a robot, testing like an end user
 - UAT: planned -- no runner scenario yet.
 - security: no
 
+## BP-PLATFORM-51 -- The tenant administrator sets the code and legend of each kind of time
+
+DESIGN ONLY (T-4376, D-268 item 4, D-276; docs/bp/hr/codes-table.md). The system has sixteen fixed kinds of time; each tenant keeps a table kind -> its own short code, a legend text, 'counts as worked' and 'in totals'. Rows the tenant never edited show the country default (KZ: the eight codes of the owner's sample timesheet; the other kinds start with no code). A row can be reset to the default. Every save writes the normal change-log line; nothing is masked (D-277). Nothing is built.
+
+**Actors and their permissions.**
+
+- `tenant administrator` -- planned TimeCodesManage (in the administrator's catch-all; configuration, not HR data)
+
+**Steps.**
+
+1. **tenant administrator**: screen `planned: settings screen admin/time-codes (mounted like admin/approval-routes)`, call `planned: GET /api/v1/time-codes`, function `planned: Letflow.TimeCodes.table/1 (stored rows merged over the country default)`
+   Result: the sixteen kinds with code, legend and flags; kinds with no code are marked
+2. **tenant administrator**: screen `planned: settings screen admin/time-codes, row edit and Save`, call `planned: PUT /api/v1/time-codes/:kind`, function `planned: Letflow.TimeCodes.put_row/3 (rules: kind known, code format, code unique in the tenant, legend length, totals need a code)`
+   Result: the row is stored with a change-log line; a refused row names its field and nothing changes
+3. **tenant administrator**: screen `planned: settings screen admin/time-codes, Reset to default`, call `planned: DELETE /api/v1/time-codes/:kind`, function `planned: Letflow.TimeCodes.reset_row/2`
+   Result: the stored row is removed; the row shows the country default again
+
+**Refusals.**
+
+- a user without the permission gets the forbidden answer on every route and nothing changes
+- two kinds with one code, an all-digit code, a too-long legend, or 'in totals' without a code are refused with the field named
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry yet: build tasks B1..B4 of docs/bp/hr/codes-table.md section 7 (T-4376); queued by the operator after this page merges)
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+## BP-PLATFORM-52 -- HR screens and prints show a kind of time through the tenant's code table
+
+DESIGN ONLY (T-4376, D-268 item 4; docs/bp/hr/codes-table.md section 5). HR documents and the timesheet store the KIND; every screen and print shows the code through the table, the printed sheet carries the legend of the codes it uses, a kind with no code is listed for the month close, and a closed month keeps a snapshot of the table so old prints do not change. The callers are H5 (vacation) and H6 (timesheet); this slice builds only the functions. Nothing is built.
+
+**Actors and their permissions.**
+
+- `Chief HR Officer (through the HR screens of H5 and H6)` -- HrAccess (lib/letflow/api/authorization.ex, T-4373); the code functions have no route of their own
+
+**Steps.**
+
+1. **system (called by an HR screen or print)**: screen `planned: H5 vacation order, H6 timesheet screen and print`, call `none (server-side call inside the HR routes)`, function `planned: Letflow.TimeCodes.code_for/2`, `planned: Letflow.TimeCodes.legend_for/2`, `planned: Letflow.TimeCodes.missing/2`
+   Result: the code of each kind, the legend of the kinds used, the kinds used with no code
+2. **system (H6 month close)**: screen `none`, call `none`, function `planned: Letflow.TimeCodes.snapshot/1`
+   Result: a plain map stored with the closed month; a reprint of that month uses it
+
+**Refusals.**
+
+- none of its own: the HR route that calls it applies HrAccess
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry yet: build tasks B1..B4 of docs/bp/hr/codes-table.md section 7 (T-4376); queued by the operator after this page merges)
+- UAT: planned -- no runner scenario yet.
+- security: no
+
 ## Orphans (docs/bp/orphans-platform.md)
 
 | function | file:line | what it does | history | why it exists | proposed action |
@@ -2015,5 +2078,5 @@ OWNER (PM 8 Dec 2026): 'UAT is the UAT runner, a robot, testing like an end user
 
 ## Gaps of the area
 
-- 7 process(es) have no runner scenario: BP-PLATFORM-31, BP-PLATFORM-43, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48
-- 17 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-32, BP-PLATFORM-34, BP-PLATFORM-39, BP-PLATFORM-40, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48
+- 9 process(es) have no runner scenario: BP-PLATFORM-31, BP-PLATFORM-43, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48, BP-PLATFORM-51, BP-PLATFORM-52
+- 19 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-32, BP-PLATFORM-34, BP-PLATFORM-39, BP-PLATFORM-40, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48, BP-PLATFORM-51, BP-PLATFORM-52
