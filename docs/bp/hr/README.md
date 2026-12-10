@@ -33,6 +33,7 @@ tenant is created, no module is installed. The first slice H1 to H4 is accepted 
 | [uat-outlines.md](uat-outlines.md) | 6. scenario outlines per process (API scenario tests and browser UAT) (invented data) |
 | [first-slice.md](first-slice.md) | 7. first-slice proposal with sizes |
 | [h2-order-engine.md](h2-order-engine.md) | design of slice H2 (HR build slice 7, T-4378, D-276): order states, series П, К, Л/С with the number at approval, the order register, cancel by a cancelling order, bonus order kind, screens, browser scenario outlines, build tasks B1-B5, W1, W2, B7; process rows BP-HR-21 to 26 |
+| [h7-bonus-director-open-processes.md](h7-bonus-director-open-processes.md) | design of slice H7 (HR build slice 12, T-4383, D-276): the card's Documents tab and "New document" (the bonus order kind itself is H2's), the director's read-only view of orders waiting for signature, "my open processes" on the home page; build tasks H7-1 to H7-5; process rows BP-HR-71 to 73 |
 | owner-questions.md (not linked) | the round-1 question page (T-4120); on main when that task merges |
 
 ## Scope and shape (owner answers D-262)
