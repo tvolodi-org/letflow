@@ -293,4 +293,5 @@ PhotosDelete                     yes            no               no             
 SolutionOverridesManage          yes            no               no               no          no           no        yes          no             no            tenant
 EntitiesExtensionsManage         yes            no               no               no          no           no        yes          no             no            tenant
 OutboundDestinationsManage      yes            no               no               no          no           no        yes          no             no            tenant
+HrAccess                        no              no              no              no              no              no              no              no              no  tenant
 ```

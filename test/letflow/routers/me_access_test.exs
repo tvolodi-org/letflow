@@ -190,7 +190,8 @@ defmodule Letflow.Routers.MeAccessTest do
                     :TasksReassignRouted,
                     :ApprovalRulesManage,
                     :LedgerSettingsManage,
-                    :ApprovalRoutesManage
+                    :ApprovalRoutesManage,
+                    :HrAccess
                   ])
                |> Enum.map(&Atom.to_string/1)
                |> Enum.sort()
