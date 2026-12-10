@@ -174,8 +174,8 @@ Owner decision D-094. A count order may carry `freeze_locations` (boolean, an in
   once at the cut-off, stored as `count_freeze_location` rows; a location created later is not frozen). The order gets
   `freeze_started_at` (= `cut_off_at`), `freeze_until` and `freeze_state` `active`; one audit entry
   `stock.count.freeze_started` (ids, number of locations, `freeze_until`; no quantity).
-* **Refusal.** While the freeze is in force the stock posting guard (`Letflow.Modules.Stock.FreezeGuard`, the
-  `posting_guard` of REQ-764) refuses every posting on a frozen key with `409 location_frozen` and `held_by` the count
+* **Refusal.** While the freeze is in force the freeze check of the stock posting guard (`Letflow.Modules.Stock.PostingGuard` calls
+  `Letflow.Modules.Stock.FreezeGuard` first; the `posting_guard` of REQ-764) refuses every posting on a frozen key with `409 location_frozen` and `held_by` the count
   order number (receipt, issue, write off, transfer, hand over and return on either side, opening, and the reversal of
   any of them). A key is frozen by the **pair rule** (decision 0079 section 4): its org unit is the order's org unit AND
   its location is in the frozen set; the same place for another org unit is not frozen. The task stays pending and can be
@@ -272,7 +272,7 @@ keep `quantity_invalid` for a line quantity of 0. The formal count order above s
   opened and is not posted or cancelled (`counting`, `counted`, `signed`, no `posted` mark; the scope is the order's
   `count_order_scope` locations and everything below them) is refused at the route with `422 count_in_progress` and
   `held_by` the order number, and at approval (and for its reversal) with `409 location_frozen` and `held_by`
-  (`Letflow.Modules.Stock.FreezeGuard`, whether or not the order freezes). Why: in the default no-freeze mode the formal
+  (the freeze check `Letflow.Modules.Stock.FreezeGuard`, called first by the posting guard, whether or not the order freezes). Why: in the default no-freeze mode the formal
   count posts a delta from the cut-off, so a quick count after the cut-off would be counted twice (Known gaps 1 and 3
   above). A quick count before the order is opened is in the book of the cut-off. A frozen location refuses it like
   every posting. Any other document type is decided as before (REQ-765 unchanged).

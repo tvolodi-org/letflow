@@ -43,6 +43,10 @@ const MOVEMENTS = [
   },
   { entry_id: 'en-2', posting_seq: 1041, cause: 'receipt', document_type: 'stock_receipt', document_id: 'doc-0002', event_time: '2026-11-02T14:00:00Z',
     legs: [{ leg_no: 1, quantity: '250.000', unit_ref: 'm1', sku: 'i2', location: 'l1', org_unit: 'u1' }] },
+  { entry_id: 'en-4', posting_seq: 1043, cause: 'batch_consume', document_type: null, document_id: null, event_time: '2026-11-04T08:00:00Z',
+    legs: [{ leg_no: 1, quantity: '-4.000', unit_ref: 'm1', sku: 'i1', location: 'l1', org_unit: 'u1', responsible: 'e1', lot: 't1' }] },
+  { entry_id: 'en-5', posting_seq: 1044, cause: 'batch_produce', document_type: null, document_id: null, event_time: '2026-11-04T16:30:00Z',
+    legs: [{ leg_no: 1, quantity: '10.000', unit_ref: 'm1', sku: 'i2', location: 'l2', org_unit: 'u1' }] },
   { entry_id: 'en-3', posting_seq: 1040, cause: 'reversal', document_type: null, document_id: null, event_time: null,
     legs: [{ leg_no: 1, quantity: '1.000', unit_ref: 'm1', masked: true }] },
 ]

@@ -101,6 +101,13 @@ class VoiceHelpSheet extends ConsumerWidget {
                 ),
               ],
             ),
+            h('stock.doc.help.title'),
+            Text(
+              '${tr('stock.doc.help.save')}\n'
+              '${tr('stock.doc.help.issue')}\n'
+              '${tr('stock.doc.help.post')}',
+              key: const Key('stock-doc-help-words'),
+            ),
             h('stock.voice.help.never'),
             Text(
               tr('stock.voice.help.neverText'),

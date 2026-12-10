@@ -99,3 +99,27 @@ to pin a sha.
 - A red CD decision (`tip unreadable`, `tip run unreadable`, `decide error`): rerun the CD run
   (`gh run rerun <cd run id>`).
 - Never deploy manually around a red tip.
+
+## 8. Docs-tail rule (T-4284, QA only)
+
+Every merge moves the tip and used to restart the 30-40 min wait for the tip's own push run, even
+a docs-only merge. Now, when the tip's own run is not green yet (`none`, queued, in progress) and
+QA's sha is a known ancestor of the tip, `scripts/cd_qa_decide.sh` walks the commits QA..tip
+(first-parent, newest first). C is the newest commit that touches anything outside the docs-only
+list. If C's own push run is `success` and every commit after C is docs-only, the tip is deployed.
+
+Docs-only list (exact): paths under `docs/` except `docs/requirements.yaml`, and the root files
+`README.md` and `CHANGELOG.md`. Everything else is code, including every other `*.md`
+(`priv/`, `lib/`, `web/src`, `deploy/`, `.github/`), `scripts/`, `test/`, `web/tests/`, config and
+lock files. A commit with one docs path and one other path is code. Only a regular file (mode
+100644) added, modified or deleted counts as docs; a rename, copy, mode change, symlink or
+submodule is code.
+
+Doubtful means the old rule (skip): shallow clone, more than 50 commits, a merge commit or
+non-linear range, an unreadable diff, no code commit in the range, no run found for C.
+
+Read the line: `cd-qa: tip carries only docs commits after <C>, C is green` means the tip was
+deployed although its own run was not green; C is the last code commit and has a green push run.
+
+Production does not inherit this rule: it is for QA only, where a wrong deploy costs nothing. If a
+production CD is ever built it must wait for the tip's own green run.

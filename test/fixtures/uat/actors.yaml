@@ -14,6 +14,11 @@ actors:
     builtin_roles: [PLATFORM_ADMIN]
     routing_roles: []
     note: "scripts/uat_preflight.sh: actor-platform-admin needs a seeded PLATFORM_ADMIN user (qa-login admin-user)"
+  actor-platform-approver:
+    tenant: platform
+    builtin_roles: [PLATFORM_ADMIN]
+    routing_roles: []
+    note: "T-3033 BP-PLATFORM-14-promote-process: the DIFFERENT approver of the platform approval route; a second PLATFORM_ADMIN user (uat-platform-approver) that the QA seed must carry; used only by steps that are blocked_by BP-PLATFORM-01 v2"
 
   actor-meridian-ben:
     tenant: meridian

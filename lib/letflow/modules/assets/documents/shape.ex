@@ -94,7 +94,7 @@ defmodule Letflow.Modules.Assets.Documents.Shape do
   defp allowed(body, spec) do
     case body
          |> Map.keys()
-         |> Enum.reject(&(&1 in ["kind", "lines" | spec.header_keys]))
+         |> Enum.reject(&(&1 in ["kind", "lines" | spec.header_keys ++ Kinds.flags(spec.kind)]))
          |> Enum.sort() do
       [] -> :ok
       [key | _] -> refuse("field_not_allowed", %{"field" => printable(key)})
@@ -111,13 +111,24 @@ defmodule Letflow.Modules.Assets.Documents.Shape do
   # -- header -------------------------------------------------------------------------------------
 
   defp header(body, spec) do
-    Enum.reduce_while(spec.header_keys -- ["event_time"], {:ok, %{}}, fn key, {:ok, acc} ->
-      case Map.fetch(body, key) do
-        :error -> {:cont, {:ok, acc}}
-        {:ok, value} -> header_value(key, value, acc, spec)
+    Enum.reduce_while(
+      (spec.header_keys ++ Kinds.flags(spec.kind)) -- ["event_time"],
+      {:ok, %{}},
+      fn key, {:ok, acc} ->
+        case Map.fetch(body, key) do
+          :error -> {:cont, {:ok, acc}}
+          {:ok, value} -> header_value(key, value, acc, spec)
+        end
       end
-    end)
+    )
   end
+
+  # T-2849: the commission's flag "acquisition" (a boolean).
+  defp header_value("acquisition", value, acc, _spec) when is_boolean(value),
+    do: {:cont, {:ok, Map.put(acc, "acquisition", value)}}
+
+  defp header_value("acquisition", _value, _acc, _spec),
+    do: {:halt, refuse("field_invalid", %{"field" => "acquisition"})}
 
   defp header_value(key, "", acc, _spec) when key in @optional_empty, do: {:cont, {:ok, acc}}
 

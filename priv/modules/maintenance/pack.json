@@ -256,6 +256,26 @@
             "name": "closed_at",
             "required": false,
             "type": "datetime"
+          },
+          {
+            "enum_values": [
+              "corrective",
+              "preventive"
+            ],
+            "name": "type",
+            "required": false,
+            "type": "enum"
+          },
+          {
+            "name": "plan_id",
+            "queried": true,
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "planned_date",
+            "required": false,
+            "type": "date"
           }
         ],
         "foreign_keys": [
@@ -277,8 +297,297 @@
       },
       "display_name": "Maintenance work order",
       "entity_definition_id": "8c94976c-b6fe-6162-336d-3052e628ab4b",
-      "logical_shape_version": "4c3b3801fd06ff0d84c5ebbc1c810aff15bcdab0b00a92702e67624b7e2d5d79",
+      "logical_shape_version": "9534907aa066614a47f2b9949d12f80934fed8475530717cd8a8ae72d615f013",
       "name": "maintenance_work_order"
+    },
+    {
+      "definition_json": {
+        "constraints": [
+          {
+            "fields": [
+              "code"
+            ],
+            "name": "uq_maintenance_class_code",
+            "type": "unique"
+          }
+        ],
+        "description": "M-6 (REQ-914, BP-MAINTENANCE-24). An equipment class with the template of its preventive work types, each with its own period (D-269). work_types is an ordered list of {key, name, period_value, period_unit day|month, checklist}, checked by the writer (Letflow.Modules.Maintenance.Classes). code is unique per tenant and never changes; active false ends the class (never deleted). M-7 B (REQ-915): plan_status (active, paused or ended; absent reads active) and plan_resumed_on (the date of the last resume) belong to the plan engine.",
+        "display_name": "Maintenance class",
+        "fields": [
+          {
+            "name": "code",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "name",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "work_types",
+            "required": true,
+            "type": "json"
+          },
+          {
+            "name": "active",
+            "queried": true,
+            "required": true,
+            "type": "boolean"
+          },
+          {
+            "name": "plan_status",
+            "queried": true,
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "plan_resumed_on",
+            "required": false,
+            "type": "date"
+          }
+        ],
+        "name": "maintenance_class"
+      },
+      "display_name": "Maintenance class",
+      "entity_definition_id": "39922b67-4727-3ce7-af6a-c95b4606e68d",
+      "logical_shape_version": "89b6ff4603f40a33600754caaf572c8049e459312e159f6e41311d2c9e03b1cd",
+      "name": "maintenance_class"
+    },
+    {
+      "definition_json": {
+        "constraints": [
+          {
+            "fields": [
+              "asset_card_id"
+            ],
+            "name": "uq_maintenance_card_class_card",
+            "type": "unique"
+          }
+        ],
+        "description": "M-6 (REQ-914, BP-MAINTENANCE-24). The link of one assets_card to one maintenance_class, with the per-card exceptions (a work type excluded, or the card's own period). asset_card_id is a declarative record id of an assets_card checked in code (decision 0076); one record per card. M-9 (REQ-924): work_anchors maps a work key to the anchor date of its moved series (a planner's series move); absent reads the link date. class_id null = unlinked. The foreign_keys entry promotes class_id to a uuid column with ON DELETE RESTRICT.",
+        "display_name": "Maintenance card class link",
+        "fields": [
+          {
+            "name": "asset_card_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "class_id",
+            "queried": true,
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "exceptions",
+            "required": false,
+            "type": "json"
+          },
+          {
+            "name": "linked_on",
+            "required": false,
+            "type": "date"
+          },
+          {
+            "name": "work_anchors",
+            "required": false,
+            "type": "json"
+          }
+        ],
+        "foreign_keys": [
+          {
+            "field": "class_id",
+            "name": "fk_maintenance_card_class_class_id",
+            "references_entity": "maintenance_class"
+          }
+        ],
+        "name": "maintenance_card_class"
+      },
+      "display_name": "Maintenance card class link",
+      "entity_definition_id": "41965e7c-e2c7-a1fb-0a65-8b49e8fc05d6",
+      "logical_shape_version": "2ec5fa8e475525a647e21d4da6a2dea4da0cc3f2447489ca6316136b57025348",
+      "name": "maintenance_card_class"
+    },
+    {
+      "definition_json": {
+        "constraints": [
+          {
+            "fields": [
+              "asset_card_id",
+              "plan_id",
+              "work_key",
+              "due_date"
+            ],
+            "name": "uq_maintenance_plan_due_key",
+            "type": "unique"
+          }
+        ],
+        "description": "M-7 B (REQ-916, BP-MAINTENANCE-26). The record that one due date of one work of one card has been turned into a work order by the plan engine (Letflow.Modules.Maintenance.Plans). plan_id is the class record id (the plan of a card is the template of its class). One row per work covered: a visit that absorbs a shorter work writes a lead row and an included row with the same order_id. The unique key (asset_card_id, plan_id, work_key, due_date) arbitrates duplicates. skipped_dates lists the missed dates of this work the last-period rule skipped.",
+        "display_name": "Maintenance plan due period",
+        "fields": [
+          {
+            "name": "asset_card_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "plan_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "work_key",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "due_date",
+            "queried": true,
+            "required": true,
+            "type": "date"
+          },
+          {
+            "name": "order_id",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "role",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "skipped_dates",
+            "required": false,
+            "type": "json"
+          }
+        ],
+        "foreign_keys": [
+          {
+            "field": "plan_id",
+            "name": "fk_maintenance_plan_due_plan_id",
+            "references_entity": "maintenance_class"
+          }
+        ],
+        "name": "maintenance_plan_due"
+      },
+      "display_name": "Maintenance plan due period",
+      "entity_definition_id": "e448279c-2661-c7f9-7a5d-7e5fee029c34",
+      "logical_shape_version": "90aeeb48dabeda4782903105f26f1029ac45c379ed92a50280f087e6da0e7def",
+      "name": "maintenance_plan_due"
+    },
+    {
+      "definition_json": {
+        "constraints": [
+          {
+            "fields": [
+              "asset_card_id",
+              "code"
+            ],
+            "name": "uq_maintenance_meter_card_code",
+            "type": "unique"
+          }
+        ],
+        "description": "M-8 (REQ-923, BP-MAINTENANCE-28). A meter of one assets_card (hours, km, cycles). asset_card_id is a declarative record id of an assets_card checked in code (decision 0076). code is unique per card and never changes; at most 20 meters per card (checked by Letflow.Modules.Maintenance.Meters). The last value is derived from the readings, never stored here.",
+        "display_name": "Maintenance meter",
+        "fields": [
+          {
+            "name": "asset_card_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "code",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "name",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "unit",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "active",
+            "required": true,
+            "type": "boolean"
+          }
+        ],
+        "name": "maintenance_meter"
+      },
+      "display_name": "Maintenance meter",
+      "entity_definition_id": "0ae44755-35c7-bafe-679d-c38bbd63f946",
+      "logical_shape_version": "016a5b2a6bd92f44ee549831e3f59dc2c2b6322d4542cd50826442980a947080",
+      "name": "maintenance_meter"
+    },
+    {
+      "definition_json": {
+        "description": "M-8 (REQ-923, BP-MAINTENANCE-28). One reading of a maintenance_meter, append-only: a reading is never edited or deleted, a correction is a new flagged reading with a note. value is canonical decimal text. read_by is the token user, never a body value. previous_value is the last value at entry time (null for the first reading).",
+        "display_name": "Maintenance meter reading",
+        "fields": [
+          {
+            "name": "meter_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "value",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "read_at",
+            "queried": true,
+            "required": true,
+            "type": "datetime"
+          },
+          {
+            "name": "read_by",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "note",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "correction",
+            "required": true,
+            "type": "boolean"
+          },
+          {
+            "name": "previous_value",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "foreign_keys": [
+          {
+            "field": "meter_id",
+            "name": "fk_maintenance_meter_reading_meter_id",
+            "references_entity": "maintenance_meter"
+          }
+        ],
+        "name": "maintenance_meter_reading"
+      },
+      "display_name": "Maintenance meter reading",
+      "entity_definition_id": "674cc4ed-d528-80b4-82c1-117f8954c921",
+      "logical_shape_version": "469da37e457f759ecc6ca3c4d95b69140aa2cc87eef63a7121689a3a89369fe5",
+      "name": "maintenance_meter_reading"
     }
   ],
   "exported_at": "2026-11-20T00:00:00Z",
@@ -288,5 +597,5 @@
   "pack_id": "letflow-maintenance",
   "service_catalog_entries": [],
   "variable_schemas": [],
-  "version": "0.6.0"
+  "version": "0.10.0"
 }

@@ -32,7 +32,7 @@ defmodule Letflow.Ledger.HandlerPost do
        takes `Ledger.hold_shared!/2` of the posting's ledger id (held to the end of the transaction;
        the module's own change takes `Ledger.hold_exclusive!/2`) and calls `module.function(prefix,
        summary)` once, with the capability's prefix and `%{ledger_id, cause, document_type,
-       document_id, keys}`. `:ok` goes on; `{:held, held_by}` (1..64 of `A-Za-z0-9._/-`) refuses as
+       document_id, keys, in_keys}` (`in_keys`: MES-S2, the keys of the positive legs, `[]` for a reversal). `:ok` goes on; `{:held, held_by, :unaliased}` refuses the same way but keeps the core wire code `posting_held` (no module alias); `{:held, held_by}` (1..64 of `A-Za-z0-9._/-`) refuses as
        `posting_held` (409, aliasable) wrapped as `{:ledger_held, facts, refusal}` so the engine can
        audit it after the rollback; any other answer, a raise, a throw or an exit is
        `{:failed, index, :ledger_post}`. No guard, no lock: the step is unchanged. A dry build
@@ -300,16 +300,11 @@ defmodule Letflow.Ledger.HandlerPost do
           held =
             aliased({:ledger_refused, :posting_held, "posting_held", %{held_by: held_by}}, cap)
 
-          facts = %{
-            module_id: cap.module_id,
-            ledger_id: summary.ledger_id,
-            cause: summary.cause,
-            document_type: summary.document_type,
-            document_id: summary.document_id,
-            held_by: held_by
-          }
+          held_error(cap, summary, held_by, held)
 
-          {:error, {:ledger_held, facts, held}}
+        {:held_unaliased, held_by} ->
+          held = {:ledger_refused, :posting_held, "posting_held", %{held_by: held_by}}
+          held_error(cap, summary, held_by, held)
 
         :failed ->
           {:error, :ledger_guard_failed}
@@ -319,6 +314,19 @@ defmodule Letflow.Ledger.HandlerPost do
 
   defp run_guard(_cap), do: :ok
 
+  defp held_error(cap, summary, held_by, held) do
+    facts = %{
+      module_id: cap.module_id,
+      ledger_id: summary.ledger_id,
+      cause: summary.cause,
+      document_type: summary.document_type,
+      document_id: summary.document_id,
+      held_by: held_by
+    }
+
+    {:error, {:ledger_held, facts, held}}
+  end
+
   defp call_guard(module, function, prefix, summary) do
     case apply(module, function, [prefix, summary]) do
       :ok ->
@@ -326,6 +334,10 @@ defmodule Letflow.Ledger.HandlerPost do
 
       {:held, held_by} when is_binary(held_by) ->
         if Regex.match?(@held_by, held_by), do: {:held, held_by}, else: :failed
+
+      # MES-S2: a guard may ask for the core code on the wire, without the registration's alias.
+      {:held, held_by, :unaliased} when is_binary(held_by) ->
+        if Regex.match?(@held_by, held_by), do: {:held_unaliased, held_by}, else: :failed
 
       _other ->
         :failed
@@ -336,20 +348,25 @@ defmodule Letflow.Ledger.HandlerPost do
     _kind, _reason -> :failed
   end
 
-  # `ledger_id, cause, document_type, document_id, keys` and nothing else. `keys` are the distinct
+  # `ledger_id, cause, document_type, document_id, keys, in_keys` and nothing else (MES-S2:
+  # `in_keys` are the keys of the legs with a positive quantity, `[]` for a reversal). `keys` are the distinct
   # balance keys of the legs as maps from the registration's slot names to the slot values; a
   # reversal's come from the reversed entry (prefix- and ledger-scoped read; no row gives `[]`).
   defp guard_summary(cap) do
     with {:ok, posting} <- Validate.posting(cap.posting, cap.command, cap.registration) do
-      {ks, type, id} = guard_keys(cap, posting)
+      {ks, in_ks, type, id} = guard_keys(cap, posting)
       names = Enum.map(cap.registration.slots, & &1.name)
 
-      keys =
-        ks
+      to_keys = fn list ->
+        list
         |> Enum.map(&Enum.take(&1, length(names)))
         |> Enum.uniq()
         |> Enum.sort()
         |> Enum.map(fn k -> names |> Enum.zip(k) |> Map.new() end)
+      end
+
+      keys = to_keys.(ks)
+      in_keys = to_keys.(in_ks)
 
       {:ok,
        %{
@@ -357,7 +374,8 @@ defmodule Letflow.Ledger.HandlerPost do
          cause: posting.cause,
          document_type: type,
          document_id: id,
-         keys: keys
+         keys: keys,
+         in_keys: in_keys
        }}
     else
       _invalid -> {:error, :ledger_guard_failed}
@@ -367,16 +385,19 @@ defmodule Letflow.Ledger.HandlerPost do
   defp guard_keys(cap, %{reversal: true} = posting) do
     case Ledger.guard_reversal(cap.prefix, posting.ledger_id, posting.reverses_entry_id) do
       {:ok, target} ->
-        {target.ks, posting.document_type || target.document_type,
+        {target.ks, [], posting.document_type || target.document_type,
          posting.document_id || target.document_id}
 
       :error ->
-        {[], posting.document_type, posting.document_id}
+        {[], [], posting.document_type, posting.document_id}
     end
   end
 
   defp guard_keys(_cap, posting),
-    do: {Enum.map(posting.legs, & &1.k), posting.document_type, posting.document_id}
+    do:
+      {Enum.map(posting.legs, & &1.k),
+       posting.legs |> Enum.filter(&(Decimal.compare(&1.quantity, 0) == :gt)) |> Enum.map(& &1.k),
+       posting.document_type, posting.document_id}
 
   defp authority(cap) do
     case Authority.check_with_read(cap) do

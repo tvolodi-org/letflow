@@ -135,7 +135,7 @@ One row per write action of the assets application. "Writer" is found on `origin
 | Link of org unit and location: created, reactivated, retired | `location_org_unit_link.created`, `.reactivated`, `.retired` | `lib/letflow/modules/locations/links.ex` (lines 132, 139, 151) |
 | Code received, assigned, released, retired, value changed | `code.received`, `code.assigned`, `code.released`, `code.retired`, `code.value_changed` | `lib/letflow/modules/codes/writes.ex` (lines 168, 222, 275, 310, 390) |
 | Catalog item created, updated, retired | not found | `lib/letflow/modules/catalog_items/catalog_items.ex` has no audit writer; the lot writer in `lots.ex` is not it. Follow-up F7 |
-| Lot created, updated, retired | `catalog_lot.created`, `.updated`, `.retired` | `lib/letflow/modules/catalog_items/lots.ex` (lines 52, 69, 84; `audit/5` at 167) |
+| Lot created, updated, retired, quality changed | `catalog_lot.created`, `.updated`, `.retired`, `.quality_changed` | `lib/letflow/modules/catalog_items/lots.ex` (`create_lot/3` 60, `update_lot/4` 77, `retire_lot/3` 94, `set_lot_quality/4` 108; `audit/6` at 196) |
 | xlsx import | not found | the module import files `org/import.ex` and `catalog_items/lot_import.ex` state that they call no `Records`, no `Audit`; `lib/letflow/entities/xlsx_import.ex` and `routers/entities/record_import.ex` contain no `Audit` call. Whether the per-row writes of an import are audited is follow-up F8 (item B3 / REQ-650 owner) |
 | Document draft created | `document.draft_created` | `lib/letflow/documents.ex` (`audit!/7`, line 466) |
 | Document issued | `document.issued` | `lib/letflow/documents.ex` (line 555) |

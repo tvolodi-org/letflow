@@ -47,6 +47,9 @@ export interface StockDocument {
   id: string
   kind: string
   state: string
+  /** T-3626: on `GET /documents/:id` only: the caller may post, and the kind's post step needs a second person. */
+  can_post?: boolean
+  four_eyes_on?: boolean
   number: string | null
   issued_at?: string | null
   org_unit_id: string | null
@@ -88,6 +91,8 @@ export interface CheckResult {
 /** The body of a create (POST) and of an edit (PUT, the whole document). */
 export type DocumentBody = Record<string, unknown>
 
+export interface PostDirectResult { outcome: 'posted' | 'issued_not_posted' | 'cancelled' | 'refused'; reason?: string | null }
+
 export const documentsApi = {
   list: (params: Record<string, string>) => client.get<DocumentsPageBody>(BASE, params),
   get: (id: string) => client.get<StockDocument>(`${BASE}/${encodeURIComponent(id)}`),
@@ -102,6 +107,9 @@ export const documentsApi = {
   /** REQ-848: idempotency-key header sent on post; same document and action after a failure reuse the key. */
   post: (id: string, key: string) =>
     client.postWithHeaders<StockDocument>(`${BASE}/${encodeURIComponent(id)}/post`, undefined, { 'idempotency-key': key }),
+  /** T-3626: one tap, issue and the caller's own post task (the server action of the voice command, no audio). */
+  postDirect: (id: string, key: string) =>
+    client.postWithHeaders<PostDirectResult>(`/api/v1/modules/stock/voice/documents/${encodeURIComponent(id)}/post-direct`, undefined, { 'idempotency-key': key }),
   reverse: (id: string, body: { reason_code: string; reason_text?: string }) =>
     client.post<StockDocument>(`${BASE}/${encodeURIComponent(id)}/reverse`, body),
   /** REQ-726: dry check of a draft opening balance, nothing is written. */

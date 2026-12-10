@@ -1,0 +1,113 @@
+{
+  "id": "BP-PLATFORM-35-country-setting",
+  "bp_entry": "BP-PLATFORM-35",
+  "title": "Set the country of a company (default Kazakhstan; existing companies keep today's behaviour)",
+  "description": "Walk of BP-PLATFORM-35: a tenant that never set the country reads KZ; the administrator sets KZ explicitly (only one data pack exists, so the code list is KZ); a code with no pack (UZ) is refused 422 and the setting stays KZ; a user without the permission is refused 403; the cleanup clears the key. The audit line of the change is proven by the unit test of the router (the scenario does not read the audit log).",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "description": "read the settings: country is KZ for a tenant that never set it",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenant/settings"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.country": "KZ"
+        }
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "description": "set country KZ explicitly; the answer shows it",
+      "do": {
+        "api": "PATCH",
+        "path": "/api/v1/tenant/settings",
+        "body": {
+          "country": "KZ"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.settings.country": "KZ"
+        }
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "description": "a code with no data pack is refused and the setting stays KZ",
+      "do": {
+        "api": "PATCH",
+        "path": "/api/v1/tenant/settings",
+        "body": {
+          "country": "UZ"
+        }
+      },
+      "expect": {
+        "status": 422
+      }
+    },
+    {
+      "id": "s3b",
+      "actor": "admin",
+      "description": "the country still reads KZ",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenant/settings"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.country": "KZ"
+        }
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "storekeeper",
+      "description": "a user without TenantSettingsManage tries the change: refused",
+      "do": {
+        "api": "PATCH",
+        "path": "/api/v1/tenant/settings",
+        "body": {
+          "country": "KZ"
+        }
+      },
+      "expect": {
+        "status": 403
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "admin",
+      "description": "cleanup: clear the key (reads KZ again)",
+      "do": {
+        "api": "PATCH",
+        "path": "/api/v1/tenant/settings",
+        "body": {
+          "country": null
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ],
+  "cleanup": [],
+  "outputs": {}
+}

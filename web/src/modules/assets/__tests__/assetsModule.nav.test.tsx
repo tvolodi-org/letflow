@@ -61,7 +61,7 @@ async function renderShell(access: AccessState, installed: { module_id: string; 
 
 const withAtom: AccessState = {
   status: 'ready',
-  info: { roles: [], platform_tenant: false, permissions: ['AssetsCardWrite', 'AssetsRead'] },
+  info: { roles: [], platform_tenant: false, permissions: ['AssetsCardWrite', 'AssetsRead', 'ModulesManage'] },
 }
 const onlyCardWrite: AccessState = {
   status: 'ready',
@@ -75,6 +75,7 @@ const LINKS: [string, string, string][] = [
   ['Asset balances', '/admin/assets/balances', 'AssetsRead'],
   ['Asset movements', '/admin/assets/movements', 'AssetsRead'],
   ['Asset counts', '/admin/assets/counts', 'AssetsRead'],
+  ['Asset settings', '/admin/assets/settings', 'ModulesManage'],
 ]
 
 describe('M1 definition', () => {

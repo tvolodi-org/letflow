@@ -11,6 +11,7 @@ import StockHelpPage from './help/StockHelpPage'
 import QuickCountPage from './quickCount/QuickCountPage'
 import { STOCK_QUICK_COUNT, STOCK_READ, STOCK_WORKBOOK_APPLY } from './stockPermissions'
 import WorkbookImportPage from './workbook/WorkbookImportPage'
+import LowStockPage from './lowStock/LowStockPage'
 
 export const stockRouteObjects: RouteObject[] = [
   {
@@ -75,6 +76,14 @@ export const stockRouteObjects: RouteObject[] = [
     element: (
       <RequirePermission permission={STOCK_WORKBOOK_APPLY}>
         <WorkbookImportPage />
+      </RequirePermission>
+    ),
+  },
+  {
+    path: 'admin/stock/low-stock',
+    element: (
+      <RequirePermission permission={STOCK_READ}>
+        <LowStockPage />
       </RequirePermission>
     ),
   },

@@ -2,21 +2,24 @@
  *  design section 3). No fixed threshold: speech is a rise above the quietest level seen so far (the floor). */
 export const SAMPLE_MS = 100
 export const PAUSES_MS = [1000, 1500, 2000, 3000] as const
+export const WINDOWS_MS = [3000, 6000, 10000] as const
 export type VoiceMode = 'toggle' | 'hold'
 export const DEFAULT_PAUSE_MS = 1500
 const MODE_KEY = 'letflow.voice_mode'
 const PAUSE_KEY = 'letflow.voice_pause_ms'
+const WINDOW_KEY = 'letflow.voice_post_window_ms'
 const SPEECH_RISE_DB = 15, QUIET_RISE_DB = 8, BAR_RANGE_DB = 40, SILENT_DB = -100
 
-export function loadVoiceSettings(): { mode: VoiceMode; pauseMs: number } {
+export function loadVoiceSettings(): { mode: VoiceMode; pauseMs: number; windowMs: number } {
   try {
     const mode = localStorage.getItem(MODE_KEY) === 'hold' ? 'hold' : 'toggle'
     const pause = Number(localStorage.getItem(PAUSE_KEY))
-    return { mode, pauseMs: (PAUSES_MS as readonly number[]).includes(pause) ? pause : DEFAULT_PAUSE_MS }
-  } catch { return { mode: 'toggle', pauseMs: DEFAULT_PAUSE_MS } }
+    const win = Number(localStorage.getItem(WINDOW_KEY))
+    return { mode, pauseMs: (PAUSES_MS as readonly number[]).includes(pause) ? pause : DEFAULT_PAUSE_MS, windowMs: (WINDOWS_MS as readonly number[]).includes(win) ? win : 6000 }
+  } catch { return { mode: 'toggle', pauseMs: DEFAULT_PAUSE_MS, windowMs: 6000 } }
 }
-export function saveVoiceSetting(key: 'mode' | 'pause', value: string | number) {
-  try { localStorage.setItem(key === 'mode' ? MODE_KEY : PAUSE_KEY, String(value)) } catch { /* preference only */ }
+export function saveVoiceSetting(key: 'mode' | 'pause' | 'window', value: string | number) {
+  try { localStorage.setItem(key === 'mode' ? MODE_KEY : key === 'window' ? WINDOW_KEY : PAUSE_KEY, String(value)) } catch { /* preference only */ }
 }
 
 /** One call per sample (dB). `fill` is the bar (0..1); `stop` is true once speech was heard and the pause has passed. */

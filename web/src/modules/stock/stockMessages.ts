@@ -8,6 +8,7 @@ import { formEn, formKk, formRu } from './forms/officialFormMessages'
 import { countsEn, countsKk, countsRu } from './counts/countsMessages'
 import { qcEn, qcKk, qcRu } from './quickCount/quickCountMessages'
 import { wbEn, wbKk, wbRu } from './workbook/workbookMessages'
+import { lowEn, lowKk, lowRu } from './lowStock/lowStockMessages'
 
 export const STOCK_UI_LOCALES = ['en', 'ru', 'kk'] as const
 export type StockUiLocale = UiLocale
@@ -138,6 +139,8 @@ const en: Record<string, string> = {
   'stock.cause.opening_negative': 'Opening balance (negative)',
   'stock.cause.count_set': 'Count difference (quick count)',
   'stock.cause.kind_change_out': 'Item kind change',
+  'stock.cause.batch_consume': 'Batch consumption',
+  'stock.cause.batch_produce': 'Batch output',
   'stock.docType.stock_opening': 'Opening balance',
   'stock.docType.stock_quick_count': 'Quick count',
   'stock.docType.stock_receipt': 'Receipt',
@@ -287,6 +290,8 @@ const ru: Record<string, string> = {
   'stock.cause.opening_negative': 'Начальный остаток (отрицательный)',
   'stock.cause.count_set': 'Расхождение по пересчёту',
   'stock.cause.kind_change_out': 'Смена вида позиции',
+  'stock.cause.batch_consume': 'Расход в партию',
+  'stock.cause.batch_produce': 'Выпуск партии',
   'stock.docType.stock_opening': 'Начальный остаток',
   'stock.docType.stock_quick_count': 'Быстрый пересчёт',
   'stock.docType.stock_receipt': 'Приход',
@@ -436,6 +441,8 @@ const kk: Record<string, string> = {
   'stock.cause.opening_negative': 'Бастапқы қалдық (теріс)',
   'stock.cause.count_set': 'Санақ айырмасы (жылдам санақ)',
   'stock.cause.kind_change_out': 'Позиция түрінің өзгеруі',
+  'stock.cause.batch_consume': 'Партияға шығыс',
+  'stock.cause.batch_produce': 'Партия шығарылымы',
   'stock.docType.stock_opening': 'Бастапқы қалдық',
   'stock.docType.stock_quick_count': 'Жылдам санақ',
   'stock.docType.stock_receipt': 'Кіріс',
@@ -460,7 +467,7 @@ const kk: Record<string, string> = {
 }
 
 export const stockMessages: Record<StockUiLocale, Record<string, string>> = {
-  en: { ...en, ...countsEn, ...formEn, ...helpEn, ...qcEn, ...wbEn },
-  ru: { ...ru, ...countsRu, ...formRu, ...helpRu, ...qcRu, ...wbRu },
-  kk: { ...kk, ...countsKk, ...formKk, ...helpKk, ...qcKk, ...wbKk },
+  en: { ...en, ...countsEn, ...formEn, ...helpEn, ...qcEn, ...wbEn, ...lowEn },
+  ru: { ...ru, ...countsRu, ...formRu, ...helpRu, ...qcRu, ...wbRu, ...lowRu },
+  kk: { ...kk, ...countsKk, ...formKk, ...helpKk, ...qcKk, ...wbKk, ...lowKk },
 }

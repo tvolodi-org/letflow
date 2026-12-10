@@ -1,0 +1,128 @@
+{
+  "id": "BP-PLATFORM-38-country-print-defaults",
+  "bp_entry": "BP-PLATFORM-38",
+  "title": "Copy a default print form of the country into the company's own template",
+  "description": "Walk of BP-PLATFORM-38: the pack lists z1 among its default forms; the administrator copies it (a draft, locale ru), activates and retires the copy (the print returns to the default); a form the country has no default for is 404; a default has no write path (no route exists, so the scenario cannot name one: the unit test C-4 proves it); a user without the permission is refused. A print that uses the activated copy is proven by the unit tests (form_print_company_template_test and the copy tests); the scenario prints no document because that needs a document of the form on the tenant.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {}
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "description": "the pack lists z1 among its default forms",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenant/settings/country-pack"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.print_forms[?form=z1].form": "z1"
+        }
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "description": "copy the default z1 for locale ru: a draft is stored",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/documents/official-form-templates/defaults/z1/copy",
+        "body": {
+          "locale": "ru"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "$.status": "draft",
+          "$.form": "z1"
+        }
+      },
+      "save": {
+        "copy": "$.id"
+      }
+    },
+    {
+      "id": "s2b",
+      "actor": "admin",
+      "description": "the default itself is untouched (the starter still downloads)",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/documents/official-form-templates/starter/z1"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "description": "activate the copy",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/documents/official-form-templates/${copy}/activate",
+        "body": {
+          "reason_code": "go_live"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.status": "active"
+        }
+      }
+    },
+    {
+      "id": "s3b",
+      "actor": "admin",
+      "description": "retire the copy (cleanup: the print returns to the default)",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/documents/official-form-templates/${copy}/retire",
+        "body": {
+          "reason_code": "go_live"
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "description": "a form the country has no default for: 404",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/documents/official-form-templates/defaults/nosuchform/copy",
+        "body": {}
+      },
+      "expect": {
+        "status": 404
+      }
+    },
+    {
+      "id": "s6",
+      "actor": "storekeeper",
+      "description": "a user without the permission cannot copy",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/documents/official-form-templates/defaults/z1/copy",
+        "body": {}
+      },
+      "expect": {
+        "status": 403
+      }
+    }
+  ],
+  "cleanup": [],
+  "outputs": {}
+}

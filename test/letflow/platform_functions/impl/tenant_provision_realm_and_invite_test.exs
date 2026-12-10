@@ -125,16 +125,37 @@ defmodule Letflow.PlatformFunctions.Impl.TenantProvisionRealmAndInviteTest do
     assert mails() == []
   end
 
-  test "PR2 503 of the proxy is idp_unreachable; a refusal (403, 400) is not", %{
-    tenant_id: tenant_id
-  } do
-    stub = Stub.start!([{503, %{}}, {403, %{}}, {400, %{}}])
+  test "PR2 503 of the proxy is idp_unreachable", %{tenant_id: tenant_id} do
+    stub = Stub.start!([{503, %{}}])
     configure!(stub)
-
     assert {:error, :platform_call_idp_unreachable} = Body.run(context(tenant_id))
-    assert {:error, :platform_call_realm_create_failed} = Body.run(context(tenant_id))
-    assert {:error, :platform_call_realm_create_failed} = Body.run(context(tenant_id))
     assert mails() == []
+  end
+
+  test "PR2 a 403 is realm_create_unauthorized", %{tenant_id: tenant_id} do
+    stub = Stub.start!([{403, %{}}])
+    configure!(stub)
+    assert {:error, :platform_call_realm_create_unauthorized} = Body.run(context(tenant_id))
+    assert mails() == []
+  end
+
+  test "PR2 a 400 is realm_create_refused", %{tenant_id: tenant_id} do
+    stub = Stub.start!([{400, %{}}])
+    configure!(stub)
+    assert {:error, :platform_call_realm_create_refused} = Body.run(context(tenant_id))
+    assert mails() == []
+  end
+
+  test "PR2 a 401 is realm_create_unauthorized", %{tenant_id: tenant_id} do
+    stub = Stub.start!([{401, %{}}])
+    configure!(stub)
+    assert {:error, :platform_call_realm_create_unauthorized} = Body.run(context(tenant_id))
+  end
+
+  test "PR2 the demo cap is realm_create_demo_cap", %{tenant_id: tenant_id} do
+    stub = Stub.start!([{409, %{"error" => "demo_cap_reached"}}])
+    configure!(stub)
+    assert {:error, :platform_call_realm_create_demo_cap} = Body.run(context(tenant_id))
   end
 
   test "PR2 a realm-exists answer (200 replay) succeeds, it is no failure class", %{
@@ -274,7 +295,8 @@ defmodule Letflow.PlatformFunctions.Impl.TenantProvisionRealmAndInviteTest do
     source = File.read!("lib/letflow/platform_functions/dispatcher.ex")
 
     for code <-
-          ~w(platform_call_realm_create_failed platform_call_idp_unreachable platform_call_invite_failed
+          ~w(platform_call_realm_create_failed platform_call_realm_create_unauthorized
+                   platform_call_realm_create_demo_cap platform_call_realm_create_refused platform_call_idp_unreachable platform_call_invite_failed
                    platform_call_provisioner_not_configured platform_call_invalid_slug) do
       assert source =~ code
     end

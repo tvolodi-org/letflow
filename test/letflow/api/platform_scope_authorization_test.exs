@@ -96,7 +96,9 @@ defmodule Letflow.Api.PlatformScopeAuthorizationTest do
     :LedgerSettingsManage,
     :PhotosAdd,
     :PhotosDelete,
-    :OutboundDestinationsManage
+    :OutboundDestinationsManage,
+    :ApprovalRoutesManage,
+    :HrAccess
   ]
 
   @new_permissions [
@@ -286,8 +288,10 @@ defmodule Letflow.Api.PlatformScopeAuthorizationTest do
                 :TenantSecurityManage,
                 :TasksReassignRouted,
                 :ApprovalRulesManage,
+                :ApprovalRoutesManage,
                 :OfficialFormTemplatesManage,
-                :LedgerSettingsManage
+                :LedgerSettingsManage,
+                :HrAccess
               ] do
         assert Authorization.has_permission_in_scope?([:PLATFORM_ADMIN], permission, true),
                "#{inspect(permission)} must stay held by the platform tenant's PLATFORM_ADMIN"
@@ -304,6 +308,12 @@ defmodule Letflow.Api.PlatformScopeAuthorizationTest do
       refute Authorization.has_permission_in_scope?([:PLATFORM_ADMIN], :TasksReassignRouted, true)
       # T-1986, ruling 2: explicit false clause.
       refute Authorization.has_permission_in_scope?([:PLATFORM_ADMIN], :ApprovalRulesManage, true)
+
+      refute Authorization.has_permission_in_scope?(
+               [:PLATFORM_ADMIN],
+               :ApprovalRoutesManage,
+               true
+             )
 
       # Other roles keep what they hold, including alongside a (dropped) PLATFORM_ADMIN.
       assert Authorization.has_permission_in_scope?([:PROCESS_DESIGNER], :DefinitionsWrite, false)

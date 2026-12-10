@@ -22,7 +22,7 @@ const keyReuseRoutes: FixtureRoute[] = [
 /** Programmatically clicks Issue → Confirm so the 409 error appears in the dialog for the screenshot. */
 function OpenIssueDialog({ children }: { children: ReactElement }): ReactElement {
   useEffect(() => {
-    const ISSUE_LABELS = ['Issue', 'Выпустить', 'Шығару']
+    const ISSUE_LABELS = ['Issue', 'Выпустить', 'Выдать в работу', 'Шығару']
     let stage = 0
     const started = Date.now()
     const id = window.setInterval(() => {
@@ -48,6 +48,38 @@ function OpenIssueDialog({ children }: { children: ReactElement }): ReactElement
   return children
 }
 
+const POST_DIRECT = '/api/v1/modules/stock/voice/documents/doc-draft-post/post-direct'
+const postRoutes = (status: number, body: unknown): FixtureRoute[] => [
+  ...baseRoutes,
+  { match: (path, method) => path === POST_DIRECT && method === 'POST', reply: () => ({ status, body }) },
+]
+
+/** Opens the Post confirm dialog (T-3626) for the screenshot; `confirm` also taps the confirm button (result / refusal states). */
+function OpenPostDialog({ children, confirm = false }: { children: ReactElement; confirm?: boolean }): ReactElement {
+  useEffect(() => {
+    const POST_LABELS = ['Post', 'Провести', 'Жүргізу']
+    let clicked = false
+    const started = Date.now()
+    const id = window.setInterval(() => {
+      if (Date.now() - started > 6000) return window.clearInterval(id)
+      const btn = clicked ? undefined : Array.from(document.querySelectorAll('button')).find((b) => POST_LABELS.includes(b.textContent?.trim() ?? ''))
+      if (btn) {
+        btn.click()
+        if (!confirm) window.clearInterval(id)
+        else clicked = true
+      } else if (clicked) {
+        const ok = document.querySelector<HTMLButtonElement>('[data-testid="confirm-dialog-confirm"]')
+        if (ok) {
+          ok.click()
+          window.clearInterval(id)
+        }
+      }
+    }, 50)
+    return () => window.clearInterval(id)
+  }, [confirm])
+  return children
+}
+
 export const stockDocumentsKeyReuseScreens: HarnessScreen[] = [
   {
     name: 'stock-document-key-reuse-error',
@@ -60,5 +92,31 @@ export const stockDocumentsKeyReuseScreens: HarnessScreen[] = [
           <DocumentPage />
         </OpenIssueDialog>,
       ),
+  },
+  {
+    name: 'stock-document-post-dialog',
+    routes: baseRoutes,
+    initialPath: '/doc-draft-post',
+    routePattern: '/:id',
+    render: (): ReactElement =>
+      withAuth(
+        <OpenPostDialog>
+          <DocumentPage />
+        </OpenPostDialog>,
+      ),
+  },
+  {
+    name: 'stock-document-post-result',
+    routes: postRoutes(200, { outcome: 'posted' }),
+    initialPath: '/doc-draft-post',
+    routePattern: '/:id',
+    render: (): ReactElement => withAuth(<OpenPostDialog confirm><DocumentPage /></OpenPostDialog>),
+  },
+  {
+    name: 'stock-document-post-refused',
+    routes: postRoutes(403, { reason: 'post_not_permitted' }),
+    initialPath: '/doc-draft-post',
+    routePattern: '/:id',
+    render: (): ReactElement => withAuth(<OpenPostDialog confirm><DocumentPage /></OpenPostDialog>),
   },
 ]

@@ -35,7 +35,7 @@ defmodule Letflow.Modules.Maintenance.Orders do
   `closed_by` and `closed_at`. They are fields of the order record, written by the two write
   handlers of the module (`Letflow.Modules.Maintenance.Handlers`) when the `maintenance_work` and
   the `maintenance_close` tasks are completed, and they are null until then. A closed order is
-  never changed again: no route of the module updates or deletes an order (assign on a closed
+  never changed again: no route of the module updates or deletes an order (except the planner's re-date of an open or in-work order through `Plans.move_due/4`, M-9) (assign on a closed
   order is `order_not_assignable`), and a correction is a new order.
 
   The tenant is `prefix`, derived from the token on the server (INV-1). `opts`: `:actor_id`,
@@ -69,10 +69,12 @@ defmodule Letflow.Modules.Maintenance.Orders do
   @definition "maintenance_work_order"
   @work_node "maintenance_work"
   @close_node "maintenance_close"
-  @allowed ~w(request_id asset_card_id description urgency assignee_user_id)
+  @allowed ~w(request_id asset_card_id description urgency assignee_user_id type planned_date)
+  @order_types ~w(corrective preventive)
   @statuses ~w(open in_work done closed cancelled)
   @default_limit 50
   @max_limit 200
+  @max_planned_span 62
   @chunk 200
   @pending "pending"
 
@@ -93,7 +95,10 @@ defmodule Letflow.Modules.Maintenance.Orders do
          {:ok, assignee} <- check_assignee(prefix, Map.get(attrs, "assignee_user_id")) do
       replay? = replay?(prefix, key)
 
-      with {:ok, fv} <- build_fields(prefix, source, attrs, actor, replay?) do
+      with {:ok, fv} <- build_fields(prefix, source, attrs, actor, replay?),
+           {:ok, extra} <- order_extras(attrs),
+           fv = Map.merge(fv, extra),
+           fv = put_plan_id(fv, opts) do
         result =
           if replay?,
             do: replay(prefix, fv, actor, key),
@@ -182,6 +187,35 @@ defmodule Letflow.Modules.Maintenance.Orders do
     end
   end
 
+  # M-6 (REQ-914): the optional order fields. `type` defaults to `corrective`; `planned_date` is an
+  # ISO date or absent. `plan_id` is not a body key: only the plan engine (M-7 B) writes it, through `opts[:plan_id]`.
+  defp order_extras(attrs) do
+    with {:ok, type} <- check_order_type(Map.get(attrs, "type", "corrective")),
+         {:ok, planned} <- check_planned_date(Map.get(attrs, "planned_date")) do
+      # An absent date is not written at all (a null is not a date); the view reads it as null.
+      {:ok,
+       Map.merge(%{"type" => type}, if(planned, do: %{"planned_date" => planned}, else: %{}))}
+    end
+  end
+
+  # M-7 B (REQ-916): the plan engine passes the class id as an internal option; the body key stays refused.
+  defp put_plan_id(fv, %{plan_id: id}) when is_binary(id), do: Map.put(fv, "plan_id", id)
+  defp put_plan_id(fv, _opts), do: fv
+
+  defp check_order_type(type) when type in @order_types, do: {:ok, type}
+  defp check_order_type(_other), do: {:error, :invalid_order_type}
+
+  defp check_planned_date(nil), do: {:ok, nil}
+
+  defp check_planned_date(text) when is_binary(text) and byte_size(text) <= 10 do
+    case Date.from_iso8601(text) do
+      {:ok, date} -> {:ok, Date.to_iso8601(date)}
+      _ -> {:error, :invalid_planned_date}
+    end
+  end
+
+  defp check_planned_date(_other), do: {:error, :invalid_planned_date}
+
   defp find_card(prefix, id) do
     case ReadApi.lookup(prefix, id, ["assets_card"]) do
       {:ok, card} -> {:ok, card}
@@ -235,7 +269,15 @@ defmodule Letflow.Modules.Maintenance.Orders do
            {:ok, _} <- update_order(prefix, record_id, fv, actor),
            :ok <- mark_ordered(prefix, fv, record_id, actor),
            {:ok, row} <- fetch(prefix, record_id),
-           :ok <- audit(prefix, actor, "maintenance_work_order.created", record_id, row) do
+           :ok <-
+             audit(
+               prefix,
+               actor,
+               Map.get(opts, :actor_kind),
+               "maintenance_work_order.created",
+               record_id,
+               row
+             ) do
         view(prefix, row)
       else
         {:error, reason} -> Repo.rollback(reason)
@@ -415,7 +457,7 @@ defmodule Letflow.Modules.Maintenance.Orders do
          {:ok, user_id} <- check_assignee(prefix, user_id),
          :ok <- readdress(prefix, row.record_id, user_id, opts),
          {:ok, fresh} <- fetch(prefix, row.record_id),
-         :ok <- audit(prefix, actor, "maintenance_work_order.assigned", row.record_id, fresh) do
+         :ok <- audit(prefix, actor, nil, "maintenance_work_order.assigned", row.record_id, fresh) do
       {:ok, view(prefix, fresh)}
     end
   end
@@ -468,7 +510,9 @@ defmodule Letflow.Modules.Maintenance.Orders do
 
   @doc """
   The orders newest first. `params` (string keys): `status` (#{Enum.join(@statuses, ", ")}),
-  `asset_card_id`, `limit` (1..#{@max_limit}, default #{@default_limit}) and `cursor` (opaque); any
+  `asset_card_id`, `type`, `plan_id`, `planned_from` / `planned_until` (ISO dates, inclusive, at most
+  #{@max_planned_span} days apart; an order with no planned date never matches a date filter, M-10),
+  `limit` (1..#{@max_limit}, default #{@default_limit}) and `cursor` (opaque); any
   other key or value is `{:error, :invalid_filter}`. The status is derived, so the page is filled by
   reading the newest rows in chunks and keeping the matching ones.
   """
@@ -488,6 +532,9 @@ defmodule Letflow.Modules.Maintenance.Orders do
         limit: @chunk
       )
       |> where_card(filter.asset_card_id)
+      |> where_type(filter.type)
+      |> where_plan(filter.plan_id)
+      |> where_planned(filter.planned_from, filter.planned_until)
       |> where_cursor(cursor)
       |> Repo.all(prefix: prefix)
 
@@ -520,12 +567,73 @@ defmodule Letflow.Modules.Maintenance.Orders do
   defp render_rows(prefix, pairs), do: Enum.map(pairs, fn {row, st} -> view(prefix, row, st) end)
 
   defp list_params(params) do
-    with :ok <- only_keys(params, ~w(status asset_card_id limit cursor)),
+    with :ok <-
+           only_keys(
+             params,
+             ~w(status asset_card_id type plan_id planned_from planned_until limit cursor)
+           ),
          {:ok, status} <- status_param(params),
+         {:ok, type} <- type_param(params),
          {:ok, card} <- card_param(params),
+         {:ok, plan_id} <- plan_param(params),
+         {:ok, from, until} <- planned_params(params),
          {:ok, limit} <- limit_param(params),
          {:ok, cursor} <- cursor_param(params) do
-      {:ok, %{status: status, asset_card_id: card, limit: limit, cursor: cursor}}
+      {:ok,
+       %{
+         status: status,
+         asset_card_id: card,
+         type: type,
+         plan_id: plan_id,
+         planned_from: from,
+         planned_until: until,
+         limit: limit,
+         cursor: cursor
+       }}
+    end
+  end
+
+  defp plan_param(params) do
+    case Map.fetch(params, "plan_id") do
+      :error ->
+        {:ok, nil}
+
+      {:ok, text} when is_binary(text) ->
+        case Ecto.UUID.cast(text) do
+          {:ok, id} -> {:ok, id}
+          :error -> {:error, :invalid_filter}
+        end
+
+      _ ->
+        {:error, :invalid_filter}
+    end
+  end
+
+  defp planned_params(params) do
+    with {:ok, from} <- date_param(params, "planned_from"),
+         {:ok, until} <- date_param(params, "planned_until") do
+      if from && until &&
+           (Date.compare(from, until) == :gt or Date.diff(until, from) > @max_planned_span) do
+        {:error, :invalid_filter}
+      else
+        {:ok, from, until}
+      end
+    end
+  end
+
+  defp date_param(params, key) do
+    case Map.fetch(params, key) do
+      :error ->
+        {:ok, nil}
+
+      {:ok, text} when is_binary(text) and byte_size(text) <= 10 ->
+        case Date.from_iso8601(text) do
+          {:ok, date} -> {:ok, date}
+          _ -> {:error, :invalid_filter}
+        end
+
+      _ ->
+        {:error, :invalid_filter}
     end
   end
 
@@ -537,6 +645,14 @@ defmodule Letflow.Modules.Maintenance.Orders do
     case Map.fetch(params, "status") do
       :error -> {:ok, nil}
       {:ok, status} when status in @statuses -> {:ok, status}
+      _ -> {:error, :invalid_filter}
+    end
+  end
+
+  defp type_param(params) do
+    case Map.fetch(params, "type") do
+      :error -> {:ok, nil}
+      {:ok, type} when type in @order_types -> {:ok, type}
       _ -> {:error, :invalid_filter}
     end
   end
@@ -593,6 +709,42 @@ defmodule Letflow.Modules.Maintenance.Orders do
     end
   end
 
+  # A record made before 0.7.0 has no `type` and counts as corrective.
+  defp where_type(q, nil), do: q
+
+  defp where_type(q, type),
+    do:
+      from(l in q,
+        where: fragment("coalesce(?->>'type', 'corrective') = ?", l.field_values, ^type)
+      )
+
+  defp where_plan(q, nil), do: q
+
+  defp where_plan(q, id),
+    do: from(l in q, where: fragment("?->>'plan_id' = ?", l.field_values, ^id))
+
+  # M-10: the stored `planned_date` is the ISO form, so the text comparison is a date comparison.
+  defp where_planned(q, nil, nil), do: q
+
+  defp where_planned(q, from, until) do
+    q = from(l in q, where: not is_nil(fragment("?->>'planned_date'", l.field_values)))
+
+    q =
+      if from,
+        do:
+          from(l in q,
+            where: fragment("?->>'planned_date' >= ?", l.field_values, ^Date.to_iso8601(from))
+          ),
+        else: q
+
+    if until,
+      do:
+        from(l in q,
+          where: fragment("?->>'planned_date' <= ?", l.field_values, ^Date.to_iso8601(until))
+        ),
+      else: q
+  end
+
   defp where_card(q, nil), do: q
 
   defp where_card(q, card),
@@ -606,6 +758,35 @@ defmodule Letflow.Modules.Maintenance.Orders do
 
   defp cursor_of(%Latest{inserted_at: at, record_id: rid}),
     do: Base.url_encode64(DateTime.to_iso8601(at) <> "|" <> rid, padding: false)
+
+  # --- re-date (M-9) ----------------------------------------------------------------------------
+
+  @doc """
+  M-9 (REQ-924): moves the `planned_date` of an `open` or `in_work` order to `date` and returns
+  `{:ok, view}`. A done, closed or cancelled order is never changed (`{:error, :order_not_redatable}`).
+  Writes NO audit row of its own: the caller (`Plans.move_due/4`) writes the one row of the change.
+  """
+  @spec redate(String.t(), term(), term(), map()) :: {:ok, map()} | {:error, term()}
+  def redate(prefix, id, date, opts) when is_binary(prefix) and is_map(opts) do
+    actor = Map.fetch!(opts, :actor_id)
+
+    with {:ok, row} <- fetch(prefix, id),
+         %{status: status} when status in ["open", "in_work"] <-
+           Map.get(statuses_of(prefix, [row]), row.record_id, %{status: "unknown"}),
+         {:ok, date} <- check_planned_date(date),
+         {:ok, _} <-
+           update_order(
+             prefix,
+             row.record_id,
+             Map.put(row.field_values, "planned_date", date),
+             actor
+           ) do
+      get(prefix, row.record_id)
+    else
+      %{} -> {:error, :order_not_redatable}
+      {:error, _} = error -> error
+    end
+  end
 
   # --- status -----------------------------------------------------------------------------------
 
@@ -742,16 +923,35 @@ defmodule Letflow.Modules.Maintenance.Orders do
 
   defp owner, do: ManagedTypes.owner_for!(Letflow.Modules.Maintenance)
 
-  defp audit(prefix, actor, action, record_id, row) do
-    entry = %{
-      actor_id: actor,
-      action: action,
-      resource_type: @order_type,
-      resource_id: record_id,
-      before_state: nil,
-      after_state:
-        Map.take(row.field_values, ["asset_card_id", "request_id", "urgency", "document_id"])
-    }
+  # A system order (the M-7 C sweep) names NO actor in its audit row (decision 0094 (d)); both shapes are
+  # whole literal maps (the G-05 probe reads the literal).
+  defp audit(prefix, actor, kind, action, record_id, row) do
+    after_state =
+      Map.take(row.field_values, ["asset_card_id", "request_id", "urgency", "document_id"])
+
+    entry =
+      case kind do
+        "system" ->
+          %{
+            actor_id: nil,
+            actor_kind: "system",
+            action: action,
+            resource_type: @order_type,
+            resource_id: record_id,
+            before_state: nil,
+            after_state: after_state
+          }
+
+        _ ->
+          %{
+            actor_id: actor,
+            action: action,
+            resource_type: @order_type,
+            resource_id: record_id,
+            before_state: nil,
+            after_state: after_state
+          }
+      end
 
     case Audit.insert_entry(Repo, entry, prefix) do
       {:ok, _} -> :ok
@@ -775,6 +975,10 @@ defmodule Letflow.Modules.Maintenance.Orders do
       "request" => request_ref(prefix, fv["request_id"]),
       "description" => fv["description"],
       "urgency" => fv["urgency"],
+      # M-6 (REQ-914): records made before 0.7.0 have none of the three and read as corrective.
+      "type" => fv["type"] || "corrective",
+      "plan_id" => fv["plan_id"],
+      "planned_date" => fv["planned_date"],
       # REQ-897: what was done and who closed the order. The five fields are null until the
       # task that fills them is completed; the handlers of the module write them on the record.
       "work_done" => fv["work_done"],

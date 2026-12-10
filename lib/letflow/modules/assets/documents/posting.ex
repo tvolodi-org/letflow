@@ -54,6 +54,7 @@ defmodule Letflow.Modules.Assets.Documents.Posting do
   alias Letflow.Modules.KeyHelpers
   alias Letflow.Repo
 
+  @acquire_definition "assets_acquire"
   @reversal_definition "assets_reversal"
   @post_nodes ["post", "submit", "approve"]
   @mark_type "assets_posting_mark"
@@ -177,20 +178,67 @@ defmodule Letflow.Modules.Assets.Documents.Posting do
                vars,
                actor
              ) do
-        if view.kind == "opening", do: complete_submit(prefix, instance_id, actor)
+        if view.kind == "opening", do: complete_submit(prefix, instance_id, "submit", actor)
         {:ok, instance_id}
       end
+    end
+  end
+
+  @doc """
+  T-2849: starts the composite `assets_acquire` ("fixed asset acquisition") for the issued commission
+  `view` flagged `acquisition`. The composite and its `assets_commission` child are made active first
+  (a child that is still a draft makes the parent ERROR at the node), the start variables are the
+  commission's six names built by module code from the SAVED document (the child's interface copies
+  them by name), and the issuing user completes the `request` task, so the `decide` approval is kept
+  apart from them by `distinct_from`. Module code only: the public start of the composite is refused
+  (T-2444, its child writes module data).
+  """
+  @spec start_acquisition(String.t(), map(), map(), String.t(), map() | nil) ::
+          {:ok, String.t()} | {:error, term()}
+  def start_acquisition(prefix, view, issued, actor, activator) do
+    spec = Kinds.get(view.kind)
+
+    with :ok <- start_seam(),
+         :ok <- ensure_active(prefix, @acquire_definition, activator),
+         :ok <- ensure_active(prefix, spec.definition, activator),
+         {:ok, command, extra} <- post_commands(prefix, spec, view, issued) do
+      vars =
+        Map.merge(extra, %{
+          "document_id" => view.id,
+          "document_type" => spec.type_key,
+          "version_no" => issued.version_no,
+          "org_unit_id" => view.org_unit_id,
+          "mark" => "posted",
+          "posting" => command
+        })
+
+      with {:ok, instance_id} <-
+             start(
+               prefix,
+               @acquire_definition,
+               "assets-acquire",
+               issued.version_id,
+               view.id,
+               vars,
+               actor
+             ) do
+        complete_submit(prefix, instance_id, "request", actor)
+        {:ok, instance_id}
+      end
+    else
+      :error -> {:error, :definition_not_active}
+      {:error, reason} -> {:error, reason}
     end
   end
 
   # G5 part 2: the issuing user is the preparer of an opening. A failure is logged by tag and is NOT
   # an error of the start: the instance and its pending `submit` task stay (whoever completes it
   # becomes the preparer for `distinct_from`).
-  defp complete_submit(prefix, instance_id, actor) do
+  defp complete_submit(prefix, instance_id, node, actor) do
     task =
       Repo.one(
         from(t in Task,
-          where: t.instance_id == ^instance_id and t.node_id == "submit" and t.status == :pending,
+          where: t.instance_id == ^instance_id and t.node_id == ^node and t.status == :pending,
           limit: 1
         ),
         prefix: prefix
@@ -199,7 +247,7 @@ defmodule Letflow.Modules.Assets.Documents.Posting do
     attrs = %{
       output_variables: %{},
       actor_id: actor,
-      idempotency_key: "assets-submit:#{instance_id}"
+      idempotency_key: "assets-#{node}:#{instance_id}"
     }
 
     with %Task{id: task_id} <- task,
@@ -207,7 +255,7 @@ defmodule Letflow.Modules.Assets.Documents.Posting do
       :ok
     else
       other ->
-        Logger.warning("assets opening submit not completed: #{inspect(submit_tag(other))}")
+        Logger.warning("assets #{node} task not completed: #{inspect(submit_tag(other))}")
         :error
     end
   end

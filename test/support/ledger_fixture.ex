@@ -219,12 +219,12 @@ defmodule Letflow.LedgerFixture do
   def entry_row(schema, entry_id) do
     %{rows: [row]} =
       Repo.query!(
-        ~s|SELECT cause, sign_rule, reverses_entry_id::text, ledger_id, posting_seq, reason_code, document_type, document_id, correlation_id, chain_hash, entry_digest FROM "#{schema}".ledger_entry WHERE id = $1|,
+        ~s|SELECT cause, sign_rule, reverses_entry_id::text, ledger_id, posting_seq, reason_code, document_type, document_id, correlation_id, chain_hash, entry_digest, related_document_id::text FROM "#{schema}".ledger_entry WHERE id = $1|,
         [Ecto.UUID.dump!(entry_id)]
       )
 
     keys =
-      ~w(cause sign_rule reverses_entry_id ledger_id posting_seq reason_code document_type document_id correlation_id chain_hash entry_digest)a
+      ~w(cause sign_rule reverses_entry_id ledger_id posting_seq reason_code document_type document_id correlation_id chain_hash entry_digest related_document_id)a
 
     Map.new(Enum.zip(keys, row))
   end

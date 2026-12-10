@@ -8,6 +8,12 @@ export { MAX_PHOTOS, MAX_DESCRIPTION }
 
 /** Every `reason` the maintenance routes can answer (requests.ex, photos.ex, orders.ex). Each has a message. */
 export const REASONS = [
+  'new_date_in_past',
+  'new_date_out_of_range',
+  'new_date_before_last',
+  'new_date_after_next',
+  'plan_not_active',
+  'reason_too_long',
   'asset_card_not_found',
   'asset_card_inactive',
   'asset_card_no_org_unit',

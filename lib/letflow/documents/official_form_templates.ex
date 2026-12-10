@@ -67,6 +67,25 @@ defmodule Letflow.Documents.OfficialFormTemplates do
           | {:error, {:conflict, :not_a_draft | :not_retirable | :not_rollbackable}}
 
   @doc """
+  Copies the shipped default of a form into the company's own draft template (BP-PLATFORM-38,
+  T-4218): the starter built from the shipped layout goes through `upload/4`, so the copy enters
+  the normal draft, activate, retire life cycle. A form the country has no default for is
+  `{:error, :not_found}`. The default itself is compiled data and has no write path.
+  """
+  @spec copy_default(String.t(), String.t(), term(), term(), String.t()) ::
+          {:ok, %OfficialFormTemplate{}} | error()
+  def copy_default(prefix, form, locale, actor_id, country) do
+    if is_binary(form) and form in Letflow.CountryPack.print_forms(country) do
+      case FormTemplate.starter(form) do
+        {:ok, bytes} -> upload(prefix, %{form: form, locale: locale, bytes: bytes}, actor_id)
+        {:error, refusals} -> {:error, {:refused, refusals}}
+      end
+    else
+      {:error, :not_found}
+    end
+  end
+
+  @doc """
   Stores a new draft. `attrs`: `:form` (one of `FormPrint.forms/0`), `:locale` (`default`, `ru`,
   `kk`), `:bytes` (the uploaded docx). The caller is `created_by`. `opts` go to
   `FormTemplate.check/3`.
@@ -284,6 +303,12 @@ defmodule Letflow.Documents.OfficialFormTemplates do
       {:ok, Repo.all(query, prefix: prefix)}
     end
   end
+
+  @doc """
+  The names a company may insert into its copy of a form (the field picker): compiled platform
+  data from `FormTemplate.Fields.catalog/1`, tenant-free.
+  """
+  defdelegate field_catalog(form), to: FormTemplate.Fields, as: :catalog
 
   @doc "The fixed 409 text of a context-level conflict reason."
   @spec conflict_reason(:not_a_draft | :not_retirable | :not_rollbackable) :: String.t()

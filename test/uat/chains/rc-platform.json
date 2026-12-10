@@ -403,6 +403,54 @@
     {
       "process": "SEC-PLATFORM-08-provisioner-credential-class",
       "dry_run": true
+    },
+    {
+      "process": "BP-PLATFORM-32-number-return-or-gap",
+      "dry_run": true
+    },
+    {
+      "process": "BP-PLATFORM-33-number-year-tenant-zone",
+      "dry_run": true
+    },
+    {
+      "process": "BP-PLATFORM-34-working-calendar",
+      "dry_run": true
+    },
+    {
+      "process": "BP-PLATFORM-35-country-setting",
+      "dry_run": true
+    },
+    {
+      "process": "BP-PLATFORM-36-country-pack-load",
+      "dry_run": true
+    },
+    {
+      "process": "BP-PLATFORM-37-leave-minimum",
+      "dry_run": true
+    },
+    {
+      "process": "BP-PLATFORM-38-country-print-defaults",
+      "dry_run": true
+    },
+    {
+      "process": "BP-PLATFORM-41-print-template-editor",
+      "dry_run": true
+    },
+    {
+      "process": "BP-PLATFORM-42-print-template-preview-print",
+      "dry_run": true
+    },
+    {
+      "process": "BP-PLATFORM-39-approval-route-one-stage",
+      "dry_run": true
+    },
+    {
+      "process": "BP-PLATFORM-40-approval-route-stages",
+      "dry_run": true
+    },
+    {
+      "process": "BP-PLATFORM-14-promote-process",
+      "dry_run": true
     }
   ],
   "pass": {}

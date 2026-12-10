@@ -1,0 +1,109 @@
+{
+  "id": "BP-MAINTENANCE-24-class-and-period-plan",
+  "bp_entry": "BP-MAINTENANCE-24",
+  "title": "Class with two work types of different periods and a card derived from it",
+  "description": "Walkthrough for M-6: a class with a monthly check and a quarterly lubrication; a card takes the class; the plan item is derived; a per-card exception. Invented example values only; every id is read at run time; no absolute number or balance is asserted.",
+  "status": "planned",
+  "design_readiness": "DESIGN ONLY: routes and bodies are PROPOSED (docs/bp/maintenance.json rows) and must be confirmed against the merged build before the marker is lifted",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "preconditions": [
+    "a tenant with module maintenance installed and the flag on",
+    "an active asset card with an org unit, read at run time"
+  ],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin"
+    },
+    "inputs": {},
+    "blocked_by": "DESIGN ONLY: the build task of this row is not merged, the maintenance flag is off on QA; lift the marker in the build task, not here"
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "description": "Create a class with two work types: period 1 month and period 3 months",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/classes",
+        "body": {
+          "name": "uat-class-${run}",
+          "work_types": [
+            {
+              "name": "check",
+              "period_months": 1
+            },
+            {
+              "name": "lubrication",
+              "period_months": 3
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "class": "$.id"
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "description": "Link the card (read at run time) to the class",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/modules/maintenance/cards/${card}/class",
+        "body": {
+          "class_id": "${class}"
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "description": "The card has one derived plan item per work type",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/maintenance/plan-items?card_id=${card}"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "description": "A second class for the same card is refused",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/modules/maintenance/cards/${card}/class",
+        "body": {
+          "class_id": "${class2}"
+        }
+      },
+      "expect_refused": true,
+      "expect": {
+        "status": 409
+      }
+    }
+  ],
+  "cleanup_note": "every object the steps create is removed or ended in the cleanup; a plan is ended, never deleted",
+  "cleanup": [
+    {
+      "description": "Unlink the card and end the plan of the class (no delete route)",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/modules/maintenance/cards/${card}/class",
+        "body": {
+          "class_id": null
+        }
+      }
+    }
+  ],
+  "outputs": []
+}

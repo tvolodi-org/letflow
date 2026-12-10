@@ -108,11 +108,12 @@ defmodule Letflow.Ledger.PostingGuardTest do
                cause: "receipt",
                document_type: "doc",
                document_id: "d1",
-               keys: [%{"k1" => "item-aa", "k2" => ""}, %{"k1" => @item, "k2" => ""}]
+               keys: [%{"k1" => "item-aa", "k2" => ""}, %{"k1" => @item, "k2" => ""}],
+               in_keys: [%{"k1" => "item-aa", "k2" => ""}, %{"k1" => @item, "k2" => ""}]
              }
 
       assert Enum.sort(Map.keys(summary)) ==
-               [:cause, :document_id, :document_type, :keys, :ledger_id]
+               [:cause, :document_id, :document_type, :in_keys, :keys, :ledger_id]
 
       # inside the completion transaction, under the shared hold lock, before any ledger write
       assert facts.in_transaction
@@ -146,8 +147,21 @@ defmodule Letflow.Ledger.PostingGuardTest do
                cause: "reversal",
                document_type: "doc",
                document_id: "d1",
-               keys: [%{"k1" => @item, "k2" => ""}]
+               keys: [%{"k1" => @item, "k2" => ""}],
+               in_keys: []
              }
+    end
+
+    test "G9 in_keys holds only the keys of the positive legs" do
+      # the issue cause carries negative legs only: they are in keys and not in in_keys
+      posting = Fx.posting("issue", @item, "-1")
+
+      ctx = case!("req764-g9", [beta(posting)])
+      Fx.complete(ctx)
+      schema = ctx.schema
+      assert_received {:guard_called, ^schema, summary, _facts}
+      assert summary.keys == [%{"k1" => @item, "k2" => ""}]
+      assert summary.in_keys == []
     end
 
     test "G3b a reversal of an unknown entry gets empty keys and is refused as before" do
@@ -253,6 +267,36 @@ defmodule Letflow.Ledger.PostingGuardTest do
 
       assert {0, 0, 0, 0} = Fx.ledger_counts(ctx.schema)
       assert task_status(ctx) in ["PENDING"]
+    end
+
+    test "H6 an unaliased hold keeps the core wire code, a plain hold takes the alias" do
+      ctx = case!("req764-h6x", [beta(Fx.posting("receipt", @item, "5"))])
+      PostingGuard.set(ctx.schema, {:held, "lot-quarantine", :unaliased})
+
+      assert {:error, {:line, _, :ledger_post}, reason, _} =
+               Fx.run_lines(ctx, [beta(Fx.posting("receipt", @item, "5"))])
+
+      assert {:ledger_held, _facts,
+              {:ledger_refused, :posting_held, "posting_held", %{held_by: "lot-quarantine"}}} =
+               reason
+
+      PostingGuard.set(ctx.schema, {:held, "lot-quarantine"})
+
+      assert {:error, {:line, _, :ledger_post}, reason2, _} =
+               Fx.run_lines(ctx, [beta(Fx.posting("receipt", @item, "5"))])
+
+      assert {:ledger_held, _, {:ledger_refused, :posting_held, "fxlp_held", _}} = reason2
+    end
+
+    test "H7 a bad unaliased answer is the closed failure" do
+      for {slug, mode} <- [
+            {"h7a", {:held, "bad label!", :unaliased}},
+            {"h7b", {:held, "x", :other}}
+          ] do
+        ctx = case!("req764-" <> slug, [beta(Fx.posting("receipt", @item, "5"))])
+        PostingGuard.set(ctx.schema, mode)
+        assert {:error, {:entity_write_failed, 0, :ledger_post}} = Fx.complete(ctx)
+      end
     end
 
     test "H3 to H5 any other answer or a bad label is the closed failure, no text kept" do
