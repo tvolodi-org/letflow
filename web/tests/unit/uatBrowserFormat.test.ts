@@ -1,0 +1,178 @@
+/** T-4348 (BP-PLATFORM-48): offline tests of the browser scenario format. No QA, no browser:
+ *  1. the GUARD: every file of test/uat/browser/ obeys docs/bp/uat-browser-scenario-format.md (a bad file fails the build);
+ *  2. the validator itself, on the example of the page and on one bad file per rule;
+ *  3. the actor mechanism with ONE worked case (admin + a tenant admin made in the same run) through the driver's own
+ *     playScenario, with a fake session and a fake API (the verbs that need a page are covered by the real run of the leg). */
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { ActorRegistry } from '../e2e/uat-browser/actors'
+import { playScenario, type Session } from '../e2e/uat-browser/driver'
+import { expectedStatus, failureLine, isReadableRefusal, readPath, redact, subst, validateScenario, type Scenario } from '../e2e/uat-browser/format'
+
+const ROOT = resolve(__dirname, '..', '..', '..')
+const DIR = join(ROOT, 'test', 'uat', 'browser')
+
+/** The example of section 5 of the format page, reduced to what the validator reads. */
+function good(): Record<string, unknown> {
+  return {
+    id: 'BP-PLATFORM-01-register-tenant-ui',
+    bp_entry: 'BP-PLATFORM-48',
+    mode: 'browser',
+    language: 'en',
+    viewport: '1440x900',
+    inputs: ['slug'],
+    steps: [
+      { id: 'U1', actor: 'admin', ui: [{ open: 'menu:Register tenant' }, { expect_visible: 'Slug' }] },
+      { id: 'U2', actor: 'admin', ui: [{ fill: { Slug: '${slug}' } }, { fill: { 'Tenant type': 'test' } }, { screenshot: 'form-filled' }] },
+      { id: 'U4', actor: 'admin', ui: [{ expect_row: '${slug}' }], poll: { every_s: 5, for_s: 120 } },
+    ],
+    cleanup: [
+      { id: 'c1', actor: 'admin', do: { api: 'POST', path: '/api/v1/tenants/${slug}/deactivate', body: {} }, expect: { status: 200 } },
+      { id: 'c2', actor: 'admin', do: { api: 'POST', path: '/api/v1/tenants/${slug}/purge', body: {} }, expect: { status: 200 } },
+    ],
+  }
+}
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function mutate(f: (s: Record<string, any>) => void): string[] {
+  const s = good()
+  f(s)
+  return validateScenario(s)
+}
+
+describe('guard: the scenario files of test/uat/browser obey the format page', () => {
+  const files = existsSync(DIR) ? readdirSync(DIR).filter((f) => f.endsWith('.json')) : []
+  it.each(files)('%s', (f) => {
+    const raw = JSON.parse(readFileSync(join(DIR, f), 'utf8')) as { catalogue?: string }
+    const cat = raw.catalogue ? readFileSync(join(ROOT, raw.catalogue), 'utf8') : undefined
+    expect(validateScenario(raw, cat)).toEqual([])
+  })
+  it('a file name follows <BP-ID>-<name>.json', () => {
+    for (const f of files) expect(f).toMatch(/^BP-[A-Z]+-\d+-.+\.json$/)
+  })
+})
+
+describe('validateScenario', () => {
+  it('accepts the example of the format page', () => expect(validateScenario(good())).toEqual([]))
+  it('refuses an unknown verb', () => expect(mutate((s) => (s.steps[0].ui = [{ hover: 'x' }])).join()).toMatch(/unknown verb "hover"/))
+  it('refuses two verbs in one element', () => expect(mutate((s) => (s.steps[0].ui = [{ click: 'a', check: 'b' }])).join()).toMatch(/ONE verb/))
+  it('refuses a fixed sleep', () => expect(mutate((s) => (s.steps[0].sleep = 5)).join()).toMatch(/fixed sleep/))
+  it('refuses a duplicate id, across steps and cleanup', () => expect(mutate((s) => (s.cleanup[0].id = 'U1')).join()).toMatch(/U1: id is used twice/))
+  it('refuses a step with both do and ui, and with neither', () => {
+    expect(mutate((s) => (s.steps[0].do = { api: 'GET', path: '/x' })).join()).toMatch(/not both/)
+    expect(mutate((s) => delete s.steps[0].ui).join()).toMatch(/not neither/)
+  })
+  it('refuses a missing or empty cleanup', () => {
+    expect(mutate((s) => delete s.cleanup).join()).toMatch(/cleanup/)
+    expect(mutate((s) => (s.cleanup = [])).join()).toMatch(/cleanup/)
+  })
+  it('refuses a ui step in cleanup, an undeclared actor and a bad poll', () => {
+    expect(mutate((s) => (s.cleanup[0] = { id: 'c1', actor: 'admin', ui: [{ click: 'x' }] })).join()).toMatch(/cleanup steps are API/)
+    expect(mutate((s) => (s.steps[0].actor = 'nobody')).join()).toMatch(/actor "nobody"/)
+    expect(mutate((s) => (s.steps[2].poll = { every_s: 0, for_s: 1 })).join()).toMatch(/poll needs/)
+  })
+  it('refuses a production-type tenant, in a form fill and in an API body', () => {
+    expect(mutate((s) => (s.steps[1].ui[1] = { fill: { 'Tenant type': 'production' } })).join()).toMatch(/production-type/)
+    expect(mutate((s) => (s.cleanup[0].do.body = { tenant_type: 'production' })).join()).toMatch(/production-type/)
+  })
+  it('refuses a save of a password or token', () => {
+    expect(mutate((s) => s.steps[0].ui.push({ save: { admin_password: 'text:Password' } })).join()).toMatch(/never saved/)
+  })
+  it('checks labels against the catalogue text when the file names one', () => {
+    const s = good()
+    s.catalogue = 'x.ts'
+    const cat = "const m = { slug: 'Slug', menu: 'Register tenant', type: 'Tenant type' }"
+    expect(validateScenario(s, cat)).toEqual([])
+    expect(validateScenario(s, "const m = { slug: 'Slug' }").join()).toMatch(/"Register tenant" is not in the catalogue/)
+  })
+  it('refuses a header without mode, language or viewport', () => {
+    expect(mutate((s) => (s.mode = 'api')).join()).toMatch(/mode/)
+    expect(mutate((s) => (s.language = 'de')).join()).toMatch(/language/)
+    expect(mutate((s) => (s.viewport = 'wide')).join()).toMatch(/viewport/)
+  })
+})
+
+describe('templating, failure line, secrets', () => {
+  it('fills ${var} and refuses an unbound one', () => {
+    expect(subst('${a}.${b}', { a: 'x', b: 'y' })).toBe('x.y')
+    expect(() => subst('${c}', {})).toThrow(/c has no value/)
+  })
+  it('writes the failure line as one line without a secret', () => {
+    const line = failureLine({ id: 'U3', verb: 'expect_text', expected: 'text "Task completed"', saw: 'bad\nPassw0rd-123 here' }, ['Passw0rd-123'])
+    expect(line).toBe('step U3 | verb expect_text | expected text "Task completed" | saw bad *** here')
+    expect(line).not.toContain('\n')
+  })
+  it('redact leaves very short values alone', () => expect(redact('a ab abc', ['ab'])).toBe('a ab abc'))
+  it('a refusal is readable only as a sentence, never the generic failure', () => {
+    expect(isReadableRefusal('The action failed. Try again.')).toBe(false)
+    expect(isReadableRefusal('Slug is reserved')).toBe(true)
+    expect(isReadableRefusal('Bad')).toBe(false)
+  })
+  it('reads a path of an answer', () => expect(readPath({ a: { b: 'v' } }, '$.a.b')).toBe('v'))
+  it('a purge must answer 200 whatever the step expects', () => {
+    const st = { id: 'c2', actor: 'admin', do: { api: 'POST', path: '/api/v1/tenants/x/purge' }, expect: { status: 409 } }
+    expect(expectedStatus(st as never)).toBe(200)
+  })
+})
+
+describe('actors: a tenant admin made in the same run (worked case)', () => {
+  const scenario: Scenario = {
+    id: 'fake',
+    mode: 'browser',
+    language: 'en',
+    viewport: '1440x900',
+    actors: { tadmin: { login: 'password', username: '${admin_email}', password: '${admin_password}' } },
+    steps: [
+      { id: 'S1', actor: 'admin', do: { api: 'POST', path: '/api/v1/tenants', body: { slug: '${slug}' } }, expect: { status: 201 }, save: { admin_email: '$.admin_email', admin_password: '$.initial_password' } },
+      { id: 'S2', actor: 'tadmin', do: { api: 'GET', path: '/api/v1/me' }, expect: { status: 200 } },
+    ],
+    cleanup: [{ id: 'c1', actor: 'admin', do: { api: 'POST', path: '/api/v1/tenants/${slug}/purge', body: {} }, expect: { status: 409 } }],
+  }
+  const fakePage = { locator: () => ({}), screenshot: async () => undefined } as never
+  function setup(purge: number) {
+    const opened: string[] = []
+    const calls: string[] = []
+    const vars: Record<string, string> = { slug: 'uat-tmp-x' }
+    const reg = new ActorRegistry<Session>(
+      scenario.actors ?? {},
+      async (name, spec, who) => {
+        opened.push(`${name}:${spec.login}:${who.username}`)
+        return { session: { page: fakePage, context: {} as never, bearer: async () => `Bearer ${name}` }, secrets: who.password ? [who.password] : [] }
+      },
+      vars,
+    )
+    const request = {
+      fetch: async (url: string, o: { method: string; headers: Record<string, string> }) => {
+        const path = new URL(url).pathname
+        calls.push(`${o.method} ${path} as ${o.headers.authorization}`)
+        const status = path.endsWith('/purge') ? purge : o.method === 'POST' ? 201 : 200
+        return { status: () => status, text: async () => JSON.stringify({ admin_email: 'uat-tmp-x@gmail.com', initial_password: 'Sup3rSecret!' }) }
+      },
+    }
+    return { reg, request, calls, opened, vars }
+  }
+  it('makes the actor once, from values saved by an earlier step, and calls the API with that actor\'s session', async () => {
+    const t = setup(200)
+    const s = { ...scenario, cleanup: [{ ...scenario.cleanup[0], expect: { status: 200 } }] }
+    await playScenario(s, t.reg, t.vars, { outDir: join(ROOT, 'web', 'test-results', 'uat-browser-offline'), base: 'https://qa.example', request: t.request as never })
+    expect(t.opened).toEqual(['admin:platform:undefined', 'tadmin:password:uat-tmp-x@gmail.com'])
+    expect(t.calls).toEqual(['POST /api/v1/tenants as Bearer admin', 'GET /api/v1/me as Bearer tadmin', 'POST /api/v1/tenants/uat-tmp-x/purge as Bearer admin'])
+  })
+  it('a purge that answers 409 fails the scenario, with one line that holds no password', async () => {
+    const t = setup(409)
+    await expect(
+      playScenario(scenario, t.reg, t.vars, { outDir: join(ROOT, 'web', 'test-results', 'uat-browser-offline'), base: 'https://qa.example', request: t.request as never }),
+    ).rejects.toThrow(/^step c1 \| verb do POST \/api\/v1\/tenants\/uat-tmp-x\/purge \| expected status 200 \| saw status 409 /)
+  })
+  it('cleanup still runs after a red step', async () => {
+    const t = setup(200)
+    t.vars.slug = 'uat-tmp-y'
+    const bad = { ...scenario, steps: [{ ...scenario.steps[0], expect: { status: 500 } }, scenario.steps[1]], cleanup: [{ ...scenario.cleanup[0], expect: { status: 200 } }] }
+    await expect(playScenario(bad, t.reg, t.vars, { outDir: join(ROOT, 'web', 'test-results', 'uat-browser-offline'), base: 'https://qa.example', request: t.request as never })).rejects.toThrow(/^step S1 /)
+    expect(t.calls.at(-1)).toBe('POST /api/v1/tenants/uat-tmp-y/purge as Bearer admin')
+  })
+  it('an undeclared actor is refused', async () => {
+    const t = setup(200)
+    await expect(t.reg.get('ghost')).rejects.toThrow(/not declared/)
+  })
+})

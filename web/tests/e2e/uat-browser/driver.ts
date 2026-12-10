@@ -1,0 +1,362 @@
+/** T-4348 (BP-PLATFORM-48): the generic driver. It reads the scenario file(s) named by UAT_BROWSER_SCENARIO_FILE (a
+ *  blank-separated list, repo-relative, under test/uat/browser/), plays the `ui` verbs in a real browser, finds by what the
+ *  user sees (label, role, text), waits for a visible text and never sleeps, takes a picture after every step, and ends a
+ *  red run with ONE line: `step <id> | verb <verb> | expected <what> | saw <text>`. API steps (`do`) use the session of the
+ *  actor named; `cleanup` ALWAYS runs, and a purge that does not answer 200 fails the scenario.
+ *  QA only: the leg (project/scripts/uat_browser.sh of the team repository) passes the base url and the saved state.
+ *  Picture rule: password inputs and [data-secret] are masked in every picture. No NETWORK call here but the app's own. */
+import { mkdirSync, readFileSync } from 'node:fs'
+import { isAbsolute, resolve } from 'node:path'
+import { expect, test, type APIRequestContext, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test'
+import { ActorRegistry, type ActorSession } from './actors'
+import {
+  expectedStatus,
+  failureLine,
+  isReadableRefusal,
+  isSecretName,
+  readPath,
+  redact,
+  subst,
+  substDeep,
+  validateScenario,
+  type ApiCall,
+  type Scenario,
+  type Step,
+  type UiElement,
+  type Verb,
+} from './format'
+
+const MASK = 'input[type="password"], input[autocomplete*="password"], [data-secret]'
+
+export interface Session {
+  page: Page
+  context: BrowserContext
+  /** The bearer of the app's own API calls this session made (read from a request of the page), for API steps. */
+  bearer: () => Promise<string | undefined>
+}
+
+class StepFailure extends Error {
+  constructor(
+    readonly verb: string,
+    readonly expected: string,
+    readonly saw: string,
+  ) {
+    super(`${verb}: ${expected}`)
+  }
+}
+
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+/** A label as the user sees it: a required field carries a trailing " *" the robot ignores (TaskDetail.tsx). */
+const labelRe = (label: string) => new RegExp(`^\\s*${esc(label)}\\s*\\*?\\s*$`)
+
+export function repoRoot(): string {
+  return resolve(process.cwd(), '..')
+}
+
+export function scenarioFiles(env: string | undefined): string[] {
+  return (env ?? '').split(/\s+/).filter(Boolean)
+}
+
+export function loadScenario(file: string): Scenario {
+  const abs = isAbsolute(file) ? file : resolve(repoRoot(), file)
+  const raw: unknown = JSON.parse(readFileSync(abs, 'utf8'))
+  const cat = typeof (raw as { catalogue?: unknown })?.catalogue === 'string' ? (raw as { catalogue: string }).catalogue : undefined
+  const problems = validateScenario(raw, cat ? readFileSync(resolve(repoRoot(), cat), 'utf8') : undefined)
+  if (problems.length) throw new Error(`scenario ${file} breaks the format: ${problems.join('; ')}`)
+  return raw as Scenario
+}
+
+/** The values of `inputs`: env UAT_BROWSER_INPUT_<NAME>, else the file's `defaults`, else a generated throw-away value. */
+export function buildVars(s: Scenario, env: NodeJS.ProcessEnv): Record<string, string> {
+  const run = Math.random().toString(36).slice(2, 10)
+  const vars: Record<string, string> = { run_id: run }
+  for (const name of s.inputs ?? []) {
+    const given = env[`UAT_BROWSER_INPUT_${name.toUpperCase()}`] ?? s.defaults?.[name]
+    vars[name] = given !== undefined ? subst(given, vars) : name === 'slug' ? `uat-tmp-${run}` : ''
+    if (vars[name] === '' && given === undefined) throw new Error(`input ${name} has no value (UAT_BROWSER_INPUT_${name.toUpperCase()})`)
+  }
+  return vars
+}
+
+function field(page: Page, label: string): Locator {
+  return page.getByLabel(labelRe(label)).first()
+}
+
+function button(page: Page, name: string): Locator {
+  return page.getByRole('button', { name: labelRe(name) }).or(page.getByRole('link', { name: labelRe(name) })).first()
+}
+
+const rowOf = (page: Page, text: string): Locator => page.locator('tr, [role="row"], li').filter({ hasText: text }).first()
+
+/** What the user sees instead: the visible alert, else the nearest heading. Never throws. */
+async function whatWasSeen(page: Page): Promise<string> {
+  for (const sel of ['[role="alert"]', '[data-testid="toast"], [role="status"]', 'h1, h2, [role="heading"]']) {
+    try {
+      const t = await page.locator(sel).first().innerText({ timeout: 500 })
+      if (t.trim()) return t
+    } catch {
+      /* next */
+    }
+  }
+  return ''
+}
+
+async function refusalUnder(page: Page, label: string): Promise<string> {
+  const f = field(page, label)
+  const ids = ((await f.getAttribute('aria-describedby', { timeout: 1000 }).catch(() => null)) ?? '').split(/\s+/).filter(Boolean)
+  for (const id of ids) {
+    const t = await page.locator(`[id="${id}"]`).innerText({ timeout: 500 }).catch(() => '')
+    if (t.trim()) return t
+  }
+  const near = f.locator('xpath=ancestor::*[.//*[@role="alert"]][1]//*[@role="alert"]').first()
+  return (await near.innerText({ timeout: 500 }).catch(() => '')) || (await page.locator('[role="alert"]').first().innerText({ timeout: 500 }).catch(() => ''))
+}
+
+/** Plays ONE verb. `wait` is the bound of a wait in ms; the bound is a timeout of an assertion, never a sleep. */
+async function playVerb(page: Page, verb: Verb, arg: unknown, wait: number, vars: Record<string, string>, shot: (n: string) => Promise<void>): Promise<void> {
+  const fail = async (expected: string): Promise<never> => {
+    throw new StepFailure(verb, expected, await whatWasSeen(page))
+  }
+  const run = async (expected: string, act: () => Promise<unknown>): Promise<void> => {
+    try {
+      await act()
+    } catch (e) {
+      if (e instanceof StepFailure) throw e
+      await fail(expected)
+    }
+  }
+  switch (verb) {
+    case 'open': {
+      const a = String(arg)
+      if (a.startsWith('menu:')) {
+        const name = a.slice(5)
+        await run(`menu entry "${name}"`, () => button(page, name).click({ timeout: wait }))
+      } else {
+        await run(`route ${a}`, () => page.goto(a, { timeout: wait }))
+      }
+      return
+    }
+    case 'fill':
+      for (const [label, value] of Object.entries(arg as Record<string, string>)) {
+        await run(`field "${label}"`, async () => {
+          const f = field(page, label)
+          await f.fill(value, { timeout: wait })
+          await expect(f).toHaveValue(value, { timeout: wait })
+        })
+      }
+      return
+    case 'select':
+      for (const [label, option] of Object.entries(arg as Record<string, string>)) {
+        await run(`option "${option}" in "${label}"`, () => field(page, label).selectOption({ label: option }, { timeout: wait }))
+      }
+      return
+    case 'click': {
+      const id = typeof arg === 'object' && arg !== null ? (arg as { id?: string }).id : undefined
+      if (id) await run(`element ${id}`, () => page.getByTestId(id).click({ timeout: wait }))
+      else await run(`button "${String(arg)}"`, () => button(page, String(arg)).click({ timeout: wait }))
+      return
+    }
+    case 'check':
+    case 'uncheck':
+      await run(`checkbox "${String(arg)}"`, () => (verb === 'check' ? field(page, String(arg)).check({ timeout: wait }) : field(page, String(arg)).uncheck({ timeout: wait })))
+      return
+    case 'expect_text':
+    case 'expect_visible':
+      await run(`text "${String(arg)}"`, () => expect(page.getByText(String(arg), { exact: false }).first()).toBeVisible({ timeout: wait }))
+      return
+    case 'expect_not_text':
+      await run(`no text "${String(arg)}"`, async () => {
+        await expect(page.getByText(String(arg), { exact: false })).toHaveCount(0, { timeout: Math.min(wait, 3000) })
+      })
+      return
+    case 'expect_row':
+      await run(`a row with "${String(arg)}"`, () => expect(rowOf(page, String(arg))).toBeVisible({ timeout: wait }))
+      return
+    case 'expect_readable_refusal': {
+      const label = String(arg)
+      let seen = ''
+      try {
+        await expect
+          .poll(async () => (seen = await refusalUnder(page, label)), { timeout: wait })
+          .toSatisfy((t: string) => isReadableRefusal(t))
+      } catch {
+        throw new StepFailure(verb, `a readable sentence under "${label}"`, seen || (await whatWasSeen(page)))
+      }
+      return
+    }
+    case 'screenshot':
+      await shot(String(arg))
+      return
+    case 'save':
+      for (const [name, how] of Object.entries(arg as Record<string, string>)) {
+        await run(`something to save as ${name}`, async () => {
+          if (how.startsWith('row:')) vars[name] = (await rowOf(page, how.slice(4)).innerText({ timeout: wait })).replace(/\s+/g, ' ').trim()
+          else if (how.startsWith('text:')) {
+            vars[name] = (await page.getByText(how.slice(5), { exact: true }).first().locator('xpath=following-sibling::*[1]').innerText({ timeout: wait })).trim()
+          } else throw new Error('save: row:<text> or text:<label>')
+        })
+      }
+      return
+  }
+}
+
+async function apiStep(session: Session | undefined, req: APIRequestContext, step: Step, base: string, vars: Record<string, string>): Promise<void> {
+  const call = substDeep(step.do as ApiCall, vars)
+  const headers: Record<string, string> = {}
+  const bearer = session ? await session.bearer() : undefined
+  if (bearer) headers.authorization = bearer
+  const res = await req.fetch(new URL(call.path, base).toString(), { method: call.api, headers, data: call.body ?? undefined })
+  const want = expectedStatus(step)
+  const answer = await res.text()
+  if (res.status() !== want) {
+    throw new StepFailure(`do ${call.api} ${call.path}`, `status ${want}`, `status ${res.status()} ${answer.slice(0, 160)}`)
+  }
+  for (const [name, path] of Object.entries(step.save ?? {})) {
+    let json: unknown
+    try {
+      json = JSON.parse(answer)
+    } catch {
+      json = undefined
+    }
+    const v = readPath(json, path)
+    if (v === undefined) throw new StepFailure(`do ${call.api} ${call.path}`, `${path} in the answer`, 'no such field')
+    vars[name] = v
+  }
+}
+
+/** The real actor opener: `platform` is the leg's logged-in page; `password` logs a fresh context in through the IdP form. */
+export function realOpener(page: Page, browser: Browser, base: string, language: string, viewport: { width: number; height: number }) {
+  const bearerOf = (p: Page) => {
+    let seen: string | undefined
+    p.on('request', (r) => {
+      const a = r.headers()['authorization']
+      if (a && new URL(r.url()).pathname.startsWith('/api/')) seen = a
+    })
+    return async () => {
+      if (!seen) await p.waitForRequest((r) => !!r.headers()['authorization'] && new URL(r.url()).pathname.startsWith('/api/'), { timeout: 20_000 }).then((r) => (seen = r.headers()['authorization'])).catch(() => undefined)
+      return seen
+    }
+  }
+  return async (_name: string, spec: { login: string }, who: { username?: string; password?: string }): Promise<ActorSession<Session>> => {
+    if (spec.login === 'platform') {
+      return { session: { page, context: page.context(), bearer: bearerOf(page) }, secrets: [] }
+    }
+    // UNVERIFIED on a real QA: the labels of the identity provider's form (a keycloak form shows "Username or email" and
+    // "Password"); a failure shows up as the step's failure line with the text the user saw.
+    const context = await browser.newContext({ baseURL: base, viewport })
+    await context.addInitScript((l) => window.localStorage.setItem('lf-locale', l), language)
+    const p = await context.newPage()
+    const bearer = bearerOf(p)
+    await p.goto('/')
+    await p.getByLabel(/username|e-?mail|логин|пользоват/i).first().fill(who.username ?? '', { timeout: 60_000 })
+    await p.getByLabel(/^password|пароль/i).first().fill(who.password ?? '')
+    await p.getByRole('button', { name: /sign in|log in|войти|кіру/i }).first().click()
+    await p.waitForURL((u) => u.origin === new URL(base).origin, { timeout: 60_000 })
+    return { session: { page: p, context, bearer }, secrets: who.password ? [who.password] : [] }
+  }
+}
+
+/** Plays a scenario. Returns normally when every step and every cleanup step is green; throws the ONE failure line. */
+export async function playScenario(
+  s: Scenario,
+  actors: ActorRegistry<Session>,
+  vars: Record<string, string>,
+  opts: { outDir: string; base: string; request: APIRequestContext; attach?: (name: string, path: string) => Promise<void> },
+): Promise<void> {
+  mkdirSync(opts.outDir, { recursive: true })
+  const secrets = new Set<string>()
+  for (const [k, v] of Object.entries(vars)) if (isSecretName(k) && v) secrets.add(v)
+  const note = async () => {
+    for (const x of await actors.secrets()) secrets.add(x)
+    for (const [k, v] of Object.entries(vars)) if (isSecretName(k) && v) secrets.add(v)
+  }
+  const shotOf = (page: Page, id: string) => async (extra?: string) => {
+    const path = `${opts.outDir}/${id}${extra ? `-${extra}` : ''}.png`
+    await page.screenshot({ path, mask: [page.locator(MASK)], fullPage: false }).catch(() => undefined)
+    await opts.attach?.(`${id}${extra ? `-${extra}` : ''}`, path)
+  }
+
+  const playStep = async (st: Step, isCleanup: boolean): Promise<void> => {
+    if (st.blocked_by) return
+    const who = await actors.get(st.actor)
+    await note()
+    const wait = (st.wait_s ?? 30) * 1000
+    const attempt = async () => {
+      if (st.do) return apiStep(who.session, opts.request, st, opts.base, vars)
+      for (const el of st.ui as UiElement[]) {
+        const [verb] = Object.keys(el) as Verb[]
+        await playVerb(who.session.page, verb, substDeep(el[verb], vars), wait, vars, shotOf(who.session.page, st.id))
+      }
+    }
+    try {
+      if (st.poll) await expect(attempt).toPass({ intervals: [st.poll.every_s * 1000], timeout: st.poll.for_s * 1000 })
+      else await attempt()
+    } finally {
+      if (!isCleanup || st.ui) await shotOf(who.session.page, st.id)()
+    }
+  }
+
+  const lineOf = (id: string, e: unknown): string => {
+    const f = e instanceof StepFailure ? e : new StepFailure('step', 'the step to run', e instanceof Error ? e.message : String(e))
+    return failureLine({ id, verb: f.verb, expected: f.expected, saw: f.saw }, secrets)
+  }
+
+  let first: string | undefined
+  try {
+    for (const st of s.steps) {
+      try {
+        await playStep(st, false)
+      } catch (e) {
+        await note()
+        first = lineOf(st.id, e)
+        break
+      }
+    }
+  } finally {
+    // ALWAYS: the throw-away data goes, even after a red step. A cleanup failure is reported too (the first red stays first).
+    for (const st of s.cleanup) {
+      try {
+        await playStep(st, true)
+      } catch (e) {
+        await note()
+        first ??= lineOf(st.id, e)
+        console.log(`[cleanup red] ${lineOf(st.id, e)}`)
+      }
+    }
+  }
+  if (first) throw new Error(redact(first, secrets))
+}
+
+export function registerDriver(): void {
+  const files = scenarioFiles(process.env.UAT_BROWSER_SCENARIO_FILE)
+  const state = process.env.QA_STORAGE_STATE
+  const base = process.env.QA_BASE_URL || 'https://qa.bizdala.com'
+  test.describe('UAT browser scenarios (generic driver)', () => {
+    test.skip(files.length === 0, 'UAT_BROWSER_SCENARIO_FILE is not set')
+    test.skip(!state, 'QA_STORAGE_STATE is not set')
+    test.use({ storageState: state, baseURL: base })
+    test.describe.configure({ timeout: 600_000 })
+    for (const file of files) {
+      test(`scenario ${file}`, async ({ page, browser, request }, info) => {
+        const s = loadScenario(file)
+        const [w, h] = s.viewport.split('x').map(Number)
+        await page.setViewportSize({ width: w, height: h })
+        await page.addInitScript((l) => window.localStorage.setItem('lf-locale', l), s.language)
+        const vars = buildVars(s, process.env)
+        const actors = new ActorRegistry<Session>(s.actors ?? {}, realOpener(page, browser, base, s.language, { width: w, height: h }), vars)
+        try {
+          await playScenario(s, actors, vars, {
+            outDir: info.outputPath('steps'),
+            base,
+            request,
+            attach: async (name, path) => {
+              await info.attach(name, { path, contentType: 'image/png' })
+            },
+          })
+        } finally {
+          for (const x of await actors.sessions()) if (x.page !== page) await x.context.close().catch(() => undefined)
+        }
+      })
+    }
+  })
+}
