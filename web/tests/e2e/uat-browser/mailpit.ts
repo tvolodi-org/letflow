@@ -33,13 +33,20 @@ interface Summary {
   To: { Address: string }[]
 }
 
-/** The text body of the newest mail to `to`, created at or after `since` (ms), whose subject contains `subject`; undefined
+/** The mail of this run: its subject and its text body. */
+export interface FoundMail {
+  subject: string
+  text: string
+}
+
+/** The newest mail to `to`, created at or after `since` (ms), whose subject contains `subject`: its subject and its text
+ *  body (T-4372: the run keeps the WORDS of the mail, so the reader of the run does not need a picture of it). Undefined
  *  while it has not arrived. */
-export async function findMailText(
+export async function findMail(
   q: { to: string; since: number; subject?: string },
   fetchImpl?: FetchLike,
   base = MAILPIT_BASE,
-): Promise<string | undefined> {
+): Promise<FoundMail | undefined> {
   const list = (await mailpitGet(`/api/v1/messages?limit=500`, fetchImpl, 'GET', base)) as { messages?: Summary[] }
   const want = q.to.toLowerCase()
   const hit = (list.messages ?? [])
@@ -47,7 +54,17 @@ export async function findMailText(
     .sort((a, b) => Date.parse(b.Created) - Date.parse(a.Created))[0]
   if (!hit) return undefined
   const full = (await mailpitGet(`/api/v1/message/${encodeURIComponent(hit.ID)}`, fetchImpl, 'GET', base)) as { Text?: string }
-  return full.Text ?? ''
+  return { subject: hit.Subject, text: full.Text ?? '' }
+}
+
+/** The text body of the newest mail to `to` (the shape the mail step of T-4362 used; the step of T-4372 reads the
+ *  subject too, with findMail/3). */
+export async function findMailText(
+  q: { to: string; since: number; subject?: string },
+  fetchImpl?: FetchLike,
+  base = MAILPIT_BASE,
+): Promise<string | undefined> {
+  return (await findMail(q, fetchImpl, base))?.text
 }
 
 /** First capture group of `pattern` (multi-line) in `text`. The error never holds the text. */

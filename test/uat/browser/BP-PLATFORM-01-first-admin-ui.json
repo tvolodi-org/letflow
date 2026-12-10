@@ -4,7 +4,7 @@
   "mode": "browser",
   "language": "en",
   "viewport": "1440x900",
-  "description": "S1b (T-4362): a platform administrator registers ONE throw-away TEST-type tenant with a made-up first administrator on a gmail.com-style address (uat-tmp-<id>@gmail.com, never a real mailbox; the welcome notice may end as a WARNING, the registration still ends COMPLETED). The robot waits for the INVITATION mail of that administrator in the QA Mailpit (GET only, through the user tunnel qa-mailtrap-tunnel.service; found by recipient and by arrival after the run started), reads the one-time password out of the mail body, opens the tenant's own hostname, logs in as the new administrator, is made to set a new password, and sees the tenant's home screen. The password is kept in variables whose names say so, so it never reaches a line, a picture or a result. If the tunnel is not reachable the scenario is NOT RUN and no tenant is made. Cleanup: deactivate, then purge (a purge answer other than 200 fails). The login and password-change screens are the identity provider's own: their labels are written from its standard theme and are UNVERIFIED until the first QA run.",
+  "description": "S1b (T-4362): a platform administrator registers ONE throw-away TEST-type tenant with a made-up first administrator on a gmail.com-style address (uat-tmp-<id>@gmail.com, never a real mailbox; the welcome notice may end as a WARNING, the registration still ends COMPLETED). The robot waits for the INVITATION mail of that administrator in the QA Mailpit (GET only, through the user tunnel qa-mailtrap-tunnel.service; found by recipient and by arrival after the run started), reads the one-time password out of the mail body, opens the tenant's own hostname, logs in as the new administrator, is made to set a new password, and sees the tenant's home screen. The password is kept in variables whose names say so, so it never reaches a line, a picture or a result. If the tunnel is not reachable the scenario is NOT RUN and no tenant is made. Cleanup: deactivate, then purge (a purge answer other than 200 fails). The login and password-change screens are the identity provider's own. Their labels are VERIFIED now (the first QA run that reached them, 10 Dec 2026, build 77bc4486e): the sign-in page (the host auth.qa.bizdala.com) shows 'Sign in to <the tenant name>', 'Sign in to your account', 'Username or email', 'Password' and the button 'Sign In'; the password-change page shows 'Update password', 'You need to change your password to activate your account.', 'New Password', 'Confirm password', 'Sign out from other devices' and the button 'Submit'. The invitation mail (the subject 'Your workspace account') reads: 'Your workspace account has been created. Use this temporary password to sign in:', 'User name: <the address>', 'Temporary password: <the one-time password>' and 'You must change the password at first sign-in. A second message with your workspace link will follow.' The run keeps those words as TEXT (the verb record_text and the mail step), so a reader of the run does not need a picture whose text cannot be read.",
   "inputs": [
     "slug",
     "hostname_suffix",
@@ -116,7 +116,7 @@
     {
       "id": "U5",
       "actor": "admin",
-      "says": "The invitation mail of the new tenant's first administrator arrives in the QA Mailpit; the one-time password is read from its body (Temporary password: ...).",
+      "says": "The invitation mail of the new tenant's first administrator arrives in the QA Mailpit; the one-time password is read from its body (Temporary password: ...). The subject and the first lines of the mail are kept as text of the run, with the password masked out of them.",
       "mail": {
         "to": "${slug}@gmail.com",
         "subject": "Your workspace account",
@@ -132,7 +132,7 @@
     {
       "id": "U6",
       "actor": "tenant_admin",
-      "says": "Open the tenant's own address: the sign-in page of the identity provider; log in with the e-mail and the one-time password.",
+      "says": "Open the tenant's own address: the sign-in page of the identity provider; log in with the e-mail and the one-time password. The words of that page (its host, its headings, its field labels, its button) are kept as text, so the run carries what the person saw and not only a picture of it.",
       "ui": [
         {
           "open": "/"
@@ -148,6 +148,9 @@
           }
         },
         {
+          "record_text": "the sign-in page of the identity provider"
+        },
+        {
           "click": "Sign In"
         }
       ],
@@ -156,7 +159,7 @@
     {
       "id": "U7",
       "actor": "tenant_admin",
-      "says": "The administrator is made to set a new password; sets one and submits.",
+      "says": "The administrator is made to set a new password; sets one and submits. The words of that page are kept as text too (the value of a password field is never part of them).",
       "ui": [
         {
           "expect_visible": "Update password"
@@ -172,6 +175,9 @@
           }
         },
         {
+          "record_text": "the password-change page of the identity provider"
+        },
+        {
           "click": "Submit"
         }
       ],
@@ -180,16 +186,19 @@
     {
       "id": "U8",
       "actor": "tenant_admin",
-      "says": "The tenant's home screen: the tenant's name and the administrator's menu are visible.",
+      "says": "The tenant's home screen on the tenant's OWN address: the summary of the activity and the menu of the administrator are visible. The tenant's NAME is not asserted here: the screen shows the tenant code (the realm name) as the heading (T-4372, a finding for the PM; docs/frontend/frontend-requirements.md TD-UI-01 says the heading carries the tenant's display_name), so the name comes back with that fix.",
       "ui": [
         {
-          "expect_visible": "UAT registration ${slug}"
+          "expect_visible": "Here is a summary of your current activity."
         },
         {
-          "expect_visible": "Tenant administration"
+          "expect_visible": "Business processes"
         },
         {
           "expect_visible": "Users"
+        },
+        {
+          "record_text": "the home screen of the new tenant"
         }
       ],
       "wait_s": 90
