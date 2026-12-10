@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `platform` has 57 process(es): 31 implemented, 12 partial, 14 planned. Executed by: 54 direct, 0 definition, 3 n/a.
+The area `platform` has 60 process(es): 31 implemented, 12 partial, 17 planned. Executed by: 57 direct, 0 definition, 3 n/a.
 
 ## The processes of the area
 
@@ -62,6 +62,9 @@ The area `platform` has 57 process(es): 31 implemented, 12 partial, 14 planned. 
 | BP-PLATFORM-51 | The tenant administrator sets the code and legend of each kind of time | DESIGN ONLY (T-4376, D-268 item 4, D-276; docs/bp/hr/codes-table.md). | tenant administrator | planned | direct | no | no | see report |
 | BP-PLATFORM-52 | HR screens and prints show a kind of time through the tenant's code table | DESIGN ONLY (T-4376, D-268 item 4; docs/bp/hr/codes-table.md section 5). | Chief HR Officer (through the HR screens of H5 and H6) | planned | direct | no | no | see report |
 | BP-PLATFORM-54 | A tenant binds its own copy of a module process, so the module starts the copy instead of the standard (design, D-221 Q1 option 1) | OWNER: tenants need their own business logic for the same step. | tenant administrator (binds, unbinds, reads the upgrade report), storekeeper (posts documents; the posting starts the bound copy) | planned | direct | no | no | see report |
+| BP-PLATFORM-55 | HR: grant an annual paid leave (application, order) and keep the vacation balance (design H5) | DESIGN ONLY (T-4381, HR build slice 10 = H5, D-276; docs/bp/hr/h5-vacation.md). | Chief HR Officer | planned | direct | no | no | see report |
+| BP-PLATFORM-56 | HR: correct an employee's vacation balance with a reason, including the opening balance (design H5) | DESIGN ONLY (T-4381, H5; docs/bp/hr/h5-vacation.md section 3). | Chief HR Officer | planned | direct | no | no | see report |
+| BP-PLATFORM-57 | Choose whether public holidays inside a leave are counted as leave days (company setting, default: not counted) | DESIGN ONLY (T-4381, H5; owner answer 2 of D-276; docs/bp/hr/h5-vacation.md section 2). | Tenant administrator | planned | direct | no | no | see report |
 | BP-PLATFORM-60 | HR: fill, correct, close, reopen and print the month timesheet (design H6) | DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). | Chief HR Officer | planned | direct | no | no | see report |
 | BP-PLATFORM-61 | HR: order for work on a day off or a holiday, written to the timesheet (design H6) | DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). | Chief HR Officer | planned | direct | no | no | see report |
 | BP-PLATFORM-62 | HR: overtime order, written to the timesheet (design H6) | DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). | Chief HR Officer | planned | direct | no | no | see report |
@@ -2114,6 +2117,103 @@ OWNER: tenants need their own business logic for the same step. PM decision 10 D
 - UAT: planned -- no runner scenario yet.
 - security: no
 
+## BP-PLATFORM-55 -- HR: grant an annual paid leave (application, order) and keep the vacation balance (design H5)
+
+DESIGN ONLY (T-4381, HR build slice 10 = H5, D-276; docs/bp/hr/h5-vacation.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Two steps: the leave application (type annual paid, without pay or study; from and to typed; the days counted by the tenant's holidays setting, BP-PLATFORM-57; the balance shown with a warning when exceeded; another employee's overlap a warning) and the leave order of the K series (Execute and approve in one action, number at approval, the counted days stored on the order, a 'taken' movement written to the balance for an annual leave). The balance is the accrual computed from the assignment start and leave.days_per_year plus the stored movements. A cancelling order writes a 'returned' movement. Legal texts are template text, UNVERIFIED. Masking and reveal are postponed by the owner (D-277). Nothing is built.
+
+**Actors and their permissions.**
+
+- `Chief HR Officer` -- HrAccess (P-1, held by no built-in role, granted by the tenant administrator; NOT in the tenant administrator's catch-all)
+
+**Steps.**
+
+1. **Chief HR Officer**: screen `employee card: Leave button, type choice, the balance (planned, H5-6)`, call `planned HR module route (H5-2; path set by H1)`, function `planned: refusal rule R1 (H5-2)`, `planned: balance read (H5-3)`
+   Result: a leave process is open, or a readable refusal
+2. **Chief HR Officer**: screen `leave application form (planned, H5-6)`, call `planned HR module route (H5-2)`, function `Letflow.Documents.create_draft`, `planned: the leave-day count of a span by the holidays setting (H5-1)`, `Letflow.CountryPack.WorkingCalendar.rows/2 and covers?/2 (the public holidays of the country)`
+   Result: the application approved with its counted days, printed filled or empty, or marked not needed with a reason
+3. **Chief HR Officer**: screen `leave order form (planned, H5-6)`, call `planned HR module route (H5-2, H5-3)`, function `Letflow.Documents.issue (K-series number at approval)`, `Letflow.Approval.Stage one-action fact (two log facts)`, `planned: the 'taken' movement of the balance and the stored count (H5-3)`
+   Result: the order approved and numbered; the balance reduced by the counted days (annual leave only)
+4. **Chief HR Officer**: screen `order print (tenant copy of the KZ default template, planned H5-4)`, call `existing official-form print path`, function `Letflow.Documents.OfficialFormTemplates.active_for_print`
+   Result: the order printed for the paper signature, then closed
+
+**Refusals.**
+
+- R1 employee not working
+- R2 'to' before 'from', or 'from' before the assignment start
+- R3 zero counted days
+- R4 overlap with the same employee's approved leave
+- R5 holidays excluded and the working calendar has no rows for a year of the leave
+- R6 the order without its application done or marked not needed
+- a user without HrAccess, the tenant administrator included, gets the same answer as for a record that does not exist (INV-5); nothing changes
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry yet: the build tasks H5-1..H5-7 are listed in docs/bp/hr/h5-vacation.md section 8)
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+## BP-PLATFORM-56 -- HR: correct an employee's vacation balance with a reason, including the opening balance (design H5)
+
+DESIGN ONLY (T-4381, H5; docs/bp/hr/h5-vacation.md section 3). The Chief HR Officer records a manual correction of the vacation balance (days, two decimals, either sign, a reason required); the first correction of an employee hired before the system is the opening balance. The movement list on the card shows the stored movements (taken, returned, compensation, correction) and the computed monthly accrual. Nothing is built.
+
+**Actors and their permissions.**
+
+- `Chief HR Officer` -- HrAccess (P-1, held by no built-in role, granted by the tenant administrator; NOT in the tenant administrator's catch-all)
+
+**Steps.**
+
+1. **Chief HR Officer**: screen `employee card: balance movements list and correction form (planned, H5-6)`, call `planned HR module route (H5-3; path set by H1)`, function `planned: the balance register and the correction with refusal R7 (H5-3)`
+   Result: a correction movement stored, the balance changed by its days, a change-log line
+
+**Refusals.**
+
+- R7 no reason, zero days, or more than two decimals
+- a user without HrAccess, the tenant administrator included, gets the same answer as for a record that does not exist (INV-5); nothing changes
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry yet: build task H5-3 in docs/bp/hr/h5-vacation.md section 8)
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+## BP-PLATFORM-57 -- Choose whether public holidays inside a leave are counted as leave days (company setting, default: not counted)
+
+DESIGN ONLY (T-4381, H5; owner answer 2 of D-276; docs/bp/hr/h5-vacation.md section 2). One tenant setting leave.public_holidays = excluded (default; an absent key reads excluded) or counted, one more allowed key of the tenant settings, written through the existing PATCH /tenant/settings under TenantSettingsManage and shown with its effective value by the GET, as leave.days_per_year is. With excluded, the leave days are the calendar days of the span minus the days that carry a public_holiday row of the country's working calendar (transferred days off are counted: BA decision, UNVERIFIED). An approved order keeps the count it was made with. Nothing is built.
+
+**Actors and their permissions.**
+
+- `Tenant administrator` -- TenantSettingsManage (company configuration, not HR data, so not carved out like HrAccess)
+
+**Steps.**
+
+1. **Tenant administrator**: screen `the tenant settings write (no dedicated screen on main for leave.days_per_year either; a screen is decided by H5-6)`, call `PATCH /tenant/settings (existing; the key is planned)`, function `planned: validation of the two values and the effective value (H5-1)`, `Letflow.CountryPack.leave_minimum (the neighbouring leave setting)`
+   Result: the setting stored; later applications and orders count by it
+2. **Chief HR Officer**: screen `leave application form (planned, H5-6)`, call `planned HR module route (H5-2)`, function `planned: the leave-day count of a span (H5-1)`, `Letflow.CountryPack.WorkingCalendar.rows/2`
+   Result: the counted days and the list of public holidays not counted are shown
+
+**Refusals.**
+
+- any other value is refused by the settings validation with a plain sentence; nothing changes
+- a caller without TenantSettingsManage gets the platform's forbidden answer; nothing changes
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry yet: build task H5-1 in docs/bp/hr/h5-vacation.md section 8)
+- UAT: planned -- no runner scenario yet.
+- security: no
+
 ## BP-PLATFORM-60 -- HR: fill, correct, close, reopen and print the month timesheet (design H6)
 
 DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. The month sheet: one row per employee working in the month, one cell per day, computed from the working calendar and the approved HR orders; the officer corrects a cell with a reason, closes the month (frozen with the codes-table snapshot), reopens it only with a reason kept in its history, and prints it for the paper signatures from the tenant's copy of the KZ default template built on the owner's sample layout (D-276, D-268). A document form with a state, not a process (D-223 refinement 1). Masking and reveal are postponed by the owner (D-277). Nothing is built.
@@ -2336,5 +2436,5 @@ DESIGN ONLY (T-4380, HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). 
 
 ## Gaps of the area
 
-- 16 process(es) have no runner scenario: BP-PLATFORM-31, BP-PLATFORM-43, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48, BP-PLATFORM-51, BP-PLATFORM-52, BP-PLATFORM-54, BP-PLATFORM-60, BP-PLATFORM-61, BP-PLATFORM-62, BP-PLATFORM-63, BP-PLATFORM-64, BP-PLATFORM-65
-- 26 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-32, BP-PLATFORM-34, BP-PLATFORM-39, BP-PLATFORM-40, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48, BP-PLATFORM-51, BP-PLATFORM-52, BP-PLATFORM-54, BP-PLATFORM-60, BP-PLATFORM-61, BP-PLATFORM-62, BP-PLATFORM-63, BP-PLATFORM-64, BP-PLATFORM-65
+- 19 process(es) have no runner scenario: BP-PLATFORM-31, BP-PLATFORM-43, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48, BP-PLATFORM-51, BP-PLATFORM-52, BP-PLATFORM-54, BP-PLATFORM-55, BP-PLATFORM-56, BP-PLATFORM-57, BP-PLATFORM-60, BP-PLATFORM-61, BP-PLATFORM-62, BP-PLATFORM-63, BP-PLATFORM-64, BP-PLATFORM-65
+- 29 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-32, BP-PLATFORM-34, BP-PLATFORM-39, BP-PLATFORM-40, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48, BP-PLATFORM-51, BP-PLATFORM-52, BP-PLATFORM-54, BP-PLATFORM-55, BP-PLATFORM-56, BP-PLATFORM-57, BP-PLATFORM-60, BP-PLATFORM-61, BP-PLATFORM-62, BP-PLATFORM-63, BP-PLATFORM-64, BP-PLATFORM-65
