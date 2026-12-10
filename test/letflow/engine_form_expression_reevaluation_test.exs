@@ -376,6 +376,45 @@ defmodule Letflow.EngineFormExpressionReevaluationTest do
   end
 
   # ---------------------------------------------------------------------------------
+  # T-4389 -- the task row and the TASK_COMPLETED event carry DIFFERENT maps on
+  # purpose, and both are pinned here:
+  #   * the task row keeps the caller's literal submission (the audit trail of what
+  #     the person sent -- design doc §2);
+  #   * the event carries the server-corrected map, because a replay folds only the
+  #     event's output_variables (T-4330) and the live state must not diverge from it.
+  # T-4330 fed one map to both, which put the corrected values into the task row and
+  # broke the four tests above; the split is restored here.
+  # ---------------------------------------------------------------------------------
+
+  describe "T-4389: the task row keeps the raw submission, the event carries the corrected map" do
+    test "the row's audit trail and the event's replay payload differ after a re-evaluation" do
+      %{schema_name: schema_name} = provisioned_tenant()
+
+      {instance_id, task, _definition} =
+        start_instance_with_pending_task!(
+          schema_name,
+          graph_with_form_schema(schema_computed_and_visible_when())
+        )
+
+      attrs =
+        complete_attrs(%{output_variables: %{"amount" => 5, "bonus" => 999, "note" => "ok"}})
+
+      assert {:ok, result} = Engine.complete_task(task.id, attrs, prefix: schema_name)
+
+      # The server's value is the persisted one.
+      assert result.variables["bonus"] == 6
+
+      # The task row is what the client sent: the falsified 999 stays there.
+      completed_task = Repo.get!(EngineTask, task.id, prefix: schema_name)
+      assert completed_task.output_variables["bonus"] == 999
+
+      # The event carries the corrected map, so a replay folds the server's value.
+      assert [event] = task_completed_events(schema_name, instance_id)
+      assert event.payload["output_variables"]["bonus"] == 6
+    end
+  end
+
+  # ---------------------------------------------------------------------------------
   # AC4 -- a genuine evaluation FAILURE must never silently read as "hide the
   # field": it produces a different outcome than a legitimate {:ok, false}.
   # ---------------------------------------------------------------------------------

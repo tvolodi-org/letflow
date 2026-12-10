@@ -750,14 +750,29 @@ jobs:
       # restart, which a service container cannot get through `command` (see the header), so
       # the step runs ALTER SYSTEM and `docker restart`s the service container (published port
       # kept), then waits for it. Same `if` as the tuning step: a docs-only diff skips it.
-      - name: Raise Postgres max_locks_per_transaction (T-4213)
+      #
+      # T-4389: dynamic_shared_memory_type = mmap (default posix) rides in the SAME step (one
+      # ALTER SYSTEM, one restart, both read back). A service container's /dev/shm is Docker's
+      # default 64 MB -- a GitHub Actions service container gets no --shm-size -- and Postgres's
+      # dynamic shared memory lives there: every parallel query allocates a segment, and the
+      # CI log of run 48579593812 (attempt 2, shard 3/8) shows the tmpfs running out
+      # ("could not resize shared memory segment "/PostgreSQL.1199910690" to 1048576 bytes:
+      # No space left on device", ERROR 53100 disk_full). A segment is held until the
+      # transaction that created it ends, and the suite's sandbox transaction lives for a
+      # whole test, so the segments of the concurrent partitions accumulate until the 64 MB
+      # tmpfs is full: a query then fails outright (the scheduler's contended postpone raised
+      # exactly that error and its test's assertion failed with it) and a partition can die
+      # with it. With `mmap` the segments are files under $PGDATA/pg_dynshmem -- the runner's
+      # disk -- and the tmpfs is not involved at all.
+      - name: Raise Postgres max_locks_per_transaction, move the dsm out of /dev/shm (T-4213, T-4389)
         if: needs.changes.outputs.backend != 'false'
         env:
           PGPASSWORD: letflow
         run: |
           set -euo pipefail
           psql -h 127.0.0.1 -p 5462 -U letflow -d letflow_dev -v ON_ERROR_STOP=1 \
-            -c "ALTER SYSTEM SET max_locks_per_transaction = 512"
+            -c "ALTER SYSTEM SET max_locks_per_transaction = 512" \
+            -c "ALTER SYSTEM SET dynamic_shared_memory_type = 'mmap'"
           cid=$(docker ps --filter "ancestor=postgres:16" -q | head -n 1)
           [ -n "$cid" ] || { echo "::error::postgres service container not found"; exit 1; }
           docker restart "$cid" > /dev/null
@@ -769,6 +784,14 @@ jobs:
           done
           echo "postgres max_locks_per_transaction = $value"
           [ "$value" = "512" ] || { echo "::error::max_locks_per_transaction did not take effect (got '$value')"; exit 1; }
+          dsm=""
+          for attempt in $(seq 1 30); do
+            dsm=$(psql -h 127.0.0.1 -p 5462 -U letflow -d letflow_dev -At -c "SHOW dynamic_shared_memory_type" 2>/dev/null || true)
+            [ "$dsm" = "mmap" ] && break
+            sleep 1
+          done
+          echo "postgres dynamic_shared_memory_type = $dsm"
+          [ "$dsm" = "mmap" ] || { echo "::error::dynamic_shared_memory_type did not take effect (got '$dsm')"; exit 1; }
 
       - name: Run static checks (mix letflow.check.static)
         if: needs.changes.outputs.backend != 'false'
@@ -1043,14 +1066,29 @@ jobs:
       # restart, which a service container cannot get through `command` (see the header), so
       # the step runs ALTER SYSTEM and `docker restart`s the service container (published port
       # kept), then waits for it. Same `if` as the tuning step: a docs-only diff skips it.
-      - name: Raise Postgres max_locks_per_transaction (T-4213)
+      #
+      # T-4389: dynamic_shared_memory_type = mmap (default posix) rides in the SAME step (one
+      # ALTER SYSTEM, one restart, both read back). A service container's /dev/shm is Docker's
+      # default 64 MB -- a GitHub Actions service container gets no --shm-size -- and Postgres's
+      # dynamic shared memory lives there: every parallel query allocates a segment, and the
+      # CI log of run 48579593812 (attempt 2, shard 3/8) shows the tmpfs running out
+      # ("could not resize shared memory segment "/PostgreSQL.1199910690" to 1048576 bytes:
+      # No space left on device", ERROR 53100 disk_full). A segment is held until the
+      # transaction that created it ends, and the suite's sandbox transaction lives for a
+      # whole test, so the segments of the concurrent partitions accumulate until the 64 MB
+      # tmpfs is full: a query then fails outright (the scheduler's contended postpone raised
+      # exactly that error and its test's assertion failed with it) and a partition can die
+      # with it. With `mmap` the segments are files under $PGDATA/pg_dynshmem -- the runner's
+      # disk -- and the tmpfs is not involved at all.
+      - name: Raise Postgres max_locks_per_transaction, move the dsm out of /dev/shm (T-4213, T-4389)
         if: needs.changes.outputs.backend != 'false' && !contains(format(' {0} ', needs.changes.outputs.skip_shards), format(' {0} ', matrix.shard))
         env:
           PGPASSWORD: letflow
         run: |
           set -euo pipefail
           psql -h 127.0.0.1 -p 5462 -U letflow -d letflow_dev -v ON_ERROR_STOP=1 \
-            -c "ALTER SYSTEM SET max_locks_per_transaction = 512"
+            -c "ALTER SYSTEM SET max_locks_per_transaction = 512" \
+            -c "ALTER SYSTEM SET dynamic_shared_memory_type = 'mmap'"
           cid=$(docker ps --filter "ancestor=postgres:16" -q | head -n 1)
           [ -n "$cid" ] || { echo "::error::postgres service container not found"; exit 1; }
           docker restart "$cid" > /dev/null
@@ -1062,6 +1100,14 @@ jobs:
           done
           echo "postgres max_locks_per_transaction = $value"
           [ "$value" = "512" ] || { echo "::error::max_locks_per_transaction did not take effect (got '$value')"; exit 1; }
+          dsm=""
+          for attempt in $(seq 1 30); do
+            dsm=$(psql -h 127.0.0.1 -p 5462 -U letflow -d letflow_dev -At -c "SHOW dynamic_shared_memory_type" 2>/dev/null || true)
+            [ "$dsm" = "mmap" ] && break
+            sleep 1
+          done
+          echo "postgres dynamic_shared_memory_type = $dsm"
+          [ "$dsm" = "mmap" ] || { echo "::error::dynamic_shared_memory_type did not take effect (got '$dsm')"; exit 1; }
 
       # T-1297: selective run: the plan (partition and test path lines from scripts/ci_select_tests.py)
       # goes to a file; scripts/test_parallel.sh runs only those files (TEST_PARALLEL_PLAN below).
@@ -1155,7 +1201,26 @@ jobs:
         run: |
           set -euo pipefail
           # Compare the exact nightly snapshot, not a moving branch or an unrelated PR.
-          run=$(gh run list --workflow CI --event push --commit "$HEAD_SHA" --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          #
+          # T-4389: this step is a MEASUREMENT (how many failures the nightly selector
+          # missed), not a gate on the shard: the lookup must not fail the shard when the
+          # GitHub API itself fails. Run 48579593812 attempt 1 shows why -- shard 3/8 ran
+          # 3209 tests with 0 failures ("combined: 3209 tests, 0 properties, 0 failures"),
+          # and the job still went red on "failed to get runs: HTTP 504: We couldn't respond
+          # to your request in time" from the `gh run list` below, which took the whole
+          # nightly gate (and the ci-main-red tag) with it. The lookup is retried and, if it
+          # still fails, the step falls back to the same "unavailable..<sha>" range it
+          # already uses when no push run is found -- the comparison then reports the
+          # coverage as unavailable instead of failing the shard.
+          run=""
+          for attempt in 1 2 3; do
+            if run=$(gh run list --workflow CI --event push --commit "$HEAD_SHA" --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty'); then
+              break
+            fi
+            run=""
+            echo "::warning::gh run list failed (attempt $attempt of 3); the selector comparison falls back to the unavailable range"
+            sleep 5
+          done
           if [ -n "$run" ]; then
             gh run download "$run" --name standard-backend-selection --dir "$RUNNER_TEMP/standard-selection" || true
           fi

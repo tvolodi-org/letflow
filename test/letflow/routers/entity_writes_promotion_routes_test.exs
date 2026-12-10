@@ -302,6 +302,12 @@ defmodule Letflow.Routers.EntityWritesPromotionRoutesTest do
       assert [%{activated_by: nil}] = target_rows(t, plain)
     end
 
+    test "BP-PLATFORM-14 s1: a well-formed source id no company has is 404, not 500",
+         %{target: t} do
+      resp = promote(%{tenant_id: Ecto.UUID.generate()}, t, unique("promote-none"), t.user.id)
+      assert resp.status == 404, resp.resp_body
+    end
+
     test "a refused line set is 422 entity_writes_invalid", %{source: s, target: t} do
       key = unique("promote-bad")
       active_source!(s, key, lines_graph("ghost_type"))

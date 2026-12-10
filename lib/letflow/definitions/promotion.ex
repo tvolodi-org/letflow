@@ -357,6 +357,15 @@ defmodule Letflow.Definitions.Promotion do
       nil -> {:error, :source_definition_missing}
       %ProcessDefinition{} = row -> {:ok, row}
     end
+  rescue
+    # BP-PLATFORM-14 s1: a well-formed tenant id that no company has still
+    # derives a schema name, and the read of that missing schema raises
+    # undefined_table (42P01). Same answer as "no source": 404, not 500.
+    e in Postgrex.Error ->
+      case e.postgres do
+        %{code: :undefined_table} -> {:error, :source_definition_missing}
+        _ -> reraise e, __STACKTRACE__
+      end
   end
 
   # Design §3.2 steps 7-8, both inside one Repo.transaction/1: insert the
