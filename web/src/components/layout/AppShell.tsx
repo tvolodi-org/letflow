@@ -126,6 +126,7 @@ const FLUID_PATHS = [
   '/admin/problem-reports',
   '/admin/assets/cards',
   '/admin/integration-mappings',
+  '/admin/maintenance/calendar',
 ]
 
 export function AppShell({ fluid: fluidProp = false }: { fluid?: boolean } = {}) {

@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `platform` has 48 process(es): 31 implemented, 12 partial, 5 planned. Executed by: 45 direct, 0 definition, 3 n/a.
+The area `platform` has 57 process(es): 31 implemented, 12 partial, 14 planned. Executed by: 54 direct, 0 definition, 3 n/a.
 
 ## The processes of the area
 
@@ -59,6 +59,15 @@ The area `platform` has 48 process(es): 31 implemented, 12 partial, 5 planned. E
 | BP-PLATFORM-46 | The team's problem-report export carries the new text fields, the number of images and whether the automatic picture is among them (no bytes) | Owner order (PM 8 Dec 2026). CORE: the read-only export GET /maintenance/v1/problem-reports (token ReportExportAuth, not a user permissio... | team forwarder (read-only export credential) | planned | direct | no | no | see report |
 | BP-PLATFORM-47 | When the automatic picture of the page could not be taken, the dialog says so in one line (en, ru, kk) | Owner order (PM 8 Dec 2026). CORE: the picture is drawn at the click, before the dialog opens, and any failure gives NO picture silently. | any signed-in user | planned | direct | no | no | see report |
 | BP-PLATFORM-48 | The UAT runner walks an owner-facing screen like an end user (browser scenario) | OWNER (PM 8 Dec 2026): 'UAT is the UAT runner, a robot, testing like an end user in the browser, automatic.' A browser scenario is ONE fi... | business analyst (writes the file); the UAT runner (plays it as the platform administrator of the dry_run block) | planned | direct | no | no | see report |
+| BP-PLATFORM-51 | The tenant administrator sets the code and legend of each kind of time | DESIGN ONLY (T-4376, D-268 item 4, D-276; docs/bp/hr/codes-table.md). | tenant administrator | planned | direct | no | no | see report |
+| BP-PLATFORM-52 | HR screens and prints show a kind of time through the tenant's code table | DESIGN ONLY (T-4376, D-268 item 4; docs/bp/hr/codes-table.md section 5). | Chief HR Officer (through the HR screens of H5 and H6) | planned | direct | no | no | see report |
+| BP-PLATFORM-54 | A tenant binds its own copy of a module process, so the module starts the copy instead of the standard (design, D-221 Q1 option 1) | OWNER: tenants need their own business logic for the same step. | tenant administrator (binds, unbinds, reads the upgrade report), storekeeper (posts documents; the posting starts the bound copy) | planned | direct | no | no | see report |
+| BP-PLATFORM-60 | HR: fill, correct, close, reopen and print the month timesheet (design H6) | DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). | Chief HR Officer | planned | direct | no | no | see report |
+| BP-PLATFORM-61 | HR: order for work on a day off or a holiday, written to the timesheet (design H6) | DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). | Chief HR Officer | planned | direct | no | no | see report |
+| BP-PLATFORM-62 | HR: overtime order, written to the timesheet (design H6) | DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). | Chief HR Officer | planned | direct | no | no | see report |
+| BP-PLATFORM-63 | HR: business trip order, written to the timesheet (design H6) | DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). | Chief HR Officer | planned | direct | no | no | see report |
+| BP-PLATFORM-64 | HR: dismiss an employee by agreement of the parties (design H4) | DESIGN ONLY (T-4380, HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). | Chief HR Officer | planned | direct | no | no | see report |
+| BP-PLATFORM-65 | HR: dismiss an employee for a negative probation result, with the employer's notice (design H4) | DESIGN ONLY (T-4380, HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). | Chief HR Officer | planned | direct | no | no | see report |
 
 ## BP-PLATFORM-01 -- Register a tenant (company) through the registration process and look it up
 
@@ -140,7 +149,7 @@ The platform operator starts the registration process of the platform tenant fro
 
 **Gaps.**
 
-- AREA GAP LIST of the platform area (the release-candidate chain test/uat/chains/rc-platform.json, T-2576, D-173): the chain lists 30 of the 31 BP-PLATFORM and SEC-PLATFORM process files, with the residue check on; the reasons below are the honest gaps. (1) File NOT in the chain: BP-PLATFORM-02-self-service-signup. Sign-up is off on QA (GET /api/signup/config answers 404, seen 2026-11-29; app setting LETFLOW_SIGNUP_ENABLED), the file is red by design while it is off and its unit test (scripts/uat/tests/test_bp_platform_02.py) forbids a file-level blocked marker; the file is listed in no chain at all, so no release-candidate run plays it until it is added to rc-platform. Owner: infra and the PM; add it to the chain when the sign-up is switched on. Its steps S6-S10 also stay blocked (no runner step follows the verification link). (2) BP-PLATFORM-23 (certificate by public handle) has a file for its unknown-handle half (T-3771); the success half needs an issued certificate (BP-EXAM). (3) Scenario files listed in the chain but SKIPPED as a whole, blocked_by qa-provisioner-config: BP-PLATFORM-06 (provisioner interface) and SEC-PLATFORM-08 (provisioner credential class, entry BP-PLATFORM-18). The files hold no /admin/v1 call; the part of their blocked reason that says the runner cannot call /admin/v1 or send the credential is out of date (the runner now has platform_route steps with a bearer_env variable), so writing the two scenarios is a follow-up once QA is confirmed configured. REVIEW 2026-12-03 (T-3910): BP-PLATFORM-06 now also refuses the read credential on suspend, create and delete (403, steps s8-s10) and proves the tenant unchanged (s11); the no-credential 401 stays out because the runner cannot send a request with no bearer on a platform_route step (runner gap). Still without a refusal case, by their nature: BP-PLATFORM-13 (anonymous lookups only) and BP-PLATFORM-23 (public read; no four-eyes rule on the platform area). The four-eyes rule is not a platform-area rule: no platform scenario covers it. Empty and maximum cases: BP-PLATFORM-23 s3 (200-character handle); no platform file drives a list limit (runner gap: no step builds a body above the limit). BP-PLATFORM-16 steps now carry a says. (4) Entry with no file of its own: BP-PLATFORM-19, run in part by BP-PLATFORM-13 (this chain) and SEC-ID-01 (rc-sec-id); GET /metrics is not callable by the static check. Every other entry has at least one file of its own (a BP-PLATFORM or a SEC-PLATFORM file). (5) Steps not run (blocked_by, each with its reason in the file): BP-PLATFORM-01 A6 (browser click on the menu entry); BP-PLATFORM-02 lifecycle s10 and the lifecycle process step G5 (provisioner window; retention days zero); BP-PLATFORM-14 s1 (defect: 500 instead of 404); BP-PLATFORM-25 D1-D4 (browser checks); BP-PLATFORM-26 R3a, R4a; SEC-PLATFORM-07 s9-s11. (6) Read-only or refusal-only by decision, because the real run changes the whole fleet, acts on real data or has no undo: BP-PLATFORM-07, 08, 09, 12 (the route half is read-only by decision: decide, comment and change of review state act on real reports of real companies; the process half of BP-PLATFORM-12, test/uat/processes/BP-PLATFORM-12-handle-problem-report.json, is written but NOT RUN: dry_run.blocked_by qa-go-after-the-rc-freeze), 14 (success path) and 15 (install and releases). BP-PLATFORM-11 has its lifecycle file test/uat/processes/BP-PLATFORM-11-service-catalogue-lifecycle.json (a throwaway service, deleted in the cleanup; dry-run only). Further paths not automated or not run are named, with their reasons, in the entries BP-PLATFORM-02, 03, 04, 05, 10, 13 and 27. The reason for each is in its entry. (7) Not enforced by a check: check_catalog.py reads only rc-sss and the security fragments rc-sec-<area>, not rc-platform, so a platform process file missing from rc-platform fails no check (a follow-up engineering task in scripts/uat is needed); a chain entry that names no process file is still reported by check_processes.py and the dry run. SEC-PLATFORM files stay listed in rc-sec-platform as well. COMMON PRACTICE AND SOURCES (T-3900, D-251/D-252; practices named, no clause quoted): the platform area is multi-tenant SaaS administration: tenant lifecycle (onboard, suspend, expire, purge), isolation, operator audit and operations monitoring. It follows (1) ISO/IEC 27001:2022 Annex A access-control, logging and monitoring controls, with ISO/IEC 27017 cloud guidance on segregation of tenants (clause numbers not cited: UNVERIFIED); (2) NIST SP 800-144 'Guidelines on Security and Privacy in Public Cloud Computing' on tenant isolation and provider-side administration (section numbers UNVERIFIED); (3) ISO/IEC 20000-1 service management practice for change and release control of fleet rollouts (clauses UNVERIFIED); (4) The Twelve-Factor App (Wiggins, 2011), factor III config in the environment, which is how the settings below are read from LETFLOW_* variables (UNVERIFIED, from memory); (5) Beyer et al., Site Reliability Engineering (O'Reilly, 2016), the monitoring chapter, for the health/readiness/metrics split of BP-PLATFORM-10 (chapter UNVERIFIED). Five sources are named; none was opened in this task, so all are UNVERIFIED as to clause or chapter. CORE means the process as that practice has it (a tenant has a lifecycle with a retention period before data is destroyed; the operator is separate from tenant users; every platform action is audited). TENANT CUSTOMIZATION is the PREFERRED way and the aim; where a process says a tenant cannot change something, the deviation cannot live in a tenant because the area acts ON tenants, and the three options (customization point, module setting, core change) are named there and flagged for the owner. CORE / TENANT CUSTOMIZATION: CORE = the registration process platform.register_tenant (validate, create, provision, bind realm, first admin, default modules, notice), as in the definition table above. A tenant cannot change it (a platform process of the platform tenant; BP-PLATFORM-28 refuses a company saving a platform step). What the OPERATOR may change today: the start form and menu entry through the seed switch LETFLOW_SEED_REGISTER_TENANT_V4 (config/runtime.exs:302-305) and the definition through the designer (BP-PLATFORM-25/30). Cannot today: a different default-module list per tenant type. Options: customization point = a tenant_type to default-module table; module setting = none exists; core change = edit the install_default_modules step. Flagged for the owner, not decided here.
+- AREA GAP LIST of the platform area (the release-candidate chain test/uat/chains/rc-platform.json, T-2576, D-173): the chain lists 30 of the 31 BP-PLATFORM and SEC-PLATFORM process files, with the residue check on; the reasons below are the honest gaps. (1) File NOT in the chain: BP-PLATFORM-02-self-service-signup. Sign-up is off on QA (GET /api/signup/config answers 404, seen 2026-11-29; app setting LETFLOW_SIGNUP_ENABLED), the file is red by design while it is off and its unit test (scripts/uat/tests/test_bp_platform_02.py) forbids a file-level blocked marker; the file is listed in no chain at all, so no release-candidate run plays it until it is added to rc-platform. Owner: infra and the PM; add it to the chain when the sign-up is switched on. Its steps S6-S10 also stay blocked (no runner step follows the verification link). (2) BP-PLATFORM-23 (certificate by public handle) has a file for its unknown-handle half (T-3771); the success half needs an issued certificate (BP-EXAM). (3) Scenario files listed in the chain but SKIPPED as a whole, blocked_by qa-provisioner-config: BP-PLATFORM-06 (provisioner interface) and SEC-PLATFORM-08 (provisioner credential class, entry BP-PLATFORM-18). The files hold no /admin/v1 call; the part of their blocked reason that says the runner cannot call /admin/v1 or send the credential is out of date (the runner now has platform_route steps with a bearer_env variable), so writing the two scenarios is a follow-up once QA is confirmed configured. REVIEW 2026-12-03 (T-3910): BP-PLATFORM-06 now also refuses the read credential on suspend, create and delete (403, steps s8-s10) and proves the tenant unchanged (s11); the no-credential 401 stays out because the runner cannot send a request with no bearer on a platform_route step (runner gap). Still without a refusal case, by their nature: BP-PLATFORM-13 (anonymous lookups only) and BP-PLATFORM-23 (public read; no four-eyes rule on the platform area). The four-eyes rule is not a platform-area rule: no platform scenario covers it. Empty and maximum cases: BP-PLATFORM-23 s3 (200-character handle); no platform file drives a list limit (runner gap: no step builds a body above the limit). BP-PLATFORM-16 steps now carry a says. (4) Entry with no file of its own: BP-PLATFORM-19, run in part by BP-PLATFORM-13 (this chain) and SEC-ID-01 (rc-sec-id); GET /metrics is not callable by the static check. Every other entry has at least one file of its own (a BP-PLATFORM or a SEC-PLATFORM file). (5) Steps not run (blocked_by, each with its reason in the file): BP-PLATFORM-01 A6 (browser click on the menu entry); BP-PLATFORM-02 lifecycle s10 and the lifecycle process step G5 (provisioner window; retention days zero); BP-PLATFORM-25 D1-D4 (browser checks); BP-PLATFORM-26 R3a, R4a; SEC-PLATFORM-07 s9-s11. (6) Read-only or refusal-only by decision, because the real run changes the whole fleet, acts on real data or has no undo: BP-PLATFORM-07, 08, 09, 12 (the route half is read-only by decision: decide, comment and change of review state act on real reports of real companies; the process half of BP-PLATFORM-12, test/uat/processes/BP-PLATFORM-12-handle-problem-report.json, is written but NOT RUN: dry_run.blocked_by qa-go-after-the-rc-freeze), 14 (success path) and 15 (install and releases). BP-PLATFORM-11 has its lifecycle file test/uat/processes/BP-PLATFORM-11-service-catalogue-lifecycle.json (a throwaway service, deleted in the cleanup; dry-run only). Further paths not automated or not run are named, with their reasons, in the entries BP-PLATFORM-02, 03, 04, 05, 10, 13 and 27. The reason for each is in its entry. (7) Not enforced by a check: check_catalog.py reads only rc-sss and the security fragments rc-sec-<area>, not rc-platform, so a platform process file missing from rc-platform fails no check (a follow-up engineering task in scripts/uat is needed); a chain entry that names no process file is still reported by check_processes.py and the dry run. SEC-PLATFORM files stay listed in rc-sec-platform as well. COMMON PRACTICE AND SOURCES (T-3900, D-251/D-252; practices named, no clause quoted): the platform area is multi-tenant SaaS administration: tenant lifecycle (onboard, suspend, expire, purge), isolation, operator audit and operations monitoring. It follows (1) ISO/IEC 27001:2022 Annex A access-control, logging and monitoring controls, with ISO/IEC 27017 cloud guidance on segregation of tenants (clause numbers not cited: UNVERIFIED); (2) NIST SP 800-144 'Guidelines on Security and Privacy in Public Cloud Computing' on tenant isolation and provider-side administration (section numbers UNVERIFIED); (3) ISO/IEC 20000-1 service management practice for change and release control of fleet rollouts (clauses UNVERIFIED); (4) The Twelve-Factor App (Wiggins, 2011), factor III config in the environment, which is how the settings below are read from LETFLOW_* variables (UNVERIFIED, from memory); (5) Beyer et al., Site Reliability Engineering (O'Reilly, 2016), the monitoring chapter, for the health/readiness/metrics split of BP-PLATFORM-10 (chapter UNVERIFIED). Five sources are named; none was opened in this task, so all are UNVERIFIED as to clause or chapter. CORE means the process as that practice has it (a tenant has a lifecycle with a retention period before data is destroyed; the operator is separate from tenant users; every platform action is audited). TENANT CUSTOMIZATION is the PREFERRED way and the aim; where a process says a tenant cannot change something, the deviation cannot live in a tenant because the area acts ON tenants, and the three options (customization point, module setting, core change) are named there and flagged for the owner. CORE / TENANT CUSTOMIZATION: CORE = the registration process platform.register_tenant (validate, create, provision, bind realm, first admin, default modules, notice), as in the definition table above. A tenant cannot change it (a platform process of the platform tenant; BP-PLATFORM-28 refuses a company saving a platform step). What the OPERATOR may change today: the start form and menu entry through the seed switch LETFLOW_SEED_REGISTER_TENANT_V4 (config/runtime.exs:302-305) and the definition through the designer (BP-PLATFORM-25/30). Cannot today: a different default-module list per tenant type. Options: customization point = a tenant_type to default-module table; module setting = none exists; core change = edit the install_default_modules step. Flagged for the owner, not decided here.
 
 ## BP-PLATFORM-02 -- Suspend, reactivate and purge a tenant
 
@@ -725,12 +734,12 @@ A tenant administrator (or the platform operator) promotes the active version of
 **Status.**
 
 - implementation: `partial`
-- UAT: the REFUSAL half is automated in its own file: a random or malformed source id 404 for the platform administrator; the identical zero-detail 404 for a company administrator naming the platform fixture (read only, when it exists), a random id or a non-id; no sign-in 401. NOT automated, with the reason: the success path (201 with the promoted definition) activates a new version in the caller's own company and has no undo, and the only own company with a source on QA is the platform company itself; covered by test/letflow/routers/tenants_test.exs and platform_scope_routes_test.exs. BP-PLATFORM-16 keeps the foreign-source refusal inside the whole refusal matrix. PRODUCT DEFECT found by the dry run of 2026-11-26: POST /api/v1/tenants/<well-formed id of no company>/promote/<key> as the platform administrator answers 500 internal-error, not the 404 this entry promises (Promotion.promote_active_definition: schema_name_for_tenant derives a schema name for any UUID, the read of the missing schema raises; probable cause, not confirmed from the server log); step s1 of the file keeps the expected 404 and is blocked_by that defect
+- UAT: the REFUSAL half is automated in its own file: a random or malformed source id 404 for the platform administrator; the identical zero-detail 404 for a company administrator naming the platform fixture (read only, when it exists), a random id or a non-id; no sign-in 401. NOT automated, with the reason: the success path (201 with the promoted definition) activates a new version in the caller's own company and has no undo, and the only own company with a source on QA is the platform company itself; covered by test/letflow/routers/tenants_test.exs and platform_scope_routes_test.exs. BP-PLATFORM-16 keeps the foreign-source refusal inside the whole refusal matrix. FIXED (T-3770): the dry run of 2026-11-26 found that POST /api/v1/tenants/<well-formed id of no company>/promote/<key> as the platform administrator answers 500 internal-error, not the 404 this entry promises (Promotion.promote_active_definition: schema_name_for_tenant derives a schema name for any UUID, the read of the missing schema raises; probable cause, not confirmed from the server log); Promotion.fetch_source_definition now answers source_definition_missing (404) when the schema is missing; the blocked_by of step s1 is lifted
 - security: no
 
 **Gaps.**
 
-- the platform administrator naming a well-formed source id that no company has gets 500 instead of 404 (defect, step s1 blocked); the success path is not run (no undo) [T-3692 refresh 2026-12-02 against origin/main: still partial. The 500 defect is not shown fixed: no commit since 2026-11-26 touches lib/letflow/definitions/promotion.ex, lib/letflow/routers/promotions.ex's source read or lib/letflow/api/tenant_target.ex for it (git log), and step s1 of test/uat/processes/BP-PLATFORM-14-promote-definition.json still carries its blocked_by (line 54). Not verified by running; the marker stays.]
+- the success path is not run (no undo) [T-3770 update 2026-12-10: the 500 defect is fixed (Promotion.fetch_source_definition maps the missing-schema error to :source_definition_missing, 404) and the blocked_by of step s1 of test/uat/processes/BP-PLATFORM-14-promote-definition.json is lifted; the success path is still not run.]
 - CORE / TENANT CUSTOMIZATION: CORE = promote a tested definition from a test tenant into the caller's tenant (test-then-release practice; ISO/IEC 20000-1 change control, clause UNVERIFIED). It is itself a tenant customization channel: the definition promoted is the tenant's own. A tenant cannot change the rule that the source must belong to the caller (BP-PLATFORM-17).
 
 ## BP-PLATFORM-15 -- Prove a module's runtime is alive (runtime demo ping)
@@ -2007,6 +2016,318 @@ OWNER (PM 8 Dec 2026): 'UAT is the UAT runner, a robot, testing like an end user
 - UAT: planned -- no runner scenario yet.
 - security: no
 
+## BP-PLATFORM-51 -- The tenant administrator sets the code and legend of each kind of time
+
+DESIGN ONLY (T-4376, D-268 item 4, D-276; docs/bp/hr/codes-table.md). The system has sixteen fixed kinds of time; each tenant keeps a table kind -> its own short code, a legend text, 'counts as worked' and 'in totals'. Rows the tenant never edited show the country default (KZ: the eight codes of the owner's sample timesheet; the other kinds start with no code). A row can be reset to the default. Every save writes the normal change-log line; nothing is masked (D-277). Nothing is built.
+
+**Actors and their permissions.**
+
+- `tenant administrator` -- planned TimeCodesManage (in the administrator's catch-all; configuration, not HR data)
+
+**Steps.**
+
+1. **tenant administrator**: screen `planned: settings screen admin/time-codes (mounted like admin/approval-routes)`, call `planned: GET /api/v1/time-codes`, function `planned: Letflow.TimeCodes.table/1 (stored rows merged over the country default)`
+   Result: the sixteen kinds with code, legend and flags; kinds with no code are marked
+2. **tenant administrator**: screen `planned: settings screen admin/time-codes, row edit and Save`, call `planned: PUT /api/v1/time-codes/:kind`, function `planned: Letflow.TimeCodes.put_row/3 (rules: kind known, code format, code unique in the tenant, legend length, totals need a code)`
+   Result: the row is stored with a change-log line; a refused row names its field and nothing changes
+3. **tenant administrator**: screen `planned: settings screen admin/time-codes, Reset to default`, call `planned: DELETE /api/v1/time-codes/:kind`, function `planned: Letflow.TimeCodes.reset_row/2`
+   Result: the stored row is removed; the row shows the country default again
+
+**Refusals.**
+
+- a user without the permission gets the forbidden answer on every route and nothing changes
+- two kinds with one code, an all-digit code, a too-long legend, or 'in totals' without a code are refused with the field named
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry yet: build tasks B1..B4 of docs/bp/hr/codes-table.md section 7 (T-4376); queued by the operator after this page merges)
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+## BP-PLATFORM-52 -- HR screens and prints show a kind of time through the tenant's code table
+
+DESIGN ONLY (T-4376, D-268 item 4; docs/bp/hr/codes-table.md section 5). HR documents and the timesheet store the KIND; every screen and print shows the code through the table, the printed sheet carries the legend of the codes it uses, a kind with no code is listed for the month close, and a closed month keeps a snapshot of the table so old prints do not change. The callers are H5 (vacation) and H6 (timesheet); this slice builds only the functions. Nothing is built.
+
+**Actors and their permissions.**
+
+- `Chief HR Officer (through the HR screens of H5 and H6)` -- HrAccess (lib/letflow/api/authorization.ex, T-4373); the code functions have no route of their own
+
+**Steps.**
+
+1. **system (called by an HR screen or print)**: screen `planned: H5 vacation order, H6 timesheet screen and print`, call `none (server-side call inside the HR routes)`, function `planned: Letflow.TimeCodes.code_for/2`, `planned: Letflow.TimeCodes.legend_for/2`, `planned: Letflow.TimeCodes.missing/2`
+   Result: the code of each kind, the legend of the kinds used, the kinds used with no code
+2. **system (H6 month close)**: screen `none`, call `none`, function `planned: Letflow.TimeCodes.snapshot/1`
+   Result: a plain map stored with the closed month; a reprint of that month uses it
+
+**Refusals.**
+
+- none of its own: the HR route that calls it applies HrAccess
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry yet: build tasks B1..B4 of docs/bp/hr/codes-table.md section 7 (T-4376); queued by the operator after this page merges)
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+## BP-PLATFORM-54 -- A tenant binds its own copy of a module process, so the module starts the copy instead of the standard (design, D-221 Q1 option 1)
+
+OWNER: tenants need their own business logic for the same step. PM decision 10 Dec 2026 (T-4391): option 1 of T-3386, a per-tenant binding standard key -> the tenant's chosen definition. DESIGN ONLY, nothing is built (status planned). The tenant administrator copies a module's standard process as a draft, edits only the unlocked nodes, binds the copy to the module's key with a reason and activates it; the module's start code reads the binding first and starts the copy by id, else the module's own stamped row; running cases keep their snapshot; the module's upgrade report lists the bound copies and flags a stale one. The design page names the table, the permission, the lookup places, what ensure_locked accepts and the exact function list: docs/bp/tenant-process-binding.md. Practice: registry/override per tenant; ISO 9001:2015 7.5.3 (a controlled copy names its source version); both UNVERIFIED. Today (READ): the three modules start a fixed name and refuse a foreign row.
+
+**Actors and their permissions.**
+
+- `tenant administrator (binds, unbinds, reads the upgrade report)` -- ProcessBindingsManage (planned, TENANT_ADMIN only, shape of ApprovalRoutesManage); DefinitionsWrite and DefinitionsActivate for the copy itself
+- `storekeeper (posts documents; the posting starts the bound copy)` -- the existing stock permissions, unchanged
+
+**Steps.**
+
+1. **tenant administrator**: screen `Definitions list, Copy as draft (web/src/pages/definitions/DefinitionListPage.tsx:145)`, call `POST /definitions`, function `Letflow.Definitions.create (copy as draft)`
+   Result: a draft copy with no stamp; its module_writes lines would be refused at activation today (module_write_stamp_missing)
+2. **tenant administrator**: screen `definition screen binding block (planned)`, call `PUT /process-bindings/:standard_key (planned)`, function `Letflow.Definitions.Bindings.bind/4 (planned)`, `Bindings.locked_nodes_match?/2 (planned)`
+   Result: one binding row per key plus an audit entry; refused 422 when a locked node was changed
+3. **storekeeper**: screen `stock document screen (post action)`, call `POST /modules/stock/documents/:id/issue`, function `Letflow.Modules.Stock.Documents.Posting.attempt/9`, `Letflow.Engine.create/2 (started by definition_id)`
+   Result: the posting task of the bound copy appears for the administrator role; with no binding the standard starts as today
+4. **tenant administrator**: screen `module screen strip (planned)`, `module upgrade report`, call `DELETE /process-bindings/:standard_key (planned)`, function `Letflow.Modules.UpgradePlan.plan/3 (bound_copies list, planned)`, `Bindings.unbind/3 (planned)`
+   Result: the report shows the copy and whether it is stale; unbind returns to the standard, the copy stays in the list
+
+**Refusals.**
+
+- a role without ProcessBindingsManage: refused, same answer as for an unknown key
+- a copy whose locked node differs from the standard's: 422 locked_node_changed
+- public start of the copy: refused as unknown (module-only fence stays)
+- bound copy not active: 409 definition_not_active, no silent fallback
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry yet: build tasks B1..B9 of docs/bp/tenant-process-binding.md section 8, queued after this page merges)
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+## BP-PLATFORM-60 -- HR: fill, correct, close, reopen and print the month timesheet (design H6)
+
+DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. The month sheet: one row per employee working in the month, one cell per day, computed from the working calendar and the approved HR orders; the officer corrects a cell with a reason, closes the month (frozen with the codes-table snapshot), reopens it only with a reason kept in its history, and prints it for the paper signatures from the tenant's copy of the KZ default template built on the owner's sample layout (D-276, D-268). A document form with a state, not a process (D-223 refinement 1). Masking and reveal are postponed by the owner (D-277). Nothing is built.
+
+**Actors and their permissions.**
+
+- `Chief HR Officer` -- HrAccess (P-1, held by no built-in role, granted by the tenant administrator; NOT in the tenant administrator's catch-all)
+
+**Steps.**
+
+1. **Chief HR Officer**: screen `hr/timesheets: month picker and grid (planned, H6-4)`, call `planned GET /api/v1/modules/hr/timesheets/:year/:month`, function `planned: Letflow.Hr.Timesheets.sheet/3 (derivation, totals, norm)`, `Letflow.CountryPack.WorkingCalendar.working_day?`, `Letflow.CountryPack.WorkingCalendar.working_days_in_month`
+   Result: the grid with codes, norm, totals and warnings
+2. **Chief HR Officer**: screen `cell dialog: kind, hours, reason (planned, H6-4)`, call `planned POST and DELETE /api/v1/modules/hr/timesheets/:year/:month/corrections`, function `planned: Timesheets.correct/4, Timesheets.uncorrect/3`
+   Result: a correction row and its change-log line
+3. **Chief HR Officer**: screen `Close month and Reopen buttons with a reason (planned, H6-4)`, call `planned POST /api/v1/modules/hr/timesheets/:year/:month/close and /reopen`, function `planned: Timesheets.close/3 with TimeCodes.snapshot/1 and TimeCodes.missing/2 (slice 5)`, `planned: Timesheets.reopen/4`
+   Result: the month closed and frozen, or reopened with a reason in its history
+4. **Chief HR Officer**: screen `Print and Print empty (tenant copy of the KZ default template hr_timesheet, planned H6-5)`, call `planned GET /api/v1/modules/hr/timesheets/:year/:month/print`, function `Letflow.Documents.OfficialFormTemplates.active_for_print`, `Letflow.Documents.OfficialFormTemplates.copy_default`
+   Result: the sheet printed for the signatures 'prepared by' and 'head'
+
+**Refusals.**
+
+- a correction or approval touching a closed month: timesheet_month_closed
+- a correction or reopen without a reason: reason_required
+- a day outside the employment: day_outside_employment
+- hours below 0 or above 24 a day: hours_invalid
+- close with a conflict cell: timesheet_conflict; with a kind with no code: time_code_missing; with an open order when the setting is refuse: order_open_in_month; with no calendar: calendar_missing; before the month ends: month_not_ended
+- a user without HrAccess, the tenant administrator not in the officers list included, gets the forbidden answer; an unknown or foreign correction id gets the same not-found (INV-5); nothing changes
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry yet: the build tasks H6-1..H6-7 are listed in docs/bp/hr/h6-timesheet.md section 7)
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+## BP-PLATFORM-61 -- HR: order for work on a day off or a holiday, written to the timesheet (design H6)
+
+DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Series К; a list of dates, each with hours; each date must be a day off or a holiday in the working calendar. An order kind of the H2 order engine; H6 adds its form, checks, the effect at approval on the time register (D-225: register, not ledger, written at the approve event) and its reversal by the cancelling order. A business process (approval, D-223). Masking and reveal are postponed by the owner (D-277). Nothing is built.
+
+**Actors and their permissions.**
+
+- `Chief HR Officer` -- HrAccess (P-1, held by no built-in role, granted by the tenant administrator; NOT in the tenant administrator's catch-all)
+
+**Steps.**
+
+1. **Chief HR Officer**: screen `work-on-a-day-off order form: employees, dates with hours, basis (planned, H6-6)`, call `planned HR order route (H2; path set by H1)`, function `Letflow.Documents.create_draft`
+   Result: a draft order or a readable refusal
+2. **Chief HR Officer**: screen `order approval (one-action self-approval of the HR start mode, H2)`, call `planned HR order route (H2)`, function `Letflow.Documents.issue (number of the series at approval)`, `planned: one holiday_work row per date (Timesheets.record_order_days/3)`, `planned: the closed-month refusal at approval`
+   Result: the numbered order; its rows in the month sheet
+3. **Chief HR Officer**: screen `order print (tenant copy of the KZ default template)`, call `existing official-form print path`, function `Letflow.Documents.OfficialFormTemplates.active_for_print`
+   Result: the order printed for the paper signature
+
+**Refusals.**
+
+- a working day in the list: date_is_working_day
+- no date: dates_required
+- hours not above 0 or above 24: hours_invalid
+- a day in a closed month at approval: timesheet_month_closed
+- a user without HrAccess gets the forbidden answer; nothing changes
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry yet: the build tasks H6-1..H6-7 are listed in docs/bp/hr/h6-timesheet.md section 7)
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+## BP-PLATFORM-62 -- HR: overtime order, written to the timesheet (design H6)
+
+DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Series К; one date, hours with two decimals, the employee's consent typed as the basis; over 2 hours a day or 12 a month is a warning (limits UNVERIFIED). An order kind of the H2 order engine; H6 adds its form, checks, the effect at approval on the time register (D-225: register, not ledger, written at the approve event) and its reversal by the cancelling order. A business process (approval, D-223). Masking and reveal are postponed by the owner (D-277). Nothing is built.
+
+**Actors and their permissions.**
+
+- `Chief HR Officer` -- HrAccess (P-1, held by no built-in role, granted by the tenant administrator; NOT in the tenant administrator's catch-all)
+
+**Steps.**
+
+1. **Chief HR Officer**: screen `overtime order form: employee, date, hours, consent (planned, H6-6)`, call `planned HR order route (H2; path set by H1)`, function `Letflow.Documents.create_draft`
+   Result: a draft order or a readable refusal
+2. **Chief HR Officer**: screen `order approval (one-action self-approval of the HR start mode, H2)`, call `planned HR order route (H2)`, function `Letflow.Documents.issue (number of the series at approval)`, `planned: one overtime row (Timesheets.record_order_days/3)`, `planned: the closed-month refusal at approval`
+   Result: the numbered order; its rows in the month sheet
+3. **Chief HR Officer**: screen `order print (tenant copy of the KZ default template)`, call `existing official-form print path`, function `Letflow.Documents.OfficialFormTemplates.active_for_print`
+   Result: the order printed for the paper signature
+
+**Refusals.**
+
+- hours not above 0: hours_invalid
+- no consent text: consent_required
+- a day in a closed month at approval: timesheet_month_closed
+- a user without HrAccess gets the forbidden answer; nothing changes
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry yet: the build tasks H6-1..H6-7 are listed in docs/bp/hr/h6-timesheet.md section 7)
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+## BP-PLATFORM-63 -- HR: business trip order, written to the timesheet (design H6)
+
+DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Series П; destination, purpose, from, to, the daily allowance rate typed (payroll is out); the system counts the calendar days. An order kind of the H2 order engine; H6 adds its form, checks, the effect at approval on the time register (D-225: register, not ledger, written at the approve event) and its reversal by the cancelling order. A business process (approval, D-223). Masking and reveal are postponed by the owner (D-277). Nothing is built.
+
+**Actors and their permissions.**
+
+- `Chief HR Officer` -- HrAccess (P-1, held by no built-in role, granted by the tenant administrator; NOT in the tenant administrator's catch-all)
+
+**Steps.**
+
+1. **Chief HR Officer**: screen `business trip order form: employee, destination, purpose, from, to, allowance rate (planned, H6-6)`, call `planned HR order route (H2; path set by H1)`, function `Letflow.Documents.create_draft`
+   Result: a draft order or a readable refusal
+2. **Chief HR Officer**: screen `order approval (one-action self-approval of the HR start mode, H2)`, call `planned HR order route (H2)`, function `Letflow.Documents.issue (number of the series at approval)`, `planned: one business_trip row per calendar day (Timesheets.record_order_days/3)`, `planned: the closed-month refusal at approval`
+   Result: the numbered order; its rows in the month sheet
+3. **Chief HR Officer**: screen `order print (tenant copy of the KZ default template)`, call `existing official-form print path`, function `Letflow.Documents.OfficialFormTemplates.active_for_print`
+   Result: the order printed for the paper signature
+
+**Refusals.**
+
+- to before from: period_invalid
+- no destination: destination_required
+- a day in a closed month at approval: timesheet_month_closed
+- a user without HrAccess gets the forbidden answer; nothing changes
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry yet: the build tasks H6-1..H6-7 are listed in docs/bp/hr/h6-timesheet.md section 7)
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+## BP-PLATFORM-64 -- HR: dismiss an employee by agreement of the parties (design H4)
+
+DESIGN ONLY (T-4380, HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Dismissal of type 'by agreement of the parties': step 1 the employee's application, step 2 the dismissal order of the personnel series; at approval the assignment closes on the last working day, the status becomes dismissed, the org employee is set inactive and the card read-only. Compensation (unused leave days and the gross amount) is TYPED until the vacation balance of H5 exists (decision D1). Legal article texts are template text, UNVERIFIED. Masking and reveal are postponed by the owner (D-277). Nothing is built.
+
+**Actors and their permissions.**
+
+- `Chief HR Officer` -- HrAccess (P-1, held by no built-in role, granted by the tenant administrator; NOT in the tenant administrator's catch-all)
+
+**Steps.**
+
+1. **Chief HR Officer**: screen `employee card: Dismiss button and type choice (planned, H4-4)`, call `planned HR module route (H4-1; path set by H1)`, function `planned: refusal rules R1, R2, R4 (H4-1)`
+   Result: a dismissal process is open, or a readable refusal
+2. **Chief HR Officer**: screen `the employee's application form (planned, H4-4)`, call `planned HR module route (H4-1)`, function `Letflow.Documents.create_draft`
+   Result: the employee's application approved, printed filled or empty
+3. **Chief HR Officer**: screen `dismissal order form (planned, H4-4)`, call `planned HR module route (H4-2)`, function `Letflow.Documents.issue (personnel-series number at approval)`, `Letflow.Approval.Stage one-action fact (two log facts)`, `planned: effects at approval and their reversal (H4-2)`, `Letflow.NumberSequences.allocate (the number at approval)`
+   Result: the order approved and numbered; assignment closed; status dismissed; card read-only
+4. **Chief HR Officer**: screen `order print (tenant copy of the KZ default template, planned H4-3)`, call `existing official-form print path`, function `Letflow.Documents.OfficialFormTemplates.active_for_print`
+   Result: the order printed for the paper signature, then closed
+
+**Refusals.**
+
+- R1 employee not working
+- R3 last working day before the assignment start
+- R4 a second open dismissal
+- R6 negative or fractional days, negative amount
+- a user without HrAccess, the tenant administrator included, gets the same answer as for a record that does not exist (INV-5); nothing changes
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry yet: the build tasks H4-1..H4-5 are listed in docs/bp/hr/h4-dismissal.md section 5)
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+## BP-PLATFORM-65 -- HR: dismiss an employee for a negative probation result, with the employer's notice (design H4)
+
+DESIGN ONLY (T-4380, HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Dismissal of type 'negative probation result': step 1 the employer's notice, step 2 the dismissal order of the personnel series; at approval the assignment closes on the last working day, the status becomes dismissed, the org employee is set inactive and the card read-only. Compensation (unused leave days and the gross amount) is TYPED until the vacation balance of H5 exists (decision D1). Legal article texts are template text, UNVERIFIED. Masking and reveal are postponed by the owner (D-277). Nothing is built.
+
+**Actors and their permissions.**
+
+- `Chief HR Officer` -- HrAccess (P-1, held by no built-in role, granted by the tenant administrator; NOT in the tenant administrator's catch-all)
+
+**Steps.**
+
+1. **Chief HR Officer**: screen `employee card: Dismiss button and type choice (planned, H4-4)`, call `planned HR module route (H4-1; path set by H1)`, function `planned: refusal rules R1, R2, R4 (H4-1)`
+   Result: a dismissal process is open, or a readable refusal
+2. **Chief HR Officer**: screen `the employer's notice form (planned, H4-4)`, call `planned HR module route (H4-1)`, function `Letflow.Documents.create_draft`, `planned: the notice series number at approval (D3)`, `Letflow.NumberSequences.allocate (the number at approval)`
+   Result: the employer's notice approved, printed filled or empty
+3. **Chief HR Officer**: screen `dismissal order form (planned, H4-4)`, call `planned HR module route (H4-2)`, function `Letflow.Documents.issue (personnel-series number at approval)`, `Letflow.Approval.Stage one-action fact (two log facts)`, `planned: effects at approval and their reversal (H4-2)`, `Letflow.NumberSequences.allocate (the number at approval)`
+   Result: the order approved and numbered; assignment closed; status dismissed; card read-only
+4. **Chief HR Officer**: screen `order print (tenant copy of the KZ default template, planned H4-3)`, call `existing official-form print path`, function `Letflow.Documents.OfficialFormTemplates.active_for_print`
+   Result: the order printed for the paper signature, then closed
+
+**Refusals.**
+
+- R2 probation none, passed or over before the last working day
+- R5 the order without the notice
+- R1, R3, R4, R6 as in BP-PLATFORM-64
+- a user without HrAccess, the tenant administrator included, gets the same answer as for a record that does not exist (INV-5); nothing changes
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry yet: the build tasks H4-1..H4-5 are listed in docs/bp/hr/h4-dismissal.md section 5)
+- UAT: planned -- no runner scenario yet.
+- security: no
+
 ## Orphans (docs/bp/orphans-platform.md)
 
 | function | file:line | what it does | history | why it exists | proposed action |
@@ -2015,5 +2336,5 @@ OWNER (PM 8 Dec 2026): 'UAT is the UAT runner, a robot, testing like an end user
 
 ## Gaps of the area
 
-- 7 process(es) have no runner scenario: BP-PLATFORM-31, BP-PLATFORM-43, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48
-- 17 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-32, BP-PLATFORM-34, BP-PLATFORM-39, BP-PLATFORM-40, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48
+- 16 process(es) have no runner scenario: BP-PLATFORM-31, BP-PLATFORM-43, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48, BP-PLATFORM-51, BP-PLATFORM-52, BP-PLATFORM-54, BP-PLATFORM-60, BP-PLATFORM-61, BP-PLATFORM-62, BP-PLATFORM-63, BP-PLATFORM-64, BP-PLATFORM-65
+- 26 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-32, BP-PLATFORM-34, BP-PLATFORM-39, BP-PLATFORM-40, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48, BP-PLATFORM-51, BP-PLATFORM-52, BP-PLATFORM-54, BP-PLATFORM-60, BP-PLATFORM-61, BP-PLATFORM-62, BP-PLATFORM-63, BP-PLATFORM-64, BP-PLATFORM-65
