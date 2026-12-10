@@ -1,0 +1,249 @@
+# HR design H3: hiring in 5 steps, probation, registers, Russian templates (HR build slice 8)
+
+Written 10 Dec 2026 by the business analyst (task T-4379, owner handoff D-276: "the HR build starts now"; scope change D-277).
+**A design page, documentation only:** no code, no tenant, no module install. Code pointers are read on the product trunk at
+commit `d9a3ff8bc` (10 Dec 2026). The owner asked for NO questions on details (D-276): where a source cannot be read, this page
+decides by the specification pages and the owner's sample documents and marks the point **UNVERIFIED**; the PM is told afterwards.
+
+**Sources read.** `docs/bp/hr/` (README V4, entities, processes, controls, first-slice, uat-outlines), `docs/bp/hr/hr-audit-2026-12.md`
+(section 1.1 hiring, section 2 row 8), `docs/bp/uat-browser-scenario-format.md`, `docs/bp/README.md` (entry schema), and the code
+named below. The owner's example documents (outside every repository) were opened **in place** for layout and field names only:
+the hiring application, the labour contract, the hiring order, the tax-deduction statement and the personal sheet. No name,
+number or other personal data from them is written here (D-261); every value on this page is invented.
+
+**Scope change D-277 (10 Dec 2026).** The IIN and the identity-document number are ORDINARY fields under the normal permission
+model. Masking, encryption at rest, a reveal action and a read log are **postponed by the owner (D-277)**: a postponed item, not
+work of this slice.
+
+## 1. What this slice delivers, and what it takes from earlier slices
+
+| Needs (earlier slice) | What H3 uses from it | State on trunk `d9a3ff8bc` |
+|---|---|---|
+| P-1 (slice 1) | the permission `:HrAccess` (Chief HR Officer); out of the tenant administrator's catch-all, grantable to him (`lib/letflow/api/authorization.ex:2154` `grantable`, `:2213`) | merged (#5642) |
+| One-action approval (audit section 2, row 2) | "Execute and approve" as ONE button with TWO log facts when the module setting `approval` = one person | not on trunk; for ORDERS it is planned as H2 build task B3 ("execute and approve (mode one person)", [h2-order-engine.md](h2-order-engine.md) section 10); for the other H3 documents (application, contract) no task seen (finding 1) |
+| P-3 (slice 3, T-4374) | the number suffix ("NN-Л/С") and the Л/С counter edited by the HR role with an audit line | in progress (T-4374, step checks), not merged |
+| Codes table (slice 5, T-4376) | nothing directly; hiring writes no timesheet record | design in progress |
+| H1 (slice 6, T-4377) | the HR module shell, the employee card (separate name fields, gender, IIN and document as ordinary fields, status candidate / working / dismissed), the setting `approval`, the Company signer with a date range, the change log, the area `hr` in the process map | design in progress (planned, not yet on main) |
+| H2 (slice 7, T-4378) | the order engine: states, the series П, К, Л/С, the order register, numbering at approval, cancel by a cancelling order | design merged on trunk ([h2-order-engine.md](h2-order-engine.md)); its build tasks B1-B5, W1, W2, B7 are planned, not yet on main |
+
+**Delivered by H3:** the hiring process (5 steps in order, a step "not needed" with a reason, the next step offered with one
+button), two new document kinds (hiring application, labour contract), the hiring order as one order kind of H2's engine, the
+tax-deduction ticks on the card, the personal-sheet step on H1's card form, probation fields and the "probation passed" mark, two
+registers (assignments, contracts), five Russian print templates with a KZ country default, filled and empty print.
+
+**Not in H3:** dismissal (H4, T-4380), the vacation balance (H5; H3 only records the start date the accrual of H5 will read),
+"my open processes" on the home page (H7, T-4383; H3 gives the list of open hiring processes inside the module), Kazakh templates
+(README scope: later), part-time and two positions (A-31).
+
+## 2. Rule of thumb (D-223) for every flow of the slice
+
+| Flow | Side | Why |
+|---|---|---|
+| Hiring (5 steps) | **business process** | a person fills each step in a sequence, decides "not needed" and approves |
+| Labour contract, hiring application | document forms inside the process | each is one document form; the routing belongs to the hiring process (refinement 1) |
+| Contract number, Л/С number | function | no human; called at approval |
+| Assignment and contract register rows | function (a posting at the approve event, D-225) | no human; written by the approval of a document |
+| Amount and date in Russian words, gender endings | function | pure text generation |
+| "Probation passed" mark | a data form on the card | one action, no routing, no waiting, no document (В10) |
+| Print filled / empty | function | no human decision beyond "print" |
+
+## 3. The process, step by step
+
+Actor of every step: the **Chief HR Officer** (a user holding `:HrAccess`). Module setting `approval` = `one person` (the start
+value, D-262 item 9): each document step ends with the ONE button "Execute and approve"; the log records two facts (executed by X,
+approved by X). With `by process roles` (later) the same step goes to the approver named by the tenant; nothing in H3 changes.
+
+| Step | Document / form | Screen form (planned) | System functions (planned unless a file is named) | Posting at the approve event (D-225) | Result |
+|---|---|---|---|---|---|
+| 0 | start | Hirings list, button "New hiring" | start one hiring process (definition `hr_hiring` in the HR pack); several may be open | - | a hiring process, step 1 open |
+| 1 | **Hiring application** | employee card (new, from H1) + application form | create the candidate (status `candidate`) with surname, name, patronymic, gender; same-name warning (A-31); personnel number from the one counter (A-29: the org employee `code`, `priv/modules/org/entity_definitions/org_employee.json`); application date and wished start date and position; print filled or empty | none | candidate card; application kept or printed |
+| 2 | **Labour contract** | contract form | contract number from the contract series (a number sequence with period `none`, `lib/letflow/number_sequences.ex:251` `period_for`, `:329` `allocate`), padded with leading zeros the same way everywhere (A-5; the sample shows two digits: padding 2, TENANT setting); kind open-ended / fixed-term (end date only for fixed-term); position and unit from the org structure (A-2); work place (text); start date; salary typed once (tenge, digits; A-6); probation (section 5); print | **contract register** row (not a ledger) | contract approved, number given |
+| 3 | **Hiring order** (series Л/С) | H2's order form, kind `hiring` | refuses to start without an approved contract of this process; takes position, unit, start date, salary, probation from the contract (read-only on the order); the next Л/С number at approval (H2, P-3); basis line "labour contract No N of D" generated; legal line "article 34", as quoted in the example, **UNVERIFIED** (S1) | **assignment register** row (not a ledger): employee, unit, position, from = start date, to empty, the order; the employee status becomes `working` | order approved, number given, assignment open |
+| 4 | **Tax-deduction statement** | ticks form on the card (nine lines) | the nine deduction kinds of the form (S2, annex 1 of the order of the Minister of Finance of 1 Feb 2018 No. 102, as printed on the example; in force: **UNVERIFIED**) stored on the card as nine yes/no fields plus the date of the statement (**V3, В11, D-267**: stored); print filled (boxes ticked from the card) or empty | none (card data, change log) | ticks on the card; statement printed |
+| 5 | **Personal sheet** | H1's employee card data form | the personal-sheet fields (entities.md 1.2), IIN and document number as ordinary fields (D-277); print filled or empty | none (card data, change log) | card complete; process closed |
+
+**After each step** the screen offers the next step with one button (A-27). **Any step can be marked "not needed"** with a
+typed reason (A-3), except step 3 (the hiring order is the legal act of hiring; a hiring without it is not a hiring: BA decision,
+UAT assumption, to be confirmed by the process owner). The process is closed when every step is done or marked not needed.
+
+**Who runs it (D-169).** The process is a BPM definition of the HR pack (`hr_hiring`: five user tasks in order, each completed by
+the step's document approval or the "not needed" action), so the map counts it as "definition". Recommended over hard-coded routes
+because the order of steps and the "not needed" rule are then tenant-visible data. The developer of build task B3 confirms the pack
+format against the existing packs (`priv/modules/<m>/pack.json`).
+
+### Refusal rules (each a clear message; nothing is written and no number is consumed)
+
+| Rule | Where checked | Source |
+|---|---|---|
+| Hiring order before an approved contract of the same process | step 3 start | processes.md 2.1 |
+| A second hiring order for an employee already `working` in the same position | step 3 approval | processes.md 2.1 |
+| Fixed-term contract without an end date; open-ended contract with an end date | step 2 save | A-5 |
+| Probation "from" later than "to"; probation length not "none" and empty dates | step 2 save | processes.md 2.1 |
+| Salary empty, zero or negative | step 2 save | A-6 (BA decision: a contract without a salary is not printable) |
+| Contract start date earlier than the application date | step 2 save | **UAT assumption, to be confirmed by the process owner** |
+| Step 3 marked "not needed" | the "not needed" action | this page, section 3 |
+| A user without `:HrAccess` (tenant administrator without the grant included) | every HR route | P-1, controls.md section 4 |
+
+## 4. Data added by H3 (on top of H1 and H2)
+
+| Record | Fields | Note |
+|---|---|---|
+| Hiring process | state (open, closed), steps with state (open, done, not needed + reason), employee, started by, started at | one per hiring; several open at once |
+| Hiring application (document kind) | date, employee, wished position and unit, wished start date, free text | no order-series number (entities.md 1.6); an incoming number is a TENANT option, off by default |
+| Labour contract (document kind) | number, date, kind, start date, end date (fixed-term only), position, unit, work place (text), salary (tenge), probation months, probation from, probation to, probation reason when "none" | numbered by its own series, period `none` (BA decision: contracts count from the creation of the company like Л/С; **UAT assumption, to be confirmed by the process owner**) |
+| Hiring order (H2 order kind `hiring`) | the H2 common fields + contract ref, position, unit, start date, salary, probation from/to (copied at approval, fixed) | series Л/С |
+| Card: tax-deduction ticks | nine yes/no fields, statement date | В11; old values kept by the change log |
+| Card: probation | probation end date (from the approved order), "probation passed" mark: date, who | no document (В10) |
+| **Contract register** (not a ledger) | number, date, employee, kind, start, end, state (valid, ended) | written at the contract's approval; "ended" is written by H4 |
+| **Assignment register** (not a ledger) | employee, unit, position, from, to (empty while working), opening order, closing order | written at the hiring order's approval; closed by H4; "who worked where on a date" |
+
+The registers are plain tables of the HR module read by report screens, not ledgers (D-225: ledgers are stock, fixed assets,
+payable, receivable). They are not written by hand: only the approve event of their document writes them, and the cancelling order
+of H2 reverses them (processes.md 2.6).
+
+## 5. Probation (mandatory field, D-262)
+
+- On the contract: **length in months** (a whole number, or "none" with a typed reason), **from**, **to**. The system proposes
+  from = the contract start date and to = from plus the length in months, the same day of the month, as the example order prints it;
+  the officer may correct "to". Whether "to" is that day or the day before is a legal convention **UNVERIFIED** (S1, not opened).
+- The upper limit of the length is **not enforced** in H3: the Labour Code limit was not read (**UNVERIFIED**, S1). The form shows
+  a warning above 3 months (the value of the example), never a refusal. UAT assumption, to be confirmed by the process owner.
+- The hiring order copies the three values; the card shows "probation ends on D".
+- **"Probation passed"**: a mark on the card that the Chief HR Officer sets (date, who, logged in the change log). It is allowed only
+  while the employee is `working`, the probation is not "none" and the mark is not set. **No document** (В10). After the mark, H4's
+  dismissal type "negative probation result" is refused (processes.md 2.4).
+- Probation is a CORE field (the contract of the example carries it; S1 UNVERIFIED); the warning limit is TENANT.
+
+## 6. Print templates: Russian, tenant-editable, KZ default (D-268 item 5)
+
+Mechanism on trunk (reused, not changed in kind): a form is a layout file `priv/print_forms/<form>.json` with closed block types
+(`lib/letflow/documents/form_print.ex:72-81`: text, title, field, table, signature, signature_table, boxed_pairs, annex_line,
+page_break, proxy) and texts in `priv/print_forms/messages.json` (ru, kk); the country lists its defaults
+(`priv/country_pack/KZ/pack.json`, key `print_forms`, read by `lib/letflow/country_pack.ex:133` `print_forms`); a tenant copies the
+default (`lib/letflow/documents/official_form_templates.ex:77` `copy_default`), edits its copy on the admin screen
+`admin/official-forms` (`web/src/router.tsx:178`), and printing takes the active copy (`:209` `active_for_print`, `:241`
+`print_docx`); the field picker reads `lib/letflow/documents/form_template/fields.ex:19` `catalog`.
+
+| Form id (planned) | Document | Layout from the example (kinds of blocks only) | Fields |
+|---|---|---|---|
+| `hr_app_hire` | hiring application | addressee (company, director), from (employee), body "please hire me as ... from ...", date, signature line | company, director, employee full name, position, unit, wished start date, date |
+| `hr_contract` | labour contract | bilingual title in the example, **Russian only in H3**; number, city, date; parties; sections (subject, rights and duties of both sides, working time, pay, probation, term, other); details and signatures of both sides | contract fields of section 4, company details, employee details (IIN and document as ordinary fields), salary in figures and Russian words |
+| `hr_order_hire` | hiring order Л/С | bilingual company header, ПРИКАЗ, date, city, number with suffix; title "О приеме на работу ..."; legal line; body (position, unit, start date, salary, probation from/to); basis; signer (Director from the Company record, A-9); acquaintance line, empty | order fields, Director and title from the Company signer valid on the order date |
+| `hr_tax_ded` | tax-deduction statement | the Ministry form: annex line, "to / from" lines, nine deduction lines with a box each, attached documents lines, confirmations, signature and date | company name and BIN, employee full name and IIN, the nine ticks from the card |
+| `hr_pers_sheet` | personal sheet | the old-format sheet of the example (read only in fragments: its exact field list is **UNVERIFIED**, entities.md 1.8) | the card fields of entities.md 1.2 |
+
+Rules:
+- **Filled and empty** (A-4): the empty print carries no employee data and no number; the company header and the signer lines stay.
+- **Russian words**: dates as "02 февраля 2026 года" (invented) and the salary amount in words in tenge are generated (A-6); the Russian
+  endings for "ознакомлен(-а)" and "гражданин(-ка)" follow the card's gender (A-30).
+- **Legal texts** inside a template (article 34, the contract clauses) are template text the tenant may change; they are quoted as
+  the example prints them and each is **UNVERIFIED** (S1). A change of law is a template change.
+- **The officer's approval of our templates (A-25) is NOT asked** (D-276): **UNVERIFIED**. The templates ship as the KZ default;
+  the tenant edits its copy.
+- **Kazakh** templates: later (README scope). Each new message key still needs a `kk` value (catalog shape `key -> {ru, kk, kk_status}`,
+  `lib/letflow/documents/form_print.ex:8`); B6 and B7 ship a draft `kk` text with `kk_status` = `machine_draft`, the value the
+  module already recognises (`form_print.ex:584`), so the Kazakh copy is visibly unchecked until the officer's examples come.
+- CORE: the tax-deduction statement is a fixed state form (S2); the order and contract follow the Labour Code (S1). TENANT: every
+  text of the templates, the padding of the contract number, the incoming number of applications.
+
+**Gaps of the mechanism found while reading (for the build tasks, not decided here):**
+1. The block types hold static labels and single fields; a sentence with fields inside it ("Принять X на должность Y с D") needs
+   either a field per fragment or a new block kind of text with placeholders. Build task B6 checks `form_print.ex` and picks the
+   smaller change; a new block kind is a core change of the print mechanism and is stated in its PR.
+2. No function on trunk turns an amount or a date into Russian words (`git grep -n "in_words\|прописью" origin/main -- lib/`:
+   no hit). Build task B4 adds it as a pure function.
+3. Whether `print_docx` can print a form with no data and no number ("empty") is to be checked by B6; if not, B6 adds the mode.
+
+## 7. Screens (all planned) and their browser scenarios (D-275)
+
+Every HR screen comes with its browser scenario `test/uat/browser/<BP>-<name>.json` in the format of
+`docs/bp/uat-browser-scenario-format.md`, played by the generic driver. The file is written **by the build task that builds the
+screen**, because its labels must be read from the i18n catalog of that change (the scenario style rule: never name a label not in
+the catalog). Language of the scenarios: `ru` (Russian forms first). Tenant: **sss-co**, which does not exist yet (created when H1
+is ready, D-265): every scenario is **BLOCKED-by-environment** until then. Actor: a Chief HR Officer login of sss-co, which is **not
+in the actor roster** (`test/fixtures/uat/actors.yaml`): a precondition that the H1 environment task must add; no step is written
+for an actor that does not exist.
+
+| Screen (planned route) | What it shows | Browser scenario (planned file) | Outline (business words) |
+|---|---|---|---|
+| Hirings list `/hr/hirings` | open and closed hiring processes, button "New hiring" | `BP-HR-31-hiring-ui.json` | open the list; start a new hiring; record the count of open hirings at the start and compare after |
+| Hiring process `/hr/hirings/:id` | the 5 steps, their state, "next step" button, "not needed" with reason | `BP-HR-31-hiring-ui.json` | walk steps 1 to 5 with one button each; mark step 4 "not needed" with a reason in a second run; try to mark step 3 not needed: readable refusal |
+| Application form (step 1) | candidate name fields, gender, position, unit, wished start | `BP-HR-31-hiring-ui.json` | fill every required field; same-name warning appears for a second candidate with the same names |
+| Contract form (step 2) | section 4 fields, probation | `BP-HR-32-contract-ui.json` | fill; fixed-term without end date: readable refusal; probation dates reversed: readable refusal; "Execute and approve"; the contract number shown follows the last one of the contract register read at the start |
+| Hiring order (step 3, H2's order form) | copied fields read-only, Л/С number at approval | `BP-HR-31-hiring-ui.json` | "Execute and approve"; the Л/С number is the next after the one read from the order register at the start; the employee shows "working" |
+| Tax-deduction ticks (step 4) | nine ticks, date | `BP-HR-33-card-hiring-ui.json` | tick two lines; print filled; the change log shows the two ticks |
+| Card: probation block and "probation passed" | probation end, mark | `BP-HR-33-card-hiring-ui.json` | set the mark; the mark button disappears; the change log has it |
+| Contract register `/hr/registers/contracts` | rows | `BP-HR-34-registers-ui.json` | the contract of this run is a row |
+| Assignment register `/hr/registers/assignments` | rows, filter by date | `BP-HR-34-registers-ui.json` | the assignment of this run is a row with an empty "to" |
+| Print (every form, filled and empty) | the docx | `BP-HR-35-hiring-print-ui.json` | print each of the five forms filled and empty; the empty one carries no employee data and no number |
+
+**One refusal step per group** (the scenario style rule): a user without `:HrAccess` (and the tenant administrator without the
+grant) opens the hirings list and a hiring process: refused, identical answers, nothing changed.
+**Cleanup**: drafts are discarded; an approved hiring order is cancelled by a cancelling order of H2 (the assignment row is
+reversed, the Л/С number stays used or returns only if it is the last of its series, В2); after the cancel the card of the run's
+candidate returns to `candidate` (BA decision for B2); the employees of the run carry invented names only. A Л/С number
+used by a run cannot be returned if a later order exists: the scenario header says so (no way back for that number).
+
+## 8. Process-map rows (BP docs)
+
+The map has no area `hr` yet: `AREAS` of `scripts/uat/bp_inventory.py` does not list it, and a `docs/bp/hr.json` with an unknown
+area name fails `check_catalog.py`. H1 (T-4377) adds the area. So the rows below are written HERE, as planned rows, and move into
+`docs/bp/hr.json` with the build task that builds each one (status `planned` until code and a test exist). Ids: the block
+**BP-HR-31 to BP-HR-35** is taken by H3 (BA convention proposed on this page: slice Hn uses BP-HR-n1 to BP-HR-n9, so parallel
+slice designs do not collide; `git grep -n "BP-HR" origin/main -- docs test` returned nothing on 10 Dec 2026).
+
+| Id | Title (user's words) | Actors (role + permission) | Tasks: screen form / system function / route | Status |
+|---|---|---|---|---|
+| BP-HR-31 | Hire an employee in five steps | Chief HR Officer (`:HrAccess`) | start (Hirings list, start of `hr_hiring`); step 1 application form, create candidate, same-name check; step 2 contract (BP-HR-32); step 3 hiring order (H2 order engine, Л/С allocate at approval, assignment posting); step 4 ticks (BP-HR-33); step 5 personal sheet (H1 card); "not needed" with reason; next step offered | planned |
+| BP-HR-32 | Conclude a labour contract with probation | Chief HR Officer (`:HrAccess`) | contract form; contract number (sequence, period none); validation rules of section 3; contract register posting at approval; print `hr_contract` | planned |
+| BP-HR-33 | Record the tax-deduction ticks and the probation result on the card | Chief HR Officer (`:HrAccess`) | ticks form; "probation passed" mark; change log | planned |
+| BP-HR-34 | Read the contract and assignment registers | Chief HR Officer (`:HrAccess`); Director read-only view comes with H7 | register screens; filter by date | planned |
+| BP-HR-35 | Print the hiring documents, filled or empty | Chief HR Officer (`:HrAccess`); tenant administrator edits the template copy (`OfficialFormTemplatesManage`, existing) | five layouts, KZ default, `copy_default`, `active_for_print`, `print_docx`; Russian words function | planned |
+
+Inputs of BP-HR-31: invented candidate names and gender, position and unit existing in the org structure, start date, salary,
+probation. Outputs: the employee `working`, one contract register row, one assignment register row, one Л/С order. Refusals:
+section 3.
+
+## 9. Build tasks of the slice (small; each under about 500 lines and 15 files)
+
+Order top to bottom. "Needs" names what must be MERGED first (a task that only wrote a design does not count).
+
+| # | Task (title proposal) | Files (planned) | Needs | Size |
+|---|---|---|---|---|
+| B1 | feat(hr): the hiring application and the labour contract as document kinds, the contract number series and the contract register | the HR module's entity definitions (application, contract, contract register), the contract numbering binding, the validation rules of section 3 for step 2, tests; `docs/bp/hr.json` BP-HR-32 | H1 build, P-3 (suffix not needed here, but the counter edit is) | M (about 8 files) |
+| B2 | feat(hr): the hiring order kind on the order engine, the assignment register posting at approval, status `working`, refusals of step 3 | the order kind definition, the posting handler, the cancel reversal, tests | H2 build B1-B4 ([h2-order-engine.md](h2-order-engine.md) section 10), B1 | M (about 8 files) |
+| B3 | feat(hr): the hiring process (`hr_hiring`, five steps, "not needed" with reason, next step), probation fields, the "probation passed" mark | the HR pack definition, the step-completion handler, the card mark, tests; `docs/bp/hr.json` BP-HR-31, BP-HR-33 | B2, one-action approval (audit row 2) | M (about 10 files) |
+| B4 | feat(platform): Russian words for amounts in tenge and for dates, gender endings | one pure module and its test | none | S (2 to 3 files) |
+| B5 | feat(hr): the tax-deduction ticks on the card | card fields (H1 card definition), tests | H1 build | S |
+| B6 | feat(hr): print templates 1: hiring order, application, tax-deduction statement (ru, KZ default, filled and empty) | three layouts, message keys, the KZ pack list, the empty-print mode if missing, tests | B2, B4, B5 | M (about 8 files) |
+| B7 | feat(hr): print templates 2: the labour contract and the personal sheet (ru, KZ default) | two layouts, message keys (the contract is the longest text), pack list, tests; BP-HR-35 | B6, B1 | M (about 6 files; split the contract alone if its text passes 500 lines) |
+| B8 | feat(hr): screens: Hirings list, hiring process view, application form, with browser scenario `BP-HR-31-hiring-ui.json` and the shot matrix | web pages under the HR module, route registration, i18n keys, the scenario file | B3 | M (about 10 files) |
+| B9 | feat(hr): screens: contract form, ticks form, probation block, with `BP-HR-32-contract-ui.json` and `BP-HR-33-card-hiring-ui.json` | web pages, i18n keys, two scenario files | B8, B5 | M (about 10 files) |
+| B10 | feat(hr): screens: contract and assignment registers, print buttons, with `BP-HR-34-registers-ui.json` and `BP-HR-35-hiring-print-ui.json` | web pages, i18n keys, two scenario files; BP-HR-34 | B9, B7 | M (about 8 files) |
+
+Every build task runs on a test tenant of the suite; none creates a tenant or installs the module on a host (D-276). The browser
+scenarios' first nightly verdict goes to the PM (D-275) once sss-co exists.
+
+## 10. Decisions taken on this page (for the PM), each with its source
+
+| # | Decision | Source or mark |
+|---|---|---|
+| 1 | The tax-deduction ticks are stored on the card (nine yes/no + date); processes.md 2.1 and entities.md 1.7 corrected in this change | В11, D-267 |
+| 2 | Step 3 (hiring order) cannot be marked "not needed" | BA decision; UAT assumption, to be confirmed by the process owner |
+| 3 | Contracts have their own series with period `none` and padding 2 (TENANT) | example layout; UAT assumption, to be confirmed by the process owner |
+| 4 | Probation "to" proposed as the same day N months later, editable; no hard upper limit, a warning above 3 months | example order; legal convention UNVERIFIED (S1) |
+| 5 | Contract start date not earlier than the application date | UAT assumption, to be confirmed by the process owner |
+| 6 | Templates ship as the KZ default without the officer's approval | D-276; officer's approval UNVERIFIED (A-25) |
+| 7 | The hiring process is a BPM definition of the HR pack, not hard-coded routes | D-169, D-223; to be confirmed by B3's developer against the pack format |
+| 8 | BP ids BP-HR-31..35 (slice-numbered block) | this page; check against the siblings' pages at merge |
+| 9 | IIN and document number are ordinary fields; no masking, encryption, reveal or read log | D-277 (postponed by the owner) |
+
+## 11. Findings
+
+1. **One-action approval at run time is not on trunk** (audit 1.6: the stored `one_action` is not read; a route stage refuses the
+   starter). H3's "Execute and approve" depends on it (B3). For the hiring ORDER it comes with H2 build task B3 (one-person
+   execute and approve of an order, [h2-order-engine.md](h2-order-engine.md) section 10); for the hiring application and the
+   labour contract no build task was seen on the board on 10 Dec 2026: it must be queued before H3's B3 (or H2's `approve/3`
+   made reusable for HR documents of other kinds).
+2. The `hr` area is not in the map's `AREAS` table; H1 adds it. Until then the rows of section 8 live on this page.
+3. The browser scenarios need a Chief HR Officer login on sss-co in the actor roster: a precondition for the H1 environment task.
