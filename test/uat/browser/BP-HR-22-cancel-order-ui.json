@@ -5,7 +5,7 @@
   "language": "ru",
   "viewport": "1440x900",
   "catalogue": "web/src/modules/hr/hrMessages.ts",
-  "description": "HR slice H2, row W1 (BP-HR-22): the Chief HR Officer cancels an order by another order. The order that is cancelled is made and approved by the API steps of the run (its employee is an invented card of the company, D-261: its id comes as an input of the run, because the employee card screen of H1 row W2 is not built yet and no route creates a card). The cancelling order is made on the screen: the reason and the basis of the cancellation, then the approval of the cancelling order. The cancelled order stays in the register by design (its number is a logged gap, design 5.3), so the cleanup only reads the register.",
+  "description": "HR slice H2, row W1 (BP-HR-22): the Chief HR Officer cancels an order by another order. The order that is cancelled is made and approved by the API steps of the run (its employee is an invented card of the company, D-261: its id comes as an input of the run — the card routes are built (H1 B3) but a card needs a personnel number and an active org unit of the company, which this run does not create, and the card screen is row H1 W2). The cancelling order is made on the screen: the reason and the basis of the cancellation, then the approval of the cancelling order. The cancelled order stays in the register by design (its number is a logged gap, design 5.3), so the cleanup only reads the register.",
   "inputs": [
     "tenant_slug",
     "hostname_suffix",

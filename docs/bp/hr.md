@@ -154,7 +154,7 @@ The Chief HR Officer keeps the printed signer of each company (the Director: nam
 
 ## BP-HR-21 -- Make, approve and print a personnel order
 
-The Chief HR Officer makes a personnel order, executes and approves it (the number is allocated at approval), prints it filled and marks it closed (H2, entry: register button New order). PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
+The Chief HR Officer makes a personnel order, executes and approves it (the number is allocated at approval), prints it filled and marks it closed (H2, entry: register button New order). BUILT: the draft order (create, edit, delete, read) and the approval that allocates the number (H2 rows B2 and B3) and the screen of the order (row W1, web/src/modules/hr/HrOrderPage.tsx); PLANNED: the print and the closing of the order (row B5, not built). Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
 
 **Actors and their permissions.**
 
@@ -182,7 +182,7 @@ The Chief HR Officer makes a personnel order, executes and approves it (the numb
 
 ## BP-HR-22 -- Cancel an order by a cancelling order
 
-The Chief HR Officer cancels an approved order by a cancelling order; the old number stays as a logged gap (H2). PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
+The Chief HR Officer cancels an approved order by a cancelling order; the old number stays as a logged gap (H2). BUILT: the cancellation by a cancelling order (H2 row B4) and the screen of the order with its cancelling section (row W1, web/src/modules/hr/HrOrderPage.tsx). Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
 
 **Actors and their permissions.**
 
@@ -209,7 +209,7 @@ The Chief HR Officer cancels an approved order by a cancelling order; the old nu
 
 ## BP-HR-23 -- Read the order register
 
-The Chief HR Officer reads the order register by series, state and year, opens an order and reads its history (H2). The list carries no IIN. PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
+The Chief HR Officer reads the order register by series, state and year, opens an order and reads its history (H2). The list carries no IIN. BUILT: the list of the orders (H2 row B2) and the register screen (row W1, web/src/modules/hr/HrOrdersPage.tsx); PLANNED: the history of one order (not built). Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
 
 **Actors and their permissions.**
 
