@@ -23,7 +23,8 @@ defmodule Letflow.Entities.FieldValuesConsumersGuardTest do
   # audit holds only ids, closed codes and run metadata; stock/documents/posting.ex (T-3459): field_values
   # appears only in the posting-mark query, the task.withdrawn audit state holds statuses, ids, a node id, a
   # version number and the reason the author typed; mes_core/recipes.ex (T-3795): the recipe audit state is the
-  # business fields of the recipe, version and line records: codes, ids, status, decimal quantities, no personal data).
+  # business fields of the recipe, version and line records: codes, ids, status, decimal quantities, no personal data;
+  # hr/cards.ex (T-4406): the audit state is the sorted field names of the card, never values).
   @audit_writers_mentioning_field_values [
     "letflow/modules/assets/cards.ex",
     "letflow/modules/assets/count_result.ex",
@@ -35,6 +36,7 @@ defmodule Letflow.Entities.FieldValuesConsumersGuardTest do
     "letflow/modules/codes/import.ex",
     "letflow/modules/codes/writes.ex",
     "letflow/modules/exam/snapshot.ex",
+    "letflow/modules/hr/cards.ex",
     "letflow/modules/locations/links.ex",
     "letflow/modules/locations/tree.ex",
     "letflow/modules/maintenance/classes.ex",
