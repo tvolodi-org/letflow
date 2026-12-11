@@ -33,6 +33,11 @@ defmodule Letflow.Modules.Hr do
   definition to each register (`hr.order.ls|k|p`, prefix `HR`, padding 2; Л/С no period, К and П per
   year; suffixes from P-3). `Letflow.Modules.Hr.OrderKinds` is the kind registry. The counter edit
   is the P-3 route `PUT /number-sequences/:key/counter`, which `:HrAccess` already guards.
+
+  ## H7-1 (T-4442), no version change
+
+  Adds the module setting `unlinked_kinds` (`Letflow.Modules.Hr.Settings`, start value `["bonus"]`; stored in the tenant row beside `hr_officers`, so the manifest declares no schema: a generic settings write would replace the whole map)
+  and the route `GET /employees/:id/documents` (the orders of one card).
   """
 
   @behaviour Letflow.Modules.Module
