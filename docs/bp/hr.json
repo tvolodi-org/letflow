@@ -297,7 +297,7 @@
           "lib/letflow/modules/hr/orders.ex:97",
           "web/src/modules/hr/hrRoutes.tsx:41",
           "web/src/modules/hr/hrRoutes.tsx:49",
-          "web/src/modules/hr/HrOrderPage.tsx:61"
+          "web/src/modules/hr/HrOrderPage.tsx:83"
         ],
         "result": "built (draft create, edit, delete); planned: order closed with its number; register line"
       }

@@ -55,6 +55,14 @@ const orderRoute: FixtureRoute = {
     body: ORDERS.find((o) => path.endsWith(o.record_id)) ?? ORDER,
   }),
 }
+/** The zone of the tenant: the date of a new order is today in this zone. */
+const settingsRoute: FixtureRoute = {
+  match: (path, method) => path === '/api/v1/tenant/settings' && method === 'GET',
+  reply: () => ({
+    status: 200,
+    body: { tenant_id: 'harness-tenant', app_name: 'Steppe Supply LLP', timezone: 'Asia/Almaty' },
+  }),
+}
 
 const page = (children: ReactElement): ReactElement => (
   <AuthContext.Provider value={AUTH}>
@@ -90,27 +98,27 @@ function ClickTestIds({ ids, children }: { ids: string[]; children: ReactElement
 export const hrOrdersScreens: HarnessScreen[] = [
   {
     name: 'hr-orders',
-    routes: [listRoute(ORDERS), orderRoute],
+    routes: [listRoute(ORDERS), orderRoute, settingsRoute],
     render: () => page(<HrOrdersPage />),
   },
   {
     name: 'hr-orders-empty',
-    routes: [listRoute([]), orderRoute],
+    routes: [listRoute([]), orderRoute, settingsRoute],
     render: () => page(<HrOrdersPage />),
   },
   {
     name: 'hr-order-draft',
-    routes: [listRoute(ORDERS), orderRoute],
+    routes: [listRoute(ORDERS), orderRoute, settingsRoute],
     render: () => page(<HrOrderPage orderId="o-2" />),
   },
   {
     name: 'hr-order-approved',
-    routes: [listRoute(ORDERS), orderRoute],
+    routes: [listRoute(ORDERS), orderRoute, settingsRoute],
     render: () => page(<HrOrderPage orderId="o-1" />),
   },
   {
     name: 'hr-order-cancelling',
-    routes: [listRoute(ORDERS), orderRoute],
+    routes: [listRoute(ORDERS), orderRoute, settingsRoute],
     render: () =>
       page(
         <ClickTestIds ids={['hr-order-cancel']}>

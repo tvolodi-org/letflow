@@ -8,7 +8,7 @@
  *  draft). The order of a kind `cancellation` keeps the employees of the order it cancels: they are
  *  shown, never changed.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { useNavigate } from 'react-router-dom'
@@ -20,6 +20,7 @@ import { Field } from '@/components/ui/Field'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { StatusPill, type StatusTone } from '@/components/ui/StatusPill'
+import { useTenantSettings } from '@/hooks/useTenantSettings'
 import { useToast } from '@/hooks/useToast'
 import { hrApi, type HrOrder } from './hr.api'
 import { HrIntlProvider } from './hrMessages'
@@ -41,6 +42,27 @@ interface Line {
 }
 
 const EMPTY_LINE: Line = { employee_id: '', amount: '' }
+
+/** The day of the tenant, not the day of the server: between 00:00 and the offset of the zone of the
+ *  tenant the UTC day is the day before, and the order of that day is refused by the server. The parts
+ *  are read one by one (the format of a locale is not a contract), so the answer is always YYYY-MM-DD. */
+function todayIn(timeZone?: string | null): string {
+  const now = new Date()
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      ...(timeZone ? { timeZone } : {}),
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(now)
+    const part = (type: string): string => parts.find((p) => p.type === type)?.value ?? ''
+    return `${part('year')}-${part('month')}-${part('day')}`
+  } catch {
+    // an unknown zone of the tenant is no reason to refuse the screen: the day of the browser is used
+    const pad = (n: number): string => String(n).padStart(2, '0')
+    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+  }
+}
 
 /** The refusal the server names in the problem detail; the code is its own word. */
 function refusalId(err: unknown): string {
@@ -73,8 +95,14 @@ function HrOrderInner({ orderId }: { orderId?: string }) {
     retry: false,
   })
 
-  // A new draft is dated today; the officer changes it only when the order is of another day.
-  const [orderDate, setOrderDate] = useState(() => new Date().toISOString().slice(0, 10))
+  // A new draft is dated today in the zone of the tenant; the officer changes it only when the order is
+  // of another day. The zone arrives with the settings of the tenant, so the day of the browser is the
+  // first answer and the day of the tenant replaces it as soon as the zone is known.
+  const settings = useTenantSettings()
+  const timezone = settings.data?.timezone ?? null
+  const isNew = !orderId
+  const [orderDate, setOrderDate] = useState(() => todayIn(null))
+  const dateTouched = useRef(false)
   const [title, setTitle] = useState('')
   const [place, setPlace] = useState('')
   const [legalBasis, setLegalBasis] = useState('')
@@ -85,6 +113,13 @@ function HrOrderInner({ orderId }: { orderId?: string }) {
   const [cancelling, setCancelling] = useState(false)
   const [cancelReason, setCancelReason] = useState('')
   const [cancelBasis, setCancelBasis] = useState('')
+  /** True while the form holds edits that the server has not taken yet. */
+  const [dirty, setDirty] = useState(false)
+
+  useEffect(() => {
+    if (!isNew || !timezone || dateTouched.current) return
+    setOrderDate(todayIn(timezone))
+  }, [isNew, timezone])
 
   const loaded = order.data
   useEffect(() => {
@@ -101,9 +136,9 @@ function HrOrderInner({ orderId }: { orderId?: string }) {
         ? loadedLines.map((l) => ({ employee_id: String(l.employee_id ?? ''), amount: String(l.amount ?? '') }))
         : [{ ...EMPTY_LINE }],
     )
+    setDirty(false)
   }, [loaded])
 
-  const isNew = !orderId
   const isDraft = isNew || loaded?.state === 'draft'
   const isCancellation = loaded?.kind === 'cancellation'
   const employees = lines.map((l) => l.employee_id).filter((id) => id !== '')
@@ -123,6 +158,7 @@ function HrOrderInner({ orderId }: { orderId?: string }) {
     mutationFn: () =>
       isNew ? hrApi.createOrder({ kind: 'bonus', ...attrs }) : hrApi.updateOrder(orderId as string, attrs),
     onSuccess: (saved: HrOrder) => {
+      setDirty(false)
       toast.success(t('hr.order.saved'))
       void queryClient.invalidateQueries({ queryKey: keys.hr.all() })
       if (isNew) navigate(`/admin/hr/orders/${saved.record_id}`)
@@ -154,6 +190,22 @@ function HrOrderInner({ orderId }: { orderId?: string }) {
       void queryClient.invalidateQueries({ queryKey: keys.hr.all() })
     },
   })
+
+  /** "Execute and approve" approves the order as the server holds it. The edits of the officer that were
+   *  not saved yet are saved first, so that the approval never drops them. */
+  const approveOrder = async (): Promise<void> => {
+    if (basis.trim() === '') {
+      setBasisError(t('hr.order.refusal.basisRequired'))
+      return
+    }
+    setBasisError(null)
+    try {
+      if (dirty) await save.mutateAsync()
+      await approve.mutateAsync()
+    } catch {
+      // the banner of the screen shows the refusal of the save or of the approval
+    }
+  }
 
   const cancel = useMutation({
     mutationFn: () => hrApi.cancelOrder(orderId as string, { reason: cancelReason, basis: cancelBasis }),
@@ -222,32 +274,71 @@ function HrOrderInner({ orderId }: { orderId?: string }) {
                 {loaded.number && (
                   <>
                     {' · '}
-                    <span data-testid="hr-order-number" className="lf-mono">
+                    <span data-testid="hr-order-number" className="mono">
                       {loaded.number}
                     </span>
                   </>
                 )}
               </p>
             )}
-            <DateField label={t('hr.order.field.date')} value={orderDate} onChange={setOrderDate} />
+            <DateField
+              label={t('hr.order.field.date')}
+              value={orderDate}
+              onChange={(value: string) => {
+                dateTouched.current = true
+                setOrderDate(value)
+                setDirty(true)
+              }}
+            />
             <Field label={t('hr.order.field.title')} width="m">
-              <input id="hr-order-title" value={title} onChange={(e) => setTitle(e.target.value)} />
+              <input
+                id="hr-order-title"
+                value={title}
+                onChange={(e) => {
+                  setTitle(e.target.value)
+                  setDirty(true)
+                }}
+              />
             </Field>
             <Field label={t('hr.order.field.place')} width="m">
-              <input id="hr-order-place" value={place} onChange={(e) => setPlace(e.target.value)} />
+              <input
+                id="hr-order-place"
+                value={place}
+                onChange={(e) => {
+                  setPlace(e.target.value)
+                  setDirty(true)
+                }}
+              />
             </Field>
             <Field label={t('hr.order.field.legalBasis')} width="m">
               <input
                 id="hr-order-legal-basis"
                 value={legalBasis}
-                onChange={(e) => setLegalBasis(e.target.value)}
+                onChange={(e) => {
+                  setLegalBasis(e.target.value)
+                  setDirty(true)
+                }}
               />
             </Field>
             <Field label={t('hr.order.field.basis')} error={basisError ?? undefined} width="m">
-              <input id="hr-order-basis" value={basis} onChange={(e) => setBasis(e.target.value)} />
+              <input
+                id="hr-order-basis"
+                value={basis}
+                onChange={(e) => {
+                  setBasis(e.target.value)
+                  setDirty(true)
+                }}
+              />
             </Field>
             <Field label={t('hr.order.field.reason')} width="m">
-              <input id="hr-order-reason" value={reason} onChange={(e) => setReason(e.target.value)} />
+              <input
+                id="hr-order-reason"
+                value={reason}
+                onChange={(e) => {
+                  setReason(e.target.value)
+                  setDirty(true)
+                }}
+              />
             </Field>
 
             {!isCancellation && (
@@ -259,24 +350,29 @@ function HrOrderInner({ orderId }: { orderId?: string }) {
                       <input
                         name={`hr-order-employee-${index}`}
                         value={line.employee_id}
-                        onChange={(e) =>
+                        onChange={(e) => {
                           setLines(lines.map((l, i) => (i === index ? { ...l, employee_id: e.target.value } : l)))
-                        }
+                          setDirty(true)
+                        }}
                       />
                     </Field>
                     <Field label={t('hr.order.field.amount')} width="s">
                       <input
                         name={`hr-order-amount-${index}`}
                         value={line.amount}
-                        onChange={(e) =>
+                        onChange={(e) => {
                           setLines(lines.map((l, i) => (i === index ? { ...l, amount: e.target.value } : l)))
-                        }
+                          setDirty(true)
+                        }}
                       />
                     </Field>
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => setLines(lines.filter((_, i) => i !== index))}
+                      onClick={() => {
+                        setLines(lines.filter((_, i) => i !== index))
+                        setDirty(true)
+                      }}
                       data-testid={`hr-order-remove-line-${index}`}
                     >
                       <span aria-hidden="true">{t('hr.order.removeLine')}</span>
@@ -288,7 +384,10 @@ function HrOrderInner({ orderId }: { orderId?: string }) {
                   <Button
                     variant="secondary"
                     size="sm"
-                    onClick={() => setLines([...lines, { ...EMPTY_LINE }])}
+                    onClick={() => {
+                      setLines([...lines, { ...EMPTY_LINE }])
+                      setDirty(true)
+                    }}
                     data-testid="hr-order-add-line"
                   >
                     {t('hr.order.addLine')}
@@ -301,8 +400,10 @@ function HrOrderInner({ orderId }: { orderId?: string }) {
               <div className="lf-btn-row">
                 <Button
                   variant="primary"
-                  onClick={() => approve.mutate()}
-                  loading={approve.isPending}
+                  onClick={() => {
+                    void approveOrder()
+                  }}
+                  loading={approve.isPending || save.isPending}
                   data-testid="hr-order-approve"
                 >
                   {t('hr.order.approve')}
@@ -315,6 +416,8 @@ function HrOrderInner({ orderId }: { orderId?: string }) {
                 <Button
                   variant="secondary"
                   onClick={() => setCancelling(!cancelling)}
+                  aria-expanded={cancelling}
+                  aria-controls="hr-order-cancel-section"
                   data-testid="hr-order-cancel"
                 >
                   {t('hr.order.cancel')}
@@ -323,7 +426,7 @@ function HrOrderInner({ orderId }: { orderId?: string }) {
             )}
 
             {cancelling && (
-              <fieldset className="lf-form">
+              <fieldset className="lf-form" id="hr-order-cancel-section">
                 <legend>{t('hr.order.cancelSection')}</legend>
                 <Field label={t('hr.order.field.reason')} width="m">
                   <input

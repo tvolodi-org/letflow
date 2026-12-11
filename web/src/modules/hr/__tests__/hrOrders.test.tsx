@@ -23,6 +23,11 @@ const clientMock = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn(), post: vi.fn()
 vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), client: clientMock }))
 
 const LIST = '/api/v1/modules/hr/orders'
+const SETTINGS = '/api/v1/tenant/settings'
+
+// The day of the browser is the day of the runner: the test of the zone of the tenant compares the
+// day of Almaty with the UTC day, so the zone of the process is pinned (the runner of CI is UTC).
+process.env.TZ = 'UTC'
 
 /** An invented draft: it has no number yet. */
 const DRAFT = {
@@ -51,11 +56,16 @@ function problem(status: number, detail: string) {
   return { status, message: 'x', code: String(status), details: { type: 'about:blank', title: 'x', status, detail } }
 }
 
-/** The fake server of the screens: the register and one order. */
-function fakeServer(items: unknown[] = [ORDER], one: unknown = ORDER) {
+/** The fake server of the screens: the register, one order and the settings of the tenant. */
+function fakeServer(
+  items: unknown[] = [ORDER],
+  one: unknown = ORDER,
+  timezone = 'Asia/Almaty',
+) {
   clientMock.get.mockImplementation(async (path: string) => {
     if (path === LIST) return { items, truncated: false }
     if (path === `${LIST}/o-1`) return one
+    if (path === SETTINGS) return { tenant_id: 'tid-hr', app_name: 'Steppe Supply LLP', timezone }
     return {}
   })
   clientMock.post.mockResolvedValue(one)
@@ -208,5 +218,59 @@ describe('W1 the order screen', () => {
     await screen.findByTestId('hr-order-kind')
     fireEvent.click(screen.getByTestId('hr-order-save'))
     expect(await screen.findByText('The employees of the order are not valid.')).toBeInTheDocument()
+  })
+
+  it('dates a new order with the day of the zone of the tenant, not with the UTC day', async () => {
+    // 21:30 UTC on 11 Dec is 02:30 on 12 Dec in Almaty (UTC+5): the day of the tenant is the day
+    // after the day of the server, and the server refuses an order of a day outside its period.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-11T21:30:00Z'))
+    try {
+      fakeServer([])
+      renderPage('/admin/hr/orders/new')
+      await waitFor(() =>
+        expect((screen.getByLabelText('Order date') as HTMLInputElement).value).toBe('2026-12-12'),
+      )
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('saves the edits of the officer before it approves the order', async () => {
+    fakeServer([DRAFT], DRAFT)
+    renderPage('/admin/hr/orders/o-1')
+    await screen.findByTestId('hr-order-kind')
+    fireEvent.change(screen.getByLabelText('Basis'), { target: { value: 'Plan of the year' } })
+    fireEvent.click(screen.getByTestId('hr-order-approve'))
+
+    // the edits are saved first, and the approval follows the save
+    await waitFor(() => expect(clientMock.patch).toHaveBeenCalledTimes(1))
+    expect(clientMock.patch.mock.calls[0][0]).toBe(`${LIST}/o-1`)
+    expect(clientMock.patch.mock.calls[0][1]).toMatchObject({ basis: 'Plan of the year' })
+    await waitFor(() => expect(clientMock.post).toHaveBeenCalledWith(`${LIST}/o-1/approve`, {}))
+    expect(clientMock.patch.mock.invocationCallOrder[0]).toBeLessThan(
+      clientMock.post.mock.invocationCallOrder[0],
+    )
+  })
+
+  it('tells whether the cancelling section is open', async () => {
+    fakeServer()
+    renderPage('/admin/hr/orders/o-1')
+    await screen.findByTestId('hr-order-number')
+    const toggle = screen.getByTestId('hr-order-cancel')
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(toggle).toHaveAttribute('aria-controls', 'hr-order-cancel-section')
+
+    fireEvent.click(toggle)
+    await screen.findByTestId('hr-order-cancel-save')
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(document.getElementById('hr-order-cancel-section')).toBeTruthy()
+  })
+
+  it('writes the number of the order in the mono style of the design system', async () => {
+    fakeServer()
+    renderPage('/admin/hr/orders/o-1')
+    const number = await screen.findByTestId('hr-order-number')
+    expect(number).toHaveClass('mono')
   })
 })
