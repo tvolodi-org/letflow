@@ -20,11 +20,11 @@ defmodule Letflow.Modules.Hr.Router do
   alias Letflow.Api.Response
   alias Letflow.Api.HrOfficers, as: Officers
 
-  authz_get "/officers", :RoleGrantsManage, scope: :tenant_wide do
+  authz_get "/officers", :RoleGrantsManage do
     Response.ok(conn, %{"officers" => Officers.list(prefix(conn))})
   end
 
-  authz_put "/officers", :RoleGrantsManage, scope: :tenant_wide do
+  authz_put "/officers", :RoleGrantsManage do
     params = if is_map(conn.body_params), do: conn.body_params, else: %{}
     actor = %{user_id: conn.assigns.auth_context.user_id, trace_id: conn.assigns[:trace_id]}
 
