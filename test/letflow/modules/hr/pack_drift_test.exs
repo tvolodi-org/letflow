@@ -15,7 +15,7 @@ defmodule Letflow.Modules.Hr.PackDriftTest do
   alias Letflow.Entities.Definition.Shape
 
   @hr_dir Path.join([File.cwd!(), "priv", "modules", "hr"])
-  @types ~w(hr_employee_card hr_company_signer)
+  @types ~w(hr_employee_card hr_company_signer hr_order hr_order_reg_ls hr_order_reg_k hr_order_reg_p)
 
   defp pack, do: @hr_dir |> Path.join("pack.json") |> File.read!() |> Jason.decode!()
 
@@ -53,11 +53,18 @@ defmodule Letflow.Modules.Hr.PackDriftTest do
         Map.update!(f, :type, &String.to_existing_atom/1)
       end)
     end)
-    |> Map.update(:constraints, [], fn cs ->
-      Enum.map(cs, fn c ->
-        c = Map.new(c, fn {k, v} -> {String.to_existing_atom(k), v} end)
-        Map.update!(c, :type, &String.to_existing_atom/1)
-      end)
+    # a type with no constraints (hr_order) carries no `:constraints` key, as in the generator
+    |> then(fn doc ->
+      if Map.has_key?(doc, :constraints) do
+        Map.update!(doc, :constraints, fn cs ->
+          Enum.map(cs, fn c ->
+            c = Map.new(c, fn {k, v} -> {String.to_existing_atom(k), v} end)
+            Map.update!(c, :type, &String.to_existing_atom/1)
+          end)
+        end)
+      else
+        doc
+      end
     end)
     |> atomise_list("foreign_keys")
     |> atomise_list("indexes")
@@ -111,9 +118,9 @@ defmodule Letflow.Modules.Hr.PackDriftTest do
     assert ids == Enum.uniq(ids)
   end
 
-  test "P-05: the pack lists the card before the signer" do
+  test "P-05: the pack lists the card before the signer, the order before its registers" do
     names = Enum.map(pack()["entity_definitions"], & &1["name"])
-    assert names == ["hr_employee_card", "hr_company_signer"]
+    assert names == @types
   end
 
   test "P-04: every logical_shape_version is the digest of the source's logical shape" do

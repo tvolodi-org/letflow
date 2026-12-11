@@ -1,0 +1,45 @@
+{
+  "name": "hr_order_reg_p",
+  "display_name": "HR Order Register P",
+  "description": "T-4424 / HR slice H2 (design 4.1, 4.2). One register line of the HR order series 'p': the number of one approved order. Bound to the number definition hr.order.p at install; written only inside the approve transaction (D-225, a register, not a ledger).",
+  "fields": [
+    {
+      "name": "order_id",
+      "type": "string",
+      "required": true,
+      "queried": true
+    },
+    {
+      "name": "kind",
+      "type": "string",
+      "required": true
+    },
+    {
+      "name": "order_date",
+      "type": "date",
+      "required": true,
+      "queried": true
+    },
+    {
+      "name": "employee_short_names",
+      "type": "string"
+    },
+    {
+      "name": "approved_by",
+      "type": "string",
+      "required": true
+    },
+    {
+      "name": "approved_at",
+      "type": "datetime",
+      "required": true
+    }
+  ],
+  "foreign_keys": [
+    {
+      "name": "fk_hr_order_reg_p_order_id",
+      "field": "order_id",
+      "references_entity": "hr_order"
+    }
+  ]
+}
