@@ -383,10 +383,8 @@ The Chief HR Officer ticks the tax-deduction lines and sets the probation passed
 
 **Steps.**
 
-1. **Chief HR Officer (a user in the hr_officers list)**: screen `ticks form (planned: hr/employees/:id/deductions)`, call `PUT /api/v1/modules/hr/employees/:id/deductions`, function `Letflow.Modules.Hr.Cards.set_deductions/4 (built, H3 build task B5)`, `the audit line hr_employee_card.deductions_changed (built): it names the fields of the statement, never their values`, `change log: the version event of the write (the record's own history)`
-   Result: built (B5): the nine ticks and the date of the statement are on the card; the change log shows them; a body equal to the stored statement writes nothing
-2. **Chief HR Officer (a user in the hr_officers list)**: screen `employee card: probation block`, call `planned`, function `probation passed mark (planned: H3 build task B3)`
-   Result: planned: the mark in the change log
+1. **Chief HR Officer (a user in the hr_officers list)**: screen `ticks form (planned: hr/employees/:id/deductions)`, `employee card: probation block`, call `PUT /api/v1/modules/hr/employees/:id/deductions`, `planned (the probation mark, H3 build task B3)`, function `Letflow.Modules.Hr.Cards.set_deductions/4 (built, H3 build task B5)`, `the audit line hr_employee_card.deductions_changed (built): it names the fields of the statement, never their values`, `change log: the version event of the write (the record's own history)`, `probation passed mark (planned: H3 build task B3)`
+   Result: built (B5): the nine ticks and the date of the statement are on the card; the change log shows them; a body equal to the stored statement writes nothing; planned (B3): the probation mark in the change log
 
 **Refusals.**
 

@@ -106,10 +106,10 @@ defmodule Letflow.Modules.Hr.Router do
     end
   end
 
-  # T-4434 (H3 B5): the tax-deduction ticks of the card. The body IS the statement: the nine
-  # ticks (`tax_deduction_1` .. `tax_deduction_9`) and the date of the statement
-  # (`tax_deduction_statement_date`). A dismissed card is read-only (422 `card_read_only`); an
-  # unknown or foreign id is the same 404 as for any other card (INV-5, INV-10).
+  # T-4434 (H3 B5): the tax-deduction ticks of the card. The body IS the statement: the nine ticks
+  # (`tax_deduction_1` .. `tax_deduction_9`) and the date (`tax_deduction_statement_date`). A
+  # dismissed card is read-only (422 `card_read_only`); an unknown or foreign id is the same 404
+  # as for any other card (INV-5, INV-10).
   authz_put "/employees/:id/deductions", :HrAccess, scope: :tenant_wide do
     attrs = if is_map(conn.body_params), do: conn.body_params, else: %{}
 

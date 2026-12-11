@@ -699,36 +699,25 @@
       {
         "actor": "Chief HR Officer (a user in the hr_officers list)",
         "forms": [
-          "ticks form (planned: hr/employees/:id/deductions)"
+          "ticks form (planned: hr/employees/:id/deductions)",
+          "employee card: probation block"
         ],
         "functions": [
           "Letflow.Modules.Hr.Cards.set_deductions/4 (built, H3 build task B5)",
           "the audit line hr_employee_card.deductions_changed (built): it names the fields of the statement, never their values",
-          "change log: the version event of the write (the record's own history)"
-        ],
-        "route": [
-          "PUT /api/v1/modules/hr/employees/:id/deductions"
-        ],
-        "code_refs": [
-          "lib/letflow/modules/hr/cards.ex:154",
-          "lib/letflow/modules/hr/router.ex:112",
-          "priv/modules/hr/entity_definitions/hr_employee_card.json:105"
-        ],
-        "result": "built (B5): the nine ticks and the date of the statement are on the card; the change log shows them; a body equal to the stored statement writes nothing"
-      },
-      {
-        "actor": "Chief HR Officer (a user in the hr_officers list)",
-        "forms": [
-          "employee card: probation block"
-        ],
-        "functions": [
+          "change log: the version event of the write (the record's own history)",
           "probation passed mark (planned: H3 build task B3)"
         ],
         "route": [
-          "planned"
+          "PUT /api/v1/modules/hr/employees/:id/deductions",
+          "planned (the probation mark, H3 build task B3)"
         ],
-        "code_refs": [],
-        "result": "planned: the mark in the change log"
+        "code_refs": [
+          "lib/letflow/modules/hr/cards.ex:149",
+          "lib/letflow/modules/hr/router.ex:113",
+          "priv/modules/hr/entity_definitions/hr_employee_card.json:105"
+        ],
+        "result": "built (B5): the nine ticks and the date of the statement are on the card; the change log shows them; a body equal to the stored statement writes nothing; planned (B3): the probation mark in the change log"
       }
     ],
     "inputs": [

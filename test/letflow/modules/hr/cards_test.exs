@@ -16,11 +16,10 @@ defmodule Letflow.Modules.Hr.CardsTest do
   T-4434 (HR slice H3, build task B5) adds the tax-deduction ticks of the card: D-1 the nine ticks
   and the date of the statement are written and read back; D-2 a refusal (a tick that is not a
   boolean, a date that is not an ISO date, a date in the future, an unknown key, a body that is not
-  a JSON object) writes nothing over the statement on the card;
-  D-3 the body is the statement (a tick it does not carry is unticked, the date it does not carry is
-  cleared); D-4 no `:HrAccess` is 403 and an unknown or foreign id is 404 (INV-10); D-5 the change
-  log shows the ticks and the audit line carries their names, never their values; D-6 a dismissed
-  card is read-only.
+  a JSON object) writes nothing over the statement on the card; D-3 the body is the statement (a
+  tick it does not carry is unticked, the date it does not carry is cleared); D-4 no `:HrAccess` is
+  403 and an unknown or foreign id is 404 (INV-10); D-5 the change log shows the ticks and the
+  audit line carries their names, never their values; D-6 a dismissed card is read-only.
 
   `async: false`: tenant provisioning switches the sandbox to `:auto`. Invented people only (D-261).
   """
@@ -381,8 +380,7 @@ defmodule Letflow.Modules.Hr.CardsTest do
   test "D-2: a refusal writes nothing", ctx do
     id = card(ctx)
 
-    # a statement is on the card before the refusals, so a refusal that half-wrote something
-    # would show
+    # a statement is on the card before the refusals, so a half-written refusal would show
     assert as_officer(ctx, :put, "/employees/#{id}/deductions", %{
              "tax_deduction_1" => true,
              "tax_deduction_statement_date" => "2026-12-01"
@@ -471,8 +469,7 @@ defmodule Letflow.Modules.Hr.CardsTest do
 
     entry = Enum.find(items, &(&1.action == "hr_employee_card.deductions_changed"))
 
-    # the line names the fields of the statement and carries no value (the ticks are personal
-    # data and stay out of the tenant-wide audit chain)
+    # the line names the fields and carries no value (the ticks stay out of the audit chain)
     assert entry.after_state == %{"fields" => statement_fields()}
     assert entry.resource_id == id
   end
