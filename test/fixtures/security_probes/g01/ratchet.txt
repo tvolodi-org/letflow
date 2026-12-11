@@ -20,6 +20,7 @@ M1 P_PLATFORM_ADMIN GET /modules/hr/orders
 M1 P_PLATFORM_ADMIN GET /modules/hr/orders/:id
 M1 P_PLATFORM_ADMIN PATCH /modules/hr/orders/:id
 M1 P_PLATFORM_ADMIN POST /modules/hr/orders
+M1 P_PLATFORM_ADMIN POST /modules/hr/orders/:id/approve
 
 # --- M3: a second gate narrows the golden (reviewed T-2627, not a hole) ------
 # Handler gates after `Letflow.Plugs.Authorize` answer the canonical 403 to a
