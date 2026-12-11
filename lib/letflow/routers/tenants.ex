@@ -270,6 +270,11 @@ defmodule Letflow.Routers.Tenants do
     handle_promote(conn, conn.params["test_tenant_id"], conn.params["process_key"])
   end
 
+  # T-4483: PLATFORM_ADMIN re-issues the first administrator's one-time password.
+  authz_post "/:slug/first-admin/reset", :TenantsManage do
+    handle_first_admin_reset(conn, conn.params["slug"])
+  end
+
   authz_unmatched(:platform_prefix)
 
   defp handle_hostname(conn, slug, operation) do
@@ -1057,5 +1062,50 @@ defmodule Letflow.Routers.Tenants do
     naive
     |> DateTime.from_naive!("Etc/UTC")
     |> DateTime.to_iso8601()
+  end
+
+  # T-4483: the answer carries the new one-time password unless it was mailed (never logged, never audited).
+  defp handle_first_admin_reset(conn, slug) do
+    with :ok <- TenantTarget.authorize_target_tenant(conn, slug),
+         {:ok, tenant} <- Identity.get_tenant_by_slug(slug) do
+      case Letflow.TenantFirstAdminReset.run(
+             tenant,
+             conn.assigns.auth_context.user_id,
+             conn.assigns[:trace_id]
+           ) do
+        {:ok, %{mail: mail, password: password}} ->
+          Response.ok(conn, %{
+            tenant_id: tenant.id,
+            mail: Atom.to_string(mail),
+            one_time_password: password
+          })
+
+        {:error, :not_found} ->
+          Response.not_found(conn)
+
+        {:error, :no_first_admin} ->
+          Response.conflict(conn, "no_first_administrator_on_record")
+
+        {:error, :first_admin_unknown} ->
+          Response.conflict(
+            conn,
+            "no first administrator on record at the provisioner: use infra"
+          )
+
+        {:error, :not_configured} ->
+          Response.service_unavailable(conn, "the tenant provisioner is not configured")
+
+        {:error, :provisioner_failed} ->
+          Response.service_unavailable(
+            conn,
+            "the tenant provisioner could not reset the password"
+          )
+
+        {:error, :audit_failed} ->
+          Response.internal_error(conn)
+      end
+    else
+      {:error, :not_found} -> Response.not_found(conn)
+    end
   end
 end
