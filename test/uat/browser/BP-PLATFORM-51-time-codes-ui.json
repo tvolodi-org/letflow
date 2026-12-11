@@ -1,0 +1,157 @@
+{
+  "id": "BP-PLATFORM-51-time-codes-ui",
+  "bp_entry": "BP-PLATFORM-51",
+  "mode": "browser",
+  "language": "en",
+  "viewport": "1440x900",
+  "description": "HR build slice 5, row B4 (design docs/bp/hr/codes-table.md section 6; the process rows BP-PLATFORM-51 and BP-PLATFORM-52 of docs/bp/platform.json). The tenant administrator of the rehearsal company sss-rehearsal opens the settings screen 'Time codes', reads the code of the sick leave row as it is, gives the downtime kind the test code Z9 with a legend, is refused twice under the field of the code (a code another kind of the same company already holds, and a code of only digits), resets the row to the country default, and a user of the same company without the permission opens the address of the screen and sees the not-allowed page: the table is not shown and nothing changed. No HR module is needed and nothing is installed; the table is ordinary configuration, no personal data is read (D-277), and the kinds are the system's, not anybody's. The credentials of the two people come from the acceptance credential source of QA, never from this file: the runner reads them from the variables UAT_BROWSER_INPUT_TENANT_ADMIN_USERNAME and UAT_BROWSER_INPUT_TENANT_ADMIN_PASSWORD (the account sss-rehearsal-admin of the tenant sss-rehearsal, a TENANT_ADMIN) and UAT_BROWSER_INPUT_STOREKEEPER_USERNAME and UAT_BROWSER_INPUT_STOREKEEPER_PASSWORD (the account sss-rehearsal-storekeeper of the same company, a STOREKEEPER). The people sign in on the company's own address (https://sss-rehearsal.letflow.qa.bizdala.com) through the identity provider's own form, and the words of that page are kept as text of the run, so a reader of the run gets what the person saw and not only a picture of it. The first nightly verdict of this file goes to the PM.",
+  "inputs": [
+    "tenant_slug",
+    "hostname_suffix",
+    "tenant_admin_username",
+    "tenant_admin_password",
+    "storekeeper_username",
+    "storekeeper_password"
+  ],
+  "defaults": {
+    "tenant_slug": "sss-rehearsal",
+    "hostname_suffix": "letflow.qa.bizdala.com"
+  },
+  "actors": {
+    "tenant_admin": {
+      "login": "blank",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    },
+    "storekeeper": {
+      "login": "blank",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "tenant_admin",
+      "says": "The tenant administrator of the company signs in at the company's own address: the sign-in form is the identity provider's own, and the words of that page are kept as text of the run.",
+      "ui": [
+        { "open": "/" },
+        { "fill": { "Username or email": "${tenant_admin_username}" } },
+        { "fill": { "Password": "${tenant_admin_password}" } },
+        { "record_text": "the sign-in page of the identity provider" },
+        { "click": "Sign In" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U2",
+      "actor": "tenant_admin",
+      "says": "The administrator opens the Time codes entry of the settings menu: the table of the kinds of time, every kind of the system, and the kinds without a code are marked 'No code'.",
+      "ui": [
+        { "open": "menu:Time codes" },
+        { "expect_row": "Worked day" },
+        { "expect_row": "Sick leave" },
+        { "expect_row": "No code" },
+        { "record_text": "the screen of the time codes" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U3",
+      "actor": "tenant_admin",
+      "says": "The administrator reads the code of the sick leave row as it is now and the run keeps it: another run of this file may have changed it, so the run does not assert the country default.",
+      "ui": [
+        { "save": { "sick_leave_row_at_start": "row:Sick leave" } }
+      ]
+    },
+    {
+      "id": "U4",
+      "actor": "tenant_admin",
+      "says": "The administrator gives the downtime kind the test code Z9 and writes a legend for it, then saves: the row shows Z9. The button of the row is opened by its own name in the page, because the word 'Edit' stands on every row.",
+      "ui": [
+        { "click": { "id": "time-code-edit-downtime" } },
+        { "fill": { "Code": "Z9" } },
+        { "fill": { "Legend": "UAT: downtime" } },
+        { "screenshot": "before-save" },
+        { "click": { "id": "time-code-save-downtime" } },
+        { "expect_row": "Z9" },
+        { "expect_text": "The time code is saved." }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U5",
+      "actor": "tenant_admin",
+      "says": "The administrator writes the same code Z9 for the study leave kind: the server refuses it under the field of the code and names the kind that holds the code.",
+      "ui": [
+        { "click": { "id": "time-code-edit-study_leave" } },
+        { "fill": { "Code": "Z9" } },
+        { "click": { "id": "time-code-save-study_leave" } },
+        { "expect_readable_refusal": "Code" },
+        { "expect_text": "The code is already used by Downtime." }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U6",
+      "actor": "tenant_admin",
+      "says": "The administrator writes the code 123 for the business trip kind: the server refuses it under the field of the code, because a code of only digits is read as hours.",
+      "ui": [
+        { "click": { "id": "time-code-edit-business_trip" } },
+        { "fill": { "Code": "123" } },
+        { "click": { "id": "time-code-save-business_trip" } },
+        { "expect_readable_refusal": "Code" },
+        { "expect_text": "The code must be one to four letters" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U7",
+      "actor": "tenant_admin",
+      "says": "The administrator resets the downtime row to the country default: the screen asks first, and the row shows no code again.",
+      "ui": [
+        { "click": { "id": "time-code-reset-downtime" } },
+        { "expect_visible": "Reset to the country default" },
+        { "click": "Reset" },
+        { "expect_text": "The kind is back to the country default." },
+        { "expect_row": "No code" },
+        { "expect_not_text": "Z9" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U8",
+      "actor": "storekeeper",
+      "says": "A user of the same company without the permission signs in and opens the address of the screen directly: the not-allowed page, no table of kinds, and nothing changed.",
+      "ui": [
+        { "open": "/" },
+        { "fill": { "Username or email": "${storekeeper_username}" } },
+        { "fill": { "Password": "${storekeeper_password}" } },
+        { "record_text": "the sign-in page of the identity provider" },
+        { "click": "Sign In" },
+        { "expect_visible": "Here is a summary of your current activity." },
+        { "open": "/admin/time-codes" },
+        { "expect_text": "You do not have access to this area. Contact your tenant administrator." },
+        { "expect_not_text": "Worked day" }
+      ],
+      "wait_s": 60
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "says": "The platform administrator reads the time-code table of the platform company and is refused: the walk of this run changed the rehearsal company's table, never the platform tenant's.",
+      "do": { "api": "GET", "path": "/api/v1/time-codes" },
+      "expect": { "status": 403 }
+    },
+    {
+      "id": "c2",
+      "actor": "tenant_admin",
+      "says": "The row of the walk is back to the country default whatever the run did: the stored row of the kind is removed through the API of the company's own address (the address of the company, so the request does not land on the platform host).",
+      "do": {
+        "api": "DELETE",
+        "path": "//${tenant_slug}.${hostname_suffix}/api/v1/time-codes/downtime"
+      },
+      "expect": { "status": 200 }
+    }
+  ]
+}
