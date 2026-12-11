@@ -620,7 +620,15 @@ defmodule Letflow.Routers.DocumentsOfficialFormTemplatesTest do
       assert Authorization.evaluate_access(ctx.(:TASK_WORKER), key).kind == :Deny403
 
       refute Enum.any?(Authorization.grantable() |> Map.values(), &(@perm in &1))
-      assert Enum.at(Authorization.core_permissions(), -7) == @perm
+
+      # The core list is appended to, so the pin is the neighbour and not a
+      # number from the end of the list (T-4493); the whole order of the list
+      # is pinned by the literal list of Letflow.Api.AuthorizationTest.
+      core = Authorization.core_permissions()
+      assert @perm in core
+      index = Enum.find_index(core, &(&1 == @perm))
+      assert Enum.at(core, index + 1) == :LedgerSettingsManage
+
       assert Authorization.permission_scope(@perm) == :tenant
       assert Authorization.required_permission(@perm) == @perm
     end

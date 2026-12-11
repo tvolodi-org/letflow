@@ -106,9 +106,17 @@ defmodule Letflow.Routers.ScheduledJobsTest do
   # ── P: permission ──────────────────────────────────────────────────────────
 
   describe "P permission" do
-    test "P1 tenant scope, fourth to last of the core permissions, identity required_permission" do
+    test "P1 tenant scope, a core permission right before :DocumentPrintTemplatesManage, identity required_permission" do
       assert Authorization.permission_scope(:ScheduledJobsManage) == :tenant
-      assert Authorization.core_permissions() |> Enum.take(-19) |> hd() == :ScheduledJobsManage
+
+      # The core list is appended to, so the pin is the neighbour and not a
+      # number from the end of the list (T-4493); the whole order of the list
+      # is pinned by the literal list of Letflow.Api.AuthorizationTest.
+      core = Authorization.core_permissions()
+      assert :ScheduledJobsManage in core
+      index = Enum.find_index(core, &(&1 == :ScheduledJobsManage))
+      assert Enum.at(core, index + 1) == :DocumentPrintTemplatesManage
+
       assert Authorization.required_permission(:ScheduledJobsManage) == :ScheduledJobsManage
     end
 
