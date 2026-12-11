@@ -27,7 +27,8 @@ import { useToast } from '@/hooks/useToast'
 import type { RendererState } from '@/utils/classifyError'
 import type { UiLocale } from '@/i18n/uiLocaleStore'
 import { TimeCodesIntlProvider } from './timeCodesMessages'
-import { useResetTimeCode, useSaveTimeCode, useTimeCodesList, type TimeCodeItem } from './useTimeCodes'
+import { useResetTimeCode, useSaveTimeCode, useTimeCodesList } from '@/hooks/useTimeCodes'
+import type { TimeCodeItem } from '@/api/timeCodes'
 
 export interface TimeCodesPageProps {
   locale?: UiLocale

@@ -6,7 +6,7 @@ import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { RequirePermission } from '@/auth/access'
 import TimeCodesPage, { type TimeCodesPageProps } from '@/pages/admin/time-codes/TimeCodesPage'
-import type { TimeCodeItem } from '@/pages/admin/time-codes/useTimeCodes'
+import type { TimeCodeItem } from '@/api/timeCodes'
 import type { UserSession } from '@/types/api'
 import type { FixtureRoute, HarnessLang, HarnessScreen } from '../types'
 

@@ -46,7 +46,7 @@ import { NAV_ROLE_PERMISSIONS } from '@/dev/harness/navRoleAccess'
 import { renderWithAccess } from '@/auth/access/testing'
 import { dismissToast, getToastSnapshot } from '@/hooks/useToast'
 import TimeCodesPage from '../TimeCodesPage'
-import type { TimeCodeItem } from '../useTimeCodes'
+import type { TimeCodeItem } from '@/api/timeCodes'
 
 const ROW = (kind: string, code: string | null, legend: string | null, source: 'default' | 'tenant'): TimeCodeItem => ({
   kind,
