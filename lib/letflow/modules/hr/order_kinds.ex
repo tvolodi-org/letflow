@@ -58,4 +58,14 @@ defmodule Letflow.Modules.Hr.OrderKinds do
       {:ok, %{series: nil}} -> {:error, :series_required}
     end
   end
+
+  @doc """
+  The posting of a kind at approval, run inside the approve transaction (design 4.3). `bonus`
+  posts nothing (its register line is its only record); a kind with no posting yet (the
+  cancellation, until the cancel action) is refused so nothing is approved by accident. Later
+  slices add their clause; `{:error, reason}` refuses the approval and rolls back its number.
+  """
+  @spec post(term(), map(), map()) :: :ok | {:error, term()}
+  def post("bonus", _order, _ctx), do: :ok
+  def post(_kind, _order, _ctx), do: {:error, :kind_not_postable}
 end
