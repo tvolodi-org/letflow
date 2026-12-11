@@ -13,6 +13,7 @@ import { MemoryRouter, useRoutes } from 'react-router-dom'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { ToastContainer } from '@/components/ui/Toast'
 import { hrRouteObjects } from '../hrRoutes'
+import { hrMessages } from '../hrMessages'
 
 expect.extend(jestDomMatchers)
 
@@ -272,5 +273,11 @@ describe('W1 the order screen', () => {
     renderPage('/admin/hr/orders/o-1')
     const number = await screen.findByTestId('hr-order-number')
     expect(number).toHaveClass('mono')
+  })
+
+  it('has the same message keys in en, ru and kk', () => {
+    const en = Object.keys(hrMessages.en).sort()
+    expect(Object.keys(hrMessages.ru).sort()).toEqual(en)
+    expect(Object.keys(hrMessages.kk).sort()).toEqual(en)
   })
 })
