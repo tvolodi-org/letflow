@@ -55,6 +55,7 @@ AREAS: dict[str, dict] = {
         ],
     },
     "master": {"modules": ["org", "locations", "catalog_items", "codes"]},
+    "hr": {"modules": ["hr"]},
     "exam": {"modules": ["exam"]},
     "mes": {"modules": ["mes_core"]},
     "tenant-admin": {

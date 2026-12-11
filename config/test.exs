@@ -324,6 +324,7 @@ config :letflow, :modules, [
   Letflow.Modules.Assets,
   Letflow.Modules.MesCore,
   Letflow.Modules.Maintenance,
+  Letflow.Modules.Hr,
   # T-1641: QA-only demo module (not in the production list or the golden); CI covers it here.
   Letflow.Modules.RuntimeDemo,
   Letflow.Modules.Fixture,

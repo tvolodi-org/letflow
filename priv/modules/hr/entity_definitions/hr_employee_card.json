@@ -1,0 +1,121 @@
+{
+  "name": "hr_employee_card",
+  "display_name": "HR Employee Card",
+  "description": "T-4404 / HR slice H1 (docs/bp/hr/h1-module-shell.md section 4.1, 4.2). The HR card of ONE org employee (the personal-sheet data). org_employee_id is a real foreign key to org_employee and unique (one card per employee). The type is restricted at install (entity_type_restrictions row, no grant): it is read only through the HR routes. No field is masked or encrypted (D-277). Invented data only in tests and fixtures (D-261).",
+  "fields": [
+    {
+      "name": "org_employee_id",
+      "type": "string",
+      "required": true,
+      "queried": true
+    },
+    {
+      "name": "surname",
+      "type": "string",
+      "required": true,
+      "queried": true
+    },
+    {
+      "name": "name",
+      "type": "string",
+      "required": true
+    },
+    {
+      "name": "patronymic",
+      "type": "string"
+    },
+    {
+      "name": "gender",
+      "type": "enum",
+      "required": true,
+      "enum_values": [
+        "female",
+        "male"
+      ]
+    },
+    {
+      "name": "status",
+      "type": "enum",
+      "required": true,
+      "queried": true,
+      "enum_values": [
+        "candidate",
+        "working",
+        "dismissed"
+      ]
+    },
+    {
+      "name": "birth_date",
+      "type": "date"
+    },
+    {
+      "name": "birth_place",
+      "type": "string"
+    },
+    {
+      "name": "citizenship",
+      "type": "string"
+    },
+    {
+      "name": "id_doc_kind",
+      "type": "string"
+    },
+    {
+      "name": "id_doc_number",
+      "type": "string"
+    },
+    {
+      "name": "id_doc_issuer",
+      "type": "string"
+    },
+    {
+      "name": "id_doc_issue_date",
+      "type": "date"
+    },
+    {
+      "name": "iin",
+      "type": "string",
+      "queried": true
+    },
+    {
+      "name": "registration_address",
+      "type": "string"
+    },
+    {
+      "name": "residence_address",
+      "type": "string"
+    },
+    {
+      "name": "family_data",
+      "type": "string"
+    },
+    {
+      "name": "education",
+      "type": "string"
+    },
+    {
+      "name": "pensioner",
+      "type": "boolean"
+    },
+    {
+      "name": "disability",
+      "type": "boolean"
+    }
+  ],
+  "foreign_keys": [
+    {
+      "name": "fk_hr_employee_card_org_employee_id",
+      "field": "org_employee_id",
+      "references_entity": "org_employee"
+    }
+  ],
+  "constraints": [
+    {
+      "name": "uq_hr_employee_card_org_employee",
+      "type": "unique",
+      "fields": [
+        "org_employee_id"
+      ]
+    }
+  ]
+}

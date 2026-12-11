@@ -1,0 +1,51 @@
+{
+  "name": "hr_company_signer",
+  "display_name": "HR Company Signer",
+  "description": "T-4404 / HR slice H1 (design section 4.1, 4.4). One signer period of one legal entity: name, title, valid_from, valid_to (empty = open). legal_entity_id is a real foreign key to org_legal_entity. Restricted at install like hr_employee_card.",
+  "fields": [
+    {
+      "name": "legal_entity_id",
+      "type": "string",
+      "required": true,
+      "queried": true
+    },
+    {
+      "name": "name",
+      "type": "string",
+      "required": true
+    },
+    {
+      "name": "title",
+      "type": "string",
+      "required": true
+    },
+    {
+      "name": "valid_from",
+      "type": "date",
+      "required": true,
+      "queried": true
+    },
+    {
+      "name": "valid_to",
+      "type": "date",
+      "queried": true
+    }
+  ],
+  "foreign_keys": [
+    {
+      "name": "fk_hr_company_signer_legal_entity_id",
+      "field": "legal_entity_id",
+      "references_entity": "org_legal_entity"
+    }
+  ],
+  "constraints": [
+    {
+      "name": "uq_hr_company_signer_from",
+      "type": "unique",
+      "fields": [
+        "legal_entity_id",
+        "valid_from"
+      ]
+    }
+  ]
+}
