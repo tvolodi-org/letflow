@@ -100,9 +100,9 @@ The Chief HR Officer creates an employee (the org employee record plus its HR ca
 **Steps.**
 
 1. **Chief HR Officer**: screen `Employees (HR) list (planned: hr/employees)`, `New employee (planned: hr/employees/new)`, call `GET /api/v1/modules/hr/employees`, `POST /api/v1/modules/hr/employees`, function `Letflow.Modules.Hr.Cards create and list (task B3, built)`, `Letflow.Modules.Org.create_employee/3 (existing)`
-   Result: planned: the org employee and its card exist in one write; the list row shows the personnel number, short name, unit, position and status
+   Result: built: the org employee and its card exist in one write; the list row shows the personnel number, short name, unit, position and status
 2. **Chief HR Officer**: screen `Employee card, tabs Card and History (planned: hr/employees/:id)`, call `GET /api/v1/modules/hr/employees/:id`, `PATCH /api/v1/modules/hr/employees/:id (planned)`, `GET /api/v1/modules/hr/employees/:id/history (planned)`, function `planned: card change and history (task B4)`, `Letflow.Entities.RecordHistory.events_page/5 (existing)`
-   Result: planned: the change is stored; History shows who, when, field, old and new value; the audit chain has the fact and the field names
+   Result: planned (create, list and read are built in B3): the change is stored; History shows who, when, field, old and new value; the audit chain has the fact and the field names
 
 **Refusals.**
 
@@ -163,7 +163,7 @@ The Chief HR Officer makes a personnel order, executes and approves it (the numb
 **Steps.**
 
 1. **Chief HR Officer (a user in the hr_officers list)**: screen `register: New order`, `order form`, call `POST /api/v1/modules/hr/orders`, `PATCH /api/v1/modules/hr/orders/:id`, `DELETE /api/v1/modules/hr/orders/:id`, `POST /orders/:id/approve (planned)`, `POST /orders/:id/print (planned)`, `POST /orders/:id/close (planned)`, function `kind registry validation`, `NumberSequences.allocate/6 through the records step`, `kind post/3`, `active_for_print/3`, `signer_on/3`
-   Result: planned: order closed with its number; register line
+   Result: built (draft create, edit, delete); planned: order closed with its number; register line
 
 **Refusals.**
 
@@ -218,7 +218,7 @@ The Chief HR Officer reads the order register by series, state and year, opens a
 **Steps.**
 
 1. **Chief HR Officer (a user in the hr_officers list)**: screen `nav: Orders`, `order screen`, call `GET /api/v1/modules/hr/orders`, `GET /api/v1/modules/hr/orders/:id`, `GET /orders/:id/history (planned)`, function `register list`, `history read`
-   Result: planned: the list; no IIN
+   Result: built: the list; no IIN
 
 **Refusals.**
 
