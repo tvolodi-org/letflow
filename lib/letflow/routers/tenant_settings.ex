@@ -85,7 +85,8 @@ defmodule Letflow.Routers.TenantSettings do
           "app_name" => Map.get(settings, "app_name"),
           "timezone" => TenantTimezone.of(tenant),
           "country" => CountryPack.country_of(settings),
-          "leave.days_per_year" => effective_leave_days(settings)
+          "leave.days_per_year" => effective_leave_days(settings),
+          "leave.public_holidays" => Map.get(settings, "leave.public_holidays", "excluded")
         })
 
       {:error, :not_found} ->
