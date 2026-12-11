@@ -105,7 +105,8 @@ defmodule Letflow.Api.AuthorizationTenantAuditorTest do
     :PhotosDelete,
     :OutboundDestinationsManage,
     :ApprovalRoutesManage,
-    :HrAccess
+    :HrAccess,
+    :TimeCodesManage
   ]
 
   @link_route {"POST", "/instances/:id/attachments/:attachment_id/link"}

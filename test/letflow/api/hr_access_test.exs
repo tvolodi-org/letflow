@@ -63,7 +63,8 @@ defmodule Letflow.Api.HrAccessTest do
                  :TasksReassignRouted,
                  :ApprovalRulesManage,
                  :ApprovalRoutesManage,
-                 :LedgerSettingsManage
+                 :LedgerSettingsManage,
+                 :TimeCodesManage
                ],
              inspect(p)
     end

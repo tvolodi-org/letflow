@@ -102,7 +102,8 @@ defmodule Letflow.Api.TenantSecurityManageTest do
               :ApprovalRulesManage,
               :ApprovalRoutesManage,
               :LedgerSettingsManage,
-              :HrAccess
+              :HrAccess,
+              :TimeCodesManage
             ] do
       assert Authorization.role_allows?(:PLATFORM_ADMIN, p), inspect(p)
     end

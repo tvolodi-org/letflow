@@ -358,7 +358,8 @@ defmodule Letflow.Routers.DocumentsPrintOverridesTest do
                :PhotosDelete,
                :OutboundDestinationsManage,
                :ApprovalRoutesManage,
-               :HrAccess
+               :HrAccess,
+               :TimeCodesManage
              ]
 
       assert Authorization.required_permission(@perm) == @perm

@@ -116,7 +116,8 @@ defmodule Letflow.Api.AuthorizationTest do
       :PhotosDelete,
       :OutboundDestinationsManage,
       :ApprovalRoutesManage,
-      :HrAccess
+      :HrAccess,
+      :TimeCodesManage
     ]
 
     test "core_permissions/0 returns the closed core list through ISS-0935's :EntitiesRestrictionsManage, no Catalog atoms" do
@@ -2608,7 +2609,8 @@ defmodule Letflow.Api.AuthorizationTest do
                    :PhotosDelete,
                    :OutboundDestinationsManage,
                    :ApprovalRoutesManage,
-                   :HrAccess
+                   :HrAccess,
+                   :TimeCodesManage
                  ]
 
       pair_count = length(pre_storekeeper_roles()) * length(@pre_req401_permissions)

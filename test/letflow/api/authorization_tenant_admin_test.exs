@@ -71,7 +71,8 @@ defmodule Letflow.Api.AuthorizationTenantAdminTest do
                  :ModuleRolloutsManage,
                  :ProblemReportsManage,
                  :TasksWorkInScope,
-                 :HrAccess
+                 :HrAccess,
+                 :TimeCodesManage
                ])
 
       assert length(granted) == length(permissions) - 6
