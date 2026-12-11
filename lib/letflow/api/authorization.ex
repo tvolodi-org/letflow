@@ -1622,6 +1622,9 @@ defmodule Letflow.Api.Authorization do
   def endpoint_policy_key("GET", "/number-sequences"), do: :NumberSequencesManage
   # T-4374 (HR build slice 3, P-3): the counter edit is the HR officer's, not the administrator's.
   def endpoint_policy_key("PUT", "/number-sequences/:key/counter"), do: :HrAccess
+  def endpoint_policy_key("GET", "/modules/hr/employees"), do: :HrAccess
+  def endpoint_policy_key("POST", "/modules/hr/employees"), do: :HrAccess
+  def endpoint_policy_key("GET", "/modules/hr/employees/:id"), do: :HrAccess
   # REQ-561 (GH #3194): tenant scheduled jobs, one key for all six routes.
   def endpoint_policy_key("GET", "/scheduled-jobs"), do: :ScheduledJobsManage
   def endpoint_policy_key("GET", "/scheduled-jobs/:id"), do: :ScheduledJobsManage
