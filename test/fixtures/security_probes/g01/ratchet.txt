@@ -16,6 +16,7 @@
 # `Letflow.Routers.Modules` answers the plain 404 of a module that is not installed
 # BEFORE the authorization plug runs. Over-concealing, not a grant: nothing is written.
 M1 P_PLATFORM_ADMIN GET /modules/hr/orders/:id
+M1 P_PLATFORM_ADMIN POST /modules/hr/orders/:id/cancel
 
 # --- M3: a second gate narrows the golden (reviewed T-2627, not a hole) ------
 # Handler gates after `Letflow.Plugs.Authorize` answer the canonical 403 to a

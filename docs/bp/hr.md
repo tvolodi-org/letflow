@@ -190,7 +190,7 @@ The Chief HR Officer cancels an approved order by a cancelling order; the old nu
 
 **Steps.**
 
-1. **Chief HR Officer (a user in the hr_officers list)**: screen `order screen: Cancel by order`, call `POST /orders/:id/cancel (planned)`, `POST /orders/:cid/approve (planned)`, function `kind reverse/3`, `NumberSequences.cancel_number/4`
+1. **Chief HR Officer (a user in the hr_officers list)**: screen `order screen: Cancel by order`, call `POST /api/v1/modules/hr/orders/:id/cancel`, `POST /api/v1/modules/hr/orders/:id/approve`, function `kind reverse/3`, `NumberSequences.cancel_number/4`
    Result: planned: old order cancelled, number stays as a logged gap; cancelling order numbered
 
 **Refusals.**
