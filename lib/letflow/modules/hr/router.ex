@@ -37,7 +37,8 @@ defmodule Letflow.Modules.Hr.Router do
 
   A caller without `:HrAccess` is refused at the request edge (403) with the same answer for every
   id, so an id is no oracle. 422 codes: `unknown_order_kind`, `employees_invalid`, `field_invalid`,
-  `field_not_allowed`, `order_not_draft`.
+  `field_not_allowed`, `order_not_draft`, `card_read_only` (a dismissed card is read-only:
+  `docs/bp/hr/h1-module-shell.md` section 5, В9).
 
   `:HrOfficersManage` is the tenant administrator's; he is not an HR officer by that (design 3.1).
   422 `invalid_officers`, `invalid_reason`; 404 `user_not_found` (a user of another tenant included)

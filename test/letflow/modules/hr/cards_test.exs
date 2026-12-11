@@ -15,7 +15,8 @@ defmodule Letflow.Modules.Hr.CardsTest do
 
   T-4434 (HR slice H3, build task B5) adds the tax-deduction ticks of the card: D-1 the nine ticks
   and the date of the statement are written and read back; D-2 a refusal (a tick that is not a
-  boolean, a date that is not an ISO date, a date in the future, an unknown key) writes nothing;
+  boolean, a date that is not an ISO date, a date in the future, an unknown key, a body that is not
+  a JSON object) writes nothing over the statement on the card;
   D-3 the body is the statement (a tick it does not carry is unticked, the date it does not carry is
   cleared); D-4 no `:HrAccess` is 403 and an unknown or foreign id is 404 (INV-10); D-5 the change
   log shows the ticks and the audit line carries their names, never their values; D-6 a dismissed
@@ -380,6 +381,13 @@ defmodule Letflow.Modules.Hr.CardsTest do
   test "D-2: a refusal writes nothing", ctx do
     id = card(ctx)
 
+    # a statement is on the card before the refusals, so a refusal that half-wrote something
+    # would show
+    assert as_officer(ctx, :put, "/employees/#{id}/deductions", %{
+             "tax_deduction_1" => true,
+             "tax_deduction_statement_date" => "2026-12-01"
+           }).status == 200
+
     for body <- [
           %{"tax_deduction_1" => "yes"},
           %{"tax_deduction_1" => nil},
@@ -387,15 +395,18 @@ defmodule Letflow.Modules.Hr.CardsTest do
           %{"tax_deduction_statement_date" => "not-a-date"},
           %{"tax_deduction_statement_date" => "2999-01-01"},
           %{"tax_deduction_statement_date" => 20_261_201},
-          %{"unknown_key" => true}
+          %{"unknown_key" => true},
+          # a body that is not a JSON object arrives as %{"_json" => ...} (Plug.Parsers)
+          %{"_json" => [1]}
         ] do
       conn = as_officer(ctx, :put, "/employees/#{id}/deductions", body)
       assert conn.status == 422, inspect(body)
     end
 
+    # the statement is untouched by the refusals
     card = json(as_officer(ctx, :get, "/employees/#{id}"))
-    refute Map.has_key?(card, "tax_deduction_1")
-    refute Map.has_key?(card, "tax_deduction_statement_date")
+    assert card["tax_deduction_1"] == true
+    assert card["tax_deduction_statement_date"] == "2026-12-01"
   end
 
   test "D-3: the body is the statement: a tick it does not carry is unticked", ctx do

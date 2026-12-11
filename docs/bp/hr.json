@@ -710,7 +710,7 @@
           "PUT /api/v1/modules/hr/employees/:id/deductions"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/cards.ex:157",
+          "lib/letflow/modules/hr/cards.ex:154",
           "lib/letflow/modules/hr/router.ex:112",
           "priv/modules/hr/entity_definitions/hr_employee_card.json:105"
         ],
