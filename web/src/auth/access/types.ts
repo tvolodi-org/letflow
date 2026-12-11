@@ -47,6 +47,8 @@ export const P = {
   LedgerSettingsManage: 'LedgerSettingsManage',
   NumberSequencesManage: 'NumberSequencesManage',
   OfficialFormTemplatesManage: 'OfficialFormTemplatesManage',
+  /** HR slice 5 (T-4402): the tenant's table of the kinds of time (the routes of `Letflow.Routers.TimeCodes`). */
+  TimeCodesManage: 'TimeCodesManage',
 } as const
 
 /** Body of GET /api/v1/me/access. */
