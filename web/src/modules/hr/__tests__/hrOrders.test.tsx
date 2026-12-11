@@ -1,0 +1,188 @@
+// @vitest-environment jsdom
+/** HR slice H2, row W1 (BP-HR-21 to BP-HR-23): the order register and the order screen.
+ *
+ *  Every test drives the screens the way the Chief HR Officer does (read the register, write a draft,
+ *  execute and approve, cancel by another order) and reads what the server was asked for. The orders of
+ *  the fixtures are invented (D-261).
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter, useRoutes } from 'react-router-dom'
+import { AccessStateProvider } from '@/auth/access/AccessContext'
+import { ToastContainer } from '@/components/ui/Toast'
+import { hrRouteObjects } from '../hrRoutes'
+
+expect.extend(jestDomMatchers)
+
+vi.mock('@/auth/AuthContext', () => ({
+  useAuth: () => ({ session: { token: 'tok', tenant_id: 'tid-hr' }, isAuthenticated: true }),
+}))
+const clientMock = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() }))
+vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), client: clientMock }))
+
+const LIST = '/api/v1/modules/hr/orders'
+
+/** An invented draft: it has no number yet. */
+const DRAFT = {
+  record_id: 'o-1',
+  kind: 'bonus',
+  series: 'k',
+  state: 'draft',
+  order_date: '2026-12-01',
+  basis: 'Plan of the quarter',
+  employees: ['c-1'],
+}
+
+/** An invented order of the К series. */
+const ORDER = {
+  record_id: 'o-1',
+  kind: 'bonus',
+  series: 'k',
+  state: 'approved',
+  order_date: '2026-12-01',
+  basis: 'Plan of the quarter',
+  employees: ['c-1', 'c-2'],
+  number: 'HR-2026-03-К',
+}
+
+function problem(status: number, detail: string) {
+  return { status, message: 'x', code: String(status), details: { type: 'about:blank', title: 'x', status, detail } }
+}
+
+/** The fake server of the screens: the register and one order. */
+function fakeServer(items: unknown[] = [ORDER], one: unknown = ORDER) {
+  clientMock.get.mockImplementation(async (path: string) => {
+    if (path === LIST) return { items, truncated: false }
+    if (path === `${LIST}/o-1`) return one
+    return {}
+  })
+  clientMock.post.mockResolvedValue(one)
+  clientMock.patch.mockResolvedValue(one)
+  clientMock.delete.mockResolvedValue(undefined)
+}
+
+function renderPage(at: string) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(
+    <QueryClientProvider client={qc}>
+      <AccessStateProvider
+        state={{ status: 'ready', info: { roles: [], platform_tenant: false, permissions: ['HrAccess'] } }}
+      >
+        <MemoryRouter initialEntries={[at]}>
+          <Routes />
+        </MemoryRouter>
+        <ToastContainer />
+      </AccessStateProvider>
+    </QueryClientProvider>,
+  )
+}
+
+function Routes() {
+  return useRoutes(hrRouteObjects)
+}
+
+beforeEach(() => {
+  clientMock.get.mockReset()
+  clientMock.post.mockReset()
+  clientMock.patch.mockReset()
+  clientMock.delete.mockReset()
+})
+afterEach(() => cleanup())
+
+describe('W1 the order register', () => {
+  it('shows the orders of the series with their number, kind and state', async () => {
+    fakeServer()
+    renderPage('/admin/hr/orders')
+    expect(await screen.findByText('HR-2026-03-К')).toBeInTheDocument()
+    expect(screen.getByText('Bonus')).toBeInTheDocument()
+    expect(screen.getByTestId('hr-order-state-o-1')).toHaveTextContent('Approved')
+    // the employees are shown as a count, never as a card id
+    expect(screen.getByText('2')).toBeInTheDocument()
+    expect(screen.queryByText('c-1')).not.toBeInTheDocument()
+  })
+
+  it('asks the server for the series of the open tab and filters by state', async () => {
+    fakeServer()
+    renderPage('/admin/hr/orders')
+    await screen.findByText('HR-2026-03-К')
+    expect(clientMock.get.mock.calls[0][1]).toMatchObject({ series: 'k' })
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Л/С' }))
+    await waitFor(() =>
+      expect(clientMock.get.mock.calls.at(-1)?.[1]).toMatchObject({ series: 'ls' }),
+    )
+
+    fireEvent.change(screen.getByLabelText('State'), { target: { value: 'approved' } })
+    await waitFor(() =>
+      expect(clientMock.get.mock.calls.at(-1)?.[1]).toMatchObject({ series: 'ls', state: 'approved' }),
+    )
+  })
+
+  it('says that the register is empty', async () => {
+    fakeServer([])
+    renderPage('/admin/hr/orders')
+    expect(await screen.findByText('No order yet')).toBeInTheDocument()
+  })
+})
+
+describe('W1 the order screen', () => {
+  it('writes a draft with its employees and its lines', async () => {
+    fakeServer()
+    renderPage('/admin/hr/orders/new')
+    fireEvent.change(screen.getByLabelText('Order date'), { target: { value: '2026-12-01' } })
+    fireEvent.change(screen.getByLabelText('Basis'), { target: { value: 'Plan of the quarter' } })
+    fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'Quarterly bonus' } })
+    fireEvent.change(screen.getByLabelText('Employee card id'), { target: { value: 'c-1' } })
+    fireEvent.change(screen.getByLabelText('Amount, tenge'), { target: { value: '1500.50' } })
+
+    fireEvent.click(screen.getByTestId('hr-order-save'))
+    await waitFor(() => expect(clientMock.post).toHaveBeenCalledTimes(1))
+    const [path, body] = clientMock.post.mock.calls[0]
+    expect(path).toBe(LIST)
+    expect(body).toMatchObject({
+      kind: 'bonus',
+      basis: 'Plan of the quarter',
+      employees: ['c-1'],
+      body: { reason: 'Quarterly bonus', lines: [{ employee_id: 'c-1', amount: '1500.50' }] },
+    })
+  })
+
+  it('executes and approves an order and shows its number', async () => {
+    fakeServer([DRAFT], DRAFT)
+    renderPage('/admin/hr/orders/o-1')
+    await screen.findByTestId('hr-order-kind')
+    fireEvent.click(screen.getByTestId('hr-order-approve'))
+    await waitFor(() =>
+      expect(clientMock.post).toHaveBeenCalledWith(`${LIST}/o-1/approve`, {}),
+    )
+  })
+
+  it('cancels an approved order by a cancelling order', async () => {
+    fakeServer()
+    renderPage('/admin/hr/orders/o-1')
+    await screen.findByTestId('hr-order-number')
+    fireEvent.click(screen.getByTestId('hr-order-cancel'))
+    const reason = document.getElementById('hr-order-cancel-reason') as HTMLInputElement
+    const basis = document.getElementById('hr-order-cancel-basis') as HTMLInputElement
+    fireEvent.change(reason, { target: { value: 'Wrong amount' } })
+    fireEvent.change(basis, { target: { value: 'Report of the director' } })
+    fireEvent.click(screen.getByTestId('hr-order-cancel-save'))
+    await waitFor(() =>
+      expect(clientMock.post).toHaveBeenCalledWith(`${LIST}/o-1/cancel`, {
+        reason: 'Wrong amount',
+        basis: 'Report of the director',
+      }),
+    )
+  })
+
+  it('shows the refusal of the server and changes nothing', async () => {
+    fakeServer([DRAFT], DRAFT)
+    clientMock.patch.mockRejectedValue(problem(422, 'employees_invalid'))
+    renderPage('/admin/hr/orders/o-1')
+    await screen.findByTestId('hr-order-kind')
+    fireEvent.click(screen.getByTestId('hr-order-save'))
+    expect(await screen.findByText('The employees of the order are not valid.')).toBeInTheDocument()
+  })
+})

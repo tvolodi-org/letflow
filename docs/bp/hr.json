@@ -89,10 +89,9 @@
           "lib/letflow/api/hr_officers.ex:37",
           "web/src/modules/hr/HrOfficersPage.tsx:67",
           "web/src/modules/hr/HrOfficersPage.tsx:94",
-          "web/src/modules/hr/hrRoutes.tsx:12",
-          "web/src/modules/hr/hrRoutes.tsx:15",
-          "web/src/modules/hr/hrRoutes.tsx:10",
-          "web/src/modules/hr/index.ts:12"
+          "web/src/modules/hr/index.ts:12",
+          "web/src/modules/hr/hrRoutes.tsx:22",
+          "web/src/modules/hr/hrRoutes.tsx:25"
         ],
         "result": "the named users hold HrAccess in this tenant only; one audit line per add or remove"
       }
@@ -291,7 +290,10 @@
           "lib/letflow/modules/hr/router.ex:87",
           "lib/letflow/modules/hr/router.ex:98",
           "lib/letflow/modules/hr/orders.ex:47",
-          "lib/letflow/modules/hr/orders.ex:94"
+          "lib/letflow/modules/hr/orders.ex:94",
+          "web/src/modules/hr/hrRoutes.tsx:41",
+          "web/src/modules/hr/hrRoutes.tsx:49",
+          "web/src/modules/hr/HrOrderPage.tsx:61"
         ],
         "result": "planned: order closed with its number; register line"
       }
@@ -313,7 +315,8 @@
     "scenario": null,
     "uat": "browser outline: test/uat/browser/BP-HR-21-orders-ui.json (written by task W1, D-275); refusal step inside it. Not walked until built.",
     "requirement": "no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277",
-    "status": "planned"
+    "status": "planned",
+    "browser_scenario": "yes: test/uat/browser/BP-HR-21-orders-ui.json"
   },
   {
     "id": "BP-HR-22",
@@ -367,7 +370,8 @@
     "scenario": null,
     "uat": "browser outline: test/uat/browser/BP-HR-22-cancel-order-ui.json (written by task W1). Not walked until built.",
     "requirement": "no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277",
-    "status": "planned"
+    "status": "planned",
+    "browser_scenario": "yes: test/uat/browser/BP-HR-22-cancel-order-ui.json"
   },
   {
     "id": "BP-HR-23",
@@ -402,7 +406,9 @@
         "code_refs": [
           "lib/letflow/modules/hr/router.ex:56",
           "lib/letflow/modules/hr/router.ex:73",
-          "lib/letflow/modules/hr/orders.ex:92"
+          "lib/letflow/modules/hr/orders.ex:92",
+          "web/src/modules/hr/hrRoutes.tsx:33",
+          "web/src/modules/hr/HrOrdersPage.tsx:42"
         ],
         "result": "planned: the list; no IIN"
       }
