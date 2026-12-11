@@ -2025,15 +2025,15 @@ DESIGN ONLY (T-4376, D-268 item 4, D-276; docs/bp/hr/codes-table.md). The system
 
 **Actors and their permissions.**
 
-- `tenant administrator` -- planned TimeCodesManage (in the administrator's catch-all; configuration, not HR data)
+- `tenant administrator` -- TimeCodesManage (lib/letflow/api/authorization.ex; T-4401: tenant administrator only, routes built)
 
 **Steps.**
 
-1. **tenant administrator**: screen `planned: settings screen admin/time-codes (mounted like admin/approval-routes)`, call `planned: GET /api/v1/time-codes`, function `planned: Letflow.TimeCodes.table/1 (stored rows merged over the country default)`
+1. **tenant administrator**: screen `planned: settings screen admin/time-codes (mounted like admin/approval-routes)`, call `GET /api/v1/time-codes`, function `planned: Letflow.TimeCodes.table/1 (stored rows merged over the country default)`
    Result: the sixteen kinds with code, legend and flags; kinds with no code are marked
-2. **tenant administrator**: screen `planned: settings screen admin/time-codes, row edit and Save`, call `planned: PUT /api/v1/time-codes/:kind`, function `planned: Letflow.TimeCodes.put_row/3 (rules: kind known, code format, code unique in the tenant, legend length, totals need a code)`
+2. **tenant administrator**: screen `planned: settings screen admin/time-codes, row edit and Save`, call `PUT /api/v1/time-codes/:kind`, function `planned: Letflow.TimeCodes.put_row/3 (rules: kind known, code format, code unique in the tenant, legend length, totals need a code)`
    Result: the row is stored with a change-log line; a refused row names its field and nothing changes
-3. **tenant administrator**: screen `planned: settings screen admin/time-codes, Reset to default`, call `planned: DELETE /api/v1/time-codes/:kind`, function `planned: Letflow.TimeCodes.reset_row/2`
+3. **tenant administrator**: screen `planned: settings screen admin/time-codes, Reset to default`, call `DELETE /api/v1/time-codes/:kind`, function `planned: Letflow.TimeCodes.reset_row/2`
    Result: the stored row is removed; the row shows the country default again
 
 **Refusals.**

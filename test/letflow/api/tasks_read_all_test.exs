@@ -27,7 +27,7 @@ defmodule Letflow.Api.TasksReadAllTest do
   @five [:PLATFORM_ADMIN, :PROCESS_DESIGNER, :PROCESS_OPERATOR, :TENANT_ADMIN, :TENANT_AUDITOR]
 
   test "A1 eighth to last core permission (CurrenciesManage, DataExport, ApprovalRulesManage, OfficialFormTemplatesManage, LedgerSettingsManage, PhotosAdd and PhotosDelete follow), tenant scope, resolves to itself, no route gates on it" do
-    assert Authorization.core_permissions() |> Enum.take(-11) |> hd() == @perm
+    assert Authorization.core_permissions() |> Enum.take(-12) |> hd() == @perm
     assert Authorization.permission_scope(@perm) == :tenant
     assert Authorization.required_permission(@perm) == @perm
 
@@ -157,7 +157,8 @@ defmodule Letflow.Api.TasksReadAllTest do
               :ApprovalRulesManage,
               :ApprovalRoutesManage,
               :LedgerSettingsManage,
-              :HrAccess
+              :HrAccess,
+              :TimeCodesManage
             ] do
       assert Authorization.role_allows?(:PLATFORM_ADMIN, p), inspect(p)
     end
