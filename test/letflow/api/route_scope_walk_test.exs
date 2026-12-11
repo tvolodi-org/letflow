@@ -450,7 +450,11 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  {"GET", "/:id", :tenant_wide},
                  {"POST", "/", :tenant_wide},
                  {"PUT", "/:id", :tenant_wide},
-                 {"DELETE", "/:id", :tenant_wide}
+                 {"DELETE", "/:id", :tenant_wide},
+                 # T-4401: the time-codes table routes (router-local paths), all tenant-wide
+                 {"GET", "/", :tenant_wide},
+                 {"PUT", "/:kind", :tenant_wide},
+                 {"DELETE", "/:kind", :tenant_wide}
                ])
 
       assert scopes |> Enum.map(fn {router, _entry} -> router end) |> Enum.uniq() |> Enum.sort() ==
@@ -468,6 +472,7 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  Letflow.Routers.Instances,
                  Letflow.Routers.Labels,
                  Letflow.Routers.NotificationTemplates,
+                 Letflow.Routers.TimeCodes,
                  Letflow.Routers.NotificationDeliveries,
                  # REQ-575
                  Letflow.Routers.NumberSequences,
