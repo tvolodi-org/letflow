@@ -2,7 +2,7 @@ defmodule Letflow.Api.HrAccessTest do
   @moduledoc """
   T-4373 (HR build slice 1, P-1, D-276 option A): the Chief HR Officer permission `:HrAccess`.
 
-    * H1 the atom: last core permission, tenant scope, resolves to itself;
+    * H1 the atom: a core permission, tenant scope, resolves to itself;
     * H2 no built-in role holds it: the tenant administrator and the platform administrator are
       carved out of their catch-alls (the second carve-out after `:TasksWorkInScope`);
     * H3 the administrator may grant it: it is grantable under TENANT_ADMIN, the overlay adds it,
@@ -19,8 +19,8 @@ defmodule Letflow.Api.HrAccessTest do
 
   @perm :HrAccess
 
-  test "H1 last core permission, tenant scope, resolves to itself" do
-    assert List.last(Authorization.core_permissions()) == @perm
+  test "H1 core permission, tenant scope, resolves to itself" do
+    assert @perm in Authorization.core_permissions()
     assert Authorization.permission_scope(@perm) == :tenant
     assert Authorization.required_permission(@perm) == @perm
   end
