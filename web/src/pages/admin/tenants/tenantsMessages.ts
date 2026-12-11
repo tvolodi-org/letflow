@@ -77,7 +77,7 @@ const UI: Record<string, Triple> = {
   'tenants.error.generic': [
     'An unexpected error occurred. Please try again.',
     'Произошла непредвиденная ошибка. Попробуйте ещё раз.',
-    'Күтilmegen қате орын алды. Қайта тырысыңыз.',
+    'Күтілмеген қате орын алды. Қайта тырысыңыз.',
   ],
 }
 
