@@ -1,0 +1,105 @@
+{
+  "id": "BP-HR-22-cancel-order-ui",
+  "bp_entry": "BP-HR-22",
+  "mode": "browser",
+  "language": "ru",
+  "viewport": "1440x900",
+  "catalogue": "web/src/modules/hr/hrMessages.ts",
+  "description": "HR slice H2, row W1 (BP-HR-22): the Chief HR Officer cancels an order by another order. The order that is cancelled is made and approved by the API steps of the run (its employee is an invented card of the company, D-261: its id comes as an input of the run — the card routes are built (H1 B3) but a card needs a personnel number and an active org unit of the company, which this run does not create, and the card screen is row H1 W2). The cancelling order is made on the screen: the reason and the basis of the cancellation, then the approval of the cancelling order. The cancelled order stays in the register by design (its number is a logged gap, design 5.3), so the cleanup only reads the register.",
+  "inputs": [
+    "tenant_slug",
+    "hostname_suffix",
+    "hr_officer_username",
+    "hr_officer_password",
+    "employee_card_id"
+  ],
+  "defaults": {
+    "tenant_slug": "sss-co",
+    "hostname_suffix": "letflow.qa.bizdala.com"
+  },
+  "actors": {
+    "hr_officer": {
+      "login": "password",
+      "username": "${hr_officer_username}",
+      "password": "${hr_officer_password}",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "hr_officer",
+      "says": "Make a bonus order for the invented employee of the run.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/orders",
+        "body": {
+          "kind": "bonus",
+          "order_date": "2026-12-01",
+          "basis": "UAT: план на квартал",
+          "body": { "reason": "UAT: квартальная премия", "lines": [{ "employee_id": "${employee_card_id}", "amount": "1500.50" }] },
+          "employees": ["${employee_card_id}"]
+        }
+      },
+      "expect": { "status": 201 },
+      "save": { "order_id": "$.record_id" }
+    },
+    {
+      "id": "U2",
+      "actor": "hr_officer",
+      "says": "Execute and approve that order: only an order that took effect can be cancelled by another order.",
+      "do": { "api": "POST", "path": "/api/v1/modules/hr/orders/${order_id}/approve" },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "U3",
+      "actor": "hr_officer",
+      "says": "Open the order and press \"Cancel by order\": the officer writes the reason and the basis of the cancellation.",
+      "ui": [
+        { "open": "/admin/hr/orders/${order_id}" },
+        { "expect_visible": "Отменить приказом" },
+        { "click": "Отменить приказом" },
+        { "fill": { "Причина": "UAT: неверная сумма", "Основание": "UAT: служебная записка" } },
+        { "screenshot": "cancel-filled" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U4",
+      "actor": "hr_officer",
+      "says": "Create the cancelling order: it is a draft of its own, with the next number of the series.",
+      "ui": [
+        { "click": { "id": "hr-order-cancel-save" } },
+        { "expect_text": "Приказ об отмене создан." }
+      ]
+    },
+    {
+      "id": "U5",
+      "actor": "hr_officer",
+      "says": "Execute and approve the cancelling order: the old order becomes cancelled.",
+      "ui": [
+        { "click": "Исполнить и утвердить" },
+        { "expect_text": "Приказ утверждён и получил номер." }
+      ]
+    },
+    {
+      "id": "U6",
+      "actor": "hr_officer",
+      "says": "Open the old order: it is cancelled and the cancelling order is named.",
+      "ui": [
+        { "open": "/admin/hr/orders/${order_id}" },
+        { "expect_visible": "Отменён" }
+      ],
+      "wait_s": 60
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "hr_officer",
+      "says": "A cancelled order stays in the register by design (its number is a logged gap): the run only reads the register.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/orders?series=k" },
+      "expect": { "status": 200 }
+    }
+  ]
+}

@@ -1,6 +1,9 @@
-/** hr.api — calls of the HR module routes (HR slice H1, build row W1; BP-HR-02). The Chief HR Officer list:
- *  a read of the stored list and a write that replaces it whole. No call sends a tenant identifier: the
- *  server reads the tenant from the session, so the list of one tenant can never reach another (INV-10). */
+/** hr.api — calls of the HR module routes (HR slice H1, build row W1; BP-HR-02) and of the order routes
+ *  of slice H2 (build row W1; design `docs/bp/hr/h2-order-engine.md` 6; BP-HR-21 to BP-HR-23). The Chief HR
+ *  Officer list: a read of the stored list and a write that replaces it whole. The orders: the register (a
+ *  read with filters), one order, the draft writes (create, edit, delete), the approval and the cancelling
+ *  draft. No call sends a tenant identifier: the server reads the tenant from the session, so the data of
+ *  one company can never reach another (INV-10). */
 import { client } from '@/api/client'
 
 const BASE = '/api/v1/modules/hr'
@@ -10,9 +13,58 @@ export interface HrOfficerList {
   officers: string[]
 }
 
+/** One order of the register. `number` is there only after the approval (the server adds it). */
+export interface HrOrder {
+  record_id: string
+  kind: string
+  series: string
+  state: string
+  order_date: string
+  basis?: string
+  title?: string
+  place?: string
+  legal_basis?: string
+  body?: Record<string, unknown>
+  employees?: string[]
+  number?: string
+  cancels_order_id?: string
+  cancelled_by_order_id?: string
+}
+
+/** The register of the orders: the newest first, `truncated` when more rows exist than the server read. */
+export interface HrOrderList {
+  items: HrOrder[]
+  truncated: boolean
+}
+
+/** The filters of the register: the series, the state and the year of the order date. */
+export interface HrOrderFilters {
+  series?: string
+  state?: string
+  year?: string
+}
+
 export const hrApi = {
   officers: () => client.get<HrOfficerList>(`${BASE}/officers`),
   /** Replaces the whole list; the server writes one audit line (who, when, the ids added and removed, the reason). */
   putOfficers: (officers: string[], reason: string) =>
     client.put<HrOfficerList>(`${BASE}/officers`, { officers, reason }),
+  /** The register. The server reads the filters it knows and refuses an unknown value (422 `field_invalid`). */
+  orders: (filters: HrOrderFilters) =>
+    client.get<HrOrderList>(`${BASE}/orders`, {
+      series: filters.series,
+      state: filters.state,
+      year: filters.year,
+    }),
+  order: (id: string) => client.get<HrOrder>(`${BASE}/orders/${id}`),
+  /** Creates a draft. The server takes the series and the state from the kind, never from the body. */
+  createOrder: (attrs: Record<string, unknown>) => client.post<HrOrder>(`${BASE}/orders`, attrs),
+  updateOrder: (id: string, attrs: Record<string, unknown>) =>
+    client.patch<HrOrder>(`${BASE}/orders/${id}`, attrs),
+  deleteOrder: (id: string) => client.delete<void>(`${BASE}/orders/${id}`),
+  /** "Execute and approve" (mode one person): the number is given to the order here. */
+  approveOrder: (id: string) => client.post<HrOrder>(`${BASE}/orders/${id}/approve`, {}),
+  /** Creates the cancelling draft of an approved, printed or closed order. */
+  cancelOrder: (id: string, attrs: { reason: string; basis: string; order_date?: string }) =>
+    client.post<HrOrder>(`${BASE}/orders/${id}/cancel`, attrs),
 }

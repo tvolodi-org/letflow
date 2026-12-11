@@ -241,6 +241,10 @@ export const queryKeys = {
   hr: {
     all: (tenantId: string) => ['tenant', tenantId, 'hr'] as const,
     officers: (tenantId: string) => [...queryKeys.hr.all(tenantId), 'officers'] as const,
+    /** HR slice H2 (row W1): the order register and one order of it. */
+    orders: (tenantId: string, filters?: Record<string, string>) =>
+      [...queryKeys.hr.all(tenantId), 'orders', filters ?? {}] as const,
+    order: (tenantId: string, id: string) => [...queryKeys.hr.all(tenantId), 'orders', id] as const,
   },
 
   /** HR slice 5 (T-4402): the tenant's table of the kinds of time (a tenant table, schema-per-tenant). */

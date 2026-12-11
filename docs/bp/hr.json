@@ -55,7 +55,7 @@
     "id": "BP-HR-02",
     "area": "hr",
     "title": "Name the Chief HR Officers of the company (the HR permission)",
-    "description": "The tenant administrator names the users who are Chief HR Officers, himself or others (owner D-276 option A: the HR permission is not in the administrator's catch-all and he may grant it to himself or to others). The list is stored per user in the hr module's tenant row (key hr_officers); at the request edge a listed user gets HrAccess; a missing or unreadable row is no grant (fail closed). Every add and remove writes one audit line. DEVIATION FLAGGED (D-253): the platform's grant overlay is per ROLE (lib/letflow/api/tenant_grants.ex:3, Authorization.grantable/0 at lib/letflow/api/authorization.ex:2154 lists TENANT_ADMIN: [:HrAccess]); a role grant cannot reach the Chief Accountant who is not an administrator, so H1 adds the per-user list (design docs/bp/hr/h1-module-shell.md section 2 and 3.2). CORE: least privilege for personal data (ISO/IEC 27001:2022 A.5.15 and A.5.18, UNVERIFIED; Law of the Republic of Kazakhstan on personal data and its protection, UNVERIFIED). TENANT CUSTOMIZATION: who is in the list (upgrade-safe, never written by an upgrade). The list and its edge loader are built (task B2, lib/letflow/api/hr_officers.ex and lib/letflow/modules/hr/router.ex); the screen of the tenant administrator is built (task W1, web/src/modules/hr/). HrAccess is held by no built-in role (lib/letflow/api/authorization.ex:159-164): only a named user holds it. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.",
+    "description": "The tenant administrator names the users who are Chief HR Officers, himself or others (owner D-276 option A: the HR permission is not in the administrator's catch-all and he may grant it to himself or to others). The list is stored per user in the hr module's tenant row (key hr_officers); at the request edge a listed user gets HrAccess; a missing or unreadable row is no grant (fail closed). Every add and remove writes one audit line. DEVIATION FLAGGED (D-253): the platform's grant overlay is per ROLE (lib/letflow/api/tenant_grants.ex:3, Authorization.grantable/0 at lib/letflow/api/authorization.ex:2184 lists TENANT_ADMIN: [:HrAccess]); a role grant cannot reach the Chief Accountant who is not an administrator, so H1 adds the per-user list (design docs/bp/hr/h1-module-shell.md section 2 and 3.2). CORE: least privilege for personal data (ISO/IEC 27001:2022 A.5.15 and A.5.18, UNVERIFIED; Law of the Republic of Kazakhstan on personal data and its protection, UNVERIFIED). TENANT CUSTOMIZATION: who is in the list (upgrade-safe, never written by an upgrade). The list and its edge loader are built (task B2, lib/letflow/api/hr_officers.ex and lib/letflow/modules/hr/router.ex); the screen of the tenant administrator is built (task W1, web/src/modules/hr/). HrAccess is held by no built-in role (lib/letflow/api/authorization.ex:159-164): only a named user holds it. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -82,17 +82,16 @@
           "PUT /api/v1/modules/hr/officers"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:2154",
-          "lib/letflow/api/tenant_grants.ex:28",
+          "lib/letflow/api/authorization.ex:2184",
+          "lib/letflow/api/tenant_grants.ex:60",
           "lib/letflow/modules/hr/router.ex:49",
           "lib/letflow/modules/hr/router.ex:53",
           "lib/letflow/api/hr_officers.ex:37",
           "web/src/modules/hr/HrOfficersPage.tsx:67",
           "web/src/modules/hr/HrOfficersPage.tsx:94",
-          "web/src/modules/hr/hrRoutes.tsx:12",
-          "web/src/modules/hr/hrRoutes.tsx:15",
-          "web/src/modules/hr/hrRoutes.tsx:10",
-          "web/src/modules/hr/index.ts:12"
+          "web/src/modules/hr/index.ts:18",
+          "web/src/modules/hr/hrRoutes.tsx:22",
+          "web/src/modules/hr/hrRoutes.tsx:25"
         ],
         "result": "the named users hold HrAccess in this tenant only; one audit line per add or remove"
       }
@@ -204,7 +203,7 @@
     "id": "BP-HR-04",
     "area": "hr",
     "title": "Keep the company signer with a date range",
-    "description": "The Chief HR Officer keeps the printed signer of each company (the Director: name and title, valid from, valid to; A-9, В8, D-267: the PRINTED signer is the Director from the Company record, the process signer is the executor). Adding a signer from a date closes the open period the day before, in one write; periods of one company never overlap. A function signer_on(prefix, legal_entity_id, date) answers the signer of a date, or none; the order prints of H2 and H3 read it. HR does not read the tenant settings signatory_name and signatory_title (lib/letflow/identity/tenant_settings.ex:39: one signer with no date, used by the stock and asset forms). CORE: one authorised signatory per period (ISO 9001:2015 clause 7.5.3, UNVERIFIED; Labour Code of the Republic of Kazakhstan on the employer's acts, UNVERIFIED). TENANT CUSTOMIZATION: the title text ('Director' or 'CEO', README). TODAY: no signer with a date range exists (docs/bp/hr/hr-audit-2026-12.md section 1.8). Design: docs/bp/hr/h1-module-shell.md section 4.4 (tasks B5, W3). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.",
+    "description": "The Chief HR Officer keeps the printed signer of each company (the Director: name and title, valid from, valid to; A-9, В8, D-267: the PRINTED signer is the Director from the Company record, the process signer is the executor). Adding a signer from a date closes the open period the day before, in one write; periods of one company never overlap. A function signer_on(prefix, legal_entity_id, date) answers the signer of a date, or none; the order prints of H2 and H3 read it. HR does not read the tenant settings signatory_name and signatory_title (lib/letflow/identity/tenant_settings.ex:40: one signer with no date, used by the stock and asset forms). CORE: one authorised signatory per period (ISO 9001:2015 clause 7.5.3, UNVERIFIED; Labour Code of the Republic of Kazakhstan on the employer's acts, UNVERIFIED). TENANT CUSTOMIZATION: the title text ('Director' or 'CEO', README). TODAY: no signer with a date range exists (docs/bp/hr/hr-audit-2026-12.md section 1.8). Design: docs/bp/hr/h1-module-shell.md section 4.4 (tasks B5, W3). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.",
     "actors": [
       {
         "role": "Chief HR Officer (a user in the hr_officers list)",
@@ -229,7 +228,7 @@
           "POST /api/v1/modules/hr/signers (planned)"
         ],
         "code_refs": [
-          "lib/letflow/identity/tenant_settings.ex:39"
+          "lib/letflow/identity/tenant_settings.ex:40"
         ],
         "result": "planned: the new period is open from its date; the previous one is closed the day before"
       }
@@ -257,7 +256,7 @@
     "id": "BP-HR-21",
     "area": "hr",
     "title": "Make, approve and print a personnel order",
-    "description": "The Chief HR Officer makes a personnel order, executes and approves it (the number is allocated at approval), prints it filled and marks it closed (H2, entry: register button New order). PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "description": "The Chief HR Officer makes a personnel order, executes and approves it (the number is allocated at approval), prints it filled and marks it closed (H2, entry: register button New order). BUILT: the draft order (create, edit, delete, read) and the approval that allocates the number (H2 rows B2 and B3) and the screen of the order (row W1, web/src/modules/hr/HrOrderPage.tsx); PLANNED: the print and the closing of the order (row B5, not built). Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
         "role": "Chief HR Officer (a user in the hr_officers list)",
@@ -290,12 +289,15 @@
           "POST /orders/:id/close (planned)"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/router.ex:108",
-          "lib/letflow/modules/hr/router.ex:122",
-          "lib/letflow/modules/hr/router.ex:129",
-          "lib/letflow/modules/hr/router.ex:136",
-          "lib/letflow/modules/hr/orders.ex:47",
-          "lib/letflow/modules/hr/orders.ex:94"
+          "lib/letflow/modules/hr/router.ex:112",
+          "lib/letflow/modules/hr/router.ex:126",
+          "lib/letflow/modules/hr/router.ex:133",
+          "lib/letflow/modules/hr/router.ex:157",
+          "lib/letflow/modules/hr/orders.ex:52",
+          "lib/letflow/modules/hr/orders.ex:97",
+          "web/src/modules/hr/hrRoutes.tsx:41",
+          "web/src/modules/hr/hrRoutes.tsx:49",
+          "web/src/modules/hr/HrOrderPage.tsx:61"
         ],
         "result": "built (draft create, edit, delete); planned: order closed with its number; register line"
       }
@@ -317,13 +319,14 @@
     "scenario": null,
     "uat": "browser outline: test/uat/browser/BP-HR-21-orders-ui.json (written by task W1, D-275); refusal step inside it. Not walked until built.",
     "requirement": "no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277",
-    "status": "planned"
+    "status": "planned",
+    "browser_scenario": "yes: test/uat/browser/BP-HR-21-orders-ui.json"
   },
   {
     "id": "BP-HR-22",
     "area": "hr",
     "title": "Cancel an order by a cancelling order",
-    "description": "The Chief HR Officer cancels an approved order by a cancelling order; the old number stays as a logged gap (H2). PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "description": "The Chief HR Officer cancels an approved order by a cancelling order; the old number stays as a logged gap (H2). BUILT: the cancellation by a cancelling order (H2 row B4) and the screen of the order with its cancelling section (row W1, web/src/modules/hr/HrOrderPage.tsx). Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
         "role": "Chief HR Officer (a user in the hr_officers list)",
@@ -349,7 +352,8 @@
           "POST /api/v1/modules/hr/orders/:id/approve"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/router.ex:109",
+          "lib/letflow/modules/hr/router.ex:164",
+          "lib/letflow/modules/hr/router.ex:157",
           "lib/letflow/modules/hr/orders.ex:130",
           "lib/letflow/modules/hr/orders.ex:159"
         ],
@@ -371,13 +375,14 @@
     "scenario": null,
     "uat": "browser outline: test/uat/browser/BP-HR-22-cancel-order-ui.json (written by task W1). Not walked until built.",
     "requirement": "no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277",
-    "status": "planned"
+    "status": "planned",
+    "browser_scenario": "yes: test/uat/browser/BP-HR-22-cancel-order-ui.json"
   },
   {
     "id": "BP-HR-23",
     "area": "hr",
     "title": "Read the order register",
-    "description": "The Chief HR Officer reads the order register by series, state and year, opens an order and reads its history (H2). The list carries no IIN. PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "description": "The Chief HR Officer reads the order register by series, state and year, opens an order and reads its history (H2). The list carries no IIN. BUILT: the list of the orders (H2 row B2) and the register screen (row W1, web/src/modules/hr/HrOrdersPage.tsx); PLANNED: the history of one order (not built). Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
         "role": "Chief HR Officer (a user in the hr_officers list)",
@@ -404,9 +409,12 @@
           "GET /orders/:id/history (planned)"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/router.ex:98",
-          "lib/letflow/modules/hr/router.ex:115",
-          "lib/letflow/modules/hr/orders.ex:92"
+          "lib/letflow/modules/hr/router.ex:102",
+          "lib/letflow/modules/hr/router.ex:119",
+          "lib/letflow/modules/hr/orders.ex:286",
+          "lib/letflow/modules/hr/orders.ex:277",
+          "web/src/modules/hr/hrRoutes.tsx:33",
+          "web/src/modules/hr/HrOrdersPage.tsx:42"
         ],
         "result": "built: the list; no IIN"
       }
