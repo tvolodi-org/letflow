@@ -7,6 +7,9 @@ defmodule Letflow.Modules.Hr.Router do
   |---|---|---|
   | `GET /officers` | `:HrOfficersManage` | 200 `{"officers": [user id, ...]}` |
   | `PUT /officers` (body `officers` list of user ids, `reason` text) | `:HrOfficersManage` | 200 `{"officers": [...]}` |
+  | `GET /employees` (query `surname`, `iin`, `code`, `limit`, `cursor`) | `:HrAccess` | 200 `{"items", "next_cursor"}` |
+  | `POST /employees` (org employee + card, one transaction, `Letflow.Modules.Hr.Cards`) | `:HrAccess` | 201 card, `warnings` |
+  | `GET /employees/:id` (card record id) | `:HrAccess` | 200 card; 404 unknown id |
 
   T-4425 (H2 B2) adds the draft order routes, all `:HrAccess` (the Chief HR Officer list):
 
@@ -40,8 +43,12 @@ defmodule Letflow.Modules.Hr.Router do
   use Letflow.Api.AuthorizedRouter
 
   alias Letflow.Api.Response
+  alias Letflow.Modules.Hr.Cards
+  alias Letflow.Modules.RouterKit
   alias Letflow.Api.HrOfficers, as: Officers
   alias Letflow.Modules.Hr.Orders
+
+  @not_found [:not_found, :unit_not_found, :position_not_found, :user_not_found]
 
   authz_get "/officers", :HrOfficersManage do
     Response.ok(conn, %{"officers" => Officers.list(prefix(conn))})
@@ -58,6 +65,37 @@ defmodule Letflow.Modules.Hr.Router do
       {:error, :user_not_found} -> Response.not_found(conn)
       {:error, :not_installed} -> Response.not_found(conn)
       {:error, _server_fault} -> Response.internal_error(conn)
+    end
+  end
+
+  # T-4406 (B3): the employee card. `:HrAccess` is held only through the officer list; the
+  # tenant administrator is refused (403) and an unknown id is the same 404 as a foreign one.
+  authz_get "/employees", :HrAccess do
+    params = Plug.Conn.fetch_query_params(conn).query_params
+
+    case Cards.list(prefix(conn), params) do
+      {:ok, page} -> Response.ok(conn, page)
+      {:error, :invalid_filter} -> RouterKit.unprocessable(conn, "invalid_filter", %{})
+    end
+  end
+
+  authz_post "/employees", :HrAccess do
+    attrs = if is_map(conn.body_params), do: conn.body_params, else: %{}
+
+    case Ecto.UUID.cast(conn.assigns.auth_context.user_id) do
+      {:ok, actor} ->
+        result = Cards.create(prefix(conn), attrs, %{actor_id: actor})
+        RouterKit.render(conn, result, 201, "hr", @not_found)
+
+      :error ->
+        Response.send_problem(conn, Letflow.Api.Error.forbidden("not permitted"))
+    end
+  end
+
+  authz_get "/employees/:id", :HrAccess do
+    case Cards.read(prefix(conn), conn.params["id"]) do
+      {:ok, card} -> Response.ok(conn, card)
+      {:error, :not_found} -> Response.not_found(conn)
     end
   end
 
