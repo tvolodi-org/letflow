@@ -1,0 +1,306 @@
+defmodule Letflow.Modules.Hr.Orders do
+  @moduledoc """
+  T-4425 (HR slice H2, build task B2; design `docs/bp/hr/h2-order-engine.md` 4.1, 4.4 and 5.1):
+  draft orders. `create/3`, `update/4`, `delete/3`, `get/2` and `list/2` over the managed type
+  `hr_order`, called by `Letflow.Modules.Hr.Router` after `:HrAccess` passed at the request edge.
+
+  The module is the Owner of its types, so the writes go through `Letflow.Entities.Records` with
+  the module authority. `prefix` comes from the authenticated tenant on the server side only
+  (INV-1); no function takes a tenant identifier. A draft has no number and state `draft`;
+  `state`, `series`, `kind`, `register_row_id` and the cancel links are never taken from a body.
+  Approve, print, close and cancel are later build tasks (B3 to B5). The kind `cancellation` is
+  created by the cancel action of B4, not by `create/3` (`unknown_order_kind` here).
+
+  Refusals write nothing: `:unknown_order_kind`, `:employees_invalid`, `{:field_invalid, key}`,
+  `{:field_not_allowed, key}`, `:order_not_draft`, `:not_found` (an unknown, deleted, foreign
+  or other-type id: INV-5). Byte bounds come first (`basis`, `title`, `legal_basis`, `place` at
+  most 500 bytes).
+
+  No masking, encryption, reveal action or read log (D-277, postponed). The history of a draft
+  is the record history of the versioned record, including the delete event.
+  """
+
+  import Ecto.Query, only: [from: 2]
+
+  alias Letflow.Entities.ManagedTypes
+  alias Letflow.Entities.Record.Latest
+  alias Letflow.Entities.Records
+  alias Letflow.Modules.Hr
+  alias Letflow.Modules.Hr.OrderKinds
+  alias Letflow.Modules.ReadApi
+  alias Letflow.Repo
+
+  @type_name "hr_order"
+  @card "hr_employee_card"
+  @text_max 500
+  @list_cap 500
+  @create_keys ~w(kind order_date place title legal_basis basis body employees)
+  @update_keys ~w(order_date place title legal_basis basis body employees)
+  @states ~w(draft executed approved printed closed cancelled)
+
+  @doc """
+  Creates a draft. `attrs` (string keys): `kind`, `order_date` (ISO date), `basis`, `employees`
+  required; `place`, `title`, `legal_basis`, `body` optional. `opts`: `:actor_id` (uuid, required)
+  and `:idempotency_key` (text, generated when absent). Returns `{:ok, order_map}`.
+  """
+  @spec create(String.t(), map(), map()) :: {:ok, map()} | {:error, term()}
+  def create(prefix, attrs, opts) when is_binary(prefix) and is_map(opts) do
+    with :ok <- check_map(attrs),
+         :ok <- check_keys(attrs, @create_keys),
+         {:ok, series} <- series_of(Map.get(attrs, "kind")),
+         fv =
+           attrs |> Map.take(@create_keys) |> Map.merge(%{"series" => series, "state" => "draft"}),
+         :ok <- validate(prefix, fv) do
+      write(:create, prefix, nil, fv, opts)
+    end
+  end
+
+  @doc "Changes the editable fields of a draft (whole-document replace of the merged values)."
+  @spec update(String.t(), term(), map(), map()) :: {:ok, map()} | {:error, term()}
+  def update(prefix, id, attrs, opts) when is_binary(prefix) and is_map(opts) do
+    with :ok <- check_map(attrs),
+         :ok <- check_keys(attrs, @update_keys),
+         {:ok, order} <- get(prefix, id),
+         :ok <- check_draft(order),
+         fv = order |> Map.drop(["record_id", "entity_type"]) |> Map.merge(attrs),
+         :ok <- validate(prefix, fv) do
+      write(:update, prefix, order["record_id"], fv, opts)
+    end
+  end
+
+  @doc "Deletes a draft; the delete event stays in the record history."
+  @spec delete(String.t(), term(), map()) :: {:ok, map()} | {:error, term()}
+  def delete(prefix, id, opts) when is_binary(prefix) and is_map(opts) do
+    with {:ok, order} <- get(prefix, id),
+         :ok <- check_draft(order),
+         {:ok, _} <- write(:delete, prefix, order["record_id"], nil, opts) do
+      {:ok, order}
+    end
+  end
+
+  @doc "The live order `id`, or `{:error, :not_found}` for any id that is not one of this tenant."
+  @spec get(String.t(), term()) :: {:ok, map()} | {:error, :not_found}
+  def get(prefix, id), do: ReadApi.lookup(prefix, id, [@type_name])
+
+  @doc """
+  The orders of the tenant, filtered by `series` (`ls|k|p`), `state` and `year` (of `order_date`),
+  newest date first, at most #{@list_cap} (`truncated` says when more exist). A bad filter value
+  is `{:error, {:field_invalid, key}}`.
+  """
+  @spec list(String.t(), map()) ::
+          {:ok, %{items: [map()], truncated: boolean()}} | {:error, term()}
+  def list(prefix, filters) when is_binary(prefix) and is_map(filters) do
+    with :ok <- check_filter(filters, "series", OrderKinds.series()),
+         :ok <- check_filter(filters, "state", @states),
+         {:ok, year} <- year_filter(filters) do
+      rows =
+        from(r in Latest, where: r.entity_type == ^@type_name and not r.deleted)
+        |> filter_field("series", filters)
+        |> filter_field("state", filters)
+        |> filter_year(year)
+        |> Ecto.Query.order_by([r],
+          desc: fragment("?->>'order_date'", r.field_values),
+          asc: r.record_id
+        )
+        |> Ecto.Query.limit(^(@list_cap + 1))
+        |> Repo.all(prefix: prefix)
+
+      items =
+        rows
+        |> Enum.take(@list_cap)
+        |> Enum.map(&Map.put(&1.field_values, "record_id", &1.record_id))
+
+      {:ok, %{items: items, truncated: length(rows) > @list_cap}}
+    end
+  end
+
+  def list(_prefix, _filters), do: {:error, {:field_invalid, "filters"}}
+
+  # --- filters --------------------------------------------------------------------------------
+
+  defp check_filter(filters, key, allowed) do
+    case Map.get(filters, key) do
+      nil -> :ok
+      v when is_binary(v) -> if v in allowed, do: :ok, else: {:error, {:field_invalid, key}}
+      _ -> {:error, {:field_invalid, key}}
+    end
+  end
+
+  defp year_filter(filters) do
+    case Map.get(filters, "year") do
+      nil ->
+        {:ok, nil}
+
+      v when is_binary(v) and byte_size(v) <= 4 ->
+        if v =~ ~r/\A\d{4}\z/, do: {:ok, v}, else: {:error, {:field_invalid, "year"}}
+
+      _ ->
+        {:error, {:field_invalid, "year"}}
+    end
+  end
+
+  defp filter_field(query, key, filters) do
+    case Map.get(filters, key) do
+      nil -> query
+      v -> from(r in query, where: fragment("?->>? = ?", r.field_values, ^key, ^v))
+    end
+  end
+
+  defp filter_year(query, nil), do: query
+
+  defp filter_year(query, year),
+    do: from(r in query, where: fragment("left(?->>'order_date', 4) = ?", r.field_values, ^year))
+
+  # --- validation -----------------------------------------------------------------------------
+
+  defp check_map(attrs), do: if(is_map(attrs), do: :ok, else: {:error, {:field_invalid, "attrs"}})
+
+  defp check_keys(attrs, allowed) do
+    case Enum.find(Map.keys(attrs), &(&1 not in allowed)) do
+      nil -> :ok
+      key -> {:error, {:field_not_allowed, to_string(key)}}
+    end
+  end
+
+  defp check_draft(%{"state" => "draft"}), do: :ok
+  defp check_draft(_), do: {:error, :order_not_draft}
+
+  defp series_of(kind) do
+    case OrderKinds.fetch(kind) do
+      {:ok, %{series: s}} when is_binary(s) -> {:ok, s}
+      _ -> {:error, :unknown_order_kind}
+    end
+  end
+
+  defp validate(prefix, fv) do
+    with :ok <- check_basis(Map.get(fv, "basis")),
+         :ok <- check_optional_texts(fv),
+         :ok <- check_date(Map.get(fv, "order_date")),
+         {:ok, ids} <- check_employees(prefix, fv),
+         :ok <- check_body(Map.get(fv, "kind"), Map.get(fv, "body"), ids) do
+      :ok
+    end
+  end
+
+  defp check_basis(v) when is_binary(v) do
+    if byte_size(v) <= @text_max and String.trim(v) != "",
+      do: :ok,
+      else: {:error, {:field_invalid, "basis"}}
+  end
+
+  defp check_basis(_), do: {:error, {:field_invalid, "basis"}}
+
+  defp check_optional_texts(fv) do
+    Enum.find_value(~w(place title legal_basis), :ok, fn key ->
+      case Map.get(fv, key) do
+        nil -> nil
+        v when is_binary(v) and byte_size(v) <= @text_max -> nil
+        _ -> {:error, {:field_invalid, key}}
+      end
+    end)
+  end
+
+  defp check_date(v) when is_binary(v) and byte_size(v) <= 10 do
+    case Date.from_iso8601(v) do
+      {:ok, _} -> :ok
+      _ -> {:error, {:field_invalid, "order_date"}}
+    end
+  end
+
+  defp check_date(_), do: {:error, {:field_invalid, "order_date"}}
+
+  # One to 200 distinct ids of cards of this tenant whose status is not `candidate` (bonus).
+  defp check_employees(prefix, %{"kind" => kind, "employees" => ids}) when is_list(ids) do
+    {:ok, %{employees: {min, max}}} = OrderKinds.fetch(kind)
+
+    if length(ids) >= min and length(ids) <= max and length(Enum.uniq(ids)) == length(ids) and
+         Enum.all?(ids, &card_ok?(prefix, &1)),
+       do: {:ok, ids},
+       else: {:error, :employees_invalid}
+  end
+
+  defp check_employees(_prefix, _fv), do: {:error, :employees_invalid}
+
+  defp card_ok?(prefix, id) when is_binary(id) and byte_size(id) <= 36 do
+    match?({:ok, %{"status" => s}} when s != "candidate", ReadApi.lookup(prefix, id, [@card]))
+  end
+
+  defp card_ok?(_prefix, _id), do: false
+
+  # Kind `bonus`: `reason` text and `lines` of an employee of the order and an amount > 0 with at
+  # most two decimals (a digit-bounded text, so the decimal parser never sees a huge number).
+  defp check_body("bonus", body, ids) when is_map(body) do
+    with true <- text_ok?(Map.get(body, "reason")),
+         lines when is_list(lines) and lines != [] <- Map.get(body, "lines"),
+         true <- length(lines) <= 200 and Enum.all?(lines, &line_ok?(&1, ids)) do
+      :ok
+    else
+      _ -> {:error, {:field_invalid, "body"}}
+    end
+  end
+
+  defp check_body(_kind, _body, _ids), do: {:error, {:field_invalid, "body"}}
+
+  defp text_ok?(v), do: is_binary(v) and byte_size(v) <= @text_max and String.trim(v) != ""
+
+  defp line_ok?(%{"employee_id" => id, "amount" => amount}, ids),
+    do: id in ids and amount_ok?(amount)
+
+  defp line_ok?(_, _), do: false
+
+  defp amount_ok?(a) when is_binary(a),
+    do: byte_size(a) <= 18 and a =~ ~r/\A[1-9]\d{0,14}(\.\d{1,2})?\z|\A0\.(0[1-9]|[1-9]\d?)\z/
+
+  defp amount_ok?(_), do: false
+
+  # --- writes ---------------------------------------------------------------------------------
+
+  defp write(kind, prefix, id, fv, opts) do
+    actor = Map.get(opts, :actor_id)
+    idem = Map.get(opts, :idempotency_key) || Ecto.UUID.generate()
+
+    if is_binary(actor) do
+      do_write(kind, prefix, id, fv, actor, idem)
+    else
+      raise ArgumentError, "Hr.Orders: opts need :actor_id"
+    end
+  end
+
+  defp do_write(:create, prefix, _id, fv, actor, idem) do
+    attrs = %{entity_type: @type_name, field_values: fv, actor_id: actor, idempotency_key: idem}
+
+    # scope-all: SEC-518-R1 (hr module, tenant-wide type; own-record system path)
+    case Records.create_record(attrs, prefix, owner()) do
+      {:ok, %{record: record}} -> get(prefix, record.record_id)
+      {:error, _} = err -> err
+    end
+  end
+
+  defp do_write(:update, prefix, id, fv, actor, idem) do
+    attrs = %{
+      entity_type: @type_name,
+      record_id: id,
+      field_values: fv,
+      actor_id: actor,
+      idempotency_key: idem
+    }
+
+    # scope-all: SEC-518-R1 (hr module, tenant-wide type; own-record system path)
+    case Records.update_record(attrs, prefix, owner()) do
+      {:ok, _} -> get(prefix, id)
+      {:error, _} = err -> err
+    end
+  end
+
+  defp do_write(:delete, prefix, id, _fv, actor, idem) do
+    attrs = %{entity_type: @type_name, record_id: id, actor_id: actor, idempotency_key: idem}
+
+    # scope-all: SEC-518-R1 (hr module, tenant-wide type; own-record system path)
+    case Records.delete_record(attrs, prefix, owner()) do
+      {:ok, _} -> {:ok, id}
+      {:error, _} = err -> err
+    end
+  end
+
+  defp owner, do: ManagedTypes.owner_for!(Hr)
+end
