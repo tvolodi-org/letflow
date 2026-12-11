@@ -397,8 +397,11 @@ defmodule Letflow.Routers.TasksScopeHttpTest do
                "updated_at"
              ]
 
+      # T-4480: the list rows also carry the process code and issuer columns.
+      row_keys = Enum.sort(list_keys ++ ~w(issuer_id issuer_name process_code))
+
       for conn <- [list(fx, caller), inbox(fx, caller)] do
-        for item <- T.json(conn)["items"], do: assert(Enum.sort(Map.keys(item)) == list_keys)
+        for item <- T.json(conn)["items"], do: assert(Enum.sort(Map.keys(item)) == row_keys)
       end
 
       responses = [

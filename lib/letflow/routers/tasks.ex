@@ -191,7 +191,9 @@ defmodule Letflow.Routers.Tasks do
     with {:ok, status} <- parse_status_param(Map.get(query, "status")),
          {:ok, instance_id} <- parse_instance_id_param(Map.get(query, "instance_id")),
          {:ok, raw_page_size} <- Pagination.parse_page_size_param(Map.get(query, "page_size")),
-         {:ok, page_size} <- Pagination.validate_page_size(raw_page_size) do
+         {:ok, page_size} <- Pagination.validate_page_size(raw_page_size),
+         {:ok, sort} <- parse_sort_params(query),
+         {:ok, view} <- parse_view_param(query, conn) do
       assignee_id = non_empty(Map.get(query, "assignee_id"))
       assignee_scope = build_list_assignee_scope(decision, assignee_id, opts)
       {conn, scope} = ScopeGate.scope_set_for_holders(conn, :TasksList, :TasksWorkInScope)
@@ -202,6 +204,8 @@ defmodule Letflow.Routers.Tasks do
           instance_id: instance_id,
           assignee_scope: assignee_scope,
           scope: scope,
+          sort: sort,
+          view: view,
           cursor: Map.get(query, "cursor"),
           page_size: page_size
         },
@@ -209,6 +213,15 @@ defmodule Letflow.Routers.Tasks do
       )
       |> handle_list_result(conn)
     else
+      {:error, :invalid_sort} ->
+        Response.bad_request(
+          conn,
+          "sort must be one of #{Enum.join(Tasks.sort_keys(), ", ")}; dir asc or desc"
+        )
+
+      {:error, :invalid_filter} ->
+        Response.bad_request(conn, "filter must be one of me, group, all")
+
       {:error, :invalid_status} ->
         Response.bad_request(conn, "status must be one of PENDING, COMPLETED, CANCELLED")
 
@@ -254,15 +267,21 @@ defmodule Letflow.Routers.Tasks do
     query = conn.query_params
 
     with {:ok, raw_page_size} <- Pagination.parse_page_size_param(Map.get(query, "page_size")),
-         {:ok, page_size} <- Pagination.validate_page_size(raw_page_size) do
+         {:ok, page_size} <- Pagination.validate_page_size(raw_page_size),
+         {:ok, status} <- parse_status_param(Map.get(query, "status")),
+         {:ok, sort} <- parse_sort_params(query),
+         {:ok, view} <- parse_view_param(query, conn) do
       user_id = conn.assigns.auth_context.user_id
       assignee_scope = build_inbox_assignee_scope(conn, user_id, opts)
       {conn, scope} = ScopeGate.scope_set_for_holders(conn, :TasksList, :TasksWorkInScope)
 
       Tasks.list_tasks(
         %{
+          status: status,
           assignee_scope: assignee_scope,
           scope: scope,
+          sort: sort,
+          view: view,
           cursor: Map.get(query, "cursor"),
           page_size: page_size
         },
@@ -270,6 +289,18 @@ defmodule Letflow.Routers.Tasks do
       )
       |> handle_list_result(conn)
     else
+      {:error, :invalid_sort} ->
+        Response.bad_request(
+          conn,
+          "sort must be one of #{Enum.join(Tasks.sort_keys(), ", ")}; dir asc or desc"
+        )
+
+      {:error, :invalid_filter} ->
+        Response.bad_request(conn, "filter must be one of me, group, all")
+
+      {:error, :invalid_status} ->
+        Response.bad_request(conn, "status must be one of PENDING, COMPLETED, CANCELLED")
+
       {:error, :invalid_page_size} ->
         Response.bad_request(conn, "invalid page_size")
 
@@ -278,8 +309,9 @@ defmodule Letflow.Routers.Tasks do
     end
   end
 
+  # T-4480: `status` is read on the inbox too, plus `sort`/`dir` and the scope view `filter`.
   # PROVENANCE (historical, not current decision authority):
-  # `status`/`instance_id`/`assignee_id` query params, if present, are
+  # `instance_id`/`assignee_id` query params, if present, are
   # silently ignored for this endpoint -- inbox's assignee scope is always
   # forced (per-principal or unfiltered, see INV-2 above), so a
   # caller-supplied filter on these fields would have no effect regardless
@@ -303,8 +335,61 @@ defmodule Letflow.Routers.Tasks do
 
   # ── Shared list/inbox result handling (design §5.2 points 5-6) ─────────
 
+  # T-4480: `sort=<key>` (default dir asc; `-` prefix or `dir=desc` for descending). Absent = the
+  # default newest-first order. Only narrows/reorders; the assignee scope is untouched (INV-2).
+  defp parse_sort_params(query) do
+    case non_empty(Map.get(query, "sort")) do
+      nil ->
+        {:ok, nil}
+
+      raw when is_binary(raw) ->
+        {raw_key, prefix_dir} =
+          case raw do
+            "-" <> rest -> {rest, :desc}
+            _ -> {raw, nil}
+          end
+
+        with true <- raw_key in Tasks.sort_keys(),
+             {:ok, dir} <- parse_dir(non_empty(Map.get(query, "dir")), prefix_dir) do
+          {:ok, {raw_key, dir}}
+        else
+          _ -> {:error, :invalid_sort}
+        end
+    end
+  end
+
+  defp parse_dir(nil, nil), do: {:ok, :asc}
+  defp parse_dir(nil, prefix_dir), do: {:ok, prefix_dir}
+  defp parse_dir("asc", nil), do: {:ok, :asc}
+  defp parse_dir("desc", nil), do: {:ok, :desc}
+  defp parse_dir(_dir, _prefix_dir), do: {:error, :invalid_sort}
+
+  defp parse_view_param(query, conn) do
+    user_id = conn.assigns.auth_context.user_id
+
+    case Map.get(query, "filter") do
+      v when v in [nil, ""] -> {:ok, nil}
+      "me" -> {:ok, {:me, user_id}}
+      "group" -> {:ok, {:group, user_id}}
+      "all" -> {:ok, {:all, user_id}}
+      _ -> {:error, :invalid_filter}
+    end
+  end
+
+  defp put_instance_columns(map, nil),
+    do: Map.merge(map, %{"process_code" => nil, "issuer_id" => nil, "issuer_name" => nil})
+
+  defp put_instance_columns(map, c) do
+    Map.merge(map, %{
+      "process_code" => c.process_code,
+      "issuer_id" => c.issuer_id,
+      "issuer_name" => c.issuer_name
+    })
+  end
+
   defp handle_list_result({:ok, %{items: items, next_cursor: next_cursor}}, conn) do
     names = assignee_names(Enum.map(items, &elem(&1, 0)), conn.assigns.scoped_opts)
+    columns = Tasks.instance_columns(Enum.map(items, &elem(&1, 0)), conn.assigns.scoped_opts)
     user_id = conn.assigns.auth_context.user_id
 
     Response.ok(conn, %{
@@ -312,6 +397,7 @@ defmodule Letflow.Routers.Tasks do
         Enum.map(items, fn {task, form_version} ->
           task_list_item_map(task, form_version)
           |> Map.put("assignee_name", assignee_name(task, names))
+          |> put_instance_columns(Map.get(columns, to_string(task.instance_id)))
           |> put_is_starter(task, user_id)
         end),
       "next_cursor" => next_cursor,
