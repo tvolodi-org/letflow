@@ -382,7 +382,7 @@ Evidence that the route reads only the caller's own schema: the handler takes `o
 
 Residual: the event payload can name other tenants' ids. Tenant-id keys (any key ending in `tenant_id`, at any depth) are omitted from the response for every caller that is not a platform-tenant operator (REQ-446 design, sections 4a and 4b). Not closed by that rule, and tracked as an exception: Q-981 / GH #2266 / ISS-0999 (`source_definition_id`, `review_id`, `actor_id`; to be handled with an allowlist per event type).
 
-The D3 binding condition for `:PromotionsRead`, `:PromotionsManage`, `:DefinitionsRollback` and the promote route is met by the source-tenant ownership check of REQ-446 design section 4, citing `lib/letflow/routers/tenants.ex:451` and `lib/letflow/api/tenant_target.ex:31-39`.
+The D3 binding condition for `:PromotionsRead`, `:PromotionsManage`, `:DefinitionsRollback` and the promote route is met by the source-tenant ownership check of REQ-446 design section 4, citing `lib/letflow/routers/tenants.ex:456` and `lib/letflow/api/tenant_target.ex:31-39`.
 
 ## Closure of the platform-events payload residual (ISS-0999 / Q-981), 2026-10-06
 

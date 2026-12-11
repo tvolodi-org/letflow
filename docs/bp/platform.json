@@ -210,7 +210,7 @@
           "lib/letflow/routers/tenants.ex:211",
           "web/src/router.tsx:165",
           "web/src/router.tsx:129",
-          "lib/letflow/routers/tenants.ex:433"
+          "lib/letflow/routers/tenants.ex:438"
         ],
         "result": "the paginated list of all tenants"
       },
@@ -225,7 +225,7 @@
         ],
         "code_refs": [
           "lib/letflow/routers/tenants.ex:207",
-          "lib/letflow/routers/tenants.ex:397"
+          "lib/letflow/routers/tenants.ex:402"
         ],
         "result": "202 with the platform.register_tenant instance reference (instance_id, status, slug); an identical replay answers the same 202; 409 slug already exists or same slug with different values; 422 validation failed; provisioning runs as steps of the instance, a failed step shows as instance ERROR on the timeline, not as a 5xx"
       },
@@ -245,8 +245,8 @@
           "lib/letflow/routers/tenants.ex:215",
           "lib/letflow/routers/tenants.ex:219",
           "web/src/router.tsx:166",
-          "lib/letflow/routers/tenants.ex:482",
-          "lib/letflow/routers/tenants.ex:516"
+          "lib/letflow/routers/tenants.ex:487",
+          "lib/letflow/routers/tenants.ex:521"
         ],
         "result": "200 with the tenant record; unknown slug 404"
       }
@@ -445,7 +445,7 @@
         "code_refs": [
           "lib/letflow/routers/tenants.ex:223",
           "web/src/router.tsx:165",
-          "lib/letflow/routers/tenants.ex:688"
+          "lib/letflow/routers/tenants.ex:693"
         ],
         "result": "200 with status inactive; platform tenant: 409; unknown: 404"
       },
@@ -463,7 +463,7 @@
         "code_refs": [
           "lib/letflow/routers/tenants.ex:231",
           "web/src/router.tsx:165",
-          "lib/letflow/routers/tenants.ex:717"
+          "lib/letflow/routers/tenants.ex:722"
         ],
         "result": "200 active again; purged tenant 409 'tenant was purged'"
       },
@@ -481,9 +481,25 @@
         "code_refs": [
           "lib/letflow/routers/tenants.ex:227",
           "web/src/router.tsx:165",
-          "lib/letflow/routers/tenants.ex:731"
+          "lib/letflow/routers/tenants.ex:736"
         ],
         "result": "200 {tenant_id, status: deleted, purged_at}; not eligible (active or inside retention) 409 not_eligible; unknown or platform tenant 404; a tenant with no lifecycle row (Register Tenant form) is purged when deactivated, test-type and past retention (T-2747)"
+      },
+      {
+        "actor": "PLATFORM_ADMIN",
+        "forms": [],
+        "functions": [
+          "Letflow.TenantFirstAdminReset.run"
+        ],
+        "route": [
+          "POST /api/v1/tenants/:slug/first-admin/reset"
+        ],
+        "code_refs": [
+          "lib/letflow/routers/tenants.ex:274",
+          "lib/letflow/routers/tenants.ex:969",
+          "lib/letflow/tenant_first_admin_reset.ex:46"
+        ],
+        "result": "200 {tenant_id, mail: mailed|refused_allow_list|failed, one_time_password}: the provisioner re-issues the first administrator's one-time password, ONE mail is tried, and the password is in the answer unless it was mailed (never logged, stored or audited); no first administrator on record 409; unknown tenant 404; provisioner down 503; a tenant admin 403 (T-4483)"
       }
     ],
     "inputs": [
@@ -540,7 +556,7 @@
         "code_refs": [
           "lib/letflow/routers/tenants.ex:254",
           "web/src/router.tsx:166",
-          "lib/letflow/routers/tenants.ex:276"
+          "lib/letflow/routers/tenants.ex:281"
         ],
         "result": "200 {tenant_id, slug, hostname, onboarding_id, changed}"
       },
@@ -558,7 +574,7 @@
         "code_refs": [
           "lib/letflow/routers/tenants.ex:258",
           "web/src/router.tsx:166",
-          "lib/letflow/routers/tenants.ex:276"
+          "lib/letflow/routers/tenants.ex:281"
         ],
         "result": "200 with hostname null"
       }
@@ -612,7 +628,7 @@
         ],
         "code_refs": [
           "lib/letflow/routers/tenants.ex:239",
-          "lib/letflow/routers/tenants.ex:570"
+          "lib/letflow/routers/tenants.ex:575"
         ],
         "result": "200 platform_policy_map"
       },
@@ -627,7 +643,7 @@
         ],
         "code_refs": [
           "lib/letflow/routers/tenants.ex:243",
-          "lib/letflow/routers/tenants.ex:582"
+          "lib/letflow/routers/tenants.ex:587"
         ],
         "result": "200; entry on tenant chain (nil actor) and platform chain (operator id)"
       },
@@ -642,7 +658,7 @@
         ],
         "code_refs": [
           "lib/letflow/routers/tenants.ex:249",
-          "lib/letflow/routers/tenants.ex:613"
+          "lib/letflow/routers/tenants.ex:618"
         ],
         "result": "200; the platform-owned solo_audited object"
       }
@@ -1739,7 +1755,7 @@
         ],
         "code_refs": [
           "lib/letflow/routers/tenants.ex:270",
-          "lib/letflow/routers/tenants.ex:766"
+          "lib/letflow/routers/tenants.ex:771"
         ],
         "result": "201 the promoted definition; 403 insufficient permissions; invalid source: invalid_promotion_source; any other source tenant: the zero-detail 404"
       }
@@ -1907,7 +1923,7 @@
         ],
         "code_refs": [
           "lib/letflow/routers/tenants.ex:215",
-          "lib/letflow/routers/tenants.ex:274"
+          "lib/letflow/routers/tenants.ex:279"
         ],
         "result": "an unmatched sub-path under the tenants mount answers the same 403 as a matched one"
       },
@@ -1971,7 +1987,7 @@
         ],
         "code_refs": [
           "lib/letflow/routers/tenants.ex:270",
-          "lib/letflow/routers/tenants.ex:766"
+          "lib/letflow/routers/tenants.ex:771"
         ],
         "result": "404 for an unknown id and for another tenant's id; the same body"
       }
@@ -2127,7 +2143,7 @@
         "code_refs": [
           "lib/letflow/routers/tenants.ex:223",
           "lib/letflow/routers/tenants.ex:231",
-          "lib/letflow/routers/tenants.ex:688"
+          "lib/letflow/routers/tenants.ex:693"
         ],
         "result": "409 platform tenant cannot be deactivated; 409 tenant was purged"
       }
@@ -2135,7 +2151,7 @@
     "inputs": [],
     "outputs": [],
     "refusals": [
-      "409 'the platform tenant cannot be deactivated' (lib/letflow/routers/tenants.ex:708)",
+      "409 'the platform tenant cannot be deactivated' (lib/letflow/routers/tenants.ex:713)",
       "403 tenant_inactive for the tenant's own callers (lib/letflow/plugs/tenant_status.ex:106, lib/letflow/plugs/auth_pipeline.ex:213)",
       "409 after purge"
     ],
@@ -2677,7 +2693,7 @@
           "POST /api/v1/tenants"
         ],
         "code_refs": [
-          "lib/letflow/routers/tenants.ex:397",
+          "lib/letflow/routers/tenants.ex:402",
           "lib/letflow/platform_processes/route_start.ex:43",
           "lib/letflow/platform_processes/route_start.ex:65"
         ],
