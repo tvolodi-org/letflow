@@ -185,6 +185,233 @@
       "entity_definition_id": "1797b9e8-a37a-af16-358f-be5aa795e365",
       "logical_shape_version": "caf694bf0045df061618fbd6b4e88d41ca9b145b1e2416ec67b25c385ece4719",
       "name": "hr_company_signer"
+    },
+    {
+      "definition_json": {
+        "description": "T-4424 / HR slice H2 (design h2-order-engine.md 4.1). One order of any kind; unbound type, a draft has no number (the number is on the register row at approval). Restricted at install like the H1 types; written only by the HR order routes.",
+        "display_name": "HR Order",
+        "fields": [
+          {
+            "name": "kind",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "series",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "state",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "order_date",
+            "queried": true,
+            "required": true,
+            "type": "date"
+          },
+          {
+            "name": "place",
+            "type": "string"
+          },
+          {
+            "name": "title",
+            "type": "string"
+          },
+          {
+            "name": "legal_basis",
+            "type": "string"
+          },
+          {
+            "name": "basis",
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "type": "json"
+          },
+          {
+            "name": "employees",
+            "type": "json"
+          },
+          {
+            "name": "cancels_order_id",
+            "queried": true,
+            "type": "string"
+          },
+          {
+            "name": "cancelled_by_order_id",
+            "type": "string"
+          },
+          {
+            "name": "register_row_id",
+            "type": "string"
+          }
+        ],
+        "name": "hr_order"
+      },
+      "display_name": "HR Order",
+      "entity_definition_id": "9e6f7d86-51e5-c75a-cbd8-9240ee3392fd",
+      "logical_shape_version": "7d2b6a7af9c30e423865a7806c0ae9ec35b5f50174a99d0ff204c79053a3edb3",
+      "name": "hr_order"
+    },
+    {
+      "definition_json": {
+        "description": "T-4424 / HR slice H2 (design 4.1, 4.2). One register line of the HR order series 'ls': the number of one approved order. Bound to the number definition hr.order.ls at install; written only inside the approve transaction (D-225, a register, not a ledger).",
+        "display_name": "HR Order Register L/S",
+        "fields": [
+          {
+            "name": "order_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "kind",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "order_date",
+            "queried": true,
+            "required": true,
+            "type": "date"
+          },
+          {
+            "name": "employee_short_names",
+            "type": "string"
+          },
+          {
+            "name": "approved_by",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "approved_at",
+            "required": true,
+            "type": "datetime"
+          }
+        ],
+        "foreign_keys": [
+          {
+            "field": "order_id",
+            "name": "fk_hr_order_reg_ls_order_id",
+            "references_entity": "hr_order"
+          }
+        ],
+        "name": "hr_order_reg_ls"
+      },
+      "display_name": "HR Order Register L/S",
+      "entity_definition_id": "a6f5ad2e-51c7-cd6f-cba7-9910660cfd55",
+      "logical_shape_version": "595f9571667b2d0a2b50e20437eb50b9441d0db3871ce9b4c1d39f8a3cff594a",
+      "name": "hr_order_reg_ls"
+    },
+    {
+      "definition_json": {
+        "description": "T-4424 / HR slice H2 (design 4.1, 4.2). One register line of the HR order series 'k': the number of one approved order. Bound to the number definition hr.order.k at install; written only inside the approve transaction (D-225, a register, not a ledger).",
+        "display_name": "HR Order Register K",
+        "fields": [
+          {
+            "name": "order_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "kind",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "order_date",
+            "queried": true,
+            "required": true,
+            "type": "date"
+          },
+          {
+            "name": "employee_short_names",
+            "type": "string"
+          },
+          {
+            "name": "approved_by",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "approved_at",
+            "required": true,
+            "type": "datetime"
+          }
+        ],
+        "foreign_keys": [
+          {
+            "field": "order_id",
+            "name": "fk_hr_order_reg_k_order_id",
+            "references_entity": "hr_order"
+          }
+        ],
+        "name": "hr_order_reg_k"
+      },
+      "display_name": "HR Order Register K",
+      "entity_definition_id": "defde3bf-2499-b84d-9c6c-9e1d746d601d",
+      "logical_shape_version": "541a1161072958d2c1a27eafaa847ff6031536fdd7a3f0ea99f31840ff20a05c",
+      "name": "hr_order_reg_k"
+    },
+    {
+      "definition_json": {
+        "description": "T-4424 / HR slice H2 (design 4.1, 4.2). One register line of the HR order series 'p': the number of one approved order. Bound to the number definition hr.order.p at install; written only inside the approve transaction (D-225, a register, not a ledger).",
+        "display_name": "HR Order Register P",
+        "fields": [
+          {
+            "name": "order_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "kind",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "order_date",
+            "queried": true,
+            "required": true,
+            "type": "date"
+          },
+          {
+            "name": "employee_short_names",
+            "type": "string"
+          },
+          {
+            "name": "approved_by",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "approved_at",
+            "required": true,
+            "type": "datetime"
+          }
+        ],
+        "foreign_keys": [
+          {
+            "field": "order_id",
+            "name": "fk_hr_order_reg_p_order_id",
+            "references_entity": "hr_order"
+          }
+        ],
+        "name": "hr_order_reg_p"
+      },
+      "display_name": "HR Order Register P",
+      "entity_definition_id": "f17c7884-0144-1801-ea8e-b5fef1b0fe27",
+      "logical_shape_version": "800c43f32623370c0bd9dba12b68e2e35959cceffd1a8ea0f0b7fc1a9c7e402b",
+      "name": "hr_order_reg_p"
     }
   ],
   "exported_at": "2026-10-19T00:00:00Z",
@@ -194,5 +421,5 @@
   "pack_id": "letflow-hr",
   "service_catalog_entries": [],
   "variable_schemas": [],
-  "version": "0.2.0"
+  "version": "0.3.0"
 }

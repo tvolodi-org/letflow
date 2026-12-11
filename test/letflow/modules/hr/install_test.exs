@@ -23,7 +23,14 @@ defmodule Letflow.Modules.Hr.InstallTest do
   alias Letflow.TenantFixture
   alias Letflow.TenantProvisioning.ColumnPromotion
 
-  @types ["hr_employee_card", "hr_company_signer"]
+  @types [
+    "hr_employee_card",
+    "hr_company_signer",
+    "hr_order",
+    "hr_order_reg_ls",
+    "hr_order_reg_k",
+    "hr_order_reg_p"
+  ]
   @install_opts Letflow.Routers.TenantModules.init([])
 
   setup do
@@ -71,7 +78,7 @@ defmodule Letflow.Modules.Hr.InstallTest do
     assert restricted(ctx.schema) == []
   end
 
-  test "I-2: install activates the two types, manages them and writes one restriction row each",
+  test "I-2: install activates the six types, manages them and writes one restriction row each",
        ctx do
     assert install(ctx.tenant_id, "org").status == 201
     conn = install(ctx.tenant_id, "hr")
@@ -108,5 +115,40 @@ defmodule Letflow.Modules.Hr.InstallTest do
     for type <- @types do
       assert {:ok, :denied} = TypeAccess.authorized?(admin, type, ctx.schema)
     end
+  end
+
+  test "I-4: install binds the three HR series to their register types with the P-3 suffix",
+       ctx do
+    assert install(ctx.tenant_id, "org").status == 201
+    assert install(ctx.tenant_id, "hr").status == 201
+
+    rows =
+      Letflow.NumberSequences.list_definitions(ctx.schema)
+      |> Enum.map(&{&1.key, &1.entity_type, &1.prefix, &1.padding, &1.period, &1.suffix})
+
+    assert rows == [
+             {"hr.order.k", "hr_order_reg_k", "HR", 2, "year", "К"},
+             {"hr.order.ls", "hr_order_reg_ls", "HR", 2, "none", "Л/С"},
+             {"hr.order.p", "hr_order_reg_p", "HR", 2, "year", "П"}
+           ]
+
+    # hr_order itself is unbound: a draft has no number
+    assert Letflow.NumberSequences.fetch_binding("hr_order", ctx.schema) == :none
+  end
+
+  test "I-5: a module id only lets a type managed by THAT module be bound", ctx do
+    assert install(ctx.tenant_id, "org").status == 201
+    assert install(ctx.tenant_id, "hr").status == 201
+
+    attrs = %{key: "x.other", entity_type: "hr_order", prefix: "X", padding: 2, period: "none"}
+
+    assert {:error, :entity_type_managed} =
+             Letflow.NumberSequences.create_definition(attrs, ctx.schema)
+
+    assert {:error, :entity_type_managed} =
+             Letflow.NumberSequences.create_definition(attrs, ctx.schema, module_id: "org")
+
+    assert {:ok, _} =
+             Letflow.NumberSequences.create_definition(attrs, ctx.schema, module_id: "hr")
   end
 end
