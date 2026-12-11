@@ -1360,8 +1360,13 @@ defmodule Letflow.Tasks do
   defp decode_page_position(raw, _sort) when is_binary(raw) do
     with {:ok, %Pagination.Cursor{inner: inner}} <-
            Pagination.decode_cursor(raw, @list_cursor_prefix, byte_size(@list_cursor_prefix)),
-         {:ok, [offset]} <-
-           Pagination.decode_seek_parts(inner, @list_cursor_prefix, [:skip, :skip, :skip, :int]),
+         {:ok, [_id, _inserted_at, offset]} <-
+           Pagination.decode_seek_parts(inner, @list_cursor_prefix, [
+             :skip,
+             :uuid,
+             :datetime_us,
+             :int
+           ]),
          true <- offset >= 0 do
       {:ok, offset}
     else
