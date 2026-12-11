@@ -457,7 +457,7 @@ The Chief HR Officer prints each of the five hiring forms filled or empty; the t
 
 ## BP-HR-71 -- See an employee's documents and start an unlinked document from the card
 
-On the employee card tab Documents the Chief HR Officer sees the orders that name the employee and starts a new unlinked document, which opens H2's draft form with the first line prefilled; save, approve and print follow BP-HR-25 (H7). PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
+On the employee card tab Documents the Chief HR Officer sees the orders that name the employee and starts a new unlinked document, which opens H2's draft form with the first line prefilled; save, approve and print follow BP-HR-25 (H7). The list and the unlinked-kinds setting are built (task H7-1, T-4442); the card tab and the New document menu are planned (H7-3). Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
 
 **Actors and their permissions.**
 
@@ -465,7 +465,7 @@ On the employee card tab Documents the Chief HR Officer sees the orders that nam
 
 **Steps.**
 
-1. **Chief HR Officer (a user in the hr_officers list)**: screen `employee card (H1), tab Documents`, `New document menu`, `H2 draft form hr/orders/new?kind=bonus`, call `GET /api/v1/modules/hr/employees/:id/documents (planned)`, function `list of the employee as the order's employee or as a line`, `the unlinked kinds of the module setting`
+1. **Chief HR Officer (a user in the hr_officers list)**: screen `employee card (H1), tab Documents`, `New document menu`, `H2 draft form hr/orders/new?kind=bonus`, call `GET /api/v1/modules/hr/employees/:id/documents`, function `list of the employee as the order's employee or as a line`, `the unlinked kinds of the module setting`
    Result: planned: the order is a row of the Documents tab of every employee it lists
 
 **Refusals.**
