@@ -361,6 +361,8 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  {"GET", "/employees/:id/documents", :tenant_wide},
                  # T-4426: Execute and approve (mode one person), tenant-wide
                  {"POST", "/orders/:id/approve", :tenant_wide},
+                 # T-4427: cancel by a cancelling order, tenant-wide
+                 {"POST", "/orders/:id/cancel", :tenant_wide},
                  # REQ-835: the LedgerSettings router (negative balance switch): list and switch, both declared tenant-wide
                  {"GET", "/", :tenant_wide},
                  {"PUT", "/:registration", :tenant_wide},

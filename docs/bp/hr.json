@@ -341,10 +341,14 @@
           "NumberSequences.cancel_number/4"
         ],
         "route": [
-          "POST /orders/:id/cancel (planned)",
-          "POST /orders/:cid/approve (planned)"
+          "POST /api/v1/modules/hr/orders/:id/cancel",
+          "POST /api/v1/modules/hr/orders/:id/approve"
         ],
-        "code_refs": [],
+        "code_refs": [
+          "lib/letflow/modules/hr/router.ex:109",
+          "lib/letflow/modules/hr/orders.ex:130",
+          "lib/letflow/modules/hr/orders.ex:159"
+        ],
         "result": "planned: old order cancelled, number stays as a logged gap; cancelling order numbered"
       }
     ],
