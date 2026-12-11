@@ -2091,7 +2091,7 @@ OWNER: tenants need their own business logic for the same step. PM decision 10 D
 
 **Steps.**
 
-1. **tenant administrator**: screen `Definitions list, Copy as draft (web/src/pages/definitions/DefinitionListPage.tsx:145)`, call `POST /definitions`, function `Letflow.Definitions.create (copy as draft)`
+1. **tenant administrator**: screen `Definitions list, handleCopy: Copy as draft (web/src/pages/definitions/DefinitionListPage.tsx:145)`, call `POST /definitions`, function `Letflow.Definitions.create (copy as draft)`
    Result: a draft copy with no stamp; its module_writes lines would be refused at activation today (module_write_stamp_missing)
 2. **tenant administrator**: screen `definition screen binding block (planned)`, call `PUT /process-bindings/:standard_key (planned)`, function `Letflow.Definitions.Bindings.bind/4 (planned)`, `Bindings.locked_nodes_match?/2 (planned)`
    Result: one binding row per key plus an audit entry; refused 422 when a locked node was changed
