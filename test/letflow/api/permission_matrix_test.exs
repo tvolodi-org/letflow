@@ -165,7 +165,8 @@ defmodule Letflow.Api.PermissionMatrixTest do
                "stock" => Letflow.Modules.Stock.manifest().version,
                "assets" => Letflow.Modules.Assets.manifest().version,
                "mes_core" => Letflow.Modules.MesCore.manifest().version,
-               "maintenance" => Letflow.Modules.Maintenance.manifest().version
+               "maintenance" => Letflow.Modules.Maintenance.manifest().version,
+               "hr" => Letflow.Modules.Hr.manifest().version
              }
 
       for role <- golden.roles do
@@ -1343,7 +1344,8 @@ defmodule Letflow.Api.PermissionMatrixTest do
                Letflow.Modules.Stock,
                Letflow.Modules.Assets,
                Letflow.Modules.MesCore,
-               Letflow.Modules.Maintenance
+               Letflow.Modules.Maintenance,
+               Letflow.Modules.Hr
              ]
 
       # The :dev read is done by the CI step itself: config/dev.exs raises when
@@ -1358,7 +1360,8 @@ defmodule Letflow.Api.PermissionMatrixTest do
         Letflow.Modules.Stock,
         Letflow.Modules.Assets,
         Letflow.Modules.MesCore,
-        Letflow.Modules.Maintenance
+        Letflow.Modules.Maintenance,
+        Letflow.Modules.Hr
       ]
 
       assert PermissionMatrix.check_module_list(

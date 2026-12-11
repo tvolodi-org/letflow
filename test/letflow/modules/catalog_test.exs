@@ -55,6 +55,7 @@ defmodule Letflow.Modules.CatalogTest do
       # GH #3894 (REQ-748) adds Letflow.Modules.Assets right after Stock.
       # T-1841 (MES M1) adds Letflow.Modules.MesCore right after Assets.
       # REQ-893 adds Letflow.Modules.Maintenance right after MesCore.
+      # T-4404 (HR B1) adds Letflow.Modules.Hr right after Maintenance.
       assert Catalog.entry_modules() == [
                Letflow.Modules.Exam,
                Letflow.Modules.Org,
@@ -66,6 +67,7 @@ defmodule Letflow.Modules.CatalogTest do
                Letflow.Modules.Assets,
                Letflow.Modules.MesCore,
                Letflow.Modules.Maintenance,
+               Letflow.Modules.Hr,
                # T-1641: QA-only demo module, test list only.
                Letflow.Modules.RuntimeDemo,
                Letflow.Modules.Fixture,
@@ -112,7 +114,7 @@ defmodule Letflow.Modules.CatalogTest do
       config_source = File.read!(Path.join([File.cwd!(), "config", "config.exs"]))
 
       assert config_source =~
-               ~r/config :letflow, :modules, \[\s*Letflow\.Modules\.Exam,\s*Letflow\.Modules\.Org,\s*Letflow\.Modules\.CatalogItems,\s*Letflow\.Modules\.Procurement,\s*Letflow\.Modules\.Locations,\s*Letflow\.Modules\.Codes,\s*Letflow\.Modules\.Stock,\s*Letflow\.Modules\.Assets,\s*Letflow\.Modules\.MesCore,\s*Letflow\.Modules\.Maintenance\s*\]/
+               ~r/config :letflow, :modules, \[\s*Letflow\.Modules\.Exam,\s*Letflow\.Modules\.Org,\s*Letflow\.Modules\.CatalogItems,\s*Letflow\.Modules\.Procurement,\s*Letflow\.Modules\.Locations,\s*Letflow\.Modules\.Codes,\s*Letflow\.Modules\.Stock,\s*Letflow\.Modules\.Assets,\s*Letflow\.Modules\.MesCore,\s*Letflow\.Modules\.Maintenance,\s*Letflow\.Modules\.Hr\s*\]/
     end
   end
 
