@@ -2317,7 +2317,7 @@ defmodule Letflow.Identity do
   defp decode_tenants_offset(nil), do: {:ok, 0}
 
   defp decode_tenants_offset(%Pagination.Cursor{inner: inner}) do
-    case Pagination.decode_seek_parts(inner, "O:", [:skip, :int, :skip]) do
+    case Pagination.decode_seek_parts(inner, "O:", [:skip, :int]) do
       {:ok, [offset]} when offset >= 0 -> {:ok, offset}
       _ -> {:error, :invalid_cursor}
     end
@@ -2325,7 +2325,7 @@ defmodule Letflow.Identity do
 
   defp build_tenants_offset_cursor(offset) do
     "O:"
-    |> Pagination.build_raw_cursor_timestamp_key(System.system_time(:microsecond), offset, 0)
+    |> Pagination.build_raw_cursor(System.system_time(:microsecond), Integer.to_string(offset))
     |> Pagination.encode_cursor()
   end
 
