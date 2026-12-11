@@ -1023,7 +1023,9 @@ The administrator defines a numbering (prefix, padding, period) for an entity ty
 1. **TENANT_ADMIN**: call `POST /api/v1/number-sequences`
    Result: a definition is created (201)
 2. **TENANT_ADMIN**: call `GET /api/v1/number-sequences`
-   Result: definitions are listed ordered by key
+   Result: definitions are listed ordered by key, each with its last used number of the current period (counter)
+3. **CHIEF_HR_OFFICER**: call `PUT /api/v1/number-sequences/:key/counter`, function `Letflow.NumberSequences.set_counter/5`
+   Result: BUILT (T-4374, D-262 item 4, API level): the HR permission (HrAccess, not the administrator's) sets the last used number of a series, never below a number already issued, with an audit line (who, series, old, new, reason). NOT BUILT: the stored grant that lets a tenant administrator give HrAccess (comes with the HR module) and the edit screen
 
 **Refusals.**
 

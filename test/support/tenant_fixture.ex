@@ -256,6 +256,7 @@ defmodule Letflow.TenantFixture do
     "tenant_module_upgrades",
     "tenant_modules",
     "tenant_role",
+    "time_codes",
     "timers",
     "tokens",
     # T-2133: upload events for the deletion-proof rolling-hour rate limit.

@@ -1,0 +1,118 @@
+{
+  "country": "KZ",
+  "source": "UNVERIFIED against the Labour Code and form T-13; the owner's sample timesheet (D-268, docs/bp/hr/codes-table.md section 3): only the sample's eight codes are prefilled",
+  "kinds": [
+    {
+      "kind": "worked_day",
+      "code": "hours",
+      "legend": "Число — отработанные часы",
+      "counts_as_worked": true,
+      "in_totals": true
+    },
+    {
+      "kind": "shortened_day",
+      "code": "hours",
+      "legend": null,
+      "counts_as_worked": true,
+      "in_totals": true
+    },
+    {
+      "kind": "night_work",
+      "code": null,
+      "legend": null,
+      "counts_as_worked": true,
+      "in_totals": false
+    },
+    {
+      "kind": "overtime",
+      "code": null,
+      "legend": null,
+      "counts_as_worked": true,
+      "in_totals": false
+    },
+    {
+      "kind": "holiday_work",
+      "code": null,
+      "legend": null,
+      "counts_as_worked": true,
+      "in_totals": false
+    },
+    {
+      "kind": "day_off",
+      "code": "В",
+      "legend": "Выходной день",
+      "counts_as_worked": false,
+      "in_totals": false
+    },
+    {
+      "kind": "public_holiday",
+      "code": "П",
+      "legend": "Праздничный день",
+      "counts_as_worked": false,
+      "in_totals": false
+    },
+    {
+      "kind": "annual_leave",
+      "code": "О",
+      "legend": "Ежегодный оплачиваемый отпуск",
+      "counts_as_worked": false,
+      "in_totals": true
+    },
+    {
+      "kind": "additional_leave",
+      "code": null,
+      "legend": null,
+      "counts_as_worked": false,
+      "in_totals": false
+    },
+    {
+      "kind": "unpaid_leave",
+      "code": "ОЗ",
+      "legend": "Отпуск без сохранения заработной платы",
+      "counts_as_worked": false,
+      "in_totals": false
+    },
+    {
+      "kind": "study_leave",
+      "code": null,
+      "legend": null,
+      "counts_as_worked": false,
+      "in_totals": false
+    },
+    {
+      "kind": "maternity_childcare_leave",
+      "code": null,
+      "legend": null,
+      "counts_as_worked": false,
+      "in_totals": false
+    },
+    {
+      "kind": "sick_leave",
+      "code": "Б",
+      "legend": "Больничный (временная нетрудоспособность)",
+      "counts_as_worked": false,
+      "in_totals": true
+    },
+    {
+      "kind": "business_trip",
+      "code": "К",
+      "legend": "Командировка",
+      "counts_as_worked": false,
+      "in_totals": true
+    },
+    {
+      "kind": "downtime",
+      "code": null,
+      "legend": null,
+      "counts_as_worked": false,
+      "in_totals": false
+    },
+    {
+      "kind": "absence",
+      "code": "Н",
+      "legend": "Неявка без уважительной причины",
+      "counts_as_worked": false,
+      "in_totals": true
+    }
+  ]
+}
