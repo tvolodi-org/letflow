@@ -1,0 +1,364 @@
+defmodule Letflow.Modules.Hr.OrdersTest do
+  @moduledoc """
+  T-4425 (HR slice H2, build task B2; design `docs/bp/hr/h2-order-engine.md` 4.4, 5.1, 6): draft
+  orders through the HR routes.
+
+  Tests: R-1 create a bonus draft (state draft, series k, no number); R-2 read it back and list it
+  with the filters; R-3 edit; R-4 delete (read then 404); R-5 refusals write nothing (unknown
+  kind, cancellation, no employees, a candidate card, a foreign card, blank basis, a 501-byte
+  basis, bad amount, forbidden key); R-6 a non-draft is neither edited nor deleted; R-7 a caller
+  without `:HrAccess` is refused with the same answer for a real and an unknown id (INV-5);
+  R-8 tenant B never sees or touches an order of tenant A (INV-10).
+
+  `async: false`: tenant provisioning switches the sandbox to `:auto`. Invented people only (D-261).
+  """
+
+  use Letflow.DataCase, async: false
+
+  import Ecto.Query, only: [from: 2]
+  import Plug.Conn
+  import Plug.Test
+
+  alias Letflow.Api.HrOfficers, as: Officers
+  alias Letflow.Definitions.SolutionPackArtefactBase
+  alias Letflow.Definitions.SolutionPackInstall
+  alias Letflow.Entities.EventTypes
+  alias Letflow.Entities.ManagedTypes
+  alias Letflow.Entities.Records
+  alias Letflow.Identity.User
+  alias Letflow.Modules.Hr
+  alias Letflow.Modules.Hr.Router, as: HrRouter
+  alias Letflow.Modules.Org
+  alias Letflow.TenantFixture
+  alias Letflow.TenantProvisioning.ColumnPromotion
+
+  @install_opts Letflow.Routers.TenantModules.init([])
+  @hr_opts HrRouter.init([])
+
+  setup do
+    a = TenantFixture.provisioned_tenant!(slug_prefix: "t4425-a")
+    b = TenantFixture.provisioned_tenant!(slug_prefix: "t4425-b")
+
+    on_exit(fn ->
+      for t <- [a, b] do
+        Repo.delete_all(from(i in SolutionPackInstall, where: i.tenant_id == ^t.tenant_id))
+        Repo.delete_all(from(x in SolutionPackArtefactBase, where: x.tenant_id == ^t.tenant_id))
+        Repo.delete_all(from(cp in ColumnPromotion, where: cp.tenant_id == ^t.tenant_id))
+      end
+    end)
+
+    for t <- [a, b] do
+      {:ok, _} = EventTypes.seed!(t.schema_name)
+      assert install(t.tenant_id, "org").status == 201
+      assert install(t.tenant_id, "hr").status == 201
+    end
+
+    officer = user!(a.schema_name)
+    {:ok, _} = Officers.put(a.schema_name, [officer.id], "test", %{user_id: officer.id})
+    officer_b = user!(b.schema_name)
+    {:ok, _} = Officers.put(b.schema_name, [officer_b.id], "test", %{user_id: officer_b.id})
+
+    {:ok,
+     a: a,
+     b: b,
+     o: officer.id,
+     ob: officer_b.id,
+     c1: card!(a.schema_name, "working"),
+     c2: card!(a.schema_name, "working"),
+     cand: card!(a.schema_name, "candidate"),
+     cb: card!(b.schema_name, "working"),
+     other: user!(a.schema_name).id}
+  end
+
+  defp install(tenant_id, module_id) do
+    conn(:post, "/")
+    |> Map.put(:body_params, %{"module_id" => module_id, "rationale" => "T-4425 install"})
+    |> put_req_header("content-type", "application/json")
+    |> assign(:auth_context, %{
+      user_id: Ecto.UUID.generate(),
+      tenant_id: tenant_id,
+      roles: ["TENANT_ADMIN"]
+    })
+    |> assign(:trace_id, "t4425-install-trace")
+    |> Letflow.Routers.TenantModules.call(@install_opts)
+  end
+
+  defp user!(schema) do
+    n = System.unique_integer([:positive])
+
+    %User{}
+    |> User.create_changeset(%{
+      "username" => "hrofficer#{n}",
+      "email" => "hrofficer#{n}@example.test",
+      "display_name" => "Invented Person #{n}"
+    })
+    |> Repo.insert!(prefix: schema)
+  end
+
+  # An invented card written under the hr Owner (the generic routes refuse the managed type).
+  defp card!(schema, status) do
+    n = System.unique_integer([:positive])
+
+    fv = %{
+      "org_employee_id" => org_employee!(schema),
+      "surname" => "Testov#{n}",
+      "name" => "Aman",
+      "gender" => "male",
+      "status" => status
+    }
+
+    owner = ManagedTypes.owner_for!(Hr)
+
+    attrs = %{
+      entity_type: "hr_employee_card",
+      field_values: fv,
+      actor_id: Ecto.UUID.generate(),
+      idempotency_key: Ecto.UUID.generate()
+    }
+
+    # scope-all: SEC-518-R1 (test fixture: invented card)
+    {:ok, %{record: r}} = Records.create_record(attrs, schema, owner)
+    r.record_id
+  end
+
+  # An invented org employee (the card's real foreign key points at it), made through the org API.
+  defp org_employee!(schema) do
+    n = System.unique_integer([:positive])
+    o = fn -> %{actor_id: Ecto.UUID.generate(), idempotency_key: Ecto.UUID.generate()} end
+    bin = String.pad_leading("#{n}", 12, "1")
+
+    {:ok, le} =
+      Org.create_legal_entity(
+        schema,
+        %{"code" => "LE#{n}", "name" => "Co #{n}", "bin" => bin},
+        o.()
+      )
+
+    {:ok, site} =
+      Org.create_site(
+        schema,
+        %{"code" => "S#{n}", "name" => "Site", "legal_entity_id" => le["record_id"]},
+        o.()
+      )
+
+    {:ok, unit} =
+      Org.create_unit(
+        schema,
+        %{
+          "code" => "U#{n}",
+          "name" => "Unit",
+          "legal_entity_id" => le["record_id"],
+          "site_id" => site["record_id"]
+        },
+        o.()
+      )
+
+    {:ok, emp} =
+      Org.create_employee(
+        schema,
+        %{
+          "code" => "E#{n}",
+          "full_name" => "Invented Person #{n}",
+          "org_unit_id" => unit["record_id"]
+        },
+        o.()
+      )
+
+    emp["record_id"]
+  end
+
+  defp hr_call(t, method, path, user_id, body \\ %{}, query \\ %{}) do
+    conn(method, path)
+    |> Map.put(:body_params, body)
+    |> Map.put(:query_params, query)
+    |> put_req_header("content-type", "application/json")
+    |> assign(:auth_context, %{user_id: user_id, tenant_id: t.tenant_id, roles: ["TENANT_ADMIN"]})
+    |> assign(:scoped_opts, prefix: t.schema_name)
+    |> assign(:trace_id, "t4425-trace")
+    |> HrRouter.call(@hr_opts)
+  end
+
+  defp body_of(conn), do: Jason.decode!(conn.resp_body)
+
+  defp bonus(ids, extra \\ %{}) do
+    lines = Enum.map(ids, &%{"employee_id" => &1, "amount" => "150000.50"})
+
+    Map.merge(
+      %{
+        "kind" => "bonus",
+        "order_date" => "2026-03-10",
+        "basis" => "Quarter results",
+        "employees" => ids,
+        "body" => %{"reason" => "Quarter results", "lines" => lines}
+      },
+      extra
+    )
+  end
+
+  defp create!(t, o, ids) do
+    conn = hr_call(t, :post, "/orders", o, bonus(ids))
+    assert conn.status == 201
+    body_of(conn)
+  end
+
+  test "R-1: create a bonus draft", %{a: a, o: o, c1: c1, c2: c2} do
+    order = create!(a, o, [c1, c2])
+    assert order["state"] == "draft"
+    assert order["series"] == "k"
+    assert order["kind"] == "bonus"
+    assert order["employees"] == [c1, c2]
+    refute Map.has_key?(order, "register_row_id")
+  end
+
+  test "R-2: read and list with filters", %{a: a, o: o, c1: c1, c2: c2} do
+    order = create!(a, o, [c1])
+    _other = hr_call(a, :post, "/orders", o, bonus([c2], %{"order_date" => "2025-01-05"}))
+
+    got = hr_call(a, :get, "/orders/#{order["record_id"]}", o)
+    assert got.status == 200
+    assert body_of(got)["basis"] == "Quarter results"
+
+    all = body_of(hr_call(a, :get, "/orders", o))
+    assert length(all["items"]) == 2
+    assert all["truncated"] == false
+    # newest date first
+    assert hd(all["items"])["order_date"] == "2026-03-10"
+
+    assert [%{"record_id" => id}] =
+             body_of(hr_call(a, :get, "/orders", o, %{}, %{"year" => "2026"}))["items"]
+
+    assert id == order["record_id"]
+    assert body_of(hr_call(a, :get, "/orders", o, %{}, %{"series" => "p"}))["items"] == []
+
+    assert body_of(hr_call(a, :get, "/orders", o, %{}, %{"state" => "draft", "series" => "k"}))[
+             "items"
+           ]
+           |> length() == 2
+
+    assert hr_call(a, :get, "/orders", o, %{}, %{"series" => "zz"}).status == 422
+    assert hr_call(a, :get, "/orders", o, %{}, %{"year" => "20x6"}).status == 422
+  end
+
+  test "R-3: edit a draft", %{a: a, o: o, c1: c1, c2: c2} do
+    order = create!(a, o, [c1])
+    id = order["record_id"]
+    body = %{"basis" => "New basis", "employees" => [c2], "body" => bonus([c2])["body"]}
+    conn = hr_call(a, :patch, "/orders/#{id}", o, body)
+    assert conn.status == 200
+    assert body_of(conn)["basis"] == "New basis"
+    assert body_of(conn)["employees"] == [c2]
+    assert body_of(hr_call(a, :get, "/orders/#{id}", o))["employees"] == [c2]
+
+    for key <- ~w(kind state series register_row_id) do
+      assert hr_call(a, :patch, "/orders/#{id}", o, %{key => "x"}).status == 422
+    end
+
+    assert body_of(hr_call(a, :get, "/orders/#{id}", o))["state"] == "draft"
+  end
+
+  test "R-4: delete a draft", %{a: a, o: o, c1: c1} do
+    id = create!(a, o, [c1])["record_id"]
+    assert hr_call(a, :delete, "/orders/#{id}", o).status == 204
+    assert hr_call(a, :get, "/orders/#{id}", o).status == 404
+    assert hr_call(a, :delete, "/orders/#{id}", o).status == 404
+    assert body_of(hr_call(a, :get, "/orders", o))["items"] == []
+  end
+
+  test "R-5: refusals write nothing", %{a: a, o: o, c1: c1, cand: cand, cb: cb} do
+    refuse = fn body, code ->
+      conn = hr_call(a, :post, "/orders", o, body)
+      assert conn.status == 422, "expected 422 for #{code}, got #{conn.status}"
+      assert body_of(conn)["detail"] =~ code or conn.resp_body =~ code
+    end
+
+    refuse.(bonus([c1], %{"kind" => "nonsense"}), "unknown_order_kind")
+    refuse.(bonus([c1], %{"kind" => "cancellation"}), "unknown_order_kind")
+    refuse.(bonus([]), "employees_invalid")
+    refuse.(bonus([c1, c1]), "employees_invalid")
+    refuse.(bonus([cand]), "employees_invalid")
+    refuse.(bonus([cb]), "employees_invalid")
+    refuse.(bonus([Ecto.UUID.generate()]), "employees_invalid")
+    refuse.(bonus([c1], %{"basis" => "  "}), "field_invalid")
+    refuse.(bonus([c1], %{"basis" => String.duplicate("a", 501)}), "field_invalid")
+    refuse.(bonus([c1], %{"title" => String.duplicate("a", 501)}), "field_invalid")
+    refuse.(bonus([c1], %{"order_date" => "2026-13-40"}), "field_invalid")
+
+    refuse.(
+      bonus([c1], %{
+        "body" => %{"reason" => "x", "lines" => [%{"employee_id" => c1, "amount" => "0"}]}
+      }),
+      "field_invalid"
+    )
+
+    refuse.(
+      bonus([c1], %{
+        "body" => %{"reason" => "x", "lines" => [%{"employee_id" => c1, "amount" => "1.234"}]}
+      }),
+      "field_invalid"
+    )
+
+    refuse.(
+      bonus([c1], %{
+        "body" => %{"reason" => "x", "lines" => [%{"employee_id" => cb, "amount" => "5"}]}
+      }),
+      "field_invalid"
+    )
+
+    refuse.(bonus([c1], %{"state" => "approved"}), "field_not_allowed")
+    refuse.(bonus([c1], %{"tenant_id" => "x"}), "field_not_allowed")
+
+    assert body_of(hr_call(a, :get, "/orders", o))["items"] == []
+  end
+
+  test "R-6: a non-draft is neither edited nor deleted", %{a: a, o: o, c1: c1} do
+    id = create!(a, o, [c1])["record_id"]
+    approve_for_test!(a, id)
+    assert hr_call(a, :patch, "/orders/#{id}", o, %{"basis" => "x"}).status == 422
+    assert hr_call(a, :delete, "/orders/#{id}", o).status == 422
+    assert body_of(hr_call(a, :get, "/orders/#{id}", o))["state"] == "approved"
+  end
+
+  # B3 builds approval; the test moves the state with the module authority.
+  defp approve_for_test!(t, id) do
+    {:ok, rec} = Letflow.Modules.ReadApi.lookup(t.schema_name, id, ["hr_order"])
+    fv = Map.drop(rec, ["record_id", "entity_type"]) |> Map.put("state", "approved")
+
+    attrs = %{
+      entity_type: "hr_order",
+      record_id: id,
+      field_values: fv,
+      actor_id: Ecto.UUID.generate(),
+      idempotency_key: Ecto.UUID.generate()
+    }
+
+    # scope-all: SEC-518-R1 (test fixture: state move)
+    {:ok, _} = Records.update_record(attrs, t.schema_name, ManagedTypes.owner_for!(Hr))
+  end
+
+  test "R-7: no HrAccess is refused the same for a real and an unknown id", ctx do
+    %{a: a, o: o, c1: c1, other: other} = ctx
+    id = create!(a, o, [c1])["record_id"]
+    real = hr_call(a, :get, "/orders/#{id}", other)
+    unknown = hr_call(a, :get, "/orders/#{Ecto.UUID.generate()}", other)
+    assert real.status == unknown.status
+    assert real.status == 403
+    assert hr_call(a, :get, "/orders", other).status == 403
+    assert hr_call(a, :post, "/orders", other, bonus([c1])).status == 403
+    assert hr_call(a, :delete, "/orders/#{id}", other).status == 403
+    assert body_of(hr_call(a, :get, "/orders/#{id}", o))["state"] == "draft"
+  end
+
+  test "R-8: another tenant never sees or touches the order", ctx do
+    %{a: a, b: b, o: o, ob: ob, c1: c1} = ctx
+    id = create!(a, o, [c1])["record_id"]
+    assert hr_call(b, :get, "/orders/#{id}", ob).status == 404
+    assert hr_call(b, :patch, "/orders/#{id}", ob, %{"basis" => "x"}).status == 404
+    assert hr_call(b, :delete, "/orders/#{id}", ob).status == 404
+    assert body_of(hr_call(b, :get, "/orders", ob))["items"] == []
+    # a tenant_id in the body is never read
+    assert hr_call(b, :post, "/orders", ob, bonus([c1], %{"tenant_id" => a.tenant_id})).status ==
+             422
+
+    assert body_of(hr_call(a, :get, "/orders/#{id}", o))["basis"] == "Quarter results"
+  end
+end

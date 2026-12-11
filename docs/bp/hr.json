@@ -278,13 +278,19 @@
           "signer_on/3"
         ],
         "route": [
-          "POST /orders (planned)",
-          "PATCH /orders/:id (planned)",
+          "POST /api/v1/modules/hr/orders",
+          "PATCH /api/v1/modules/hr/orders/:id",
+          "DELETE /api/v1/modules/hr/orders/:id",
           "POST /orders/:id/approve (planned)",
           "POST /orders/:id/print (planned)",
           "POST /orders/:id/close (planned)"
         ],
-        "code_refs": [],
+        "code_refs": [
+          "lib/letflow/modules/hr/router.ex:66",
+          "lib/letflow/modules/hr/router.ex:80",
+          "lib/letflow/modules/hr/router.ex:87",
+          "lib/letflow/modules/hr/orders.ex:47"
+        ],
         "result": "planned: order closed with its number; register line"
       }
     ],
@@ -383,10 +389,15 @@
           "history read"
         ],
         "route": [
-          "GET /orders (planned)",
+          "GET /api/v1/modules/hr/orders",
+          "GET /api/v1/modules/hr/orders/:id",
           "GET /orders/:id/history (planned)"
         ],
-        "code_refs": [],
+        "code_refs": [
+          "lib/letflow/modules/hr/router.ex:56",
+          "lib/letflow/modules/hr/router.ex:73",
+          "lib/letflow/modules/hr/orders.ex:92"
+        ],
         "result": "planned: the list; no IIN"
       }
     ],
