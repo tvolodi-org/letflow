@@ -61,11 +61,25 @@ defmodule Letflow.Modules.Hr.OrderKinds do
 
   @doc """
   The posting of a kind at approval, run inside the approve transaction (design 4.3). `bonus`
-  posts nothing (its register line is its only record); a kind with no posting yet (the
-  cancellation, until the cancel action) is refused so nothing is approved by accident. Later
-  slices add their clause; `{:error, reason}` refuses the approval and rolls back its number.
+  posts nothing (its register line is its only record); `cancellation` cancels the cited order
+  (`Orders.apply_cancellation/2`, T-4427); a kind with no posting yet is refused so nothing is
+  approved by accident. Later slices add their clause; `{:error, reason}` refuses the approval
+  and rolls back its number.
   """
   @spec post(term(), map(), map()) :: :ok | {:error, term()}
   def post("bonus", _order, _ctx), do: :ok
+
+  def post("cancellation", order, ctx),
+    do: Letflow.Modules.Hr.Orders.apply_cancellation(order, ctx)
+
   def post(_kind, _order, _ctx), do: {:error, :kind_not_postable}
+
+  @doc """
+  The reversal of a kind's postings, run when an order of that kind is cancelled (design 4.3).
+  `bonus` posted nothing, so it reverses nothing; a kind with no reversal yet refuses, so an order
+  is never cancelled without undoing its effect. `cancellation` is not cancellable.
+  """
+  @spec reverse(term(), map(), map()) :: :ok | {:error, term()}
+  def reverse("bonus", _order, _ctx), do: :ok
+  def reverse(_kind, _order, _ctx), do: {:error, :order_not_cancellable}
 end

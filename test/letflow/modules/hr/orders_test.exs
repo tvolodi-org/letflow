@@ -524,7 +524,7 @@ defmodule Letflow.Modules.Hr.OrdersTest do
     assert body_of(approve(a, o, id))["number"] == "HR-2026-01-К"
   end
 
-  test "B3-5: a refused kind post rolls the whole approval back", ctx do
+  test "B3-5: a refused post rolls the whole approval back", ctx do
     %{a: a, o: o, c1: c1, c2: c2} = ctx
 
     fv = %{
@@ -544,12 +544,12 @@ defmodule Letflow.Modules.Hr.OrdersTest do
       idempotency_key: Ecto.UUID.generate()
     }
 
-    # scope-all: SEC-518-R1 (test fixture: a draft of a kind with no posting)
+    # scope-all: SEC-518-R1 (test fixture: a cancelling draft that cites nothing)
     {:ok, %{record: r}} = Records.create_record(attrs, a.schema_name, ManagedTypes.owner_for!(Hr))
     before = length(events(a, r.record_id))
     conn = approve(a, o, r.record_id)
     assert conn.status == 422
-    assert conn.resp_body =~ "kind_not_postable"
+    assert conn.resp_body =~ "order_not_cancellable"
     assert length(events(a, r.record_id)) == before
     assert body_of(hr_call(a, :get, "/orders/#{r.record_id}", o))["state"] == "draft"
     id = create!(a, o, [c2])["record_id"]
@@ -563,5 +563,104 @@ defmodule Letflow.Modules.Hr.OrdersTest do
     assert approve(b, ob, id).status == 404
     assert approve(a, o, Ecto.UUID.generate()).status == 404
     assert body_of(hr_call(a, :get, "/orders/#{id}", o))["state"] == "draft"
+  end
+
+  # --- T-4427 (B4): cancel by a cancelling order ---------------------------------------------------
+
+  defp cancel(t, user, id, body \\ %{"reason" => "Entered in error", "basis" => "Memo 5"}),
+    do: hr_call(t, :post, "/orders/#{id}/cancel", user, body)
+
+  defp approved!(t, o, ids) do
+    id = create!(t, o, ids)["record_id"]
+    assert approve(t, o, id).status == 200
+    id
+  end
+
+  defp gap_lines(t, id),
+    do: Letflow.NumberSequences.list_gap_log(t.schema_name, record_ids: [id])
+
+  test "B4-1: cancel creates a draft citing the order, same series and employees", ctx do
+    %{a: a, o: o, c1: c1, c2: c2} = ctx
+    id = approved!(a, o, [c1, c2])
+    conn = cancel(a, o, id)
+    assert conn.status == 201
+    d = body_of(conn)
+    assert d["kind"] == "cancellation" and d["state"] == "draft" and d["series"] == "k"
+    assert d["cancels_order_id"] == id and d["employees"] == [c1, c2]
+    assert d["body"]["reason"] == "Entered in error"
+    assert body_of(hr_call(a, :get, "/orders/#{id}", o))["state"] == "approved"
+  end
+
+  test "B4-2: approving the cancelling order cancels the old one and logs a gap", ctx do
+    %{a: a, o: o, c1: c1} = ctx
+    id = approved!(a, o, [c1])
+    cid = body_of(cancel(a, o, id))["record_id"]
+    conn = approve(a, o, cid)
+    assert conn.status == 200
+    assert body_of(conn)["number"] == "HR-2026-02-К"
+    old = body_of(hr_call(a, :get, "/orders/#{id}", o))
+    assert old["state"] == "cancelled" and old["cancelled_by_order_id"] == cid
+    reg = old["register_row_id"]
+    assert [%{outcome: "gap", number: 1}] = gap_lines(a, reg)
+    assert hr_call(a, :patch, "/orders/#{id}", o, %{"basis" => "x"}).status == 422
+  end
+
+  test "B4-3: a second cancel of the same order is refused", ctx do
+    %{a: a, o: o, c1: c1} = ctx
+    id = approved!(a, o, [c1])
+    cid = body_of(cancel(a, o, id))["record_id"]
+    # an open cancelling draft already cites it
+    conn = cancel(a, o, id)
+    assert conn.status == 422 and conn.resp_body =~ "order_not_cancellable"
+    assert approve(a, o, cid).status == 200
+    conn = cancel(a, o, id)
+    assert conn.status == 422 and conn.resp_body =~ "order_not_cancellable"
+
+    assert length(gap_lines(a, body_of(hr_call(a, :get, "/orders/#{id}", o))["register_row_id"])) ==
+             1
+  end
+
+  test "B4-4: a cancelling order and a draft are not cancellable", ctx do
+    %{a: a, o: o, c1: c1} = ctx
+    draft = create!(a, o, [c1])["record_id"]
+    assert cancel(a, o, draft).status == 422
+    id = approved!(a, o, [c1])
+    cid = body_of(cancel(a, o, id))["record_id"]
+    assert approve(a, o, cid).status == 200
+    conn = cancel(a, o, cid)
+    assert conn.status == 422 and conn.resp_body =~ "order_not_cancellable"
+  end
+
+  test "B4-5: refusals write nothing: blank reason, bad key, bad date", ctx do
+    %{a: a, o: o, c1: c1} = ctx
+    id = approved!(a, o, [c1])
+    assert cancel(a, o, id, %{"reason" => " ", "basis" => "x"}).status == 422
+    assert cancel(a, o, id, %{"reason" => "r"}).status == 422
+    assert cancel(a, o, id, %{"reason" => "r", "basis" => "b", "state" => "x"}).status == 422
+
+    assert cancel(a, o, id, %{"reason" => "r", "basis" => "b", "order_date" => "nope"}).status ==
+             422
+
+    {:ok, %{items: items}} = Letflow.Modules.Hr.Orders.list(a.schema_name, %{"state" => "draft"})
+    assert items == []
+  end
+
+  test "B4-6: a cancelling draft is edited without employees; create refuses the kind", ctx do
+    %{a: a, o: o, c1: c1, c2: c2} = ctx
+    id = approved!(a, o, [c1])
+    cid = body_of(cancel(a, o, id))["record_id"]
+    assert hr_call(a, :patch, "/orders/#{cid}", o, %{"employees" => [c2]}).status == 422
+    conn = hr_call(a, :patch, "/orders/#{cid}", o, %{"basis" => "Memo 6"})
+    assert conn.status == 200 and body_of(conn)["basis"] == "Memo 6"
+    assert hr_call(a, :post, "/orders", o, %{"kind" => "cancellation"}).status == 422
+  end
+
+  test "B4-7: access: no HrAccess 403, another tenant and unknown id 404", ctx do
+    %{a: a, b: b, o: o, ob: ob, c1: c1, other: other} = ctx
+    id = approved!(a, o, [c1])
+    assert cancel(a, other, id).status == 403
+    assert cancel(b, ob, id).status == 404
+    assert cancel(a, o, Ecto.UUID.generate()).status == 404
+    assert body_of(hr_call(a, :get, "/orders/#{id}", o))["state"] == "approved"
   end
 end
