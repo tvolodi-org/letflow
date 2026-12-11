@@ -237,5 +237,708 @@
     "uat": "browser outline (written by task W3 as test/uat/browser/BP-HR-04-hr-signer.json, D-275): add a signer from a date, add a second from a later date; the first period ends the day before; an overlapping date shows a readable refusal.",
     "requirement": "no REQ entry on main yet: HR slice H1 design docs/bp/hr/h1-module-shell.md (T-4377), build tasks B1-B5 and W1-W3 of its section 7; owner D-276 (10 Dec 2026), D-277",
     "status": "planned"
+  },
+  {
+    "id": "BP-HR-21",
+    "area": "hr",
+    "title": "Make, approve and print a personnel order",
+    "description": "The Chief HR Officer makes a personnel order, executes and approves it (the number is allocated at approval), prints it filled and marks it closed (H2, entry: register button New order). PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "actors": [
+      {
+        "role": "Chief HR Officer (a user in the hr_officers list)",
+        "permission": "HrAccess"
+      }
+    ],
+    "preconditions": [
+      "the hr module is installed and the user is in the Chief HR Officer list (BP-HR-01, BP-HR-02)"
+    ],
+    "tasks": [
+      {
+        "actor": "Chief HR Officer (a user in the hr_officers list)",
+        "forms": [
+          "register: New order",
+          "order form"
+        ],
+        "functions": [
+          "kind registry validation",
+          "NumberSequences.allocate/6 through the records step",
+          "kind post/3",
+          "active_for_print/3",
+          "signer_on/3"
+        ],
+        "route": [
+          "POST /orders (planned)",
+          "PATCH /orders/:id (planned)",
+          "POST /orders/:id/approve (planned)",
+          "POST /orders/:id/print (planned)",
+          "POST /orders/:id/close (planned)"
+        ],
+        "code_refs": [],
+        "result": "planned: order closed with its number; register line"
+      }
+    ],
+    "inputs": [
+      "kind",
+      "employee",
+      "fields of the kind"
+    ],
+    "outputs": [
+      "the numbered order",
+      "register line",
+      "two history facts"
+    ],
+    "refusals": [
+      "a caller without HrAccess gets the not-found answer, as for an unknown id; nothing changes",
+      "a tenant administrator not in the officer list opening hr/orders by address gets the not-found page; nothing changes"
+    ],
+    "scenario": null,
+    "uat": "browser outline: test/uat/browser/BP-HR-21-orders-ui.json (written by task W1, D-275); refusal step inside it. Not walked until built.",
+    "requirement": "no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277",
+    "status": "planned"
+  },
+  {
+    "id": "BP-HR-22",
+    "area": "hr",
+    "title": "Cancel an order by a cancelling order",
+    "description": "The Chief HR Officer cancels an approved order by a cancelling order; the old number stays as a logged gap (H2). PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "actors": [
+      {
+        "role": "Chief HR Officer (a user in the hr_officers list)",
+        "permission": "HrAccess"
+      }
+    ],
+    "preconditions": [
+      "the hr module is installed and the user is in the Chief HR Officer list (BP-HR-01, BP-HR-02)",
+      "an approved order exists"
+    ],
+    "tasks": [
+      {
+        "actor": "Chief HR Officer (a user in the hr_officers list)",
+        "forms": [
+          "order screen: Cancel by order"
+        ],
+        "functions": [
+          "kind reverse/3",
+          "NumberSequences.cancel_number/4"
+        ],
+        "route": [
+          "POST /orders/:id/cancel (planned)",
+          "POST /orders/:cid/approve (planned)"
+        ],
+        "code_refs": [],
+        "result": "planned: old order cancelled, number stays as a logged gap; cancelling order numbered"
+      }
+    ],
+    "inputs": [
+      "the order",
+      "reason"
+    ],
+    "outputs": [
+      "cancelled order",
+      "cancelling order with its number",
+      "gap log line"
+    ],
+    "refusals": [
+      "a caller without HrAccess gets the not-found answer, as for an unknown id; nothing changes"
+    ],
+    "scenario": null,
+    "uat": "browser outline: test/uat/browser/BP-HR-22-cancel-order-ui.json (written by task W1). Not walked until built.",
+    "requirement": "no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277",
+    "status": "planned"
+  },
+  {
+    "id": "BP-HR-23",
+    "area": "hr",
+    "title": "Read the order register",
+    "description": "The Chief HR Officer reads the order register by series, state and year, opens an order and reads its history (H2). The list carries no IIN. PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "actors": [
+      {
+        "role": "Chief HR Officer (a user in the hr_officers list)",
+        "permission": "HrAccess"
+      }
+    ],
+    "preconditions": [
+      "the hr module is installed and the user is in the Chief HR Officer list (BP-HR-01, BP-HR-02)"
+    ],
+    "tasks": [
+      {
+        "actor": "Chief HR Officer (a user in the hr_officers list)",
+        "forms": [
+          "nav: Orders",
+          "order screen"
+        ],
+        "functions": [
+          "register list",
+          "history read"
+        ],
+        "route": [
+          "GET /orders (planned)",
+          "GET /orders/:id/history (planned)"
+        ],
+        "code_refs": [],
+        "result": "planned: the list; no IIN"
+      }
+    ],
+    "inputs": [
+      "series",
+      "state",
+      "year"
+    ],
+    "outputs": [
+      "the order list",
+      "the order history"
+    ],
+    "refusals": [
+      "a caller without HrAccess gets the not-found answer, as for an unknown id; nothing changes"
+    ],
+    "scenario": null,
+    "uat": "browser outline: covered by the steps of BP-HR-21-orders-ui.json; no file of its own. Not walked until built.",
+    "requirement": "no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277",
+    "status": "planned"
+  },
+  {
+    "id": "BP-HR-24",
+    "area": "hr",
+    "title": "Set the last used number of an HR series",
+    "description": "The Chief HR Officer sets the last used number of a series with a reason; the audit line is written and a lower value than an issued number is refused (H2, P-3). Permission: HrAccess, see h2-order-engine.md section 3. PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "actors": [
+      {
+        "role": "Chief HR Officer (a user in the hr_officers list)",
+        "permission": "HrAccess"
+      }
+    ],
+    "preconditions": [
+      "the hr module is installed and the user is in the Chief HR Officer list (BP-HR-01, BP-HR-02)"
+    ],
+    "tasks": [
+      {
+        "actor": "Chief HR Officer (a user in the hr_officers list)",
+        "forms": [
+          "nav: Order numbering"
+        ],
+        "functions": [
+          "current_counters/2",
+          "set_counter/5 with a reason (P-3) and its audit line",
+          "list_gap_log/2"
+        ],
+        "route": [
+          "planned: HR route of h2-order-engine.md section 3"
+        ],
+        "code_refs": [],
+        "result": "planned: the next number of the series is the set value plus one"
+      }
+    ],
+    "inputs": [
+      "series",
+      "value",
+      "reason"
+    ],
+    "outputs": [
+      "the counter",
+      "audit line",
+      "gap log"
+    ],
+    "refusals": [
+      "a value lower than an issued number is refused with a readable sentence; nothing changes",
+      "a caller without HrAccess gets the not-found answer, as for an unknown id; nothing changes"
+    ],
+    "scenario": null,
+    "uat": "browser outline: test/uat/browser/BP-HR-24-order-numbering-ui.json (written by task W2); the step writes the same value so the counter is unchanged. Not walked until built.",
+    "requirement": "no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277",
+    "status": "planned"
+  },
+  {
+    "id": "BP-HR-25",
+    "area": "hr",
+    "title": "Issue a bonus order for several employees",
+    "description": "The Chief HR Officer issues an order of the kind bonus: lines of employee and amount, no postings; it is BP-HR-21 with that kind (H2). Numbered in the К register. PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "actors": [
+      {
+        "role": "Chief HR Officer (a user in the hr_officers list)",
+        "permission": "HrAccess"
+      }
+    ],
+    "preconditions": [
+      "the hr module is installed and the user is in the Chief HR Officer list (BP-HR-01, BP-HR-02)"
+    ],
+    "tasks": [
+      {
+        "actor": "Chief HR Officer (a user in the hr_officers list)",
+        "forms": [
+          "New order, kind bonus"
+        ],
+        "functions": [
+          "BP-HR-21 with kind bonus"
+        ],
+        "route": [
+          "as BP-HR-21 (planned)"
+        ],
+        "code_refs": [],
+        "result": "planned: bonus order in the К register"
+      }
+    ],
+    "inputs": [
+      "employees",
+      "amounts",
+      "reason"
+    ],
+    "outputs": [
+      "the bonus order with its К number"
+    ],
+    "refusals": [
+      "a caller without HrAccess gets the not-found answer, as for an unknown id; nothing changes"
+    ],
+    "scenario": null,
+    "uat": "browser outline: the bonus steps of BP-HR-21-orders-ui.json. Not walked until built.",
+    "requirement": "no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277",
+    "status": "planned"
+  },
+  {
+    "id": "BP-HR-26",
+    "area": "hr",
+    "title": "Approve an order by process roles",
+    "description": "An executor and an approver (HrAccess) approve an order by a stored hr route instead of the one-action approval (H2, build task B7, after the first tasks). PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "actors": [
+      {
+        "role": "executor and approver",
+        "permission": "HrAccess"
+      }
+    ],
+    "preconditions": [
+      "the hr module is installed and the user is in the Chief HR Officer list (BP-HR-01, BP-HR-02)",
+      "a stored hr approval route exists"
+    ],
+    "tasks": [
+      {
+        "actor": "executor and approver",
+        "forms": [
+          "order screen: Execute"
+        ],
+        "functions": [
+          "approval stage route_for/3, decide/5",
+          "then the approve step of BP-HR-21"
+        ],
+        "route": [
+          "planned"
+        ],
+        "code_refs": [],
+        "result": "planned: the order is approved by the route, then numbered"
+      }
+    ],
+    "inputs": [
+      "the order",
+      "the stored route"
+    ],
+    "outputs": [
+      "the approved order"
+    ],
+    "refusals": [
+      "a caller without HrAccess gets the not-found answer, as for an unknown id; nothing changes"
+    ],
+    "scenario": null,
+    "uat": "no browser file planned yet (task B7 decides). Not walked until built.",
+    "requirement": "no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277",
+    "status": "planned"
+  },
+  {
+    "id": "BP-HR-31",
+    "area": "hr",
+    "title": "Hire an employee in five steps",
+    "description": "The Chief HR Officer hires an employee in five steps: application (same-name check), contract (BP-HR-32), hiring order (H2, Л/С number at approval, assignment posting), tax-deduction ticks (BP-HR-33), personal sheet; a step may be marked not needed with a reason; the next step is offered (H3). PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "actors": [
+      {
+        "role": "Chief HR Officer (a user in the hr_officers list)",
+        "permission": "HrAccess"
+      }
+    ],
+    "preconditions": [
+      "the hr module is installed and the user is in the Chief HR Officer list (BP-HR-01, BP-HR-02)"
+    ],
+    "tasks": [
+      {
+        "actor": "Chief HR Officer (a user in the hr_officers list)",
+        "forms": [
+          "Hirings list /hr/hirings (start of hr_hiring)",
+          "hiring process view",
+          "application form",
+          "hiring order (H2 order form)"
+        ],
+        "functions": [
+          "create candidate, same-name check",
+          "Л/С number allocate at approval",
+          "assignment posting",
+          "next step offered"
+        ],
+        "route": [
+          "planned"
+        ],
+        "code_refs": [],
+        "result": "planned: employee working, one contract row, one assignment row, one Л/С order"
+      }
+    ],
+    "inputs": [
+      "invented candidate names and gender",
+      "position and unit existing in the org structure",
+      "start date",
+      "salary",
+      "probation"
+    ],
+    "outputs": [
+      "the employee working",
+      "one contract register row",
+      "one assignment register row",
+      "one Л/С order"
+    ],
+    "refusals": [
+      "marking step 3 not needed is refused with a readable sentence",
+      "a caller without HrAccess gets the not-found answer, as for an unknown id; nothing changes"
+    ],
+    "scenario": null,
+    "uat": "browser outline: test/uat/browser/BP-HR-31-hiring-ui.json (written by the web task, D-275); layout in h3-hiring.md section 5. Not walked until built.",
+    "requirement": "no REQ entry on main yet: HR slice H3 design docs/bp/hr/h3-hiring.md section 8 (build tasks B1-B10); owner D-276 (10 Dec 2026), D-277",
+    "status": "planned"
+  },
+  {
+    "id": "BP-HR-32",
+    "area": "hr",
+    "title": "Conclude a labour contract with probation",
+    "description": "The Chief HR Officer fills the contract form, approves it and prints it (H3). PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "actors": [
+      {
+        "role": "Chief HR Officer (a user in the hr_officers list)",
+        "permission": "HrAccess"
+      }
+    ],
+    "preconditions": [
+      "the hr module is installed and the user is in the Chief HR Officer list (BP-HR-01, BP-HR-02)"
+    ],
+    "tasks": [
+      {
+        "actor": "Chief HR Officer (a user in the hr_officers list)",
+        "forms": [
+          "contract form"
+        ],
+        "functions": [
+          "contract number (sequence, period none)",
+          "validation rules of h3-hiring.md section 3",
+          "contract register posting at approval",
+          "print hr_contract"
+        ],
+        "route": [
+          "planned"
+        ],
+        "code_refs": [],
+        "result": "planned: contract number and register row"
+      }
+    ],
+    "inputs": [
+      "contract fields",
+      "probation dates"
+    ],
+    "outputs": [
+      "contract register row",
+      "printed contract"
+    ],
+    "refusals": [
+      "fixed-term without an end date is refused",
+      "probation dates reversed are refused",
+      "a caller without HrAccess gets the not-found answer, as for an unknown id; nothing changes"
+    ],
+    "scenario": null,
+    "uat": "browser outline: test/uat/browser/BP-HR-32-contract-ui.json (written by the web task, D-275); layout in h3-hiring.md section 5. Not walked until built.",
+    "requirement": "no REQ entry on main yet: HR slice H3 design docs/bp/hr/h3-hiring.md section 8 (build tasks B1-B10); owner D-276 (10 Dec 2026), D-277",
+    "status": "planned"
+  },
+  {
+    "id": "BP-HR-33",
+    "area": "hr",
+    "title": "Record the tax-deduction ticks and the probation result on the card",
+    "description": "The Chief HR Officer ticks the tax-deduction lines and sets the probation passed mark on the card (H3). PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "actors": [
+      {
+        "role": "Chief HR Officer (a user in the hr_officers list)",
+        "permission": "HrAccess"
+      }
+    ],
+    "preconditions": [
+      "the hr module is installed and the user is in the Chief HR Officer list (BP-HR-01, BP-HR-02)"
+    ],
+    "tasks": [
+      {
+        "actor": "Chief HR Officer (a user in the hr_officers list)",
+        "forms": [
+          "ticks form",
+          "employee card: probation block"
+        ],
+        "functions": [
+          "probation passed mark",
+          "change log"
+        ],
+        "route": [
+          "planned"
+        ],
+        "code_refs": [],
+        "result": "planned: ticks and mark in the change log"
+      }
+    ],
+    "inputs": [
+      "nine ticks",
+      "date"
+    ],
+    "outputs": [
+      "the ticked card",
+      "the mark"
+    ],
+    "refusals": [
+      "a caller without HrAccess gets the not-found answer, as for an unknown id; nothing changes"
+    ],
+    "scenario": null,
+    "uat": "browser outline: test/uat/browser/BP-HR-33-card-hiring-ui.json (written by the web task, D-275); layout in h3-hiring.md section 5. Not walked until built.",
+    "requirement": "no REQ entry on main yet: HR slice H3 design docs/bp/hr/h3-hiring.md section 8 (build tasks B1-B10); owner D-276 (10 Dec 2026), D-277",
+    "status": "planned"
+  },
+  {
+    "id": "BP-HR-34",
+    "area": "hr",
+    "title": "Read the contract and assignment registers",
+    "description": "The Chief HR Officer reads the contract and assignment registers filtered by date; the director read-only view comes with H7 (H3). PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "actors": [
+      {
+        "role": "Chief HR Officer (a user in the hr_officers list)",
+        "permission": "HrAccess"
+      }
+    ],
+    "preconditions": [
+      "the hr module is installed and the user is in the Chief HR Officer list (BP-HR-01, BP-HR-02)"
+    ],
+    "tasks": [
+      {
+        "actor": "Chief HR Officer (a user in the hr_officers list)",
+        "forms": [
+          "Contract register /hr/registers/contracts",
+          "Assignment register /hr/registers/assignments"
+        ],
+        "functions": [
+          "filter by date"
+        ],
+        "route": [
+          "planned"
+        ],
+        "code_refs": [],
+        "result": "planned: the rows of the run"
+      }
+    ],
+    "inputs": [
+      "date filter"
+    ],
+    "outputs": [
+      "register rows"
+    ],
+    "refusals": [
+      "a caller without HrAccess gets the not-found answer, as for an unknown id; nothing changes"
+    ],
+    "scenario": null,
+    "uat": "browser outline: test/uat/browser/BP-HR-34-registers-ui.json (written by the web task, D-275); layout in h3-hiring.md section 5. Not walked until built.",
+    "requirement": "no REQ entry on main yet: HR slice H3 design docs/bp/hr/h3-hiring.md section 8 (build tasks B1-B10); owner D-276 (10 Dec 2026), D-277",
+    "status": "planned"
+  },
+  {
+    "id": "BP-HR-35",
+    "area": "hr",
+    "title": "Print the hiring documents, filled or empty",
+    "description": "The Chief HR Officer prints each of the five hiring forms filled or empty; the tenant administrator edits the template copy (OfficialFormTemplatesManage, existing) (H3). An empty print carries no employee data and no number. PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "actors": [
+      {
+        "role": "Chief HR Officer (a user in the hr_officers list)",
+        "permission": "HrAccess"
+      },
+      {
+        "role": "TENANT_ADMIN",
+        "permission": "OfficialFormTemplatesManage"
+      }
+    ],
+    "preconditions": [
+      "the hr module is installed and the user is in the Chief HR Officer list (BP-HR-01, BP-HR-02)"
+    ],
+    "tasks": [
+      {
+        "actor": "Chief HR Officer (a user in the hr_officers list)",
+        "forms": [
+          "print buttons of the five forms"
+        ],
+        "functions": [
+          "five layouts, KZ default",
+          "copy_default",
+          "active_for_print",
+          "print_docx",
+          "Russian words function"
+        ],
+        "route": [
+          "planned"
+        ],
+        "code_refs": [],
+        "result": "planned: the docx of each form"
+      }
+    ],
+    "inputs": [
+      "the form",
+      "filled or empty"
+    ],
+    "outputs": [
+      "the docx"
+    ],
+    "refusals": [
+      "a caller without HrAccess gets the not-found answer, as for an unknown id; nothing changes"
+    ],
+    "scenario": null,
+    "uat": "browser outline: test/uat/browser/BP-HR-35-hiring-print-ui.json (written by the web task, D-275); layout in h3-hiring.md section 5. Not walked until built.",
+    "requirement": "no REQ entry on main yet: HR slice H3 design docs/bp/hr/h3-hiring.md section 8 (build tasks B1-B10); owner D-276 (10 Dec 2026), D-277",
+    "status": "planned"
+  },
+  {
+    "id": "BP-HR-71",
+    "area": "hr",
+    "title": "See an employee's documents and start an unlinked document from the card",
+    "description": "On the employee card tab Documents the Chief HR Officer sees the orders that name the employee and starts a new unlinked document, which opens H2's draft form with the first line prefilled; save, approve and print follow BP-HR-25 (H7). PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "actors": [
+      {
+        "role": "Chief HR Officer (a user in the hr_officers list)",
+        "permission": "HrAccess"
+      }
+    ],
+    "preconditions": [
+      "the hr module is installed and the user is in the Chief HR Officer list (BP-HR-01, BP-HR-02)",
+      "the employee exists"
+    ],
+    "tasks": [
+      {
+        "actor": "Chief HR Officer (a user in the hr_officers list)",
+        "forms": [
+          "employee card (H1), tab Documents",
+          "New document menu",
+          "H2 draft form hr/orders/new?kind=bonus"
+        ],
+        "functions": [
+          "list of the employee as the order's employee or as a line",
+          "the unlinked kinds of the module setting"
+        ],
+        "route": [
+          "GET /api/v1/modules/hr/employees/:id/documents (planned)"
+        ],
+        "code_refs": [],
+        "result": "planned: the order is a row of the Documents tab of every employee it lists"
+      }
+    ],
+    "inputs": [
+      "the employee",
+      "the kind",
+      "lines, amounts, reason, basis"
+    ],
+    "outputs": [
+      "the order",
+      "rows in the Documents tabs"
+    ],
+    "refusals": [
+      "a caller without HrAccess gets the not-found answer, as for an unknown id; nothing changes"
+    ],
+    "scenario": null,
+    "uat": "browser outline: test/uat/browser/BP-HR-71-card-documents-ui.json (written by task H7-3); tenant administrator without the HR grant as refusal. Not walked until built.",
+    "requirement": "no REQ entry on main yet: HR slice H7 design docs/bp/hr/h7-bonus-director-open-processes.md section 7 (build tasks H7-1 to H7-5); owner D-276 (10 Dec 2026), D-277",
+    "status": "planned"
+  },
+  {
+    "id": "BP-HR-72",
+    "area": "hr",
+    "title": "The director reads and prints the HR orders waiting for signature",
+    "description": "The director reads the orders in states approved and printed, one order with the printed fields only, and prints it with the tenant's active template; no state change, a print log line (H7). PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "actors": [
+      {
+        "role": "Director",
+        "permission": "HrOrdersSignRead"
+      }
+    ],
+    "preconditions": [
+      "the hr module is installed",
+      "the user holds HrOrdersSignRead (D2)"
+    ],
+    "tasks": [
+      {
+        "actor": "Director",
+        "forms": [
+          "nav: Orders for signature"
+        ],
+        "functions": [
+          "active_for_print/3",
+          "print log line"
+        ],
+        "route": [
+          "GET /api/v1/modules/hr/orders-for-signature (planned)",
+          "GET .../orders-for-signature/:id (planned)",
+          "POST .../orders-for-signature/:id/print (planned)"
+        ],
+        "code_refs": [],
+        "result": "planned: the director has read and printed; the order state is unchanged"
+      }
+    ],
+    "inputs": [
+      "the order"
+    ],
+    "outputs": [
+      "the print",
+      "a print log line"
+    ],
+    "refusals": [
+      "a director asking for a change, a draft, a closed order or the employee card gets the not-found answer; nothing changes"
+    ],
+    "scenario": null,
+    "uat": "browser outline: test/uat/browser/BP-HR-72-director-orders-ui.json (written by task H7-5); the Chief HR Officer sets up the data. Not walked until built.",
+    "requirement": "no REQ entry on main yet: HR slice H7 design docs/bp/hr/h7-bonus-director-open-processes.md section 7 (build tasks H7-1 to H7-5); owner D-276 (10 Dec 2026), D-277",
+    "status": "planned"
+  },
+  {
+    "id": "BP-HR-73",
+    "area": "hr",
+    "title": "The Chief HR Officer sees and continues own open HR processes from the home page",
+    "description": "The home page of the tenant shows the panel My open processes with the caller's unfinished HR processes (over H3's process records); Continue opens the next step's form (H7). PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "actors": [
+      {
+        "role": "Chief HR Officer (a user in the hr_officers list)",
+        "permission": "HrAccess"
+      }
+    ],
+    "preconditions": [
+      "the hr module is installed and the user is in the Chief HR Officer list (BP-HR-01, BP-HR-02)",
+      "H3 hiring processes exist"
+    ],
+    "tasks": [
+      {
+        "actor": "Chief HR Officer (a user in the hr_officers list)",
+        "forms": [
+          "home page (tenant dashboard), panel My open processes",
+          "H3 screens"
+        ],
+        "functions": [
+          "the caller's unfinished processes"
+        ],
+        "route": [
+          "GET /api/v1/modules/hr/processes/mine (planned)"
+        ],
+        "code_refs": [],
+        "result": "planned: the officer is on the next step of the chosen process"
+      }
+    ],
+    "inputs": [
+      "none"
+    ],
+    "outputs": [
+      "the list of own open processes"
+    ],
+    "refusals": [
+      "a caller without HrAccess sees no panel and gets the not-found answer on the route; another officer's processes are not shown"
+    ],
+    "scenario": null,
+    "uat": "browser outline: test/uat/browser/BP-HR-73-my-open-processes-ui.json (written by task H7-4); two officers to show mine only. Not walked until built.",
+    "requirement": "no REQ entry on main yet: HR slice H7 design docs/bp/hr/h7-bonus-director-open-processes.md section 7 (build tasks H7-1 to H7-5); owner D-276 (10 Dec 2026), D-277",
+    "status": "planned"
   }
 ]
