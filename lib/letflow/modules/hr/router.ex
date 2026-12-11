@@ -95,6 +95,23 @@ defmodule Letflow.Modules.Hr.Router do
     end
   end
 
+  # T-4442 (H7-1): `GET /employees/:id/documents` (`:HrAccess`): 200 `{"items", "truncated",
+  # "unlinked_kinds"}`, the orders where the card is the employee or a line; 404 for any id that is
+  # not a card of this tenant (INV-5, INV-10).
+  authz_get "/employees/:id/documents", :HrAccess, scope: :tenant_wide do
+    case Orders.for_employee(prefix(conn), id) do
+      {:ok, %{items: items, truncated: truncated}} ->
+        Response.ok(conn, %{
+          "items" => items,
+          "truncated" => truncated,
+          "unlinked_kinds" => Letflow.Modules.Hr.Settings.unlinked_kinds(prefix(conn))
+        })
+
+      {:error, :not_found} ->
+        Response.not_found(conn)
+    end
+  end
+
   authz_post "/orders/:id/approve", :HrAccess, scope: :tenant_wide do
     case Orders.approve(prefix(conn), id, opts(conn)) do
       {:ok, order} -> Response.ok(conn, order)
