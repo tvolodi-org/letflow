@@ -100,7 +100,7 @@ defmodule Letflow.Modules.Hr.CardsTest do
   defp as_officer(ctx, method, path, body \\ %{}),
     do: hr(ctx.a, method, path, [], body, ctx.officer.id)
 
-  defp json(conn), do: Jason.decode!(conn.resp_body)
+  defp json(conn), do: Letflow.ModuleConnCase.json(conn)
 
   defp attrs(ctx, extra \\ %{}) do
     Map.merge(

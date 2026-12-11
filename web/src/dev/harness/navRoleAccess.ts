@@ -28,7 +28,7 @@ export const NAV_ROLE_PERMISSIONS = {
 export type NavRole = keyof typeof NAV_ROLE_PERMISSIONS
 
 /** Module ids the tenant of the role screens has installed (all registered modules). */
-export const ALL_MODULE_IDS = ['exam', 'org', 'locations', 'codes', 'catalog_items', 'stock', 'assets', 'maintenance']
+export const ALL_MODULE_IDS = ['exam', 'org', 'locations', 'codes', 'catalog_items', 'stock', 'assets', 'maintenance', 'hr']
 
 /** T-3298: the answer of `GET /definitions/startable` on the role screens and in the walk (invented processes). Only a
  *  role holding the start permission asks for it. */

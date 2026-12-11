@@ -50,6 +50,7 @@ import { recordCodesMessages } from '@/components/record-codes/recordCodesMessag
 import { codesMessages } from '@/modules/codes/codesMessages'
 import { maintenanceMessages } from '@/modules/maintenance/maintenanceMessages'
 import { procurementMessages } from '@/modules/procurement/procurementMessages'
+import { hrMessages } from '@/modules/hr/hrMessages'
 import { examMessages } from '@/modules/exam/examMessages'
 import {
   questionMessagesEn,
@@ -509,6 +510,9 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
   it('procurementMessages: all en keys in ru/kk, no empty values', () => {
     checkFlatCatalog('procurement', procurementMessages)
   })
+  it('hrMessages: all en keys in ru/kk, no empty values', () => {
+    checkFlatCatalog('hr', hrMessages)
+  })
 
   it('examMessages (includes questionMessages): all en keys in ru/kk, no empty values', () => {
     checkFlatCatalog('exam', examMessages)
@@ -676,6 +680,7 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
       ['codes', codesMessages],
       ['maintenance', maintenanceMessages],
       ['procurement', procurementMessages],
+      ['hr', hrMessages],
       ['exam', examMessages],
       ['locations', locationsMessages],
       ['org', orgMessages],

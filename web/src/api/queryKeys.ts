@@ -236,6 +236,13 @@ export const queryKeys = {
     shares: (tenantId: string, moduleId: string) => [...queryKeys.modules.all(tenantId), 'shares', moduleId] as const,
   },
 
+  /** HR slice H1 (row W1): the Chief HR Officer list of the tenant. Tenant-scoped like every other group:
+   *  the tenant id leads the key and is only a cache part, never a request field. */
+  hr: {
+    all: (tenantId: string) => ['tenant', tenantId, 'hr'] as const,
+    officers: (tenantId: string) => [...queryKeys.hr.all(tenantId), 'officers'] as const,
+  },
+
   help: {
     all: (tenantId: string) => ['tenant', tenantId, 'help'] as const,
     /** REQ-366 §2.2 — one key per (screenId, processDefinitionId) pair

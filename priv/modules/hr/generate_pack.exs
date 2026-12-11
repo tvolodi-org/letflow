@@ -15,6 +15,10 @@ definitions_dir = Path.join(pack_dir, "entity_definitions")
 entity_types = ~w(
   hr_employee_card
   hr_company_signer
+  hr_order
+  hr_order_reg_ls
+  hr_order_reg_k
+  hr_order_reg_p
 )
 
 # Mirrors solution_pack.ex's atomize_definition_json/1 whitelists, for the sole
@@ -184,7 +188,7 @@ packed =
 
 document = %{
   "pack_id" => "letflow-hr",
-  "version" => "0.2.0",
+  "version" => "0.3.0",
   "bpm_export_schema_version" => Letflow.Definitions.ExportImport.export_schema_version(),
   # Carried for symmetry with export/3's output, which emits it.
   # parse_document/1 never reads this key -- a document omitting it still

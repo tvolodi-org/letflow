@@ -123,6 +123,11 @@ export function useTenantScopedQueryKeys() {
       all: () => queryKeys.help.all(tenantId),
       resolved: queryKeys.help.resolved.bind(null, tenantId),
     },
+    /** HR slice H1 (row W1): the Chief HR Officer list of the tenant. */
+    hr: {
+      all: () => queryKeys.hr.all(tenantId),
+      officers: () => queryKeys.hr.officers(tenantId),
+    },
     exam: {
       all: () => queryKeys.exam.all(tenantId),
       session: queryKeys.exam.session.bind(null, tenantId),

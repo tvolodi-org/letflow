@@ -25,8 +25,14 @@ defmodule Letflow.Modules.Hr do
   (T-4373). B2 (T-4405) adds the Chief HR Officer list (`Letflow.Api.HrOfficers`, a per-user
   list in the module's tenant row; the only source of `:HrAccess` for a user, read at the request
   edge by `Letflow.Plugs.Authorize`) and the two officers routes (`Letflow.Modules.Hr.Router`),
-  guarded by the module permission `:HrOfficersManage` (tenant scope, so the tenant administrator holds it; it is not `:HrAccess`). The module version stays 0.1.0: no pack, type or setting
-  schema changed.
+  guarded by the module permission `:HrOfficersManage` (tenant scope, so the tenant administrator holds it; it is not `:HrAccess`). 
+  ## H2 order types (T-4424, build task B1)
+
+  Version 0.2.0 adds the order type `hr_order` and the three series registers
+  `hr_order_reg_ls|k|p` (restricted like the H1 types), and `on_install/3` binds one number
+  definition to each register (`hr.order.ls|k|p`, prefix `HR`, padding 2; Л/С no period, К and П per
+  year; suffixes from P-3). `Letflow.Modules.Hr.OrderKinds` is the kind registry. The counter edit
+  is the P-3 route `PUT /number-sequences/:key/counter`, which `:HrAccess` already guards.
   """
 
   @behaviour Letflow.Modules.Module
@@ -34,10 +40,22 @@ defmodule Letflow.Modules.Hr do
   import Letflow.Modules.Module, only: [defmanifest: 1]
 
   alias Letflow.Modules.EntityActivation
+  alias Letflow.Modules.Hr.OrderKinds
+  alias Letflow.NumberSequences
   alias Letflow.Repo
 
   # Must stay equal to `manages_entity_types` in the manifest below (defmanifest takes literals).
-  @types ["hr_employee_card", "hr_company_signer"]
+  @types [
+    "hr_employee_card",
+    "hr_company_signer",
+    "hr_order",
+    "hr_order_reg_ls",
+    "hr_order_reg_k",
+    "hr_order_reg_p"
+  ]
+
+  # {series, period, suffix}: Л/С is continuous, К and П restart every year (design 4.2).
+  @series_defs [{"ls", "none", "Л/С"}, {"k", "year", "К"}, {"p", "year", "П"}]
 
   @doc "The entity types of the module (also the types restricted at install)."
   @spec entity_types() :: [String.t()]
@@ -46,7 +64,7 @@ defmodule Letflow.Modules.Hr do
   @impl true
   defmanifest(
     id: "hr",
-    version: "0.1.0",
+    version: "0.2.0",
     min_upgradable_from: "0.1.0",
     depends_on: ["org"],
     pack: "modules/hr/pack.json",
@@ -58,10 +76,21 @@ defmodule Letflow.Modules.Hr do
       {"GET", "/officers", :HrOfficersManage},
       {"PUT", "/officers", :HrOfficersManage}
     ],
-    manages_entity_types: ["hr_employee_card", "hr_company_signer"],
+    manages_entity_types: [
+      "hr_employee_card",
+      "hr_company_signer",
+      "hr_order",
+      "hr_order_reg_ls",
+      "hr_order_reg_k",
+      "hr_order_reg_p"
+    ],
     scope_declarations: %{
       "hr_employee_card" => :tenant_wide,
-      "hr_company_signer" => :tenant_wide
+      "hr_company_signer" => :tenant_wide,
+      "hr_order" => :tenant_wide,
+      "hr_order_reg_ls" => :tenant_wide,
+      "hr_order_reg_k" => :tenant_wide,
+      "hr_order_reg_p" => :tenant_wide
     },
     import_functions: []
   )
@@ -71,9 +100,39 @@ defmodule Letflow.Modules.Hr do
 
   @impl true
   def on_install(prefix, _settings, ctx) do
-    with :ok <- EntityActivation.activate_and_promote(prefix, ctx, @types) do
+    with :ok <- EntityActivation.activate_and_promote(prefix, ctx, @types),
+         :ok <- create_series(prefix) do
       restrict_types(prefix)
     end
+  end
+
+  # T-4424 (H2 B1, design 4.2, P-3): one number definition per HR series, bound to its register
+  # type. `hr.order.ls` has no period and the suffix Л/С; `hr.order.k` and `hr.order.p` restart
+  # every year. Idempotent: a series that already has a definition is left as it is.
+  defp create_series(prefix) do
+    Enum.reduce_while(@series_defs, :ok, fn {series, period, suffix}, :ok ->
+      {:ok, type} = OrderKinds.register_type(series)
+
+      case NumberSequences.fetch_binding(type, prefix) do
+        {:ok, _existing} ->
+          {:cont, :ok}
+
+        :none ->
+          attrs = %{
+            key: OrderKinds.definition_key(series),
+            entity_type: type,
+            prefix: "HR",
+            padding: 2,
+            period: period,
+            suffix: suffix
+          }
+
+          case NumberSequences.create_definition(attrs, prefix, module_id: "hr") do
+            {:ok, _definition} -> {:cont, :ok}
+            {:error, reason} -> {:halt, {:error, {:series_definition_failed, series, reason}}}
+          end
+      end
+    end)
   end
 
   # One restriction row per HR type, no grant row (design 3.3).

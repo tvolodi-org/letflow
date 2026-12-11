@@ -5,14 +5,14 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `hr` has 18 process(es): 18 planned. Executed by: 18 direct, 0 definition.
+The area `hr` has 18 process(es): 1 partial, 17 planned. Executed by: 18 direct, 0 definition.
 
 ## The processes of the area
 
 | id | name | in one line | actors | status | executed by | scenario | security | machine-proven |
 |---|---|---|---|---|---|---|---|---|
 | BP-HR-01 | Install the HR module in a company | The tenant administrator installs the common HR module (id hr, needs the org module) in any company (D-262, D-276 H1). | TENANT_ADMIN | planned | direct | no | no | see report |
-| BP-HR-02 | Name the Chief HR Officers of the company (the HR permission) | The tenant administrator names the users who are Chief HR Officers, himself or others (owner D-276 option A: the HR permission is not in... | TENANT_ADMIN | planned | direct | no | no | see report |
+| BP-HR-02 | Name the Chief HR Officers of the company (the HR permission) | The tenant administrator names the users who are Chief HR Officers, himself or others (owner D-276 option A: the HR permission is not in... | TENANT_ADMIN | partial | direct | no | no | see report |
 | BP-HR-03 | Keep the HR card of an employee and read its change history | The Chief HR Officer creates an employee (the org employee record plus its HR card in one write), lists employees (search by personnel nu... | Chief HR Officer (a user in the hr_officers list) | planned | direct | no | no | see report |
 | BP-HR-04 | Keep the company signer with a date range | The Chief HR Officer keeps the printed signer of each company (the Director: name and title, valid from, valid to; A-9, В8, D-267: the PR... | Chief HR Officer (a user in the hr_officers list) | planned | direct | no | no | see report |
 | BP-HR-21 | Make, approve and print a personnel order | The Chief HR Officer makes a personnel order, executes and approves it (the number is allocated at approval), prints it filled and marks... | Chief HR Officer (a user in the hr_officers list) | planned | direct | no | no | see report |
@@ -61,7 +61,7 @@ The tenant administrator installs the common HR module (id hr, needs the org mod
 
 ## BP-HR-02 -- Name the Chief HR Officers of the company (the HR permission)
 
-The tenant administrator names the users who are Chief HR Officers, himself or others (owner D-276 option A: the HR permission is not in the administrator's catch-all and he may grant it to himself or to others). The list is stored per user in the hr module's tenant row (key hr_officers); at the request edge a listed user gets HrAccess; a missing or unreadable row is no grant (fail closed). Every add and remove writes one audit line. DEVIATION FLAGGED (D-253): the platform's grant overlay is per ROLE (lib/letflow/api/tenant_grants.ex:3, Authorization.grantable/0 at lib/letflow/api/authorization.ex:2154 lists TENANT_ADMIN: [:HrAccess]); a role grant cannot reach the Chief Accountant who is not an administrator, so H1 adds the per-user list (design docs/bp/hr/h1-module-shell.md section 2 and 3.2). CORE: least privilege for personal data (ISO/IEC 27001:2022 A.5.15 and A.5.18, UNVERIFIED; Law of the Republic of Kazakhstan on personal data and its protection, UNVERIFIED). TENANT CUSTOMIZATION: who is in the list (upgrade-safe, never written by an upgrade). TODAY: HrAccess exists and no built-in role holds it (lib/letflow/api/authorization.ex:159-164); no stored switch or list exists. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.
+The tenant administrator names the users who are Chief HR Officers, himself or others (owner D-276 option A: the HR permission is not in the administrator's catch-all and he may grant it to himself or to others). The list is stored per user in the hr module's tenant row (key hr_officers); at the request edge a listed user gets HrAccess; a missing or unreadable row is no grant (fail closed). Every add and remove writes one audit line. DEVIATION FLAGGED (D-253): the platform's grant overlay is per ROLE (lib/letflow/api/tenant_grants.ex:3, Authorization.grantable/0 at lib/letflow/api/authorization.ex:2154 lists TENANT_ADMIN: [:HrAccess]); a role grant cannot reach the Chief Accountant who is not an administrator, so H1 adds the per-user list (design docs/bp/hr/h1-module-shell.md section 2 and 3.2). CORE: least privilege for personal data (ISO/IEC 27001:2022 A.5.15 and A.5.18, UNVERIFIED; Law of the Republic of Kazakhstan on personal data and its protection, UNVERIFIED). TENANT CUSTOMIZATION: who is in the list (upgrade-safe, never written by an upgrade). The list and its edge loader are built (task B2, lib/letflow/api/hr_officers.ex and lib/letflow/modules/hr/router.ex); the screen of the tenant administrator is built (task W1, web/src/modules/hr/). HrAccess is held by no built-in role (lib/letflow/api/authorization.ex:159-164): only a named user holds it. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.
 
 **Actors and their permissions.**
 
@@ -69,8 +69,8 @@ The tenant administrator names the users who are Chief HR Officers, himself or o
 
 **Steps.**
 
-1. **TENANT_ADMIN**: screen `HR officers (planned: admin/hr/officers)`, call `GET /api/v1/modules/hr/officers (planned)`, `PUT /api/v1/modules/hr/officers (planned)`, function `planned: the hr_officers list and its edge loader (task B2)`, `HrAccess (existing permission)`
-   Result: planned: the named users hold HrAccess in this tenant only; one audit line per add or remove
+1. **TENANT_ADMIN**: screen `HR officers (admin/hr/officers)`, call `GET /api/v1/modules/hr/officers`, `PUT /api/v1/modules/hr/officers`, function `the hr_officers list and its edge loader (task B2, built)`, `the screen of the tenant administrator: the list, the picker, the reason and the save that replaces the list whole (task W1, built)`, `HrAccess (existing permission)`
+   Result: the named users hold HrAccess in this tenant only; one audit line per add or remove
 
 **Refusals.**
 
@@ -85,7 +85,7 @@ The tenant administrator names the users who are Chief HR Officers, himself or o
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry on main yet: HR slice H1 design docs/bp/hr/h1-module-shell.md (T-4377), build tasks B1-B5 and W1-W3 of its section 7; owner D-276 (10 Dec 2026), D-277)
+- implementation: `partial` (requirement: no REQ entry on main yet: HR slice H1 design docs/bp/hr/h1-module-shell.md (T-4377), build tasks B1-B5 and W1-W3 of its section 7; owner D-276 (10 Dec 2026), D-277)
 - UAT: browser outline (written by task W1 as test/uat/browser/BP-HR-02-hr-officers.json, D-275): the administrator opens HR officers, adds a second test user with a reason, saves, sees the row; removes it; the audit shows two lines; cleanup restores the start list. Refusal step: an administrator not in the list opens the HR employees address and sees the not-found page.
 - security: no
 
