@@ -11,6 +11,12 @@ defmodule Letflow.Modules.Hr.Router do
   | `POST /employees` (org employee + card, one transaction, `Letflow.Modules.Hr.Cards`) | `:HrAccess` | 201 card, `warnings` |
   | `GET /employees/:id` (card record id) | `:HrAccess` | 200 card; 404 unknown id |
 
+  T-4434 (H3 B5) adds the tax-deduction ticks of the card:
+
+  | Route | Ok |
+  |---|---|
+  | `PUT /employees/:id/deductions` (body: the nine ticks and the date of the statement) | 200 the card; 404 for any id that is not a card of this tenant |
+
   T-4425 (H2 B2) adds the draft order routes, all `:HrAccess` (the Chief HR Officer list):
 
   | Route | Ok |
@@ -31,7 +37,8 @@ defmodule Letflow.Modules.Hr.Router do
 
   A caller without `:HrAccess` is refused at the request edge (403) with the same answer for every
   id, so an id is no oracle. 422 codes: `unknown_order_kind`, `employees_invalid`, `field_invalid`,
-  `field_not_allowed`, `order_not_draft`.
+  `field_not_allowed`, `order_not_draft`, `card_read_only` (a dismissed card is read-only:
+  `docs/bp/hr/h1-module-shell.md` section 5, В9).
 
   `:HrOfficersManage` is the tenant administrator's; he is not an HR officer by that (design 3.1).
   422 `invalid_officers`, `invalid_reason`; 404 `user_not_found` (a user of another tenant included)
@@ -96,6 +103,23 @@ defmodule Letflow.Modules.Hr.Router do
     case Cards.read(prefix(conn), conn.params["id"]) do
       {:ok, card} -> Response.ok(conn, card)
       {:error, :not_found} -> Response.not_found(conn)
+    end
+  end
+
+  # T-4434 (H3 B5): the tax-deduction ticks of the card. The body IS the statement: the nine ticks
+  # (`tax_deduction_1` .. `tax_deduction_9`) and the date (`tax_deduction_statement_date`). A
+  # dismissed card is read-only (422 `card_read_only`); an unknown or foreign id is the same 404
+  # as for any other card (INV-5, INV-10).
+  authz_put "/employees/:id/deductions", :HrAccess, scope: :tenant_wide do
+    attrs = if is_map(conn.body_params), do: conn.body_params, else: %{}
+
+    case Ecto.UUID.cast(conn.assigns.auth_context.user_id) do
+      {:ok, actor} ->
+        result = Cards.set_deductions(prefix(conn), conn.params["id"], attrs, %{actor_id: actor})
+        RouterKit.render(conn, result, 200, "hr", @not_found)
+
+      :error ->
+        Response.send_problem(conn, Letflow.Api.Error.forbidden("not permitted"))
     end
   end
 
