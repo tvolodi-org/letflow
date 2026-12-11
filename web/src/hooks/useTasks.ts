@@ -1,5 +1,5 @@
 /** TanStack Query hooks for tasks */
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { tasksApi } from '@/api/tasks'
 import type { CompleteTaskRequest, TaskStatus } from '@/types/api'
 import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
@@ -34,6 +34,25 @@ export function useTaskInbox() {
   })
 }
 
+/**
+ * The instance behind an open task panel, read again after a completion (T-4488).
+ *
+ * A read that is RUNNING when the completion lands answers with the state from BEFORE it, and the
+ * invalidation of that read JOINS the running read instead of starting a new one: the query holds no
+ * data yet, so there is nothing to cancel and the invalidation cannot replace the running read. The
+ * open panel would then keep the state from before the completion -- the form of a completed task
+ * shows no submitted value (the nightly browser run of 11 Dec 2026 failed on it). So: wait for the
+ * running read to end and read the instance again, so the panel shows the state after the completion.
+ *
+ * Exported for the test of the hook (the behaviour is the point, not the wiring).
+ */
+export async function rereadTaskContext(qc: QueryClient, tenantId: string, instanceId: string): Promise<void> {
+  const queryKey = referenceQueryKeys.taskDocument(tenantId, instanceId)
+  const running = qc.getQueryCache().find({ queryKey })?.state.fetchStatus === 'fetching'
+  await qc.invalidateQueries({ queryKey })
+  if (running) await qc.refetchQueries({ queryKey })
+}
+
 export function useCompleteTask() {
   const qc = useQueryClient()
   const tenantId = useAuth().session?.tenant_id ?? ''
@@ -41,11 +60,11 @@ export function useCompleteTask() {
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body: CompleteTaskRequest }) =>
       tasksApi.complete(id, body),
-    onSuccess: (data, { id }) => {
+    onSuccess: async (data, { id }) => {
       qc.invalidateQueries({ queryKey: taskKeys.detail(id) })
       qc.invalidateQueries({ queryKey: taskKeys.inbox() })
       // The completion changes the document the task is about (Issued -> Posted/Reversed): re-read it so an open panel shows the new state.
-      if (data?.instance_id) qc.invalidateQueries({ queryKey: referenceQueryKeys.taskDocument(tenantId, data.instance_id) })
+      if (data?.instance_id) await rereadTaskContext(qc, tenantId, data.instance_id)
     },
   })
 }
