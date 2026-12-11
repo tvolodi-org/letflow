@@ -55,7 +55,7 @@
     "id": "BP-HR-02",
     "area": "hr",
     "title": "Name the Chief HR Officers of the company (the HR permission)",
-    "description": "The tenant administrator names the users who are Chief HR Officers, himself or others (owner D-276 option A: the HR permission is not in the administrator's catch-all and he may grant it to himself or to others). The list is stored per user in the hr module's tenant row (key hr_officers); at the request edge a listed user gets HrAccess; a missing or unreadable row is no grant (fail closed). Every add and remove writes one audit line. DEVIATION FLAGGED (D-253): the platform's grant overlay is per ROLE (lib/letflow/api/tenant_grants.ex:3, Authorization.grantable/0 at lib/letflow/api/authorization.ex:2154 lists TENANT_ADMIN: [:HrAccess]); a role grant cannot reach the Chief Accountant who is not an administrator, so H1 adds the per-user list (design docs/bp/hr/h1-module-shell.md section 2 and 3.2). CORE: least privilege for personal data (ISO/IEC 27001:2022 A.5.15 and A.5.18, UNVERIFIED; Law of the Republic of Kazakhstan on personal data and its protection, UNVERIFIED). TENANT CUSTOMIZATION: who is in the list (upgrade-safe, never written by an upgrade). TODAY: HrAccess exists and no built-in role holds it (lib/letflow/api/authorization.ex:159-164); no stored switch or list exists. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.",
+    "description": "The tenant administrator names the users who are Chief HR Officers, himself or others (owner D-276 option A: the HR permission is not in the administrator's catch-all and he may grant it to himself or to others). The list is stored per user in the hr module's tenant row (key hr_officers); at the request edge a listed user gets HrAccess; a missing or unreadable row is no grant (fail closed). Every add and remove writes one audit line. DEVIATION FLAGGED (D-253): the platform's grant overlay is per ROLE (lib/letflow/api/tenant_grants.ex:3, Authorization.grantable/0 at lib/letflow/api/authorization.ex:2154 lists TENANT_ADMIN: [:HrAccess]); a role grant cannot reach the Chief Accountant who is not an administrator, so H1 adds the per-user list (design docs/bp/hr/h1-module-shell.md section 2 and 3.2). CORE: least privilege for personal data (ISO/IEC 27001:2022 A.5.15 and A.5.18, UNVERIFIED; Law of the Republic of Kazakhstan on personal data and its protection, UNVERIFIED). TENANT CUSTOMIZATION: who is in the list (upgrade-safe, never written by an upgrade). The list and its edge loader are built (task B2, lib/letflow/api/hr_officers.ex and lib/letflow/modules/hr/router.ex); the screen of the tenant administrator is built (task W1, web/src/modules/hr/). HrAccess is held by no built-in role (lib/letflow/api/authorization.ex:159-164): only a named user holds it. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -70,24 +70,31 @@
       {
         "actor": "TENANT_ADMIN",
         "forms": [
-          "HR officers (planned: admin/hr/officers)"
+          "HR officers (admin/hr/officers)"
         ],
         "functions": [
-          "planned: the hr_officers list and its edge loader (task B2)",
+          "the hr_officers list and its edge loader (task B2, built)",
+          "the screen of the tenant administrator: the list, the picker, the reason and the save that replaces the list whole (task W1, built)",
           "HrAccess (existing permission)"
         ],
         "route": [
-          "GET /api/v1/modules/hr/officers (planned)",
-          "PUT /api/v1/modules/hr/officers (planned)"
+          "GET /api/v1/modules/hr/officers",
+          "PUT /api/v1/modules/hr/officers"
         ],
         "code_refs": [
           "lib/letflow/api/authorization.ex:2154",
           "lib/letflow/api/tenant_grants.ex:28",
           "lib/letflow/modules/hr/router.ex:23",
           "lib/letflow/modules/hr/router.ex:27",
-          "lib/letflow/api/hr_officers.ex:37"
+          "lib/letflow/api/hr_officers.ex:37",
+          "web/src/modules/hr/HrOfficersPage.tsx:67",
+          "web/src/modules/hr/HrOfficersPage.tsx:94",
+          "web/src/modules/hr/hrRoutes.tsx:12",
+          "web/src/modules/hr/hrRoutes.tsx:15",
+          "web/src/modules/hr/hrRoutes.tsx:10",
+          "web/src/modules/hr/index.ts:12"
         ],
-        "result": "planned: the named users hold HrAccess in this tenant only; one audit line per add or remove"
+        "result": "the named users hold HrAccess in this tenant only; one audit line per add or remove"
       }
     ],
     "inputs": [
@@ -107,7 +114,8 @@
     "scenario": null,
     "uat": "browser outline (written by task W1 as test/uat/browser/BP-HR-02-hr-officers.json, D-275): the administrator opens HR officers, adds a second test user with a reason, saves, sees the row; removes it; the audit shows two lines; cleanup restores the start list. Refusal step: an administrator not in the list opens the HR employees address and sees the not-found page.",
     "requirement": "no REQ entry on main yet: HR slice H1 design docs/bp/hr/h1-module-shell.md (T-4377), build tasks B1-B5 and W1-W3 of its section 7; owner D-276 (10 Dec 2026), D-277",
-    "status": "planned"
+    "status": "partial",
+    "browser_scenario": "yes: test/uat/browser/BP-HR-02-hr-officers.json"
   },
   {
     "id": "BP-HR-03",
