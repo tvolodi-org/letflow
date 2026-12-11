@@ -147,4 +147,14 @@ defmodule Letflow.Routers.CountryPackRoutesTest do
     {:ok, kz} = Letflow.CountryPack.get("KZ")
     Map.merge(kz, over)
   end
+
+  test "H5-1: leave.public_holidays reads excluded by default, accepts the two values only" do
+    t = TenantFixture.provisioned_tenant!(slug_prefix: "t4456-h1")
+    assert (call(:get, "/", t) |> json())["leave.public_holidays"] == "excluded"
+    assert call(:patch, "/", t, %{"leave.public_holidays" => "counted"}).status == 200
+    assert (call(:get, "/", t) |> json())["leave.public_holidays"] == "counted"
+    assert call(:patch, "/", t, %{"leave.public_holidays" => "maybe"}).status == 422
+    assert call(:patch, "/", t, %{"leave.public_holidays" => true}).status == 422
+    assert settings(t)["leave.public_holidays"] == "counted"
+  end
 end
