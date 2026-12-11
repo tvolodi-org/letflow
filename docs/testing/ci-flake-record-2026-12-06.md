@@ -139,6 +139,23 @@ Processor" memtotal_kb=16367500 loadavg="3.76 1.25 0.45"`.
   in the manifest into partitions itself ("unlisted file ... -> partition 25"), so the balance drifts from the manifest; the
   sync of the manifest is manual (`scripts/test_shard_plan.sh --append`).
 
+### 5.1 The partition bound of the EXTENDED run, after T-4501 (11-12 Dec 2026)
+
+The "common limit of a partition" the bullet above names is the runner's per-partition wall-clock bound
+(`TEST_PARALLEL_PARTITION_TIMEOUT_S`, default 1800 s). Two more extended runs hit it and failed their shard the same way
+as the "partition crash, no `Result:` line" row of section 4 -- run 48824549126 (11 Dec 21:56, shard 7/8) and run
+48865840672 (12 Dec 01:42, shard 4/8). Both fail with a VM-level crash, not an assertion: the runner TERMs the partition's
+process group, the BEAM shuts down, the `:ex_unit` application's `ExUnit.Server` ETS table goes with it, and the in-flight
+test's `on_exit` teardown raises "** (ArgumentError) errors were found at the given arguments: the table identifier does
+not refer to an existing ETS table".
+
+The killed partitions were still running tests at the bound (partition 15 of run 48865840672 had completed 625 tests in
+1787.6 s; its two siblings in the same shard finished with 792 and 766 tests inside the bound), so T-4501 raised the
+extended run's bound to 2700 s (`.github/workflows/ci.yml`, schedule / workflow_dispatch only). The push, pull_request and
+merge-queue runs keep the 1800 s default: their plan is bounded and finishes far inside it. The runner also writes its
+`killed-<i>.txt` marker for this kill now, so the summary of such a run names the wall-clock bound instead of printing
+only "no Result: line (compile/config/crash abort)".
+
 ## 6. Options for shard 7
 
 | | Option | Gain | Cost | Risk |

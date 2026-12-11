@@ -13,18 +13,40 @@ defmodule Letflow.CiBackendPartitionTimeoutTest do
   like a product bug (run 48865840672 shard 4/8, run 48824549126 shard 7/8).
 
   The killed partitions were NOT about to finish: partition 15 of run 48865840672 had
-  completed 665 of its ~800 tests in 1787.6 s (~83%), so it needed ~2200 s. (The
-  "Finished in 1787.6 seconds" line in that log is the INTERRUPTED run's elapsed time
-  -- ExUnit's formatter prints it while the suite is being torn down -- not a sign
-  that the partition was nearly done; the "Result: N passed" line that would follow it
-  never appears, because the summary itself reads the ETS table that is already gone.)
+  completed 625 tests in 1787.6 s (2.9 s per test) when the bound fired, while its two
+  siblings in the same shard finished with 792 and 766 tests INSIDE the bound -- so
+  partition 15 was the slowest of the four, and at its own rate a partition of ~790
+  tests needs ~2250 s. (The "Finished in 1787.6 seconds" line in that log is the
+  INTERRUPTED run's elapsed time -- ExUnit's formatter prints it while the suite is
+  being torn down -- not a sign that the partition was nearly done; the "Result: N
+  passed" line that would follow it never appears, because the summary itself reads
+  the ETS table that is already gone.)
 
   The bound is sized against that workload: the extended run plays the FULL suite (four
-  of the 32 partitions per shard), so 2700 s covers the measured ~2200 s with margin.
+  of the 32 partitions per shard), so 2700 s covers the measured ~2250 s with margin.
   Its job budget is 60 minutes and the shard's setup (checkout, deps, Postgres,
-  create+migrate of the four partition databases) takes about two of them, so the job
-  still ends at ~49 minutes. The push, PR-check and merge-queue runs keep the runner's
-  default: their plan is bounded and finishes far inside it.
+  create+migrate of the four partition databases) takes about two of them; the
+  failed-test retry re-runs only the failed tests, so the job still ends at ~52
+  minutes. The push, PR-check and merge-queue runs keep the runner's default: their
+  plan is bounded and finishes far inside it.
+
+  The two other things those failing logs show are NOT the cause, and this change
+  does not touch them:
+
+    * `Letflow.Oidc.TokenVerifier.Oidcc crashed verifying a bearer token
+      kind=error classification=Elixir.ArgumentError` -- 20:15:34 in run 48865840672,
+      26 minutes BEFORE the kill, with the BEAM still up. That is the module's own
+      handled crash boundary: `JOSE.JWT.peek_payload/1` raises `:badarg` for a token
+      that is not JWT-shaped, the module's `rescue` catches it, logs this line and
+      answers `{:error, {:verifier_crashed, ...}}` -- a failed verification, not a
+      failed test.
+    * the `Metadata load failed for issuer http://127.0.0.1:<port>/realms/...:
+      configuration_load_failed` lines -- the oidcc provider worker of a realm whose
+      per-test mock server has already been stopped, retrying the dead port with a
+      1-30 s backoff (`Letflow.Oidc.ProviderRegistry.stop/1`'s own moduledoc: the
+      worker "only retries with random 1-30 s backoff forever, never stopping"). The
+      killed partitions' slow tests are the assets/stock posting tests and the UAT
+      tooling test, not these.
 
   This test reads the workflow and pins both halves of that statement.
   """

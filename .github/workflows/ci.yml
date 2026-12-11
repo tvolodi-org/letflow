@@ -1178,12 +1178,15 @@ jobs:
           # The bound is sized against the EXTENDED run's workload, not the push run's:
           # the extended run plays the FULL suite (four of the 32 partitions per shard),
           # and the partitions it killed were still running tests at the bound --
-          # partition 15 of run 48865840672 had completed 665 of its ~800 tests in
-          # 1787.6 s (~83%), so it needed ~2200 s, not the 1800 s the push run's
-          # bounded plan needs. 2700 s covers that with margin; the extended run's
-          # shard job budget is 60 min and the shard's setup is ~2 min, so the job
-          # still ends at ~49 min. Push CI, PR checks and the merge queue keep the
-          # runner's default -- their plan is bounded and finishes far inside it,
+          # partition 15 of run 48865840672 had completed 625 tests in 1787.6 s
+          # (2.9 s per test) when the bound fired, while its two siblings in the same
+          # shard finished with 792 and 766 tests INSIDE the bound, so partition 15 was
+          # the slowest of the four and at its own rate a partition of ~790 tests needs
+          # ~2250 s, not the 1800 s the push run's bounded plan needs. 2700 s covers
+          # that with margin; the extended run's shard job budget is 60 min, the shard's
+          # setup is ~2 min and the failed-test retry re-runs only the failed tests, so
+          # the job still ends at ~52 min. Push CI, PR checks and the merge queue keep
+          # the runner's default -- their plan is bounded and finishes far inside it,
           # which is what the owner's 10-minute rule governs.
           TEST_PARALLEL_PARTITION_TIMEOUT_S: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '2700' || '' }}
           TEST_PARALLEL_FLAKE_LEDGER: ${{ runner.temp }}/flake-ledger-shard-${{ matrix.shard }}.tsv
