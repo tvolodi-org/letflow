@@ -8,9 +8,12 @@ defmodule Letflow.Modules.Hr.Orders do
   the module authority. `prefix` comes from the authenticated tenant on the server side only
   (INV-1); no function takes a tenant identifier. A draft has no number and state `draft`;
   `state`, `series`, `kind`, `register_row_id` and the cancel links are never taken from a body.
-  `approve/3` (T-4426, B3) is "Execute and approve" in mode one person (design 5.2). Print, close
-  and cancel are later build tasks (B4, B5). The kind `cancellation` is
-  created by the cancel action of B4, not by `create/3` (`unknown_order_kind` here).
+  `approve/3` (T-4426, B3) is "Execute and approve" in mode one person (design 5.2). Print and
+  close are a later build task (B5). The kind `cancellation` is created by `cancel/4` (T-4427,
+  B4), not by `create/3` (`unknown_order_kind` there); approving it runs `apply_cancellation/2`
+  inside the approve transaction: the cited order becomes `cancelled`, the cited kind's
+  `reverse/3` runs and `NumberSequences.cancel_number/4` logs its number (a gap, because the
+  cancelling order is numbered in the same series just before; design 5.3).
 
   Refusals write nothing: `:unknown_order_kind`, `:employees_invalid`, `{:field_invalid, key}`,
   `{:field_not_allowed, key}`, `:order_not_draft`, `:not_found` (an unknown, deleted, foreign
@@ -61,8 +64,8 @@ defmodule Letflow.Modules.Hr.Orders do
   @spec update(String.t(), term(), map(), map()) :: {:ok, map()} | {:error, term()}
   def update(prefix, id, attrs, opts) when is_binary(prefix) and is_map(opts) do
     with :ok <- check_map(attrs),
-         :ok <- check_keys(attrs, @update_keys),
          {:ok, order} <- get(prefix, id),
+         :ok <- check_keys(attrs, update_keys(order)),
          :ok <- check_draft(order),
          fv = order |> Map.drop(["record_id", "entity_type"]) |> Map.merge(attrs),
          :ok <- validate(prefix, fv) do
@@ -114,6 +117,85 @@ defmodule Letflow.Modules.Hr.Orders do
         {:error, reason} -> Repo.rollback(reason)
       end
     end)
+  end
+
+  @doc """
+  Creates the cancelling draft of an `approved`, `printed` or `closed` order (design 5.3 step 1):
+  kind `cancellation`, the series and employees of the cited order, `cancels_order_id`. `attrs`:
+  `reason` and `basis` (required text), `order_date` (optional ISO date, today by default).
+  Refusals: `:not_found`, `:order_not_cancellable` (wrong state, itself a cancellation, already
+  cancelled, or already cited by an open draft cancellation), `{:field_invalid, key}`.
+  """
+  @spec cancel(String.t(), term(), map(), map()) :: {:ok, map()} | {:error, term()}
+  def cancel(prefix, id, attrs, opts) when is_binary(prefix) and is_map(opts) do
+    with :ok <- check_map(attrs),
+         :ok <- check_keys(attrs, ~w(reason basis order_date)),
+         {:ok, cited} <- get(prefix, id),
+         :ok <- cancellable(cited),
+         :ok <- not_cited_by_draft(prefix, cited["record_id"]),
+         date = Map.get(attrs, "order_date") || Date.to_iso8601(Date.utc_today()),
+         fv = %{
+           "kind" => "cancellation",
+           "series" => cited["series"],
+           "state" => "draft",
+           "order_date" => date,
+           "basis" => Map.get(attrs, "basis"),
+           "body" => %{"reason" => Map.get(attrs, "reason")},
+           "employees" => cited["employees"],
+           "cancels_order_id" => cited["record_id"]
+         },
+         :ok <- validate(prefix, fv) do
+      write(:create, prefix, nil, fv, opts)
+    end
+  end
+
+  @doc """
+  The posting of an approved cancelling order, run by `OrderKinds.post/3` inside the approve
+  transaction: lock the cited order, re-check it is cancellable, run the cited kind's `reverse/3`,
+  mark it `cancelled` with `cancelled_by_order_id`, then `NumberSequences.cancel_number/4` for its
+  register row. Any refusal rolls the whole approval back.
+  """
+  @spec apply_cancellation(map(), map()) :: :ok | {:error, term()}
+  def apply_cancellation(order, %{prefix: prefix, actor_id: actor} = ctx) do
+    with cited_id when is_binary(cited_id) <- order["cancels_order_id"],
+         :ok <- lock(prefix, cited_id),
+         {:ok, cited} <- get(prefix, cited_id),
+         :ok <- cancellable(cited),
+         :ok <- OrderKinds.reverse(cited["kind"], cited, ctx),
+         changes = %{"state" => "cancelled", "cancelled_by_order_id" => order["record_id"]},
+         {:ok, _} <- set_state(prefix, cited, changes, actor),
+         {:ok, type} <- OrderKinds.register_type(cited["series"]),
+         {:ok, _} <- cancel_number(type, cited["register_row_id"], actor, prefix) do
+      :ok
+    else
+      {:error, :not_found} -> {:error, :order_not_cancellable}
+      {:error, _} = err -> err
+      _ -> {:error, :order_not_cancellable}
+    end
+  end
+
+  defp cancel_number(type, row_id, actor, prefix) when is_binary(row_id),
+    do: NumberSequences.cancel_number(type, row_id, actor, prefix)
+
+  defp cancel_number(_type, _row_id, _actor, _prefix), do: {:error, :order_not_cancellable}
+
+  defp cancellable(%{"kind" => kind, "state" => state} = order)
+       when kind != "cancellation" and state in ~w(approved printed closed) do
+    if is_nil(order["cancelled_by_order_id"]), do: :ok, else: {:error, :order_not_cancellable}
+  end
+
+  defp cancellable(_), do: {:error, :order_not_cancellable}
+
+  defp not_cited_by_draft(prefix, id) do
+    q =
+      from(r in Latest,
+        where:
+          r.entity_type == ^@type_name and not r.deleted and
+            fragment("?->>'cancels_order_id' = ?", r.field_values, ^id) and
+            fragment("?->>'state' = 'draft'", r.field_values)
+      )
+
+    if Repo.exists?(q, prefix: prefix), do: {:error, :order_not_cancellable}, else: :ok
   end
 
   defp lock(prefix, record_id) do
@@ -274,6 +356,9 @@ defmodule Letflow.Modules.Hr.Orders do
     end
   end
 
+  defp update_keys(%{"kind" => "cancellation"}), do: @update_keys -- ["employees"]
+  defp update_keys(_), do: @update_keys
+
   defp check_draft(%{"state" => "draft"}), do: :ok
   defp check_draft(_), do: {:error, :order_not_draft}
 
@@ -321,6 +406,11 @@ defmodule Letflow.Modules.Hr.Orders do
 
   defp check_date(_), do: {:error, {:field_invalid, "order_date"}}
 
+  # A cancelling order keeps the employees of the cited order (read-only).
+  defp check_employees(_prefix, %{"kind" => "cancellation", "employees" => ids})
+       when is_list(ids),
+       do: {:ok, ids}
+
   # One to 200 distinct ids of cards of this tenant whose status is not `candidate` (bonus).
   defp check_employees(prefix, %{"kind" => kind, "employees" => ids}) when is_list(ids) do
     {:ok, %{employees: {min, max}}} = OrderKinds.fetch(kind)
@@ -350,6 +440,9 @@ defmodule Letflow.Modules.Hr.Orders do
       _ -> {:error, {:field_invalid, "body"}}
     end
   end
+
+  defp check_body("cancellation", body, _ids) when is_map(body),
+    do: if(text_ok?(Map.get(body, "reason")), do: :ok, else: {:error, {:field_invalid, "body"}})
 
   defp check_body(_kind, _body, _ids), do: {:error, {:field_invalid, "body"}}
 

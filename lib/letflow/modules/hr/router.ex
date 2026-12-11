@@ -22,6 +22,10 @@ defmodule Letflow.Modules.Hr.Router do
   the order and its formatted `number`; 422 `order_not_draft`, `order_date_outside_period`,
   `kind_not_postable`.
 
+  T-4427 (H2 B4): `POST /orders/:id/cancel` (body `reason`, `basis`, optional `order_date`) creates
+  the cancelling draft, 201; 422 `order_not_cancellable`. Approving that draft through
+  `/approve` cancels the cited order, reverses its kind and logs its number in the gap log.
+
   A caller without `:HrAccess` is refused at the request edge (403) with the same answer for every
   id, so an id is no oracle. 422 codes: `unknown_order_kind`, `employees_invalid`, `field_invalid`,
   `field_not_allowed`, `order_not_draft`.
@@ -102,6 +106,13 @@ defmodule Letflow.Modules.Hr.Router do
     end
   end
 
+  authz_post "/orders/:id/cancel", :HrAccess, scope: :tenant_wide do
+    case Orders.cancel(prefix(conn), id, params(conn), opts(conn)) do
+      {:ok, order} -> Response.created(conn, order)
+      {:error, reason} -> order_error(conn, reason)
+    end
+  end
+
   authz_unmatched(:ordinary)
 
   defp params(conn), do: if(is_map(conn.body_params), do: conn.body_params, else: %{})
@@ -120,6 +131,9 @@ defmodule Letflow.Modules.Hr.Router do
 
   defp order_error(conn, :order_date_outside_period),
     do: Response.unprocessable(conn, "order_date_outside_period")
+
+  defp order_error(conn, :order_not_cancellable),
+    do: Response.unprocessable(conn, "order_not_cancellable")
 
   defp order_error(conn, :kind_not_postable),
     do: Response.unprocessable(conn, "kind_not_postable")
