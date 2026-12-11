@@ -101,6 +101,9 @@ defmodule Letflow.SecurityProbe.G01Case do
     if opts[:install] do
       G01.install_golden_modules!(t.a.schema_name)
       G01.install_golden_modules!(t.b.schema_name)
+      # T-4406: `HrAccess` is denied to the platform admin, so without the module in P the
+      # denial would be the not-installed 404 and not the canonical 403 (M1).
+      G01.install_modules!(["org", "hr"], t.p.schema_name)
     end
 
     foreign = %{

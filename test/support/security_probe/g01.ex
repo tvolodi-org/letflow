@@ -234,6 +234,10 @@ defmodule Letflow.SecurityProbe.G01 do
     install_loop!(modules, prefix, length(modules) + 1)
   end
 
+  @doc "Installs the named modules (dependencies first in the list) into `prefix`; the same loop."
+  def install_modules!(module_ids, prefix),
+    do: install_loop!(module_ids, prefix, length(module_ids) + 1)
+
   defp install_loop!([], _prefix, _budget), do: :ok
 
   defp install_loop!(pending, prefix, 0),
