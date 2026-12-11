@@ -99,7 +99,7 @@ describe('G gating', () => {
     const item = NAV_ITEMS.find((n) => n.to === '/admin/module-lifecycle')
     expect(item?.label).toBe('Module lifecycle')
     expect(item?.permission).toBe(P.ModulesManage)
-    expect(item?.enabled?.()).toBe(true)
+    expect(item?.enabled).toBeUndefined()
   })
 
   const NON_HOLDERS = (Object.keys(ACCESS_FIXTURES) as AccessFixtureName[]).filter(
@@ -116,12 +116,39 @@ describe('G gating', () => {
     expect(client.get).not.toHaveBeenCalled()
   })
 
-  it('G3 flag off renders not-found and the nav entry is hidden', () => {
+  it('G3 flag off: the page and nav entry stay, install is there, uninstall and reactivate are hidden', async () => {
     vi.stubEnv('VITE_MODULES_UNINSTALL_ENABLED', '')
     renderRoute('tenantAdmin')
-    expect(screen.getByTestId('not-found-page')).toBeInTheDocument()
-    expect(NAV_ITEMS.find((n) => n.to === '/admin/module-lifecycle')?.enabled?.()).toBe(false)
-    expect(client.get).not.toHaveBeenCalled()
+    expect(await screen.findByTestId('install-modules')).toBeInTheDocument()
+    expect(screen.queryByTestId('installed-modules-table')).toBeNull()
+    expect(screen.queryByTestId('reactivate-submit')).toBeNull()
+    expect(screen.queryByTestId('uninstall-rationale')).toBeNull()
+    expect(NAV_ITEMS.find((n) => n.to === '/admin/module-lifecycle')?.enabled).toBeUndefined()
+  })
+
+  it('G5 install posts module_id and rationale, names the order and the permissions, refreshes the list', async () => {
+    vi.stubEnv('VITE_MODULES_UNINSTALL_ENABLED', '')
+    renderRoute('tenantAdmin')
+    vi.mocked(client.post).mockResolvedValue({})
+    fireEvent.click(await screen.findByTestId('install-stock'))
+    expect(screen.getByText(/Needs these modules first: catalog_items, codes/)).toBeInTheDocument()
+    expect(screen.getByTestId('installable-modules-table')).toHaveTextContent('StockRead')
+    fireEvent.change(screen.getByTestId('install-rationale'), { target: { value: 'we count stock' } })
+    const before = modulesGets()
+    fireEvent.click(screen.getByTestId('confirm-dialog-confirm'))
+    await waitFor(() => expect(client.post).toHaveBeenCalledWith('/api/v1/tenant/modules', { module_id: 'stock', rationale: 'we count stock' }))
+    await waitFor(() => expect(modulesGets()).toBeGreaterThan(before))
+    expect(await screen.findByRole('status')).toHaveTextContent('Module stock is installed.')
+  })
+
+  it('G6 a refused install (missing dependency 422) shows the order hint, no success', async () => {
+    vi.stubEnv('VITE_MODULES_UNINSTALL_ENABLED', '')
+    renderRoute('tenantAdmin')
+    vi.mocked(client.post).mockRejectedValue(apiError(422, {}))
+    fireEvent.click(await screen.findByTestId('install-assets'))
+    fireEvent.click(screen.getByTestId('confirm-dialog-confirm'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Install the modules it needs first')
+    expect(screen.queryByRole('status')).toBeNull()
   })
 
   it('G4 no new permission atom', () => {
