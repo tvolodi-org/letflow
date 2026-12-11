@@ -207,7 +207,9 @@ function TimeCodesInner({ initialEditKind, submitOnMount }: TimeCodesPageProps) 
           <Field label={t('timeCodes.field.code')} hint={t('timeCodes.hint.code')} hideLabel width="s" error={fieldError('code')}>
             <input
               data-testid={`time-code-code-input-${row.kind}`}
-              maxLength={4}
+              // The server takes the word "hours" (five letters) for a kind that counts as worked time and one
+              // to four letters otherwise; the cap of the input is the longest code the server accepts.
+              maxLength={5}
               value={draft?.code ?? ''}
               onChange={(e) => setDraft((d) => (d ? { ...d, code: e.target.value } : d))}
             />
@@ -338,6 +340,9 @@ function TimeCodesInner({ initialEditKind, submitOnMount }: TimeCodesPageProps) 
             {t('timeCodes.loadError')}
           </Banner>
         )}
+        {/* A save the server refuses without naming a field has no field to sit under: it is a banner of the
+            screen (the shape of the sibling HR officers screen), so the Save button is never a dead button. */}
+        {save.isError && !saveRefusal.field && <Banner tone="danger">{errorText(save.error, saveRefusal)}</Banner>}
         {!list.isError && (
           <DataTable
             density="compact"

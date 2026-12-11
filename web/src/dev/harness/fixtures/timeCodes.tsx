@@ -1,6 +1,7 @@
 /** Harness fixtures of the Time codes settings screen (HR slice 5, row B3; BP-PLATFORM-51/52): the table of
- *  the kinds of time, the empty table, the editing of one row, the refusal of the save, the loading state and
- *  the load error. Invented codes only (D-261). Own file (one registry line). */
+ *  the kinds of time, the empty table, the editing of one row, the refusal of the save, the save that fails
+ *  without naming a field, the read that is refused, the loading state and the load error. Invented codes
+ *  only (D-261). Own file (one registry line). */
 import type { ReactElement } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
@@ -52,6 +53,11 @@ const listRoute = (items: TimeCodeItem[]): FixtureRoute => ({
   match: (path, method) => path === '/api/v1/time-codes' && method === 'GET',
   reply: () => ({ status: 200, body: { items } }),
 })
+/** The read is refused: the screen shows the not-allowed state (a user without the permission). */
+const forbiddenRoute: FixtureRoute = {
+  match: (path, method) => path === '/api/v1/time-codes' && method === 'GET',
+  reply: () => ({ status: 403, body: { type: 'about:blank', title: 'Forbidden', status: 403 } }),
+}
 const putRoute = (status: number, body: unknown): FixtureRoute => ({
   match: (path, method) => path.startsWith('/api/v1/time-codes/') && method === 'PUT',
   reply: () => ({ status, body }),
@@ -102,5 +108,15 @@ export const timeCodesScreens: HarnessScreen[] = [
     name: 'time-codes-refused',
     routes: [...editRoutes, putRoute(422, refusedBody)],
     render: ({ lang }) => page(lang, { initialEditKind: 'worked_day', submitOnMount: true }),
+  },
+  {
+    name: 'time-codes-saveerror',
+    routes: [...editRoutes, putRoute(500, { type: 'about:blank', title: 'Fixture error', status: 500 })],
+    render: ({ lang }) => page(lang, { initialEditKind: 'worked_day', submitOnMount: true }),
+  },
+  {
+    name: 'time-codes-forbidden',
+    routes: [forbiddenRoute],
+    render: ({ lang }) => page(lang),
   },
 ]

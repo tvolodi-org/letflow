@@ -2,8 +2,9 @@
 /**
  * T-4402 page tests of the Time codes settings screen (HR slice 5, build row B3; BP-PLATFORM-51/52).
  * IDs: TC-P1 the table, TC-P2 the inline edit and the save, TC-P3 the refusal under the field it names,
- * TC-P4 the reset to the country default, TC-P5 the route and the menu entry, TC-P6 the load error and
- * the empty table. Fake window.fetch; the real page, the real router and the real react-query.
+ * TC-P4 the reset to the country default, TC-P5 the route and the menu entry, TC-P6 the load error, the
+ * empty table and the not-allowed state. Fake window.fetch; the real page, the real router and the real
+ * react-query.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
@@ -46,6 +47,7 @@ import { NAV_ROLE_PERMISSIONS } from '@/dev/harness/navRoleAccess'
 import { renderWithAccess } from '@/auth/access/testing'
 import { dismissToast, getToastSnapshot } from '@/hooks/useToast'
 import TimeCodesPage from '../TimeCodesPage'
+import { timeCodesMessages } from '../timeCodesMessages'
 import type { TimeCodeItem } from '@/api/timeCodes'
 
 const ROW = (kind: string, code: string | null, legend: string | null, source: 'default' | 'tenant'): TimeCodeItem => ({
@@ -130,6 +132,12 @@ describe('TC-P1 the table', () => {
     renderPage()
     expect(await screen.findByTestId('time-code-code-downtime')).toHaveTextContent('No code')
   })
+
+  it('writes the code of a kind in mono', async () => {
+    renderPage()
+    const code = await screen.findByTestId('time-code-code-worked_day')
+    expect(code.closest('td')).toHaveClass('mono')
+  })
 })
 
 describe('TC-P2 the inline edit and the save', () => {
@@ -155,6 +163,35 @@ describe('TC-P2 the inline edit and the save', () => {
     expect(screen.getByTestId('time-code-code-downtime')).toHaveTextContent('No code')
     expect(puts()).toHaveLength(0)
   })
+
+  it('lets the administrator write the code "hours" for a kind that counts as worked time', async () => {
+    renderPage()
+    fireEvent.click(await screen.findByTestId('time-code-edit-worked_day'))
+    const code = await screen.findByTestId('time-code-code-input-worked_day')
+    // The server takes the word "hours" (five letters) for a kind that counts as worked time; a cap of four
+    // would make the country default of the worked kinds impossible to write.
+    expect(code).toHaveAttribute('maxlength', '5')
+    fireEvent.click(screen.getByTestId('time-code-worked-worked_day'))
+    fireEvent.change(code, { target: { value: 'hours' } })
+    fireEvent.click(screen.getByTestId('time-code-save-worked_day'))
+    await waitFor(() => expect(puts()).toHaveLength(1))
+    expect(puts()[0].body).toMatchObject({ code: 'hours', counts_as_worked: true })
+  })
+
+  it('shows the rule of the code under the field it belongs to', async () => {
+    renderPage()
+    fireEvent.click(await screen.findByTestId('time-code-edit-worked_day'))
+    expect(await screen.findByText('1–4 letters, or "hours"')).toBeInTheDocument()
+  })
+
+  it('keeps the hint of the code short enough for the narrow column of the code', () => {
+    // The design system gives the hint of a narrow field the width of its own text
+    // (`.lf-field--s .lf-hint { width: max-content }`), so a long hint runs out of the code column of the table
+    // instead of wrapping: the full rule is in the refusal of the server, under the field it names.
+    for (const locale of ['en', 'ru', 'kk'] as const) {
+      expect(timeCodesMessages[locale]['timeCodes.hint.code'].length).toBeLessThanOrEqual(26)
+    }
+  })
 })
 
 describe('TC-P3 the refusal of the save', () => {
@@ -177,6 +214,14 @@ describe('TC-P3 the refusal of the save', () => {
     fireEvent.click(await screen.findByTestId('time-code-edit-downtime'))
     fireEvent.click(screen.getByTestId('time-code-save-downtime'))
     expect(await screen.findByText('A kind that is counted in the totals needs a code.')).toBeInTheDocument()
+  })
+
+  it('shows the message of the screen when the save fails without naming a field', async () => {
+    putReply = () => json(500, { type: 'about:blank', title: 'Fixture error', status: 500 })
+    renderPage()
+    fireEvent.click(await screen.findByTestId('time-code-edit-downtime'))
+    fireEvent.click(screen.getByTestId('time-code-save-downtime'))
+    expect(await screen.findByText('The time code could not be saved. Nothing was changed.')).toBeInTheDocument()
   })
 })
 
@@ -262,5 +307,11 @@ describe('TC-P6 the load error and the empty table', () => {
     items = []
     renderPage()
     expect(await screen.findByText('No kinds of time')).toBeInTheDocument()
+  })
+
+  it('shows the not-allowed state when the read is refused', async () => {
+    vi.spyOn(window, 'fetch').mockResolvedValue(json(403, { type: 'about:blank', title: 'Forbidden', status: 403 }))
+    renderPage()
+    expect(await screen.findByTestId('permission-denied')).toBeInTheDocument()
   })
 })

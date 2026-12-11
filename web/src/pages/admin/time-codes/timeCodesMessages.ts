@@ -30,7 +30,11 @@ const UI: Record<string, Triple> = {
   'timeCodes.field.legend': ['Legend', 'Расшифровка', 'Түсіндірме'],
   'timeCodes.field.worked': ['Counts as worked time', 'Считается отработанным', 'Жұмыс саналған'],
   'timeCodes.field.totals': ['Counted in the totals', 'Включается в итоги', 'Қорытындыға кіреді'],
-  'timeCodes.hint.code': ['One to four letters, or the word "hours" for a kind that counts as worked time.', 'От одной до четырёх букв либо слово «часы» для вида, который считается отработанным.', 'Бірден төртке дейін әріп немесе жұмыс саналған түр үшін «сағат» сөзі.'],
+  // The hint of the code field is SHORT on purpose: the design system gives the hint of a narrow field the
+  // width of its own text (`.lf-field--s .lf-hint { width: max-content }`), so a long hint runs out of the code
+  // column instead of wrapping. The full rule (the word "hours" only for a kind that counts as worked time) is
+  // in the refusal of the server, under the field it names.
+  'timeCodes.hint.code': ['1–4 letters, or "hours"', '1–4 буквы или «часы»', '1–4 әріп немесе «сағат»'],
   'timeCodes.edit': ['Edit', 'Изменить', 'Өзгерту'],
   'timeCodes.save': ['Save', 'Сохранить', 'Сақтау'],
   'timeCodes.cancel': ['Cancel', 'Отмена', 'Болдырмау'],
