@@ -17,7 +17,7 @@ defmodule Letflow.QaModulesUninstallFlagTest do
       other two `-e` lines;
     * T2 the flag reaches nothing else: it is a build argument of the web bundle only,
       never of the backend image and never of the app container;
-    * T3 no other deploy script, compose file, workflow, Dockerfile or committed env
+    * T3 no other deploy script, compose file, CI workflow, Dockerfile or committed env
       file enables it -- the QA script is the only file of the repository that may, and
       it is the only place that builds a deployable web bundle;
     * T4 the flag reaches the bundle as the exact string `true` (the helper turns on for
@@ -50,11 +50,18 @@ defmodule Letflow.QaModulesUninstallFlagTest do
     |> Enum.filter(&(&1 =~ @enables))
   end
 
-  # The committed deploy and CI files: every file under deploy/ and .github/, except
-  # the env templates (those are env files, not build files).
+  # The committed deploy and CI files: every file under deploy/ and the CI workflow
+  # files, except the env templates (those are env files, not build files).
+  #
+  # The scan stops at the workflow directory on purpose: the workflows are the CI
+  # build inputs, and a workflow CAN switch a build variable on. The other tracked
+  # files under .github/ (the issue template, the labels, the PR template) are
+  # not build inputs -- nothing reads them while a bundle is built -- and the
+  # backend gate does not treat them as inputs either, so a test that opened
+  # them would read files the gate never reads.
   defp build_files do
     (Path.wildcard(Path.join(@root, "deploy/**/*"), match_dot: true) ++
-       Path.wildcard(Path.join(@root, ".github/**/*"), match_dot: true))
+       Path.wildcard(Path.join(@root, ".github/workflows/*"), match_dot: true))
     |> Enum.filter(&File.regular?/1)
     |> Enum.reject(&(Path.basename(&1) |> String.starts_with?(".env")))
   end
