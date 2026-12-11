@@ -20,7 +20,8 @@ defmodule Letflow.Modules.Hr.CardsTest do
   never the values; D-4 the refusals (a key that is not a card field, an enum, a dismissed card, an
   unknown id) write nothing; D-5 a caller without `:HrAccess` gets 403 and another tenant's card
   is 404 (INV-10); D-6 a change with no new value writes nothing and the history of an unknown id
-  is 404.
+  is 404; D-7 the answer of a change carries the same `same_full_name` warning as the answer of a
+  create, and the card that is changed is not "another card".
 
   `async: false`: tenant provisioning switches the sandbox to `:auto`. Invented people only (D-261).
   """
@@ -481,5 +482,40 @@ defmodule Letflow.Modules.Hr.CardsTest do
     refute Enum.any?(items, &(&1.action == "hr_employee_card.updated"))
 
     assert as_officer(ctx, :get, "/employees/#{Ecto.UUID.generate()}/history").status == 404
+  end
+
+  test "D-7: the answer of a change carries the same full name warning; the card is not 'another card'",
+       ctx do
+    first = json(as_officer(ctx, :post, "/employees", attrs(ctx)))
+    second = json(as_officer(ctx, :post, "/employees", attrs(ctx, %{"patronymic" => "Otherov"})))
+
+    # the second card has another patronymic: no warning
+    assert second["warnings"] == []
+
+    # the first card takes the patronymic of the second: now another card carries the same
+    # three name parts, so the answer of the change warns (A-31) and does not refuse
+    conn =
+      as_officer(ctx, :patch, "/employees/#{first["record_id"]}", %{"patronymic" => "Otherov"})
+
+    assert conn.status == 200, conn.resp_body
+    assert json(conn)["warnings"] == ["same_full_name"]
+
+    # a card whose three name parts no other card carries: the card itself is not "another
+    # card", so its own change does not warn
+    third = json(as_officer(ctx, :post, "/employees", attrs(ctx, %{"surname" => "Unique"})))
+    assert third["warnings"] == []
+
+    conn =
+      as_officer(ctx, :patch, "/employees/#{third["record_id"]}", %{"residence_address" => "x"})
+
+    assert conn.status == 200, conn.resp_body
+    assert json(conn)["warnings"] == []
+
+    # the other card now warns about the first one
+    conn =
+      as_officer(ctx, :patch, "/employees/#{second["record_id"]}", %{"residence_address" => "y"})
+
+    assert conn.status == 200, conn.resp_body
+    assert json(conn)["warnings"] == ["same_full_name"]
   end
 end

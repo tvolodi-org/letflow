@@ -32,7 +32,9 @@ defmodule Letflow.Modules.Hr.Cards do
   stays equal to the three name parts (A-30), and with one audit line
   `hr_employee_card.updated` that names the changed fields, never their values (design 4.3). The
   rules of the create apply to the merged document; a dismissed card is read-only in H1
-  (`{:error, :card_dismissed}`, design 4.2) and a change with no new value writes nothing.
+  (`{:error, :card_dismissed}`, design 4.2) and a change with no new value writes nothing. The
+  answer of a change carries the same `same_full_name` warning as the answer of a create (design
+  4.2, A-31): the card that is changed is not "another card".
 
   `history/2` is the change log: the card is a versioned record, so the rows come from its own
   event history (`Letflow.Entities.RecordHistory.events_page/5`); the create event is the
@@ -80,7 +82,7 @@ defmodule Letflow.Modules.Hr.Cards do
     with :ok <- check_map(attrs),
          :ok <- check_keys(attrs),
          :ok <- check_card(attrs) do
-      warnings = warnings(prefix, attrs)
+      warnings = warnings(prefix, attrs, nil)
 
       Repo.transaction(fn ->
         with {:ok, emp} <- create_employee(prefix, attrs, actor),
@@ -154,14 +156,16 @@ defmodule Letflow.Modules.Hr.Cards do
       changed = changed_fields(card, merged)
 
       if changed == [] do
-        read(prefix, id)
+        with {:ok, view} <- read(prefix, id) do
+          {:ok, Map.put(view, "warnings", warnings(prefix, merged, card["record_id"]))}
+        end
       else
         Repo.transaction(fn ->
           with :ok <- write_card(prefix, card, merged, actor),
                :ok <- sync_employee_name(prefix, card, merged, opts),
                :ok <- audit_update(prefix, actor, card["record_id"], changed),
                {:ok, view} <- read(prefix, card["record_id"]) do
-            view
+            Map.put(view, "warnings", warnings(prefix, merged, card["record_id"]))
           else
             {:error, reason} -> Repo.rollback(reason)
           end
@@ -435,26 +439,32 @@ defmodule Letflow.Modules.Hr.Cards do
 
   # -- warnings, list helpers, views ------------------------------------------------------------
 
-  defp warnings(prefix, attrs) do
+  # The same surname, name and patronymic as ANOTHER card is a warning in the answer, not a
+  # refusal (design 4.2, A-31). The card that is changed is not "another card": `exclude_id`
+  # is its record id (nil on create, where no card exists yet).
+  defp warnings(prefix, attrs, exclude_id) do
     names = Enum.map(~w(surname name patronymic), &Map.get(attrs, &1))
 
-    same? =
-      Repo.exists?(
-        from(r in Latest,
-          where:
-            r.entity_type == ^@card and not r.deleted and
-              fragment("?->>'surname' = ?", r.field_values, ^Enum.at(names, 0)) and
-              fragment("?->>'name' = ?", r.field_values, ^Enum.at(names, 1)) and
-              fragment(
-                "coalesce(?->>'patronymic', '') = ?",
-                r.field_values,
-                ^(Enum.at(names, 2) || "")
-              )
-        ),
-        prefix: prefix
+    query =
+      from(r in Latest,
+        where:
+          r.entity_type == ^@card and not r.deleted and
+            fragment("?->>'surname' = ?", r.field_values, ^Enum.at(names, 0)) and
+            fragment("?->>'name' = ?", r.field_values, ^Enum.at(names, 1)) and
+            fragment(
+              "coalesce(?->>'patronymic', '') = ?",
+              r.field_values,
+              ^(Enum.at(names, 2) || "")
+            )
       )
 
-    if same?, do: ["same_full_name"], else: []
+    query =
+      case exclude_id do
+        nil -> query
+        id -> from(r in query, where: r.record_id != ^id)
+      end
+
+    if Repo.exists?(query, prefix: prefix), do: ["same_full_name"], else: []
   end
 
   defp limit(params) do
