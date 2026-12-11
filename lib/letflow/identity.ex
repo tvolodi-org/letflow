@@ -2177,9 +2177,12 @@ defmodule Letflow.Identity do
 
   @typedoc "Params accepted by `list_tenants/1` — see its own @doc."
   @type list_tenants_params :: %{
-          search: String.t() | nil,
-          cursor: Pagination.Cursor.t() | nil,
-          page_size: pos_integer()
+          required(:search) => String.t() | nil,
+          required(:cursor) => Pagination.Cursor.t() | nil,
+          required(:page_size) => pos_integer(),
+          optional(:status) => :active | :inactive | nil,
+          optional(:sort) =>
+            {:display_name | :slug | :idp_realm_id | :status | :inserted_at, :asc | :desc} | nil
         }
 
   @doc """
@@ -2262,10 +2265,18 @@ defmodule Letflow.Identity do
   def list_tenants(params) do
     page_size = Map.fetch!(params, :page_size)
 
+    case Map.get(params, :sort) do
+      nil -> list_tenants_keyset(params, page_size)
+      {column, direction} -> list_tenants_sorted(params, page_size, column, direction)
+    end
+  end
+
+  defp list_tenants_keyset(params, page_size) do
     with {:ok, cursor_seek} <- decode_tenants_cursor(Map.get(params, :cursor)) do
       query =
         Tenant
         |> filter_tenants_by_search(Map.get(params, :search))
+        |> filter_tenants_by_status(Map.get(params, :status))
         |> filter_tenants_by_cursor(cursor_seek)
         |> order_by([t], asc: t.inserted_at, asc: t.id)
         |> limit(^(page_size + 1))
@@ -2276,6 +2287,50 @@ defmodule Letflow.Identity do
       {:ok, %{tenants: page, next_cursor: next_cursor}}
     end
   end
+
+  # A caller-chosen sort cannot use the (inserted_at, id) seek, so the page
+  # position is an offset carried in an "O:" cursor; `id` breaks ties so the
+  # order is total and pages do not overlap.
+  defp list_tenants_sorted(params, page_size, column, direction)
+       when column in [:display_name, :slug, :idp_realm_id, :status, :inserted_at] and
+              direction in [:asc, :desc] do
+    with {:ok, offset} <- decode_tenants_offset(Map.get(params, :cursor)) do
+      query =
+        Tenant
+        |> filter_tenants_by_search(Map.get(params, :search))
+        |> filter_tenants_by_status(Map.get(params, :status))
+        |> order_by([t], [{^direction, field(t, ^column)}, {^direction, t.id}])
+        |> offset(^offset)
+        |> limit(^(page_size + 1))
+
+      rows = Repo.all(query)
+
+      if length(rows) > page_size do
+        {page, [_extra_row]} = Enum.split(rows, page_size)
+        {:ok, %{tenants: page, next_cursor: build_tenants_offset_cursor(offset + page_size)}}
+      else
+        {:ok, %{tenants: rows, next_cursor: nil}}
+      end
+    end
+  end
+
+  defp decode_tenants_offset(nil), do: {:ok, 0}
+
+  defp decode_tenants_offset(%Pagination.Cursor{inner: inner}) do
+    case Pagination.decode_seek_parts(inner, "O:", [:skip, :int, :skip]) do
+      {:ok, [offset]} when offset >= 0 -> {:ok, offset}
+      _ -> {:error, :invalid_cursor}
+    end
+  end
+
+  defp build_tenants_offset_cursor(offset) do
+    "O:"
+    |> Pagination.build_raw_cursor_timestamp_key(System.system_time(:microsecond), offset, 0)
+    |> Pagination.encode_cursor()
+  end
+
+  defp filter_tenants_by_status(query, nil), do: query
+  defp filter_tenants_by_status(query, status), do: from(t in query, where: t.status == ^status)
 
   @doc "Fetches a single tenant by its (globally unique) `slug`."
   @spec get_tenant_by_slug(slug :: String.t()) :: {:ok, Tenant.t()} | {:error, :not_found}
