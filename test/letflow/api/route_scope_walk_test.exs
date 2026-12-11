@@ -349,6 +349,8 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  # T-4219: the ApprovalRoutes router (BP-PLATFORM-39): list and put, both declared tenant-wide
                  {"GET", "/", :tenant_wide},
                  {"PUT", "/:module", :tenant_wide},
+                 # T-4374: the HR counter edit on the NumberSequences router, declared tenant-wide
+                 {"PUT", "/:key/counter", :tenant_wide},
                  # REQ-835: the LedgerSettings router (negative balance switch): list and switch, both declared tenant-wide
                  {"GET", "/", :tenant_wide},
                  {"PUT", "/:registration", :tenant_wide},

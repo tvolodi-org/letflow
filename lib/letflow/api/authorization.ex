@@ -157,7 +157,7 @@ defmodule Letflow.Api.Authorization do
     Held by TENANT_ADMIN only (derived tenant-scope rule); an explicit `false` clause keeps the platform
     tenant's PLATFORM_ADMIN out; non-assignable: not in `grantable/0`.
   * `:HrAccess` (T-4373, HR build slice 1 P-1, D-276 option A) — the Chief HR Officer permission for HR
-    data and HR routes. **Not** route-level yet: read in-handler by the HR module routes (a later slice).
+    data and HR routes. Route-level since T-4374 only on `PUT /number-sequences/:key/counter` (the personnel counter edit); the other HR routes follow.
     Tenant scope; held by NO built-in role: explicit `false` clauses keep both TENANT_ADMIN and
     PLATFORM_ADMIN out of their catch-alls (the second carve-out after `:TasksWorkInScope`), so a tenant
     administrator has no HR access by default. He may grant it to himself: `grantable/0` lists it under
@@ -1606,6 +1606,8 @@ defmodule Letflow.Api.Authorization do
   # REQ-575 (GH #3263): tenant number sequence definitions.
   def endpoint_policy_key("POST", "/number-sequences"), do: :NumberSequencesManage
   def endpoint_policy_key("GET", "/number-sequences"), do: :NumberSequencesManage
+  # T-4374 (HR build slice 3, P-3): the counter edit is the HR officer's, not the administrator's.
+  def endpoint_policy_key("PUT", "/number-sequences/:key/counter"), do: :HrAccess
   # REQ-561 (GH #3194): tenant scheduled jobs, one key for all six routes.
   def endpoint_policy_key("GET", "/scheduled-jobs"), do: :ScheduledJobsManage
   def endpoint_policy_key("GET", "/scheduled-jobs/:id"), do: :ScheduledJobsManage

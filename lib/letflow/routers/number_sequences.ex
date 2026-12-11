@@ -7,9 +7,18 @@ defmodule Letflow.Routers.NumberSequences do
   |---|---|---|
   | `POST /` (body `key`, `entity_type`, `prefix`, `padding`, `period`) | `:NumberSequencesManage` | `:tenant_wide` |
   | `GET /` | `:NumberSequencesManage` | `:tenant_wide` |
+  | `PUT /:key/counter` (body `counter` integer, `reason` text) | `:HrAccess` | `:tenant_wide` |
 
-  `POST /` answers 201 with the definition, `GET /` 200 `{"items": [...]}` ordered by key (an empty
-  list when the tenant has none). The response carries no `tenant_id` and no counter.
+  `POST /` answers 201 with the definition (`suffix` is optional: letters,
+  digits or `/`, up to 8, written after the number), `GET /` 200 `{"items": [...]}` ordered by key (an
+  empty list when the tenant has none). The response carries no `tenant_id`; `GET /` carries the last
+  used number of the current period as `counter`.
+
+  `PUT /:key/counter` (T-4374, HR build slice 3, D-262 item 4) sets that counter. It is the Chief HR
+  Officer's action, not the administrator's: it needs `:HrAccess`, which no built-in role holds and the
+  tenant administrator may grant. 200 `{"key", "period", "old", "new"}`; 404 for an unknown key; 422
+  `invalid_counter` / `invalid_reason` / `below_issued` (a value below the highest number already issued).
+  Every edit writes an audit line (who, series, old, new, reason).
 
   The tenant comes only from the DB-resolved `auth_context` and `conn.assigns.scoped_opts`
   (INV-1); no route takes a tenant identifier, the body is reduced to the five definition keys
@@ -25,7 +34,7 @@ defmodule Letflow.Routers.NumberSequences do
   alias Letflow.Api.Response
   alias Letflow.NumberSequences
 
-  @definition_keys ~w(key entity_type prefix padding period)
+  @definition_keys ~w(key entity_type prefix padding period suffix)
 
   authz_post "/", :NumberSequencesManage, scope: :tenant_wide do
     attrs = Map.take(body(conn), @definition_keys)
@@ -38,8 +47,46 @@ defmodule Letflow.Routers.NumberSequences do
   end
 
   authz_get "/", :NumberSequencesManage, scope: :tenant_wide do
-    items = prefix(conn) |> NumberSequences.list_definitions() |> Enum.map(&render/1)
+    definitions = NumberSequences.list_definitions(prefix(conn))
+    counters = NumberSequences.current_counters(definitions, prefix(conn))
+
+    items =
+      Enum.map(definitions, fn d ->
+        d |> render() |> Map.put("counter", Map.get(counters, d.id))
+      end)
+
     Response.ok(conn, %{"items" => items})
+  end
+
+  authz_put "/:key/counter", :HrAccess, scope: :tenant_wide do
+    params = body(conn)
+    actor = %{user_id: actor_id(conn), trace_id: conn.assigns[:trace_id]}
+
+    case NumberSequences.set_counter(
+           key,
+           Map.get(params, "counter"),
+           Map.get(params, "reason"),
+           actor,
+           prefix(conn)
+         ) do
+      {:ok, result} ->
+        Response.ok(conn, Map.new(result, fn {k, v} -> {Atom.to_string(k), v} end))
+
+      {:error, :not_found} ->
+        Response.not_found(conn)
+
+      {:error, :invalid_value} ->
+        Response.unprocessable(conn, "invalid_counter")
+
+      {:error, :invalid_reason} ->
+        Response.unprocessable(conn, "invalid_reason")
+
+      {:error, :below_issued} ->
+        Response.unprocessable(conn, "below_issued")
+
+      {:error, _other} ->
+        Response.internal_error(conn)
+    end
   end
 
   authz_unmatched(:ordinary)
@@ -66,6 +113,7 @@ defmodule Letflow.Routers.NumberSequences do
       "prefix" => d.prefix,
       "padding" => d.padding,
       "period" => d.period,
+      "suffix" => d.suffix,
       "inserted_at" => d.inserted_at
     }
   end

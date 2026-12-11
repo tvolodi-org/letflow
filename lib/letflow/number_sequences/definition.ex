@@ -17,6 +17,7 @@ defmodule Letflow.NumberSequences.Definition do
     field(:prefix, :string)
     field(:padding, :integer)
     field(:period, :string)
+    field(:suffix, :string)
 
     timestamps(updated_at: false, type: :utc_datetime_usec)
   end

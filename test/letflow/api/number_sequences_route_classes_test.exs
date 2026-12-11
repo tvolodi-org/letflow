@@ -40,10 +40,12 @@ defmodule Letflow.Api.NumberSequencesRouteClassesTest do
        routes: routes, rows: Enum.filter(routes, &(&1.router == Letflow.Routers.NumberSequences))}
     end
 
-    test "two routes with the expected keys and classes", %{rows: rows} do
+    test "three routes with the expected keys and classes", %{rows: rows} do
       assert rows |> Enum.map(&{&1.method, &1.path, &1.key}) |> Enum.sort() == [
                {"GET", "/number-sequences", @perm},
-               {"POST", "/number-sequences", @perm}
+               {"POST", "/number-sequences", @perm},
+               # T-4374: the personnel counter edit is the HR permission's
+               {"PUT", "/number-sequences/:key/counter", :HrAccess}
              ]
 
       assert Enum.all?(rows, &(&1.source == :declared and &1.class == :tenant_wide))
