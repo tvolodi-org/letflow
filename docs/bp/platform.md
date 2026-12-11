@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `platform` has 60 process(es): 31 implemented, 12 partial, 17 planned. Executed by: 57 direct, 0 definition, 3 n/a.
+The area `platform` has 60 process(es): 33 implemented, 12 partial, 15 planned. Executed by: 57 direct, 0 definition, 3 n/a.
 
 ## The processes of the area
 
@@ -59,8 +59,8 @@ The area `platform` has 60 process(es): 31 implemented, 12 partial, 17 planned. 
 | BP-PLATFORM-46 | The team's problem-report export carries the new text fields, the number of images and whether the automatic picture is among them (no bytes) | Owner order (PM 8 Dec 2026). CORE: the read-only export GET /maintenance/v1/problem-reports (token ReportExportAuth, not a user permissio... | team forwarder (read-only export credential) | planned | direct | no | no | see report |
 | BP-PLATFORM-47 | When the automatic picture of the page could not be taken, the dialog says so in one line (en, ru, kk) | Owner order (PM 8 Dec 2026). CORE: the picture is drawn at the click, before the dialog opens, and any failure gives NO picture silently. | any signed-in user | planned | direct | no | no | see report |
 | BP-PLATFORM-48 | The UAT runner walks an owner-facing screen like an end user (browser scenario) | OWNER (PM 8 Dec 2026): 'UAT is the UAT runner, a robot, testing like an end user in the browser, automatic.' A browser scenario is ONE fi... | business analyst (writes the file); the UAT runner (plays it as the platform administrator of the dry_run block) | planned | direct | no | no | see report |
-| BP-PLATFORM-51 | The tenant administrator sets the code and legend of each kind of time | DESIGN ONLY (T-4376, D-268 item 4, D-276; docs/bp/hr/codes-table.md). | tenant administrator | planned | direct | no | no | see report |
-| BP-PLATFORM-52 | HR screens and prints show a kind of time through the tenant's code table | DESIGN ONLY (T-4376, D-268 item 4; docs/bp/hr/codes-table.md section 5). | Chief HR Officer (through the HR screens of H5 and H6) | planned | direct | no | no | see report |
+| BP-PLATFORM-51 | The tenant administrator sets the code and legend of each kind of time | BUILT (T-4400 the context, T-4401 the routes, T-4402 the screen, T-4403 the browser scenario and this row; D-268 item 4, D-276; design do... | tenant administrator | implemented | direct | no | no | see report |
+| BP-PLATFORM-52 | HR screens and prints show a kind of time through the tenant's code table | BUILT (T-4400 the context with its read functions, T-4403 this row; D-268 item 4; design docs/bp/hr/codes-table.md section 5). | Chief HR Officer (through the HR screens of H5 and H6) | implemented | direct | no | no | see report |
 | BP-PLATFORM-54 | A tenant binds its own copy of a module process, so the module starts the copy instead of the standard (design, D-221 Q1 option 1) | OWNER: tenants need their own business logic for the same step. | tenant administrator (binds, unbinds, reads the upgrade report), storekeeper (posts documents; the posting starts the bound copy) | planned | direct | no | no | see report |
 | BP-PLATFORM-55 | HR: grant an annual paid leave (application, order) and keep the vacation balance (design H5) | DESIGN ONLY (T-4381, HR build slice 10 = H5, D-276; docs/bp/hr/h5-vacation.md). | Chief HR Officer | planned | direct | no | no | see report |
 | BP-PLATFORM-56 | HR: correct an employee's vacation balance with a reason, including the opening balance (design H5) | DESIGN ONLY (T-4381, H5; docs/bp/hr/h5-vacation.md section 3). | Chief HR Officer | planned | direct | no | no | see report |
@@ -1686,7 +1686,7 @@ The approval route, slice 1: ONE stage. An administrator sets, per module, who a
    Result: each approver is a different person; the stage is complete when N different people approved; ONE 'no' stops the route at once and the later steps never run
 4. **TENANT_USER**: screen `My Tasks (existing task screen); the switch is set on admin/approval-routes (already shown there)`, call `POST /api/v1/tasks/:id/complete (existing route; one request)`, function `Letflow.Approval.Stage.verify (starter check skipped when the stage stores one_action ON; the starter is still an allowed approver)`, `Letflow.Approval.Stage.one_action_fact! (writes the audit row task.self_approved, same shape as approval.record_self_approval)`
    Result: one-action approval (D-262 item 9): when one_action is ON the person who started the instance approves in the same action; the log holds the start fact, the approval fact (approval.decided) and the task.self_approved row; with one_action OFF the starter is refused (approval_route_starter)
-5. **TENANT_ADMIN**: function `Letflow.NumberSequences.allocate (existing, lib/letflow/number_sequences.ex:349)`
+5. **TENANT_ADMIN**: function `Letflow.NumberSequences.allocate (existing, lib/letflow/number_sequences.ex:353)`
    Result: only after the stage is complete does the document take its number (HR rule A-26: a number is assigned at approval); a stopped route takes no number
 
 **Refusals.**
@@ -2021,19 +2021,19 @@ OWNER (PM 8 Dec 2026): 'UAT is the UAT runner, a robot, testing like an end user
 
 ## BP-PLATFORM-51 -- The tenant administrator sets the code and legend of each kind of time
 
-DESIGN ONLY (T-4376, D-268 item 4, D-276; docs/bp/hr/codes-table.md). The system has sixteen fixed kinds of time; each tenant keeps a table kind -> its own short code, a legend text, 'counts as worked' and 'in totals'. Rows the tenant never edited show the country default (KZ: the eight codes of the owner's sample timesheet; the other kinds start with no code). A row can be reset to the default. Every save writes the normal change-log line; nothing is masked (D-277). Nothing is built.
+BUILT (T-4400 the context, T-4401 the routes, T-4402 the screen, T-4403 the browser scenario and this row; D-268 item 4, D-276; design docs/bp/hr/codes-table.md sections 4-6). The system has sixteen fixed kinds of time; each tenant keeps a table kind -> its own short code, a legend text, 'counts as worked' and 'in totals'. Rows the tenant never edited show the country default (KZ: the eight codes of the owner's sample timesheet; the other kinds start with no code). A row can be reset to the default. Every save writes the normal change-log line; nothing is masked (D-277). The table is configuration and holds no personal data, so the tenant administrator owns it under the plain permission TimeCodesManage, which the tenant administrator may grant (D-276); the Chief HR Officer of the later HR slices reads the codes through the table. The screen is admin/time-codes of the tenant administrator's settings; the routes are GET, PUT and DELETE /api/v1/time-codes.
 
 **Actors and their permissions.**
 
-- `tenant administrator` -- TimeCodesManage (lib/letflow/api/authorization.ex; T-4401: tenant administrator only, routes built)
+- `tenant administrator` -- TimeCodesManage (lib/letflow/api/authorization.ex; T-4401: the tenant administrator only; a plain permission the tenant administrator may grant, D-276)
 
 **Steps.**
 
-1. **tenant administrator**: screen `planned: settings screen admin/time-codes (mounted like admin/approval-routes)`, call `GET /api/v1/time-codes`, function `planned: Letflow.TimeCodes.table/1 (stored rows merged over the country default)`
+1. **tenant administrator**: screen `the settings screen admin/time-codes of the tenant administrator (the nav entry 'Time codes')`, call `GET /api/v1/time-codes`, function `Letflow.TimeCodes.table/1 (the stored rows merged over the country default)`
    Result: the sixteen kinds with code, legend and flags; kinds with no code are marked
-2. **tenant administrator**: screen `planned: settings screen admin/time-codes, row edit and Save`, call `PUT /api/v1/time-codes/:kind`, function `planned: Letflow.TimeCodes.put_row/3 (rules: kind known, code format, code unique in the tenant, legend length, totals need a code)`
+2. **tenant administrator**: screen `the settings screen admin/time-codes, the edit of one row and Save`, call `PUT /api/v1/time-codes/:kind`, function `Letflow.TimeCodes.put_row/3 (rules: kind known, code format, code unique in the tenant, legend length, totals need a code)`
    Result: the row is stored with a change-log line; a refused row names its field and nothing changes
-3. **tenant administrator**: screen `planned: settings screen admin/time-codes, Reset to default`, call `DELETE /api/v1/time-codes/:kind`, function `planned: Letflow.TimeCodes.reset_row/2`
+3. **tenant administrator**: screen `the settings screen admin/time-codes, Reset to default`, call `DELETE /api/v1/time-codes/:kind`, function `Letflow.TimeCodes.reset_row/2`
    Result: the stored row is removed; the row shows the country default again
 
 **Refusals.**
@@ -2041,19 +2041,26 @@ DESIGN ONLY (T-4376, D-268 item 4, D-276; docs/bp/hr/codes-table.md). The system
 - a user without the permission gets the forbidden answer on every route and nothing changes
 - two kinds with one code, an all-digit code, a too-long legend, or 'in totals' without a code are refused with the field named
 
+**Tests.**
+
+- `test/letflow/routers/time_codes_test.exs`
+- `test/letflow/time_codes_test.exs`
+- `test/uat/browser/BP-PLATFORM-51-time-codes-ui.json`
+- `web/src/pages/admin/time-codes/__tests__/TimeCodesPage.test.tsx`
+
 **Runner scenario.**
 
 - none yet
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry yet: build tasks B1..B4 of docs/bp/hr/codes-table.md section 7 (T-4376); queued by the operator after this page merges)
-- UAT: planned -- no runner scenario yet.
+- implementation: `implemented` (requirement: no REQ entry on main yet: build tasks B1..B4 of docs/bp/hr/codes-table.md section 7 (T-4376); all four are built (T-4400 the context, T-4401 the routes, T-4402 the screen, T-4403 the browser scenario and this row))
+- UAT: browser scenario (D-275, written by task B4 as test/uat/browser/BP-PLATFORM-51-time-codes-ui.json): the tenant administrator of the rehearsal company sss-rehearsal opens the Time codes entry of the menu, reads the code of the sick leave row as it is, gives the downtime kind the test code Z9, is refused twice under the field of the code (a code another kind of the company holds, a code of only digits), resets the row to the country default, and a user of the same company without the permission opens the address of the screen and sees the not-allowed page. The first nightly verdict goes to the PM.
 - security: no
 
 ## BP-PLATFORM-52 -- HR screens and prints show a kind of time through the tenant's code table
 
-DESIGN ONLY (T-4376, D-268 item 4; docs/bp/hr/codes-table.md section 5). HR documents and the timesheet store the KIND; every screen and print shows the code through the table, the printed sheet carries the legend of the codes it uses, a kind with no code is listed for the month close, and a closed month keeps a snapshot of the table so old prints do not change. The callers are H5 (vacation) and H6 (timesheet); this slice builds only the functions. Nothing is built.
+BUILT (T-4400 the context with its read functions, T-4403 this row; D-268 item 4; design docs/bp/hr/codes-table.md section 5). HR documents and the timesheet store the KIND; every screen and print shows the code through the table, the printed sheet carries the legend of the codes it uses, a kind with no code is listed for the month close, and a closed month keeps a snapshot of the table so old prints do not change. THIS SLICE BUILDS THE FUNCTIONS the callers read: the code of a kind, the legend of the kinds used, the kinds used with no code, and the snapshot a closed month keeps. The screens that call them come with their own slices: the vacation order of H5 and the timesheet screen and print of H6 are not built yet, so no HR screen shows a code today; the functions have no route of their own, and the HR route that calls them applies HrAccess. Nothing is masked (D-277).
 
 **Actors and their permissions.**
 
@@ -2061,14 +2068,18 @@ DESIGN ONLY (T-4376, D-268 item 4; docs/bp/hr/codes-table.md section 5). HR docu
 
 **Steps.**
 
-1. **system (called by an HR screen or print)**: screen `planned: H5 vacation order, H6 timesheet screen and print`, call `none (server-side call inside the HR routes)`, function `planned: Letflow.TimeCodes.code_for/2`, `planned: Letflow.TimeCodes.legend_for/2`, `planned: Letflow.TimeCodes.missing/2`
+1. **system (called by an HR screen or print)**: screen `planned: H5 vacation order, H6 timesheet screen and print`, call `none (server-side call inside the HR routes)`, function `Letflow.TimeCodes.code_for/2`, `Letflow.TimeCodes.legend_for/2`, `Letflow.TimeCodes.missing/2`
    Result: the code of each kind, the legend of the kinds used, the kinds used with no code
-2. **system (H6 month close)**: screen `none`, call `none`, function `planned: Letflow.TimeCodes.snapshot/1`
+2. **system (H6 month close)**: screen `none`, call `none`, function `Letflow.TimeCodes.snapshot/1`
    Result: a plain map stored with the closed month; a reprint of that month uses it
 
 **Refusals.**
 
 - none of its own: the HR route that calls it applies HrAccess
+
+**Tests.**
+
+- `test/letflow/time_codes_test.exs`
 
 **Runner scenario.**
 
@@ -2076,8 +2087,8 @@ DESIGN ONLY (T-4376, D-268 item 4; docs/bp/hr/codes-table.md section 5). HR docu
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry yet: build tasks B1..B4 of docs/bp/hr/codes-table.md section 7 (T-4376); queued by the operator after this page merges)
-- UAT: planned -- no runner scenario yet.
+- implementation: `implemented` (requirement: no REQ entry on main yet: build tasks B1..B4 of docs/bp/hr/codes-table.md section 7 (T-4376); the functions of this row are built (T-4400), the HR screens that call them (H5, H6) come with their own slices)
+- UAT: no scenario of its own: the functions have no screen of their own. The screen that shows a code is the time-code table of BP-PLATFORM-51 (test/uat/browser/BP-PLATFORM-51-time-codes-ui.json); the printed legend is covered by the timesheet scenario of H6, which comes with that slice.
 - security: no
 
 ## BP-PLATFORM-54 -- A tenant binds its own copy of a module process, so the module starts the copy instead of the standard (design, D-221 Q1 option 1)
@@ -2437,4 +2448,4 @@ DESIGN ONLY (T-4380, HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). 
 ## Gaps of the area
 
 - 19 process(es) have no runner scenario: BP-PLATFORM-31, BP-PLATFORM-43, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48, BP-PLATFORM-51, BP-PLATFORM-52, BP-PLATFORM-54, BP-PLATFORM-55, BP-PLATFORM-56, BP-PLATFORM-57, BP-PLATFORM-60, BP-PLATFORM-61, BP-PLATFORM-62, BP-PLATFORM-63, BP-PLATFORM-64, BP-PLATFORM-65
-- 29 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-32, BP-PLATFORM-34, BP-PLATFORM-39, BP-PLATFORM-40, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48, BP-PLATFORM-51, BP-PLATFORM-52, BP-PLATFORM-54, BP-PLATFORM-55, BP-PLATFORM-56, BP-PLATFORM-57, BP-PLATFORM-60, BP-PLATFORM-61, BP-PLATFORM-62, BP-PLATFORM-63, BP-PLATFORM-64, BP-PLATFORM-65
+- 27 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-32, BP-PLATFORM-34, BP-PLATFORM-39, BP-PLATFORM-40, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48, BP-PLATFORM-54, BP-PLATFORM-55, BP-PLATFORM-56, BP-PLATFORM-57, BP-PLATFORM-60, BP-PLATFORM-61, BP-PLATFORM-62, BP-PLATFORM-63, BP-PLATFORM-64, BP-PLATFORM-65
