@@ -48,7 +48,7 @@
     {
       "id": "U3b",
       "actor": "admin",
-      "says": "SR-11: the task just completed, whose panel U3 left open (the address keeps it and the All Tasks filter only changes the list): its form shows the submitted values (the hostname typed) as read-only text, and never the text 'Document not available'. The screen has NO control named 'Completed' (the list carries the three filters My Tasks / Group Tasks / All Tasks and no status filter), so the step clicks the All Tasks filter and reads the open panel.",
+      "says": "SR-11: the task just completed, whose panel U3 left open (the panel stays open while the list changes: the run of 11 Dec 2026 shows it open after the nav to My Tasks, and the All Tasks filter only changes the list beside it): its form shows the submitted values (the hostname typed) as read-only text, and never the text 'Document not available'. The screen has NO control named 'Completed' (the list carries the three filters My Tasks / Group Tasks / All Tasks and no status filter), so the step clicks the All Tasks filter and reads the open panel.",
       "ui": [
         {"open": "menu:My Tasks"},
         {"click": "All Tasks"},
