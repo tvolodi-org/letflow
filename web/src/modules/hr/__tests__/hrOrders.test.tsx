@@ -177,6 +177,30 @@ describe('W1 the order screen', () => {
     )
   })
 
+  it('tells the control that opens the cancelling section from the one that executes it', async () => {
+    fakeServer()
+    renderPage('/admin/hr/orders/o-1')
+    await screen.findByTestId('hr-order-number')
+    const toggle = screen.getByTestId('hr-order-cancel')
+    expect(toggle.textContent).toBe('Cancel by order')
+
+    fireEvent.click(toggle)
+    const submit = await screen.findByTestId('hr-order-cancel-save')
+    expect(submit.textContent).toBe('Confirm cancellation')
+    // the three controls of the section carry three different labels
+    expect(submit.textContent).not.toBe(toggle.textContent)
+    expect(screen.getByText('Cancellation of the order')).toBeInTheDocument()
+  })
+
+  it('names the line that the remove button removes', async () => {
+    fakeServer()
+    renderPage('/admin/hr/orders/new')
+    fireEvent.click(screen.getByTestId('hr-order-add-line'))
+    // the visible label stays "Remove"; the accessible name carries the line
+    expect(screen.getByTestId('hr-order-remove-line-0')).toHaveAccessibleName('Remove employee 1')
+    expect(screen.getByTestId('hr-order-remove-line-1')).toHaveAccessibleName('Remove employee 2')
+  })
+
   it('shows the refusal of the server and changes nothing', async () => {
     fakeServer([DRAFT], DRAFT)
     clientMock.patch.mockRejectedValue(problem(422, 'employees_invalid'))

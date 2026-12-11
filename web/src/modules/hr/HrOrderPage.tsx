@@ -279,7 +279,8 @@ function HrOrderInner({ orderId }: { orderId?: string }) {
                       onClick={() => setLines(lines.filter((_, i) => i !== index))}
                       data-testid={`hr-order-remove-line-${index}`}
                     >
-                      {t('hr.order.removeLine')}
+                      <span aria-hidden="true">{t('hr.order.removeLine')}</span>
+                      <span className="sr-only">{t('hr.order.removeLineOf', { n: index + 1 })}</span>
                     </Button>
                   </div>
                 ))}
@@ -323,7 +324,7 @@ function HrOrderInner({ orderId }: { orderId?: string }) {
 
             {cancelling && (
               <fieldset className="lf-form">
-                <legend>{t('hr.order.cancel')}</legend>
+                <legend>{t('hr.order.cancelSection')}</legend>
                 <Field label={t('hr.order.field.reason')} width="m">
                   <input
                     id="hr-order-cancel-reason"
@@ -345,7 +346,7 @@ function HrOrderInner({ orderId }: { orderId?: string }) {
                     loading={cancel.isPending}
                     data-testid="hr-order-cancel-save"
                   >
-                    {t('hr.order.cancel')}
+                    {t('hr.order.confirmCancel')}
                   </Button>
                 </div>
               </fieldset>
