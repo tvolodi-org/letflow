@@ -3,8 +3,8 @@
 # regenerate: MIX_ENV=dev mix letflow.permission_matrix --write
 # modules: assets@0.33.0,catalog_items@0.7.0,codes@0.7.0,exam@0.1.0,locations@0.5.0,maintenance@0.10.0,mes_core@0.5.0,org@0.3.0,procurement@0.1.0,stock@0.29.0
 # roles: 9
-# permissions: 119
-# rows: 1071
+# permissions: 120
+# rows: 1080
 # columns: role permission allowed owner via
 AGENT_RUNNER ApprovalRoutesManage false core -
 AGENT_RUNNER ApprovalRulesManage false core -
@@ -122,6 +122,7 @@ AGENT_RUNNER TasksWorkInScope false core -
 AGENT_RUNNER TenantSecurityManage false core -
 AGENT_RUNNER TenantSettingsManage false core -
 AGENT_RUNNER TenantsManage false core -
+AGENT_RUNNER TimeCodesManage false core -
 AGENT_RUNNER TokensManage false core -
 AGENT_RUNNER UsersGroupsRolesManage false core -
 AGENT_RUNNER WebhooksManage false core -
@@ -241,6 +242,7 @@ CANDIDATE TasksWorkInScope false core -
 CANDIDATE TenantSecurityManage false core -
 CANDIDATE TenantSettingsManage false core -
 CANDIDATE TenantsManage false core -
+CANDIDATE TimeCodesManage false core -
 CANDIDATE TokensManage false core -
 CANDIDATE UsersGroupsRolesManage false core -
 CANDIDATE WebhooksManage false core -
@@ -360,6 +362,7 @@ PLATFORM_ADMIN TasksWorkInScope false core -
 PLATFORM_ADMIN TenantSecurityManage false core -
 PLATFORM_ADMIN TenantSettingsManage true core core
 PLATFORM_ADMIN TenantsManage true core core
+PLATFORM_ADMIN TimeCodesManage false core -
 PLATFORM_ADMIN TokensManage true core core
 PLATFORM_ADMIN UsersGroupsRolesManage true core core
 PLATFORM_ADMIN WebhooksManage true core core
@@ -479,6 +482,7 @@ PROCESS_DESIGNER TasksWorkInScope false core -
 PROCESS_DESIGNER TenantSecurityManage false core -
 PROCESS_DESIGNER TenantSettingsManage false core -
 PROCESS_DESIGNER TenantsManage false core -
+PROCESS_DESIGNER TimeCodesManage false core -
 PROCESS_DESIGNER TokensManage false core -
 PROCESS_DESIGNER UsersGroupsRolesManage false core -
 PROCESS_DESIGNER WebhooksManage false core -
@@ -598,6 +602,7 @@ PROCESS_OPERATOR TasksWorkInScope false core -
 PROCESS_OPERATOR TenantSecurityManage false core -
 PROCESS_OPERATOR TenantSettingsManage false core -
 PROCESS_OPERATOR TenantsManage false core -
+PROCESS_OPERATOR TimeCodesManage false core -
 PROCESS_OPERATOR TokensManage false core -
 PROCESS_OPERATOR UsersGroupsRolesManage false core -
 PROCESS_OPERATOR WebhooksManage true core core
@@ -717,6 +722,7 @@ STOREKEEPER TasksWorkInScope false core -
 STOREKEEPER TenantSecurityManage false core -
 STOREKEEPER TenantSettingsManage false core -
 STOREKEEPER TenantsManage false core -
+STOREKEEPER TimeCodesManage false core -
 STOREKEEPER TokensManage false core -
 STOREKEEPER UsersGroupsRolesManage false core -
 STOREKEEPER WebhooksManage false core -
@@ -836,6 +842,7 @@ TASK_WORKER TasksWorkInScope true core core
 TASK_WORKER TenantSecurityManage false core -
 TASK_WORKER TenantSettingsManage false core -
 TASK_WORKER TenantsManage false core -
+TASK_WORKER TimeCodesManage false core -
 TASK_WORKER TokensManage false core -
 TASK_WORKER UsersGroupsRolesManage false core -
 TASK_WORKER WebhooksManage false core -
@@ -955,6 +962,7 @@ TENANT_ADMIN TasksWorkInScope false core -
 TENANT_ADMIN TenantSecurityManage true core core
 TENANT_ADMIN TenantSettingsManage true core core
 TENANT_ADMIN TenantsManage false core -
+TENANT_ADMIN TimeCodesManage true core core
 TENANT_ADMIN TokensManage true core core
 TENANT_ADMIN UsersGroupsRolesManage true core core
 TENANT_ADMIN WebhooksManage true core core
@@ -1074,6 +1082,7 @@ TENANT_AUDITOR TasksWorkInScope false core -
 TENANT_AUDITOR TenantSecurityManage false core -
 TENANT_AUDITOR TenantSettingsManage false core -
 TENANT_AUDITOR TenantsManage false core -
+TENANT_AUDITOR TimeCodesManage false core -
 TENANT_AUDITOR TokensManage false core -
 TENANT_AUDITOR UsersGroupsRolesManage false core -
 TENANT_AUDITOR WebhooksManage false core -

@@ -703,7 +703,7 @@ defmodule Letflow.Api.Authorization do
   def roles, do: @roles
 
   @doc """
-  All seventy-three core `Permission` values — R-Co's fourteen, plus REQ-075's
+  All seventy-four core `Permission` values — R-Co's fourteen, plus REQ-075's
   `:TenantsManage`, plus REQ-076's `:RolesManage`, plus REQ-212's
   `:AttachmentsManage`/`:AttachmentsRead`, plus ISS-0389's
   `:InstancesAdvanceTimer`, plus REQ-309's four entity-subsystem permissions
@@ -757,7 +757,8 @@ defmodule Letflow.Api.Authorization do
   T-2597's `:OutboundDestinationsManage` (the per-tenant outbound allow-list under
   `/outbound-destinations`; TENANT_ADMIN and PLATFORM_ADMIN, never a PROCESS_DESIGNER), plus
   T-4373's `:HrAccess` (the Chief HR Officer permission, held by no built-in role, grantable to
-  TENANT_ADMIN through the overlay).
+  TENANT_ADMIN through the overlay), plus T-4401's `:TimeCodesManage` (the tenant's time-code table
+  under `/time-codes`, TENANT_ADMIN only).
   Each has exactly one scope, see `permission_scope/1`.
 
   The stated core count is asserted against `length(core_permissions())` by

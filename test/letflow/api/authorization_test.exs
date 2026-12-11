@@ -533,7 +533,8 @@ defmodule Letflow.Api.AuthorizationTest do
           70 => "seventy",
           71 => "seventy-one",
           72 => "seventy-two",
-          73 => "seventy-three"
+          73 => "seventy-three",
+          74 => "seventy-four"
         }
         |> Map.get(actual_count)
 
@@ -1169,7 +1170,8 @@ defmodule Letflow.Api.AuthorizationTest do
           70 => "seventy",
           71 => "seventy-one",
           72 => "seventy-two",
-          73 => "seventy-three"
+          73 => "seventy-three",
+          74 => "seventy-four"
         }
         |> Map.get(actual_count)
 
@@ -1692,7 +1694,8 @@ defmodule Letflow.Api.AuthorizationTest do
           70 => "seventy",
           71 => "seventy-one",
           72 => "seventy-two",
-          73 => "seventy-three"
+          73 => "seventy-three",
+          74 => "seventy-four"
         }
         |> Map.get(actual_count)
 
