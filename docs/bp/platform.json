@@ -4345,7 +4345,7 @@
       {
         "actor": "tenant administrator",
         "forms": [
-          "Definitions list, handleCopy: Copy as draft (web/src/pages/definitions/DefinitionListPage.tsx:145)"
+          "the list screen, handleCopy: Copy as draft (web/src/pages/definitions/DefinitionListPage.tsx:145)"
         ],
         "functions": [
           "Letflow.Definitions.create (copy as draft)"
