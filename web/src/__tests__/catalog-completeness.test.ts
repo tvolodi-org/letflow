@@ -36,6 +36,7 @@ import { scheduledJobsMessages } from '@/pages/scheduledJobs/scheduledJobsMessag
 import { approvalRulesMessages } from '@/pages/admin/approval-rules/approvalRulesMessages'
 import { approvalRoutesMessages } from '@/pages/admin/approval-routes/approvalRoutesMessages'
 import { numberSequencesMessages } from '@/pages/admin/number-sequences/numberSequencesMessages'
+import { timeCodesMessages } from '@/pages/admin/time-codes/timeCodesMessages'
 import { ledgerSettingsMessages } from '@/pages/admin/ledger-settings/ledgerSettingsMessages'
 import { officialFormsMessages } from '@/pages/admin/official-forms/officialFormsMessages'
 import { assetsMessages } from '@/modules/assets/assetsMessages'
@@ -466,6 +467,10 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
 
   it('numberSequencesMessages: all en keys in ru/kk, no empty values', () => {
     checkFlatCatalog('numberSequences', numberSequencesMessages)
+  })
+
+  it('timeCodesMessages: all en keys in ru/kk, no empty values', () => {
+    checkFlatCatalog('timeCodes', timeCodesMessages)
   })
 
   it('officialFormsMessages: all en keys in ru/kk, no empty values', () => {

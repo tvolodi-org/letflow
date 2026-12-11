@@ -128,6 +128,11 @@ export function useTenantScopedQueryKeys() {
       all: () => queryKeys.hr.all(tenantId),
       officers: () => queryKeys.hr.officers(tenantId),
     },
+    /** HR slice 5 (T-4402): the tenant's table of the kinds of time. */
+    timeCodes: {
+      all: () => queryKeys.timeCodes.all(tenantId),
+      list: () => queryKeys.timeCodes.list(tenantId),
+    },
     exam: {
       all: () => queryKeys.exam.all(tenantId),
       session: queryKeys.exam.session.bind(null, tenantId),
