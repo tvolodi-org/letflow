@@ -22,7 +22,11 @@ defmodule Letflow.Modules.Hr do
   postponed by the owner). The insert is idempotent (`on_conflict: :nothing`).
 
   B1 ships no route and no new permission atom: `:HrAccess` already exists in core
-  (T-4373), the officers list and the routes come with B2.
+  (T-4373). B2 (T-4405) adds the Chief HR Officer list (`Letflow.Api.HrOfficers`, a per-user
+  list in the module's tenant row; the only source of `:HrAccess` for a user, read at the request
+  edge by `Letflow.Plugs.Authorize`) and the two officers routes (`Letflow.Modules.Hr.Router`),
+  guarded by the module permission `:HrOfficersManage` (tenant scope, so the tenant administrator holds it; it is not `:HrAccess`). The module version stays 0.1.0: no pack, type or setting
+  schema changed.
   """
 
   @behaviour Letflow.Modules.Module
@@ -46,11 +50,14 @@ defmodule Letflow.Modules.Hr do
     min_upgradable_from: "0.1.0",
     depends_on: ["org"],
     pack: "modules/hr/pack.json",
-    permissions: [],
+    permissions: [:HrOfficersManage],
     role_grants: %{},
     required_roles: [],
     settings_schema: nil,
-    route_policies: [],
+    route_policies: [
+      {"GET", "/officers", :HrOfficersManage},
+      {"PUT", "/officers", :HrOfficersManage}
+    ],
     manages_entity_types: ["hr_employee_card", "hr_company_signer"],
     scope_declarations: %{
       "hr_employee_card" => :tenant_wide,
@@ -58,6 +65,9 @@ defmodule Letflow.Modules.Hr do
     },
     import_functions: []
   )
+
+  @impl true
+  def router, do: Letflow.Modules.Hr.Router
 
   @impl true
   def on_install(prefix, _settings, ctx) do

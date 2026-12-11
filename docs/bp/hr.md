@@ -65,7 +65,7 @@ The tenant administrator names the users who are Chief HR Officers, himself or o
 
 **Actors and their permissions.**
 
-- `TENANT_ADMIN` -- RoleGrantsManage
+- `TENANT_ADMIN` -- HrOfficersManage
 
 **Steps.**
 
@@ -74,7 +74,7 @@ The tenant administrator names the users who are Chief HR Officers, himself or o
 
 **Refusals.**
 
-- a caller without RoleGrantsManage gets 403
+- a caller without HrOfficersManage gets 403
 - a user id that is not a user of the tenant is refused 422 and nothing is stored
 - a tenant administrator NOT in the list opens an HR card and gets the same 404 as for an unknown card (INV-5)
 - the list of one tenant never grants anything in another tenant (INV-10 test of B2)

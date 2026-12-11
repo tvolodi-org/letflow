@@ -818,13 +818,14 @@ defmodule Letflow.Api.Authorization do
     database-resolved tenant is the configured platform tenant.
     """
     @enforce_keys [:user_id, :roles]
-    defstruct [:user_id, :roles, platform_tenant?: false, role_overlay: %{}]
+    defstruct [:user_id, :roles, platform_tenant?: false, role_overlay: %{}, user_grants: []]
 
     @type t :: %__MODULE__{
             user_id: String.t(),
             roles: [Letflow.Api.Authorization.role()],
             platform_tenant?: boolean(),
-            role_overlay: Letflow.Api.Authorization.role_overlay()
+            role_overlay: Letflow.Api.Authorization.role_overlay(),
+            user_grants: [atom()]
           }
   end
 
@@ -1824,7 +1825,8 @@ defmodule Letflow.Api.Authorization do
         # ISS-0993 rule 3: a platform-scope permission is denied unless the
         # caller is a PLATFORM_ADMIN of the platform tenant; evaluated before
         # the role matrix so the PLATFORM_ADMIN catch-all cannot bypass it.
-        if not has_permission_in_scope?(roles, required, ctx.platform_tenant?, ctx.role_overlay) do
+        if not has_permission_in_scope?(roles, required, ctx.platform_tenant?, ctx.role_overlay) and
+             not user_granted?(ctx, required) do
           %AccessDecision{kind: :Deny403, task_scope: nil}
         else
           if endpoint == :TasksList and not reads_all_tasks?(roles, ctx.platform_tenant?) do
@@ -2168,6 +2170,20 @@ defmodule Letflow.Api.Authorization do
   """
   @spec grantable() :: %{role() => [atom()]}
   def grantable, do: %{STOREKEEPER: [:AssetsRead, :AssetsPost], TENANT_ADMIN: [:HrAccess]}
+
+  @doc """
+  T-4405 (HR B2, D-276): the permissions a single USER may hold through a tenant list, closed
+  here: only `:HrAccess` (the Chief HR Officer list, `Letflow.Api.HrOfficers`).
+  """
+  @spec user_grantable() :: [atom()]
+  def user_grantable, do: [:HrAccess]
+
+  # A per-user grant counts for a tenant-scope permission only, never on the platform tenant's
+  # platform-scope keys, and only for an atom of `user_grantable/0` (fail closed on a bad value).
+  defp user_granted?(%AccessContext{user_grants: grants}, permission) when is_list(grants),
+    do: permission in user_grantable() and permission in grants
+
+  defp user_granted?(_ctx, _permission), do: false
 
   @doc "Intersects any map with `grantable/0`; unknown roles, atoms and shapes are dropped (fail closed)."
   @spec sanitize_overlay(term()) :: role_overlay()

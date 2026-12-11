@@ -138,6 +138,13 @@ defmodule Letflow.Plugs.Authorize do
         overlay = Letflow.Api.TenantGrants.load_for(ctx.roles, schema)
         ctx = %{ctx | role_overlay: overlay}
 
+        # T-4405 (HR B2): the Chief HR Officer list is per user; read only for a route keyed
+        # `:HrAccess`, so no other request pays the query.
+        ctx = %{
+          ctx
+          | user_grants: user_grants(ctx.user_id, schema, Map.get(conn.private, :policy_key))
+        }
+
         # No :policy_key private key present (a plain get/post/patch/delete)
         # -> :Unknown, which evaluate_access/2 denies for every role.
         policy_key = Map.get(conn.private, :policy_key, :Unknown)
@@ -160,6 +167,11 @@ defmodule Letflow.Plugs.Authorize do
         end
     end
   end
+
+  defp user_grants(user_id, schema, :HrAccess),
+    do: Letflow.Api.HrOfficers.grants_for(user_id, schema)
+
+  defp user_grants(_user_id, _schema, _policy_key), do: []
 
   @doc """
   Would the ROLE check of this plug let the caller of an already authorized `conn` through a
