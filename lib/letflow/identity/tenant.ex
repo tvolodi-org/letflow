@@ -386,6 +386,7 @@ defmodule Letflow.Identity.Tenant do
     |> validate_org_flat(settings)
     |> validate_country(settings)
     |> validate_leave_days(settings)
+    |> validate_leave_public_holidays(settings)
     |> validate_module_upgrade_window(settings)
     |> validate_outbound_caps(settings)
   end
@@ -431,6 +432,16 @@ defmodule Letflow.Identity.Tenant do
   end
 
   defp validate_leave_days(errors, _settings), do: errors
+
+  # T-4456 (H5-1, D-276): whether public holidays inside a leave are counted as leave days.
+  defp validate_leave_public_holidays(errors, %{"leave.public_holidays" => v})
+       when v in ["excluded", "counted"],
+       do: errors
+
+  defp validate_leave_public_holidays(errors, %{"leave.public_holidays" => _v}),
+    do: [{:settings, "leave.public_holidays must be \"excluded\" or \"counted\""} | errors]
+
+  defp validate_leave_public_holidays(errors, _settings), do: errors
 
   defp validate_timezone(errors, %{"timezone" => nil}), do: errors
 
