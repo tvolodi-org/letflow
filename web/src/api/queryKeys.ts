@@ -243,6 +243,12 @@ export const queryKeys = {
     officers: (tenantId: string) => [...queryKeys.hr.all(tenantId), 'officers'] as const,
   },
 
+  /** HR slice 5 (T-4402): the tenant's table of the kinds of time (a tenant table, schema-per-tenant). */
+  timeCodes: {
+    all: (tenantId: string) => ['tenant', tenantId, 'time-codes'] as const,
+    list: (tenantId: string) => [...queryKeys.timeCodes.all(tenantId), 'list'] as const,
+  },
+
   help: {
     all: (tenantId: string) => ['tenant', tenantId, 'help'] as const,
     /** REQ-366 §2.2 — one key per (screenId, processDefinitionId) pair

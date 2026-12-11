@@ -68,7 +68,7 @@ describe('role-based sidebar (golden-backed)', () => {
       'Maintenance requests', 'Maintenance orders', 'Maintenance calendar', 'My maintenance orders',
       'Purchase requests', 'HR officers',
       'Promotion Reviews', 'DLQ', 'Webhooks', 'Users', 'Groups', 'Tokens', 'Audit', 'Process metrics', 'Print Templates', 'Notification templates',
-      'Official forms', 'Currencies', 'Integration mappings', 'Approval rules', 'Approval routes', 'Scheduled jobs', 'Negative balances', 'Number sequences', 'Import data', 'Metrics', 'Solution Packs',
+      'Official forms', 'Currencies', 'Integration mappings', 'Approval rules', 'Approval routes', 'Scheduled jobs', 'Negative balances', 'Number sequences', 'Time codes', 'Import data', 'Metrics', 'Solution Packs',
     ])
     expect(v.importTypes).toEqual([
       'org_unit', 'org_position', 'org_employee', 'location_node',
