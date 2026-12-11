@@ -281,7 +281,7 @@
           "POST /api/v1/modules/hr/orders",
           "PATCH /api/v1/modules/hr/orders/:id",
           "DELETE /api/v1/modules/hr/orders/:id",
-          "POST /orders/:id/approve (planned)",
+          "POST /api/v1/modules/hr/orders/:id/approve",
           "POST /orders/:id/print (planned)",
           "POST /orders/:id/close (planned)"
         ],
@@ -289,7 +289,9 @@
           "lib/letflow/modules/hr/router.ex:66",
           "lib/letflow/modules/hr/router.ex:80",
           "lib/letflow/modules/hr/router.ex:87",
-          "lib/letflow/modules/hr/orders.ex:47"
+          "lib/letflow/modules/hr/router.ex:98",
+          "lib/letflow/modules/hr/orders.ex:47",
+          "lib/letflow/modules/hr/orders.ex:94"
         ],
         "result": "planned: order closed with its number; register line"
       }

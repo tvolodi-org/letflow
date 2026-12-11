@@ -452,4 +452,95 @@ defmodule Letflow.Modules.Hr.OrdersTest do
     # the other keys of the settings row survive (the officer list lives there)
     assert Officers.list(a.schema_name) == [o]
   end
+  # --- T-4426 (B3): execute and approve, mode one person ---------------------------------------
+  defp approve(t, user, id), do: hr_call(t, :post, "/orders/#{id}/approve", user)
+  defp events(t, id) do
+    {:ok, rows} =
+      Letflow.Entities.RecordHistory.events_page(t.schema_name, "hr_order", id, nil, 50)
+    rows
+  test "B3-1: approve numbers the order, sets approved, writes the register row", ctx do
+    conn = approve(a, o, id)
+    assert conn.status == 200
+    order = body_of(conn)
+    assert order["state"] == "approved"
+    assert order["number"] == "HR-2026-01-К"
+    assert is_binary(order["register_row_id"])
+    reg =
+      Repo.one(
+        from(r in Letflow.Entities.Record.Latest,
+          where: r.record_id == ^order["register_row_id"] and r.entity_type == "hr_order_reg_k"
+        ),
+        prefix: a.schema_name
+      )
+    assert reg.field_values["order_id"] == id
+    assert reg.field_values["approved_by"] == o
+    assert reg.field_values["employee_short_names"] =~ "Testov"
+
+    # the next order of the series gets the next number
+    id2 = create!(a, o, [c2])["record_id"]
+    assert body_of(approve(a, o, id2))["number"] == "HR-2026-02-К"
+  end
+
+  test "B3-2: two separate history facts, executed then approved, by the actor", ctx do
+    %{a: a, o: o, c1: c1} = ctx
+    id = create!(a, o, [c1])["record_id"]
+    before = length(events(a, id))
+    assert approve(a, o, id).status == 200
+    new = Enum.drop(events(a, id), before)
+    assert length(new) == 2
+    assert Enum.all?(new, &(to_string(&1.actor_id) == o))
+    assert body_of(hr_call(a, :get, "/orders/#{id}", o))["state"] == "approved"
+  end
+
+  test "B3-3: a second approve and an edit of an approved order are refused", ctx do
+    %{a: a, o: o, c1: c1} = ctx
+    id = create!(a, o, [c1])["record_id"]
+    assert approve(a, o, id).status == 200
+    conn = approve(a, o, id)
+    assert conn.status == 422
+    assert body_of(conn)["error"] == "order_not_draft" or conn.resp_body =~ "order_not_draft"
+    assert hr_call(a, :patch, "/orders/#{id}", o, %{"basis" => "x"}).status == 422
+  end
+
+  test "B3-4: the year rule refuses and no number is used", ctx do
+    %{a: a, o: o, c1: c1, c2: c2} = ctx
+    old = hr_call(a, :post, "/orders", o, bonus([c1], %{"order_date" => "2025-03-10"}))
+    old_id = body_of(old)["record_id"]
+    conn = approve(a, o, old_id)
+    assert conn.status == 422
+    assert conn.resp_body =~ "order_date_outside_period"
+    assert body_of(hr_call(a, :get, "/orders/#{old_id}", o))["state"] == "draft"
+    id = create!(a, o, [c2])["record_id"]
+    assert body_of(approve(a, o, id))["number"] == "HR-2026-01-К"
+  end
+
+  test "B3-5: a refused kind post rolls the whole approval back", ctx do
+    %{a: a, o: o, c1: c1, c2: c2} = ctx
+
+    fv = %{
+      "kind" => "cancellation",
+      "series" => "k",
+      "state" => "draft",
+      "order_date" => "2026-03-10",
+      "basis" => "x",
+      "body" => %{},
+      "employees" => [c1]
+    }
+      actor_id: o,
+    # scope-all: SEC-518-R1 (test fixture: a draft of a kind with no posting)
+    {:ok, %{record: r}} = Records.create_record(attrs, a.schema_name, ManagedTypes.owner_for!(Hr))
+    before = length(events(a, r.record_id))
+    conn = approve(a, o, r.record_id)
+    assert conn.status == 422
+    assert conn.resp_body =~ "kind_not_postable"
+    assert length(events(a, r.record_id)) == before
+    assert body_of(hr_call(a, :get, "/orders/#{r.record_id}", o))["state"] == "draft"
+    id = create!(a, o, [c2])["record_id"]
+    assert body_of(approve(a, o, id))["number"] == "HR-2026-01-К"
+  test "B3-6: no HrAccess is 403, another tenant 404, unknown id 404", ctx do
+    %{a: a, b: b, o: o, ob: ob, c1: c1, other: other} = ctx
+    assert approve(a, other, id).status == 403
+    assert approve(b, ob, id).status == 404
+    assert approve(a, o, Ecto.UUID.generate()).status == 404
+    assert body_of(hr_call(a, :get, "/orders/#{id}", o))["state"] == "draft"
 end

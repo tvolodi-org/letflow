@@ -8,7 +8,8 @@ defmodule Letflow.Modules.Hr.Orders do
   the module authority. `prefix` comes from the authenticated tenant on the server side only
   (INV-1); no function takes a tenant identifier. A draft has no number and state `draft`;
   `state`, `series`, `kind`, `register_row_id` and the cancel links are never taken from a body.
-  Approve, print, close and cancel are later build tasks (B3 to B5). The kind `cancellation` is
+  `approve/3` (T-4426, B3) is "Execute and approve" in mode one person (design 5.2). Print, close
+  and cancel are later build tasks (B4, B5). The kind `cancellation` is
   created by the cancel action of B4, not by `create/3` (`unknown_order_kind` here).
 
   Refusals write nothing: `:unknown_order_kind`, `:employees_invalid`, `{:field_invalid, key}`,
@@ -28,6 +29,7 @@ defmodule Letflow.Modules.Hr.Orders do
   alias Letflow.Modules.Hr
   alias Letflow.Modules.Hr.OrderKinds
   alias Letflow.Modules.ReadApi
+  alias Letflow.NumberSequences
   alias Letflow.Repo
 
   @type_name "hr_order"
@@ -76,6 +78,116 @@ defmodule Letflow.Modules.Hr.Orders do
          {:ok, _} <- write(:delete, prefix, order["record_id"], nil, opts) do
       {:ok, order}
     end
+  end
+
+  @doc """
+  Execute and approve in mode one person (design 5.2), in ONE transaction: lock the order, check
+  it is a draft and (year series) that its date is in the year of the approval instant in the
+  tenant zone, create the register row of its series (the records pipeline allocates the number
+  under the counter lock), write the two history facts as two separate record versions
+  (`executed`, then `approved`; the actor and the instant of each are the event's own), then run
+  the kind's `post/3`. Any refusal rolls everything back, so a failed approval uses no number.
+  Returns `{:ok, order}` with the formatted `number` added. Refusals: `:not_found`,
+  `:order_not_draft`, `:order_date_outside_period`, and whatever the kind's `post/3` answers.
+  """
+  @spec approve(String.t(), term(), map()) :: {:ok, map()} | {:error, term()}
+  def approve(prefix, id, opts) when is_binary(prefix) and is_map(opts) do
+    actor = Map.get(opts, :actor_id)
+    if not is_binary(actor), do: raise(ArgumentError, "Hr.Orders: opts need :actor_id")
+
+    Repo.transaction(fn ->
+      with {:ok, order} <- get(prefix, id),
+           :ok <- lock(prefix, order["record_id"]),
+           {:ok, order} <- get(prefix, id),
+           :ok <- check_draft(order),
+           :ok <- check_period(prefix, order),
+           {:ok, reg_id} <- create_register_row(prefix, order, actor),
+           {:ok, _} <- set_state(prefix, order, %{"state" => "executed"}, actor),
+           approved = %{"state" => "approved", "register_row_id" => reg_id},
+           {:ok, _} <-
+             set_state(prefix, Map.merge(order, %{"state" => "executed"}), approved, actor),
+           {:ok, order} <- get(prefix, id),
+           :ok <- OrderKinds.post(order["kind"], order, %{prefix: prefix, actor_id: actor}) do
+        {:ok, type} = OrderKinds.register_type(order["series"])
+        Map.put(order, "number", NumberSequences.number_for(type, reg_id, prefix))
+      else
+        {:error, reason} -> Repo.rollback(reason)
+      end
+    end)
+  end
+
+  defp lock(prefix, record_id) do
+    q =
+      from(r in Latest, where: r.record_id == ^record_id, lock: "FOR UPDATE", select: r.record_id)
+
+    if Repo.one(q, prefix: prefix), do: :ok, else: {:error, :not_found}
+  end
+
+  # A year series needs the order date in the year of the approval instant (tenant zone).
+  defp check_period(prefix, %{"series" => series, "order_date" => date}) do
+    {:ok, type} = OrderKinds.register_type(series)
+
+    case NumberSequences.fetch_binding(type, prefix) do
+      {:ok, %{period: "year"} = definition} ->
+        if String.slice(date, 0, 4) == NumberSequences.current_period(definition),
+          do: :ok,
+          else: {:error, :order_date_outside_period}
+
+      _ ->
+        :ok
+    end
+  end
+
+  defp create_register_row(prefix, order, actor) do
+    {:ok, type} = OrderKinds.register_type(order["series"])
+
+    fv = %{
+      "order_id" => order["record_id"],
+      "kind" => order["kind"],
+      "order_date" => order["order_date"],
+      "employee_short_names" => short_names(prefix, order["employees"]),
+      "approved_by" => actor,
+      "approved_at" => DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+    }
+
+    attrs = %{
+      entity_type: type,
+      field_values: fv,
+      actor_id: actor,
+      idempotency_key: Ecto.UUID.generate()
+    }
+
+    # scope-all: SEC-518-R1 (hr module, tenant-wide type; own-record system path)
+    case Records.create_record(attrs, prefix, owner()) do
+      {:ok, %{record: record}} -> {:ok, record.record_id}
+      {:error, _} = err -> err
+    end
+  end
+
+  # "Surname I.O." per employee, joined by ", " (never an IIN).
+  defp short_names(prefix, ids) do
+    ids
+    |> Enum.map(fn id ->
+      case ReadApi.lookup(prefix, id, [@card]) do
+        {:ok, c} -> short_name(c)
+        _ -> ""
+      end
+    end)
+    |> Enum.join(", ")
+  end
+
+  defp short_name(c) do
+    initials =
+      [c["name"], c["patronymic"]]
+      |> Enum.filter(&(is_binary(&1) and &1 != ""))
+      |> Enum.map_join(&(String.first(&1) <> "."))
+
+    String.trim("#{c["surname"]} #{initials}")
+  end
+
+  defp set_state(prefix, order, changes, actor) do
+    fv = order |> Map.drop(["record_id", "entity_type"]) |> Map.merge(changes)
+    do_write(:update, prefix, order["record_id"], fv, actor, Ecto.UUID.generate())
   end
 
   @doc "The live order `id`, or `{:error, :not_found}` for any id that is not one of this tenant."

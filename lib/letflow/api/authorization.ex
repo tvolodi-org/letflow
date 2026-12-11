@@ -1629,6 +1629,7 @@ defmodule Letflow.Api.Authorization do
   def endpoint_policy_key("PATCH", "/modules/hr/orders/:id"), do: :HrAccess
   def endpoint_policy_key("DELETE", "/modules/hr/orders/:id"), do: :HrAccess
   def endpoint_policy_key("GET", "/modules/hr/employees/:id/documents"), do: :HrAccess
+  def endpoint_policy_key("POST", "/modules/hr/orders/:id/approve"), do: :HrAccess
   # REQ-561 (GH #3194): tenant scheduled jobs, one key for all six routes.
   def endpoint_policy_key("GET", "/scheduled-jobs"), do: :ScheduledJobsManage
   def endpoint_policy_key("GET", "/scheduled-jobs/:id"), do: :ScheduledJobsManage
