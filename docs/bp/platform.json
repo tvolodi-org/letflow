@@ -496,7 +496,7 @@
         ],
         "code_refs": [
           "lib/letflow/routers/tenants.ex:274",
-          "lib/letflow/routers/tenants.ex:969",
+          "lib/letflow/routers/tenants.ex:1068",
           "lib/letflow/tenant_first_admin_reset.ex:46"
         ],
         "result": "200 {tenant_id, mail: mailed|refused_allow_list|failed, one_time_password}: the provisioner re-issues the first administrator's one-time password, ONE mail is tried, and the password is in the answer unless it was mailed (never logged, stored or audited); no first administrator on record 409; unknown tenant 404; provisioner down 503; a tenant admin 403 (T-4483)"
