@@ -147,7 +147,8 @@ defmodule Letflow.Api.PermissionMatrixTest do
            Letflow.Modules.Codes.manifest().permissions ++
            Letflow.Modules.Stock.manifest().permissions ++
            Letflow.Modules.Assets.manifest().permissions ++
-           Letflow.Modules.Maintenance.manifest().permissions)
+           Letflow.Modules.Maintenance.manifest().permissions ++
+           Letflow.Modules.Hr.manifest().permissions)
         |> Enum.map(&Atom.to_string/1)
         |> Enum.sort()
 
@@ -515,6 +516,7 @@ defmodule Letflow.Api.PermissionMatrixTest do
              Letflow.Modules.Assets,
              Letflow.Modules.MesCore,
              Letflow.Modules.Maintenance,
+             Letflow.Modules.Hr,
              # T-1641: QA-only, not in the production catalogue or the golden.
              Letflow.Modules.RuntimeDemo
            ])

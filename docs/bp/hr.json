@@ -59,7 +59,7 @@
     "actors": [
       {
         "role": "TENANT_ADMIN",
-        "permission": "RoleGrantsManage"
+        "permission": "HrOfficersManage"
       }
     ],
     "preconditions": [
@@ -82,7 +82,10 @@
         ],
         "code_refs": [
           "lib/letflow/api/authorization.ex:2154",
-          "lib/letflow/api/tenant_grants.ex:28"
+          "lib/letflow/api/tenant_grants.ex:28",
+          "lib/letflow/modules/hr/router.ex:23",
+          "lib/letflow/modules/hr/router.ex:27",
+          "lib/letflow/api/hr_officers.ex:37"
         ],
         "result": "planned: the named users hold HrAccess in this tenant only; one audit line per add or remove"
       }
@@ -96,7 +99,7 @@
       "audit lines"
     ],
     "refusals": [
-      "a caller without RoleGrantsManage gets 403",
+      "a caller without HrOfficersManage gets 403",
       "a user id that is not a user of the tenant is refused 422 and nothing is stored",
       "a tenant administrator NOT in the list opens an HR card and gets the same 404 as for an unknown card (INV-5)",
       "the list of one tenant never grants anything in another tenant (INV-10 test of B2)"
