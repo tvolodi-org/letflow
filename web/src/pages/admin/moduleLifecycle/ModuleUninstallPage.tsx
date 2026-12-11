@@ -153,7 +153,7 @@ export default function ModuleUninstallPage(): React.ReactElement {
   return (
     <PageLayout title="Module lifecycle">
       <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-        <section aria-labelledby="install-modules-heading" data-testid="install-modules">
+        <section aria-labelledby="install-modules-heading" data-testid="install-modules" style={{ minWidth: 0 }}>
           <h2 id="install-modules-heading">{t.installHeading}</h2>
           <p>{t.installLede}</p>
           <p>{t.rolesNote}</p>
@@ -166,12 +166,13 @@ export default function ModuleUninstallPage(): React.ReactElement {
               onChange={(e) => setInstallReason(e.target.value)}
               rows={2}
               placeholder={t.rationaleDefault}
-              style={{ width: '100%' }}
+              style={{ width: '100%', boxSizing: 'border-box' }}
             />
           </label>
           {modulesQuery.isLoading ? (
             <p>{t.loading}</p>
           ) : (
+            <div style={{ overflowX: 'auto', width: 0, minWidth: '100%' }}>
             <table data-testid="installable-modules-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '.85rem' }}>
               <thead>
                 <tr>
@@ -208,6 +209,7 @@ export default function ModuleUninstallPage(): React.ReactElement {
                 ))}
               </tbody>
             </table>
+            </div>
           )}
           {installError && <div role="alert">{t.failed}</div>}
           {installDone && <div role="status">{installDone}</div>}
