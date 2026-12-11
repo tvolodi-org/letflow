@@ -16,7 +16,7 @@ defmodule Mix.Tasks.Letflow.AdvisoryGate do
 
   * the **advisory half** reads the three real advisory sources (Hex via `mix hex.audit --format
     sarif`, npm via `npm audit --omit=dev`, Dart via the OSV `Pub` ecosystem), keeps the advisories
-    that hit a **production** dependency at **medium** severity or above, and fails unless every one
+    that hit a **production** dependency at **high** severity or above, and fails unless every one
     of them is covered by an entry of `priv/security/advisory-allow.json` that has not expired;
   * the **SAST half** scans `lib/` and the migrations with the rules of `sast_findings/1` and fails
     on a finding that `priv/security/sast-allow.json` does not accept.
@@ -55,12 +55,26 @@ defmodule Mix.Tasks.Letflow.AdvisoryGate do
   dependency. A finding is a finding: the gate reports it and fails; the fix is a version bump or
   a dated allow-list entry, decided by a human.
 
+  ## The severity threshold: HIGH and CRITICAL block, MEDIUM and lower are reported
+
+  The owner rule (D-273, 2026-12-12) settled the threshold: the gate blocks a pull request on
+  a **HIGH** or **CRITICAL** advisory in a production dependency, and a **MEDIUM** (or lower)
+  advisory does NOT block. A medium advisory used to turn `main` red for hours on its own (the
+  decimal advisory EEF-CVE-2026-137152 on 11 Dec, the three hpax advisories on 12 Dec), and a
+  routine check that blocks on findings nobody reads is a check that gets switched off.
+
+  A medium advisory is not hidden: the gate PRINTS it as an informational row
+  (`below_threshold <ecosystem>/<package> <version> <id> severity=<band>`), so the weekly
+  security audit lists what the gate did not block. The threshold is the only thing that
+  decides, and it is one value: `@default_severity` below. `--severity` moves it for one run.
+
   ## Usage
 
       mix letflow.advisory_gate                     # the live gate (network)
       mix letflow.advisory_gate --feed FILE         # the same decision on a recorded feed
       mix letflow.advisory_gate --sast-only         # the SAST half only (no network)
-      mix letflow.advisory_gate --severity high     # a stricter threshold
+      mix letflow.advisory_gate --severity critical # an even stricter threshold
+      mix letflow.advisory_gate --severity medium   # the weekly audit: a medium finding blocks
       mix letflow.advisory_gate --allow-list FILE   # another allow-list
 
   Exit code 0 = pass, 1 = fail (a blocking finding, an expired entry, or a collector that could
@@ -69,11 +83,15 @@ defmodule Mix.Tasks.Letflow.AdvisoryGate do
 
   use Mix.Task
 
-  @shortdoc "Fails on a medium+ advisory in a production dependency"
+  @shortdoc "Fails on a high+ advisory in a production dependency"
 
   @default_allow_list "priv/security/advisory-allow.json"
   @default_sast_allow_list "priv/security/sast-allow.json"
-  @default_severity "medium"
+
+  # The threshold of the policy, and the ONE place that states it: the owner rule D-273
+  # (2026-12-12) leaves the routine gate to HIGH and CRITICAL and hands MEDIUM and lower to
+  # the weekly audit, which reads them from the informational rows of the report.
+  @default_severity "high"
 
   # The severity order the policy compares on. npm spells the middle band "moderate", OSV and
   # GitHub spell it "medium"; both map to the same rank.
@@ -145,6 +163,10 @@ defmodule Mix.Tasks.Letflow.AdvisoryGate do
   The clock enters through `opts[:today]` (a `Date`; the default is `Date.utc_today()`):
   the expiry of an allow-list entry is what makes an un-re-reviewed exception visible, and
   a decision that cannot be replayed cannot be tested.
+
+  The threshold enters through `opts[:threshold]` (or `opts[:severity]`); the default is
+  `@default_severity` ("high"). An advisory below the threshold is an `:informational` row
+  (`{:below_threshold, advisory}`), never a blocking finding.
 
   `advisories` is a list of maps with the keys `:id`, `:aliases`, `:ecosystem` (`:hex`,
   `:npm` or `:pub`), `:package`, `:version`, `:severity` and `:title`. `allow_entries` is the
@@ -410,8 +432,14 @@ defmodule Mix.Tasks.Letflow.AdvisoryGate do
         IO.puts("  stale allow-list entry #{entry.id} (no such advisory any more)")
       end
 
+      # The rows below the threshold are PRINTED with their severity: the weekly audit
+      # (owner rule D-273) lists the medium advisories the gate did not block, and a row
+      # without its band cannot be sorted into that list.
       for {kind, advisory} <- verdict.informational do
-        IO.puts("  #{kind} #{advisory.ecosystem}/#{advisory.package} #{advisory.id}")
+        IO.puts(
+          "  #{kind} #{advisory.ecosystem}/#{advisory.package} #{advisory.version} " <>
+            "#{advisory.id} severity=#{advisory.severity}"
+        )
       end
     end
   end
