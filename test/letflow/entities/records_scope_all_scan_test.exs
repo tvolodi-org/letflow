@@ -90,6 +90,8 @@ defmodule Letflow.Entities.RecordsScopeAllScanTest do
     "lib/letflow/modules/locations/tree.ex" => 2,
     # REQ-660: the legal company and site writers of module org
     "lib/letflow/modules/hr/orders.ex" => 4,
+    # T-4412 (H6-1): the month row of the time sheet, created on first read
+    "lib/letflow/modules/hr/timesheets.ex" => 1,
     "lib/letflow/modules/org/masters.ex" => 2,
     # REQ-712: the stock document context (header and line create and update, soft delete)
     "lib/letflow/modules/stock/documents.ex" => 5,
