@@ -447,18 +447,21 @@ defmodule Letflow.Routers.Tenants do
 
     with {:ok, raw_page_size} <- Pagination.parse_page_size_param(Map.get(query, "page_size")),
          {:ok, page_size} <- Pagination.validate_page_size(raw_page_size),
-         {:ok, cursor} <- parse_cursor_param(Map.get(query, "cursor")) do
+         {:ok, cursor} <-
+           parse_cursor_param(Map.get(query, "cursor"), cursor_prefix(Map.get(query, "sort"))) do
       search = non_empty(Map.get(query, "search"))
 
-      # A valid-prefix cursor with a malformed tail is `{:error, :invalid_cursor}`
-      # from Identity (GH 2747); mapped to the same 400 as a bad prefix here.
-      case Identity.list_tenants(%{search: search, cursor: cursor, page_size: page_size}) do
-        {:ok, %{tenants: tenants, next_cursor: next_cursor}} ->
-          page = Pagination.page_response(Enum.map(tenants, &tenant_map/1), next_cursor)
-          Response.ok(conn, page)
-
-        {:error, :invalid_cursor} ->
-          Response.bad_request(conn, "invalid cursor")
+      with {:ok, status} <- parse_status_param(Map.get(query, "status")),
+           {:ok, sort} <- parse_sort_params(Map.get(query, "sort"), Map.get(query, "direction")) do
+        list_page(conn, %{
+          search: search,
+          cursor: cursor,
+          page_size: page_size,
+          status: status,
+          sort: sort
+        })
+      else
+        {:invalid, field, allowed} -> invalid_list_param(conn, field, allowed)
       end
     else
       {:error, :invalid_page_size} ->
@@ -472,10 +475,106 @@ defmodule Letflow.Routers.Tenants do
     end
   end
 
-  defp parse_cursor_param(nil), do: {:ok, nil}
+  @sort_columns %{
+    "display_name" => :display_name,
+    "slug" => :slug,
+    "idp_realm" => :idp_realm_id,
+    "status" => :status,
+    "created" => :inserted_at
+  }
 
-  defp parse_cursor_param(raw) when is_binary(raw) do
-    case Pagination.decode_cursor(raw, @tenants_cursor_prefix, byte_size(@tenants_cursor_prefix)) do
+  defp parse_status_param(nil), do: {:ok, nil}
+
+  defp parse_status_param(raw) when is_binary(raw) do
+    case String.downcase(raw) do
+      "active" -> {:ok, :active}
+      "inactive" -> {:ok, :inactive}
+      _ -> {:invalid, "status", "active, inactive"}
+    end
+  end
+
+  defp parse_status_param(_other), do: {:invalid, "status", "active, inactive"}
+
+  defp parse_sort_params(nil, nil), do: {:ok, nil}
+
+  defp parse_sort_params(nil, direction) when is_binary(direction),
+    do: {:invalid, "sort", "required with direction"}
+
+  defp parse_sort_params(sort, direction) when is_binary(sort) do
+    with {:ok, column} <- Map.fetch(@sort_columns, sort) |> or_invalid("sort"),
+         {:ok, dir} <- parse_direction(direction) do
+      {:ok, {column, dir}}
+    end
+  end
+
+  defp parse_sort_params(_other, _direction), do: {:invalid, "sort", sort_allowed()}
+
+  defp or_invalid({:ok, _} = ok, _field), do: ok
+  defp or_invalid(:error, "sort"), do: {:invalid, "sort", sort_allowed()}
+
+  defp sort_allowed, do: @sort_columns |> Map.keys() |> Enum.sort() |> Enum.join(", ")
+
+  defp parse_direction(nil), do: {:ok, :asc}
+
+  defp parse_direction(raw) when is_binary(raw) do
+    case String.downcase(raw) do
+      "asc" -> {:ok, :asc}
+      "desc" -> {:ok, :desc}
+      _ -> {:invalid, "direction", "asc, desc"}
+    end
+  end
+
+  defp parse_direction(_other), do: {:invalid, "direction", "asc, desc"}
+
+  defp invalid_list_param(conn, field, allowed) do
+    error = %Letflow.Api.Validation.FieldError{
+      field: field,
+      constraint: "enum",
+      message: "must be one of: #{allowed}"
+    }
+
+    Response.send_problem(conn, Validation.problem([error]))
+  end
+
+  defp list_page(conn, params) do
+    # A valid-prefix cursor with a malformed tail is `{:error, :invalid_cursor}`
+    # from Identity (GH 2747); mapped to the same 400 as a bad prefix here.
+    case Identity.list_tenants(params) do
+      {:ok, %{tenants: tenants, next_cursor: next_cursor}} ->
+        page =
+          tenants
+          |> Enum.map(&tenant_map/1)
+          |> Pagination.page_response(next_cursor)
+          |> Map.from_struct()
+          |> Map.put(:applied, applied_map(params))
+
+        Response.ok(conn, page)
+
+      {:error, :invalid_cursor} ->
+        Response.bad_request(conn, "invalid cursor")
+    end
+  end
+
+  defp applied_map(%{status: status, sort: sort}) do
+    {col, dir} = sort || {nil, nil}
+    name = Enum.find_value(@sort_columns, fn {k, v} -> if v == col, do: k end)
+
+    %{
+      status: status && Atom.to_string(status),
+      sort: name,
+      direction: dir && Atom.to_string(dir)
+    }
+  end
+
+  # A sorted listing pages by offset ("O:" cursors, see `Identity.list_tenants/1`);
+  # the default listing keeps its keyset ("T:") cursors.
+  defp cursor_prefix(nil), do: @tenants_cursor_prefix
+  defp cursor_prefix(_sort), do: "O:"
+
+  defp parse_cursor_param(nil, _prefix), do: {:ok, nil}
+
+  defp parse_cursor_param(raw, prefix) when is_binary(raw) do
+    case Pagination.decode_cursor(raw, prefix, byte_size(prefix)) do
       {:ok, %Pagination.Cursor{} = cursor} ->
         {:ok, cursor}
 
