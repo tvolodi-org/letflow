@@ -1,7 +1,7 @@
 /** Harness fixtures of the order screens (HR slice H2, row W1; BP-HR-21 to BP-HR-23): the register with its
- *  orders, the empty register, the draft of an order and the approved order with its number. Invented
- *  employees only (D-261). Own file (one registry line). */
-import type { ReactElement } from 'react'
+ *  orders, the empty register, the draft of an order, the approved order with its number and the approved
+ *  order with the cancelling section open. Invented employees only (D-261). Own file (one registry line). */
+import { useEffect, type ReactElement } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { RequirePermission } from '@/auth/access'
@@ -68,6 +68,25 @@ const page = (children: ReactElement): ReactElement => (
   </AuthContext.Provider>
 )
 
+/** Harness only: clicks the elements with these test ids once each exists, in order (a shot cannot click).
+ *  The cancelling section of the order screen opens on a click of "Cancel by order". */
+function ClickTestIds({ ids, children }: { ids: string[]; children: ReactElement }): ReactElement {
+  useEffect(() => {
+    let next = 0
+    const t = window.setInterval(() => {
+      const el = document.querySelector<HTMLElement>(`[data-testid="${ids[next]}"]`)
+      if (el) {
+        el.click()
+        next += 1
+        if (next >= ids.length) window.clearInterval(t)
+      }
+    }, 30)
+    return () => window.clearInterval(t)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  return children
+}
+
 export const hrOrdersScreens: HarnessScreen[] = [
   {
     name: 'hr-orders',
@@ -88,5 +107,15 @@ export const hrOrdersScreens: HarnessScreen[] = [
     name: 'hr-order-approved',
     routes: [listRoute(ORDERS), orderRoute],
     render: () => page(<HrOrderPage orderId="o-1" />),
+  },
+  {
+    name: 'hr-order-cancelling',
+    routes: [listRoute(ORDERS), orderRoute],
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-order-cancel']}>
+          <HrOrderPage orderId="o-1" />
+        </ClickTestIds>,
+      ),
   },
 ]
