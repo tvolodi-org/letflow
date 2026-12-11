@@ -167,7 +167,7 @@ defmodule Letflow.Modules.Hr.OrdersTest do
     emp["record_id"]
   end
 
-  defp call(t, method, path, user_id, body \\ %{}, query \\ %{}) do
+  defp hr_call(t, method, path, user_id, body \\ %{}, query \\ %{}) do
     conn(method, path)
     |> Map.put(:body_params, body)
     |> Map.put(:query_params, query)
@@ -178,7 +178,7 @@ defmodule Letflow.Modules.Hr.OrdersTest do
     |> HrRouter.call(@hr_opts)
   end
 
-  defp json(conn), do: Jason.decode!(conn.resp_body)
+  defp body_of(conn), do: Jason.decode!(conn.resp_body)
 
   defp bonus(ids, extra \\ %{}) do
     lines = Enum.map(ids, &%{"employee_id" => &1, "amount" => "150000.50"})
@@ -196,9 +196,9 @@ defmodule Letflow.Modules.Hr.OrdersTest do
   end
 
   defp create!(t, o, ids) do
-    conn = call(t, :post, "/orders", o, bonus(ids))
+    conn = hr_call(t, :post, "/orders", o, bonus(ids))
     assert conn.status == 201
-    json(conn)
+    body_of(conn)
   end
 
   test "R-1: create a bonus draft", %{a: a, o: o, c1: c1, c2: c2} do
@@ -212,61 +212,63 @@ defmodule Letflow.Modules.Hr.OrdersTest do
 
   test "R-2: read and list with filters", %{a: a, o: o, c1: c1, c2: c2} do
     order = create!(a, o, [c1])
-    _other = call(a, :post, "/orders", o, bonus([c2], %{"order_date" => "2025-01-05"}))
+    _other = hr_call(a, :post, "/orders", o, bonus([c2], %{"order_date" => "2025-01-05"}))
 
-    got = call(a, :get, "/orders/#{order["record_id"]}", o)
+    got = hr_call(a, :get, "/orders/#{order["record_id"]}", o)
     assert got.status == 200
-    assert json(got)["basis"] == "Quarter results"
+    assert body_of(got)["basis"] == "Quarter results"
 
-    all = json(call(a, :get, "/orders", o))
+    all = body_of(hr_call(a, :get, "/orders", o))
     assert length(all["items"]) == 2
     assert all["truncated"] == false
     # newest date first
     assert hd(all["items"])["order_date"] == "2026-03-10"
 
     assert [%{"record_id" => id}] =
-             json(call(a, :get, "/orders", o, %{}, %{"year" => "2026"}))["items"]
+             body_of(hr_call(a, :get, "/orders", o, %{}, %{"year" => "2026"}))["items"]
 
     assert id == order["record_id"]
-    assert json(call(a, :get, "/orders", o, %{}, %{"series" => "p"}))["items"] == []
+    assert body_of(hr_call(a, :get, "/orders", o, %{}, %{"series" => "p"}))["items"] == []
 
-    assert json(call(a, :get, "/orders", o, %{}, %{"state" => "draft", "series" => "k"}))["items"]
+    assert body_of(hr_call(a, :get, "/orders", o, %{}, %{"state" => "draft", "series" => "k"}))[
+             "items"
+           ]
            |> length() == 2
 
-    assert call(a, :get, "/orders", o, %{}, %{"series" => "zz"}).status == 422
-    assert call(a, :get, "/orders", o, %{}, %{"year" => "20x6"}).status == 422
+    assert hr_call(a, :get, "/orders", o, %{}, %{"series" => "zz"}).status == 422
+    assert hr_call(a, :get, "/orders", o, %{}, %{"year" => "20x6"}).status == 422
   end
 
   test "R-3: edit a draft", %{a: a, o: o, c1: c1, c2: c2} do
     order = create!(a, o, [c1])
     id = order["record_id"]
     body = %{"basis" => "New basis", "employees" => [c2], "body" => bonus([c2])["body"]}
-    conn = call(a, :patch, "/orders/#{id}", o, body)
+    conn = hr_call(a, :patch, "/orders/#{id}", o, body)
     assert conn.status == 200
-    assert json(conn)["basis"] == "New basis"
-    assert json(conn)["employees"] == [c2]
-    assert json(call(a, :get, "/orders/#{id}", o))["employees"] == [c2]
+    assert body_of(conn)["basis"] == "New basis"
+    assert body_of(conn)["employees"] == [c2]
+    assert body_of(hr_call(a, :get, "/orders/#{id}", o))["employees"] == [c2]
 
     for key <- ~w(kind state series register_row_id) do
-      assert call(a, :patch, "/orders/#{id}", o, %{key => "x"}).status == 422
+      assert hr_call(a, :patch, "/orders/#{id}", o, %{key => "x"}).status == 422
     end
 
-    assert json(call(a, :get, "/orders/#{id}", o))["state"] == "draft"
+    assert body_of(hr_call(a, :get, "/orders/#{id}", o))["state"] == "draft"
   end
 
   test "R-4: delete a draft", %{a: a, o: o, c1: c1} do
     id = create!(a, o, [c1])["record_id"]
-    assert call(a, :delete, "/orders/#{id}", o).status == 204
-    assert call(a, :get, "/orders/#{id}", o).status == 404
-    assert call(a, :delete, "/orders/#{id}", o).status == 404
-    assert json(call(a, :get, "/orders", o))["items"] == []
+    assert hr_call(a, :delete, "/orders/#{id}", o).status == 204
+    assert hr_call(a, :get, "/orders/#{id}", o).status == 404
+    assert hr_call(a, :delete, "/orders/#{id}", o).status == 404
+    assert body_of(hr_call(a, :get, "/orders", o))["items"] == []
   end
 
   test "R-5: refusals write nothing", %{a: a, o: o, c1: c1, cand: cand, cb: cb} do
     refuse = fn body, code ->
-      conn = call(a, :post, "/orders", o, body)
+      conn = hr_call(a, :post, "/orders", o, body)
       assert conn.status == 422, "expected 422 for #{code}, got #{conn.status}"
-      assert json(conn)["detail"] =~ code or conn.resp_body =~ code
+      assert body_of(conn)["detail"] =~ code or conn.resp_body =~ code
     end
 
     refuse.(bonus([c1], %{"kind" => "nonsense"}), "unknown_order_kind")
@@ -305,15 +307,15 @@ defmodule Letflow.Modules.Hr.OrdersTest do
     refuse.(bonus([c1], %{"state" => "approved"}), "field_not_allowed")
     refuse.(bonus([c1], %{"tenant_id" => "x"}), "field_not_allowed")
 
-    assert json(call(a, :get, "/orders", o))["items"] == []
+    assert body_of(hr_call(a, :get, "/orders", o))["items"] == []
   end
 
   test "R-6: a non-draft is neither edited nor deleted", %{a: a, o: o, c1: c1} do
     id = create!(a, o, [c1])["record_id"]
     approve_for_test!(a, id)
-    assert call(a, :patch, "/orders/#{id}", o, %{"basis" => "x"}).status == 422
-    assert call(a, :delete, "/orders/#{id}", o).status == 422
-    assert json(call(a, :get, "/orders/#{id}", o))["state"] == "approved"
+    assert hr_call(a, :patch, "/orders/#{id}", o, %{"basis" => "x"}).status == 422
+    assert hr_call(a, :delete, "/orders/#{id}", o).status == 422
+    assert body_of(hr_call(a, :get, "/orders/#{id}", o))["state"] == "approved"
   end
 
   # B3 builds approval; the test moves the state with the module authority.
@@ -336,25 +338,27 @@ defmodule Letflow.Modules.Hr.OrdersTest do
   test "R-7: no HrAccess is refused the same for a real and an unknown id", ctx do
     %{a: a, o: o, c1: c1, other: other} = ctx
     id = create!(a, o, [c1])["record_id"]
-    real = call(a, :get, "/orders/#{id}", other)
-    unknown = call(a, :get, "/orders/#{Ecto.UUID.generate()}", other)
+    real = hr_call(a, :get, "/orders/#{id}", other)
+    unknown = hr_call(a, :get, "/orders/#{Ecto.UUID.generate()}", other)
     assert real.status == unknown.status
     assert real.status == 403
-    assert call(a, :get, "/orders", other).status == 403
-    assert call(a, :post, "/orders", other, bonus([c1])).status == 403
-    assert call(a, :delete, "/orders/#{id}", other).status == 403
-    assert json(call(a, :get, "/orders/#{id}", o))["state"] == "draft"
+    assert hr_call(a, :get, "/orders", other).status == 403
+    assert hr_call(a, :post, "/orders", other, bonus([c1])).status == 403
+    assert hr_call(a, :delete, "/orders/#{id}", other).status == 403
+    assert body_of(hr_call(a, :get, "/orders/#{id}", o))["state"] == "draft"
   end
 
   test "R-8: another tenant never sees or touches the order", ctx do
     %{a: a, b: b, o: o, ob: ob, c1: c1} = ctx
     id = create!(a, o, [c1])["record_id"]
-    assert call(b, :get, "/orders/#{id}", ob).status == 404
-    assert call(b, :patch, "/orders/#{id}", ob, %{"basis" => "x"}).status == 404
-    assert call(b, :delete, "/orders/#{id}", ob).status == 404
-    assert json(call(b, :get, "/orders", ob))["items"] == []
+    assert hr_call(b, :get, "/orders/#{id}", ob).status == 404
+    assert hr_call(b, :patch, "/orders/#{id}", ob, %{"basis" => "x"}).status == 404
+    assert hr_call(b, :delete, "/orders/#{id}", ob).status == 404
+    assert body_of(hr_call(b, :get, "/orders", ob))["items"] == []
     # a tenant_id in the body is never read
-    assert call(b, :post, "/orders", ob, bonus([c1], %{"tenant_id" => a.tenant_id})).status == 422
-    assert json(call(a, :get, "/orders/#{id}", o))["basis"] == "Quarter results"
+    assert hr_call(b, :post, "/orders", ob, bonus([c1], %{"tenant_id" => a.tenant_id})).status ==
+             422
+
+    assert body_of(hr_call(a, :get, "/orders/#{id}", o))["basis"] == "Quarter results"
   end
 end
