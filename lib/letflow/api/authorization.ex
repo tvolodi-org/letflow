@@ -156,6 +156,10 @@ defmodule Letflow.Api.Authorization do
     `PUT /approval-routes/:module`, also read in-handler with `Letflow.Api.Scope.require_tenant_wide/2`.
     Held by TENANT_ADMIN only (derived tenant-scope rule); an explicit `false` clause keeps the platform
     tenant's PLATFORM_ADMIN out; non-assignable: not in `grantable/0`.
+  * `:TimeCodesManage` (T-4401, HR build slice 5, D-276) — route-level on `GET /time-codes` and
+    `PUT|DELETE /time-codes/:kind`, also read in-handler with `Letflow.Api.Scope.require_tenant_wide/2`.
+    Held by TENANT_ADMIN only (derived tenant-scope rule); an explicit `false` clause keeps the platform
+    tenant's PLATFORM_ADMIN out; non-assignable: not in `grantable/0`.
   * `:HrAccess` (T-4373, HR build slice 1 P-1, D-276 option A) — the Chief HR Officer permission for HR
     data and HR routes. Route-level since T-4374 only on `PUT /number-sequences/:key/counter` (the personnel counter edit); the other HR routes follow.
     Tenant scope; held by NO built-in role: explicit `false` clauses keep both TENANT_ADMIN and
@@ -446,6 +450,7 @@ defmodule Letflow.Api.Authorization do
           | :OutboundDestinationsManage
           | :ApprovalRoutesManage
           | :HrAccess
+          | :TimeCodesManage
 
   @type access_decision_kind :: :Allow | :Deny403 | :AllowWithRowFilter
 
@@ -668,7 +673,9 @@ defmodule Letflow.Api.Authorization do
     # T-4219 approval route (BP-PLATFORM-39, D-253): set who and how many approve per module. Tenant scope; TENANT_ADMIN only (explicit false clause for PLATFORM_ADMIN); non-assignable.
     :ApprovalRoutesManage,
     # T-4373 (HR build slice 1, P-1, D-276 option A): the Chief HR Officer permission. Tenant scope; held by no built-in role (explicit false clauses for TENANT_ADMIN and PLATFORM_ADMIN); the tenant administrator may grant it through the overlay (`grantable/0`).
-    :HrAccess
+    :HrAccess,
+    # HR build slice 5 B2 (T-4401, D-276): the tenant's time-code table. Tenant scope; TENANT_ADMIN only (explicit false clause for PLATFORM_ADMIN); non-assignable.
+    :TimeCodesManage
   ]
 
   # ISS-0993 section 5: every core permission has exactly one scope. A test
@@ -696,7 +703,7 @@ defmodule Letflow.Api.Authorization do
   def roles, do: @roles
 
   @doc """
-  All seventy-three core `Permission` values — R-Co's fourteen, plus REQ-075's
+  All seventy-four core `Permission` values — R-Co's fourteen, plus REQ-075's
   `:TenantsManage`, plus REQ-076's `:RolesManage`, plus REQ-212's
   `:AttachmentsManage`/`:AttachmentsRead`, plus ISS-0389's
   `:InstancesAdvanceTimer`, plus REQ-309's four entity-subsystem permissions
@@ -750,7 +757,8 @@ defmodule Letflow.Api.Authorization do
   T-2597's `:OutboundDestinationsManage` (the per-tenant outbound allow-list under
   `/outbound-destinations`; TENANT_ADMIN and PLATFORM_ADMIN, never a PROCESS_DESIGNER), plus
   T-4373's `:HrAccess` (the Chief HR Officer permission, held by no built-in role, grantable to
-  TENANT_ADMIN through the overlay).
+  TENANT_ADMIN through the overlay), plus T-4401's `:TimeCodesManage` (the tenant's time-code table
+  under `/time-codes`, TENANT_ADMIN only).
   Each has exactly one scope, see `permission_scope/1`.
 
   The stated core count is asserted against `length(core_permissions())` by
@@ -1574,6 +1582,11 @@ defmodule Letflow.Api.Authorization do
   def endpoint_policy_key("GET", "/approval-routes"), do: :ApprovalRoutesManage
   def endpoint_policy_key("PUT", "/approval-routes/:module"), do: :ApprovalRoutesManage
 
+  # T-4401: the tenant's time-code table (HR build slice 5).
+  def endpoint_policy_key("GET", "/time-codes"), do: :TimeCodesManage
+  def endpoint_policy_key("PUT", "/time-codes/:kind"), do: :TimeCodesManage
+  def endpoint_policy_key("DELETE", "/time-codes/:kind"), do: :TimeCodesManage
+
   # T-1986: the four-eyes switch (docs/design/four-eyes-switch.md).
   def endpoint_policy_key("GET", "/approval-rules"), do: :ApprovalRulesManage
 
@@ -1976,6 +1989,7 @@ defmodule Letflow.Api.Authorization do
   def required_permission(:ApprovalRulesManage), do: :ApprovalRulesManage
   def required_permission(:ApprovalRoutesManage), do: :ApprovalRoutesManage
   def required_permission(:HrAccess), do: :HrAccess
+  def required_permission(:TimeCodesManage), do: :TimeCodesManage
   def required_permission(:LedgerSettingsManage), do: :LedgerSettingsManage
   def required_permission(:NotificationTemplatesManage), do: :NotificationTemplatesManage
   def required_permission(:NumberSequencesManage), do: :NumberSequencesManage
@@ -2215,6 +2229,9 @@ defmodule Letflow.Api.Authorization do
 
   # T-4219: the approval route is a tenant administrator's control, not the platform's.
   defp core_role_allows?(:PLATFORM_ADMIN, :ApprovalRoutesManage), do: false
+
+  # T-4401: the time-code table is a tenant administrator's control, not the platform's.
+  defp core_role_allows?(:PLATFORM_ADMIN, :TimeCodesManage), do: false
 
   # REQ-835 (decision 0090 section 5.3): the negative balance switch is a tenant administrator's control.
   defp core_role_allows?(:PLATFORM_ADMIN, :LedgerSettingsManage), do: false

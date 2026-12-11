@@ -19,11 +19,13 @@
 # these routes is outside this probe (docs/security-probes/G-01.md, limits).
 M3 A_STOREKEEPER POST /entities/records/:entity_type/import
 M3 A_TENANT_ADMIN DELETE /identity/shared-stock-access
+M3 A_TENANT_ADMIN DELETE /time-codes/:kind
 M3 A_TENANT_ADMIN GET /approval-routes
 M3 A_TENANT_ADMIN GET /approval-rules
 M3 A_TENANT_ADMIN GET /identity/shared-stock-access
 M3 A_TENANT_ADMIN GET /ledger-settings
 M3 A_TENANT_ADMIN GET /tenant/role-grants
+M3 A_TENANT_ADMIN GET /time-codes
 M3 A_TENANT_ADMIN POST /identity/shared-stock-access
 M3 A_TENANT_ADMIN POST /tenant/modules/:module_id/reactivate
 M3 A_TENANT_ADMIN POST /tenant/modules/:module_id/uninstall
@@ -33,6 +35,7 @@ M3 A_TENANT_ADMIN PUT /identity/users/:id/service-principal
 M3 A_TENANT_ADMIN PUT /ledger-settings/:registration
 M3 A_TENANT_ADMIN PUT /tenant/role-grants
 M3 A_TENANT_ADMIN PUT /tenant/scope-enforcement
+M3 A_TENANT_ADMIN PUT /time-codes/:kind
 M3 P_PLATFORM_ADMIN DELETE /identity/shared-stock-access
 M3 P_PLATFORM_ADMIN GET /identity/shared-stock-access
 M3 P_PLATFORM_ADMIN GET /tenant/role-grants

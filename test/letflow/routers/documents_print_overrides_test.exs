@@ -340,7 +340,7 @@ defmodule Letflow.Routers.DocumentsPrintOverridesTest do
     test "the permission is the last core permission, tenant scope" do
       assert Authorization.permission_scope(@perm) == :tenant
 
-      assert Authorization.core_permissions() |> Enum.take(-18) == [
+      assert Authorization.core_permissions() |> Enum.take(-19) == [
                @perm,
                :SolutionOverridesManage,
                :EntitiesExtensionsManage,
@@ -358,7 +358,8 @@ defmodule Letflow.Routers.DocumentsPrintOverridesTest do
                :PhotosDelete,
                :OutboundDestinationsManage,
                :ApprovalRoutesManage,
-               :HrAccess
+               :HrAccess,
+               :TimeCodesManage
              ]
 
       assert Authorization.required_permission(@perm) == @perm
