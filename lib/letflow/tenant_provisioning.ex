@@ -1397,7 +1397,11 @@ defmodule Letflow.TenantProvisioning do
     # T-4400 (HR slice 5, B1, D-268): time_codes, the tenant's edited code per kind of time.
     # Created empty; the read merges it over the country default file.
     {20_261_211_010_001, Letflow.Repo.Migrations.CreateTimeCodes,
-     "20261211010001_create_time_codes.exs"}
+     "20261211010001_create_time_codes.exs"},
+    # T-4374 (HR build slice 3, P-3): the optional number suffix of a series and the counter edit
+    # exception of the counter guard. One column added; no existing row is altered.
+    {20_261_211_100_001, Letflow.Repo.Migrations.NumberSequenceSuffixAndCounterEdit,
+     "20261211100001_number_sequence_suffix_and_counter_edit.exs"}
   ]
 
   @doc """

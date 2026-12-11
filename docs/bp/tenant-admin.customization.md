@@ -44,7 +44,7 @@ Format: name | where it lives | who may change it | what it cannot change.
 | Notification templates (per key and locale) | `notification_templates.ex:60-65,183`; locale pattern `:35-36` | TENANT_ADMIN | only registered template keys, with `{name}` placeholders from the key (`:4`) |
 | Label overrides (screen wording) | `labels.ex:148,244`; route `routers/labels.ex:29-33` | TENANT_ADMIN; read for all | text longer than 500 chars (`labels.ex:36`); only existing message ids |
 | Currencies on/off, tenant currency | `currencies.ex:8-10,42,114`; route `routers/currencies.ex:28-32` | TENANT_ADMIN; read for all | exactly one tenant currency; KZT is the default and active without a row |
-| Number sequences (key, entity type, prefix 1..8, padding 1..12, period) | `number_sequences.ex:68,81-82,187-188`; route `routers/number_sequences.ex:28-40` | TENANT_ADMIN | period only `year` or `none`; managed, append-only or unknown types refused (`routers/number_sequences.ex:52-59`); no update or delete route in the router |
+| Number sequences (key, entity type, prefix 1..8, padding 1..12, period) | `number_sequences.ex:68,84-87,206`; route `routers/number_sequences.ex:37-49` | TENANT_ADMIN | period only `year` or `none`; managed, append-only or unknown types refused (`routers/number_sequences.ex:99-106`); no update or delete route in the router |
 | Data export (dataset list, download) | `routers/data_export.ex:12-16` | TENANT_ADMIN | each dataset keeps its own read scope |
 | Own preferences (language, layout) | BP-25 | every user | company-wide values |
 
@@ -59,7 +59,7 @@ by line here. Process definitions are customized in the designer area (`docs/bp/
 Each gap: the fact, the books (S1..S5, UNVERIFIED), three options (A customization point, B module setting,
 C core change), recommendation.
 
-**G1. Number series period is only year or none.** Fact: `number_sequences.ex:188` accepts `["year","none"]`;
+**G1. Number series period is only year or none.** Fact: `number_sequences.ex:206` accepts `["year","none"]`;
 the year is the UTC year of the server clock (`:239-240`, and the moduledoc at `:32-34` names the zone of a
 period as an open point of decision 0056). Books (S3): unique numbering per document type and per accounting
 period; a financial year need not be the calendar year and a series is often per branch. Options: A, a tenant
@@ -111,7 +111,7 @@ does (`:25-28`); B no; C no. Recommend A, in the order number sequences, currenc
 Four-eyes and role grants are access: owner first.
 
 **G8. Number sequence definitions cannot be edited or retired.** Fact: the router has only `authz_post "/"` and
-`authz_get "/"` (`routers/number_sequences.ex:30,40`). Books (S3): a series is closed, not deleted, when it
+`authz_get "/"` (`routers/number_sequences.ex:39,49`). Books (S3): a series is closed, not deleted, when it
 changes. Options: A, a "retire" flag; B, none; C, new route. Recommend A (C is the delivery), keeping the rule
 that issued numbers are never reused.
 

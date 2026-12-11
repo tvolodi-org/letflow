@@ -95,11 +95,11 @@ defmodule Letflow.Routers.NumberSequencesTest do
     created = json(conn)
 
     assert Enum.sort(Map.keys(created)) ==
-             ~w(entity_type id inserted_at key padding period prefix)
+             ~w(entity_type id inserted_at key padding period prefix suffix)
 
     assert %{"key" => "order_no", "entity_type" => "ns_order", "prefix" => "ORD"} = created
     assert %{"padding" => 6, "period" => "year"} = created
-    assert items(base) == [created]
+    assert Enum.map(items(base), &Map.delete(&1, "counter")) == [created]
   end
 
   test "C1 padding 1 and 12 are accepted", %{base: base} do
@@ -242,7 +242,7 @@ defmodule Letflow.Routers.NumberSequencesTest do
 
     created = a |> call(:post, "/", @admin, attrs()) |> json()
     assert items(b) == []
-    assert items(a) == [created]
+    assert Enum.map(items(a), &Map.delete(&1, "counter")) == [created]
 
     # B reuses A's key and entity type name.
     assert call(b, :post, "/", @admin, attrs()).status == 201
@@ -275,5 +275,29 @@ defmodule Letflow.Routers.NumberSequencesTest do
 
     # outside the platform tenant the role has no such permission
     assert call(a, :get, "/", ["PLATFORM_ADMIN"]).status == 403
+  end
+
+  # T-4374 (HR build slice 3, P-3): the counter edit route is the HR permission's. No built-in role
+  # holds it and the stored grant of the administrator comes with the HR module, so every built-in
+  # caller is refused here with the canonical 403 and nothing is written; the handler's own allowed
+  # path is covered at the context (counter_edit_test E1..E4). The router's success branch
+  # (string-key response of the edit) has no HTTP-level test on purpose: the grant overlay can
+  # carry :HrAccess only once the grant store exists (Letflow.Api.TenantGrants stores STOREKEEPER's
+  # grants only), so no caller can reach it today. That test comes with the grant store
+  # (remainder R1 of docs/bp/hr/hr-audit-2026-12.md, P-3 rows).
+  test "P3 PUT /:key/counter is refused to the administrator and to every other role", %{
+    base: base
+  } do
+    assert call(base, :post, "/", @admin, attrs()).status == 201
+    body = %{"counter" => 20, "reason" => "carry over"}
+
+    for roles <- [@admin, ["PLATFORM_ADMIN"], ["STOREKEEPER"], []] do
+      assert call(base, :put, "/order_no/counter", roles, body).status == 403, inspect(roles)
+    end
+
+    # an unknown series answers the same 403 (no existence oracle, INV-5)
+    assert call(base, :put, "/nope/counter", @admin, body).status == 403
+    assert [%{"counter" => 0}] = items(base)
+    assert audit_count(base) == 1
   end
 end

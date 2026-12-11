@@ -133,7 +133,7 @@ defmodule Letflow.Entities.ManagedTypes.StampOpenerScanTest do
     @contention => ~w(lock_timeout),
     @scope_enforcement => ~w(lock_timeout),
     "lib/letflow/ledger/reconcile.ex" => ~w(statement_timeout),
-    "lib/letflow/number_sequences.ex" => ~w(letflow.number_return)
+    "lib/letflow/number_sequences.ex" => ~w(letflow.number_edit letflow.number_return)
   }
   # Assertion 4
   @stamp_callers [@release, @mix_stamp, @mix_inventory]

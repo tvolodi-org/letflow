@@ -77,6 +77,9 @@ defmodule Letflow.NumberSequences do
   alias Letflow.TenantProvisioning
 
   @definition_keys ~w(key entity_type prefix padding period)a
+  @optional_keys [:suffix]
+  @counter_max 999_999_999_999
+  @reason_max_bytes 500
 
   @type actor :: %{
           required(:user_id) => String.t() | nil,
@@ -139,7 +142,8 @@ defmodule Letflow.NumberSequences do
               entity_type: d.entity_type,
               prefix: d.prefix,
               padding: d.padding,
-              period: d.period
+              period: d.period,
+              suffix: d.suffix
             },
             trace_id: Map.get(actor, :trace_id)
           },
@@ -189,10 +193,13 @@ defmodule Letflow.NumberSequences do
           into: %{},
           do: {key, normalise(key, value)}
 
+    params = Map.merge(params, suffix_param(attrs))
+
     changeset =
       %Definition{tenant_id: tenant_id}
-      |> cast(params, @definition_keys)
+      |> cast(params, @definition_keys ++ @optional_keys)
       |> validate_required(@definition_keys)
+      |> validate_format(:suffix, ~r/\A[\p{L}\p{N}\/]{1,8}\z/u)
       |> validate_length(:key, min: 1, max: 100)
       |> validate_format(:prefix, ~r/\A[A-Za-z0-9]{1,8}\z/)
       |> validate_number(:padding, greater_than_or_equal_to: 1, less_than_or_equal_to: 12)
@@ -201,6 +208,15 @@ defmodule Letflow.NumberSequences do
       |> unique_constraint(:entity_type, name: :number_sequence_definitions_entity_type_index)
 
     if changeset.valid?, do: {:ok, changeset}, else: {:error, changeset}
+  end
+
+  # An empty suffix means "none"; a non-text value is passed on so the changeset refuses it.
+  defp suffix_param(attrs) do
+    case fetch_attr(attrs, :suffix) do
+      nil -> %{}
+      "" -> %{}
+      value -> %{suffix: value}
+    end
   end
 
   defp fetch_attr(attrs, key), do: Map.get(attrs, key, Map.get(attrs, Atom.to_string(key)))
@@ -280,13 +296,17 @@ defmodule Letflow.NumberSequences do
 
   @doc "The formatted number of counter value `n`."
   @spec format(Definition.t(), String.t(), pos_integer()) :: String.t()
-  def format(%Definition{prefix: prefix, padding: padding, period: period}, period_key, n) do
+  def format(%Definition{prefix: prefix, padding: padding, period: period} = d, period_key, n) do
     padded = n |> Integer.to_string() |> String.pad_leading(padding, "0")
 
-    case period do
-      "year" -> "#{prefix}-#{period_key}-#{padded}"
-      "none" -> "#{prefix}-#{padded}"
-    end
+    base =
+      case period do
+        "year" -> "#{prefix}-#{period_key}-#{padded}"
+        "none" -> "#{prefix}-#{padded}"
+      end
+
+    # The optional suffix follows the number ("NN-K"), T-4374.
+    if d.suffix in [nil, ""], do: base, else: "#{base}-#{d.suffix}"
   end
 
   @doc """
@@ -540,5 +560,139 @@ defmodule Letflow.NumberSequences do
       end
 
     Repo.all(query, prefix: schema_prefix)
+  end
+
+  @doc """
+  The last used number of every series for its current period, keyed by definition id (0 when no
+  number was issued yet). Read-only; feeds the counter edit screen.
+  """
+  @spec current_counters([Definition.t()], schema_prefix :: String.t()) :: %{
+          String.t() => integer()
+        }
+  def current_counters(definitions, schema_prefix) when is_list(definitions) do
+    for d <- definitions, into: %{} do
+      period = current_period(d)
+
+      value =
+        Repo.one(
+          from(c in Counter,
+            where: c.sequence_id == ^d.id and c.period == ^period,
+            select: c.counter
+          ),
+          prefix: schema_prefix
+        )
+
+      {d.id, value || 0}
+    end
+  end
+
+  @doc """
+  Sets the counter (the last used number) of the series `key` for its current period, with an
+  audit line (action `number_sequence_counter.edit`: who, series, old value, new value, reason)
+  written in the same transaction (T-4374, D-262 item 4: the officer edits the personnel counter).
+
+  `value` must be an integer 0..#{@counter_max}, `reason` a non-blank text of at most
+  #{@reason_max_bytes} bytes. A value below the highest number already issued in that period is
+  refused (`{:error, :below_issued}`) so a number is never issued twice. Answers
+  `{:ok, %{key:, period:, old:, new:}}`, `{:error, :not_found}`, `{:error, :invalid_value}`,
+  `{:error, :invalid_reason}`, `{:error, :below_issued}` or `{:error, {:transaction_failed, e}}`.
+  A refusal writes nothing.
+  """
+  @spec set_counter(String.t(), term(), term(), actor(), schema_prefix :: String.t()) ::
+          {:ok, map()} | {:error, term()}
+  def set_counter(key, value, reason, actor, schema_prefix)
+      when is_binary(key) and is_map(actor) and is_binary(schema_prefix) do
+    with :ok <- check_counter_value(value),
+         {:ok, reason} <- check_reason(reason) do
+      run_counter_edit(key, value, reason, actor, schema_prefix)
+    end
+  end
+
+  defp check_counter_value(v) when is_integer(v) and v >= 0 and v <= @counter_max, do: :ok
+  defp check_counter_value(_), do: {:error, :invalid_value}
+
+  # Byte bound first (SF-01), then the content check.
+  defp check_reason(reason) when is_binary(reason) and byte_size(reason) <= @reason_max_bytes do
+    trimmed = String.trim(reason)
+
+    if String.valid?(trimmed) and trimmed != "",
+      do: {:ok, trimmed},
+      else: {:error, :invalid_reason}
+  end
+
+  defp check_reason(_), do: {:error, :invalid_reason}
+
+  defp run_counter_edit(key, value, reason, actor, prefix) do
+    Multi.new()
+    |> Multi.run(:edit, fn _repo, _ -> do_set_counter(key, value, prefix) end)
+    |> Multi.merge(fn %{edit: edit} ->
+      Audit.append_multi(
+        Multi.new(),
+        :audit,
+        %{
+          actor_id: Map.get(actor, :user_id),
+          action: "number_sequence_counter.edit",
+          resource_type: "number_sequence_definition",
+          resource_id: edit.sequence_id,
+          before_state: %{series: edit.key, period: edit.period, counter: edit.old},
+          after_state: %{series: edit.key, period: edit.period, counter: edit.new, reason: reason},
+          trace_id: Map.get(actor, :trace_id)
+        },
+        prefix
+      )
+    end)
+    |> then(&Repo.transaction(&1, prefix: prefix))
+    |> case do
+      {:ok, %{edit: edit}} -> {:ok, Map.take(edit, [:key, :period, :old, :new])}
+      {:error, :edit, reason, _} -> {:error, reason}
+      {:error, _step, reason, _} -> {:error, {:transaction_failed, reason}}
+    end
+  rescue
+    error ->
+      Logger.error("number sequence counter edit failed: #{inspect(error.__struct__)}")
+      {:error, {:transaction_failed, error}}
+  end
+
+  defp do_set_counter(key, value, prefix) do
+    case Repo.one(from(d in Definition, where: d.key == ^key), prefix: prefix) do
+      nil ->
+        {:error, :not_found}
+
+      %Definition{} = definition ->
+        period = current_period(definition)
+        counter = lock_row(Repo, definition, period, prefix)
+
+        max_issued =
+          Repo.one(
+            from(n in Number,
+              where: n.sequence_id == ^definition.id and n.period == ^period,
+              select: max(n.number)
+            ),
+            prefix: prefix
+          ) || 0
+
+        if value < max_issued do
+          {:error, :below_issued}
+        else
+          {:ok, _} = Repo.query("SELECT set_config('letflow.number_edit', 'on', true)")
+
+          Repo.update_all(
+            from(c in Counter, where: c.sequence_id == ^definition.id and c.period == ^period),
+            [set: [counter: value]],
+            prefix: prefix
+          )
+
+          {:ok, _} = Repo.query("SELECT set_config('letflow.number_edit', 'off', true)")
+
+          {:ok,
+           %{
+             sequence_id: definition.id,
+             key: definition.key,
+             period: period,
+             old: counter.counter,
+             new: value
+           }}
+        end
+    end
   end
 end
