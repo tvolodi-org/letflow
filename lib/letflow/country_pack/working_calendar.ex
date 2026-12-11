@@ -122,4 +122,51 @@ defmodule Letflow.CountryPack.WorkingCalendar do
 
   def add_working_days(country, %Date{} = date, n) when is_integer(n) and n > 0,
     do: add_working_days(country, next_working_day(country, date), n - 1)
+
+  @doc """
+  Leave days of the span `from`..`to` (both included) for `country` (T-4456, H5-1).
+
+  `setting` is the tenant setting `leave.public_holidays`: `"counted"` keeps every calendar day;
+  `"excluded"` (also `nil`, the default) takes off the days that carry a `public_holiday` row, a
+  weekend holiday too. Moved days off, weekends, short days and worked-instead days always count
+  (the BA decision D2 of the H5 design, UNVERIFIED against the Labour Code).
+
+  Answers `{:ok, %{days, excluded: [%{date, name}], setting}}`, or `{:error, :calendar_missing}`
+  when holidays are to be excluded and some year of the span has no rows for the country (the
+  count would silently include holidays), or `{:error, :bad_span}` when `to` is before `from`.
+  """
+  @spec leave_days(String.t(), Date.t(), Date.t(), String.t() | nil) ::
+          {:ok,
+           %{
+             days: pos_integer(),
+             excluded: [%{date: Date.t(), name: String.t()}],
+             setting: String.t()
+           }}
+          | {:error, :bad_span | :calendar_missing}
+  def leave_days(country, %Date{} = from, %Date{} = to, setting \\ "excluded") do
+    setting = setting || "excluded"
+    total = Date.diff(to, from) + 1
+
+    cond do
+      total < 1 ->
+        {:error, :bad_span}
+
+      setting == "counted" ->
+        {:ok, %{days: total, excluded: [], setting: "counted"}}
+
+      not Enum.all?(from.year..to.year, &covers?(country, &1)) ->
+        {:error, :calendar_missing}
+
+      true ->
+        excluded =
+          for r <- @rows,
+              r.country == country,
+              r.kind == :public_holiday,
+              Date.compare(r.date, from) != :lt,
+              Date.compare(r.date, to) != :gt,
+              do: %{date: r.date, name: r.name}
+
+        {:ok, %{days: total - length(excluded), excluded: excluded, setting: "excluded"}}
+    end
+  end
 end

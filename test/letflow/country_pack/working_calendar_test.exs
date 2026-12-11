@@ -41,4 +41,37 @@ defmodule Letflow.CountryPack.WorkingCalendarTest do
     assert WC.add_working_days("KZ", ~D[2026-03-06], 0) == ~D[2026-03-06]
     assert WC.add_working_days("KZ", ~D[2026-03-06], 2) == ~D[2026-03-11]
   end
+
+  describe "leave_days/4 (H5-1)" do
+    test "a holiday inside the span is excluded and listed" do
+      assert {:ok, %{days: 2, excluded: ex, setting: "excluded"}} =
+               WC.leave_days("KZ", ~D[2026-01-01], ~D[2026-01-04])
+
+      assert Enum.map(ex, & &1.date) == [~D[2026-01-01], ~D[2026-01-02]]
+    end
+
+    test "weekend holidays are excluded, a moved day off is counted" do
+      assert {:ok, %{days: 2}} = WC.leave_days("KZ", ~D[2026-03-20], ~D[2026-03-24])
+
+      assert {:ok, %{days: 4, excluded: [%{date: ~D[2026-03-08]}]}} =
+               WC.leave_days("KZ", ~D[2026-03-06], ~D[2026-03-10])
+    end
+
+    test "counted keeps every day; nil reads excluded" do
+      assert {:ok, %{days: 4, excluded: [], setting: "counted"}} =
+               WC.leave_days("KZ", ~D[2026-01-01], ~D[2026-01-04], "counted")
+
+      assert {:ok, %{days: 2}} = WC.leave_days("KZ", ~D[2026-01-01], ~D[2026-01-04], nil)
+    end
+
+    test "a span into an uncovered year answers calendar_missing unless counted" do
+      assert {:error, :calendar_missing} = WC.leave_days("KZ", ~D[2026-12-30], ~D[2027-01-02])
+      assert {:error, :calendar_missing} = WC.leave_days("XX", ~D[2026-01-01], ~D[2026-01-04])
+      assert {:ok, %{days: 4}} = WC.leave_days("KZ", ~D[2026-12-30], ~D[2027-01-02], "counted")
+    end
+
+    test "a reversed span is refused" do
+      assert {:error, :bad_span} = WC.leave_days("KZ", ~D[2026-01-05], ~D[2026-01-04])
+    end
+  end
 end
