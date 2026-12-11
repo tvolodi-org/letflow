@@ -1,0 +1,61 @@
+defmodule Letflow.Modules.Hr.OrderKinds do
+  @moduledoc """
+  T-4424 (HR slice H2, build task B1; design `docs/bp/hr/h2-order-engine.md` 4.3): the closed
+  registry of HR order kinds and the three HR series.
+
+  A kind says which series its approved orders are numbered in (`:ls` = Л/С, `:k` = К, `:p` = П) and
+  how many employees an order of the kind may name. Later slices add their kind here (hiring and
+  dismissal H3/H4, leave H5/H6, business trip H6); H2 ships `cancellation` and `bonus`.
+
+  `cancellation` has no fixed series: it is numbered in the series of the order it cancels
+  (design decision 2), so `series/2` takes that order's series for it.
+  """
+
+  @series ~w(ls k p)
+
+  @kinds %{
+    "cancellation" => %{series: nil, employees: :inherited},
+    "bonus" => %{series: "k", employees: {1, 200}}
+  }
+
+  @doc "The three series keys."
+  @spec series() :: [String.t()]
+  def series, do: @series
+
+  @doc "The register entity type of a series, or `:error`."
+  @spec register_type(String.t()) :: {:ok, String.t()} | :error
+  def register_type(series) when series in @series, do: {:ok, "hr_order_reg_" <> series}
+  def register_type(_), do: :error
+
+  @doc "The number sequence definition key of a series (`hr.order.<series>`)."
+  @spec definition_key(String.t()) :: String.t()
+  def definition_key(series) when series in @series, do: "hr.order." <> series
+
+  @doc "The kinds the module knows, sorted."
+  @spec kinds() :: [String.t()]
+  def kinds, do: @kinds |> Map.keys() |> Enum.sort()
+
+  @doc "Whether `kind` is a known kind."
+  @spec known?(term()) :: boolean()
+  def known?(kind), do: is_binary(kind) and Map.has_key?(@kinds, kind)
+
+  @doc "The spec of a kind (`%{series:, employees:}`) or `:error`."
+  @spec fetch(term()) :: {:ok, map()} | :error
+  def fetch(kind) when is_binary(kind), do: Map.fetch(@kinds, kind)
+  def fetch(_), do: :error
+
+  @doc """
+  The series an order of `kind` is numbered in. A kind with a fixed series answers it;
+  `cancellation` answers the series of the cancelled order (`cancelled_series`, one of the three
+  keys) and refuses anything else.
+  """
+  @spec series(term(), term()) :: {:ok, String.t()} | {:error, :unknown_kind | :series_required}
+  def series(kind, cancelled_series \\ nil) do
+    case fetch(kind) do
+      :error -> {:error, :unknown_kind}
+      {:ok, %{series: s}} when is_binary(s) -> {:ok, s}
+      {:ok, %{series: nil}} when cancelled_series in @series -> {:ok, cancelled_series}
+      {:ok, %{series: nil}} -> {:error, :series_required}
+    end
+  end
+end

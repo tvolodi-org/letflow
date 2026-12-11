@@ -1,0 +1,68 @@
+{
+  "name": "hr_order",
+  "display_name": "HR Order",
+  "description": "T-4424 / HR slice H2 (design h2-order-engine.md 4.1). One order of any kind; unbound type, a draft has no number (the number is on the register row at approval). Restricted at install like the H1 types; written only by the HR order routes.",
+  "fields": [
+    {
+      "name": "kind",
+      "type": "string",
+      "required": true,
+      "queried": true
+    },
+    {
+      "name": "series",
+      "type": "string",
+      "required": true,
+      "queried": true
+    },
+    {
+      "name": "state",
+      "type": "string",
+      "required": true,
+      "queried": true
+    },
+    {
+      "name": "order_date",
+      "type": "date",
+      "required": true,
+      "queried": true
+    },
+    {
+      "name": "place",
+      "type": "string"
+    },
+    {
+      "name": "title",
+      "type": "string"
+    },
+    {
+      "name": "legal_basis",
+      "type": "string"
+    },
+    {
+      "name": "basis",
+      "type": "string"
+    },
+    {
+      "name": "body",
+      "type": "json"
+    },
+    {
+      "name": "employees",
+      "type": "json"
+    },
+    {
+      "name": "cancels_order_id",
+      "type": "string",
+      "queried": true
+    },
+    {
+      "name": "cancelled_by_order_id",
+      "type": "string"
+    },
+    {
+      "name": "register_row_id",
+      "type": "string"
+    }
+  ]
+}

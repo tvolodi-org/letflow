@@ -78,7 +78,8 @@
               "**/stock/**",
               "**/assets/**",
               "**/maintenance/**",
-              "**/procurement/**"
+              "**/procurement/**",
+              "**/hr/**"
             ]
           }
         ]
@@ -108,7 +109,8 @@
               "**/stock/**",
               "**/assets/**",
               "**/maintenance/**",
-              "**/procurement/**"
+              "**/procurement/**",
+              "**/hr/**"
             ]
           }
         ]
@@ -138,7 +140,8 @@
               "**/stock/**",
               "**/assets/**",
               "**/maintenance/**",
-              "**/procurement/**"
+              "**/procurement/**",
+              "**/hr/**"
             ]
           }
         ]
@@ -168,7 +171,8 @@
               "**/stock/**",
               "**/assets/**",
               "**/maintenance/**",
-              "**/procurement/**"
+              "**/procurement/**",
+              "**/hr/**"
             ]
           }
         ]
@@ -198,7 +202,8 @@
               "**/stock/**",
               "**/assets/**",
               "**/maintenance/**",
-              "**/procurement/**"
+              "**/procurement/**",
+              "**/hr/**"
             ]
           }
         ]
@@ -228,7 +233,8 @@
               "**/catalog_items/**",
               "**/assets/**",
               "**/maintenance/**",
-              "**/procurement/**"
+              "**/procurement/**",
+              "**/hr/**"
             ]
           }
         ]
@@ -258,7 +264,8 @@
               "**/catalog_items/**",
               "**/stock/**",
               "**/maintenance/**",
-              "**/procurement/**"
+              "**/procurement/**",
+              "**/hr/**"
             ]
           }
         ]
@@ -289,7 +296,8 @@
               "**/codes/**",
               "**/catalog_items/**",
               "**/stock/**",
-              "**/procurement/**"
+              "**/procurement/**",
+              "**/hr/**"
             ]
           }
         ]
@@ -319,7 +327,39 @@
               "**/catalog_items/**",
               "**/stock/**",
               "**/assets/**",
-              "**/maintenance/**"
+              "**/maintenance/**",
+              "**/hr/**"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/modules/hr/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              "@/modules/*/**",
+              "!@/modules/hr/**",
+              "!@/modules/registry",
+              "!@/modules/types",
+              "**/modules/*/**",
+              "!**/modules/hr/**",
+              "!**/modules/registry",
+              "!**/modules/types",
+              "**/exam/**",
+              "**/org/**",
+              "**/locations/**",
+              "**/codes/**",
+              "**/catalog_items/**",
+              "**/stock/**",
+              "**/assets/**",
+              "**/maintenance/**",
+              "**/procurement/**"
             ]
           }
         ]

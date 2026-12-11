@@ -98,11 +98,17 @@ defmodule Letflow.NumberSequences do
   type `{:error, {:entity_append_only, type}}`, an unknown one
   `{:error, {:entity_type_not_found, type}}`; an invalid or duplicate attribute answers
   `{:error, %Ecto.Changeset{}}`. Nothing is written on an error.
+
+  `opts[:module_id]` (T-4424): a module's own install hook binds a series to a type its OWN pack
+  declared managed; the definition is then accepted when `managed_by` equals that module id (a
+  type managed by another module, or an unmanaged one named with a module id, is still checked as
+  before).
   """
-  @spec create_definition(map(), schema_prefix :: String.t()) ::
+  @spec create_definition(map(), schema_prefix :: String.t(), keyword()) ::
           {:ok, Definition.t()} | {:error, term()}
-  def create_definition(attrs, schema_prefix) when is_map(attrs) and is_binary(schema_prefix) do
-    with {:ok, changeset} <- prepare_definition(attrs, schema_prefix) do
+  def create_definition(attrs, schema_prefix, opts \\ [])
+      when is_map(attrs) and is_binary(schema_prefix) and is_list(opts) do
+    with {:ok, changeset} <- prepare_definition(attrs, schema_prefix, opts) do
       case Repo.insert(changeset, prefix: schema_prefix) do
         {:ok, definition} -> {:ok, definition}
         {:error, %Ecto.Changeset{} = invalid} -> {:error, invalid}
@@ -123,7 +129,7 @@ defmodule Letflow.NumberSequences do
           {:ok, Definition.t()} | {:error, term()}
   def create_definition_audited(attrs, actor, schema_prefix)
       when is_map(attrs) and is_map(actor) and is_binary(schema_prefix) do
-    with {:ok, changeset} <- prepare_definition(attrs, schema_prefix) do
+    with {:ok, changeset} <- prepare_definition(attrs, schema_prefix, []) do
       Multi.new()
       |> Multi.insert(:definition, changeset, prefix: schema_prefix)
       |> Multi.merge(fn %{definition: d} ->
@@ -177,10 +183,15 @@ defmodule Letflow.NumberSequences do
       {:error, {:transaction_failed, error}}
   end
 
-  defp prepare_definition(attrs, schema_prefix) do
+  defp prepare_definition(attrs, schema_prefix, opts) do
     with {:ok, tenant_id} <- TenantProvisioning.tenant_id_for_schema_name(schema_prefix),
          {:ok, changeset} <- definition_changeset(attrs, tenant_id),
-         :ok <- check_bindable(get_change(changeset, :entity_type), schema_prefix) do
+         :ok <-
+           check_bindable(
+             get_change(changeset, :entity_type),
+             schema_prefix,
+             Keyword.get(opts, :module_id)
+           ) do
       {:ok, changeset}
     end
   end
@@ -226,9 +237,10 @@ defmodule Letflow.NumberSequences do
 
   defp normalise(_key, value), do: value
 
-  defp check_bindable(entity_type, schema_prefix) do
+  defp check_bindable(entity_type, schema_prefix, module_id) do
     case Definitions.get_active_definition_by_name(entity_type, schema_prefix) do
-      {:ok, %EntityDefinition{managed_by: managed_by}} when not is_nil(managed_by) ->
+      {:ok, %EntityDefinition{managed_by: managed_by}}
+      when not is_nil(managed_by) and managed_by != module_id ->
         {:error, :entity_type_managed}
 
       {:ok, %EntityDefinition{definition_json: %{"append_only" => true}}} ->
