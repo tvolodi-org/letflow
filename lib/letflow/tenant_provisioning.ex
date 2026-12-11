@@ -1393,7 +1393,11 @@ defmodule Letflow.TenantProvisioning do
     # T-4304 (BP-PLATFORM-39 part B1): approval_decisions, one row per decision at a route stage.
     # Created empty; a node that is no route stage never writes here.
     {20_261_209_010_001, Letflow.Repo.Migrations.CreateApprovalDecisions,
-     "20261209010001_create_approval_decisions.exs"}
+     "20261209010001_create_approval_decisions.exs"},
+    # T-4400 (HR slice 5, B1, D-268): time_codes, the tenant's edited code per kind of time.
+    # Created empty; the read merges it over the country default file.
+    {20_261_211_010_001, Letflow.Repo.Migrations.CreateTimeCodes,
+     "20261211010001_create_time_codes.exs"}
   ]
 
   @doc """
