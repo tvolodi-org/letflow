@@ -359,7 +359,9 @@ defmodule Letflow.Modules.Hr.CardsTest do
     id = created["record_id"]
 
     # the create is the baseline of the history, not a row of it
-    assert json(as_officer(ctx, :get, "/employees/#{id}/history"))["items"] == []
+    answer = json(as_officer(ctx, :get, "/employees/#{id}/history"))
+    assert answer["items"] == []
+    assert answer["truncated"] == false
 
     conn =
       as_officer(ctx, :patch, "/employees/#{id}", %{
@@ -429,6 +431,10 @@ defmodule Letflow.Modules.Hr.CardsTest do
     assert as_officer(ctx, :patch, "/employees/#{id}", %{
              "residence_address" => String.duplicate("x", 1001)
            }).status ==
+             422
+
+    # an IIN over its byte bound is refused before the pattern runs (SF-01)
+    assert as_officer(ctx, :patch, "/employees/#{id}", %{"iin" => String.duplicate("1", 5000)}).status ==
              422
 
     # an unknown id

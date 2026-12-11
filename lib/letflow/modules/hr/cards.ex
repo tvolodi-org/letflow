@@ -39,7 +39,8 @@ defmodule Letflow.Modules.Hr.Cards do
   `history/2` is the change log: the card is a versioned record, so the rows come from its own
   event history (`Letflow.Entities.RecordHistory.events_page/5`); the create event is the
   baseline and every later event is compared with the one before it, so a row is a CHANGE (who,
-  when, field, old value, new value). No masking, encryption, reveal action or read log
+  when, field, old value, new value). The answer carries `truncated`, so a cut log is never read
+  as a whole one. No masking, encryption, reveal action or read log
   (D-277, postponed).
   """
 
@@ -181,6 +182,9 @@ defmodule Letflow.Modules.Hr.Cards do
   later event is compared with the one before it, so a row is a CHANGE and the old value is the
   previous event's value.
 
+  The answer carries `truncated` (true when the card has more events than the page holds), so a
+  caller never reads a cut log as a whole one -- the same shape as the order list.
+
   `{:error, :not_found}` for an id that is not a card of this tenant (INV-5: the same answer as
   for an unknown id).
   """
@@ -188,8 +192,9 @@ defmodule Letflow.Modules.Hr.Cards do
   def history(prefix, id) when is_binary(prefix) do
     with {:ok, card} <- ReadApi.lookup(prefix, id, [@card]),
          {:ok, events} <-
-           RecordHistory.events_page(prefix, @card, card["record_id"], nil, @history_limit) do
-      {:ok, %{"items" => rows(events, prefix)}}
+           RecordHistory.events_page(prefix, @card, card["record_id"], nil, @history_limit + 1) do
+      {page, rest} = Enum.split(events, @history_limit)
+      {:ok, %{"items" => rows(page, prefix), "truncated" => rest != []}}
     else
       _ -> {:error, :not_found}
     end
@@ -413,10 +418,11 @@ defmodule Letflow.Modules.Hr.Cards do
     if Map.get(attrs, key) in [nil, true, false], do: :ok, else: {:error, {:field_invalid, key}}
   end
 
-  # `\z`, not `$`: a trailing newline fails.
+  # `\z`, not `$`: a trailing newline fails. The byte bound comes first: the pattern is
+  # per-character work on a value of the request (SF-01).
   defp check_iin(nil), do: :ok
 
-  defp check_iin(iin) when is_binary(iin),
+  defp check_iin(iin) when is_binary(iin) and byte_size(iin) <= 12,
     do: if(Regex.match?(~r/\A[0-9]{12}\z/, iin), do: :ok, else: {:error, {:field_invalid, "iin"}})
 
   defp check_iin(_), do: {:error, {:field_invalid, "iin"}}
