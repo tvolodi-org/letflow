@@ -827,7 +827,7 @@
     "id": "BP-HR-71",
     "area": "hr",
     "title": "See an employee's documents and start an unlinked document from the card",
-    "description": "On the employee card tab Documents the Chief HR Officer sees the orders that name the employee and starts a new unlinked document, which opens H2's draft form with the first line prefilled; save, approve and print follow BP-HR-25 (H7). PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "description": "On the employee card tab Documents the Chief HR Officer sees the orders that name the employee and starts a new unlinked document, which opens H2's draft form with the first line prefilled; save, approve and print follow BP-HR-25 (H7). The list and the unlinked-kinds setting are built (task H7-1, T-4442); the card tab and the New document menu are planned (H7-3). Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
         "role": "Chief HR Officer (a user in the hr_officers list)",
@@ -851,9 +851,13 @@
           "the unlinked kinds of the module setting"
         ],
         "route": [
-          "GET /api/v1/modules/hr/employees/:id/documents (planned)"
+          "GET /api/v1/modules/hr/employees/:id/documents"
         ],
-        "code_refs": [],
+        "code_refs": [
+          "lib/letflow/modules/hr/router.ex:97",
+          "lib/letflow/modules/hr/orders.ex:126",
+          "lib/letflow/modules/hr/settings.ex:27"
+        ],
         "result": "planned: the order is a row of the Documents tab of every employee it lists"
       }
     ],

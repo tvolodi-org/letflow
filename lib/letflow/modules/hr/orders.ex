@@ -310,6 +310,40 @@ defmodule Letflow.Modules.Hr.Orders do
 
   def list(_prefix, _filters), do: {:error, {:field_invalid, "filters"}}
 
+  @doc """
+  The orders of one employee card (H7-1): every live order that names the card as its employee
+  (`employees`) or as a line of its body, newest date first, at most #{@list_cap}. An id that is
+  not a card of this tenant (unknown, malformed, another tenant's) is `{:error, :not_found}`.
+  """
+  @spec for_employee(String.t(), term()) ::
+          {:ok, %{items: [map()], truncated: boolean()}} | {:error, :not_found}
+  def for_employee(prefix, id) when is_binary(prefix) do
+    with {:ok, %{"record_id" => card_id}} <- ReadApi.lookup(prefix, id, [@card]) do
+      as_employee = [card_id]
+      as_line = [%{"employee_id" => card_id}]
+
+      rows =
+        from(r in Latest,
+          where:
+            r.entity_type == ^@type_name and not r.deleted and
+              (fragment("?->'employees' @> ?::jsonb", r.field_values, ^as_employee) or
+                 fragment("?->'body'->'lines' @> ?::jsonb", r.field_values, ^as_line)),
+          order_by: [desc: fragment("?->>'order_date'", r.field_values), asc: r.record_id],
+          limit: ^(@list_cap + 1)
+        )
+        |> Repo.all(prefix: prefix)
+
+      items =
+        rows
+        |> Enum.take(@list_cap)
+        |> Enum.map(&Map.put(&1.field_values, "record_id", &1.record_id))
+
+      {:ok, %{items: items, truncated: length(rows) > @list_cap}}
+    end
+  end
+
+  def for_employee(_prefix, _id), do: {:error, :not_found}
+
   # --- filters --------------------------------------------------------------------------------
 
   defp check_filter(filters, key, allowed) do

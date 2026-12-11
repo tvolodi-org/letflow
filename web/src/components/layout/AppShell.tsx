@@ -85,6 +85,9 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/admin/scheduled-jobs', group: 'tenantAdmin', label: 'Scheduled jobs', permission: P.ScheduledJobsManage },
   { to: '/admin/ledger-settings', group: 'tenantAdmin', label: 'Negative balances', permission: P.LedgerSettingsManage },
   { to: '/admin/number-sequences', group: 'tenantAdmin', label: 'Number sequences', permission: P.NumberSequencesManage },
+  // HR slice 5 (T-4402): the tenant's table of the kinds of time. The table is configuration, so it is the
+  // tenant administrator's screen (the Chief HR Officer sees the codes in the HR screens of the later rows).
+  { to: '/admin/time-codes', group: 'tenantAdmin', label: 'Time codes', permission: P.TimeCodesManage },
   { to: '/admin/import', group: 'tenantAdmin', label: 'Import data', permission: P.EntitiesRecordsImport, needsImportTypes: true },
   { to: '/admin/module-lifecycle', group: 'tenantAdmin', label: 'Module lifecycle', permission: P.ModulesManage, enabled: isModulesUninstallEnabled },
   { to: '/admin/health', group: 'platform', label: 'Health', permission: P.TenantsManage, platformOnly: true },

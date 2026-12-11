@@ -362,6 +362,97 @@ defmodule Letflow.Modules.Hr.OrdersTest do
     assert body_of(hr_call(a, :get, "/orders/#{id}", o))["basis"] == "Quarter results"
   end
 
+  # --- T-4442 (H7-1): documents of an employee and the unlinked-kinds setting -------------------
+
+  test "H7-1a: a bonus order shows on the card of every listed employee, not on others", ctx do
+    %{a: a, o: o, c1: c1, c2: c2} = ctx
+    c3 = card!(a.schema_name, "working")
+    id = create!(a, o, [c1, c2])["record_id"]
+
+    for c <- [c1, c2] do
+      conn = hr_call(a, :get, "/employees/#{c}/documents", o)
+      assert conn.status == 200
+      assert [%{"record_id" => ^id, "kind" => "bonus"}] = body_of(conn)["items"]
+    end
+
+    assert body_of(hr_call(a, :get, "/employees/#{c3}/documents", o))["items"] == []
+  end
+
+  test "H7-1b: the employee as a line only (not in employees) is listed", ctx do
+    %{a: a, o: o, c1: c1, c2: c2} = ctx
+    id = create!(a, o, [c1])["record_id"]
+    # a hand-built row whose line names c2 but whose employees list does not
+    fv = Map.drop(body_of(hr_call(a, :get, "/orders/#{id}", o)), ["record_id", "entity_type"])
+
+    lines = [
+      %{"employee_id" => c1, "amount" => "1.00"},
+      %{"employee_id" => c2, "amount" => "2.00"}
+    ]
+
+    fv = put_in(fv, ["body", "lines"], lines)
+
+    attrs = %{
+      entity_type: "hr_order",
+      record_id: id,
+      field_values: fv,
+      actor_id: Ecto.UUID.generate(),
+      idempotency_key: Ecto.UUID.generate()
+    }
+
+    # scope-all: SEC-518-R1 (test fixture: line without the employees entry)
+    {:ok, _} = Records.update_record(attrs, a.schema_name, ManagedTypes.owner_for!(Hr))
+    items = body_of(hr_call(a, :get, "/employees/#{c2}/documents", o))["items"]
+    assert [%{"record_id" => ^id}] = items
+  end
+
+  test "H7-1c: a deleted draft is gone from the card", ctx do
+    %{a: a, o: o, c1: c1} = ctx
+    id = create!(a, o, [c1])["record_id"]
+    assert hr_call(a, :delete, "/orders/#{id}", o).status == 204
+    assert body_of(hr_call(a, :get, "/employees/#{c1}/documents", o))["items"] == []
+  end
+
+  test "H7-1d: INV-10 another tenant's card id, an unknown and a malformed id answer 404", ctx do
+    %{a: a, b: b, o: o, ob: ob, c1: c1, cb: cb} = ctx
+    create!(a, o, [c1])
+    assert hr_call(b, :get, "/employees/#{c1}/documents", ob).status == 404
+    assert hr_call(a, :get, "/employees/#{cb}/documents", o).status == 404
+    assert hr_call(a, :get, "/employees/#{Ecto.UUID.generate()}/documents", o).status == 404
+    assert hr_call(a, :get, "/employees/not-a-uuid/documents", o).status == 404
+  end
+
+  test "H7-1e: INV-5 a caller without HrAccess gets the same refusal for any id", ctx do
+    %{a: a, o: o, c1: c1, other: other} = ctx
+    create!(a, o, [c1])
+    real = hr_call(a, :get, "/employees/#{c1}/documents", other)
+    unknown = hr_call(a, :get, "/employees/#{Ecto.UUID.generate()}/documents", other)
+    assert real.status == 403 and unknown.status == 403
+    assert real.resp_body == unknown.resp_body
+  end
+
+  test "H7-1f: the unlinked kinds start as bonus and follow the module setting", ctx do
+    %{a: a, o: o, c1: c1} = ctx
+    assert Hr.Settings.default_unlinked_kinds() == ["bonus"]
+
+    assert body_of(hr_call(a, :get, "/employees/#{c1}/documents", o))["unlinked_kinds"] == [
+             "bonus"
+           ]
+
+    assert {:error, :invalid_kinds} = Hr.Settings.put_unlinked_kinds(a.schema_name, ["nope"])
+
+    assert {:error, :invalid_kinds} =
+             Hr.Settings.put_unlinked_kinds(a.schema_name, ["cancellation"])
+
+    assert {:ok, ["bonus"]} = Hr.Settings.put_unlinked_kinds(a.schema_name, ["bonus", "bonus"])
+    assert Hr.Settings.unlinked_kinds(a.schema_name) == ["bonus"]
+    assert {:ok, []} = Hr.Settings.put_unlinked_kinds(a.schema_name, [])
+
+    conn = hr_call(a, :get, "/employees/#{c1}/documents", o)
+    assert {conn.status, body_of(conn)["unlinked_kinds"]} == {200, []}
+    # the other keys of the settings row survive (the officer list lives there)
+    assert Officers.list(a.schema_name) == [o]
+  end
+
   # --- T-4426 (B3): execute and approve, mode one person ---------------------------------------
 
   defp approve(t, user, id), do: hr_call(t, :post, "/orders/#{id}/approve", user)

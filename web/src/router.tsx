@@ -60,6 +60,7 @@ import ApprovalRulesPage from '@/pages/admin/approval-rules/ApprovalRulesPage'
 import ApprovalRoutesPage from '@/pages/admin/approval-routes/ApprovalRoutesPage'
 import LedgerSettingsPage from '@/pages/admin/ledger-settings/LedgerSettingsPage'
 import NumberSequencesPage from '@/pages/admin/number-sequences/NumberSequencesPage'
+import TimeCodesPage from '@/pages/admin/time-codes/TimeCodesPage'
 import OfficialFormTemplatesPage from '@/pages/admin/official-forms/OfficialFormTemplatesPage'
 import MasterDataImportPage from '@/pages/admin/import/MasterDataImportPage'
 import ModuleUninstallPage from '@/pages/admin/moduleLifecycle/ModuleUninstallPage'
@@ -181,6 +182,7 @@ export const appRoutes: RouteObject[] = [
       { path: 'admin/approval-routes', element: <RequirePermission permission={P.ApprovalRoutesManage}><ApprovalRoutesPage /></RequirePermission> },
       { path: 'admin/ledger-settings', element: <RequirePermission permission={P.LedgerSettingsManage}><LedgerSettingsPage /></RequirePermission> },
       { path: 'admin/number-sequences', element: <RequirePermission permission={P.NumberSequencesManage}><NumberSequencesPage /></RequirePermission> },
+      { path: 'admin/time-codes', element: <RequirePermission permission={P.TimeCodesManage}><TimeCodesPage /></RequirePermission> },
       { path: 'admin/import', element: <RequirePermission permission={P.EntitiesRecordsImport}><MasterDataImportPage /></RequirePermission> },
       { path: 'admin/module-lifecycle', element: <ModuleLifecycleRoute /> },
       { path: 'admin/health', element: platformPage(P.TenantsManage, <HealthDashboardPage />) },
