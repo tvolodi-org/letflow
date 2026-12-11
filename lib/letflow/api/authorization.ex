@@ -1114,6 +1114,8 @@ defmodule Letflow.Api.Authorization do
   # T-2184: existing-tenant hostname registration is platform scope.
   def endpoint_policy_key("PUT", "/tenants/:slug/hostname"), do: :TenantsManage
   def endpoint_policy_key("DELETE", "/tenants/:slug/hostname"), do: :TenantsManage
+  # T-4483: platform admin resets the first administrator's one-time password.
+  def endpoint_policy_key("POST", "/tenants/:slug/first-admin/reset"), do: :TenantsManage
 
   # REQ-382 / ISS-0993 -- authenticated write path onto the caller's OWN
   # tenant.settings (Letflow.Routers.TenantSettings), mounted at /tenant/settings
