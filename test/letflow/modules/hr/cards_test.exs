@@ -13,6 +13,14 @@ defmodule Letflow.Modules.Hr.CardsTest do
   unknown or foreign id is 404; C-8 another tenant never reads the card (INV-10); C-9 the audit line
   carries field names, never values; C-10 the generic read route hides the type.
 
+  T-4434 (HR slice H3, build task B5) adds the tax-deduction ticks of the card: D-1 the nine ticks
+  and the date of the statement are written and read back; D-2 a refusal (a tick that is not a
+  boolean, a date that is not an ISO date, a date in the future, an unknown key) writes nothing;
+  D-3 the body is the statement (a tick it does not carry is unticked, the date it does not carry is
+  cleared); D-4 no `:HrAccess` is 403 and an unknown or foreign id is 404 (INV-10); D-5 the change
+  log shows the ticks and the audit line carries their names, never their values; D-6 a dismissed
+  card is read-only.
+
   `async: false`: tenant provisioning switches the sandbox to `:auto`. Invented people only (D-261).
   """
 
@@ -310,5 +318,163 @@ defmodule Letflow.Modules.Hr.CardsTest do
                "hr_employee_card",
                ctx.a.schema_name
              )
+  end
+
+  # --- T-4434 (HR slice H3, build task B5): the tax-deduction ticks on the card ---------------
+
+  defp card(ctx), do: json(as_officer(ctx, :post, "/employees", attrs(ctx)))["record_id"]
+
+  defp statement_fields do
+    Enum.sort(~w(tax_deduction_1 tax_deduction_2 tax_deduction_3 tax_deduction_4 tax_deduction_5
+         tax_deduction_6 tax_deduction_7 tax_deduction_8 tax_deduction_9
+         tax_deduction_statement_date))
+  end
+
+  defp history(ctx, id) do
+    {:ok, rows} =
+      Letflow.Entities.RecordHistory.events_page(
+        ctx.a.schema_name,
+        "hr_employee_card",
+        id,
+        nil,
+        50
+      )
+
+    rows
+  end
+
+  test "D-1: the ticks and the date of the statement are written on the card", ctx do
+    id = card(ctx)
+
+    body = %{
+      "tax_deduction_1" => true,
+      "tax_deduction_5" => true,
+      "tax_deduction_9" => false,
+      "tax_deduction_statement_date" => "2026-12-01"
+    }
+
+    conn = as_officer(ctx, :put, "/employees/#{id}/deductions", body)
+    assert conn.status == 200, conn.resp_body
+    card = json(conn)
+
+    assert card["tax_deduction_1"] == true
+    assert card["tax_deduction_5"] == true
+    assert card["tax_deduction_9"] == false
+    assert card["tax_deduction_statement_date"] == "2026-12-01"
+
+    # the rest of the card survives the write
+    assert card["surname"] == "Employeea"
+    assert is_binary(card["personnel_number"])
+
+    # the read route answers the same
+    read = json(as_officer(ctx, :get, "/employees/#{id}"))
+    assert read["tax_deduction_1"] == true
+    assert read["tax_deduction_statement_date"] == "2026-12-01"
+
+    # the same body writes nothing the second time (no new version of the card)
+    versions = length(history(ctx, id))
+    assert as_officer(ctx, :put, "/employees/#{id}/deductions", body).status == 200
+    assert length(history(ctx, id)) == versions
+  end
+
+  test "D-2: a refusal writes nothing", ctx do
+    id = card(ctx)
+
+    for body <- [
+          %{"tax_deduction_1" => "yes"},
+          %{"tax_deduction_1" => nil},
+          %{"tax_deduction_1" => 1},
+          %{"tax_deduction_statement_date" => "not-a-date"},
+          %{"tax_deduction_statement_date" => "2999-01-01"},
+          %{"tax_deduction_statement_date" => 20_261_201},
+          %{"unknown_key" => true}
+        ] do
+      conn = as_officer(ctx, :put, "/employees/#{id}/deductions", body)
+      assert conn.status == 422, inspect(body)
+    end
+
+    card = json(as_officer(ctx, :get, "/employees/#{id}"))
+    refute Map.has_key?(card, "tax_deduction_1")
+    refute Map.has_key?(card, "tax_deduction_statement_date")
+  end
+
+  test "D-3: the body is the statement: a tick it does not carry is unticked", ctx do
+    id = card(ctx)
+
+    assert as_officer(ctx, :put, "/employees/#{id}/deductions", %{
+             "tax_deduction_2" => true,
+             "tax_deduction_statement_date" => "2026-12-01"
+           }).status == 200
+
+    card =
+      json(as_officer(ctx, :put, "/employees/#{id}/deductions", %{"tax_deduction_2" => false}))
+
+    assert card["tax_deduction_2"] == false
+    refute Map.has_key?(card, "tax_deduction_statement_date")
+  end
+
+  test "D-4: no HrAccess is 403; an unknown or a foreign id is 404", ctx do
+    id = card(ctx)
+    body = %{"tax_deduction_1" => true}
+
+    for roles <- [[], ["TENANT_ADMIN"], ["TENANT_AUDITOR"]] do
+      assert hr(ctx.a, :put, "/employees/#{id}/deductions", roles, body).status == 403,
+             inspect(roles)
+    end
+
+    assert as_officer(ctx, :put, "/employees/#{Ecto.UUID.generate()}/deductions", body).status ==
+             404
+
+    assert as_officer(ctx, :put, "/employees/not-a-uuid/deductions", body).status == 404
+
+    # another tenant never writes the card (INV-10)
+    other = user!(ctx.b.schema_name)
+    named = %{"officers" => [other.id], "reason" => "named"}
+    assert hr(ctx.b, :put, "/officers", ["TENANT_ADMIN"], named).status == 200
+    assert hr(ctx.b, :put, "/employees/#{id}/deductions", [], body, other.id).status == 404
+
+    refute Map.has_key?(json(as_officer(ctx, :get, "/employees/#{id}")), "tax_deduction_1")
+  end
+
+  test "D-5: the change log shows the ticks; the audit line carries their names only", ctx do
+    id = card(ctx)
+
+    assert as_officer(ctx, :put, "/employees/#{id}/deductions", %{
+             "tax_deduction_3" => true,
+             "tax_deduction_7" => true
+           }).status == 200
+
+    rows = history(ctx, id)
+
+    updated = Enum.find(rows, &(&1.event_type == "ENTITY_RECORD_UPDATED"))
+    assert updated.payload["field_values"]["tax_deduction_3"] == true
+    assert updated.payload["field_values"]["tax_deduction_7"] == true
+    assert updated.actor_id == ctx.officer.id
+
+    {:ok, %{items: items}} =
+      Audit.list_entries(%{
+        prefix: ctx.a.schema_name,
+        page_size: 100,
+        resource_type: "hr_employee_card"
+      })
+
+    entry = Enum.find(items, &(&1.action == "hr_employee_card.deductions_changed"))
+
+    # the line names the fields of the statement and carries no value (the ticks are personal
+    # data and stay out of the tenant-wide audit chain)
+    assert entry.after_state == %{"fields" => statement_fields()}
+    assert entry.resource_id == id
+  end
+
+  test "D-6: a dismissed card is read-only", ctx do
+    id =
+      json(as_officer(ctx, :post, "/employees", attrs(ctx, %{"status" => "dismissed"})))[
+        "record_id"
+      ]
+
+    conn = as_officer(ctx, :put, "/employees/#{id}/deductions", %{"tax_deduction_1" => true})
+    assert conn.status == 422, conn.resp_body
+
+    refute Map.has_key?(json(as_officer(ctx, :get, "/employees/#{id}")), "tax_deduction_1")
   end
 end

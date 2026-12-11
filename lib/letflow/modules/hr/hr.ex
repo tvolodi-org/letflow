@@ -38,6 +38,14 @@ defmodule Letflow.Modules.Hr do
 
   Adds the module setting `unlinked_kinds` (`Letflow.Modules.Hr.Settings`, start value `["bonus"]`; stored in the tenant row beside `hr_officers`, so the manifest declares no schema: a generic settings write would replace the whole map)
   and the route `GET /employees/:id/documents` (the orders of one card).
+
+  ## H3 B5 (T-4434), version 0.3.0
+
+  The card carries the tax-deduction ticks of the statement: nine yes/no fields and the date of the
+  statement (`tax_deduction_1` .. `tax_deduction_9`, `tax_deduction_statement_date`; D-267, В11: the
+  ticks are stored on the card, so the statement prints prefilled the next time). The pack is
+  regenerated (0.4.0) and the route `PUT /employees/:id/deductions` writes them
+  (`Letflow.Modules.Hr.Cards.set_deductions/4`).
   """
 
   @behaviour Letflow.Modules.Module
@@ -69,7 +77,7 @@ defmodule Letflow.Modules.Hr do
   @impl true
   defmanifest(
     id: "hr",
-    version: "0.2.0",
+    version: "0.3.0",
     min_upgradable_from: "0.1.0",
     depends_on: ["org"],
     pack: "modules/hr/pack.json",

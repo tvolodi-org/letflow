@@ -23,6 +23,14 @@ defmodule Letflow.Modules.Hr.Cards do
   `list/2` filters by exact `surname`, `iin` or `code` (personnel number) and pages by record id.
   The request carries no idempotency key: the unique personnel number is what stops a repeated
   create (`:code_taken`-style refusal of the org employee).
+
+  ## The tax-deduction ticks (T-4434, HR slice H3 build task B5)
+
+  `set_deductions/4` writes the nine yes/no ticks of the tax-deduction statement and the date of
+  the statement on the card (D-267, В11: the ticks are stored on the card, so the statement prints
+  prefilled the next time). The nine fields are named by the line's position on the Ministry form
+  (annex 1 of the order of the Minister of Finance of 1 Feb 2018 No. 102), the wording of each line
+  is not in this repository; see `set_deductions/4`.
   """
 
   import Ecto.Query, only: [from: 2]
@@ -53,6 +61,14 @@ defmodule Letflow.Modules.Hr.Cards do
   @card_keys @text_keys ++ @date_keys ++ @bool_keys ++ Map.keys(@enum_keys)
   @org_keys ~w(code org_unit_id position_id user_id)
   @create_keys @card_keys ++ @org_keys
+
+  # T-4434 (B5): the tax-deduction ticks of the statement (nine yes/no fields, named by the
+  # line's position on the Ministry form) and the date of the statement.
+  @deduction_ticks ~w(tax_deduction_1 tax_deduction_2 tax_deduction_3 tax_deduction_4
+                      tax_deduction_5 tax_deduction_6 tax_deduction_7 tax_deduction_8
+                      tax_deduction_9)
+  @deduction_date "tax_deduction_statement_date"
+  @deduction_keys @deduction_ticks ++ [@deduction_date]
 
   @doc "Creates the org employee and its HR card in one transaction."
   @spec create(String.t(), term(), %{actor_id: String.t()}) :: {:ok, map()} | {:error, term()}
@@ -105,6 +121,43 @@ defmodule Letflow.Modules.Hr.Cards do
       {:ok, view(card, emp)}
     else
       _ -> {:error, :not_found}
+    end
+  end
+
+  @doc """
+  Writes the tax-deduction ticks of a card (T-4434, HR slice H3 build task B5; design
+  `docs/bp/hr/h3-hiring.md` sections 3 (step 4) and 4).
+
+  `attrs` carries the nine ticks of the statement (`tax_deduction_1` .. `tax_deduction_9`, each
+  `true` or `false`) and the date of the statement (`tax_deduction_statement_date`, an ISO date).
+  The body IS the statement: a tick the body does not carry is written unticked and the date the
+  body does not carry is cleared, so the same body always gives the same card. A body equal to the
+  stored statement writes nothing at all (no version, no audit line) and answers the card.
+
+  The nine fields are named by the line's position on the Ministry form (annex 1 of the order of
+  the Minister of Finance of 1 Feb 2018 No. 102; the wording of each line is not in this
+  repository): the print task binds the label of each line to the field of its position.
+
+  Refusals write nothing: `:not_found` (an unknown, foreign or other-type id: INV-5, INV-10),
+  `:card_read_only` (a dismissed card), `{:field_invalid, key}` (a tick that is not a boolean, a
+  date that is not an ISO date, a date in the future) and `{:field_not_allowed, key}` (a key that
+  is not a tick and not the date). The tenant is the `prefix` only (INV-1); the actor comes from
+  the server-resolved principal.
+
+  One audit line `hr_employee_card.deductions_changed` is appended in the same transaction as the
+  write; it names the fields of the statement and carries no value (which deduction an employee
+  claims is personal data and stays out of the tenant-wide audit chain: BP-HR-03, controls.md
+  section 5). The change log of the record is the version event the write appends (the old values
+  stay there, and only the Chief HR Officer reads them).
+  """
+  @spec set_deductions(String.t(), term(), map(), map()) :: {:ok, map()} | {:error, term()}
+  def set_deductions(prefix, id, attrs, opts) when is_binary(prefix) and is_map(opts) do
+    with :ok <- check_map(attrs),
+         :ok <- check_deduction_keys(attrs),
+         :ok <- check_deduction_values(attrs),
+         {:ok, card} <- ReadApi.lookup(prefix, id, [@card]),
+         :ok <- check_writable(card) do
+      write_deductions(prefix, card, attrs, opts)
     end
   end
 
@@ -168,6 +221,97 @@ defmodule Letflow.Modules.Hr.Cards do
   rescue
     _ -> {:error, :audit_failed}
   end
+
+  # T-4434 (B5): the write of the tax-deduction ticks. The whole document is written (the
+  # records pipeline replaces it), so the stored card is the base and only the ten deduction
+  # fields are replaced. A body that says the same statement as the stored one writes nothing.
+  defp write_deductions(prefix, card, attrs, opts) do
+    values = deduction_values(card, attrs)
+
+    if same_statement?(card, values) do
+      read(prefix, card["record_id"])
+    else
+      actor = Map.get(opts, :actor_id)
+
+      Repo.transaction(fn ->
+        with {:ok, _} <- update_card(prefix, card["record_id"], values, actor),
+             :ok <- audit_deductions(prefix, actor, card["record_id"]) do
+          case read(prefix, card["record_id"]) do
+            {:ok, view} -> view
+            {:error, reason} -> Repo.rollback(reason)
+          end
+        else
+          {:error, reason} -> Repo.rollback(reason)
+        end
+      end)
+    end
+  end
+
+  defp update_card(prefix, id, values, actor) do
+    attrs = %{
+      entity_type: @card,
+      record_id: id,
+      field_values: values,
+      actor_id: actor,
+      idempotency_key: "hr-card-deductions:" <> Ecto.UUID.generate()
+    }
+
+    # scope-all: SEC-518-R1 (hr module, tenant-wide type; own-record system path)
+    case Records.update_record(attrs, prefix, ManagedTypes.owner_for!(Hr)) do
+      {:ok, _} -> {:ok, id}
+      {:error, _} = err -> err
+    end
+  end
+
+  # INV-8: Audit raises on a database failure; the rescue turns it into a refusal.
+  #
+  # The line names the fields of the statement and nothing else: which deduction an employee
+  # claims is personal data and stays out of the tenant-wide audit chain (controls.md section 5);
+  # the values are in the record's own change log, which only the Chief HR Officer reads.
+  defp audit_deductions(prefix, actor, card_id) do
+    entry = %{
+      actor_id: actor,
+      action: "hr_employee_card.deductions_changed",
+      resource_type: @card,
+      resource_id: card_id,
+      before_state: nil,
+      after_state: %{"fields" => Enum.sort(@deduction_keys)}
+    }
+
+    case Audit.insert_entry(Repo, entry, prefix) do
+      {:ok, _} -> :ok
+      {:error, _} -> {:error, :audit_failed}
+    end
+  rescue
+    _ -> {:error, :audit_failed}
+  end
+
+  # The stored card with the ten deduction fields replaced by the body: a tick the body does not
+  # carry is unticked, the date the body does not carry is cleared (the key leaves the document).
+  defp deduction_values(card, attrs) do
+    ticks = Map.new(@deduction_ticks, fn key -> {key, Map.get(attrs, key) == true} end)
+    date = Map.get(attrs, @deduction_date)
+
+    card
+    |> Map.drop(["record_id", "entity_type"])
+    |> Map.merge(ticks)
+    |> then(fn values ->
+      if date,
+        do: Map.put(values, @deduction_date, date),
+        else: Map.delete(values, @deduction_date)
+    end)
+  end
+
+  # True when the body says the same statement as the stored card: an absent tick and an unticked
+  # one are the same (no claim), so only a ticked box or a date can differ.
+  defp same_statement?(card, values) do
+    ticks? =
+      Enum.all?(@deduction_ticks, fn key -> claimed?(card, key) == claimed?(values, key) end)
+
+    ticks? and Map.get(card, @deduction_date) == Map.get(values, @deduction_date)
+  end
+
+  defp claimed?(document, key), do: Map.get(document, key) == true
 
   # -- checks -----------------------------------------------------------------------------------
 
@@ -256,6 +400,41 @@ defmodule Letflow.Modules.Hr.Cards do
         {:error, {:field_invalid, key}}
     end
   end
+
+  # --- the tax-deduction ticks (T-4434, B5) ----------------------------------------------------
+
+  defp check_deduction_keys(attrs) do
+    case Enum.find(Map.keys(attrs), &(&1 not in @deduction_keys)) do
+      nil -> :ok
+      key when is_binary(key) -> {:error, {:field_not_allowed, key}}
+      _ -> {:error, {:field_invalid, "attrs"}}
+    end
+  end
+
+  # A tick is `true` or `false`; the date is an ISO date and not in the future (the same rule as
+  # the birth date of the card: a statement is written on the day it is signed).
+  defp check_deduction_values(attrs) do
+    with :ok <- first_error(@deduction_ticks, &check_tick(attrs, &1)),
+         {:ok, date} <- check_date(attrs, @deduction_date) do
+      if date && Date.compare(date, Date.utc_today()) == :gt,
+        do: {:error, {:field_invalid, @deduction_date}},
+        else: :ok
+    end
+  end
+
+  # A tick the body does not carry is unticked; a tick it carries is `true` or `false` (a null
+  # is a refusal, not an unticked box).
+  defp check_tick(attrs, key) do
+    case Map.fetch(attrs, key) do
+      :error -> :ok
+      {:ok, v} when is_boolean(v) -> :ok
+      {:ok, _} -> {:error, {:field_invalid, key}}
+    end
+  end
+
+  # A dismissed card is read-only (BP-HR-03, В9: no erase function, the data is kept).
+  defp check_writable(%{"status" => "dismissed"}), do: {:error, :card_read_only}
+  defp check_writable(_card), do: :ok
 
   # -- warnings, list helpers, views ------------------------------------------------------------
 
