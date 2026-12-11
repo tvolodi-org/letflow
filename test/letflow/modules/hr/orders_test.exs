@@ -452,19 +452,28 @@ defmodule Letflow.Modules.Hr.OrdersTest do
     # the other keys of the settings row survive (the officer list lives there)
     assert Officers.list(a.schema_name) == [o]
   end
+
   # --- T-4426 (B3): execute and approve, mode one person ---------------------------------------
+
   defp approve(t, user, id), do: hr_call(t, :post, "/orders/#{id}/approve", user)
+
   defp events(t, id) do
     {:ok, rows} =
       Letflow.Entities.RecordHistory.events_page(t.schema_name, "hr_order", id, nil, 50)
+
     rows
+  end
+
   test "B3-1: approve numbers the order, sets approved, writes the register row", ctx do
+    %{a: a, o: o, c1: c1, c2: c2} = ctx
+    id = create!(a, o, [c1])["record_id"]
     conn = approve(a, o, id)
     assert conn.status == 200
     order = body_of(conn)
     assert order["state"] == "approved"
     assert order["number"] == "HR-2026-01-К"
     assert is_binary(order["register_row_id"])
+
     reg =
       Repo.one(
         from(r in Letflow.Entities.Record.Latest,
@@ -472,6 +481,7 @@ defmodule Letflow.Modules.Hr.OrdersTest do
         ),
         prefix: a.schema_name
       )
+
     assert reg.field_values["order_id"] == id
     assert reg.field_values["approved_by"] == o
     assert reg.field_values["employee_short_names"] =~ "Testov"
@@ -526,7 +536,14 @@ defmodule Letflow.Modules.Hr.OrdersTest do
       "body" => %{},
       "employees" => [c1]
     }
+
+    attrs = %{
+      entity_type: "hr_order",
+      field_values: fv,
       actor_id: o,
+      idempotency_key: Ecto.UUID.generate()
+    }
+
     # scope-all: SEC-518-R1 (test fixture: a draft of a kind with no posting)
     {:ok, %{record: r}} = Records.create_record(attrs, a.schema_name, ManagedTypes.owner_for!(Hr))
     before = length(events(a, r.record_id))
@@ -537,10 +554,14 @@ defmodule Letflow.Modules.Hr.OrdersTest do
     assert body_of(hr_call(a, :get, "/orders/#{r.record_id}", o))["state"] == "draft"
     id = create!(a, o, [c2])["record_id"]
     assert body_of(approve(a, o, id))["number"] == "HR-2026-01-К"
+  end
+
   test "B3-6: no HrAccess is 403, another tenant 404, unknown id 404", ctx do
     %{a: a, b: b, o: o, ob: ob, c1: c1, other: other} = ctx
+    id = create!(a, o, [c1])["record_id"]
     assert approve(a, other, id).status == 403
     assert approve(b, ob, id).status == 404
     assert approve(a, o, Ecto.UUID.generate()).status == 404
     assert body_of(hr_call(a, :get, "/orders/#{id}", o))["state"] == "draft"
+  end
 end

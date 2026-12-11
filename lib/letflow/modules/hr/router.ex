@@ -116,6 +116,9 @@ defmodule Letflow.Modules.Hr.Router do
     case Orders.approve(prefix(conn), id, opts(conn)) do
       {:ok, order} -> Response.ok(conn, order)
       {:error, reason} -> order_error(conn, reason)
+    end
+  end
+
   authz_unmatched(:ordinary)
 
   defp params(conn), do: if(is_map(conn.body_params), do: conn.body_params, else: %{})
