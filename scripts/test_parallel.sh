@@ -1437,6 +1437,19 @@ while [ "$i" -le "$LAST" ]; do
     trap - TERM
     if kill -0 "$_watchdog_pid" 2>/dev/null; then
       echo "test_parallel: WARNING partition $i exceeded TEST_PARALLEL_PARTITION_TIMEOUT_S=${partition_timeout_s}s -- sending TERM to its process group" >&2
+      # T-4501: the SAME marker the per-file and output-silence watchdogs write
+      # (see test_parallel_stall_report/3), so the end-of-run summary names
+      # THIS kill too. Without it the summary said only "no Result: line (compile/
+      # config/crash abort)" and printed the BEAM's shutdown noise, in which the
+      # `:ex_unit` application's ExUnit.Server ETS table is already gone: the
+      # in-flight test's on_exit teardown then raises
+      #   ** (ArgumentError) errors were found at the given arguments:
+      #     * 1st argument: the table identifier does not refer to an existing ETS table
+      #       (stdlib) :ets.take(ExUnit.Server, #PID<...>)
+      # and the shard fails with a VM-level crash that reads like a product bug.
+      # It is the kill, not the product: the partition was killed for the
+      # wall-clock reason named here.
+      printf '%s\n' "wall-clock bound reached: TEST_PARALLEL_PARTITION_TIMEOUT_S=${partition_timeout_s}s" > "$tmp_dir/killed-$i.txt" 2>/dev/null || true
       test_parallel_watchdog_diag "$i" || true
       kill -TERM -- "-$_watchdog_pid" 2>/dev/null
       sleep "$partition_kill_grace_s"
@@ -1761,7 +1774,7 @@ while [ "$i" -le "$LAST" ]; do
     # `untrap_signal` "no process" EXIT) and may exit 0, which reads like a test
     # that killed a VM service. Say who killed it, next to that noise.
     if [ -f "$tmp_dir/killed-$i.txt" ]; then
-      echo "test_parallel: ERROR partition $i was killed by this script's stall watchdog: $(cat "$tmp_dir/killed-$i.txt") -- shutdown errors in the log below follow from that kill" >&2
+      echo "test_parallel: ERROR partition $i was killed by this script's watchdog: $(cat "$tmp_dir/killed-$i.txt") -- shutdown errors in the log below follow from that kill" >&2
     fi
     if [ "$ex" -gt 128 ] 2>/dev/null; then
       echo "test_parallel: partition $i exit $ex = killed by signal $((ex - 128)) ($(kill -l $((ex - 128)) 2>/dev/null || echo unknown)) -- external kill or OOM, not an ExUnit failure" >&2

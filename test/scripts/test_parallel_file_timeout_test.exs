@@ -314,7 +314,7 @@ defmodule Letflow.Scripts.TestParallelFileTimeoutTest do
 
     [_, summary] = String.split(out, "partition 1 has no Result: line", parts: 2)
 
-    assert summary =~ "was killed by this script's stall watchdog",
+    assert summary =~ "was killed by this script's watchdog",
            "the end of the log must say who killed the partition:\n#{out}"
 
     assert summary =~ @hanging_file, out
