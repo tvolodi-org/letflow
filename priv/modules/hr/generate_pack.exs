@@ -19,6 +19,8 @@ entity_types = ~w(
   hr_order_reg_ls
   hr_order_reg_k
   hr_order_reg_p
+  hr_time_record
+  hr_timesheet_month
 )
 
 # Mirrors solution_pack.ex's atomize_definition_json/1 whitelists, for the sole
@@ -188,7 +190,7 @@ packed =
 
 document = %{
   "pack_id" => "letflow-hr",
-  "version" => "0.3.0",
+  "version" => "0.4.0",
   "bpm_export_schema_version" => Letflow.Definitions.ExportImport.export_schema_version(),
   # Carried for symmetry with export/3's output, which emits it.
   # parse_document/1 never reads this key -- a document omitting it still

@@ -34,6 +34,13 @@ defmodule Letflow.Modules.Hr do
   year; suffixes from P-3). `Letflow.Modules.Hr.OrderKinds` is the kind registry. The counter edit
   is the P-3 route `PUT /number-sequences/:key/counter`, which `:HrAccess` already guards.
 
+  ## H6-1 (T-4412), version 0.3.0
+
+  Adds the time register `hr_time_record` and the month row `hr_timesheet_month` (restricted like
+  the other HR types), the two module settings `timesheet.hours_per_day` and
+  `timesheet.hours_rounding` (`Letflow.Modules.Hr.Settings`) and the month sheet read
+  `Letflow.Modules.Hr.Timesheets.sheet/3`. No route yet (H6-2).
+
   ## H7-1 (T-4442), no version change
 
   Adds the module setting `unlinked_kinds` (`Letflow.Modules.Hr.Settings`, start value `["bonus"]`; stored in the tenant row beside `hr_officers`, so the manifest declares no schema: a generic settings write would replace the whole map)
@@ -56,7 +63,9 @@ defmodule Letflow.Modules.Hr do
     "hr_order",
     "hr_order_reg_ls",
     "hr_order_reg_k",
-    "hr_order_reg_p"
+    "hr_order_reg_p",
+    "hr_time_record",
+    "hr_timesheet_month"
   ]
 
   # {series, period, suffix}: Л/С is continuous, К and П restart every year (design 4.2).
@@ -69,7 +78,7 @@ defmodule Letflow.Modules.Hr do
   @impl true
   defmanifest(
     id: "hr",
-    version: "0.2.0",
+    version: "0.3.0",
     min_upgradable_from: "0.1.0",
     depends_on: ["org"],
     pack: "modules/hr/pack.json",
@@ -87,7 +96,9 @@ defmodule Letflow.Modules.Hr do
       "hr_order",
       "hr_order_reg_ls",
       "hr_order_reg_k",
-      "hr_order_reg_p"
+      "hr_order_reg_p",
+      "hr_time_record",
+      "hr_timesheet_month"
     ],
     scope_declarations: %{
       "hr_employee_card" => :tenant_wide,
@@ -95,7 +106,9 @@ defmodule Letflow.Modules.Hr do
       "hr_order" => :tenant_wide,
       "hr_order_reg_ls" => :tenant_wide,
       "hr_order_reg_k" => :tenant_wide,
-      "hr_order_reg_p" => :tenant_wide
+      "hr_order_reg_p" => :tenant_wide,
+      "hr_time_record" => :tenant_wide,
+      "hr_timesheet_month" => :tenant_wide
     },
     import_functions: []
   )
