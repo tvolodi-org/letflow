@@ -351,6 +351,12 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  {"PUT", "/:module", :tenant_wide},
                  # T-4374: the HR counter edit on the NumberSequences router, declared tenant-wide
                  {"PUT", "/:key/counter", :tenant_wide},
+                 # T-4425: the HR draft order routes of the hr module router, declared tenant-wide
+                 {"GET", "/orders", :tenant_wide},
+                 {"POST", "/orders", :tenant_wide},
+                 {"GET", "/orders/:id", :tenant_wide},
+                 {"PATCH", "/orders/:id", :tenant_wide},
+                 {"DELETE", "/orders/:id", :tenant_wide},
                  # REQ-835: the LedgerSettings router (negative balance switch): list and switch, both declared tenant-wide
                  {"GET", "/", :tenant_wide},
                  {"PUT", "/:registration", :tenant_wide},
@@ -485,6 +491,8 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  Letflow.Routers.Me,
                  # REQ-831
                  Letflow.Modules.Stock.Router,
+                 # T-4425
+                 Letflow.Modules.Hr.Router,
                  Letflow.Routers.Tasks
                ])
     end

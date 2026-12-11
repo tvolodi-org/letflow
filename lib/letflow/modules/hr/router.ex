@@ -8,6 +8,20 @@ defmodule Letflow.Modules.Hr.Router do
   | `GET /officers` | `:HrOfficersManage` | 200 `{"officers": [user id, ...]}` |
   | `PUT /officers` (body `officers` list of user ids, `reason` text) | `:HrOfficersManage` | 200 `{"officers": [...]}` |
 
+  T-4425 (H2 B2) adds the draft order routes, all `:HrAccess` (the Chief HR Officer list):
+
+  | Route | Ok |
+  |---|---|
+  | `GET /orders?series=&state=&year=` | 200 `{"items": [...], "truncated": bool}` |
+  | `POST /orders` | 201 the order |
+  | `GET /orders/:id` | 200 the order; 404 for any id that is not an order of this tenant (INV-5) |
+  | `PATCH /orders/:id` | 200 the order; 422 `order_not_draft` |
+  | `DELETE /orders/:id` | 204; 422 `order_not_draft` |
+
+  A caller without `:HrAccess` is refused at the request edge (403) with the same answer for every
+  id, so an id is no oracle. 422 codes: `unknown_order_kind`, `employees_invalid`, `field_invalid`,
+  `field_not_allowed`, `order_not_draft`.
+
   `:HrOfficersManage` is the tenant administrator's; he is not an HR officer by that (design 3.1).
   422 `invalid_officers`, `invalid_reason`; 404 `user_not_found` (a user of another tenant included)
   and not installed. The tenant is `scoped_opts[:prefix]` only (INV-1); no route takes a tenant
@@ -19,6 +33,7 @@ defmodule Letflow.Modules.Hr.Router do
 
   alias Letflow.Api.Response
   alias Letflow.Api.HrOfficers, as: Officers
+  alias Letflow.Modules.Hr.Orders
 
   authz_get "/officers", :HrOfficersManage do
     Response.ok(conn, %{"officers" => Officers.list(prefix(conn))})
@@ -38,7 +53,67 @@ defmodule Letflow.Modules.Hr.Router do
     end
   end
 
+  authz_get "/orders", :HrAccess, scope: :tenant_wide do
+    case Orders.list(prefix(conn), conn.query_params) do
+      {:ok, %{items: items, truncated: truncated}} ->
+        Response.ok(conn, %{"items" => items, "truncated" => truncated})
+
+      {:error, reason} ->
+        order_error(conn, reason)
+    end
+  end
+
+  authz_post "/orders", :HrAccess, scope: :tenant_wide do
+    case Orders.create(prefix(conn), params(conn), opts(conn)) do
+      {:ok, order} -> Response.created(conn, order)
+      {:error, reason} -> order_error(conn, reason)
+    end
+  end
+
+  authz_get "/orders/:id", :HrAccess, scope: :tenant_wide do
+    case Orders.get(prefix(conn), id) do
+      {:ok, order} -> Response.ok(conn, order)
+      {:error, :not_found} -> Response.not_found(conn)
+    end
+  end
+
+  authz_patch "/orders/:id", :HrAccess, scope: :tenant_wide do
+    case Orders.update(prefix(conn), id, params(conn), opts(conn)) do
+      {:ok, order} -> Response.ok(conn, order)
+      {:error, reason} -> order_error(conn, reason)
+    end
+  end
+
+  authz_delete "/orders/:id", :HrAccess, scope: :tenant_wide do
+    case Orders.delete(prefix(conn), id, opts(conn)) do
+      {:ok, _order} -> Response.no_content(conn)
+      {:error, reason} -> order_error(conn, reason)
+    end
+  end
+
   authz_unmatched(:ordinary)
+
+  defp params(conn), do: if(is_map(conn.body_params), do: conn.body_params, else: %{})
+
+  defp opts(conn), do: %{actor_id: conn.assigns.auth_context.user_id}
+
+  defp order_error(conn, :not_found), do: Response.not_found(conn)
+
+  defp order_error(conn, :unknown_order_kind),
+    do: Response.unprocessable(conn, "unknown_order_kind")
+
+  defp order_error(conn, :employees_invalid),
+    do: Response.unprocessable(conn, "employees_invalid")
+
+  defp order_error(conn, :order_not_draft), do: Response.unprocessable(conn, "order_not_draft")
+
+  defp order_error(conn, {:field_invalid, _key}),
+    do: Response.unprocessable(conn, "field_invalid")
+
+  defp order_error(conn, {:field_not_allowed, _key}),
+    do: Response.unprocessable(conn, "field_not_allowed")
+
+  defp order_error(conn, _server_fault), do: Response.internal_error(conn)
 
   defp prefix(conn), do: Keyword.fetch!(conn.assigns.scoped_opts, :prefix)
 end
