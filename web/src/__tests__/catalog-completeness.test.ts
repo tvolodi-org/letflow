@@ -142,6 +142,7 @@ import { instanceDetailMessages } from '@/pages/instances/instanceDetailMessages
 import { definitionsMessages } from '@/pages/definitions/definitionsMessages'
 import { REFERENCE_MESSAGES } from '@/lib/references/referenceMessages'
 import { notificationMessages } from '@/components/layout/notificationMessages'
+import { tenantsFirstAdminMessages } from '@/pages/admin/tenants/tenantsMessages'
 
 const LOCALES = ['en', 'ru', 'kk'] as const
 type Locale = (typeof LOCALES)[number]
@@ -595,6 +596,10 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
 
   it('navMessages (structured): no empty values in any locale', () => {
     checkStructuredCatalog('nav', navMessages)
+  })
+
+  it('tenantsFirstAdminMessages (structured): no empty values in any locale', () => {
+    checkStructuredCatalog('tenantsFirstAdmin', tenantsFirstAdminMessages)
   })
 
   it('uiMessages (structured): no empty values in any locale', () => {

@@ -14,7 +14,13 @@ import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
 import { PaginationControls } from '@/components/ui/PaginationControls'
 import { classifyError, type RendererState } from '@/utils/classifyError'
 import { formatDate } from '@/i18n/format'
+import { useUiLocale } from '@/i18n/uiLocaleStore'
 import type { Tenant } from '@/api/tenants'
+import {
+  fillTenantsText,
+  tenantsFirstAdminMessages,
+  type TenantsFirstAdminStrings,
+} from './tenantsMessages'
 
 // NOTE: the pre-existing full-row yellow tint for tenant_type === 'test'
 // rows is dropped -- DataTable has no per-row style hook (only per-cell,
@@ -34,6 +40,20 @@ import type { Tenant } from '@/api/tenants'
 
 const PAGE_SIZE = 20
 
+/** T-4484: what the mail of the row action did. */
+type FirstAdminMail = 'mailed' | 'refused_allow_list' | 'failed'
+
+interface FirstAdminDialog {
+  slug: string
+  displayName: string
+  /** The administrator address on record (null: the tenant has none). */
+  address: string | null
+  addressLoading: boolean
+  /** The outcome of the action (null while the confirm step is still open). */
+  mail: FirstAdminMail | null
+  error: string | null
+}
+
 // The API sends status lowercase ('active'/'inactive'); older shapes were uppercase.
 function isActive(row: Tenant): boolean {
   return String(row.status).toLowerCase() === 'active'
@@ -43,6 +63,7 @@ export default function TenantsPage() {
   const access = useAccess()
   const navigate = useNavigate()
   const qc = useQueryClient()
+  const msg = tenantsFirstAdminMessages[useUiLocale()]
 
   const [search, setSearch] = useState<string>('')
   const [cursorStack, setCursorStack] = useState<string[]>([])
@@ -50,6 +71,16 @@ export default function TenantsPage() {
   const [confirmState, setConfirmState] = useState<{ slug: string; action: 'deactivate' | 'reactivate' } | null>(null)
   const confirmRef = useRef<HTMLDivElement | null>(null)
   useModalFocus(confirmRef, { open: confirmState != null, onClose: () => setConfirmState(null) })
+
+  // T-4484: the row action "Resend invitation / reset first administrator".
+  const [firstAdmin, setFirstAdmin] = useState<FirstAdminDialog | null>(null)
+  const [firstAdminBusy, setFirstAdminBusy] = useState(false)
+  const [passwordCopied, setPasswordCopied] = useState(false)
+  const firstAdminRef = useRef<HTMLDivElement | null>(null)
+  // The one-time password is kept in a REF: it is in no React state, in no URL, in no local storage and
+  // in no log line. It lives only until the panel is closed, and the ref is emptied there.
+  const oneTimePassword = useRef<string | null>(null)
+  useModalFocus(firstAdminRef, { open: firstAdmin != null, onClose: () => closeFirstAdmin() })
 
   const cursor = cursorStack[cursorStack.length - 1]
   const listParams = { search: search || undefined, page_size: PAGE_SIZE, cursor }
@@ -100,6 +131,82 @@ export default function TenantsPage() {
       return
     }
     lifecycleMutation.mutate(confirmState)
+  }
+
+  // ── T-4484: resend the invitation / reset the first administrator ──────────
+
+  /** Opens the confirm step and reads the administrator address on record for the tenant. */
+  function openFirstAdmin(row: Tenant) {
+    oneTimePassword.current = null
+    setPasswordCopied(false)
+    setFirstAdmin({
+      slug: row.slug,
+      displayName: row.display_name,
+      address: null,
+      addressLoading: true,
+      mail: null,
+      error: null,
+    })
+    void tenantsApi
+      .getBySlug(row.slug)
+      .then((detail) => {
+        setFirstAdmin((prev) =>
+          prev && prev.slug === row.slug
+            ? { ...prev, address: detail.admin_email ?? null, addressLoading: false }
+            : prev,
+        )
+      })
+      .catch(() => {
+        setFirstAdmin((prev) => (prev ? { ...prev, address: null, addressLoading: false } : prev))
+      })
+  }
+
+  /** Runs the action and shows the result: mailed, or refused/failed with the one-time password. */
+  async function confirmFirstAdmin() {
+    if (!firstAdmin) {
+      return
+    }
+    setFirstAdminBusy(true)
+    setFirstAdmin((prev) => (prev ? { ...prev, error: null } : prev))
+    try {
+      const result = await tenantsApi.resetFirstAdmin(firstAdmin.slug)
+      oneTimePassword.current = result.one_time_password
+      setFirstAdmin((prev) =>
+        prev
+          ? {
+              ...prev,
+              mail: result.mail,
+              address: result.admin_email ?? prev.address,
+              error: null,
+            }
+          : prev,
+      )
+    } catch (error) {
+      setFirstAdmin((prev) => (prev ? { ...prev, error: mapFirstAdminError(error, msg) } : prev))
+    } finally {
+      setFirstAdminBusy(false)
+    }
+  }
+
+  /** Closes the panel and empties the one-time password. */
+  function closeFirstAdmin() {
+    oneTimePassword.current = null
+    setPasswordCopied(false)
+    setFirstAdmin(null)
+  }
+
+  async function copyOneTimePassword() {
+    const value = oneTimePassword.current
+    if (!value) {
+      return
+    }
+    try {
+      await navigator.clipboard.writeText(value)
+      setPasswordCopied(true)
+    } catch {
+      // The clipboard is not available: the password stays readable on the screen.
+      setPasswordCopied(false)
+    }
   }
 
   const columns: DataTableColumn<Tenant>[] = [
@@ -164,6 +271,14 @@ export default function TenantsPage() {
             onClick={() => navigate(`/admin/tenants/${row.slug}/edit`)}
           >
             Edit
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            data-testid={`tenant-first-admin-${row.slug}`}
+            onClick={() => openFirstAdmin(row)}
+          >
+            {msg.action}
           </Button>
           {isActive(row) && (
             <Button
@@ -346,8 +461,202 @@ export default function TenantsPage() {
           </div>
         </div>
       )}
+      {firstAdmin && (
+        <div
+          ref={firstAdminRef}
+          tabIndex={-1}
+          role="dialog"
+          aria-modal="true"
+          aria-label={msg.dialogTitle}
+          data-testid="tenant-first-admin-dialog"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'var(--surface-overlay-slate)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '1rem',
+            zIndex: 40,
+          }}
+        >
+          <div
+            style={{
+              width: 'min(520px, 100%)',
+              background: 'var(--surface-card)',
+              border: '1px solid var(--border-default)',
+              borderRadius: '8px',
+              padding: '1rem',
+            }}
+          >
+            {firstAdmin.mail ? (
+              <FirstAdminResult
+                mail={firstAdmin.mail}
+                slug={firstAdmin.slug}
+                address={firstAdmin.address}
+                password={oneTimePassword.current}
+                copied={passwordCopied}
+                onCopy={() => void copyOneTimePassword()}
+                onClose={closeFirstAdmin}
+              />
+            ) : (
+              <>
+                <h3 style={{ margin: '0 0 .5rem' }}>{msg.dialogTitle}</h3>
+                <p style={{ margin: '0 0 .9rem', color: 'var(--text-secondary)', fontSize: '.9rem' }}>
+                  {msg.intro}
+                </p>
+                <dl style={{ margin: '0 0 .9rem', fontSize: '.9rem' }}>
+                  <dt style={{ fontWeight: 600 }}>{msg.tenant}</dt>
+                  <dd style={{ margin: '0 0 .5rem' }} data-testid="tenant-first-admin-tenant">
+                    {firstAdmin.displayName} ({firstAdmin.slug})
+                  </dd>
+                  <dt style={{ fontWeight: 600 }}>{msg.address}</dt>
+                  <dd style={{ margin: '0 0 .5rem' }} data-testid="tenant-first-admin-address">
+                    {firstAdmin.addressLoading
+                      ? msg.addressLoading
+                      : (firstAdmin.address ?? msg.addressUnknown)}
+                  </dd>
+                </dl>
+                {firstAdmin.error && (
+                  <div
+                    role="alert"
+                    data-testid="tenant-first-admin-error"
+                    style={{
+                      marginBottom: '.9rem',
+                      padding: '.75rem 1rem',
+                      borderRadius: 'var(--radius-sm)',
+                      border: '1px solid var(--color-error-border)',
+                      background: 'var(--color-error-tint)',
+                      color: 'var(--color-error-dark)',
+                      fontSize: '.88rem',
+                    }}
+                  >
+                    {firstAdmin.error}
+                  </div>
+                )}
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '.5rem' }}>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    data-testid="tenant-first-admin-cancel"
+                    onClick={closeFirstAdmin}
+                  >
+                    {msg.cancel}
+                  </Button>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    data-testid="tenant-first-admin-confirm"
+                    loading={firstAdminBusy}
+                    onClick={() => void confirmFirstAdmin()}
+                  >
+                    {firstAdminBusy ? msg.working : msg.confirm}
+                  </Button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   )
+}
+
+/** The result of the row action: mailed, or refused/failed with the one-time password shown ONCE. */
+function FirstAdminResult({
+  mail,
+  slug,
+  address,
+  password,
+  copied,
+  onCopy,
+  onClose,
+}: {
+  mail: FirstAdminMail
+  slug: string
+  address: string | null
+  password: string | null
+  copied: boolean
+  onCopy: () => void
+  onClose: () => void
+}) {
+  const msg = tenantsFirstAdminMessages[useUiLocale()]
+  const refused = mail === 'refused_allow_list'
+  const title = mail === 'mailed' ? msg.mailedTitle : refused ? msg.refusedTitle : msg.failedTitle
+  const body =
+    mail === 'mailed'
+      ? fillTenantsText(msg.mailedBody, { address: address ?? '' })
+      : fillTenantsText(refused ? msg.refusedBody : msg.failedBody, { tenant: slug })
+
+  return (
+    <>
+      <h3 style={{ margin: '0 0 .5rem' }} data-testid="tenant-first-admin-result-title">
+        {title}
+      </h3>
+      <p style={{ margin: '0 0 .9rem', color: 'var(--text-secondary)', fontSize: '.9rem' }}>
+        {body}
+      </p>
+      {password && (
+        <div style={{ marginBottom: '.9rem' }}>
+          <div style={{ fontWeight: 600, fontSize: '.9rem' }}>{msg.passwordLabel}</div>
+          <code
+            data-testid="tenant-first-admin-password"
+            style={{ display: 'block', margin: '.35rem 0', padding: '.45rem .6rem', fontSize: '.95rem' }}
+          >
+            {password}
+          </code>
+          <Button
+            variant="secondary"
+            size="sm"
+            data-testid="tenant-first-admin-copy"
+            onClick={onCopy}
+          >
+            {copied ? msg.copied : msg.copy}
+          </Button>
+          <p
+            role="alert"
+            data-testid="tenant-first-admin-password-warning"
+            style={{ margin: '.6rem 0 0', color: 'var(--color-warning-text)', fontSize: '.85rem' }}
+          >
+            {msg.passwordWarning}
+          </p>
+        </div>
+      )}
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+        <Button
+          variant="primary"
+          size="sm"
+          data-testid="tenant-first-admin-close"
+          onClick={onClose}
+        >
+          {msg.close}
+        </Button>
+      </div>
+    </>
+  )
+}
+
+/** T-4484: the refusal of the row action, in the words of the screen. */
+function mapFirstAdminError(error: unknown, msg: TenantsFirstAdminStrings): string {
+  const apiError = error as ApiError | undefined
+  const detail = String(apiError?.details?.detail ?? '').toLowerCase()
+
+  if (detail.includes('no_first_administrator_on_record') || detail.includes('no first administrator')) {
+    return msg.errorNoFirstAdmin
+  }
+  if (detail.includes('not configured')) {
+    return msg.errorNotConfigured
+  }
+  if (detail.includes('could not reset')) {
+    return msg.errorProvisionerFailed
+  }
+  if (apiError?.status === 403) {
+    return msg.errorForbidden
+  }
+  if (apiError?.status === 404) {
+    return msg.errorNotFound
+  }
+  return msg.errorUnknown
 }
 
 function mapLifecycleError(error: unknown): string {

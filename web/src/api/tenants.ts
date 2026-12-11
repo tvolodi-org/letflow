@@ -13,6 +13,20 @@ export interface Tenant {
   updated_at?: string
   created_at?: string
   tenant_type: 'production' | 'test'
+  /**
+   * T-4484: the first administrator's address on record (the invitation goes there). Only the
+   * detail read (`GET /api/v1/tenants/:slug`) carries it; the list answer does not.
+   */
+  admin_email?: string | null
+}
+
+/** T-4484: the answer of `POST /api/v1/tenants/:slug/first-admin/reset`. `one_time_password` is
+ *  present only when the mail was NOT sent (refused by the allow-list, or failed). */
+export interface FirstAdminResetResult {
+  tenant_id: string
+  mail: 'mailed' | 'refused_allow_list' | 'failed'
+  one_time_password: string | null
+  admin_email: string | null
 }
 
 // Real backend envelope: lib/letflow/api/pagination.ex's Page struct
@@ -41,4 +55,8 @@ export const tenantsApi = {
 
   reactivate: (slug: string) =>
     client.post<Tenant>(`/api/v1/tenants/${slug}/reactivate`, {}),
+
+  /** T-4484: re-issue the first administrator's one-time password and try to mail it. */
+  resetFirstAdmin: (slug: string) =>
+    client.post<FirstAdminResetResult>(`/api/v1/tenants/${slug}/first-admin/reset`, {}),
 }

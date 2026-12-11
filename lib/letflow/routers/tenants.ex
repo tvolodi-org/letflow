@@ -201,6 +201,7 @@ defmodule Letflow.Routers.Tenants do
   alias Letflow.PlatformProcesses.RouteStart
   alias Letflow.PlatformTenant
   alias Letflow.Scripts
+  alias Letflow.TenantFirstAdminReset
   alias Letflow.TenantProvisioning
 
   @tenants_cursor_prefix "T:"
@@ -592,9 +593,20 @@ defmodule Letflow.Routers.Tenants do
   defp handle_get(conn, slug) do
     with :ok <- TenantTarget.authorize_target_tenant(conn, slug),
          {:ok, tenant} <- Identity.get_tenant_by_slug(slug) do
-      Response.ok(conn, tenant_map(tenant))
+      # T-4484: the platform administrator names the administrator address in the confirm step of
+      # the row action, so the detail read carries it (the list answer does not: one read per row).
+      Response.ok(conn, Map.put(tenant_map(tenant), "admin_email", first_admin_email(tenant.id)))
     else
       {:error, :not_found} -> Response.not_found(conn)
+    end
+  end
+
+  # T-4484: the address of the tenant's first administrator, or nil when the tenant has none on
+  # record (or was never provisioned). The same read the reset action itself uses.
+  defp first_admin_email(tenant_id) do
+    case TenantFirstAdminReset.first_admin_email(tenant_id) do
+      {:ok, email} -> email
+      {:error, :no_first_admin} -> nil
     end
   end
 
@@ -1068,16 +1080,17 @@ defmodule Letflow.Routers.Tenants do
   defp handle_first_admin_reset(conn, slug) do
     with :ok <- TenantTarget.authorize_target_tenant(conn, slug),
          {:ok, tenant} <- Identity.get_tenant_by_slug(slug) do
-      case Letflow.TenantFirstAdminReset.run(
+      case TenantFirstAdminReset.run(
              tenant,
              conn.assigns.auth_context.user_id,
              conn.assigns[:trace_id]
            ) do
-        {:ok, %{mail: mail, password: password}} ->
+        {:ok, %{mail: mail, password: password, admin_email: admin_email}} ->
           Response.ok(conn, %{
             tenant_id: tenant.id,
             mail: Atom.to_string(mail),
-            one_time_password: password
+            one_time_password: password,
+            admin_email: admin_email
           })
 
         {:error, :not_found} ->
