@@ -1,23 +1,30 @@
 defmodule Letflow.CiBackendPartitionTimeoutTest do
   @moduledoc """
   T-4501: the extended (scheduled / workflow_dispatch) backend shard run gives its
-  per-partition wall-clock bound room, so a partition that is finishing is not killed
-  at the line.
+  per-partition wall-clock bound room, so a partition that is still running tests is
+  not killed at the line.
 
-  What happened on 2026-12-11: the extended run's backend shards 2, 3 and 4 hit
-  `TEST_PARALLEL_PARTITION_TIMEOUT_S=1800s` (the runner's default). Shards 2 and 3
-  happened to lose the race and passed; shard 4 lost it by ~0.2 s -- the BEAM was
-  printing its own summary when the TERM arrived, so the shutdown took the `:ex_unit`
-  application's `ExUnit.Server` ETS table and the in-flight test's teardown raised
-  "** (ArgumentError) errors were found at the given arguments: the table identifier
-  does not refer to an existing ETS table" (run 48865840672 shard 4/8, run 48824549126
-  shard 7/8).
+  What happened on 2026-12-11: the extended run's backend shards hit
+  `TEST_PARALLEL_PARTITION_TIMEOUT_S=1800s` (the runner's default). The runner TERMs
+  the partition's process group, the BEAM shuts down, the shutdown takes the `:ex_unit`
+  application's `ExUnit.Server` ETS table with it, and the in-flight test's teardown
+  raises "** (ArgumentError) errors were found at the given arguments: the table
+  identifier does not refer to an existing ETS table" -- a VM-level crash that reads
+  like a product bug (run 48865840672 shard 4/8, run 48824549126 shard 7/8).
 
-  The extended run's job budget is 60 minutes and the shard's setup (checkout, deps,
-  Postgres, create+migrate of the four partition databases) takes about two of them,
-  so the bound can sit at 40 minutes without ever reaching the job limit. The push,
-  PR-check and merge-queue runs keep the runner's default: their plan is bounded and
-  finishes far inside it.
+  The killed partitions were NOT about to finish: partition 15 of run 48865840672 had
+  completed 665 of its ~800 tests in 1787.6 s (~83%), so it needed ~2200 s. (The
+  "Finished in 1787.6 seconds" line in that log is the INTERRUPTED run's elapsed time
+  -- ExUnit's formatter prints it while the suite is being torn down -- not a sign
+  that the partition was nearly done; the "Result: N passed" line that would follow it
+  never appears, because the summary itself reads the ETS table that is already gone.)
+
+  The bound is sized against that workload: the extended run plays the FULL suite (four
+  of the 32 partitions per shard), so 2700 s covers the measured ~2200 s with margin.
+  Its job budget is 60 minutes and the shard's setup (checkout, deps, Postgres,
+  create+migrate of the four partition databases) takes about two of them, so the job
+  still ends at ~49 minutes. The push, PR-check and merge-queue runs keep the runner's
+  default: their plan is bounded and finishes far inside it.
 
   This test reads the workflow and pins both halves of that statement.
   """
@@ -52,15 +59,12 @@ defmodule Letflow.CiBackendPartitionTimeoutTest do
 
   defp partition_timeout_expression do
     shard_steps()
-    |> Enum.flat_map(&Map.values(env_of(&1)))
-    |> Enum.find_value(fn
-      %{"TEST_PARALLEL_PARTITION_TIMEOUT_S" => value} -> value
-      _ -> nil
-    end)
+    |> Enum.flat_map(&[env_of(&1)])
+    |> Enum.find_value(&Map.get(&1, "TEST_PARALLEL_PARTITION_TIMEOUT_S"))
   end
 
   # The workflow expression has the shape
-  #   ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '2400' || '' }}
+  #   ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '2700' || '' }}
   # so the extended run's value and the push run's value are read out of it.
   defp extended_and_push(expression) do
     case Regex.run(~r/'([0-9]+)'\s*\|\|\s*'([^']*)'/, expression) do
@@ -85,11 +89,11 @@ defmodule Letflow.CiBackendPartitionTimeoutTest do
 
     [extended, push] = extended_and_push(expression)
 
-    assert extended == "2400",
-           "the extended run's bound must be 2400 s (40 min), got #{extended}"
+    assert extended == "2700",
+           "the extended run's bound must be 2700 s (45 min), got #{extended}"
 
     assert push == "",
-           "the push / PR run must keep the runner's default, got #{push.inspect}"
+           "the push / PR run must keep the runner's default, got #{inspect(push)}"
   end
 
   test "the extended run's bound still fits inside the job budget" do

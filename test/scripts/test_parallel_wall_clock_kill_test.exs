@@ -4,11 +4,11 @@ defmodule Letflow.Scripts.TestParallelWallClockKillTest do
   the end-of-run summary.
 
   What happened in the extended (scheduled) CI runs of 2026-12-11: the per-partition
-  wall-clock bound (`TEST_PARALLEL_PARTITION_TIMEOUT_S`, default 1800 s) fired on a
-  partition that was ~0.2 s from its own summary line. The runner TERMs the partition's
-  process group, the BEAM shuts down, and the shutdown takes the `:ex_unit`
-  application's `ExUnit.Server` ETS table and `Letflow.Repo` with it. The in-flight
-  test's `on_exit` teardown then raises
+  wall-clock bound (`TEST_PARALLEL_PARTITION_TIMEOUT_S`, default 1800 s) fired on
+  partitions that were still running tests. The runner TERMs the partition's process
+  group, the BEAM shuts down, and the shutdown takes the `:ex_unit` application's
+  `ExUnit.Server` ETS table and `Letflow.Repo` with it. The in-flight test's `on_exit`
+  teardown then raises
 
       ** (ArgumentError) errors were found at the given arguments:
         * 1st argument: the table identifier does not refer to an existing ETS table
@@ -17,6 +17,12 @@ defmodule Letflow.Scripts.TestParallelWallClockKillTest do
   and ExUnit records it as a test failure, so the shard goes red with a VM-level crash
   that reads like a product bug (run 48865840672, Backend shard 4/8, and run
   48824549126, Backend shard 7/8).
+
+  (The "Finished in 1787.6 seconds" line in those logs is the INTERRUPTED run's elapsed
+  time -- ExUnit's formatter prints it while the suite is being torn down -- and not a
+  sign that the partition was nearly done. The "Result: N passed" line that would
+  follow it never appears, because the summary itself reads the ETS table that is
+  already gone.)
 
   The runner already names the kill for its OTHER two watchdogs (the per-file stall
   limit and the output-silence limit) through the `killed-<i>.txt` marker; the
