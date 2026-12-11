@@ -3,8 +3,8 @@
 # regenerate: MIX_ENV=dev mix letflow.permission_matrix --write
 # modules: assets@0.33.0,catalog_items@0.7.0,codes@0.7.0,exam@0.1.0,hr@0.1.0,locations@0.5.0,maintenance@0.10.0,mes_core@0.5.0,org@0.3.0,procurement@0.1.0,stock@0.29.0
 # roles: 9
-# permissions: 120
-# rows: 1080
+# permissions: 121
+# rows: 1089
 # columns: role permission allowed owner via
 AGENT_RUNNER ApprovalRoutesManage false core -
 AGENT_RUNNER ApprovalRulesManage false core -
