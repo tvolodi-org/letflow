@@ -22,7 +22,6 @@ const en: Record<string, string> = {
   'hr.officers.save': 'Save the list',
   'hr.officers.saved': 'Saved. The change is written to the audit log.',
   'hr.officers.loadError': 'The HR officer list could not be loaded.',
-  'hr.officers.saveError': 'The list could not be saved. Nothing was changed.',
   'hr.officers.retry': 'Try again',
   'hr.officers.usersUnavailable':
     'The users of this company cannot be read, so no new officer can be named here. The list above is unchanged.',
@@ -58,7 +57,6 @@ const ru: Record<string, string> = {
   'hr.officers.save': 'Сохранить список',
   'hr.officers.saved': 'Сохранено. Изменение записано в журнал аудита.',
   'hr.officers.loadError': 'Не удалось загрузить список ответственных за HR.',
-  'hr.officers.saveError': 'Не удалось сохранить список. Ничего не изменено.',
   'hr.officers.retry': 'Повторить',
   'hr.officers.usersUnavailable':
     'Список пользователей этой компании прочитать нельзя, поэтому назначить нового ответственного здесь нельзя. Список выше не изменился.',
@@ -94,7 +92,6 @@ const kk: Record<string, string> = {
   'hr.officers.save': 'Тізімді сақтау',
   'hr.officers.saved': 'Сақталды. Өзгеріс аудит журналына жазылды.',
   'hr.officers.loadError': 'HR жауаптылары тізімин жүктеу мүмкін болмады.',
-  'hr.officers.saveError': 'Тізімді сақтау мүмкін болмады. Ештеңе өзгерген жоқ.',
   'hr.officers.retry': 'Қайталау',
   'hr.officers.usersUnavailable':
     'Осы компанияның пайдаланушыларын оқу мүмкін емес, сондықтан жаңа жауапты тағайындау мүмкін емес. Жоғарғы тізім өзгерген жоқ.',

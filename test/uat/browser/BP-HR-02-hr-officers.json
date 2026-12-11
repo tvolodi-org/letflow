@@ -4,7 +4,7 @@
   "mode": "browser",
   "language": "ru",
   "viewport": "1440x900",
-  "description": "HR slice H1, row W1 (BP-HR-02): the tenant administrator of the HR company names a Chief HR Officer with a reason, saves, sees the row, removes the officer and saves again — the row appears and disappears and the list of the company is back to its start value. The user of the run is invented (D-261): a made-up uat-hr-<id> account of the company, created by the API step of the run and deactivated again by its cleanup (the platform has no delete route for a user). The screen is the one of row W1: the menu entry 'Ответственные за HR' opens /admin/hr/officers, the picker names a user by the address the company knows them by, and the reason is written to the audit log with the change (the audit lines themselves are proved by the backend test of row B2, not by this screen). The refusal step of the design (a caller who is not in the list opens the employee cards and sees the not-found page) belongs to row W2: the employee screens do not exist yet. Preconditions for the nightly run: the HR module is installed in the company and the administrator account of the inputs is a tenant administrator of it.",
+  "description": "HR slice H1, row W1 (BP-HR-02): the tenant administrator of the HR company names a Chief HR Officer with a reason, saves, sees the row, removes the officer and saves again — the row appears and disappears and the list of the company is back to its start value. The user of the run is invented (D-261): a made-up uat-hr-<run id> account of the company, created by the API step of the run and deactivated again by its cleanup (the platform has no delete route for a user); the run id keeps the name unique, so a second run of the file does not meet the 409 of a taken username. The screen is the one of row W1: the menu entry 'Ответственные за HR' opens /admin/hr/officers, the picker names a user by the address the company knows them by, and the reason is written to the audit log with the change (the audit lines themselves are proved by the backend test of row B2, not by this screen). The refusal step of the design (a caller who is not in the list opens the employee cards and sees the not-found page) belongs to row W2: the employee screens do not exist yet. Preconditions for the nightly run: the HR module is installed in the company and the administrator account of the inputs is a tenant administrator of it.",
   "inputs": [
     "tenant_slug",
     "hostname_suffix",
@@ -32,9 +32,9 @@
         "api": "POST",
         "path": "/api/v1/identity/users",
         "body": {
-          "username": "uat-hr-${tenant_slug}",
-          "display_name": "UAT HR Officer",
-          "email": "uat-hr-${tenant_slug}@example.test"
+          "username": "uat-hr-${run_id}",
+          "display_name": "UAT HR Officer ${run_id}",
+          "email": "uat-hr-${run_id}@example.test"
         }
       },
       "expect": { "status": 201 },
@@ -72,7 +72,7 @@
       "says": "Save the list: the row of the new officer appears.",
       "ui": [
         { "click": "Сохранить список" },
-        { "expect_row": "UAT HR Officer" }
+        { "expect_row": "UAT HR Officer ${run_id}" }
       ]
     },
     {
@@ -81,7 +81,7 @@
       "says": "Open the list again: the row of the officer is there — the save really reached the server.",
       "ui": [
         { "open": "menu:Ответственные за HR" },
-        { "expect_row": "UAT HR Officer" }
+        { "expect_row": "UAT HR Officer ${run_id}" }
       ],
       "wait_s": 60
     },
@@ -93,7 +93,7 @@
         { "click": { "id": "hr-officers-remove-${officer_id}" } },
         { "fill": { "Причина": "UAT: отзыв назначения" } },
         { "click": "Сохранить список" },
-        { "expect_not_text": "UAT HR Officer" }
+        { "expect_not_text": "UAT HR Officer ${run_id}" }
       ]
     }
   ],
