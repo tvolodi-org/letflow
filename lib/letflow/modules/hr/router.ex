@@ -5,10 +5,10 @@ defmodule Letflow.Modules.Hr.Router do
 
   | Route | Permission | Ok |
   |---|---|---|
-  | `GET /officers` | `:RoleGrantsManage` | 200 `{"officers": [user id, ...]}` |
-  | `PUT /officers` (body `officers` list of user ids, `reason` text) | `:RoleGrantsManage` | 200 `{"officers": [...]}` |
+  | `GET /officers` | `:HrOfficersManage` | 200 `{"officers": [user id, ...]}` |
+  | `PUT /officers` (body `officers` list of user ids, `reason` text) | `:HrOfficersManage` | 200 `{"officers": [...]}` |
 
-  `:RoleGrantsManage` is the tenant administrator's; he is not an HR officer by that (design 3.1).
+  `:HrOfficersManage` is the tenant administrator's; he is not an HR officer by that (design 3.1).
   422 `invalid_officers`, `invalid_reason`; 404 `user_not_found` (a user of another tenant included)
   and not installed. The tenant is `scoped_opts[:prefix]` only (INV-1); no route takes a tenant
   identifier and a `tenant_id` in the body is never read (INV-10). The HR routes of B3 to B5 check
@@ -20,11 +20,11 @@ defmodule Letflow.Modules.Hr.Router do
   alias Letflow.Api.Response
   alias Letflow.Api.HrOfficers, as: Officers
 
-  authz_get "/officers", :RoleGrantsManage do
+  authz_get "/officers", :HrOfficersManage do
     Response.ok(conn, %{"officers" => Officers.list(prefix(conn))})
   end
 
-  authz_put "/officers", :RoleGrantsManage do
+  authz_put "/officers", :HrOfficersManage do
     params = if is_map(conn.body_params), do: conn.body_params, else: %{}
     actor = %{user_id: conn.assigns.auth_context.user_id, trace_id: conn.assigns[:trace_id]}
 

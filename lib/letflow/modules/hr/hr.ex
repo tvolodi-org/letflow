@@ -25,7 +25,7 @@ defmodule Letflow.Modules.Hr do
   (T-4373). B2 (T-4405) adds the Chief HR Officer list (`Letflow.Api.HrOfficers`, a per-user
   list in the module's tenant row; the only source of `:HrAccess` for a user, read at the request
   edge by `Letflow.Plugs.Authorize`) and the two officers routes (`Letflow.Modules.Hr.Router`),
-  guarded by core `:RoleGrantsManage`. The module version stays 0.1.0: no pack, type or setting
+  guarded by the module permission `:HrOfficersManage` (tenant scope, so the tenant administrator holds it; it is not `:HrAccess`). The module version stays 0.1.0: no pack, type or setting
   schema changed.
   """
 
@@ -50,13 +50,13 @@ defmodule Letflow.Modules.Hr do
     min_upgradable_from: "0.1.0",
     depends_on: ["org"],
     pack: "modules/hr/pack.json",
-    permissions: [],
+    permissions: [:HrOfficersManage],
     role_grants: %{},
     required_roles: [],
     settings_schema: nil,
     route_policies: [
-      {"GET", "/officers", :RoleGrantsManage},
-      {"PUT", "/officers", :RoleGrantsManage}
+      {"GET", "/officers", :HrOfficersManage},
+      {"PUT", "/officers", :HrOfficersManage}
     ],
     manages_entity_types: ["hr_employee_card", "hr_company_signer"],
     scope_declarations: %{

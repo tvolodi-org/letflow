@@ -3,8 +3,8 @@
 # regenerate: MIX_ENV=dev mix letflow.permission_matrix --write
 # modules: assets@0.33.0,catalog_items@0.7.0,codes@0.7.0,exam@0.1.0,hr@0.1.0,locations@0.5.0,maintenance@0.10.0,mes_core@0.5.0,org@0.3.0,procurement@0.1.0,stock@0.29.0
 # roles: 9
-# permissions: 119
-# rows: 1071
+# permissions: 120
+# rows: 1080
 # columns: role permission allowed owner via
 AGENT_RUNNER ApprovalRoutesManage false core -
 AGENT_RUNNER ApprovalRulesManage false core -
@@ -60,6 +60,7 @@ AGENT_RUNNER ExamSessionStart false module:exam -
 AGENT_RUNNER ExamSessionSubmit false module:exam -
 AGENT_RUNNER HelpRead true core core
 AGENT_RUNNER HrAccess false core -
+AGENT_RUNNER HrOfficersManage false module:hr -
 AGENT_RUNNER InstancesAdvanceTimer false core -
 AGENT_RUNNER InstancesCancel false core -
 AGENT_RUNNER InstancesRead false core -
@@ -179,6 +180,7 @@ CANDIDATE ExamSessionStart true module:exam grant
 CANDIDATE ExamSessionSubmit true module:exam grant
 CANDIDATE HelpRead false core -
 CANDIDATE HrAccess false core -
+CANDIDATE HrOfficersManage false module:hr -
 CANDIDATE InstancesAdvanceTimer false core -
 CANDIDATE InstancesCancel false core -
 CANDIDATE InstancesRead false core -
@@ -298,6 +300,7 @@ PLATFORM_ADMIN ExamSessionStart true module:exam core
 PLATFORM_ADMIN ExamSessionSubmit true module:exam core
 PLATFORM_ADMIN HelpRead true core core
 PLATFORM_ADMIN HrAccess false core -
+PLATFORM_ADMIN HrOfficersManage true module:hr core
 PLATFORM_ADMIN InstancesAdvanceTimer true core core
 PLATFORM_ADMIN InstancesCancel true core core
 PLATFORM_ADMIN InstancesRead true core core
@@ -417,6 +420,7 @@ PROCESS_DESIGNER ExamSessionStart false module:exam -
 PROCESS_DESIGNER ExamSessionSubmit false module:exam -
 PROCESS_DESIGNER HelpRead true core core
 PROCESS_DESIGNER HrAccess false core -
+PROCESS_DESIGNER HrOfficersManage false module:hr -
 PROCESS_DESIGNER InstancesAdvanceTimer false core -
 PROCESS_DESIGNER InstancesCancel false core -
 PROCESS_DESIGNER InstancesRead true core core
@@ -536,6 +540,7 @@ PROCESS_OPERATOR ExamSessionStart false module:exam -
 PROCESS_OPERATOR ExamSessionSubmit false module:exam -
 PROCESS_OPERATOR HelpRead true core core
 PROCESS_OPERATOR HrAccess false core -
+PROCESS_OPERATOR HrOfficersManage false module:hr -
 PROCESS_OPERATOR InstancesAdvanceTimer true core core
 PROCESS_OPERATOR InstancesCancel true core core
 PROCESS_OPERATOR InstancesRead true core core
@@ -655,6 +660,7 @@ STOREKEEPER ExamSessionStart false module:exam -
 STOREKEEPER ExamSessionSubmit false module:exam -
 STOREKEEPER HelpRead true core core
 STOREKEEPER HrAccess false core -
+STOREKEEPER HrOfficersManage false module:hr -
 STOREKEEPER InstancesAdvanceTimer false core -
 STOREKEEPER InstancesCancel false core -
 STOREKEEPER InstancesRead false core -
@@ -774,6 +780,7 @@ TASK_WORKER ExamSessionStart false module:exam -
 TASK_WORKER ExamSessionSubmit false module:exam -
 TASK_WORKER HelpRead true core core
 TASK_WORKER HrAccess false core -
+TASK_WORKER HrOfficersManage false module:hr -
 TASK_WORKER InstancesAdvanceTimer false core -
 TASK_WORKER InstancesCancel false core -
 TASK_WORKER InstancesRead true core core
@@ -893,6 +900,7 @@ TENANT_ADMIN ExamSessionStart true module:exam core
 TENANT_ADMIN ExamSessionSubmit true module:exam core
 TENANT_ADMIN HelpRead true core core
 TENANT_ADMIN HrAccess false core -
+TENANT_ADMIN HrOfficersManage true module:hr core
 TENANT_ADMIN InstancesAdvanceTimer true core core
 TENANT_ADMIN InstancesCancel true core core
 TENANT_ADMIN InstancesRead true core core
@@ -1012,6 +1020,7 @@ TENANT_AUDITOR ExamSessionStart false module:exam -
 TENANT_AUDITOR ExamSessionSubmit false module:exam -
 TENANT_AUDITOR HelpRead true core core
 TENANT_AUDITOR HrAccess false core -
+TENANT_AUDITOR HrOfficersManage false module:hr -
 TENANT_AUDITOR InstancesAdvanceTimer false core -
 TENANT_AUDITOR InstancesCancel false core -
 TENANT_AUDITOR InstancesRead true core core

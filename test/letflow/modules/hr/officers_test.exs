@@ -5,7 +5,7 @@ defmodule Letflow.Modules.Hr.OfficersTest do
 
   Tests: O-1 the list starts empty; O-2 PUT/GET round trip with one audit line per change;
   O-3 a user of another tenant is refused and nothing is written; O-4 bad bodies; O-5 only
-  `:RoleGrantsManage` (the tenant administrator) may use the routes; O-6 a listed user passes the
+  `:HrOfficersManage` (the tenant administrator) may use the routes; O-6 a listed user passes the
   edge of an `:HrAccess` route, an unlisted one and the administrator do not; O-7 another tenant's
   list never applies (INV-10); O-8 a stored garbage value reads as no grant.
 
