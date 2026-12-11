@@ -13,6 +13,15 @@ defmodule Letflow.Modules.Hr.CardsTest do
   unknown or foreign id is 404; C-8 another tenant never reads the card (INV-10); C-9 the audit line
   carries field names, never values; C-10 the generic read route hides the type.
 
+  T-4407 (HR slice H1, build task B4; design 4.2, 4.3) adds the change of a card and its change
+  log: D-1 the change is written and the org employee's `full_name` follows the name parts (A-30);
+  D-2 the history shows one row per changed field (who, when, field, old value, new value) and the
+  create is the baseline, not a row; D-3 the audit line of the change names the changed fields,
+  never the values; D-4 the refusals (a key that is not a card field, an enum, a dismissed card, an
+  unknown id) write nothing; D-5 a caller without `:HrAccess` gets 403 and another tenant's card
+  is 404 (INV-10); D-6 a change with no new value writes nothing and the history of an unknown id
+  is 404.
+
   `async: false`: tenant provisioning switches the sandbox to `:auto`. Invented people only (D-261).
   """
 
@@ -310,5 +319,167 @@ defmodule Letflow.Modules.Hr.CardsTest do
                "hr_employee_card",
                ctx.a.schema_name
              )
+  end
+
+  test "D-1: the change is written; the org employee keeps the full name (A-30)", ctx do
+    created =
+      json(as_officer(ctx, :post, "/employees", attrs(ctx, %{"patronymic" => "Testovich"})))
+
+    id = created["record_id"]
+
+    conn =
+      as_officer(ctx, :patch, "/employees/#{id}", %{
+        "residence_address" => "Invented Street 2",
+        "name" => "Renamed"
+      })
+
+    assert conn.status == 200, conn.resp_body
+    card = json(conn)
+    assert card["residence_address"] == "Invented Street 2"
+    assert card["name"] == "Renamed"
+    assert card["surname"] == "Employeea"
+    assert card["patronymic"] == "Testovich"
+    assert card["personnel_number"] == created["personnel_number"]
+
+    read = json(as_officer(ctx, :get, "/employees/#{id}"))
+    assert read["residence_address"] == "Invented Street 2"
+    assert read["name"] == "Renamed"
+
+    emp =
+      Repo.one(from(l in Latest, where: l.entity_type == "org_employee"),
+        prefix: ctx.a.schema_name
+      )
+
+    assert emp.field_values["full_name"] == "Employeea Renamed Testovich"
+  end
+
+  test "D-2: the history shows one row per changed field", ctx do
+    created = json(as_officer(ctx, :post, "/employees", attrs(ctx)))
+    id = created["record_id"]
+
+    # the create is the baseline of the history, not a row of it
+    assert json(as_officer(ctx, :get, "/employees/#{id}/history"))["items"] == []
+
+    conn =
+      as_officer(ctx, :patch, "/employees/#{id}", %{
+        "residence_address" => "Invented Street 2",
+        "status" => "working"
+      })
+
+    assert conn.status == 200, conn.resp_body
+
+    items = json(as_officer(ctx, :get, "/employees/#{id}/history"))["items"]
+    assert length(items) == 2
+
+    address = Enum.find(items, &(&1["field"] == "residence_address"))
+    assert address["old_value"] == nil
+    assert address["new_value"] == "Invented Street 2"
+    assert address["actor_id"] == ctx.officer.id
+    assert address["actor_display_name"] == ctx.officer.display_name
+    assert address["changed_at"] =~ ~r/\A\d{4}-\d{2}-\d{2}T/
+
+    status = Enum.find(items, &(&1["field"] == "status"))
+    assert status["old_value"] == "candidate"
+    assert status["new_value"] == "working"
+    assert status["actor_id"] == ctx.officer.id
+  end
+
+  test "D-3: the audit line of the change names the fields, never the values", ctx do
+    created = json(as_officer(ctx, :post, "/employees", attrs(ctx)))
+    id = created["record_id"]
+
+    conn =
+      as_officer(ctx, :patch, "/employees/#{id}", %{"residence_address" => "Invented Street 2"})
+
+    assert conn.status == 200, conn.resp_body
+
+    {:ok, %{items: items}} =
+      Audit.list_entries(%{
+        prefix: ctx.a.schema_name,
+        page_size: 100,
+        resource_type: "hr_employee_card"
+      })
+
+    update = Enum.find(items, &(&1.action == "hr_employee_card.updated"))
+    assert update
+    assert update.after_state["fields"] == ["residence_address"]
+    refute inspect(update) =~ "Invented Street"
+    refute inspect(update) =~ "Employeea"
+  end
+
+  test "D-4: the refusals write nothing", ctx do
+    created = json(as_officer(ctx, :post, "/employees", attrs(ctx)))
+    id = created["record_id"]
+
+    # a key that is not a card field
+    assert as_officer(ctx, :patch, "/employees/#{id}", %{
+             "org_employee_id" => Ecto.UUID.generate()
+           }).status ==
+             422
+
+    assert as_officer(ctx, :patch, "/employees/#{id}", %{"code" => "000001"}).status == 422
+
+    # a broken value
+    assert as_officer(ctx, :patch, "/employees/#{id}", %{"gender" => "other"}).status == 422
+    assert as_officer(ctx, :patch, "/employees/#{id}", %{"iin" => "123"}).status == 422
+    assert as_officer(ctx, :patch, "/employees/#{id}", %{"surname" => ""}).status == 422
+
+    # a text over 1000 bytes is refused before any per-character work (SF-01)
+    assert as_officer(ctx, :patch, "/employees/#{id}", %{
+             "residence_address" => String.duplicate("x", 1001)
+           }).status ==
+             422
+
+    # an unknown id
+    assert as_officer(ctx, :patch, "/employees/#{Ecto.UUID.generate()}", %{"name" => "X"}).status ==
+             404
+
+    # nothing was written
+    card = json(as_officer(ctx, :get, "/employees/#{id}"))
+    assert card["gender"] == "male"
+    assert card["surname"] == "Employeea"
+    assert json(as_officer(ctx, :get, "/employees/#{id}/history"))["items"] == []
+
+    # a dismissed card is read-only (design 4.2)
+    assert as_officer(ctx, :patch, "/employees/#{id}", %{"status" => "dismissed"}).status == 200
+    assert as_officer(ctx, :patch, "/employees/#{id}", %{"name" => "After"}).status == 422
+    assert json(as_officer(ctx, :get, "/employees/#{id}"))["name"] == "Testov"
+  end
+
+  test "D-5: no HrAccess is 403; another tenant's card is 404", ctx do
+    created = json(as_officer(ctx, :post, "/employees", attrs(ctx)))
+    id = created["record_id"]
+
+    for roles <- [[], ["TENANT_ADMIN"], ["TENANT_AUDITOR"]] do
+      assert hr(ctx.a, :patch, "/employees/#{id}", roles, %{"name" => "X"}).status == 403
+      assert hr(ctx.a, :get, "/employees/#{id}/history", roles).status == 403
+    end
+
+    other = user!(ctx.b.schema_name)
+    body = %{"officers" => [other.id], "reason" => "named"}
+    assert hr(ctx.b, :put, "/officers", ["TENANT_ADMIN"], body).status == 200
+
+    assert hr(ctx.b, :patch, "/employees/#{id}", [], %{"name" => "X"}, other.id).status == 404
+    assert hr(ctx.b, :get, "/employees/#{id}/history", [], %{}, other.id).status == 404
+    assert json(as_officer(ctx, :get, "/employees/#{id}"))["name"] == "Testov"
+  end
+
+  test "D-6: a change with no new value writes nothing", ctx do
+    created = json(as_officer(ctx, :post, "/employees", attrs(ctx)))
+    id = created["record_id"]
+
+    assert as_officer(ctx, :patch, "/employees/#{id}", %{"name" => "Testov"}).status == 200
+    assert json(as_officer(ctx, :get, "/employees/#{id}/history"))["items"] == []
+
+    {:ok, %{items: items}} =
+      Audit.list_entries(%{
+        prefix: ctx.a.schema_name,
+        page_size: 100,
+        resource_type: "hr_employee_card"
+      })
+
+    refute Enum.any?(items, &(&1.action == "hr_employee_card.updated"))
+
+    assert as_officer(ctx, :get, "/employees/#{Ecto.UUID.generate()}/history").status == 404
   end
 end

@@ -10,6 +10,8 @@ defmodule Letflow.Modules.Hr.Router do
   | `GET /employees` (query `surname`, `iin`, `code`, `limit`, `cursor`) | `:HrAccess` | 200 `{"items", "next_cursor"}` |
   | `POST /employees` (org employee + card, one transaction, `Letflow.Modules.Hr.Cards`) | `:HrAccess` | 201 card, `warnings` |
   | `GET /employees/:id` (card record id) | `:HrAccess` | 200 card; 404 unknown id |
+  | `PATCH /employees/:id` (the changed card fields) | `:HrAccess` | 200 card; 404 unknown id; 422 `card_dismissed`, `field_invalid`, `field_not_allowed` |
+  | `GET /employees/:id/history` (the change log) | `:HrAccess` | 200 `{"items": [...]}`; 404 unknown id |
 
   T-4425 (H2 B2) adds the draft order routes, all `:HrAccess` (the Chief HR Officer list):
 
@@ -95,6 +97,29 @@ defmodule Letflow.Modules.Hr.Router do
   authz_get "/employees/:id", :HrAccess do
     case Cards.read(prefix(conn), conn.params["id"]) do
       {:ok, card} -> Response.ok(conn, card)
+      {:error, :not_found} -> Response.not_found(conn)
+    end
+  end
+
+  # T-4407 (B4): change a card and read its change history (design 4.2, 4.3). The card is the
+  # record's own versioned document: the change is one record version and the history is that
+  # record's event history, read by the HR route to the HR role only.
+  authz_patch "/employees/:id", :HrAccess, scope: :tenant_wide do
+    attrs = if is_map(conn.body_params), do: conn.body_params, else: %{}
+
+    case Ecto.UUID.cast(conn.assigns.auth_context.user_id) do
+      {:ok, actor} ->
+        result = Cards.update(prefix(conn), conn.params["id"], attrs, %{actor_id: actor})
+        RouterKit.render(conn, result, 200, "hr", @not_found)
+
+      :error ->
+        Response.send_problem(conn, Letflow.Api.Error.forbidden("not permitted"))
+    end
+  end
+
+  authz_get "/employees/:id/history", :HrAccess, scope: :tenant_wide do
+    case Cards.history(prefix(conn), conn.params["id"]) do
+      {:ok, page} -> Response.ok(conn, page)
       {:error, :not_found} -> Response.not_found(conn)
     end
   end
