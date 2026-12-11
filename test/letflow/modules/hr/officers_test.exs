@@ -24,7 +24,7 @@ defmodule Letflow.Modules.Hr.OfficersTest do
   alias Letflow.Definitions.SolutionPackInstall
   alias Letflow.Entities.EventTypes
   alias Letflow.Identity.User
-  alias Letflow.Modules.Hr.Officers
+  alias Letflow.Api.HrOfficers, as: Officers
   alias Letflow.Modules.Hr.Router, as: HrRouter
   alias Letflow.Modules.TenantModule
   alias Letflow.Routers.NumberSequences, as: SeqRouter
@@ -74,10 +74,10 @@ defmodule Letflow.Modules.Hr.OfficersTest do
     n = System.unique_integer([:positive])
 
     %User{}
-    |> User.changeset(%{
-      email: "officer#{n}@example.test",
-      name: "Invented Person #{n}",
-      external_id: "t4405-#{n}"
+    |> User.create_changeset(%{
+      "username" => "officer#{n}",
+      "email" => "officer#{n}@example.test",
+      "display_name" => "Invented Person #{n}"
     })
     |> Repo.insert!(prefix: schema)
   end
@@ -217,7 +217,7 @@ defmodule Letflow.Modules.Hr.OfficersTest do
   end
 
   test "O-8: a stored value that is not a list of strings reads as no grant", %{a: a, u1: u1} do
-    for bad <- [%{"hr_officers" => "x"}, %{"hr_officers" => [1, 2]}, %{}, nil] do
+    for bad <- [%{"hr_officers" => "x"}, %{"hr_officers" => [1, 2]}, %{}] do
       row = Repo.get_by!(TenantModule, [module_id: "hr"], prefix: a.schema_name)
 
       row

@@ -12,13 +12,13 @@ defmodule Letflow.Modules.Hr.Router do
   422 `invalid_officers`, `invalid_reason`; 404 `user_not_found` (a user of another tenant included)
   and not installed. The tenant is `scoped_opts[:prefix]` only (INV-1); no route takes a tenant
   identifier and a `tenant_id` in the body is never read (INV-10). The HR routes of B3 to B5 check
-  `:HrAccess`, which a user holds only through this list (`Letflow.Modules.Hr.Officers`).
+  `:HrAccess`, which a user holds only through this list (`Letflow.Api.HrOfficers`).
   """
 
   use Letflow.Api.AuthorizedRouter
 
   alias Letflow.Api.Response
-  alias Letflow.Modules.Hr.Officers
+  alias Letflow.Api.HrOfficers, as: Officers
 
   authz_get "/officers", :RoleGrantsManage, scope: :tenant_wide do
     Response.ok(conn, %{"officers" => Officers.list(prefix(conn))})

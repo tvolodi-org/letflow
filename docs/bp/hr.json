@@ -82,7 +82,10 @@
         ],
         "code_refs": [
           "lib/letflow/api/authorization.ex:2154",
-          "lib/letflow/api/tenant_grants.ex:28"
+          "lib/letflow/api/tenant_grants.ex:28",
+          "lib/letflow/modules/hr/router.ex:23",
+          "lib/letflow/modules/hr/router.ex:27",
+          "lib/letflow/api/hr_officers.ex:37"
         ],
         "result": "planned: the named users hold HrAccess in this tenant only; one audit line per add or remove"
       }

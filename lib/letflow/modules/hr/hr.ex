@@ -22,7 +22,7 @@ defmodule Letflow.Modules.Hr do
   postponed by the owner). The insert is idempotent (`on_conflict: :nothing`).
 
   B1 ships no route and no new permission atom: `:HrAccess` already exists in core
-  (T-4373). B2 (T-4405) adds the Chief HR Officer list (`Letflow.Modules.Hr.Officers`, a per-user
+  (T-4373). B2 (T-4405) adds the Chief HR Officer list (`Letflow.Api.HrOfficers`, a per-user
   list in the module's tenant row; the only source of `:HrAccess` for a user, read at the request
   edge by `Letflow.Plugs.Authorize`) and the two officers routes (`Letflow.Modules.Hr.Router`),
   guarded by core `:RoleGrantsManage`. The module version stays 0.1.0: no pack, type or setting

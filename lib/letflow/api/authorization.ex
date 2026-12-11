@@ -2159,7 +2159,7 @@ defmodule Letflow.Api.Authorization do
 
   @doc """
   T-4405 (HR B2, D-276): the permissions a single USER may hold through a tenant list, closed
-  here: only `:HrAccess` (the Chief HR Officer list, `Letflow.Modules.Hr.Officers`).
+  here: only `:HrAccess` (the Chief HR Officer list, `Letflow.Api.HrOfficers`).
   """
   @spec user_grantable() :: [atom()]
   def user_grantable, do: [:HrAccess]

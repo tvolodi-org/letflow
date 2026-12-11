@@ -1,4 +1,4 @@
-defmodule Letflow.Modules.Hr.Officers do
+defmodule Letflow.Api.HrOfficers do
   @moduledoc """
   T-4405 (HR slice H1, build task B2; design `docs/bp/hr/h1-module-shell.md` section 3.2; owner
   decisions D-276 and D-277): the per-user list of Chief HR Officers.
@@ -22,7 +22,6 @@ defmodule Letflow.Modules.Hr.Officers do
 
   alias Letflow.Audit
   alias Letflow.Identity
-  alias Letflow.Modules.Installs
   alias Letflow.Modules.TenantModule
   alias Letflow.Repo
 
@@ -129,9 +128,13 @@ defmodule Letflow.Modules.Hr.Officers do
         end
       end)
 
-      case Installs.put_settings(@module_id, Map.put(row.settings || %{}, @key, ids),
-             prefix: prefix
-           ) do
+      # Not `Installs.put_settings/3`: the module declares no settings schema (an operator-facing
+      # settings form would otherwise expose the list); the key is written by this context only.
+      case row
+           |> TenantModule.settings_changeset(%{
+             settings: Map.put(row.settings || %{}, @key, ids)
+           })
+           |> Repo.update(prefix: prefix) do
         {:ok, _} -> :ok
         {:error, why} -> Repo.rollback(why)
       end

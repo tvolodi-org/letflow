@@ -169,7 +169,7 @@ defmodule Letflow.Plugs.Authorize do
   end
 
   defp user_grants(user_id, schema, :HrAccess),
-    do: Letflow.Modules.Hr.Officers.grants_for(user_id, schema)
+    do: Letflow.Api.HrOfficers.grants_for(user_id, schema)
 
   defp user_grants(_user_id, _schema, _policy_key), do: []
 
