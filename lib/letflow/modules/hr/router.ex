@@ -21,6 +21,10 @@ defmodule Letflow.Modules.Hr.Router do
   | `PATCH /orders/:id` | 200 the order; 422 `order_not_draft` |
   | `DELETE /orders/:id` | 204; 422 `order_not_draft` |
 
+  T-4426 (H2 B3): `POST /orders/:id/approve` (Execute and approve, mode one person) answers 200 with
+  the order and its formatted `number`; 422 `order_not_draft`, `order_date_outside_period`,
+  `kind_not_postable`.
+
   A caller without `:HrAccess` is refused at the request edge (403) with the same answer for every
   id, so an id is no oracle. 422 codes: `unknown_order_kind`, `employees_invalid`, `field_invalid`,
   `field_not_allowed`, `order_not_draft`.
@@ -129,6 +133,13 @@ defmodule Letflow.Modules.Hr.Router do
     end
   end
 
+  authz_post "/orders/:id/approve", :HrAccess, scope: :tenant_wide do
+    case Orders.approve(prefix(conn), id, opts(conn)) do
+      {:ok, order} -> Response.ok(conn, order)
+      {:error, reason} -> order_error(conn, reason)
+    end
+  end
+
   authz_unmatched(:ordinary)
 
   defp params(conn), do: if(is_map(conn.body_params), do: conn.body_params, else: %{})
@@ -144,6 +155,12 @@ defmodule Letflow.Modules.Hr.Router do
     do: Response.unprocessable(conn, "employees_invalid")
 
   defp order_error(conn, :order_not_draft), do: Response.unprocessable(conn, "order_not_draft")
+
+  defp order_error(conn, :order_date_outside_period),
+    do: Response.unprocessable(conn, "order_date_outside_period")
+
+  defp order_error(conn, :kind_not_postable),
+    do: Response.unprocessable(conn, "kind_not_postable")
 
   defp order_error(conn, {:field_invalid, _key}),
     do: Response.unprocessable(conn, "field_invalid")

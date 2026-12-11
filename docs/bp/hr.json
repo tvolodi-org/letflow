@@ -84,8 +84,8 @@
         "code_refs": [
           "lib/letflow/api/authorization.ex:2154",
           "lib/letflow/api/tenant_grants.ex:28",
-          "lib/letflow/modules/hr/router.ex:45",
           "lib/letflow/modules/hr/router.ex:49",
+          "lib/letflow/modules/hr/router.ex:53",
           "lib/letflow/api/hr_officers.ex:37",
           "web/src/modules/hr/HrOfficersPage.tsx:67",
           "web/src/modules/hr/HrOfficersPage.tsx:94",
@@ -149,8 +149,8 @@
         ],
         "code_refs": [
           "lib/letflow/modules/org/org.ex:343",
-          "lib/letflow/modules/hr/router.ex:65",
-          "lib/letflow/modules/hr/router.ex:74",
+          "lib/letflow/modules/hr/router.ex:69",
+          "lib/letflow/modules/hr/router.ex:78",
           "lib/letflow/modules/hr/cards.ex:59"
         ],
         "result": "built: the org employee and its card exist in one write; the list row shows the personnel number, short name, unit, position and status"
@@ -172,7 +172,7 @@
         "code_refs": [
           "lib/letflow/entities/record_history.ex:118",
           "lib/letflow/modules/org/masters.ex:431",
-          "lib/letflow/modules/hr/router.ex:87"
+          "lib/letflow/modules/hr/router.ex:91"
         ],
         "result": "planned (create, list and read are built in B3): the change is stored; History shows who, when, field, old and new value; the audit chain has the fact and the field names"
       }
@@ -285,15 +285,17 @@
           "POST /api/v1/modules/hr/orders",
           "PATCH /api/v1/modules/hr/orders/:id",
           "DELETE /api/v1/modules/hr/orders/:id",
-          "POST /orders/:id/approve (planned)",
+          "POST /api/v1/modules/hr/orders/:id/approve",
           "POST /orders/:id/print (planned)",
           "POST /orders/:id/close (planned)"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/router.ex:104",
-          "lib/letflow/modules/hr/router.ex:118",
-          "lib/letflow/modules/hr/router.ex:125",
-          "lib/letflow/modules/hr/orders.ex:47"
+          "lib/letflow/modules/hr/router.ex:108",
+          "lib/letflow/modules/hr/router.ex:122",
+          "lib/letflow/modules/hr/router.ex:129",
+          "lib/letflow/modules/hr/router.ex:136",
+          "lib/letflow/modules/hr/orders.ex:47",
+          "lib/letflow/modules/hr/orders.ex:94"
         ],
         "result": "built (draft create, edit, delete); planned: order closed with its number; register line"
       }
@@ -398,8 +400,8 @@
           "GET /orders/:id/history (planned)"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/router.ex:94",
-          "lib/letflow/modules/hr/router.ex:111",
+          "lib/letflow/modules/hr/router.ex:98",
+          "lib/letflow/modules/hr/router.ex:115",
           "lib/letflow/modules/hr/orders.ex:92"
         ],
         "result": "built: the list; no IIN"
