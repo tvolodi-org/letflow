@@ -83,8 +83,8 @@
         "code_refs": [
           "lib/letflow/api/authorization.ex:2154",
           "lib/letflow/api/tenant_grants.ex:28",
-          "lib/letflow/modules/hr/router.ex:23",
-          "lib/letflow/modules/hr/router.ex:27",
+          "lib/letflow/modules/hr/router.ex:30",
+          "lib/letflow/modules/hr/router.ex:34",
           "lib/letflow/api/hr_officers.ex:37"
         ],
         "result": "planned: the named users hold HrAccess in this tenant only; one audit line per add or remove"
@@ -132,15 +132,18 @@
           "New employee (planned: hr/employees/new)"
         ],
         "functions": [
-          "planned: Letflow.Modules.Hr cards create and list (task B3)",
+          "Letflow.Modules.Hr.Cards create and list (task B3, built)",
           "Letflow.Modules.Org.create_employee/3 (existing)"
         ],
         "route": [
-          "GET /api/v1/modules/hr/employees (planned)",
-          "POST /api/v1/modules/hr/employees (planned)"
+          "GET /api/v1/modules/hr/employees",
+          "POST /api/v1/modules/hr/employees"
         ],
         "code_refs": [
-          "lib/letflow/modules/org/org.ex:343"
+          "lib/letflow/modules/org/org.ex:343",
+          "lib/letflow/modules/hr/router.ex:50",
+          "lib/letflow/modules/hr/router.ex:59",
+          "lib/letflow/modules/hr/cards.ex:59"
         ],
         "result": "planned: the org employee and its card exist in one write; the list row shows the personnel number, short name, unit, position and status"
       },
@@ -154,13 +157,14 @@
           "Letflow.Entities.RecordHistory.events_page/5 (existing)"
         ],
         "route": [
-          "GET /api/v1/modules/hr/employees/:id (planned)",
+          "GET /api/v1/modules/hr/employees/:id",
           "PATCH /api/v1/modules/hr/employees/:id (planned)",
           "GET /api/v1/modules/hr/employees/:id/history (planned)"
         ],
         "code_refs": [
           "lib/letflow/entities/record_history.ex:118",
-          "lib/letflow/modules/org/masters.ex:431"
+          "lib/letflow/modules/org/masters.ex:431",
+          "lib/letflow/modules/hr/router.ex:72"
         ],
         "result": "planned: the change is stored; History shows who, when, field, old and new value; the audit chain has the fact and the field names"
       }

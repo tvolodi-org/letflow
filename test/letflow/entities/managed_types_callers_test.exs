@@ -84,6 +84,7 @@ defmodule Letflow.Entities.ManagedTypesCallersTest do
   @stock_documents "lib/letflow/modules/stock/documents.ex"
   # REQ-660: the org legal company and site writers write under the org Owner.
   @org_masters "lib/letflow/modules/org/masters.ex"
+  @hr_cards "lib/letflow/modules/hr/cards.ex"
   # REQ-664: the catalog lot writers (create/update/retire) write under the catalog_items Owner.
   @catalog_lots "lib/letflow/modules/catalog_items/lots.ex"
   # REQ-663: the code writers write under the codes Owner.
@@ -147,6 +148,7 @@ defmodule Letflow.Entities.ManagedTypesCallersTest do
                      ] ++
                        @exam_writers ++
                        [
+                         @hr_cards,
                          @locations_links,
                          @locations_tree,
                          @maintenance_classes,
@@ -766,6 +768,7 @@ defmodule Letflow.Entities.ManagedTypesCallersTest do
                ] ++
                  @exam_owner_callers ++
                  [
+                   @hr_cards,
                    @locations_links,
                    @locations_tree,
                    @maintenance_classes,

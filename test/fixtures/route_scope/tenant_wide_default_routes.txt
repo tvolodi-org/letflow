@@ -62,6 +62,8 @@ GET /modules/exam/exam-sessions/mine ExamSessionRead
 GET /modules/exam/grading-queue ExamGradingRead
 GET /modules/exam/grading-queue/:session_id/:question_id ExamGradingRead
 GET /modules/fixture/items/:id FixtureRead
+GET /modules/hr/employees HrAccess
+GET /modules/hr/employees/:id HrAccess
 GET /modules/hr/officers HrOfficersManage
 GET /modules/maintenance/cards/:card_id/meters MaintenanceRead
 GET /modules/maintenance/cards/:card_id/plan MaintenanceRead
@@ -218,6 +220,7 @@ POST /modules/exam/exam-sessions/:id/certificate ExamCertificateIssue
 POST /modules/exam/exam-sessions/:id/events ExamSessionReportEvent
 POST /modules/exam/exam-sessions/:id/submit ExamSessionSubmit
 POST /modules/exam/grading-queue/:session_id/:question_id/grade ExamGradingWrite
+POST /modules/hr/employees HrAccess
 POST /modules/locations/links LocationsWrite
 POST /modules/locations/links/retire LocationsWrite
 POST /modules/locations/nodes LocationsWrite

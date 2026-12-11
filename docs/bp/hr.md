@@ -99,9 +99,9 @@ The Chief HR Officer creates an employee (the org employee record plus its HR ca
 
 **Steps.**
 
-1. **Chief HR Officer**: screen `Employees (HR) list (planned: hr/employees)`, `New employee (planned: hr/employees/new)`, call `GET /api/v1/modules/hr/employees (planned)`, `POST /api/v1/modules/hr/employees (planned)`, function `planned: Letflow.Modules.Hr cards create and list (task B3)`, `Letflow.Modules.Org.create_employee/3 (existing)`
+1. **Chief HR Officer**: screen `Employees (HR) list (planned: hr/employees)`, `New employee (planned: hr/employees/new)`, call `GET /api/v1/modules/hr/employees`, `POST /api/v1/modules/hr/employees`, function `Letflow.Modules.Hr.Cards create and list (task B3, built)`, `Letflow.Modules.Org.create_employee/3 (existing)`
    Result: planned: the org employee and its card exist in one write; the list row shows the personnel number, short name, unit, position and status
-2. **Chief HR Officer**: screen `Employee card, tabs Card and History (planned: hr/employees/:id)`, call `GET /api/v1/modules/hr/employees/:id (planned)`, `PATCH /api/v1/modules/hr/employees/:id (planned)`, `GET /api/v1/modules/hr/employees/:id/history (planned)`, function `planned: card change and history (task B4)`, `Letflow.Entities.RecordHistory.events_page/5 (existing)`
+2. **Chief HR Officer**: screen `Employee card, tabs Card and History (planned: hr/employees/:id)`, call `GET /api/v1/modules/hr/employees/:id`, `PATCH /api/v1/modules/hr/employees/:id (planned)`, `GET /api/v1/modules/hr/employees/:id/history (planned)`, function `planned: card change and history (task B4)`, `Letflow.Entities.RecordHistory.events_page/5 (existing)`
    Result: planned: the change is stored; History shows who, when, field, old and new value; the audit chain has the fact and the field names
 
 **Refusals.**

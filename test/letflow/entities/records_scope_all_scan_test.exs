@@ -85,6 +85,8 @@ defmodule Letflow.Entities.RecordsScopeAllScanTest do
     "lib/letflow/modules/assets/counts.ex" => 3,
     # REQ-751: the asset document context (header and line create and update, soft delete)
     "lib/letflow/modules/assets/documents.ex" => 5,
+    # T-4406: the HR employee card writer (create)
+    "lib/letflow/modules/hr/cards.ex" => 1,
     "lib/letflow/modules/locations/tree.ex" => 2,
     # REQ-660: the legal company and site writers of module org
     "lib/letflow/modules/org/masters.ex" => 2,
