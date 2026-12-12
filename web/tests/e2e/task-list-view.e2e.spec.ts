@@ -28,11 +28,11 @@ test('the list shows the created at, the status, the issuer, the assignee, the p
 test('a click on a column header sorts it and shows the direction', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto(HARNESS)
-  const header = page.getByTestId('task-sort-created_at')
+  const header = page.getByTestId('datatable-header-created_at')
   // The harness screen starts with the created at descending: the direction is shown.
   await expect(header).toHaveAttribute('aria-sort', 'descending')
 
-  await page.getByTestId('task-sort-button-created_at').click()
+  await header.locator('button').click()
   await expect(header).toHaveAttribute('aria-sort', 'ascending')
 })
 
@@ -46,7 +46,7 @@ test('on a phone the list keeps its cards', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 })
   await page.goto(HARNESS)
   // The header of a stacked table is hidden and every row is a card of its own.
-  await expect(page.getByTestId('task-sort-created_at')).not.toBeVisible()
+  await expect(page.getByTestId('datatable-header-created_at')).not.toBeVisible()
   await expect(page.getByTestId('task-row').first()).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })

@@ -3,7 +3,9 @@
  *  that is open to a role, a group or nobody counts as "available"; the server decides who may claim it.
  *
  *  SR-13 (T-4481): the server owns the order and the narrowing. The client sends `status`, `sort`, `dir` and
- *  `filter` and shows what comes back — the model here only reads that state out of the URL. */
+ *  `filter` and shows what comes back — the model here only reads that state out of the URL. The direction a
+ *  click on a column header applies is the rule of the shared table (`DataTable`): it hands that direction to
+ *  the page, the page writes it into the URL. */
 import type { Task } from '@/types/api'
 
 export type FilterType = 'me' | 'group' | 'all'
@@ -42,12 +44,6 @@ export function parseSort(rawSort: string | null, rawDir: string | null): SortSt
   if (name === 'created') return { key: 'created_at', dir: desc ? 'desc' : 'asc' }
   if (!SORT_KEYS.includes(name as SortKey)) return { key: null, dir: 'asc' }
   return { key: name as SortKey, dir: desc ? 'desc' : 'asc' }
-}
-
-/** What a click on a column header does: a new column starts ascending, the same column flips. */
-export function toggleSort(state: SortState, key: SortKey): SortState {
-  if (state.key === key) return { key, dir: state.dir === 'asc' ? 'desc' : 'asc' }
-  return { key, dir: 'asc' }
 }
 
 /** The query parameters for the API. Absent = the server default (newest first). */

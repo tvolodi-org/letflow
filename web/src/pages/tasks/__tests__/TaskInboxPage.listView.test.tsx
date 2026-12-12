@@ -296,16 +296,17 @@ describe('SR-13 (T-4481): the column view of the task list', () => {
     renderPage('/tasks?filter=me')
     await waitFor(() => expect(screen.getAllByTestId('task-row').length).toBeGreaterThan(0))
 
-    await user.click(screen.getByTestId('task-sort-button-created_at'))
+    await user.click(screen.getByTestId('datatable-header-created_at'))
 
     await waitFor(() => expect(inboxCalls().some((c) => c.includes('sort=created_at') && c.includes('dir=asc'))).toBe(true))
-    expect(screen.getByTestId('task-sort-created_at')).toHaveAttribute('aria-sort', 'ascending')
+    // The list is the answer of the server: the header is back with the direction of the new order.
+    await waitFor(() => expect(screen.getByTestId('datatable-header-created_at')).toHaveAttribute('aria-sort', 'ascending'))
     await waitFor(() => expect(screen.getByTestId('location-search')).toHaveTextContent('sort=created_at'))
 
-    await user.click(screen.getByTestId('task-sort-button-created_at'))
+    await user.click(screen.getByTestId('datatable-header-created_at'))
 
     await waitFor(() => expect(inboxCalls().some((c) => c.includes('sort=created_at') && c.includes('dir=desc'))).toBe(true))
-    expect(screen.getByTestId('task-sort-created_at')).toHaveAttribute('aria-sort', 'descending')
+    await waitFor(() => expect(screen.getByTestId('datatable-header-created_at')).toHaveAttribute('aria-sort', 'descending'))
   })
 
   it('sorts by every column the server can order by', async () => {
@@ -314,16 +315,16 @@ describe('SR-13 (T-4481): the column view of the task list', () => {
     await waitFor(() => expect(screen.getAllByTestId('task-row').length).toBeGreaterThan(0))
 
     for (const column of ['status', 'issuer', 'assignee', 'process_code', 'instance_id']) {
-      await user.click(screen.getByTestId(`task-sort-button-${column}`))
+      await user.click(screen.getByTestId(`datatable-header-${column}`))
       await waitFor(() => expect(inboxCalls().some((c) => c.includes(`sort=${column}`))).toBe(true))
-      expect(screen.getByTestId(`task-sort-${column}`)).toHaveAttribute('aria-sort', 'ascending')
+      await waitFor(() => expect(screen.getByTestId(`datatable-header-${column}`)).toHaveAttribute('aria-sort', 'ascending'))
     }
   })
 
   it('reads the order out of the URL', async () => {
     renderPage('/tasks?filter=me&sort=issuer&dir=desc')
     await waitFor(() => expect(inboxCalls().some((c) => c.includes('sort=issuer') && c.includes('dir=desc'))).toBe(true))
-    await waitFor(() => expect(screen.getByTestId('task-sort-issuer')).toHaveAttribute('aria-sort', 'descending'))
+    await waitFor(() => expect(screen.getByTestId('datatable-header-issuer')).toHaveAttribute('aria-sort', 'descending'))
   })
 })
 
@@ -332,12 +333,35 @@ describe('SR-13 (T-4481): the texts of the list are in the catalog', () => {
     renderPage('/tasks?filter=me')
     await waitFor(() => expect(screen.getAllByTestId('task-row').length).toBeGreaterThan(0))
     const m = TASK_MESSAGES.en
-    expect(screen.getByTestId('task-sort-created_at')).toHaveTextContent(m.colCreated)
-    expect(screen.getByTestId('task-sort-status')).toHaveTextContent(m.colStatus)
-    expect(screen.getByTestId('task-sort-issuer')).toHaveTextContent(m.colIssuer)
-    expect(screen.getByTestId('task-sort-assignee')).toHaveTextContent(m.colAssignee)
-    expect(screen.getByTestId('task-sort-process_code')).toHaveTextContent(m.definition)
-    expect(screen.getByTestId('task-sort-instance_id')).toHaveTextContent(m.colInstance)
+    expect(screen.getByTestId('datatable-header-created_at')).toHaveTextContent(m.colCreated)
+    expect(screen.getByTestId('datatable-header-status')).toHaveTextContent(m.colStatus)
+    expect(screen.getByTestId('datatable-header-issuer')).toHaveTextContent(m.colIssuer)
+    expect(screen.getByTestId('datatable-header-assignee')).toHaveTextContent(m.colAssignee)
+    expect(screen.getByTestId('datatable-header-process_code')).toHaveTextContent(m.definition)
+    expect(screen.getByTestId('datatable-header-instance_id')).toHaveTextContent(m.colInstance)
     expect(statusFilter()).toHaveTextContent(m.statusAll)
+  })
+})
+
+describe('SR-13 (T-4481): the empty list names the status the user picked', () => {
+  it('the empty state of a status is the title of that status', async () => {
+    const m = TASK_MESSAGES.en
+    // Every status: the list of the search holds nothing.
+    const first = renderPage('/tasks?filter=me&search=nothing-matches-this')
+    await waitFor(() => expect(screen.getByTestId('task-inbox-empty')).toHaveTextContent(m.emptyTitle))
+    first.unmount()
+
+    // The pending tasks of the group view are there, so the list of the group view under CANCELLED is empty.
+    const second = renderPage('/tasks?filter=group&status=CANCELLED')
+    await waitFor(() => expect(screen.getByTestId('task-inbox-empty')).toHaveTextContent(m.emptyTitleCancelled))
+    second.unmount()
+
+    const third = renderPage('/tasks?filter=group&status=COMPLETED')
+    await waitFor(() => expect(screen.getByTestId('task-inbox-empty')).toHaveTextContent(m.emptyTitleCompleted))
+    third.unmount()
+
+    const fourth = renderPage('/tasks?filter=me&status=PENDING&search=nothing-matches-this')
+    await waitFor(() => expect(screen.getByTestId('task-inbox-empty')).toHaveTextContent(m.emptyTitlePending))
+    fourth.unmount()
   })
 })

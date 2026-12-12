@@ -13,6 +13,10 @@ export interface TaskMessages {
   filterAll: string
   searchPlaceholder: string
   emptyTitle: string
+  /** SR-13 (T-4481): the title of an empty list names the status the user picked. */
+  emptyTitlePending: string
+  emptyTitleCompleted: string
+  emptyTitleCancelled: string
   emptyText: string
   pickTask: string
   colTask: string
@@ -116,7 +120,11 @@ export const TASK_MESSAGES: Record<UiLocale, TaskMessages> = {
     title: 'My Tasks', close: 'Close', eyebrow: 'Work', lede: 'Documents waiting for you to post, approve or reverse them.', listPane: 'Tasks',
     filterMe: 'My Tasks', filterGroup: 'Group Tasks', filterAll: 'All Tasks',
     searchPlaceholder: 'Search tasks…',
-    emptyTitle: 'No pending tasks', emptyText: 'Nothing is waiting for you in this view.', pickTask: 'Select a task to see its document.',
+    emptyTitle: 'No tasks',
+    emptyTitlePending: 'No pending tasks',
+    emptyTitleCompleted: 'No completed tasks',
+    emptyTitleCancelled: 'No cancelled tasks',
+    emptyText: 'Nothing is waiting for you in this view.', pickTask: 'Select a task to see its document.',
     colTask: 'Task', colDocument: 'Document', issuedBy: 'Issued by',
     colCreated: 'Created', colStatus: 'Status', colIssuer: 'Issuer', colAssignee: 'Assignee',
     colInstance: 'Instance ID',
@@ -189,7 +197,11 @@ export const TASK_MESSAGES: Record<UiLocale, TaskMessages> = {
     title: 'Мои задачи', close: 'Закрыть', eyebrow: 'Работа', lede: 'Документы, которые ждут проведения, утверждения или сторнирования.', listPane: 'Задачи',
     filterMe: 'Мои задачи', filterGroup: 'Задачи группы', filterAll: 'Все задачи',
     searchPlaceholder: 'Поиск задач…',
-    emptyTitle: 'Нет задач в ожидании', emptyText: 'В этом списке для вас ничего нет.', pickTask: 'Выберите задачу, чтобы увидеть документ.',
+    emptyTitle: 'Нет задач',
+    emptyTitlePending: 'Нет задач в ожидании',
+    emptyTitleCompleted: 'Нет выполненных задач',
+    emptyTitleCancelled: 'Нет отменённых задач',
+    emptyText: 'В этом списке для вас ничего нет.', pickTask: 'Выберите задачу, чтобы увидеть документ.',
     colTask: 'Задача', colDocument: 'Документ', issuedBy: 'Оформил',
     colCreated: 'Создана', colStatus: 'Статус', colIssuer: 'Оформил', colAssignee: 'Исполнитель',
     colInstance: 'ID экземпляра',
@@ -262,7 +274,11 @@ export const TASK_MESSAGES: Record<UiLocale, TaskMessages> = {
     title: 'Менің тапсырмаларым', close: 'Жабу', eyebrow: 'Жұмыс', lede: 'Өткізуді, бекітуді немесе сторнолауды күтетін құжаттар.', listPane: 'Тапсырмалар',
     filterMe: 'Менің тапсырмаларым', filterGroup: 'Топ тапсырмалары', filterAll: 'Барлық тапсырмалар',
     searchPlaceholder: 'Тапсырмаларды іздеу…',
-    emptyTitle: 'Күтіп тұрған тапсырма жоқ', emptyText: 'Бұл тізімде сізді ешнәрсе күтіп тұрған жоқ.', pickTask: 'Құжатты көру үшін тапсырманы таңдаңыз.',
+    emptyTitle: 'Тапсырма жоқ',
+    emptyTitlePending: 'Күтіп тұрған тапсырма жоқ',
+    emptyTitleCompleted: 'Орындалған тапсырма жоқ',
+    emptyTitleCancelled: 'Бас тартылған тапсырма жоқ',
+    emptyText: 'Бұл тізімде сізді ешнәрсе күтіп тұрған жоқ.', pickTask: 'Құжатты көру үшін тапсырманы таңдаңыз.',
     colTask: 'Тапсырма', colDocument: 'Құжат', issuedBy: 'Рәсімдеген',
     colCreated: 'Құрылған', colStatus: 'Күй', colIssuer: 'Рәсімдеген', colAssignee: 'Орындаушы',
     colInstance: 'Дана ID',

@@ -90,4 +90,7 @@ export const taskInboxScreens: HarnessScreen[] = [
   { name: 'tasks-inbox-post', routes, initialPath: `/?task=${T1}`, render: () => withAuth(<TaskInboxPage />) },
   // SR-13 (T-4481): the column view with an order (the arrow of the sorted column) and a status filter.
   { name: 'tasks-inbox-columns', routes, initialPath: '/?sort=created_at&dir=desc&status=PENDING', render: () => withAuth(<TaskInboxPage />) },
+  // SR-13 (T-4481): the empty list under a status that is not "pending" — the empty state names the status
+  // the user picked (the fixture answers an empty list in the state `empty`).
+  { name: 'tasks-inbox-columns-empty', routes, initialPath: '/?status=COMPLETED', render: () => withAuth(<TaskInboxPage />) },
 ]

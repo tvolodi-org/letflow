@@ -1,7 +1,8 @@
 /**
  * SR-13 (T-4481) — the state of the task list: the narrowing and the order live in the URL and go to the
- * server, which owns the list (T-4480). These are the pure parts of that: what the URL says, what a click
- * on a column header does, and what the API is asked for.
+ * server, which owns the list (T-4480). These are the pure parts of that: what the URL says and what the
+ * API is asked for. The direction a click on a column header applies is the rule of the shared table
+ * (`DataTable`, proved by its own test TC-T1166-21) and the screen's test proves it end to end.
  */
 import { describe, it, expect } from 'vitest'
 import {
@@ -9,7 +10,6 @@ import {
   parseStatusFilter,
   shortInstanceId,
   sortParams,
-  toggleSort,
   SORT_KEYS,
 } from '@/pages/tasks/taskInboxModel'
 
@@ -32,13 +32,6 @@ describe('the sort state of the task list (T-4481)', () => {
   it('the order the old client-side sort wrote into the URL maps onto the created_at column', () => {
     expect(parseSort('created', null)).toEqual({ key: 'created_at', dir: 'asc' })
     expect(parseSort('-created', null)).toEqual({ key: 'created_at', dir: 'desc' })
-  })
-
-  it('a click on a new column starts ascending, a click on the same column flips the direction', () => {
-    const first = toggleSort({ key: null, dir: 'asc' }, 'assignee')
-    expect(first).toEqual({ key: 'assignee', dir: 'asc' })
-    expect(toggleSort(first, 'assignee')).toEqual({ key: 'assignee', dir: 'desc' })
-    expect(toggleSort(toggleSort(first, 'assignee'), 'assignee')).toEqual({ key: 'assignee', dir: 'asc' })
   })
 
   it('the query parameters carry the column and the direction; without a column they carry nothing', () => {

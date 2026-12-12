@@ -956,7 +956,7 @@ test.describe('F4 task inbox UI (TK-UI-01..10)', () => {
     await navigateSpa(page, '/tasks')
     // SR-13 (T-4481): the order of the list is a column header now (the "newest / oldest" select is gone);
     // the header of the created at carries the sort.
-    const sortControl = page.getByTestId('task-sort-button-created_at')
+    const sortControl = page.getByTestId('datatable-header-created_at').locator('button')
     const sortExists = await sortControl.count() > 0
     if (sortExists) {
       await expect(sortControl).toBeVisible({ timeout: 10_000 })

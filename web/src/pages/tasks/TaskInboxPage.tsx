@@ -32,7 +32,6 @@ import {
   parseSort,
   parseStatusFilter,
   sortParams,
-  toggleSort,
   type FilterType,
   type SortKey,
 } from './taskInboxModel'
@@ -115,20 +114,32 @@ export default function TaskInboxPage() {
     setSearchParams(params, { replace })
   }
   const onSort = useCallback(
-    (key: SortKey) => {
-      const next = toggleSort(sort, key)
+    (key: SortKey, direction: 'asc' | 'desc') => {
+      // The direction is the one the click applies (the shared table owns that rule); the page writes it
+      // into the URL, where the server reads it from.
       const params = new URLSearchParams(searchParams)
-      params.set('sort', next.key!)
-      params.set('dir', next.dir)
+      params.set('sort', key)
+      params.set('dir', direction)
       setSearchParams(params, { replace: true })
     },
-    [searchParams, setSearchParams, sort],
+    [searchParams, setSearchParams],
   )
   const close = useCallback(() => setSelectedTaskId(null), [])
   const now = useMemo(() => Date.now(), [items]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const filters: FilterType[] = canAssign ? ['me', 'group', 'all'] : ['me', 'group']
   const filterLabel = { me: m.filterMe, group: m.filterGroup, all: m.filterAll }
+
+  // SR-13 (T-4481): an empty list names the status the user picked: an empty list of completed tasks is
+  // not "no pending tasks".
+  const emptyTitle =
+    status === 'PENDING'
+      ? m.emptyTitlePending
+      : status === 'COMPLETED'
+        ? m.emptyTitleCompleted
+        : status === 'CANCELLED'
+          ? m.emptyTitleCancelled
+          : m.emptyTitle
 
   const tools = (
     <>
@@ -200,7 +211,7 @@ export default function TaskInboxPage() {
             ]}
           >
             {tasks.length === 0 ? (
-              <EmptyState title={m.emptyTitle} text={m.emptyText} data-testid="task-inbox-empty" />
+              <EmptyState title={emptyTitle} text={m.emptyText} data-testid="task-inbox-empty" />
             ) : (
               <TaskList
                 tasks={tasks}
