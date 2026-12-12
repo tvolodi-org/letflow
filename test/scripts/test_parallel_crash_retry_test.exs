@@ -6,9 +6,23 @@ defmodule Letflow.Scripts.TestParallelCrashRetryTest do
   `TEST_PARALLEL_RETRY_CRASHED=1` (set by ci.yml for the scheduled and workflow_dispatch
   runs only) and only for the crashed partitions; a real test failure is NEVER retried.
 
-  A stub `mix` stands in for the real one: partition 1 fails with a real ExUnit failure
-  block, partition 2 CRASHES on its first run (no `Result:` line, or one with exit 1 and
-  0 failures) and passes on the retry, the other partitions pass.
+  A stub `mix` stands in for the real one. The partitions named in `STUB_CRASH_PARTITIONS`
+  crash on their first run; the shape of the crash is chosen with `STUB_CRASH_SHAPE`:
+
+    * (default)      -- no `Result:` line at all (the leg died before it could report one)
+    * `exit1`        -- a `Result:` line, but exit 1 and 0 parsed failures
+    * `hang_first`   -- the first run HANGS, so one of the runner's own watchdogs kills it
+                        (it leaves its reason in `killed-<i>.txt`); the retry passes
+
+  `STUB_RETRY_EXIT` gives the RETRY its own exit code (the runner's `timeout` bound
+  produces 124), and `STUB_RETRY_UNTIL_EPOCH` makes the retry of `STUB_RETRY_PARTITION`
+  wait until an absolute epoch, so it can burn the job's remaining budget.
+
+  Two further knobs place the runner's own timeline, which the crash retry's job-budget
+  arithmetic depends on: `STUB_ALIGN_EPOCH` (every partition waits until that epoch, so
+  the budget is computed at a known moment) and `STUB_RETRY_UNTIL_EPOCH` (the retry of
+  `STUB_RETRY_PARTITION` waits until that epoch, so it can burn the job's remaining
+  budget).
 
   `async: false`: spawns process trees.
   """
@@ -37,39 +51,61 @@ defmodule Letflow.Scripts.TestParallelCrashRetryTest do
         if [ -n "${TEST_PARALLEL_TEMPLATE_READY_DIR:-}" ]; then
           : > "$TEST_PARALLEL_TEMPLATE_READY_DIR/partition-${MIX_TEST_PARTITION}.ready"
         fi
-        # Partition 1: a REAL ExUnit failure (a "Failed:" line) when told to.
-        if [ "$part" = "1" ]; then
-          if [ "${STUB_PARTITION1_FAIL:-}" = "1" ]; then
-            printf '  1) test real one (Stub.RealTest)\n     test/stub_test.exs:7\n     boom\n\nResult: 4/5 passed\nFailed: 1 tests\n'
-            exit 2
-          fi
-          echo "Result: 5 passed"
-          exit 0
+        # Optional alignment: every partition waits until STUB_ALIGN_EPOCH before it
+        # does anything. The crash retry's job budget is computed AFTER the partitions
+        # finish, so the test has to place the runner's own timeline.
+        if [ -n "${STUB_ALIGN_EPOCH:-}" ]; then
+          while [ "$(date +%s)" -lt "$STUB_ALIGN_EPOCH" ]; do sleep 1; done
         fi
-        # Partition 2: CRASHES on its first run, passes on the retry. The count file
-        # tells the two runs apart (the retry runs the same command as the first).
-        if [ "$part" = "2" ]; then
-          count_file="$STUB_STATE/partition-$part.count"
-          n=$(cat "$count_file" 2>/dev/null || echo 0)
-          n=$((n + 1))
-          echo "$n" > "$count_file"
-          if [ "$n" -eq 1 ]; then
-            if [ "${STUB_CRASH_SHAPE:-}" = "exit1" ]; then
-              # A summary, but a nonzero exit and 0 failures: the runner's watchdog
-              # killed the partition after the summary was printed.
-              echo "Result: 5 passed"
-              exit 1
-            fi
-            # No summary at all: the leg died before it could report one.
-            echo "the leg died before it could report a summary"
-            exit 0
+        # How many times this partition has run (the retry runs the same command).
+        count_file="$STUB_STATE/partition-$part.count"
+        n=$(cat "$count_file" 2>/dev/null || echo 0)
+        n=$((n + 1))
+        echo "$n" > "$count_file"
+        # Partition 1: a REAL ExUnit failure (a "Failed:" line) when told to.
+        if [ "$part" = "1" ] && [ "${STUB_PARTITION1_FAIL:-}" = "1" ]; then
+          printf '  1) test real one (Stub.RealTest)\n     test/stub_test.exs:7\n     boom\n\nResult: 4/5 passed\nFailed: 1 tests\n'
+          exit 2
+        fi
+        # A crashed partition: the FIRST run of every partition named in
+        # STUB_CRASH_PARTITIONS crashes; its retry (run 2 and later) passes, unless
+        # STUB_RETRY_EXIT gives the retry an exit code of its own.
+        for cp in ${STUB_CRASH_PARTITIONS:-}; do
+          if [ "$part" = "$cp" ]; then
+            case "${STUB_CRASH_SHAPE:-}" in
+              hang_first)
+                # HANGS on the first run only: one of the runner's own watchdogs
+                # kills it and leaves its reason in killed-<i>.txt. The retry passes.
+                if [ "$n" -eq 1 ]; then
+                  while true; do sleep 3600; done
+                fi
+                ;;
+              exit1)
+                # A summary, but a nonzero exit and 0 failures: the runner's watchdog
+                # killed the partition after the summary was printed.
+                if [ "$n" -eq 1 ]; then
+                  echo "Result: 5 passed"
+                  exit 1
+                fi
+                ;;
+              *)
+                # No summary at all: the leg died before it could report one.
+                if [ "$n" -eq 1 ]; then
+                  echo "the leg died before it could report a summary"
+                  exit 0
+                fi
+                ;;
+            esac
           fi
-          if [ "${STUB_RETRY_CRASHES:-}" = "1" ]; then
-            echo "the leg died again"
-            exit 0
-          fi
-          echo "Result: 5 passed"
-          exit 0
+        done
+        # The retry of one partition may wait until an absolute epoch (the budget test:
+        # the first retry has to burn the job's remaining budget).
+        if [ -n "${STUB_RETRY_UNTIL_EPOCH:-}" ] && [ "$part" = "${STUB_RETRY_PARTITION:-}" ] && [ "$n" -ge 2 ]; then
+          while [ "$(date +%s)" -lt "$STUB_RETRY_UNTIL_EPOCH" ]; do sleep 1; done
+        fi
+        if [ -n "${STUB_RETRY_EXIT:-}" ] && [ "$n" -ge 2 ]; then
+          echo "the retry was killed by its own time bound"
+          exit "$STUB_RETRY_EXIT"
         fi
         echo "Result: 5 passed"
         exit 0
@@ -121,7 +157,7 @@ defmodule Letflow.Scripts.TestParallelCrashRetryTest do
   test "extended run: a partition that crashed with no Result: line is re-run once and the shard is green",
        %{tmp_dir: tmp} do
     {status, out, crash_log} =
-      run_script(tmp, [{"TEST_PARALLEL_RETRY_CRASHED", "1"}])
+      run_script(tmp, [{"TEST_PARALLEL_RETRY_CRASHED", "1"}, {"STUB_CRASH_PARTITIONS", "2"}])
 
     assert status == 0, out
     assert out =~ "crash retry: partition 2 crashed (exit 0, no test failed); re-running it once"
@@ -139,7 +175,11 @@ defmodule Letflow.Scripts.TestParallelCrashRetryTest do
   test "extended run: a partition that exited nonzero with 0 failures is re-run once and the shard is green",
        %{tmp_dir: tmp} do
     {status, out, _crash_log} =
-      run_script(tmp, [{"TEST_PARALLEL_RETRY_CRASHED", "1"}, {"STUB_CRASH_SHAPE", "exit1"}])
+      run_script(tmp, [
+        {"TEST_PARALLEL_RETRY_CRASHED", "1"},
+        {"STUB_CRASH_PARTITIONS", "2"},
+        {"STUB_CRASH_SHAPE", "exit1"}
+      ])
 
     assert status == 0, out
     assert out =~ "crash retry: partition 2 crashed (exit 1, no test failed); re-running it once"
@@ -150,7 +190,11 @@ defmodule Letflow.Scripts.TestParallelCrashRetryTest do
     tmp_dir: tmp
   } do
     {status, out, crash_log} =
-      run_script(tmp, [{"TEST_PARALLEL_RETRY_CRASHED", "1"}, {"STUB_PARTITION1_FAIL", "1"}])
+      run_script(tmp, [
+        {"TEST_PARALLEL_RETRY_CRASHED", "1"},
+        {"STUB_CRASH_PARTITIONS", "2"},
+        {"STUB_PARTITION1_FAIL", "1"}
+      ])
 
     assert status == 1, out
     assert out =~ "crash retry: not applied -- this shard has 1 parsed test failure(s)"
@@ -160,18 +204,26 @@ defmodule Letflow.Scripts.TestParallelCrashRetryTest do
 
   test "extended run: a retry that crashes again leaves the shard red", %{tmp_dir: tmp} do
     {status, out, crash_log} =
-      run_script(tmp, [{"TEST_PARALLEL_RETRY_CRASHED", "1"}, {"STUB_RETRY_CRASHES", "1"}])
+      run_script(tmp, [
+        {"TEST_PARALLEL_RETRY_CRASHED", "1"},
+        {"STUB_CRASH_PARTITIONS", "2"},
+        {"STUB_RETRY_EXIT", "0"}
+      ])
 
     assert status == 1, out
     assert out =~ "crash retry: partition 2 crashed again"
     assert out =~ "ERROR only 3/4 partitions reported a Result: line"
+
+    # The retried partition's own log is printed too: the aggregate reads the
+    # crashed log, which says nothing about the retry.
+    assert out =~ "---- last 25 lines of the retried partition-2.log ----"
 
     assert [line] = crash_log |> File.read!() |> String.split("\n", trim: true)
     assert line =~ "0 passed on the retry, 1 crashed again"
   end
 
   test "push CI / PR checks (knob unset): a crashed partition is not retried", %{tmp_dir: tmp} do
-    {status, out, crash_log} = run_script(tmp, [])
+    {status, out, crash_log} = run_script(tmp, [{"STUB_CRASH_PARTITIONS", "2"}])
 
     assert status == 1, out
     refute out =~ "crash retry: partition 2 crashed"
@@ -182,11 +234,109 @@ defmodule Letflow.Scripts.TestParallelCrashRetryTest do
     {status, out, _crash_log} =
       run_script(tmp, [
         {"TEST_PARALLEL_RETRY_CRASHED", "1"},
+        {"STUB_CRASH_PARTITIONS", "2"},
         {"CI_JOB_DEADLINE_S", to_string(System.os_time(:second) + 30)}
       ])
 
     assert status == 1, out
     assert out =~ "crash retry: not started -- less than a minute of the job's budget is left"
     refute out =~ "re-running it once"
+  end
+
+  test "extended run: the crash's own diagnosis is printed when the retry succeeds", %{
+    tmp_dir: tmp
+  } do
+    # The first run HANGS, so one of the runner's own watchdogs kills it and leaves
+    # its reason in killed-<i>.txt. The retry passes, so the crashed log is
+    # REPLACED -- the diagnosis would be lost if the retry did not print it.
+    {status, out, _crash_log} =
+      run_script(tmp, [
+        {"TEST_PARALLEL_RETRY_CRASHED", "1"},
+        {"STUB_CRASH_PARTITIONS", "2"},
+        {"STUB_CRASH_SHAPE", "hang_first"},
+        {"TEST_PARALLEL_OUTPUT_TIMEOUT_S", "5"}
+      ])
+
+    assert status == 0, out
+    assert out =~ "crash retry: partition 2 passed on the retry"
+
+    # The watchdog's reason, and the tail of the log the partition died with.
+    # (The aggregate prints the same reason for a partition that stays red; this
+    # one is the retry's own line -- the aggregate read the REPLACED log.)
+    assert out =~
+             "partition 2 was killed by this script's watchdog: no new output for"
+
+    assert out =~ "TEST_PARALLEL_OUTPUT_TIMEOUT_S=5s"
+    assert out =~ "the retry re-ran the same partition and passed"
+    assert out =~ "---- last 25 lines of the crashed partition-2.log ----"
+    assert out =~ "---- end partition-2.log tail ----"
+  end
+
+  test "extended run: a retry that hits its own time bound says so", %{tmp_dir: tmp} do
+    # The retry ends with 124 -- the code the runner's `timeout` bound produces.
+    # That is the job's budget running out, NOT a second crash of the partition,
+    # and the summary has to say which of the two it was.
+    {status, out, crash_log} =
+      run_script(tmp, [
+        {"TEST_PARALLEL_RETRY_CRASHED", "1"},
+        {"STUB_CRASH_PARTITIONS", "2"},
+        {"STUB_RETRY_EXIT", "124"}
+      ])
+
+    assert status == 1, out
+    assert out =~ "crash retry: partition 2 hit the retry's time bound (exit 124"
+    refute out =~ "crash retry: partition 2 crashed again"
+
+    assert [line] = crash_log |> File.read!() |> String.split("\n", trim: true)
+    assert line =~ "0 passed on the retry, 0 crashed again; 1 hit the retry's time bound"
+  end
+
+  test "extended run: two crashed partitions and a budget for one retry -- the second is not retried and the shard still ends with a verdict",
+       %{tmp_dir: tmp} do
+    # The shape of extended CI run 49018001703 (13 Dec 2026, shard 6/8): "partitions
+    # 22 23 have no Result: line" -- TWO partitions of one shard crashed.
+    #
+    # The budget fits ONE retry only: the deadline is 185 s after the moment the
+    # runner computes its budget (the runner keeps a 120 s reserve and needs 60 s
+    # for a retry), and the first retry burns the rest of it. The second retry
+    # must NOT start -- it would run past CI_JOB_DEADLINE_S, the deadline wrapper
+    # would kill the whole shard command, and the shard would end with no verdict
+    # at all.
+    now = System.os_time(:second)
+    align = now + 20
+    deadline = align + 185
+    retry_until = align + 12
+
+    {status, out, crash_log} =
+      run_script(tmp, [
+        {"TEST_PARALLEL_RETRY_CRASHED", "1"},
+        {"STUB_CRASH_PARTITIONS", "2 3"},
+        {"STUB_ALIGN_EPOCH", to_string(align)},
+        {"STUB_RETRY_PARTITION", "2"},
+        {"STUB_RETRY_UNTIL_EPOCH", to_string(retry_until)},
+        {"CI_JOB_DEADLINE_S", to_string(deadline)}
+      ])
+
+    # The first crashed partition was retried and passed.
+    assert out =~ "crash retry: partition 2 crashed (exit 0, no test failed); re-running it once"
+    assert out =~ "crash retry: partition 2 passed on the retry"
+
+    # The second one was NOT retried: the budget was gone, and the reason is named.
+    assert out =~
+             "crash retry: not started for partition 3 -- less than a minute of the job's budget is left"
+
+    refute out =~ "crash retry: partition 3 crashed (exit"
+    refute out =~ "re-ran partition(s) 2 3"
+
+    # The shard ended with a verdict -- the script ran to its end (the aggregate
+    # reported the partition that stayed red) instead of being killed at the
+    # deadline.
+    assert status == 1, out
+    assert out =~ "combined:"
+    assert out =~ "ERROR only 3/4 partitions reported a Result: line"
+
+    assert [line] = crash_log |> File.read!() |> String.split("\n", trim: true)
+    assert line =~ "re-ran partition(s) 2 (runner crash only: no test failed)"
+    assert line =~ "1 passed on the retry, 0 crashed again; 1 not retried (no job budget left)"
   end
 end

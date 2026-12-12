@@ -1740,8 +1740,17 @@ fi
 # The retry runs inside the job's remaining budget: scripts/ci_job_deadline.py stops
 # the whole shard command at CI_JOB_DEADLINE_S, so a retry that cannot finish would
 # take the job down with it and leave the run without a verdict. The retry is
-# therefore bounded by the partition bound AND by the time left in the job; when there
-# is not enough time left, NO retry is started and the shard stays red (honestly).
+# therefore bounded by the partition bound AND by the time left in the job; the
+# remaining time is RECOMPUTED BEFORE EVERY RETRY (the budget belongs to the
+# whole shard, so the second retry of a two-crash shard must not start with the
+# bound the first one spent). When there is not enough time left, THAT retry is
+# not started, the shard stays red (honestly) and the summary names the
+# partitions that were not retried.
+#
+# The retry never hides WHY a partition died: when the retry succeeds, the
+# watchdog's reason (killed-<i>.txt) and the tail of the crashed log are printed
+# before the crashed log is replaced by the green one -- the aggregate reads the
+# replaced log, so it would never print them for a retried partition.
 #
 # TEST_PARALLEL_CRASH_RETRY_LOG (optional path): the runner appends ONE line per
 # retried shard there, naming the shard and the reason, so the CI job can put it in
@@ -1761,6 +1770,31 @@ partition_failed_count() {
   fi
   pcount=$(printf '%s' "$pfailed_line" | grep -oE '[0-9]+ (propert(y|ies)|tests?)' | grep -oE '^[0-9]+' | awk '{s+=$1} END{print s+0}' || true)
   echo "${pcount:-0}"
+}
+
+# The bound of the NEXT retry: the partition bound, capped by the time the job
+# has left. Sets two globals:
+#   retry_timeout_s   -- the bound (seconds) for the next retry
+#   retry_budget_note -- the human-readable reason, when the bound was capped
+#
+# T-4518 rework: this is recomputed BEFORE EVERY RETRY, not once before the
+# loop over the crashed partitions. The budget belongs to the WHOLE shard, so a
+# cap computed once lets the SECOND retry of a two-crash shard start with a
+# bound the first retry already spent; it then runs past CI_JOB_DEADLINE_S,
+# scripts/ci_job_deadline.py kills the shard command, and the shard ends with
+# NO verdict -- the exact outcome this step exists to prevent.
+compute_retry_budget() {
+  local _now_s _left_s
+  retry_timeout_s="$partition_timeout_s"
+  retry_budget_note=""
+  if [ -n "${CI_JOB_DEADLINE_S:-}" ]; then
+    _now_s=$(date +%s)
+    _left_s=$((CI_JOB_DEADLINE_S - _now_s - 120))
+    if [ "$_left_s" -lt "$retry_timeout_s" ]; then
+      retry_timeout_s="$_left_s"
+      retry_budget_note=" (capped by the job's remaining budget: ${_left_s}s left of CI_JOB_DEADLINE_S=${CI_JOB_DEADLINE_S})"
+    fi
+  fi
 }
 
 if [ "${TEST_PARALLEL_RETRY_CRASHED:-0}" = "1" ]; then
@@ -1793,18 +1827,15 @@ if [ "${TEST_PARALLEL_RETRY_CRASHED:-0}" = "1" ]; then
   elif [ "${#crashed_partitions[@]}" -eq 0 ]; then
     echo "test_parallel: crash retry: not needed -- no partition of this shard crashed"
   else
-    # The retry's own bound: the partition bound, capped by the job's remaining time.
-    retry_timeout_s="$partition_timeout_s"
-    retry_budget_note=""
-    if [ -n "${CI_JOB_DEADLINE_S:-}" ]; then
-      _now_s=$(date +%s)
-      _left_s=$((CI_JOB_DEADLINE_S - _now_s - 120))
-      if [ "$_left_s" -lt "$retry_timeout_s" ]; then
-        retry_timeout_s="$_left_s"
-        retry_budget_note=" (capped by the job's remaining budget: ${_left_s}s left of CI_JOB_DEADLINE_S=${CI_JOB_DEADLINE_S})"
-      fi
-    fi
+    # The retry's own bound: the partition bound, capped by the job's remaining
+    # time -- recomputed for EVERY retry (see compute_retry_budget above).
+    crash_list=""
+    crash_passed=0
+    crash_crashed_again=0
+    crash_hit_bound=0
+    crash_not_retried=0
 
+    compute_retry_budget
     if [ "$retry_timeout_s" -lt 60 ]; then
       echo "test_parallel: crash retry: not started -- less than a minute of the job's budget is left (CI_JOB_DEADLINE_S=${CI_JOB_DEADLINE_S:-unset}); the shard stays red"
       crash_retry_line="crash retry: shard ${TEST_PARALLEL_SHARD:-1/1} NOT retried -- the job's budget was exhausted"
@@ -1812,10 +1843,17 @@ if [ "${TEST_PARALLEL_RETRY_CRASHED:-0}" = "1" ]; then
         printf '%s\n' "$crash_retry_line" >> "$TEST_PARALLEL_CRASH_RETRY_LOG"
       fi
     else
-      crash_list=""
-      crash_passed=0
-      crash_crashed_again=0
       for cidx in ${crashed_partitions[@]+"${crashed_partitions[@]}"}; do
+        # The budget is recomputed for EVERY retry: the retry before it may
+        # have spent it. When less than a minute is left, THIS partition is not
+        # retried -- the shard stays red and the reason is named. (The next
+        # crashed partition would have even less time left.)
+        compute_retry_budget
+        if [ "$retry_timeout_s" -lt 60 ]; then
+          crash_not_retried=$((crash_not_retried + 1))
+          echo "test_parallel: crash retry: not started for partition $cidx -- less than a minute of the job's budget is left (CI_JOB_DEADLINE_S=${CI_JOB_DEADLINE_S:-unset}); the shard stays red"
+          continue
+        fi
         clog="$tmp_dir/partition-$cidx.log"
         retry_files=()
         if [ -n "${partition_files_by_index[$cidx]:-}" ]; then
@@ -1832,17 +1870,51 @@ if [ "${TEST_PARALLEL_RETRY_CRASHED:-0}" = "1" ]; then
         if [ "$retry_exit" -eq 0 ] && [ "$retry_failures" -eq 0 ] && [ -n "$retry_result" ]; then
           # The retry is clean: it becomes the partition's log and the partition is green.
           cp "$clog" "$tmp_dir/partition-$cidx.crash.log"
-          cp "$tmp_dir/partition-$cidx.retry.log" "$clog"
-          exits[$cidx]=0
           crash_passed=$((crash_passed + 1))
           echo "test_parallel: crash retry: partition $cidx passed on the retry ($retry_result) -- it counts as green"
+          # T-4518 rework: the crash's own diagnosis must not be swallowed by
+          # the green retry. From here on the aggregate reads the REPLACED log,
+          # so the watchdog's reason (killed-<i>.txt) and the tail of the log
+          # the partition died with -- the two things that say WHY it died --
+          # would never be printed anywhere. Print them now, from the crashed
+          # log, before it is replaced.
+          if [ -f "$tmp_dir/killed-$cidx.txt" ]; then
+            echo "test_parallel: ERROR partition $cidx was killed by this script's watchdog: $(cat "$tmp_dir/killed-$cidx.txt") -- the retry re-ran the same partition and passed" >&2
+          fi
+          echo "test_parallel: ---- last 25 lines of the crashed partition-$cidx.log ----" >&2
+          tail -n 25 "$clog" >&2
+          echo "test_parallel: ---- end partition-$cidx.log tail ----" >&2
+          cp "$tmp_dir/partition-$cidx.retry.log" "$clog"
+          exits[$cidx]=0
         else
-          crash_crashed_again=$((crash_crashed_again + 1))
-          echo "test_parallel: crash retry: partition $cidx crashed again (exit $retry_exit, parsed failures $retry_failures) -- the shard stays red"
+          if [ "$retry_exit" -eq 124 ] || [ "$retry_exit" -eq 137 ]; then
+            crash_hit_bound=$((crash_hit_bound + 1))
+            echo "test_parallel: crash retry: partition $cidx hit the retry's time bound (exit $retry_exit; 124/137 = the retry hit the time bound, not a test failure) -- the shard stays red"
+          else
+            crash_crashed_again=$((crash_crashed_again + 1))
+            echo "test_parallel: crash retry: partition $cidx crashed again (exit $retry_exit, parsed failures $retry_failures) -- the shard stays red"
+          fi
+          echo "test_parallel: ---- last 25 lines of the retried partition-$cidx.log ----" >&2
+          tail -n 25 "$tmp_dir/partition-$cidx.retry.log" >&2
+          echo "test_parallel: ---- end partition-$cidx.log tail ----" >&2
         fi
         crash_list="$crash_list${crash_list:+,}$cidx"
       done
-      crash_retry_line="crash retry: shard ${TEST_PARALLEL_SHARD:-1/1} re-ran partition(s) ${crash_list} (runner crash only: no test failed); ${crash_passed} passed on the retry, ${crash_crashed_again} crashed again"
+      crash_retry_line="crash retry: shard ${TEST_PARALLEL_SHARD:-1/1}"
+      if [ -z "$crash_list" ]; then
+        # The budget was gone before the FIRST retry could start (the job's
+        # remaining time was already at the floor). Say that, not an empty list
+        # of re-run partitions.
+        crash_retry_line="$crash_retry_line re-ran NO partition (the job's budget was exhausted); ${crash_not_retried} not retried (no job budget left)"
+      else
+        crash_retry_line="$crash_retry_line re-ran partition(s) ${crash_list} (runner crash only: no test failed); ${crash_passed} passed on the retry, ${crash_crashed_again} crashed again"
+        if [ "$crash_hit_bound" -gt 0 ]; then
+          crash_retry_line="$crash_retry_line; ${crash_hit_bound} hit the retry's time bound"
+        fi
+        if [ "$crash_not_retried" -gt 0 ]; then
+          crash_retry_line="$crash_retry_line; ${crash_not_retried} not retried (no job budget left)"
+        fi
+      fi
       echo "test_parallel: $crash_retry_line"
       if [ -n "${TEST_PARALLEL_CRASH_RETRY_LOG:-}" ]; then
         printf '%s\n' "$crash_retry_line" >> "$TEST_PARALLEL_CRASH_RETRY_LOG"
