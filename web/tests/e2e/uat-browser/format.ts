@@ -226,6 +226,14 @@ export function validateScenario(raw: unknown, catalogueText?: string): string[]
           if (verb === 'record_text' && (typeof arg !== 'string' || arg.trim() === '')) {
             p.push(`${at}: record_text needs the name of the note the run keeps (a non-empty string)`)
           }
+          if (verb === 'expect_row_order') {
+            // The verb names the rows whose order the run knows: a list of at least two texts.
+            if (!Array.isArray(arg) || arg.length < 2) {
+              p.push(`${at}: expect_row_order needs a list of at least two texts (the rows whose order the run knows)`)
+            } else if (arg.some((t) => typeof t !== 'string' || t.trim() === '')) {
+              p.push(`${at}: expect_row_order takes non-empty texts (the text of a row)`)
+            }
+          }
           labels.push(...labelsOf(el as UiElement))
         }
       }

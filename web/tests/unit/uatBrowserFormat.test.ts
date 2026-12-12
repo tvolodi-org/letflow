@@ -346,20 +346,32 @@ describe('the order of the rows (T-4482)', () => {
   // The order of a list is what the screen shows of the order the server applied; the verbs of the
   // format could name a row but not its place, so the scenario could not check that a sort really
   // moved the rows. `expect_row_order` names the rows whose relative order the run knows.
-  const rowsPage = (texts: string[]) =>
-    ({
+  /**
+   * A page whose list holds the given FRAMES of rows: the first read sees frame 0, the second read
+   * frame 1 and so on (the last frame is held). The list of the screen reloads after a click that
+   * changed the order, so a read can see the rows of the OLD order first.
+   */
+  const rowsPage = (frames: string[][]) => {
+    let read = 0
+    let current: string[] = frames[0] ?? []
+    return {
       locator: () => ({
-        count: async () => texts.length,
-        nth: (i: number) => ({ innerText: async () => texts[i] }),
+        count: async () => {
+          current = frames[Math.min(read, frames.length - 1)] ?? []
+          read += 1
+          return current.length
+        },
+        nth: (i: number) => ({ innerText: async () => current[i] }),
       }),
       screenshot: async () => undefined,
-    }) as never
+    } as never
+  }
 
-  async function play(rows: string[], order: string[]): Promise<void> {
+  async function play(frames: string[][], order: string[]): Promise<void> {
     const vars: Record<string, string> = {}
     const reg = new ActorRegistry<Session>(
       {},
-      async () => ({ session: { page: rowsPage(rows), context: {} as never, bearer: async () => 'Bearer admin' }, secrets: [] }),
+      async () => ({ session: { page: rowsPage(frames), context: {} as never, bearer: async () => 'Bearer admin' }, secrets: [] }),
       vars,
     )
     const sc: Scenario = {
@@ -367,7 +379,8 @@ describe('the order of the rows (T-4482)', () => {
       mode: 'browser',
       language: 'en',
       viewport: '1440x900',
-      steps: [{ id: 'S1', actor: 'admin', ui: [{ expect_row_order: order }] }],
+      // wait_s: 1 -- the bound of the wait of the verb; a short one keeps the offline run quick.
+      steps: [{ id: 'S1', actor: 'admin', ui: [{ expect_row_order: order }], wait_s: 1 }],
       cleanup: [{ id: 'c1', actor: 'admin', do: { api: 'POST', path: '/api/v1/tenants/x/purge' }, expect: { status: 200 } }],
     }
     const request = { fetch: async () => ({ status: () => 200, text: async () => '{}' }) }
@@ -383,25 +396,37 @@ describe('the order of the rows (T-4482)', () => {
     expect(mutate((s) => (s.steps[0].ui = [{ expect_row_oder: ['x'] }])).join()).toMatch(/unknown verb "expect_row_oder"/)
   })
 
+  it('the validator refuses a bad list of texts', () => {
+    expect(mutate((s) => (s.steps[0].ui = [{ expect_row_order: 'first row' }])).join()).toMatch(/at least two texts/)
+    expect(mutate((s) => (s.steps[0].ui = [{ expect_row_order: ['first row'] }])).join()).toMatch(/at least two texts/)
+    expect(mutate((s) => (s.steps[0].ui = [{ expect_row_order: ['first row', ''] }])).join()).toMatch(/non-empty texts/)
+  })
+
   it('the rows that hold the texts in that order pass', async () => {
-    await expect(play(['alpha row', 'beta row'], ['alpha', 'beta'])).resolves.toBeUndefined()
+    await expect(play([['alpha row', 'beta row']], ['alpha', 'beta'])).resolves.toBeUndefined()
     // the rows between them may be any: the run names the rows whose relative order it knows
-    await expect(play(['alpha row', 'other row', 'beta row'], ['alpha', 'beta'])).resolves.toBeUndefined()
+    await expect(play([['alpha row', 'other row', 'beta row']], ['alpha', 'beta'])).resolves.toBeUndefined()
+  })
+
+  it('the verb waits for the list to reload: the order that comes later is the order it reads', async () => {
+    // the click that changed the order reloads the list: the first read still sees the rows of the
+    // old order, the second the rows of the new one. The verb waits for the order, so it passes.
+    await expect(play([['beta row', 'alpha row'], ['alpha row', 'beta row']], ['alpha', 'beta'])).resolves.toBeUndefined()
   })
 
   it('the rows in the other order fail with the one failure line', async () => {
-    await expect(play(['beta row', 'alpha row'], ['alpha', 'beta'])).rejects.toThrow(
+    await expect(play([['beta row', 'alpha row']], ['alpha', 'beta'])).rejects.toThrow(
       /^step S1 \| verb expect_row_order \| expected "alpha" above "beta" \| saw "beta" is above "alpha"/,
     )
   })
 
   it('a row that is not in the list fails', async () => {
     // the list is shorter than the texts the run names
-    await expect(play(['alpha row'], ['alpha', 'beta'])).rejects.toThrow(
+    await expect(play([['alpha row']], ['alpha', 'beta'])).rejects.toThrow(
       /^step S1 \| verb expect_row_order \| expected 2 rows in the order alpha \| beta \| saw 1 rows in the list/,
     )
     // the list holds as many rows, but none of them holds the text
-    await expect(play(['alpha row', 'gamma row'], ['alpha', 'beta'])).rejects.toThrow(
+    await expect(play([['alpha row', 'gamma row']], ['alpha', 'beta'])).rejects.toThrow(
       /^step S1 \| verb expect_row_order \| expected a row with "beta" \| saw no row of the list holds it/,
     )
   })

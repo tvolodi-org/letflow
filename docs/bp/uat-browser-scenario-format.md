@@ -77,8 +77,8 @@ uses `fill` for them; `select` is for a screen that has a real drop-down. This i
    EXACT text always wins (the menu entry "My Tasks" is never the filter button "My Tasks 35"), and a menu entry
    carries no badge.
    A test id is allowed only when the text is not unique on the screen, and the step says why in `says`.
-2. WAIT FOR SOMETHING A USER SEES. Every wait is for a text, a row or a heading. No fixed sleeps. The bound of a
-   wait is `wait_s` on the step (default 30).
+2. WAIT FOR SOMETHING A USER SEES. Every wait is for a text, a row, a heading or the order of the rows. No fixed
+   sleeps. The bound of a wait is `wait_s` on the step (default 30).
 3. NO SECRETS IN THE PICTURES. Password inputs and inputs marked as secret are masked in every picture, as the
    problem-report picture does (web/src/lib/problemReport/screenShot.ts). A value of a password or token is never in
    `save`, the failure line or the report.
@@ -178,8 +178,14 @@ Facts checked against the REAL screen (these were UNVERIFIED in the first versio
   moved the rows. `expect_row_order` names the rows whose order the run knows: the rows that hold these texts stand in
   this order among themselves. The rows between them may be any, so a scenario names only the rows whose relative order
   it can state (the order of a completed task against an open one) and leaves the rest out.
+- The argument is a LIST of at least two non-empty texts (`{"expect_row_order": ["${first}", "${second}"]}`); the
+  validator refuses anything else, so a scenario that names one row or a text that is not a string never reaches the
+  browser.
 - The texts are the DATA of the rows (the name of the task or of the process of the run), not labels of the screen, so
   they are not checked against the message catalogue.
+- The verb WAITS for the order. The list of the screen RELOADS after the click that changed the order (the server owns
+  the order), so the rows of the screen are the rows of the data a moment later: the driver reads the rows again until
+  they stand in that order, or the bound of the step (`wait_s`) is over. It never sleeps.
 - The failure line names the two rows and the order that was expected:
   `step U28 | verb expect_row_order | expected "uat-sr13-node-a1" above "uat-sr13-node-b1" | saw "uat-sr13-node-b1" is above "uat-sr13-node-a1"`.
 - The reader is the driver (web/tests/e2e/uat-browser/driver.ts, the case `expect_row_order`): it reads the rows of the
