@@ -251,7 +251,7 @@ class StepsBToH(unittest.TestCase):
     def test_the_steps_run_in_the_order_of_the_scenario(self):
         ids = list(self.steps)
         order = ["A1", "A2", "A3a", "A3b", "A5", "A6", "B0a", "B0b", "B0c", "B1n", "B1", "B1t", "B1f", "W1", "W1t", "W1f", "W1v", "W2", "W2t", "W2f", "W2v", "B1v", "B2", "B3", "C1", "C2", "C3", "C3r", "C4", "C5", "D1",
-                 "D2", "D3", "D4", "M1", "M2", "M3", "M4", "M5", "D5", "E1", "E2", "E3", "E4", "F1", "F2", "F3", "F5", "F6", "F7", "F8", "F9", "F10", "G1", "G2",
+                 "D2", "D3", "D4", "M0", "M1", "M2", "M3", "M4", "M5", "D5", "E1", "E2", "E3", "E4", "F1", "F2", "F3", "F5", "F6", "F7", "F8", "F9", "F10", "G1", "G2",
                  "G3", "G4", "G5", "G6", "H1", "H2", "H3", "H4", "H5a", "H5", "H6"]
         self.assertEqual(order, ids)
         self.assertLess(ids.index("B0b"), ids.index("B1"))  # the allowed destination comes before the mail step
@@ -473,6 +473,48 @@ class StepsBToH(unittest.TestCase):
         for sid in ("D4", "M1", "M5", "D5"):
             self.assertEqual("new_admin", self.steps[sid]["bearer"])
         self.assertEqual("new_admin", signin["as"])
+
+    # T-4507: the four default modules of the NEW tenant, as the provisioner installs them
+    # (lib/letflow/tenant_provisioner/config.ex, @default_modules).
+    DEFAULT_MODULES = ["org", "locations", "catalog_items", "stock"]
+
+    @staticmethod
+    def modules_answer(module_ids):
+        """The answer of GET /api/v1/me/modules: the ACTIVE modules of the tenant."""
+        return {"installed_modules": [{"module_id": m, "version": "1.0.0"} for m in module_ids]}
+
+    def test_the_module_list_of_the_new_tenant_is_read_after_the_sign_in(self):
+        """T-4507: the module list of the NEW tenant is read (read-only) once its first administrator signed in,
+        and the four default modules are named by their id."""
+        step = self.steps["M0"]
+        self.assertEqual(("GET", "/api/v1/me/modules"), (step["do"]["api"], step["do"]["path"]))
+        self.assertNotIn("body", step["do"])  # a read-only step
+        self.assertEqual("new_admin", step["bearer"])
+        self.assertEqual(["realm1"], step["requires"])
+        self.assertEqual(200, step["expect"]["status"])
+        self.assertEqual({f"$.installed_modules[?module_id={m}].module_id": m for m in self.DEFAULT_MODULES},
+                         step["expect"]["json"])
+        # the step runs after the sign-in (D3) and before the installs of the scenario (M1..M5)
+        ids = list(self.steps)
+        self.assertLess(ids.index("D4"), ids.index("M0"))
+        self.assertLess(ids.index("M0"), ids.index("M1"))
+
+    def test_a_missing_default_module_fails_the_step_and_names_it(self):
+        """The red proof: a tenant whose default install failed has no module (or fewer) in its list, and the
+        step fails with the missing module named."""
+        self.assertTrue(self.verdict("M0", self.modules_answer(self.DEFAULT_MODULES)))
+        for gone in self.DEFAULT_MODULES:
+            body = self.modules_answer([m for m in self.DEFAULT_MODULES if m != gone])
+            rows = runner.run_assertions(self.steps["M0"]["expect"], 200, body)
+            failed = [r for r in rows if not r["ok"]]
+            self.assertEqual([f"$.installed_modules[?module_id={gone}].module_id"], [r["what"] for r in failed], gone)
+            self.assertFalse(self.verdict("M0", body), gone)
+        # a tenant with no module at all: every name is missing
+        rows = runner.run_assertions(self.steps["M0"]["expect"], 200, self.modules_answer([]))
+        self.assertEqual(4, len([r for r in rows if not r["ok"]]))
+        self.assertFalse(self.verdict("M0", self.modules_answer([])))
+        # the answer of another tenant's module list does not pass either
+        self.assertFalse(self.verdict("M0", self.modules_answer(["codes", "assets"])))
 
     def test_the_cleanup_records_the_realm_of_the_proof_tenant(self):
         self.assertEqual({"tenant_id": "$.id"}, self.cleanup["c3"]["record_realm"])

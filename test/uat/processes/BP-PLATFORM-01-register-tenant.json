@@ -869,10 +869,32 @@
       ]
     },
     {
+      "id": "M0",
+      "actor": "anonymous",
+      "bearer": "new_admin",
+      "says": "D. The four default modules of the NEW tenant are installed: GET /api/v1/me/modules of THIS tenant (the token of its own first administrator) lists org, locations, catalog_items and stock. The route lists the ACTIVE modules of the tenant only, so a module whose install failed is absent. Every module is read by its id, never by its position; a missing one fails this step and the failure names it (T-4507: the provisioner installs the four as its last step and a failed install never fails the create, so the module list of a fresh tenant was never read).",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/me/modules"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.installed_modules[?module_id=org].module_id": "org",
+          "$.installed_modules[?module_id=locations].module_id": "locations",
+          "$.installed_modules[?module_id=catalog_items].module_id": "catalog_items",
+          "$.installed_modules[?module_id=stock].module_id": "stock"
+        }
+      },
+      "requires": [
+        "realm1"
+      ]
+    },
+    {
       "id": "M1",
       "actor": "anonymous",
       "bearer": "new_admin",
-      "says": "D. A tenant registered from the operator route gets NO default modules (design table row 8), so its new administrator installs the module 'org' (the stock module and its dependencies, dependencies first).",
+      "says": "D. The new administrator installs the module 'org' (the stock module and its dependencies, dependencies first). The provisioner installs the four default modules itself (M0 reads them), so this step answers 409 'module already installed' on a tenant that got them.",
       "do": {
         "api": "POST",
         "path": "/api/v1/tenant/modules",
@@ -895,7 +917,7 @@
       "id": "M2",
       "actor": "anonymous",
       "bearer": "new_admin",
-      "says": "D. A tenant registered from the operator route gets NO default modules (design table row 8), so its new administrator installs the module 'catalog_items' (the stock module and its dependencies, dependencies first).",
+      "says": "D. The new administrator installs the module 'catalog_items' (the stock module and its dependencies, dependencies first). The provisioner installs the four default modules itself (M0 reads them), so this step answers 409 'module already installed' on a tenant that got them.",
       "do": {
         "api": "POST",
         "path": "/api/v1/tenant/modules",
@@ -918,7 +940,7 @@
       "id": "M3",
       "actor": "anonymous",
       "bearer": "new_admin",
-      "says": "D. A tenant registered from the operator route gets NO default modules (design table row 8), so its new administrator installs the module 'codes' (the stock module and its dependencies, dependencies first).",
+      "says": "D. The new administrator installs the module 'codes' (the stock module and its dependencies, dependencies first). It is NOT one of the four default modules of M0, so this step installs it (201).",
       "do": {
         "api": "POST",
         "path": "/api/v1/tenant/modules",
@@ -941,7 +963,7 @@
       "id": "M4",
       "actor": "anonymous",
       "bearer": "new_admin",
-      "says": "D. A tenant registered from the operator route gets NO default modules (design table row 8), so its new administrator installs the module 'locations' (the stock module and its dependencies, dependencies first).",
+      "says": "D. The new administrator installs the module 'locations' (the stock module and its dependencies, dependencies first). The provisioner installs the four default modules itself (M0 reads them), so this step answers 409 'module already installed' on a tenant that got them.",
       "do": {
         "api": "POST",
         "path": "/api/v1/tenant/modules",
@@ -964,7 +986,7 @@
       "id": "M5",
       "actor": "anonymous",
       "bearer": "new_admin",
-      "says": "D. A tenant registered from the operator route gets NO default modules (design table row 8), so its new administrator installs the module 'stock' (the stock module and its dependencies, dependencies first).",
+      "says": "D. The new administrator installs the module 'stock' (the stock module and its dependencies, dependencies first). The provisioner installs the four default modules itself (M0 reads them), so this step answers 409 'module already installed' on a tenant that got them.",
       "do": {
         "api": "POST",
         "path": "/api/v1/tenant/modules",

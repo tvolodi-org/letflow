@@ -43,7 +43,9 @@ export interface Step {
   do?: ApiCall
   /** T-4362: wait for the mail of THIS run in the QA Mailpit (GET only) and keep text read out of its body. */
   mail?: MailRead
-  expect?: { status?: number }
+  /** T-4507: `status` is the status the answer must carry; `json` names what the answer must HOLD (a path -> the
+   *  value at it). A path that names a list item by its key never counts it, so a list that grows cannot move a read. */
+  expect?: { status?: number; json?: Record<string, unknown> }
   save?: Record<string, string>
   poll?: { every_s: number; for_s: number }
   wait_s?: number
@@ -180,6 +182,21 @@ export function validateScenario(raw: unknown, catalogueText?: string): string[]
       }
       if (plain(d) && mentionsProductionTenant(d.body)) p.push(`${at}: a scenario never makes a production-type tenant (the purge refuses it)`)
       if (!plain(st.expect) || typeof st.expect.status !== 'number') p.push(`${at}: an API step needs expect.status`)
+      if (plain(st.expect) && st.expect.json !== undefined) {
+        const wants = st.expect.json
+        if (!plain(wants)) p.push(`${at}: expect.json is a map of path -> the value at it`)
+        else {
+          for (const [path, want] of Object.entries(wants)) {
+            if (!path.startsWith('$.')) p.push(`${at}: expect.json path "${path}" must start with $.`)
+            if (/\[\d+\]/.test(path)) {
+              p.push(`${at}: expect.json path "${path}" counts a list item; name it by its key ($.items[?name=x].field)`)
+            }
+            if (!['string', 'number', 'boolean'].includes(typeof want)) {
+              p.push(`${at}: expect.json "${path}" wants a text, a number or a boolean`)
+            }
+          }
+        }
+      }
       if (plain(st.save)) for (const k of Object.keys(st.save)) if (isSecretName(k) && where === 'cleanup') p.push(`${at}: cleanup saves nothing`)
     }
     if (hasUi) {
@@ -268,6 +285,74 @@ export function readPath(json: unknown, path: string): string | undefined {
     cur = cur[part]
   }
   return cur === undefined || cur === null ? undefined : typeof cur === 'string' ? cur : JSON.stringify(cur)
+}
+
+/** `$.a.b[?key=value].c`: the part of a path that names a list item by its key (`key=value`), or null. */
+function selectorOf(path: string): { key: string; value: string } | null {
+  const m = /\[\?([A-Za-z0-9_-]+)=([^\]]+)\]/.exec(path)
+  return m ? { key: m[1], value: m[2] } : null
+}
+
+/** The name of the thing a path asks for: the key of the list item it names, else its last field. */
+export function wantedName(path: string, fallback: string): string {
+  const sel = selectorOf(path)
+  if (sel) return sel.value
+  const parts = path.replace(/^\$\.?/, '').split(/[.[]/).filter(Boolean)
+  return parts.length ? parts[parts.length - 1] : fallback
+}
+
+/** `$.a.b[?key=value].c` read from a parsed JSON answer; `ok` is false when the path is not there.
+ *  A list item is NAMED by its key, never counted (T-3105 of the API runner: a list that grows must not move a read). */
+export function jsonPath(doc: unknown, path: string): { ok: boolean; value?: unknown } {
+  let cur: unknown = doc
+  const rest = path.replace(/^\$\.?/, '')
+  let at = 0
+  while (at < rest.length) {
+    const m = /^\.?([A-Za-z0-9_-]+)|^\[\?([^\]]+)\]/.exec(rest.slice(at))
+    if (!m) return { ok: false }
+    at += m[0].length
+    if (m[1] !== undefined) {
+      if (!plain(cur) || !(m[1] in cur)) return { ok: false }
+      cur = cur[m[1]]
+    } else {
+      if (!Array.isArray(cur)) return { ok: false }
+      const pairs = m[2].split('&').map((p) => {
+        const [k, ...rest2] = p.split('=')
+        return [k, rest2.join('=')] as const
+      })
+      const item = cur.find((x) => plain(x) && pairs.every(([k, v]) => String(x[k]) === v))
+      if (!item) return { ok: false }
+      cur = item
+    }
+  }
+  return { ok: true, value: cur }
+}
+
+/** The verdict of the `expect.json` of an API step: every path must hold its value.
+ *  The message names the WANTED values and the MISSING ones (the key of the item a path names), so a reader of the
+ *  one failure line knows which module (or row) is not there (T-4507). */
+export function jsonVerdict(doc: unknown, wants: Record<string, unknown>): { ok: boolean; expected: string; saw: string } {
+  const wanted: string[] = []
+  const missing: string[] = []
+  const wrong: string[] = []
+  for (const [path, want] of Object.entries(wants)) {
+    const text = typeof want === 'string' ? want : JSON.stringify(want)
+    wanted.push(text)
+    const found = jsonPath(doc, path)
+    if (!found.ok) {
+      missing.push(wantedName(path, text))
+      continue
+    }
+    const value = found.value
+    const same = typeof want === 'string' ? value === want : JSON.stringify(value) === text
+    if (!same) wrong.push(`${wantedName(path, text)}: got ${JSON.stringify(value ?? null)}`)
+  }
+  if (!missing.length && !wrong.length) return { ok: true, expected: wanted.join(', '), saw: 'as expected' }
+  const seen = [
+    missing.length ? `missing: ${missing.join(', ')}` : '',
+    ...wrong,
+  ].filter(Boolean)
+  return { ok: false, expected: wanted.join(', '), saw: seen.join('; ') }
 }
 
 /** A purge that does not answer 200 FAILS the scenario (PM, 10 Dec 2026), whatever the step expects. */

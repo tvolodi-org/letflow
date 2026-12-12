@@ -205,6 +205,28 @@
         }
       ],
       "wait_s": 90
+    },
+    {
+      "id": "U9",
+      "actor": "tenant_admin",
+      "says": "The four default modules of the NEW tenant are installed: GET /api/v1/me/modules of THIS tenant (the token of its own first administrator) lists org, locations, catalog_items and stock. The route lists the ACTIVE modules of the tenant only, so a module whose install failed is absent. Every module is read by its id, never by its position; a missing one fails this step and the failure names it (T-4507: the provisioner installs the four as its last step and a failed install never fails the create, so the module list of a fresh tenant was never read).",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/me/modules"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.installed_modules[?module_id=org].module_id": "org",
+          "$.installed_modules[?module_id=locations].module_id": "locations",
+          "$.installed_modules[?module_id=catalog_items].module_id": "catalog_items",
+          "$.installed_modules[?module_id=stock].module_id": "stock"
+        }
+      },
+      "poll": {
+        "every_s": 5,
+        "for_s": 120
+      }
     }
   ],
   "cleanup": [
