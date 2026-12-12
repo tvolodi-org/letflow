@@ -17,6 +17,14 @@
       "title": "Seeded case: a low advisory never blocks."
     },
     {
+      "id": "GHSA-0000-seeded-medium",
+      "ecosystem": "hex",
+      "package": "plug",
+      "version": "1.20.3",
+      "severity": "medium",
+      "title": "Seeded case: a medium advisory is reported and does not block (owner rule D-273)."
+    },
+    {
       "id": "GHSA-0000-seeded-dev",
       "ecosystem": "hex",
       "package": "stream_data",
