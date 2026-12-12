@@ -48,7 +48,12 @@ describe('guard: the scenario files of test/uat/browser obey the format page', (
     expect(validateScenario(raw, cat)).toEqual([])
   })
   it('a file name follows <BP-ID>-<name>.json', () => {
-    for (const f of files) expect(f).toMatch(/^BP-[A-Z]+-\d+-.+\.json$/)
+    // T-4491: the id of a row may carry more than one word (the tenant-admin area: BP-TENANT-ADMIN-19),
+    // so the name of the file may too.
+    for (const f of files) expect(f).toMatch(/^BP-[A-Z]+(-[A-Z]+)*-\d+-.+\.json$/)
+  })
+  it('a file name of a row with a two-word id is accepted', () => {
+    expect('BP-TENANT-ADMIN-19-first-admin-installs-module.json').toMatch(/^BP-[A-Z]+(-[A-Z]+)*-\d+-.+\.json$/)
   })
 })
 

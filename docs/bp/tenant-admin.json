@@ -229,6 +229,7 @@
       "a screen that needs a permission the caller lacks is not reachable (RequirePermission in web/src/router.tsx)"
     ],
     "scenario": "test/uat/processes/BP-TENANT-ADMIN-02-see-my-access-and-modules.json",
+    "browser_scenario": "yes: test/uat/browser/BP-TENANT-ADMIN-19-first-admin-installs-module.json (the first screen of a fresh tenant: the first-login hint and the Modules entry)",
     "status": "implemented"
   },
   {
@@ -313,6 +314,7 @@
       "demoting the last tenant-wide administrator answers 409 last_tenant_wide_admin / last_interactive_tenant_wide_admin (identity.ex moduledoc)"
     ],
     "scenario": null,
+    "browser_scenario": "yes: test/uat/browser/BP-TENANT-ADMIN-19-first-admin-installs-module.json (the role the module's menu needs is taken on the Users screen)",
     "status": "implemented"
   },
   {
@@ -1415,6 +1417,7 @@
       "an upgrade whose plan_hash is not the current plan's, or when the module is up to date: 409 code plan_mismatch, nothing applied (lib/letflow/module_upgrade/apply.ex:253)"
     ],
     "scenario": "test/uat/processes/BP-TENANT-ADMIN-19-install-and-upgrade-modules.json",
+    "browser_scenario": "yes: test/uat/browser/BP-TENANT-ADMIN-19-first-admin-installs-module.json (the first administrator of a fresh tenant installs a module and its menu items appear)",
     "status": "implemented",
     "automation": "runner"
   },
