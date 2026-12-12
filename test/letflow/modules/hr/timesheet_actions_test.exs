@@ -126,15 +126,6 @@ defmodule Letflow.Modules.Hr.TimesheetActionsTest do
     {:ok, _} = Records.create_record(entry, t.schema_name, ManagedTypes.owner_for!(Hr))
   end
 
-  defp sheet!(t, month \\ 2) do
-    {:ok, s} = Timesheets.sheet(t.schema_name, 2026, month, %{actor_id: Ecto.UUID.generate()})
-    s
-  end
-
-  defp row(s, card), do: Enum.find(s["rows"], &(&1["card_id"] == card))
-  defp cell(row, day), do: Enum.at(row["cells"], day - 1)
-  defp num(d), do: Decimal.to_string(d, :normal)
-
   defp user!(schema) do
     n = System.unique_integer([:positive])
 
