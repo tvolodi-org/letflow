@@ -92,7 +92,7 @@
           "web/src/modules/hr/hrRoutes.tsx:13",
           "web/src/modules/hr/hrRoutes.tsx:16",
           "web/src/modules/hr/hrRoutes.tsx:11",
-          "web/src/modules/hr/index.ts:13"
+          "web/src/modules/hr/index.ts:19"
         ],
         "result": "the named users hold HrAccess in this tenant only; one audit line per add or remove"
       }
@@ -240,13 +240,14 @@
           "lib/letflow/modules/hr/signers.ex:159",
           "lib/letflow/modules/hr/router.ex:169",
           "lib/letflow/modules/hr/router.ex:178",
-          "web/src/modules/hr/HrSignersPage.tsx:58",
+          "web/src/modules/hr/HrSignersPage.tsx:70",
+          "web/src/modules/hr/HrSignersPage.tsx:88",
           "web/src/modules/hr/hrRoutes.tsx:26",
           "web/src/modules/hr/hrRoutes.tsx:29",
           "web/src/modules/hr/index.ts:20",
           "lib/letflow/routers/me.ex:419"
         ],
-        "result": "built (B5): the new period is open from its date; the previous one is closed the day before; the screen is planned (task W3)"
+        "result": "built (B5): the new period is open from its date; the previous one is closed the day before; the screen of the officer is built (task W3): the periods of the chosen company and the form that names a signer from a date"
       }
     ],
     "inputs": [
@@ -267,7 +268,6 @@
     "uat": "browser scenario (written by task W3 as test/uat/browser/BP-HR-04-hr-signer.json, D-275): the administrator names himself a Chief HR Officer, the run creates an invented company, adds a signer from a date, adds a second from a later date (the first period ends the day before), and an overlapping date shows a readable refusal; the cleanup restores the officer list and retires the company.",
     "requirement": "no REQ entry on main yet: HR slice H1 design docs/bp/hr/h1-module-shell.md (T-4377), build tasks B1-B5 and W1-W3 of its section 7; owner D-276 (10 Dec 2026), D-277",
     "status": "partial",
-    "result": "built (B5): the new period is open from its date; the previous one is closed the day before; the screen of the officer is built (task W3)",
     "browser_scenario": "yes: test/uat/browser/BP-HR-04-hr-signer.json"
   },
   {

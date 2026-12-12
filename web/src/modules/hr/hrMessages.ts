@@ -1,6 +1,6 @@
-/** hrMessages — the message catalogue of the HR module screens (HR slice H1, build row W1), en/ru/kk.
- *  Every visible text of the Chief HR Officer screen lives here; the browser scenario checks its labels
- *  against this catalogue. */
+/** hrMessages — the message catalogue of the HR module screens (HR slice H1, build rows W1 and W3), en/ru/kk.
+ *  Every visible text of the Chief HR Officer screen and of the Company signer screen lives here; the
+ *  browser scenarios check their labels against this catalogue. */
 import { createModuleIntlProvider } from '@/i18n/createModuleIntlProvider'
 
 const en: Record<string, string> = {

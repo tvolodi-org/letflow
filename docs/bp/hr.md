@@ -134,7 +134,7 @@ The Chief HR Officer keeps the printed signer of each company (the Director: nam
 **Steps.**
 
 1. **Chief HR Officer**: screen `Company signer (hr/signers)`, call `GET /api/v1/modules/hr/signers`, `POST /api/v1/modules/hr/signers`, function `Letflow.Modules.Hr.Signers create, list and signer_on/3 (task B5, built)`, `the screen of the Chief HR Officer: the picker of the company, the periods and the form that names a signer from a date (task W3, built)`
-   Result: built (B5): the new period is open from its date; the previous one is closed the day before; the screen is planned (task W3)
+   Result: built (B5): the new period is open from its date; the previous one is closed the day before; the screen of the officer is built (task W3): the periods of the chosen company and the form that names a signer from a date
 
 **Refusals.**
 
