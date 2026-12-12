@@ -201,6 +201,18 @@ export function formatDateTimeInZone(value: Date | string | number | null | unde
   return `${enDate(p)} ${time}`
 }
 
+/** The time (no date) of a value in a fixed zone: `HH:mm[:ss]` in every language — the time half of
+ *  `formatDateTimeInZone/2`, for a cell that shows the date and the time on two lines (SR-13, T-4481). */
+export function formatTimeInZone(
+  value: Date | string | number | null | undefined,
+  o: { timeZone: string; locale?: string; seconds?: boolean },
+): string {
+  if (isBlank(value)) return ''
+  const p = partsOf(value as Date | string | number, o.timeZone)
+  if (!p) return String(value)
+  return `${p.hour}:${p.minute}${o.seconds ? `:${p.second}` : ''}`
+}
+
 /** A date (no time) in a fixed zone: ru, kk, uz `DD-MM-YYYY`, otherwise `Nov 5, 2026`. */
 export function formatDateInZone(value: Date | string | number | null | undefined, o: { timeZone: string; locale?: string }): string {
   if (isBlank(value)) return ''

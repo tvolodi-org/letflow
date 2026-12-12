@@ -27,14 +27,21 @@ function normalizeTaskPage(page: CursorPage<RawTask>): CursorPage<Task> {
   return { ...page, items: page.items.map(normalizeTask) }
 }
 
+/** SR-13 (T-4481): the narrowing and the order of the task list. The server owns them (T-4480):
+ *  `filter` is the scope view (me / group / all), `sort` the column and `dir` its direction. */
+export interface TaskListQuery {
+  status?: TaskStatus
+  instance_id?: string
+  assignee_ref?: string
+  filter?: 'me' | 'group' | 'all'
+  sort?: string
+  dir?: 'asc' | 'desc'
+  cursor?: string
+  page_size?: number
+}
+
 export const tasksApi = {
-  list: (params?: {
-    status?: TaskStatus
-    assignee_ref?: string
-    instance_id?: string
-    cursor?: string
-    page_size?: number
-  }) =>
+  list: (params?: TaskListQuery) =>
     client
       .get<CursorPage<RawTask>>('/api/v1/tasks', params as Record<string, unknown>)
       .then(normalizeTaskPage),
@@ -57,8 +64,8 @@ export const tasksApi = {
       .post<RawTask>(`/api/v1/tasks/${id}/reassign`, { user_id: assigneeRef })
       .then(normalizeTask),
 
-  /** Inbox: pending tasks for the calling user */
-  inbox: (params?: { cursor?: string; page_size?: number }) =>
+  /** Inbox: the tasks of the calling user, narrowed and ordered by the server (T-4480). */
+  inbox: (params?: TaskListQuery) =>
     client
       .get<CursorPage<RawTask>>('/api/v1/tasks/inbox', params as Record<string, unknown>)
       .then(normalizeTaskPage),

@@ -15,6 +15,7 @@ import {
   failureLine,
   isReadableRefusal,
   isSecretName,
+  jsonVerdict,
   readPath,
   redact,
   subst,
@@ -297,13 +298,20 @@ async function apiStep(session: Session | undefined, req: APIRequestContext, ste
   if (res.status() !== want) {
     throw new StepFailure(`do ${call.api} ${call.path}`, `status ${want}`, `status ${res.status()} ${answer.slice(0, 160)}`)
   }
+  let json: unknown
+  try {
+    json = JSON.parse(answer)
+  } catch {
+    json = undefined
+  }
+  // T-4507: what the answer must HOLD, not only the status it carries. A path that names a list item by its key
+  // (never by its position) and a missing one fails the step with a line that names it.
+  const wants = step.expect?.json
+  if (wants && Object.keys(wants).length > 0) {
+    const verdict = jsonVerdict(json, wants)
+    if (!verdict.ok) throw new StepFailure(`do ${call.api} ${call.path}`, verdict.expected, verdict.saw)
+  }
   for (const [name, path] of Object.entries(step.save ?? {})) {
-    let json: unknown
-    try {
-      json = JSON.parse(answer)
-    } catch {
-      json = undefined
-    }
     const v = readPath(json, path)
     if (v === undefined) throw new StepFailure(`do ${call.api} ${call.path}`, `${path} in the answer`, 'no such field')
     vars[name] = v

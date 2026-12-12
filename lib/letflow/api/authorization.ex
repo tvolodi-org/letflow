@@ -1656,6 +1656,10 @@ defmodule Letflow.Api.Authorization do
   def endpoint_policy_key("POST", "/modules/hr/timesheets/:year/:month/close"), do: :HrAccess
   def endpoint_policy_key("POST", "/modules/hr/timesheets/:year/:month/reopen"), do: :HrAccess
   def endpoint_policy_key("GET", "/modules/hr/timesheets/:year/:month/history"), do: :HrAccess
+
+  # T-4408 (HR H1 B5): the Company signer with a date range is the HR officer's, like the card.
+  def endpoint_policy_key("GET", "/modules/hr/signers"), do: :HrAccess
+  def endpoint_policy_key("POST", "/modules/hr/signers"), do: :HrAccess
   # REQ-561 (GH #3194): tenant scheduled jobs, one key for all six routes.
   def endpoint_policy_key("GET", "/scheduled-jobs"), do: :ScheduledJobsManage
   def endpoint_policy_key("GET", "/scheduled-jobs/:id"), do: :ScheduledJobsManage

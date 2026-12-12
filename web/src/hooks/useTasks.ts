@@ -1,6 +1,6 @@
 /** TanStack Query hooks for tasks */
 import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { tasksApi } from '@/api/tasks'
+import { tasksApi, type TaskListQuery } from '@/api/tasks'
 import type { CompleteTaskRequest, TaskStatus } from '@/types/api'
 import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
 import { useAuth } from '@/auth/AuthContext'
@@ -23,13 +23,25 @@ export function useTask(id: string) {
   })
 }
 
-export function useTaskInbox() {
+/**
+ * The task inbox of the calling user, narrowed and ordered by the server (T-4480, SR-13 / T-4481).
+ *
+ * `params` carries the narrowing (`filter`, `status`) and the order (`sort`, `dir`) the screen keeps in
+ * its URL. They are part of the query key: another filter is another read, and the invalidation of
+ * `tasks.inbox()` still reaches every variant of it.
+ *
+ * `poll` is off for a read that only feeds a counter: it refreshes on focus and after every task
+ * action (the invalidation of `tasks.inbox()` reaches it), but it does not add a request to the poll
+ * of the list itself.
+ */
+export function useTaskInbox(params?: TaskListQuery, options?: { poll?: boolean }) {
   const taskKeys = useTenantScopedQueryKeys().tasks
   const pollInterval = Number(import.meta.env.VITE_POLL_INTERVAL_MS ?? 10_000)
+  const poll = options?.poll ?? true
   return useQuery({
-    queryKey: taskKeys.inbox(),
-    queryFn: () => tasksApi.inbox(),
-    refetchInterval: pollInterval,
+    queryKey: taskKeys.inboxFiltered(params ?? {}),
+    queryFn: () => tasksApi.inbox(params),
+    refetchInterval: poll ? pollInterval : false,
     refetchIntervalInBackground: false,
   })
 }

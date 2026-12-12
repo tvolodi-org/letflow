@@ -1,0 +1,230 @@
+# T-4479 (PM, 12 Dec 2026; owner report of 11 Dec 2026, PM decision: queue as product work, p2).
+# SR-12: the screen of the tenants of the platform administrator
+# (web/src/pages/admin/tenants/TenantsPage.tsx) carries a status filter and click-to-sort column
+# headers -- the web task T-4478 (PR #5699), driven by the tenant list API of the backend task
+# T-4477 (PR #5684: GET /api/v1/tenants takes a status filter and a sort column with a direction and
+# says which it applied). This file is the BROWSER SCENARIO of that screen, in the style of the
+# scenarios of this folder: the operator narrows the list by status, sorts it by two columns in both
+# directions, reads the order the screen shows, and finds both the filter and the sort in the
+# address bar.
+#
+# The spec that drives this scenario:
+# web/tests/e2e/pipelines/operator-4-tenant-list-filter-and-sort.pipeline.e2e.spec.ts (written in the
+# same task). The UAT runner plays the spec; the spec plays the steps of this file against the real
+# screen, and every step of this file has its test in the spec (EO-001..EO-005).
+#
+# Data: the scenario READS the list and WRITES NOTHING -- no tenant is created, changed, deactivated
+# or purged. The tenants it reads are the throw-away TEST tenants of the platform tenant (every row
+# carries the TEST badge; the platform's tenant_type defaults to "test"), never a customer of a real
+# installation: the owner decisions D-261 (invented data only) and D-275 (throw-away tenants, QA
+# only) are why the walk reads the QA platform tenant and touches nothing else.
+---
+id: platform-operator-4-tenant-list-filter-and-sort
+scope: platform
+title: The platform operator finds a customer in the list - narrow it by status, sort it by a column in both directions, and read the order that is shown
+version: "1.0"
+tags: [operator, tenants, platform, filtering, sorting]
+
+description: >
+  The platform operator looks after customers as organisations. When the list grows, the operator
+  needs to answer two questions at once: which customers are there now, and in what order. The
+  screen answers both: a filter by status narrows the list to the customers that are active or the
+  ones that are not, and a click on a column header sorts the list by that column, ascending first
+  and descending on the next click. The operator reads the order the screen shows, and the address
+  bar carries both the filter and the sort, so the same view can be sent to a colleague as a link.
+
+pipeline_test: web/tests/e2e/pipelines/operator-4-tenant-list-filter-and-sort.pipeline.e2e.spec.ts
+
+actors:
+  platform_operator: actor-platform-admin
+
+preconditions:
+  - description: >
+      The platform administrator signs in on the platform tenant (the QA login admin-user, the
+      PLATFORM_ADMIN of the roster) and the screen of the tenants opens at /admin/tenants.
+    check: runner_prepared
+    detail: >
+      The roster actor actor-platform-admin is the seeded PLATFORM_ADMIN user of the QA login
+      (test/fixtures/uat/actors.yaml). If the platform administrator cannot sign in, every step is
+      BLOCKED-by-environment, not FAIL.
+  - description: >
+      The list of the platform tenant holds at least two tenants, so that an order can be read at
+      all, and every tenant of it is a throw-away TEST tenant (the row carries the TEST badge).
+    check: custom
+    detail: >
+      With fewer than two tenants the order of the list is the same in every direction and the
+      walk would prove nothing: the steps that read an order are then BLOCKED-by-environment, not
+      FAIL. A tenant of the list that is not a TEST tenant is a finding of the walk (the scenario
+      reads test tenants only).
+  - description: >
+      The list of the platform tenant is not read through a second screen and nothing of it is
+      changed: no tenant is created, deactivated, reactivated or purged by this walk.
+    check: custom
+    detail: >
+      The walk is read-only by design (D-261, D-275): a walk that wrote would leave a customer
+      behind, and a customer of a real installation must never be in the picture of the run.
+
+steps:
+  - step: 1
+    actor: platform_operator
+    action: >
+      The platform operator opens the list of customers (the address /admin/tenants) and reads the
+      screen: the filter of the status above the table (every status and the ones that are not
+      filtered), the column headers that can be sorted, and the rows of the customers.
+    via: gui
+    input:
+      screen: the list of the tenants
+    produces:
+      initial_list: the customers the screen shows before any filter and any sort
+  - step: 2
+    actor: platform_operator
+    action: >
+      The operator chooses the status Active in the filter and reads the list again: every customer
+      of the list is active, and the address bar carries the filter (the parameter status with the
+      value active). Then the operator chooses the status Inactive and reads the same: every
+      customer of the list is inactive, and the address bar carries the other value.
+    via: gui
+    input:
+      status: active, then inactive
+    produces:
+      filtered_list: the customers of the list under the filter of the status
+  - step: 3
+    actor: platform_operator
+    action: >
+      The operator clicks the header of the column "Display name" and reads the order of the list:
+      the names of the customers run from the first to the last, and the header shows the direction
+      of the order (ascending) and the address bar carries the column and the direction. The
+      operator clicks the same header again and reads the order the other way round: the header
+      shows descending and the address bar carries the other direction.
+    via: gui
+    input:
+      sort_by: the display name
+      sort_direction: ascending, then descending
+    produces:
+      name_order: the order of the customers of the list by their display name
+  - step: 4
+    actor: platform_operator
+    action: >
+      The operator clicks the header of the column "Slug" and reads the order of the list: the
+      slugs of the customers run in the sorted order, ascending. The operator clicks the same header
+      again and reads the list the other way round: the slugs run in the opposite order, and the
+      header and the address bar say so.
+    via: gui
+    input:
+      sort_by: the slug
+      sort_direction: ascending, then descending
+    produces:
+      slug_order: the order of the customers of the list by their slug
+  - step: 5
+    actor: platform_operator
+    action: >
+      The operator opens the list with the filter of the status and the sort of the slug in the
+      address bar (status active, sort slug, direction desc): the screen shows the active
+      customers in the sorted order, and the filter and the header show the state of the address.
+      The operator reloads the page and reads the same: the filter and the sort are still there.
+    via: gui
+    input:
+      address: /admin/tenants?status=active&sort=slug&direction=desc
+    produces:
+      combined_state: the filter and the sort of the address, and the order of the list they give
+
+expected_outcomes:
+  - id: EO-001
+    description: >
+      The screen of the customers shows the list with the filter of the status and with the column
+      headers that can be sorted, and every customer of the list is a throw-away TEST tenant.
+    verification:
+      method: gui_screen
+      detail: >
+        Step 1 shows the table of the customers, the filter with its three choices (every status,
+        the active ones, the inactive ones) and the five sortable headers, each of them without a
+        direction yet. Every row of the list carries the badge TEST: the walk reads throw-away test
+        tenants only.
+      evidence: Screenshot of step 1 (the list with the filter and the headers).
+    on_fail:
+      severity: MAJOR
+      business_impact: >
+        The operator cannot find a customer in a list that grows, and the list of a customer
+        installation would show the names of real customers to whoever takes a screenshot of it.
+      suggested_action: route_to_wf03
+  - id: EO-002
+    description: >
+      The filter by the status narrows the list to the customers of that status, and the filter
+      stays in the address bar.
+    verification:
+      method: gui_screen
+      detail: >
+        Step 2 shows only active customers under the filter Active and only inactive customers
+        under the filter Inactive, and the address bar carries the parameter status with the value
+        of the filter that is chosen.
+      evidence: Screenshots of step 2 under both filters, and the address bar of each.
+    on_fail:
+      severity: MAJOR
+      business_impact: >
+        The operator reads a list that holds customers of both states and cannot tell which of them
+        work now.
+      suggested_action: route_to_wf03
+  - id: EO-003
+    description: >
+      A click on a column header sorts the list by that column, in both directions, and the column
+      and the direction stay in the address bar.
+    verification:
+      method: gui_screen
+      detail: >
+        Step 3 shows the names of the customers in the sorted order (ascending after the first
+        click, descending after the second), the header of the column carrying the direction, and
+        the address bar carrying the column (display_name) and the direction (asc, then desc).
+        The order the screen shows is the order the server answers for that sort: the answer names
+        the sort it applied (display_name, asc, then desc), and the two directions give two
+        different orders.
+      evidence: Screenshots of step 3 after both clicks, and the address bar of each.
+    on_fail:
+      severity: MAJOR
+      business_impact: >
+        The operator reads a list in an order nobody agreed on, and a colleague who opens the link
+        reads a different order than the operator did.
+      suggested_action: route_to_wf03
+  - id: EO-004
+    description: >
+      The same holds for a second column: the slug sorts the list in both directions, and the order
+      of the slugs that is shown is the sorted order itself.
+    verification:
+      method: gui_screen
+      detail: >
+        Step 4 shows the slugs of the customers in the ascending order after the first click and in
+        the descending order after the second (the two orders are each other's reverse), the header
+        of the column carrying the direction, and the address bar carrying the column (slug) and the
+        direction. The order the screen shows is the order the server answers for that sort: the
+        answer names the sort it applied (slug, asc, then desc), and the two directions give two
+        different orders.
+      evidence: Screenshots of step 4 after both clicks, and the address bar of each.
+    on_fail:
+      severity: MAJOR
+      business_impact: >
+        The operator cannot put the customers of a list in the order of their identifier, which is
+        the order the support work is written in.
+      suggested_action: route_to_wf03
+  - id: EO-005
+    description: >
+      The filter and the sort work together, and both survive a reload of the page, because the
+      address bar carries them.
+    verification:
+      method: gui_screen
+      detail: >
+        Step 5 shows only active customers in the descending order of the slug, the filter showing
+        Active and the header of the slug showing descending, and the same after the reload (the
+        address bar still carries status active, sort slug and direction desc).
+      evidence: Screenshots of step 5 before and after the reload, and the address bar of both.
+    on_fail:
+      severity: MAJOR
+      business_impact: >
+        The operator loses the view he had built up on every reload, and the link he sends to a
+        colleague shows a list nobody filtered.
+      suggested_action: route_to_wf03
+
+cleanup:
+  cancel_open_instances: false
+  description: >
+    Nothing to clean up: the walk reads the list of the customers and writes nothing, so no tenant
+    is created, changed or purged by it, and no instance is started. The tenants of the platform
+    list stay as they are.

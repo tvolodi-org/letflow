@@ -1,0 +1,41 @@
+{
+  "name": "hr_hiring_application",
+  "display_name": "HR Hiring Application",
+  "description": "T-4433 / HR slice H3 (design h3-hiring.md sections 3 and 4, build task B1). The hiring application of one candidate (step 1 of the hiring process): a document kind with no order-series number. Restricted at install like the other HR types; written only by the HR routes.",
+  "fields": [
+    {
+      "name": "employee_id",
+      "type": "string",
+      "required": true,
+      "queried": true
+    },
+    {
+      "name": "application_date",
+      "type": "date",
+      "required": true,
+      "queried": true
+    },
+    {
+      "name": "wished_position_id",
+      "type": "string"
+    },
+    {
+      "name": "wished_unit_id",
+      "type": "string"
+    },
+    {
+      "name": "wished_start_date",
+      "type": "date"
+    },
+    {
+      "name": "free_text",
+      "type": "string"
+    },
+    {
+      "name": "state",
+      "type": "string",
+      "required": true,
+      "queried": true
+    }
+  ]
+}
