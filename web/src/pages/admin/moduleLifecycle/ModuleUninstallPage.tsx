@@ -125,7 +125,7 @@ export default function ModuleUninstallPage({ initialInstall }: { initialInstall
   const installBody = (id: string | null) => {
     const m = INSTALLABLE_MODULES.find((x) => x.id === id)
     if (!m) return ''
-    const deps = m.dependsOn.length ? `${t.needsModules} ${m.dependsOn.join(', ')}. ` : ''
+    const deps = m.dependsOn.length ? `${t.needsModules} ${m.dependsOn.map((d) => t.moduleName[d] ?? d).join(', ')}. ` : ''
     const perms = m.permissions.length ? `${t.needsPermissions} ${t.access[m.id] ?? ''}. ` : ''
     return `${deps}${perms}${t.rolesNote}`
   }
@@ -157,7 +157,7 @@ export default function ModuleUninstallPage({ initialInstall }: { initialInstall
   return (
     <PageLayout title={t.pageTitle}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-        <section aria-labelledby="install-modules-heading" data-testid="install-modules" style={{ minWidth: 0 }}>
+        <section aria-labelledby="install-modules-heading" data-testid="install-modules">
           <h2 id="install-modules-heading">{t.installHeading}</h2>
           <p>{t.installLede}</p>
           <p>{t.rolesNote}</p>
@@ -179,7 +179,7 @@ export default function ModuleUninstallPage({ initialInstall }: { initialInstall
               columns={[
                 { id: 'order', header: t.order, mono: true, render: (m) => INSTALLABLE_MODULES.indexOf(m) + 1 },
                 { id: 'module', header: t.moduleCol, render: (m) => (<><strong>{t.moduleName[m.id] ?? m.id}</strong> <code>{m.id}</code></>) },
-                { id: 'needs', header: t.needsModules, mono: true, render: (m) => m.dependsOn.join(', ') || '—' },
+                { id: 'needs', header: t.needsModules, render: (m) => m.dependsOn.map((d) => t.moduleName[d] ?? d).join(', ') || '—' },
                 { id: 'access', header: t.needsPermissions, render: (m) => t.access[m.id] ?? '—' },
                 {
                   id: 'action',

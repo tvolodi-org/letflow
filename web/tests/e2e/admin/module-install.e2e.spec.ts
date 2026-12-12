@@ -18,7 +18,7 @@ test.describe('T-4490: install modules is reachable for a tenant administrator',
     await loginWithToken(page, token)
     await page.goto('/admin/module-lifecycle')
     await expect(page.getByTestId('install-modules')).toBeVisible()
-    await expect(page.getByTestId('installable-modules-table')).toContainText('StockRead')
+    await expect(page.getByTestId('installable-modules-table')).toContainText('Storekeeper')
     await expect(page.getByTestId('install-stock').or(page.getByTestId('installed-stock'))).toBeVisible()
   })
 })

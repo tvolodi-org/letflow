@@ -131,7 +131,7 @@ describe('G gating', () => {
     renderRoute('tenantAdmin')
     vi.mocked(client.post).mockResolvedValue({})
     fireEvent.click(await screen.findByTestId('install-stock'))
-    expect(screen.getByText(/Needs these modules first: catalog_items, codes/)).toBeInTheDocument()
+    expect(screen.getByText(/Needs these modules first: catalog_items, Codes/)).toBeInTheDocument()
     expect(screen.getByTestId('installable-modules-table')).toHaveTextContent('Storekeeper')
     fireEvent.change(screen.getByTestId('install-rationale'), { target: { value: 'we count stock' } })
     const before = modulesGets()
