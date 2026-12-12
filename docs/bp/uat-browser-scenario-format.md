@@ -53,6 +53,7 @@ language), `"viewport": "1440x900"`.
 | `expect_not_text` | `{"expect_not_text": "The action failed"}` | a sentence the user must NOT see |
 | `expect_visible` | `{"expect_visible": "Tenants"}` | a text (heading, label, button) is on the screen |
 | `expect_row` | `{"expect_row": "${slug}"}` | a list or table row contains this text |
+| `expect_row_order` | `{"expect_row_order": ["${first}", "${second}"]}` | the rows that hold these texts stand in this order among themselves (the rows between them may be any); see 5d |
 | `expect_readable_refusal` | `{"expect_readable_refusal": "Hostname"}` | under the field with this label a plain sentence appears; it is never the generic "The action failed" and is longer than a few words |
 | `screenshot` | `{"screenshot": "after-fill"}` | an extra named picture (see 4) |
 | `save` | `{"save": {"slug_seen": "row:${slug}"}}` | keeps a text the user saw in a variable for a later step (`row:<text>` = the text of that row; `text:<label>` = the text next to a label) |
@@ -170,6 +171,22 @@ Facts checked against the REAL screen (these were UNVERIFIED in the first versio
   carries no lifecycle row, so the platform step `tenant.install_default_modules` is a no-op), so the example's step
   waits (`blocked_by`) for the change that makes a registered tenant get its default modules; when that lands the
   marker comes off and the step reads the four by their id.
+
+### 5d. The order of the rows (T-4482, scenario BP-TENANT-ADMIN-32-task-list-filter-and-sort.json)
+
+- The verbs of section 2 could name a row (`expect_row`) but not its PLACE, so a scenario could not say that a sort really
+  moved the rows. `expect_row_order` names the rows whose order the run knows: the rows that hold these texts stand in
+  this order among themselves. The rows between them may be any, so a scenario names only the rows whose relative order
+  it can state (the order of a completed task against an open one) and leaves the rest out.
+- The texts are the DATA of the rows (the name of the task or of the process of the run), not labels of the screen, so
+  they are not checked against the message catalogue.
+- The failure line names the two rows and the order that was expected:
+  `step U28 | verb expect_row_order | expected "uat-sr13-node-a1" above "uat-sr13-node-b1" | saw "uat-sr13-node-b1" is above "uat-sr13-node-a1"`.
+- The reader is the driver (web/tests/e2e/uat-browser/driver.ts, the case `expect_row_order`): it reads the rows of the
+  table of the screen (`tbody tr`), finds the row that holds each text and compares the places of the rows.
+- The direction of a sort is a separate thing and is read from the screen itself: the button of a sorted column carries
+  the direction in its name (`Created: ascending`), so a scenario clicks that name to turn the order and to prove that
+  the screen is in that direction.
 
 ## 6. Files and how the leg gets them
 

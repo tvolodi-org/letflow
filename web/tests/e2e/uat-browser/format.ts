@@ -13,6 +13,7 @@ export const VERBS = [
   'expect_not_text',
   'expect_visible',
   'expect_row',
+  'expect_row_order',
   'expect_readable_refusal',
   'screenshot',
   'save',
