@@ -82,10 +82,10 @@
           "PUT /api/v1/modules/hr/officers"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:2187",
+          "lib/letflow/api/authorization.ex:2194",
           "lib/letflow/api/tenant_grants.ex:28",
-          "lib/letflow/modules/hr/router.ex:55",
-          "lib/letflow/modules/hr/router.ex:59",
+          "lib/letflow/modules/hr/router.ex:62",
+          "lib/letflow/modules/hr/router.ex:66",
           "lib/letflow/api/hr_officers.ex:37",
           "web/src/modules/hr/HrOfficersPage.tsx:67",
           "web/src/modules/hr/HrOfficersPage.tsx:94",
@@ -149,9 +149,9 @@
         ],
         "code_refs": [
           "lib/letflow/modules/org/org.ex:343",
-          "lib/letflow/modules/hr/router.ex:75",
-          "lib/letflow/modules/hr/router.ex:84",
-          "lib/letflow/modules/hr/cards.ex:82"
+          "lib/letflow/modules/hr/router.ex:82",
+          "lib/letflow/modules/hr/router.ex:91",
+          "lib/letflow/modules/hr/cards.ex:94"
         ],
         "result": "built: the org employee and its card exist in one write; the list row shows the personnel number, short name, unit, position and status"
       },
@@ -172,11 +172,11 @@
         "code_refs": [
           "lib/letflow/entities/record_history.ex:118",
           "lib/letflow/modules/org/masters.ex:433",
-          "lib/letflow/modules/hr/router.ex:97",
-          "lib/letflow/modules/hr/router.ex:107",
-          "lib/letflow/modules/hr/router.ex:120",
-          "lib/letflow/modules/hr/cards.ex:150",
-          "lib/letflow/modules/hr/cards.ex:192"
+          "lib/letflow/modules/hr/router.ex:104",
+          "lib/letflow/modules/hr/router.ex:114",
+          "lib/letflow/modules/hr/router.ex:127",
+          "lib/letflow/modules/hr/cards.ex:162",
+          "lib/letflow/modules/hr/cards.ex:204"
         ],
         "result": "built (B3: create, list and read; B4: the change of the card and its change log): the change is stored as a new version of the card; History shows who, when, field, old and new value; the audit chain has the fact and the changed field names, never the values"
       }
@@ -294,10 +294,10 @@
           "POST /orders/:id/close (planned)"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/router.ex:137",
-          "lib/letflow/modules/hr/router.ex:151",
-          "lib/letflow/modules/hr/router.ex:158",
+          "lib/letflow/modules/hr/router.ex:161",
+          "lib/letflow/modules/hr/router.ex:175",
           "lib/letflow/modules/hr/router.ex:182",
+          "lib/letflow/modules/hr/router.ex:206",
           "lib/letflow/modules/hr/orders.ex:47",
           "lib/letflow/modules/hr/orders.ex:94"
         ],
@@ -353,7 +353,7 @@
           "POST /api/v1/modules/hr/orders/:id/approve"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/router.ex:189",
+          "lib/letflow/modules/hr/router.ex:213",
           "lib/letflow/modules/hr/orders.ex:130",
           "lib/letflow/modules/hr/orders.ex:159"
         ],
@@ -408,8 +408,8 @@
           "GET /orders/:id/history (planned)"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/router.ex:127",
-          "lib/letflow/modules/hr/router.ex:144",
+          "lib/letflow/modules/hr/router.ex:151",
+          "lib/letflow/modules/hr/router.ex:168",
           "lib/letflow/modules/hr/orders.ex:92"
         ],
         "result": "built: the list; no IIN"
@@ -689,7 +689,7 @@
     "id": "BP-HR-33",
     "area": "hr",
     "title": "Record the tax-deduction ticks and the probation result on the card",
-    "description": "The Chief HR Officer ticks the tax-deduction lines and sets the probation passed mark on the card (H3). PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "description": "The Chief HR Officer ticks the tax-deduction lines and sets the probation passed mark on the card (H3). The ticks are STORED on the card (D-267, В11: the statement prints prefilled the next time): nine yes/no fields tax_deduction_1..tax_deduction_9, named by the line's position on the Ministry form S2 (annex 1 of the order of the Minister of Finance of 1 Feb 2018 No. 102; the wording of each line is not in the repository, so the print task binds the label of each line to the field of its position), plus the date of the statement; they are written by PUT /api/v1/modules/hr/employees/:id/deductions (built in H3 build task B5, T-4434). The probation passed mark is still PLANNED (H3 build task B3): a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
         "role": "Chief HR Officer (a user in the hr_officers list)",
@@ -703,30 +703,40 @@
       {
         "actor": "Chief HR Officer (a user in the hr_officers list)",
         "forms": [
-          "ticks form",
+          "ticks form (planned: hr/employees/:id/deductions)",
           "employee card: probation block"
         ],
         "functions": [
-          "probation passed mark",
-          "change log"
+          "Letflow.Modules.Hr.Cards.set_deductions/4 (built, H3 build task B5)",
+          "the audit line hr_employee_card.deductions_changed (built): it names the fields of the statement, never their values",
+          "change log: the version event of the write (the record's own history)",
+          "probation passed mark (planned: H3 build task B3)"
         ],
         "route": [
-          "planned"
+          "PUT /api/v1/modules/hr/employees/:id/deductions",
+          "planned (the probation mark, H3 build task B3)"
         ],
-        "code_refs": [],
-        "result": "planned: ticks and mark in the change log"
+        "code_refs": [
+          "lib/letflow/modules/hr/cards.ex:241",
+          "lib/letflow/modules/hr/router.ex:138",
+          "priv/modules/hr/entity_definitions/hr_employee_card.json:105"
+        ],
+        "result": "built (B5): the nine ticks and the date of the statement are on the card; the change log shows them; a body equal to the stored statement writes nothing; planned (B3): the probation mark in the change log"
       }
     ],
     "inputs": [
       "nine ticks",
-      "date"
+      "the date of the statement"
     ],
     "outputs": [
       "the ticked card",
-      "the mark"
+      "the mark (planned)"
     ],
     "refusals": [
-      "a caller without HrAccess gets the not-found answer, as for an unknown id; nothing changes"
+      "a caller without HrAccess gets 403 on the route and the same 404 as for an unknown id; nothing changes",
+      "a tick that is not true or false, a date that is not an ISO date and a date in the future are refused 422; nothing is written",
+      "a key that is neither a tick nor the date of the statement is refused 422",
+      "a dismissed card is read-only: refused 422, nothing is written"
     ],
     "scenario": null,
     "uat": "browser outline: test/uat/browser/BP-HR-33-card-hiring-ui.json (written by the web task, D-275); layout in h3-hiring.md section 5. Not walked until built.",
@@ -862,7 +872,7 @@
           "GET /api/v1/modules/hr/employees/:id/documents"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/router.ex:168",
+          "lib/letflow/modules/hr/router.ex:192",
           "lib/letflow/modules/hr/orders.ex:126",
           "lib/letflow/modules/hr/settings.ex:27"
         ],

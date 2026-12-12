@@ -1114,6 +1114,8 @@ defmodule Letflow.Api.Authorization do
   # T-2184: existing-tenant hostname registration is platform scope.
   def endpoint_policy_key("PUT", "/tenants/:slug/hostname"), do: :TenantsManage
   def endpoint_policy_key("DELETE", "/tenants/:slug/hostname"), do: :TenantsManage
+  # T-4483: platform admin resets the first administrator's one-time password.
+  def endpoint_policy_key("POST", "/tenants/:slug/first-admin/reset"), do: :TenantsManage
 
   # REQ-382 / ISS-0993 -- authenticated write path onto the caller's OWN
   # tenant.settings (Letflow.Routers.TenantSettings), mounted at /tenant/settings
@@ -1628,6 +1630,11 @@ defmodule Letflow.Api.Authorization do
   # T-4407 (HR B4): the change of a card and its change log are the HR officer's.
   def endpoint_policy_key("PATCH", "/modules/hr/employees/:id"), do: :HrAccess
   def endpoint_policy_key("GET", "/modules/hr/employees/:id/history"), do: :HrAccess
+  # T-4434 (HR H3 B5): the tax-deduction ticks of the card are the HR officer's, like the card
+  # itself. The module manifest cannot carry this key: a `route_policies` entry may only name a
+  # permission of the module's own (catalog rule: `{:undeclared_route_permission, permission}`),
+  # and `:HrAccess` is a core permission.
+  def endpoint_policy_key("PUT", "/modules/hr/employees/:id/deductions"), do: :HrAccess
   # T-4425 (HR B2): the draft order routes of module hr are the HR officer's.
   def endpoint_policy_key("GET", "/modules/hr/orders"), do: :HrAccess
   def endpoint_policy_key("POST", "/modules/hr/orders"), do: :HrAccess

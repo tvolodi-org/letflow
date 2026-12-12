@@ -362,6 +362,8 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  # T-4407: the change of a card and its change log (H1 B4), declared tenant-wide
                  {"PATCH", "/employees/:id", :tenant_wide},
                  {"GET", "/employees/:id/history", :tenant_wide},
+                 # T-4434: the tax-deduction ticks of the card (H3 B5), declared tenant-wide
+                 {"PUT", "/employees/:id/deductions", :tenant_wide},
                  # T-4426: Execute and approve (mode one person), tenant-wide
                  {"POST", "/orders/:id/approve", :tenant_wide},
                  # T-4427: cancel by a cancelling order, tenant-wide
