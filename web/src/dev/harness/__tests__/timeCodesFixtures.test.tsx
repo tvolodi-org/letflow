@@ -27,6 +27,15 @@ afterEach(() => {
   document.documentElement.removeAttribute('lang')
 })
 
+/** The real shell settles after its memberships read. On a busy machine that takes longer than the default
+ *  budget of testing-library (1000 ms) — the file failed in the checks gate of 12 Dec 2026 with an expired
+ *  wait, not with a wrong value — so the waits of this file carry the budget the repository uses for a slow
+ *  render (see stockNegativeBalance.test.tsx in this folder). The assertions are unchanged. */
+const SHELL_WAIT = { timeout: 10_000 }
+
+/** The budget of a test (5000 ms by default in vitest) must outlast the wait above. */
+const TEST_TIMEOUT = 20_000
+
 describe('the harness screens of the time codes', () => {
   it('registers the screen of the shell next to the screen alone', () => {
     expect(Object.keys(HARNESS_SCREENS)).toEqual(expect.arrayContaining(['time-codes', 'time-codes-shell']))
@@ -34,19 +43,19 @@ describe('the harness screens of the time codes', () => {
 
   it('the screen of the shell shows the entry of the screen in the navigation of the shell', async () => {
     renderHarness('time-codes-shell')
-    const entry = await screen.findByRole('link', { name: 'Time codes' })
+    const entry = await screen.findByRole('link', { name: 'Time codes' }, SHELL_WAIT)
     expect(entry.getAttribute('href')).toBe('/admin/time-codes')
-  })
+  }, TEST_TIMEOUT)
 
   it('the screen of the shell shows the table of the kinds of time', async () => {
     renderHarness('time-codes-shell')
-    expect(await screen.findByTestId('time-code-kind-worked_day')).toBeTruthy()
-    expect(await screen.findByTestId('time-code-code-worked_day')).toBeTruthy()
-  })
+    expect(await screen.findByTestId('time-code-kind-worked_day', undefined, SHELL_WAIT)).toBeTruthy()
+    expect(await screen.findByTestId('time-code-code-worked_day', undefined, SHELL_WAIT)).toBeTruthy()
+  }, TEST_TIMEOUT)
 
   it('the entry of the screen is in the navigation in Russian too', async () => {
     renderHarness('time-codes-shell', '?lang=ru')
-    const entry = await screen.findByRole('link', { name: 'Коды времени' })
+    const entry = await screen.findByRole('link', { name: 'Коды времени' }, SHELL_WAIT)
     expect(entry.getAttribute('href')).toBe('/admin/time-codes')
-  })
+  }, TEST_TIMEOUT)
 })
