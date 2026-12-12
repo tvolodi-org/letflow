@@ -6,7 +6,7 @@ import type { UiLocale } from '@/i18n/uiLocaleStore'
 export interface InstallableModule {
   id: string
   dependsOn: readonly string[]
-  /** Permission atoms that its menu items need (named in the dialog, never gated here: D-277). */
+  /** Permission atoms that its menu items need (data only; the screen shows the plain `access` text; never gated here: D-277). */
   permissions: readonly string[]
 }
 
@@ -39,6 +39,13 @@ export interface ModuleLifecycleMessages {
   done: (id: string) => string
   failed: string
   loading: string
+  pageTitle: string
+  moduleCol: string
+  installedHeading: string
+  uninstall: string
+  uninstallTitle: (id: string) => string
+  moduleName: Record<string, string>
+  access: Record<string, string>
 }
 
 export const moduleLifecycleMessages: Record<UiLocale, ModuleLifecycleMessages> = {
@@ -59,6 +66,20 @@ export const moduleLifecycleMessages: Record<UiLocale, ModuleLifecycleMessages> 
     done: (id) => `Module ${id} is installed.`,
     failed: 'The module was not installed. Install the modules it needs first, then try again.',
     loading: 'Loading installed modules…',
+    pageTitle: 'Module lifecycle',
+    moduleCol: 'Module',
+    installedHeading: 'Installed modules',
+    uninstall: 'Uninstall',
+    uninstallTitle: (id) => `Uninstall ${id}?`,
+    moduleName: { codes: 'Codes', stock: 'Stock', assets: 'Assets', maintenance: 'Maintenance', hr: 'HR', procurement: 'Procurement' },
+    access: {
+      codes: 'Nothing to give',
+      stock: 'Role "Storekeeper"',
+      assets: 'A group with the assets access (read, post)',
+      maintenance: 'A group with the maintenance access (read, orders)',
+      hr: 'A group with the HR officers access',
+      procurement: 'A group with the purchase requests access (read, write)',
+    },
   },
   ru: {
     installHeading: 'Установка модулей',
@@ -77,6 +98,20 @@ export const moduleLifecycleMessages: Record<UiLocale, ModuleLifecycleMessages> 
     done: (id) => `Модуль ${id} установлен.`,
     failed: 'Модуль не установлен. Сначала установите нужные ему модули и повторите.',
     loading: 'Загрузка установленных модулей…',
+    pageTitle: 'Жизненный цикл модулей',
+    moduleCol: 'Модуль',
+    installedHeading: 'Установленные модули',
+    uninstall: 'Удалить',
+    uninstallTitle: (id) => `Удалить ${id}?`,
+    moduleName: { codes: 'Коды', stock: 'Склад', assets: 'Активы', maintenance: 'Обслуживание', hr: 'Кадры', procurement: 'Закупки' },
+    access: {
+      codes: 'Ничего назначать не нужно',
+      stock: 'Роль «Кладовщик»',
+      assets: 'Группа с доступом к активам (чтение, проведение)',
+      maintenance: 'Группа с доступом к обслуживанию (чтение, заказы)',
+      hr: 'Группа с доступом кадровых специалистов',
+      procurement: 'Группа с доступом к заявкам на закупку (чтение, запись)',
+    },
   },
   kk: {
     installHeading: 'Модульдерді орнату',
@@ -95,5 +130,19 @@ export const moduleLifecycleMessages: Record<UiLocale, ModuleLifecycleMessages> 
     done: (id) => `${id} модулі орнатылды.`,
     failed: 'Модуль орнатылмады. Алдымен оған қажет модульдерді орнатып, қайталаңыз.',
     loading: 'Орнатылған модульдер жүктелуде…',
+    pageTitle: 'Модульдердің өмірлік циклі',
+    moduleCol: 'Модуль',
+    installedHeading: 'Орнатылған модульдер',
+    uninstall: 'Жою',
+    uninstallTitle: (id) => `${id} жою керек пе?`,
+    moduleName: { codes: 'Кодтар', stock: 'Қойма', assets: 'Активтер', maintenance: 'Қызмет көрсету', hr: 'Кадрлар', procurement: 'Сатып алу' },
+    access: {
+      codes: 'Ештеңе тағайындау қажет емес',
+      stock: '«Қоймашы» рөлі',
+      assets: 'Активтерге қолжетімділігі бар топ (оқу, өткізу)',
+      maintenance: 'Қызмет көрсетуге қолжетімділігі бар топ (оқу, тапсырыстар)',
+      hr: 'Кадр мамандарының қолжетімділігі бар топ',
+      procurement: 'Сатып алу өтініштеріне қолжетімділігі бар топ (оқу, жазу)',
+    },
   },
 }

@@ -49,5 +49,6 @@ const shell = (child: ReactElement): ReactElement => (
 
 export const moduleInstallScreens: HarnessScreen[] = [
   { name: 'module-install', routes, render: () => shell(<ModuleUninstallPage />) },
+  { name: 'module-install-dialog', routes, render: () => shell(<ModuleUninstallPage initialInstall="assets" />) },
   { name: 'module-install-hint', routes, render: () => shell(<TenantDashboardPage />) },
 ]
