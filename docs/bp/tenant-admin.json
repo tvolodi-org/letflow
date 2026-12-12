@@ -1417,7 +1417,7 @@
       "an upgrade whose plan_hash is not the current plan's, or when the module is up to date: 409 code plan_mismatch, nothing applied (lib/letflow/module_upgrade/apply.ex:253)"
     ],
     "scenario": "test/uat/processes/BP-TENANT-ADMIN-19-install-and-upgrade-modules.json",
-    "browser_scenario": "yes: test/uat/browser/BP-TENANT-ADMIN-19-first-admin-installs-module.json (the first administrator of a fresh tenant installs a module and its menu items appear)",
+    "browser_scenario": "yes: test/uat/browser/BP-TENANT-ADMIN-19-first-admin-installs-module.json (the first administrator of a fresh tenant installs a module and its menu items appear); yes: test/uat/browser/BP-TENANT-ADMIN-19-install-modules-in-order.json (the install order on a throw-away tenant of the run: the refusal that names the missing module (the 422 'missing dependency' of the refusals above, playable here because the tenant of the run is purged at the end), then the installs in the right order, each with the notification that names the module)",
     "status": "implemented",
     "automation": "runner"
   },
