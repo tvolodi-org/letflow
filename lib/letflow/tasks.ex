@@ -242,25 +242,69 @@ defmodule Letflow.Tasks do
   def list_tasks(params, opts) do
     prefix = Keyword.fetch!(opts, :prefix)
     page_size = Map.fetch!(params, :page_size)
+    sort = Map.get(params, :sort)
 
-    with {:ok, cursor_seek} <- decode_list_cursor(Map.get(params, :cursor)) do
+    with {:ok, seek} <- decode_page_position(Map.get(params, :cursor), sort) do
       query =
         Task
         |> filter_by_status(Map.get(params, :status))
         |> filter_by_instance_id(Map.get(params, :instance_id))
         |> filter_by_assignee_scope(Map.get(params, :assignee_scope, :unfiltered))
         |> filter_by_scope(Map.get(params, :scope, :all))
-        |> filter_by_list_cursor(cursor_seek)
-        |> order_by([t], desc: t.inserted_at, desc: t.id)
-        |> limit(^(page_size + 1))
+        |> filter_by_view(Map.get(params, :view))
         |> join(:left, [t], s in InstanceDefinitionSnapshot, on: s.instance_id == t.instance_id)
+        |> order_and_seek(sort, seek)
+        |> limit(^(page_size + 1))
         |> select([t, s], {t, s.definition_ver})
 
       rows = Repo.all(query, prefix: prefix)
-      {page, next_cursor} = split_list_page(rows, page_size)
+      {page, next_cursor} = split_list_page(rows, page_size, sort, seek)
 
       {:ok, %{items: page, next_cursor: next_cursor}}
     end
+  end
+
+  @sort_keys ~w(created_at status issuer assignee process_code instance_id)
+
+  @doc "The sort keys `list_tasks/2` accepts in `params.sort` (`{key, :asc | :desc}`)."
+  @spec sort_keys() :: [String.t()]
+  def sort_keys, do: @sort_keys
+
+  @doc """
+  Process code (the definition name) and issuer (the person who started the instance) of the
+  given tasks' instances, for the list columns. `%{instance_id => %{process_code, issuer_id,
+  issuer_name}}`; an instance without a row is absent.
+  """
+  @spec instance_columns([Task.t()], opts()) :: %{String.t() => map()}
+  def instance_columns([], _opts), do: %{}
+
+  def instance_columns(tasks, opts) do
+    prefix = Keyword.fetch!(opts, :prefix)
+    ids = tasks |> Enum.map(& &1.instance_id) |> Enum.uniq()
+
+    rows =
+      from(p in InstanceProjection,
+        left_join: d in Letflow.Definitions.ProcessDefinition,
+        on: d.id == p.definition_id,
+        where: p.instance_id in ^ids,
+        select: {p.instance_id, d.name, p.started_by}
+      )
+      |> Repo.all(prefix: prefix)
+
+    names =
+      Audit.user_names(
+        rows |> Enum.map(&elem(&1, 2)) |> Enum.reject(&is_nil/1) |> Enum.uniq(),
+        prefix
+      )
+
+    Map.new(rows, fn {instance_id, code, started_by} ->
+      {to_string(instance_id),
+       %{
+         process_code: code,
+         issuer_id: started_by && to_string(started_by),
+         issuer_name: started_by && Map.get(names, to_string(started_by))
+       }}
+    end)
   end
 
   @doc """
@@ -1166,6 +1210,82 @@ defmodule Letflow.Tasks do
     )
   end
 
+  # The three scope views of the task inbox, applied over the whole list (T-4480; the client used to
+  # narrow only the page it had loaded). `me` = mine or open to claim, `group` = open to claim,
+  # `all` = no narrowing. A view only ever narrows; it never widens the caller's assignee scope.
+  defp filter_by_view(query, nil), do: query
+  defp filter_by_view(query, {:all, _user_id}), do: query
+
+  defp filter_by_view(query, {:group, _user_id}) do
+    from(t in query,
+      where:
+        t.status == :pending and
+          (is_nil(t.assignee_ref) or is_nil(t.assignee_type) or
+             t.assignee_type in ["ROLE", "GROUP", "STARTER"])
+    )
+  end
+
+  defp filter_by_view(query, {:me, user_id}) do
+    from(t in query,
+      where:
+        (t.assignee_type == "USER" and t.assignee_ref == ^user_id) or
+          (t.assignee_type == "STARTER" and t.starter_id == type(^starter_id(user_id), Ecto.UUID)) or
+          (t.status == :pending and
+             (is_nil(t.assignee_ref) or is_nil(t.assignee_type) or
+                t.assignee_type in ["ROLE", "GROUP", "STARTER"]))
+    )
+  end
+
+  # Default order: newest first, seek by (inserted_at, id). A chosen sort pages by offset (the sort
+  # keys are joined, nullable and not unique); `id` is always the last tiebreaker.
+  defp order_and_seek(query, nil, seek) do
+    query
+    |> filter_by_list_cursor(seek)
+    |> order_by([t], desc: t.inserted_at, desc: t.id)
+  end
+
+  defp order_and_seek(query, {key, dir}, offset) do
+    query
+    |> join(:left, [t], p in InstanceProjection, on: p.instance_id == t.instance_id, as: :p)
+    |> join(:left, [p: p], d in Letflow.Definitions.ProcessDefinition,
+      on: d.id == p.definition_id,
+      as: :d
+    )
+    |> join(:left, [p: p], i in Letflow.Identity.User, on: i.id == p.started_by, as: :issuer)
+    |> join(:left, [t], a in Letflow.Identity.User,
+      on: t.assignee_type == "USER" and fragment("?::text", a.id) == t.assignee_ref,
+      as: :assignee
+    )
+    |> order_by(^sort_order(key, dir))
+    |> offset(^(offset || 0))
+  end
+
+  defp sort_order("created_at", dir),
+    do: [{dir, dynamic([t], t.inserted_at)}, {dir, dynamic([t], t.id)}]
+
+  defp sort_order("status", dir), do: [{dir, dynamic([t], t.status)}, {dir, dynamic([t], t.id)}]
+
+  defp sort_order("instance_id", dir),
+    do: [{dir, dynamic([t], t.instance_id)}, {dir, dynamic([t], t.id)}]
+
+  defp sort_order("process_code", dir),
+    do: [{dir, dynamic([d: d], d.name)}, {dir, dynamic([t], t.id)}]
+
+  defp sort_order("issuer", dir) do
+    [
+      {dir, dynamic([issuer: i], coalesce(i.display_name, i.username))},
+      {dir, dynamic([t], t.id)}
+    ]
+  end
+
+  defp sort_order("assignee", dir) do
+    [
+      {dir,
+       dynamic([t, assignee: a], coalesce(a.display_name, coalesce(a.username, t.assignee_ref)))},
+      {dir, dynamic([t], t.id)}
+    ]
+  end
+
   defp filter_by_scope(query, :all), do: query
   defp filter_by_scope(query, :none), do: from(t in query, where: false)
 
@@ -1223,19 +1343,56 @@ defmodule Letflow.Tasks do
   # `rows` are now `{Task.t(), form_version}` pairs (REQ-126's
   # instance_definition_snapshots left_join) -- pagination itself stays keyed
   # on the Task half only; the tuple just rides along unchanged.
-  defp split_list_page(rows, page_size) when length(rows) > page_size do
+  defp split_list_page(rows, page_size, sort, seek) when length(rows) > page_size do
     {page, [_extra_row]} = Enum.split(rows, page_size)
-    {page, build_list_next_cursor(List.last(page))}
+    {page, build_list_next_cursor(List.last(page), sort, next_offset(sort, seek, page_size))}
   end
 
-  defp split_list_page(rows, _page_size), do: {rows, nil}
+  defp split_list_page(rows, _page_size, _sort, _seek), do: {rows, nil}
 
-  defp build_list_next_cursor({%Task{id: id, inserted_at: inserted_at}, _form_version}) do
+  defp next_offset(nil, _seek, _page_size), do: nil
+  defp next_offset(_sort, seek, page_size), do: (seek || 0) + page_size
+
+  # A chosen sort pages by offset: the cursor is the default shape plus a fourth slot.
+  defp decode_page_position(raw, nil), do: decode_list_cursor(raw)
+  defp decode_page_position(nil, _sort), do: {:ok, 0}
+
+  defp decode_page_position(raw, _sort) when is_binary(raw) do
+    with {:ok, %Pagination.Cursor{inner: inner}} <-
+           Pagination.decode_cursor(raw, @list_cursor_prefix, byte_size(@list_cursor_prefix)),
+         {:ok, [_id, _inserted_at, offset]} <-
+           Pagination.decode_seek_parts(inner, @list_cursor_prefix, [
+             :skip,
+             :uuid,
+             :datetime_us,
+             :int
+           ]),
+         true <- offset >= 0 do
+      {:ok, offset}
+    else
+      {:error, :wrong_endpoint} -> {:error, :wrong_endpoint}
+      {:error, :expired} -> {:error, :expired}
+      _ -> {:error, :invalid_cursor}
+    end
+  end
+
+  defp build_list_next_cursor(
+         {%Task{id: id, inserted_at: inserted_at}, _form_version},
+         sort,
+         next_offset
+       ) do
     mint_time_us = System.system_time(:microsecond)
     inserted_at_us = DateTime.to_unix(inserted_at, :microsecond)
 
-    @list_cursor_prefix
-    |> Pagination.build_raw_cursor_timestamp_key(mint_time_us, id, inserted_at_us)
-    |> Pagination.encode_cursor()
+    raw =
+      Pagination.build_raw_cursor_timestamp_key(
+        @list_cursor_prefix,
+        mint_time_us,
+        id,
+        inserted_at_us
+      )
+
+    raw = if sort, do: "#{raw}:#{next_offset}", else: raw
+    Pagination.encode_cursor(raw)
   end
 end
