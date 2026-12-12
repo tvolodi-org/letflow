@@ -14,6 +14,7 @@ export const VERBS = [
   'expect_visible',
   'expect_row',
   'expect_readable_refusal',
+  'expect_value_shape',
   'screenshot',
   'save',
   'record_text',
@@ -34,6 +35,16 @@ export interface MailRead {
   subject?: string
   /** variable name -> a regular expression whose first group is the value (a password's name must say so: rule 3). */
   save: Record<string, string>
+}
+/**
+ * T-4485: the argument of the verb `expect_value_shape`: the element that holds the value (its test
+ * id -- a secret has no visible text of its own to look for) and the shape the value must have (a
+ * regular expression). The value is read, checked and forgotten: it never reaches a line, a note or
+ * a picture.
+ */
+export interface ValueShape {
+  id: string
+  pattern: string
 }
 export interface Step {
   id: string
@@ -88,8 +99,9 @@ export function labelsOf(el: UiElement): string[] {
   const out: string[] = []
   for (const [verb, arg] of Object.entries(el)) {
     // `screenshot` and `save` name no text of the screen; `record_text` names the NOTE the run keeps,
-    // not a text the user must see (T-4372).
-    if (verb === 'screenshot' || verb === 'save' || verb === 'record_text') continue
+    // not a text the user must see (T-4372); `expect_value_shape` names a test id and a shape, no
+    // text of the screen (T-4485).
+    if (verb === 'screenshot' || verb === 'save' || verb === 'record_text' || verb === 'expect_value_shape') continue
     if (verb === 'open') {
       if (typeof arg === 'string' && arg.startsWith('menu:')) out.push(arg.slice(5))
     } else if (verb === 'fill' || verb === 'select') {
@@ -224,6 +236,21 @@ export function validateScenario(raw: unknown, catalogueText?: string): string[]
           }
           if (verb === 'record_text' && (typeof arg !== 'string' || arg.trim() === '')) {
             p.push(`${at}: record_text needs the name of the note the run keeps (a non-empty string)`)
+          }
+          if (verb === 'expect_value_shape') {
+            // T-4485: the element that holds the value (its test id) and the shape it must have.
+            if (!plain(arg) || typeof (arg as { id?: unknown }).id !== 'string' || !(arg as { id: string }).id) {
+              p.push(`${at}: expect_value_shape needs the test id of the element that holds the value`)
+            }
+            if (!plain(arg) || typeof (arg as { pattern?: unknown }).pattern !== 'string' || !(arg as { pattern: string }).pattern) {
+              p.push(`${at}: expect_value_shape needs the shape the value must have (a pattern)`)
+            } else {
+              try {
+                new RegExp((arg as { pattern: string }).pattern)
+              } catch {
+                p.push(`${at}: expect_value_shape pattern "${(arg as { pattern: string }).pattern}" is not a valid pattern`)
+              }
+            }
           }
           labels.push(...labelsOf(el as UiElement))
         }

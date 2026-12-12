@@ -4,7 +4,8 @@ Owner, PM 8 Dec 2026: "UAT is the UAT runner, a robot, testing like an end user 
 This page is the format a business analyst writes WITHOUT CODE. It is a specification: the driver that plays it
 is built (T-4348; section 7 lists what is left). Process row: BP-PLATFORM-48 in docs/bp/platform.json.
 
-Read at origin/main, 10 Dec 2026 (every pointer was opened):
+Read at origin/main, 12 Dec 2026 (commit 3b0cf11c; every pointer was opened). T-4485 added the verb
+`expect_value_shape` (section 2) and the `data-secret` rule of section 3:
 - the API scenario format: test/uat/processes/BP-PLATFORM-01-register-tenant.json (fields `id`, `bp_entry`, `title`,
   `description`, `tenant`, `inputs`, `dry_run`, `outputs`, `steps`, `cleanup`, `defaults`, `platform_residue`,
   `residue_check`; a step has `id`, `actor`, `says`, `do`, `expect`, `save`, and optionally `requires`, `skip_if`,
@@ -54,6 +55,7 @@ language), `"viewport": "1440x900"`.
 | `expect_visible` | `{"expect_visible": "Tenants"}` | a text (heading, label, button) is on the screen |
 | `expect_row` | `{"expect_row": "${slug}"}` | a list or table row contains this text |
 | `expect_readable_refusal` | `{"expect_readable_refusal": "Hostname"}` | under the field with this label a plain sentence appears; it is never the generic "The action failed" and is longer than a few words |
+| `expect_value_shape` | `{"expect_value_shape": {"id": "tenant-first-admin-password", "pattern": "^\\S{8,}$"}}` | a value of the right shape is shown in the element with that test id: the robot reads the value, checks the shape and forgets it — the value itself never reaches a line, a note or a picture (T-4485) |
 | `screenshot` | `{"screenshot": "after-fill"}` | an extra named picture (see 4) |
 | `save` | `{"save": {"slug_seen": "row:${slug}"}}` | keeps a text the user saw in a variable for a later step (`row:<text>` = the text of that row; `text:<label>` = the text next to a label) |
 | `record_text` | `{"record_text": "the sign-in page"}` | keeps the WORDS of the page the user is looking at as TEXT of the run (see 4b): the host of the address bar and the visible text (the headings, the field labels, the button texts). The value of a password field is not text and never in it; every secret the run knows is masked out of it |
@@ -66,6 +68,13 @@ Note on `select`: today the registration form draws Tenant type and Invitation l
 though the definition lists their allowed values (TaskDetail.tsx:322-341 renders every non-boolean, non-number field
 as a text input; the lists `test|production` and `ru|kk|en` are in definition_v4.ex:52-53). So a scenario of today
 uses `fill` for them; `select` is for a screen that has a real drop-down. This is also a finding for the form owner.
+
+Note on `expect_value_shape` (T-4485): it names the element by its TEST ID, because a secret has no visible text of its
+own to look for; the step says why in `says`. The value is read, checked against the pattern and forgotten: it is
+never in a `save`, never in a line of the log and never in a note. The element that holds it carries `data-secret` in
+the screen (the convention of `web/src/lib/problemReport/screenShot.ts`), so every picture of the run masks it, and the
+run masks every value it sees marked that way in its lines and its notes. A value of another shape fails the step with a
+line that names the SHAPE and not the value.
 
 ## 3. Rules
 
@@ -80,7 +89,9 @@ uses `fill` for them; `select` is for a screen that has a real drop-down. This i
    wait is `wait_s` on the step (default 30).
 3. NO SECRETS IN THE PICTURES. Password inputs and inputs marked as secret are masked in every picture, as the
    problem-report picture does (web/src/lib/problemReport/screenShot.ts). A value of a password or token is never in
-   `save`, the failure line or the report.
+   `save`, the failure line or the report. A screen that shows a secret as TEXT (the one-time password of a first
+   administrator, T-4485) marks the element with `data-secret`, so the picture masks it, and the run masks the value
+   in its lines and its notes as well.
 4. NAMES ARE CHECKED AGAINST THE CATALOGUE. A label or text written in a scenario must exist in the screen's
    message catalogue in that language (web/src; the task screen: taskMessages.ts). The check step greps it.
 5. API steps stay for setup and cleanup. A UI step never calls the API to "make it pass".

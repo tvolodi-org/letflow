@@ -321,6 +321,137 @@ describe('an API step that must HOLD something (T-4507)', () => {
   })
 })
 
+describe('the verb expect_value_shape (T-4485): a value of the right shape, and the value itself nowhere', () => {
+  const VALUE = 'Zq8-one-time-VALUE'
+
+  /** A page that shows the result panel of the row action: the one-time password in a [data-secret]
+   *  element, the warning in an alert. */
+  function fakePanel(value: string) {
+    const texts: Record<string, string> = {
+      body: `One-time password: ${value}\nInvitation not sent`,
+      '[role="alert"]': `The panel holds ${value}`,
+      '[data-testid="toast"], [role="status"]': '',
+      'h1, h2, [role="heading"]': 'Tenants',
+      '[data-secret]': value,
+    }
+    const locator = (sel: string) => {
+      const text = texts[sel] ?? ''
+      const node = {
+        innerText: async () => text,
+        count: async () => (text ? 1 : 0),
+        nth: () => node,
+        first: () => node,
+      }
+      return node
+    }
+    return {
+      url: () => 'https://qa.example/admin/tenants',
+      locator,
+      getByTestId: () => ({ waitFor: async () => undefined, innerText: async () => value }),
+      screenshot: async () => undefined,
+      waitForTimeout: async () => undefined,
+    } as never
+  }
+
+  function scenario(steps: unknown[]): Scenario {
+    return {
+      id: 'fake',
+      mode: 'browser',
+      language: 'en',
+      viewport: '1440x900',
+      steps: steps as never,
+      cleanup: [{ id: 'c1', actor: 'admin', do: { api: 'GET', path: '/x' }, expect: { status: 200 } }],
+    }
+  }
+
+  async function play(s: Scenario, page: unknown, notes: string[]): Promise<void> {
+    const vars: Record<string, string> = {}
+    const reg = new ActorRegistry<Session>(
+      {},
+      async () => ({ session: { page: page as never, context: {} as never, bearer: async () => 'Bearer admin' }, secrets: [] }),
+      vars,
+    )
+    await playScenario(s, reg, vars, {
+      outDir: join(ROOT, 'web', 'test-results', 'uat-browser-offline'),
+      base: 'https://qa.example',
+      request: { fetch: async () => ({ status: () => 200, text: async () => '{}' }) } as never,
+      record: (text) => {
+        notes.push(text)
+      },
+    })
+  }
+
+  it('is a known verb and needs the element and the shape', () => {
+    const s = good()
+    s.steps[0].ui.push({ expect_value_shape: { id: 'tenant-first-admin-password', pattern: '^\\S{8,}$' } })
+    expect(validateScenario(s)).toEqual([])
+    const noId = good()
+    noId.steps[0].ui.push({ expect_value_shape: { pattern: '^\\S{8,}$' } })
+    expect(validateScenario(noId).join()).toMatch(/needs the test id of the element that holds the value/)
+    const noPattern = good()
+    noPattern.steps[0].ui.push({ expect_value_shape: { id: 'tenant-first-admin-password' } })
+    expect(validateScenario(noPattern).join()).toMatch(/needs the shape the value must have/)
+    const badPattern = good()
+    badPattern.steps[0].ui.push({ expect_value_shape: { id: 'x', pattern: '([' } })
+    expect(validateScenario(badPattern).join()).toMatch(/is not a valid pattern/)
+  })
+
+  it('names no text of the screen: the catalogue check does not see it', () => {
+    const s = good()
+    s.catalogue = 'c.ts'
+    s.steps[0].ui.push({ expect_value_shape: { id: 'tenant-first-admin-password', pattern: '^\\S{8,}$' } })
+    const cat = "const m = { slug: 'Slug', menu: 'Register tenant', type: 'Tenant type' }"
+    expect(validateScenario(s, cat)).toEqual([])
+  })
+
+  it('a value of the right shape passes, and the value never reaches a note', async () => {
+    const notes: string[] = []
+    const s = scenario([{ id: 'S1', actor: 'admin', ui: [{ expect_value_shape: { id: 'tenant-first-admin-password', pattern: '^\\S{8,}$' } }] }])
+    await play(s, fakePanel(VALUE), notes)
+    expect(notes).toEqual([])
+  })
+
+  it('a value of another shape fails the step with one line that names the shape and not the value', async () => {
+    const notes: string[] = []
+    const s = scenario([{ id: 'S1', actor: 'admin', ui: [{ expect_value_shape: { id: 'tenant-first-admin-password', pattern: '^\\S{8,}$' } }] }])
+    await expect(play(s, fakePanel('***'), notes)).rejects.toThrow(
+      /^step S1 \| verb expect_value_shape \| expected a value of the shape \^\\S\{8,\}\$ \| saw a value of another shape is shown/,
+    )
+    await expect(play(s, fakePanel('***'), notes)).rejects.not.toThrow(/Zq8|\*\*\*/)
+  })
+
+  it('a secret that is on the screen is masked in the failure line of another verb', async () => {
+    const notes: string[] = []
+    const s = scenario([{ id: 'S1', actor: 'admin', ui: [{ expect_text: 'Nothing like this' }] }])
+    await expect(play(s, fakePanel(VALUE), notes)).rejects.toThrow(/saw The panel holds \*\*\*/)
+    await expect(play(s, fakePanel(VALUE), notes)).rejects.not.toThrow(new RegExp(VALUE))
+  })
+
+  it('the words of the screen are kept without the secret that is on it', async () => {
+    const notes: string[] = []
+    const s = scenario([{ id: 'S1', actor: 'admin', ui: [{ record_text: 'the result panel' }] }])
+    await play(s, fakePanel(VALUE), notes)
+    expect(notes).toHaveLength(1)
+    expect(notes[0]).toContain('the result panel')
+    expect(notes[0]).not.toContain(VALUE)
+  })
+
+  it('the browser scenario of the reset (T-4485) asserts the shape of the password and saves no password', () => {
+    const raw = JSON.parse(readFileSync(join(DIR, 'BP-PLATFORM-01-first-admin-reset-ui.json'), 'utf8')) as Scenario
+    const shape = raw.steps.flatMap((s) => s.ui ?? []).find((el) => 'expect_value_shape' in el) as
+      | { expect_value_shape: { id: string; pattern: string } }
+      | undefined
+    expect(shape).toBeDefined()
+    expect(shape!.expect_value_shape.id).toBe('tenant-first-admin-password')
+    expect(shape!.expect_value_shape.pattern).toBe('^\\S{8,}$')
+    // Rule 3: a password is never saved by a scenario, and the run never writes it down.
+    const saved = raw.steps.flatMap((s) => Object.keys(s.save ?? {}))
+    expect(saved.filter((k) => /pass|secret|token/i.test(k))).toEqual([])
+    // The throw-away tenant is purged at the end.
+    expect(raw.cleanup.map((s) => s.do?.path)).toContain('/api/v1/tenants/${slug}/purge')
+  })
+})
+
 describe('the button the user calls by its label', () => {
   // The task filter carries a COUNT BADGE: the visible text of "All Tasks" is "All Tasks 50"
   // (TaskInboxPage.tsx). The robot must find it by the label the user reads (the nightly browser run of
