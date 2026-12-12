@@ -44,6 +44,13 @@ describe('describeInstallError', () => {
     expect(describeInstallError(err(422, 'missing dependency: org'), 'hr', none, 'en')).toContain('hr needs: org.')
   })
 
+  it('the hr row names both atoms of the hr module: the officers screen and the employees screen', () => {
+    const hr = INSTALLABLE_MODULES.find((m) => m.id === 'hr')
+    // The hr module has two menu items: the screen of the HR officers (the administrator) and the screen of the
+    // employees (the Chief HR Officer, whose access the officer list grants per user, D-276).
+    expect(hr?.permissions).toEqual(['HrOfficersManage', 'HrAccess'])
+  })
+
   it('422 other shows the server detail', () => {
     expect(describeInstallError(err(422, 'rationale is required'), 'hr', none, 'en')).toBe('rationale is required')
     expect(describeInstallError(err(422), 'hr', none, 'en')).toContain('not installed')
