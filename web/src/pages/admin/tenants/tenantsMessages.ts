@@ -14,7 +14,6 @@ export type TenantsFirstAdminStrings = {
   addressLoading: string
   confirm: string
   cancel: string
-  working: string
   mailedTitle: string
   mailedBody: string
   refusedTitle: string
@@ -47,7 +46,6 @@ export const tenantsFirstAdminMessages: Record<UiLocale, TenantsFirstAdminString
     addressLoading: 'Reading the administrator address...',
     confirm: 'Send invitation',
     cancel: 'Cancel',
-    working: 'Sending...',
     mailedTitle: 'Invitation sent',
     mailedBody: 'The invitation with the new one-time password was mailed to {address}.',
     refusedTitle: 'Invitation not sent',
@@ -83,7 +81,6 @@ export const tenantsFirstAdminMessages: Record<UiLocale, TenantsFirstAdminString
     addressLoading: 'Читаем адрес администратора...',
     confirm: 'Отправить приглашение',
     cancel: 'Отмена',
-    working: 'Отправляем...',
     mailedTitle: 'Приглашение отправлено',
     mailedBody: 'Приглашение с новым одноразовым паролем отправлено на {address}.',
     refusedTitle: 'Приглашение не отправлено',
@@ -120,7 +117,6 @@ export const tenantsFirstAdminMessages: Record<UiLocale, TenantsFirstAdminString
     addressLoading: 'Администратор мекенжайы оқылып жатыр...',
     confirm: 'Шақыруды жіберу',
     cancel: 'Болдырмау',
-    working: 'Жіберілуде...',
     mailedTitle: 'Шақыру жіберілді',
     mailedBody: 'Жаңа бір рет қолданылатын құпия сөзі бар шақыру {address} мекенжайына жіберілді.',
     refusedTitle: 'Шақыру жіберілмеді',

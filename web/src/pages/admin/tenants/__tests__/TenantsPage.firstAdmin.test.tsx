@@ -106,7 +106,7 @@ describe('T-4484 — resend invitation / reset first administrator', () => {
     )
     expect(screen.getByTestId('tenant-first-admin-tenant')).toHaveTextContent('acme-test')
     expect(screen.getByTestId('tenant-first-admin-tenant')).toHaveTextContent('Acme')
-    expect(screen.getByTestId('tenant-first-admin-dialog')).toHaveAttribute('role', 'dialog')
+    expect(screen.getByTestId('tenant-first-admin')).toHaveAttribute('role', 'dialog')
     // The action is not run before the operator confirms it.
     expect(resetFirstAdmin).not.toHaveBeenCalled()
   })
@@ -130,7 +130,7 @@ describe('T-4484 — resend invitation / reset first administrator', () => {
     fireEvent.click(screen.getByTestId('tenant-first-admin-confirm'))
 
     await waitFor(() =>
-      expect(screen.getByTestId('tenant-first-admin-result-title')).toHaveTextContent('Invitation sent'),
+      expect(screen.getByTestId('tenant-first-admin-result')).toHaveTextContent('Invitation sent'),
     )
     expect(screen.queryByTestId('tenant-first-admin-password')).not.toBeInTheDocument()
   })
@@ -174,7 +174,7 @@ describe('T-4484 — resend invitation / reset first administrator', () => {
     fireEvent.click(screen.getByTestId('tenant-first-admin-confirm'))
 
     await waitFor(() =>
-      expect(screen.getByTestId('tenant-first-admin-result-title')).toHaveTextContent('Invitation not sent'),
+      expect(screen.getByTestId('tenant-first-admin-result')).toHaveTextContent('Invitation not sent'),
     )
     expect(screen.getByTestId('tenant-first-admin-password')).toHaveTextContent(PASSWORD)
   })
@@ -196,9 +196,10 @@ describe('T-4484 — resend invitation / reset first administrator', () => {
     expect(JSON.stringify(window.localStorage)).not.toContain(PASSWORD)
     expect(JSON.stringify(window.sessionStorage)).not.toContain(PASSWORD)
 
-    fireEvent.click(screen.getByTestId('tenant-first-admin-close'))
+    // The footer of the result panel carries the closing action.
+    fireEvent.click(screen.getByTestId('tenant-first-admin-confirm'))
     expect(screen.queryByTestId('tenant-first-admin-password')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('tenant-first-admin-dialog')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('tenant-first-admin')).not.toBeInTheDocument()
   })
 
   it('a refusal of the action is a readable sentence, not a generic failure', async () => {

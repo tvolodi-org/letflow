@@ -10,6 +10,8 @@ import { queryKeys } from '@/api/queryKeys'
 import type { ApiError } from '@/types/api'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Button } from '@/components/ui/Button'
+import { Banner } from '@/components/ui/Banner'
+import { Dialog } from '@/components/ui/Dialog'
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
 import { PaginationControls } from '@/components/ui/PaginationControls'
 import { classifyError, type RendererState } from '@/utils/classifyError'
@@ -76,11 +78,9 @@ export default function TenantsPage() {
   const [firstAdmin, setFirstAdmin] = useState<FirstAdminDialog | null>(null)
   const [firstAdminBusy, setFirstAdminBusy] = useState(false)
   const [passwordCopied, setPasswordCopied] = useState(false)
-  const firstAdminRef = useRef<HTMLDivElement | null>(null)
   // The one-time password is kept in a REF: it is in no React state, in no URL, in no local storage and
   // in no log line. It lives only until the panel is closed, and the ref is emptied there.
   const oneTimePassword = useRef<string | null>(null)
-  useModalFocus(firstAdminRef, { open: firstAdmin != null, onClose: () => closeFirstAdmin() })
 
   const cursor = cursorStack[cursorStack.length - 1]
   const listParams = { search: search || undefined, page_size: PAGE_SIZE, cursor }
@@ -462,101 +462,45 @@ export default function TenantsPage() {
         </div>
       )}
       {firstAdmin && (
-        <div
-          ref={firstAdminRef}
-          tabIndex={-1}
-          role="dialog"
-          aria-modal="true"
-          aria-label={msg.dialogTitle}
-          data-testid="tenant-first-admin-dialog"
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'var(--surface-overlay-slate)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '1rem',
-            zIndex: 40,
-          }}
+        <Dialog
+          open
+          testId="tenant-first-admin"
+          title={msg.dialogTitle}
+          subtitle={firstAdmin.mail ? undefined : msg.intro}
+          confirmText={firstAdmin.mail ? msg.close : msg.confirm}
+          cancelText={msg.cancel}
+          hideCancel={firstAdmin.mail != null}
+          isLoading={firstAdminBusy}
+          error={firstAdmin.error}
+          onConfirm={
+            firstAdmin.mail ? closeFirstAdmin : () => void confirmFirstAdmin()
+          }
+          onCancel={closeFirstAdmin}
         >
-          <div
-            style={{
-              width: 'min(520px, 100%)',
-              background: 'var(--surface-card)',
-              border: '1px solid var(--border-default)',
-              borderRadius: '8px',
-              padding: '1rem',
-            }}
-          >
-            {firstAdmin.mail ? (
-              <FirstAdminResult
-                mail={firstAdmin.mail}
-                slug={firstAdmin.slug}
-                address={firstAdmin.address}
-                password={oneTimePassword.current}
-                copied={passwordCopied}
-                onCopy={() => void copyOneTimePassword()}
-                onClose={closeFirstAdmin}
-              />
-            ) : (
-              <>
-                <h3 style={{ margin: '0 0 .5rem' }}>{msg.dialogTitle}</h3>
-                <p style={{ margin: '0 0 .9rem', color: 'var(--text-secondary)', fontSize: '.9rem' }}>
-                  {msg.intro}
-                </p>
-                <dl style={{ margin: '0 0 .9rem', fontSize: '.9rem' }}>
-                  <dt style={{ fontWeight: 600 }}>{msg.tenant}</dt>
-                  <dd style={{ margin: '0 0 .5rem' }} data-testid="tenant-first-admin-tenant">
-                    {firstAdmin.displayName} ({firstAdmin.slug})
-                  </dd>
-                  <dt style={{ fontWeight: 600 }}>{msg.address}</dt>
-                  <dd style={{ margin: '0 0 .5rem' }} data-testid="tenant-first-admin-address">
-                    {firstAdmin.addressLoading
-                      ? msg.addressLoading
-                      : (firstAdmin.address ?? msg.addressUnknown)}
-                  </dd>
-                </dl>
-                {firstAdmin.error && (
-                  <div
-                    role="alert"
-                    data-testid="tenant-first-admin-error"
-                    style={{
-                      marginBottom: '.9rem',
-                      padding: '.75rem 1rem',
-                      borderRadius: 'var(--radius-sm)',
-                      border: '1px solid var(--color-error-border)',
-                      background: 'var(--color-error-tint)',
-                      color: 'var(--color-error-dark)',
-                      fontSize: '.88rem',
-                    }}
-                  >
-                    {firstAdmin.error}
-                  </div>
-                )}
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '.5rem' }}>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    data-testid="tenant-first-admin-cancel"
-                    onClick={closeFirstAdmin}
-                  >
-                    {msg.cancel}
-                  </Button>
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    data-testid="tenant-first-admin-confirm"
-                    loading={firstAdminBusy}
-                    onClick={() => void confirmFirstAdmin()}
-                  >
-                    {firstAdminBusy ? msg.working : msg.confirm}
-                  </Button>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
+          {firstAdmin.mail ? (
+            <FirstAdminResult
+              mail={firstAdmin.mail}
+              slug={firstAdmin.slug}
+              address={firstAdmin.address}
+              password={oneTimePassword.current}
+              copied={passwordCopied}
+              onCopy={() => void copyOneTimePassword()}
+            />
+          ) : (
+            <dl className="lf-dl">
+              <dt>{msg.tenant}</dt>
+              <dd data-testid="tenant-first-admin-tenant">
+                {firstAdmin.displayName} ({firstAdmin.slug})
+              </dd>
+              <dt>{msg.address}</dt>
+              <dd data-testid="tenant-first-admin-address">
+                {firstAdmin.addressLoading
+                  ? msg.addressLoading
+                  : (firstAdmin.address ?? msg.addressUnknown)}
+              </dd>
+            </dl>
+          )}
+        </Dialog>
       )}
     </div>
   )
@@ -570,7 +514,6 @@ function FirstAdminResult({
   password,
   copied,
   onCopy,
-  onClose,
 }: {
   mail: FirstAdminMail
   slug: string
@@ -578,7 +521,6 @@ function FirstAdminResult({
   password: string | null
   copied: boolean
   onCopy: () => void
-  onClose: () => void
 }) {
   const msg = tenantsFirstAdminMessages[useUiLocale()]
   const refused = mail === 'refused_allow_list'
@@ -589,50 +531,45 @@ function FirstAdminResult({
       : fillTenantsText(refused ? msg.refusedBody : msg.failedBody, { tenant: slug })
 
   return (
-    <>
-      <h3 style={{ margin: '0 0 .5rem' }} data-testid="tenant-first-admin-result-title">
-        {title}
-      </h3>
-      <p style={{ margin: '0 0 .9rem', color: 'var(--text-secondary)', fontSize: '.9rem' }}>
-        {body}
-      </p>
-      {password && (
-        <div style={{ marginBottom: '.9rem' }}>
-          <div style={{ fontWeight: 600, fontSize: '.9rem' }}>{msg.passwordLabel}</div>
-          <code
-            data-testid="tenant-first-admin-password"
-            style={{ display: 'block', margin: '.35rem 0', padding: '.45rem .6rem', fontSize: '.95rem' }}
+    <div data-testid="tenant-first-admin-result">
+      <Banner
+        tone={mail === 'mailed' ? 'success' : refused ? 'warning' : 'danger'}
+        title={title}
+      >
+        <div data-testid="tenant-first-admin-result-body">{body}</div>
+        {password && (
+          <div
+            style={{
+              display: 'grid',
+              gap: 'var(--space-2)',
+              marginTop: 'var(--space-2)',
+            }}
           >
-            {password}
-          </code>
-          <Button
-            variant="secondary"
-            size="sm"
-            data-testid="tenant-first-admin-copy"
-            onClick={onCopy}
-          >
-            {copied ? msg.copied : msg.copy}
-          </Button>
-          <p
-            role="alert"
-            data-testid="tenant-first-admin-password-warning"
-            style={{ margin: '.6rem 0 0', color: 'var(--color-warning-text)', fontSize: '.85rem' }}
-          >
-            {msg.passwordWarning}
-          </p>
-        </div>
-      )}
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-        <Button
-          variant="primary"
-          size="sm"
-          data-testid="tenant-first-admin-close"
-          onClick={onClose}
-        >
-          {msg.close}
-        </Button>
-      </div>
-    </>
+            <div>
+              {msg.passwordLabel}:{' '}
+              <code data-testid="tenant-first-admin-password">{password}</code>
+            </div>
+            <div>
+              <Button
+                variant="secondary"
+                size="sm"
+                data-testid="tenant-first-admin-copy"
+                onClick={onCopy}
+              >
+                {copied ? msg.copied : msg.copy}
+              </Button>
+            </div>
+            <div
+              className="lf-hint"
+              data-testid="tenant-first-admin-password-warning"
+              role="alert"
+            >
+              {msg.passwordWarning}
+            </div>
+          </div>
+        )}
+      </Banner>
+    </div>
   )
 }
 

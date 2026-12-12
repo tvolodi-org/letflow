@@ -1,7 +1,8 @@
 /** Harness fixture of T-4484: the tenants screen with the row action "Resend invitation / reset first
- *  administrator". Three screens: the list with the action, the confirm step (naming the tenant and
- *  the administrator address), and the result panel with the one-time password (the mail failed). */
-import { useEffect } from 'react'
+ *  administrator". Five screens: the list with the action, the confirm step (naming the tenant and
+ *  the administrator address), the result panel with the one-time password (the mail failed), the
+ *  result panel of a mail that went out (no password), and the refusal of the action. */
+import { useEffect, useRef } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { accessState } from '@/auth/access/fixtures'
@@ -19,7 +20,7 @@ const TENANT = {
   admin_email: 'owner@mail.example',
 }
 
-const routes = (mail: 'mailed' | 'failed'): FixtureRoute[] => [
+const routes = (mail: 'mailed' | 'failed', action: 'ok' | 'refused' = 'ok'): FixtureRoute[] => [
   {
     match: (p, m) => m === 'GET' && p === '/api/v1/tenants',
     reply: () => ({ status: 200, body: { items: [TENANT], next_cursor: null, count: 1 } }),
@@ -30,51 +31,73 @@ const routes = (mail: 'mailed' | 'failed'): FixtureRoute[] => [
   },
   {
     match: (p, m) => m === 'POST' && p === '/api/v1/tenants/known-co/first-admin/reset',
-    reply: () => ({
-      status: 200,
-      body: {
-        tenant_id: '11111111-2222-3333-4444-555555555555',
-        mail,
-        one_time_password: mail === 'failed' ? 'One-Time-Pa55word' : null,
-        admin_email: TENANT.admin_email,
-      },
-    }),
+    reply: () =>
+      action === 'refused'
+        ? // The backend answers 409 with the detail the screen turns into a readable sentence.
+          { status: 409, body: { detail: 'no_first_administrator_on_record' } }
+        : {
+            status: 200,
+            body: {
+              tenant_id: '11111111-2222-3333-4444-555555555555',
+              mail,
+              one_time_password: mail === 'failed' ? 'One-Time-Pa55word' : null,
+              admin_email: TENANT.admin_email,
+            },
+          },
   },
 ]
 
-function click(testid: string): boolean {
-  const host = document.querySelector(`[data-testid="${testid}"]`)
-  const btn = host?.querySelector('button') ?? Array.from(document.querySelectorAll('button')).find((b) => b.textContent?.includes('Resend invitation'))
-  if (!btn) return false
-  ;(btn as HTMLButtonElement).click()
-  return true
-}
+const wait = (ms: number) => new Promise((r) => window.setTimeout(r, ms))
 
-/** Presses the row action, and (for the result screen) the confirm button of the dialog. */
-function Driver({ drive }: { drive: 'open' | 'confirm' }) {
-  useEffect(() => {
-    const release = holdHarnessReady()
-    let stop = false
-    let tries = 0
-    const timer = window.setInterval(() => {
-      if (stop) return
-      if (!click('tenant-first-admin-known-co')) {
-        if (++tries > 200) { window.clearInterval(timer); release() }
-        return
-      }
-      if (drive === 'open') { window.clearInterval(timer); setTimeout(release, 500); return }
-      window.setTimeout(() => {
-        const ok = document.querySelector<HTMLButtonElement>('[data-testid="tenant-first-admin-confirm"]')
-        ok?.click()
-        window.setTimeout(() => { window.clearInterval(timer); release() }, 500)
-      }, 500)
-    }, 50)
-    return () => { stop = true; window.clearInterval(timer); release() }
-  }, [drive])
+async function until<T>(find: () => T | null | undefined | false, tries = 200): Promise<T | null> {
+  for (let i = 0; i < tries; i++) {
+    const hit = find()
+    if (hit) return hit
+    await wait(30)
+  }
   return null
 }
 
-function page(driver: 'none' | 'open' | 'confirm') {
+const byId = <E extends HTMLElement = HTMLElement>(id: string) =>
+  document.querySelector<E>(`[data-testid="${id}"]`)
+
+/** Clicks the element with the test id (the row action and the confirm button carry it themselves). */
+function clickById(id: string): boolean {
+  const el = byId(id)
+  if (!el) return false
+  const btn = el instanceof HTMLButtonElement ? el : el.querySelector('button')
+  if (!btn) return false
+  btn.click()
+  return true
+}
+
+/** Presses the row action, and (for the result screens) the confirm button of the dialog. */
+async function drive(driveTo: 'open' | 'confirm' | 'refused'): Promise<void> {
+  await until(() => clickById('tenant-first-admin-known-co'))
+  if (driveTo !== 'open') {
+    await until(() => clickById('tenant-first-admin-confirm'))
+    // The result panel answers the action; a refusal answers with the error of the confirm step.
+    await until(() => byId(driveTo === 'confirm' ? 'tenant-first-admin-result' : 'tenant-first-admin-error'))
+  }
+  // The dialog has drawn (the address of the tenant arrives with the detail read).
+  await wait(400)
+}
+
+/** Harness only: runs the driver once per mount (also under StrictMode), holding the ready signal until it has finished. */
+function Driver({ drive: driveTo }: { drive: 'open' | 'confirm' | 'refused' }) {
+  // StrictMode runs every effect twice on mount; a ref survives that, so the driver runs once.
+  const running = useRef<Promise<void> | null>(null)
+  useEffect(() => {
+    const release = holdHarnessReady()
+    running.current ??= drive(driveTo)
+    void running.current.finally(() => window.setTimeout(release, 250))
+    return release
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  return null
+}
+
+function page(driver: 'none' | 'open' | 'confirm' | 'refused') {
   return () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     return (
@@ -94,4 +117,6 @@ export const tenantsFirstAdminScreens: HarnessScreen[] = [
   { name: 'tenants-first-admin', ...base, routes: routes('failed'), render: page('none') },
   { name: 'tenants-first-admin-confirm', ...base, routes: routes('failed'), render: page('open') },
   { name: 'tenants-first-admin-result', ...base, routes: routes('failed'), render: page('confirm') },
+  { name: 'tenants-first-admin-mailed', ...base, routes: routes('mailed'), render: page('confirm') },
+  { name: 'tenants-first-admin-refused', ...base, routes: routes('failed', 'refused'), render: page('refused') },
 ]
