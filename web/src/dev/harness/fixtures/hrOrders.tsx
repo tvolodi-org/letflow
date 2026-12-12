@@ -1,6 +1,9 @@
 /** Harness fixtures of the order screens (HR slice H2, row W1; BP-HR-21 to BP-HR-23): the register with its
  *  orders, the empty register, the draft of an order, the approved order with its number and the approved
- *  order with the cancelling section open. Invented employees only (D-261). Own file (one registry line). */
+ *  order with the cancelling section open, and the states the user meets on the way there: the skeleton of
+ *  the loading, the banner of the load error with its retry, the missing permission of the register and of
+ *  the order, the refusal under the field of the basis and the refusal of the server. Invented employees
+ *  only (D-261). Own file (one registry line). */
 import { useEffect, type ReactElement } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
@@ -32,6 +35,8 @@ const DRAFT = {
   body: { reason: 'Quarterly bonus', lines: [{ employee_id: 'c-1', amount: '1500.50' }] },
   employees: ['c-1'],
 }
+/** The draft without a basis: the screen refuses the save under the field, without a request. */
+const DRAFT_NO_BASIS = { ...DRAFT, record_id: 'o-3', basis: '' }
 const ORDERS = [ORDER, DRAFT]
 
 const AUTH = {
@@ -52,8 +57,25 @@ const orderRoute: FixtureRoute = {
   match: (path, method) => path.startsWith('/api/v1/modules/hr/orders/') && method === 'GET',
   reply: (_state, path) => ({
     status: 200,
-    body: ORDERS.find((o) => path.endsWith(o.record_id)) ?? ORDER,
+    body: [...ORDERS, DRAFT_NO_BASIS].find((o) => path.endsWith(o.record_id)) ?? ORDER,
   }),
+}
+/** The list of the register that the server never answers: the screen shows the skeleton of the loading. */
+const pendingListRoute: FixtureRoute = {
+  match: (path, method) => path === '/api/v1/modules/hr/orders' && method === 'GET',
+  pending: true,
+  reply: () => ({ status: 200, body: { items: [], truncated: false } }),
+}
+/** The list of the register that the server refuses: 500 is the banner with the retry, 403 the missing
+ *  permission. It stands before the list of the orders, so it answers first. */
+const failingListRoute = (status: number): FixtureRoute => ({
+  match: (path, method) => path === '/api/v1/modules/hr/orders' && method === 'GET',
+  reply: () => ({ status, body: { title: 'Fixture refusal', status, detail: 'employees_invalid' } }),
+})
+/** One order that the server does not give: 403 is the state of the missing permission. */
+const deniedOrderRoute: FixtureRoute = {
+  match: (path, method) => path.startsWith('/api/v1/modules/hr/orders/') && method === 'GET',
+  reply: () => ({ status: 403, body: { title: 'Fixture refusal', status: 403, detail: 'employees_invalid' } }),
 }
 /** The zone of the tenant: the date of a new order is today in this zone. */
 const settingsRoute: FixtureRoute = {
@@ -123,6 +145,36 @@ export const hrOrdersScreens: HarnessScreen[] = [
       page(
         <ClickTestIds ids={['hr-order-cancel']}>
           <HrOrderPage orderId="o-1" />
+        </ClickTestIds>,
+      ),
+  },
+  {
+    name: 'hr-orders-loading',
+    routes: [pendingListRoute, orderRoute, settingsRoute],
+    render: () => page(<HrOrdersPage />),
+  },
+  {
+    name: 'hr-orders-error',
+    routes: [failingListRoute(500), orderRoute, settingsRoute],
+    render: () => page(<HrOrdersPage />),
+  },
+  {
+    name: 'hr-orders-denied',
+    routes: [failingListRoute(403), orderRoute, settingsRoute],
+    render: () => page(<HrOrdersPage />),
+  },
+  {
+    name: 'hr-order-denied',
+    routes: [listRoute(ORDERS), deniedOrderRoute, settingsRoute],
+    render: () => page(<HrOrderPage orderId="o-1" />),
+  },
+  {
+    name: 'hr-order-refusal',
+    routes: [listRoute(ORDERS), orderRoute, settingsRoute],
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-order-save']}>
+          <HrOrderPage orderId="o-3" />
         </ClickTestIds>,
       ),
   },

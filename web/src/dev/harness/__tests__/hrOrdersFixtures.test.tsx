@@ -48,4 +48,37 @@ describe('the harness screens of the orders', () => {
     expect(await screen.findByTestId('hr-order-cancel')).toBeTruthy()
     expect(cancelReason()).toBeNull()
   })
+
+  it('registers the states the user meets on the way to the orders', () => {
+    expect(Object.keys(HARNESS_SCREENS)).toEqual(
+      expect.arrayContaining([
+        'hr-orders-loading',
+        'hr-orders-error',
+        'hr-orders-denied',
+        'hr-order-denied',
+        'hr-order-refusal',
+      ]),
+    )
+  })
+
+  it('the register shows the banner of the load error with its retry', async () => {
+    renderHarness('hr-orders-error')
+    expect(await screen.findByText('The order register could not be loaded.')).toBeTruthy()
+    expect(screen.getByText('Try again')).toBeTruthy()
+  })
+
+  it('the register shows the missing permission when the server refuses the list', async () => {
+    renderHarness('hr-orders-denied')
+    expect(await screen.findByTestId('permission-denied')).toBeTruthy()
+  })
+
+  it('the order shows the missing permission when the server refuses the order', async () => {
+    renderHarness('hr-order-denied')
+    expect(await screen.findByTestId('permission-denied')).toBeTruthy()
+  })
+
+  it('the order refuses the save without a basis under the field', async () => {
+    renderHarness('hr-order-refusal')
+    await waitFor(() => expect(document.querySelector('.lf-error')?.textContent).toBe('Write the basis of the order.'))
+  })
 })
