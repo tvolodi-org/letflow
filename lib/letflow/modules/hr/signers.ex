@@ -18,7 +18,7 @@ defmodule Letflow.Modules.Hr.Signers do
 
   `signer_on/3` answers the signer of a date (`{:ok, period}`) or none (`{:error, :not_found}`):
   the period whose range covers the date. H2 and H3 print with it. HR does not read the tenant
-  settings `signatory_name` / `signatory_title` (`lib/letflow/identity/tenant_settings.ex:39`):
+  settings `signatory_name` / `signatory_title` (`lib/letflow/identity/tenant_settings.ex:40`):
   those are one signer with no date and serve the stock and asset forms (design 4.4).
 
   The audit chain gets the fact and the changed field NAMES, never the values (design 4.3): the
