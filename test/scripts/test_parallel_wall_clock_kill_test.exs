@@ -31,6 +31,12 @@ defmodule Letflow.Scripts.TestParallelWallClockKillTest do
   the REAL `scripts/test_parallel.sh` with a stub `mix` and a 2 s wall-clock bound and
   asserts that the summary names the wall-clock kill.
 
+  T-4517: the summary now names the kill in ONE line that says who killed the
+  partition AND how long it ran (the exit code does not: the BEAM's clean
+  shutdown on TERM exits 0), and a partition the runner killed is retried once
+  (the same partition, the same files, watched by the same watchdogs). A
+  partition that is killed again keeps the run red.
+
   `TEST_PARALLEL_SCRIPT` overrides the script under test, so the same case can be run
   against an older revision of it (the red proof of the fix).
   """
@@ -152,15 +158,19 @@ defmodule Letflow.Scripts.TestParallelWallClockKillTest do
     assert status != :timeout, "the script did not return:\n#{out}"
     assert status != 0, "a partition that hit the wall-clock bound must fail the run:\n#{out}"
 
-    [_, summary] = String.split(out, "partition 1 has no Result: line", parts: 2)
+    # T-4517: the summary names the kill in ONE line that says who killed the
+    # partition AND how long it ran (the exit code does not: the BEAM's clean
+    # shutdown on TERM exits 0). The line is the summary's own -- the kill-time
+    # report says "ERROR partition 1: <reason>", and the retry line says
+    # "retry: partition 1 ...".
+    assert out =~
+             ~r/ERROR partition 1 was killed by this script's watchdog after \d+s/,
+           "the end of the log must say who killed the partition and when:\n#{out}"
 
-    assert summary =~ "was killed by this script's watchdog",
-           "the end of the log must say who killed the partition:\n#{out}"
-
-    assert summary =~ "wall-clock bound reached",
+    assert out =~ "wall-clock bound reached",
            "the summary must name the wall-clock bound as the reason:\n#{out}"
 
-    assert summary =~ "TEST_PARALLEL_PARTITION_TIMEOUT_S=2s",
+    assert out =~ "TEST_PARALLEL_PARTITION_TIMEOUT_S=2s",
            "the summary must name the bound that fired:\n#{out}"
   end
 
@@ -183,8 +193,9 @@ defmodule Letflow.Scripts.TestParallelWallClockKillTest do
     assert out =~ "exit code / parsed count mismatch",
            "the summary must report the partition as not counted:\n#{out}"
 
-    assert out =~ "was killed by this script's watchdog",
-           "the summary must say who killed the partition:\n#{out}"
+    assert out =~
+             ~r/ERROR partition 1 was killed by this script's watchdog after \d+s/,
+           "the summary must say who killed the partition and when:\n#{out}"
 
     assert out =~ "wall-clock bound reached",
            "the summary must name the wall-clock bound as the reason:\n#{out}"
