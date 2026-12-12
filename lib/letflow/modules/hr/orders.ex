@@ -55,7 +55,8 @@ defmodule Letflow.Modules.Hr.Orders do
          {:ok, series} <- series_of(Map.get(attrs, "kind")),
          fv =
            attrs |> Map.take(@create_keys) |> Map.merge(%{"series" => series, "state" => "draft"}),
-         :ok <- validate(prefix, fv) do
+         :ok <- validate(prefix, fv),
+         {:ok, fv} <- expand(prefix, fv) do
       write(:create, prefix, nil, fv, opts)
     end
   end
@@ -68,7 +69,8 @@ defmodule Letflow.Modules.Hr.Orders do
          :ok <- check_keys(attrs, update_keys(order)),
          :ok <- check_draft(order),
          fv = order |> Map.drop(["record_id", "entity_type"]) |> Map.merge(attrs),
-         :ok <- validate(prefix, fv) do
+         :ok <- validate(prefix, fv),
+         {:ok, fv} <- expand(prefix, fv) do
       write(:update, prefix, order["record_id"], fv, opts)
     end
   end
@@ -393,6 +395,10 @@ defmodule Letflow.Modules.Hr.Orders do
   defp update_keys(%{"kind" => "cancellation"}), do: @update_keys -- ["employees"]
   defp update_keys(_), do: @update_keys
 
+  # The hiring kind copies position, unit, start date, salary and probation from its contract.
+  defp expand(prefix, %{"kind" => "hiring"} = fv), do: Hr.Hiring.expand(prefix, fv)
+  defp expand(_prefix, fv), do: {:ok, fv}
+
   defp check_draft(%{"state" => "draft"}), do: :ok
   defp check_draft(_), do: {:error, :order_not_draft}
 
@@ -450,18 +456,21 @@ defmodule Letflow.Modules.Hr.Orders do
     {:ok, %{employees: {min, max}}} = OrderKinds.fetch(kind)
 
     if length(ids) >= min and length(ids) <= max and length(Enum.uniq(ids)) == length(ids) and
-         Enum.all?(ids, &card_ok?(prefix, &1)),
+         Enum.all?(ids, &card_ok?(prefix, kind, &1)),
        do: {:ok, ids},
        else: {:error, :employees_invalid}
   end
 
   defp check_employees(_prefix, _fv), do: {:error, :employees_invalid}
 
-  defp card_ok?(prefix, id) when is_binary(id) and byte_size(id) <= 36 do
-    match?({:ok, %{"status" => s}} when s != "candidate", ReadApi.lookup(prefix, id, [@card]))
+  defp card_ok?(prefix, kind, id) when is_binary(id) and byte_size(id) <= 36 do
+    case ReadApi.lookup(prefix, id, [@card]) do
+      {:ok, %{"status" => s}} -> if kind == "hiring", do: s == "candidate", else: s != "candidate"
+      _ -> false
+    end
   end
 
-  defp card_ok?(_prefix, _id), do: false
+  defp card_ok?(_prefix, _kind, _id), do: false
 
   # Kind `bonus`: `reason` text and `lines` of an employee of the order and an amount > 0 with at
   # most two decimals (a digit-bounded text, so the decimal parser never sees a huge number).
@@ -474,6 +483,13 @@ defmodule Letflow.Modules.Hr.Orders do
       _ -> {:error, {:field_invalid, "body"}}
     end
   end
+
+  # Kind `hiring`: `contract_id` only; the rest of the body is copied from the contract.
+  defp check_body("hiring", %{"contract_id" => cid} = body, _ids)
+       when is_binary(cid) and byte_size(cid) <= 36 and map_size(body) == 1,
+       do: :ok
+
+  defp check_body("hiring", _body, _ids), do: {:error, {:field_invalid, "body"}}
 
   defp check_body("cancellation", body, _ids) when is_map(body),
     do: if(text_ok?(Map.get(body, "reason")), do: :ok, else: {:error, {:field_invalid, "body"}})

@@ -4,10 +4,11 @@ defmodule Letflow.Modules.Hr.OrderKindsTest do
 
   alias Letflow.Modules.Hr.OrderKinds
 
-  test "K-1: H2 ships exactly cancellation and bonus" do
-    assert OrderKinds.kinds() == ["bonus", "cancellation"]
+  test "K-1: the registry holds bonus, cancellation and (H3 B2) hiring" do
+    assert OrderKinds.kinds() == ["bonus", "cancellation", "hiring"]
     assert OrderKinds.known?("bonus")
-    refute OrderKinds.known?("hiring")
+    assert OrderKinds.series("hiring") == {:ok, "ls"}
+    assert {:ok, %{employees: {1, 1}}} = OrderKinds.fetch("hiring")
     refute OrderKinds.known?(nil)
   end
 

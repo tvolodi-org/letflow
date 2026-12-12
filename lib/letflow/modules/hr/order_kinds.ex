@@ -5,7 +5,7 @@ defmodule Letflow.Modules.Hr.OrderKinds do
 
   A kind says which series its approved orders are numbered in (`:ls` = Л/С, `:k` = К, `:p` = П) and
   how many employees an order of the kind may name. Later slices add their kind here (hiring and
-  dismissal H3/H4, leave H5/H6, business trip H6); H2 ships `cancellation` and `bonus`.
+  dismissal H3/H4, leave H5/H6, business trip H6); H2 ships `cancellation` and `bonus`; H3 B2 (T-4435) adds `hiring` (Л/С, one candidate card).
 
   `cancellation` has no fixed series: it is numbered in the series of the order it cancels
   (design decision 2), so `series/2` takes that order's series for it.
@@ -15,7 +15,8 @@ defmodule Letflow.Modules.Hr.OrderKinds do
 
   @kinds %{
     "cancellation" => %{series: nil, employees: :inherited},
-    "bonus" => %{series: "k", employees: {1, 200}}
+    "bonus" => %{series: "k", employees: {1, 200}},
+    "hiring" => %{series: "ls", employees: {1, 1}}
   }
 
   @doc "The three series keys."
@@ -69,6 +70,8 @@ defmodule Letflow.Modules.Hr.OrderKinds do
   @spec post(term(), map(), map()) :: :ok | {:error, term()}
   def post("bonus", _order, _ctx), do: :ok
 
+  def post("hiring", order, ctx), do: Letflow.Modules.Hr.Hiring.post(order, ctx)
+
   def post("cancellation", order, ctx),
     do: Letflow.Modules.Hr.Orders.apply_cancellation(order, ctx)
 
@@ -81,5 +84,7 @@ defmodule Letflow.Modules.Hr.OrderKinds do
   """
   @spec reverse(term(), map(), map()) :: :ok | {:error, term()}
   def reverse("bonus", _order, _ctx), do: :ok
+
+  def reverse("hiring", order, ctx), do: Letflow.Modules.Hr.Hiring.reverse(order, ctx)
   def reverse(_kind, _order, _ctx), do: {:error, :order_not_cancellable}
 end
