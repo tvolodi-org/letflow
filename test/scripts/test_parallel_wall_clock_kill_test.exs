@@ -64,7 +64,12 @@ defmodule Letflow.Scripts.TestParallelWallClockKillTest do
     File.write!(mix, """
     #!/usr/bin/env bash
     case "$1" in
-      test) sleep 600 ;;
+      test)
+        # T-4501: a partition that REPORTS and is then killed: the Result line
+        # is in the log, so the end-of-run summary takes the "exit code /
+        # parsed count mismatch" branch -- the branch that has to name the kill.
+        if [ -n "${STUB_RESULT_FIRST:-}" ]; then echo "Result: 1 passed"; fi
+        sleep 600 ;;
       *) exit 0 ;;
     esac
     """)
@@ -157,5 +162,31 @@ defmodule Letflow.Scripts.TestParallelWallClockKillTest do
 
     assert summary =~ "TEST_PARALLEL_PARTITION_TIMEOUT_S=2s",
            "the summary must name the bound that fired:\n#{out}"
+  end
+
+  # T-4501: the same kill, but the partition had ALREADY printed its Result
+  # line (the BEAM's shutdown prints the summary of what ran). Then the
+  # end-of-run summary does not take the "no Result: line" branch: it takes
+  # the "exit code / parsed count mismatch" branch, which used to say nothing
+  # about the kill. Extended CI run 48992374096: shard 1/8 partition 1 ("382
+  # tests, 0 properties, 0 failures, exit 1") and shard 7/8 partition 25
+  # ("919 tests, 0 properties, 0 failures, exit 1") were both kills of this
+  # shape, and the shard log named no reason at all.
+  test "a partition killed by the wall-clock bound AFTER it reported is named in the summary", %{
+    tmp_dir: tmp
+  } do
+    {status, out} = run_script(tmp, [{"STUB_RESULT_FIRST", "1"}], 120_000)
+
+    assert status != :timeout, "the script did not return:\n#{out}"
+    assert status != 0, "a partition that hit the wall-clock bound must fail the run:\n#{out}"
+
+    assert out =~ "exit code / parsed count mismatch",
+           "the summary must report the partition as not counted:\n#{out}"
+
+    assert out =~ "was killed by this script's watchdog",
+           "the summary must say who killed the partition:\n#{out}"
+
+    assert out =~ "wall-clock bound reached",
+           "the summary must name the wall-clock bound as the reason:\n#{out}"
   end
 end

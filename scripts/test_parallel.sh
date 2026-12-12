@@ -1486,8 +1486,26 @@ while [ "$i" -le "$LAST" ]; do
         [ -n "$_term" ] && break
         kill -0 "$_part_pid" 2>/dev/null || break
         [ -f "$_marker" ] || continue
-        _progress=$(sed -n 's/^progress=//p' "$_marker" 2>/dev/null | head -n 1)
-        _file=$(sed -n 's/^file=//p' "$_marker" 2>/dev/null | head -n 1)
+        # T-4501: ONE read of the marker, so that the three fields below come
+        # from the SAME snapshot. The suite rewrites the marker on every
+        # ExUnit event (write-then-rename, test/support/file_timeout_marker.ex),
+        # and three separate reads can STRADDLE that rewrite: the `progress` of
+        # a test that has just finished (the clock starts at the test's START)
+        # together with the `limit` of the NEXT test, or of none.
+        # The straddle kills a healthy partition. Measured in extended CI run
+        # 48992374096 (12 Dec 2026 15:35 UTC, scheduled run of main), shard
+        # 1/8, partition 1: the rehearsal file
+        # test/letflow/platform_processes/rehearsal3_scenario_proof_test.exs
+        # declares `file_stall_limit_s: 360` (T-3319) and its R3 test took
+        # 153.3 s; the partition was killed at "154s" of stall by the 120 s
+        # default, because the `limit=360` line was read a moment AFTER the
+        # file's entry had been replaced (the kill's own report, read a
+        # millisecond later, already named the NEXT file). Without the
+        # straddle the stall was 154 s against the declared 360 s and the
+        # partition was healthy.
+        _marker_body=$(cat "$_marker" 2>/dev/null)
+        _progress=$(printf '%s\n' "$_marker_body" | sed -n 's/^progress=//p' | head -n 1)
+        _file=$(printf '%s\n' "$_marker_body" | sed -n 's/^file=//p' | head -n 1)
         [ -n "$_progress" ] || continue
         [ -n "$_file" ] || continue
         _now=$(date +%s)
@@ -1495,7 +1513,7 @@ while [ "$i" -le "$LAST" ]; do
         # T-3319: the running test's own declared limit, only ever a LONGER one.
         _limit=$file_timeout_s
         _limit_name=TEST_PARALLEL_FILE_TIMEOUT_S
-        _declared=$(sed -n 's/^limit=\([0-9]\{1,6\}\)$/\1/p' "$_marker" 2>/dev/null | head -n 1)
+        _declared=$(printf '%s\n' "$_marker_body" | sed -n 's/^limit=\([0-9]\{1,6\}\)$/\1/p' | head -n 1)
         if [ -n "$_declared" ] && [ "$_declared" -gt "$_limit" ]; then
           _limit=$_declared
           _limit_name=file_stall_limit_s
@@ -1791,6 +1809,18 @@ while [ "$i" -le "$LAST" ]; do
     echo "test_parallel: WARNING partition $i exit 2 but 0 parsed failures (see design section 2.2/OQ-5)" >&2
   else
     echo "test_parallel: WARNING partition $i exit code / parsed count mismatch (exit=$ex, failures=$f)" >&2
+    # T-4501: a partition that one of this script's watchdogs killed still
+    # prints its Result line (the BEAM's shutdown prints the summary of what
+    # ran), so the kill reaches the summary as a bare "exit code / parsed
+    # count mismatch" with NO reason -- the reader cannot tell a killed
+    # partition from a test failure. The watchdogs wrote the reason into
+    # killed-<i>.txt; name it here. (Extended CI run 48992374096: shard 1/8
+    # partition 1 -- "partition 1: 382 tests, 0 properties, 0 failures, exit
+    # 1" -- and shard 7/8 partition 25 -- "partition 25: 919 tests, 0
+    # properties, 0 failures, exit 1" -- were both kills of this shape.)
+    if [ -f "$tmp_dir/killed-$i.txt" ]; then
+      echo "test_parallel: ERROR partition $i was killed by this script's watchdog: $(cat "$tmp_dir/killed-$i.txt") -- the shutdown errors in its log follow from that kill" >&2
+    fi
     partition_failed=1
   fi
 

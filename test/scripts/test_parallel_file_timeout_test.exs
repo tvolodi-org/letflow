@@ -84,6 +84,33 @@ defmodule Letflow.Scripts.TestParallelFileTimeoutTest do
           fi
           sleep 600
         fi
+        # T-4501: a marker that is REWRITTEN while the runner reads it. The
+        # suite rewrites the marker on every ExUnit event, so the runner's
+        # reads of `progress`, `file` and `limit` can straddle a rewrite. The
+        # two states here are the ones the CI run of 12 Dec 2026 produced: the
+        # slow test's own entry (a stale clock AND its declared limit) and the
+        # next file's entry (a fresh clock and NO declared limit). A runner
+        # that reads the marker ONCE sees one of them and leaves the healthy
+        # partition alone; a runner that reads it three times can pair the
+        # stale clock of the first with the missing limit of the second and
+        # kill a partition that is doing exactly what it was told to do.
+        if [ "${STUB_MODE:-pass}" = "flip" ]; then
+          marker="${TEST_PARALLEL_FILE_MARKER_DIR:-}/current-${MIX_TEST_PARTITION:-0}.txt"
+          if [ -n "${TEST_PARALLEL_FILE_MARKER_DIR:-}" ]; then
+            flip_end=$(( $(date +%s) + ${STUB_FLIP_SECS:-12} ))
+            while [ "$(date +%s)" -lt "$flip_end" ]; do
+              now=$(date +%s)
+              printf 'file=%s\nmodule=Letflow.Fixtures.HangingFileTest\nstarted=%s\nprogress=%s\ntests=Letflow.Fixtures.HangingFileTest.test slow but declared\nlimit=360\n' \\
+                "${STUB_STALL_FILE}" "$((now - 300))" "$((now - 300))" > "$marker.a"
+              mv -f "$marker.a" "$marker"
+              printf 'file=%s\nmodule=Letflow.Fixtures.HangingFileTest\nstarted=%s\nprogress=%s\ntests=Letflow.Fixtures.HangingFileTest.test the next file\n' \\
+                "${STUB_STALL_FILE}" "$now" "$now" > "$marker.b"
+              mv -f "$marker.b" "$marker"
+            done
+          fi
+          echo "Result: 1 passed"
+          exit 0
+        fi
         if [ "${STUB_MODE:-pass}" = "slow" ]; then
           marker="${TEST_PARALLEL_FILE_MARKER_DIR:-}/current-${MIX_TEST_PARTITION:-0}.txt"
           now=$(date +%s)
@@ -191,6 +218,38 @@ defmodule Letflow.Scripts.TestParallelFileTimeoutTest do
 
     assert out =~ "has not completed a test",
            "the failure must say the file stalled:\n#{out}"
+  end
+
+  # T-4501: the marker is read ONCE per poll, so the three fields the
+  # per-file stall watchdog uses come from the SAME snapshot. Extended CI run
+  # 48992374096 (12 Dec 2026, scheduled run of main), shard 1/8, partition 1:
+  # the rehearsal file test/letflow/platform_processes/rehearsal3_scenario_proof_test.exs
+  # declares `file_stall_limit_s: 360` and its R3 test took 153.3 s; the
+  # partition was killed at "154s" of stall by the 120 s default, because the
+  # `limit=360` line was read a moment AFTER the file's entry had been
+  # replaced -- the kill's own report, read a millisecond later, already
+  # named the NEXT file. With one read per poll that straddle cannot happen.
+  test "a marker that is rewritten between the runner's reads does not kill a healthy partition",
+       %{
+         tmp_dir: tmp
+       } do
+    {status, out} =
+      run_script(
+        tmp,
+        [
+          {"STUB_MODE", "flip"},
+          {"STUB_STALL_FILE", @hanging_file},
+          {"TEST_PARALLEL_FILE_TIMEOUT_S", "3"}
+        ],
+        120_000
+      )
+
+    assert status != :timeout, "the script did not return:\n#{out}"
+
+    assert status == 0, "a healthy partition must not be killed:\n#{out}"
+
+    refute out =~ "has not completed a test",
+           "the per-file stall watchdog must not kill a partition whose marker is read as one snapshot:\n#{out}"
   end
 
   test "a partition database that never finishes being created fails the run loudly", %{
