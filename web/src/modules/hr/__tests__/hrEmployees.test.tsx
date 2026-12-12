@@ -62,12 +62,29 @@ function fakeServer(options: { cards?: typeof CARD[]; card?: typeof CARD; histor
   }))
 }
 
-function problem(status: number, detail: string, extensions?: Record<string, unknown>) {
+/** The refusal of the server: the problem body of RFC 9457. The server MERGES the extension members into the top
+ *  level of the body (`Letflow.Api.Error.serialise/1`), so the field a refusal names sits next to `detail`. */
+/** The refusal of the server, as the client keeps it: the whole body of the problem.
+ *
+ *  The body is the one the server sends: a refused write answers with `Letflow.Modules.RouterKit.unprocessable/3`,
+ *  which sends the human phrase "request refused" as the `detail` and the CODE of the refusal in the `reason`
+ *  extension member; the extension members are MERGED into the top level of the body
+ *  (`Letflow.Api.Error.serialise/1`), so the field a refusal names sits next to `detail`. A 403 and a 404 carry no
+ *  code at all. */
+function problem(status: number, code?: string, extensions?: Record<string, unknown>) {
+  const detail = status === 403 ? 'not permitted' : status === 404 ? 'the requested resource was not found' : 'request refused'
   return {
     status,
     message: 'x',
     code: String(status),
-    details: { type: 'about:blank', title: 'x', status, detail, ...(extensions ? { extensions } : {}) },
+    details: {
+      type: 'about:blank',
+      title: 'x',
+      status,
+      detail,
+      ...(code ? { reason: code } : {}),
+      ...(extensions ?? {}),
+    },
   }
 }
 
@@ -174,6 +191,55 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     expect(await screen.findByText('This value is not accepted.')).toBeInTheDocument()
   })
 
+  it('shows the refusal of a field that may not be changed under that field', async () => {
+    fakeServer()
+    clientMock.post.mockImplementation(async () => {
+      throw problem(422, 'field_not_allowed', { field: 'iin' })
+    })
+    renderPage('/admin/hr/employees/new')
+    await screen.findByLabelText('Surname')
+
+    fireEvent.change(screen.getByLabelText('Surname'), { target: { value: 'Invented' } })
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Employee' } })
+    fireEvent.change(screen.getByLabelText('Gender'), { target: { value: 'male' } })
+    fireEvent.click(screen.getByTestId('hr-employee-create-save'))
+
+    expect(await screen.findByText('This field cannot be changed here.')).toBeInTheDocument()
+  })
+
+  it('names the refusal above the form when the server names no field', async () => {
+    fakeServer()
+    clientMock.post.mockImplementation(async () => {
+      throw problem(422, 'card_read_only')
+    })
+    renderPage('/admin/hr/employees/new')
+    await screen.findByLabelText('Surname')
+
+    fireEvent.change(screen.getByLabelText('Surname'), { target: { value: 'Invented' } })
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Employee' } })
+    fireEvent.change(screen.getByLabelText('Gender'), { target: { value: 'male' } })
+    fireEvent.click(screen.getByTestId('hr-employee-create-save'))
+
+    expect(await screen.findByText('A dismissed card is read-only.')).toBeInTheDocument()
+  })
+
+  it('names the refusal of the save above the card when the server names no field', async () => {
+    fakeServer()
+    clientMock.patch.mockImplementation(async () => {
+      throw problem(422, 'card_read_only')
+    })
+    renderPage('/admin/hr/employees/card-1')
+    await screen.findByText('Invented Street 1')
+
+    fireEvent.click(screen.getByTestId('hr-employee-card-edit'))
+    fireEvent.change(await screen.findByLabelText('Residence address'), {
+      target: { value: 'Invented Street 2' },
+    })
+    fireEvent.click(screen.getByTestId('hr-employee-card-save'))
+
+    expect(await screen.findByText('A dismissed card is read-only.')).toBeInTheDocument()
+  })
+
   it('shows the card with its personal sheet and its change log', async () => {
     fakeServer({
       history: [
@@ -222,10 +288,20 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     expect(screen.queryByTestId('hr-employee-card-edit')).not.toBeInTheDocument()
   })
 
+  it('names a search the server refuses', async () => {
+    fakeServer()
+    clientMock.get.mockImplementation(async (path: string) => {
+      if (String(path).startsWith(EMPLOYEES_PATH)) throw problem(422, 'invalid_filter')
+      return {}
+    })
+    renderPage('/admin/hr/employees')
+    expect(await screen.findByText('The search filter is not valid.')).toBeInTheDocument()
+  })
+
   it('refuses the list to a caller without the permission', async () => {
     fakeServer()
     clientMock.get.mockImplementation(async (path: string) => {
-      if (String(path).startsWith(EMPLOYEES_PATH)) throw problem(403, 'not permitted')
+      if (String(path).startsWith(EMPLOYEES_PATH)) throw problem(403)
       return {}
     })
     renderPage('/admin/hr/employees')
@@ -236,7 +312,7 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
   it('shows the same answer as for an unknown card to a caller without the permission', async () => {
     fakeServer()
     clientMock.get.mockImplementation(async (path: string) => {
-      if (String(path).startsWith(EMPLOYEES_PATH)) throw problem(404, 'not found')
+      if (String(path).startsWith(EMPLOYEES_PATH)) throw problem(404)
       return {}
     })
     renderPage('/admin/hr/employees/card-1')

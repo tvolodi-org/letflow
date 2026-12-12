@@ -75,14 +75,54 @@ export interface HrRefusal {
   field?: string
 }
 
-/** Reads the refusal out of the error of a call: the problem detail of the server (RFC 9457). */
+/** Reads the refusal out of the error of a call: the problem body of the server (RFC 9457).
+ *
+ *  The client keeps the whole body of the problem in `details`. The server MERGES the extension members into the
+ *  top level of that body (`Letflow.Api.Error.serialise/1`: `Map.merge(extensions)`), so the reason code and the
+ *  field a refusal names sit next to `detail`, not under an `extensions` key — the shape the org and the assets
+ *  models read (`web/src/modules/org/orgModel.ts:118-120`).
+ *
+ *  The reason is the CODE of the refusal (`field_invalid`, `field_not_allowed`, `card_read_only`,
+ *  `invalid_filter`), not the `detail` of the problem: the module routers answer a refused write with
+ *  `Letflow.Modules.RouterKit.unprocessable/3`, which sends the human phrase "request refused" as the `detail`
+ *  and the code in the `reason` extension member. */
 export function hrRefusal(err: unknown): HrRefusal {
   const e = err as { status?: number; details?: Record<string, unknown> } | null | undefined
   const details = e?.details ?? {}
-  const reason = typeof details['detail'] === 'string' ? details['detail'] : ''
-  const extensions = (details['extensions'] ?? {}) as Record<string, unknown>
-  const field = typeof extensions['field'] === 'string' ? extensions['field'] : undefined
+  const reason = typeof details['reason'] === 'string' ? details['reason'] : ''
+  const field = typeof details['field'] === 'string' ? details['field'] : undefined
   return { status: e?.status, reason, field }
+}
+
+/** The catalogue id of the refusal of a call: the banner above the form names the reason of the server.
+ *
+ *  A caller without the HR permission gets the 403 of the request edge and an unknown card answers the same 404 as
+ *  a foreign one (INV-5); both are named by their status, the codes of the server name the rest, and an unnamed
+ *  refusal falls back to the generic sentence. The shape is the one of the officers screen
+ *  (`web/src/modules/hr/HrOfficersPage.tsx:41-49`). */
+export function hrRefusalId(err: unknown): string {
+  const e = err as { status?: number } | null | undefined
+  if (e?.status === 403) return 'hr.employees.refusal.forbidden'
+  if (e?.status === 404) return 'hr.employees.refusal.not_found'
+  switch (hrRefusal(err).reason) {
+    case 'field_invalid':
+      return 'hr.employees.refusal.field_invalid'
+    case 'field_not_allowed':
+      return 'hr.employees.refusal.field_not_allowed'
+    case 'card_read_only':
+      return 'hr.employees.refusal.card_read_only'
+    case 'invalid_filter':
+      return 'hr.employees.refusal.invalid_filter'
+    default:
+      return 'hr.employees.refusal.failed'
+  }
+}
+
+/** The text that stands under the field a refusal names: the code of the refusal decides it. */
+export function hrFieldRefusalId(err: unknown): string {
+  return hrRefusal(err).reason === 'field_not_allowed'
+    ? 'hr.employees.refusal.field_not_allowed'
+    : 'hr.employees.refusal.field_invalid'
 }
 
 export const hrEmployeesApi = {

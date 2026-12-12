@@ -19,7 +19,7 @@ import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { useToast } from '@/hooks/useToast'
 import { useHrOrgOptions } from '@/hooks/useHrOrgOptions'
 import HrEmployeeForm, { type HrEmployeeValues } from './HrEmployeeForm'
-import { hrEmployeesApi, hrRefusal } from './hrEmployees.api'
+import { hrEmployeesApi, hrFieldRefusalId, hrRefusal, hrRefusalId } from './hrEmployees.api'
 import { HrIntlProvider } from './hrMessages'
 
 /** The body of the create: the fields that carry a value. An empty field is left out, never sent empty. */
@@ -60,7 +60,7 @@ function HrEmployeeCreateInner() {
   const refusal = hrRefusal(create.error)
   // A refusal that names a field stands under that field; the rest stands above the form.
   const fieldError = refusal.field
-    ? { key: refusal.field, text: t('hr.employees.refusal.fieldInvalid') }
+    ? { key: refusal.field, text: t(hrFieldRefusalId(create.error)) }
     : null
   const required = ['surname', 'name', 'gender', 'status']
   const missing = required.filter(key => values[key] === '' || values[key] === undefined)
@@ -82,7 +82,7 @@ function HrEmployeeCreateInner() {
       />
       <QueryStateBoundary state={state} onRetry={() => undefined}>
         {create.isError && !refusal.field && (
-          <Banner tone="danger">{t(`hr.employees.refusal.${refusal.reason || 'failed'}`)}</Banner>
+          <Banner tone="danger">{t(hrRefusalId(create.error))}</Banner>
         )}
         <section className="lf-card" aria-labelledby="hr-employee-create-title">
           <div className="lf-card__head">

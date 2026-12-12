@@ -23,7 +23,7 @@ import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Select } from '@/components/ui/Select'
 import { StatusPill, type StatusTone } from '@/components/ui/StatusPill'
 import { useHrOrgOptions } from '@/hooks/useHrOrgOptions'
-import { hrEmployeesApi, type HrCard } from './hrEmployees.api'
+import { hrEmployeesApi, hrRefusal, type HrCard } from './hrEmployees.api'
 import { HrIntlProvider } from './hrMessages'
 
 /** The tone of a status pill: the word carries the meaning, the colour only supports it. */
@@ -68,6 +68,9 @@ function HrEmployeesInner() {
   const status = (list.error as { status?: number } | null | undefined)?.status
   const forbidden = list.isError && (status === 401 || status === 403)
   const notFound = list.isError && status === 404
+  // A search the server refuses (a filter that is not a valid value) has its own sentence; every other failure of
+  // the list is the load error with the retry.
+  const invalidFilter = list.isError && hrRefusal(list.error).reason === 'invalid_filter'
   // A caller without the HR permission gets the 403 of the request edge: the screen shows the refusal of the
   // platform (the same page every refused screen shows).
   const state = list.isLoading ? 'loading' : forbidden ? 'permission-denied' : 'success'
@@ -108,7 +111,7 @@ function HrEmployeesInner() {
               </Button>
             }
           >
-            {t('hr.employees.loadError')}
+            {invalidFilter ? t('hr.employees.refusal.invalid_filter') : t('hr.employees.loadError')}
           </Banner>
         )}
 

@@ -25,7 +25,7 @@ import { useHrOrgOptions } from '@/hooks/useHrOrgOptions'
 import { formatDateTime } from '@/i18n/format'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
 import HrEmployeeForm, { HR_CARD_FIELDS, type HrEmployeeValues } from './HrEmployeeForm'
-import { hrEmployeesApi, hrRefusal, type HrCard } from './hrEmployees.api'
+import { hrEmployeesApi, hrFieldRefusalId, hrRefusal, hrRefusalId, type HrCard } from './hrEmployees.api'
 import { HrIntlProvider } from './hrMessages'
 
 /** The value of a card field as the screen shows it. */
@@ -99,7 +99,7 @@ function HrEmployeeCardInner() {
   }
 
   const refusal = hrRefusal(save.error)
-  const fieldError = refusal.field ? { key: refusal.field, text: t('hr.employees.refusal.fieldInvalid') } : null
+  const fieldError = refusal.field ? { key: refusal.field, text: t(hrFieldRefusalId(save.error)) } : null
   const current = card.data
   const dismissed = current?.status === 'dismissed'
   const status = (card.error as { status?: number } | null | undefined)?.status
@@ -159,7 +159,7 @@ function HrEmployeeCardInner() {
           <>
             {dismissed && <Banner tone="info">{t('hr.employees.card.readOnly')}</Banner>}
             {save.isError && !refusal.field && (
-              <Banner tone="danger">{t(`hr.employees.refusal.${refusal.reason || 'failed'}`)}</Banner>
+              <Banner tone="danger">{t(hrRefusalId(save.error))}</Banner>
             )}
 
             <Tabs
