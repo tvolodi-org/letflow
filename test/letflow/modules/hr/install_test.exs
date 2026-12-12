@@ -29,7 +29,9 @@ defmodule Letflow.Modules.Hr.InstallTest do
     "hr_order",
     "hr_order_reg_ls",
     "hr_order_reg_k",
-    "hr_order_reg_p"
+    "hr_order_reg_p",
+    "hr_time_record",
+    "hr_timesheet_month"
   ]
   @install_opts Letflow.Routers.TenantModules.init([])
 
