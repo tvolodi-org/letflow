@@ -153,11 +153,12 @@ The killed partitions were still running tests at the bound: three of the four p
 killed with 750 and 959 tests already run, and two of the four partitions of shard 4 hit it, killed with 530 and 625 tests
 run. The partitions that finished inside the bound took 1407-1782 s -- the extended run puts four partitions on four cores,
 so each of them runs slower than it would alone -- so the 1800 s bound sits at the top of what the extended run's workload
-needs, and it fires on partitions that are still working. T-4501 therefore raised the extended run's bound to 2700 s
-(`.github/workflows/ci.yml`, schedule / workflow_dispatch only): 45 min, about 50% more than the slowest partition that
-finished. The push, pull_request and merge-queue runs keep the 1800 s default: their plan is bounded and finishes far
-inside it. The runner also writes its `killed-<i>.txt` marker for this kill now, so the summary of such a run names the
-wall-clock bound instead of printing only "no Result: line (compile/config/crash abort)".
+needs, and it fires on partitions that are still working. The slowest of the killed ones (partition 13 of run 48865840672)
+had run 530 of its ~790 tests when the bound fired, so at that rate it needed ~2700 s for the whole partition. T-4501
+therefore raised the extended run's bound to 3000 s (`.github/workflows/ci.yml`, schedule / workflow_dispatch only):
+50 min, ~11% more than that measured need. The push, pull_request and merge-queue runs keep the 1800 s default: their plan
+is bounded and finishes far inside it. The runner also writes its `killed-<i>.txt` marker for this kill now, so the
+summary of such a run names the wall-clock bound instead of printing only "no Result: line (compile/config/crash abort)".
 
 ## 6. Options for shard 7
 

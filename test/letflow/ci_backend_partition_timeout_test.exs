@@ -29,13 +29,14 @@ defmodule Letflow.CiBackendPartitionTimeoutTest do
   file), so the two never mix.
 
   The bound is sized against that workload: the extended run plays the FULL suite (four
-  of the 32 partitions per shard), so 2700 s covers the measured need -- the slowest
-  partition that finished took 1782 s -- with about 50% headroom for the suite's growth.
-  Its job budget is 60 minutes and the shard's setup (checkout, deps, Postgres,
-  create+migrate of the four partition databases) takes about two of them; the
-  failed-test retry re-runs only the failed tests, so the job still ends at ~52
-  minutes. The push, PR-check and merge-queue runs keep the runner's default: their
-  plan is bounded and finishes far inside it.
+  of the 32 partitions per shard), and the SLOWEST partition of the two runs -- partition
+  13 of run 48865840672, with 530 of its ~790 tests done when the bound fired -- needed
+  ~2700 s for the whole partition at that rate. 3000 s (50 min) covers that with ~11%
+  headroom for the suite's growth. Its job budget is 60 minutes and the shard's setup
+  (checkout, deps, Postgres, create+migrate of the four partition databases) takes about
+  two of them; the failed-test retry re-runs only the failed tests, so the job still ends
+  at ~54 minutes. The push, PR-check and merge-queue runs keep the runner's default:
+  their plan is bounded and finishes far inside it.
 
   The two other things those failing logs show are NOT the cause, and this change
   does not touch them:
@@ -93,7 +94,7 @@ defmodule Letflow.CiBackendPartitionTimeoutTest do
   end
 
   # The workflow expression has the shape
-  #   ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '2700' || '' }}
+  #   ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '3000' || '' }}
   # so the extended run's value and the push run's value are read out of it.
   defp extended_and_push(expression) do
     case Regex.run(~r/'([0-9]+)'\s*\|\|\s*'([^']*)'/, expression) do
@@ -118,8 +119,8 @@ defmodule Letflow.CiBackendPartitionTimeoutTest do
 
     [extended, push] = extended_and_push(expression)
 
-    assert extended == "2700",
-           "the extended run's bound must be 2700 s (45 min), got #{extended}"
+    assert extended == "3000",
+           "the extended run's bound must be 3000 s (50 min), got #{extended}"
 
     assert push == "",
            "the push / PR run must keep the runner's default, got #{inspect(push)}"
