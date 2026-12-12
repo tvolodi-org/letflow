@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `hr` has 18 process(es): 1 partial, 17 planned. Executed by: 18 direct, 0 definition.
+The area `hr` has 18 process(es): 2 partial, 16 planned. Executed by: 18 direct, 0 definition.
 
 ## The processes of the area
 
@@ -13,7 +13,7 @@ The area `hr` has 18 process(es): 1 partial, 17 planned. Executed by: 18 direct,
 |---|---|---|---|---|---|---|---|---|
 | BP-HR-01 | Install the HR module in a company | The tenant administrator installs the common HR module (id hr, needs the org module) in any company (D-262, D-276 H1). | TENANT_ADMIN | planned | direct | no | no | see report |
 | BP-HR-02 | Name the Chief HR Officers of the company (the HR permission) | The tenant administrator names the users who are Chief HR Officers, himself or others (owner D-276 option A: the HR permission is not in... | TENANT_ADMIN | partial | direct | no | no | see report |
-| BP-HR-03 | Keep the HR card of an employee and read its change history | The Chief HR Officer creates an employee (the org employee record plus its HR card in one write), lists employees (search by personnel nu... | Chief HR Officer (a user in the hr_officers list) | planned | direct | no | no | see report |
+| BP-HR-03 | Keep the HR card of an employee and read its change history | The Chief HR Officer creates an employee (the org employee record plus its HR card in one write), lists employees (search by personnel nu... | Chief HR Officer (a user in the hr_officers list) | partial | direct | no | no | see report |
 | BP-HR-04 | Keep the company signer with a date range | The Chief HR Officer keeps the printed signer of each company (the Director: name and title, valid from, valid to; A-9, В8, D-267: the PR... | Chief HR Officer (a user in the hr_officers list) | planned | direct | no | no | see report |
 | BP-HR-21 | Make, approve and print a personnel order | The Chief HR Officer makes a personnel order, executes and approves it (the number is allocated at approval), prints it filled and marks... | Chief HR Officer (a user in the hr_officers list) | planned | direct | no | no | see report |
 | BP-HR-22 | Cancel an order by a cancelling order | The Chief HR Officer cancels an approved order by a cancelling order; the old number stays as a logged gap (H2). | Chief HR Officer (a user in the hr_officers list) | planned | direct | no | no | see report |
@@ -91,7 +91,7 @@ The tenant administrator names the users who are Chief HR Officers, himself or o
 
 ## BP-HR-03 -- Keep the HR card of an employee and read its change history
 
-The Chief HR Officer creates an employee (the org employee record plus its HR card in one write), lists employees (search by personnel number, surname, or IIN as a plain exact match), fills and changes the card (surname, name, patronymic separately, gender, birth date and place, citizenship, identity document kind, number, issuer and date, IIN, addresses, family, education, pensioner and disability flags, status candidate/working/dismissed: entities.md 1.2) and reads the card's history: who, when, field, old value, new value. The org employee's code is the personnel number (A-29) and its full_name is kept equal to the three name parts (A-30). The history is the record's own event history (RecordHistory.events_page/5, lib/letflow/entities/record_history.ex:118) served by an HR route to HrAccess holders; the audit chain gets the fact and changed field names, never values, as the org module does (lib/letflow/modules/org/masters.ex:431). Same full name as another card: a warning, not a refusal (A-31). A dismissed card is read-only; no erase (В9). CORE: a personnel file with a controlled change history (ISO 9001:2015 clause 7.5.3, UNVERIFIED; Labour Code of the Republic of Kazakhstan, UNVERIFIED article). TENANT CUSTOMIZATION: which optional fields are filled. TODAY: the org employee has only code, full name, unit, position, login, active and an import key (priv/modules/org/entity_definitions/org_employee.json); no HR card exists. Design: docs/bp/hr/h1-module-shell.md sections 4.2, 4.3, 5 (tasks B3, B4, W2). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.
+The Chief HR Officer creates an employee (the org employee record plus its HR card in one write), lists employees (search by personnel number, surname, or IIN as a plain exact match), fills and changes the card (surname, name, patronymic separately, gender, birth date and place, citizenship, identity document kind, number, issuer and date, IIN, addresses, family, education, pensioner and disability flags, status candidate/working/dismissed: entities.md 1.2) and reads the card's history: who, when, field, old value, new value. The org employee's code is the personnel number (A-29) and its full_name is kept equal to the three name parts (A-30). The history is the record's own event history (RecordHistory.events_page/5, lib/letflow/entities/record_history.ex:118) served by an HR route to HrAccess holders; the audit chain gets the fact and changed field names, never values, as the org module does (lib/letflow/modules/org/masters.ex:433). Same full name as another card: a warning, not a refusal (A-31). A dismissed card is read-only; no erase (В9). CORE: a personnel file with a controlled change history (ISO 9001:2015 clause 7.5.3, UNVERIFIED; Labour Code of the Republic of Kazakhstan, UNVERIFIED article). TENANT CUSTOMIZATION: which optional fields are filled. TODAY: the org employee has only code, full name, unit, position, login, active and an import key (priv/modules/org/entity_definitions/org_employee.json); the HR card, its change and its change log are built (tasks B3, B4); the screens are planned (task W2). Design: docs/bp/hr/h1-module-shell.md sections 4.2, 4.3, 5 (tasks B3, B4, W2). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.
 
 **Actors and their permissions.**
 
@@ -101,8 +101,8 @@ The Chief HR Officer creates an employee (the org employee record plus its HR ca
 
 1. **Chief HR Officer**: screen `Employees (HR) list (planned: hr/employees)`, `New employee (planned: hr/employees/new)`, call `GET /api/v1/modules/hr/employees`, `POST /api/v1/modules/hr/employees`, function `Letflow.Modules.Hr.Cards create and list (task B3, built)`, `Letflow.Modules.Org.create_employee/3 (existing)`
    Result: built: the org employee and its card exist in one write; the list row shows the personnel number, short name, unit, position and status
-2. **Chief HR Officer**: screen `Employee card, tabs Card and History (planned: hr/employees/:id)`, call `GET /api/v1/modules/hr/employees/:id`, `PATCH /api/v1/modules/hr/employees/:id (planned)`, `GET /api/v1/modules/hr/employees/:id/history (planned)`, function `planned: card change and history (task B4)`, `Letflow.Entities.RecordHistory.events_page/5 (existing)`
-   Result: planned (create, list and read are built in B3): the change is stored; History shows who, when, field, old and new value; the audit chain has the fact and the field names
+2. **Chief HR Officer**: screen `Employee card, tabs Card and History (planned: hr/employees/:id)`, call `GET /api/v1/modules/hr/employees/:id`, `PATCH /api/v1/modules/hr/employees/:id`, `GET /api/v1/modules/hr/employees/:id/history`, function `Letflow.Modules.Hr.Cards update and history (task B4, built)`, `Letflow.Entities.RecordHistory.events_page/5 (existing)`
+   Result: built (B3: create, list and read; B4: the change of the card and its change log): the change is stored as a new version of the card; History shows who, when, field, old and new value; the audit chain has the fact and the changed field names, never the values
 
 **Refusals.**
 
@@ -119,7 +119,7 @@ The Chief HR Officer creates an employee (the org employee record plus its HR ca
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry on main yet: HR slice H1 design docs/bp/hr/h1-module-shell.md (T-4377), build tasks B1-B5 and W1-W3 of its section 7; owner D-276 (10 Dec 2026), D-277)
+- implementation: `partial` (requirement: no REQ entry on main yet: HR slice H1 design docs/bp/hr/h1-module-shell.md (T-4377), build tasks B1-B5 and W1-W3 of its section 7; owner D-276 (10 Dec 2026), D-277)
 - UAT: browser outlines (written by task W2, D-275): test/uat/browser/BP-HR-03-hr-employee-create.json (New employee with invented data 'Employee A'; the same full name a second time shows the warning; an 11-digit IIN shows a readable refusal under the field) and test/uat/browser/BP-HR-03-hr-employee-card.json (change the residence address; History shows one row with the old and new value). Data invented only (no real person, D-261).
 - security: no
 

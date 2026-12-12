@@ -4,6 +4,7 @@
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderWithAccess } from '@/auth/access/testing'
@@ -19,13 +20,16 @@ vi.mock('@/auth/AuthContext', () => ({
 const m = vi.hoisted(() => ({ defs: vi.fn(), inst: vi.fn(), tasks: vi.fn() }))
 vi.mock('@/api/definitions', () => ({ definitionsApi: { list: m.defs } }))
 vi.mock('@/api/instances', () => ({ instancesApi: { list: m.inst } }))
+vi.mock('@/api/me', () => ({ meApi: { listInstalledModules: vi.fn().mockResolvedValue({ installed_modules: [] }) } }))
 vi.mock('@/api/tasks', () => ({ tasksApi: { list: m.tasks } }))
 
 function renderDash(fixture: 'storekeeper' | 'tenantAdmin') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return renderWithAccess(
     <QueryClientProvider client={qc}>
-      <TenantDashboardPage />
+      <MemoryRouter>
+        <TenantDashboardPage />
+      </MemoryRouter>
     </QueryClientProvider>,
     fixture,
   )

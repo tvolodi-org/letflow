@@ -85,12 +85,14 @@ defmodule Letflow.Entities.RecordsScopeAllScanTest do
     "lib/letflow/modules/assets/counts.ex" => 3,
     # REQ-751: the asset document context (header and line create and update, soft delete)
     "lib/letflow/modules/assets/documents.ex" => 5,
-    # T-4406: the HR employee card writer (create); T-4434: the tax-deduction ticks of the card
-    # (update)
-    "lib/letflow/modules/hr/cards.ex" => 2,
+    # T-4406: the HR employee card writer (create); T-4407: the change of a card (update);
+    # T-4434: the tax-deduction ticks of the card (update)
+    "lib/letflow/modules/hr/cards.ex" => 3,
     "lib/letflow/modules/locations/tree.ex" => 2,
     # REQ-660: the legal company and site writers of module org
     "lib/letflow/modules/hr/orders.ex" => 4,
+    # T-4412 (H6-1): the month row of the time sheet, created on first read
+    "lib/letflow/modules/hr/timesheets.ex" => 1,
     "lib/letflow/modules/org/masters.ex" => 2,
     # REQ-712: the stock document context (header and line create and update, soft delete)
     "lib/letflow/modules/stock/documents.ex" => 5,

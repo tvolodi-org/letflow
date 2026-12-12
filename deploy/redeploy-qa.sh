@@ -116,11 +116,13 @@ BACKEND_PORT="${QA_BACKEND_PORT:-3113}"
 STAGING_DIR="$APP_DIR/web-dist-staging-${TIMESTAMP}"
 
 echo "--- Building frontend bundle (throwaway node:22 container) ---"
+# QA only (owner case, 2026-12-11): the module lifecycle screen -- the install half of it too -- sits behind this one build flag, so the QA bundle is built with it on.
 docker run --rm \
   -v "$APP_DIR:/work" \
   -w /work/web \
   -e VITE_OIDC_AUTHORITY="$VITE_OIDC_AUTHORITY" \
   -e VITE_OIDC_CLIENT_ID="$VITE_OIDC_CLIENT_ID" \
+  -e VITE_MODULES_UNINSTALL_ENABLED=true \
   node:22 \
   sh -c "npm ci && npm run build"
 

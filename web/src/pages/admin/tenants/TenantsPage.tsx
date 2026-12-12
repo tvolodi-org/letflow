@@ -3,9 +3,17 @@
 import { useRef, useState } from 'react'
 import { useModalFocus } from '@/components/ui/useModalFocus'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Navigate, useNavigate, Link } from 'react-router-dom'
+import { Navigate, useNavigate, useSearchParams, Link } from 'react-router-dom'
+import { useIntl } from 'react-intl'
 import { useAccess, AccessPending } from '@/auth/access'
-import { tenantsApi } from '@/api/tenants'
+import {
+  tenantsApi,
+  TENANT_SORT_COLUMNS,
+  type Tenant,
+  type TenantListFilters,
+  type TenantSortColumn,
+  type TenantStatusFilter,
+} from '@/api/tenants'
 import { queryKeys } from '@/api/queryKeys'
 import type { ApiError } from '@/types/api'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
@@ -14,15 +22,13 @@ import { Banner } from '@/components/ui/Banner'
 import { Dialog } from '@/components/ui/Dialog'
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
 import { PaginationControls } from '@/components/ui/PaginationControls'
+import { FilterBar } from '@/components/ui/FilterBar'
+import { Field } from '@/components/ui/Field'
+import { Select } from '@/components/ui/Select'
 import { classifyError, type RendererState } from '@/utils/classifyError'
 import { formatDate } from '@/i18n/format'
-import { useUiLocale } from '@/i18n/uiLocaleStore'
-import type { Tenant } from '@/api/tenants'
-import {
-  fillTenantsText,
-  tenantsFirstAdminMessages,
-  type TenantsFirstAdminStrings,
-} from './tenantsMessages'
+import { TenantsIntlProvider } from './tenantsMessages'
+import { useUiLocale, type UiLocale } from '@/i18n/uiLocaleStore'
 
 // NOTE: the pre-existing full-row yellow tint for tenant_type === 'test'
 // rows is dropped -- DataTable has no per-row style hook (only per-cell,
@@ -38,6 +44,12 @@ import {
  * navigation (TM-03) and a navigation button to the existing onboarding route
  * (TM-02). Non-platform-admin role users must be redirected to /instances on page
  * load — enforce in the role-gate CUSTOM block.
+ *
+ * SR-12 (T-4478): the status filter and the sortable column headers. Both are
+ * the SERVER's work: the filter and the sort go to GET /api/v1/tenants as
+ * `status`, `sort` and `direction`, and the rows keep the order the server sent
+ * (the table is in the controlled sort mode, so it never sorts them again).
+ * The state lives in the URL query, so a reload of the page keeps it.
  */
 
 const PAGE_SIZE = 20
@@ -61,11 +73,35 @@ function isActive(row: Tenant): boolean {
   return String(row.status).toLowerCase() === 'active'
 }
 
-export default function TenantsPage() {
+/** The status of the address bar; an unknown value is no filter (the server would refuse it with a 422). */
+function readStatusFilter(raw: string | null): TenantStatusFilter | undefined {
+  return raw === 'active' || raw === 'inactive' ? raw : undefined
+}
+
+/** The sort column of the address bar; an unknown value is no sort (the server would refuse it with a 422). */
+function readSortColumn(raw: string | null): TenantSortColumn | undefined {
+  return (TENANT_SORT_COLUMNS as readonly string[]).includes(raw ?? '')
+    ? (raw as TenantSortColumn)
+    : undefined
+}
+
+export default function TenantsPage({ locale }: { locale?: UiLocale }): React.ReactElement {
+  return (
+    <TenantsIntlProvider locale={locale}>
+      <TenantsPageInner locale={locale} />
+    </TenantsIntlProvider>
+  )
+}
+
+function TenantsPageInner({ locale }: { locale?: UiLocale }): React.ReactElement {
+  const stored = useUiLocale()
+  // The same precedence as the provider above it: the prop of the screen wins over the store.
+  const activeLocale = locale ?? stored
   const access = useAccess()
   const navigate = useNavigate()
   const qc = useQueryClient()
-  const msg = tenantsFirstAdminMessages[useUiLocale()]
+  const { formatMessage: f } = useIntl()
+  const [searchParams, setSearchParams] = useSearchParams()
 
   const [search, setSearch] = useState<string>('')
   const [cursorStack, setCursorStack] = useState<string[]>([])
@@ -82,8 +118,20 @@ export default function TenantsPage() {
   // in no log line. It lives only until the panel is closed, and the ref is emptied there.
   const oneTimePassword = useRef<string | null>(null)
 
+  const statusFilter = readStatusFilter(searchParams.get('status'))
+  const sortColumn = readSortColumn(searchParams.get('sort'))
+  const direction: 'asc' | 'desc' = searchParams.get('direction') === 'desc' ? 'desc' : 'asc'
+
   const cursor = cursorStack[cursorStack.length - 1]
-  const listParams = { search: search || undefined, page_size: PAGE_SIZE, cursor }
+  const listParams: TenantListFilters = {
+    search: search || undefined,
+    page_size: PAGE_SIZE,
+    cursor,
+    status: statusFilter,
+    sort: sortColumn,
+    // `direction` without `sort` is refused by the server (422), so it travels only with a column.
+    direction: sortColumn ? direction : undefined,
+  }
 
   const listQuery = useQuery({
     queryKey: queryKeys.admin.tenants(listParams),
@@ -101,7 +149,7 @@ export default function TenantsPage() {
       qc.invalidateQueries({ queryKey: queryKeys.admin.tenants() })
     },
     onError: (error: unknown) => {
-      setActionError(mapLifecycleError(error))
+      setActionError(mapLifecycleError(error, f))
     },
   })
 
@@ -121,6 +169,27 @@ export default function TenantsPage() {
     setCursorStack([])
   }
 
+  /** A new filter or a new sort starts the listing again at its first page. */
+  function restartPaging() {
+    setCursorStack([])
+  }
+
+  function handleStatusChange(value: string) {
+    restartPaging()
+    const next = new URLSearchParams(searchParams)
+    if (value === '') next.delete('status')
+    else next.set('status', value)
+    setSearchParams(next, { replace: true })
+  }
+
+  function handleSortChange(columnId: string, nextDirection: 'asc' | 'desc') {
+    restartPaging()
+    const next = new URLSearchParams(searchParams)
+    next.set('sort', columnId)
+    next.set('direction', nextDirection)
+    setSearchParams(next, { replace: true })
+  }
+
   function handleLifecycleAction(slug: string, action: 'deactivate' | 'reactivate') {
     setActionError(null)
     setConfirmState({ slug, action })
@@ -131,6 +200,16 @@ export default function TenantsPage() {
       return
     }
     lifecycleMutation.mutate(confirmState)
+  }
+
+  /** The accessible name of a sortable header: the column and the direction it is sorted by now. */
+  function sortAriaLabel(columnTitle: string) {
+    return (state: { direction: 'asc' | 'desc' | 'none' }): string => {
+      const base = f({ id: 'tenants.sort.by' }, { column: columnTitle })
+      if (state.direction === 'none') return base
+      const word = state.direction === 'asc' ? 'tenants.sort.ascending' : 'tenants.sort.descending'
+      return `${base} (${f({ id: word })})`
+    }
   }
 
   // ── T-4484: resend the invitation / reset the first administrator ──────────
@@ -182,7 +261,7 @@ export default function TenantsPage() {
           : prev,
       )
     } catch (error) {
-      setFirstAdmin((prev) => (prev ? { ...prev, error: mapFirstAdminError(error, msg) } : prev))
+      setFirstAdmin((prev) => (prev ? { ...prev, error: mapFirstAdminError(error, f) } : prev))
     } finally {
       setFirstAdminBusy(false)
     }
@@ -210,10 +289,16 @@ export default function TenantsPage() {
   }
 
   const columns: DataTableColumn<Tenant>[] = [
-    { id: 'slug', header: 'Slug', accessor: (row) => row.slug },
+    {
+      id: 'slug',
+      header: f({ id: 'tenants.col.slug' }),
+      accessor: (row) => row.slug,
+      sortable: true,
+      sortAriaLabel: sortAriaLabel(f({ id: 'tenants.col.slug' })),
+    },
     {
       id: 'display_name',
-      header: 'Display name',
+      header: f({ id: 'tenants.col.displayName' }),
       accessor: (row) => (
         <>
           {row.tenant_type === 'test' && (
@@ -230,17 +315,26 @@ export default function TenantsPage() {
                 color: 'var(--color-warning-text)',
               }}
             >
-              TEST
+              {f({ id: 'tenants.badge.test' })}
             </span>
           )}
-          {row.display_name}{row.tenant_type === 'test' ? ' [TEST]' : ''}
+          {row.display_name}
+          {row.tenant_type === 'test' ? ` [${f({ id: 'tenants.badge.test' })}]` : ''}
         </>
       ),
+      sortable: true,
+      sortAriaLabel: sortAriaLabel(f({ id: 'tenants.col.displayName' })),
     },
-    { id: 'idp_realm', header: 'IDP realm', accessor: (row) => row.idp_realm_id },
+    {
+      id: 'idp_realm',
+      header: f({ id: 'tenants.col.idpRealm' }),
+      accessor: (row) => row.idp_realm_id,
+      sortable: true,
+      sortAriaLabel: sortAriaLabel(f({ id: 'tenants.col.idpRealm' })),
+    },
     {
       id: 'status',
-      header: 'Status',
+      header: f({ id: 'tenants.col.status' }),
       accessor: (row) => (
         <span
           data-testid={`tenant-status-${row.slug}`}
@@ -254,14 +348,22 @@ export default function TenantsPage() {
             color: isActive(row) ? 'var(--color-success-dark)' : 'var(--text-secondary)',
           }}
         >
-          {isActive(row) ? 'Active' : 'Inactive'}
+          {isActive(row) ? f({ id: 'tenants.status.active' }) : f({ id: 'tenants.status.inactive' })}
         </span>
       ),
+      sortable: true,
+      sortAriaLabel: sortAriaLabel(f({ id: 'tenants.col.status' })),
     },
-    { id: 'created', header: 'Created', accessor: (row) => formatDate((row.inserted_at ?? row.created_at) as string) },
+    {
+      id: 'created',
+      header: f({ id: 'tenants.col.created' }),
+      accessor: (row) => formatDate((row.inserted_at ?? row.created_at) as string),
+      sortable: true,
+      sortAriaLabel: sortAriaLabel(f({ id: 'tenants.col.created' })),
+    },
     {
       id: 'actions',
-      header: 'Actions',
+      header: f({ id: 'tenants.col.actions' }),
       accessor: (row) => (
         <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap' }}>
           <Button
@@ -270,7 +372,7 @@ export default function TenantsPage() {
             data-testid={`tenant-edit-${row.slug}`}
             onClick={() => navigate(`/admin/tenants/${row.slug}/edit`)}
           >
-            Edit
+            {f({ id: 'tenants.action.edit' })}
           </Button>
           <Button
             variant="secondary"
@@ -278,7 +380,7 @@ export default function TenantsPage() {
             data-testid={`tenant-first-admin-${row.slug}`}
             onClick={() => openFirstAdmin(row)}
           >
-            {msg.action}
+            {f({ id: 'tenants.firstAdmin.action' })}
           </Button>
           {isActive(row) && (
             <Button
@@ -288,7 +390,7 @@ export default function TenantsPage() {
               loading={lifecycleMutation.isPending}
               onClick={() => handleLifecycleAction(row.slug, 'deactivate')}
             >
-              Deactivate
+              {f({ id: 'tenants.action.deactivate' })}
             </Button>
           )}
           {!isActive(row) && (
@@ -299,7 +401,7 @@ export default function TenantsPage() {
               loading={lifecycleMutation.isPending}
               onClick={() => handleLifecycleAction(row.slug, 'reactivate')}
             >
-              Reactivate
+              {f({ id: 'tenants.action.reactivate' })}
             </Button>
           )}
         </div>
@@ -310,7 +412,7 @@ export default function TenantsPage() {
   return (
     <div data-testid="tenants-page" style={{ padding: '1.5rem' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-        <h1 style={{ margin: 0 }}>Tenants</h1>
+        <h1 style={{ margin: 0 }}>{f({ id: 'tenants.title' })}</h1>
         {/* CUSTOM: add-tenant-link */}
         {/* Navigational CTA to another route -- kept as Link, not Button,
             which has no href/anchor semantics. */}
@@ -329,29 +431,44 @@ export default function TenantsPage() {
             fontWeight: 600,
           }}
         >
-          + Add Tenant
+          {f({ id: 'tenants.add' })}
         </Link>
       </div>
 
-      <form
-        style={{ marginBottom: '1rem' }}
-        onSubmit={(e) => e.preventDefault()}
-      >
-        <input
-          data-testid="tenants-search"
-          type="text"
-          placeholder="slug or display name"
-          value={search}
-          onChange={(e) => handleSearchChange(e.target.value)}
-          style={{
-            padding: '.45rem .7rem',
-            border: '1px solid var(--border-default)',
-            borderRadius: 'var(--radius-sm)',
-            fontSize: '.9rem',
-            width: '280px',
-          }}
+      {/* The filter row: the search of the tenants and the status filter (SR-12).
+          The search is a shared `Field` (not a hand-rolled input), so it carries a visible label
+          and sits on the same baseline as the labelled select next to it. It is a direct child of the
+          toolbar, like the select: the design system gives a direct child the full width on a narrow
+          screen (`.lf-toolbar > .lf-field`). */}
+      <FilterBar>
+        <Field
+          label={f({ id: 'tenants.searchLabel' })}
+          width="m"
+          locale={activeLocale}
+        >
+          <input
+            data-testid="tenants-search"
+            type="text"
+            placeholder={f({ id: 'tenants.searchPlaceholder' })}
+            value={search}
+            onChange={(e) => handleSearchChange(e.target.value)}
+          />
+        </Field>
+        <Select
+          name="tenant-status"
+          data-testid="tenants-status-filter"
+          label={f({ id: 'tenants.filter.status' })}
+          width="s"
+          locale={activeLocale}
+          value={statusFilter ?? ''}
+          onChange={handleStatusChange}
+          options={[
+            { value: '', label: f({ id: 'tenants.filter.all' }) },
+            { value: 'active', label: f({ id: 'tenants.filter.active' }) },
+            { value: 'inactive', label: f({ id: 'tenants.filter.inactive' }) },
+          ]}
         />
-      </form>
+      </FilterBar>
 
       <QueryStateBoundary
         state={rendererState}
@@ -381,7 +498,10 @@ export default function TenantsPage() {
             <DataTable
               columns={columns}
               data={data.items ?? []}
-              emptyMessage="No tenants found."
+              emptyMessage={f({ id: 'tenants.empty' })}
+              /* The order is the server's: the table shows the sort state and asks for a new order. */
+              sort={{ columnId: sortColumn ?? null, direction }}
+              onSortChange={handleSortChange}
             />
           </div>
 
@@ -412,7 +532,7 @@ export default function TenantsPage() {
           tabIndex={-1}
           role="dialog"
           aria-modal="true"
-          aria-label="Confirm tenant lifecycle action"
+          aria-label={f({ id: confirmState.action === 'deactivate' ? 'tenants.confirm.deactivateTitle' : 'tenants.confirm.reactivateTitle' })}
           data-testid="tenant-lifecycle-confirm-dialog"
           style={{
             position: 'fixed',
@@ -435,16 +555,17 @@ export default function TenantsPage() {
             }}
           >
             <h3 style={{ margin: '0 0 .5rem' }}>
-              {confirmState.action === 'deactivate' ? 'Deactivate tenant?' : 'Reactivate tenant?'}
+              {f({ id: confirmState.action === 'deactivate' ? 'tenants.confirm.deactivateTitle' : 'tenants.confirm.reactivateTitle' })}
             </h3>
             <p style={{ margin: '0 0 .9rem', color: 'var(--text-secondary)', fontSize: '.9rem' }}>
-              {confirmState.action === 'deactivate'
-                ? `This blocks normal tenant operations for ${confirmState.slug} until it is reactivated.`
-                : `This restores normal tenant operations for ${confirmState.slug}.`}
+              {f(
+                { id: confirmState.action === 'deactivate' ? 'tenants.confirm.deactivateBody' : 'tenants.confirm.reactivateBody' },
+                { slug: confirmState.slug },
+              )}
             </p>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '.5rem' }}>
               <Button variant="secondary" size="sm" data-testid="tenant-lifecycle-cancel" onClick={() => setConfirmState(null)}>
-                Cancel
+                {f({ id: 'tenants.confirm.cancel' })}
               </Button>
               <Button
                 variant={confirmState.action === 'deactivate' ? 'danger' : 'primary'}
@@ -454,8 +575,8 @@ export default function TenantsPage() {
                 onClick={confirmLifecycleAction}
               >
                 {lifecycleMutation.isPending
-                  ? (confirmState.action === 'deactivate' ? 'Deactivating...' : 'Reactivating...')
-                  : (confirmState.action === 'deactivate' ? 'Deactivate' : 'Reactivate')}
+                  ? f({ id: confirmState.action === 'deactivate' ? 'tenants.action.deactivating' : 'tenants.action.reactivating' })
+                  : f({ id: confirmState.action === 'deactivate' ? 'tenants.action.deactivate' : 'tenants.action.reactivate' })}
               </Button>
             </div>
           </div>
@@ -465,10 +586,10 @@ export default function TenantsPage() {
         <Dialog
           open
           testId="tenant-first-admin"
-          title={msg.dialogTitle}
-          subtitle={firstAdmin.mail ? undefined : msg.intro}
-          confirmText={firstAdmin.mail ? msg.close : msg.confirm}
-          cancelText={msg.cancel}
+          title={f({ id: 'tenants.firstAdmin.dialogTitle' })}
+          subtitle={firstAdmin.mail ? undefined : f({ id: 'tenants.firstAdmin.intro' })}
+          confirmText={firstAdmin.mail ? f({ id: 'tenants.firstAdmin.close' }) : f({ id: 'tenants.firstAdmin.confirm' })}
+          cancelText={f({ id: 'tenants.confirm.cancel' })}
           hideCancel={firstAdmin.mail != null}
           isLoading={firstAdminBusy}
           error={firstAdmin.error}
@@ -488,15 +609,15 @@ export default function TenantsPage() {
             />
           ) : (
             <dl className="lf-dl">
-              <dt>{msg.tenant}</dt>
+              <dt>{f({ id: 'tenants.firstAdmin.tenant' })}</dt>
               <dd data-testid="tenant-first-admin-tenant">
                 {firstAdmin.displayName} ({firstAdmin.slug})
               </dd>
-              <dt>{msg.address}</dt>
+              <dt>{f({ id: 'tenants.firstAdmin.address' })}</dt>
               <dd data-testid="tenant-first-admin-address">
                 {firstAdmin.addressLoading
-                  ? msg.addressLoading
-                  : (firstAdmin.address ?? msg.addressUnknown)}
+                  ? f({ id: 'tenants.firstAdmin.addressLoading' })
+                  : (firstAdmin.address ?? f({ id: 'tenants.firstAdmin.addressUnknown' }))}
               </dd>
             </dl>
           )}
@@ -522,13 +643,21 @@ function FirstAdminResult({
   copied: boolean
   onCopy: () => void
 }) {
-  const msg = tenantsFirstAdminMessages[useUiLocale()]
+  const { formatMessage: f } = useIntl()
   const refused = mail === 'refused_allow_list'
-  const title = mail === 'mailed' ? msg.mailedTitle : refused ? msg.refusedTitle : msg.failedTitle
+  const title =
+    mail === 'mailed'
+      ? f({ id: 'tenants.firstAdmin.mailedTitle' })
+      : refused
+        ? f({ id: 'tenants.firstAdmin.refusedTitle' })
+        : f({ id: 'tenants.firstAdmin.failedTitle' })
   const body =
     mail === 'mailed'
-      ? fillTenantsText(msg.mailedBody, { address: address ?? '' })
-      : fillTenantsText(refused ? msg.refusedBody : msg.failedBody, { tenant: slug })
+      ? f({ id: 'tenants.firstAdmin.mailedBody' }, { address: address ?? '' })
+      : f(
+          { id: refused ? 'tenants.firstAdmin.refusedBody' : 'tenants.firstAdmin.failedBody' },
+          { tenant: slug },
+        )
 
   return (
     <div data-testid="tenant-first-admin-result">
@@ -546,7 +675,7 @@ function FirstAdminResult({
             }}
           >
             <div>
-              {msg.passwordLabel}:{' '}
+              {f({ id: 'tenants.firstAdmin.passwordLabel' })}:{' '}
               <code data-testid="tenant-first-admin-password">{password}</code>
             </div>
             <div>
@@ -556,7 +685,7 @@ function FirstAdminResult({
                 data-testid="tenant-first-admin-copy"
                 onClick={onCopy}
               >
-                {copied ? msg.copied : msg.copy}
+                {copied ? f({ id: 'tenants.firstAdmin.copied' }) : f({ id: 'tenants.firstAdmin.copy' })}
               </Button>
             </div>
             <div
@@ -564,7 +693,7 @@ function FirstAdminResult({
               data-testid="tenant-first-admin-password-warning"
               role="alert"
             >
-              {msg.passwordWarning}
+              {f({ id: 'tenants.firstAdmin.passwordWarning' })}
             </div>
           </div>
         )}
@@ -573,52 +702,55 @@ function FirstAdminResult({
   )
 }
 
-/** T-4484: the refusal of the row action, in the words of the screen. */
-function mapFirstAdminError(error: unknown, msg: TenantsFirstAdminStrings): string {
+/** T-4484: the refusal of the row action, in the words of the screen (the texts live in the catalogue). */
+function mapFirstAdminError(
+  error: unknown,
+  f: (descriptor: { id: string }) => string,
+): string {
   const apiError = error as ApiError | undefined
   const detail = String(apiError?.details?.detail ?? '').toLowerCase()
 
   if (detail.includes('no_first_administrator_on_record') || detail.includes('no first administrator')) {
-    return msg.errorNoFirstAdmin
+    return f({ id: 'tenants.firstAdmin.error.noFirstAdmin' })
   }
   if (detail.includes('not configured')) {
-    return msg.errorNotConfigured
+    return f({ id: 'tenants.firstAdmin.error.notConfigured' })
   }
   if (detail.includes('could not reset')) {
-    return msg.errorProvisionerFailed
+    return f({ id: 'tenants.firstAdmin.error.provisionerFailed' })
   }
   if (apiError?.status === 403) {
-    return msg.errorForbidden
+    return f({ id: 'tenants.firstAdmin.error.forbidden' })
   }
   if (apiError?.status === 404) {
-    return msg.errorNotFound
+    return f({ id: 'tenants.firstAdmin.error.notFound' })
   }
-  return msg.errorUnknown
+  return f({ id: 'tenants.firstAdmin.error.unknown' })
 }
 
-function mapLifecycleError(error: unknown): string {
-  const fallback = 'An unexpected error occurred. Please try again.'
+/** The text of a refused lifecycle action; the texts live in the catalogue (SR-12). */
+function mapLifecycleError(error: unknown, f: (descriptor: { id: string }) => string): string {
   const apiError = error as ApiError | undefined
   const code = String(apiError?.code ?? '').toLowerCase()
 
   if (code.includes('invalid_tenant_slug')) {
-    return 'Tenant identifier is invalid. Use lowercase letters, digits, and hyphens only.'
+    return f({ id: 'tenants.error.invalidSlug' })
   }
   if (code.includes('invalid_lifecycle_action')) {
-    return 'Unsupported tenant lifecycle action.'
+    return f({ id: 'tenants.error.invalidAction' })
   }
   if (code.includes('invalid_lifecycle_payload')) {
-    return 'This action does not accept request fields.'
+    return f({ id: 'tenants.error.invalidPayload' })
   }
   if (code.includes('tenant_not_found')) {
-    return 'This tenant no longer exists.'
+    return f({ id: 'tenants.error.notFound' })
   }
   if (code.includes('tenant_inactive')) {
-    return 'This tenant is inactive. Contact a platform administrator.'
+    return f({ id: 'tenants.error.inactive' })
   }
   if (code.includes('forbidden')) {
-    return 'You are not authorized to manage tenant lifecycle.'
+    return f({ id: 'tenants.error.forbidden' })
   }
 
-  return fallback
+  return f({ id: 'tenants.error.generic' })
 }

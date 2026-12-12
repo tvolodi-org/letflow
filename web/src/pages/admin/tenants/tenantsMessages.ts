@@ -1,152 +1,189 @@
-/** Strings of the tenants screen, the three shipped languages (D-062). T-4484: the texts of the row
- *  action "Resend invitation / reset first administrator" (the confirm step, the result panel and the
- *  one-time password). The page's older texts (the list itself) stay as they were; this catalog holds
- *  the texts of the new action only, so the change stays inside the size budget of the task. */
+/** tenantsMessages — the message catalogue of the Tenants screen (the platform administrator's registry of
+ *  tenants), en/ru/kk.
+ *
+ *  SR-12 (T-4478) added the status filter and the sortable column headers to this screen; every text the screen
+ *  shows lives here, so the screen follows the language of the interface. The kk texts are machine drafts until the
+ *  owner's native check (the same note as navMessages.ts and the other admin catalogues).
+ *
+ *  T-4484 added the row action "Resend invitation / reset first administrator": its texts live here too, under
+ *  `tenants.firstAdmin.*`, so the screen speaks through ONE catalogue and one provider.
+ *
+ *  The catalogue is flat (`Record<UiLocale, Record<string, string>>`), so `catalog-completeness.test.ts` checks it
+ *  for the three languages and for the Kazakh copies of Russian. */
+import { createModuleIntlProvider } from '@/i18n/createModuleIntlProvider'
 import type { UiLocale } from '@/i18n/uiLocaleStore'
 
-export type TenantsFirstAdminStrings = {
-  action: string
-  dialogTitle: string
-  intro: string
-  tenant: string
-  address: string
-  addressUnknown: string
-  addressLoading: string
-  confirm: string
-  cancel: string
-  mailedTitle: string
-  mailedBody: string
-  refusedTitle: string
-  refusedBody: string
-  failedTitle: string
-  failedBody: string
-  passwordLabel: string
-  passwordWarning: string
-  copy: string
-  copied: string
-  close: string
-  errorNoFirstAdmin: string
-  errorNotConfigured: string
-  errorProvisionerFailed: string
-  errorForbidden: string
-  errorNotFound: string
-  errorUnknown: string
-}
+type Triple = readonly [en: string, ru: string, kk: string]
 
-export const tenantsFirstAdminMessages: Record<UiLocale, TenantsFirstAdminStrings> = {
-  en: {
-    action: 'Resend invitation',
-    dialogTitle: 'Resend invitation / reset first administrator',
-    intro:
-      'A new one-time password is issued for the first administrator of this tenant. The invitation is ' +
+const UI: Record<string, Triple> = {
+  'tenants.title': ['Tenants', 'Организации', 'Ұйымдар'],
+  'tenants.searchLabel': ['Search', 'Поиск', 'Іздеу'],
+  'tenants.searchPlaceholder': ['slug or display name', 'слаг или название', 'слаг немесе атауы'],
+  // The badge of a tenant of the test kind (and the suffix of its name).
+  'tenants.badge.test': ['TEST', 'ТЕСТ', 'ТЕСТ'],
+  'tenants.filter.status': ['Status', 'Статус', 'Күй'],
+  'tenants.filter.all': ['All', 'Все', 'Барлығы'],
+  'tenants.filter.active': ['Active', 'Активные', 'Белсенділер'],
+  'tenants.filter.inactive': ['Inactive', 'Неактивные', 'Белсенсіздер'],
+  'tenants.col.slug': ['Slug', 'Слаг', 'Слаг'],
+  'tenants.col.displayName': ['Display name', 'Название', 'Атауы'],
+  'tenants.col.idpRealm': ['IDP realm', 'Realm IDP', 'IDP аймағы'],
+  'tenants.col.status': ['Status', 'Статус', 'Күй'],
+  'tenants.col.created': ['Created', 'Создан', 'Жасалған'],
+  'tenants.col.actions': ['Actions', 'Действия', 'Әрекеттер'],
+  // The accessible name of a sortable header: the column and the direction the click would apply.
+  'tenants.sort.by': ['Sort by {column}', 'Сортировать по: {column}', '{column} бойынша сұрыптау'],
+  'tenants.sort.ascending': ['ascending', 'по возрастанию', 'өсу бойынша'],
+  'tenants.sort.descending': ['descending', 'по убыванию', 'кему бойынша'],
+  'tenants.status.active': ['Active', 'Активна', 'Белсенді'],
+  'tenants.status.inactive': ['Inactive', 'Неактивна', 'Белсенсіз'],
+  'tenants.empty': ['No tenants found.', 'Организации не найдены.', 'Ұйымдар табылмады.'],
+  'tenants.add': ['+ Add Tenant', '+ Добавить организацию', '+ Ұйым қосу'],
+  'tenants.action.edit': ['Edit', 'Изменить', 'Өзгерту'],
+  'tenants.action.deactivate': ['Deactivate', 'Отключить', 'Белсенсіздеу'],
+  'tenants.action.reactivate': ['Reactivate', 'Активировать', 'Белсендіру'],
+  'tenants.action.deactivating': ['Deactivating...', 'Отключение...', 'Белсенсіздеу...'],
+  'tenants.action.reactivating': ['Reactivating...', 'Активация...', 'Белсендіру...'],
+  'tenants.confirm.deactivateTitle': ['Deactivate tenant?', 'Отключить организацию?', 'Ұйымды белсенсіздеу?'],
+  'tenants.confirm.reactivateTitle': ['Reactivate tenant?', 'Активировать организацию?', 'Ұйымды белсендіру?'],
+  'tenants.confirm.deactivateBody': [
+    'This blocks normal tenant operations for {slug} until it is reactivated.',
+    'Это блокирует обычную работу организации {slug}, пока она не будет активирована снова.',
+    'Бұл {slug} ұйымының әдеттегі жұмысын тоқтатады, ол қайта белсендірілгенше.',
+  ],
+  'tenants.confirm.reactivateBody': [
+    'This restores normal tenant operations for {slug}.',
+    'Это восстанавливает обычную работу организации {slug}.',
+    'Бұл {slug} ұйымының әдеттегі жұмысын қалпына келтіреді.',
+  ],
+  'tenants.confirm.cancel': ['Cancel', 'Отмена', 'Болдырмау'],
+  'tenants.error.invalidSlug': [
+    'Tenant identifier is invalid. Use lowercase letters, digits, and hyphens only.',
+    'Идентификатор организации неверен. Только строчные буквы, цифры и дефисы.',
+    'Ұйым идентификаторы қате. Тек кіші әріптер, цифрлар және сызықтар.',
+  ],
+  'tenants.error.invalidAction': ['Unsupported tenant lifecycle action.', 'Неподдерживаемое действие с организацией.', 'Ұйыммен әрекет түрі қолдаулы емес.'],
+  'tenants.error.invalidPayload': ['This action does not accept request fields.', 'Это действие не принимает поля запроса.', 'Бұл әрекет сұрау өрістерін қабылдамайды.'],
+  'tenants.error.notFound': ['This tenant no longer exists.', 'Этой организации больше нет.', 'Бұл ұйым енді жоқ.'],
+  'tenants.error.inactive': [
+    'This tenant is inactive. Contact a platform administrator.',
+    'Организация неактивна. Обратитесь к администратору платформы.',
+    'Ұйым белсенсіз. Платформа әкімшісіне хабарласыңыз.',
+  ],
+  'tenants.error.forbidden': [
+    'You are not authorized to manage tenant lifecycle.',
+    'У вас нет права управлять жизненным циклом организаций.',
+    'Ұйымның өмірлік циклін басқаруға құқығыңыз жоқ.',
+  ],
+  'tenants.error.generic': [
+    'An unexpected error occurred. Please try again.',
+    'Произошла непредвиденная ошибка. Попробуйте ещё раз.',
+    'Күтілмеген қате орын алды. Қайта тырысыңыз.',
+  ],
+
+  // ── T-4484: the row action "Resend invitation / reset first administrator" ──────────
+  'tenants.firstAdmin.action': ['Resend invitation', 'Отправить приглашение', 'Шақыруды қайта жіберу'],
+  'tenants.firstAdmin.dialogTitle': [
+    'Resend invitation / reset first administrator',
+    'Повторная отправка приглашения / сброс первого администратора',
+    'Шақыруды қайта жіберу / бірінші администраторды қалпына келтіру',
+  ],
+  'tenants.firstAdmin.intro': [
+    'A new one-time password is issued for the first administrator of this tenant. The invitation is ' +
       'mailed to the address on record; when the mail cannot be delivered the password is shown here, once.',
-    tenant: 'Tenant',
-    address: 'Administrator address',
-    addressUnknown: 'No administrator address is on record for this tenant.',
-    addressLoading: 'Reading the administrator address...',
-    confirm: 'Send invitation',
-    cancel: 'Cancel',
-    mailedTitle: 'Invitation sent',
-    mailedBody: 'The invitation with the new one-time password was mailed to {address}.',
-    refusedTitle: 'Invitation not sent',
-    refusedBody:
-      'The mail was refused by the outbound allow-list. Give the one-time password below to the first ' +
-      'administrator of {tenant}.',
-    failedTitle: 'Invitation not sent',
-    failedBody:
-      'The mail could not be delivered. Give the one-time password below to the first administrator of {tenant}.',
-    passwordLabel: 'One-time password',
-    passwordWarning:
-      'This password is shown once and will not be shown again. Copy it now and pass it to the administrator.',
-    copy: 'Copy',
-    copied: 'Copied',
-    close: 'Close',
-    errorNoFirstAdmin: 'This tenant has no first administrator on record.',
-    errorNotConfigured: 'The tenant provisioner is not configured on this deployment.',
-    errorProvisionerFailed: 'The provisioner could not issue a new one-time password.',
-    errorForbidden: 'You are not allowed to manage the first administrator of a tenant.',
-    errorNotFound: 'This tenant no longer exists.',
-    errorUnknown: 'The action failed. Please try again.',
-  },
-  ru: {
-    action: 'Отправить приглашение',
-    dialogTitle: 'Повторная отправка приглашения / сброс первого администратора',
-    intro:
-      'Для первого администратора этого тенанта выпускается новый одноразовый пароль. Приглашение ' +
+    'Для первого администратора этого тенанта выпускается новый одноразовый пароль. Приглашение ' +
       'отправляется на адрес, указанный в записи; если письмо доставить нельзя, пароль показывается ' +
       'здесь, один раз.',
-    tenant: 'Тенант',
-    address: 'Адрес администратора',
-    addressUnknown: 'Адрес администратора для этого тенанта не указан.',
-    addressLoading: 'Читаем адрес администратора...',
-    confirm: 'Отправить приглашение',
-    cancel: 'Отмена',
-    mailedTitle: 'Приглашение отправлено',
-    mailedBody: 'Приглашение с новым одноразовым паролем отправлено на {address}.',
-    refusedTitle: 'Приглашение не отправлено',
-    refusedBody:
-      'Письмо отклонено списком разрешённых адресов. Передайте одноразовый пароль ниже первому ' +
-      'администратору {tenant}.',
-    failedTitle: 'Приглашение не отправлено',
-    failedBody:
-      'Письмо не удалось доставить. Передайте одноразовый пароль ниже первому администратору {tenant}.',
-    passwordLabel: 'Одноразовый пароль',
-    passwordWarning:
-      'Пароль показывается один раз и больше не будет показан. Скопируйте его сейчас и передайте ' +
-      'администратору.',
-    copy: 'Скопировать',
-    copied: 'Скопировано',
-    close: 'Закрыть',
-    errorNoFirstAdmin: 'У этого тенанта нет первого администратора.',
-    errorNotConfigured: 'Провайдер тенантов не настроен в этом развёртывании.',
-    errorProvisionerFailed: 'Провайдер не смог выпустить новый одноразовый пароль.',
-    errorForbidden: 'У вас нет прав управлять первым администратором тенанта.',
-    errorNotFound: 'Этот тенант больше не существует.',
-    errorUnknown: 'Действие не выполнено. Попробуйте ещё раз.',
-  },
-  kk: {
-    action: 'Шақыруды қайта жіберу',
-    dialogTitle: 'Шақыруды қайта жіберу / бірінші администраторды қалпына келтіру',
-    intro:
-      'Осы тұрантының бірінші администраторына жаңа бір рет қолданылатын құпия сөз шығарылады. ' +
+    'Осы тұрантының бірінші администраторына жаңа бір рет қолданылатын құпия сөз шығарылады. ' +
       'Шақыру жазуда тұрған мекенжайға жіберіледі; хат жеткізілмесе, құпия сөз осында бір рет ' +
       'көрсетіледі.',
-    tenant: 'Тұрант',
-    address: 'Администратор мекенжайы',
-    addressUnknown: 'Осы тұрант үшін администратор мекенжайы жазылмаған.',
-    addressLoading: 'Администратор мекенжайы оқылып жатыр...',
-    confirm: 'Шақыруды жіберу',
-    cancel: 'Болдырмау',
-    mailedTitle: 'Шақыру жіберілді',
-    mailedBody: 'Жаңа бір рет қолданылатын құпия сөзі бар шақыру {address} мекенжайына жіберілді.',
-    refusedTitle: 'Шақыру жіберілмеді',
-    refusedBody:
-      'Хат рұқсат етілген мекенжайлар тізімімен қабылданбады. Төмендегі бір рет қолданылатын құпия ' +
+  ],
+  'tenants.firstAdmin.tenant': ['Tenant', 'Тенант', 'Тұрант'],
+  'tenants.firstAdmin.address': ['Administrator address', 'Адрес администратора', 'Администратор мекенжайы'],
+  'tenants.firstAdmin.addressUnknown': [
+    'No administrator address is on record for this tenant.',
+    'Адрес администратора для этого тенанта не указан.',
+    'Осы тұрант үшін администратор мекенжайы жазылмаған.',
+  ],
+  'tenants.firstAdmin.addressLoading': [
+    'Reading the administrator address...',
+    'Читаем адрес администратора...',
+    'Администратор мекенжайы оқылып жатыр...',
+  ],
+  'tenants.firstAdmin.confirm': ['Send invitation', 'Отправить приглашение', 'Шақыруды жіберу'],
+  'tenants.firstAdmin.mailedTitle': ['Invitation sent', 'Приглашение отправлено', 'Шақыру жіберілді'],
+  'tenants.firstAdmin.mailedBody': [
+    'The invitation with the new one-time password was mailed to {address}.',
+    'Приглашение с новым одноразовым паролем отправлено на {address}.',
+    'Жаңа бір рет қолданылатын құпия сөзі бар шақыру {address} мекенжайына жіберілді.',
+  ],
+  'tenants.firstAdmin.refusedTitle': ['Invitation not sent', 'Приглашение не отправлено', 'Шақыру жіберілмеді'],
+  'tenants.firstAdmin.refusedBody': [
+    'The mail was refused by the outbound allow-list. Give the one-time password below to the first ' +
+      'administrator of {tenant}.',
+    'Письмо отклонено списком разрешённых адресов. Передайте одноразовый пароль ниже первому ' +
+      'администратору {tenant}.',
+    'Хат рұқсат етілген мекенжайлар тізімімен қабылданбады. Төмендегі бір рет қолданылатын құпия ' +
       'сөзді {tenant} бірінші администраторына беріңіз.',
-    failedTitle: 'Шақыру жіберілмеді',
-    failedBody:
-      'Хат жеткізілмеді. Төмендегі бір рет қолданылатын құпия сөзді {tenant} бірінші ' +
+  ],
+  'tenants.firstAdmin.failedTitle': ['Invitation not sent', 'Приглашение не отправлено', 'Шақыру жіберілмеді'],
+  'tenants.firstAdmin.failedBody': [
+    'The mail could not be delivered. Give the one-time password below to the first administrator of {tenant}.',
+    'Письмо не удалось доставить. Передайте одноразовый пароль ниже первому администратору {tenant}.',
+    'Хат жеткізілмеді. Төмендегі бір рет қолданылатын құпия сөзді {tenant} бірінші ' +
       'администраторына беріңіз.',
-    passwordLabel: 'Бір рет қолданылатын құпия сөз',
-    passwordWarning:
-      'Бұл құпия сөз бір рет көрсетіледі және екінші рет көрсетілмейді. Қазір көшіріп, ' +
+  ],
+  'tenants.firstAdmin.passwordLabel': ['One-time password', 'Одноразовый пароль', 'Бір рет қолданылатын құпия сөз'],
+  'tenants.firstAdmin.passwordWarning': [
+    'This password is shown once and will not be shown again. Copy it now and pass it to the administrator.',
+    'Пароль показывается один раз и больше не будет показан. Скопируйте его сейчас и передайте ' +
+      'администратору.',
+    'Бұл құпия сөз бір рет көрсетіледі және енді көрсетілмейді. Қазір көшіріп, ' +
       'администраторға беріңіз.',
-    copy: 'Көшіру',
-    copied: 'Көшірілді',
-    close: 'Жабу',
-    errorNoFirstAdmin: 'Бұл тұрантта бірінші администратор жоқ.',
-    errorNotConfigured: 'Бұл орталықтанбада тұрант провайдері бапталмаған.',
-    errorProvisionerFailed: 'Провайдер жаңа бір рет қолданылатын құпия сөзді шығара алмады.',
-    errorForbidden: 'Сізде тұранттың бірінші администраторын басқаруға құқық жоқ.',
-    errorNotFound: 'Бұл тұрант енді жоқ.',
-    errorUnknown: 'Әрекет орындалмады. Қайта көріңіз.',
-  },
+  ],
+  'tenants.firstAdmin.copy': ['Copy', 'Скопировать', 'Көшіру'],
+  'tenants.firstAdmin.copied': ['Copied', 'Скопировано', 'Көшірілді'],
+  'tenants.firstAdmin.close': ['Close', 'Закрыть', 'Жабу'],
+  'tenants.firstAdmin.error.noFirstAdmin': [
+    'This tenant has no first administrator on record.',
+    'У этого тенанта нет первого администратора.',
+    'Осы тұрантта бірінші администратор жоқ.',
+  ],
+  'tenants.firstAdmin.error.notConfigured': [
+    'The tenant provisioner is not configured on this deployment.',
+    'Провайдер тенантов не настроен в этом развёртывании.',
+    'Бұл орталықтанбада тұрант провайдері бапталмаған.',
+  ],
+  'tenants.firstAdmin.error.provisionerFailed': [
+    'The provisioner could not issue a new one-time password.',
+    'Провайдер не смог выпустить новый одноразовый пароль.',
+    'Провайдер жаңа бір рет қолданылатын құпия сөз шығара алмады.',
+  ],
+  'tenants.firstAdmin.error.forbidden': [
+    'You are not allowed to manage the first administrator of a tenant.',
+    'У вас нет прав управлять первым администратором тенанта.',
+    'Сізге ұйымның бірінші администраторын басқаруға құқық жоқ.',
+  ],
+  'tenants.firstAdmin.error.notFound': [
+    'This tenant no longer exists.',
+    'Этот тенант больше не существует.',
+    'Бұл тұрант енді жоқ.',
+  ],
+  'tenants.firstAdmin.error.unknown': [
+    'The action failed. Please try again.',
+    'Действие не выполнено. Попробуйте ещё раз.',
+    'Әрекет орындалмады. Қайта көріңіз.',
+  ],
 }
 
-/** Fills the `{name}` placeholders of a text of the catalog. */
-export function fillTenantsText(text: string, values: Record<string, string>): string {
-  return Object.entries(values).reduce(
-    (acc, [name, value]) => acc.replaceAll(`{${name}}`, value),
-    text,
-  )
+function build(index: 0 | 1 | 2): Record<string, string> {
+  return Object.fromEntries(Object.entries(UI).map(([id, triple]) => [id, triple[index]]))
 }
+
+export const tenantsMessages: Record<UiLocale, Record<string, string>> = {
+  en: build(0),
+  ru: build(1),
+  kk: build(2),
+}
+
+export const TenantsIntlProvider = createModuleIntlProvider(tenantsMessages)

@@ -8,6 +8,7 @@ import { instancesApi } from '@/api/instances'
 import { tasksApi } from '@/api/tasks'
 import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
+import { ModulesFirstLoginHint } from './ModulesFirstLoginHint'
 import { dashboardMessages } from './dashboardMessages'
 import { definitionLabel } from './definitionLabels'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
@@ -71,6 +72,8 @@ export default function TenantDashboardPage(): JSX.Element {
       <div className="lf-install-hint">
         <InstallHint userKey={installKey} />
       </div>
+
+      <ModulesFirstLoginHint />
 
       {isUnknown && (
         <div

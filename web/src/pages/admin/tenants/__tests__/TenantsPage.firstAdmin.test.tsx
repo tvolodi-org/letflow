@@ -29,6 +29,7 @@ vi.mock('@/api/queryKeys', () => ({
 }))
 
 vi.mock('@/api/tenants', () => ({
+  TENANT_SORT_COLUMNS: ['display_name', 'slug', 'idp_realm', 'status', 'created'],
   tenantsApi: {
     list: vi.fn(),
     getBySlug: (...args: unknown[]) => getBySlug(...args),
