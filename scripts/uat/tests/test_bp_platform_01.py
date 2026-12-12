@@ -494,6 +494,9 @@ class StepsBToH(unittest.TestCase):
         self.assertEqual(200, step["expect"]["status"])
         self.assertEqual({f"$.installed_modules[?module_id={m}].module_id": m for m in self.DEFAULT_MODULES},
                          step["expect"]["json"])
+        # the read is polled: the first administrator signs in BEFORE the process reached its install step, so a
+        # read that does not wait would be red for a timing reason and not for a missing module
+        self.assertEqual({"within_s": 120, "interval_s": 5}, step["poll"])
         # the step runs after the sign-in (D3) and before the installs of the scenario (M1..M5)
         ids = list(self.steps)
         self.assertLess(ids.index("D4"), ids.index("M0"))
