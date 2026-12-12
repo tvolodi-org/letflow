@@ -164,7 +164,7 @@ defmodule Letflow.Modules.Hr.Signers do
       open ->
         values =
           open
-          |> Map.drop(["record_id", "entity_type"])
+          |> Map.drop(["record_id"])
           |> Map.put("valid_to", Date.to_iso8601(Date.add(from, -1)))
 
         update_period(prefix, open["record_id"], values, actor)
@@ -420,12 +420,9 @@ defmodule Letflow.Modules.Hr.Signers do
 
   defp to_date(_value), do: {:error, {:field_invalid, "date"}}
 
-  defp to_map(%Latest{} = row),
-    do:
-      Map.merge(row.field_values, %{
-        "record_id" => row.record_id,
-        "entity_type" => row.entity_type
-      })
+  # The fields of the period and its record id, without the type: the same shape the card and
+  # the order answers carry (`cards.ex` view/2, `orders.ex` list/4).
+  defp to_map(%Latest{} = row), do: Map.put(row.field_values, "record_id", row.record_id)
 
   # The periods of a company in date order.
   defp period_key(period), do: {period["legal_entity_id"], period["valid_from"]}

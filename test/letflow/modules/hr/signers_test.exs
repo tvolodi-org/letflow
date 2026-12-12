@@ -150,6 +150,11 @@ defmodule Letflow.Modules.Hr.SignersTest do
     assert length(listed["items"]) == 1
     assert hd(listed["items"])["record_id"] == period["record_id"]
 
+    # the shape of the answer is the fields of the period and the record id, as the card and the
+    # order answers carry (the type is not part of it)
+    refute Map.has_key?(period, "entity_type")
+    refute Map.has_key?(hd(listed["items"]), "entity_type")
+
     filtered =
       json(as_officer(ctx, :get, "/signers", %{"legal_entity_id" => ctx.company["record_id"]}))
 
