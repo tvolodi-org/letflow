@@ -329,6 +329,7 @@ POST /tenant/settings/country-pack/load TenantSettingsManage
 POST /tenant/solutions ModulesManage
 POST /tenants TenantsManage
 POST /tenants/:slug/deactivate TenantsManage
+POST /tenants/:slug/first-admin/reset TenantsManage
 POST /tenants/:slug/purge TenantsManage
 POST /tenants/:slug/reactivate TenantsManage
 POST /tenants/:test_tenant_id/promote/:process_key PromotionsManage
