@@ -42,6 +42,24 @@ defmodule Letflow.Routers.TasksFormHookFailureTest do
      the row that provisioned five tenants. The tenant is provisioned once in `setup_all`
      now, and every case writes its own rows (rule, definition, instance, task, user)
      into that one schema, as it did into its own. The file runs in 8 s instead of 78 s.
+  3. **The wall clock of the hook (50 ms) against the LOAD of the machine.** The wall
+     clock is the product's own and this change does not touch it: `Letflow.Scripts
+     .FormValidation.execute/4` lowers every manifest's `timeout_ms` to the 50 ms cap,
+     and the runner starts that deadline BEFORE it spawns the worker. The runtime's
+     fixed cost -- the fresh Lua state, the parse, the compile -- is charged to it, and
+     on a loaded machine that cost is not always inside 50 ms: measured on this host on
+     12 Dec 2026 at load 15 to 25, 48 ms, 57 ms and 79 ms (the steady state is 0.3 ms
+     to 0.6 ms). When the cost is over the cap, the wall clock answers `timeout`
+     BEFORE the script reaches its own limit, and the row reads `timeout` where it
+     expects `script_error`, `budget_exceeded`, `memory_limit_exceeded` or
+     `output_invalid` -- the reds of 12 Dec 2026 read exactly that
+     (`left: "timeout", right: "script_error"` and the two neighbours). The wall clock's
+     answer is the ENVIRONMENT's cause and not the script's: these four scripts reach
+     their own limit in microseconds, so none of them can time itself out. So the rows
+     that are about the script's own refusal ask again while the answer is the wall
+     clock's (`complete_503_refusal/3`), and they fail when the script's own refusal
+     does not arrive: the criterion is still proved strictly, and the row no longer
+     depends on the speed of the machine.
   """
 
   use Letflow.DataCase, async: false
@@ -328,12 +346,13 @@ defmodule Letflow.Routers.TasksFormHookFailureTest do
     }
   end
 
-  defp assert_503(conn, code, ctx) do
+  # The 503 shape WITHOUT the code: the code is the row's own assertion, and the row
+  # under the wall clock has to read the code before it knows what to do with it.
+  defp assert_503_shape(conn, ctx) do
     assert conn.status == 503
     assert [content_type] = get_resp_header(conn, "content-type")
     assert content_type =~ "application/problem+json"
     body = Jason.decode!(conn.resp_body)
-    assert body["code"] == code
     assert String.ends_with?(body["type"], "service-unavailable")
 
     for text <- [
@@ -351,6 +370,47 @@ defmodule Letflow.Routers.TasksFormHookFailureTest do
     end
 
     body
+  end
+
+  defp assert_503(conn, code, ctx) do
+    body = assert_503_shape(conn, ctx)
+    assert body["code"] == code
+    body
+  end
+
+  # T-4502: the wall clock of the hook is the PRODUCT's own: `Letflow.Scripts.FormValidation
+  # .execute/4` lowers every manifest's `timeout_ms` to the 50 ms cap, and the runner
+  # starts that deadline BEFORE it spawns the worker. On a loaded machine the runtime's
+  # fixed cost (the state, the parse, the compile) can exceed the cap -- measured on
+  # this host on 12 Dec 2026 at load 15 to 25: 48 ms, 57 ms and 79 ms against the 50 ms
+  # -- and the wall clock then answers `timeout` BEFORE the script reaches its own limit.
+  # That answer is the ENVIRONMENT's cause, not the script's: each of these scripts
+  # reaches its own limit in microseconds, so none of them can time itself out. The row
+  # under test is about the script's refusal, so the row asks again while the answer is
+  # the wall clock's, and it fails when the script's own refusal does not arrive. A
+  # completion that answered 503 committed nothing (asserted below), so asking again is
+  # safe. The limit of the asking is bounded, so a hook that always answers `timeout`
+  # still fails the row.
+  @wallclock_attempts 5
+
+  defp complete_503_refusal(ctx, code, attempt \\ 1) do
+    before = snapshot(ctx)
+    conn = post_complete(ctx)
+    body = assert_503_shape(conn, ctx)
+    assert snapshot(ctx) == before
+    assert snapshot(ctx).status == :pending
+    refute Repo.in_transaction?()
+
+    cond do
+      body["code"] == code ->
+        body
+
+      body["code"] == "timeout" and attempt < @wallclock_attempts ->
+        complete_503_refusal(ctx, code, attempt + 1)
+
+      true ->
+        flunk("the hook answered #{inspect(body["code"])} instead of #{inspect(code)}")
+    end
   end
 
   # Runs one completion and checks it left nothing behind. Returns the problem body.
@@ -385,12 +445,12 @@ defmodule Letflow.Routers.TasksFormHookFailureTest do
 
     test "F4-02 script_error", test_ctx do
       ctx = setup_case!(test_ctx, source: "error('#{@marker}')")
-      assert %{"code" => "script_error"} = complete_503(ctx, "script_error")
+      assert %{"code" => "script_error"} = complete_503_refusal(ctx, "script_error")
     end
 
     test "F4-03 budget_exceeded", test_ctx do
       ctx = setup_case!(test_ctx, source: "while true do end", limits: %{"instructions" => 1000})
-      assert %{"code" => "budget_exceeded"} = complete_503(ctx, "budget_exceeded")
+      assert %{"code" => "budget_exceeded"} = complete_503_refusal(ctx, "budget_exceeded")
     end
 
     test "F4-04 memory_limit_exceeded", test_ctx do
@@ -401,7 +461,8 @@ defmodule Letflow.Routers.TasksFormHookFailureTest do
           limits: %{"heap_words" => 20_000, "instructions" => 10_000_000}
         )
 
-      assert %{"code" => "memory_limit_exceeded"} = complete_503(ctx, "memory_limit_exceeded")
+      assert %{"code" => "memory_limit_exceeded"} =
+               complete_503_refusal(ctx, "memory_limit_exceeded")
     end
 
     test "F4-05 timeout", test_ctx do
@@ -424,7 +485,7 @@ defmodule Letflow.Routers.TasksFormHookFailureTest do
           source: "return { ok = false, code = 'not_in_manifest', fields = {} }"
         )
 
-      assert %{"code" => "output_invalid"} = complete_503(ctx, "output_invalid")
+      assert %{"code" => "output_invalid"} = complete_503_refusal(ctx, "output_invalid")
     end
   end
 
