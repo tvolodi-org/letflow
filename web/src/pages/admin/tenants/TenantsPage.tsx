@@ -18,6 +18,8 @@ import { queryKeys } from '@/api/queryKeys'
 import type { ApiError } from '@/types/api'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Button } from '@/components/ui/Button'
+import { Banner } from '@/components/ui/Banner'
+import { Dialog } from '@/components/ui/Dialog'
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
 import { PaginationControls } from '@/components/ui/PaginationControls'
 import { FilterBar } from '@/components/ui/FilterBar'
@@ -51,6 +53,22 @@ import { useUiLocale, type UiLocale } from '@/i18n/uiLocaleStore'
  */
 
 const PAGE_SIZE = 20
+
+/** T-4484: what the mail of the row action did. */
+type FirstAdminMail = 'mailed' | 'refused_allow_list' | 'failed'
+
+interface FirstAdminDialog {
+  slug: string
+  displayName: string
+  /** The administrator address on record (null: the tenant has none). */
+  address: string | null
+  addressLoading: boolean
+  /** The read of the address failed (a network or permission failure, not a missing address). */
+  addressFailed: boolean
+  /** The outcome of the action (null while the confirm step is still open). */
+  mail: FirstAdminMail | null
+  error: string | null
+}
 
 // The API sends status lowercase ('active'/'inactive'); older shapes were uppercase.
 function isActive(row: Tenant): boolean {
@@ -93,6 +111,14 @@ function TenantsPageInner({ locale }: { locale?: UiLocale }): React.ReactElement
   const [confirmState, setConfirmState] = useState<{ slug: string; action: 'deactivate' | 'reactivate' } | null>(null)
   const confirmRef = useRef<HTMLDivElement | null>(null)
   useModalFocus(confirmRef, { open: confirmState != null, onClose: () => setConfirmState(null) })
+
+  // T-4484: the row action "Resend invitation / reset first administrator".
+  const [firstAdmin, setFirstAdmin] = useState<FirstAdminDialog | null>(null)
+  const [firstAdminBusy, setFirstAdminBusy] = useState(false)
+  const [passwordCopied, setPasswordCopied] = useState(false)
+  // The one-time password is kept in a REF: it is in no React state, in no URL, in no local storage and
+  // in no log line. It lives only until the panel is closed, and the ref is emptied there.
+  const oneTimePassword = useRef<string | null>(null)
 
   const statusFilter = readStatusFilter(searchParams.get('status'))
   const sortColumn = readSortColumn(searchParams.get('sort'))
@@ -188,6 +214,87 @@ function TenantsPageInner({ locale }: { locale?: UiLocale }): React.ReactElement
     }
   }
 
+  // ── T-4484: resend the invitation / reset the first administrator ──────────
+
+  /** Opens the confirm step and reads the administrator address on record for the tenant. */
+  function openFirstAdmin(row: Tenant) {
+    oneTimePassword.current = null
+    setPasswordCopied(false)
+    setFirstAdmin({
+      slug: row.slug,
+      displayName: row.display_name,
+      address: null,
+      addressLoading: true,
+      addressFailed: false,
+      mail: null,
+      error: null,
+    })
+    void tenantsApi
+      .getBySlug(row.slug)
+      .then((detail) => {
+        setFirstAdmin((prev) =>
+          prev && prev.slug === row.slug
+            ? { ...prev, address: detail.admin_email ?? null, addressLoading: false }
+            : prev,
+        )
+      })
+      .catch(() => {
+        // The read failed: the address is NOT known to be missing, so the confirm step says the read
+        // failed instead of telling the operator that the tenant has no address on record.
+        setFirstAdmin((prev) =>
+          prev ? { ...prev, address: null, addressLoading: false, addressFailed: true } : prev,
+        )
+      })
+  }
+
+  /** Runs the action and shows the result: mailed, or refused/failed with the one-time password. */
+  async function confirmFirstAdmin() {
+    if (!firstAdmin) {
+      return
+    }
+    setFirstAdminBusy(true)
+    setFirstAdmin((prev) => (prev ? { ...prev, error: null } : prev))
+    try {
+      const result = await tenantsApi.resetFirstAdmin(firstAdmin.slug)
+      oneTimePassword.current = result.one_time_password
+      setFirstAdmin((prev) =>
+        prev
+          ? {
+              ...prev,
+              mail: result.mail,
+              address: result.admin_email ?? prev.address,
+              error: null,
+            }
+          : prev,
+      )
+    } catch (error) {
+      setFirstAdmin((prev) => (prev ? { ...prev, error: mapFirstAdminError(error, f) } : prev))
+    } finally {
+      setFirstAdminBusy(false)
+    }
+  }
+
+  /** Closes the panel and empties the one-time password. */
+  function closeFirstAdmin() {
+    oneTimePassword.current = null
+    setPasswordCopied(false)
+    setFirstAdmin(null)
+  }
+
+  async function copyOneTimePassword() {
+    const value = oneTimePassword.current
+    if (!value) {
+      return
+    }
+    try {
+      await navigator.clipboard.writeText(value)
+      setPasswordCopied(true)
+    } catch {
+      // The clipboard is not available: the password stays readable on the screen.
+      setPasswordCopied(false)
+    }
+  }
+
   const columns: DataTableColumn<Tenant>[] = [
     {
       id: 'slug',
@@ -265,7 +372,10 @@ function TenantsPageInner({ locale }: { locale?: UiLocale }): React.ReactElement
       id: 'actions',
       header: f({ id: 'tenants.col.actions' }),
       accessor: (row) => (
-        <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap' }}>
+        /* The row actions of the table: the design system's own button row, and the product's hook
+           `lf-of-actions` (base.css), which lets a wide label break inside the button instead of
+           running past the card's border at 390 px (the same fix as the official-forms row, T-1983). */
+        <div className="lf-btn-row lf-of-actions">
           <Button
             variant="secondary"
             size="sm"
@@ -273,6 +383,14 @@ function TenantsPageInner({ locale }: { locale?: UiLocale }): React.ReactElement
             onClick={() => navigate(`/admin/tenants/${row.slug}/edit`)}
           >
             {f({ id: 'tenants.action.edit' })}
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            data-testid={`tenant-first-admin-${row.slug}`}
+            onClick={() => openFirstAdmin(row)}
+          >
+            {f({ id: 'tenants.firstAdmin.action' })}
           </Button>
           {isActive(row) && (
             <Button
@@ -474,8 +592,149 @@ function TenantsPageInner({ locale }: { locale?: UiLocale }): React.ReactElement
           </div>
         </div>
       )}
+      {firstAdmin && (
+        <Dialog
+          open
+          testId="tenant-first-admin"
+          title={f({ id: 'tenants.firstAdmin.dialogTitle' })}
+          subtitle={firstAdmin.mail ? undefined : f({ id: 'tenants.firstAdmin.intro' })}
+          confirmText={firstAdmin.mail ? f({ id: 'tenants.firstAdmin.close' }) : f({ id: 'tenants.firstAdmin.confirm' })}
+          cancelText={f({ id: 'tenants.confirm.cancel' })}
+          hideCancel={firstAdmin.mail != null}
+          isLoading={firstAdminBusy}
+          error={firstAdmin.error}
+          onConfirm={
+            firstAdmin.mail ? closeFirstAdmin : () => void confirmFirstAdmin()
+          }
+          onCancel={closeFirstAdmin}
+        >
+          {firstAdmin.mail ? (
+            <FirstAdminResult
+              mail={firstAdmin.mail}
+              slug={firstAdmin.slug}
+              address={firstAdmin.address}
+              password={oneTimePassword.current}
+              copied={passwordCopied}
+              onCopy={() => void copyOneTimePassword()}
+            />
+          ) : (
+            <dl className="lf-dl">
+              <dt>{f({ id: 'tenants.firstAdmin.tenant' })}</dt>
+              <dd data-testid="tenant-first-admin-tenant">
+                {firstAdmin.displayName} ({firstAdmin.slug})
+              </dd>
+              <dt>{f({ id: 'tenants.firstAdmin.address' })}</dt>
+              <dd data-testid="tenant-first-admin-address">
+                {firstAdmin.addressLoading
+                  ? f({ id: 'tenants.firstAdmin.addressLoading' })
+                  : firstAdmin.addressFailed
+                    ? f({ id: 'tenants.firstAdmin.addressFailed' })
+                    : (firstAdmin.address ?? f({ id: 'tenants.firstAdmin.addressUnknown' }))}
+              </dd>
+            </dl>
+          )}
+        </Dialog>
+      )}
     </div>
   )
+}
+
+/** The result of the row action: mailed, or refused/failed with the one-time password shown ONCE. */
+function FirstAdminResult({
+  mail,
+  slug,
+  address,
+  password,
+  copied,
+  onCopy,
+}: {
+  mail: FirstAdminMail
+  slug: string
+  address: string | null
+  password: string | null
+  copied: boolean
+  onCopy: () => void
+}) {
+  const { formatMessage: f } = useIntl()
+  const refused = mail === 'refused_allow_list'
+  const title =
+    mail === 'mailed'
+      ? f({ id: 'tenants.firstAdmin.mailedTitle' })
+      : refused
+        ? f({ id: 'tenants.firstAdmin.refusedTitle' })
+        : f({ id: 'tenants.firstAdmin.failedTitle' })
+  const body =
+    mail === 'mailed'
+      ? f({ id: 'tenants.firstAdmin.mailedBody' }, { address: address ?? '' })
+      : f(
+          { id: refused ? 'tenants.firstAdmin.refusedBody' : 'tenants.firstAdmin.failedBody' },
+          { tenant: slug },
+        )
+
+  return (
+    <div data-testid="tenant-first-admin-result">
+      <Banner
+        tone={mail === 'mailed' ? 'success' : refused ? 'warning' : 'danger'}
+        title={title}
+      >
+        {/* The stack of the design system (`lf-form`): no inline style for the spacing. */}
+        <div className="lf-form">
+          <div data-testid="tenant-first-admin-result-body">{body}</div>
+          {password && (
+            <div className="lf-form">
+              <div>
+                {f({ id: 'tenants.firstAdmin.passwordLabel' })}:{' '}
+                <code data-testid="tenant-first-admin-password">{password}</code>
+              </div>
+              <div>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  data-testid="tenant-first-admin-copy"
+                  onClick={onCopy}
+                >
+                  {copied ? f({ id: 'tenants.firstAdmin.copied' }) : f({ id: 'tenants.firstAdmin.copy' })}
+                </Button>
+              </div>
+              <div
+                className="lf-hint"
+                data-testid="tenant-first-admin-password-warning"
+                role="alert"
+              >
+                {f({ id: 'tenants.firstAdmin.passwordWarning' })}
+              </div>
+            </div>
+          )}
+        </div>
+      </Banner>
+    </div>
+  )
+}
+
+/** T-4484: the refusal of the row action, in the words of the screen (the texts live in the catalogue). */
+function mapFirstAdminError(
+  error: unknown,
+  f: (descriptor: { id: string }) => string,
+): string {
+  const apiError = error as ApiError | undefined
+  const detail = String(apiError?.details?.detail ?? '').toLowerCase()
+
+  if (detail.includes('no_first_administrator_on_record') || detail.includes('no first administrator')) {
+    return f({ id: 'tenants.firstAdmin.error.noFirstAdmin' })
+  }
+  if (detail.includes('not configured')) {
+    return f({ id: 'tenants.firstAdmin.error.notConfigured' })
+  }
+  if (detail.includes('could not reset')) {
+    return f({ id: 'tenants.firstAdmin.error.provisionerFailed' })
+  }
+  if (apiError?.status === 403) {
+    return f({ id: 'tenants.firstAdmin.error.forbidden' })
+  }
+  if (apiError?.status === 404) {
+    return f({ id: 'tenants.firstAdmin.error.notFound' })
+  }
+  return f({ id: 'tenants.firstAdmin.error.unknown' })
 }
 
 /** The text of a refused lifecycle action; the texts live in the catalogue (SR-12). */
