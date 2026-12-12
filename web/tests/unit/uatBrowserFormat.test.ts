@@ -7,7 +7,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { ActorRegistry } from '../e2e/uat-browser/actors'
-import { playScenario, realOpener, type Session } from '../e2e/uat-browser/driver'
+import { playScenario, realOpener, countedLabelRe, type Session } from '../e2e/uat-browser/driver'
 import { expectedStatus, failureLine, isReadableRefusal, readPath, redact, subst, validateScenario, type Scenario } from '../e2e/uat-browser/format'
 
 const ROOT = resolve(__dirname, '..', '..', '..')
@@ -214,5 +214,26 @@ describe('actors: a tenant admin made in the same run (worked case)', () => {
   it('an undeclared actor is refused', async () => {
     const t = setup(200)
     await expect(t.reg.get('ghost')).rejects.toThrow(/not declared/)
+  })
+})
+
+describe('the button the user calls by its label', () => {
+  // The task filter carries a COUNT BADGE: the visible text of "All Tasks" is "All Tasks 50"
+  // (TaskInboxPage.tsx). The robot must find it by the label the user reads (the nightly browser run of
+  // 11 Dec 2026 failed on it: `step U3b | verb click | expected button "All Tasks" | saw My Tasks`).
+  it('a label with a count badge after it still matches', () => {
+    expect(countedLabelRe('All Tasks').test('All Tasks 50')).toBe(true)
+    expect(countedLabelRe('All Tasks').test('All Tasks')).toBe(true)
+    expect(countedLabelRe('All Tasks').test('My Tasks 35')).toBe(false)
+    expect(countedLabelRe('My Tasks').test('My Tasks 35')).toBe(true)
+  })
+  it('a required field keeps its trailing asterisk out of the way', () => {
+    expect(countedLabelRe('Slug').test('Slug *')).toBe(true)
+    expect(countedLabelRe('Slug').test('Slug')).toBe(true)
+    expect(countedLabelRe('Slug').test('Slug name')).toBe(false)
+  })
+  it('the label is matched as a whole, not as a part of another text', () => {
+    expect(countedLabelRe('Tasks').test('All Tasks 50')).toBe(false)
+    expect(countedLabelRe('Tasks').test('Tasks 3')).toBe(true)
   })
 })

@@ -118,6 +118,45 @@ defmodule Letflow.Signup.RealmProvisioner do
     end
   end
 
+  @doc """
+  T-4483: asks the provisioner to re-issue the one-time password of the tenant's first administrator
+  (`POST /v1/realms/{tenant_id}/first-admin/reset`, no body, answers `{"password": ...}` once).
+
+  The password is returned to the caller and nowhere else (INV-4): no log line, no state, no error
+  carries it. Errors: `:not_found` (404, unknown tenant), `:first_admin_unknown` (409, no first
+  administrator on record), plus the closed set of `create_realm/2`.
+  """
+  @spec reset_first_admin(String.t(), map()) ::
+          {:ok, String.t()} | {:error, error() | :not_found | :first_admin_unknown}
+  def reset_first_admin(tenant_id, cfg) when is_binary(tenant_id) do
+    with {:ok, base, token} <- target(cfg),
+         {:ok, status, headers, resp} <-
+           http(
+             :post,
+             base <> "/v1/realms/" <> tenant_id <> "/first-admin/reset",
+             token,
+             nil,
+             cfg
+           ) do
+      case status do
+        200 -> reset_password(resp)
+        404 -> {:error, :not_found}
+        409 -> {:error, :first_admin_unknown}
+        _other -> classify(status, headers, resp)
+      end
+    end
+  end
+
+  defp reset_password(resp) do
+    with {:ok, %{} = map} <- Jason.decode(resp),
+         password when is_binary(password) <- Map.get(map, "password"),
+         true <- byte_size(password) in 1..256 do
+      {:ok, password}
+    else
+      _invalid -> {:error, :bad_response}
+    end
+  end
+
   defp resolve_conflict(resp, tenant_id, base, token, cfg) do
     if marks_cap?(resp) do
       {:error, :demo_cap_reached}
@@ -238,10 +277,10 @@ defmodule Letflow.Signup.RealmProvisioner do
     ]
 
     request =
-      if body do
-        {String.to_charlist(url), headers, ~c"application/json", Jason.encode!(body)}
-      else
-        {String.to_charlist(url), headers}
+      cond do
+        body -> {String.to_charlist(url), headers, ~c"application/json", Jason.encode!(body)}
+        method == :post -> {String.to_charlist(url), headers, ~c"application/json", ""}
+        true -> {String.to_charlist(url), headers}
       end
 
     http_opts = [

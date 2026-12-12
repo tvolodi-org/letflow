@@ -71,6 +71,10 @@ uses `fill` for them; `select` is for a screen that has a real drop-down. This i
 
 1. FIND BY WHAT THE USER SEES. A field is found by its visible label, a button or link by its visible text, in the
    language the scenario names. A required field shows a trailing " *" (TaskDetail.tsx:324); the robot ignores it.
+   A button of the page may carry a COUNT BADGE after its label ("All Tasks 50" -- the count is a badge inside the
+   button, TaskInboxPage.tsx:114); the user calls the button by its label, so the robot tolerates the badge. The
+   EXACT text always wins (the menu entry "My Tasks" is never the filter button "My Tasks 35"), and a menu entry
+   carries no badge.
    A test id is allowed only when the text is not unique on the screen, and the step says why in `says`.
 2. WAIT FOR SOMETHING A USER SEES. Every wait is for a text, a row or a heading. No fixed sleeps. The bound of a
    wait is `wait_s` on the step (default 30).
