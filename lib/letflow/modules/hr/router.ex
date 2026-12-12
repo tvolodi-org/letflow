@@ -56,6 +56,7 @@ defmodule Letflow.Modules.Hr.Router do
   alias Letflow.Modules.RouterKit
   alias Letflow.Api.HrOfficers, as: Officers
   alias Letflow.Modules.Hr.Orders
+  alias Letflow.Modules.Hr.Timesheets
 
   @not_found [:not_found, :unit_not_found, :position_not_found, :user_not_found]
 
@@ -217,7 +218,80 @@ defmodule Letflow.Modules.Hr.Router do
     end
   end
 
+  # T-4413 (H6-2): the month sheet routes, all `:HrAccess`. The year and month come from the path;
+  # `Timesheets` refuses a month outside 1..12 (422 `invalid_month`). 422 codes: `timesheet_month_closed`,
+  # `reason_required`, `reason_too_long`, `day_outside_employment`, `hours_invalid`, `field_invalid`,
+  # `month_not_ended`, `calendar_missing`, `timesheet_conflict`, `time_code_missing`, `month_not_closed`.
+  authz_get "/timesheets/:year/:month", :HrAccess, scope: :tenant_wide do
+    with_month(conn, fn y, m -> Timesheets.sheet(prefix(conn), y, m, opts(conn)) end, 200)
+  end
+
+  authz_post "/timesheets/:year/:month/corrections", :HrAccess, scope: :tenant_wide do
+    with_month(
+      conn,
+      fn y, m -> Timesheets.correct(prefix(conn), y, m, params(conn), opts(conn)) end,
+      201
+    )
+  end
+
+  authz_delete "/timesheets/:year/:month/corrections/:id", :HrAccess, scope: :tenant_wide do
+    with_month(
+      conn,
+      fn y, m -> Timesheets.uncorrect(prefix(conn), y, m, conn.params["id"], opts(conn)) end,
+      204
+    )
+  end
+
+  authz_post "/timesheets/:year/:month/close", :HrAccess, scope: :tenant_wide do
+    with_month(conn, fn y, m -> Timesheets.close(prefix(conn), y, m, opts(conn)) end, 200)
+  end
+
+  authz_post "/timesheets/:year/:month/reopen", :HrAccess, scope: :tenant_wide do
+    with_month(
+      conn,
+      fn y, m -> Timesheets.reopen(prefix(conn), y, m, params(conn), opts(conn)) end,
+      200
+    )
+  end
+
+  authz_get "/timesheets/:year/:month/history", :HrAccess, scope: :tenant_wide do
+    with_month(conn, fn y, m -> Timesheets.history(prefix(conn), y, m) end, 200)
+  end
+
   authz_unmatched(:ordinary)
+
+  defp with_month(conn, fun, ok_status) do
+    with {y, ""} <- Integer.parse(String.slice(conn.params["year"] || "", 0, 6)),
+         {m, ""} <- Integer.parse(String.slice(conn.params["month"] || "", 0, 4)) do
+      case fun.(y, m) do
+        {:ok, body} ->
+          if ok_status == 201, do: Response.created(conn, body), else: Response.ok(conn, body)
+
+        :ok ->
+          Response.no_content(conn)
+
+        {:error, reason} ->
+          timesheet_error(conn, reason)
+      end
+    else
+      _ -> Response.unprocessable(conn, "invalid_month")
+    end
+  end
+
+  defp timesheet_error(conn, :not_found), do: Response.not_found(conn)
+
+  defp timesheet_error(conn, {:field_invalid, _k}),
+    do: Response.unprocessable(conn, "field_invalid")
+
+  defp timesheet_error(conn, {code, detail})
+       when code in [:timesheet_conflict, :time_code_missing],
+       do: RouterKit.unprocessable(conn, Atom.to_string(code), %{"detail" => detail})
+
+  defp timesheet_error(conn, code)
+       when code in ~w(invalid_month timesheet_month_closed reason_required reason_too_long day_outside_employment hours_invalid month_not_ended calendar_missing month_not_closed)a,
+       do: Response.unprocessable(conn, Atom.to_string(code))
+
+  defp timesheet_error(conn, _server_fault), do: Response.internal_error(conn)
 
   defp params(conn), do: if(is_map(conn.body_params), do: conn.body_params, else: %{})
 

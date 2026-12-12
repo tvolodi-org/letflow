@@ -1644,6 +1644,18 @@ defmodule Letflow.Api.Authorization do
   def endpoint_policy_key("GET", "/modules/hr/employees/:id/documents"), do: :HrAccess
   def endpoint_policy_key("POST", "/modules/hr/orders/:id/approve"), do: :HrAccess
   def endpoint_policy_key("POST", "/modules/hr/orders/:id/cancel"), do: :HrAccess
+  # T-4413 (HR H6-2): the month sheet routes are the HR officer's.
+  def endpoint_policy_key("GET", "/modules/hr/timesheets/:year/:month"), do: :HrAccess
+
+  def endpoint_policy_key("POST", "/modules/hr/timesheets/:year/:month/corrections"),
+    do: :HrAccess
+
+  def endpoint_policy_key("DELETE", "/modules/hr/timesheets/:year/:month/corrections/:id"),
+    do: :HrAccess
+
+  def endpoint_policy_key("POST", "/modules/hr/timesheets/:year/:month/close"), do: :HrAccess
+  def endpoint_policy_key("POST", "/modules/hr/timesheets/:year/:month/reopen"), do: :HrAccess
+  def endpoint_policy_key("GET", "/modules/hr/timesheets/:year/:month/history"), do: :HrAccess
   # REQ-561 (GH #3194): tenant scheduled jobs, one key for all six routes.
   def endpoint_policy_key("GET", "/scheduled-jobs"), do: :ScheduledJobsManage
   def endpoint_policy_key("GET", "/scheduled-jobs/:id"), do: :ScheduledJobsManage
