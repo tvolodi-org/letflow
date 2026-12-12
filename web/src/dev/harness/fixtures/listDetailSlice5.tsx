@@ -76,30 +76,37 @@ const taskAccess: AccessState = {
  *  list whose labels are sentences ("Realm ID (leave empty to have one made)"), and the record pane is
  *  narrow (the task list takes 70 % of the work area since SR-13, T-4481): the label column of the design
  *  list is max-content, so it took the whole pane and the value column collapsed to nothing (the value was
- *  drawn as a one-character strip at the edge of the pane). The screen shows the values of such a task. */
+ *  drawn as a one-character strip at the edge of the pane). The screen shows the values of such a task.
+ *
+ *  The row and the instance carry what the API carries since SR-13 (T-4481): the process NAME in
+ *  `process_code`, and the instance's `definition_id`. The document column then names the process
+ *  (SR-11), not "Unknown record" — the text the register-tenant task of the QA must not show. */
 const T2 = 'cccccccc-0000-4000-8000-000000000002'
 const I2 = 'aaaaaaaa-bbbb-4ccc-8ddd-000000000002'
+const D2 = 'dddddddd-0000-4000-8000-000000000002'
 const completedVariables = {
   slug: 'uat-tmp-knownco',
   name: 'UAT registration uat-tmp-knownco',
   hostname: 'uat-tmp-knownco.letflow.qa.bizdala.com',
-  admin_email: 'uat-tmp-knownco@gmail.com',
   realm_id: '',
+  admin_email: 'uat-tmp-knownco@gmail.com',
   tenant_type: 'test',
-  invitation_language: 'en',
+  language: 'en',
 }
 const completedRow = {
   id: T2, instance_id: I2, token_id: 't2', node_id: 'tenant_data', node_name: 'tenant_data', status: 'COMPLETED',
-  assignee_type: 'USER', assignee_ref: ME, definition_name: 'platform.register_tenant', created_at: ago(3),
+  assignee_type: 'USER', assignee_ref: ME, process_code: 'platform.register_tenant', created_at: ago(3),
   form_schema: {
+    // The fields of the tenant_data node of platform.register_tenant, in the order and with the
+    // titles of the definition (lib/letflow/platform_processes/definition_v4.ex, the base of v6).
     properties: {
       slug: { type: 'string', title: 'Slug' },
       name: { type: 'string', title: 'Name' },
       hostname: { type: 'string', title: 'Hostname' },
-      admin_email: { type: 'string', title: 'Administrator e-mail' },
       realm_id: { type: 'string', title: 'Realm ID (leave empty to have one made)' },
+      admin_email: { type: 'string', title: 'Administrator e-mail' },
       tenant_type: { type: 'string', title: 'Tenant type' },
-      invitation_language: { type: 'string', title: 'Invitation language' },
+      language: { type: 'string', title: 'Invitation language' },
     },
   },
 }
@@ -107,7 +114,8 @@ const completedTaskRoutes: FixtureRoute[] = [
   { match: (p, m) => p === '/api/v1/tasks/inbox' && m === 'GET', reply: () => ({ status: 200, body: { items: [completedRow], next_cursor: null, count: 1 } }) },
   { match: (p, m) => p.startsWith('/api/v1/tasks/') && m === 'GET', reply: () => ({ status: 200, body: completedRow }) },
   { match: (p, m) => /^\/api\/v1\/instances\/[^/]+\/history$/.test(p) && m === 'GET', reply: () => ({ status: 200, body: [{ actor_id: ME }] }) },
-  { match: (p, m) => /^\/api\/v1\/instances\/[^/]+$/.test(p) && m === 'GET', reply: () => ({ status: 200, body: { id: I2, variables: completedVariables } }) },
+  { match: (p, m) => /^\/api\/v1\/instances\/[^/]+$/.test(p) && m === 'GET', reply: () => ({ status: 200, body: { id: I2, definition_id: D2, variables: completedVariables } }) },
+  { match: (p, m) => p === `/api/v1/definitions/${D2}` && m === 'GET', reply: () => ({ status: 200, body: { id: D2, name: 'platform.register_tenant', version: '6' } }) },
   { match: (p, m) => p === '/api/v1/entities/query' && m === 'POST', reply: () => ({ status: 200, body: { items: [], next_cursor: null } }) },
 ]
 
