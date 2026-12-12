@@ -1,0 +1,18 @@
+{
+  "name": "hr_timesheet_month",
+  "display_name": "HR Timesheet Month",
+  "description": "T-4412 / HR slice H6 (docs/bp/hr/h6-timesheet.md 3.1). One month of the tenant: state open or closed, who and when closed, the frozen sheet, the codes snapshot and the history. The first read of a month creates it as open. Restricted at install; read only through the HR routes.",
+  "fields": [
+    {"name": "year", "type": "integer", "required": true, "queried": true},
+    {"name": "month", "type": "integer", "required": true, "queried": true},
+    {"name": "state", "type": "enum", "required": true, "enum_values": ["open", "closed"]},
+    {"name": "closed_by", "type": "string"},
+    {"name": "closed_at", "type": "datetime"},
+    {"name": "frozen_sheet", "type": "json"},
+    {"name": "codes_snapshot", "type": "json"},
+    {"name": "history", "type": "json"}
+  ],
+  "constraints": [
+    {"name": "uq_hr_timesheet_month_year_month", "type": "unique", "fields": ["year", "month"]}
+  ]
+}

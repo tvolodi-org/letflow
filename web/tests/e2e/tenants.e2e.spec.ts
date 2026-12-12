@@ -377,6 +377,76 @@ test.describe('TM tenants UI (TM-01, TM-02, TM-03, TM-04, TM-05)', () => {
     expect(await page.locator(`[data-testid="tenant-reactivate-${slug}"]`).count()).toBe(0)
   })
 
+  // ── TC-TM-UI-10 ─────────────────────────────────────────────────────────────
+
+  test('TC-TM-UI-10: the status filter filters the list and keeps its state in the URL', async ({ page }) => {
+    await loginWithToken(page, adminToken)
+    await navigateSpa(page, '/admin/tenants')
+
+    await expect(page.locator('[data-testid="tenants-table"]')).toBeVisible({ timeout: 10_000 })
+
+    // The filter offers every status and the two concrete ones.
+    const filter = page.locator('select[name="tenant-status"]')
+    await expect(filter).toBeVisible({ timeout: 10_000 })
+    await expect(filter.locator('option')).toHaveCount(3)
+
+    // Choose "Active": the address bar carries the filter.
+    await filter.selectOption('active')
+    await page.waitForURL((url) => url.searchParams.get('status') === 'active', { timeout: 10_000 })
+
+    await shot(page, 'UI-10-filter-active')
+
+    // Every tenant of the list is active now.
+    const badges = page.locator('[data-testid^="tenant-status-"]')
+    const count = await badges.count()
+    expect(count, 'The list has rows after the filter').toBeGreaterThan(0)
+    for (let i = 0; i < count; i++) {
+      await expect(badges.nth(i)).toContainText('Active')
+    }
+
+    // The state survives a reload.
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await expect(page.locator('select[name="tenant-status"]')).toHaveValue('active', { timeout: 10_000 })
+  })
+
+  // ── TC-TM-UI-11 ─────────────────────────────────────────────────────────────
+
+  test('TC-TM-UI-11: a click on a column header sorts the list, shows the direction and keeps the state in the URL', async ({ page }) => {
+    await loginWithToken(page, adminToken)
+    await navigateSpa(page, '/admin/tenants')
+
+    await expect(page.locator('[data-testid="tenants-table"]')).toBeVisible({ timeout: 10_000 })
+
+    const header = page.locator('[data-testid="datatable-header-display_name"]')
+    await expect(header).toHaveAttribute('aria-sort', 'none')
+
+    // The first click sorts ascending.
+    await header.locator('button').click()
+    await page.waitForURL((url) => url.searchParams.get('sort') === 'display_name', { timeout: 10_000 })
+    await expect(header).toHaveAttribute('aria-sort', 'ascending', { timeout: 10_000 })
+    expect(await page.url()).toContain('direction=asc')
+
+    await shot(page, 'UI-11-sorted-ascending')
+
+    // The second click flips the direction.
+    await header.locator('button').click()
+    await page.waitForURL((url) => url.searchParams.get('direction') === 'desc', { timeout: 10_000 })
+    await expect(header).toHaveAttribute('aria-sort', 'descending', { timeout: 10_000 })
+
+    await shot(page, 'UI-11-sorted-descending')
+
+    // The state survives a reload.
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await expect(page.locator('[data-testid="datatable-header-display_name"]')).toHaveAttribute(
+      'aria-sort',
+      'descending',
+      { timeout: 10_000 },
+    )
+    const url = new URL(page.url())
+    expect(url.searchParams.get('sort')).toBe('display_name')
+    expect(url.searchParams.get('direction')).toBe('desc')
+  })
+
   // ── TC-TM-UI-07 ─────────────────────────────────────────────────────────────
 
   test("TC-TM-UI-07: 'Tenants' nav link is hidden from non-PLATFORM_ADMIN", async ({ page }) => {

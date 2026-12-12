@@ -160,6 +160,7 @@ import { taskStarterCancelScreens } from './fixtures/taskStarterCancel'
 import { taskTenantDataHintsScreens } from './fixtures/taskTenantDataHints'
 import { hrScreens } from './fixtures/hr'
 import { timeCodesScreens } from './fixtures/timeCodes'
+import { tenantsPageScreens } from './fixtures/tenantsPage'
 import { moduleInstallScreens } from './fixtures/moduleInstall'
 
 const verifyCertificate: HarnessScreen = {
@@ -521,6 +522,7 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...lowStockScreens,
     ...hrScreens,
     ...timeCodesScreens,
+    ...tenantsPageScreens,
     ...moduleInstallScreens,
   ].map(s => [s.name, s]),
 )
