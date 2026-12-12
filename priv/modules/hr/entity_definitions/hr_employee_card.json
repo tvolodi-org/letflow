@@ -1,7 +1,7 @@
 {
   "name": "hr_employee_card",
   "display_name": "HR Employee Card",
-  "description": "T-4404 / HR slice H1 (docs/bp/hr/h1-module-shell.md section 4.1, 4.2). The HR card of ONE org employee (the personal-sheet data). org_employee_id is a real foreign key to org_employee and unique (one card per employee). The type is restricted at install (entity_type_restrictions row, no grant): it is read only through the HR routes. No field is masked or encrypted (D-277). Invented data only in tests and fixtures (D-261).",
+  "description": "T-4404 / HR slice H1 (docs/bp/hr/h1-module-shell.md section 4.1, 4.2). The HR card of ONE org employee (the personal-sheet data). org_employee_id is a real foreign key to org_employee and unique (one card per employee). The type is restricted at install (entity_type_restrictions row, no grant): it is read only through the HR routes. No field is masked or encrypted (D-277). Invented data only in tests and fixtures (D-261). T-4434 / HR slice H3 build task B5 (docs/bp/hr/h3-hiring.md sections 3 step 4 and 4): the tax-deduction ticks of the statement (the nine deduction lines of the Ministry form, annex 1 of the order of the Minister of Finance of 1 Feb 2018 No. 102) as nine yes/no fields tax_deduction_1..tax_deduction_9, named by the line's position on the form (the wording of each line is not in this repository), plus the date of the statement tax_deduction_statement_date (D-267, В11: the ticks are stored on the card, not only printed).",
   "fields": [
     {
       "name": "org_employee_id",
@@ -100,6 +100,46 @@
     {
       "name": "disability",
       "type": "boolean"
+    },
+    {
+      "name": "tax_deduction_1",
+      "type": "boolean"
+    },
+    {
+      "name": "tax_deduction_2",
+      "type": "boolean"
+    },
+    {
+      "name": "tax_deduction_3",
+      "type": "boolean"
+    },
+    {
+      "name": "tax_deduction_4",
+      "type": "boolean"
+    },
+    {
+      "name": "tax_deduction_5",
+      "type": "boolean"
+    },
+    {
+      "name": "tax_deduction_6",
+      "type": "boolean"
+    },
+    {
+      "name": "tax_deduction_7",
+      "type": "boolean"
+    },
+    {
+      "name": "tax_deduction_8",
+      "type": "boolean"
+    },
+    {
+      "name": "tax_deduction_9",
+      "type": "boolean"
+    },
+    {
+      "name": "tax_deduction_statement_date",
+      "type": "date"
     }
   ],
   "foreign_keys": [
