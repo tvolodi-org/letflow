@@ -17,6 +17,9 @@ function path(moduleId: string, action: 'uninstall' | 'reactivate'): string {
 }
 
 export const tenantModulesApi = {
+  /** `POST /api/v1/tenant/modules` (REQ-403): body `{module_id, rationale}`; the tenant comes from the token. */
+  install: (moduleId: string, rationale: string) =>
+    client.post<unknown>(BASE, { module_id: moduleId, rationale }),
   uninstall: (moduleId: string, rationale: string) =>
     client.post<TenantModuleTransitionResult>(path(moduleId, 'uninstall'), { rationale }),
   reactivate: (moduleId: string, rationale: string) =>
