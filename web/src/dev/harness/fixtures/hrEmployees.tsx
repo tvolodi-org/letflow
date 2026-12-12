@@ -94,6 +94,13 @@ const page = (element: ReactElement): ReactElement => (
 export const hrEmployeeScreens: HarnessScreen[] = [
   { name: 'hr-employees', routes: [employeesRoute(CARDS), orgUnitRoute], render: () => page(<HrEmployeesPage />) },
   { name: 'hr-employees-empty', routes: [employeesRoute([]), orgUnitRoute], render: () => page(<HrEmployeesPage />) },
+  {
+    // A search that matched nobody: the list is empty and the search is applied, so the screen says that the
+    // search found nothing (not that the company has no employees).
+    name: 'hr-employees-no-match',
+    routes: [employeesRoute([]), orgUnitRoute],
+    render: () => page(<HrEmployeesPage initialSearch={{ by: 'surname', value: 'NoSuchEmployee' }} />),
+  },
   { name: 'hr-employees-create', routes: [employeesRoute(CARDS), orgUnitRoute], render: () => page(<HrEmployeeCreatePage />) },
   {
     name: 'hr-employee-card',

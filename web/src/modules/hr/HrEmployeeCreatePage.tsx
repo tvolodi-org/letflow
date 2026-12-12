@@ -64,7 +64,27 @@ function HrEmployeeCreateInner() {
     : null
   const required = ['surname', 'name', 'gender', 'status']
   const missing = required.filter(key => values[key] === '' || values[key] === undefined)
-  const canSave = missing.length === 0 && !org.loading && !create.isPending
+  // A disabled button says why it is disabled (owner checklist 13 and 23): the hint names the fields that are
+  // still empty, and the lists that could not be read are named by the form itself (the accessible description
+  // of the button names both).
+  const blockers: string[] = []
+  if (missing.length > 0) {
+    blockers.push(
+      t('hr.employees.create.hint.missing', {
+        fields: missing.map(key => t(`hr.card.field.${key}`)).join(', '),
+      }),
+    )
+  }
+  const describedBy =
+    [
+      blockers.length > 0 ? 'hr-employee-create-blockers' : null,
+      org.unitsUnavailable ? 'hr-card-units-unavailable' : null,
+      org.positionsUnavailable ? 'hr-card-positions-unavailable' : null,
+    ]
+      .filter(Boolean)
+      .join(' ') || undefined
+  const canSave =
+    missing.length === 0 && !org.loading && !org.unitsUnavailable && !org.positionsUnavailable && !create.isPending
 
   const state = org.loading ? 'loading' : 'success'
 
@@ -97,16 +117,23 @@ function HrEmployeeCreateInner() {
               units={org.units}
               positions={org.positions}
               unitsUnavailable={org.unitsUnavailable}
+              positionsUnavailable={org.positionsUnavailable}
               withOrg
               fieldError={fieldError}
               disabled={create.isPending}
             />
+            {blockers.length > 0 && (
+              <p className="lf-hint" id="hr-employee-create-blockers" data-testid="hr-employee-create-blockers">
+                {blockers.join(' ')}
+              </p>
+            )}
             <div className="lf-btn-row">
               <Button
                 variant="primary"
                 onClick={save}
                 loading={create.isPending}
                 disabled={!canSave}
+                aria-describedby={describedBy}
                 data-testid="hr-employee-create-save"
               >
                 {t('hr.employees.create.save')}

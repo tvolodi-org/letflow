@@ -22,7 +22,7 @@ export type HrEmployeeValues = Record<string, string | boolean>
 
 type Kind = 'text' | 'date' | 'bool' | 'gender' | 'status'
 
-interface HrFieldSpec {
+export interface HrFieldSpec {
   key: string
   kind: Kind
   /** The server refuses a card without these four. */
@@ -62,6 +62,8 @@ export interface HrEmployeeFormProps {
   positions?: HrOrgOption[]
   /** The units cannot be read: the form then says so instead of offering an empty picker. */
   unitsUnavailable?: boolean
+  /** The positions cannot be read: the form then says so instead of offering an empty picker. */
+  positionsUnavailable?: boolean
   /** The create form names the unit and the position; the change form does not (the server refuses them). */
   withOrg?: boolean
   /** The refusal of the server under one field. */
@@ -78,7 +80,8 @@ export function hrValue(values: HrEmployeeValues, key: string): string | boolean
 export default function HrEmployeeForm(props: HrEmployeeFormProps) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
-  const { values, onChange, units = [], positions = [], unitsUnavailable, withOrg, fieldError, disabled } = props
+  const { values, onChange, units = [], positions = [], unitsUnavailable, positionsUnavailable, withOrg, fieldError, disabled } =
+    props
 
   const genderOptions = [
     { value: 'female', label: t('hr.card.gender.female') },
@@ -98,7 +101,9 @@ export default function HrEmployeeForm(props: HrEmployeeFormProps) {
       {withOrg && (
         <>
           {unitsUnavailable ? (
-            <p className="lf-hint">{t('hr.card.unitsUnavailable')}</p>
+            <p className="lf-hint" id="hr-card-units-unavailable">
+              {t('hr.card.unitsUnavailable')}
+            </p>
           ) : (
             <Select
               name="hr-org-unit"
@@ -111,21 +116,29 @@ export default function HrEmployeeForm(props: HrEmployeeFormProps) {
               disabled={disabled}
             />
           )}
-          <Select
-            name="hr-org-position"
-            label={t('hr.card.field.position_id')}
-            value={String(hrValue(values, 'position_id'))}
-            options={positions.map(p => ({ value: p.id, label: p.label }))}
-            placeholder={t('hr.card.choosePosition')}
-            onChange={v => onChange('position_id', v)}
-            width="m"
-            disabled={disabled}
-          />
+          {positionsUnavailable ? (
+            <p className="lf-hint" id="hr-card-positions-unavailable">
+              {t('hr.card.positionsUnavailable')}
+            </p>
+          ) : (
+            <Select
+              name="hr-org-position"
+              label={t('hr.card.field.position_id')}
+              value={String(hrValue(values, 'position_id'))}
+              options={positions.map(p => ({ value: p.id, label: p.label }))}
+              placeholder={t('hr.card.choosePosition')}
+              onChange={v => onChange('position_id', v)}
+              width="m"
+              disabled={disabled}
+            />
+          )}
         </>
       )}
 
       {HR_CARD_FIELDS.map(field => {
-        const label = t(`hr.card.field.${field.key}`)
+        // The four fields the server insists on carry the marker of a required field (the convention of the task
+        // form, `TaskDetail.tsx`); every other field of the sheet is optional and carries no marker.
+        const label = field.required ? `${t(`hr.card.field.${field.key}`)} *` : t(`hr.card.field.${field.key}`)
         const error = errorOf(field.key)
         const value = hrValue(values, field.key)
 

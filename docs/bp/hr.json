@@ -143,7 +143,7 @@
         "functions": [
           "Letflow.Modules.Hr.Cards create and list (task B3, built)",
           "Letflow.Modules.Org.create_employee/3 (existing)",
-          "the screens of the list and the create form (task W2, built: the list reads the cards of the company and searches them by the personnel number, the surname or the IIN; the create form writes the org employee and the card in one call)"
+          "the screens of the list and the create form (task W2, built: the list reads the cards of the company and searches them by the personnel number, the surname or the IIN; a search that matched nobody says so and offers to clear the search, and the empty state of a company without employees is a different sentence; the create form writes the org employee and the card in one call, marks the four fields the server insists on and says why the create button is disabled)"
         ],
         "route": [
           "GET /api/v1/modules/hr/employees",
@@ -170,7 +170,7 @@
         "functions": [
           "Letflow.Modules.Hr.Cards update and history (task B4, built)",
           "Letflow.Entities.RecordHistory.events_page/5 (existing)",
-          "the screen of the card with its tabs and the change form (task W2, built)"
+          "the screen of the card with its tabs and the change form (task W2, built: the read view shows the texts of the catalogue in the language of the screen, never the codes of the server, and the change log names the changed field the way the card names it)"
         ],
         "route": [
           "GET /api/v1/modules/hr/employees/:id",

@@ -38,19 +38,22 @@ function fullName(card: HrCard): string {
   return [card.surname, card.name, card.patronymic].filter(Boolean).join(' ')
 }
 
-function HrEmployeesInner() {
+/** The search of the list: the field to match and the value to match. */
+export interface HrEmployeeSearch {
+  by: 'code' | 'surname' | 'iin'
+  value: string
+}
+
+function HrEmployeesInner({ initialSearch }: { initialSearch?: HrEmployeeSearch }) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   const keys = useTenantScopedQueryKeys()
   const navigate = useNavigate()
   const org = useHrOrgOptions()
 
-  const [by, setBy] = useState<'code' | 'surname' | 'iin'>('code')
-  const [value, setValue] = useState('')
-  const [applied, setApplied] = useState<{ by: 'code' | 'surname' | 'iin'; value: string }>({
-    by: 'code',
-    value: '',
-  })
+  const [by, setBy] = useState<HrEmployeeSearch['by']>(initialSearch?.by ?? 'code')
+  const [value, setValue] = useState(initialSearch?.value ?? '')
+  const [applied, setApplied] = useState<HrEmployeeSearch>(initialSearch ?? { by: 'code', value: '' })
 
   const filter = applied.value === '' ? {} : { [applied.by]: applied.value }
   const list = useQuery({
@@ -64,6 +67,13 @@ function HrEmployeesInner() {
     org.units.find(u => u.id === id)?.label ?? '—'
   const positionName = (id: string | null | undefined): string =>
     org.positions.find(p => p.id === id)?.label ?? '—'
+  // A status the catalogue does not hold (a code the server may add) is shown as it is: the screen never shows
+  // a missing message in place of a value.
+  const statusText = (status: string | null | undefined): string => {
+    const code = status ?? 'candidate'
+    const id = `hr.card.status.${code}`
+    return id in intl.messages ? t(id) : code
+  }
 
   const status = (list.error as { status?: number } | null | undefined)?.status
   const forbidden = list.isError && (status === 401 || status === 403)
@@ -83,6 +93,10 @@ function HrEmployeesInner() {
     setValue('')
     setApplied({ by, value: '' })
   }
+
+  // A search that matched nobody is not an empty company: the screen says that the search found nothing and
+  // offers to clear it.
+  const filtered = applied.value !== ''
 
   return (
     <>
@@ -120,7 +134,7 @@ function HrEmployeesInner() {
             <section className="lf-card" aria-labelledby="hr-employees-search-title">
               <div className="lf-card__head">
                 <h3 className="lf-card__title" id="hr-employees-search-title">
-                  {t('hr.employees.listTitle')}
+                  {t('hr.employees.searchTitle')}
                 </h3>
               </div>
               <div className="lf-card__body lf-form">
@@ -169,8 +183,17 @@ function HrEmployeesInner() {
                   data={items}
                   getRowId={row => row.record_id}
                   onRowClick={row => navigate(`/admin/hr/employees/${row.record_id}`)}
-                  emptyMessage={t('hr.employees.empty.title')}
-                  emptyText={t('hr.employees.empty.text')}
+                  emptyMessage={filtered ? t('hr.employees.noMatch.title') : t('hr.employees.empty.title')}
+                  emptyText={
+                    filtered ? t('hr.employees.noMatch.text', { value: applied.value }) : t('hr.employees.empty.text')
+                  }
+                  emptyAction={
+                    filtered ? (
+                      <Button variant="secondary" size="sm" onClick={clear} data-testid="hr-employees-no-match-clear">
+                        {t('hr.employees.search.clear')}
+                      </Button>
+                    ) : undefined
+                  }
                   columns={[
                     {
                       key: 'personnel_number',
@@ -198,7 +221,7 @@ function HrEmployeesInner() {
                       label: t('hr.employees.column.status'),
                       render: row => (
                         <StatusPill tone={statusTone(row.status)}>
-                          {t(`hr.card.status.${row.status ?? 'candidate'}`)}
+                          {statusText(row.status)}
                         </StatusPill>
                       ),
                     },
@@ -213,10 +236,10 @@ function HrEmployeesInner() {
   )
 }
 
-export default function HrEmployeesPage() {
+export default function HrEmployeesPage({ initialSearch }: { initialSearch?: HrEmployeeSearch } = {}) {
   return (
     <HrIntlProvider>
-      <HrEmployeesInner />
+      <HrEmployeesInner initialSearch={initialSearch} />
     </HrIntlProvider>
   )
 }

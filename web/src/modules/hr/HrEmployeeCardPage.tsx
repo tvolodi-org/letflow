@@ -24,16 +24,15 @@ import { useToast } from '@/hooks/useToast'
 import { useHrOrgOptions } from '@/hooks/useHrOrgOptions'
 import { formatDateTime } from '@/i18n/format'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
-import HrEmployeeForm, { HR_CARD_FIELDS, type HrEmployeeValues } from './HrEmployeeForm'
+import HrEmployeeForm, { HR_CARD_FIELDS, type HrEmployeeValues, type HrFieldSpec } from './HrEmployeeForm'
 import { hrEmployeesApi, hrFieldRefusalId, hrRefusal, hrRefusalId, type HrCard } from './hrEmployees.api'
 import { HrIntlProvider } from './hrMessages'
 
-/** The value of a card field as the screen shows it. */
-function valueOf(card: HrCard, key: string): string {
+/** The raw value of a card field: what the change form fills its fields with. */
+function rawValue(card: HrCard, key: string): string | boolean {
   const value = (card as unknown as Record<string, unknown>)[key]
   if (value === undefined || value === null || value === '') return ''
-  if (value === true) return 'yes'
-  if (value === false) return 'no'
+  if (typeof value === 'boolean') return value
   return String(value)
 }
 
@@ -78,8 +77,7 @@ function HrEmployeeCardInner({ initialTab = 'card' }: { initialTab?: 'card' | 'h
     const current = card.data
     const next: HrEmployeeValues = {}
     for (const field of HR_CARD_FIELDS) {
-      const value = valueOf(current ?? ({} as HrCard), field.key)
-      next[field.key] = field.kind === 'bool' ? value === 'yes' : value
+      next[field.key] = rawValue(current ?? ({} as HrCard), field.key)
     }
     setValues(next)
     setEditing(true)
@@ -108,6 +106,22 @@ function HrEmployeeCardInner({ initialTab = 'card' }: { initialTab?: 'card' | 'h
   const notFound = card.isError && (status === 404 || status === 403)
   const state = card.isLoading ? 'loading' : 'success'
 
+  // A value the catalogue does not hold (an enum code the server may add) is shown as it is: the screen never
+  // shows a missing message in place of a value.
+  const known = (id: string): boolean => id in intl.messages
+  const text = (id: string, fallback: string): string => (known(id) ? t(id) : fallback)
+
+  /** The value of a card field as the screen shows it: the flags and the enum codes are the texts of the
+   *  catalogue in the language of the screen, never the code of the server. */
+  const displayValue = (card: HrCard, field: HrFieldSpec): string => {
+    const value = rawValue(card, field.key)
+    if (value === '') return ''
+    if (field.kind === 'bool') return text(`hr.card.flag.${value ? 'yes' : 'no'}`, value ? 'yes' : 'no')
+    if (field.kind === 'gender') return text(`hr.card.gender.${value}`, String(value))
+    if (field.kind === 'status') return text(`hr.card.status.${value}`, String(value))
+    return String(value)
+  }
+
   const rows: [string, string, boolean][] = current
     ? [
         [t('hr.employees.column.personnelNumber'), current.personnel_number ?? '', true],
@@ -115,7 +129,7 @@ function HrEmployeeCardInner({ initialTab = 'card' }: { initialTab?: 'card' | 'h
         [t('hr.card.field.position_id'), org.positions.find(p => p.id === current.position_id)?.label ?? '', false],
         ...HR_CARD_FIELDS.map(field => [
           t(`hr.card.field.${field.key}`),
-          valueOf(current, field.key),
+          displayValue(current, field),
           field.mono === true,
         ] as [string, string, boolean]),
       ]
@@ -242,8 +256,12 @@ function HrEmployeeCardInner({ initialTab = 'card' }: { initialTab?: 'card' | 'h
                       {
                         key: 'field',
                         label: t('hr.employees.history.field'),
-                        render: row => row.field,
-                        mono: true,
+                        render: row => {
+                          const id = `hr.card.field.${row.field}`
+                          // A field the catalogue does not hold keeps its key: a raw key in the mono style, never a
+                          // missing message.
+                          return known(id) ? t(id) : <span className="mono">{row.field}</span>
+                        },
                       },
                       {
                         key: 'old_value',

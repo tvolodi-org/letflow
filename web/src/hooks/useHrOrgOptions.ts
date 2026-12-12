@@ -60,6 +60,8 @@ export function useHrOrgOptions() {
     positions: positions.data ?? [],
     /** True when the units could not be read: the create form then names no unit (the server refuses it). */
     unitsUnavailable: units.isError,
+    /** True when the positions could not be read: the create form then names no position. */
+    positionsUnavailable: positions.isError,
     loading: units.isLoading || positions.isLoading,
     error: units.isError || positions.isError,
   }

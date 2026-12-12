@@ -13,6 +13,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, useRoutes } from 'react-router-dom'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { ToastContainer } from '@/components/ui/Toast'
+import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import { hrRouteObjects } from '../hrRoutes'
 
 expect.extend(jestDomMatchers)
@@ -40,6 +41,8 @@ const CARD = {
   status: 'working',
   iin: '000000000001',
   residence_address: 'Invented Street 1',
+  pensioner: false,
+  disability: true,
 }
 
 const UNIT = { record_id: 'unit-1', field_values: { name: 'Invented Unit', code: 'U-1' } }
@@ -113,6 +116,7 @@ beforeEach(() => {
   clientMock.post.mockReset()
   clientMock.patch.mockReset()
   entitiesMock.queryRecords.mockReset()
+  useUiLocaleStore.getState().setLocaleTransient(null)
 })
 afterEach(() => cleanup())
 
@@ -147,13 +151,13 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     fakeServer()
     clientMock.post.mockImplementation(async () => CARD)
     renderPage('/admin/hr/employees/new')
-    await screen.findByLabelText('Surname')
+    await screen.findByLabelText(/^Surname/)
 
     fireEvent.change(screen.getByLabelText('Unit'), { target: { value: 'unit-1' } })
     fireEvent.change(screen.getByLabelText('Position'), { target: { value: 'pos-1' } })
-    fireEvent.change(screen.getByLabelText('Surname'), { target: { value: 'Invented' } })
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Employee' } })
-    fireEvent.change(screen.getByLabelText('Gender'), { target: { value: 'male' } })
+    fireEvent.change(screen.getByLabelText(/^Surname/), { target: { value: 'Invented' } })
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Employee' } })
+    fireEvent.change(screen.getByLabelText(/^Gender/), { target: { value: 'male' } })
     fireEvent.change(screen.getByLabelText('IIN'), { target: { value: '000000000001' } })
     fireEvent.click(screen.getByTestId('hr-employee-create-save'))
 
@@ -179,11 +183,11 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
       throw problem(422, 'field_invalid', { field: 'iin' })
     })
     renderPage('/admin/hr/employees/new')
-    await screen.findByLabelText('Surname')
+    await screen.findByLabelText(/^Surname/)
 
-    fireEvent.change(screen.getByLabelText('Surname'), { target: { value: 'Invented' } })
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Employee' } })
-    fireEvent.change(screen.getByLabelText('Gender'), { target: { value: 'male' } })
+    fireEvent.change(screen.getByLabelText(/^Surname/), { target: { value: 'Invented' } })
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Employee' } })
+    fireEvent.change(screen.getByLabelText(/^Gender/), { target: { value: 'male' } })
     fireEvent.click(screen.getByTestId('hr-employee-create-save'))
 
     const iin = await screen.findByLabelText('IIN')
@@ -197,11 +201,11 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
       throw problem(422, 'field_not_allowed', { field: 'iin' })
     })
     renderPage('/admin/hr/employees/new')
-    await screen.findByLabelText('Surname')
+    await screen.findByLabelText(/^Surname/)
 
-    fireEvent.change(screen.getByLabelText('Surname'), { target: { value: 'Invented' } })
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Employee' } })
-    fireEvent.change(screen.getByLabelText('Gender'), { target: { value: 'male' } })
+    fireEvent.change(screen.getByLabelText(/^Surname/), { target: { value: 'Invented' } })
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Employee' } })
+    fireEvent.change(screen.getByLabelText(/^Gender/), { target: { value: 'male' } })
     fireEvent.click(screen.getByTestId('hr-employee-create-save'))
 
     expect(await screen.findByText('This field cannot be changed here.')).toBeInTheDocument()
@@ -213,11 +217,11 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
       throw problem(422, 'card_read_only')
     })
     renderPage('/admin/hr/employees/new')
-    await screen.findByLabelText('Surname')
+    await screen.findByLabelText(/^Surname/)
 
-    fireEvent.change(screen.getByLabelText('Surname'), { target: { value: 'Invented' } })
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Employee' } })
-    fireEvent.change(screen.getByLabelText('Gender'), { target: { value: 'male' } })
+    fireEvent.change(screen.getByLabelText(/^Surname/), { target: { value: 'Invented' } })
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Employee' } })
+    fireEvent.change(screen.getByLabelText(/^Gender/), { target: { value: 'male' } })
     fireEvent.click(screen.getByTestId('hr-employee-create-save'))
 
     expect(await screen.findByText('A dismissed card is read-only.')).toBeInTheDocument()
@@ -258,8 +262,93 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: 'History' }))
     expect(await screen.findByText('Invented Officer')).toBeInTheDocument()
-    expect(screen.getByText('residence_address')).toBeInTheDocument()
+    // the column of the field names the field of the card, not its technical key
+    expect(screen.getByText('Residence address')).toBeInTheDocument()
+    expect(screen.queryByText('residence_address')).not.toBeInTheDocument()
     expect(screen.getByText('Invented Street 2')).toBeInTheDocument()
+  })
+
+  it('shows the values of the card in the language of the screen, never the codes of the server', async () => {
+    fakeServer()
+    renderPage('/admin/hr/employees/card-1')
+    expect(await screen.findByText('Invented Street 1')).toBeInTheDocument()
+
+    // the gender and the status are the texts of the catalogue
+    expect(screen.getByText('Male')).toBeInTheDocument()
+    expect(screen.getByText('Working')).toBeInTheDocument()
+    // the two flags are the texts of the catalogue too
+    expect(screen.getByText('Yes')).toBeInTheDocument()
+    expect(screen.getByText('No')).toBeInTheDocument()
+    // no code of the server reaches the screen
+    expect(screen.queryByText('male')).not.toBeInTheDocument()
+    expect(screen.queryByText('working')).not.toBeInTheDocument()
+  })
+
+  it('shows the values of the card in Russian, never the codes of the server', async () => {
+    useUiLocaleStore.getState().setLocaleTransient('ru')
+    fakeServer()
+    renderPage('/admin/hr/employees/card-1')
+    expect(await screen.findByText('Invented Street 1')).toBeInTheDocument()
+
+    expect(screen.getByText('Мужчина')).toBeInTheDocument()
+    expect(screen.getByText('Работает')).toBeInTheDocument()
+    expect(screen.getByText('Да')).toBeInTheDocument()
+    expect(screen.getByText('Нет')).toBeInTheDocument()
+    expect(screen.queryByText('male')).not.toBeInTheDocument()
+    expect(screen.queryByText('working')).not.toBeInTheDocument()
+  })
+
+  it('says why the create button is disabled and names the fields that are empty', async () => {
+    fakeServer()
+    renderPage('/admin/hr/employees/new')
+    await screen.findByLabelText(/^Surname/)
+
+    const save = screen.getByTestId('hr-employee-create-save')
+    expect(save).toBeDisabled()
+    // the button names the reason it is disabled
+    expect(save.getAttribute('aria-describedby')).toBe('hr-employee-create-blockers')
+    const hint = await screen.findByTestId('hr-employee-create-blockers')
+    expect(hint.textContent).toContain('Surname')
+    expect(hint.textContent).toContain('Name')
+    expect(hint.textContent).toContain('Gender')
+  })
+
+  it('says that the positions cannot be read and keeps the create button disabled', async () => {
+    fakeServer()
+    entitiesMock.queryRecords.mockImplementation(async (type: string) => {
+      if (type === 'org_position') throw new Error('the positions cannot be read')
+      return { items: [UNIT], next_cursor: null }
+    })
+    renderPage('/admin/hr/employees/new')
+
+    expect(
+      await screen.findByText('The positions of this company cannot be read, so no employee can be created here.'),
+    ).toBeInTheDocument()
+    // the empty picker is not offered
+    expect(screen.queryByLabelText('Position')).not.toBeInTheDocument()
+    const save = screen.getByTestId('hr-employee-create-save')
+    expect(save).toBeDisabled()
+    expect(save.getAttribute('aria-describedby')).toContain('hr-card-positions-unavailable')
+  })
+
+  it('says that a search matched nobody and offers to clear the search', async () => {
+    fakeServer({ cards: [] })
+    renderPage('/admin/hr/employees')
+    // the empty company: the empty state of the list
+    expect(await screen.findByText('No employee yet')).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('Search by'), { target: { value: 'surname' } })
+    fireEvent.change(screen.getByLabelText('Value'), { target: { value: 'NoSuchEmployee' } })
+    fireEvent.click(screen.getByTestId('hr-employees-search'))
+
+    // a search that matched nobody is not an empty company
+    expect(await screen.findByText('No match for this search')).toBeInTheDocument()
+    expect(screen.getByText(/NoSuchEmployee/)).toBeInTheDocument()
+    expect(screen.queryByText('No employee yet')).not.toBeInTheDocument()
+
+    // the way forward: clear the search
+    fireEvent.click(screen.getByTestId('hr-employees-no-match-clear'))
+    expect(await screen.findByText('No employee yet')).toBeInTheDocument()
   })
 
   it('changes the card and writes the changed field', async () => {
