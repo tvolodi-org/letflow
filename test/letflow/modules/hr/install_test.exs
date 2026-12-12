@@ -30,6 +30,8 @@ defmodule Letflow.Modules.Hr.InstallTest do
     "hr_order_reg_ls",
     "hr_order_reg_k",
     "hr_order_reg_p",
+    "hr_time_record",
+    "hr_timesheet_month",
     "hr_hiring_application",
     "hr_contract",
     "hr_contract_register"

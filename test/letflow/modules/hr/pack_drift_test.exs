@@ -15,7 +15,7 @@ defmodule Letflow.Modules.Hr.PackDriftTest do
   alias Letflow.Entities.Definition.Shape
 
   @hr_dir Path.join([File.cwd!(), "priv", "modules", "hr"])
-  @types ~w(hr_employee_card hr_company_signer hr_order hr_order_reg_ls hr_order_reg_k hr_order_reg_p hr_hiring_application hr_contract hr_contract_register)
+  @types ~w(hr_employee_card hr_company_signer hr_order hr_order_reg_ls hr_order_reg_k hr_order_reg_p hr_time_record hr_timesheet_month hr_hiring_application hr_contract hr_contract_register)
 
   defp pack, do: @hr_dir |> Path.join("pack.json") |> File.read!() |> Jason.decode!()
 

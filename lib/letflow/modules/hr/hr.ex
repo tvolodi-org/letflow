@@ -34,6 +34,13 @@ defmodule Letflow.Modules.Hr do
   year; suffixes from P-3). `Letflow.Modules.Hr.OrderKinds` is the kind registry. The counter edit
   is the P-3 route `PUT /number-sequences/:key/counter`, which `:HrAccess` already guards.
 
+  ## H6-1 (T-4412), version 0.3.0
+
+  Adds the time register `hr_time_record` and the month row `hr_timesheet_month` (restricted like
+  the other HR types), the two module settings `timesheet.hours_per_day` and
+  `timesheet.hours_rounding` (`Letflow.Modules.Hr.Settings`) and the month sheet read
+  `Letflow.Modules.Hr.Timesheets.sheet/3`. No route yet (H6-2).
+
   ## H3 hiring documents (T-4433, build task B1), version 0.4.0
 
   Adds the document kinds `hr_hiring_application` and `hr_contract` and the register
@@ -70,6 +77,8 @@ defmodule Letflow.Modules.Hr do
     "hr_order_reg_ls",
     "hr_order_reg_k",
     "hr_order_reg_p",
+    "hr_time_record",
+    "hr_timesheet_month",
     "hr_hiring_application",
     "hr_contract",
     "hr_contract_register"
@@ -104,6 +113,8 @@ defmodule Letflow.Modules.Hr do
       "hr_order_reg_ls",
       "hr_order_reg_k",
       "hr_order_reg_p",
+      "hr_time_record",
+      "hr_timesheet_month",
       "hr_hiring_application",
       "hr_contract",
       "hr_contract_register"
@@ -115,6 +126,8 @@ defmodule Letflow.Modules.Hr do
       "hr_order_reg_ls" => :tenant_wide,
       "hr_order_reg_k" => :tenant_wide,
       "hr_order_reg_p" => :tenant_wide,
+      "hr_time_record" => :tenant_wide,
+      "hr_timesheet_month" => :tenant_wide,
       "hr_hiring_application" => :tenant_wide,
       "hr_contract" => :tenant_wide,
       "hr_contract_register" => :tenant_wide
