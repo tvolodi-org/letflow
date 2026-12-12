@@ -13,6 +13,13 @@ defmodule Letflow.Modules.Hr.Router do
   | `PATCH /employees/:id` (the changed card fields) | `:HrAccess` | 200 card; 404 unknown id; 422 `card_read_only`, `field_invalid`, `field_not_allowed` |
   | `GET /employees/:id/history` (the change log) | `:HrAccess` | 200 `{"items": [...]}`; 404 unknown id |
 
+  T-4408 (HR slice H1, build task B5) adds the Company signer with a date range:
+
+  | Route | Permission | Ok |
+  |---|---|---|
+  | `GET /signers` (query `legal_entity_id`, optional) | `:HrAccess` | 200 `{"items": [...]}` |
+  | `POST /signers` (body `legal_entity_id`, `name`, `title`, `valid_from`) | `:HrAccess` | 201 the new period; 422 `signer_period_overlap`, `legal_entity_inactive`, `field_invalid`, `field_not_allowed`; 404 `legal_entity_not_found` |
+
   T-4434 (H3 B5) adds the tax-deduction ticks of the card:
 
   | Route | Ok |
@@ -56,8 +63,15 @@ defmodule Letflow.Modules.Hr.Router do
   alias Letflow.Modules.RouterKit
   alias Letflow.Api.HrOfficers, as: Officers
   alias Letflow.Modules.Hr.Orders
+  alias Letflow.Modules.Hr.Signers
 
-  @not_found [:not_found, :unit_not_found, :position_not_found, :user_not_found]
+  @not_found [
+    :not_found,
+    :unit_not_found,
+    :position_not_found,
+    :user_not_found,
+    :legal_entity_not_found
+  ]
 
   authz_get "/officers", :HrOfficersManage do
     Response.ok(conn, %{"officers" => Officers.list(prefix(conn))})
@@ -142,6 +156,32 @@ defmodule Letflow.Modules.Hr.Router do
       {:ok, actor} ->
         result = Cards.set_deductions(prefix(conn), conn.params["id"], attrs, %{actor_id: actor})
         RouterKit.render(conn, result, 200, "hr", @not_found)
+
+      :error ->
+        Response.send_problem(conn, Letflow.Api.Error.forbidden("not permitted"))
+    end
+  end
+
+  # T-4408 (HR slice H1 B5): the Company signer with a date range (design 4.4). The periods of
+  # one company never overlap; adding a signer from a date closes the open period the day
+  # before, in one write. A company that is not one of this tenant is the same 404 as an unknown
+  # one (INV-5, INV-10).
+  authz_get "/signers", :HrAccess, scope: :tenant_wide do
+    params = Plug.Conn.fetch_query_params(conn).query_params
+
+    case Signers.list(prefix(conn), params) do
+      {:ok, page} -> Response.ok(conn, page)
+      {:error, :invalid_filter} -> RouterKit.unprocessable(conn, "invalid_filter", %{})
+    end
+  end
+
+  authz_post "/signers", :HrAccess, scope: :tenant_wide do
+    attrs = if is_map(conn.body_params), do: conn.body_params, else: %{}
+
+    case Ecto.UUID.cast(conn.assigns.auth_context.user_id) do
+      {:ok, actor} ->
+        result = Signers.create(prefix(conn), attrs, %{actor_id: actor})
+        RouterKit.render(conn, result, 201, "hr", @not_found)
 
       :error ->
         Response.send_problem(conn, Letflow.Api.Error.forbidden("not permitted"))

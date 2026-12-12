@@ -1,0 +1,81 @@
+{
+  "name": "hr_contract",
+  "display_name": "HR Labour Contract",
+  "description": "T-4433 / HR slice H3 (design h3-hiring.md sections 3 to 5, build task B1). One labour contract (step 2): a document kind. The contract number is NOT stored here: it is allocated at approval on the contract register row (series hr.contract, period none). Restricted at install like the other HR types.",
+  "fields": [
+    {
+      "name": "employee_id",
+      "type": "string",
+      "required": true,
+      "queried": true
+    },
+    {
+      "name": "contract_date",
+      "type": "date",
+      "required": true,
+      "queried": true
+    },
+    {
+      "name": "kind",
+      "type": "enum",
+      "required": true,
+      "enum_values": [
+        "open_ended",
+        "fixed_term"
+      ]
+    },
+    {
+      "name": "start_date",
+      "type": "date",
+      "required": true,
+      "queried": true
+    },
+    {
+      "name": "end_date",
+      "type": "date"
+    },
+    {
+      "name": "position_id",
+      "type": "string",
+      "required": true
+    },
+    {
+      "name": "unit_id",
+      "type": "string",
+      "required": true
+    },
+    {
+      "name": "work_place",
+      "type": "string"
+    },
+    {
+      "name": "salary",
+      "type": "decimal",
+      "required": true,
+      "decimal_precision": 14,
+      "decimal_scale": 2
+    },
+    {
+      "name": "probation_months",
+      "type": "integer"
+    },
+    {
+      "name": "probation_from",
+      "type": "date"
+    },
+    {
+      "name": "probation_to",
+      "type": "date"
+    },
+    {
+      "name": "probation_reason",
+      "type": "string"
+    },
+    {
+      "name": "state",
+      "type": "string",
+      "required": true,
+      "queried": true
+    }
+  ]
+}

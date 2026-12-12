@@ -31,7 +31,10 @@ defmodule Letflow.Modules.Hr.InstallTest do
     "hr_order_reg_k",
     "hr_order_reg_p",
     "hr_time_record",
-    "hr_timesheet_month"
+    "hr_timesheet_month",
+    "hr_hiring_application",
+    "hr_contract",
+    "hr_contract_register"
   ]
   @install_opts Letflow.Routers.TenantModules.init([])
 
@@ -80,7 +83,7 @@ defmodule Letflow.Modules.Hr.InstallTest do
     assert restricted(ctx.schema) == []
   end
 
-  test "I-2: install activates the six types, manages them and writes one restriction row each",
+  test "I-2: install activates the nine types, manages them and writes one restriction row each",
        ctx do
     assert install(ctx.tenant_id, "org").status == 201
     conn = install(ctx.tenant_id, "hr")
@@ -119,7 +122,7 @@ defmodule Letflow.Modules.Hr.InstallTest do
     end
   end
 
-  test "I-4: install binds the three HR series to their register types with the P-3 suffix",
+  test "I-4: install binds the three HR series and the contract series to their register types",
        ctx do
     assert install(ctx.tenant_id, "org").status == 201
     assert install(ctx.tenant_id, "hr").status == 201
@@ -129,6 +132,7 @@ defmodule Letflow.Modules.Hr.InstallTest do
       |> Enum.map(&{&1.key, &1.entity_type, &1.prefix, &1.padding, &1.period, &1.suffix})
 
     assert rows == [
+             {"hr.contract", "hr_contract_register", "HR", 2, "none", nil},
              {"hr.order.k", "hr_order_reg_k", "HR", 2, "year", "К"},
              {"hr.order.ls", "hr_order_reg_ls", "HR", 2, "none", "Л/С"},
              {"hr.order.p", "hr_order_reg_p", "HR", 2, "year", "П"}
