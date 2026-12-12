@@ -19,7 +19,9 @@ for (const width of [1440, 390]) {
     await expect(row.getByTestId('task-issuer')).toHaveText('Issued by: gate-b6-admin')
     await expect(row.getByTestId('task-doc-date')).toHaveText('Created: Nov 15, 2026 13:00')
     await expect(row).not.toContainText('Another user')
-    expect(await page.locator('.lf-table-wrap').first().evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    // SR-13 (T-4481): the list is a column view now (created at, status, issuer, assignee, process, instance),
+    // so the table is wider than the list pane and scrolls INSIDE it. The page itself must still not scroll
+    // sideways — that is the property this file keeps.
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     await row.click()
     await expect(page.getByTestId('instance-id')).toContainText('AOP-2026-000001')

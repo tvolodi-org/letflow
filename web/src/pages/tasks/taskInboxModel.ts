@@ -1,11 +1,75 @@
 /** taskInboxModel — T-1380 / GATE B R3. Pure functions of the task inbox: which tasks a user sees under each filter,
  *  the action a task asks for, counts and the age text. The client does not know the user's roles or groups, so a task
- *  that is open to a role, a group or nobody counts as "available"; the server decides who may claim it. */
+ *  that is open to a role, a group or nobody counts as "available"; the server decides who may claim it.
+ *
+ *  SR-13 (T-4481): the server owns the order and the narrowing. The client sends `status`, `sort`, `dir` and
+ *  `filter` and shows what comes back — the model here only reads that state out of the URL. */
 import type { Task } from '@/types/api'
 
 export type FilterType = 'me' | 'group' | 'all'
 export type TaskClass = 'mine' | 'available' | 'other'
 export type ActionKind = 'post' | 'approve' | 'reverse' | 'other'
+
+/** The columns of the task list the tasks API can order by (T-4480). */
+export type SortKey = 'created_at' | 'status' | 'issuer' | 'assignee' | 'process_code' | 'instance_id'
+export type SortDir = 'asc' | 'desc'
+
+export const SORT_KEYS: readonly SortKey[] = [
+  'created_at',
+  'status',
+  'issuer',
+  'assignee',
+  'process_code',
+  'instance_id',
+]
+
+/** The task statuses the API accepts as a filter (T-4480). */
+export const STATUS_FILTER_VALUES = ['PENDING', 'COMPLETED', 'CANCELLED'] as const
+export type StatusFilterValue = (typeof STATUS_FILTER_VALUES)[number]
+
+export interface SortState {
+  /** The ordered column; null = the server default (newest first). */
+  key: SortKey | null
+  dir: SortDir
+}
+
+/** Reads the sort state out of the URL. An unknown value falls back to the server default. */
+export function parseSort(rawSort: string | null, rawDir: string | null): SortState {
+  if (!rawSort) return { key: null, dir: 'asc' }
+  const desc = rawDir === 'desc' || (rawDir !== 'asc' && rawSort.startsWith('-'))
+  const name = rawSort.startsWith('-') ? rawSort.slice(1) : rawSort
+  // 'created' / '-created' is the order the client-side sort of T-1380 wrote into the URL.
+  if (name === 'created') return { key: 'created_at', dir: desc ? 'desc' : 'asc' }
+  if (!SORT_KEYS.includes(name as SortKey)) return { key: null, dir: 'asc' }
+  return { key: name as SortKey, dir: desc ? 'desc' : 'asc' }
+}
+
+/** What a click on a column header does: a new column starts ascending, the same column flips. */
+export function toggleSort(state: SortState, key: SortKey): SortState {
+  if (state.key === key) return { key, dir: state.dir === 'asc' ? 'desc' : 'asc' }
+  return { key, dir: 'asc' }
+}
+
+/** The query parameters for the API. Absent = the server default (newest first). */
+export function sortParams(state: SortState): { sort?: SortKey; dir?: SortDir } {
+  if (!state.key) return {}
+  return { sort: state.key, dir: state.dir }
+}
+
+/** Reads the status filter out of the URL. An unknown value means "every status". */
+export function parseStatusFilter(raw: string | null): StatusFilterValue | '' {
+  return STATUS_FILTER_VALUES.includes(raw as StatusFilterValue) ? (raw as StatusFilterValue) : ''
+}
+
+/**
+ * The instance column of the task list shows the SHORT id of the instance: the platform never shows a raw
+ * uuid in a list (T-1378 — "a reference field never shows an id"; four tests of this screen hold it). The
+ * full id stays in the `data-instance-id` attribute of the cell.
+ */
+export function shortInstanceId(instanceId: string | undefined): string {
+  if (!instanceId) return ''
+  return instanceId.split('-')[0] || instanceId
+}
 
 type Addressed = Pick<Task, 'status' | 'assignee_ref' | 'assignee_type' | 'is_starter'>
 

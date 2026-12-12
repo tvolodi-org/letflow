@@ -22,6 +22,17 @@ type TaskListFilters = {
   page_size?: number
 }
 
+/** SR-13 (T-4481): the narrowing and the order of the task list. The server owns them (T-4480), so
+ *  they are part of the query key: another filter is another read. */
+type TaskInboxFilters = {
+  status?: TaskStatus
+  filter?: 'me' | 'group' | 'all'
+  sort?: string
+  dir?: 'asc' | 'desc'
+  cursor?: string
+  page_size?: number
+}
+
 type AdminAuditFilters = {
   actor?: string
   resource_type?: string
@@ -140,6 +151,9 @@ export const queryKeys = {
     list: (tenantId: string, filters: TaskListFilters) => [...queryKeys.tasks.all(tenantId), 'list', filters] as const,
     detail: (tenantId: string, id: string) => [...queryKeys.tasks.all(tenantId), 'detail', id] as const,
     inbox: (tenantId: string) => [...queryKeys.tasks.all(tenantId), 'inbox'] as const,
+    /** The narrowed / ordered inbox. `inbox/1` stays the prefix, so an invalidation of it reaches every variant. */
+    inboxFiltered: (tenantId: string, filters: TaskInboxFilters) =>
+      [...queryKeys.tasks.inbox(tenantId), filters] as const,
   },
 
   admin: {

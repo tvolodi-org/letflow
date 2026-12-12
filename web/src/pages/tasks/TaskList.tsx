@@ -1,5 +1,10 @@
 /** TaskList — T-1380. The rows of the task inbox: the action in words, the document (number and kind), org unit and
- *  location as "code - title", who issued it, the age and a one-line summary of the lines. Never an id. */
+ *  location as "code - title", who issued it, the age and a one-line summary of the lines. Never an id.
+ *
+ *  SR-13 (T-4481): the list is a column view. The columns the server can order by (created at, status, issuer,
+ *  assignee, process code, instance id) carry a sort button and the direction of the order is shown. The table
+ *  stacks into cards on a phone (`lf-table--stack`), so the narrow layout keeps the cards of the list. */
+import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
 import { formatQuantity } from '@/lib/formatQuantity'
 import type { Task } from '@/types/api'
 import { StatusBadge } from '@/components/ui/StatusBadge'
@@ -7,7 +12,7 @@ import type { REFERENCE_MESSAGES } from '@/lib/references/referenceMessages'
 import type { ReferenceType } from '@/lib/references/referenceLabel'
 import { formatDateTimeInZone } from '@/i18n/format'
 import { TASKS_TIME_ZONE } from './taskTimeZone'
-import { actionKind, ageText, fill } from './taskInboxModel'
+import { actionKind, ageText, fill, shortInstanceId, type SortKey, type SortState } from './taskInboxModel'
 import { fromSide, hasTwoSides, toSide } from './taskParties'
 import type { TaskContext } from './useTaskDocument'
 import type { TaskMessages } from './taskMessages'
@@ -25,6 +30,9 @@ export interface TaskListProps {
   contextOf: (instanceId: string) => TaskContext | null | undefined
   label: (type: ReferenceType, id: string | null | undefined) => string
   assigneeText: (t: Task) => string
+  /** SR-13 (T-4481): the order of the list and the click on a column header. */
+  sort: SortState
+  onSort: (key: SortKey) => void
 }
 
 const fill2 = (t: string, from: string, to: string) => t.replace('{from}', from || '—').replace('{to}', to || '—')
@@ -42,15 +50,59 @@ function linesSummary(ctx: TaskContext | null | undefined, m: TaskMessages, labe
   return lines.length > 1 ? `${count}: ${head}, ${fill(m.moreLines, lines.length - 1)}` : `${count}: ${head}`
 }
 
+/** A column header the server can order by: the button carries the direction of the order (T-4481). */
+function SortHead({
+  column,
+  label,
+  sort,
+  onSort,
+  m,
+}: {
+  column: SortKey
+  label: string
+  sort: SortState
+  onSort: (key: SortKey) => void
+  m: TaskMessages
+}) {
+  const active = sort.key === column
+  const Icon = active ? (sort.dir === 'asc' ? ArrowUp : ArrowDown) : ArrowUpDown
+  return (
+    <th
+      scope="col"
+      data-testid={`task-sort-${column}`}
+      aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+    >
+      <button
+        type="button"
+        className="lf-sort"
+        data-testid={`task-sort-button-${column}`}
+        title={active ? `${label}: ${sort.dir === 'asc' ? m.sortAsc : m.sortDesc}` : undefined}
+        onClick={() => onSort(column)}
+      >
+        {label}
+        <span className="lf-sort__icon">
+          <Icon className="lf-icon" aria-hidden="true" />
+        </span>
+      </button>
+    </th>
+  )
+}
+
 export function TaskList(p: TaskListProps) {
   const { m } = p
   return (
     <div className="lf-table-wrap">
-      <table className="lf-table lf-table--compact" data-testid="task-inbox-list">
+      <table className="lf-table lf-table--compact lf-table--stack" data-testid="task-inbox-list">
         <thead>
           <tr>
             <th scope="col">{m.colTask}</th>
             <th scope="col">{m.colDocument}</th>
+            <SortHead column="created_at" label={m.colCreated} sort={p.sort} onSort={p.onSort} m={m} />
+            <SortHead column="status" label={m.colStatus} sort={p.sort} onSort={p.onSort} m={m} />
+            <SortHead column="issuer" label={m.colIssuer} sort={p.sort} onSort={p.onSort} m={m} />
+            <SortHead column="assignee" label={m.colAssignee} sort={p.sort} onSort={p.onSort} m={m} />
+            <SortHead column="process_code" label={m.definition} sort={p.sort} onSort={p.onSort} m={m} />
+            <SortHead column="instance_id" label={m.colInstance} sort={p.sort} onSort={p.onSort} m={m} />
           </tr>
         </thead>
         <tbody>
@@ -62,12 +114,17 @@ export function TaskList(p: TaskListProps) {
               .filter((x) => x !== '')
               .join(' · ')
             const parties = doc && hasTwoSides(doc) ? fill2(m.fromTo, fromSide(doc, p.label), toSide(doc, p.label)) : ''
-            const issuer = ctx?.issuerId ? (ctx.issuerLabel ?? (ctx.issuerId === p.userId ? p.refMsg.you : p.refMsg.anotherUser)) : ''
+            // SR-13 (T-4481): the server names the issuer of the instance (T-4480); the document context
+            // is the fallback for an instance the server could not name.
+            const issuer =
+              task.issuer_name ||
+              (ctx?.issuerId ? (ctx.issuerLabel ?? (ctx.issuerId === p.userId ? p.refMsg.you : p.refMsg.anotherUser)) : '')
             const selected = p.selectedId === task.id
             const summary = linesSummary(ctx, m, p.label, p.locale)
             // SR-11: a process instance without a document is named by its process and reference, not "Unknown record".
             const named = ctx && !ctx.hasDocument ? [ctx.definitionName, task.correlation_key].filter((x): x is string => !!x).join(' - ') : ''
             const [number, ...subjectWords] = (named !== '' ? named : p.subjectOf(task.instance_id)).split(' - ')
+            const created = formatDateTimeInZone(task.created_at, { timeZone: TASKS_TIME_ZONE, locale: p.locale })
             return (
               <tr
                 key={task.id}
@@ -84,32 +141,49 @@ export function TaskList(p: TaskListProps) {
                   }
                 }}
               >
-                <td>
+                <td className="is-primary" data-label={m.colTask}>
                   <div data-testid="task-name">{kind === 'other' ? task.node_name : m.actions[kind]}</div>
-                  <div data-testid="task-status">
-                    <StatusBadge status={task.status} domain="task" />
-                  </div>
                 </td>
-                <td>
+                <td data-label={m.colDocument}>
                   <div data-testid="task-instance-id" data-instance-id={task.instance_id}>
                     {subjectWords.length > 0 ? <><code className="mono">{number}</code> - {subjectWords.join(' - ')}</> : number}
                   </div>
                   {where !== '' && <div className="lf-muted">{where}</div>}
                   {parties !== '' && <div className="lf-muted" data-testid="task-parties">{parties}</div>}
                   {summary !== '' && <div className="lf-muted" data-testid="task-lines-summary">{summary}</div>}
-                  {task.assignee_ref && (
-                    <div className="lf-muted">
-                      {p.refMsg.assignedTo}: <span data-testid="task-assignee">{p.assigneeText(task)}</span>
-                    </div>
-                  )}
                   {doc?.eventTime && (
                     <div className="lf-muted" data-testid="task-doc-date">
                       {m.created}: {formatDateTimeInZone(doc.eventTime, { timeZone: TASKS_TIME_ZONE, locale: p.locale })}
                     </div>
                   )}
-                  {issuer !== '' && <div className="lf-muted" data-testid="task-issuer">{m.issuedBy}: {issuer}</div>}
-                  <div className="lf-muted" data-testid="task-age" title={formatDateTimeInZone(task.created_at, { timeZone: TASKS_TIME_ZONE, locale: p.locale })}>
+                </td>
+                <td data-label={m.colCreated}>
+                  <div className="mono" data-testid="task-created-at">{created}</div>
+                  <div className="lf-muted" data-testid="task-age" title={created}>
                     {ageText(task.created_at, p.now, p.locale)}
+                  </div>
+                </td>
+                <td data-label={m.colStatus}>
+                  <div data-testid="task-status">
+                    <StatusBadge status={task.status} domain="task" />
+                  </div>
+                </td>
+                <td data-label={m.colIssuer}>
+                  {issuer !== '' && <div className="lf-muted" data-testid="task-issuer">{m.issuedBy}: {issuer}</div>}
+                </td>
+                <td data-label={m.colAssignee}>
+                  {task.assignee_ref && (
+                    <div className="lf-muted">
+                      {p.refMsg.assignedTo}: <span data-testid="task-assignee">{p.assigneeText(task)}</span>
+                    </div>
+                  )}
+                </td>
+                <td data-label={m.definition}>
+                  <div className="mono" data-testid="task-process-code">{task.process_code ?? task.definition_name ?? ''}</div>
+                </td>
+                <td data-label={m.colInstance}>
+                  <div className="mono" data-testid="task-bp-instance" data-instance-id={task.instance_id}>
+                    {shortInstanceId(task.instance_id)}
                   </div>
                 </td>
               </tr>
