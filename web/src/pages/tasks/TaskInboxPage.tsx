@@ -179,8 +179,8 @@ export default function TaskInboxPage() {
       <ListDetail
         screen="tasks.inbox"
         listLabel={m.listPane}
-        // SR-13 (T-4481): the column view needs the room for its columns; the divider is still the user's.
-        listDefault={65}
+        // SR-13 (T-4481): the column view needs the room for its eight columns; the divider is still the user's.
+        listDefault={70}
         tools={tools}
         list={
           <QueryStateBoundary

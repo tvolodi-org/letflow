@@ -10,7 +10,7 @@ import type { Task } from '@/types/api'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import type { REFERENCE_MESSAGES } from '@/lib/references/referenceMessages'
 import type { ReferenceType } from '@/lib/references/referenceLabel'
-import { formatDateTimeInZone } from '@/i18n/format'
+import { formatDateInZone, formatDateTimeInZone, formatTimeInZone } from '@/i18n/format'
 import { TASKS_TIME_ZONE } from './taskTimeZone'
 import { actionKind, ageText, fill, shortInstanceId, type SortKey, type SortState } from './taskInboxModel'
 import { fromSide, hasTwoSides, toSide } from './taskParties'
@@ -92,7 +92,7 @@ export function TaskList(p: TaskListProps) {
   const { m } = p
   return (
     <div className="lf-table-wrap">
-      <table className="lf-table lf-table--compact lf-table--stack" data-testid="task-inbox-list">
+      <table className="lf-table lf-table--compact lf-table--stack lf-tasklist" data-testid="task-inbox-list">
         <thead>
           <tr>
             <th scope="col">{m.colTask}</th>
@@ -125,6 +125,10 @@ export function TaskList(p: TaskListProps) {
             const named = ctx && !ctx.hasDocument ? [ctx.definitionName, task.correlation_key].filter((x): x is string => !!x).join(' - ') : ''
             const [number, ...subjectWords] = (named !== '' ? named : p.subjectOf(task.instance_id)).split(' - ')
             const created = formatDateTimeInZone(task.created_at, { timeZone: TASKS_TIME_ZONE, locale: p.locale })
+            // SR-13 (T-4481): the date and the time of the cell are two lines, so the column of the created at
+            // stays narrow enough for the eight columns of the list to fit the list pane at 1440 px.
+            const createdDate = formatDateInZone(task.created_at, { timeZone: TASKS_TIME_ZONE, locale: p.locale })
+            const createdTime = formatTimeInZone(task.created_at, { timeZone: TASKS_TIME_ZONE, locale: p.locale })
             return (
               <tr
                 key={task.id}
@@ -158,7 +162,10 @@ export function TaskList(p: TaskListProps) {
                   )}
                 </td>
                 <td data-label={m.colCreated}>
-                  <div className="mono" data-testid="task-created-at">{created}</div>
+                  <div className="mono" data-testid="task-created-at">
+                    <span>{createdDate}</span>{' '}
+                    <span className="lf-tasklist__time">{createdTime}</span>
+                  </div>
                   <div className="lf-muted" data-testid="task-age" title={created}>
                     {ageText(task.created_at, p.now, p.locale)}
                   </div>
@@ -179,7 +186,11 @@ export function TaskList(p: TaskListProps) {
                   )}
                 </td>
                 <td data-label={m.definition}>
-                  <div className="mono" data-testid="task-process-code">{task.process_code ?? task.definition_name ?? ''}</div>
+                  {/* The process code the server sends is the NAME of the process (the definition name), so it
+                      wraps at its spaces here — the name of a process is not a code that would break. */}
+                  <div className="mono lf-tasklist__code" data-testid="task-process-code">
+                    {task.process_code ?? task.definition_name ?? ''}
+                  </div>
                 </td>
                 <td data-label={m.colInstance}>
                   <div className="mono" data-testid="task-bp-instance" data-instance-id={task.instance_id}>
