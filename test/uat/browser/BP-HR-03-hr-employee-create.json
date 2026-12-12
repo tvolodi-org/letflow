@@ -78,7 +78,7 @@
     {
       "id": "U5",
       "actor": "tenant_admin",
-      "says": "Fill the form of the invented employee: the unit and the position of the company, the name parts, the gender and the status.",
+      "says": "Fill the form of the invented employee: the unit and the position of the company, the name parts, the gender and the status, then save with an IIN of 11 digits.",
       "ui": [
         { "select": { "Подразделение": "${org_unit_name}" } },
         { "select": { "Должность": "${position_name}" } },
@@ -86,13 +86,14 @@
         { "select": { "Пол": "Мужчина" } },
         { "select": { "Статус": "Кандидат" } },
         { "fill": { "ИИН": "12345678901" } },
-        { "screenshot": "before-save" }
+        { "screenshot": "before-save" },
+        { "click": "Создать работника" }
       ]
     },
     {
       "id": "U6",
       "actor": "tenant_admin",
-      "says": "The IIN has 11 digits: the server refuses it and the refusal stands under the field.",
+      "says": "The IIN has 11 digits: the server refuses the save and the refusal stands under the field.",
       "ui": [{ "expect_readable_refusal": "ИИН" }]
     },
     {
