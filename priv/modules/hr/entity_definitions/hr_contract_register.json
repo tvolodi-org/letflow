@@ -1,0 +1,52 @@
+{
+  "name": "hr_contract_register",
+  "display_name": "HR Contract Register",
+  "description": "T-4433 / HR slice H3 (design h3-hiring.md section 4, build task B1). One register line per approved labour contract (D-225: a register, not a ledger). Bound to the number definition hr.contract at install; written only inside the approve transaction.",
+  "fields": [
+    {
+      "name": "contract_id",
+      "type": "string",
+      "required": true,
+      "queried": true
+    },
+    {
+      "name": "contract_date",
+      "type": "date",
+      "required": true,
+      "queried": true
+    },
+    {
+      "name": "employee_id",
+      "type": "string",
+      "required": true,
+      "queried": true
+    },
+    {
+      "name": "kind",
+      "type": "string",
+      "required": true
+    },
+    {
+      "name": "start_date",
+      "type": "date",
+      "required": true
+    },
+    {
+      "name": "end_date",
+      "type": "date"
+    },
+    {
+      "name": "state",
+      "type": "string",
+      "required": true,
+      "queried": true
+    }
+  ],
+  "foreign_keys": [
+    {
+      "name": "fk_hr_contract_register_contract_id",
+      "field": "contract_id",
+      "references_entity": "hr_contract"
+    }
+  ]
+}

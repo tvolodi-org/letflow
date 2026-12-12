@@ -346,7 +346,7 @@ The Chief HR Officer hires an employee in five steps: application (same-name che
 
 ## BP-HR-32 -- Conclude a labour contract with probation
 
-The Chief HR Officer fills the contract form, approves it and prints it (H3). PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
+The Chief HR Officer fills the contract form, approves it and prints it (H3). PARTLY BUILT (T-4433, H3 B1): the document kinds hr_hiring_application and hr_contract, the register hr_contract_register, the contract number series hr.contract (period none, bound at install) and the step-2 save rules exist; the routes, approval, register posting, print and screens are later build tasks (B2 onward) and stay design names. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
 
 **Actors and their permissions.**
 
@@ -355,7 +355,7 @@ The Chief HR Officer fills the contract form, approves it and prints it (H3). PL
 **Steps.**
 
 1. **Chief HR Officer (a user in the hr_officers list)**: screen `contract form`, call `planned`, function `contract number (sequence, period none)`, `validation rules of h3-hiring.md section 3`, `contract register posting at approval`, `print hr_contract`
-   Result: planned: contract number and register row
+   Result: planned: contract number and register row (document kinds, series and save rules built; approval and posting not yet)
 
 **Refusals.**
 
