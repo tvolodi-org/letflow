@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { dependencyOrder, describeInstallError } from '../installErrors'
+import { INSTALLABLE_MODULES } from '../moduleInstallInfo'
 
 const none = new Set<string>()
 const err = (status: number, detail?: string) => ({ status, details: detail ? { detail } : {} })
@@ -13,6 +14,36 @@ describe('describeInstallError', () => {
     expect(t2).toContain('stock')
     expect(t2.indexOf('stock')).toBeLessThan(t2.indexOf('assets'))
   })
+
+  it('422 names every missing dependency of the module, not only the one the server named', () => {
+    // The server names the first missing dependency; the screen names all of them.
+    const text = describeInstallError(err(422, 'missing dependency: org'), 'stock', none, 'en')
+    expect(text).toContain('stock needs: org, locations, catalog_items, codes.')
+    expect(text).toContain('Install the missing ones, in this order.')
+    // The installed ones are marked, the missing ones are not.
+    const partly = describeInstallError(err(422, 'missing dependency: codes'), 'stock', new Set(['org', 'locations', 'catalog_items']), 'en')
+    expect(partly).toContain('org (already installed)')
+    expect(partly).toContain('codes.')
+    expect(partly).not.toContain('codes (already installed)')
+  })
+
+  it('the base modules are installable, in the install order', () => {
+    expect(INSTALLABLE_MODULES.map((m) => m.id)).toEqual([
+      'org',
+      'locations',
+      'catalog_items',
+      'codes',
+      'stock',
+      'assets',
+      'maintenance',
+      'hr',
+      'procurement',
+    ])
+    // `hr` needs `org`, so a tenant without it cannot install it (the QA case).
+    expect(dependencyOrder('hr')).toEqual(['org'])
+    expect(describeInstallError(err(422, 'missing dependency: org'), 'hr', none, 'en')).toContain('hr needs: org.')
+  })
+
   it('422 other shows the server detail', () => {
     expect(describeInstallError(err(422, 'rationale is required'), 'hr', none, 'en')).toBe('rationale is required')
     expect(describeInstallError(err(422), 'hr', none, 'en')).toContain('not installed')
@@ -27,9 +58,13 @@ describe('describeInstallError', () => {
   it('ru and kk are not English', () => {
     expect(describeInstallError(err(404), 'hr', none, 'ru')).toContain('недоступен')
     expect(describeInstallError(err(404), 'hr', none, 'kk')).toContain('қолжетімсіз')
+    expect(describeInstallError(err(422, 'missing dependency: org'), 'hr', none, 'ru')).toContain('Для hr нужны: org.')
+    expect(describeInstallError(err(422, 'missing dependency: org'), 'hr', none, 'kk')).toContain('hr үшін қажет: org.')
   })
   it('dependencyOrder', () => {
     expect(dependencyOrder('codes')).toEqual([])
     expect(dependencyOrder('maintenance').slice(-1)).toEqual(['assets'])
+    // The transitive dependencies come in the install order, not in the order of the list of one module.
+    expect(dependencyOrder('maintenance')).toEqual(['org', 'locations', 'catalog_items', 'codes', 'stock', 'assets'])
   })
 })

@@ -18,21 +18,28 @@ const ACCESS = {
   info: { roles: [], platform_tenant: false, permissions: [...NAV_ROLE_PERMISSIONS.admin] },
 }
 
-// The tenant of a fresh registration: only the default modules.
-const modulesRoute: FixtureRoute = {
+const modulesOf = (ids: string[]): FixtureRoute => ({
   match: (p) => p === '/api/v1/me/modules',
   reply: () => ({
     status: 200,
-    body: { installed_modules: ['org', 'locations', 'catalog_items', 'stock'].map((module_id) => ({ module_id, version: '1' })) },
+    body: { installed_modules: ids.map((module_id) => ({ module_id, version: '1' })) },
   }),
-}
-const routes: FixtureRoute[] = [
+})
+
+// The tenant of a fresh registration: the base modules are there, the product ones are not.
+const modulesRoute = modulesOf(['org', 'locations', 'catalog_items', 'codes'])
+
+// T-4505: the tenant of the QA report — no module row at all, so nothing can be installed.
+const emptyModulesRoute = modulesOf([])
+
+const commonRoutes: FixtureRoute[] = [
   ...makeRoutes(null),
-  modulesRoute,
   { match: (p) => p === '/api/v1/definitions/startable', reply: () => ({ status: 200, body: STARTABLE_SAMPLE }) },
   { match: (p) => /^\/api\/v1\/(definitions|instances|tasks)$/.test(p), reply: () => ({ status: 200, body: { items: [], next_cursor: null, count: 0 } }) },
   { match: (p) => p === '/api/v1/dlq', reply: () => ({ status: 200, body: { items: [] } }) },
 ]
+
+const routes: FixtureRoute[] = [modulesRoute, ...commonRoutes]
 
 const shell = (child: ReactElement): ReactElement => (
   <AuthContext.Provider value={SHELL_AUTH}>
@@ -54,8 +61,31 @@ const refusedRoutes: FixtureRoute[] = [
     match: (p) => p === '/api/v1/tenant/modules',
     reply: () => ({ status: 422, body: { detail: 'missing dependency: org' } }),
   },
-  ...routes,
+  emptyModulesRoute,
+  ...commonRoutes,
 ]
+
+// T-4505: the success state. The install POST answers 201 and the list holds the new module afterwards.
+function doneRoutes(): FixtureRoute[] {
+  let installed = false
+  return [
+    {
+      match: (p) => p === '/api/v1/tenant/modules',
+      reply: () => {
+        installed = true
+        return { status: 201, body: { module_id: 'hr', status: 'active' } }
+      },
+    },
+    {
+      match: (p) => p === '/api/v1/me/modules',
+      reply: () => ({
+        status: 200,
+        body: { installed_modules: installed ? [{ module_id: 'hr', version: '1' }] : [] },
+      }),
+    },
+    ...commonRoutes,
+  ]
+}
 
 function AutoConfirm({ children }: { children: ReactElement }): ReactElement {
   useEffect(() => {
@@ -75,5 +105,6 @@ export const moduleInstallScreens: HarnessScreen[] = [
   { name: 'module-install', routes, render: () => shell(<ModuleUninstallPage />) },
   { name: 'module-install-dialog', routes, render: () => shell(<ModuleUninstallPage initialInstall="assets" />) },
   { name: 'module-install-refused', routes: refusedRoutes, render: () => shell(<AutoConfirm><ModuleUninstallPage initialInstall="hr" /></AutoConfirm>) },
+  { name: 'module-install-done', routes: doneRoutes(), render: () => shell(<AutoConfirm><ModuleUninstallPage initialInstall="hr" /></AutoConfirm>) },
   { name: 'module-install-hint', routes, render: () => shell(<TenantDashboardPage />) },
 ]

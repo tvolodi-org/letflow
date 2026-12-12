@@ -16,7 +16,7 @@ export interface InstallErrorTexts {
 
 export const installErrorTexts: Record<UiLocale, InstallErrorTexts> = {
   en: {
-    needs: (id, list) => `${id} needs: ${list}. Install them first, in this order.`,
+    needs: (id, list) => `${id} needs: ${list}. Install the missing ones, in this order.`,
     installedMark: 'already installed',
     notAvailable: 'This module is not available on this server.',
     alreadyInstalled: 'This module is already installed. The list was refreshed.',
@@ -25,7 +25,7 @@ export const installErrorTexts: Record<UiLocale, InstallErrorTexts> = {
     generic: 'The module was not installed. Try again.',
   },
   ru: {
-    needs: (id, list) => `Для ${id} нужны: ${list}. Сначала установите их, в этом порядке.`,
+    needs: (id, list) => `Для ${id} нужны: ${list}. Установите недостающие в этом порядке.`,
     installedMark: 'уже установлен',
     notAvailable: 'Этот модуль недоступен на этом сервере.',
     alreadyInstalled: 'Этот модуль уже установлен. Список обновлён.',
@@ -34,7 +34,7 @@ export const installErrorTexts: Record<UiLocale, InstallErrorTexts> = {
     generic: 'Модуль не установлен. Повторите.',
   },
   kk: {
-    needs: (id, list) => `${id} үшін қажет: ${list}. Алдымен осы тәртіппен орнатыңыз.`,
+    needs: (id, list) => `${id} үшін қажет: ${list}. Жетіспейтіндерді осы тәртіппен орнатыңыз.`,
     installedMark: 'орнатылған',
     notAvailable: 'Бұл модуль осы серверде қолжетімсіз.',
     alreadyInstalled: 'Бұл модуль орнатылған. Тізім жаңартылды.',
@@ -44,7 +44,7 @@ export const installErrorTexts: Record<UiLocale, InstallErrorTexts> = {
   },
 }
 
-/** All dependencies of `id` (transitive, installable ones first), in install order. */
+/** All dependencies of `id` (transitive), in the install order of INSTALLABLE_MODULES. */
 export function dependencyOrder(id: string): string[] {
   const out: string[] = []
   const visit = (m: string, depth: number) => {
@@ -55,7 +55,11 @@ export function dependencyOrder(id: string): string[] {
     }
   }
   visit(id, 0)
-  return out
+  const at = (m: string) => {
+    const i = INSTALLABLE_MODULES.findIndex((x) => x.id === m)
+    return i < 0 ? INSTALLABLE_MODULES.length : i
+  }
+  return out.sort((a, b) => at(a) - at(b))
 }
 
 export function describeInstallError(
