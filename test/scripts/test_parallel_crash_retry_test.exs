@@ -296,16 +296,27 @@ defmodule Letflow.Scripts.TestParallelCrashRetryTest do
     # The shape of extended CI run 49018001703 (13 Dec 2026, shard 6/8): "partitions
     # 22 23 have no Result: line" -- TWO partitions of one shard crashed.
     #
-    # The budget fits ONE retry only: the deadline is 185 s after the moment the
+    # The budget fits ONE retry only: the deadline is 195 s after the moment the
     # runner computes its budget (the runner keeps a 120 s reserve and needs 60 s
     # for a retry), and the first retry burns the rest of it. The second retry
     # must NOT start -- it would run past CI_JOB_DEADLINE_S, the deadline wrapper
     # would kill the whole shard command, and the shard would end with no verdict
     # at all.
+    #
+    # The two moments are pinned by the runner's own arithmetic
+    # (scripts/test_parallel.sh, compute_retry_budget): a retry starts when
+    # `deadline - now - 120 >= 60`, i.e. when `now <= deadline - 180`.
+    #   * the FIRST retry must start: the runner computes the budget right after
+    #     the partitions finish (at `align`), so the deadline has to leave 180 s
+    #     plus a margin for the runner's own latency -- hence `align + 195`.
+    #   * the SECOND retry must NOT start: the first retry ends at `align + 20`
+    #     (the stub waits for that epoch), so the deadline has to be BELOW
+    #     `align + 20 + 180` -- 195 < 200. The margin is 5 s there, and the
+    #     epoch the stub waits for makes that side exact.
     now = System.os_time(:second)
     align = now + 20
-    deadline = align + 185
-    retry_until = align + 12
+    deadline = align + 195
+    retry_until = align + 20
 
     {status, out, crash_log} =
       run_script(tmp, [
