@@ -139,13 +139,49 @@ Processor" memtotal_kb=16367500 loadavg="3.76 1.25 0.45"`.
   in the manifest into partitions itself ("unlisted file ... -> partition 25"), so the balance drifts from the manifest; the
   sync of the manifest is manual (`scripts/test_shard_plan.sh --append`).
 
+### 5.1 The partition bound of the EXTENDED run, after T-4501 (11-12 Dec 2026)
+
+The "common limit of a partition" the bullet above names is the runner's per-partition wall-clock bound
+(`TEST_PARALLEL_PARTITION_TIMEOUT_S`, default 1800 s). Three more extended runs hit it and failed their shard the same way
+as the "partition crash, no `Result:` line" row of section 4 -- run 48824549126 (11 Dec 21:56, shard 7/8), run
+48865840672 (12 Dec 01:42, shard 4/8) and run 48992374096 (12 Dec 15:35, shards 1/8 and 7/8). All fail with a VM-level
+crash, not an assertion: the runner TERMs the partition's
+process group, the BEAM shuts down, the `:ex_unit` application's `ExUnit.Server` ETS table goes with it, and the in-flight
+test's `on_exit` teardown raises "** (ArgumentError) errors were found at the given arguments: the table identifier does
+not refer to an existing ETS table".
+
+Run 48992374096 lost three partitions, and they show both watchdogs of the runner:
+
+| shard | partition | what killed it | the summary line |
+|---|---|---|---|
+| 1/8 | 1 | the per-FILE stall watchdog: "test file .../platform_processes/rehearsal3_scenario_proof_test.exs has not completed a test for 154s (TEST_PARALLEL_FILE_TIMEOUT_S=120s) -- killing the partition" | "partition 1: 382 tests, 0 properties, 0 failures, exit 1" |
+| 1/8 | 3 | the wall-clock bound: "WARNING partition 3 exceeded TEST_PARALLEL_PARTITION_TIMEOUT_S=1800s" | "partition 3: 0 tests, 0 properties, 0 failures, exit 0" (no `Result:` line in its log) |
+| 7/8 | 25 | the wall-clock bound: "WARNING partition 25 exceeded TEST_PARALLEL_PARTITION_TIMEOUT_S=1800s" | "partition 25: 919 tests, 0 properties, 0 failures, exit 1" |
+
+The file-stall kill of partition 1 is a READ-STRADDLE, not a slow test: that file declares `file_stall_limit_s: 360`
+(T-3319) and its R3 test took 153.3 s, but the runner paired the stale clock of that test with the missing `limit=` of the
+NEXT entry, so it killed the partition at "154s" against the 120 s default -- and its own report, read a millisecond
+later, already named the next file. The runner reads the marker ONCE per poll now, so the three fields it uses come from
+one snapshot.
+
+The killed partitions were still running tests at the bound: three of the four partitions of shard 7 hit it, two of them
+killed with 750 and 959 tests already run, and two of the four partitions of shard 4 hit it, killed with 530 and 625 tests
+run. The partitions that finished inside the bound took 1407-1782 s -- the extended run puts four partitions on four cores,
+so each of them runs slower than it would alone -- so the 1800 s bound sits at the top of what the extended run's workload
+needs, and it fires on partitions that are still working. The slowest of the killed ones (partition 13 of run 48865840672)
+had run 530 of its ~790 tests when the bound fired, so at that rate it needed ~2700 s for the whole partition. T-4501
+therefore raised the extended run's bound to 3000 s (`.github/workflows/ci.yml`, schedule / workflow_dispatch only):
+50 min, ~11% more than that measured need. The push, pull_request and merge-queue runs keep the 1800 s default: their plan
+is bounded and finishes far inside it. The runner also writes its `killed-<i>.txt` marker for this kill now, so the
+summary of such a run names the wall-clock bound instead of printing only "no Result: line (compile/config/crash abort)".
+
 ## 6. Options for shard 7
 
 | | Option | Gain | Cost | Risk |
 |---|---|---|---|---|
 | A | **Lower parallelism in shard 7 only**: `TEST_PARALLEL_N=2` for the leg (or a runner with more cores), keep 8 shards | removes the 4-VMs-on-4-cores contention behind the timing class: the one load sample at a failure is 9.46 on 4 cores (the watchdog test), and Admission, E1 (global log), UatTooling (subprocess) and the crashed partitions are the same kind. Flake share expected to fall; this rests on ONE load sample, so it is a hypothesis | shard 7 wall time roughly doubles (extended run: 1300-1800 s becomes ~2600-3000 s, near the 60 min bound only if the leg grows); `ci.yml` has "matrix.shard is THE ONE KNOB" and the manifest check "header total must equal N*M", and `test_parallel.sh` says "N MUST be identical on every shard", so the knob must become per-leg or every leg changes | the N*M check must be reworked; longer extended runs |
 | B | **Smaller shard 7: move files out and use 10 shards**, the heavy, timing-sensitive files (Admission*, RecordTrigger*, UatTooling, TestParallelWatchdogOrphan) into a shard of their own with N=2 | isolates the flaky class, keeps the other shards fast; shard 7 total about -30% | about 1-2 days: the `matrix.shard` list, a manifest re-plan with `scripts/test_shard_plan.sh --append`; branch protection is unaffected (shards are not required contexts) | one more runner (cost, queue); the manifest is hand-kept, so drift returns |
-| C | **Retry only a known-flake list**: a file (`test/flaky_tests.txt`: test id, date, owner) read by the test runner; a failed test on the list is re-run once, with a hard cap (e.g. 5 entries, an entry expires in 14 days, a failure beyond the cap fails the run) | removes the rerun round (a whole extended run is 20-30 min) without hiding new reds; works for any shard. In this window it would have saved the reruns of 4 of the 7 runs that passed on attempt 2 (those whose test is named); not the 2 shard-6 legs (crash, no test) and not the static-checks job | about 1 day in `scripts/test_parallel.sh` plus a test with the scripted runner; a run with a retry takes +1-3 min | an entry list nobody empties hides real races: the expiry and the cap need a guard test; does not help partition crashes with no test name; would NOT have helped shard 7 in this window (its repeats were real reds or two different tests) |
+| C | **Retry only a known-flake list**: a list file this option would ADD under `test/` (`flaky_tests.txt`, one line per test: id, date, owner), read by the test runner; a failed test on the list is re-run once, with a hard cap (e.g. 5 entries, an entry expires in 14 days, a failure beyond the cap fails the run) | removes the rerun round (a whole extended run is 20-30 min) without hiding new reds; works for any shard. In this window it would have saved the reruns of 4 of the 7 runs that passed on attempt 2 (those whose test is named); not the 2 shard-6 legs (crash, no test) and not the static-checks job | about 1 day in `scripts/test_parallel.sh` plus a test with the scripted runner; a run with a retry takes +1-3 min | an entry list nobody empties hides real races: the expiry and the cap need a guard test; does not help partition crashes with no test name; would NOT have helped shard 7 in this window (its repeats were real reds or two different tests) |
 | D | **Time bounds read from the machine speed**: tests that assert a wall bound (`TestParallelWatchdogOrphanTest`, 40000 ms, run 47599936412; Admission timing) use a `CI_SLOW_FACTOR` from a 1-second calibration at the start of the suite. The runners differ in CPU model (section 5), which is the case for it | fixes the timing class at the cause, not the symptom | 1-2 days, touches each test with a bound | a factor hides real slowdowns if too generous (cap it at 3x); no effect on the "[error]" log-refute class (E1 needed a per-test log capture, now done) or on a load of 2.4 per core that the factor cannot see |
 
 Recommendation (a judgment from the table, not a measurement): shard 7's own record is small (11 first-attempt legs in 7 days, 5 of
