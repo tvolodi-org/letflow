@@ -34,6 +34,14 @@ defmodule Letflow.Modules.Hr do
   year; suffixes from P-3). `Letflow.Modules.Hr.OrderKinds` is the kind registry. The counter edit
   is the P-3 route `PUT /number-sequences/:key/counter`, which `:HrAccess` already guards.
 
+  ## H3 hiring documents (T-4433, build task B1), version 0.4.0
+
+  Adds the document kinds `hr_hiring_application` and `hr_contract` and the register
+  `hr_contract_register` (restricted like the other HR types). `on_install/3` binds the number
+  definition `hr.contract` (prefix `HR`, padding 2, period `none`; padding is the tenant's setting,
+  design A-5) to the register type: the number is allocated at approval, never on the draft. The
+  step-2 save rules are `Letflow.Modules.Hr.ContractRules`.
+
   ## H7-1 (T-4442), no version change
 
   Adds the module setting `unlinked_kinds` (`Letflow.Modules.Hr.Settings`, start value `["bonus"]`; stored in the tenant row beside `hr_officers`, so the manifest declares no schema: a generic settings write would replace the whole map)
@@ -61,7 +69,10 @@ defmodule Letflow.Modules.Hr do
     "hr_order",
     "hr_order_reg_ls",
     "hr_order_reg_k",
-    "hr_order_reg_p"
+    "hr_order_reg_p",
+    "hr_hiring_application",
+    "hr_contract",
+    "hr_contract_register"
   ]
 
   # {series, period, suffix}: Л/С is continuous, К and П restart every year (design 4.2).
@@ -74,7 +85,7 @@ defmodule Letflow.Modules.Hr do
   @impl true
   defmanifest(
     id: "hr",
-    version: "0.3.0",
+    version: "0.4.0",
     min_upgradable_from: "0.1.0",
     depends_on: ["org"],
     pack: "modules/hr/pack.json",
@@ -92,7 +103,10 @@ defmodule Letflow.Modules.Hr do
       "hr_order",
       "hr_order_reg_ls",
       "hr_order_reg_k",
-      "hr_order_reg_p"
+      "hr_order_reg_p",
+      "hr_hiring_application",
+      "hr_contract",
+      "hr_contract_register"
     ],
     scope_declarations: %{
       "hr_employee_card" => :tenant_wide,
@@ -100,7 +114,10 @@ defmodule Letflow.Modules.Hr do
       "hr_order" => :tenant_wide,
       "hr_order_reg_ls" => :tenant_wide,
       "hr_order_reg_k" => :tenant_wide,
-      "hr_order_reg_p" => :tenant_wide
+      "hr_order_reg_p" => :tenant_wide,
+      "hr_hiring_application" => :tenant_wide,
+      "hr_contract" => :tenant_wide,
+      "hr_contract_register" => :tenant_wide
     },
     import_functions: []
   )
@@ -112,7 +129,30 @@ defmodule Letflow.Modules.Hr do
   def on_install(prefix, _settings, ctx) do
     with :ok <- EntityActivation.activate_and_promote(prefix, ctx, @types),
          :ok <- create_series(prefix) do
-      restrict_types(prefix)
+      with :ok <- create_contract_series(prefix), do: restrict_types(prefix)
+    end
+  end
+
+  # T-4433 (H3 B1, design 3 step 2): the contract series, no period (contracts count from the
+  # creation of the company, BA decision). Idempotent like `create_series/1`.
+  defp create_contract_series(prefix) do
+    case NumberSequences.fetch_binding("hr_contract_register", prefix) do
+      {:ok, _existing} ->
+        :ok
+
+      :none ->
+        attrs = %{
+          key: "hr.contract",
+          entity_type: "hr_contract_register",
+          prefix: "HR",
+          padding: 2,
+          period: "none"
+        }
+
+        case NumberSequences.create_definition(attrs, prefix, module_id: "hr") do
+          {:ok, _definition} -> :ok
+          {:error, reason} -> {:error, {:series_definition_failed, "contract", reason}}
+        end
     end
   end
 
