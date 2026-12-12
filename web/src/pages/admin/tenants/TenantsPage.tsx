@@ -21,11 +21,12 @@ import { Button } from '@/components/ui/Button'
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
 import { PaginationControls } from '@/components/ui/PaginationControls'
 import { FilterBar } from '@/components/ui/FilterBar'
+import { Field } from '@/components/ui/Field'
 import { Select } from '@/components/ui/Select'
 import { classifyError, type RendererState } from '@/utils/classifyError'
 import { formatDate } from '@/i18n/format'
 import { TenantsIntlProvider } from './tenantsMessages'
-import type { UiLocale } from '@/i18n/uiLocaleStore'
+import { useUiLocale, type UiLocale } from '@/i18n/uiLocaleStore'
 
 // NOTE: the pre-existing full-row yellow tint for tenant_type === 'test'
 // rows is dropped -- DataTable has no per-row style hook (only per-cell,
@@ -71,12 +72,15 @@ function readSortColumn(raw: string | null): TenantSortColumn | undefined {
 export default function TenantsPage({ locale }: { locale?: UiLocale }): React.ReactElement {
   return (
     <TenantsIntlProvider locale={locale}>
-      <TenantsPageInner />
+      <TenantsPageInner locale={locale} />
     </TenantsIntlProvider>
   )
 }
 
-function TenantsPageInner(): React.ReactElement {
+function TenantsPageInner({ locale }: { locale?: UiLocale }): React.ReactElement {
+  const stored = useUiLocale()
+  // The same precedence as the provider above it: the prop of the screen wins over the store.
+  const activeLocale = locale ?? stored
   const access = useAccess()
   const navigate = useNavigate()
   const qc = useQueryClient()
@@ -211,10 +215,11 @@ function TenantsPageInner(): React.ReactElement {
                 color: 'var(--color-warning-text)',
               }}
             >
-              TEST
+              {f({ id: 'tenants.badge.test' })}
             </span>
           )}
-          {row.display_name}{row.tenant_type === 'test' ? ' [TEST]' : ''}
+          {row.display_name}
+          {row.tenant_type === 'test' ? ` [${f({ id: 'tenants.badge.test' })}]` : ''}
         </>
       ),
       sortable: true,
@@ -322,33 +327,31 @@ function TenantsPageInner(): React.ReactElement {
         </Link>
       </div>
 
-      {/* The filter row: the search of the tenants and the status filter (SR-12). */}
+      {/* The filter row: the search of the tenants and the status filter (SR-12).
+          The search is a shared `Field` (not a hand-rolled input), so it carries a visible label
+          and sits on the same baseline as the labelled select next to it. It is a direct child of the
+          toolbar, like the select: the design system gives a direct child the full width on a narrow
+          screen (`.lf-toolbar > .lf-field`). */}
       <FilterBar>
-        <form
-          style={{ marginBottom: 0 }}
-          onSubmit={(e) => e.preventDefault()}
+        <Field
+          label={f({ id: 'tenants.searchLabel' })}
+          width="m"
+          locale={activeLocale}
         >
           <input
             data-testid="tenants-search"
             type="text"
-            aria-label={f({ id: 'tenants.searchLabel' })}
             placeholder={f({ id: 'tenants.searchPlaceholder' })}
             value={search}
             onChange={(e) => handleSearchChange(e.target.value)}
-            style={{
-              padding: '.45rem .7rem',
-              border: '1px solid var(--border-default)',
-              borderRadius: 'var(--radius-sm)',
-              fontSize: '.9rem',
-              width: '280px',
-            }}
           />
-        </form>
+        </Field>
         <Select
           name="tenant-status"
           data-testid="tenants-status-filter"
           label={f({ id: 'tenants.filter.status' })}
           width="s"
+          locale={activeLocale}
           value={statusFilter ?? ''}
           onChange={handleStatusChange}
           options={[

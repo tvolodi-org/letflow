@@ -368,6 +368,7 @@ const KK_SAME_AS_RU_OK: Record<string, string> = {
   'maintenance:maintenance.common.dash': 'dash: the same typographic dash in Russian and Kazakh',
   'procurement:procurement.dash': 'dash: the same typographic dash in Russian and Kazakh',
   'tenants:tenants.col.slug': 'loanword, same spelling in Kazakh',
+  'tenants:tenants.badge.test': 'the Kazakh word for a test is written the same as the Russian one',
 };
 
 /** Lists `<catalog>:<key> = value` for every kk value that is the ru value (not en) and not allowlisted. */

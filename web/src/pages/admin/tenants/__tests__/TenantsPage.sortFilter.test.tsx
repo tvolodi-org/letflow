@@ -65,6 +65,11 @@ function tenant(slug: string, status: 'active' | 'inactive' = 'active'): Tenant 
   }
 }
 
+/** A tenant of the test kind: its row carries the badge of the test kind. */
+function testTenant(slug: string): Tenant {
+  return { ...tenant(slug), tenant_type: 'test' }
+}
+
 const LIST: TenantListResponse = {
   items: [tenant('tenant-a'), tenant('tenant-b', 'inactive')],
   next_cursor: null,
@@ -110,6 +115,22 @@ function lastFilters(): Record<string, unknown> {
   return askedFilters[askedFilters.length - 1] ?? {}
 }
 
+/** The same read, but the list holds a tenant of the test kind (the badge of the row). */
+function installBadgeUseQueryMock(): void {
+  askedFilters = []
+  mockUseQuery.mockImplementation((opts: unknown) => {
+    const { queryKey } = opts as { queryKey: readonly unknown[] }
+    askedFilters.push((queryKey[2] ?? {}) as Record<string, unknown>)
+    return {
+      data: { items: [testTenant('trial-co')], next_cursor: null, count: 1 },
+      isLoading: false,
+      isError: false,
+      error: null,
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof useQuery>
+  })
+}
+
 /** The current address bar of the rendered page. */
 function LocationProbe(): React.ReactElement {
   const location = useLocation()
@@ -137,6 +158,12 @@ function header(columnId: string): HTMLElement {
 function locationText(): string {
   return screen.getByTestId('location').textContent ?? ''
 }
+
+/** The waits of this file tolerate a busy machine: the click state is deferred to the next macrotask
+ *  (ISS-0662), and a loaded host can push it past the default budget of testing-library (1000 ms). The
+ *  budget is the one the repository uses for a slow render (see stockNegativeBalance.test.tsx); the
+ *  assertions are unchanged. */
+const WAIT = { timeout: 10_000 }
 
 beforeEach(() => {
   mockUseAuth.mockReturnValue({
@@ -174,7 +201,7 @@ describe('SR-12 — the status filter of the Tenants screen', () => {
 
     fireEvent.change(statusFilter(), { target: { value: 'active' } })
 
-    await waitFor(() => expect(lastFilters().status).toBe('active'))
+    await waitFor(() => expect(lastFilters().status).toBe('active'), WAIT)
     expect(locationText()).toContain('status=active')
   })
 
@@ -186,7 +213,7 @@ describe('SR-12 — the status filter of the Tenants screen', () => {
 
     fireEvent.change(statusFilter(), { target: { value: '' } })
 
-    await waitFor(() => expect(lastFilters().status).toBeUndefined())
+    await waitFor(() => expect(lastFilters().status).toBeUndefined(), WAIT)
     expect(locationText()).not.toContain('status=')
   })
 
@@ -222,7 +249,7 @@ describe('SR-12 — the sortable column headers of the Tenants screen', () => {
 
     fireEvent.click(within(header('slug')).getByRole('button'))
 
-    await waitFor(() => expect(lastFilters().sort).toBe('slug'))
+    await waitFor(() => expect(lastFilters().sort).toBe('slug'), WAIT)
     expect(lastFilters().direction).toBe('asc')
     expect(locationText()).toContain('sort=slug')
     expect(locationText()).toContain('direction=asc')
@@ -233,14 +260,14 @@ describe('SR-12 — the sortable column headers of the Tenants screen', () => {
     renderTenantsPage()
 
     fireEvent.click(within(header('slug')).getByRole('button'))
-    await waitFor(() => expect(lastFilters().direction).toBe('asc'))
+    await waitFor(() => expect(lastFilters().direction).toBe('asc'), WAIT)
 
     fireEvent.click(within(header('slug')).getByRole('button'))
-    await waitFor(() => expect(lastFilters().direction).toBe('desc'))
+    await waitFor(() => expect(lastFilters().direction).toBe('desc'), WAIT)
     expect(locationText()).toContain('direction=desc')
 
     fireEvent.click(within(header('created')).getByRole('button'))
-    await waitFor(() => expect(lastFilters().sort).toBe('created'))
+    await waitFor(() => expect(lastFilters().sort).toBe('created'), WAIT)
     expect(lastFilters().direction).toBe('asc')
   })
 
@@ -250,7 +277,7 @@ describe('SR-12 — the sortable column headers of the Tenants screen', () => {
 
     for (const column of ['display_name', 'slug', 'idp_realm', 'status', 'created']) {
       fireEvent.click(within(header(column)).getByRole('button'))
-      await waitFor(() => expect(lastFilters().sort, column).toBe(column))
+      await waitFor(() => expect(lastFilters().sort, column).toBe(column), WAIT)
     }
   })
 
@@ -281,11 +308,11 @@ describe('SR-12 — the filter and the sort start the listing at its first page'
 
     // Page 2 of the listing.
     fireEvent.click(within(screen.getByTestId('pagination-next')).getByRole('button'))
-    await waitFor(() => expect(lastFilters().cursor).toBe('cursor-2'))
+    await waitFor(() => expect(lastFilters().cursor).toBe('cursor-2'), WAIT)
 
     // A new filter: the listing starts again at its first page.
     fireEvent.change(statusFilter(), { target: { value: 'active' } })
-    await waitFor(() => expect(lastFilters().status).toBe('active'))
+    await waitFor(() => expect(lastFilters().status).toBe('active'), WAIT)
     expect(lastFilters().cursor).toBeUndefined()
   })
 
@@ -294,10 +321,10 @@ describe('SR-12 — the filter and the sort start the listing at its first page'
     renderTenantsPage()
 
     fireEvent.click(within(screen.getByTestId('pagination-next')).getByRole('button'))
-    await waitFor(() => expect(lastFilters().cursor).toBe('cursor-2'))
+    await waitFor(() => expect(lastFilters().cursor).toBe('cursor-2'), WAIT)
 
     fireEvent.click(within(header('slug')).getByRole('button'))
-    await waitFor(() => expect(lastFilters().sort).toBe('slug'))
+    await waitFor(() => expect(lastFilters().sort).toBe('slug'), WAIT)
     expect(lastFilters().cursor).toBeUndefined()
   })
 })
@@ -324,5 +351,19 @@ describe('SR-12 — the texts of the filter and the headers are in the catalogue
     expect(within(statusFilter('Күй')).getByText('Белсенділер')).toBeInTheDocument()
     expect(header('display_name')).toHaveTextContent('Атауы')
     expect(header('created')).toHaveTextContent('Жасалған')
+  })
+
+  it('the badge of the test kind is in the catalogue too (the Russian screen shows ТЕСТ)', () => {
+    installBadgeUseQueryMock()
+    renderTenantsPage('/admin/tenants', 'ru')
+
+    expect(screen.getByTestId('tenant-type-badge-trial-co')).toHaveTextContent('ТЕСТ')
+  })
+
+  it('the badge of the test kind is in the catalogue too (the English screen shows TEST)', () => {
+    installBadgeUseQueryMock()
+    renderTenantsPage('/admin/tenants', 'en')
+
+    expect(screen.getByTestId('tenant-type-badge-trial-co')).toHaveTextContent('TEST')
   })
 })

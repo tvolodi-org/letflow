@@ -14,12 +14,10 @@ type Triple = readonly [en: string, ru: string, kk: string]
 
 const UI: Record<string, Triple> = {
   'tenants.title': ['Tenants', 'Организации', 'Ұйымдар'],
-  'tenants.searchLabel': [
-    'Find a tenant by slug or display name',
-    'Найти организацию по слагу или названию',
-    'Ұйымды слаг немесе атауы бойынша табыңыз',
-  ],
+  'tenants.searchLabel': ['Search', 'Поиск', 'Іздеу'],
   'tenants.searchPlaceholder': ['slug or display name', 'слаг или название', 'слаг немесе атауы'],
+  // The badge of a tenant of the test kind (and the suffix of its name).
+  'tenants.badge.test': ['TEST', 'ТЕСТ', 'ТЕСТ'],
   'tenants.filter.status': ['Status', 'Статус', 'Күй'],
   'tenants.filter.all': ['All', 'Все', 'Барлығы'],
   'tenants.filter.active': ['Active', 'Активные', 'Белсенділер'],
