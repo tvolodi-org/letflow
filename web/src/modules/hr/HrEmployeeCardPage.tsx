@@ -1,0 +1,277 @@
+/** HrEmployeeCardPage — the card of one employee (HR slice H1, build row W2; BP-HR-03).
+ *
+ *  The card of the Chief HR Officer: the personal sheet of the employee, the change of it, and the change log
+ *  (who, when, field, old value, new value). The change log is the record's own event history, served by the
+ *  HR route to the HR role only (design `docs/bp/hr/h1-module-shell.md` section 4.3).
+ *
+ *  A dismissed card is read-only (design 4.2, В9: no erase function; the data stays). A caller without the HR
+ *  permission gets the same 404 as for an unknown card (INV-5): the screen says the card does not exist and
+ *  shows nothing of it.
+ *
+ *  Invented people only (D-261). */
+import { Fragment, useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useIntl } from 'react-intl'
+import { Link, useParams } from 'react-router-dom'
+import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
+import { Banner } from '@/components/ui/Banner'
+import { Button } from '@/components/ui/Button'
+import { DataTable } from '@/components/ui/DataTable'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
+import { Tabs } from '@/components/ui/Tabs'
+import { useToast } from '@/hooks/useToast'
+import { useHrOrgOptions } from '@/hooks/useHrOrgOptions'
+import { formatDateTime } from '@/i18n/format'
+import { useUiLocale } from '@/i18n/uiLocaleStore'
+import HrEmployeeForm, { HR_CARD_FIELDS, type HrEmployeeValues } from './HrEmployeeForm'
+import { hrEmployeesApi, hrRefusal, type HrCard } from './hrEmployees.api'
+import { HrIntlProvider } from './hrMessages'
+
+/** The value of a card field as the screen shows it. */
+function valueOf(card: HrCard, key: string): string {
+  const value = (card as unknown as Record<string, unknown>)[key]
+  if (value === undefined || value === null || value === '') return ''
+  if (value === true) return 'yes'
+  if (value === false) return 'no'
+  return String(value)
+}
+
+function HrEmployeeCardInner() {
+  const intl = useIntl()
+  const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
+  const toast = useToast()
+  const locale = useUiLocale()
+  const org = useHrOrgOptions()
+  const keys = useTenantScopedQueryKeys()
+  const queryClient = useQueryClient()
+  const { id = '' } = useParams()
+
+  const [tab, setTab] = useState('card')
+  const [editing, setEditing] = useState(false)
+  const [values, setValues] = useState<HrEmployeeValues>({})
+
+  const card = useQuery({
+    queryKey: keys.hr.employee(id),
+    queryFn: () => hrEmployeesApi.read(id),
+    enabled: id !== '',
+    retry: false,
+  })
+  const history = useQuery({
+    queryKey: keys.hr.employeeHistory(id),
+    queryFn: () => hrEmployeesApi.history(id),
+    enabled: tab === 'history' && id !== '',
+    retry: false,
+  })
+
+  const save = useMutation({
+    mutationFn: (attrs: Record<string, unknown>) => hrEmployeesApi.update(id, attrs),
+    onSuccess: () => {
+      toast.success(t('hr.employees.card.saved'))
+      setEditing(false)
+      void queryClient.invalidateQueries({ queryKey: keys.hr.employee(id) })
+      void queryClient.invalidateQueries({ queryKey: keys.hr.employeeHistory(id) })
+    },
+  })
+
+  function startEditing(): void {
+    const current = card.data
+    const next: HrEmployeeValues = {}
+    for (const field of HR_CARD_FIELDS) {
+      const value = valueOf(current ?? ({} as HrCard), field.key)
+      next[field.key] = field.kind === 'bool' ? value === 'yes' : value
+    }
+    setValues(next)
+    setEditing(true)
+  }
+
+  function change(key: string, value: string | boolean): void {
+    setValues(prev => ({ ...prev, [key]: value }))
+  }
+
+  function submit(): void {
+    const attrs: Record<string, unknown> = {}
+    for (const [key, value] of Object.entries(values)) {
+      if (value === '' || value === undefined || value === null) continue
+      attrs[key] = value
+    }
+    save.mutate(attrs)
+  }
+
+  const refusal = hrRefusal(save.error)
+  const fieldError = refusal.field ? { key: refusal.field, text: t('hr.employees.refusal.fieldInvalid') } : null
+  const current = card.data
+  const dismissed = current?.status === 'dismissed'
+  const status = (card.error as { status?: number } | null | undefined)?.status
+  // A card the caller may not see answers the same 404 as an unknown card (INV-5): the screen says that the
+  // card does not exist and shows nothing of it.
+  const notFound = card.isError && (status === 404 || status === 403)
+  const state = card.isLoading ? 'loading' : 'success'
+
+  const rows: [string, string, boolean][] = current
+    ? [
+        [t('hr.employees.column.personnelNumber'), current.personnel_number ?? '', true],
+        [t('hr.card.field.org_unit_id'), org.units.find(u => u.id === current.org_unit_id)?.label ?? '', false],
+        [t('hr.card.field.position_id'), org.positions.find(p => p.id === current.position_id)?.label ?? '', false],
+        ...HR_CARD_FIELDS.map(field => [
+          t(`hr.card.field.${field.key}`),
+          valueOf(current, field.key),
+          field.mono === true,
+        ] as [string, string, boolean]),
+      ]
+    : []
+
+  return (
+    <>
+      <PageHeader
+        eyebrow={t('hr.employees.eyebrow')}
+        title={t('hr.employees.card.title')}
+        lede={current ? [current.surname, current.name, current.patronymic].filter(Boolean).join(' ') : ''}
+        actions={
+          <>
+            <Link to="/admin/hr/employees" className="lf-btn lf-btn--ghost">
+              {t('hr.employees.listTitle')}
+            </Link>
+            {current && !dismissed && !editing && (
+              <Button variant="primary" onClick={startEditing} data-testid="hr-employee-card-edit">
+                {t('hr.employees.card.edit')}
+              </Button>
+            )}
+          </>
+        }
+      />
+      <QueryStateBoundary state={state} onRetry={() => void card.refetch()}>
+        {notFound && <Banner tone="danger">{t('hr.employees.notFound')}</Banner>}
+        {card.isError && !notFound && (
+          <Banner
+            tone="danger"
+            action={
+              <Button variant="secondary" size="sm" onClick={() => void card.refetch()}>
+                {t('hr.employees.retry')}
+              </Button>
+            }
+          >
+            {t('hr.employees.loadError')}
+          </Banner>
+        )}
+
+        {current && (
+          <>
+            {dismissed && <Banner tone="info">{t('hr.employees.card.readOnly')}</Banner>}
+            {save.isError && !refusal.field && (
+              <Banner tone="danger">{t(`hr.employees.refusal.${refusal.reason || 'failed'}`)}</Banner>
+            )}
+
+            <Tabs
+              items={[
+                { id: 'card', label: t('hr.employees.card.tab') },
+                { id: 'history', label: t('hr.employees.card.historyTab') },
+              ]}
+              selected={tab}
+              onChange={setTab}
+              idPrefix="hr-employee"
+            />
+
+            {tab === 'card' && (
+              <section className="lf-card" aria-labelledby="hr-employee-card-title">
+                <div className="lf-card__head">
+                  <h3 className="lf-card__title" id="hr-employee-card-title">
+                    {t('hr.employees.card.title')}
+                  </h3>
+                </div>
+                <div className="lf-card__body">
+                  {editing ? (
+                    <>
+                      <HrEmployeeForm
+                        values={values}
+                        onChange={change}
+                        fieldError={fieldError}
+                        disabled={save.isPending}
+                      />
+                      <div className="lf-btn-row">
+                        <Button
+                          variant="primary"
+                          onClick={submit}
+                          loading={save.isPending}
+                          data-testid="hr-employee-card-save"
+                        >
+                          {t('hr.employees.card.save')}
+                        </Button>
+                        <Button variant="ghost" onClick={() => setEditing(false)}>
+                          {t('hr.employees.card.cancel')}
+                        </Button>
+                      </div>
+                    </>
+                  ) : (
+                    <dl className="lf-dl" data-testid="hr-employee-card-facts">
+                      {rows.map(([label, value, mono]) => (
+                        <Fragment key={label}>
+                          <dt>{label}</dt>
+                          <dd className={mono ? 'mono' : undefined}>{value === '' ? '—' : value}</dd>
+                        </Fragment>
+                      ))}
+                    </dl>
+                  )}
+                </div>
+              </section>
+            )}
+
+            {tab === 'history' && (
+              <section className="lf-card" aria-labelledby="hr-employee-history-title">
+                <div className="lf-card__head">
+                  <h3 className="lf-card__title" id="hr-employee-history-title">
+                    {t('hr.employees.card.historyTab')}
+                  </h3>
+                </div>
+                <div className="lf-card__body">
+                  <DataTable
+                    data={(history.data?.items ?? []).map((row, index) => ({ ...row, key: `${index}` }))}
+                    getRowId={row => row.key}
+                    emptyMessage={t('hr.employees.history.empty')}
+                    columns={[
+                      {
+                        key: 'actor_display_name',
+                        label: t('hr.employees.history.actor'),
+                        render: row => row.actor_display_name ?? '—',
+                      },
+                      {
+                        key: 'changed_at',
+                        label: t('hr.employees.history.when'),
+                        render: row => formatDateTime(row.changed_at ?? null, undefined, locale),
+                      },
+                      {
+                        key: 'field',
+                        label: t('hr.employees.history.field'),
+                        render: row => row.field,
+                        mono: true,
+                      },
+                      {
+                        key: 'old_value',
+                        label: t('hr.employees.history.oldValue'),
+                        render: row => (row.old_value === null || row.old_value === undefined ? '—' : String(row.old_value)),
+                      },
+                      {
+                        key: 'new_value',
+                        label: t('hr.employees.history.newValue'),
+                        render: row => (row.new_value === null || row.new_value === undefined ? '—' : String(row.new_value)),
+                      },
+                    ]}
+                  />
+                  {history.data?.truncated && <p className="lf-hint">{t('hr.employees.history.truncated')}</p>}
+                </div>
+              </section>
+            )}
+          </>
+        )}
+      </QueryStateBoundary>
+    </>
+  )
+}
+
+export default function HrEmployeeCardPage() {
+  return (
+    <HrIntlProvider>
+      <HrEmployeeCardInner />
+    </HrIntlProvider>
+  )
+}

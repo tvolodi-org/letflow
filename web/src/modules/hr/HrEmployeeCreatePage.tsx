@@ -1,0 +1,128 @@
+/** HrEmployeeCreatePage — a new employee of the company (HR slice H1, build row W2; BP-HR-03).
+ *
+ *  The create form of the Chief HR Officer: the personal sheet of the card and the unit and the position of the
+ *  employee. The server writes the org employee and the card in one transaction (`Letflow.Modules.Hr.Cards.create/3`),
+ *  so a refusal of either writes nothing; the screen shows the refusal of the server under the field that caused it.
+ *
+ *  The warning of the server (another card with the same full name) is a warning, not a refusal (A-31): the screen
+ *  says it and lets the officer decide.
+ *
+ *  Invented people only (D-261). */
+import { useState } from 'react'
+import { useMutation } from '@tanstack/react-query'
+import { useIntl } from 'react-intl'
+import { Link, useNavigate } from 'react-router-dom'
+import { Banner } from '@/components/ui/Banner'
+import { Button } from '@/components/ui/Button'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
+import { useToast } from '@/hooks/useToast'
+import { useHrOrgOptions } from '@/hooks/useHrOrgOptions'
+import HrEmployeeForm, { type HrEmployeeValues } from './HrEmployeeForm'
+import { hrEmployeesApi, hrRefusal } from './hrEmployees.api'
+import { HrIntlProvider } from './hrMessages'
+
+/** The body of the create: the fields that carry a value. An empty field is left out, never sent empty. */
+function body(values: HrEmployeeValues): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(values)) {
+    if (value === '' || value === undefined || value === null) continue
+    out[key] = value
+  }
+  return out
+}
+
+function HrEmployeeCreateInner() {
+  const intl = useIntl()
+  const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
+  const toast = useToast()
+  const navigate = useNavigate()
+  const org = useHrOrgOptions()
+
+  const [values, setValues] = useState<HrEmployeeValues>({ gender: '', status: 'candidate' })
+
+  const create = useMutation({
+    mutationFn: (attrs: Record<string, unknown>) => hrEmployeesApi.create(attrs),
+    onSuccess: card => {
+      toast.success(t('hr.employees.created'))
+      navigate(`/admin/hr/employees/${card.record_id}`)
+    },
+  })
+
+  function change(key: string, value: string | boolean): void {
+    setValues(prev => ({ ...prev, [key]: value }))
+  }
+
+  function save(): void {
+    create.mutate(body(values))
+  }
+
+  const refusal = hrRefusal(create.error)
+  // A refusal that names a field stands under that field; the rest stands above the form.
+  const fieldError = refusal.field
+    ? { key: refusal.field, text: t('hr.employees.refusal.fieldInvalid') }
+    : null
+  const required = ['surname', 'name', 'gender', 'status']
+  const missing = required.filter(key => values[key] === '' || values[key] === undefined)
+  const canSave = missing.length === 0 && !org.loading && !create.isPending
+
+  const state = org.loading ? 'loading' : 'success'
+
+  return (
+    <>
+      <PageHeader
+        eyebrow={t('hr.employees.eyebrow')}
+        title={t('hr.employees.create.title')}
+        lede={t('hr.employees.create.lede')}
+        actions={
+          <Link to="/admin/hr/employees" className="lf-btn lf-btn--ghost" data-testid="hr-employee-create-cancel">
+            {t('hr.employees.create.cancel')}
+          </Link>
+        }
+      />
+      <QueryStateBoundary state={state} onRetry={() => undefined}>
+        {create.isError && !refusal.field && (
+          <Banner tone="danger">{t(`hr.employees.refusal.${refusal.reason || 'failed'}`)}</Banner>
+        )}
+        <section className="lf-card" aria-labelledby="hr-employee-create-title">
+          <div className="lf-card__head">
+            <h3 className="lf-card__title" id="hr-employee-create-title">
+              {t('hr.employees.create.title')}
+            </h3>
+          </div>
+          <div className="lf-card__body">
+            <HrEmployeeForm
+              values={values}
+              onChange={change}
+              units={org.units}
+              positions={org.positions}
+              unitsUnavailable={org.unitsUnavailable}
+              withOrg
+              fieldError={fieldError}
+              disabled={create.isPending}
+            />
+            <div className="lf-btn-row">
+              <Button
+                variant="primary"
+                onClick={save}
+                loading={create.isPending}
+                disabled={!canSave}
+                data-testid="hr-employee-create-save"
+              >
+                {t('hr.employees.create.save')}
+              </Button>
+            </div>
+          </div>
+        </section>
+      </QueryStateBoundary>
+    </>
+  )
+}
+
+export default function HrEmployeeCreatePage() {
+  return (
+    <HrIntlProvider>
+      <HrEmployeeCreateInner />
+    </HrIntlProvider>
+  )
+}

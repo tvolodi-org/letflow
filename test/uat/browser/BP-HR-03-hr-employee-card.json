@@ -1,0 +1,129 @@
+{
+  "id": "BP-HR-03-hr-employee-card",
+  "bp_entry": "BP-HR-03",
+  "mode": "browser",
+  "language": "ru",
+  "viewport": "1440x900",
+  "description": "HR slice H1, row W2 (BP-HR-03): the card of an employee and its change log. The run names the tenant administrator a Chief HR Officer first (the officer list of the company is empty after the install, D-265): the officer list is the only source of the HR permission (Letflow.Api.HrOfficers). The employee of the run is invented (D-261): 'Уат Тестов' is a made-up employee, never a real person. The screen is the one of row W2: the create form, the card with the tabs 'Карточка' and 'История', the change of the card and the change log with who, when, the field, the old and the new value. The employee is created through the screen (the design planned an API step, but the unit of the company is named by its id there and the run knows it by its name only), and the card of the new employee opens from the list. The employee stays in the company afterwards: the platform has no route that erases an employee card (В9: no erase function, the data stays).",
+  "inputs": [
+    "tenant_slug",
+    "hostname_suffix",
+    "tenant_admin_username",
+    "tenant_admin_password",
+    "org_unit_name",
+    "position_name"
+  ],
+  "defaults": {
+    "tenant_slug": "sss-co",
+    "hostname_suffix": "letflow.qa.bizdala.com"
+  },
+  "actors": {
+    "tenant_admin": {
+      "login": "password",
+      "username": "${tenant_admin_username}",
+      "password": "${tenant_admin_password}",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "tenant_admin",
+      "says": "Read the id of the signed-in user of the company: the officer list names users by their id.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/me/access"
+      },
+      "expect": { "status": 200 },
+      "save": {
+        "officer_id": "$.user_id"
+      }
+    },
+    {
+      "id": "U2",
+      "actor": "tenant_admin",
+      "says": "Name the administrator a Chief HR Officer of this company, with the reason of the change.",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/modules/hr/officers",
+        "body": {
+          "officers": ["${officer_id}"],
+          "reason": "UAT: назначение ответственного за HR"
+        }
+      },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "U3",
+      "actor": "tenant_admin",
+      "says": "Create the invented employee of the run through the screen of the create form.",
+      "ui": [
+        { "open": "/admin/hr/employees/new" },
+        { "expect_visible": "Фамилия" },
+        { "select": { "Подразделение": "${org_unit_name}" } },
+        { "select": { "Должность": "${position_name}" } },
+        { "fill": { "Фамилия": "Уат", "Имя": "Тестов" } },
+        { "select": { "Пол": "Мужчина" } },
+        { "select": { "Статус": "Кандидат" } },
+        { "fill": { "ИИН": "123456789012" } },
+        { "click": "Создать работника" },
+        { "expect_visible": "Карточка работника" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U4",
+      "actor": "tenant_admin",
+      "says": "Open the card of the new employee from the list of the cards.",
+      "ui": [
+        { "open": "/admin/hr/employees" },
+        { "expect_row": "Уат" },
+        { "click": "Уат" },
+        { "expect_visible": "Карточка работника" },
+        { "expect_visible": "Фактическое место жительства" },
+        { "record_text": "the card of the employee" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U5",
+      "actor": "tenant_admin",
+      "says": "Change the residence address of the card and save it.",
+      "ui": [
+        { "click": "Изменить карточку" },
+        { "fill": { "Фактическое место жительства": "Invented Street 2" } },
+        { "click": "Сохранить карточку" },
+        { "expect_visible": "Карточка сохранена." }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U6",
+      "actor": "tenant_admin",
+      "says": "Open the history of the card: the change shows who, when, the field, the old and the new value.",
+      "ui": [
+        { "click": "История" },
+        { "expect_visible": "Фактическое место жительства" },
+        { "expect_row": "Invented Street 2" },
+        { "screenshot": "the change log of the card" }
+      ],
+      "wait_s": 60
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "tenant_admin",
+      "says": "The list of the officers is back to its start value: the run named nobody.",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/modules/hr/officers",
+        "body": {
+          "officers": [],
+          "reason": "UAT: отзыв назначения"
+        }
+      },
+      "expect": { "status": 200 }
+    }
+  ]
+}

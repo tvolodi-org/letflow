@@ -1,0 +1,190 @@
+/** HrEmployeeForm — the fields of the employee card (HR slice H1, build row W2; BP-HR-03).
+ *
+ *  The form is one component for two screens: the create screen (the org employee and its card in one server
+ *  write, so the form also names the unit and the position of the employee) and the change of a card (the org
+ *  keys belong to the org employee and are refused by the server, so the change form leaves them out).
+ *
+ *  The fields are the personal sheet of the card (design `docs/bp/hr/h1-module-shell.md` section 4.2): surname,
+ *  name, patronymic, gender and status are required, the rest is optional. The server owns every rule (the IIN of
+ *  12 digits, the dates, the enum values): the form refuses nothing of its own, it shows the refusal of the server
+ *  under the field that caused it.
+ *
+ *  Invented people only: the screen never carries a name of a real person (D-261). */
+import { useIntl } from 'react-intl'
+import { Checkbox } from '@/components/ui/Checkbox'
+import { DateField } from '@/components/ui/DateField'
+import { Field } from '@/components/ui/Field'
+import { Select } from '@/components/ui/Select'
+import type { HrOrgOption } from '@/hooks/useHrOrgOptions'
+
+/** The values of the form: the card fields, a text or a flag. */
+export type HrEmployeeValues = Record<string, string | boolean>
+
+type Kind = 'text' | 'date' | 'bool' | 'gender' | 'status'
+
+interface HrFieldSpec {
+  key: string
+  kind: Kind
+  /** The server refuses a card without these four. */
+  required?: boolean
+  /** The IIN and the identity document number are numbers: they are shown in the mono style. */
+  mono?: boolean
+}
+
+/** The fields of the card, in the order of the personal sheet. */
+export const HR_CARD_FIELDS: HrFieldSpec[] = [
+  { key: 'surname', kind: 'text', required: true },
+  { key: 'name', kind: 'text', required: true },
+  { key: 'patronymic', kind: 'text' },
+  { key: 'gender', kind: 'gender', required: true },
+  { key: 'status', kind: 'status', required: true },
+  { key: 'birth_date', kind: 'date' },
+  { key: 'birth_place', kind: 'text' },
+  { key: 'citizenship', kind: 'text' },
+  { key: 'id_doc_kind', kind: 'text' },
+  { key: 'id_doc_number', kind: 'text', mono: true },
+  { key: 'id_doc_issuer', kind: 'text' },
+  { key: 'id_doc_issue_date', kind: 'date' },
+  { key: 'iin', kind: 'text', mono: true },
+  { key: 'registration_address', kind: 'text' },
+  { key: 'residence_address', kind: 'text' },
+  { key: 'family_data', kind: 'text' },
+  { key: 'education', kind: 'text' },
+  { key: 'pensioner', kind: 'bool' },
+  { key: 'disability', kind: 'bool' },
+]
+
+export interface HrEmployeeFormProps {
+  values: HrEmployeeValues
+  onChange: (key: string, value: string | boolean) => void
+  /** The units and the positions of the tenant (the create form names them). */
+  units?: HrOrgOption[]
+  positions?: HrOrgOption[]
+  /** The units cannot be read: the form then says so instead of offering an empty picker. */
+  unitsUnavailable?: boolean
+  /** The create form names the unit and the position; the change form does not (the server refuses them). */
+  withOrg?: boolean
+  /** The refusal of the server under one field. */
+  fieldError?: { key: string; text: string } | null
+  disabled?: boolean
+}
+
+/** The value of a field as the form holds it. */
+export function hrValue(values: HrEmployeeValues, key: string): string | boolean {
+  const value = values[key]
+  return value === undefined || value === null ? '' : value
+}
+
+export default function HrEmployeeForm(props: HrEmployeeFormProps) {
+  const intl = useIntl()
+  const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
+  const { values, onChange, units = [], positions = [], unitsUnavailable, withOrg, fieldError, disabled } = props
+
+  const genderOptions = [
+    { value: 'female', label: t('hr.card.gender.female') },
+    { value: 'male', label: t('hr.card.gender.male') },
+  ]
+  const statusOptions = [
+    { value: 'candidate', label: t('hr.card.status.candidate') },
+    { value: 'working', label: t('hr.card.status.working') },
+    { value: 'dismissed', label: t('hr.card.status.dismissed') },
+  ]
+
+  const errorOf = (key: string): string | undefined =>
+    fieldError && fieldError.key === key ? fieldError.text : undefined
+
+  return (
+    <div className="lf-form">
+      {withOrg && (
+        <>
+          {unitsUnavailable ? (
+            <p className="lf-hint">{t('hr.card.unitsUnavailable')}</p>
+          ) : (
+            <Select
+              name="hr-org-unit"
+              label={t('hr.card.field.org_unit_id')}
+              value={String(hrValue(values, 'org_unit_id'))}
+              options={units.map(u => ({ value: u.id, label: u.label }))}
+              placeholder={t('hr.card.chooseUnit')}
+              onChange={v => onChange('org_unit_id', v)}
+              width="m"
+              disabled={disabled}
+            />
+          )}
+          <Select
+            name="hr-org-position"
+            label={t('hr.card.field.position_id')}
+            value={String(hrValue(values, 'position_id'))}
+            options={positions.map(p => ({ value: p.id, label: p.label }))}
+            placeholder={t('hr.card.choosePosition')}
+            onChange={v => onChange('position_id', v)}
+            width="m"
+            disabled={disabled}
+          />
+        </>
+      )}
+
+      {HR_CARD_FIELDS.map(field => {
+        const label = t(`hr.card.field.${field.key}`)
+        const error = errorOf(field.key)
+        const value = hrValue(values, field.key)
+
+        if (field.kind === 'bool') {
+          return (
+            <div key={field.key}>
+              <Checkbox
+                name={field.key}
+                label={label}
+                checked={value === true}
+                onChange={checked => onChange(field.key, checked)}
+                disabled={disabled}
+              />
+              {error && <div className="lf-error">{error}</div>}
+            </div>
+          )
+        }
+
+        if (field.kind === 'gender' || field.kind === 'status') {
+          return (
+            <Select
+              key={field.key}
+              name={`hr-${field.key}`}
+              label={label}
+              error={error}
+              value={String(value)}
+              options={field.kind === 'gender' ? genderOptions : statusOptions}
+              onChange={v => onChange(field.key, v)}
+              width="m"
+              disabled={disabled}
+            />
+          )
+        }
+
+        if (field.kind === 'date') {
+          return (
+            <DateField
+              key={field.key}
+              label={label}
+              value={String(value)}
+              onChange={v => onChange(field.key, v)}
+              error={error}
+              disabled={disabled}
+            />
+          )
+        }
+
+        return (
+          <Field key={field.key} label={label} error={error} width="m" mono={field.mono}>
+            <input
+              name={field.key}
+              value={String(value)}
+              maxLength={1000}
+              onChange={e => onChange(field.key, e.target.value)}
+              disabled={disabled}
+            />
+          </Field>
+        )
+      })}
+    </div>
+  )
+}

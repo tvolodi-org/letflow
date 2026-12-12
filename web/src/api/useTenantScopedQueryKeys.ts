@@ -127,6 +127,12 @@ export function useTenantScopedQueryKeys() {
     hr: {
       all: () => queryKeys.hr.all(tenantId),
       officers: () => queryKeys.hr.officers(tenantId),
+      /** HR slice H1 (row W2): the employee cards, the card of one employee and the org options. */
+      employees: (filter: string) => queryKeys.hr.employees(tenantId, filter),
+      employee: (id: string) => queryKeys.hr.employee(tenantId, id),
+      employeeHistory: (id: string) => queryKeys.hr.employeeHistory(tenantId, id),
+      orgUnits: () => queryKeys.hr.orgUnits(tenantId),
+      orgPositions: () => queryKeys.hr.orgPositions(tenantId),
     },
     /** HR slice 5 (T-4402): the tenant's table of the kinds of time. */
     timeCodes: {
