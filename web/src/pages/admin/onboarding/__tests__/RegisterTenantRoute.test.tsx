@@ -85,6 +85,16 @@ afterEach(() => {
 let router: ReturnType<typeof createMemoryRouter>
 const at = () => router.state.location.pathname + router.state.location.search
 
+/** The real shell and the real route tree settle after their reads (the menu of the server, the start of the
+ *  process, the first task). On a busy machine that takes longer than the default budget of testing-library
+ *  (1000 ms) — the file failed in the checks gate of 12 Dec 2026 with an expired wait, not with a wrong
+ *  value — so the waits of this file carry the budget the repository uses for a slow render (see
+ *  stockNegativeBalance.test.tsx). The assertions are unchanged. */
+const SHELL_WAIT = { timeout: 10_000 }
+
+/** The budget of a test (5000 ms by default in vitest) must outlast the wait above. */
+const TEST_TIMEOUT = 20_000
+
 function mount(path = '/admin/onboarding/new', access: AccessState | 'platformAdmin' = 'platformAdmin') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const children = appRoutes.find((r) => r.path === '/')?.children ?? []
@@ -109,48 +119,48 @@ describe('T-3403 the register-tenant screen follows the server menu', () => {
   it('RT1 the entry is not in the menu: the old page, the route and the nav item stay exactly as they are', async () => {
     mount()
     // The old page renders (its own heading and its own fields).
-    expect(await screen.findByRole('heading', { name: 'Register Tenant' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Register Tenant' }, SHELL_WAIT)).toBeInTheDocument()
     expect(screen.getByLabelText('Slug')).toBeInTheDocument()
     expect(screen.getByLabelText('Hostname')).toBeInTheDocument()
     // The static nav item is shown.
-    await waitFor(() => expect(staticEntry()).not.toBeNull())
+    await waitFor(() => expect(staticEntry()).not.toBeNull(), SHELL_WAIT)
     expect(staticEntry()).toHaveTextContent('Register Tenant')
     // The route is not redirected and nothing is started.
     expect(at()).toBe('/admin/onboarding/new')
     expect(starts()).toHaveLength(0)
-  })
+  }, TEST_TIMEOUT)
 
   it('RT2 the entry is in the menu: the old URL starts the process and opens its first task, and the static nav item is gone', async () => {
     startable = { status: 200, body: { items: [OTHER_ENTRY, REGISTER_TENANT_ENTRY], truncated: false } }
     mount()
     // The server-driven entry replaces the static item.
-    await waitFor(() => expect(serverEntry()).not.toBeNull())
+    await waitFor(() => expect(serverEntry()).not.toBeNull(), SHELL_WAIT)
     expect(staticEntry()).toBeNull()
     expect(serverEntry()).toHaveTextContent('Register tenant')
     // The old URL goes to the entry: one start of the process, no variables, and its first task opens.
-    await waitFor(() => expect(starts()).toHaveLength(1))
+    await waitFor(() => expect(starts()).toHaveLength(1), SHELL_WAIT)
     expect(starts()[0].body).toEqual({ definition_name: 'platform.register_tenant', initial_variables: {} })
-    expect(await screen.findByTestId('task-detail-title')).toHaveTextContent('Tenant data')
+    expect(await screen.findByTestId('task-detail-title', undefined, SHELL_WAIT)).toHaveTextContent('Tenant data')
     expect(at()).toBe('/tasks?task=task-1')
-  })
+  }, TEST_TIMEOUT)
 
   it('RT3 a menu that cannot be read shows the old page (fail safe)', async () => {
     startable = { status: 500, body: { title: 'boom' } }
     mount()
-    expect(await screen.findByRole('heading', { name: 'Register Tenant' })).toBeInTheDocument()
-    await waitFor(() => expect(calls.some((c) => c.path === '/api/v1/definitions/startable')).toBe(true))
+    expect(await screen.findByRole('heading', { name: 'Register Tenant' }, SHELL_WAIT)).toBeInTheDocument()
+    await waitFor(() => expect(calls.some((c) => c.path === '/api/v1/definitions/startable')).toBe(true), SHELL_WAIT)
     expect(at()).toBe('/admin/onboarding/new')
     expect(starts()).toHaveLength(0)
     // The static nav item stays: the server-driven entry could not be read.
     expect(staticEntry()).not.toBeNull()
-  })
+  }, TEST_TIMEOUT)
 
   it('RT4 a caller who may not start processes keeps the old page and the old nav item', async () => {
     mount('/admin/onboarding/new', { status: 'ready', info: { roles: [], platform_tenant: true, permissions: ['TenantsManage'] } })
-    expect(await screen.findByRole('heading', { name: 'Register Tenant' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Register Tenant' }, SHELL_WAIT)).toBeInTheDocument()
     expect(at()).toBe('/admin/onboarding/new')
     expect(starts()).toHaveLength(0)
     expect(calls.some((c) => c.path === '/api/v1/definitions/startable')).toBe(false)
     expect(within(nav()).getByText('Register Tenant')).toBeInTheDocument()
-  })
+  }, TEST_TIMEOUT)
 })

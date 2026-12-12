@@ -167,8 +167,14 @@ export const queryKeys = {
     readiness: () => [...queryKeys.admin.all, 'readiness'] as const,
     backupStatus: () => [...queryKeys.admin.all, 'backup-status'] as const,
     metrics: () => [...queryKeys.admin.all, 'metrics'] as const,
-    tenants: (filters?: { search?: string; cursor?: string; page_size?: number }) =>
-      [...queryKeys.admin.all, 'tenants', filters ?? {}] as const,
+    tenants: (filters?: {
+      search?: string
+      cursor?: string
+      page_size?: number
+      status?: 'active' | 'inactive'
+      sort?: 'display_name' | 'slug' | 'idp_realm' | 'status' | 'created'
+      direction?: 'asc' | 'desc'
+    }) => [...queryKeys.admin.all, 'tenants', filters ?? {}] as const,
     tenantDetail: (slug: string) => [...queryKeys.admin.all, 'tenant', slug] as const,
   },
 

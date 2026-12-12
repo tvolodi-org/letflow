@@ -360,14 +360,17 @@ defmodule Letflow.Routers.TasksTest do
     "form_version",
     "id",
     "instance_id",
+    "issuer_id",
+    "issuer_name",
     "node_id",
     "node_name",
+    "process_code",
     "status",
     "token_id"
   ]
 
   @task_detail_keys Enum.sort(
-                      @task_list_item_keys ++
+                      (@task_list_item_keys -- ["issuer_id", "issuer_name", "process_code"]) ++
                         ["correlation_key", "updated_at", "form_schema", "self_approval_allowed"]
                     )
 

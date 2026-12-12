@@ -144,6 +144,14 @@ defmodule Letflow.TestSupport.CursorBuilderInventory do
       legacy: %{prefix: "T:", layout: [:mint_dt, :uuid], file: "lib/letflow/tasks.ex", line: 1154}
     },
     %{
+      name: "tasks_list_sorted",
+      prefix: "T:",
+      layout: [:mint, :uuid, :dt, :int],
+      file: "lib/letflow/tasks.ex",
+      line: 1374,
+      legacy: nil
+    },
+    %{
       name: "attachments_list",
       prefix: "IA:",
       layout: [:mint, :uuid, :dt],
