@@ -162,8 +162,8 @@ The Chief HR Officer makes a personnel order, executes and approves it (the numb
 
 **Steps.**
 
-1. **Chief HR Officer (a user in the hr_officers list)**: screen `register: New order`, `order form`, call `POST /api/v1/modules/hr/orders`, `PATCH /api/v1/modules/hr/orders/:id`, `DELETE /api/v1/modules/hr/orders/:id`, `POST /api/v1/modules/hr/orders/:id/approve`, `POST /orders/:id/print (planned)`, `POST /orders/:id/close (planned)`, function `kind registry validation`, `NumberSequences.allocate/6 through the records step`, `kind post/3`, `active_for_print/3`, `signer_on/3`
-   Result: built (draft create, edit, delete); planned: order closed with its number; register line
+1. **Chief HR Officer (a user in the hr_officers list)**: screen `register: New order`, `order form`, call `POST /api/v1/modules/hr/orders`, `PATCH /api/v1/modules/hr/orders/:id`, `DELETE /api/v1/modules/hr/orders/:id`, `POST /api/v1/modules/hr/orders/:id/approve`, `POST /api/v1/modules/hr/orders/:id/print`, `POST /api/v1/modules/hr/orders/:id/close`, `GET /api/v1/modules/hr/orders/print-empty`, function `kind registry validation`, `NumberSequences.allocate/6 through the records step`, `kind post/3`, `active_for_print/3`, `signer_on/3`
+   Result: built (draft create, edit, delete, print of the filled and the empty form, close): the order is numbered at the approval, the print fixes the number and the close follows the paper signature; planned: the screens (W1) and the walk
 
 **Refusals.**
 

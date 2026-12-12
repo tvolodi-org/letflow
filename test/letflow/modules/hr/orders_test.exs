@@ -9,6 +9,8 @@ defmodule Letflow.Modules.Hr.OrdersTest do
   basis, bad amount, forbidden key); R-6 a non-draft is neither edited nor deleted; R-7 a caller
   without `:HrAccess` is refused with the same answer for a real and an unknown id (INV-5);
   R-8 tenant B never sees or touches an order of tenant A (INV-10).
+  B5 (T-4428): the print of the filled order and the empty form, the two states after the
+  approval (`printed`, `closed`), their history facts and their refusals.
 
   `async: false`: tenant provisioning switches the sandbox to `:auto`. Invented people only (D-261).
   """
@@ -661,6 +663,126 @@ defmodule Letflow.Modules.Hr.OrdersTest do
     assert cancel(a, other, id).status == 403
     assert cancel(b, ob, id).status == 404
     assert cancel(a, o, Ecto.UUID.generate()).status == 404
+    assert body_of(hr_call(a, :get, "/orders/#{id}", o))["state"] == "approved"
+  end
+
+  # --- T-4428 (B5): the print of an order and the two states after the approval -------------------
+
+  defp print(t, user, id, query \\ %{}),
+    do: hr_call(t, :post, "/orders/#{id}/print", user, %{}, query)
+
+  defp close(t, user, id), do: hr_call(t, :post, "/orders/#{id}/close", user)
+
+  defp empty_form(t, user, query),
+    do: hr_call(t, :get, "/orders/print-empty", user, %{}, query)
+
+  test "B5-1: the print of the filled order answers the form and sets printed", ctx do
+    %{a: a, o: o, c1: c1} = ctx
+    id = approved!(a, o, [c1])
+    before = body_of(hr_call(a, :get, "/orders/#{id}", o))
+
+    conn = print(a, o, id)
+    assert conn.status == 200
+    assert conn.resp_content_type == "application/pdf"
+    assert byte_size(conn.resp_body) > 0
+
+    after_print = body_of(hr_call(a, :get, "/orders/#{id}", o))
+    assert after_print["state"] == "printed"
+    # the number is fixed: the register row of the approval is the same one
+    assert after_print["register_row_id"] == before["register_row_id"]
+    assert after_print["basis"] == before["basis"]
+  end
+
+  test "B5-2: the print and the close are two history facts by the actor", ctx do
+    %{a: a, o: o, c1: c1} = ctx
+    id = approved!(a, o, [c1])
+
+    before = length(events(a, id))
+    assert print(a, o, id).status == 200
+    printed = Enum.drop(events(a, id), before)
+    assert length(printed) == 1
+    assert to_string(hd(printed).actor_id) == o
+
+    before = length(events(a, id))
+    conn = close(a, o, id)
+    assert conn.status == 200
+    assert body_of(conn)["state"] == "closed"
+    closed = Enum.drop(events(a, id), before)
+    assert length(closed) == 1
+    assert to_string(hd(closed).actor_id) == o
+  end
+
+  test "B5-3: only an approved or a printed order is printed", ctx do
+    %{a: a, o: o, c1: c1} = ctx
+    draft = create!(a, o, [c1])["record_id"]
+
+    conn = print(a, o, draft)
+    assert conn.status == 422
+    assert conn.resp_body =~ "order_not_approved"
+    assert body_of(hr_call(a, :get, "/orders/#{draft}", o))["state"] == "draft"
+
+    id = approved!(a, o, [c1])
+    assert print(a, o, id).status == 200
+    # a reprint keeps the state printed
+    assert print(a, o, id).status == 200
+    assert body_of(hr_call(a, :get, "/orders/#{id}", o))["state"] == "printed"
+
+    assert close(a, o, id).status == 200
+    conn = print(a, o, id)
+    assert conn.status == 422
+    assert conn.resp_body =~ "order_not_approved"
+    assert body_of(hr_call(a, :get, "/orders/#{id}", o))["state"] == "closed"
+  end
+
+  test "B5-4: only a printed order is closed", ctx do
+    %{a: a, o: o, c1: c1} = ctx
+    id = approved!(a, o, [c1])
+
+    conn = close(a, o, id)
+    assert conn.status == 422
+    assert conn.resp_body =~ "order_not_printed"
+    assert body_of(hr_call(a, :get, "/orders/#{id}", o))["state"] == "approved"
+
+    assert print(a, o, id).status == 200
+    assert close(a, o, id).status == 200
+    assert body_of(hr_call(a, :get, "/orders/#{id}", o))["state"] == "closed"
+    # a closed order is not closed twice
+    assert close(a, o, id).status == 422
+  end
+
+  test "B5-5: the empty form of a kind and its refusals", ctx do
+    %{a: a, o: o} = ctx
+
+    conn = empty_form(a, o, %{"kind" => "bonus"})
+    assert conn.status == 200
+    assert conn.resp_content_type == "application/pdf"
+    assert byte_size(conn.resp_body) > 0
+
+    conn = empty_form(a, o, %{"kind" => "cancellation", "format" => "docx", "lang" => "kk"})
+    assert conn.status == 200
+
+    assert conn.resp_content_type ==
+             "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
+    assert empty_form(a, o, %{"kind" => "nope"}).status == 422
+    assert empty_form(a, o, %{"kind" => "nope"}).resp_body =~ "unknown_order_kind"
+    assert empty_form(a, o, %{"kind" => "bonus", "format" => "txt"}).status == 422
+    assert empty_form(a, o, %{"kind" => "bonus", "lang" => "en"}).status == 422
+  end
+
+  test "B5-6: access: no HrAccess 403, another tenant and unknown id 404", ctx do
+    %{a: a, b: b, o: o, ob: ob, c1: c1, other: other} = ctx
+    id = approved!(a, o, [c1])
+
+    assert print(a, other, id).status == 403
+    assert print(b, ob, id).status == 404
+    assert print(a, o, Ecto.UUID.generate()).status == 404
+    assert close(a, other, id).status == 403
+    assert close(b, ob, id).status == 404
+    assert close(a, o, Ecto.UUID.generate()).status == 404
+    assert empty_form(a, other, %{"kind" => "bonus"}).status == 403
+    assert empty_form(b, ob, %{"kind" => "bonus"}).status == 404
+
     assert body_of(hr_call(a, :get, "/orders/#{id}", o))["state"] == "approved"
   end
 end
