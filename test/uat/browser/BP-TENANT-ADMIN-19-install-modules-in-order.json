@@ -1,0 +1,231 @@
+{
+  "id": "BP-TENANT-ADMIN-19-install-modules-in-order",
+  "bp_entry": "BP-TENANT-ADMIN-19",
+  "mode": "browser",
+  "language": "en",
+  "viewport": "1440x900",
+  "description": "The install ORDER of the module lifecycle screen, in the browser, on a throw-away tenant of the run (row BP-TENANT-ADMIN-19, with BP-TENANT-ADMIN-02; the sibling run of the first administrator's path is test/uat/browser/BP-TENANT-ADMIN-19-first-admin-installs-module.json). The robot registers ONE throw-away TEST-type tenant through the platform's own registration form (a made-up uat-tmp-<run> address and a made-up first administrator on a gmail.com-style address, never a real mailbox), signs in as that administrator on the tenant's OWN address (the invitation mail of the QA Mailpit carries the one-time password; the administrator is made to set a new one), opens the Module lifecycle screen and reads the list of the product modules with the order they come in. It then tries to install Maintenance BEFORE the module it needs is there: the screen refuses the install and NAMES what is missing (the message of the install screen of T-4505: 'Maintenance needs: ... Assets. Install the missing ones, in this order.'), and the module stays uninstalled. It closes the dialog, installs Assets (every dependency of it is a default module of a new tenant, so the press succeeds), sees the success notification 'Module assets is installed.' and the module as Installed, and installs Maintenance again in the right order, which succeeds the same way. The tenant is deactivated and purged at the end: a purge answer other than 200 fails the scenario. NOTHING of a real person is in the run. WHAT THE RUN SHOWS ABOUT THE DEFAULT SET (a fact of the product, checked in the code and not assumed here): a new tenant already carries the default modules of the provisioner - organisation, locations, catalogue items and stock - and the plan is their dependency CLOSURE, so Codes comes with them (lib/letflow/tenant_provisioner/config.ex:53, lib/letflow/tenant_provisioner/default_modules.ex:34, lib/letflow/modules/stock/stock.ex:459, test/letflow/tenant_provisioner/default_modules_test.exs:138). The screen therefore shows Codes and Stock as Installed and offers no Install button for them, and the install of Assets (which needs organisation, locations, catalogue items, codes and stock) succeeds straight away. The refusal is therefore taken with Maintenance, which needs Assets - the fallback the task of this run allows - and the run asserts the refusal by the words that hold in every case: the module that was refused ('Maintenance needs:') and the missing module with the order ('Assets. Install the missing ones, in this order.'). LIMIT (named, not hidden): the row that says 'Installed' is read as a whole page, not as a cell of the row of one module - the driver's words do not reach a cell - so the proof that a module is installed is the success notification that names it. The words of the identity provider's pages are kept as TEXT (the verb record_text and the mail step), so a reader of the run gets what the person saw and not only a picture whose text cannot be read.",
+  "inputs": [
+    "slug",
+    "hostname_suffix",
+    "new_password"
+  ],
+  "defaults": {
+    "hostname_suffix": "letflow.qa.bizdala.com",
+    "new_password": "Uat-${run_id}-Pw1!"
+  },
+  "actors": {
+    "tenant_admin": {
+      "login": "blank",
+      "base": "https://${slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "admin",
+      "says": "The platform administrator opens the Register tenant entry of the menu: the start form of the registration opens with its fields.",
+      "ui": [
+        { "open": "menu:Register tenant" },
+        { "expect_visible": "Slug" },
+        { "expect_visible": "Administrator e-mail" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U2",
+      "actor": "admin",
+      "says": "The administrator fills every field of the form. The company of this run is a TEST-type tenant that is purged at the end; its short name and its address are made up (uat-tmp-<run>), and the administrator's address is on gmail.com, never a real mailbox. Tenant type and Invitation language are plain text boxes today, so they are typed (the format page, section 2).",
+      "ui": [
+        { "fill": { "Slug": "${slug}" } },
+        { "fill": { "Name": "UAT modules ${slug}" } },
+        { "fill": { "Hostname": "${slug}.${hostname_suffix}" } },
+        { "fill": { "Administrator e-mail": "${slug}@gmail.com" } },
+        { "fill": { "Tenant type": "test" } },
+        { "fill": { "Invitation language": "en" } },
+        { "screenshot": "form-filled" }
+      ]
+    },
+    {
+      "id": "U3",
+      "actor": "admin",
+      "says": "The administrator completes the task: the user sees the success text and no generic failure.",
+      "ui": [
+        { "click": "Complete" },
+        { "expect_text": "Task completed" },
+        { "expect_not_text": "The action failed" }
+      ],
+      "wait_s": 90
+    },
+    {
+      "id": "U4",
+      "actor": "admin",
+      "says": "Provisioning is done: the tenant record carries the realm the process made (its last provisioning step binds it). The record is read through the tenant registry, as the operator's own session sees it.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants/${slug}"
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "realm": "$.idp_realm_id"
+      },
+      "poll": {
+        "every_s": 5,
+        "for_s": 150
+      }
+    },
+    {
+      "id": "U5",
+      "actor": "admin",
+      "says": "The invitation mail of the new tenant's first administrator arrives in the QA Mailpit; the one-time password is read from its body (Temporary password: ...). The subject and the first lines of the mail are kept as text of the run, with the password masked out of them.",
+      "mail": {
+        "to": "${slug}@gmail.com",
+        "subject": "Your workspace account",
+        "save": {
+          "first_password": "^Temporary password: (.+)$"
+        }
+      },
+      "poll": {
+        "every_s": 5,
+        "for_s": 150
+      }
+    },
+    {
+      "id": "U6",
+      "actor": "tenant_admin",
+      "says": "The administrator opens the tenant's own address: the sign-in page of the identity provider. The words of that page (its host, its headings, its field labels, its button) are kept as text, so the run carries what the person saw and not only a picture of it.",
+      "ui": [
+        { "open": "/" },
+        { "fill": { "Username or email": "${slug}@gmail.com" } },
+        { "fill": { "Password": "${first_password}" } },
+        { "record_text": "the sign-in page of the identity provider" },
+        { "click": "Sign In" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U7",
+      "actor": "tenant_admin",
+      "says": "The administrator is made to set a new password; sets one and submits. The words of that page are kept as text too (the value of a password field is never part of them).",
+      "ui": [
+        { "expect_visible": "Update password" },
+        { "fill": { "New Password": "${new_password}" } },
+        { "fill": { "Confirm password": "${new_password}" } },
+        { "record_text": "the password-change page of the identity provider" },
+        { "click": "Submit" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U8",
+      "actor": "tenant_admin",
+      "says": "The home screen of the new tenant: the first-login hint tells the administrator that the menu is almost empty and how the modules come into it, and the Module lifecycle entry of the menu is there - the entry that leads to installing a module.",
+      "ui": [
+        { "expect_visible": "Your menu is almost empty. Three steps to see your modules:" },
+        { "expect_visible": "Module lifecycle" },
+        { "record_text": "the home screen of the new tenant with the first-login hint" }
+      ],
+      "wait_s": 90
+    },
+    {
+      "id": "U9",
+      "actor": "tenant_admin",
+      "says": "The administrator opens the Module lifecycle entry: the install section with the modules of the product and the order they come in. The rows of the modules the run needs are there - Codes (a default module of a new tenant, so its row already shows Installed), Stock (a default module too), Assets and Maintenance. The words of the section are kept as text of the run, so the reader sees the list and not only a picture of it.",
+      "ui": [
+        { "open": "menu:Module lifecycle" },
+        { "expect_visible": "Install modules" },
+        { "expect_row": "Codes" },
+        { "expect_row": "Stock" },
+        { "expect_row": "Assets" },
+        { "expect_row": "Maintenance" },
+        { "expect_visible": "Installed" },
+        { "screenshot": "the-install-list" },
+        { "record_text": "the install section of the Module lifecycle screen" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U10",
+      "actor": "tenant_admin",
+      "says": "The administrator tries to install Maintenance, whose module Assets is not in the tenant yet. The dialog opens and the server refuses the install; the screen keeps the reason INSIDE the dialog and names what is missing and the order to install it in. The button of the row is found by its test id: every row of the table carries a button named Install, so the visible text alone does not name the one of this row. The confirmation of the dialog is found by its test id for the same reason (the table's buttons are named Install as well). The module stays uninstalled: no success notification names it.",
+      "ui": [
+        { "click": { "id": "install-maintenance" } },
+        { "expect_visible": "Install maintenance?" },
+        { "screenshot": "the-install-dialog-of-maintenance" },
+        { "click": { "id": "confirm-dialog-confirm" } },
+        { "expect_text": "Maintenance needs:" },
+        { "expect_text": "Assets. Install the missing ones, in this order." },
+        { "expect_not_text": "Module maintenance is installed." }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U11",
+      "actor": "tenant_admin",
+      "says": "The administrator closes the refused dialog with its own Cancel button, so the list of the modules is free again.",
+      "ui": [
+        { "click": "Cancel" },
+        { "expect_visible": "Install modules" }
+      ],
+      "wait_s": 30
+    },
+    {
+      "id": "U12",
+      "actor": "tenant_admin",
+      "says": "The administrator installs Assets. Every module it needs is a default module of a new tenant, so the press succeeds: the screen tells the result with a notification that names the module, and the list is refreshed, so the row of the module shows it as Installed.",
+      "ui": [
+        { "click": { "id": "install-assets" } },
+        { "expect_visible": "Install assets?" },
+        { "click": { "id": "confirm-dialog-confirm" } },
+        { "expect_text": "Module assets is installed." },
+        { "expect_visible": "Installed" },
+        { "screenshot": "assets-installed" }
+      ],
+      "wait_s": 90
+    },
+    {
+      "id": "U13",
+      "actor": "tenant_admin",
+      "says": "Now that Assets is there, the administrator installs Maintenance in the right order: the press succeeds and the screen tells it with the notification that names the module.",
+      "ui": [
+        { "click": { "id": "install-maintenance" } },
+        { "expect_visible": "Install maintenance?" },
+        { "click": { "id": "confirm-dialog-confirm" } },
+        { "expect_text": "Module maintenance is installed." },
+        { "expect_visible": "Installed" },
+        { "screenshot": "maintenance-installed" }
+      ],
+      "wait_s": 90
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "says": "Deactivate the throw-away tenant.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants/${slug}/deactivate",
+        "body": {}
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "c2",
+      "actor": "admin",
+      "says": "Purge it: a TEST-type tenant must be purgeable; any answer but 200 fails the scenario.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants/${slug}/purge",
+        "body": {}
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ]
+}
