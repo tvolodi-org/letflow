@@ -64,11 +64,12 @@ export function parseStatusFilter(raw: string | null): StatusFilterValue | '' {
 /**
  * The instance column of the task list shows the SHORT id of the instance: the platform never shows a raw
  * uuid in a list (T-1378 — "a reference field never shows an id"; four tests of this screen hold it). The
- * full id stays in the `data-instance-id` attribute of the cell.
+ * full id stays in the `data-instance-id` attribute of the cell. The eight characters are the cut the
+ * product uses for an id in a list (the instance board and the DLQ read the same way).
  */
 export function shortInstanceId(instanceId: string | undefined): string {
   if (!instanceId) return ''
-  return instanceId.split('-')[0] || instanceId
+  return instanceId.slice(0, 8) || instanceId
 }
 
 type Addressed = Pick<Task, 'status' | 'assignee_ref' | 'assignee_type' | 'is_starter'>

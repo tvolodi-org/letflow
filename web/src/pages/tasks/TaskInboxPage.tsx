@@ -61,8 +61,9 @@ export default function TaskInboxPage() {
     status: status || undefined,
     ...sortParams(sort),
   })
-  // The counts of the filter buttons are counted over the whole list, not over the narrowed one: they are read
-  // without the narrowing, so they keep the meaning they had before the server took the narrowing over.
+  // The counts of the filter buttons are counted over the whole list, not over the view the screen shows: they
+  // are read with `filter=all`, so they keep the meaning they had before the server took the narrowing over. The
+  // status filter narrows them too - the counts are the counts inside the status the user picked.
   const { data: countsData } = useTaskInbox({ filter: 'all', status: status || undefined }, { poll: false })
   const userId = access.userId
   const items = inboxData?.items

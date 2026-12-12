@@ -68,6 +68,8 @@ describe('the status filter of the task list (T-4481)', () => {
 describe('the instance column of the task list (T-4481)', () => {
   it('shows the short id of the instance, never a raw uuid (T-1378)', () => {
     expect(shortInstanceId('aaaaaaaa-bbbb-4ccc-8ddd-000000000001')).toBe('aaaaaaaa')
+    // An id that is not a uuid keeps its first eight characters (the cut the product uses in a list).
+    expect(shortInstanceId('i-replay-2026')).toBe('i-replay')
     expect(shortInstanceId(undefined)).toBe('')
   })
 })

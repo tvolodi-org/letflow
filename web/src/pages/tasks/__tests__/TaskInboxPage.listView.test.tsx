@@ -288,7 +288,7 @@ describe('SR-13 (T-4481): the column view of the task list', () => {
     expect(screen.getAllByTestId('task-issuer')[0]).toHaveTextContent('Anna Issuer')
     expect(screen.getAllByTestId('task-assignee').length).toBeGreaterThan(0)
     expect(screen.getAllByTestId('task-process-code')[0]).toHaveTextContent('stock-issue')
-    expect(screen.getAllByTestId('task-bp-instance')[0]).toHaveTextContent(I_MINE.split('-')[0])
+    expect(screen.getAllByTestId('task-bp-instance')[0]).toHaveTextContent(I_MINE.slice(0, 8))
   })
 
   it('sorts by the column that was clicked and shows the direction', async () => {
