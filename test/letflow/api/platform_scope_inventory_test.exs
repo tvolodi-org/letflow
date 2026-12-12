@@ -578,6 +578,8 @@ defmodule Letflow.Api.PlatformScopeInventoryTest do
     {"POST", "/tenants/:slug/deactivate"},
     {"POST", "/tenants/:slug/reactivate"},
     {"POST", "/tenants/:slug/purge"},
+    # T-4483: the first administrator's one-time password is re-issued by the platform administrator.
+    {"POST", "/tenants/:slug/first-admin/reset"},
     # GH 2534 7b-2a (decision 0053 D7): the operator's script policy view and platform latch.
     {"GET", "/tenants/:slug/script-policy"},
     {"PUT", "/tenants/:slug/script-policy/kill-switch"},
@@ -617,13 +619,13 @@ defmodule Letflow.Api.PlatformScopeInventoryTest do
   ]
 
   describe "G3: platform pinning" do
-    test "the routes whose permission is platform scope are exactly the 44 snapshot rows" do
+    test "the routes whose permission is platform scope are exactly the 45 snapshot rows" do
       actual =
         for {_router, method, path, key} <- all_routes(),
             Authorization.permission_scope(Authorization.required_permission(key)) == :platform,
             do: {method, path}
 
-      assert length(@platform_routes) == 44
+      assert length(@platform_routes) == 45
       assert Enum.sort(actual) == Enum.sort(@platform_routes)
     end
 
@@ -633,8 +635,8 @@ defmodule Letflow.Api.PlatformScopeInventoryTest do
 
       # GH 2534 7b-2a added GET /:slug/script-policy and PUT /:slug/script-policy/kill-switch;
       # 7b-2b added PUT /:slug/script-policy/solo-audited.
-      # T-2184 added PUT/DELETE hostname (11 -> 13).
-      assert length(tenants_routes) == 13
+      # T-2184 added PUT/DELETE hostname (11 -> 13); T-4483 added POST first-admin/reset (13 -> 14).
+      assert length(tenants_routes) == 14
 
       non_platform =
         for {method, path, key} <- tenants_routes,

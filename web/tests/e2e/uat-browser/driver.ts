@@ -49,6 +49,13 @@ class StepFailure extends Error {
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 /** A label as the user sees it: a required field carries a trailing " *" the robot ignores (TaskDetail.tsx). */
 const labelRe = (label: string) => new RegExp(`^\\s*${esc(label)}\\s*\\*?\\s*$`, 'i')
+/**
+ * A label as the user sees it on a button that carries a COUNT BADGE: the visible text of the task filter
+ * "All Tasks" is "All Tasks 50" (the count is a badge in the button, TaskInboxPage.tsx). The user calls the
+ * button "All Tasks", so the badge is tolerated. The EXACT text always wins: the menu entry "My Tasks" is
+ * found before the filter button "My Tasks 35" is (see buttonOf/2).
+ */
+export const countedLabelRe = (label: string) => new RegExp(`^\\s*${esc(label)}\\s*\\*?\\s*\\d*\\s*$`, 'i')
 
 export function repoRoot(): string {
   return resolve(process.cwd(), '..')
@@ -83,8 +90,31 @@ function field(page: Page, label: string): Locator {
   return page.getByLabel(labelRe(label)).first()
 }
 
-function button(page: Page, name: string): Locator {
-  return page.getByRole('button', { name: labelRe(name) }).or(page.getByRole('link', { name: labelRe(name) })).first()
+/**
+ * The button (or the link) whose visible text the user calls `name`.
+ *
+ * `badge` allows a button that carries a COUNT BADGE after its label ("All Tasks 50" -- the count is a
+ * badge inside the button, TaskInboxPage.tsx): the user calls that button "All Tasks", so the badge is
+ * tolerated. Without it the robot cannot click the filter at all: the accessible name of the button is
+ * the label plus its count (the nightly run of 11 Dec 2026 failed on it).
+ *
+ * The EXACT text always wins and is given time to appear first: a nav link and a filter button may carry
+ * the same label ("My Tasks"), and the badge fallback must not steal the click from the link.
+ *
+ * The badge fallback belongs to a BUTTON of the page only. A menu entry is a link whose text is exactly
+ * what the user reads (a menu entry carries no count), so a menu entry is looked up by its exact text --
+ * otherwise `menu:My Tasks` could land on the filter button "My Tasks 35" and click a filter where the
+ * step meant to navigate.
+ */
+async function buttonOf(page: Page, name: string, opts?: { badge?: boolean; wait?: number }): Promise<Locator> {
+  const exact = page.getByRole('button', { name: labelRe(name) }).or(page.getByRole('link', { name: labelRe(name) }))
+  if (!opts?.badge) return exact.first()
+  const appeared = await exact
+    .first()
+    .waitFor({ state: 'visible', timeout: opts.wait ?? 3000 })
+    .then(() => true, () => false)
+  if (appeared) return exact.first()
+  return page.getByRole('button', { name: countedLabelRe(name) }).or(page.getByRole('link', { name: countedLabelRe(name) })).first()
 }
 
 const rowOf = (page: Page, text: string): Locator => page.locator('tr, [role="row"], li').filter({ hasText: text }).first()
@@ -154,7 +184,7 @@ async function playVerb(page: Page, verb: Verb, arg: unknown, wait: number, vars
       const a = String(arg)
       if (a.startsWith('menu:')) {
         const name = a.slice(5)
-        await run(`menu entry "${name}"`, () => button(page, name).click({ timeout: wait }))
+        await run(`menu entry "${name}"`, async () => (await buttonOf(page, name)).click({ timeout: wait }))
       } else {
         await run(`route ${a}`, () => page.goto(a, { timeout: wait }))
       }
@@ -177,7 +207,7 @@ async function playVerb(page: Page, verb: Verb, arg: unknown, wait: number, vars
     case 'click': {
       const id = typeof arg === 'object' && arg !== null ? (arg as { id?: string }).id : undefined
       if (id) await run(`element ${id}`, () => page.getByTestId(id).click({ timeout: wait }))
-      else await run(`button "${String(arg)}"`, () => button(page, String(arg)).click({ timeout: wait }))
+      else await run(`button "${String(arg)}"`, async () => (await buttonOf(page, String(arg), { badge: true, wait: Math.min(wait, 3000) })).click({ timeout: wait }))
       return
     }
     case 'check':

@@ -8,10 +8,16 @@ import React, { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { PageLayout } from '@/components/ui/PageLayout'
 import { Button } from '@/components/ui/Button'
+import { Field } from '@/components/ui/Field'
+import { DataTable } from '@/components/ui/DataTable'
+import { StatusPill } from '@/components/ui/StatusPill'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { useInstalledModules } from '@/hooks/useInstalledModules'
 import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
 import { tenantModulesApi, type TenantModuleTransitionResult } from '@/api/tenantModules'
+import { isModulesUninstallEnabled } from '@/config/modulesUninstallFlag'
+import { useUiLocale } from '@/i18n/uiLocaleStore'
+import { INSTALLABLE_MODULES, moduleLifecycleMessages, type InstallableModule } from './moduleInstallInfo'
 import { describeModuleTransitionError, type ModuleTransitionError } from './moduleLifecycleErrors'
 
 const th: React.CSSProperties = { textAlign: 'left', padding: '.5rem .75rem', borderBottom: '2px solid var(--border-default)' }
@@ -43,7 +49,8 @@ function ErrorView({ error }: { error: ModuleTransitionError }): React.ReactElem
   return <div role="alert">{error.text}</div>
 }
 
-export default function ModuleUninstallPage(): React.ReactElement {
+/** `initialInstall` opens the install dialog of that module at once (the harness shows the dialog with it). */
+export default function ModuleUninstallPage({ initialInstall }: { initialInstall?: string } = {}): React.ReactElement {
   const qc = useQueryClient()
   const tenantKeys = useTenantScopedQueryKeys()
   const modulesQuery = useInstalledModules()
@@ -58,6 +65,15 @@ export default function ModuleUninstallPage(): React.ReactElement {
   const [reactivateRationale, setReactivateRationale] = useState('')
   const [reactivateError, setReactivateError] = useState<ModuleTransitionError | null>(null)
   const [reactivateDone, setReactivateDone] = useState<string | null>(null)
+
+  // T-4490: the flag hides only the uninstall and reactivate halves; install is always there.
+  const lifecycleEnabled = isModulesUninstallEnabled()
+  const t = moduleLifecycleMessages[useUiLocale()]
+  const installedIds = new Set(modules.map((m) => m.module_id))
+  const [installPending, setInstallPending] = useState<string | null>(initialInstall ?? null)
+  const [installReason, setInstallReason] = useState('')
+  const [installError, setInstallError] = useState(false)
+  const [installDone, setInstallDone] = useState<string | null>(null)
 
   const refreshModules = () => qc.invalidateQueries({ queryKey: tenantKeys.me.modules() })
   const doneText = (r: TenantModuleTransitionResult) => `Module ${r.module_id} is now ${r.status}.`
@@ -92,6 +108,35 @@ export default function ModuleUninstallPage(): React.ReactElement {
     },
   })
 
+  const installMutation = useMutation({
+    mutationFn: (v: { id: string; rationale: string }) => tenantModulesApi.install(v.id, v.rationale),
+    onSuccess: (_r, v) => {
+      setInstallError(false)
+      setInstallDone(t.done(v.id))
+      void refreshModules()
+    },
+    onError: () => {
+      setInstallDone(null)
+      setInstallError(true)
+    },
+    onSettled: () => setInstallPending(null),
+  })
+
+  const installBody = (id: string | null) => {
+    const m = INSTALLABLE_MODULES.find((x) => x.id === id)
+    if (!m) return ''
+    const deps = m.dependsOn.length ? `${t.needsModules} ${m.dependsOn.map((d) => t.moduleName[d] ?? d).join(', ')}. ` : ''
+    const perms = m.permissions.length ? `${t.needsPermissions} ${t.access[m.id] ?? ''}. ` : ''
+    return `${deps}${perms}${t.rolesNote}`
+  }
+
+  const confirmInstall = () => {
+    if (installPending === null || installMutation.isPending) return
+    setInstallError(false)
+    setInstallDone(null)
+    installMutation.mutate({ id: installPending, rationale: installReason.trim() || t.rationaleDefault })
+  }
+
   const rationaleBlank = rationale.trim() === ''
   const reactivateBlank = reactivateId.trim() === '' || reactivateRationale.trim() === ''
 
@@ -110,10 +155,58 @@ export default function ModuleUninstallPage(): React.ReactElement {
   }
 
   return (
-    <PageLayout title="Module lifecycle">
+    <PageLayout title={t.pageTitle}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+        <section aria-labelledby="install-modules-heading" data-testid="install-modules">
+          <h2 id="install-modules-heading">{t.installHeading}</h2>
+          <p>{t.installLede}</p>
+          <p>{t.rolesNote}</p>
+          <Field label={t.rationale} width="l">
+            <textarea
+              data-testid="install-rationale"
+              value={installReason}
+              onChange={(e) => setInstallReason(e.target.value)}
+              rows={2}
+              placeholder={t.rationaleDefault}
+            />
+          </Field>
+          <div data-testid="installable-modules-table">
+            <DataTable<InstallableModule>
+              isLoading={modulesQuery.isLoading}
+              emptyMessage={t.loading}
+              data={[...INSTALLABLE_MODULES]}
+              getRowId={(m) => m.id}
+              columns={[
+                { id: 'order', header: t.order, mono: true, render: (m) => INSTALLABLE_MODULES.indexOf(m) + 1 },
+                { id: 'module', header: t.moduleCol, render: (m) => (<><strong>{t.moduleName[m.id] ?? m.id}</strong> <code>{m.id}</code></>) },
+                { id: 'needs', header: t.needsModules, render: (m) => m.dependsOn.map((d) => t.moduleName[d] ?? d).join(', ') || '—' },
+                { id: 'access', header: t.needsPermissions, render: (m) => t.access[m.id] ?? '—' },
+                {
+                  id: 'action',
+                  header: t.install,
+                  hideStackLabel: true,
+                  render: (m) =>
+                    installedIds.has(m.id) ? (
+                      <span data-testid={`installed-${m.id}`}>
+                        <StatusPill tone="success" glyph="dot">{t.installed}</StatusPill>
+                      </span>
+                    ) : (
+                      <Button variant="primary" size="sm" disabled={installMutation.isPending} onClick={() => setInstallPending(m.id)} data-testid={`install-${m.id}`}>
+                        {t.install}
+                      </Button>
+                    ),
+                },
+              ]}
+            />
+          </div>
+          {installError && <div role="alert">{t.failed}</div>}
+          {installDone && <div role="status">{installDone}</div>}
+        </section>
+
+        {lifecycleEnabled && (
+          <>
         <section aria-labelledby="installed-modules-heading">
-          <h2 id="installed-modules-heading">Installed modules</h2>
+          <h2 id="installed-modules-heading">{t.installedHeading}</h2>
           <label style={{ display: 'block', marginBottom: '1rem' }}>
             Rationale (required)
             <br />
@@ -133,7 +226,7 @@ export default function ModuleUninstallPage(): React.ReactElement {
             <table data-testid="installed-modules-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '.85rem' }}>
               <thead>
                 <tr>
-                  {['Module', 'Version', ''].map((h, i) => (
+                  {[t.moduleCol, 'Version', ''].map((h, i) => (
                     <th key={i} style={th}>
                       {h}
                     </th>
@@ -153,7 +246,7 @@ export default function ModuleUninstallPage(): React.ReactElement {
                         onClick={() => setPending(m.module_id)}
                         data-testid={`uninstall-${m.module_id}`}
                       >
-                        Uninstall
+                        {t.uninstall}
                       </Button>
                     </td>
                   </tr>
@@ -195,13 +288,26 @@ export default function ModuleUninstallPage(): React.ReactElement {
           {reactivateError && <ErrorView error={reactivateError} />}
           {reactivateDone && <div role="status">{reactivateDone}</div>}
         </section>
+          </>
+        )}
       </div>
 
       <ConfirmDialog
+        open={installPending !== null}
+        title={t.installTitle(installPending ?? '')}
+        body={installBody(installPending)}
+        confirmText={t.confirm}
+        cancelText={t.cancel}
+        isLoading={installMutation.isPending}
+        onConfirm={confirmInstall}
+        onCancel={() => setInstallPending(null)}
+      />
+
+      <ConfirmDialog
         open={pending !== null}
-        title={`Uninstall ${pending ?? ''}?`}
+        title={t.uninstallTitle(pending ?? '')}
         body="Running work blocks the uninstall. Data is kept, and you can reactivate the module later."
-        confirmText="Uninstall"
+        confirmText={t.uninstall}
         confirmVariant="danger"
         isLoading={uninstallMutation.isPending}
         onConfirm={confirmUninstall}
