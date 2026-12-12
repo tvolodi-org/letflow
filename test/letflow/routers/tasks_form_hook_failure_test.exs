@@ -7,6 +7,41 @@ defmodule Letflow.Routers.TasksFormHookFailureTest do
   F4-12, F4-13, F4-14). The crash rows (F4-08, F4-09, F4-13b) are in
   `Letflow.Engine.CompleteTaskFormHookCrashTest`. Audit rows are part B. `async: false`
   (application env).
+
+  ## T-4502: what a row here measures, and what it does not depend on
+
+  Two things made this file fail on a loaded machine, and both are settled HERE, in the
+  test: the wall clock of the hook and the cost of a tenant are the product's own and
+  this change touches neither.
+
+  1. **The wall clock of the hook (50 ms) against the loading of the runtime.** The
+     first real run in a fresh VM pays the code loading of the Lua runtime: measured on
+     this host on 12 Dec 2026 with the machine at load 12, 325 ms and 725 ms in two
+     fresh VMs (the runner's own 5 s wall clock), against the 50 ms the hook allows
+     (`min(manifest timeout_ms, 50 ms)`, `Letflow.Scripts.FormValidation.execute/4`).
+     That run therefore answers `timeout` -- for the LOADING and not for the script --
+     and ExUnit SHUFFLES the tests inside a module (`ExUnit.Runner.shuffle/2`), so a
+     DIFFERENT row paid it in every round: the reds of the change lane's checks of
+     12 Dec 2026 read `left: "timeout", right: "script_error"` (F4-02), `right:
+     "memory_limit_exceeded"` (F4-04) and `right: "budget_exceeded"` (F4-03), 16/20 and
+     then 19/20 passed. The runtime is warmed ONCE in `setup_all` (with the runner's own
+     5 s wall clock, so the loading is never cut short by the very wall clock it warms
+     up against) before any row is measured -- the warm-up the other script suites of
+     this repo already use (`Letflow.Engine.CompleteTaskFormHookLocksTest` warms a
+     completion the same way, and `Letflow.Scripts.FormValidation`'s own moduledoc says
+     a caller should warm the runner once). After it, a measured row answers the refusal
+     of its own script: 0.3-0.5 ms measured against the 50 ms of the hook, on the same
+     loaded machine.
+  2. **ONE tenant for the whole module.** Every case used to provision its own tenant
+     (23 of them in this file), and a tenant is a schema clone -- a heavy DDL transaction
+     on the shared server, whose `max_connections` (100) is shared by every partition of
+     every sibling task. Under load that exhausted the server: the reds of the same
+     rounds show `clone_tenant_schema!/1 returned {:error, {:clone_failed,
+     %DBConnection.ConnectionError{message: "tcp recv: closed"}}}` and `timed out because
+     it queued and checked out the connection for longer than 15000ms` in the F4-14 row,
+     the row that provisioned five tenants. The tenant is provisioned once in `setup_all`
+     now, and every case writes its own rows (rule, definition, instance, task, user)
+     into that one schema, as it did into its own. The file runs in 8 s instead of 78 s.
   """
 
   use Letflow.DataCase, async: false
@@ -20,10 +55,45 @@ defmodule Letflow.Routers.TasksFormHookFailureTest do
   alias Letflow.Engine.Lua.ScriptRunner
   alias Letflow.Engine.Task, as: EngineTask
   alias Letflow.Identity
-  alias Letflow.Identity.Tenant
   alias Letflow.Identity.User
   alias Letflow.Scripts.FormValidation
   alias Letflow.Support.ScriptTaskFixture, as: F
+  alias Letflow.Test.SandboxAutoMode
+
+  # T-4502: the ONE warm-up run of the real sandbox (see the moduledoc). The wall clock
+  # of the runner here is its own 5 s and NOT the 50 ms of the hook: the run that pays the
+  # loading of the runtime must not be cut short by the very wall clock it warms up
+  # against. `now` is a fixed timestamp, not the clock.
+  setup_all do
+    # The restore of the sandbox mode runs LAST: the on_exit callbacks run LIFO, and the
+    # teardown of the tenant (registered by the fixture, below) needs the :auto mode to
+    # drop its schema. The mode is a pool-wide global, so this module must not leave it
+    # in :auto for the files that run after it (ISS-0580).
+    on_exit(fn -> SandboxAutoMode.exit_auto_mode!(Letflow.Repo) end)
+
+    :ok = warm_up_runtime()
+
+    # ONE tenant for the whole module (see the moduledoc): a tenant is a schema clone, a
+    # heavy DDL transaction, and twenty-three of them in one file are what a loaded
+    # machine could not carry.
+    tenant = F.tenant!("f4")
+
+    {:ok,
+     tenant: %{
+       id: tenant.tenant_id,
+       schema: tenant.schema_name,
+       slug: tenant.tenant.slug
+     }}
+  end
+
+  # The fixture leaves the sandbox in :auto mode when it provisions a tenant: the writes of
+  # a test commit, and the completion under test must leave no transaction open. The
+  # tenant is provisioned in setup_all now, so this module's own setup puts the mode back
+  # where the fixture used to leave it.
+  setup do
+    SandboxAutoMode.enter_auto_mode!(Letflow.Repo)
+    :ok
+  end
 
   @submitted "SUBMITTED-VALUE-3524"
   @marker "SOURCE-MARKER-3524"
@@ -48,6 +118,34 @@ defmodule Letflow.Routers.TasksFormHookFailureTest do
       Application.fetch_env!(:letflow, :f4_runner_fun).(n)
     end
   end
+
+  # T-4502: the warm-up of the runtime (see the moduledoc). The admission has eight slots
+  # for the whole VM and the wall clock of the runner is the machine's: a busy admission
+  # (`:script_busy`) or a machine that cannot serve the call in 5 s (`:timeout`) must not
+  # fail the module -- the runtime is loaded either way, and the run is repeated.
+  defp warm_up_runtime(attempt \\ 1)
+
+  defp warm_up_runtime(attempt) when attempt <= 5 do
+    opts = [
+      tenant: "tenant_warmup",
+      timeout_ms: 5_000,
+      ctx: %{instance_id: "i", node_id: "n", token_id: "t", now: ~U[2026-01-01 00:00:00Z]}
+    ]
+
+    case ScriptRunner.run("return { ok = true }", %{}, opts) do
+      {:ok, _} ->
+        :ok
+
+      {:error, reason, _detail} when reason in [:script_busy, :timeout] ->
+        warm_up_runtime(attempt + 1)
+
+      other ->
+        raise "the warm-up of the Lua runtime failed: #{inspect(other)}"
+    end
+  end
+
+  defp warm_up_runtime(attempt),
+    do: raise("the Lua runtime did not warm up in #{attempt - 1} attempts")
 
   defp set_env(key, value) do
     previous = Application.fetch_env(:letflow, key)
@@ -133,15 +231,17 @@ defmodule Letflow.Routers.TasksFormHookFailureTest do
     }
   end
 
-  defp setup_case!(opts \\ []) do
+  # T-4502: the tenant is the module's ONE (provisioned in setup_all). The rows of a case
+  # (rule, definition, instance, task, user) are its own, so the cases of one test (F4-12,
+  # F4-14) never see each other's rows.
+  defp setup_case!(test_ctx, opts \\ []) do
     source = Keyword.get(opts, :source, "local m = '#{@marker}'; return { ok = true }")
     limits = Map.merge(%{"timeout_ms" => 50}, Keyword.get(opts, :limits, %{}))
 
     set_env(:form_validation_hook_enabled, true)
 
-    t = F.tenant!("f4")
-    schema = t.schema_name
-    %Tenant{slug: slug} = Repo.get!(Tenant, t.tenant_id)
+    schema = test_ctx.tenant.schema
+    slug = test_ctx.tenant.slug
 
     caller =
       %User{}
@@ -197,7 +297,6 @@ defmodule Letflow.Routers.TasksFormHookFailureTest do
       )
 
     %{
-      t: t,
       schema: schema,
       slug: slug,
       caller: caller,
@@ -267,9 +366,9 @@ defmodule Letflow.Routers.TasksFormHookFailureTest do
 
   defp without_request_members(body), do: Map.drop(body, ["trace_id", "instance"])
 
-  test "F4-01 a refusing verdict stays 422 form_hook_refused (not 503)" do
+  test "F4-01 a refusing verdict stays 422 form_hook_refused (not 503)", test_ctx do
     stub(fn _n -> refuse() end)
-    ctx = setup_case!()
+    ctx = setup_case!(test_ctx)
     before = snapshot(ctx)
     conn = post_complete(ctx)
     assert conn.status == 422
@@ -284,19 +383,20 @@ defmodule Letflow.Routers.TasksFormHookFailureTest do
       :ok
     end
 
-    test "F4-02 script_error" do
-      ctx = setup_case!(source: "error('#{@marker}')")
+    test "F4-02 script_error", test_ctx do
+      ctx = setup_case!(test_ctx, source: "error('#{@marker}')")
       assert %{"code" => "script_error"} = complete_503(ctx, "script_error")
     end
 
-    test "F4-03 budget_exceeded" do
-      ctx = setup_case!(source: "while true do end", limits: %{"instructions" => 1000})
+    test "F4-03 budget_exceeded", test_ctx do
+      ctx = setup_case!(test_ctx, source: "while true do end", limits: %{"instructions" => 1000})
       assert %{"code" => "budget_exceeded"} = complete_503(ctx, "budget_exceeded")
     end
 
-    test "F4-04 memory_limit_exceeded" do
+    test "F4-04 memory_limit_exceeded", test_ctx do
       ctx =
         setup_case!(
+          test_ctx,
           source: "local t = {} for i = 1, 100000000 do t[i] = {i} end return { ok = true }",
           limits: %{"heap_words" => 20_000, "instructions" => 10_000_000}
         )
@@ -304,9 +404,10 @@ defmodule Letflow.Routers.TasksFormHookFailureTest do
       assert %{"code" => "memory_limit_exceeded"} = complete_503(ctx, "memory_limit_exceeded")
     end
 
-    test "F4-05 timeout" do
+    test "F4-05 timeout", test_ctx do
       ctx =
         setup_case!(
+          test_ctx,
           source: "while true do local s = string.rep('x', 1000000) end",
           limits: %{
             "instructions" => 10_000_000,
@@ -317,27 +418,31 @@ defmodule Letflow.Routers.TasksFormHookFailureTest do
       assert %{"code" => "timeout"} = complete_503(ctx, "timeout")
     end
 
-    test "F4-06 output_invalid" do
-      ctx = setup_case!(source: "return { ok = false, code = 'not_in_manifest', fields = {} }")
+    test "F4-06 output_invalid", test_ctx do
+      ctx =
+        setup_case!(test_ctx,
+          source: "return { ok = false, code = 'not_in_manifest', fields = {} }"
+        )
+
       assert %{"code" => "output_invalid"} = complete_503(ctx, "output_invalid")
     end
   end
 
   describe "F4-07 script_busy" do
-    test "busy on every attempt: exactly 3 calls, then 503 script_busy" do
+    test "busy on every attempt: exactly 3 calls, then 503 script_busy", test_ctx do
       stub(fn _n -> {:error, :script_busy, %{}} end)
-      ctx = setup_case!()
+      ctx = setup_case!(test_ctx)
       assert %{"code" => "script_busy"} = complete_503(ctx, "script_busy")
       assert FunRunner.calls() == 3
     end
 
-    test "busy once, then accepted: 200 after 2 calls" do
+    test "busy once, then accepted: 200 after 2 calls", test_ctx do
       stub(fn
         1 -> {:error, :script_busy, %{}}
         _ -> accept()
       end)
 
-      ctx = setup_case!()
+      ctx = setup_case!(test_ctx)
       conn = post_complete(ctx)
       assert conn.status == 200
       assert FunRunner.calls() == 2
@@ -346,17 +451,17 @@ defmodule Letflow.Routers.TasksFormHookFailureTest do
   end
 
   describe "F4-10 kill switch (criterion 7)" do
-    test "flag false at run time: 503 script_rejected, the runner is never called" do
+    test "flag false at run time: 503 script_rejected, the runner is never called", test_ctx do
       stub(fn _n -> accept() end)
-      ctx = setup_case!()
+      ctx = setup_case!(test_ctx)
       Application.put_env(:letflow, :form_validation_hook_enabled, false)
       assert %{"code" => "script_rejected"} = complete_503(ctx, "script_rejected")
       assert FunRunner.calls() == 0
     end
 
-    test "same completion with the flag true is accepted" do
+    test "same completion with the flag true is accepted", test_ctx do
       stub(fn _n -> accept() end)
-      ctx = setup_case!()
+      ctx = setup_case!(test_ctx)
       assert post_complete(ctx).status == 200
       assert FunRunner.calls() == 1
     end
@@ -374,15 +479,15 @@ defmodule Letflow.Routers.TasksFormHookFailureTest do
       :ok
     end
 
-    test "revoked version" do
-      ctx = setup_case!()
+    test "revoked version", test_ctx do
+      ctx = setup_case!(test_ctx)
       F.revoke_raw!(ctx.schema, ctx.rule)
       assert %{"code" => "script_rejected"} = complete_503(ctx, "script_rejected")
       assert FunRunner.calls() == 0
     end
 
-    test "sha256 mismatch" do
-      ctx = setup_case!()
+    test "sha256 mismatch", test_ctx do
+      ctx = setup_case!(test_ctx)
 
       break_sha!(ctx, String.duplicate("a", 64))
 
@@ -390,8 +495,8 @@ defmodule Letflow.Routers.TasksFormHookFailureTest do
       assert FunRunner.calls() == 0
     end
 
-    test "pin row missing" do
-      ctx = setup_case!()
+    test "pin row missing", test_ctx do
+      ctx = setup_case!(test_ctx)
 
       drop_row!(ctx)
 
@@ -401,16 +506,16 @@ defmodule Letflow.Routers.TasksFormHookFailureTest do
   end
 
   describe "F4-12 all eight infrastructure codes" do
-    test "seven reach the router through the real route: 503, code equal, never 500" do
+    test "seven reach the router through the real route: 503, code equal, never 500", test_ctx do
       for code <- @codes -- ["script_rejected", "input_invalid"] do
         stub(fn _n -> {:error, String.to_existing_atom(code), %{}} end)
-        ctx = setup_case!()
+        ctx = setup_case!(test_ctx)
         assert %{"code" => ^code} = complete_503(ctx, code)
       end
 
       # script_rejected: the kill switch
       stub(fn _n -> accept() end)
-      ctx = setup_case!()
+      ctx = setup_case!(test_ctx)
       Application.put_env(:letflow, :form_validation_hook_enabled, false)
       assert %{"code" => "script_rejected"} = complete_503(ctx, "script_rejected")
     end
@@ -431,14 +536,24 @@ defmodule Letflow.Routers.TasksFormHookFailureTest do
       for code <- @codes,
           do: assert(Error.form_hook_failed(String.to_existing_atom(code)).status == 503)
 
-      assert_raise FunctionClauseError, fn -> Error.form_hook_failed(:anything_else) end
-      assert_raise FunctionClauseError, fn -> Error.form_hook_failed("script_error") end
+      # The two calls below are the POINT of the row: the constructor refuses anything
+      # that is not one of the eight atoms. The type checker of the product narrows the
+      # argument to those eight (the guard `when code in @form_hook_failed_codes`), so
+      # the two calls go through `apply/3`: the same function, the same values, without
+      # a compile-time warning in a file CI compiles with warnings-as-errors.
+      assert_raise FunctionClauseError, fn ->
+        apply(Error, :form_hook_failed, [:anything_else])
+      end
+
+      assert_raise FunctionClauseError, fn ->
+        apply(Error, :form_hook_failed, ["script_error"])
+      end
     end
 
-    test "two different scripts failing with one code give identical bodies" do
+    test "two different scripts failing with one code give identical bodies", test_ctx do
       stub(fn _n -> {:error, :script_error, %{}} end)
-      a = setup_case!(source: "return { ok = true } -- first")
-      b = setup_case!(source: "return { ok = true } -- second")
+      a = setup_case!(test_ctx, source: "return { ok = true } -- first")
+      b = setup_case!(test_ctx, source: "return { ok = true } -- second")
       body_a = complete_503(a, "script_error")
       body_b = complete_503(b, "script_error")
       assert without_request_members(body_a) == without_request_members(body_b)
@@ -446,47 +561,52 @@ defmodule Letflow.Routers.TasksFormHookFailureTest do
   end
 
   describe "criterion 9 unexpected exception in the hook" do
-    test "F4-13 a raising runner answers 503 script_error with no stack trace and no oracle" do
+    test "F4-13 a raising runner answers 503 script_error with no stack trace and no oracle",
+         test_ctx do
       stub(fn _n -> raise "BOOM-SECRET" end)
-      ctx = setup_case!()
+      ctx = setup_case!(test_ctx)
       assert %{"code" => "script_error"} = complete_503(ctx, "script_error")
     end
 
-    test "F4-14 the five script_rejected causes answer identical bodies" do
+    test "F4-14 the five script_rejected causes answer identical bodies", test_ctx do
       stub(fn _n -> accept() end)
 
       # 1 kill switch
-      one = setup_case!()
+      one = setup_case!(test_ctx)
       Application.put_env(:letflow, :form_validation_hook_enabled, false)
       b1 = complete_503(one, "script_rejected")
       Application.put_env(:letflow, :form_validation_hook_enabled, true)
 
       # 2 revoked
-      two = setup_case!()
+      two = setup_case!(test_ctx)
       F.revoke_raw!(two.schema, two.rule)
       b2 = complete_503(two, "script_rejected")
 
       # 3 sha mismatch
-      three = setup_case!()
+      three = setup_case!(test_ctx)
 
       break_sha!(three, String.duplicate("b", 64))
 
       b3 = complete_503(three, "script_rejected")
 
       # 4 pin row missing
-      four = setup_case!()
+      four = setup_case!(test_ctx)
 
       drop_row!(four)
 
       b4 = complete_503(four, "script_rejected")
 
-      # 5 a version number that exists only in another tenant: a rule published in tenant one
-      # under the same key does not exist in tenant five's schema
-      five = setup_case!()
+      # 5 a version number that exists only in another tenant: a rule published in the
+      # schema of ANOTHER tenant under the same key does not exist in the schema of the
+      # tenant under test (T-4502: the case lives in the module's own tenant, so the
+      # other tenant is the one this row provisions -- ONE tenant, not five).
+      five = setup_case!(test_ctx)
 
       drop_row!(five)
 
-      F.published!(one.schema, five.rule.key, "return { ok = true }", manifest(),
+      other = F.tenant!("f4-other")
+
+      F.published!(other.schema_name, five.rule.key, "return { ok = true }", manifest(),
         hook_kind: "form_validation"
       )
 
