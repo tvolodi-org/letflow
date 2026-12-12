@@ -452,6 +452,135 @@
       "entity_definition_id": "f17c7884-0144-1801-ea8e-b5fef1b0fe27",
       "logical_shape_version": "800c43f32623370c0bd9dba12b68e2e35959cceffd1a8ea0f0b7fc1a9c7e402b",
       "name": "hr_order_reg_p"
+    },
+    {
+      "definition_json": {
+        "description": "T-4412 / HR slice H6 (docs/bp/hr/h6-timesheet.md 3.1). One kind of time of ONE employee on ONE day from ONE source (a register, not a ledger, D-225). source is 'order' (order_id names the approved order) or 'correction' (reason and actor_id). The type is restricted at install: it is read only through the HR routes. Invented data only in tests (D-261).",
+        "display_name": "HR Time Record",
+        "fields": [
+          {
+            "name": "employee_card_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "date",
+            "queried": true,
+            "required": true,
+            "type": "date"
+          },
+          {
+            "name": "kind",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "decimal_precision": 5,
+            "decimal_scale": 2,
+            "decimal_strict": true,
+            "name": "hours",
+            "type": "decimal"
+          },
+          {
+            "enum_values": [
+              "order",
+              "correction"
+            ],
+            "name": "source",
+            "required": true,
+            "type": "enum"
+          },
+          {
+            "name": "order_id",
+            "type": "string"
+          },
+          {
+            "name": "reason",
+            "type": "string"
+          },
+          {
+            "name": "actor_id",
+            "type": "string"
+          }
+        ],
+        "foreign_keys": [
+          {
+            "field": "employee_card_id",
+            "name": "fk_hr_time_record_employee_card_id",
+            "references_entity": "hr_employee_card"
+          }
+        ],
+        "name": "hr_time_record"
+      },
+      "display_name": "HR Time Record",
+      "entity_definition_id": "03a26d01-9933-2965-5781-f987cb404b01",
+      "logical_shape_version": "8950ab7b9d6e1ac0f890840bba58ea97c26bd6d8038df7329efe5ff080d35c0d",
+      "name": "hr_time_record"
+    },
+    {
+      "definition_json": {
+        "constraints": [
+          {
+            "fields": [
+              "year",
+              "month"
+            ],
+            "name": "uq_hr_timesheet_month_year_month",
+            "type": "unique"
+          }
+        ],
+        "description": "T-4412 / HR slice H6 (docs/bp/hr/h6-timesheet.md 3.1). One month of the tenant: state open or closed, who and when closed, the frozen sheet, the codes snapshot and the history. The first read of a month creates it as open. Restricted at install; read only through the HR routes.",
+        "display_name": "HR Timesheet Month",
+        "fields": [
+          {
+            "name": "year",
+            "queried": true,
+            "required": true,
+            "type": "integer"
+          },
+          {
+            "name": "month",
+            "queried": true,
+            "required": true,
+            "type": "integer"
+          },
+          {
+            "enum_values": [
+              "open",
+              "closed"
+            ],
+            "name": "state",
+            "required": true,
+            "type": "enum"
+          },
+          {
+            "name": "closed_by",
+            "type": "string"
+          },
+          {
+            "name": "closed_at",
+            "type": "datetime"
+          },
+          {
+            "name": "frozen_sheet",
+            "type": "json"
+          },
+          {
+            "name": "codes_snapshot",
+            "type": "json"
+          },
+          {
+            "name": "history",
+            "type": "json"
+          }
+        ],
+        "name": "hr_timesheet_month"
+      },
+      "display_name": "HR Timesheet Month",
+      "entity_definition_id": "baed4bfb-3917-44d5-5d01-17672ee3d2ab",
+      "logical_shape_version": "0c3aee820cc93c1a929c3da4cbc6f929fc9951bd44f41ddd2049f4c8cc449c81",
+      "name": "hr_timesheet_month"
     }
   ],
   "exported_at": "2026-10-19T00:00:00Z",
