@@ -665,38 +665,35 @@ function FirstAdminResult({
         tone={mail === 'mailed' ? 'success' : refused ? 'warning' : 'danger'}
         title={title}
       >
-        <div data-testid="tenant-first-admin-result-body">{body}</div>
-        {password && (
-          <div
-            style={{
-              display: 'grid',
-              gap: 'var(--space-2)',
-              marginTop: 'var(--space-2)',
-            }}
-          >
-            <div>
-              {f({ id: 'tenants.firstAdmin.passwordLabel' })}:{' '}
-              <code data-testid="tenant-first-admin-password">{password}</code>
-            </div>
-            <div>
-              <Button
-                variant="secondary"
-                size="sm"
-                data-testid="tenant-first-admin-copy"
-                onClick={onCopy}
+        {/* The stack of the design system (`lf-form`): no inline style for the spacing. */}
+        <div className="lf-form">
+          <div data-testid="tenant-first-admin-result-body">{body}</div>
+          {password && (
+            <div className="lf-form">
+              <div>
+                {f({ id: 'tenants.firstAdmin.passwordLabel' })}:{' '}
+                <code data-testid="tenant-first-admin-password">{password}</code>
+              </div>
+              <div>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  data-testid="tenant-first-admin-copy"
+                  onClick={onCopy}
+                >
+                  {copied ? f({ id: 'tenants.firstAdmin.copied' }) : f({ id: 'tenants.firstAdmin.copy' })}
+                </Button>
+              </div>
+              <div
+                className="lf-hint"
+                data-testid="tenant-first-admin-password-warning"
+                role="alert"
               >
-                {copied ? f({ id: 'tenants.firstAdmin.copied' }) : f({ id: 'tenants.firstAdmin.copy' })}
-              </Button>
+                {f({ id: 'tenants.firstAdmin.passwordWarning' })}
+              </div>
             </div>
-            <div
-              className="lf-hint"
-              data-testid="tenant-first-admin-password-warning"
-              role="alert"
-            >
-              {f({ id: 'tenants.firstAdmin.passwordWarning' })}
-            </div>
-          </div>
-        )}
+          )}
+        </div>
       </Banner>
     </div>
   )
