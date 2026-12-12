@@ -64,7 +64,6 @@ import TimeCodesPage from '@/pages/admin/time-codes/TimeCodesPage'
 import OfficialFormTemplatesPage from '@/pages/admin/official-forms/OfficialFormTemplatesPage'
 import MasterDataImportPage from '@/pages/admin/import/MasterDataImportPage'
 import ModuleUninstallPage from '@/pages/admin/moduleLifecycle/ModuleUninstallPage'
-import { isModulesUninstallEnabled } from '@/config/modulesUninstallFlag'
 import EntityListBrowserPage from '@/pages/entities/EntityListBrowserPage'
 import ReportBuilderPage from '@/pages/entities/ReportBuilderPage'
 import ReportsIndexPage from '@/pages/entities/ReportsIndexPage'
@@ -72,14 +71,13 @@ import { NotFoundPage } from '@/pages/NotFoundPage'
 import VerifyCertificatePage from '@/pages/VerifyCertificatePage'
 import { REGISTERED_MODULE_ROUTE_OBJECTS } from '@/modules/registry'
 
-/** REQ-630: the flag is read at render time (not import time) so a test can stub the env. */
+/** T-4490: the screen is always mounted for a holder of ModulesManage (it carries INSTALL); the REQ-630 flag,
+ *  read inside the page at render time, hides only the uninstall and reactivate sections. */
 function ModuleLifecycleRoute() {
-  return isModulesUninstallEnabled() ? (
+  return (
     <RequirePermission permission={P.ModulesManage}>
       <ModuleUninstallPage />
     </RequirePermission>
-  ) : (
-    <NotFoundPage />
   )
 }
 

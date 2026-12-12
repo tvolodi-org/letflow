@@ -1627,6 +1627,9 @@ defmodule Letflow.Api.Authorization do
   def endpoint_policy_key("GET", "/modules/hr/employees"), do: :HrAccess
   def endpoint_policy_key("POST", "/modules/hr/employees"), do: :HrAccess
   def endpoint_policy_key("GET", "/modules/hr/employees/:id"), do: :HrAccess
+  # T-4407 (HR B4): the change of a card and its change log are the HR officer's.
+  def endpoint_policy_key("PATCH", "/modules/hr/employees/:id"), do: :HrAccess
+  def endpoint_policy_key("GET", "/modules/hr/employees/:id/history"), do: :HrAccess
   # T-4434 (HR H3 B5): the tax-deduction ticks of the card are the HR officer's, like the card
   # itself. The module manifest cannot carry this key: a `route_policies` entry may only name a
   # permission of the module's own (catalog rule: `{:undeclared_route_permission, permission}`),
