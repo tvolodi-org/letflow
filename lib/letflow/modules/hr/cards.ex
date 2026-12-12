@@ -24,6 +24,27 @@ defmodule Letflow.Modules.Hr.Cards do
   The request carries no idempotency key: the unique personnel number is what stops a repeated
   create (`:code_taken`-style refusal of the org employee).
 
+  T-4407 (HR slice H1, build task B4; design `docs/bp/hr/h1-module-shell.md` sections 4.2 and 4.3)
+  adds the change of a card and its change log.
+
+  `update/4` writes the changed card fields (the record write is a whole-document replacement, so
+  the merged document is written) in ONE transaction with the org employee's `full_name`, which
+  stays equal to the three name parts (A-30), and with one audit line
+  `hr_employee_card.updated` that names the changed fields, never their values (design 4.3). The
+  rules of the create apply to the merged document; a dismissed card is read-only in H1
+  (`{:error, :card_read_only}`, design 4.2) and a change with no new value writes nothing. The
+  answer of a change carries the same `same_full_name` warning as the answer of a create (design
+  4.2, A-31): the card that is changed is not "another card".
+
+  `history/2` is the change log: the card is a versioned record, so the rows come from its own
+  event history (`Letflow.Entities.RecordHistory.events_page/5`); the create event is the
+  baseline and every later event is compared with the one before it, so a row is a CHANGE (who,
+  when, field, old value, new value). A row names every field of the card document: the H1 fields
+  and the deduction ticks of the merged H3 slice (an absent tick is an unticked one, so a tick
+  that stays unticked is not a change). The answer carries `truncated`, so a cut log is never read
+  as a whole one. No masking, encryption, reveal action or read log
+  (D-277, postponed).
+
   ## The tax-deduction ticks (T-4434, HR slice H3 build task B5)
 
   `set_deductions/4` writes the nine yes/no ticks of the tax-deduction statement and the date of
@@ -35,7 +56,9 @@ defmodule Letflow.Modules.Hr.Cards do
   alias Letflow.Audit
   alias Letflow.Entities.ManagedTypes
   alias Letflow.Entities.Record.Latest
+  alias Letflow.Entities.RecordHistory
   alias Letflow.Entities.Records
+  alias Letflow.Instances
   alias Letflow.Modules.Hr
   alias Letflow.Modules.Org
   alias Letflow.Modules.ReadApi
@@ -46,6 +69,8 @@ defmodule Letflow.Modules.Hr.Cards do
   @max_text_bytes 1000
   @default_limit 50
   @max_limit 200
+  # The events of one card the change log reads (the route has no paging in H1).
+  @history_limit 200
 
   @text_keys ~w(surname name patronymic birth_place citizenship id_doc_kind id_doc_number id_doc_issuer
                 iin registration_address residence_address family_data education)
@@ -66,13 +91,18 @@ defmodule Letflow.Modules.Hr.Cards do
   @deduction_date "tax_deduction_statement_date"
   @deduction_keys @deduction_ticks ++ [@deduction_date]
 
+  # The fields the change log compares: every field the card document carries. The H1 fields
+  # (design 4.2) and the deduction ticks of H3 (the merged slice writes them onto the same card,
+  # and the H3 design names the change log as the record of their old values).
+  @log_keys @card_keys ++ @deduction_keys
+
   @doc "Creates the org employee and its HR card in one transaction."
   @spec create(String.t(), term(), %{actor_id: String.t()}) :: {:ok, map()} | {:error, term()}
   def create(prefix, attrs, %{actor_id: actor} = _opts) when is_binary(prefix) do
     with :ok <- check_map(attrs),
          :ok <- check_keys(attrs),
          :ok <- check_card(attrs) do
-      warnings = warnings(prefix, attrs)
+      warnings = warnings(prefix, attrs, nil)
 
       Repo.transaction(fn ->
         with {:ok, emp} <- create_employee(prefix, attrs, actor),
@@ -115,6 +145,75 @@ defmodule Letflow.Modules.Hr.Cards do
     with {:ok, card} <- ReadApi.lookup(prefix, id, [@card]),
          {:ok, emp} <- ReadApi.lookup(prefix, card["org_employee_id"], [@employee]) do
       {:ok, view(card, emp)}
+    else
+      _ -> {:error, :not_found}
+    end
+  end
+
+  @doc """
+  Changes a card. `attrs` (string keys) carries the changed card fields; every other field keeps
+  its stored value. The merged document is validated with the rules of the create, so a change
+  that would break the card (an enum, the IIN, a date) is refused and writes nothing.
+
+  Refusals: `{:error, :not_found}` (no card of this tenant with that id), `{:error,
+  :card_read_only}` (a dismissed card is read-only in H1, design 4.2), `{:error,
+  {:field_invalid, key}}` and `{:error, {:field_not_allowed, key}}` (a key that is not a card
+  field: the org keys and `org_employee_id` belong to the org employee, not to the card).
+
+  The org employee keeps its `full_name` equal to the three name parts (A-30): a change of
+  `surname`, `name` or `patronymic` rewrites it in the same transaction. One audit line
+  `hr_employee_card.updated` names the changed fields, never their values (design 4.3). A change
+  with no new value writes nothing (no event, no audit line).
+  """
+  @spec update(String.t(), term(), map(), map()) :: {:ok, map()} | {:error, term()}
+  def update(prefix, id, attrs, %{actor_id: actor} = opts) when is_binary(prefix) do
+    with :ok <- check_map(attrs),
+         :ok <- check_update_keys(attrs),
+         {:ok, card} <- ReadApi.lookup(prefix, id, [@card]),
+         :ok <- check_writable(card),
+         merged = merge_card(card, attrs),
+         :ok <- check_card(merged) do
+      changed = changed_fields(card, merged)
+
+      if changed == [] do
+        with {:ok, view} <- read(prefix, id) do
+          {:ok, Map.put(view, "warnings", warnings(prefix, merged, card["record_id"]))}
+        end
+      else
+        Repo.transaction(fn ->
+          with :ok <- write_card(prefix, card, merged, actor),
+               :ok <- sync_employee_name(prefix, card, merged, opts),
+               :ok <- audit_update(prefix, actor, card["record_id"], changed),
+               {:ok, view} <- read(prefix, card["record_id"]) do
+            Map.put(view, "warnings", warnings(prefix, merged, card["record_id"]))
+          else
+            {:error, reason} -> Repo.rollback(reason)
+          end
+        end)
+      end
+    end
+  end
+
+  @doc """
+  The change log of a card: one row per changed field, oldest first -- who, when, field, old
+  value, new value. The card is a versioned record, so the rows come from its own event history
+  (`Letflow.Entities.RecordHistory.events_page/5`): the create event is the baseline and every
+  later event is compared with the one before it, so a row is a CHANGE and the old value is the
+  previous event's value.
+
+  The answer carries `truncated` (true when the card has more events than the page holds), so a
+  caller never reads a cut log as a whole one -- the same shape as the order list.
+
+  `{:error, :not_found}` for an id that is not a card of this tenant (INV-5: the same answer as
+  for an unknown id).
+  """
+  @spec history(String.t(), term()) :: {:ok, map()} | {:error, :not_found}
+  def history(prefix, id) when is_binary(prefix) do
+    with {:ok, card} <- ReadApi.lookup(prefix, id, [@card]),
+         {:ok, events} <-
+           RecordHistory.events_page(prefix, @card, card["record_id"], nil, @history_limit + 1) do
+      {page, rest} = Enum.split(events, @history_limit)
+      {:ok, %{"items" => rows(page, prefix), "truncated" => rest != []}}
     else
       _ -> {:error, :not_found}
     end
@@ -207,6 +306,67 @@ defmodule Letflow.Modules.Hr.Cards do
       resource_id: card_id,
       before_state: nil,
       after_state: %{"fields" => attrs |> Map.take(@card_keys) |> Map.keys() |> Enum.sort()}
+    }
+
+    case Audit.insert_entry(Repo, entry, prefix) do
+      {:ok, _} -> :ok
+      {:error, _} -> {:error, :audit_failed}
+    end
+  rescue
+    _ -> {:error, :audit_failed}
+  end
+
+  # The card is written as a whole document (the record write replaces it).
+  defp write_card(prefix, card, merged, actor) do
+    attrs = %{
+      entity_type: @card,
+      record_id: card["record_id"],
+      field_values: merged,
+      actor_id: actor,
+      idempotency_key: "hr-card:" <> Ecto.UUID.generate()
+    }
+
+    # scope-all: SEC-518-R1 (hr module, tenant-wide type; own-record system path)
+    case Records.update_record(attrs, prefix, ManagedTypes.owner_for!(Hr)) do
+      {:ok, _} -> :ok
+      {:error, {:record_not_found, _}} -> {:error, :not_found}
+      {:error, {:record_already_deleted, _}} -> {:error, :not_found}
+      {:error, _} = err -> err
+    end
+  end
+
+  # A-30: the org employee's `full_name` stays equal to the three name parts.
+  defp sync_employee_name(prefix, card, merged, opts) do
+    if full_name(card) == full_name(merged) do
+      :ok
+    else
+      attrs = %{"full_name" => full_name(merged)}
+
+      case Org.update_employee(prefix, card["org_employee_id"], attrs, org_opts(opts)) do
+        {:ok, _} -> :ok
+        {:error, reason} -> {:error, reason}
+      end
+    end
+  end
+
+  # The org write needs its own idempotency key (the org context raises without one).
+  defp org_opts(opts) do
+    %{
+      actor_id: Map.get(opts, :actor_id),
+      idempotency_key: "hr-card-employee:" <> Ecto.UUID.generate()
+    }
+  end
+
+  # The append-only audit chain gets the fact and the changed field NAMES, never the values
+  # (design 4.3; the org module does the same for the employee name).
+  defp audit_update(prefix, actor, card_id, fields) do
+    entry = %{
+      actor_id: actor,
+      action: "hr_employee_card.updated",
+      resource_type: @card,
+      resource_id: card_id,
+      before_state: nil,
+      after_state: %{"fields" => Enum.sort(fields)}
     }
 
     case Audit.insert_entry(Repo, entry, prefix) do
@@ -317,6 +477,34 @@ defmodule Letflow.Modules.Hr.Cards do
     end
   end
 
+  # A change carries the card fields only: the org keys and `org_employee_id` belong to the org
+  # employee, not to the card (the org employee is moved by the org module, not by the card).
+  defp check_update_keys(attrs) do
+    case Enum.find(Map.keys(attrs), &(&1 not in @card_keys)) do
+      nil -> :ok
+      key when is_binary(key) -> {:error, {:field_not_allowed, key}}
+      _ -> {:error, {:field_invalid, "attrs"}}
+    end
+  end
+
+  # The stored card fields (the record id and the type are not fields of the document).
+  defp merge_card(card, attrs) do
+    card
+    |> Map.drop(["record_id", "entity_type"])
+    |> Map.merge(attrs)
+  end
+
+  defp changed_fields(card, merged) do
+    for key <- @card_keys, Map.get(card, key) != Map.get(merged, key), do: key
+  end
+
+  defp full_name(card) do
+    ~w(surname name patronymic)
+    |> Enum.map(&Map.get(card, &1))
+    |> Enum.reject(&(is_nil(&1) or &1 == ""))
+    |> Enum.join(" ")
+  end
+
   defp check_card(attrs) do
     with :ok <- required_text(attrs, "surname"),
          :ok <- required_text(attrs, "name"),
@@ -368,10 +556,11 @@ defmodule Letflow.Modules.Hr.Cards do
     if Map.get(attrs, key) in [nil, true, false], do: :ok, else: {:error, {:field_invalid, key}}
   end
 
-  # `\z`, not `$`: a trailing newline fails.
+  # `\z`, not `$`: a trailing newline fails. The byte bound comes first: the pattern is
+  # per-character work on a value of the request (SF-01).
   defp check_iin(nil), do: :ok
 
-  defp check_iin(iin) when is_binary(iin),
+  defp check_iin(iin) when is_binary(iin) and byte_size(iin) <= 12,
     do: if(Regex.match?(~r/\A[0-9]{12}\z/, iin), do: :ok, else: {:error, {:field_invalid, "iin"}})
 
   defp check_iin(_), do: {:error, {:field_invalid, "iin"}}
@@ -429,26 +618,32 @@ defmodule Letflow.Modules.Hr.Cards do
 
   # -- warnings, list helpers, views ------------------------------------------------------------
 
-  defp warnings(prefix, attrs) do
+  # The same surname, name and patronymic as ANOTHER card is a warning in the answer, not a
+  # refusal (design 4.2, A-31). The card that is changed is not "another card": `exclude_id`
+  # is its record id (nil on create, where no card exists yet).
+  defp warnings(prefix, attrs, exclude_id) do
     names = Enum.map(~w(surname name patronymic), &Map.get(attrs, &1))
 
-    same? =
-      Repo.exists?(
-        from(r in Latest,
-          where:
-            r.entity_type == ^@card and not r.deleted and
-              fragment("?->>'surname' = ?", r.field_values, ^Enum.at(names, 0)) and
-              fragment("?->>'name' = ?", r.field_values, ^Enum.at(names, 1)) and
-              fragment(
-                "coalesce(?->>'patronymic', '') = ?",
-                r.field_values,
-                ^(Enum.at(names, 2) || "")
-              )
-        ),
-        prefix: prefix
+    query =
+      from(r in Latest,
+        where:
+          r.entity_type == ^@card and not r.deleted and
+            fragment("?->>'surname' = ?", r.field_values, ^Enum.at(names, 0)) and
+            fragment("?->>'name' = ?", r.field_values, ^Enum.at(names, 1)) and
+            fragment(
+              "coalesce(?->>'patronymic', '') = ?",
+              r.field_values,
+              ^(Enum.at(names, 2) || "")
+            )
       )
 
-    if same?, do: ["same_full_name"], else: []
+    query =
+      case exclude_id do
+        nil -> query
+        id -> from(r in query, where: r.record_id != ^id)
+      end
+
+    if Repo.exists?(query, prefix: prefix), do: ["same_full_name"], else: []
   end
 
   defp limit(params) do
@@ -546,6 +741,52 @@ defmodule Letflow.Modules.Hr.Cards do
         "record_id" => row.record_id,
         "entity_type" => row.entity_type
       })
+
+  # -- change log ------------------------------------------------------------------------------
+
+  # One row per changed field: the create event is the baseline, every later event is compared
+  # with the one before it (the pairs are the consecutive events of the card).
+  defp rows(events, prefix) do
+    names = Instances.actor_display_names(events, prefix: prefix)
+
+    events
+    |> Enum.chunk_every(2, 1, :discard)
+    |> Enum.flat_map(fn
+      [previous, current] -> diff(previous, current, names)
+      _one -> []
+    end)
+  end
+
+  defp diff(previous, current, names) do
+    before = field_values(previous)
+    after_ = field_values(current)
+
+    for key <- @log_keys,
+        changed?(key, before, after_),
+        do: %{
+          "field" => key,
+          "old_value" => Map.get(before, key),
+          "new_value" => Map.get(after_, key),
+          "actor_id" => current.actor_id,
+          "actor_display_name" => Map.get(names, current.actor_id),
+          "changed_at" => DateTime.to_iso8601(current.created_at)
+        }
+  end
+
+  # The stored document of the event (the payload of a record event).
+  defp field_values(%{payload: %{"field_values" => values}}) when is_map(values), do: values
+  defp field_values(_event), do: %{}
+
+  # A tick that was absent and is now unticked is not a change: an absent tick is an unticked one
+  # (the rule of the statement write, `same_statement?/2`). Every other field is compared by its
+  # value.
+  defp changed?(key, before, after_) do
+    if key in @deduction_ticks do
+      claimed?(before, key) != claimed?(after_, key)
+    else
+      Map.get(before, key) != Map.get(after_, key)
+    end
+  end
 
   defp view(card, emp) do
     emp = emp || %{}
