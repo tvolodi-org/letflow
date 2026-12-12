@@ -382,26 +382,28 @@ describe('the verb expect_value_shape (T-4485): a value of the right shape, and 
   }
 
   it('is a known verb and needs the element and the shape', () => {
-    const s = good()
-    s.steps[0].ui.push({ expect_value_shape: { id: 'tenant-first-admin-password', pattern: '^\\S{8,}$' } })
-    expect(validateScenario(s)).toEqual([])
-    const noId = good()
-    noId.steps[0].ui.push({ expect_value_shape: { pattern: '^\\S{8,}$' } })
-    expect(validateScenario(noId).join()).toMatch(/needs the test id of the element that holds the value/)
-    const noPattern = good()
-    noPattern.steps[0].ui.push({ expect_value_shape: { id: 'tenant-first-admin-password' } })
-    expect(validateScenario(noPattern).join()).toMatch(/needs the shape the value must have/)
-    const badPattern = good()
-    badPattern.steps[0].ui.push({ expect_value_shape: { id: 'x', pattern: '([' } })
-    expect(validateScenario(badPattern).join()).toMatch(/is not a valid pattern/)
+    expect(
+      mutate((s) => s.steps[0].ui.push({ expect_value_shape: { id: 'tenant-first-admin-password', pattern: '^\\S{8,}$' } })),
+    ).toEqual([])
+    expect(
+      mutate((s) => s.steps[0].ui.push({ expect_value_shape: { pattern: '^\\S{8,}$' } })).join(),
+    ).toMatch(/needs the test id of the element that holds the value/)
+    expect(
+      mutate((s) => s.steps[0].ui.push({ expect_value_shape: { id: 'tenant-first-admin-password' } })).join(),
+    ).toMatch(/needs the shape the value must have/)
+    expect(mutate((s) => s.steps[0].ui.push({ expect_value_shape: { id: 'x', pattern: '([' } })).join()).toMatch(
+      /is not a valid pattern/,
+    )
   })
 
   it('names no text of the screen: the catalogue check does not see it', () => {
-    const s = good()
-    s.catalogue = 'c.ts'
-    s.steps[0].ui.push({ expect_value_shape: { id: 'tenant-first-admin-password', pattern: '^\\S{8,}$' } })
     const cat = "const m = { slug: 'Slug', menu: 'Register tenant', type: 'Tenant type' }"
-    expect(validateScenario(s, cat)).toEqual([])
+    const sc: Scenario = {
+      id: 'fake', mode: 'browser', language: 'en', viewport: '1440x900', catalogue: 'c.ts',
+      steps: [{ id: 'U1', actor: 'admin', ui: [{ expect_value_shape: { id: 'tenant-first-admin-password', pattern: '^\\S{8,}$' } }] }],
+      cleanup: [{ id: 'c1', actor: 'admin', do: { api: 'GET', path: '/x' }, expect: { status: 200 } }],
+    }
+    expect(validateScenario(sc, cat)).toEqual([])
   })
 
   it('a value of the right shape passes, and the value never reaches a note', async () => {
