@@ -1153,6 +1153,14 @@ fi
 declare -a extra_args=()
 read -r -a extra_args <<< "${TEST_PARALLEL_EXTRA_ARGS:-}"
 declare -a part_start_epoch part_end_epoch
+# T-4517: what a partition was ASKED to run, kept per partition, so that the
+# retry of a partition this script's watchdog killed (Step 3.4) runs the SAME
+# partition -- the same files, the same partition index -- and not something
+# else. `partition_use_partitions` is 1 when the partition takes its files
+# from Mix's own --partitions filter and 0 when it takes an explicit file list
+# (the manifest / selective plan); `partition_file_lines` holds that explicit
+# list, newline separated (a test path holds no newline).
+declare -a partition_use_partitions partition_file_lines
 phase_start_epoch=$(date +%s)
 
 # T-1139: TEST_PARALLEL_SKIP_HEAVY=1 drops the heavy files (exam tests and :slow-tagged files,
@@ -1302,14 +1310,17 @@ test_parallel_watchdog_diag() {
 # $2 reason, already worded (e.g. "no new output for 481s
 #    (TEST_PARALLEL_OUTPUT_TIMEOUT_S=480s)")
 # $3 the partition log the seed and the tail are read from
+# $4 the marker file the kill is recorded in (T-4517: the retry of a killed
+#    partition records its own kill in a file of its own, so that the first
+#    attempt's reason stays the one the summary names).
 test_parallel_stall_report() {
-  local idx="$1" reason="$2" log="$3"
+  local idx="$1" reason="$2" log="$3" kill_marker="${4:-$tmp_dir/killed-$idx.txt}"
   local pfx seed marker_file last_test load blk marker_body
   pfx="test_parallel: ERROR partition $idx: "
   blk="$tmp_dir/stall-block-$idx.txt"
   # T-3319: kept for the end-of-run summary, which is printed long after this
   # report and would otherwise only say "no Result: line".
-  printf '%s\n' "$reason" > "$tmp_dir/killed-$idx.txt" 2>/dev/null || true
+  printf '%s\n' "$reason" > "$kill_marker" 2>/dev/null || true
   {
     echo "${pfx}${reason} -- killing the partition"
     # The ExUnit seed: "Running ExUnit with seed: 424242, max_cases: 8" on
@@ -1357,6 +1368,127 @@ test_parallel_stall_report() {
   return 0
 }
 
+# T-4517: the per-partition OUTPUT-silence watchdog, as a FUNCTION, for the
+# same reason as the file-stall watchdog above: the retry of a killed partition
+# is watched like the first run.
+#
+# $1 partition index, $2 the partition's pid, $3 the partition's log file,
+# $4 the file the kill is recorded in (the summary reads it).
+test_parallel_output_watchdog() {
+  local _w_idx="$1" _w_pid="$2" _w_log="$3" _w_marker_file="${4:-$tmp_dir/killed-$1.txt}"
+  (
+    _part_pid="$_w_pid"
+    _plog="$_w_log"
+    _last_size=-1
+    _last_change=$(date +%s)
+    _term=
+    trap '_term=1' TERM
+    while [ -z "$_term" ]; do
+      sleep 1
+      [ -n "$_term" ] && break
+      kill -0 "$_part_pid" 2>/dev/null || break
+      _size=$(wc -c < "$_plog" 2>/dev/null | tr -d '[:space:]')
+      [ -n "$_size" ] || _size=0
+      if [ "$_size" != "$_last_size" ]; then
+        # The partition said something: restart the silence clock.
+        _last_size="$_size"
+        _last_change=$(date +%s)
+        continue
+      fi
+      _now=$(date +%s)
+      _silent=$((_now - _last_change))
+      if [ "$_silent" -gt "$output_timeout_s" ]; then
+        # A partition that already reported is never killed (it may have
+        # finished between this poll and the check).
+        if grep -q '^Result: ' "$_plog" 2>/dev/null; then break; fi
+        test_parallel_stall_report "$_w_idx" "no new output for ${_silent}s (TEST_PARALLEL_OUTPUT_TIMEOUT_S=${output_timeout_s}s)" "$_plog" "$_w_marker_file"
+        kill -TERM -- "-$_part_pid" 2>/dev/null
+        sleep "$partition_kill_grace_s"
+        if kill -0 "$_part_pid" 2>/dev/null; then
+          kill -KILL -- "-$_part_pid" 2>/dev/null
+        fi
+        break
+      fi
+    done
+  ) &
+  _watchdog_pid=$!
+}
+
+# T-4517: the per-test-file stall watchdog, as a FUNCTION, so that the retry of
+# a partition this script killed (Step 3.4) is watched exactly like the first
+# run: a file that stalls AGAIN kills the retry too, instead of the retry
+# hanging on until the wall-clock bound (the extended run's bound is 3000 s --
+# longer than the shard's own job budget).
+#
+# $1 partition index, $2 the partition's pid, $3 the partition's log file,
+# $4 the file the kill is recorded in (the summary reads it).
+# Prints nothing; the pid of the watchdog it started is left in $_watchdog_pid.
+test_parallel_file_watchdog() {
+  local _w_idx="$1" _w_pid="$2" _w_log="$3" _w_marker_file="${4:-$tmp_dir/killed-$1.txt}"
+  local _w_marker="${5:-$marker_dir/current-$1.txt}"
+  (
+    _part_pid="$_w_pid"
+    _marker="$_w_marker"
+    _plog="$_w_log"
+    _term=
+    trap '_term=1' TERM
+    while [ -z "$_term" ]; do
+      sleep 1
+      [ -n "$_term" ] && break
+      kill -0 "$_part_pid" 2>/dev/null || break
+      [ -f "$_marker" ] || continue
+      # T-4501: ONE read of the marker, so that the three fields below come
+      # from the SAME snapshot. The suite rewrites the marker on every
+      # ExUnit event (write-then-rename, test/support/file_timeout_marker.ex),
+      # and three separate reads can STRADDLE that rewrite: the `progress` of
+      # a test that has just finished (the clock starts at the test's START)
+      # together with the `limit` of the NEXT test, or of none.
+      # The straddle kills a healthy partition. Measured in extended CI run
+      # 48992374096 (12 Dec 2026 15:35 UTC, scheduled run of main), shard
+      # 1/8, partition 1: the rehearsal file
+      # test/letflow/platform_processes/rehearsal3_scenario_proof_test.exs
+      # declares `file_stall_limit_s: 360` (T-3319) and its R3 test took
+      # 153.3 s; the partition was killed at "154s" of stall by the 120 s
+      # default, because the `limit=360` line was read a moment AFTER the
+      # file's entry had been replaced (the kill's own report, read a
+      # millisecond later, already named the NEXT file). Without the
+      # straddle the stall was 154 s against the declared 360 s and the
+      # partition was healthy.
+      _marker_body=$(cat "$_marker" 2>/dev/null)
+      _progress=$(printf '%s\n' "$_marker_body" | sed -n 's/^progress=//p' | head -n 1)
+      _file=$(printf '%s\n' "$_marker_body" | sed -n 's/^file=//p' | head -n 1)
+      [ -n "$_progress" ] || continue
+      [ -n "$_file" ] || continue
+      _now=$(date +%s)
+      _stall=$((_now - _progress))
+      # T-3319: the running test's own declared limit, only ever a LONGER one.
+      _limit=$file_timeout_s
+      _limit_name=TEST_PARALLEL_FILE_TIMEOUT_S
+      _declared=$(printf '%s\n' "$_marker_body" | sed -n 's/^limit=\([0-9]\{1,6\}\)$/\1/p' | head -n 1)
+      if [ -n "$_declared" ] && [ "$_declared" -gt "$_limit" ]; then
+        _limit=$_declared
+        _limit_name=file_stall_limit_s
+      fi
+      if [ "$_stall" -gt "$_limit" ]; then
+        # The partition may have finished between the marker write and this
+        # poll; a partition that already reported is never killed.
+        if grep -q '^Result: ' "$_plog" 2>/dev/null; then break; fi
+        # T-2692: the report is the shared one, so a stalled FILE and a
+        # silent PARTITION are reported the same way -- with the seed and
+        # the runner load next to the file's name.
+        test_parallel_stall_report "$_w_idx" "test file $_file has not completed a test for ${_stall}s (${_limit_name}=${_limit}s)" "$_plog" "$_w_marker_file"
+        kill -TERM -- "-$_part_pid" 2>/dev/null
+        sleep "$partition_kill_grace_s"
+        if kill -0 "$_part_pid" 2>/dev/null; then
+          kill -KILL -- "-$_part_pid" 2>/dev/null
+        fi
+        break
+      fi
+    done
+  ) &
+  _watchdog_pid=$!
+}
+
 i="$FIRST"
 while [ "$i" -le "$LAST" ]; do
   # ISS-0917 §1.3 step 3: admission control -- blocks here (bounded, never
@@ -1389,6 +1521,18 @@ while [ "$i" -le "$LAST" ]; do
         echo "test_parallel: ERROR partition $i has only heavy files and TEST_PARALLEL_SKIP_HEAVY=1 would leave it empty (mix test would then run everything)" >&2
         exit 2
       fi
+    fi
+  fi
+  # T-4517: remember what this partition runs, for its retry (Step 3.4).
+  if [ "${#partition_args[@]}" -gt 0 ]; then
+    partition_use_partitions[$i]=1
+    partition_file_lines[$i]=""
+  else
+    partition_use_partitions[$i]=0
+    if [ "${#partition_files[@]}" -gt 0 ]; then
+      partition_file_lines[$i]=$(printf '%s\n' "${partition_files[@]}")
+    else
+      partition_file_lines[$i]=""
     fi
   fi
   MIX_TEST_PARTITION="$i" MIX_BUILD_PATH="_build/test-partition-$i" LETFLOW_SKIP_ECTO_SETUP=1 \
@@ -1484,67 +1628,8 @@ while [ "$i" -le "$LAST" ]; do
   # ~26 s, so a total-duration limit would kill healthy files and a stall limit
   # does not.
   if [ "$file_timeout_s" -gt 0 ]; then
-    (
-      _part_pid=${pids[$i]}
-      _marker="$marker_dir/current-$i.txt"
-      _plog="$tmp_dir/partition-$i.log"
-      _term=
-      trap '_term=1' TERM
-      while [ -z "$_term" ]; do
-        sleep 1
-        [ -n "$_term" ] && break
-        kill -0 "$_part_pid" 2>/dev/null || break
-        [ -f "$_marker" ] || continue
-        # T-4501: ONE read of the marker, so that the three fields below come
-        # from the SAME snapshot. The suite rewrites the marker on every
-        # ExUnit event (write-then-rename, test/support/file_timeout_marker.ex),
-        # and three separate reads can STRADDLE that rewrite: the `progress` of
-        # a test that has just finished (the clock starts at the test's START)
-        # together with the `limit` of the NEXT test, or of none.
-        # The straddle kills a healthy partition. Measured in extended CI run
-        # 48992374096 (12 Dec 2026 15:35 UTC, scheduled run of main), shard
-        # 1/8, partition 1: the rehearsal file
-        # test/letflow/platform_processes/rehearsal3_scenario_proof_test.exs
-        # declares `file_stall_limit_s: 360` (T-3319) and its R3 test took
-        # 153.3 s; the partition was killed at "154s" of stall by the 120 s
-        # default, because the `limit=360` line was read a moment AFTER the
-        # file's entry had been replaced (the kill's own report, read a
-        # millisecond later, already named the NEXT file). Without the
-        # straddle the stall was 154 s against the declared 360 s and the
-        # partition was healthy.
-        _marker_body=$(cat "$_marker" 2>/dev/null)
-        _progress=$(printf '%s\n' "$_marker_body" | sed -n 's/^progress=//p' | head -n 1)
-        _file=$(printf '%s\n' "$_marker_body" | sed -n 's/^file=//p' | head -n 1)
-        [ -n "$_progress" ] || continue
-        [ -n "$_file" ] || continue
-        _now=$(date +%s)
-        _stall=$((_now - _progress))
-        # T-3319: the running test's own declared limit, only ever a LONGER one.
-        _limit=$file_timeout_s
-        _limit_name=TEST_PARALLEL_FILE_TIMEOUT_S
-        _declared=$(printf '%s\n' "$_marker_body" | sed -n 's/^limit=\([0-9]\{1,6\}\)$/\1/p' | head -n 1)
-        if [ -n "$_declared" ] && [ "$_declared" -gt "$_limit" ]; then
-          _limit=$_declared
-          _limit_name=file_stall_limit_s
-        fi
-        if [ "$_stall" -gt "$_limit" ]; then
-          # The partition may have finished between the marker write and this
-          # poll; a partition that already reported is never killed.
-          if grep -q '^Result: ' "$_plog" 2>/dev/null; then break; fi
-          # T-2692: the report is the shared one, so a stalled FILE and a
-          # silent PARTITION are reported the same way -- with the seed and
-          # the runner load next to the file's name.
-          test_parallel_stall_report "$i" "test file $_file has not completed a test for ${_stall}s (${_limit_name}=${_limit}s)" "$_plog"
-          kill -TERM -- "-$_part_pid" 2>/dev/null
-          sleep "$partition_kill_grace_s"
-          if kill -0 "$_part_pid" 2>/dev/null; then
-            kill -KILL -- "-$_part_pid" 2>/dev/null
-          fi
-          break
-        fi
-      done
-    ) &
-    file_watchdog_pids[$i]=$!
+    test_parallel_file_watchdog "$i" "${pids[$i]}" "$tmp_dir/partition-$i.log" "$tmp_dir/killed-$i.txt"
+    file_watchdog_pids[$i]=$_watchdog_pid
   fi
 
   # T-2692: per-partition OUTPUT-silence watchdog. The per-file watchdog above
@@ -1564,42 +1649,8 @@ while [ "$i" -le "$LAST" ]; do
   # The kill is reported BY NAME through the shared report: the last test that
   # started, the ExUnit seed, and the runner's load.
   if [ "$output_timeout_s" -gt 0 ]; then
-    (
-      _part_pid=${pids[$i]}
-      _plog="$tmp_dir/partition-$i.log"
-      _last_size=-1
-      _last_change=$(date +%s)
-      _term=
-      trap '_term=1' TERM
-      while [ -z "$_term" ]; do
-        sleep 1
-        [ -n "$_term" ] && break
-        kill -0 "$_part_pid" 2>/dev/null || break
-        _size=$(wc -c < "$_plog" 2>/dev/null | tr -d '[:space:]')
-        [ -n "$_size" ] || _size=0
-        if [ "$_size" != "$_last_size" ]; then
-          # The partition said something: restart the silence clock.
-          _last_size="$_size"
-          _last_change=$(date +%s)
-          continue
-        fi
-        _now=$(date +%s)
-        _silent=$((_now - _last_change))
-        if [ "$_silent" -gt "$output_timeout_s" ]; then
-          # A partition that already reported is never killed (it may have
-          # finished between this poll and the check).
-          if grep -q '^Result: ' "$_plog" 2>/dev/null; then break; fi
-          test_parallel_stall_report "$i" "no new output for ${_silent}s (TEST_PARALLEL_OUTPUT_TIMEOUT_S=${output_timeout_s}s)" "$_plog"
-          kill -TERM -- "-$_part_pid" 2>/dev/null
-          sleep "$partition_kill_grace_s"
-          if kill -0 "$_part_pid" 2>/dev/null; then
-            kill -KILL -- "-$_part_pid" 2>/dev/null
-          fi
-          break
-        fi
-      done
-    ) &
-    output_watchdog_pids[$i]=$!
+    test_parallel_output_watchdog "$i" "${pids[$i]}" "$tmp_dir/partition-$i.log" "$tmp_dir/killed-$i.txt"
+    output_watchdog_pids[$i]=$_watchdog_pid
   fi
 
   i=$((i + 1))
@@ -1644,6 +1695,175 @@ done
 
 phase_end_epoch=$(date +%s)
 echo "test_parallel: phase elapsed=$((phase_end_epoch - phase_start_epoch))s"
+
+# --- Step 3.4: T-4517 retry of a partition this script's watchdog killed -----
+#
+# A partition that one of this script's watchdogs killed (the wall-clock bound,
+# the per-test-file stall limit, the output-silence limit) never reports a
+# Result: line: the BEAM is TERMed mid-run and its ExUnit summary never
+# reaches the log. The end-of-run summary used to report that shape as "no
+# Result: line (compile/config/crash abort), exit=0" -- a diagnosis that is
+# wrong (nothing crashed; the runner killed it), and a verdict that never
+# mentions the one thing that could still be done: run the partition again.
+#
+# Extended CI run 49018001703 (12 Dec 2026, scheduled run of main), Backend
+# shard 6/8: partitions 22 and 23 were killed by the per-test-file stall limit
+# ("test file .../admission_runtime_config_test.exs has not completed a test
+# for 121s (TEST_PARALLEL_FILE_TIMEOUT_S=120s)") and the shard went red with
+# "only 2/4 partitions reported a Result: line -- missing partition(s): 22 23".
+# Both files open with a setup_all that compiles the project under MIX_ENV=prod
+# -- a cold compile on the runner's four cores, two of them at the same time --
+# so no test of the file completed inside the stall limit. The kill was the
+# runner's own bound, not a product failure.
+#
+# So a killed partition is retried ONCE here: the same partition (same index,
+# same files, same build path), bounded by the same wall-clock bound. The
+# retry is the point: what made the partition slow is usually a one-off (a
+# cold build, a loaded runner), and the second attempt runs it to the end and
+# reports a Result: line like any other partition.
+#
+# A real failure is NOT weakened by this:
+#   * a partition that reports failures keeps them (the retry's log carries the
+#     Failed: line, and the flake retry of Step 3.5 may look at it);
+#   * a partition that is killed AGAIN, or whose rerun does not report, keeps
+#     the run red -- the retry is one attempt, not a licence;
+#   * a partition that died without a Result: line and WITHOUT a kill marker
+#     (a real crash) is not retried at all: nothing here knows why it died.
+#
+# The retries run in PARALLEL with each other (one background job per killed
+# partition, waited for below): the shard's wall clock is the sum of its
+# partitions, and a serial retry of two killed partitions would add twice the
+# shard's own duration to the job -- past the extended run's 60-minute job
+# budget. The retry is bounded by `timeout` (the same bound the flake retry
+# of Step 3.5 uses): a rerun that hangs is killed, and the partition stays red.
+declare -a retry_pids retry_indices retry_exits
+declare -a retried_partition retry_note
+declare -a retry_file_watchdog_pids retry_output_watchdog_pids
+retry_started=0
+# T-4517: the rerun gets what is left of the partition's own time budget. The
+# extended run's shard job has 60 minutes and its partition bound is 50: a
+# rerun that starts when the bound is spent cannot finish inside the job
+# either, and it would cost the run the very summary that names the kill. A
+# partition in that case is NOT rerun -- the kill stays named and the run
+# stays red.
+retry_budget=$((partition_timeout_s - (phase_end_epoch - phase_start_epoch)))
+i="$FIRST"
+while [ "$i" -le "$LAST" ]; do
+  if [ -f "$tmp_dir/killed-$i.txt" ]; then
+    kill_reason=$(cat "$tmp_dir/killed-$i.txt" 2>/dev/null || true)
+    kill_elapsed=$(( ${part_end_epoch[$i]:-0} - ${part_start_epoch[$i]:-0} ))
+    if [ "$retry_budget" -le 0 ]; then
+      echo "test_parallel: ERROR partition $i was killed by this script's watchdog after ${kill_elapsed}s (${kill_reason}) -- the partition's time budget (${partition_timeout_s}s) is spent, so it is not retried" >&2
+      i=$((i + 1))
+      continue
+    fi
+    echo "test_parallel: retry: partition $i was killed by this script's watchdog after ${kill_elapsed}s (${kill_reason}) -- re-running it once (${retry_budget}s of the ${partition_timeout_s}s budget are left)"
+    if [ "${partition_use_partitions[$i]:-1}" = "1" ]; then
+      retry_args=(--partitions "$TOTAL")
+    else
+      retry_args=()
+    fi
+    retry_files=()
+    if [ -n "${partition_file_lines[$i]:-}" ]; then
+      mapfile -t retry_files <<< "${partition_file_lines[$i]}"
+    fi
+    # T-4517: the rerun publishes its progress marker into a directory of its
+    # OWN: the marker file carries the partition index, so the rerun would
+    # otherwise find the FIRST attempt's marker (a clock from minutes ago) and
+    # the file-stall watchdog would kill the rerun before it ran a test.
+    retry_marker_dir="$marker_dir/retry-$i"
+    mkdir -p "$retry_marker_dir" 2>/dev/null || true
+    MIX_TEST_PARTITION="$i" MIX_BUILD_PATH="_build/test-partition-$i" LETFLOW_SKIP_ECTO_SETUP=1 \
+      TEST_PARALLEL_FILE_MARKER_DIR="$retry_marker_dir" \
+      timeout -k "$partition_kill_grace_s" "$retry_budget" \
+      mix test ${retry_args[@]+"${retry_args[@]}"} --no-color $high_pool_demand_exclude "$@" ${extra_args[@]+"${extra_args[@]}"} ${retry_files[@]+"${retry_files[@]}"} \
+      > "$tmp_dir/partition-$i.killretry.log" 2>&1 &
+    retry_pids+=("$!")
+    retry_indices+=("$i")
+    retry_started=1
+    # T-4517: the rerun is watched like the first run: a file that stalls
+    # AGAIN kills the rerun too (the rerun's own kill is recorded in a file of
+    # its own, so the first attempt's reason stays the one the summary names).
+    if [ "$file_timeout_s" -gt 0 ]; then
+      test_parallel_file_watchdog "$i" "${retry_pids[${#retry_pids[@]}-1]}" "$tmp_dir/partition-$i.killretry.log" "$tmp_dir/killed-retry-$i.txt" "$retry_marker_dir/current-$i.txt"
+      retry_file_watchdog_pids[$i]=$_watchdog_pid
+    fi
+    if [ "$output_timeout_s" -gt 0 ]; then
+      test_parallel_output_watchdog "$i" "${retry_pids[${#retry_pids[@]}-1]}" "$tmp_dir/partition-$i.killretry.log" "$tmp_dir/killed-retry-$i.txt"
+      retry_output_watchdog_pids[$i]=$_watchdog_pid
+    fi
+  fi
+  i=$((i + 1))
+done
+
+if [ "$retry_started" = "1" ]; then
+  k=0
+  while [ "$k" -lt "${#retry_pids[@]}" ]; do
+    wait "${retry_pids[$k]}"
+    retry_exits[$k]=$?
+    # T-4517: the rerun's own watchdogs are done with it -- a watchdog that
+    # outlived its partition would keep polling a finished log and could
+    # report a stall that never happened.
+    _ridx="${retry_indices[$k]}"
+    if [ -n "${retry_file_watchdog_pids[$_ridx]:-}" ]; then
+      kill -- "-${retry_file_watchdog_pids[$_ridx]}" 2>/dev/null
+      kill "${retry_file_watchdog_pids[$_ridx]}" 2>/dev/null
+      wait "${retry_file_watchdog_pids[$_ridx]}" 2>/dev/null
+    fi
+    if [ -n "${retry_output_watchdog_pids[$_ridx]:-}" ]; then
+      kill -- "-${retry_output_watchdog_pids[$_ridx]}" 2>/dev/null
+      kill "${retry_output_watchdog_pids[_ridx]}" 2>/dev/null
+      wait "${retry_output_watchdog_pids[_ridx]}" 2>/dev/null
+    fi
+    k=$((k + 1))
+  done
+
+  k=0
+  while [ "$k" -lt "${#retry_pids[@]}" ]; do
+    i="${retry_indices[$k]}"
+    retry_exit="${retry_exits[$k]}"
+    retry_log="$tmp_dir/partition-$i.killretry.log"
+    kill_reason=$(cat "$tmp_dir/killed-$i.txt" 2>/dev/null || true)
+    kill_elapsed=$(( ${part_end_epoch[$i]:-0} - ${part_start_epoch[$i]:-0} ))
+    if [ "$retry_exit" -eq 0 ] && grep -qE '^Result: ' "$retry_log" 2>/dev/null \
+       && ! grep -qE '^Failed: ' "$retry_log" 2>/dev/null; then
+      # The rerun reported and reported no failure: the partition's verdict is
+      # the rerun's, and the kill marker goes away with the first run's log.
+      # The first run's log (the evidence of the kill) is kept beside it.
+      if [ -f "$tmp_dir/partition-$i.log" ]; then
+        mv -f "$tmp_dir/partition-$i.log" "$tmp_dir/partition-$i.killed.log" 2>/dev/null || true
+      fi
+      cp "$retry_log" "$tmp_dir/partition-$i.log"
+      exits[$i]=0
+      rm -f "$tmp_dir/killed-$i.txt"
+      retried_partition[$i]=1
+      retry_note[$i]="$kill_reason"
+      echo "test_parallel: retry: partition $i reported on the rerun ($(grep -E '^Result: ' "$retry_log" | tail -n 1)) -- the partition counts as passed"
+    else
+      # The rerun is the partition's verdict -- its failures must be counted,
+      # not hidden behind a log that never reported. The first run's log (the
+      # evidence of the kill) is kept beside it.
+      if [ -f "$tmp_dir/partition-$i.log" ]; then
+        mv -f "$tmp_dir/partition-$i.log" "$tmp_dir/partition-$i.killed.log" 2>/dev/null || true
+      fi
+      cp "$retry_log" "$tmp_dir/partition-$i.log" 2>/dev/null || true
+      exits[$i]="$retry_exit"
+      if grep -qE '^Failed: ' "$retry_log" 2>/dev/null; then
+        why="the rerun reported failures"
+      elif [ -f "$tmp_dir/killed-retry-$i.txt" ]; then
+        why="the rerun was killed by this script's watchdog again ($(cat "$tmp_dir/killed-retry-$i.txt"))"
+      elif [ "$retry_exit" -eq 124 ] || [ "$retry_exit" -eq 137 ]; then
+        why="the rerun hit the wall-clock bound (exit $retry_exit)"
+      elif [ "$retry_exit" -gt 128 ] 2>/dev/null; then
+        why="the rerun was killed (exit $retry_exit)"
+      else
+        why="the rerun reported no Result: line (exit $retry_exit)"
+      fi
+      echo "test_parallel: ERROR partition $i was killed by this script's watchdog after ${kill_elapsed}s and $why -- the partition stays red" >&2
+    fi
+    k=$((k + 1))
+  done
+fi
 
 # --- Step 3.5: T-4159 flake retry (EXTENDED run only, opt-in) ---------------
 #
@@ -1791,7 +2011,6 @@ while [ "$i" -le "$LAST" ]; do
   # failure count, not the raw exit code, is authoritative for AC3.
   partition_failed=0
   if [ "$has_result" -eq 0 ]; then
-    echo "test_parallel: WARNING partition $i has no Result: line in its log (compile/config/crash abort), exit=$ex" >&2
     # ISS-0921 (Q-912): a partition BEAM that dies with no ExUnit summary used
     # to leave only the line above. Decode the exit status (128+N = killed by
     # signal N, e.g. 137=KILL, 143=TERM -- the "someone else killed it" vs "it
@@ -1800,8 +2019,19 @@ while [ "$i" -le "$LAST" ]; do
     # T-3319: a BEAM that gets TERM shuts down noisily (an `elixir_config` /
     # `untrap_signal` "no process" EXIT) and may exit 0, which reads like a test
     # that killed a VM service. Say who killed it, next to that noise.
+    # T-4517: the partition may have been killed by THIS script's watchdog (the
+    # wall-clock bound, the per-file stall limit, the output-silence limit).
+    # That is not a "compile/config/crash abort" and not an "external kill":
+    # the runner killed it, after N seconds, for a reason it wrote down. Say
+    # exactly that, first, and say how long the partition ran -- the exit code
+    # (0, the BEAM's clean shutdown on TERM) hides it.
     if [ -f "$tmp_dir/killed-$i.txt" ]; then
-      echo "test_parallel: ERROR partition $i was killed by this script's watchdog: $(cat "$tmp_dir/killed-$i.txt") -- shutdown errors in the log below follow from that kill" >&2
+      _kill_reason=$(cat "$tmp_dir/killed-$i.txt" 2>/dev/null || true)
+      _kill_elapsed=$(( ${part_end_epoch[$i]:-0} - ${part_start_epoch[$i]:-0} ))
+      echo "test_parallel: ERROR partition $i was killed by this script's watchdog after ${_kill_elapsed}s: ${_kill_reason} -- the shutdown errors in the log below follow from that kill" >&2
+      echo "test_parallel: WARNING partition $i has no Result: line in its log (exit=$ex) -- the partition was killed, so its log carries no ExUnit summary" >&2
+    else
+      echo "test_parallel: WARNING partition $i has no Result: line in its log (compile/config/crash abort), exit=$ex" >&2
     fi
     if [ "$ex" -gt 128 ] 2>/dev/null; then
       echo "test_parallel: partition $i exit $ex = killed by signal $((ex - 128)) ($(kill -l $((ex - 128)) 2>/dev/null || echo unknown)) -- external kill or OOM, not an ExUnit failure" >&2
@@ -1828,7 +2058,9 @@ while [ "$i" -le "$LAST" ]; do
     # 1" -- and shard 7/8 partition 25 -- "partition 25: 919 tests, 0
     # properties, 0 failures, exit 1" -- were both kills of this shape.)
     if [ -f "$tmp_dir/killed-$i.txt" ]; then
-      echo "test_parallel: ERROR partition $i was killed by this script's watchdog: $(cat "$tmp_dir/killed-$i.txt") -- the shutdown errors in its log follow from that kill" >&2
+      _kill_reason=$(cat "$tmp_dir/killed-$i.txt" 2>/dev/null || true)
+      _kill_elapsed=$(( ${part_end_epoch[$i]:-0} - ${part_start_epoch[$i]:-0} ))
+      echo "test_parallel: ERROR partition $i was killed by this script's watchdog after ${_kill_elapsed}s: ${_kill_reason} -- the shutdown errors in its log follow from that kill" >&2
     fi
     partition_failed=1
   fi
@@ -1842,7 +2074,14 @@ while [ "$i" -le "$LAST" ]; do
 
   plural_p="properties"
   [ "$p" -eq 1 ] && plural_p="property"
-  echo "partition $i: $t tests, $p $plural_p, $f failures, exit $ex"
+  # T-4517: a partition that was killed by one of this script's watchdogs and
+  # then reported on the rerun says so on its own line: the counts below are
+  # the RERUN's counts, and a reader must not mistake them for the first run's.
+  if [ "${retried_partition[$i]:-0}" = "1" ]; then
+    echo "partition $i: $t tests, $p $plural_p, $f failures, exit $ex (retried once after a watchdog kill: ${retry_note[$i]:-})"
+  else
+    echo "partition $i: $t tests, $p $plural_p, $f failures, exit $ex"
+  fi
   _ps="${part_start_epoch[$i]:-}"; _pe="${part_end_epoch[$i]:-}"
   if [ -n "$_ps" ] && [ -n "$_pe" ]; then
     echo "test_parallel: partition $i elapsed=$((_pe - _ps))s start=$(date -u -d "@$_ps" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || echo unknown) end=$(date -u -d "@$_pe" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || echo unknown)"
