@@ -39,17 +39,41 @@ defmodule Letflow.TenantFirstAdminReset do
   @doc """
   Runs the action for `tenant` (a `Letflow.Identity.Tenant`) on behalf of `actor_id`.
 
-  `{:ok, %{mail: mail, password: String.t() | nil}}` -- `password` is present unless the mail went out.
+  `{:ok, %{mail: mail, password: String.t() | nil, admin_email: String.t()}}` -- `password` is
+  present unless the mail went out.
   """
   @spec run(Identity.Tenant.t(), Ecto.UUID.t(), String.t() | nil) ::
-          {:ok, %{mail: mail(), password: String.t() | nil}} | {:error, error()}
+          {:ok, %{mail: mail(), password: String.t() | nil, admin_email: String.t()}}
+          | {:error, error()}
   def run(%{id: tenant_id}, actor_id, trace_id) do
     with {:ok, email} <- first_admin_email(tenant_id),
          :ok <- configured(),
          {:ok, password} <- reset(tenant_id),
          mail = send_mail(email, password),
          :ok <- audit(tenant_id, actor_id, trace_id, mail) do
-      {:ok, %{mail: mail, password: if(mail == :mailed, do: nil, else: password)}}
+      {:ok,
+       %{mail: mail, password: if(mail == :mailed, do: nil, else: password), admin_email: email}}
+    end
+  end
+
+  @doc """
+  The address of the tenant's first administrator, as it is on record.
+
+  The oldest grant of the tenant is the first administrator's: an open grant names the e-mail, a
+  bound grant names the user (and the user's e-mail). `{:error, :no_first_admin}` when the tenant
+  has no such grant, or when it was never provisioned (no tenant schema).
+
+  T-4484: the platform administrator names the address in the confirm step of the row action, so
+  the screen reads it here -- the SAME read the action itself uses, never a second rule.
+  """
+  @spec first_admin_email(Ecto.UUID.t()) :: {:ok, String.t()} | {:error, :no_first_admin}
+  def first_admin_email(tenant_id) do
+    with {:ok, prefix} <- PendingAdminGrants.registered_prefix(tenant_id),
+         [%{grant: grant} | _rest] <- PendingAdminGrants.list(prefix: prefix),
+         email when is_binary(email) <- grant_email(grant, prefix) do
+      {:ok, email}
+    else
+      _none -> {:error, :no_first_admin}
     end
   end
 
@@ -69,17 +93,7 @@ defmodule Letflow.TenantFirstAdminReset do
     _exception -> {:error, :provisioner_failed}
   end
 
-  # The oldest grant of the tenant is the first administrator's.
-  defp first_admin_email(tenant_id) do
-    with {:ok, prefix} <- PendingAdminGrants.registered_prefix(tenant_id),
-         [%{grant: grant} | _rest] <- PendingAdminGrants.list(prefix: prefix),
-         email when is_binary(email) <- grant_email(grant, prefix) do
-      {:ok, email}
-    else
-      _none -> {:error, :no_first_admin}
-    end
-  end
-
+  # The address of a grant: an open grant names the e-mail, a bound grant the user it became.
   defp grant_email(%PendingAdminGrant{} = grant, prefix) do
     case PendingAdminGrant.state(grant) do
       :open ->

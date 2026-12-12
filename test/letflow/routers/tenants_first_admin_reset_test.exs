@@ -101,7 +101,7 @@ defmodule Letflow.Routers.TenantsFirstAdminResetTest do
 
     conn = call(ctx.target.tenant.slug, ctx.auth)
     assert conn.status == 200
-    assert %{"mail" => "mailed", "one_time_password" => nil} = json(conn)
+    assert %{"mail" => "mailed", "one_time_password" => nil, "admin_email" => @email} = json(conn)
     assert [%{to: @email, body: body}] = mails()
     assert body =~ @password
 
@@ -111,13 +111,30 @@ defmodule Letflow.Routers.TenantsFirstAdminResetTest do
     assert [%{after_state: %{"mail" => "mailed"}}] = audit(ctx.platform)
   end
 
+  test "FR8 the tenant detail carries the administrator address, for the confirm step", ctx do
+    conn =
+      conn(:get, "/#{ctx.target.tenant.slug}")
+      |> assign(:auth_context, ctx.auth)
+      |> Letflow.Routers.Tenants.call(Letflow.Routers.Tenants.init([]))
+
+    assert conn.status == 200
+    assert %{"admin_email" => @email} = json(conn)
+  end
+
   test "FR2 refused by the allow-list: nothing mailed, the password is in the answer", ctx do
     stub = Stub.start!([{200, %{"password" => @password}}])
     configure!(stub)
 
     conn = call(ctx.target.tenant.slug, ctx.auth)
     assert conn.status == 200
-    assert %{"mail" => "refused_allow_list", "one_time_password" => @password} = json(conn)
+
+    assert %{
+             "mail" => "refused_allow_list",
+             "one_time_password" => @password,
+             "admin_email" => @email
+           } =
+             json(conn)
+
     assert mails() == []
   end
 

@@ -153,6 +153,24 @@ Facts checked against the REAL screen (these were UNVERIFIED in the first versio
   recorded with `record_text` (after their fields are filled, before their button is pressed), so the run says what the
   person saw instead of showing a picture whose text cannot be read.
 
+### 5c. An API step that must HOLD something (T-4507, scenario BP-PLATFORM-01-first-admin-ui.json)
+
+- `expect.status` says which status the answer must carry. `expect.json` says what the answer must HOLD: a map of a
+  path of the answer to the value at it. A path names a list item by its KEY, never by its position
+  (`$.installed_modules[?module_id=org].module_id`), so a list that grows cannot move a read.
+- A path that the answer does not carry FAILS the step, and the one failure line names what is missing:
+  `step U9 | verb do GET /api/v1/me/modules | expected org, locations, catalog_items, stock | saw missing: locations,
+  catalog_items, stock`. The values of the paths that are there are not shown, only what is missing.
+- The reader of the answer is `jsonPath`/`jsonVerdict` of web/tests/e2e/uat-browser/format.ts; the driver plays them in
+  `apiStep`. The guard (web/tests/unit/uatBrowserFormat.test.ts) holds every scenario file of test/uat/browser/ against
+  the rules of this page.
+- The example: the four default modules of a fresh tenant, read after its first administrator signed in. The route
+  lists the ACTIVE modules of the tenant only, so a module that is NOT ACTIVE for this tenant is absent and the step
+  is red. The example tenant is registered from the OPERATOR route, which installs no default modules at all (it
+  carries no lifecycle row, so the platform step `tenant.install_default_modules` is a no-op), so the example's step
+  waits (`blocked_by`) for the change that makes a registered tenant get its default modules; when that lands the
+  marker comes off and the step reads the four by their id.
+
 ## 6. Files and how the leg gets them
 
 - Folder: test/uat/browser/ (new; test/uat/processes/ is untouched). Name: `<BP-ID>-<name>.json`, one process row

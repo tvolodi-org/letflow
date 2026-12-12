@@ -12,13 +12,30 @@ export interface TaskMessages {
   filterGroup: string
   filterAll: string
   searchPlaceholder: string
-  newest: string
-  oldest: string
   emptyTitle: string
+  /** SR-13 (T-4481): the title of an empty list names the status the user picked. */
+  emptyTitlePending: string
+  emptyTitleCompleted: string
+  emptyTitleCancelled: string
   emptyText: string
   pickTask: string
   colTask: string
   colDocument: string
+  /** SR-13 (T-4481): the columns of the task list that the server can order by. */
+  colCreated: string
+  colStatus: string
+  colIssuer: string
+  colAssignee: string
+  colInstance: string
+  /** SR-13 (T-4481): the status filter and its values. */
+  statusFilter: string
+  statusAll: string
+  statusPending: string
+  statusCompleted: string
+  statusCancelled: string
+  /** SR-13 (T-4481): the direction a sorted column is in, read out by a screen reader. */
+  sortAsc: string
+  sortDesc: string
     issuedBy: string
   linesOne: string
   linesMany: string
@@ -102,9 +119,18 @@ export const TASK_MESSAGES: Record<UiLocale, TaskMessages> = {
   en: {
     title: 'My Tasks', close: 'Close', eyebrow: 'Work', lede: 'Documents waiting for you to post, approve or reverse them.', listPane: 'Tasks',
     filterMe: 'My Tasks', filterGroup: 'Group Tasks', filterAll: 'All Tasks',
-    searchPlaceholder: 'Search tasks…', newest: 'Newest first', oldest: 'Oldest first',
-    emptyTitle: 'No pending tasks', emptyText: 'Nothing is waiting for you in this view.', pickTask: 'Select a task to see its document.',
+    searchPlaceholder: 'Search tasks…',
+    emptyTitle: 'No tasks',
+    emptyTitlePending: 'No pending tasks',
+    emptyTitleCompleted: 'No completed tasks',
+    emptyTitleCancelled: 'No cancelled tasks',
+    emptyText: 'Nothing is waiting for you in this view.', pickTask: 'Select a task to see its document.',
     colTask: 'Task', colDocument: 'Document', issuedBy: 'Issued by',
+    colCreated: 'Created', colStatus: 'Status', colIssuer: 'Issuer', colAssignee: 'Assignee',
+    colInstance: 'Instance ID',
+    statusFilter: 'Status', statusAll: 'All statuses', statusPending: 'Pending',
+    statusCompleted: 'Completed', statusCancelled: 'Cancelled',
+    sortAsc: 'ascending', sortDesc: 'descending',
     linesOne: '1 line', linesMany: '{n} lines', moreLines: '+{n} more',
     claim: 'Claim', claiming: 'Claiming…', complete: 'Complete', completing: 'Working…',
     actions: { post: 'Post', approve: 'Approve', reverse: 'Reverse' },
@@ -170,9 +196,18 @@ export const TASK_MESSAGES: Record<UiLocale, TaskMessages> = {
   ru: {
     title: 'Мои задачи', close: 'Закрыть', eyebrow: 'Работа', lede: 'Документы, которые ждут проведения, утверждения или сторнирования.', listPane: 'Задачи',
     filterMe: 'Мои задачи', filterGroup: 'Задачи группы', filterAll: 'Все задачи',
-    searchPlaceholder: 'Поиск задач…', newest: 'Сначала новые', oldest: 'Сначала старые',
-    emptyTitle: 'Нет задач в ожидании', emptyText: 'В этом списке для вас ничего нет.', pickTask: 'Выберите задачу, чтобы увидеть документ.',
+    searchPlaceholder: 'Поиск задач…',
+    emptyTitle: 'Нет задач',
+    emptyTitlePending: 'Нет задач в ожидании',
+    emptyTitleCompleted: 'Нет выполненных задач',
+    emptyTitleCancelled: 'Нет отменённых задач',
+    emptyText: 'В этом списке для вас ничего нет.', pickTask: 'Выберите задачу, чтобы увидеть документ.',
     colTask: 'Задача', colDocument: 'Документ', issuedBy: 'Оформил',
+    colCreated: 'Создана', colStatus: 'Статус', colIssuer: 'Оформил', colAssignee: 'Исполнитель',
+    colInstance: 'ID экземпляра',
+    statusFilter: 'Статус', statusAll: 'Все статусы', statusPending: 'В ожидании',
+    statusCompleted: 'Выполнена', statusCancelled: 'Отменена',
+    sortAsc: 'по возрастанию', sortDesc: 'по убыванию',
     linesOne: '1 строка', linesMany: 'Строк: {n}', moreLines: 'ещё {n}',
     claim: 'Взять в работу', claiming: 'Беру…', complete: 'Выполнить', completing: 'Выполняется…',
     actions: { post: 'Провести', approve: 'Утвердить', reverse: 'Сторнировать' },
@@ -238,9 +273,18 @@ export const TASK_MESSAGES: Record<UiLocale, TaskMessages> = {
   kk: {
     title: 'Менің тапсырмаларым', close: 'Жабу', eyebrow: 'Жұмыс', lede: 'Өткізуді, бекітуді немесе сторнолауды күтетін құжаттар.', listPane: 'Тапсырмалар',
     filterMe: 'Менің тапсырмаларым', filterGroup: 'Топ тапсырмалары', filterAll: 'Барлық тапсырмалар',
-    searchPlaceholder: 'Тапсырмаларды іздеу…', newest: 'Алдымен жаңалары', oldest: 'Алдымен ескілері',
-    emptyTitle: 'Күтіп тұрған тапсырма жоқ', emptyText: 'Бұл тізімде сізді ешнәрсе күтіп тұрған жоқ.', pickTask: 'Құжатты көру үшін тапсырманы таңдаңыз.',
+    searchPlaceholder: 'Тапсырмаларды іздеу…',
+    emptyTitle: 'Тапсырма жоқ',
+    emptyTitlePending: 'Күтіп тұрған тапсырма жоқ',
+    emptyTitleCompleted: 'Орындалған тапсырма жоқ',
+    emptyTitleCancelled: 'Бас тартылған тапсырма жоқ',
+    emptyText: 'Бұл тізімде сізді ешнәрсе күтіп тұрған жоқ.', pickTask: 'Құжатты көру үшін тапсырманы таңдаңыз.',
     colTask: 'Тапсырма', colDocument: 'Құжат', issuedBy: 'Рәсімдеген',
+    colCreated: 'Құрылған', colStatus: 'Күй', colIssuer: 'Рәсімдеген', colAssignee: 'Орындаушы',
+    colInstance: 'Дана ID',
+    statusFilter: 'Күй', statusAll: 'Барлық күйлер', statusPending: 'Күтіп тұр',
+    statusCompleted: 'Орындалды', statusCancelled: 'Бас тартылды',
+    sortAsc: 'өсу бойынша', sortDesc: 'азаю бойынша',
     linesOne: '1 жол', linesMany: 'Жол саны: {n}', moreLines: 'тағы {n}',
     claim: 'Жұмысқа алу', claiming: 'Алынуда…', complete: 'Орындау', completing: 'Орындалуда…',
     actions: { post: 'Өткізу', approve: 'Бекіту', reverse: 'Сторнолау' },
