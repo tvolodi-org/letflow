@@ -36,7 +36,7 @@ function Hint(): JSX.Element | null {
   if (data.some((m) => PRODUCT_MODULE_IDS.includes(m.module_id))) return null
   const t = hintMessages[locale]
   return (
-    <div data-testid="modules-first-login-hint">
+    <div className="lf-install-hint" data-testid="modules-first-login-hint">
       <Banner tone="info" title={t.title}>
         <ol>
           <li><Link to="/admin/module-lifecycle">{t.step1}</Link></li>

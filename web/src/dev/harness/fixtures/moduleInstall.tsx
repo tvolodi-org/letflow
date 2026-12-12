@@ -30,6 +30,7 @@ const routes: FixtureRoute[] = [
   ...makeRoutes(null),
   modulesRoute,
   { match: (p) => p === '/api/v1/definitions/startable', reply: () => ({ status: 200, body: STARTABLE_SAMPLE }) },
+  { match: (p) => /^\/api\/v1\/(definitions|instances|tasks)$/.test(p), reply: () => ({ status: 200, body: { items: [], next_cursor: null, count: 0 } }) },
   { match: (p) => p === '/api/v1/dlq', reply: () => ({ status: 200, body: { items: [] } }) },
 ]
 
