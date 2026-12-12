@@ -72,6 +72,45 @@ const taskAccess: AccessState = {
   info: { roles: [], platform_tenant: false, user_id: ME, permissions: ['TasksRead', 'TasksComplete'] },
 }
 
+/** T-4524: a COMPLETED task of the platform register-tenant process. Its submitted values are a definition
+ *  list whose labels are sentences ("Realm ID (leave empty to have one made)"), and the record pane is
+ *  narrow (the task list takes 70 % of the work area since SR-13, T-4481): the label column of the design
+ *  list is max-content, so it took the whole pane and the value column collapsed to nothing (the value was
+ *  drawn as a one-character strip at the edge of the pane). The screen shows the values of such a task. */
+const T2 = 'cccccccc-0000-4000-8000-000000000002'
+const I2 = 'aaaaaaaa-bbbb-4ccc-8ddd-000000000002'
+const completedVariables = {
+  slug: 'uat-tmp-knownco',
+  name: 'UAT registration uat-tmp-knownco',
+  hostname: 'uat-tmp-knownco.letflow.qa.bizdala.com',
+  admin_email: 'uat-tmp-knownco@gmail.com',
+  realm_id: '',
+  tenant_type: 'test',
+  invitation_language: 'en',
+}
+const completedRow = {
+  id: T2, instance_id: I2, token_id: 't2', node_id: 'tenant_data', node_name: 'tenant_data', status: 'COMPLETED',
+  assignee_type: 'USER', assignee_ref: ME, definition_name: 'platform.register_tenant', created_at: ago(3),
+  form_schema: {
+    properties: {
+      slug: { type: 'string', title: 'Slug' },
+      name: { type: 'string', title: 'Name' },
+      hostname: { type: 'string', title: 'Hostname' },
+      admin_email: { type: 'string', title: 'Administrator e-mail' },
+      realm_id: { type: 'string', title: 'Realm ID (leave empty to have one made)' },
+      tenant_type: { type: 'string', title: 'Tenant type' },
+      invitation_language: { type: 'string', title: 'Invitation language' },
+    },
+  },
+}
+const completedTaskRoutes: FixtureRoute[] = [
+  { match: (p, m) => p === '/api/v1/tasks/inbox' && m === 'GET', reply: () => ({ status: 200, body: { items: [completedRow], next_cursor: null, count: 1 } }) },
+  { match: (p, m) => p.startsWith('/api/v1/tasks/') && m === 'GET', reply: () => ({ status: 200, body: completedRow }) },
+  { match: (p, m) => /^\/api\/v1\/instances\/[^/]+\/history$/.test(p) && m === 'GET', reply: () => ({ status: 200, body: [{ actor_id: ME }] }) },
+  { match: (p, m) => /^\/api\/v1\/instances\/[^/]+$/.test(p) && m === 'GET', reply: () => ({ status: 200, body: { id: I2, variables: completedVariables } }) },
+  { match: (p, m) => p === '/api/v1/entities/query' && m === 'POST', reply: () => ({ status: 200, body: { items: [], next_cursor: null } }) },
+]
+
 const rolloutRowRunning = { rollout: { id: 'r-run', module_id: 'assets', to_version: '1.4.0', status: 'running', halt_after: 3, consecutive_failures: 0, started_at: '2026-11-10T09:00:00Z', completed_at: null, halted_at: null }, counts: { succeeded: 1, pending: 1 } }
 const rolloutRowHalted = { rollout: { id: 'r-halt', module_id: 'exam', to_version: '2.1.0', status: 'halted', halt_after: 2, consecutive_failures: 2, started_at: '2026-11-10T08:00:00Z', completed_at: null, halted_at: '2026-11-10T08:30:00Z' }, counts: { succeeded: 3, pending: 7 } }
 const rolloutDetailRunning = { rollout: rolloutRowRunning.rollout, outcomes: [{ tenant_id: 'ten-1', status: 'succeeded', error_code: null, plan_hash: null, attempted_at: '2026-11-10T09:05:00Z', completed_at: '2026-11-10T09:06:00Z' }] }
@@ -101,6 +140,18 @@ export function listDetailSlice5Screens(taskInboxRoutes: FixtureRoute[], moduleR
     {
       name: 'tasks-inbox-post',
       routes: [...makeRoutes(null), ...taskInboxRoutes],
+      initialPath: '/tasks',
+      render: inShell(
+        taskAccess,
+        <>
+          <TaskInboxPage />
+          <AutoSelectFirst selector="[data-testid='task-row']" />
+        </>,
+      ),
+    },
+    {
+      name: 'tasks-inbox-completed',
+      routes: [...makeRoutes(null), ...completedTaskRoutes],
       initialPath: '/tasks',
       render: inShell(
         taskAccess,

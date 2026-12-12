@@ -312,7 +312,7 @@ export function TaskDetail({ taskId, onClose, m, locale, userId }: {
       </dl>
 
       {Object.keys(properties).length > 0 && (
-        <div className="lf-form__section">
+        <div className="lf-form__section lf-taskvalues">
           <h3 className="lf-form__title">{m.taskForm}</h3>
           {completed ? (
             <dl className="lf-dl" data-testid="task-form-submitted">
