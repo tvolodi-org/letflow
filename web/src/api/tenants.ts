@@ -15,6 +15,22 @@ export interface Tenant {
   tenant_type: 'production' | 'test'
 }
 
+// The columns GET /api/v1/tenants can sort by (SR-12, T-4477): the name the query parameter carries.
+export const TENANT_SORT_COLUMNS = ['display_name', 'slug', 'idp_realm', 'status', 'created'] as const
+export type TenantSortColumn = (typeof TENANT_SORT_COLUMNS)[number]
+
+/** The status the list can be filtered by; `undefined` means every status. */
+export type TenantStatusFilter = 'active' | 'inactive'
+
+export interface TenantListFilters {
+  search?: string
+  cursor?: string
+  page_size?: number
+  status?: TenantStatusFilter
+  sort?: TenantSortColumn
+  direction?: 'asc' | 'desc'
+}
+
 // Real backend envelope: lib/letflow/api/pagination.ex's Page struct
 // (`@derive {Jason.Encoder, only: [:items, :next_cursor, :count]}`) via
 // lib/letflow/routers/tenants.ex's handle_list/1. There has never been a
@@ -24,10 +40,20 @@ export interface TenantListResponse {
   items: Tenant[]
   next_cursor: string | null
   count: number // length(items) for the CURRENT PAGE ONLY — never a cross-page total.
+  /**
+   * What the server actually applied (SR-12): the status filter, the sort column and the direction.
+   * Every field is null when the request named none of them. The listing answers the ORDER of the
+   * server, so the screen never sorts the rows itself.
+   */
+  applied?: {
+    status: TenantStatusFilter | null
+    sort: TenantSortColumn | null
+    direction: 'asc' | 'desc' | null
+  }
 }
 
 export const tenantsApi = {
-  list: (params?: { search?: string; cursor?: string; page_size?: number }) =>
+  list: (params?: TenantListFilters) =>
     client.get<TenantListResponse>('/api/v1/tenants', params as Record<string, unknown>),
 
   getBySlug: (slug: string) =>

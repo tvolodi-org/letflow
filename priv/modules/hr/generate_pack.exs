@@ -19,6 +19,8 @@ entity_types = ~w(
   hr_order_reg_ls
   hr_order_reg_k
   hr_order_reg_p
+  hr_time_record
+  hr_timesheet_month
 )
 
 # Mirrors solution_pack.ex's atomize_definition_json/1 whitelists, for the sole

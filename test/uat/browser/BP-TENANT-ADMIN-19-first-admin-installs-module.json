@@ -1,0 +1,226 @@
+{
+  "id": "BP-TENANT-ADMIN-19-first-admin-installs-module",
+  "bp_entry": "BP-TENANT-ADMIN-19",
+  "mode": "browser",
+  "language": "en",
+  "viewport": "1440x900",
+  "description": "The first administrator of a FRESH tenant (row BP-TENANT-ADMIN-19, with BP-TENANT-ADMIN-02 and BP-TENANT-ADMIN-03): the robot registers ONE throw-away TEST-type tenant through the platform's own registration form (a made-up uat-tmp-<run> address and a made-up first administrator on a gmail.com-style address, never a real mailbox), signs in as that administrator on the tenant's OWN address (the invitation mail of the QA Mailpit carries the one-time password; the administrator is made to set a new one), sees the Modules entry of the menu and the first-login hint on the home screen, installs ONE product module (assets; its dependencies - catalog_items, codes, locations, org and stock - are installed by default in every new tenant, so the first press succeeds), takes on the Users screen the role the module's menu needs (the Storekeeper role, which the tenant's assets row grants the assets read and post; the colleague is an invented account of this run), and sees the module's menu items in the menu of the company. The tenant is deactivated and purged at the end: a purge answer other than 200 fails the scenario. NOTHING of a real person is in the run. LIMIT (named, not hidden): the menu of the COLLEAGUE himself is not read, because Letflow cannot make a sign-in for a user it made (the 'Create sign-in' switch of the product is off; decision 0072 D1, REQ-801), so the run reads the menu of the administrator, who holds the module's access as the organisation administrator. The words of the identity provider's pages are kept as TEXT (the verb record_text and the mail step), so a reader of the run gets what the person saw and not only a picture whose text cannot be read.",
+  "inputs": [
+    "slug",
+    "hostname_suffix",
+    "new_password",
+    "colleague_password"
+  ],
+  "defaults": {
+    "hostname_suffix": "letflow.qa.bizdala.com",
+    "new_password": "Uat-${run_id}-Pw1!",
+    "colleague_password": "Uat-${run_id}-Pw2!"
+  },
+  "actors": {
+    "tenant_admin": {
+      "login": "blank",
+      "base": "https://${slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "admin",
+      "says": "The platform administrator opens the Register tenant entry of the menu: the start form of the registration opens with its fields.",
+      "ui": [
+        { "open": "menu:Register tenant" },
+        { "expect_visible": "Slug" },
+        { "expect_visible": "Administrator e-mail" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U2",
+      "actor": "admin",
+      "says": "The administrator fills every field of the form. The company of this run is a TEST-type tenant that is purged at the end; its short name and its address are made up (uat-tmp-<run>), and the administrator's address is on gmail.com, never a real mailbox. Tenant type and Invitation language are plain text boxes today, so they are typed (the format page, section 2).",
+      "ui": [
+        { "fill": { "Slug": "${slug}" } },
+        { "fill": { "Name": "UAT modules ${slug}" } },
+        { "fill": { "Hostname": "${slug}.${hostname_suffix}" } },
+        { "fill": { "Administrator e-mail": "${slug}@gmail.com" } },
+        { "fill": { "Tenant type": "test" } },
+        { "fill": { "Invitation language": "en" } },
+        { "screenshot": "form-filled" }
+      ]
+    },
+    {
+      "id": "U3",
+      "actor": "admin",
+      "says": "The administrator completes the task: the user sees the success text and no generic failure.",
+      "ui": [
+        { "click": "Complete" },
+        { "expect_text": "Task completed" },
+        { "expect_not_text": "The action failed" }
+      ]
+    },
+    {
+      "id": "U4",
+      "actor": "admin",
+      "says": "Provisioning is done: the tenant record carries the realm the process made (its last provisioning step binds it). The record is read through the tenant registry, as the operator's own session sees it.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants/${slug}"
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "realm": "$.idp_realm_id"
+      },
+      "poll": {
+        "every_s": 5,
+        "for_s": 150
+      }
+    },
+    {
+      "id": "U5",
+      "actor": "admin",
+      "says": "The invitation mail of the new tenant's first administrator arrives in the QA Mailpit; the one-time password is read from its body (Temporary password: ...). The subject and the first lines of the mail are kept as text of the run, with the password masked out of them.",
+      "mail": {
+        "to": "${slug}@gmail.com",
+        "subject": "Your workspace account",
+        "save": {
+          "first_password": "^Temporary password: (.+)$"
+        }
+      },
+      "poll": {
+        "every_s": 5,
+        "for_s": 150
+      }
+    },
+    {
+      "id": "U6",
+      "actor": "tenant_admin",
+      "says": "The administrator opens the tenant's own address: the sign-in page of the identity provider. The words of that page (its host, its headings, its field labels, its button) are kept as text, so the run carries what the person saw and not only a picture of it.",
+      "ui": [
+        { "open": "/" },
+        { "fill": { "Username or email": "${slug}@gmail.com" } },
+        { "fill": { "Password": "${first_password}" } },
+        { "record_text": "the sign-in page of the identity provider" },
+        { "click": "Sign In" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U7",
+      "actor": "tenant_admin",
+      "says": "The administrator is made to set a new password; sets one and submits. The words of that page are kept as text too (the value of a password field is never part of them).",
+      "ui": [
+        { "expect_visible": "Update password" },
+        { "fill": { "New Password": "${new_password}" } },
+        { "fill": { "Confirm password": "${new_password}" } },
+        { "record_text": "the password-change page of the identity provider" },
+        { "click": "Submit" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U8",
+      "actor": "tenant_admin",
+      "says": "The home screen of the new tenant: the first-login hint tells the administrator that the menu is almost empty and how the modules come into it, and the Module lifecycle entry of the menu is there - the entry that leads to installing a module.",
+      "ui": [
+        { "expect_visible": "Your menu is almost empty. Three steps to see your modules:" },
+        { "expect_visible": "Module lifecycle" },
+        { "record_text": "the home screen of the new tenant with the first-login hint" }
+      ],
+      "wait_s": 90
+    },
+    {
+      "id": "U9",
+      "actor": "tenant_admin",
+      "says": "The administrator opens the Module lifecycle entry: the install section with the modules of the product and the order they come in.",
+      "ui": [
+        { "open": "menu:Module lifecycle" },
+        { "expect_visible": "Install modules" },
+        { "expect_row": "Assets" },
+        { "record_text": "the install section of the Module lifecycle screen" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U10",
+      "actor": "tenant_admin",
+      "says": "The administrator installs the assets module. The button of the row is found by its test id: every row of the table carries a button named Install, so the visible text alone does not name the one of this row. The confirmation of the dialog is found by its test id for the same reason (the table's buttons are named Install as well). The dialog names what the menu of the module needs before the install is confirmed, and the server's own message names the module it installed; the Installed state on the page is a presence check (the modules of the default list carry it too), the proof that THIS module is installed is the message and the first-login hint that is gone in U12.",
+      "ui": [
+        { "click": { "id": "install-assets" } },
+        { "expect_visible": "Install assets?" },
+        { "expect_visible": "Its menu items appear for people who hold:" },
+        { "screenshot": "install-dialog" },
+        { "click": { "id": "confirm-dialog-confirm" } },
+        { "expect_text": "Module assets is installed." },
+        { "expect_visible": "Installed" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U11",
+      "actor": "tenant_admin",
+      "says": "The administrator takes on the Users screen the role the module's menu needs: a colleague of this run (an invented account, never a real person) is created with the Storekeeper role - the role the assets module's menu needs in this company, because the tenant's assets row grants the storekeeper the assets read and post. The screen opens the new user's own page, where the role stands and is kept.",
+      "ui": [
+        { "open": "menu:Users" },
+        { "expect_visible": "+ New User" },
+        { "click": "+ New User" },
+        { "expect_visible": "Create user" },
+        { "fill": { "Username": "uat-assets-${run_id}" } },
+        { "fill": { "Display name": "UAT Assets ${run_id}" } },
+        { "fill": { "Email": "uat-assets-${run_id}@example.test" } },
+        { "fill": { "Password": "${colleague_password}" } },
+        { "check": "Storekeeper" },
+        { "screenshot": "before-create" },
+        { "click": "Create user" },
+        { "expect_visible": "Role assignments" },
+        { "expect_visible": "Storekeeper" },
+        { "click": "Save changes" },
+        { "expect_text": "Saved" },
+        { "record_text": "the user page of the new colleague" }
+      ],
+      "wait_s": 90
+    },
+    {
+      "id": "U12",
+      "actor": "tenant_admin",
+      "says": "The menu of the company carries the items of the installed module, and the first-login hint is gone (the company has a product module now). The menu of the colleague himself is not read here: Letflow cannot make a sign-in for a user it made, so the run reads the menu of the administrator, who holds the module's access as the organisation administrator.",
+      "ui": [
+        { "open": "/" },
+        { "expect_visible": "Asset documents" },
+        { "expect_visible": "Asset balances" },
+        { "expect_not_text": "Your menu is almost empty. Three steps to see your modules:" },
+        { "record_text": "the menu of the company with the installed module" }
+      ],
+      "wait_s": 90
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "says": "Deactivate the throw-away tenant.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants/${slug}/deactivate",
+        "body": {}
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "c2",
+      "actor": "admin",
+      "says": "Purge it: a TEST-type tenant must be purgeable; any answer but 200 fails the scenario.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants/${slug}/purge",
+        "body": {}
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ]
+}
