@@ -37,6 +37,7 @@ import { approvalRulesMessages } from '@/pages/admin/approval-rules/approvalRule
 import { approvalRoutesMessages } from '@/pages/admin/approval-routes/approvalRoutesMessages'
 import { numberSequencesMessages } from '@/pages/admin/number-sequences/numberSequencesMessages'
 import { timeCodesMessages } from '@/pages/admin/time-codes/timeCodesMessages'
+import { tenantsMessages } from '@/pages/admin/tenants/tenantsMessages'
 import { ledgerSettingsMessages } from '@/pages/admin/ledger-settings/ledgerSettingsMessages'
 import { officialFormsMessages } from '@/pages/admin/official-forms/officialFormsMessages'
 import { assetsMessages } from '@/modules/assets/assetsMessages'
@@ -366,6 +367,8 @@ const KK_SAME_AS_RU_OK: Record<string, string> = {
   'maintenance:maintenance.calendar.wd5': 'the Kazakh abbreviation of Сенбі is written the same as the Russian one',
   'maintenance:maintenance.common.dash': 'dash: the same typographic dash in Russian and Kazakh',
   'procurement:procurement.dash': 'dash: the same typographic dash in Russian and Kazakh',
+  'tenants:tenants.col.slug': 'loanword, same spelling in Kazakh',
+  'tenants:tenants.badge.test': 'the Kazakh word for a test is written the same as the Russian one',
 };
 
 /** Lists `<catalog>:<key> = value` for every kk value that is the ru value (not en) and not allowlisted. */
@@ -471,6 +474,10 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
 
   it('timeCodesMessages: all en keys in ru/kk, no empty values', () => {
     checkFlatCatalog('timeCodes', timeCodesMessages)
+  })
+
+  it('tenantsMessages: all en keys in ru/kk, no empty values', () => {
+    checkFlatCatalog('tenants', tenantsMessages)
   })
 
   it('officialFormsMessages: all en keys in ru/kk, no empty values', () => {
@@ -716,6 +723,7 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
       ['instanceDetail', instanceDetailMessages],
       ['definitions', definitionsMessages],
       ['startEntry', startEntryMessages],
+      ['tenants', tenantsMessages],
     ]
     const copies = flat.flatMap(([name, cat]) => kkRussianCopies(name, cat))
     expect(
