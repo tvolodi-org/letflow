@@ -14,10 +14,14 @@ defmodule Letflow.SecurityProbe.G12AdvisoryGateTest do
   The gate is `mix letflow.advisory_gate`
   (`lib/mix/tasks/letflow.advisory_gate.ex`): it reads the three real advisory sources (Hex via
   `mix hex.audit`, npm via `npm audit --omit=dev`, Dart via the OSV `Pub` ecosystem), keeps the
-  advisories that hit a **production** dependency at **medium** severity or above, and fails
+  advisories that hit a **production** dependency at **high** severity or above, and fails
   unless every one of them is covered by an entry of `priv/security/advisory-allow.json` that has
   not expired. The SAST half scans `lib/` with the rules of the same module and fails on a
   finding `priv/security/sast-allow.json` does not accept.
+
+  The threshold is the owner rule D-273 (2026-12-12): the routine gate blocks on HIGH and
+  CRITICAL only, and a MEDIUM (or lower) advisory is reported as an informational row for the
+  weekly security audit instead of turning `main` red on its own.
 
   The probe is mechanical: no model, no network, no clock, no database. The network half runs in
   the CI step that calls the gate; the decision half (severity, production scope, allow-list,
@@ -68,6 +72,42 @@ defmodule Letflow.SecurityProbe.G12AdvisoryGateTest do
     assert verdict.status == :pass
     assert verdict.blocking == []
     assert [{:below_threshold, _advisory}] = verdict.informational
+  end
+
+  test "G12: a medium advisory does not block the gate, it is reported for the weekly audit",
+       ctx do
+    medium = find_advisory(ctx.advisories, "GHSA-0000-seeded-medium")
+    assert medium != nil, "the seeded feed carries no medium advisory"
+
+    verdict = Gate.evaluate([medium], [], ctx.packages)
+
+    # The owner rule D-273 (2026-12-12): the routine gate blocks on HIGH and CRITICAL
+    # only. A MEDIUM advisory is reported and left to the weekly security audit -- a
+    # medium advisory must not turn `main` red on its own.
+    assert verdict.status == :pass
+    assert verdict.blocking == []
+
+    assert [{:below_threshold, advisory}] = verdict.informational
+    assert advisory.id == "GHSA-0000-seeded-medium"
+    assert advisory.severity == "medium"
+  end
+
+  test "G12: a critical advisory blocks the gate at the default threshold", ctx do
+    critical = %{
+      id: "GHSA-0000-seeded-critical",
+      aliases: [],
+      ecosystem: :hex,
+      package: "plug",
+      version: "1.20.3",
+      severity: "critical",
+      title: "Seeded case: a critical advisory always blocks."
+    }
+
+    verdict = Gate.evaluate([critical], [], ctx.packages)
+
+    assert verdict.status == :fail
+    assert [{blocking, :not_accepted}] = verdict.blocking
+    assert blocking.id == "GHSA-0000-seeded-critical"
   end
 
   test "G12: an advisory on a test-only dependency is out of scope", ctx do
@@ -189,6 +229,23 @@ defmodule Letflow.SecurityProbe.G12AdvisoryGateTest do
            "the advisory gate step is continue-on-error: it would not block a pull request"
   end
 
+  test "G12: the CI step does not lower the gate threshold below high" do
+    workflow = File.read!(@ci_workflow)
+
+    steps = String.split(workflow, ~r/\n      - name: /)
+    gate_steps = Enum.filter(steps, &(&1 =~ "letflow.advisory_gate"))
+
+    assert gate_steps != [], "no CI step runs the advisory gate"
+
+    # The owner rule D-273 (2026-12-12): the routine gate blocks on HIGH and CRITICAL. A
+    # CI step that lowered the threshold to medium would turn `main` red on a medium
+    # advisory again -- the exact failure the rule ended.
+    for step <- gate_steps do
+      refute step =~ ~r/--severity[= ]+(medium|moderate|low)\b/,
+             "the CI step lowers the advisory threshold below the owner rule D-273"
+    end
+  end
+
   test "G12: the advisory gate is a Mix task of this repository" do
     assert Mix.Task.get("letflow.advisory_gate") == Gate
   end
@@ -303,6 +360,12 @@ defmodule Letflow.SecurityProbe.G12AdvisoryGateTest do
 
     assert output =~ "advisory gate: PASS"
     assert output =~ "accepted hex/plug EEF-CVE-2026-120287"
+
+    # The MEDIUM advisory of the same feed is PRINTED as an informational row and does
+    # not block: the weekly security audit lists the medium advisories from these rows
+    # (owner rule D-273, 2026-12-12).
+    assert output =~
+             "below_threshold hex/plug 1.20.3 GHSA-0000-seeded-medium severity=medium"
   end
 
   @tag :tmp_dir
@@ -487,7 +550,11 @@ defmodule Letflow.SecurityProbe.G12AdvisoryGateTest do
       }
     ]
 
-    verdict = Gate.evaluate(advisories, allow, packages, today: ~D[2026-01-01])
+    # The recorded SARIF report carries a MEDIUM advisory (CVSS 5.5), so the threshold is
+    # pinned to "medium" here: this case is about the allow-list entry, not about the
+    # policy of the default threshold.
+    verdict =
+      Gate.evaluate(advisories, allow, packages, today: ~D[2026-01-01], threshold: "medium")
 
     assert verdict.status == :pass
     assert verdict.blocking == []
@@ -535,7 +602,15 @@ defmodule Letflow.SecurityProbe.G12AdvisoryGateTest do
     verdict = Gate.evaluate(advisories, [], packages, today: ~D[2026-01-01])
 
     assert verdict.status == :fail
-    assert length(verdict.blocking) == 4
+
+    # The recorded npm report names four advisories of the same package: two HIGH and two
+    # MODERATE. At the default threshold (owner rule D-273) the HIGH ones block and the
+    # MODERATE ones are reported for the weekly audit.
+    assert length(verdict.blocking) == 2
+    assert Enum.all?(verdict.blocking, fn {advisory, _why} -> advisory.severity == "high" end)
+
+    below = Enum.filter(verdict.informational, &match?({:below_threshold, _}, &1))
+    assert length(below) == 2
     refute Enum.any?(verdict.blocking, fn {_adv, _why} -> false end)
   end
 

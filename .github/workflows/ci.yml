@@ -891,11 +891,14 @@ jobs:
       # G-12 (team repository docs/security-coverage.md 4): the PR-blocking dependency advisory
       # gate. It reads the three real advisory sources -- `mix hex.audit` (hex.pm), `npm audit
       # --omit=dev` (the npm registry) and the OSV `Pub` ecosystem (osv.dev, the real advisory
-      # source for Dart: pub has no audit tool of its own) -- and fails on a medium+ advisory in
+      # source for Dart: pub has no audit tool of its own) -- and fails on a HIGH+ advisory in
       # a PRODUCTION dependency that priv/security/advisory-allow.json does not accept with an
       # expiry date in the future. The step is NOT continue-on-error: it blocks the pull
-      # request, which is the whole point of the gap. The SAST half of the same task is a probe
-      # of the backend suite (test/letflow/security_probe/g12_advisory_gate_test.exs).
+      # request, which is the whole point of the gap. The threshold is the default of the task
+      # (@default_severity in lib/mix/tasks/letflow.advisory_gate.ex): the owner rule D-273
+      # (2026-12-12) leaves MEDIUM and lower to the weekly security audit -- the gate PRINTS
+      # them as informational rows and does NOT block on them. The SAST half of the same task is
+      # a probe of the backend suite (test/letflow/security_probe/g12_advisory_gate_test.exs).
       - name: Dependency advisory gate (mix letflow.advisory_gate)
         if: needs.changes.outputs.backend != 'false'
         run: python3 -I -B "$GITHUB_WORKSPACE/scripts/ci_job_deadline.py" -- mix letflow.advisory_gate
