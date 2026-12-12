@@ -132,7 +132,12 @@ defmodule Letflow.Modules.Hr.Timesheets do
          true <- rec.field_values["source"] == "correction",
          true <- in_month?(rec.field_values["date"], year, month) do
       # scope-all: SEC-518-R1 (hr module, tenant-wide type; own-record system path)
-      attrs = %{entity_type: @record, record_id: uuid, actor_id: actor}
+      attrs = %{
+        entity_type: @record,
+        record_id: uuid,
+        actor_id: actor,
+        idempotency_key: "hr-time-del:" <> Ecto.UUID.generate()
+      }
 
       with {:ok, _} <- Records.delete_record(attrs, prefix, ManagedTypes.owner_for!(Hr)) do
         line = %{
@@ -516,7 +521,11 @@ defmodule Letflow.Modules.Hr.Timesheets do
         case Records.create_record(entry, prefix, ManagedTypes.owner_for!(Hr)) do
           {:ok, _} -> reread(prefix, year, month)
           # A concurrent first read created it: the unique (year, month) refuses the second.
-          {:error, _} -> reread(prefix, year, month)
+          {:error, reason} ->
+            case reread(prefix, year, month) do
+              {:ok, _} = ok -> ok
+              _ -> {:error, {:month_unavailable, reason}}
+            end
         end
     end
   end
