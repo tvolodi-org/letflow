@@ -181,20 +181,27 @@ export function DataTable<TRow>(props: DataTableProps<TRow>): React.ReactElement
 
   function handleHeaderClick(col: DataTableColumn<TRow>, id: string): void {
     if (!col.sortable) return
-    // The rule of the direction is one rule: a new column starts ascending, the same column flips.
-    const nextDirection: 'asc' | 'desc' =
-      sortState.columnId !== id
-        ? 'asc'
-        : sortState.direction === 'asc'
-          ? 'desc'
-          : 'asc'
     // ISS-0662: deferred by one macrotask — see web/src/utils/deferClickState.ts.
     deferClickState(() => {
       if (controlled) {
+        // The rule of the direction is one rule: a new column starts ascending, the same column flips.
+        // The page owns the order, so it is told which direction the click applies.
+        const nextDirection: 'asc' | 'desc' =
+          sortState.columnId !== id
+            ? 'asc'
+            : sortState.direction === 'asc'
+              ? 'desc'
+              : 'asc'
         props.onSortChange?.(id, nextDirection)
         return
       }
-      setInternalSort({ columnId: id, direction: nextDirection })
+      // The browser owns the order: the state is read from the state itself, so a second click in the
+      // same task flips the direction as it did before the controlled mode existed.
+      setInternalSort((prev) =>
+        prev.columnId !== id
+          ? { columnId: id, direction: 'asc' }
+          : { columnId: id, direction: prev.direction === 'asc' ? 'desc' : 'asc' },
+      )
     })
   }
 
