@@ -102,4 +102,11 @@ export const hrEmployeeScreens: HarnessScreen[] = [
     routes: [cardRoute, historyRoute, orgUnitRoute],
     render: () => page(<HrEmployeeCardPage />),
   },
+  {
+    name: 'hr-employee-card-history',
+    initialPath: '/admin/hr/employees/card-1',
+    routePattern: '/admin/hr/employees/:id',
+    routes: [cardRoute, historyRoute, orgUnitRoute],
+    render: () => page(<HrEmployeeCardPage initialTab="history" />),
+  },
 ]

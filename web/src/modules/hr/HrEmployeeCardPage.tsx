@@ -37,7 +37,7 @@ function valueOf(card: HrCard, key: string): string {
   return String(value)
 }
 
-function HrEmployeeCardInner() {
+function HrEmployeeCardInner({ initialTab = 'card' }: { initialTab?: 'card' | 'history' }) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   const toast = useToast()
@@ -47,7 +47,7 @@ function HrEmployeeCardInner() {
   const queryClient = useQueryClient()
   const { id = '' } = useParams()
 
-  const [tab, setTab] = useState('card')
+  const [tab, setTab] = useState<string>(initialTab)
   const [editing, setEditing] = useState(false)
   const [values, setValues] = useState<HrEmployeeValues>({})
 
@@ -268,10 +268,12 @@ function HrEmployeeCardInner() {
   )
 }
 
-export default function HrEmployeeCardPage() {
+/** The card of an employee (HR slice H1, build row W2). `initialTab` opens the screen on a tab; the route
+ *  leaves it on the card, the harness fixture of the change log opens it on the history. */
+export default function HrEmployeeCardPage({ initialTab }: { initialTab?: 'card' | 'history' } = {}) {
   return (
     <HrIntlProvider>
-      <HrEmployeeCardInner />
+      <HrEmployeeCardInner initialTab={initialTab} />
     </HrIntlProvider>
   )
 }

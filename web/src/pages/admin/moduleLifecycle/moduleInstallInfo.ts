@@ -15,7 +15,7 @@ export const INSTALLABLE_MODULES: readonly InstallableModule[] = [
   { id: 'stock', dependsOn: ['catalog_items', 'codes', 'locations', 'org'], permissions: ['StockRead', 'StockPost'] },
   { id: 'assets', dependsOn: ['catalog_items', 'codes', 'locations', 'org', 'stock'], permissions: ['AssetsRead', 'AssetsPost'] },
   { id: 'maintenance', dependsOn: ['assets'], permissions: ['MaintenanceRead', 'MaintenanceOrderManage'] },
-  { id: 'hr', dependsOn: ['org'], permissions: ['HrOfficersManage'] },
+  { id: 'hr', dependsOn: ['org'], permissions: ['HrOfficersManage', 'HrAccess'] },
   { id: 'procurement', dependsOn: ['org', 'catalog_items'], permissions: ['ProcurementRequestRead', 'ProcurementRequestWrite'] },
 ]
 
@@ -72,7 +72,7 @@ export const moduleLifecycleMessages: Record<UiLocale, ModuleLifecycleMessages> 
     uninstall: 'Uninstall',
     uninstallTitle: (id) => `Uninstall ${id}?`,
     moduleName: { codes: 'Codes', stock: 'Stock', assets: 'Assets', maintenance: 'Maintenance', hr: 'HR', procurement: 'Procurement' },
-    access: { codes: 'Nothing to give', stock: 'Role "Storekeeper"', assets: 'A group with the assets access (read, post)', maintenance: 'A group with the maintenance access (read, orders)', hr: 'A group with the HR officers access', procurement: 'A group with the purchase requests access (read, write)' },
+    access: { codes: 'Nothing to give', stock: 'Role "Storekeeper"', assets: 'A group with the assets access (read, post)', maintenance: 'A group with the maintenance access (read, orders)', hr: 'A group with the HR officers access, and the HR access of each Chief HR Officer', procurement: 'A group with the purchase requests access (read, write)' },
   },
   ru: {
     installHeading: 'Установка модулей',
@@ -97,7 +97,7 @@ export const moduleLifecycleMessages: Record<UiLocale, ModuleLifecycleMessages> 
     uninstall: 'Удалить',
     uninstallTitle: (id) => `Удалить ${id}?`,
     moduleName: { codes: 'Коды', stock: 'Склад', assets: 'Активы', maintenance: 'Обслуживание', hr: 'Кадры', procurement: 'Закупки' },
-    access: { codes: 'Ничего назначать не нужно', stock: 'Роль «Кладовщик»', assets: 'Группа с доступом к активам (чтение, проведение)', maintenance: 'Группа с доступом к обслуживанию (чтение, заказы)', hr: 'Группа с доступом кадровых специалистов', procurement: 'Группа с доступом к заявкам на закупку (чтение, запись)' },
+    access: { codes: 'Ничего назначать не нужно', stock: 'Роль «Кладовщик»', assets: 'Группа с доступом к активам (чтение, проведение)', maintenance: 'Группа с доступом к обслуживанию (чтение, заказы)', hr: 'Группа с доступом кадровых специалистов и права HR у ответственных за HR', procurement: 'Группа с доступом к заявкам на закупку (чтение, запись)' },
   },
   kk: {
     installHeading: 'Модульдерді орнату',
@@ -122,6 +122,6 @@ export const moduleLifecycleMessages: Record<UiLocale, ModuleLifecycleMessages> 
     uninstall: 'Жою',
     uninstallTitle: (id) => `${id} жою керек пе?`,
     moduleName: { codes: 'Кодтар', stock: 'Қойма', assets: 'Активтер', maintenance: 'Қызмет көрсету', hr: 'Кадрлар', procurement: 'Сатып алу' },
-    access: { codes: 'Ештеңе тағайындау қажет емес', stock: '«Қоймашы» рөлі', assets: 'Активтерге қолжетімділігі бар топ (оқу, өткізу)', maintenance: 'Қызмет көрсетуге қолжетімділігі бар топ (оқу, тапсырыстар)', hr: 'Кадр мамандарының қолжетімділігі бар топ', procurement: 'Сатып алу өтініштеріне қолжетімділігі бар топ (оқу, жазу)' },
+    access: { codes: 'Ештеңе тағайындау қажет емес', stock: '«Қоймашы» рөлі', assets: 'Активтерге қолжетімділігі бар топ (оқу, өткізу)', maintenance: 'Қызмет көрсетуге қолжетімділігі бар топ (оқу, тапсырыстар)', hr: 'Кадр мамандарының қолжетімділігі бар топ және HR жауаптыларының HR құқығы', procurement: 'Сатып алу өтініштеріне қолжетімділігі бар топ (оқу, жазу)' },
   },
 }
