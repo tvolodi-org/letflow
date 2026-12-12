@@ -13,6 +13,8 @@ import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { ACCESS_FIXTURES, accessState, type AccessFixtureName } from '@/auth/access/fixtures'
 import { P } from '@/auth/access'
 import { NAV_ITEMS } from '@/components/layout/AppShell'
+import { ToastContainer } from '@/components/ui/Toast'
+import { clearAllToasts } from '@/hooks/useToast'
 import { router } from '@/router'
 import { FORBIDDEN_MESSAGE, GENERIC_MESSAGE, NOT_FOUND_MESSAGE, describeModuleTransitionError } from '../moduleLifecycleErrors'
 expect.extend(jestDomMatchers)
@@ -60,6 +62,8 @@ function renderRoute(fixture: AccessFixtureName) {
           <Routes>
             <Route path={'/' + PATH} element={element} />
           </Routes>
+          {/* The toast the page fires on a successful install (the shell mounts it in the app). */}
+          <ToastContainer />
         </MemoryRouter>
       </AccessStateProvider>
     </QueryClientProvider>,
@@ -76,6 +80,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
+  clearAllToasts()
   vi.unstubAllEnvs()
   vi.clearAllMocks()
 })
@@ -131,7 +136,7 @@ describe('G gating', () => {
     renderRoute('tenantAdmin')
     vi.mocked(client.post).mockResolvedValue({})
     fireEvent.click(await screen.findByTestId('install-stock'))
-    expect(screen.getByText(/Needs these modules first: catalog_items, Codes/)).toBeInTheDocument()
+    expect(screen.getByText(/Needs these modules first: Organisation, Locations, Catalogue items, Codes/)).toBeInTheDocument()
     expect(screen.getByTestId('installable-modules-table')).toHaveTextContent('Storekeeper')
     fireEvent.change(screen.getByTestId('install-rationale'), { target: { value: 'we count stock' } })
     const before = modulesGets()
@@ -141,13 +146,40 @@ describe('G gating', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Module stock is installed.')
   })
 
+  it('G7 the base modules are installable and an installed one shows as installed', async () => {
+    vi.stubEnv('VITE_MODULES_UNINSTALL_ENABLED', '')
+    vi.mocked(client.get).mockResolvedValue({ installed_modules: [{ module_id: 'org', version: '1' }] })
+    renderRoute('tenantAdmin')
+    expect(await screen.findByTestId('install-locations')).toBeInTheDocument()
+    expect(await screen.findByTestId('install-catalog_items')).toBeInTheDocument()
+    expect(await screen.findByTestId('install-codes')).toBeInTheDocument()
+    // The installed one shows its state, not a button.
+    expect(await screen.findByTestId('installed-org')).toBeInTheDocument()
+    expect(screen.queryByTestId('install-org')).toBeNull()
+  })
+
+  it('G8 a refusal names every missing dependency, in the install order', async () => {
+    vi.stubEnv('VITE_MODULES_UNINSTALL_ENABLED', '')
+    renderRoute('tenantAdmin')
+    vi.mocked(client.post).mockRejectedValue(apiError(422, { detail: 'missing dependency: org' }))
+    fireEvent.click(await screen.findByTestId('install-hr'))
+    fireEvent.click(screen.getByTestId('confirm-dialog-confirm'))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('HR needs: Organisation.')
+    expect(alert).toHaveTextContent('Install the missing ones, in this order.')
+    expect(screen.getByTestId('confirm-dialog')).toContainElement(alert)
+  })
+
   it('G6 a refused install (missing dependency 422) shows the order hint, no success', async () => {
     vi.stubEnv('VITE_MODULES_UNINSTALL_ENABLED', '')
     renderRoute('tenantAdmin')
-    vi.mocked(client.post).mockRejectedValue(apiError(422, {}))
+    vi.mocked(client.post).mockRejectedValue(apiError(422, { detail: 'missing dependency: stock' }))
     fireEvent.click(await screen.findByTestId('install-assets'))
     fireEvent.click(screen.getByTestId('confirm-dialog-confirm'))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Install the modules it needs first')
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('needs:')
+    expect(alert).toHaveTextContent('Stock')
+    expect(screen.getByTestId('confirm-dialog')).toContainElement(alert)
     expect(screen.queryByRole('status')).toBeNull()
   })
 

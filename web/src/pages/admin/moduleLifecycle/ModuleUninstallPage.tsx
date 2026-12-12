@@ -13,11 +13,13 @@ import { DataTable } from '@/components/ui/DataTable'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { useInstalledModules } from '@/hooks/useInstalledModules'
+import { useToast } from '@/hooks/useToast'
 import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
 import { tenantModulesApi, type TenantModuleTransitionResult } from '@/api/tenantModules'
 import { isModulesUninstallEnabled } from '@/config/modulesUninstallFlag'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
 import { INSTALLABLE_MODULES, moduleLifecycleMessages, type InstallableModule } from './moduleInstallInfo'
+import { describeInstallError } from './installErrors'
 import { describeModuleTransitionError, type ModuleTransitionError } from './moduleLifecycleErrors'
 
 const th: React.CSSProperties = { textAlign: 'left', padding: '.5rem .75rem', borderBottom: '2px solid var(--border-default)' }
@@ -53,6 +55,7 @@ function ErrorView({ error }: { error: ModuleTransitionError }): React.ReactElem
 export default function ModuleUninstallPage({ initialInstall }: { initialInstall?: string } = {}): React.ReactElement {
   const qc = useQueryClient()
   const tenantKeys = useTenantScopedQueryKeys()
+  const toast = useToast()
   const modulesQuery = useInstalledModules()
   const modules = modulesQuery.data ?? []
 
@@ -68,12 +71,12 @@ export default function ModuleUninstallPage({ initialInstall }: { initialInstall
 
   // T-4490: the flag hides only the uninstall and reactivate halves; install is always there.
   const lifecycleEnabled = isModulesUninstallEnabled()
-  const t = moduleLifecycleMessages[useUiLocale()]
+  const locale = useUiLocale()
+  const t = moduleLifecycleMessages[locale]
   const installedIds = new Set(modules.map((m) => m.module_id))
   const [installPending, setInstallPending] = useState<string | null>(initialInstall ?? null)
   const [installReason, setInstallReason] = useState('')
-  const [installError, setInstallError] = useState(false)
-  const [installDone, setInstallDone] = useState<string | null>(null)
+  const [installError, setInstallError] = useState<string | null>(null)
 
   const refreshModules = () => qc.invalidateQueries({ queryKey: tenantKeys.me.modules() })
   const doneText = (r: TenantModuleTransitionResult) => `Module ${r.module_id} is now ${r.status}.`
@@ -111,15 +114,18 @@ export default function ModuleUninstallPage({ initialInstall }: { initialInstall
   const installMutation = useMutation({
     mutationFn: (v: { id: string; rationale: string }) => tenantModulesApi.install(v.id, v.rationale),
     onSuccess: (_r, v) => {
-      setInstallError(false)
-      setInstallDone(t.done(v.id))
+      setInstallError(null)
+      // T-4505: the result is a notification (the toast the product uses elsewhere), and the list
+      // refreshes, so the module shows as Installed.
+      toast.success(t.done(v.id))
+      setInstallPending(null)
       void refreshModules()
     },
-    onError: () => {
-      setInstallDone(null)
-      setInstallError(true)
+    onError: (err, v) => {
+      setInstallError(describeInstallError(err, v.id, installedIds, locale, t.moduleName))
+      // Already installed: the list is stale, refresh it.
+      if ((err as { status?: unknown } | null)?.status === 409) void refreshModules()
     },
-    onSettled: () => setInstallPending(null),
   })
 
   const installBody = (id: string | null) => {
@@ -132,8 +138,7 @@ export default function ModuleUninstallPage({ initialInstall }: { initialInstall
 
   const confirmInstall = () => {
     if (installPending === null || installMutation.isPending) return
-    setInstallError(false)
-    setInstallDone(null)
+    setInstallError(null)
     installMutation.mutate({ id: installPending, rationale: installReason.trim() || t.rationaleDefault })
   }
 
@@ -191,7 +196,7 @@ export default function ModuleUninstallPage({ initialInstall }: { initialInstall
                         <StatusPill tone="success" glyph="dot">{t.installed}</StatusPill>
                       </span>
                     ) : (
-                      <Button variant="primary" size="sm" disabled={installMutation.isPending} onClick={() => setInstallPending(m.id)} data-testid={`install-${m.id}`}>
+                      <Button variant="primary" size="sm" disabled={installMutation.isPending} onClick={() => { setInstallError(null); setInstallPending(m.id) }} data-testid={`install-${m.id}`}>
                         {t.install}
                       </Button>
                     ),
@@ -199,8 +204,6 @@ export default function ModuleUninstallPage({ initialInstall }: { initialInstall
               ]}
             />
           </div>
-          {installError && <div role="alert">{t.failed}</div>}
-          {installDone && <div role="status">{installDone}</div>}
         </section>
 
         {lifecycleEnabled && (
@@ -299,8 +302,9 @@ export default function ModuleUninstallPage({ initialInstall }: { initialInstall
         confirmText={t.confirm}
         cancelText={t.cancel}
         isLoading={installMutation.isPending}
+        error={installError}
         onConfirm={confirmInstall}
-        onCancel={() => setInstallPending(null)}
+        onCancel={() => { setInstallPending(null); setInstallError(null) }}
       />
 
       <ConfirmDialog
