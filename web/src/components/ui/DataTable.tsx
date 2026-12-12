@@ -36,6 +36,11 @@ export interface DataTableColumn<TRow> {
   render?: (row: TRow) => React.ReactNode
   sortable?: boolean
   sortValue?: (row: TRow) => string | number
+  /**
+   * The accessible name of the sort button of this column (SR-12, T-4478). The page owns the texts, so it
+   * passes them in; the direction in the name is the one the click would apply.
+   */
+  sortAriaLabel?: (state: { direction: 'asc' | 'desc' | 'none' }) => string
   align?: 'start' | 'end'
   /** Mono type, never wrapped (codes, ids, dates). */
   mono?: boolean
@@ -67,6 +72,14 @@ export interface DataTableProps<TRow> {
   labels?: { loading: string; retry: string }
   /** Ref of the `<table>` (column resize attaches to it). */
   tableRef?: React.Ref<HTMLTableElement>
+  /**
+   * The sort the SERVER applied (SR-12, T-4478). With this prop the table does not sort the rows itself:
+   * the rows keep the order the server sent, and a header click calls `onSortChange` instead of moving rows.
+   * Without it the table keeps its own sort state (the rows are sorted in the browser).
+   */
+  sort?: { columnId: string | null; direction: 'asc' | 'desc' }
+  /** The header of a sortable column was clicked; the direction is the one the click applies. */
+  onSortChange?: (columnId: string, direction: 'asc' | 'desc') => void
 }
 
 interface Resolved<TRow> {
@@ -113,7 +126,11 @@ export function DataTable<TRow>(props: DataTableProps<TRow>): React.ReactElement
   } = props
   const labels = props.labels ?? DEFAULT_LABELS
 
-  const [sortState, setSortState] = useState<SortState>({ columnId: null, direction: 'asc' })
+  const [internalSort, setInternalSort] = useState<SortState>({ columnId: null, direction: 'asc' })
+  // The server owns the order when the page passes `sort`: the table then shows that state and asks the
+  // page to fetch the new order instead of moving the rows itself.
+  const controlled = props.sort !== undefined
+  const sortState: SortState = props.sort ?? internalSort
 
   const resolved = useMemo(() => resolveColumns(columns), [columns])
 
@@ -130,9 +147,14 @@ export function DataTable<TRow>(props: DataTableProps<TRow>): React.ReactElement
 
   // Stable between renders: a fresh array each render makes the sorted row model recompute, whose
   // change hook resets the page index and re-renders the table without end once `data` has changed.
+  // In the controlled (server-sorted) mode the sorting state stays empty: the rows keep the order of
+  // the server, and the browser never sorts them a second time.
   const sorting = useMemo<SortingState>(
-    () => (sortState.columnId ? [{ id: sortState.columnId, desc: sortState.direction === 'desc' }] : []),
-    [sortState.columnId, sortState.direction],
+    () =>
+      controlled || !sortState.columnId
+        ? []
+        : [{ id: sortState.columnId, desc: sortState.direction === 'desc' }],
+    [controlled, sortState.columnId, sortState.direction],
   )
 
   const table = useReactTable({
@@ -161,7 +183,21 @@ export function DataTable<TRow>(props: DataTableProps<TRow>): React.ReactElement
     if (!col.sortable) return
     // ISS-0662: deferred by one macrotask — see web/src/utils/deferClickState.ts.
     deferClickState(() => {
-      setSortState((prev) =>
+      if (controlled) {
+        // The rule of the direction is one rule: a new column starts ascending, the same column flips.
+        // The page owns the order, so it is told which direction the click applies.
+        const nextDirection: 'asc' | 'desc' =
+          sortState.columnId !== id
+            ? 'asc'
+            : sortState.direction === 'asc'
+              ? 'desc'
+              : 'asc'
+        props.onSortChange?.(id, nextDirection)
+        return
+      }
+      // The browser owns the order: the state is read from the state itself, so a second click in the
+      // same task flips the direction as it did before the controlled mode existed.
+      setInternalSort((prev) =>
         prev.columnId !== id
           ? { columnId: id, direction: 'asc' }
           : { columnId: id, direction: prev.direction === 'asc' ? 'desc' : 'asc' },
@@ -189,6 +225,9 @@ export function DataTable<TRow>(props: DataTableProps<TRow>): React.ReactElement
                     : 'none'
                   : undefined
                 const SortIcon = isActive ? (sortState.direction === 'asc' ? ArrowUp : ArrowDown) : ArrowUpDown
+                const sortAriaLabel = col.sortAriaLabel?.({
+                  direction: isActive ? sortState.direction : 'none',
+                })
                 return (
                   <th
                     key={id}
@@ -199,7 +238,7 @@ export function DataTable<TRow>(props: DataTableProps<TRow>): React.ReactElement
                     onClick={() => handleHeaderClick(col, id)}
                   >
                     {col.sortable ? (
-                      <button type="button" className="lf-sort">
+                      <button type="button" className="lf-sort" aria-label={sortAriaLabel}>
                         {header}
                         <span data-testid={isActive ? `datatable-sort-indicator-${id}` : undefined} className="lf-sort__icon">
                           <SortIcon className="lf-icon" aria-hidden="true" />

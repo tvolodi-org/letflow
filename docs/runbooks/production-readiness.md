@@ -314,7 +314,8 @@ when they are unset, and the CI risk-tier tool (`lib/letflow/risk_tier.ex:88`) c
 Not in these tables, because the backend code does not read them: the variables of the release start script itself
 (for example `RELEASE_COOKIE`), `POSTGRES_PASSWORD` (read by the database container; `deploy/.env.example`) and the
 `VITE_*` settings of the web app, which are fixed when the bundle is built (`web/src`; the QA deploy script passes
-`VITE_OIDC_AUTHORITY` and `VITE_OIDC_CLIENT_ID`).
+`VITE_OIDC_AUTHORITY` and `VITE_OIDC_CLIENT_ID`, and -- QA only -- `VITE_MODULES_UNINSTALL_ENABLED`, the build flag
+that shows the module lifecycle screen; every other build, the CI one included, leaves it off).
 
 ### How to re-check this list
 

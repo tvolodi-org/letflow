@@ -85,6 +85,8 @@ defmodule Letflow.Entities.ManagedTypesCallersTest do
   # REQ-660: the org legal company and site writers write under the org Owner.
   @org_masters "lib/letflow/modules/org/masters.ex"
   @hr_cards "lib/letflow/modules/hr/cards.ex"
+  # T-4412: the HR month sheet creates the month row under the hr Owner.
+  @hr_timesheets "lib/letflow/modules/hr/timesheets.ex"
   # T-4425: the HR draft order writers write under the hr Owner.
   @hr_orders "lib/letflow/modules/hr/orders.ex"
   # REQ-664: the catalog lot writers (create/update/retire) write under the catalog_items Owner.
@@ -152,6 +154,7 @@ defmodule Letflow.Entities.ManagedTypesCallersTest do
                        [
                          @hr_cards,
                          @hr_orders,
+                         @hr_timesheets,
                          @locations_links,
                          @locations_tree,
                          @maintenance_classes,
@@ -773,6 +776,7 @@ defmodule Letflow.Entities.ManagedTypesCallersTest do
                  [
                    @hr_cards,
                    @hr_orders,
+                   @hr_timesheets,
                    @locations_links,
                    @locations_tree,
                    @maintenance_classes,

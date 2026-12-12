@@ -1,0 +1,18 @@
+{
+  "name": "hr_time_record",
+  "display_name": "HR Time Record",
+  "description": "T-4412 / HR slice H6 (docs/bp/hr/h6-timesheet.md 3.1). One kind of time of ONE employee on ONE day from ONE source (a register, not a ledger, D-225). source is 'order' (order_id names the approved order) or 'correction' (reason and actor_id). The type is restricted at install: it is read only through the HR routes. Invented data only in tests (D-261).",
+  "fields": [
+    {"name": "employee_card_id", "type": "string", "required": true, "queried": true},
+    {"name": "date", "type": "date", "required": true, "queried": true},
+    {"name": "kind", "type": "string", "required": true},
+    {"name": "hours", "type": "decimal", "decimal_precision": 5, "decimal_scale": 2, "decimal_strict": true},
+    {"name": "source", "type": "enum", "required": true, "enum_values": ["order", "correction"]},
+    {"name": "order_id", "type": "string"},
+    {"name": "reason", "type": "string"},
+    {"name": "actor_id", "type": "string"}
+  ],
+  "foreign_keys": [
+    {"name": "fk_hr_time_record_employee_card_id", "field": "employee_card_id", "references_entity": "hr_employee_card"}
+  ]
+}

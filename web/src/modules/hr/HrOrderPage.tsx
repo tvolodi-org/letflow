@@ -22,6 +22,7 @@ import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { StatusPill, type StatusTone } from '@/components/ui/StatusPill'
 import { useTenantSettings } from '@/hooks/useTenantSettings'
 import { useToast } from '@/hooks/useToast'
+import { dayIsoInZone } from '@/i18n/format'
 import { hrApi, type HrOrder } from './hr.api'
 import { HrIntlProvider } from './hrMessages'
 
@@ -44,24 +45,16 @@ interface Line {
 const EMPTY_LINE: Line = { employee_id: '', amount: '' }
 
 /** The day of the tenant, not the day of the server: between 00:00 and the offset of the zone of the
- *  tenant the UTC day is the day before, and the order of that day is refused by the server. The parts
- *  are read one by one (the format of a locale is not a contract), so the answer is always YYYY-MM-DD. */
+ *  tenant the UTC day is the day before, and the order of that day is refused by the server. The day of
+ *  the browser is the fallback: a zone the browser does not know is no reason to refuse the screen. */
 function todayIn(timeZone?: string | null): string {
-  const now = new Date()
-  try {
-    const parts = new Intl.DateTimeFormat('en-US', {
-      ...(timeZone ? { timeZone } : {}),
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).formatToParts(now)
-    const part = (type: string): string => parts.find((p) => p.type === type)?.value ?? ''
-    return `${part('year')}-${part('month')}-${part('day')}`
-  } catch {
-    // an unknown zone of the tenant is no reason to refuse the screen: the day of the browser is used
+  const browserDay = (): string => {
+    const now = new Date()
     const pad = (n: number): string => String(n).padStart(2, '0')
     return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
   }
+  if (!timeZone) return browserDay()
+  return dayIsoInZone(new Date(), timeZone) || browserDay()
 }
 
 /** The refusal the server names in the problem detail; the code is its own word. */
