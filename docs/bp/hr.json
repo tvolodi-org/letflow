@@ -55,7 +55,7 @@
     "id": "BP-HR-02",
     "area": "hr",
     "title": "Name the Chief HR Officers of the company (the HR permission)",
-    "description": "The tenant administrator names the users who are Chief HR Officers, himself or others (owner D-276 option A: the HR permission is not in the administrator's catch-all and he may grant it to himself or to others). The list is stored per user in the hr module's tenant row (key hr_officers); at the request edge a listed user gets HrAccess; a missing or unreadable row is no grant (fail closed). Every add and remove writes one audit line. DEVIATION FLAGGED (D-253): the platform's grant overlay is per ROLE (lib/letflow/api/tenant_grants.ex:3, Authorization.grantable/0 at lib/letflow/api/authorization.ex:2184 lists TENANT_ADMIN: [:HrAccess]); a role grant cannot reach the Chief Accountant who is not an administrator, so H1 adds the per-user list (design docs/bp/hr/h1-module-shell.md section 2 and 3.2). CORE: least privilege for personal data (ISO/IEC 27001:2022 A.5.15 and A.5.18, UNVERIFIED; Law of the Republic of Kazakhstan on personal data and its protection, UNVERIFIED). TENANT CUSTOMIZATION: who is in the list (upgrade-safe, never written by an upgrade). The list and its edge loader are built (task B2, lib/letflow/api/hr_officers.ex and lib/letflow/modules/hr/router.ex); the screen of the tenant administrator is built (task W1, web/src/modules/hr/). HrAccess is held by no built-in role (lib/letflow/api/authorization.ex:159-164): only a named user holds it. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.",
+    "description": "The tenant administrator names the users who are Chief HR Officers, himself or others (owner D-276 option A: the HR permission is not in the administrator's catch-all and he may grant it to himself or to others). The list is stored per user in the hr module's tenant row (key hr_officers); at the request edge a listed user gets HrAccess; a missing or unreadable row is no grant (fail closed). Every add and remove writes one audit line. DEVIATION FLAGGED (D-253): the platform's grant overlay is per ROLE (lib/letflow/api/tenant_grants.ex:3, Authorization.grantable/0 at lib/letflow/api/authorization.ex:2191 lists TENANT_ADMIN: [:HrAccess]); a role grant cannot reach the Chief Accountant who is not an administrator, so H1 adds the per-user list (design docs/bp/hr/h1-module-shell.md section 2 and 3.2). CORE: least privilege for personal data (ISO/IEC 27001:2022 A.5.15 and A.5.18, UNVERIFIED; Law of the Republic of Kazakhstan on personal data and its protection, UNVERIFIED). TENANT CUSTOMIZATION: who is in the list (upgrade-safe, never written by an upgrade). The list and its edge loader are built (task B2, lib/letflow/api/hr_officers.ex and lib/letflow/modules/hr/router.ex); the screen of the tenant administrator is built (task W1, web/src/modules/hr/). HrAccess is held by no built-in role (lib/letflow/api/authorization.ex:163-168): only a named user holds it. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -82,10 +82,10 @@
           "PUT /api/v1/modules/hr/officers"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:2184",
+          "lib/letflow/api/authorization.ex:2191",
           "lib/letflow/api/tenant_grants.ex:60",
-          "lib/letflow/modules/hr/router.ex:49",
-          "lib/letflow/modules/hr/router.ex:53",
+          "lib/letflow/modules/hr/router.ex:64",
+          "lib/letflow/modules/hr/router.ex:60",
           "lib/letflow/api/hr_officers.ex:37",
           "web/src/modules/hr/HrOfficersPage.tsx:67",
           "web/src/modules/hr/HrOfficersPage.tsx:94",
@@ -148,8 +148,8 @@
         ],
         "code_refs": [
           "lib/letflow/modules/org/org.ex:343",
-          "lib/letflow/modules/hr/router.ex:69",
-          "lib/letflow/modules/hr/router.ex:78",
+          "lib/letflow/modules/hr/router.ex:80",
+          "lib/letflow/modules/hr/router.ex:89",
           "lib/letflow/modules/hr/cards.ex:59"
         ],
         "result": "built: the org employee and its card exist in one write; the list row shows the personnel number, short name, unit, position and status"
@@ -171,7 +171,7 @@
         "code_refs": [
           "lib/letflow/entities/record_history.ex:118",
           "lib/letflow/modules/org/masters.ex:431",
-          "lib/letflow/modules/hr/router.ex:91"
+          "lib/letflow/modules/hr/router.ex:102"
         ],
         "result": "planned (create, list and read are built in B3): the change is stored; History shows who, when, field, old and new value; the audit chain has the fact and the field names"
       }
@@ -289,10 +289,10 @@
           "POST /orders/:id/close (planned)"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/router.ex:112",
-          "lib/letflow/modules/hr/router.ex:126",
-          "lib/letflow/modules/hr/router.ex:133",
+          "lib/letflow/modules/hr/router.ex:136",
+          "lib/letflow/modules/hr/router.ex:150",
           "lib/letflow/modules/hr/router.ex:157",
+          "lib/letflow/modules/hr/router.ex:181",
           "lib/letflow/modules/hr/orders.ex:52",
           "lib/letflow/modules/hr/orders.ex:97",
           "web/src/modules/hr/hrRoutes.tsx:41",
@@ -352,8 +352,8 @@
           "POST /api/v1/modules/hr/orders/:id/approve"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/router.ex:164",
-          "lib/letflow/modules/hr/router.ex:157",
+          "lib/letflow/modules/hr/router.ex:188",
+          "lib/letflow/modules/hr/router.ex:181",
           "lib/letflow/modules/hr/orders.ex:130",
           "lib/letflow/modules/hr/orders.ex:159"
         ],
@@ -409,8 +409,8 @@
           "GET /orders/:id/history (planned)"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/router.ex:102",
-          "lib/letflow/modules/hr/router.ex:119",
+          "lib/letflow/modules/hr/router.ex:126",
+          "lib/letflow/modules/hr/router.ex:143",
           "lib/letflow/modules/hr/orders.ex:286",
           "lib/letflow/modules/hr/orders.ex:277",
           "web/src/modules/hr/hrRoutes.tsx:33",
@@ -876,7 +876,7 @@
           "GET /api/v1/modules/hr/employees/:id/documents"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/router.ex:97",
+          "lib/letflow/modules/hr/router.ex:167",
           "lib/letflow/modules/hr/orders.ex:126",
           "lib/letflow/modules/hr/settings.ex:27"
         ],
