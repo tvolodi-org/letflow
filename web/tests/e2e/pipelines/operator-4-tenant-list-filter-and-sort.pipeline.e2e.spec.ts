@@ -2,12 +2,12 @@
  * Pipeline: platform-operator-4-tenant-list-filter-and-sort (SR-12)
  *
  * Drives `test/fixtures/uat/scenarios/platform/operator-4-tenant-list-filter-and-sort.yaml`'s
- * `pipeline_test:` key for UAT-RUNNER, against the real screen SR-12 built:
- * `web/src/pages/admin/tenants/TenantsPage.tsx` (the web task T-4478, PR #5699), which is driven by
- * the tenant list API of the backend task T-4477 (PR #5684): `GET /api/v1/tenants` takes a `status`
- * filter and a `sort` column with a `direction`, and says in its answer which it applied. The screen
- * never sorts the rows itself — the server sends them in the order (web/src/api/tenants.ts, the
- * `applied` field of the answer).
+ * `pipeline_test:` key (the UAT-RUNNER runs this spec for the scenario's `gui:` steps), against the
+ * real screen SR-12 built: `web/src/pages/admin/tenants/TenantsPage.tsx` (the web task T-4478,
+ * PR #5699), which is driven by the tenant list API of the backend task T-4477 (PR #5684):
+ * `GET /api/v1/tenants` takes a `status` filter and a `sort` column with a `direction`, and says in
+ * its answer which it applied. The screen never sorts the rows itself — the rows keep the order the
+ * server sent (web/src/api/tenants.ts, the `applied` field of the answer).
  *
  * The scenario READS the list and WRITES NOTHING: no tenant is created, changed, deactivated or
  * purged, and every tenant it reads is a throw-away TEST tenant of the platform tenant (the row
@@ -22,11 +22,16 @@
  *   - EO-004: the sort by the slug, both directions (the visible order is the sorted order).
  *   - EO-005: the filter and the sort together, and the state of both survives a reload.
  *
- * The visible order is read from the screen (the rows of the table) and compared with the answer of
- * the same query by the same platform administrator (the rows the server sent). Two checks together:
- * the set of the visible rows is the set of the server's rows (the screen shows the list of the
- * query, not another one), and the order of the visible rows follows the sorted column (the sort is
- * really applied, not only carried in the address).
+ * HOW THE ORDER IS READ — the reference is the SERVER's answer, not a sort in the browser.
+ * The screen shows the rows in the order the server sent them, so the reference of every order
+ * check is the answer of the SAME query by the SAME platform administrator, and the check is that
+ * the visible rows ARE the server's rows in the server's order. The browser must not re-sort them
+ * for the check: the database sorts in the collation of its cluster (en_US.utf8) and the browser
+ * sorts in ICU, and the two do not agree — they order "tenant-a" and "Tenant A" differently, and
+ * "UAT-Tenant-1" and "UAT Tenant 10" differently (a browser re-sort would read a wrong order as a
+ * failure). What the server sorted by is read from the `applied` field of its answer; the
+ * server's own sort is proven by its own test
+ * (test/letflow/routers/tenants_list_filter_sort_test.exs, the backend task T-4477).
  */
 
 import { test, expect, type Page, type APIRequestContext } from '@playwright/test'
@@ -48,11 +53,33 @@ interface ApiTenant {
   tenant_type: string
 }
 
+/** What the server says it applied (the `applied` field of the answer of T-4477). */
+interface Applied {
+  status: string | null
+  sort: string | null
+  direction: 'asc' | 'desc' | null
+}
+
+/** The answer of the tenant list API: the rows in the order of the server, and what it applied. */
+interface TenantListAnswer {
+  items: ApiTenant[]
+  applied?: Applied
+  next_cursor: string | null
+}
+
 interface VisibleRow {
   slug: string
   status: string
+  /** The name cell of the row: the badge, the name and the badge word again. */
+  displayName: string
   /** The row carries the "TEST" badge of a throw-away test tenant. */
   testTenant: boolean
+}
+
+/** The answer of the server for a query, and the rows the screen shows for it. */
+interface Order {
+  answer: TenantListAnswer
+  rows: VisibleRow[]
 }
 
 /** The token of the platform administrator (the seeded PLATFORM_ADMIN user of the QA login). */
@@ -65,14 +92,14 @@ async function apiTenants(
   request: APIRequestContext,
   token: string,
   params: Record<string, string>,
-): Promise<ApiTenant[]> {
+): Promise<TenantListAnswer> {
   const query = new URLSearchParams({ page_size: String(PAGE_SIZE), ...params })
   const url = `${API_BASE_URL}/api/v1/tenants?${query.toString()}`
   const response = await request.get(url, { headers: authHeaders(token) })
   const raw = await response.text()
   expect(response.ok(), `GET ${url} answered ${response.status()}: ${raw.slice(0, 300)}`).toBeTruthy()
-  const body = JSON.parse(raw) as { items?: ApiTenant[] }
-  return body.items ?? []
+  const body = JSON.parse(raw) as Partial<TenantListAnswer>
+  return { items: body.items ?? [], applied: body.applied, next_cursor: body.next_cursor ?? null }
 }
 
 /** The rows of the table as the user sees them, in the order they are shown. */
@@ -84,35 +111,30 @@ async function visibleRows(page: Page): Promise<VisibleRow[]> {
     const row = rows.nth(i)
     const slug = (await row.locator('td[data-testid="datatable-cell-slug"]').innerText()).trim()
     const status = (await row.locator('td[data-testid="datatable-cell-status"]').innerText()).trim()
+    const displayName = (await row.locator('td[data-testid="datatable-cell-display_name"]').innerText()).trim()
     const badge = await row.locator(`[data-testid="tenant-type-badge-${slug}"]`).count()
-    read.push({ slug, status, testTenant: badge > 0 })
+    read.push({ slug, status, displayName, testTenant: badge > 0 })
   }
   return read
 }
 
 /**
- * Wait until the screen shows the rows of the query the server answers, in the order that query
- * asked for, and read them.
+ * Wait until the screen shows the rows of the answer, in the order of the answer, and read them.
  *
  * The screen refetches on every filter and every sort, so the rows of the previous query are still
- * on the screen for a moment. The wait therefore checks the ORDER as well as the set of the rows:
- * a screen that still shows the previous order has not answered yet, and reading it then would
- * compare the old order with the new one. `ordered` says whether the visible order is the one the
- * query asked for (the rows of a filter keep the server's order, so the filter passes `() => true`).
+ * on the screen for a moment. The wait therefore compares the ORDER and not only the set of the
+ * rows: a screen that still shows the previous order has not answered yet, and reading it then
+ * would compare the old order with the new one.
  */
-async function waitForRowsOfQuery(
-  page: Page,
-  expected: ApiTenant[],
-  ordered: (rows: VisibleRow[]) => boolean,
-): Promise<VisibleRow[]> {
-  const wanted = expected.map((tenant) => tenant.slug).sort().join(',')
+async function waitForServerOrder(page: Page, answer: TenantListAnswer): Promise<VisibleRow[]> {
+  const wanted = answer.items.map((tenant) => tenant.slug).join(',')
   await expect
     .poll(
       async () => {
         const rows = await visibleRows(page)
-        const shown = rows.map((row) => row.slug).sort().join(',')
-        if (shown !== wanted) return `the rows are ${shown || 'none'}, the query answered ${wanted}`
-        return ordered(rows) ? 'the rows of the query' : 'the rows are in the previous order'
+        const shown = rows.map((row) => row.slug).join(',')
+        if (shown === wanted) return 'the rows of the query'
+        return `the rows are ${shown || 'none'}, the query answered ${wanted}`
       },
       { timeout: 20_000 },
     )
@@ -120,24 +142,9 @@ async function waitForRowsOfQuery(
   return visibleRows(page)
 }
 
-/** The names of the visible rows, read from the server's answer (the values the screen shows). */
-function namesOf(rows: VisibleRow[], tenants: ApiTenant[]): string[] {
-  return rows.map((row) => tenants.find((tenant) => tenant.slug === row.slug)?.display_name ?? '')
-}
-
-/** The comparison of two names the way the database orders them (en_US.utf8: the case does not decide). */
-function byName(a: string, b: string): number {
-  return a.localeCompare(b, 'en', { sensitivity: 'base' })
-}
-
-/** Whether the values run in the order the comparison gives (equal values may sit in any order). */
-function sortedBy(values: string[], compare: (a: string, b: string) => number): boolean {
-  return values.every((value, index) => index === 0 || compare(values[index - 1], value) <= 0)
-}
-
-/** The comparison of two slugs the way the database orders them. */
-function bySlug(a: string, b: string): number {
-  return a.localeCompare(b, 'en', { sensitivity: 'base' })
+/** The slugs of the visible rows, in the order they are shown. */
+function slugsOf(rows: VisibleRow[]): string[] {
+  return rows.map((row) => row.slug)
 }
 
 /**
@@ -146,8 +153,117 @@ function bySlug(a: string, b: string): number {
  * of the runner has no language set, so the UI language store falls back to `en`), so the word of
  * the screen is compared with the word of the server, case aside.
  */
-function statusOf(tenants: ApiTenant[], slug: string): string {
-  return (tenants.find((tenant) => tenant.slug === slug)?.status ?? '').toLowerCase()
+function statusOf(answer: TenantListAnswer, slug: string): string {
+  return (answer.items.find((tenant) => tenant.slug === slug)?.status ?? '').toLowerCase()
+}
+
+/** The display name the server answered for a tenant. */
+function nameOf(answer: TenantListAnswer, slug: string): string {
+  return (answer.items.find((tenant) => tenant.slug === slug)?.display_name ?? '').trim()
+}
+
+/**
+ * The list under a filter of the status: the answer of the server and the rows of the screen.
+ *
+ * The filter narrows the list to the tenants of that status, and every row of the screen carries
+ * the status word of the server.
+ */
+async function readFilteredOrder(
+  page: Page,
+  request: APIRequestContext,
+  token: string,
+  status: 'active' | 'inactive',
+): Promise<Order> {
+  const answer = await apiTenants(request, token, { status })
+  expect(answer.applied?.status, 'the server applied the filter of the status').toBe(status)
+  const rows = await waitForServerOrder(page, answer)
+  expect(slugsOf(rows), 'the visible rows are the rows of the filter').toEqual(
+    answer.items.map((tenant) => tenant.slug),
+  )
+  for (const row of rows) {
+    expect(row.status.toLowerCase(), `the row ${row.slug} shows "${row.status}"`).toBe(
+      statusOf(answer, row.slug),
+    )
+  }
+  return { answer, rows }
+}
+
+/**
+ * The list under a sort of a column: the answer of the server and the rows of the screen.
+ *
+ * The server says which column and which direction it applied, and the rows of the screen are its
+ * rows in its order.
+ */
+async function readSortedOrder(
+  page: Page,
+  request: APIRequestContext,
+  token: string,
+  column: string,
+  direction: 'asc' | 'desc',
+): Promise<Order> {
+  const answer = await apiTenants(request, token, { sort: column, direction })
+  expect(answer.applied?.sort, 'the server sorted by this column').toBe(column)
+  expect(answer.applied?.direction, 'the server sorted in this direction').toBe(direction)
+  const rows = await waitForServerOrder(page, answer)
+  expect(slugsOf(rows), 'the visible order is the order of the server').toEqual(
+    answer.items.map((tenant) => tenant.slug),
+  )
+  return { answer, rows }
+}
+
+/**
+ * The walk of a sortable column: the click on the header, the direction of the address bar, the
+ * direction of the header of the screen, and the order of the screen against the order of the
+ * server — in both directions.
+ *
+ * A click on a column that is not the sorted one starts ascending, and a click on the sorted column
+ * flips the direction (web/src/components/ui/DataTable.tsx, handleHeaderClick).
+ */
+async function sortByColumn(
+  page: Page,
+  request: APIRequestContext,
+  token: string,
+  column: string,
+  stepName: string,
+): Promise<{ asc: Order; desc: Order }> {
+  const header = page.locator(`[data-testid="datatable-header-${column}"]`)
+  await expect(header).toHaveAttribute('aria-sort', 'none')
+
+  // The first click sorts ascending.
+  await header.locator('button').click()
+  await page.waitForURL(
+    (url) => url.searchParams.get('sort') === column && url.searchParams.get('direction') === 'asc',
+    { timeout: 10_000 },
+  )
+  await expect(header).toHaveAttribute('aria-sort', 'ascending')
+  const asc = await readSortedOrder(page, request, token, column, 'asc')
+  await shot(page, 'tenant-list-filter-and-sort', `${stepName}-ascending`)
+
+  // The second click flips the direction.
+  await header.locator('button').click()
+  await page.waitForURL(
+    (url) => url.searchParams.get('sort') === column && url.searchParams.get('direction') === 'desc',
+    { timeout: 10_000 },
+  )
+  await expect(header).toHaveAttribute('aria-sort', 'descending')
+  const desc = await readSortedOrder(page, request, token, column, 'desc')
+  await shot(page, 'tenant-list-filter-and-sort', `${stepName}-descending`)
+
+  // The two directions give two different orders: the sort took effect.
+  expect(
+    slugsOf(desc.rows),
+    'the descending order is not the ascending order: the sort took effect',
+  ).not.toEqual(slugsOf(asc.rows))
+  // When the whole list is on one page, the descending order is the ascending order the other way
+  // round: the server breaks the ties of the column with the id, and the id breaks them the other
+  // way round in the other direction.
+  if (asc.answer.next_cursor === null && desc.answer.next_cursor === null) {
+    expect(
+      slugsOf(desc.rows),
+      'the descending order is the ascending order the other way round',
+    ).toEqual([...slugsOf(asc.rows)].reverse())
+  }
+  return { asc, desc }
 }
 
 test.describe('Pipeline: platform-operator-4-tenant-list-filter-and-sort (SR-12)', () => {
@@ -206,29 +322,13 @@ test.describe('Pipeline: platform-operator-4-tenant-list-filter-and-sort (SR-12)
     // Active: the address carries the filter and every visible row is active.
     await filter.selectOption('active')
     await page.waitForURL((url) => url.searchParams.get('status') === 'active', { timeout: 10_000 })
-
-    const activeApi = await apiTenants(request, token, { status: 'active' })
-    const activeRows = await waitForRowsOfQuery(page, activeApi, () => true)
-    for (const row of activeRows) {
-      expect(row.status.toLowerCase(), `the row ${row.slug} shows "${row.status}"`).toBe(
-        statusOf(activeApi, row.slug),
-      )
-    }
-
+    await readFilteredOrder(page, request, token, 'active')
     await shot(page, 'tenant-list-filter-and-sort', 'eo002-filter-active')
 
     // Inactive: the same, the other way.
     await filter.selectOption('inactive')
     await page.waitForURL((url) => url.searchParams.get('status') === 'inactive', { timeout: 10_000 })
-
-    const inactiveApi = await apiTenants(request, token, { status: 'inactive' })
-    const inactiveRows = await waitForRowsOfQuery(page, inactiveApi, () => true)
-    for (const row of inactiveRows) {
-      expect(row.status.toLowerCase(), `the row ${row.slug} shows "${row.status}"`).toBe(
-        statusOf(inactiveApi, row.slug),
-      )
-    }
-
+    await readFilteredOrder(page, request, token, 'inactive')
     await shot(page, 'tenant-list-filter-and-sort', 'eo002-filter-inactive')
   })
 
@@ -239,54 +339,19 @@ test.describe('Pipeline: platform-operator-4-tenant-list-filter-and-sort (SR-12)
     await navigateSpa(page, '/admin/tenants')
     await expect(page.locator('[data-testid="tenants-table"]')).toBeVisible()
 
-    const header = page.locator('[data-testid="datatable-header-display_name"]')
-    await expect(header).toHaveAttribute('aria-sort', 'none')
+    const { asc, desc } = await sortByColumn(page, request, token, 'display_name', 'eo003-display-name')
 
-    // The first click sorts ascending.
-    await header.locator('button').click()
-    await page.waitForURL(
-      (url) =>
-        url.searchParams.get('sort') === 'display_name' &&
-        url.searchParams.get('direction') === 'asc',
-      { timeout: 10_000 },
-    )
-    await expect(header).toHaveAttribute('aria-sort', 'ascending')
-
-    const ascApi = await apiTenants(request, token, { sort: 'display_name', direction: 'asc' })
-    const ascRows = await waitForRowsOfQuery(page, ascApi, (rows) =>
-      sortedBy(namesOf(rows, ascApi), byName),
-    )
-    const ascNames = namesOf(ascRows, ascApi)
-    expect(
-      ascNames,
-      'the visible order follows the display name, ascending',
-    ).toEqual([...ascNames].sort(byName))
-
-    await shot(page, 'tenant-list-filter-and-sort', 'eo003-display-name-ascending')
-
-    // The second click flips the direction.
-    await header.locator('button').click()
-    await page.waitForURL(
-      (url) =>
-        url.searchParams.get('sort') === 'display_name' &&
-        url.searchParams.get('direction') === 'desc',
-      { timeout: 10_000 },
-    )
-    await expect(header).toHaveAttribute('aria-sort', 'descending')
-
-    const descApi = await apiTenants(request, token, { sort: 'display_name', direction: 'desc' })
-    const descRows = await waitForRowsOfQuery(page, descApi, (rows) =>
-      sortedBy(namesOf(rows, descApi), (a, b) => byName(b, a)),
-    )
-    const descNames = namesOf(descRows, descApi)
-    // The order of the names, not their places: two customers may carry the same display name, and
-    // the order of the ties is the server's business, not the screen's.
-    expect(
-      sortedBy(descNames, (a, b) => byName(b, a)),
-      `the visible order follows the display name, descending: ${descNames.join(' | ')}`,
-    ).toBe(true)
-
-    await shot(page, 'tenant-list-filter-and-sort', 'eo003-display-name-descending')
+    // Every row shows the display name the server gave it, in the order the server gave.
+    for (const row of asc.rows) {
+      expect(row.displayName, `the row ${row.slug} shows its display name`).toContain(
+        nameOf(asc.answer, row.slug),
+      )
+    }
+    for (const row of desc.rows) {
+      expect(row.displayName, `the row ${row.slug} shows its display name`).toContain(
+        nameOf(desc.answer, row.slug),
+      )
+    }
   })
 
   // ── EO-004 ─────────────────────────────────────────────────────────────────────
@@ -296,48 +361,8 @@ test.describe('Pipeline: platform-operator-4-tenant-list-filter-and-sort (SR-12)
     await navigateSpa(page, '/admin/tenants')
     await expect(page.locator('[data-testid="tenants-table"]')).toBeVisible()
 
-    const header = page.locator('[data-testid="datatable-header-slug"]')
-    await expect(header).toHaveAttribute('aria-sort', 'none')
-
-    // The first click sorts ascending. The slug of a tenant is unique, so the order of the visible
-    // slugs is the sorted order itself -- the check needs no other list to compare with.
-    await header.locator('button').click()
-    await page.waitForURL(
-      (url) => url.searchParams.get('sort') === 'slug' && url.searchParams.get('direction') === 'asc',
-      { timeout: 10_000 },
-    )
-    await expect(header).toHaveAttribute('aria-sort', 'ascending')
-
-    const ascApi = await apiTenants(request, token, { sort: 'slug', direction: 'asc' })
-    const ascRows = await waitForRowsOfQuery(page, ascApi, (rows) =>
-      sortedBy(rows.map((row) => row.slug), bySlug),
-    )
-    const ascSlugs = ascRows.map((row) => row.slug)
-    expect(ascSlugs, 'the visible order follows the slug, ascending').toEqual([...ascSlugs].sort())
-
-    await shot(page, 'tenant-list-filter-and-sort', 'eo004-slug-ascending')
-
-    // The second click flips the direction, and the order is the reverse of the first one.
-    await header.locator('button').click()
-    await page.waitForURL(
-      (url) => url.searchParams.get('sort') === 'slug' && url.searchParams.get('direction') === 'desc',
-      { timeout: 10_000 },
-    )
-    await expect(header).toHaveAttribute('aria-sort', 'descending')
-
-    const descApi = await apiTenants(request, token, { sort: 'slug', direction: 'desc' })
-    const descRows = await waitForRowsOfQuery(page, descApi, (rows) =>
-      sortedBy(rows.map((row) => row.slug), (a, b) => bySlug(b, a)),
-    )
-    const descSlugs = descRows.map((row) => row.slug)
-    expect(descSlugs, 'the visible order follows the slug, descending').toEqual(
-      [...descSlugs].sort().reverse(),
-    )
-    expect(descSlugs, 'the descending order is the reverse of the ascending one').toEqual(
-      [...ascSlugs].reverse(),
-    )
-
-    await shot(page, 'tenant-list-filter-and-sort', 'eo004-slug-descending')
+    // The slug of a tenant is unique, so the order of the slugs is the sorted order itself.
+    await sortByColumn(page, request, token, 'slug', 'eo004-slug')
   })
 
   // ── EO-005 ─────────────────────────────────────────────────────────────────────
@@ -354,17 +379,19 @@ test.describe('Pipeline: platform-operator-4-tenant-list-filter-and-sort (SR-12)
       'descending',
     )
 
-    const activeApi = await apiTenants(request, token, { status: 'active', sort: 'slug', direction: 'desc' })
-    const rows = await waitForRowsOfQuery(page, activeApi, (visible) =>
-      sortedBy(visible.map((row) => row.slug), (a, b) => bySlug(b, a)),
+    const answer = await apiTenants(request, token, { status: 'active', sort: 'slug', direction: 'desc' })
+    expect(answer.applied?.status, 'the server applied the filter of the status').toBe('active')
+    expect(answer.applied?.sort, 'the server sorted by the slug').toBe('slug')
+    expect(answer.applied?.direction, 'the server sorted in this direction').toBe('desc')
+    const rows = await waitForServerOrder(page, answer)
+    expect(slugsOf(rows), 'the visible order follows the slug, descending').toEqual(
+      answer.items.map((tenant) => tenant.slug),
     )
     for (const row of rows) {
       expect(row.status.toLowerCase(), `the row ${row.slug} shows "${row.status}"`).toBe(
-        statusOf(activeApi, row.slug),
+        statusOf(answer, row.slug),
       )
     }
-    const slugs = rows.map((row) => row.slug)
-    expect(slugs, 'the visible order follows the slug, descending').toEqual([...slugs].sort().reverse())
 
     await shot(page, 'tenant-list-filter-and-sort', 'eo005-filter-and-sort')
 
@@ -385,9 +412,8 @@ test.describe('Pipeline: platform-operator-4-tenant-list-filter-and-sort (SR-12)
     expect(url.searchParams.get('direction')).toBe('desc')
 
     const reloaded = await visibleRows(page)
-    const reloadedSlugs = reloaded.map((row) => row.slug)
-    expect(reloadedSlugs, 'the visible order follows the slug, descending, after the reload').toEqual(
-      [...reloadedSlugs].sort().reverse(),
+    expect(slugsOf(reloaded), 'the visible order follows the slug, descending, after the reload').toEqual(
+      answer.items.map((tenant) => tenant.slug),
     )
   })
 })

@@ -174,6 +174,9 @@ expected_outcomes:
         Step 3 shows the names of the customers in the sorted order (ascending after the first
         click, descending after the second), the header of the column carrying the direction, and
         the address bar carrying the column (display_name) and the direction (asc, then desc).
+        The order the screen shows is the order the server answers for that sort: the answer names
+        the sort it applied (display_name, asc, then desc), and the two directions give two
+        different orders.
       evidence: Screenshots of step 3 after both clicks, and the address bar of each.
     on_fail:
       severity: MAJOR
@@ -191,7 +194,9 @@ expected_outcomes:
         Step 4 shows the slugs of the customers in the ascending order after the first click and in
         the descending order after the second (the two orders are each other's reverse), the header
         of the column carrying the direction, and the address bar carrying the column (slug) and the
-        direction.
+        direction. The order the screen shows is the order the server answers for that sort: the
+        answer names the sort it applied (slug, asc, then desc), and the two directions give two
+        different orders.
       evidence: Screenshots of step 4 after both clicks, and the address bar of each.
     on_fail:
       severity: MAJOR
