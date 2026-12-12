@@ -21,7 +21,8 @@ defmodule Letflow.Modules.Hr.CardsTest do
   unknown id) write nothing; U-5 a caller without `:HrAccess` gets 403 and another tenant's card
   is 404 (INV-10); U-6 a change with no new value writes nothing and the history of an unknown id
   is 404; U-7 the answer of a change carries the same `same_full_name` warning as the answer of a
-  create, and the card that is changed is not "another card".
+  create, and the card that is changed is not "another card"; U-8 the log names every field of the
+  card, the ticks of the tax-deduction statement (the merged H3 slice) too.
 
   T-4434 (HR slice H3, build task B5) adds the tax-deduction ticks of the card: D-1 the nine ticks
   and the date of the statement are written and read back; D-2 a refusal (a tick that is not a
@@ -531,6 +532,29 @@ defmodule Letflow.Modules.Hr.CardsTest do
 
     assert conn.status == 200, conn.resp_body
     assert json(conn)["warnings"] == ["same_full_name"]
+  end
+
+  test "U-8: the change log shows every field of the card, the ticks of the statement too", ctx do
+    id = json(as_officer(ctx, :post, "/employees", attrs(ctx)))["record_id"]
+
+    # the statement of the tax deduction (the merged H3 slice writes it onto the same card)
+    assert as_officer(ctx, :put, "/employees/#{id}/deductions", %{
+             "tax_deduction_3" => true,
+             "tax_deduction_7" => true
+           }).status == 200
+
+    items = json(as_officer(ctx, :get, "/employees/#{id}/history"))["items"]
+
+    for field <- ["tax_deduction_3", "tax_deduction_7"] do
+      row = Enum.find(items, &(&1["field"] == field))
+      assert row, "the change log names #{field}"
+      assert row["old_value"] == nil
+      assert row["new_value"] == true
+      assert row["actor_id"] == ctx.officer.id
+    end
+
+    # an absent tick that stays unticked is not a change (an absent tick is an unticked one)
+    refute Enum.any?(items, &(&1["field"] == "tax_deduction_1"))
   end
 
   # --- T-4434 (HR slice H3, build task B5): the tax-deduction ticks on the card ---------------

@@ -39,7 +39,9 @@ defmodule Letflow.Modules.Hr.Cards do
   `history/2` is the change log: the card is a versioned record, so the rows come from its own
   event history (`Letflow.Entities.RecordHistory.events_page/5`); the create event is the
   baseline and every later event is compared with the one before it, so a row is a CHANGE (who,
-  when, field, old value, new value). The answer carries `truncated`, so a cut log is never read
+  when, field, old value, new value). A row names every field of the card document: the H1 fields
+  and the deduction ticks of the merged H3 slice (an absent tick is an unticked one, so a tick
+  that stays unticked is not a change). The answer carries `truncated`, so a cut log is never read
   as a whole one. No masking, encryption, reveal action or read log
   (D-277, postponed).
 
@@ -88,6 +90,11 @@ defmodule Letflow.Modules.Hr.Cards do
                       tax_deduction_9)
   @deduction_date "tax_deduction_statement_date"
   @deduction_keys @deduction_ticks ++ [@deduction_date]
+
+  # The fields the change log compares: every field the card document carries. The H1 fields
+  # (design 4.2) and the deduction ticks of H3 (the merged slice writes them onto the same card,
+  # and the H3 design names the change log as the record of their old values).
+  @log_keys @card_keys ++ @deduction_keys
 
   @doc "Creates the org employee and its HR card in one transaction."
   @spec create(String.t(), term(), %{actor_id: String.t()}) :: {:ok, map()} | {:error, term()}
@@ -754,8 +761,8 @@ defmodule Letflow.Modules.Hr.Cards do
     before = field_values(previous)
     after_ = field_values(current)
 
-    for key <- @card_keys,
-        Map.get(before, key) != Map.get(after_, key),
+    for key <- @log_keys,
+        changed?(key, before, after_),
         do: %{
           "field" => key,
           "old_value" => Map.get(before, key),
@@ -769,6 +776,17 @@ defmodule Letflow.Modules.Hr.Cards do
   # The stored document of the event (the payload of a record event).
   defp field_values(%{payload: %{"field_values" => values}}) when is_map(values), do: values
   defp field_values(_event), do: %{}
+
+  # A tick that was absent and is now unticked is not a change: an absent tick is an unticked one
+  # (the rule of the statement write, `same_statement?/2`). Every other field is compared by its
+  # value.
+  defp changed?(key, before, after_) do
+    if key in @deduction_ticks do
+      claimed?(before, key) != claimed?(after_, key)
+    else
+      Map.get(before, key) != Map.get(after_, key)
+    end
+  end
 
   defp view(card, emp) do
     emp = emp || %{}
