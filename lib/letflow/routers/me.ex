@@ -48,6 +48,12 @@ defmodule Letflow.Routers.Me do
   three keys, `roles`, `permissions`, `platform_tenant`; no user id, no
   tenant id, no path/query/header value is read.
 
+  T-4411 (HR slice H1, row W3): the list also carries the caller's PER-USER
+  grants (the Chief HR Officer list of the `hr` module, row B2): the SPA
+  builds its menu and its page guards from this answer, so a grant that is
+  only in the request edge leaves the HR screens unreachable. The caller's own
+  list, read with the tenant prefix (INV-1), fail closed.
+
   ## `/me/preferences` (T-1389)
 
   The caller's own preferences (a server-side whitelist of keys, see `Letflow.UserPreferences`).
@@ -95,6 +101,7 @@ defmodule Letflow.Routers.Me do
   require Logger
 
   alias Letflow.Api.Authorization
+  alias Letflow.Api.HrOfficers
   alias Letflow.Api.Response
   alias Letflow.Identity
   alias Letflow.Identity.Tenant
@@ -385,16 +392,37 @@ defmodule Letflow.Routers.Me do
     # and the sidebar built from it, cannot disagree with enforcement.
     overlay = Map.get(conn.assigns, :role_overlay, %{})
 
+    # T-4411 (HR slice H1, row W3): the Chief HR Officer list is a per-USER grant (row B2), and the
+    # SPA learns the caller's permissions from this answer alone: without the grant here the HR
+    # screens of a named officer are unreachable (the menu entry stays hidden and the page guard
+    # refuses). The caller's OWN list, read with the tenant prefix (INV-1); an unreadable row reads
+    # as no grant (fail closed, as `Letflow.Api.HrOfficers` does). Read once per request.
+    user_grants = user_grants(conn)
+
     permissions =
       for permission <- Authorization.permissions(),
           Authorization.has_permission_in_scope?(roles, permission, platform_tenant?, overlay) or
-            role_agnostic?(permission),
+            role_agnostic?(permission) or
+            permission in user_grants,
           do: Atom.to_string(permission)
 
     {
       roles |> Enum.map(&Atom.to_string/1) |> Enum.uniq() |> Enum.sort(),
       permissions |> Enum.uniq() |> Enum.sort()
     }
+  end
+
+  # The per-user grants of the caller: the atoms of `Authorization.user_grantable/0` that the caller's
+  # own tenant list holds. `[]` when the request carries no tenant prefix (the route is tenant-scoped,
+  # so it always does) or when the list cannot be read (fail closed).
+  @spec user_grants(Plug.Conn.t()) :: [atom()]
+  defp user_grants(conn) do
+    user_id = get_in(conn.assigns, [:auth_context, :user_id])
+
+    case conn.assigns[:scoped_opts] do
+      opts when is_list(opts) -> HrOfficers.grants_for(user_id, Keyword.get(opts, :prefix))
+      _other -> []
+    end
   end
 
   # Held by every role (:MyModulesRead, :MyAccessRead): shown even when the caller's effective

@@ -10,9 +10,39 @@ export interface HrOfficerList {
   officers: string[]
 }
 
+/** One signer period of one company (BP-HR-04). An empty `valid_to` means the period is open. */
+export interface HrSignerPeriod {
+  record_id: string
+  legal_entity_id: string
+  name: string
+  title: string
+  valid_from: string
+  valid_to: string | null
+}
+
+export interface HrSignerList {
+  items: HrSignerPeriod[]
+}
+
+/** The body of a new signer: the company, the name, the title and the date the period starts. */
+export interface HrSignerBody {
+  legal_entity_id: string
+  name: string
+  title: string
+  valid_from: string
+}
+
 export const hrApi = {
   officers: () => client.get<HrOfficerList>(`${BASE}/officers`),
   /** Replaces the whole list; the server writes one audit line (who, when, the ids added and removed, the reason). */
   putOfficers: (officers: string[], reason: string) =>
     client.put<HrOfficerList>(`${BASE}/officers`, { officers, reason }),
+  /** The signer periods of the tenant, or of one company when `legalEntityId` names one. */
+  signers: (legalEntityId?: string) =>
+    client.get<HrSignerList>(
+      `${BASE}/signers`,
+      legalEntityId ? { legal_entity_id: legalEntityId } : undefined,
+    ),
+  /** Names a signer of a company from a date; the server closes the open period the day before. */
+  createSigner: (body: HrSignerBody) => client.post<HrSignerPeriod>(`${BASE}/signers`, body),
 }

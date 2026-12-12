@@ -36,6 +36,37 @@ const en: Record<string, string> = {
   'hr.officers.refusal.forbidden': 'You may not change the HR officers of this company.',
   'hr.officers.refusal.not_installed': 'The HR module is not installed in this company.',
   'hr.officers.refusal.failed': 'The list could not be saved. Nothing was changed.',
+  'hr.signers.eyebrow': 'HR',
+  'hr.signers.title': 'Company signer',
+  'hr.signers.lede':
+    'The signer of each company: the Director whose name is printed on the orders of the company. A change of signer applies from a date.',
+  'hr.signers.listTitle': 'Signer periods',
+  'hr.signers.column.name': 'Name',
+  'hr.signers.column.title': 'Title',
+  'hr.signers.column.from': 'Valid from',
+  'hr.signers.column.to': 'Valid to',
+  'hr.signers.empty.title': 'No signer yet',
+  'hr.signers.empty.text':
+    'This company has no signer yet. Name one below: the orders of the days before that date stay without a signature.',
+  'hr.signers.chooseCompany': 'Choose a company to see its periods',
+  'hr.signers.field.company': 'Company',
+  'hr.signers.field.name': 'Name',
+  'hr.signers.field.title': 'Title',
+  'hr.signers.field.from': 'Valid from',
+  'hr.signers.new.title': 'New signer from a date',
+  'hr.signers.save': 'Save the signer',
+  'hr.signers.saved': 'Saved. The period before it ends the day before this date.',
+  'hr.signers.loadError': 'The signer periods could not be loaded.',
+  'hr.signers.retry': 'Try again',
+  'hr.signers.companiesUnavailable':
+    'The companies of this tenant cannot be read, so no company can be chosen here. The periods above are unchanged.',
+  'hr.signers.openPeriod': 'open',
+  'hr.signers.refusal.overlap':
+    'The periods of one company may not overlap. Choose a date after the period that is open.',
+  'hr.signers.refusal.company': 'That company is not a company of this tenant, or it is retired.',
+  'hr.signers.refusal.fields': 'One of the fields is not valid. Check the name, the title and the date.',
+  'hr.signers.refusal.forbidden': 'You may not keep the company signer of this tenant.',
+  'hr.signers.refusal.failed': 'The signer could not be saved. Nothing was changed.',
 }
 
 const ru: Record<string, string> = {
@@ -71,6 +102,37 @@ const ru: Record<string, string> = {
   'hr.officers.refusal.forbidden': 'Вы не можете менять список ответственных за HR в этой компании.',
   'hr.officers.refusal.not_installed': 'Модуль HR в этой компании не установлен.',
   'hr.officers.refusal.failed': 'Не удалось сохранить список. Ничего не изменено.',
+  'hr.signers.eyebrow': 'HR',
+  'hr.signers.title': 'Подписант компании',
+  'hr.signers.lede':
+    'Подписант каждой компании: директор, чьё имя печатается в приказах компании. Смена подписанта действует с указанной даты.',
+  'hr.signers.listTitle': 'Периоды подписанта',
+  'hr.signers.column.name': 'Имя',
+  'hr.signers.column.title': 'Должность',
+  'hr.signers.column.from': 'Действует с',
+  'hr.signers.column.to': 'Действует по',
+  'hr.signers.empty.title': 'Подписанта ещё нет',
+  'hr.signers.empty.text':
+    'У этой компании пока нет подписанта. Назначьте его ниже: в приказах за дни до этой даты подпись будет пустой.',
+  'hr.signers.chooseCompany': 'Выберите компанию, чтобы увидеть её периоды',
+  'hr.signers.field.company': 'Компания',
+  'hr.signers.field.name': 'Имя',
+  'hr.signers.field.title': 'Должность',
+  'hr.signers.field.from': 'Действует с',
+  'hr.signers.new.title': 'Новый подписант с даты',
+  'hr.signers.save': 'Сохранить подписанта',
+  'hr.signers.saved': 'Сохранено. Предыдущий период заканчивается накануне этой даты.',
+  'hr.signers.loadError': 'Не удалось загрузить периоды подписанта.',
+  'hr.signers.retry': 'Повторить',
+  'hr.signers.companiesUnavailable':
+    'Список компаний этого тенанта прочитать нельзя, поэтому выбрать компанию здесь нельзя. Периоды выше не изменились.',
+  'hr.signers.openPeriod': 'открыт',
+  'hr.signers.refusal.overlap':
+    'Периоды одной компании не могут пересекаться. Выберите дату позже открытого периода.',
+  'hr.signers.refusal.company': 'Эта компания не является компанией этого тенанта или она закрыта.',
+  'hr.signers.refusal.fields': 'Одно из полей заполнено неверно. Проверьте имя, должность и дату.',
+  'hr.signers.refusal.forbidden': 'Вы не можете вести подписанта компании в этом тенанте.',
+  'hr.signers.refusal.failed': 'Не удалось сохранить подписанта. Ничего не изменено.',
 }
 
 const kk: Record<string, string> = {
@@ -106,6 +168,37 @@ const kk: Record<string, string> = {
   'hr.officers.refusal.forbidden': 'Сіз осы компаниядағы HR жауаптыларын өзгерте алмайсыз.',
   'hr.officers.refusal.not_installed': 'Бұл компанияда HR модулі орнатылмаған.',
   'hr.officers.refusal.failed': 'Тізімді сақтау мүмкін болмады. Ештеңе өзгерген жоқ.',
+  'hr.signers.eyebrow': 'HR',
+  'hr.signers.title': 'Компанияның қолы',
+  'hr.signers.lede':
+    'Әр компанияның қолы: бұйрықтарға басылып қойылатын директор. Қол ауысуы көрсетілген күннен бастап күшіне енеді.',
+  'hr.signers.listTitle': 'Қол кезеңдері',
+  'hr.signers.column.name': 'Аты',
+  'hr.signers.column.title': 'Лауазымы',
+  'hr.signers.column.from': 'Күшіне енген күні',
+  'hr.signers.column.to': 'Күші біткен күні',
+  'hr.signers.empty.title': 'Қол әлі тағайындалмаған',
+  'hr.signers.empty.text':
+    'Бұл компанияда әлі қол жоқ. Төменде оны тағайындаңыз: сол күннен бұрынғы бұйрықтарда қол бос қалады.',
+  'hr.signers.chooseCompany': 'Кезеңдерін көру үшін компанияны таңдаңыз',
+  'hr.signers.field.company': 'Компания',
+  'hr.signers.field.name': 'Аты',
+  'hr.signers.field.title': 'Лауазымы',
+  'hr.signers.field.from': 'Күшіне енген күні',
+  'hr.signers.new.title': 'Күннен бастап жаңа қол',
+  'hr.signers.save': 'Қолды сақтау',
+  'hr.signers.saved': 'Сақталды. Алдыңғы кезең осы күнге дейін аяқталады.',
+  'hr.signers.loadError': 'Қол кезеңдерін жүктеу мүмкін болмады.',
+  'hr.signers.retry': 'Қайталау',
+  'hr.signers.companiesUnavailable':
+    'Осы тенанттың компанияларын оқу мүмкін емес, сондықтан компанияны таңдау мүмкін емес. Жоғарғы кезеңдер өзгерген жоқ.',
+  'hr.signers.openPeriod': 'ашық',
+  'hr.signers.refusal.overlap':
+    'Бір компанияның кезеңдері қабаттаспауы керек. Ашық кезеңнен кейінгі күнді таңдаңыз.',
+  'hr.signers.refusal.company': 'Бұл компания осы тенанттың компаниясы емес немесе ол жабылған.',
+  'hr.signers.refusal.fields': 'Бір өріс дұрыс толтырылмаған. Атын, лауазымын және күнін тексеріңіз.',
+  'hr.signers.refusal.forbidden': 'Сіз осы тенантта компанияның қолын жүргізе алмайсыз.',
+  'hr.signers.refusal.failed': 'Қолды сақтау мүмкін болмады. Ештеңе өзгерген жоқ.',
 }
 
 export const hrMessages = { en, ru, kk }

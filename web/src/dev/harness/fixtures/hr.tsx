@@ -6,6 +6,7 @@ import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { RequirePermission } from '@/auth/access'
 import HrOfficersPage from '@/modules/hr/HrOfficersPage'
+import HrSignersPage from '@/modules/hr/HrSignersPage'
 import type { UserSession } from '@/types/api'
 import { holdHarnessReady } from '../fixtureFetch'
 import type { FixtureRoute, HarnessScreen } from '../types'
@@ -140,6 +141,139 @@ const refusedBody = {
   detail: 'user_not_found',
 }
 
+/* The Company signer screen (HR slice H1, row W3; BP-HR-04): the periods of one company, the empty
+   state, the form and the refusal of an overlapping period. Invented people only (D-261). */
+
+const COMPANY = {
+  record_id: 'le-1',
+  entity_type: 'org_legal_entity',
+  field_values: { code: 'DEMO-LE1', name: 'Invented Holding LLP', bin: '163956876601', active: true },
+}
+
+const PERIOD = {
+  record_id: 's-1',
+  legal_entity_id: 'le-1',
+  name: 'Invented Director',
+  title: 'Director',
+  valid_from: '2026-01-01',
+  valid_to: null,
+}
+
+const companiesRoute: FixtureRoute = {
+  match: (path, method) => method === 'POST' && path === '/api/v1/entities/query',
+  reply: () => ({ status: 200, body: { items: [COMPANY], next_cursor: null } }),
+}
+const signersRoute = (items: unknown[]): FixtureRoute => ({
+  match: (path, method) => path === '/api/v1/modules/hr/signers' && method === 'GET',
+  reply: () => ({ status: 200, body: { items } }),
+})
+const createSignerRoute = (status: number, body: unknown): FixtureRoute => ({
+  match: (path, method) => path === '/api/v1/modules/hr/signers' && method === 'POST',
+  reply: () => ({ status, body }),
+})
+
+const SIGNER_ACCESS = {
+  status: 'ready' as const,
+  info: { roles: [], platform_tenant: false, permissions: ['HrAccess'] },
+}
+
+/** The signer screen; `step` says how far the fixture drives it: `none` leaves it as it opens,
+ *  `pick` chooses the company (the periods of the company are read), `form` writes the name, the title
+ *  and the date as well, `save` presses the save. */
+function SignerScreen({ step }: { step: 'none' | 'pick' | 'form' | 'save' }): ReactElement {
+  const end = step === 'none' ? 0 : step === 'pick' ? 1 : step === 'form' ? 2 : 4
+  useEffect(() => {
+    if (end === 0) return
+    let done = 0
+    let tries = 0
+    const release = holdHarnessReady()
+    const stop = (timer: number) => {
+      window.clearInterval(timer)
+      release()
+    }
+    const timer = window.setInterval(() => {
+      if (done === 0) {
+        const select = document.querySelector<HTMLSelectElement>('[name="hr-signer-company"]')
+        if (select) {
+          select.value = 'le-1'
+          select.dispatchEvent(new Event('change', { bubbles: true }))
+          done = 1
+        }
+      } else if (done === 1 && end > 1) {
+        const name = document.querySelector<HTMLInputElement>('[data-testid="hr-signer-name"]')
+        if (name) {
+          setInputValue(name, 'Invented Successor')
+          const title = document.querySelector<HTMLInputElement>('[data-testid="hr-signer-title"]')
+          if (title) setInputValue(title, 'CEO')
+          done = 2
+        }
+      } else if (done === 2 && end > 2) {
+        const date = document.querySelector<HTMLInputElement>('input[role="combobox"]')
+        if (date) {
+          setInputValue(date, '2026-03-01')
+          done = 3
+        }
+      } else if (done === 3) {
+        const save = document.querySelector<HTMLButtonElement>('[data-testid="hr-signer-save"]')
+        if (save && !save.disabled) {
+          save.click()
+          done = 4
+        }
+      }
+      if (done >= end && ++tries > 40) stop(timer)
+    }, 50)
+    return () => stop(timer)
+  }, [end, step])
+  return <HrSignersPage />
+}
+
+/** The signer screen in the shell of the app (the access of a named officer). */
+function SignerPage({ step }: { step: 'none' | 'pick' | 'form' | 'save' }): ReactElement {
+  return (
+    <AuthContext.Provider value={AUTH}>
+      <AccessStateProvider state={SIGNER_ACCESS}>
+        <div className="lf-main">
+          <main className="lf-content">
+            <RequirePermission permission="HrAccess">
+              <SignerScreen step={step} />
+            </RequirePermission>
+          </main>
+        </div>
+      </AccessStateProvider>
+    </AuthContext.Provider>
+  )
+}
+
+const signerRoutes: FixtureRoute[] = [companiesRoute, signersRoute([PERIOD])]
+
+export const hrSignerScreens: HarnessScreen[] = [
+  { name: 'hr-signers-choose', routes: signerRoutes, render: () => <SignerPage step="none" /> },
+  { name: 'hr-signers', routes: signerRoutes, render: () => <SignerPage step="pick" /> },
+  {
+    name: 'hr-signers-empty',
+    routes: [companiesRoute, signersRoute([])],
+    render: () => <SignerPage step="pick" />,
+  },
+  {
+    name: 'hr-signers-draft',
+    routes: [...signerRoutes, createSignerRoute(201, PERIOD)],
+    render: () => <SignerPage step="form" />,
+  },
+  {
+    name: 'hr-signers-refused',
+    routes: [
+      ...signerRoutes,
+      createSignerRoute(422, {
+        type: 'about:blank',
+        title: 'Unprocessable',
+        status: 422,
+        detail: 'signer_period_overlap',
+      }),
+    ],
+    render: () => <SignerPage step="save" />,
+  },
+]
+
 export const hrScreens: HarnessScreen[] = [
   { name: 'hr-officers', routes: listRoutes, render: () => page() },
   { name: 'hr-officers-empty', routes: emptyRoutes, render: () => page() },
@@ -155,4 +289,6 @@ export const hrScreens: HarnessScreen[] = [
     routes: [...listRoutes, putRoute(404, refusedBody)],
     render: () => drivenPage(true),
   },
+  ...hrSignerScreens,
 ]
+
