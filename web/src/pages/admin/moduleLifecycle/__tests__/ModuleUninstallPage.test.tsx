@@ -144,10 +144,13 @@ describe('G gating', () => {
   it('G6 a refused install (missing dependency 422) shows the order hint, no success', async () => {
     vi.stubEnv('VITE_MODULES_UNINSTALL_ENABLED', '')
     renderRoute('tenantAdmin')
-    vi.mocked(client.post).mockRejectedValue(apiError(422, {}))
+    vi.mocked(client.post).mockRejectedValue(apiError(422, { detail: 'missing dependency: stock' }))
     fireEvent.click(await screen.findByTestId('install-assets'))
     fireEvent.click(screen.getByTestId('confirm-dialog-confirm'))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Install the modules it needs first')
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('needs:')
+    expect(alert).toHaveTextContent('Stock')
+    expect(screen.getByTestId('confirm-dialog')).toContainElement(alert)
     expect(screen.queryByRole('status')).toBeNull()
   })
 

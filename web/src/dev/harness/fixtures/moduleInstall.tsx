@@ -1,7 +1,7 @@
 /** Harness fixtures of T-4490: the Module lifecycle screen with its install section (the flag off, so only install is
  *  there) and the first-login hint on the tenant dashboard of a tenant with no product module. Invented data only
  *  (D-261). Own file (one registry line). Both screens run inside the real shell. */
-import { lazy, Suspense, type ReactElement } from 'react'
+import { lazy, Suspense, useEffect, type ReactElement } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import { AuthContext } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
@@ -48,8 +48,32 @@ const shell = (child: ReactElement): ReactElement => (
   </AuthContext.Provider>
 )
 
+// T-4505: the refusal state. The install POST answers 422 with a missing dependency; the dialog confirms itself once.
+const refusedRoutes: FixtureRoute[] = [
+  {
+    match: (p) => p === '/api/v1/tenant/modules',
+    reply: () => ({ status: 422, body: { detail: 'missing dependency: org' } }),
+  },
+  ...routes,
+]
+
+function AutoConfirm({ children }: { children: ReactElement }): ReactElement {
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const btn = document.querySelector<HTMLButtonElement>('[data-testid="confirm-dialog-confirm"]')
+      if (btn) {
+        btn.click()
+        window.clearInterval(id)
+      }
+    }, 50)
+    return () => window.clearInterval(id)
+  }, [])
+  return children
+}
+
 export const moduleInstallScreens: HarnessScreen[] = [
   { name: 'module-install', routes, render: () => shell(<ModuleUninstallPage />) },
   { name: 'module-install-dialog', routes, render: () => shell(<ModuleUninstallPage initialInstall="assets" />) },
+  { name: 'module-install-refused', routes: refusedRoutes, render: () => shell(<AutoConfirm><ModuleUninstallPage initialInstall="hr" /></AutoConfirm>) },
   { name: 'module-install-hint', routes, render: () => shell(<TenantDashboardPage />) },
 ]
