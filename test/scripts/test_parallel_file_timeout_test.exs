@@ -94,18 +94,31 @@ defmodule Letflow.Scripts.TestParallelFileTimeoutTest do
         # partition alone; a runner that reads it three times can pair the
         # stale clock of the first with the missing limit of the second and
         # kill a partition that is doing exactly what it was told to do.
+        #
+        # The flip has to be FAST (the runner's three reads are a few
+        # milliseconds apart, so a slow flip is never straddled) and it must
+        # not lock into a fixed phase against the runner's one-second poll --
+        # with a fixed period the phase can repeat from poll to poll, and then
+        # every poll reads the same pair of states and the case passes against
+        # the unfixed runner every time. The random pause between the flips
+        # breaks that lock; the stale clock is computed ONCE so that the flip
+        # itself costs no extra process.
         if [ "${STUB_MODE:-pass}" = "flip" ]; then
           marker="${TEST_PARALLEL_FILE_MARKER_DIR:-}/current-${MIX_TEST_PARTITION:-0}.txt"
           if [ -n "${TEST_PARALLEL_FILE_MARKER_DIR:-}" ]; then
-            flip_end=$(( $(date +%s) + ${STUB_FLIP_SECS:-12} ))
-            while [ "$(date +%s)" -lt "$flip_end" ]; do
+            stale=$(($(date +%s) - 300))
+            flip_end=$(($(date +%s) + ${STUB_FLIP_SECS:-25}))
+            if sleep 0.001 2>/dev/null; then frac_sleep=1; else frac_sleep=0; fi
+            while :; do
               now=$(date +%s)
+              [ "$now" -ge "$flip_end" ] && break
               printf 'file=%s\nmodule=Letflow.Fixtures.HangingFileTest\nstarted=%s\nprogress=%s\ntests=Letflow.Fixtures.HangingFileTest.test slow but declared\nlimit=360\n' \\
-                "${STUB_STALL_FILE}" "$((now - 300))" "$((now - 300))" > "$marker.a"
+                "${STUB_STALL_FILE}" "$stale" "$stale" > "$marker.a"
               mv -f "$marker.a" "$marker"
               printf 'file=%s\nmodule=Letflow.Fixtures.HangingFileTest\nstarted=%s\nprogress=%s\ntests=Letflow.Fixtures.HangingFileTest.test the next file\n' \\
                 "${STUB_STALL_FILE}" "$now" "$now" > "$marker.b"
               mv -f "$marker.b" "$marker"
+              if [ "$frac_sleep" = 1 ]; then sleep "0.00$((RANDOM % 3 + 1))"; fi
             done
           fi
           echo "Result: 1 passed"

@@ -142,12 +142,27 @@ Processor" memtotal_kb=16367500 loadavg="3.76 1.25 0.45"`.
 ### 5.1 The partition bound of the EXTENDED run, after T-4501 (11-12 Dec 2026)
 
 The "common limit of a partition" the bullet above names is the runner's per-partition wall-clock bound
-(`TEST_PARALLEL_PARTITION_TIMEOUT_S`, default 1800 s). Two more extended runs hit it and failed their shard the same way
-as the "partition crash, no `Result:` line" row of section 4 -- run 48824549126 (11 Dec 21:56, shard 7/8) and run
-48865840672 (12 Dec 01:42, shard 4/8). Both fail with a VM-level crash, not an assertion: the runner TERMs the partition's
+(`TEST_PARALLEL_PARTITION_TIMEOUT_S`, default 1800 s). Three more extended runs hit it and failed their shard the same way
+as the "partition crash, no `Result:` line" row of section 4 -- run 48824549126 (11 Dec 21:56, shard 7/8), run
+48865840672 (12 Dec 01:42, shard 4/8) and run 48992374096 (12 Dec 15:35, shards 1/8 and 7/8). All fail with a VM-level
+crash, not an assertion: the runner TERMs the partition's
 process group, the BEAM shuts down, the `:ex_unit` application's `ExUnit.Server` ETS table goes with it, and the in-flight
 test's `on_exit` teardown raises "** (ArgumentError) errors were found at the given arguments: the table identifier does
 not refer to an existing ETS table".
+
+Run 48992374096 lost three partitions, and they show both watchdogs of the runner:
+
+| shard | partition | what killed it | the summary line |
+|---|---|---|---|
+| 1/8 | 1 | the per-FILE stall watchdog: "test file .../platform_processes/rehearsal3_scenario_proof_test.exs has not completed a test for 154s (TEST_PARALLEL_FILE_TIMEOUT_S=120s) -- killing the partition" | "partition 1: 382 tests, 0 properties, 0 failures, exit 1" |
+| 1/8 | 3 | the wall-clock bound: "WARNING partition 3 exceeded TEST_PARALLEL_PARTITION_TIMEOUT_S=1800s" | "partition 3: 0 tests, 0 properties, 0 failures, exit 0" (no `Result:` line in its log) |
+| 7/8 | 25 | the wall-clock bound: "WARNING partition 25 exceeded TEST_PARALLEL_PARTITION_TIMEOUT_S=1800s" | "partition 25: 919 tests, 0 properties, 0 failures, exit 1" |
+
+The file-stall kill of partition 1 is a READ-STRADDLE, not a slow test: that file declares `file_stall_limit_s: 360`
+(T-3319) and its R3 test took 153.3 s, but the runner paired the stale clock of that test with the missing `limit=` of the
+NEXT entry, so it killed the partition at "154s" against the 120 s default -- and its own report, read a millisecond
+later, already named the next file. The runner reads the marker ONCE per poll now, so the three fields it uses come from
+one snapshot.
 
 The killed partitions were still running tests at the bound: three of the four partitions of shard 7 hit it, two of them
 killed with 750 and 959 tests already run, and two of the four partitions of shard 4 hit it, killed with 530 and 625 tests
