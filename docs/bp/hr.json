@@ -665,7 +665,7 @@
         ],
         "code_refs": [
           "lib/letflow/modules/hr/contract_rules.ex:34",
-          "lib/letflow/modules/hr/hr.ex:138",
+          "lib/letflow/modules/hr/hr.ex:151",
           "priv/modules/hr/entity_definitions/hr_contract.json:1",
           "priv/modules/hr/entity_definitions/hr_contract_register.json:1"
         ],
