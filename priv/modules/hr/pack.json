@@ -581,6 +581,198 @@
       "entity_definition_id": "baed4bfb-3917-44d5-5d01-17672ee3d2ab",
       "logical_shape_version": "0c3aee820cc93c1a929c3da4cbc6f929fc9951bd44f41ddd2049f4c8cc449c81",
       "name": "hr_timesheet_month"
+    },
+    {
+      "definition_json": {
+        "description": "T-4433 / HR slice H3 (design h3-hiring.md sections 3 and 4, build task B1). The hiring application of one candidate (step 1 of the hiring process): a document kind with no order-series number. Restricted at install like the other HR types; written only by the HR routes.",
+        "display_name": "HR Hiring Application",
+        "fields": [
+          {
+            "name": "employee_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "application_date",
+            "queried": true,
+            "required": true,
+            "type": "date"
+          },
+          {
+            "name": "wished_position_id",
+            "type": "string"
+          },
+          {
+            "name": "wished_unit_id",
+            "type": "string"
+          },
+          {
+            "name": "wished_start_date",
+            "type": "date"
+          },
+          {
+            "name": "free_text",
+            "type": "string"
+          },
+          {
+            "name": "state",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "name": "hr_hiring_application"
+      },
+      "display_name": "HR Hiring Application",
+      "entity_definition_id": "1d37fd91-e1e7-c446-dd62-979321347add",
+      "logical_shape_version": "f4df28699dd02d6ef3c6f1b54ebfd1bec6d7be01d3608b71baa2f2a4e9ce8f9e",
+      "name": "hr_hiring_application"
+    },
+    {
+      "definition_json": {
+        "description": "T-4433 / HR slice H3 (design h3-hiring.md sections 3 to 5, build task B1). One labour contract (step 2): a document kind. The contract number is NOT stored here: it is allocated at approval on the contract register row (series hr.contract, period none). Restricted at install like the other HR types.",
+        "display_name": "HR Labour Contract",
+        "fields": [
+          {
+            "name": "employee_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "contract_date",
+            "queried": true,
+            "required": true,
+            "type": "date"
+          },
+          {
+            "enum_values": [
+              "open_ended",
+              "fixed_term"
+            ],
+            "name": "kind",
+            "required": true,
+            "type": "enum"
+          },
+          {
+            "name": "start_date",
+            "queried": true,
+            "required": true,
+            "type": "date"
+          },
+          {
+            "name": "end_date",
+            "type": "date"
+          },
+          {
+            "name": "position_id",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "unit_id",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "work_place",
+            "type": "string"
+          },
+          {
+            "decimal_precision": 14,
+            "decimal_scale": 2,
+            "name": "salary",
+            "required": true,
+            "type": "decimal"
+          },
+          {
+            "name": "probation_months",
+            "type": "integer"
+          },
+          {
+            "name": "probation_from",
+            "type": "date"
+          },
+          {
+            "name": "probation_to",
+            "type": "date"
+          },
+          {
+            "name": "probation_reason",
+            "type": "string"
+          },
+          {
+            "name": "state",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "name": "hr_contract"
+      },
+      "display_name": "HR Labour Contract",
+      "entity_definition_id": "cd9dc6db-f92e-b9bd-b0d0-24e498ea8e24",
+      "logical_shape_version": "9c2339bf054c47dbc28e5a76ad0ef29049f7c164772142ed72a39d36204aede6",
+      "name": "hr_contract"
+    },
+    {
+      "definition_json": {
+        "description": "T-4433 / HR slice H3 (design h3-hiring.md section 4, build task B1). One register line per approved labour contract (D-225: a register, not a ledger). Bound to the number definition hr.contract at install; written only inside the approve transaction.",
+        "display_name": "HR Contract Register",
+        "fields": [
+          {
+            "name": "contract_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "contract_date",
+            "queried": true,
+            "required": true,
+            "type": "date"
+          },
+          {
+            "name": "employee_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "kind",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "start_date",
+            "required": true,
+            "type": "date"
+          },
+          {
+            "name": "end_date",
+            "type": "date"
+          },
+          {
+            "name": "state",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "foreign_keys": [
+          {
+            "field": "contract_id",
+            "name": "fk_hr_contract_register_contract_id",
+            "references_entity": "hr_contract"
+          }
+        ],
+        "name": "hr_contract_register"
+      },
+      "display_name": "HR Contract Register",
+      "entity_definition_id": "c4529878-d08d-1ffe-e85b-40e1e97d8284",
+      "logical_shape_version": "380cd0506287e16be8e156161321a2ff591a283657a4df2ecc3413baad734826",
+      "name": "hr_contract_register"
     }
   ],
   "exported_at": "2026-10-19T00:00:00Z",
@@ -590,5 +782,5 @@
   "pack_id": "letflow-hr",
   "service_catalog_entries": [],
   "variable_schemas": [],
-  "version": "0.4.0"
+  "version": "0.5.0"
 }

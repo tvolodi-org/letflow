@@ -638,7 +638,7 @@
     "id": "BP-HR-32",
     "area": "hr",
     "title": "Conclude a labour contract with probation",
-    "description": "The Chief HR Officer fills the contract form, approves it and prints it (H3). PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "description": "The Chief HR Officer fills the contract form, approves it and prints it (H3). PARTLY BUILT (T-4433, H3 B1): the document kinds hr_hiring_application and hr_contract, the register hr_contract_register, the contract number series hr.contract (period none, bound at install) and the step-2 save rules exist; the routes, approval, register posting, print and screens are later build tasks (B2 onward) and stay design names. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
         "role": "Chief HR Officer (a user in the hr_officers list)",
@@ -663,8 +663,13 @@
         "route": [
           "planned"
         ],
-        "code_refs": [],
-        "result": "planned: contract number and register row"
+        "code_refs": [
+          "lib/letflow/modules/hr/contract_rules.ex:34",
+          "lib/letflow/modules/hr/hr.ex:151",
+          "priv/modules/hr/entity_definitions/hr_contract.json:1",
+          "priv/modules/hr/entity_definitions/hr_contract_register.json:1"
+        ],
+        "result": "planned: contract number and register row (document kinds, series and save rules built; approval and posting not yet)"
       }
     ],
     "inputs": [
