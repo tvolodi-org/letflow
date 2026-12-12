@@ -63,6 +63,8 @@ interface FirstAdminDialog {
   /** The administrator address on record (null: the tenant has none). */
   address: string | null
   addressLoading: boolean
+  /** The read of the address failed (a network or permission failure, not a missing address). */
+  addressFailed: boolean
   /** The outcome of the action (null while the confirm step is still open). */
   mail: FirstAdminMail | null
   error: string | null
@@ -223,6 +225,7 @@ function TenantsPageInner({ locale }: { locale?: UiLocale }): React.ReactElement
       displayName: row.display_name,
       address: null,
       addressLoading: true,
+      addressFailed: false,
       mail: null,
       error: null,
     })
@@ -236,7 +239,11 @@ function TenantsPageInner({ locale }: { locale?: UiLocale }): React.ReactElement
         )
       })
       .catch(() => {
-        setFirstAdmin((prev) => (prev ? { ...prev, address: null, addressLoading: false } : prev))
+        // The read failed: the address is NOT known to be missing, so the confirm step says the read
+        // failed instead of telling the operator that the tenant has no address on record.
+        setFirstAdmin((prev) =>
+          prev ? { ...prev, address: null, addressLoading: false, addressFailed: true } : prev,
+        )
       })
   }
 
@@ -365,7 +372,10 @@ function TenantsPageInner({ locale }: { locale?: UiLocale }): React.ReactElement
       id: 'actions',
       header: f({ id: 'tenants.col.actions' }),
       accessor: (row) => (
-        <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap' }}>
+        /* The row actions of the table: the design system's own button row, and the product's hook
+           `lf-of-actions` (base.css), which lets a wide label break inside the button instead of
+           running past the card's border at 390 px (the same fix as the official-forms row, T-1983). */
+        <div className="lf-btn-row lf-of-actions">
           <Button
             variant="secondary"
             size="sm"
@@ -617,7 +627,9 @@ function TenantsPageInner({ locale }: { locale?: UiLocale }): React.ReactElement
               <dd data-testid="tenant-first-admin-address">
                 {firstAdmin.addressLoading
                   ? f({ id: 'tenants.firstAdmin.addressLoading' })
-                  : (firstAdmin.address ?? f({ id: 'tenants.firstAdmin.addressUnknown' }))}
+                  : firstAdmin.addressFailed
+                    ? f({ id: 'tenants.firstAdmin.addressFailed' })
+                    : (firstAdmin.address ?? f({ id: 'tenants.firstAdmin.addressUnknown' }))}
               </dd>
             </dl>
           )}

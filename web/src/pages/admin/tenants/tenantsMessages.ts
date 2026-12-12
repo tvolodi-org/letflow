@@ -105,6 +105,13 @@ const UI: Record<string, Triple> = {
     'Адрес администратора для этого тенанта не указан.',
     'Осы тұрант үшін администратор мекенжайы жазылмаған.',
   ],
+  // The read of the address failed (a network or a permission failure): the address is not known to
+  // be missing, so the confirm step does not tell the operator that the tenant has none.
+  'tenants.firstAdmin.addressFailed': [
+    'The administrator address could not be read.',
+    'Не удалось прочитать адрес администратора.',
+    'Администратор мекенжайын оқу мүмкін болмады.',
+  ],
   'tenants.firstAdmin.addressLoading': [
     'Reading the administrator address...',
     'Читаем адрес администратора...',

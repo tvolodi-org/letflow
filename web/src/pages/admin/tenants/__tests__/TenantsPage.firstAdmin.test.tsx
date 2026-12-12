@@ -239,4 +239,27 @@ describe('T-4484 — resend invitation / reset first administrator', () => {
       ),
     )
   })
+
+  it('a failed read of the administrator address says the read failed, not that the tenant has none', async () => {
+    getBySlug.mockRejectedValue({ status: 500, message: 'Internal Server Error' })
+    renderPage()
+    fireEvent.click(screen.getByTestId('tenant-first-admin-acme-test'))
+    await waitFor(() =>
+      expect(screen.getByTestId('tenant-first-admin-address')).toHaveTextContent(
+        'The administrator address could not be read.',
+      ),
+    )
+    expect(screen.getByTestId('tenant-first-admin-address')).not.toHaveTextContent(
+      'No administrator address is on record for this tenant.',
+    )
+  })
+
+  it('the row action sits in an actions group whose label may break, so it fits a 390 px card', () => {
+    renderPage()
+    // The product hook `lf-of-actions` (base.css) lets a wide label break inside the button and
+    // caps the button at the width of the cell: without it the label runs past the card's border.
+    const group = screen.getByTestId('tenant-first-admin-acme-test').closest('.lf-of-actions')
+    expect(group).not.toBeNull()
+    expect(group).toHaveClass('lf-btn-row')
+  })
 })
