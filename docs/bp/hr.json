@@ -151,7 +151,7 @@
           "lib/letflow/modules/org/org.ex:343",
           "lib/letflow/modules/hr/router.ex:82",
           "lib/letflow/modules/hr/router.ex:91",
-          "lib/letflow/modules/hr/cards.ex:94"
+          "lib/letflow/modules/hr/cards.ex:125"
         ],
         "result": "built: the org employee and its card exist in one write; the list row shows the personnel number, short name, unit, position and status"
       },
@@ -175,8 +175,8 @@
           "lib/letflow/modules/hr/router.ex:104",
           "lib/letflow/modules/hr/router.ex:114",
           "lib/letflow/modules/hr/router.ex:127",
-          "lib/letflow/modules/hr/cards.ex:162",
-          "lib/letflow/modules/hr/cards.ex:204"
+          "lib/letflow/modules/hr/cards.ex:169",
+          "lib/letflow/modules/hr/cards.ex:211"
         ],
         "result": "built (B3: create, list and read; B4: the change of the card and its change log): the change is stored as a new version of the card; History shows who, when, field, old and new value; the audit chain has the fact and the changed field names, never the values"
       }
@@ -717,7 +717,7 @@
           "planned (the probation mark, H3 build task B3)"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/cards.ex:241",
+          "lib/letflow/modules/hr/cards.ex:248",
           "lib/letflow/modules/hr/router.ex:138",
           "priv/modules/hr/entity_definitions/hr_employee_card.json:105"
         ],
