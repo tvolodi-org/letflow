@@ -91,24 +91,32 @@ async function visibleRows(page: Page): Promise<VisibleRow[]> {
 }
 
 /**
- * Wait until the screen shows the rows of the query the server answers, and read them.
- * The screen refetches on every filter and sort, so the rows of the previous query are still on the
- * screen for a moment; the comparison with the server's answer is what tells the two apart.
+ * Wait until the screen shows the rows of the query the server answers, in the order that query
+ * asked for, and read them.
+ *
+ * The screen refetches on every filter and every sort, so the rows of the previous query are still
+ * on the screen for a moment. The wait therefore checks the ORDER as well as the set of the rows:
+ * a screen that still shows the previous order has not answered yet, and reading it then would
+ * compare the old order with the new one. `ordered` says whether the visible order is the one the
+ * query asked for (the rows of a filter keep the server's order, so the filter passes `() => true`).
  */
 async function waitForRowsOfQuery(
   page: Page,
   expected: ApiTenant[],
+  ordered: (rows: VisibleRow[]) => boolean,
 ): Promise<VisibleRow[]> {
   const wanted = expected.map((tenant) => tenant.slug).sort().join(',')
   await expect
     .poll(
       async () => {
         const rows = await visibleRows(page)
-        return rows.map((row) => row.slug).sort().join(',')
+        const shown = rows.map((row) => row.slug).sort().join(',')
+        if (shown !== wanted) return `the rows are ${shown || 'none'}, the query answered ${wanted}`
+        return ordered(rows) ? 'the rows of the query' : 'the rows are in the previous order'
       },
       { timeout: 20_000 },
     )
-    .toBe(wanted)
+    .toBe('the rows of the query')
   return visibleRows(page)
 }
 
@@ -120,6 +128,26 @@ function namesOf(rows: VisibleRow[], tenants: ApiTenant[]): string[] {
 /** The comparison of two names the way the database orders them (en_US.utf8: the case does not decide). */
 function byName(a: string, b: string): number {
   return a.localeCompare(b, 'en', { sensitivity: 'base' })
+}
+
+/** Whether the values run in the order the comparison gives (equal values may sit in any order). */
+function sortedBy(values: string[], compare: (a: string, b: string) => number): boolean {
+  return values.every((value, index) => index === 0 || compare(values[index - 1], value) <= 0)
+}
+
+/** The comparison of two slugs the way the database orders them. */
+function bySlug(a: string, b: string): number {
+  return a.localeCompare(b, 'en', { sensitivity: 'base' })
+}
+
+/**
+ * The status the server answered for a tenant, in lower case.
+ * The screen shows the status as a word of the runner's language (English by default: the browser
+ * of the runner has no language set, so the UI language store falls back to `en`), so the word of
+ * the screen is compared with the word of the server, case aside.
+ */
+function statusOf(tenants: ApiTenant[], slug: string): string {
+  return (tenants.find((tenant) => tenant.slug === slug)?.status ?? '').toLowerCase()
 }
 
 test.describe('Pipeline: platform-operator-4-tenant-list-filter-and-sort (SR-12)', () => {
@@ -180,9 +208,11 @@ test.describe('Pipeline: platform-operator-4-tenant-list-filter-and-sort (SR-12)
     await page.waitForURL((url) => url.searchParams.get('status') === 'active', { timeout: 10_000 })
 
     const activeApi = await apiTenants(request, token, { status: 'active' })
-    const activeRows = await waitForRowsOfQuery(page, activeApi)
+    const activeRows = await waitForRowsOfQuery(page, activeApi, () => true)
     for (const row of activeRows) {
-      expect(row.status, `the row ${row.slug} is not active after the filter`).toBe('Active')
+      expect(row.status.toLowerCase(), `the row ${row.slug} shows "${row.status}"`).toBe(
+        statusOf(activeApi, row.slug),
+      )
     }
 
     await shot(page, 'tenant-list-filter-and-sort', 'eo002-filter-active')
@@ -192,9 +222,11 @@ test.describe('Pipeline: platform-operator-4-tenant-list-filter-and-sort (SR-12)
     await page.waitForURL((url) => url.searchParams.get('status') === 'inactive', { timeout: 10_000 })
 
     const inactiveApi = await apiTenants(request, token, { status: 'inactive' })
-    const inactiveRows = await waitForRowsOfQuery(page, inactiveApi)
+    const inactiveRows = await waitForRowsOfQuery(page, inactiveApi, () => true)
     for (const row of inactiveRows) {
-      expect(row.status, `the row ${row.slug} is not inactive after the filter`).toBe('Inactive')
+      expect(row.status.toLowerCase(), `the row ${row.slug} shows "${row.status}"`).toBe(
+        statusOf(inactiveApi, row.slug),
+      )
     }
 
     await shot(page, 'tenant-list-filter-and-sort', 'eo002-filter-inactive')
@@ -221,7 +253,9 @@ test.describe('Pipeline: platform-operator-4-tenant-list-filter-and-sort (SR-12)
     await expect(header).toHaveAttribute('aria-sort', 'ascending')
 
     const ascApi = await apiTenants(request, token, { sort: 'display_name', direction: 'asc' })
-    const ascRows = await waitForRowsOfQuery(page, ascApi)
+    const ascRows = await waitForRowsOfQuery(page, ascApi, (rows) =>
+      sortedBy(namesOf(rows, ascApi), byName),
+    )
     const ascNames = namesOf(ascRows, ascApi)
     expect(
       ascNames,
@@ -241,19 +275,23 @@ test.describe('Pipeline: platform-operator-4-tenant-list-filter-and-sort (SR-12)
     await expect(header).toHaveAttribute('aria-sort', 'descending')
 
     const descApi = await apiTenants(request, token, { sort: 'display_name', direction: 'desc' })
-    const descRows = await waitForRowsOfQuery(page, descApi)
+    const descRows = await waitForRowsOfQuery(page, descApi, (rows) =>
+      sortedBy(namesOf(rows, descApi), (a, b) => byName(b, a)),
+    )
     const descNames = namesOf(descRows, descApi)
+    // The order of the names, not their places: two customers may carry the same display name, and
+    // the order of the ties is the server's business, not the screen's.
     expect(
-      descNames,
-      'the visible order follows the display name, descending',
-    ).toEqual([...descNames].sort(byName).reverse())
+      sortedBy(descNames, (a, b) => byName(b, a)),
+      `the visible order follows the display name, descending: ${descNames.join(' | ')}`,
+    ).toBe(true)
 
     await shot(page, 'tenant-list-filter-and-sort', 'eo003-display-name-descending')
   })
 
   // ── EO-004 ─────────────────────────────────────────────────────────────────────
 
-  test('EO-004: a click on the slug header sorts the list in both directions', async ({ page }) => {
+  test('EO-004: a click on the slug header sorts the list in both directions', async ({ page, request }) => {
     await loginWithToken(page, token)
     await navigateSpa(page, '/admin/tenants')
     await expect(page.locator('[data-testid="tenants-table"]')).toBeVisible()
@@ -270,7 +308,11 @@ test.describe('Pipeline: platform-operator-4-tenant-list-filter-and-sort (SR-12)
     )
     await expect(header).toHaveAttribute('aria-sort', 'ascending')
 
-    const ascSlugs = (await visibleRows(page)).map((row) => row.slug)
+    const ascApi = await apiTenants(request, token, { sort: 'slug', direction: 'asc' })
+    const ascRows = await waitForRowsOfQuery(page, ascApi, (rows) =>
+      sortedBy(rows.map((row) => row.slug), bySlug),
+    )
+    const ascSlugs = ascRows.map((row) => row.slug)
     expect(ascSlugs, 'the visible order follows the slug, ascending').toEqual([...ascSlugs].sort())
 
     await shot(page, 'tenant-list-filter-and-sort', 'eo004-slug-ascending')
@@ -283,7 +325,11 @@ test.describe('Pipeline: platform-operator-4-tenant-list-filter-and-sort (SR-12)
     )
     await expect(header).toHaveAttribute('aria-sort', 'descending')
 
-    const descSlugs = (await visibleRows(page)).map((row) => row.slug)
+    const descApi = await apiTenants(request, token, { sort: 'slug', direction: 'desc' })
+    const descRows = await waitForRowsOfQuery(page, descApi, (rows) =>
+      sortedBy(rows.map((row) => row.slug), (a, b) => bySlug(b, a)),
+    )
+    const descSlugs = descRows.map((row) => row.slug)
     expect(descSlugs, 'the visible order follows the slug, descending').toEqual(
       [...descSlugs].sort().reverse(),
     )
@@ -296,10 +342,10 @@ test.describe('Pipeline: platform-operator-4-tenant-list-filter-and-sort (SR-12)
 
   // ── EO-005 ─────────────────────────────────────────────────────────────────────
 
-  test('EO-005: the filter and the sort together, and the state of both survives a reload', async ({ page }) => {
+  test('EO-005: the filter and the sort together, and the state of both survives a reload', async ({ page, request }) => {
     await loginWithToken(page, token)
     await navigateSpa(page, '/admin/tenants?status=active&sort=slug&direction=desc')
-    await expect(page.locator('[data-testid="tenants-table"]')).toBeVisible()
+    await expect(page.locator('[data-testid="tenants-table"]')).toBeVisible({ timeout: 15_000 })
 
     // The state of the address is the state of the screen.
     await expect(page.locator('select[name="tenant-status"]')).toHaveValue('active')
@@ -308,9 +354,14 @@ test.describe('Pipeline: platform-operator-4-tenant-list-filter-and-sort (SR-12)
       'descending',
     )
 
-    const rows = await visibleRows(page)
+    const activeApi = await apiTenants(request, token, { status: 'active', sort: 'slug', direction: 'desc' })
+    const rows = await waitForRowsOfQuery(page, activeApi, (visible) =>
+      sortedBy(visible.map((row) => row.slug), (a, b) => bySlug(b, a)),
+    )
     for (const row of rows) {
-      expect(row.status, `the row ${row.slug} is not active`).toBe('Active')
+      expect(row.status.toLowerCase(), `the row ${row.slug} shows "${row.status}"`).toBe(
+        statusOf(activeApi, row.slug),
+      )
     }
     const slugs = rows.map((row) => row.slug)
     expect(slugs, 'the visible order follows the slug, descending').toEqual([...slugs].sort().reverse())
@@ -325,6 +376,9 @@ test.describe('Pipeline: platform-operator-4-tenant-list-filter-and-sort (SR-12)
       'descending',
       { timeout: 15_000 },
     )
+    // The table is rendered only when the answer of the server is there, so its visibility is the
+    // sign that the rows of the reloaded screen are the rows of the query.
+    await expect(page.locator('[data-testid="tenants-table"]')).toBeVisible({ timeout: 15_000 })
     const url = new URL(page.url())
     expect(url.searchParams.get('status')).toBe('active')
     expect(url.searchParams.get('sort')).toBe('slug')
