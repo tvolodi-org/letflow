@@ -149,12 +149,15 @@ process group, the BEAM shuts down, the `:ex_unit` application's `ExUnit.Server`
 test's `on_exit` teardown raises "** (ArgumentError) errors were found at the given arguments: the table identifier does
 not refer to an existing ETS table".
 
-The killed partitions were still running tests at the bound (partition 15 of run 48865840672 had completed 625 tests in
-1787.6 s; its two siblings in the same shard finished with 792 and 766 tests inside the bound), so T-4501 raised the
-extended run's bound to 2700 s (`.github/workflows/ci.yml`, schedule / workflow_dispatch only). The push, pull_request and
-merge-queue runs keep the 1800 s default: their plan is bounded and finishes far inside it. The runner also writes its
-`killed-<i>.txt` marker for this kill now, so the summary of such a run names the wall-clock bound instead of printing
-only "no Result: line (compile/config/crash abort)".
+The killed partitions were still running tests at the bound: three of the four partitions of shard 7 hit it, two of them
+killed with 750 and 959 tests already run, and two of the four partitions of shard 4 hit it, killed with 530 and 625 tests
+run. The partitions that finished inside the bound took 1407-1782 s -- the extended run puts four partitions on four cores,
+so each of them runs slower than it would alone -- so the 1800 s bound sits at the top of what the extended run's workload
+needs, and it fires on partitions that are still working. T-4501 therefore raised the extended run's bound to 2700 s
+(`.github/workflows/ci.yml`, schedule / workflow_dispatch only): 45 min, about 50% more than the slowest partition that
+finished. The push, pull_request and merge-queue runs keep the 1800 s default: their plan is bounded and finishes far
+inside it. The runner also writes its `killed-<i>.txt` marker for this kill now, so the summary of such a run names the
+wall-clock bound instead of printing only "no Result: line (compile/config/crash abort)".
 
 ## 6. Options for shard 7
 

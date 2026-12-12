@@ -12,18 +12,25 @@ defmodule Letflow.CiBackendPartitionTimeoutTest do
   identifier does not refer to an existing ETS table" -- a VM-level crash that reads
   like a product bug (run 48865840672 shard 4/8, run 48824549126 shard 7/8).
 
-  The killed partitions were NOT about to finish: partition 15 of run 48865840672 had
-  completed 625 tests in 1787.6 s (2.9 s per test) when the bound fired, while its two
-  siblings in the same shard finished with 792 and 766 tests INSIDE the bound -- so
-  partition 15 was the slowest of the four, and at its own rate a partition of ~790
-  tests needs ~2250 s. (The "Finished in 1787.6 seconds" line in that log is the
-  INTERRUPTED run's elapsed time -- ExUnit's formatter prints it while the suite is
-  being torn down -- not a sign that the partition was nearly done; the "Result: N
-  passed" line that would follow it never appears, because the summary itself reads
-  the ETS table that is already gone.)
+  The killed partitions were NOT about to finish: the bound fires on the extended run's
+  partitions while they are still working. Three of the four partitions of shard 7 (run
+  48824549126) hit it -- two of them killed with 750 and 959 tests already run -- and
+  two of the four of shard 4 (run 48865840672) hit it, killed with 530 and 625 tests
+  run. The partitions that FINISHED inside the bound took 1407-1782 s (the extended run
+  puts four partitions on four cores, so each of them runs slower than it would alone),
+  so the 1800 s bound sits at the top of what that workload needs. (The "Finished in
+  1787.6 seconds" line in that log is the INTERRUPTED run's elapsed time -- ExUnit's
+  formatter prints it while the suite is being torn down -- not a sign that the
+  partition was nearly done; the "Result: N passed" line that would follow it never
+  appears, because the summary itself reads the ETS table that is already gone.) The
+  test counts of a killed partition are read from the runner's dump of that partition's
+  log: it prints one ExUnit TRACE line per finished test ("  * test <name> (<ms>ms)
+  [L#n]"), and the ExUnit "slowest" blocks carry a different shape (the module and the
+  file), so the two never mix.
 
   The bound is sized against that workload: the extended run plays the FULL suite (four
-  of the 32 partitions per shard), so 2700 s covers the measured ~2250 s with margin.
+  of the 32 partitions per shard), so 2700 s covers the measured need -- the slowest
+  partition that finished took 1782 s -- with about 50% headroom for the suite's growth.
   Its job budget is 60 minutes and the shard's setup (checkout, deps, Postgres,
   create+migrate of the four partition databases) takes about two of them; the
   failed-test retry re-runs only the failed tests, so the job still ends at ~52

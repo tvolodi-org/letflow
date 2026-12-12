@@ -1179,18 +1179,20 @@ jobs:
           # reads like a product bug and failed the shard (run 48865840672 shard 4/8,
           # run 48824549126 shard 7/8).
           # The bound is sized against the EXTENDED run's workload, not the push run's:
-          # the extended run plays the FULL suite (four of the 32 partitions per shard),
-          # and the partitions it killed were still running tests at the bound --
-          # partition 15 of run 48865840672 had completed 625 tests in 1787.6 s
-          # (2.9 s per test) when the bound fired, while its two siblings in the same
-          # shard finished with 792 and 766 tests INSIDE the bound, so partition 15 was
-          # the slowest of the four and at its own rate a partition of ~790 tests needs
-          # ~2250 s, not the 1800 s the push run's bounded plan needs. 2700 s covers
-          # that with margin; the extended run's shard job budget is 60 min, the shard's
-          # setup is ~2 min and the failed-test retry re-runs only the failed tests, so
-          # the job still ends at ~52 min. Push CI, PR checks and the merge queue keep
-          # the runner's default -- their plan is bounded and finishes far inside it,
-          # which is what the owner's 10-minute rule governs.
+          # the extended run plays the FULL suite (four of the 32 partitions per shard)
+          # and the four partitions share the runner's four cores, so each of them runs
+          # slower than it would alone -- the partitions that FINISHED took 1407-1782 s
+          # (run 48865840672 shard 4/8: 792 and 766 tests; run 48824549126 shard 7/8:
+          # 965 and 809 tests), which is exactly the 1800 s bound, so the bound fires
+          # on partitions that are still running: three of the four partitions of
+          # shard 7 hit it (two killed with 750 and 959 tests already run) and two of
+          # the four of shard 4 hit it (killed with 530 and 625 tests run). 2700 s
+          # (45 min) covers the measured need with ~50% headroom for the suite's
+          # growth; the extended run's shard job budget is 60 min, the shard's setup is
+          # ~2 min and the failed-test retry re-runs only the failed tests, so the job
+          # still ends at ~52 min. Push CI, PR checks and the merge queue keep the
+          # runner's default -- their plan is bounded and finishes far inside it, which
+          # is what the owner's 10-minute rule governs.
           TEST_PARALLEL_PARTITION_TIMEOUT_S: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '2700' || '' }}
           TEST_PARALLEL_FLAKE_LEDGER: ${{ runner.temp }}/flake-ledger-shard-${{ matrix.shard }}.tsv
 
