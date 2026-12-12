@@ -74,8 +74,8 @@ class Switch(unittest.TestCase):
         verdicts, sent = self.play(app_off)
         self.assertEqual(
             {"S1": "pass", "S1a": "skipped", "S1b": "pass", "S2": "skipped", "S3": "skipped", "S4": "skipped",
-             "S5": "skipped", "S6": "blocked", "S7": "blocked", "S8": "blocked", "S9": "blocked", "S10": "blocked",
-             "S11": "skipped"}, verdicts)
+             "S5": "skipped", "S6": "blocked", "S7": "blocked", "S8": "blocked", "S9": "blocked", "S9a": "blocked",
+             "S10": "blocked", "S11": "skipped"}, verdicts)
         self.assertEqual([("GET", "/api/signup/config"), ("POST", "/api/signup")], sent)
 
     def test_switched_on_runs_the_on_steps_and_not_the_off_check(self):

@@ -165,7 +165,11 @@ Facts checked against the REAL screen (these were UNVERIFIED in the first versio
   `apiStep`. The guard (web/tests/unit/uatBrowserFormat.test.ts) holds every scenario file of test/uat/browser/ against
   the rules of this page.
 - The example: the four default modules of a fresh tenant, read after its first administrator signed in. The route
-  lists the ACTIVE modules of the tenant only, so a module whose install failed is absent and the step is red.
+  lists the ACTIVE modules of the tenant only, so a module that is NOT ACTIVE for this tenant is absent and the step
+  is red. The example tenant is registered from the OPERATOR route, which installs no default modules at all (it
+  carries no lifecycle row, so the platform step `tenant.install_default_modules` is a no-op), so the example's step
+  waits (`blocked_by`) for the change that makes a registered tenant get its default modules; when that lands the
+  marker comes off and the step reads the four by their id.
 
 ## 6. Files and how the leg gets them
 
