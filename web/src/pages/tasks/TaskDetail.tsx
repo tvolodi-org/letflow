@@ -204,13 +204,15 @@ export function TaskDetail({ taskId, onClose, m, locale, userId }: {
       onError: (e) => toast.error(taskErrorText(e, kind, m)),
     })
   const doComplete = () =>
-    complete.mutate(
-      { id: taskId, body: { output_variables: formValues } },
-      {
-        onSuccess: () => toast.success(m.done[kind] ?? m.done['other']),
-        onError: (e) => { if (!tenantDataRefusal(e, m)) toast.error(taskErrorText(e, kind, m)) },
-      },
-    )
+    // T-4523: mutateAsync, not mutate(..., {onSuccess}): the per-call callbacks of mutate() are dropped when this panel
+    // unmounts before the answer is handled (a completed task leaves the list), and the success toast was lost.
+    // The toast store is module-level, so a toast raised after the unmount is still shown.
+    complete
+      .mutateAsync({ id: taskId, body: { output_variables: formValues } })
+      .then(
+        () => toast.success(m.done[kind] ?? m.done['other']),
+        (e: unknown) => { if (!tenantDataRefusal(e, m)) toast.error(taskErrorText(e, kind, m)) },
+      )
 
   // T-3303: the Cancel action on the first task of an instance the caller started. The instance
   // itself is cancelled (the existing `POST /instances/:id/cancel`), so the task ends with it; the
