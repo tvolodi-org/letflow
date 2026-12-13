@@ -1,5 +1,6 @@
 /** OfficialFormTemplatesPage — T-1983 (form-template editor S5, docs/design/form-template-editor.md).
- *  Route /admin/official-forms, permission OfficialFormTemplatesManage. A list of the 12 official forms (ListDetail) and,
+ *  Route /admin/official-forms, permission OfficialFormTemplatesManage. A list of the shipped official forms
+ *  (ListDetail; the registry of `officialFormsModel.ts`, one row per form of `priv/print_forms`) and,
  *  in the detail panel, the starter download, upload with the refusal list, preview, activate, retire, rollback and the
  *  version history. Server: /api/v1/documents/official-form-templates.
  *  `initialSelectedKey`, `initialUploadOpen`, `initialFile`, `submitUploadOnMount`, `initialDialog`, `initialReason` and
