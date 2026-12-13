@@ -1,5 +1,6 @@
 /** Harness fixtures of the order screens (HR slice H2, row W1; BP-HR-21 to BP-HR-23): the register with its
- *  orders, the empty register, the draft of an order, the approved order with its number and the approved
+ *  orders, the empty register, the truncated register (more orders exist than the screen reads), the draft of
+ *  an order, the approved order with its number and the approved
  *  order with the cancelling section open, and the states the user meets on the way there: the skeleton of
  *  the loading, the banner of the load error with its retry, the missing permission of the register and of
  *  the order, the refusal under the field of the basis and the refusal of the server. Invented employees
@@ -48,9 +49,9 @@ const ACCESS = {
   info: { roles: [], platform_tenant: false, permissions: ['HrAccess'] },
 }
 
-const listRoute = (items: unknown[]): FixtureRoute => ({
+const listRoute = (items: unknown[], truncated = false): FixtureRoute => ({
   match: (path, method) => path === '/api/v1/modules/hr/orders' && method === 'GET',
-  reply: () => ({ status: 200, body: { items, truncated: false } }),
+  reply: () => ({ status: 200, body: { items, truncated } }),
 })
 /** One order by its id: the screen reads the order of the route it shows. */
 const orderRoute: FixtureRoute = {
@@ -126,6 +127,11 @@ export const hrOrdersScreens: HarnessScreen[] = [
   {
     name: 'hr-orders-empty',
     routes: [listRoute([]), orderRoute, settingsRoute],
+    render: () => page(<HrOrdersPage />),
+  },
+  {
+    name: 'hr-orders-truncated',
+    routes: [listRoute(ORDERS, true), orderRoute, settingsRoute],
     render: () => page(<HrOrdersPage />),
   },
   {

@@ -61,6 +61,12 @@ describe('the harness screens of the orders', () => {
     )
   })
 
+  it('the register says that it shows only the first rows when the server read more than the screen shows', async () => {
+    renderHarness('hr-orders-truncated')
+    const notice = await screen.findByTestId('list-truncated')
+    expect(notice.textContent).toContain('Only the first 500 orders are shown.')
+  })
+
   it('the register shows the banner of the load error with its retry', async () => {
     renderHarness('hr-orders-error')
     expect(await screen.findByText('The order register could not be loaded.')).toBeTruthy()

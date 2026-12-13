@@ -410,7 +410,7 @@ function HrOrderInner({ orderId }: { orderId?: string }) {
                   variant="secondary"
                   onClick={() => setCancelling(!cancelling)}
                   aria-expanded={cancelling}
-                  aria-controls="hr-order-cancel-section"
+                  aria-controls={cancelling ? 'hr-order-cancel-section' : undefined}
                   data-testid="hr-order-cancel"
                 >
                   {t('hr.order.cancel')}
