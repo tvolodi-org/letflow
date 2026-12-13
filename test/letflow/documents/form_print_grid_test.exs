@@ -134,8 +134,14 @@ defmodule Letflow.Documents.FormPrintGridTest do
     assert {:ok, pdf} = FormPrint.build("hr_timesheet", data, "ru", :pdf)
     assert <<"%PDF", _rest::binary>> = pdf
 
+    # The grid prints nothing: the caption of its leading column, the weekday of a day column
+    # and the row itself are absent. The other blocks of the template are still printed.
     assert {:ok, docx} = FormPrint.build("hr_timesheet", data, "ru", :docx)
-    assert docx_text(docx) == ""
+    text = docx_text(docx)
+
+    refute text =~ "Фамилия, имя, отчество"
+    refute text =~ "пн"
+    refute text =~ "Invented Employee"
   end
 
   test "G-5 the wording of a column comes from the catalog, a missing key prints blank" do

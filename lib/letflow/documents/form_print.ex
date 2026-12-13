@@ -532,7 +532,7 @@ defmodule Letflow.Documents.FormPrint do
   # (INV-8: no raise on a tenant's data).
   defp grid_text(c, key, lang) when is_binary(key) do
     case Map.get(c, key) do
-      %{"ru" => ru, "kk" => kk} -> Map.get(%{ru: ru, kk: kk}, lang, "")
+      %{"ru" => ru, "kk" => kk} -> Map.get(%{"ru" => ru, "kk" => kk}, lang, "")
       _ -> ""
     end
   end

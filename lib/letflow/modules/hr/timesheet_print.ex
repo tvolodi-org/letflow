@@ -273,7 +273,7 @@ defmodule Letflow.Modules.Hr.TimesheetPrint do
 
   defp catalog_text(key, lang) do
     case FormPrint.catalog()[key] do
-      %{"ru" => ru, "kk" => kk} -> Map.get(%{ru: ru, kk: kk}, lang, "")
+      %{"ru" => ru, "kk" => kk} -> Map.get(%{"ru" => ru, "kk" => kk}, lang, "")
       _ -> ""
     end
   end
