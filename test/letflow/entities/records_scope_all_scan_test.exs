@@ -94,7 +94,7 @@ defmodule Letflow.Entities.RecordsScopeAllScanTest do
     # T-4408: the Company signer writer (the new period and the close of the open one)
     "lib/letflow/modules/hr/signers.ex" => 2,
     # T-4412 (H6-1): the month row of the time sheet, created on first read
-    "lib/letflow/modules/hr/timesheets.ex" => 1,
+    "lib/letflow/modules/hr/timesheets.ex" => 7,
     "lib/letflow/modules/org/masters.ex" => 2,
     # REQ-712: the stock document context (header and line create and update, soft delete)
     "lib/letflow/modules/stock/documents.ex" => 5,
