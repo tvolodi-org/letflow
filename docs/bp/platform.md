@@ -91,7 +91,7 @@ The platform operator starts the registration process of the platform tenant fro
 | `derive_hostname` | SERVICE_TASK | Gives an empty hostname its value: the short name, a dot and the first allowed hostname ending, checked like a typed one (a reserved or invalid short name is refused). A typed hostname is left as it is; with no allowed ending the hostname stays empty. Writes hostname and hostname_derived (true when derived). |
 | `create` | SERVICE_TASK | Creates the tenant in the tenant registry and returns its id (tenant_id). |
 | `provision` | SERVICE_TASK | Creates the tenant's database schema, runs its migrations and activates the tenant; returns the schema name (schema_name). |
-| `record_lifecycle` | SERVICE_TASK | Writes the lifecycle record of a tenant that came from the provisioner or the sign-up; for an operator-made tenant it does nothing. |
+| `record_lifecycle` | SERVICE_TASK | Writes the lifecycle record of the tenant: from the admission of a tenant that came from the provisioner or the sign-up, and for an operator-made tenant the operator row, which carries the marker of the default modules (T-4525). |
 | `record_onboarding` | SERVICE_TASK | Records the tenant's hostname in its onboarding record; without a hostname it does nothing. |
 | `realm_gate` | EXCLUSIVE_GATEWAY | Tests variables.provision_realm == true: if no realm was given and there is an administrator to invite, the process makes the realm; otherwise it goes straight to binding. |
 | `provision_realm` | SERVICE_TASK | Asks the tenant provisioner to make the sign-in realm and the first administrator, mails the invitation once and returns the realm id (realm_id). |

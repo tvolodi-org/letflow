@@ -188,18 +188,31 @@ defmodule Letflow.PlatformProcesses.DefinitionV2Test do
              "alarm threshold"
   end
 
-  test "V2 record_lifecycle: no admission is a no-op for an operator tenant, a refusal for a system one" do
-    id = provisioned_tenant!()
+  test "V2 record_lifecycle: the operator tenant gets its row (T-4525), a system one without an admission is refused" do
+    operator_id = provisioned_tenant!()
+    system_id = provisioned_tenant!()
 
-    assert {:ok, %{}} = TenantRecordLifecycle.run(%{inputs: %{"tenant_id" => id}})
-    assert Repo.get(Lifecycle, id) == nil
+    # The operator's tenant (routes 1 and 2): no admission, so no expiry and no digests -- but the
+    # row is written, so the chain's install step installs the default modules for it. The tier
+    # `production` names the row's origin (the provisioner's own request never writes that tier).
+    assert {:ok, %{}} = TenantRecordLifecycle.run(%{inputs: %{"tenant_id" => operator_id}})
 
+    assert %Lifecycle{lifecycle: "active", tier: "operator", language: "en", expires_at: nil} =
+             row = Repo.get!(Lifecycle, operator_id)
+
+    assert row.default_modules_state == "pending"
+
+    # A repeat writes nothing.
+    assert {:ok, %{}} = TenantRecordLifecycle.run(%{inputs: %{"tenant_id" => operator_id}})
+
+    # A tenant that came from the provisioner (a `requested_tenant_id`) and has no admission fails
+    # closed: it would exist without lifecycle and budget accounting.
     assert {:error, :platform_call_lifecycle_failed} =
              TenantRecordLifecycle.run(%{
-               inputs: %{"tenant_id" => id, "requested_tenant_id" => id}
+               inputs: %{"tenant_id" => system_id, "requested_tenant_id" => system_id}
              })
 
-    assert Repo.get(Lifecycle, id) == nil
+    assert Repo.get(Lifecycle, system_id) == nil
 
     assert {:error, :platform_call_arg_invalid} =
              TenantRecordLifecycle.run(%{inputs: %{"tenant_id" => "x"}})

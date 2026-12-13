@@ -350,6 +350,31 @@ defmodule Letflow.TenantPurgeTest do
         assert Repo.get(Lifecycle, f.tenant_id) == nil
       end
     end
+
+    # T-4525: a tenant the operator registered carries the operator row (the tier `production`).
+    # Its purge is the operator's rule (T-2747), and the row is marked, never replaced.
+    test "U4 the operator row is purged by the operator's rule and marked, not replaced" do
+      f = bare!([])
+      id = f.tenant_id
+      actor = Ecto.UUID.generate()
+
+      Repo.insert!(%Lifecycle{
+        tenant_id: id,
+        lifecycle: "active",
+        tier: "operator",
+        language: "en",
+        default_modules_state: "done"
+      })
+
+      assert {:ok, :purged} = TenantPurge.purge(id, :platform_admin, actor_id: actor)
+
+      refute schema_exists?(f.schema_name)
+      assert %Lifecycle{lifecycle: "deleted", purged_at: %DateTime{}} = lifecycle!(id)
+      assert Repo.get!(Tenant, id).display_name == "purged"
+
+      # A repeat is idempotent.
+      assert {:ok, :already_purged} = TenantPurge.purge(id, :platform_admin, actor_id: actor)
+    end
   end
 
   # --- R / K: removed and kept ------------------------------------------------

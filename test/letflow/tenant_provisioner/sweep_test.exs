@@ -186,6 +186,23 @@ defmodule Letflow.TenantProvisioner.SweepTest do
     end
   end
 
+  # --- SW10 the operator row (T-4525) ----------------------------------------
+
+  test "SW10 the operator row is invisible to the provisioner's own API" do
+    f = tenant!(tier: "operator", lifecycle: "active")
+    id = f.tenant_id
+
+    # The operator row is the marker of the default modules, not a row of the provisioner's
+    # registry (decision 0072 P6): the credential's own read, delete and transitions do not
+    # reach it.
+    assert {:error, :not_found} = TenantProvisioner.get(id)
+    assert {:error, :not_found} = TenantProvisioner.transition(id, :suspend)
+    assert {:error, :not_found} = TenantProvisioner.delete(id)
+
+    # The row is untouched.
+    assert %Lifecycle{lifecycle: "active", tier: "operator"} = lifecycle!(id)
+  end
+
   # --- SW6 cross-tenant ------------------------------------------------------
 
   test "SW6 purging tenant A leaves tenant B untouched" do

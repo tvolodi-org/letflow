@@ -134,16 +134,22 @@ defmodule Letflow.TenantProvisioner do
 
   defp get_plain(id) do
     case Repo.get(Lifecycle, id) do
+      # T-4525: an operator tenant's row is the marker of the default modules, not a row of the
+      # provisioner's registry (decision 0072 P6): this API keeps answering `:not_found` for it.
       %Lifecycle{} = row ->
-        {:ok,
-         %{
-           tenant_id: row.tenant_id,
-           status: row.lifecycle,
-           tier: row.tier,
-           created_at: iso(row.inserted_at),
-           expires_at: iso(row.expires_at),
-           purged_at: iso(row.purged_at)
-         }}
+        if Lifecycle.operator_row?(row) do
+          {:error, :not_found}
+        else
+          {:ok,
+           %{
+             tenant_id: row.tenant_id,
+             status: row.lifecycle,
+             tier: row.tier,
+             created_at: iso(row.inserted_at),
+             expires_at: iso(row.expires_at),
+             purged_at: iso(row.purged_at)
+           }}
+        end
 
       nil ->
         {:error, :not_found}
@@ -252,26 +258,37 @@ defmodule Letflow.TenantProvisioner do
       nil ->
         {:error, :not_found}
 
-      %Lifecycle{purged_at: %DateTime{}} ->
-        {:ok, :deleted, %{tenant_id: id, status: "deleted"}}
-
+      # T-4525: an operator tenant is not a tenant of the provisioner's registry (decision 0072
+      # P6): the credential's own delete does not reach it.
       %Lifecycle{} = row ->
-        tenant = Repo.get!(Tenant, id)
+        if Lifecycle.operator_row?(row) do
+          {:error, :not_found}
+        else
+          do_delete_registered(row, id, platform_prefix)
+        end
+    end
+  end
 
-        cond do
-          row.tier == "production" or tenant.tenant_type == "production" ->
-            {:error, :conflict}
+  defp do_delete_registered(%Lifecycle{purged_at: %DateTime{}}, id, _platform_prefix) do
+    {:ok, :deleted, %{tenant_id: id, status: "deleted"}}
+  end
 
-          row.lifecycle == "active" ->
-            with {:ok, _moved} <- do_transition(id, :suspend, platform_prefix),
-                 :ok <- request_deletion(id, platform_prefix) do
-              {:ok, :accepted, %{tenant_id: id, status: "suspended"}}
-            end
+  defp do_delete_registered(%Lifecycle{} = row, id, platform_prefix) do
+    tenant = Repo.get!(Tenant, id)
 
-          true ->
-            with :ok <- request_deletion(id, platform_prefix) do
-              purge_after_request(id, row.lifecycle)
-            end
+    cond do
+      row.tier == "production" or tenant.tenant_type == "production" ->
+        {:error, :conflict}
+
+      row.lifecycle == "active" ->
+        with {:ok, _moved} <- do_transition(id, :suspend, platform_prefix),
+             :ok <- request_deletion(id, platform_prefix) do
+          {:ok, :accepted, %{tenant_id: id, status: "suspended"}}
+        end
+
+      true ->
+        with :ok <- request_deletion(id, platform_prefix) do
+          purge_after_request(id, row.lifecycle)
         end
     end
   end
@@ -652,17 +669,38 @@ defmodule Letflow.TenantProvisioner do
       nil ->
         {:error, :not_found}
 
-      # REQ-572 criterion 18(c): once deletion is requested a tenant is never resumed (also after
-      # the purge). Expire stays allowed; retention then counts from expires_at.
-      %Lifecycle{deletion_requested_at: %DateTime{}} when action == :resume ->
-        {:error, :conflict}
-
-      %Lifecycle{lifecycle: from, purged_at: purged_at} = row ->
-        case {purged_at, @transitions |> Map.fetch!(action) |> Map.get(from)} do
-          {nil, :noop} -> {:ok, %{tenant_id: id, status: from}}
-          {nil, {:to, to}} -> apply_transition(row, from, to, platform_prefix)
-          {_purged, _} -> {:error, :conflict}
+      # T-4525: an operator tenant is not a tenant of the provisioner's registry (decision 0072
+      # P6): the credential's own transitions do not reach it.
+      %Lifecycle{} = row ->
+        if Lifecycle.operator_row?(row) do
+          {:error, :not_found}
+        else
+          do_transition_registered(row, id, action, platform_prefix)
         end
+    end
+  end
+
+  defp do_transition_registered(
+         %Lifecycle{deletion_requested_at: %DateTime{}},
+         _id,
+         :resume,
+         _platform_prefix
+       ) do
+    # REQ-572 criterion 18(c): once deletion is requested a tenant is never resumed (also after
+    # the purge). Expire stays allowed; retention then counts from expires_at.
+    {:error, :conflict}
+  end
+
+  defp do_transition_registered(
+         %Lifecycle{lifecycle: from, purged_at: purged_at} = row,
+         id,
+         action,
+         platform_prefix
+       ) do
+    case {purged_at, @transitions |> Map.fetch!(action) |> Map.get(from)} do
+      {nil, :noop} -> {:ok, %{tenant_id: id, status: from}}
+      {nil, {:to, to}} -> apply_transition(row, from, to, platform_prefix)
+      {_purged, _} -> {:error, :conflict}
     end
   end
 

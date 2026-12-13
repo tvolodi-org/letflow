@@ -19,6 +19,11 @@ defmodule Letflow.TenantPurge do
   tenant, an unknown id and a tenant without a lifecycle row are all `{:error, :not_found}`. A purged
   tenant answers `{:ok, :already_purged}` and nothing is written (idempotent).
 
+  An OPERATOR tenant (one the operator registered: a lifecycle row with the tier `operator`, T-4525)
+  is purged by the operator's own rule, not by the provisioner's: only the platform route may purge
+  it, it must be `:inactive` and a `test` tenant, and the retention counts from the deactivation
+  (`tenants.updated_at`, T-2747).
+
   ## Invariants
 
   * INV-1/6: the schema name is derived from the id of the LOCKED lifecycle row, never from the
@@ -209,6 +214,7 @@ defmodule Letflow.TenantPurge do
           PlatformTenant.platform_tenant?(id) -> Repo.rollback(:not_found)
           row == nil -> purge_unprovisioned(id, trigger, now, actor_id, platform_prefix)
           row.purged_at != nil -> :already_purged
+          operator_row?(row) -> purge_unprovisioned(id, trigger, now, actor_id, platform_prefix)
           true -> do_purge(row, trigger, now, actor_id, platform_prefix)
         end
       end)
@@ -293,6 +299,8 @@ defmodule Letflow.TenantPurge do
   end
 
   # T-2747: a tenant made through the Register Tenant form (`POST /onboarding`) has no lifecycle row.
+  # T-4525: such a tenant now carries the OPERATOR row (the tier `operator`), so this path answers
+  # for it as well -- the operator's own rule, unchanged.
   # Only the PLATFORM_ADMIN route may purge it; the provisioner and the sweep keep `:not_found`.
   # Eligible: `:inactive`, `tenant_type == "test"`, retention counted from the deactivation
   # (`tenants.updated_at`). A lifecycle row (`deleted`, `purged_at`) is inserted as the purge marker,
@@ -316,6 +324,20 @@ defmodule Letflow.TenantPurge do
         Repo.rollback(:not_eligible)
 
       true ->
+        row = marker_row(id, now)
+        # The row is now `deleted`; do_purge/5 demands suspended/expired, so purge by hand.
+        purge_rows(row, tenant, :platform_admin, now, actor_id, platform_prefix)
+    end
+  end
+
+  defp purge_unprovisioned(_id, _trigger, _now, _actor_id, _platform_prefix),
+    do: Repo.rollback(:not_found)
+
+  # The marker row: a tenant without one gets it inserted, a tenant that carries the operator row
+  # (T-4525) keeps that row -- `purge_rows/6` writes `lifecycle` and `purged_at` on it either way.
+  defp marker_row(id, now) do
+    case Repo.get(Lifecycle, id) do
+      nil ->
         Repo.insert!(%Lifecycle{
           tenant_id: id,
           lifecycle: "deleted",
@@ -325,14 +347,15 @@ defmodule Letflow.TenantPurge do
           purged_at: now
         })
 
-        row = Repo.get!(Lifecycle, id)
-        # The row is now `deleted`; do_purge/5 demands suspended/expired, so purge by hand.
-        purge_rows(row, tenant, :platform_admin, now, actor_id, platform_prefix)
+      row ->
+        row
     end
   end
 
-  defp purge_unprovisioned(_id, _trigger, _now, _actor_id, _platform_prefix),
-    do: Repo.rollback(:not_found)
+  # An operator tenant's row (T-4525): the tier `operator` names the row's origin. Its purge is the
+  # operator's rule (T-2747), not the provisioner's: only the platform route may purge it, and the
+  # retention counts from the deactivation.
+  defp operator_row?(row), do: Lifecycle.operator_row?(row)
 
   defp eligible?(_row, nil, _now), do: false
 
