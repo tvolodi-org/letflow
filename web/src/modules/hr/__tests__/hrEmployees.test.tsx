@@ -313,6 +313,28 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     expect(hint.textContent).toContain('Gender')
   })
 
+  it('shows an empty enum field as empty and not as the first option of the list', async () => {
+    fakeServer()
+    renderPage('/admin/hr/employees/new')
+    await screen.findByLabelText(/^Surname/)
+
+    // The gender of the form is empty, so the select shows the placeholder and holds nothing: a select without a
+    // placeholder draws its first option, so the field looked filled while the form held nothing (gui_review of
+    // T-4410: the create form showed "Female" and the hint named the gender as missing).
+    const gender = screen.getByLabelText(/^Gender/) as HTMLSelectElement
+    expect(gender.value).toBe('')
+    expect(gender.selectedIndex).toBe(0)
+    expect(gender.options[0].textContent).toBe('Choose a gender…')
+    // the choice of the user is taken
+    fireEvent.change(gender, { target: { value: 'male' } })
+    expect(gender.value).toBe('male')
+
+    // the status holds its default, so it is shown as its value; the empty option is there anyway
+    const status = screen.getByLabelText(/^Status/) as HTMLSelectElement
+    expect(status.value).toBe('candidate')
+    expect(status.options[0].textContent).toBe('Choose a status…')
+  })
+
   it('says that the positions cannot be read and keeps the create button disabled', async () => {
     fakeServer()
     entitiesMock.queryRecords.mockImplementation(async (type: string) => {

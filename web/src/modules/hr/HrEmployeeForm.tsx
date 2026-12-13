@@ -158,6 +158,10 @@ export default function HrEmployeeForm(props: HrEmployeeFormProps) {
         }
 
         if (field.kind === 'gender' || field.kind === 'status') {
+          // The empty value of an enum field is shown as empty: a select without a placeholder draws its first
+          // option (the browser shows "Female" while the form holds nothing), so a field that looks filled is
+          // a field the form has not got (gui_review of T-4410).
+          const placeholder = field.kind === 'gender' ? t('hr.card.chooseGender') : t('hr.card.chooseStatus')
           return (
             <Select
               key={field.key}
@@ -166,6 +170,7 @@ export default function HrEmployeeForm(props: HrEmployeeFormProps) {
               error={error}
               value={String(value)}
               options={field.kind === 'gender' ? genderOptions : statusOptions}
+              placeholder={placeholder}
               onChange={v => onChange(field.key, v)}
               width="m"
               disabled={disabled}

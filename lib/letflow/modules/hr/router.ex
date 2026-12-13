@@ -44,9 +44,23 @@ defmodule Letflow.Modules.Hr.Router do
   the cancelling draft, 201; 422 `order_not_cancellable`. Approving that draft through
   `/approve` cancels the cited order, reverses its kind and logs its number in the gap log.
 
+  T-4428 (H2 B5) adds the print of an order and the two states after the approval:
+
+  | Route | Ok |
+  |---|---|
+  | `POST /orders/:id/print` (query `format` `pdf`/`docx`, `lang` `ru`/`kk`) | 200 the printed form (`application/pdf` or the `.docx`); the state becomes `printed` and the number is fixed; 404 for any id that is not an order of this tenant; 422 `order_not_approved`, `print_not_available`, `invalid_format`, `invalid_lang` |
+  | `POST /orders/:id/close` | 200 the order; the state becomes `closed`; 422 `order_not_printed` |
+  | `GET /orders/print-empty?kind=` (query `format`, `lang`) | 200 the empty form of the kind; 422 `unknown_order_kind`, `invalid_format`, `invalid_lang` |
+
+  The print of the filled order and the empty form use the KZ default templates of the kinds
+  (`hr_order_bonus`, `hr_order_cancel`); a `.docx` of a tenant that has an own active copy of the
+  template is filled from that copy (0089 S3), and a template that no longer passes the check is
+  refused (422 `form_template_outdated`), never replaced by the standard form.
+
   A caller without `:HrAccess` is refused at the request edge (403) with the same answer for every
   id, so an id is no oracle. 422 codes: `unknown_order_kind`, `employees_invalid`, `field_invalid`,
-  `field_not_allowed`, `order_not_draft`, `card_read_only` (a dismissed card is read-only:
+  `field_not_allowed`, `order_not_draft`, `order_not_approved`, `order_not_printed`,
+  `print_not_available`, `card_read_only` (a dismissed card is read-only:
   `docs/bp/hr/h1-module-shell.md` section 5, В9).
 
   `:HrOfficersManage` is the tenant administrator's; he is not an HR officer by that (design 3.1).
@@ -58,11 +72,16 @@ defmodule Letflow.Modules.Hr.Router do
 
   use Letflow.Api.AuthorizedRouter
 
+  require Logger
+
   alias Letflow.Api.Response
+  alias Letflow.Documents.FormPrint
   alias Letflow.Modules.Hr.Cards
   alias Letflow.Modules.RouterKit
   alias Letflow.Api.HrOfficers, as: Officers
+  alias Letflow.Modules.Hr.OrderPrint
   alias Letflow.Modules.Hr.Orders
+  alias Letflow.Modules.Hr.Timesheets
   alias Letflow.Modules.Hr.Signers
 
   @not_found [
@@ -205,6 +224,22 @@ defmodule Letflow.Modules.Hr.Router do
     end
   end
 
+  # T-4428 (H2 B5): the print of an order. The EMPTY form is declared BEFORE `GET /orders/:id`,
+  # so the literal path is not read as an order id (Plug matches the routes in the order they are
+  # declared).
+  authz_get "/orders/print-empty", :HrAccess, scope: :tenant_wide do
+    query = Plug.Conn.fetch_query_params(conn).query_params
+
+    with {:ok, format} <- print_format(query["format"]),
+         {:ok, lang} <- print_lang(query["lang"]),
+         {:ok, form, data} <- OrderPrint.empty_data(query["kind"]),
+         {:ok, bin} <- FormPrint.build(form, data, lang, format, tenant: prefix(conn)) do
+      send_form(conn, bin, format, form <> "_empty")
+    else
+      {:error, reason} -> print_error(conn, reason)
+    end
+  end
+
   authz_get "/orders/:id", :HrAccess, scope: :tenant_wide do
     case Orders.get(prefix(conn), id) do
       {:ok, order} -> Response.ok(conn, order)
@@ -257,7 +292,109 @@ defmodule Letflow.Modules.Hr.Router do
     end
   end
 
+  # T-4413 (H6-2): the month sheet routes, all `:HrAccess`. The year and month come from the path;
+  # `Timesheets` refuses a month outside 1..12 (422 `invalid_month`). 422 codes: `timesheet_month_closed`,
+  # `reason_required`, `reason_too_long`, `day_outside_employment`, `hours_invalid`, `field_invalid`,
+  # `month_not_ended`, `calendar_missing`, `timesheet_conflict`, `time_code_missing`, `month_not_closed`.
+  authz_get "/timesheets/:year/:month", :HrAccess, scope: :tenant_wide do
+    with_month(conn, fn y, m -> Timesheets.sheet(prefix(conn), y, m, opts(conn)) end, 200)
+  end
+
+  authz_post "/timesheets/:year/:month/corrections", :HrAccess, scope: :tenant_wide do
+    with_month(
+      conn,
+      fn y, m -> Timesheets.correct(prefix(conn), y, m, params(conn), opts(conn)) end,
+      201
+    )
+  end
+
+  authz_delete "/timesheets/:year/:month/corrections/:id", :HrAccess, scope: :tenant_wide do
+    with_month(
+      conn,
+      fn y, m -> Timesheets.uncorrect(prefix(conn), y, m, conn.params["id"], opts(conn)) end,
+      204
+    )
+  end
+
+  authz_post "/timesheets/:year/:month/close", :HrAccess, scope: :tenant_wide do
+    with_month(conn, fn y, m -> Timesheets.close(prefix(conn), y, m, opts(conn)) end, 200)
+  end
+
+  authz_post "/timesheets/:year/:month/reopen", :HrAccess, scope: :tenant_wide do
+    with_month(
+      conn,
+      fn y, m -> Timesheets.reopen(prefix(conn), y, m, params(conn), opts(conn)) end,
+      200
+    )
+  end
+
+  authz_get "/timesheets/:year/:month/history", :HrAccess, scope: :tenant_wide do
+    with_month(conn, fn y, m -> Timesheets.history(prefix(conn), y, m) end, 200)
+  end
+
+  # T-4428 (H2 B5): the print of the FILLED order. The form is built first, so a print that
+  # cannot be rendered leaves the order as it was; then the order becomes `printed` (the number
+  # is fixed, design 5.1). `format` is `pdf` (the default) or `docx`, `lang` is `ru` (the default)
+  # or `kk`. A `.docx` of a tenant with an own active copy of the template is filled from that
+  # copy (0089 S3).
+  authz_post "/orders/:id/print", :HrAccess, scope: :tenant_wide do
+    query = Plug.Conn.fetch_query_params(conn).query_params
+
+    with {:ok, format} <- print_format(query["format"]),
+         {:ok, lang} <- print_lang(query["lang"]),
+         {:ok, order} <- Orders.get(prefix(conn), id),
+         :ok <- Orders.printable(order),
+         {:ok, form, data} <- OrderPrint.data(prefix(conn), order),
+         {:ok, bin} <- FormPrint.build(form, data, lang, format, tenant: prefix(conn)),
+         {:ok, _printed} <- Orders.print(prefix(conn), id, opts(conn)) do
+      send_form(conn, bin, format, file_stem(data))
+    else
+      {:error, reason} -> print_error(conn, reason)
+    end
+  end
+
+  # T-4428 (H2 B5): the mark after the paper signature: the order becomes `closed`.
+  authz_post "/orders/:id/close", :HrAccess, scope: :tenant_wide do
+    case Orders.close(prefix(conn), id, opts(conn)) do
+      {:ok, order} -> Response.ok(conn, order)
+      {:error, reason} -> order_error(conn, reason)
+    end
+  end
+
   authz_unmatched(:ordinary)
+
+  defp with_month(conn, fun, ok_status) do
+    with {y, ""} <- Integer.parse(String.slice(conn.params["year"] || "", 0, 6)),
+         {m, ""} <- Integer.parse(String.slice(conn.params["month"] || "", 0, 4)) do
+      case fun.(y, m) do
+        {:ok, body} ->
+          if ok_status == 201, do: Response.created(conn, body), else: Response.ok(conn, body)
+
+        :ok ->
+          Response.no_content(conn)
+
+        {:error, reason} ->
+          timesheet_error(conn, reason)
+      end
+    else
+      _ -> Response.unprocessable(conn, "invalid_month")
+    end
+  end
+
+  defp timesheet_error(conn, :not_found), do: Response.not_found(conn)
+
+  defp timesheet_error(conn, {:field_invalid, _k}),
+    do: Response.unprocessable(conn, "field_invalid")
+
+  defp timesheet_error(conn, {code, detail})
+       when code in [:timesheet_conflict, :time_code_missing],
+       do: RouterKit.unprocessable(conn, Atom.to_string(code), %{"detail" => detail})
+
+  defp timesheet_error(conn, code)
+       when code in ~w(invalid_month timesheet_month_closed reason_required reason_too_long day_outside_employment hours_invalid month_not_ended calendar_missing month_not_closed)a,
+       do: Response.unprocessable(conn, Atom.to_string(code))
+
+  defp timesheet_error(conn, _server_fault), do: Response.internal_error(conn)
 
   defp params(conn), do: if(is_map(conn.body_params), do: conn.body_params, else: %{})
 
@@ -279,6 +416,15 @@ defmodule Letflow.Modules.Hr.Router do
   defp order_error(conn, :order_not_cancellable),
     do: Response.unprocessable(conn, "order_not_cancellable")
 
+  defp order_error(conn, :order_not_approved),
+    do: Response.unprocessable(conn, "order_not_approved")
+
+  defp order_error(conn, :order_not_printed),
+    do: Response.unprocessable(conn, "order_not_printed")
+
+  defp order_error(conn, :print_not_available),
+    do: Response.unprocessable(conn, "print_not_available")
+
   defp order_error(conn, :kind_not_postable),
     do: Response.unprocessable(conn, "kind_not_postable")
 
@@ -289,6 +435,61 @@ defmodule Letflow.Modules.Hr.Router do
     do: Response.unprocessable(conn, "field_not_allowed")
 
   defp order_error(conn, _server_fault), do: Response.internal_error(conn)
+
+  # -- the print of an order (T-4428, H2 B5) -----------------------------------------------------
+
+  defp print_format(nil), do: {:ok, :pdf}
+  defp print_format("pdf"), do: {:ok, :pdf}
+  defp print_format("docx"), do: {:ok, :docx}
+  defp print_format(_), do: {:error, {:invalid, "invalid_format"}}
+
+  defp print_lang(nil), do: {:ok, "ru"}
+  defp print_lang(lang) when lang in ["ru", "kk"], do: {:ok, lang}
+  defp print_lang(_), do: {:error, {:invalid, "invalid_lang"}}
+
+  defp print_type(:pdf), do: {"application/pdf", "pdf"}
+
+  defp print_type(:docx),
+    do: {"application/vnd.openxmlformats-officedocument.wordprocessingml.document", "docx"}
+
+  # The file name of the printed form: the number of the order (the plain part, before the letters
+  # of the series and the "№" sign) and the extension.
+  defp file_stem(%{"number" => number}) when is_binary(number) do
+    case Regex.run(~r/[0-9A-Za-z]+/, number) do
+      [part] -> part
+      _ -> "order"
+    end
+  end
+
+  defp file_stem(_data), do: "order"
+
+  defp send_form(conn, bin, format, name) do
+    {type, ext} = print_type(format)
+    safe = name |> to_string() |> String.replace(~r/[^A-Za-z0-9._-]/, "_")
+
+    conn
+    |> Plug.Conn.put_resp_content_type(type, nil)
+    |> Plug.Conn.put_resp_header("content-disposition", ~s(attachment; filename="#{safe}.#{ext}"))
+    |> Plug.Conn.put_resp_header("cache-control", "no-store")
+    |> Plug.Conn.send_resp(200, bin)
+  end
+
+  defp print_error(conn, {:invalid, reason}), do: Response.unprocessable(conn, reason)
+
+  defp print_error(conn, :unsupported_glyph),
+    do: Response.unprocessable(conn, "print_unsupported_character")
+
+  defp print_error(conn, :form_template_outdated),
+    do: Response.unprocessable(conn, "form_template_outdated")
+
+  defp print_error(conn, {:render_failed, rules}) do
+    Logger.error("hr order print render failed: " <> Enum.map_join(rules, ",", &inspect/1))
+    Response.internal_error(conn)
+  end
+
+  # The refusals of the order itself (`:not_found`, `:order_not_approved`, `:unknown_order_kind`)
+  # and anything else is a fault of the server.
+  defp print_error(conn, reason), do: order_error(conn, reason)
 
   defp prefix(conn), do: Keyword.fetch!(conn.assigns.scoped_opts, :prefix)
 end
