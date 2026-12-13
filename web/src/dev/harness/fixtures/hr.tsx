@@ -194,7 +194,10 @@ function SignerScreen({ step }: { step: 'none' | 'pick' | 'form' | 'save' }): Re
     const timer = window.setInterval(() => {
       if (done === 0) {
         const select = document.querySelector<HTMLSelectElement>('[name="hr-signer-company"]')
-        if (select) {
+        // the OPTION must be there: the select renders before its companies are read, and a select
+        // without the option takes '' and the pick never lands (the shot showed the choose state).
+        const option = select?.querySelector<HTMLOptionElement>('option[value="le-1"]')
+        if (select && option) {
           select.value = 'le-1'
           select.dispatchEvent(new Event('change', { bubbles: true }))
           done = 1
