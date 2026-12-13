@@ -910,7 +910,7 @@
     "scenario": null,
     "uat": "browser outline: test/uat/browser/BP-HR-71-card-documents-ui.json (written by task H7-3); tenant administrator without the HR grant as refusal. Not walked until built.",
     "requirement": "no REQ entry on main yet: HR slice H7 design docs/bp/hr/h7-bonus-director-open-processes.md section 7 (build tasks H7-1 to H7-5); owner D-276 (10 Dec 2026), D-277",
-    "status": "partial"
+    "status": "planned"
   },
   {
     "id": "BP-HR-72",
@@ -1011,6 +1011,6 @@
     "scenario": null,
     "uat": "browser outline: test/uat/browser/BP-HR-73-my-open-processes-ui.json (written by task H7-4); two officers to show mine only. Not walked until built.",
     "requirement": "no REQ entry on main yet: HR slice H7 design docs/bp/hr/h7-bonus-director-open-processes.md section 7 (build tasks H7-1 to H7-5); owner D-276 (10 Dec 2026), D-277",
-    "status": "partial"
+    "status": "planned"
   }
 ]
