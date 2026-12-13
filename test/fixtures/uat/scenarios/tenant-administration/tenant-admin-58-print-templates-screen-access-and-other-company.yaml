@@ -12,7 +12,7 @@
 # Not covered here: the fixtures-by-key rule and "the fixtures add the permission to those two roles only" (unit test and the no-role-literals guard);
 # the second administrator's success is scenario 59; the screen's behaviour is scenarios 56 and 57.
 # Sources: docs/requirements.yaml REQ-614; web/src/router.tsx (route admin/print-templates under RequirePermission), web/src/components/layout/AppShell.tsx
-# (entry "Print Templates", group "Tenant administration"), web/src/auth/access/RequirePermission.tsx and web/src/components/ui/PermissionDenied.tsx
+# (entry "Print Templates", group "Company administration"), web/src/auth/access/RequirePermission.tsx and web/src/components/ui/PermissionDenied.tsx
 # (text "You do not have access to this area. Contact your tenant administrator."); docs/roles.md; test/fixtures/uat/actors.yaml.
 # Platform operator on an own-tenant route: step 6 is a no-data-leak check, not a refusal.
 # Sensitive actions: see-sensitive-data: the refusals of steps 3 and 5 and the no-leak check of step 6; approve is scenarios 56 and 59; pay or release and
@@ -26,7 +26,7 @@ tags: [tenant-admin, documents, print-override, gui, access, refusal, tenant-iso
 
 description: >
   A print-layout draft for "purchase_order" exists in SwiftRoute. The SwiftRoute administrator sees the entry "Print Templates" in the menu group
-  "Tenant administration" and the draft in the table. A SwiftRoute worker and the SwiftRoute auditor do not see the entry; when each opens the
+  "Company administration" and the draft in the table. A SwiftRoute worker and the SwiftRoute auditor do not see the entry; when each opens the
   address of the screen directly, the page shows only "You do not have access to this area. Contact your tenant administrator." with no table, no
   editor and no layout. The administrator of Bilimbaga opens the same screen and sees only Bilimbaga's own overrides (none), not the SwiftRoute draft.
 
@@ -48,7 +48,7 @@ preconditions:
 steps:
   - step: 1
     actor: tenant_admin
-    action: Signs in, notes whether the menu group "Tenant administration" has an entry "Print Templates", opens it and notes the table.
+    action: Signs in, notes whether the menu group "Company administration" has an entry "Print Templates", opens it and notes the table.
     via: gui
     produces:
       admin_screen: the menu entry and the table with its one row
@@ -91,7 +91,7 @@ expected_outcomes:
     verification:
       method: gui_screen
       detail: >
-        Step 1 shows the entry "Print Templates" in the group "Tenant administration" and, after opening it, the page title "Print templates" and one row
+        Step 1 shows the entry "Print Templates" in the group "Company administration" and, after opening it, the page title "Print templates" and one row
         purchase_order, ru, version 1, draft, with no layout text in the table.
       evidence: The screens noted in step 1.
     on_fail:

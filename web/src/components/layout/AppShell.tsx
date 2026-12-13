@@ -45,10 +45,12 @@ const collapsedNavWidth = () => {
 
 export type { NavGroup }
 
-/** Sidebar groups in render order (REQ-450). A group renders only when it has a visible entry. */
+/** Sidebar groups in render order (REQ-450). A group renders only when it has a visible entry.
+ *  T-4512: the group of the company's own tools reads 'Company administration' in English; the group
+ *  id stays 'tenantAdmin' (code, tests, harness). */
 export const NAV_GROUPS: { id: NavGroup; label: string }[] = [
   { id: 'work', label: 'Work' },
-  { id: 'tenantAdmin', label: 'Tenant administration' },
+  { id: 'tenantAdmin', label: 'Company administration' },
   { id: 'platform', label: 'Platform' },
 ]
 
