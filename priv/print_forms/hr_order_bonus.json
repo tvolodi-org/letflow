@@ -1,0 +1,23 @@
+{
+  "form_layout_version": 1,
+  "form": "hr_order_bonus",
+  "page": {"orientation": "portrait", "margins_mm": [20, 15, 20, 22.5], "font_pt": 12, "table_font_pt": 10},
+  "blocks": [
+    {"type": "boxed_pairs", "cells": [
+      {"key": "org_name", "label": "hr_order.org_name"},
+      {"key": "org_bin", "label": "hr_order.org_bin"},
+      {"key": "number", "label": "hr_order.number"},
+      {"key": "order_date", "label": "hr_order.date"}
+    ]},
+    {"type": "title", "label": "hr_order_bonus.title"},
+    {"type": "field", "key": "basis", "label": "hr_order.basis"},
+    {"type": "field", "key": "reason", "label": "hr_order_bonus.reason"},
+    {"type": "table", "rows": "lines", "totals": {"label": "hr_order_bonus.total", "sum": ["amount"]},
+     "columns": [
+       {"key": "no", "label": "hr_order_bonus.c1", "width": 10},
+       {"key": "employee", "label": "hr_order_bonus.c2", "width": 60},
+       {"key": "amount", "label": "hr_order_bonus.c3", "width": 30, "decimals": 2}
+     ]},
+    {"type": "signature_table", "key": "signer", "label": "hr_order.signed_by", "parts": ["name", "position"]}
+  ]
+}
