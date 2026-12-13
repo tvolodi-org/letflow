@@ -2237,11 +2237,11 @@ DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md).
 
 **Steps.**
 
-1. **Chief HR Officer**: screen `hr/timesheets: month picker and grid (planned, H6-4)`, call `planned GET /api/v1/modules/hr/timesheets/:year/:month`, function `planned: Letflow.Hr.Timesheets.sheet/3 (derivation, totals, norm)`, `Letflow.CountryPack.WorkingCalendar.working_day?`, `Letflow.CountryPack.WorkingCalendar.working_days_in_month`
+1. **Chief HR Officer**: screen `hr/timesheets: month picker and grid (planned, H6-4)`, call `GET /api/v1/modules/hr/timesheets/:year/:month`, `GET /api/v1/modules/hr/timesheets/:year/:month/history`, function `planned: Letflow.Hr.Timesheets.sheet/3 (derivation, totals, norm)`, `Letflow.CountryPack.WorkingCalendar.working_day?`, `Letflow.CountryPack.WorkingCalendar.working_days_in_month`
    Result: the grid with codes, norm, totals and warnings
-2. **Chief HR Officer**: screen `cell dialog: kind, hours, reason (planned, H6-4)`, call `planned POST and DELETE /api/v1/modules/hr/timesheets/:year/:month/corrections`, function `planned: Timesheets.correct/4, Timesheets.uncorrect/3`
+2. **Chief HR Officer**: screen `cell dialog: kind, hours, reason (planned, H6-4)`, call `POST /api/v1/modules/hr/timesheets/:year/:month/corrections`, `DELETE /api/v1/modules/hr/timesheets/:year/:month/corrections/:id`, function `Letflow.Modules.Hr.Timesheets.correct/5, uncorrect/5 (built, T-4413)`
    Result: a correction row and its change-log line
-3. **Chief HR Officer**: screen `Close month and Reopen buttons with a reason (planned, H6-4)`, call `planned POST /api/v1/modules/hr/timesheets/:year/:month/close and /reopen`, function `planned: Timesheets.close/3 with TimeCodes.snapshot/1 and TimeCodes.missing/2 (slice 5)`, `planned: Timesheets.reopen/4`
+3. **Chief HR Officer**: screen `Close month and Reopen buttons with a reason (planned, H6-4)`, call `POST /api/v1/modules/hr/timesheets/:year/:month/close`, `POST /api/v1/modules/hr/timesheets/:year/:month/reopen`, function `planned: Timesheets.close/3 with TimeCodes.snapshot/1 and TimeCodes.missing/2 (slice 5)`, `Letflow.Modules.Hr.Timesheets.reopen/5, history/3 (built, T-4413)`
    Result: the month closed and frozen, or reopened with a reason in its history
 4. **Chief HR Officer**: screen `Print and Print empty (tenant copy of the KZ default template hr_timesheet, planned H6-5)`, call `planned GET /api/v1/modules/hr/timesheets/:year/:month/print`, function `Letflow.Documents.OfficialFormTemplates.active_for_print`, `Letflow.Documents.OfficialFormTemplates.copy_default`
    Result: the sheet printed for the signatures 'prepared by' and 'head'

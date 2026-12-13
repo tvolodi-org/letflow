@@ -44,6 +44,32 @@ describe('M1 registry vs priv/print_forms', () => {
       }
     }
   })
+
+  it('every form of the registry has a module label in every language', () => {
+    for (const lang of ['en', 'ru', 'kk'] as const) {
+      for (const f of OFFICIAL_TEMPLATE_FORMS) {
+        expect(officialFormsMessages[lang][`officialForms.module.${f.module}`]).toBeTruthy()
+      }
+    }
+  })
+})
+
+describe('M1b the HR order forms (T-4544)', () => {
+  it('lists the two HR order forms as the forms of the HR module', () => {
+    expect(OFFICIAL_TEMPLATE_FORMS.filter((f) => f.module === 'hr').map((f) => f.id)).toEqual([
+      'hr_order_bonus',
+      'hr_order_cancel',
+    ])
+  })
+
+  it('names the bonus form and the cancellation form in every language', () => {
+    expect(officialFormsMessages.en['officialForms.form.hr_order_bonus.name']).toBeTruthy()
+    expect(officialFormsMessages.ru['officialForms.form.hr_order_bonus.name']).toBeTruthy()
+    expect(officialFormsMessages.kk['officialForms.form.hr_order_bonus.name']).toBeTruthy()
+    expect(officialFormsMessages.en['officialForms.form.hr_order_cancel.name']).toBeTruthy()
+    expect(officialFormsMessages.ru['officialForms.form.hr_order_cancel.name']).toBeTruthy()
+    expect(officialFormsMessages.kk['officialForms.form.hr_order_cancel.name']).toBeTruthy()
+  })
 })
 
 describe('M2 formState', () => {
