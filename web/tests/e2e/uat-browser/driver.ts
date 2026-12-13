@@ -508,6 +508,29 @@ export async function playScenario(
   if (first) throw new Error(redact(first, secrets))
 }
 
+/** One case of the driver spec: the title of the test and the scenario file it plays. */
+export interface DriverCase {
+  title: string
+  /** The scenario file of the case ('' for the case that says the variable is missing). */
+  file: string
+}
+
+/**
+ * The cases the driver spec plays.
+ *
+ * T-4485: a spec file that collects NO test is a playwright error ("No tests found", exit 1) -
+ * and the driver is named by the specs of the product that play a scenario file (the change lane
+ * plays them for every change that touches the driver), so the list always holds at least one
+ * case: the scenarios of the run, or the one that says which variable is missing. The case that
+ * misses its variable is skipped by the describe around it, so it plays nothing.
+ */
+export function driverCases(files: string[]): DriverCase[] {
+  if (files.length === 0) {
+    return [{ title: 'no scenario file is named (UAT_BROWSER_SCENARIO_FILE is not set)', file: '' }]
+  }
+  return files.map((file) => ({ title: `scenario ${file}`, file }))
+}
+
 export function registerDriver(): void {
   const files = scenarioFiles(process.env.UAT_BROWSER_SCENARIO_FILE)
   const state = process.env.QA_STORAGE_STATE
@@ -517,9 +540,11 @@ export function registerDriver(): void {
     test.skip(!state, 'QA_STORAGE_STATE is not set')
     test.use({ storageState: state, baseURL: base })
     test.describe.configure({ timeout: 600_000 })
-    for (const file of files) {
-      test(`scenario ${file}`, async ({ page, browser, request }, info) => {
-        const s = loadScenario(file)
+    for (const c of driverCases(files)) {
+      test(c.title, async ({ page, browser, request }, info) => {
+        // The case that names no scenario file plays nothing: the describe above skips it.
+        if (!c.file) return
+        const s = loadScenario(c.file)
         const [w, h] = s.viewport.split('x').map(Number)
         await page.setViewportSize({ width: w, height: h })
         await page.addInitScript((l) => window.localStorage.setItem('lf-locale', l), s.language)

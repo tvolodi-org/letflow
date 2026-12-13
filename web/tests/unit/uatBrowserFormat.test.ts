@@ -7,7 +7,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { ActorRegistry } from '../e2e/uat-browser/actors'
-import { playScenario, realOpener, countedLabelRe, type Session } from '../e2e/uat-browser/driver'
+import { playScenario, realOpener, countedLabelRe, driverCases, type Session } from '../e2e/uat-browser/driver'
 import { expectedStatus, failureLine, isReadableRefusal, jsonPath, jsonVerdict, readPath, redact, subst, validateScenario, type Scenario } from '../e2e/uat-browser/format'
 
 const ROOT = resolve(__dirname, '..', '..', '..')
@@ -451,6 +451,25 @@ describe('the verb expect_value_shape (T-4485): a value of the right shape, and 
     expect(saved.filter((k) => /pass|secret|token/i.test(k))).toEqual([])
     // The throw-away tenant is purged at the end.
     expect(raw.cleanup.map((s) => s.do?.path)).toContain('/api/v1/tenants/${slug}/purge')
+  })
+})
+
+describe('the cases of the driver spec (T-4485): the spec file is never empty', () => {
+  // A playwright spec that collects NO test is an error ("No tests found", exit 1), and the driver
+  // is named by the specs that play a scenario file: the change lane plays them for every change
+  // that touches the driver, and it names no scenario file and no saved state.
+  it('plays one case per scenario file', () => {
+    expect(driverCases(['a.json', 'b.json'])).toEqual([
+      { title: 'scenario a.json', file: 'a.json' },
+      { title: 'scenario b.json', file: 'b.json' },
+    ])
+  })
+
+  it('holds one case when no scenario file is named', () => {
+    const cases = driverCases([])
+    expect(cases).toHaveLength(1)
+    expect(cases[0].file).toBe('')
+    expect(cases[0].title).toContain('UAT_BROWSER_SCENARIO_FILE')
   })
 })
 

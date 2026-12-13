@@ -4,15 +4,16 @@ Owner, PM 8 Dec 2026: "UAT is the UAT runner, a robot, testing like an end user 
 This page is the format a business analyst writes WITHOUT CODE. It is a specification: the driver that plays it
 is built (T-4348; section 7 lists what is left). Process row: BP-PLATFORM-48 in docs/bp/platform.json.
 
-Read at origin/main, 12 Dec 2026 (commit baef500fa; every pointer was opened and re-read at it). T-4485
-added the verb `expect_value_shape` (section 2) and the `data-secret` rule of section 3, and re-pointed the
-pointers of the form, of the texts and of the menu, which the moves of the trunk had left behind:
+Read at origin/main (653aa0340), 13 Dec 2026 (every pointer was opened and re-read in the tree the branch
+carries). T-4485 added the verb `expect_value_shape` (section 2) and the `data-secret` rule of section 3, and
+re-pointed the pointers of the form, of the texts and of the menu that the moves of the trunk had left behind
+(the trunk re-pointed the same lines in 653aa0340):
 - the API scenario format: test/uat/processes/BP-PLATFORM-01-register-tenant.json (fields `id`, `bp_entry`, `title`,
   `description`, `tenant`, `inputs`, `dry_run`, `outputs`, `steps`, `cleanup`, `defaults`, `platform_residue`,
   `residue_check`; a step has `id`, `actor`, `says`, `do`, `expect`, `save`, and optionally `requires`, `skip_if`,
   `poll`; values are templated `${var}`);
 - the browser leg: project/scripts/uat_browser.sh of the TEAM repository, not of the product (header lines 1-45, the
-  variables of the run lines 97-105, the named spec line 190: ONE named Playwright spec per run, chosen by
+  variables of the run lines 97-119, the named spec line 190: ONE named Playwright spec per run, chosen by
   `UAT_BROWSER_SPEC`, or the generic driver with one scenario file of `UAT_BROWSER_SCENARIO_FILE` (T-4279), QA only,
   the platform administrator's saved state, one verdict line, no retry);
 - the two specs: web/tests/e2e/pilot-register-tenant-start-qa.e2e.spec.ts and
@@ -24,7 +25,7 @@ pointers of the form, of the texts and of the menu, which the moves of the trunk
   clicks `complete`: en 135, ru 212, kk 289; the success text `done.other`: en 137, ru 214, kk 291; the generic
   failure `errGeneric`: en 163, ru 240, kk 317; the action labels `actions`: en 136, ru 213, kk 290), the field
   titles in lib/letflow/platform_processes/definition_v4.ex:47-53;
-- the menu: web/src/components/layout/AppShell.tsx:95 (`Tenants`), the entry label `Register tenant` of
+- the menu: web/src/components/layout/AppShell.tsx:97 (`Tenants`), the entry label `Register tenant` of
   definition_v4.ex (`@entry`, en; ru and kk are in the same block);
 - the verbs of this page: web/tests/e2e/uat-browser/format.ts (`VERBS`, the list the guard test reads) and
   web/tests/e2e/uat-browser/driver.ts (`playVerb/7`, the driver that plays them).
@@ -68,7 +69,7 @@ catalogue. The verb never fails and never waits: it records what is on the scree
 the fields of the page are filled and BEFORE the button of the page is pressed (the page changes after the press).
 
 Note on `select`: today the registration form draws Tenant type and Invitation language as plain text boxes, even
-though the definition lists their allowed values (TaskDetail.tsx:345-362 renders every non-boolean, non-number field
+though the definition lists their allowed values (TaskDetail.tsx:345-364 renders every non-boolean, non-number field
 as a text input; the lists `test|production` and `ru|kk|en` are in definition_v4.ex:52-53). So a scenario of today
 uses `fill` for them; `select` is for a screen that has a real drop-down. This is also a finding for the form owner.
 
@@ -190,7 +191,8 @@ Facts checked against the REAL screen (these were UNVERIFIED in the first versio
 - Folder: test/uat/browser/ (new; test/uat/processes/ is untouched). Name: `<BP-ID>-<name>.json`, one process row
   per file, the same `bp_entry` rule as the API files.
 - DONE (T-4279): the leg takes a scenario file or a blank-separated list of them (`UAT_BROWSER_SCENARIO_FILE`,
-  uat_browser.sh:202-207), runs the generic driver spec on each one (one run per file, its own log directory, its own
+  uat_browser.sh:101-107 (the variable in the header) and 202-207 (the code that reads it)), runs the generic driver
+  spec on each one (one run per file, its own log directory, its own
   verdict line `<scenario>/<file stem>`, its own p1 task on a red), and keeps the per-step pictures in the run
   directory. Without that variable the leg takes ONE named Playwright spec (`UAT_BROWSER_SPEC`, uat_browser.sh:190),
   as before. It stays QA only and never retries.

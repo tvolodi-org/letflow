@@ -59,7 +59,7 @@ preconditions:
 steps:
   - step: 1
     actor: tenant_admin
-    action: Opens the Print templates screen from the menu group "Tenant administration" and notes that the table of overrides has no rows.
+    action: Opens the Print templates screen from the menu group "Company administration" and notes that the table of overrides has no rows.
     via: gui
   - step: 2
     actor: tenant_admin
