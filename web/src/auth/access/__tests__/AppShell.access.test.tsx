@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * AppShell navigation from a mocked GET /me/access (REQ-450 slices 1 and 2b): entries per role and
- * the three sidebar groups (Work, Tenant administration, Platform) for each of the eight roles.
+ * the three sidebar groups (Work, Company administration, Platform) for each of the eight roles.
  */
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, render, screen } from '@testing-library/react'
@@ -118,7 +118,7 @@ function linksIn(group: string): string[] {
 
 // Expected sidebar groups for each fixture role (the grant matrix in fixtures.ts decides).
 const WORK = 'Work'
-const TENANT_ADMIN = 'Tenant administration'
+const TENANT_ADMIN = 'Company administration'
 const PLATFORM = 'Platform'
 const GROUPS_BY_ROLE: Record<AccessFixtureName, string[]> = {
   platformAdmin: [WORK, TENANT_ADMIN, PLATFORM],
@@ -151,7 +151,7 @@ describe('AppShell nav groups from /me/access (GH 2238 slice 2b)', () => {
     expect(groupLabels()).toEqual(GROUPS_BY_ROLE[name])
   })
 
-  it('non-platform tenant admin: Tenant administration, no Platform group or entry', () => {
+  it('non-platform tenant admin: Company administration, no Platform group or entry', () => {
     renderShell(accessState('tenantAdmin'))
     expect(groupLabels()).not.toContain(PLATFORM)
     expect(linksIn(TENANT_ADMIN)).toEqual(expect.arrayContaining(['Users', 'Groups', 'Tokens', 'Audit']))

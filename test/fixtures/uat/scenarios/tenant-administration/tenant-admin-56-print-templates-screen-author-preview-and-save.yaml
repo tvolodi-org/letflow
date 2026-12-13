@@ -24,7 +24,7 @@
 # and C9 (security verdict) are process gates, not UAT. Scenario 57 covers the 422 and 409 error lines; scenario 59 the second-administrator success.
 # Sources: docs/requirements.yaml REQ-614; web/src/pages/admin/PrintTemplatesPage.tsx, web/src/components/admin/PrintLayoutEditor.tsx,
 # PrintLayoutPreview.tsx, web/src/api/documentPrintOverrides.ts (REASON_CODE_MESSAGE, describePrintOverrideError), web/src/components/layout/AppShell.tsx
-# (nav entry "Print Templates" in the group "Tenant administration"); docs/roles.md (DocumentPrintTemplatesManage); test/fixtures/uat/actors.yaml.
+# (nav entry "Print Templates" in the group "Company administration"); docs/roles.md (DocumentPrintTemplatesManage); test/fixtures/uat/actors.yaml.
 # UAT assumption, to be confirmed by the process owner: the screen texts quoted below are read from the screen code (page title "Print templates",
 # button "Save as new draft", message "Layout is not valid JSON"); a different wording on screen with the same meaning is not a FAIL.
 # Sensitive actions: approve = activation (steps 13 to 15, refused for the creator); pay or release, see-sensitive-data and change-users do not occur
@@ -37,7 +37,7 @@ version: "1.0"
 tags: [tenant-admin, documents, print-override, gui, preview, validation, separation-of-duties]
 
 description: >
-  The SwiftRoute administrator opens "Print Templates" from the "Tenant administration" menu group. The list is empty. They type the type key
+  The SwiftRoute administrator opens "Print Templates" from the "Company administration" menu group. The list is empty. They type the type key
   "purchase_order", choose the language ru and enter a layout with a page, a text block that holds the characters "<script>alert(1)</script>",
   a field block, a field block shown only when not empty, a table with two columns and a spacer. The preview beside the editor shows the text as
   visible characters, the field labels with placeholders, the hidden-when-empty marker, the two column headers with three placeholder rows and
@@ -75,7 +75,7 @@ steps:
   - step: 1
     actor: tenant_admin
     action: >
-      Signs in to the web application and opens the menu group "Tenant administration". Notes whether an entry "Print Templates" is there, opens it,
+      Signs in to the web application and opens the menu group "Company administration". Notes whether an entry "Print Templates" is there, opens it,
       and notes the page title, the table of overrides and the two filters (type key text field, language list).
     via: gui
     produces:
@@ -188,11 +188,11 @@ steps:
 
 expected_outcomes:
   - id: EO-001
-    description: The Print templates entry is in the Tenant administration group for the administrator and opens an empty list with the filters.
+    description: The Print templates entry is in the Company administration group for the administrator and opens an empty list with the filters.
     verification:
       method: gui_screen
       detail: >
-        Step 1 shows an entry "Print Templates" under "Tenant administration"; the page title is "Print templates"; the table has the headings Type key,
+        Step 1 shows an entry "Print Templates" under "Company administration"; the page title is "Print templates"; the table has the headings Type key,
         Locale, Version, Status, Layout hash, Created by, Activated by, Activated at, Retired at and no rows; there is a type key field and a language
         list with All, ru, kk and default.
       evidence: The screens noted in step 1.
