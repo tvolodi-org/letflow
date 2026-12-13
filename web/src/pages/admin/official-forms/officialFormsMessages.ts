@@ -61,8 +61,7 @@ const UI: Record<string, Triple> = {
   'officialForms.form.z7.code': ['Z-7', 'З-7', 'Қ-7'],
   'officialForms.form.z7.name': ['Stock balance sheet', 'Ведомость учета остатков запасов на складе', 'Қоймадағы қорлардың қалдықтарын есепке алу тізімдемесі'],
   // The two HR order templates are our own KZ defaults (T-4428, A-25), not ministry forms:
-  // they carry no official form code, so the codes are ours (HR-1/HR-2, ПР-1/ПР-2, БҰ-1/БҰ-2);
-  // they stand in the print catalog under `hr_order_bonus.form_code` / `hr_order_cancel.form_code`.
+  // they carry no official form code, so the codes are ours (HR-1/HR-2, ПР-1/ПР-2, БҰ-1/БҰ-2).
   'officialForms.form.hr_order_bonus.code': ['HR-1', 'ПР-1', 'БҰ-1'],
   'officialForms.form.hr_order_bonus.name': ['Order on awarding bonuses to employees', 'Приказ о премировании работников', 'Жұмысшыларды мадақтау туралы бұйрық'],
   'officialForms.form.hr_order_cancel.code': ['HR-2', 'ПР-2', 'БҰ-2'],
