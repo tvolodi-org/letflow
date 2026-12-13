@@ -4,7 +4,7 @@ import { useEffect } from 'react'
 import { useRoutes } from 'react-router-dom'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
-import { ERROR_STATE, LOADING_STATE } from '@/auth/access/fixtures'
+import { ACCESS_FIXTURES, ERROR_STATE, LOADING_STATE } from '@/auth/access/fixtures'
 import type { AccessState } from '@/auth/access/types'
 import { AppShell } from '@/components/layout/AppShell'
 import { appRoutes } from '@/router'
@@ -23,9 +23,15 @@ const auth = {
   switchingToTenantSlug: null,
 } as unknown as AuthContextValue
 
-function accessFor(role: NavRole, state: HarnessState): AccessState {
+/** The access set of the screen: the role's own set, or - for the platform screen (T-4513) - the
+ *  platform tenant's set, which carries the platform-only atoms and `platform_tenant: true` (the
+ *  side bar shows the group Platform only there). */
+function accessFor(role: NavRole, state: HarnessState, platform?: boolean): AccessState {
   if (state === 'loading') return LOADING_STATE
   if (state === 'error') return ERROR_STATE
+  if (platform) {
+    return { status: 'ready', info: { roles: [], platform_tenant: true, permissions: [...ACCESS_FIXTURES.platformAdmin.permissions] } }
+  }
   return { status: 'ready', info: { roles: [], platform_tenant: false, permissions: [...NAV_ROLE_PERMISSIONS[role]] } }
 }
 
@@ -92,13 +98,13 @@ function useClickWhenPresent(selector: string | undefined) {
   }, [selector])
 }
 
-export default function NavRoleShell({ screen, role, state, at, drawer, click }: { screen: string; role: NavRole; state: HarnessState; at?: string; drawer?: DrawerStep; click?: string }) {
+export default function NavRoleShell({ screen, role, state, at, drawer, click, platform }: { screen: string; role: NavRole; state: HarnessState; at?: string; drawer?: DrawerStep; click?: string; platform?: boolean }) {
   useClickWhenPresent(click)
   useOpenDrawerWhenNarrow(drawer == null)
   useDrawerSteps(drawer, at ?? '/')
   return (
     <AuthContext.Provider value={auth}>
-      <AccessStateProvider state={accessFor(role, state)}>
+      <AccessStateProvider state={accessFor(role, state, platform)}>
         <Pages screen={screen} at={at} />
       </AccessStateProvider>
     </AuthContext.Provider>
