@@ -147,6 +147,8 @@ const REFUSED = { status: 422, detail: 'template refused', refusals: REFUSALS }
 
 export const officialFormTemplatesScreens: HarnessScreen[] = [
   mkScreen('official-forms-first-use', { rows: [], props: { initialSelectedKey: 'da1' } }),
+  // T-4544: an HR order form of the list (the print of a bonus order), the tenant's own copy of it.
+  mkScreen('official-forms-hr-order', { props: { initialSelectedKey: 'hr_order_bonus' } }),
   mkScreen('official-forms-history', { props: { initialSelectedKey: 'z1' } }),
   mkScreen('official-forms-upload', { props: { initialSelectedKey: 'z1', initialUploadOpen: true, initialFile: FILE() } }),
   mkScreen('official-forms-refused', {

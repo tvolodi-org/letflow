@@ -326,7 +326,7 @@ defmodule Letflow.Routers.Req469TenantTypeTest do
   end
 
   describe "tenant_map/1 allowlist" do
-    test "exactly nine keys including tenant_type, on get and patch" do
+    test "the nine keys of tenant_map/1 on patch; the detail read adds admin_email (T-4484)" do
       t = TenantFixture.provisioned_tenant!(slug_prefix: "req469-keys")
 
       expected =
@@ -342,8 +342,13 @@ defmodule Letflow.Routers.Req469TenantTypeTest do
           "updated_at"
         ])
 
+      # The detail read (GET /tenants/:slug) carries the address of the tenant's first
+      # administrator as well, so the confirm step of the row action can name it (T-4484).
+      # The list answer does not carry it: one read per row.
+      detail_expected = Enum.sort(expected ++ ["admin_email"])
+
       get = :get |> conn_for("/#{t.tenant.slug}", operator_ctx(), nil) |> dispatch()
-      assert Map.keys(Jason.decode!(get.resp_body)) |> Enum.sort() == expected
+      assert Map.keys(Jason.decode!(get.resp_body)) |> Enum.sort() == detail_expected
 
       patch = admin_patch(t.tenant.slug, %{"display_name" => "Keys"})
       assert Map.keys(Jason.decode!(patch.resp_body)) |> Enum.sort() == expected
