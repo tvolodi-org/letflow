@@ -25,10 +25,7 @@ defmodule Letflow.Modules.Hr.TimesheetActionsTest do
   alias Letflow.Definitions.SolutionPackArtefactBase
   alias Letflow.Definitions.SolutionPackInstall
   alias Letflow.Entities.EventTypes
-  alias Letflow.Entities.ManagedTypes
   alias Letflow.Entities.Record.Latest
-  alias Letflow.Entities.Records
-  alias Letflow.Modules.Hr
   alias Letflow.Modules.Hr.Cards
   alias Letflow.Api.HrOfficers, as: Officers
   alias Letflow.Identity.User
@@ -106,24 +103,6 @@ defmodule Letflow.Modules.Hr.TimesheetActionsTest do
 
     {:ok, card} = Cards.create(t.schema_name, attrs, %{actor_id: Ecto.UUID.generate()})
     card["record_id"]
-  end
-
-  defp record!(t, card, date, kind, source, extra \\ %{}) do
-    fv =
-      Map.merge(
-        %{"employee_card_id" => card, "date" => date, "kind" => kind, "source" => source},
-        extra
-      )
-
-    entry = %{
-      entity_type: "hr_time_record",
-      field_values: fv,
-      actor_id: Ecto.UUID.generate(),
-      idempotency_key: "t4413:" <> Ecto.UUID.generate()
-    }
-
-    # scope-all: SEC-518-R1 (test fixture, hr module tenant-wide type)
-    {:ok, _} = Records.create_record(entry, t.schema_name, ManagedTypes.owner_for!(Hr))
   end
 
   defp user!(schema) do
@@ -261,7 +240,10 @@ defmodule Letflow.Modules.Hr.TimesheetActionsTest do
       ])
 
     [%{record_id: oid}] =
-      Repo.all(from(l in Latest, where: l.entity_type == "hr_time_record"), prefix: p)
+      Repo.all(
+        from(l in Latest, where: l.entity_type == "hr_time_record" and not l.deleted),
+        prefix: p
+      )
 
     assert {:error, :not_found} = Timesheets.uncorrect(p, 2026, 2, oid, opts())
 
@@ -398,9 +380,11 @@ defmodule Letflow.Modules.Hr.TimesheetActionsTest do
     assert row(sheet!(ctx.a), ctx.one)["totals"]["days"] == 20
 
     # a closed month refuses the reversal too
-    assert {:ok, 2} = Timesheets.record_order_days(p, order, days)
+    # (a reversed order's idempotency keys stay spent, so a second order carries the rows)
+    order2 = Ecto.UUID.generate()
+    assert {:ok, 2} = Timesheets.record_order_days(p, order2, days)
     {:ok, _} = Timesheets.close(p, 2026, 2, opts())
-    assert {:error, :timesheet_month_closed} = Timesheets.reverse_order_days(p, order)
+    assert {:error, :timesheet_month_closed} = Timesheets.reverse_order_days(p, order2)
   end
 
   test "TA-8: the routes: sheet, correct, remove, close, reopen, history", ctx do

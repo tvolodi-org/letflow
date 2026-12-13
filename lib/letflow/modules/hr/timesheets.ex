@@ -48,6 +48,9 @@ defmodule Letflow.Modules.Hr.Timesheets do
   @record "hr_time_record"
   @month "hr_timesheet_month"
   @extra_kinds ~w(overtime holiday_work)
+  # The event store needs a UUID actor; a system write (an order approval, a first read) uses the
+  # documented all-zero sentinel (`Letflow.Documents.Canonical` uses the same one for "no person").
+  @system_actor "00000000-0000-0000-0000-000000000000"
 
   @type sheet :: map()
 
@@ -249,7 +252,7 @@ defmodule Letflow.Modules.Hr.Timesheets do
         entry = %{
           entity_type: @record,
           field_values: fv,
-          actor_id: nil,
+          actor_id: @system_actor,
           idempotency_key: "hr-time:#{order_id}:#{d.card_id}:#{fv["date"]}:#{d.kind}"
         }
 
@@ -280,7 +283,12 @@ defmodule Letflow.Modules.Hr.Timesheets do
     with :ok <- no_closed_month(prefix, dates) do
       Enum.reduce_while(rows, {:ok, 0}, fn r, {:ok, n} ->
         # scope-all: SEC-518-R1 (hr module, tenant-wide type; own-record system path)
-        attrs = %{entity_type: @record, record_id: r.record_id, actor_id: nil}
+        attrs = %{
+          entity_type: @record,
+          record_id: r.record_id,
+          actor_id: @system_actor,
+          idempotency_key: "hr-time-del:" <> Ecto.UUID.generate()
+        }
 
         case Records.delete_record(attrs, prefix, ManagedTypes.owner_for!(Hr)) do
           {:ok, _} -> {:cont, {:ok, n + 1}}
@@ -513,13 +521,15 @@ defmodule Letflow.Modules.Hr.Timesheets do
         entry = %{
           entity_type: @month,
           field_values: %{"year" => year, "month" => month, "state" => "open", "history" => []},
-          actor_id: actor,
+          actor_id: actor || @system_actor,
           idempotency_key: "hr-month:#{year}-#{month}"
         }
 
         # scope-all: SEC-518-R1 (hr module, tenant-wide type; own-record system path)
         case Records.create_record(entry, prefix, ManagedTypes.owner_for!(Hr)) do
-          {:ok, _} -> reread(prefix, year, month)
+          {:ok, _} ->
+            reread(prefix, year, month)
+
           # A concurrent first read created it: the unique (year, month) refuses the second.
           {:error, reason} ->
             case reread(prefix, year, month) do
