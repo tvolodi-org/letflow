@@ -12,7 +12,9 @@ defmodule Letflow.Scripts.TestParallelCrashRetryTest do
     * (default)      -- no `Result:` line at all (the leg died before it could report one)
     * `exit1`        -- a `Result:` line, but exit 1 and 0 parsed failures
     * `hang_first`   -- the first run HANGS, so one of the runner's own watchdogs kills it
-                        (it leaves its reason in `killed-<i>.txt`); the retry passes
+                        (it leaves its reason in `killed-<i>.txt`). That is T-4517's class:
+                        its Step 3.4 re-runs the partition, and the crash retry does NOT run
+                        it a second time.
 
   `STUB_RETRY_EXIT` gives the RETRY its own exit code (the runner's `timeout` bound
   produces 124), and `STUB_RETRY_UNTIL_EPOCH` makes the retry of `STUB_RETRY_PARTITION`
@@ -77,6 +79,15 @@ defmodule Letflow.Scripts.TestParallelCrashRetryTest do
                 # HANGS on the first run only: one of the runner's own watchdogs
                 # kills it and leaves its reason in killed-<i>.txt. The retry passes.
                 if [ "$n" -eq 1 ]; then
+                  while true; do sleep 3600; done
+                fi
+                ;;
+              hang_twice)
+                # HANGS on the first TWO runs: the runner's watchdog kills the
+                # first run, the T-4517 retry is killed again, and only a THIRD
+                # run would pass. A partition is retried ONCE -- the crash retry
+                # must not hand it a third attempt.
+                if [ "$n" -le 2 ]; then
                   while true; do sleep 3600; done
                 fi
                 ;;
@@ -231,7 +242,7 @@ defmodule Letflow.Scripts.TestParallelCrashRetryTest do
   end
 
   test "extended run: no retry is started when the job has no budget left", %{tmp_dir: tmp} do
-    {status, out, _crash_log} =
+    {status, out, crash_log} =
       run_script(tmp, [
         {"TEST_PARALLEL_RETRY_CRASHED", "1"},
         {"STUB_CRASH_PARTITIONS", "2"},
@@ -241,15 +252,54 @@ defmodule Letflow.Scripts.TestParallelCrashRetryTest do
     assert status == 1, out
     assert out =~ "crash retry: not started -- less than a minute of the job's budget is left"
     refute out =~ "re-running it once"
+
+    # The summary names the partition that was NOT retried -- a retry that did
+    # not happen is named, not hidden behind an empty list.
+    assert out =~
+             "re-ran NO partition (the job's budget was exhausted); partition(s) 2 not retried (no job budget left)"
+
+    assert [line] = crash_log |> File.read!() |> String.split("\n", trim: true)
+    assert line =~ "partition(s) 2 not retried (no job budget left)"
   end
 
   test "extended run: the crash's own diagnosis is printed when the retry succeeds", %{
     tmp_dir: tmp
   } do
-    # The first run HANGS, so one of the runner's own watchdogs kills it and leaves
-    # its reason in killed-<i>.txt. The retry passes, so the crashed log is
-    # REPLACED -- the diagnosis would be lost if the retry did not print it.
+    # The partition died without reporting (no `Result:` line, no kill marker --
+    # this is the class the crash retry owns: the BEAM died, the runner's own
+    # watchdog did not kill it). The retry passes, so the crashed log is
+    # REPLACED -- its tail (the only thing that says WHY it died) would be lost
+    # if the retry did not print it.
     {status, out, _crash_log} =
+      run_script(tmp, [
+        {"TEST_PARALLEL_RETRY_CRASHED", "1"},
+        {"STUB_CRASH_PARTITIONS", "2"}
+      ])
+
+    assert status == 0, out
+    assert out =~ "crash retry: partition 2 passed on the retry"
+
+    # The tail of the log the partition died with. (The aggregate prints the
+    # same tail for a partition that stays red; this one is the retry's own
+    # line -- the aggregate read the REPLACED log.)
+    assert out =~ "---- last 25 lines of the crashed partition-2.log ----"
+    assert out =~ "the leg died before it could report a summary"
+    assert out =~ "---- end partition-2.log tail ----"
+  end
+
+  test "extended run: a partition killed by the runner's watchdog is retried by the T-4517 step, not by the crash retry",
+       %{tmp_dir: tmp} do
+    # T-4517 (merged, #5710) owns the class of a partition this script's OWN
+    # watchdog killed (the wall-clock bound, the per-file stall limit, the
+    # output-silence limit): its Step 3.4 re-runs that partition once and the
+    # marker file says why it died. The crash retry (T-4518) is the net UNDER
+    # that step, not a second copy of it: a partition that carries a kill marker
+    # is NOT re-run again, so a partition is retried ONCE, never twice, and the
+    # job's budget is not spent on the same partition twice.
+    #
+    # The stub HANGS on its first run, so the runner's output watchdog kills it
+    # (it leaves its reason in killed-<i>.txt) and the retry passes.
+    {status, out, crash_log} =
       run_script(tmp, [
         {"TEST_PARALLEL_RETRY_CRASHED", "1"},
         {"STUB_CRASH_PARTITIONS", "2"},
@@ -257,19 +307,52 @@ defmodule Letflow.Scripts.TestParallelCrashRetryTest do
         {"TEST_PARALLEL_OUTPUT_TIMEOUT_S", "5"}
       ])
 
-    assert status == 0, out
-    assert out =~ "crash retry: partition 2 passed on the retry"
+    # The T-4517 retry re-ran the partition, and it reported on the rerun.
+    assert out =~ "test_parallel: retry: partition 2 was killed by this script's watchdog"
+    assert out =~ "reported on the rerun"
+    assert out =~ "retried once after a watchdog kill"
 
-    # The watchdog's reason, and the tail of the log the partition died with.
-    # (The aggregate prints the same reason for a partition that stays red; this
-    # one is the retry's own line -- the aggregate read the REPLACED log.)
+    # The crash retry did NOT run it a second time, and says whose class it is.
+    refute out =~ "crash retry: partition 2 crashed"
+
     assert out =~
-             "partition 2 was killed by this script's watchdog: no new output for"
+             "crash retry: not needed -- the crashed partition(s) 2 were killed by this script's watchdog and retried by the T-4517 retry (Step 3.4)"
 
-    assert out =~ "TEST_PARALLEL_OUTPUT_TIMEOUT_S=5s"
-    assert out =~ "the retry re-ran the same partition and passed"
-    assert out =~ "---- last 25 lines of the crashed partition-2.log ----"
-    assert out =~ "---- end partition-2.log tail ----"
+    assert status == 0, out
+
+    # Nothing of the crash retry's own: it retried no partition, so it wrote no
+    # summary line.
+    refute File.exists?(crash_log)
+  end
+
+  test "extended run: a partition whose T-4517 retry was killed again is not retried a third time -- the shard stays red",
+       %{tmp_dir: tmp} do
+    # The watchdog kills the partition, the T-4517 retry is killed again, and a
+    # THIRD run would have passed. A partition is retried ONCE: the crash retry
+    # is the net UNDER the T-4517 step, not a third attempt at a partition that
+    # already had its one. The shard stays red, and the reason is named.
+    {status, out, crash_log} =
+      run_script(tmp, [
+        {"TEST_PARALLEL_RETRY_CRASHED", "1"},
+        {"STUB_CRASH_PARTITIONS", "2"},
+        {"STUB_CRASH_SHAPE", "hang_twice"},
+        {"TEST_PARALLEL_OUTPUT_TIMEOUT_S", "5"}
+      ])
+
+    # The T-4517 retry re-ran the partition and was killed again.
+    assert out =~ "test_parallel: retry: partition 2 was killed by this script's watchdog"
+    assert out =~ "the rerun was killed by this script's watchdog again"
+
+    # The crash retry did NOT run it a third time, and says whose class it is.
+    refute out =~ "crash retry: partition 2 crashed"
+
+    assert out =~
+             "crash retry: not applied to the crashed partition(s) 2 -- they were killed by this script's watchdog"
+
+    # The shard stays red: the partition's one retry is spent.
+    assert status == 1, out
+    assert out =~ "ERROR only 3/4 partitions reported a Result: line"
+    refute File.exists?(crash_log)
   end
 
   test "extended run: a retry that hits its own time bound says so", %{tmp_dir: tmp} do
